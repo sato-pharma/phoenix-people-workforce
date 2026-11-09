@@ -1,0 +1,406 @@
+/**
+ * PV Training Evidence — the signed pharmacovigilance training sheets, for the QPPV only.
+ *
+ * CLIENT-SAFE: no Supabase import and no server-only module, so the page, the search box and the
+ * tests all read the same list and the same gate.
+ *
+ * ── What the owner asked for (2026-11-09) ───────────────────────────────────────────────────────
+ *
+ *   "In Dr. Sama account, the QPPV, only in Dr. Sama account. Those are evidence of training …
+ *    She types a name, any name from this PDF, then the full sheet appear … The photo itself will
+ *    appear … and a table will render with the person details … Don't make it over engineer."
+ *
+ * And, asked how to show the people the employee record cannot place: "don't put status beside
+ * anyone. Don't put status. She has a combo box. She type a name, a drop list appear. She choose
+ * the name, the page render, only." So the page carries NO employment status for anyone.
+ *
+ * The source is the 30-page CamScanner scan he sent ("CamScanner 09-11-2026 22.39.pdf"). Each page
+ * is one sheet (PV-FM-008); the scans live in `assets/pv-training-sheets/sheet-NN.jpg`, NOT in
+ * `public/`, because every page carries real signatures — the server reads a page only for the
+ * QPPV and only when one of its names is chosen.
+ *
+ * ── How a name is tied to a person ──────────────────────────────────────────────────────────────
+ *
+ * `hrId` was matched by hand against the employee master on 2026-11-09, one row at a time, and is
+ * used for one thing only: two spellings on two sheets ("Name removed", "Name removed") are one person
+ * with two sheets. `null` means the sheet's name matched nobody on the master.
+ * A crossed-out row on a sheet (Wegdan Wagdy, serial 01/2026) did not attend and is left out.
+ */
+
+export { canOpenPvTrainingEvidence, PV_TRAINING_EVIDENCE_HR_IDS } from "@/lib/pv-training/access";
+
+export type PvTrainingAttendee = {
+  /** The name exactly as the sheet prints it — what the QPPV types. */
+  readonly name: string;
+  /** The title as the sheet prints it. */
+  readonly title: string;
+  /** The employee master's HR id, or null when the name matched nobody on the master. */
+  readonly hrId: string | null;
+};
+
+export type PvTrainingSheet = {
+  /** The page of the scan, 1-based — also the image file `sheet-NN.jpg`. */
+  readonly page: number;
+  readonly serial: string;
+  /** The date as the sheet prints it. */
+  readonly date: string;
+  readonly time: string;
+  readonly title: string;
+  readonly location: string;
+  readonly attendees: readonly PvTrainingAttendee[];
+};
+
+const MR = "Medical Representative";
+const SMR = "Senior Medical Representative";
+const DSM = "District Sales Manager";
+
+const ALL_DEPARTMENTS = {
+  serial: "01/2026",
+  date: "Wednesday, 25 February 2026",
+  time: "2:00 to 3:00 PM",
+  title: "PV training for all departments",
+  location: "Concorde El Salam Hotel",
+} as const;
+
+export const PV_TRAINING_SHEETS: readonly PvTrainingSheet[] = [
+  { page: 1, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: "CEO", hrId: "AA" },
+    { name: "Name removed", title: "R&D Manager", hrId: "AB" },
+    { name: "Name removed", title: "Training Manager", hrId: "A-7" },
+    { name: "Name removed", title: "SFE Manager", hrId: "A-2" },
+    { name: "Name removed", title: "QA Specialist", hrId: "B-10" },
+    { name: "Name removed", title: "Product Manager", hrId: "A-10" },
+  ] },
+  { page: 2, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-130" },
+    { name: "Name removed", title: DSM, hrId: "B-120" },
+    { name: "Name removed", title: MR, hrId: "B-100" },
+    { name: "Name removed", title: DSM, hrId: "B-154" },
+    { name: "Name removed", title: MR, hrId: "B-177" },
+    { name: "Name removed", title: MR, hrId: null },
+  ] },
+  { page: 3, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-144" },
+    { name: "Name removed", title: MR, hrId: "B-169" },
+    { name: "Name removed", title: MR, hrId: "B-107" },
+    { name: "Name removed", title: MR, hrId: "B-14" },
+    { name: "Name removed", title: DSM, hrId: "B-119" },
+    { name: "Name removed", title: MR, hrId: "B-125" },
+  ] },
+  { page: 4, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: SMR, hrId: "B-67" },
+    { name: "Name removed", title: MR, hrId: "B-148" },
+    { name: "Name removed", title: DSM, hrId: "B-5" },
+    { name: "Name removed", title: MR, hrId: "B-92" },
+  ] },
+  { page: 5, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-153" },
+    { name: "Name removed", title: MR, hrId: "B-58" },
+    { name: "Name removed", title: MR, hrId: "B-114" },
+    { name: "Name removed", title: MR, hrId: "B-40" },
+    { name: "Name removed", title: MR, hrId: "B-115" },
+    { name: "Name removed", title: MR, hrId: "B-108" },
+  ] },
+  { page: 6, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-161" },
+    { name: "Name removed", title: MR, hrId: "B-85" },
+    { name: "Name removed", title: DSM, hrId: "B-101" },
+    { name: "Name removed", title: MR, hrId: "B-146" },
+    { name: "Name removed", title: MR, hrId: "B-99" },
+    { name: "Name removed", title: MR, hrId: "B-109" },
+  ] },
+  { page: 7, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: SMR, hrId: "B-96" },
+    { name: "Name removed", title: MR, hrId: "B-43" },
+    { name: "Name removed", title: MR, hrId: "B-15" },
+    { name: "Name removed", title: SMR, hrId: "B-3" },
+    { name: "Name removed", title: MR, hrId: "B-134" },
+    { name: "Name removed", title: DSM, hrId: "B-76" },
+  ] },
+  { page: 8, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: "Office Co-ordinator", hrId: "A-13" },
+    { name: "Name removed", title: "HR Talent Acquisition", hrId: "A-16" },
+    { name: "Name removed", title: "Financial and Administrative Manager", hrId: "B-185" },
+    { name: "Name removed", title: "Head of Pharmaceutical", hrId: "A-12" },
+    { name: "Name removed", title: "Admin Assistant", hrId: "A-15" },
+    { name: "Name removed", title: "Admin Assistant", hrId: "A-1" },
+  ] },
+  { page: 9, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-143" },
+    { name: "Name removed", title: MR, hrId: "B-33" },
+    { name: "Name removed", title: DSM, hrId: "B-74" },
+    { name: "Name removed", title: MR, hrId: "B-132" },
+    { name: "Name removed", title: MR, hrId: "B-82" },
+  ] },
+  { page: 10, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-152" },
+    { name: "Name removed", title: MR, hrId: null },
+    { name: "Name removed", title: SMR, hrId: "B-25" },
+    { name: "Name removed", title: DSM, hrId: "B-118" },
+    { name: "Name removed", title: DSM, hrId: "B-159" },
+  ] },
+  { page: 11, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-13" },
+    { name: "Name removed", title: MR, hrId: "B-140" },
+    { name: "Name removed", title: MR, hrId: "B-141" },
+    { name: "Name removed", title: MR, hrId: "B-111" },
+    { name: "Name removed", title: DSM, hrId: "B-23" },
+  ] },
+  { page: 12, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-113" },
+    { name: "Name removed", title: MR, hrId: "B-91" },
+    { name: "Name removed", title: MR, hrId: "B-129" },
+    { name: "Name removed", title: MR, hrId: "B-126" },
+    { name: "Name removed", title: MR, hrId: "B-55" },
+    { name: "Name removed", title: SMR, hrId: "B-7" },
+  ] },
+  { page: 13, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: null },
+    { name: "Name removed", title: MR, hrId: "B-137" },
+    { name: "Name removed", title: MR, hrId: "B-95" },
+    { name: "Name removed", title: MR, hrId: "PD-0008" },
+    { name: "Name removed", title: MR, hrId: "B-147" },
+    { name: "Name removed", title: DSM, hrId: "B-117" },
+  ] },
+  { page: 14, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-162" },
+    { name: "Name removed", title: MR, hrId: "B-17" },
+    { name: "Name removed", title: MR, hrId: "B-135" },
+    { name: "Name removed", title: MR, hrId: "B-49" },
+    { name: "Name removed", title: DSM, hrId: null },
+  ] },
+  { page: 15, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: DSM, hrId: "B-12" },
+    { name: "Name removed", title: MR, hrId: "B-77" },
+    { name: "Name removed", title: MR, hrId: "B-145" },
+    { name: "Name removed", title: MR, hrId: "B-128" },
+    { name: "Name removed", title: MR, hrId: "B-97" },
+    { name: "Name removed", title: MR, hrId: "B-158" },
+  ] },
+  { page: 16, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: null },
+    { name: "Name removed", title: MR, hrId: "B-102" },
+    { name: "Name removed", title: DSM, hrId: "A-6" },
+    { name: "Name removed", title: DSM, hrId: "B-116" },
+    { name: "Name removed", title: MR, hrId: "B-127" },
+    { name: "Name removed", title: DSM, hrId: "B-28" },
+  ] },
+  { page: 17, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-149" },
+    { name: "Name removed", title: DSM, hrId: "B-94" },
+    { name: "Name removed", title: DSM, hrId: "B-117" },
+    { name: "Name removed", title: MR, hrId: "B-52" },
+    { name: "Name removed", title: MR, hrId: "B-136" },
+    { name: "Name removed", title: MR, hrId: "B-104" },
+  ] },
+  { page: 18, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: "Group Product Manager", hrId: "A-8" },
+    { name: "Name removed", title: "Product Manager", hrId: "B-155" },
+    { name: "Name removed", title: "Marketing Manager", hrId: "A-9" },
+    { name: "Name removed", title: "Financial Advisor", hrId: "OF-0002" },
+    { name: "Name removed", title: "National Sales Manager", hrId: "B-122" },
+    { name: "Name removed", title: "National Sales Manager", hrId: "B-157" },
+  ] },
+  { page: 19, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-150" },
+    { name: "Name removed", title: MR, hrId: "B-151" },
+    { name: "Name removed", title: MR, hrId: "B-112" },
+    { name: "Name removed", title: MR, hrId: "B-142" },
+    { name: "Name removed", title: MR, hrId: "B-124" },
+  ] },
+  { page: 20, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-59" },
+    { name: "Name removed", title: MR, hrId: "B-138" },
+    { name: "Name removed", title: MR, hrId: "B-105" },
+    { name: "Name removed", title: MR, hrId: "B-65" },
+  ] },
+  { page: 21, ...ALL_DEPARTMENTS, attendees: [
+    { name: "Name removed", title: MR, hrId: "B-79" },
+    { name: "Name removed", title: MR, hrId: "B-34" },
+    { name: "Name removed", title: MR, hrId: "B-133" },
+    { name: "Name removed", title: MR, hrId: "B-139" },
+    { name: "Name removed", title: SMR, hrId: "B-1" },
+    { name: "Name removed", title: MR, hrId: "B-106" },
+  ] },
+  {
+    page: 22,
+    serial: "09/2026",
+    date: "Wednesday, 14 October 2026",
+    time: "12:00 to 12:30 PM",
+    title: "Pharmacovigilance (PV) orientation for newly hired medical reps",
+    location: "302 labs coworking space",
+    attendees: [
+      { name: "Name removed", title: MR, hrId: "PD-0016" },
+      { name: "Name removed", title: MR, hrId: "PD-0021" },
+      { name: "Name removed", title: MR, hrId: "PD-0026" },
+      { name: "Name removed", title: MR, hrId: "PD-0017" },
+      { name: "Name removed", title: MR, hrId: "PD-0013" },
+      { name: "Name removed", title: MR, hrId: "PD-0024" },
+      { name: "Name removed", title: SMR, hrId: "PD-0025" },
+      { name: "Name removed", title: MR, hrId: "PD-0018" },
+      { name: "Name removed", title: SMR, hrId: "B-177" },
+      { name: "Name removed", title: "District Manager", hrId: "PD-0015" },
+      { name: "Name removed", title: "District Manager", hrId: "PD-0012" },
+      { name: "Name removed", title: "District Manager", hrId: "PD-0014" },
+      { name: "Name removed", title: MR, hrId: "AI-0027" },
+    ],
+  },
+  {
+    page: 23,
+    serial: "05/2026",
+    date: "Sunday, 13 September 2026",
+    time: "1:00 to 1:30 PM",
+    title: "Office services – Pharmacovigilance (PV) Interaction Training",
+    location: "Scientific office",
+    attendees: [
+      { name: "Name removed", title: "Admin Assistant", hrId: "A-1" },
+      { name: "Name removed", title: "Buffet Manager", hrId: "A-4" },
+    ],
+  },
+  {
+    page: 24,
+    serial: "04/2026",
+    date: "Sunday, 13 September 2026",
+    time: "12:00 to 12:30 PM",
+    title: "Legal and financial – Pharmacovigilance (PV) Interaction Training",
+    location: "Scientific office",
+    attendees: [
+      { name: "Name removed", title: "Financial Department Manager", hrId: "OF-0002" },
+      { name: "Name removed", title: "Legal Department Manager", hrId: "B-185" },
+    ],
+  },
+  {
+    page: 25,
+    serial: "03/2026",
+    date: "Thursday, 10 September 2026",
+    time: "1:30 to 2:00 PM",
+    title: "Sales & Marketing – Pharmacovigilance (PV) Interaction Training",
+    location: "Scientific office",
+    attendees: [
+      { name: "Name removed", title: "Marketing Manager", hrId: "A-9" },
+      { name: "Name removed", title: "Product Manager", hrId: "A-10" },
+      { name: "Name removed", title: "Group Product Manager", hrId: "A-8" },
+      { name: "Name removed", title: "Product Manager", hrId: "B-155" },
+      { name: "Name removed", title: "Training Manager", hrId: "A-7" },
+      { name: "Name removed", title: "CRM Manager", hrId: "A-2" },
+      { name: "Name removed", title: "Sales Manager", hrId: "A-12" },
+      { name: "Name removed", title: "Sales Manager", hrId: "AI-0008" },
+      { name: "Name removed", title: "Sales Manager", hrId: "B-122" },
+    ],
+  },
+  {
+    page: 26,
+    serial: "02/2026",
+    date: "Monday, 04 May 2026",
+    time: "10:30 to 11:00 AM",
+    title: "PV training for newly hired medical representatives",
+    location: "Scientific office",
+    attendees: [
+      { name: "Name removed", title: MR, hrId: "B-174" },
+      { name: "Name removed", title: MR, hrId: "B-176" },
+      { name: "Name removed", title: MR, hrId: "B-189" },
+      { name: "Name removed", title: SMR, hrId: "B-177" },
+      { name: "Name removed", title: SMR, hrId: "B-178" },
+      { name: "Name removed", title: MR, hrId: "B-179" },
+      { name: "Name removed", title: MR, hrId: "B-187" },
+      { name: "Name removed", title: "District Manager", hrId: "B-175" },
+      { name: "Name removed", title: MR, hrId: null },
+    ],
+  },
+  {
+    page: 27,
+    serial: "08/2026",
+    date: "Monday, 28 September 2026",
+    time: "2:00 to 3:00 PM",
+    title: "Pharmacovigilance (PV) and HR department interaction",
+    location: "Scientific office",
+    attendees: [{ name: "Name removed", title: "Regulatory Affairs Supervisor", hrId: "OF-0004" }],
+  },
+  {
+    page: 28,
+    serial: "07/2026",
+    date: "Sunday, 23 September 2026",
+    time: "2:00 to 3:00 PM",
+    title: "Pharmacovigilance (PV) and HR department interaction",
+    location: "Scientific office",
+    attendees: [
+      { name: "Name removed", title: "HR Manager", hrId: "HR-009" },
+      { name: "Name removed", title: "QA Specialist", hrId: "B-10" },
+    ],
+  },
+  {
+    page: 29,
+    serial: "06/2026",
+    date: "Sunday, 16 September 2026",
+    time: "10:45 to 11:30 AM",
+    title: "Pharmacovigilance (PV) Interaction Training for newly hired",
+    location: "Scientific office",
+    attendees: [
+      { name: "Name removed", title: MR, hrId: "AI-0011" },
+      { name: "Name removed", title: MR, hrId: "AI-0016" },
+      { name: "Name removed", title: MR, hrId: "AI-0020" },
+      { name: "Name removed", title: MR, hrId: "AI-0012" },
+      { name: "Name removed", title: "District Manager", hrId: "AI-0013" },
+      { name: "Name removed", title: "District Manager", hrId: "AI-0014" },
+      { name: "Name removed", title: MR, hrId: "AI-0018" },
+      { name: "Name removed", title: MR, hrId: "PD-0039" },
+      { name: "Name removed", title: MR, hrId: "AI-0021" },
+      { name: "Name removed", title: MR, hrId: "AI-0005" },
+    ],
+  },
+  {
+    page: 30,
+    serial: "10/2026",
+    date: "Wednesday, 04 November 2026",
+    time: "10:00 to 11:30 AM",
+    title: "Pharmacovigilance (PV) orientation",
+    location: "Scientific office",
+    attendees: [
+      { name: "Name removed", title: "Training Manager", hrId: "OF-0006" },
+      { name: "Name removed", title: "Talent Acquisition", hrId: "HR-011" },
+      { name: "Name removed", title: "Office Coordinator", hrId: "OF-0005" },
+    ],
+  },
+];
+
+/** One person the QPPV can pick, with every sheet that carries them. */
+export type PvTrainingPerson = {
+  /** Stable key for the URL: the HR id when there is one, else the folded name. */
+  readonly key: string;
+  /** The sheet's spelling — the first one met, in sheet order. */
+  readonly name: string;
+  readonly hrId: string | null;
+  readonly appearances: readonly { readonly sheet: PvTrainingSheet; readonly attendee: PvTrainingAttendee }[];
+};
+
+function foldName(name: string): string {
+  return name.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** Every person on every sheet, one entry each — a name on two sheets is one person with two sheets. */
+export function listPvTrainingPeople(sheets: readonly PvTrainingSheet[] = PV_TRAINING_SHEETS): PvTrainingPerson[] {
+  const byKey = new Map<string, { name: string; hrId: string | null; appearances: PvTrainingPerson["appearances"][number][] }>();
+  for (const sheet of sheets) {
+    for (const attendee of sheet.attendees) {
+      const key = attendee.hrId ? attendee.hrId.toUpperCase() : foldName(attendee.name);
+      const existing = byKey.get(key);
+      if (existing) {
+        existing.appearances.push({ sheet, attendee });
+      } else {
+        byKey.set(key, { name: attendee.name, hrId: attendee.hrId, appearances: [{ sheet, attendee }] });
+      }
+    }
+  }
+  return Array.from(byKey, ([key, value]) => ({ key, ...value })).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function findPvTrainingPerson(key: string | null | undefined): PvTrainingPerson | null {
+  const wanted = String(key ?? "").trim();
+  if (!wanted) return null;
+  return listPvTrainingPeople().find((person) => person.key.toLowerCase() === wanted.toLowerCase()) ?? null;
+}
+
+/** The scan's file name for a page — `sheet-07.jpg`. */
+export function pvTrainingSheetFileName(page: number): string {
+  return `sheet-${String(page).padStart(2, "0")}.jpg`;
+}
