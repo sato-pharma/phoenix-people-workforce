@@ -116,6 +116,10 @@ F-HR-006, F-HR-021, F-HR-022, F-RCT-015, F-PAY-008, F-PAY-015, F-SAL-011, F-SAL-
 5. The single plan store; the money rounding rule; the rule for late-approved expenses.
 6. Who may message whom; who owns safety reports; retention periods; the supported offline window.
 7. Whether automatic probation is meant to cover every role (F-HR-006).
+8. Where these reports are kept. GitHub reports the repository as public (read 13 November 2026, 15:06
+   Cairo). The reports list weaknesses that are still open, so they were committed on the local branch
+   `codex/enterprise-audit` and were not pushed. Whether the repository is meant to be public was not
+   examined by this audit and is not counted among its findings; it is the owner's to confirm.
 
 ## 9. Next actions
 
