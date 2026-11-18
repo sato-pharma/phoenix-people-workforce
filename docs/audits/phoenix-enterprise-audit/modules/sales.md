@@ -177,7 +177,17 @@ Common to all SAL modules unless stated: Navigation entry is the sales hub and s
 
 ## 4. Findings
 
-**F-SAL-001 · High · Architecture / Integration · LIKELY**
+**F-SAL-001 · High · Architecture / Integration · VERIFIED (raised from LIKELY on 19 November 2026)**
+- **19 November 2026 — measured.** October 2026 and September 2026 were compared area by area in
+  production. Line totals agree to the piastre. But 2,402,854 EGP of October's 14,710,556 (16.3%) shows in
+  a different area on the Source of Sales dashboard than in the published closing: 41.4% of Pedia, 40.7% of
+  Anti Infective and 5.0% of CNS. September: 9.0%. Pedia Qalubeya shows 1,153,322 against 73,405 in the
+  closing (El Qema), and two Pedia areas show negative sales on the dashboard. The causes are El Qema
+  (about half), EPDA rule 2 (about 30%), the CNS Office respread at read time with the owner's October
+  exception (about 20%), and the city split. CNS Cairo East 2 in October (−130,657) is not explained by
+  any rule. The nightly truth check added by #388 adds the closing's store split to its Source of Sales
+  side on purpose, so it cannot see this gap. Full figures:
+  `PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`, section 8.
 - Files: `src/lib/sales/sos-dashboard.ts:1-9,575-578`; `supabase/migrations/20261023170300_phx_exec_sos_trend_prices_each_product_once.sql:90,151`; `src/lib/sales/sos-report-delivery.ts:23,110`; `src/lib/sales/sos-bi-workbook.ts:21`; `src/lib/crm/brick-coverage.ts:5,261`; `src/lib/market-awareness/tracking.ts:20`; `src/lib/sales/sales-truth-report.ts:1-20`; `app/api/cron/` (no truth-check cron).
 - Description: the monthly closing is the declared single source, but five readers compute sales from `source_of_sales_fact_rollup` instead of the closing's distributor-product rollup: the Source of Sales dashboard (admin and portal), the CEO and Super Admin BI workbook that is emailed when every line of a period is published, the CRM brick coverage board (units), and market-awareness tracking. The SoS dashboard states it is "NOT the closing-sheet/targets pipeline" and applies no city split, Office respread, bulk allocation or El Qema distribution, so its area, region and brick totals can differ from the published closing for the same month, while its company total is meant to agree.
 - Evidence: the header comment and RPC names in `sos-dashboard.ts`; `from public.source_of_sales_fact_rollup` in the RPC; `getSosDashboard` called by the report delivery; the truth check compares SoS to the closing "areas untouched" and is run only from a page, `app/api/sales/truth-check/route.ts`, and `scripts/check-sales-truth.ts`, with no scheduled run (cron folder listing). The email to the CEO therefore carries a figure the closing does not print at area level.
@@ -237,9 +247,10 @@ Common to all SAL modules unless stated: Navigation entry is the sales hub and s
 - Description: at least nine separate Arabic and name folding functions, three of them for pharmacies. The customer master is split over `pharmacy-master` (marketing only), `customer-pharmacy-mapping` (marketing links), `customer-identity` (CRM links), `customer-360` (closing view), `pharmacy-search` (SoS map and direct-order registers) and the SoS customer map, each matching by its own rule. `pharmacy-search` borrows the normaliser from `pharmacy-master`, and `customer-identity` imports `matchedStoreKeywords` from `sales/customer-channel`.
 - Impact: the same pharmacy can fold to different keys in different screens, so a match offered in one place is missed in another. Fix: one `src/lib/customer-master/` name-key module (keep each caller's tests), and one written ownership note for the five folders. Complexity: Medium. Tests: a fixture of 50 real name variants asserted identical across callers.
 
-**F-SAL-011 · Low · Reliability · UNVERIFIED**
+**F-SAL-011 · Low · Reliability · VERIFIED on 19 November (UNVERIFIED at the audit)**
 - Files: `src/lib/sales/vs-target.ts:466-518`, `vs-target-page.ts:499-530`, `business-review/service.ts:184-194`.
 - Description: three caches key on the achievement freshness stamp and one tag; the code documents that `unstable_cache` does not dedupe a miss, so concurrent readers can recompute the same heavy month. A fan-out limiter exists (`closing-load-gate.ts`, 4 at once). Needs production timings to say whether it bites. Fix: none until measured.
+- **19 November 2026 — Real, and fixed after it caused an outage (#542).** At 17:52 Cairo on 18 November, 133 sales-versus-target calls in 18 seconds used up the database's API connections, and sign-in, the employee list and the error log answered 504. #542 caps the calls at 4 per process (`src/lib/sales/vs-target.ts:249-265`). Since 1 November the function ran 10,383 times, mean 292 ms, worst 4.9 seconds. The audit rated it too low; it is Low after the fix. The deploy of #542 was not read.
 
 **F-SAL-012 · Low · Code quality · VERIFIED**
 - File: `app/api/cron/mapping-guard-notify/route.ts:14-25`.
@@ -249,8 +260,9 @@ Common to all SAL modules unless stated: Navigation entry is the sales hub and s
 - Files: the 106 mutating handlers under the audited API groups; a scan listed many that (for example `app/api/sales/monthly-closing/publish/route.ts`, `lock/route.ts`, `database-mapping/[master]/route.ts`) do not call `assertSameOriginMutation` themselves.
 - Description: same-origin enforcement is global in `proxy.ts`, so this is not an exposure; but the codebase mixes per-route and global enforcement, so a route moved out of the proxy matcher would lose it unnoticed. Fix: one test asserting the proxy matcher covers `/api/sales` and `/api/production-planning`. Complexity: Low.
 
-**F-SAL-014 · Low · UX / Functional · UNVERIFIED**
+**F-SAL-014 · Low · UX / Functional · VERIFIED on 19 November (UNVERIFIED at the audit)**
 - Description: Production Planner choice of language is per browser in `localStorage` while the stored committed plan title is always Arabic; both are owner rules. Not a defect; recorded only so the matrix keeps the behaviour. No action.
+- **19 November 2026 — Verified as described; not a defect.** Both halves are owner rules: the language is remembered per browser (`production-planning-workspace.tsx:372-420`; `.claude/rules/production-planning.md:34`), and a committed plan's title is always stored in Arabic (`src/lib/production-planning/service.ts:2603`; the same rules file, line 62). Kept as a preservation note so no one “fixes” it.
 
 (No Critical finding. No sales-data read without a scope check was found among the routes opened; see section 6.)
 

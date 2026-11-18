@@ -304,10 +304,11 @@ Navigation entries are taken from the page tree; the exact rail placement is the
 - **Complexity:** High. **Tests:** decide via each door, assert both models.
 
 ### F-HR-006 — Automatic probation exists only for Medical Representatives
-- **Severity:** Medium · **Class:** Functional · **Confidence:** UNVERIFIED (needs a business answer)
+- **Severity:** Medium · **Class:** Functional · **Confidence:** VERIFIED on 19 November (UNVERIFIED at the audit, when it needed a business answer)
 - **Files:** `src/lib/probation/intelligence/cases.ts:310` (`not_medical_representative`), `:225` comment (every manager/admin title excluded); mirror skip at `service.ts:1744`.
 - **Description:** other hires (office staff, managers) get no case, no milestone emails and no decision step; only `employees.probation_end_date` and the lifecycle-risk tiles mention them. If office probation is a company policy, it depends on a person remembering.
 - **Fix:** confirm policy; if required, a lightweight HR-only case with Day 75 reminder. **Complexity:** Medium.
+- **19 November 2026 — Fixed, by owner decision (#369, REC-074).** Automatic probation now covers Medical Reps and District, Senior District, Regional and National Sales Managers; office roles never get a case, by the owner's rule. One list (`src/lib/probation/intelligence/cases.ts:233-239`) and the hire trigger hold the same rule, and a test fails if they differ. In production every field-role joiner of the last 90 days who is still employed has a case (59), and the 4 office joiners have none, as ruled. The owner question in the progress file (section 8, item 7) is answered.
 
 ### F-HR-007 — Leave is read directly from its table by about forty files, each with its own status set
 - **Severity:** Medium · **Class:** Architecture · **Confidence:** VERIFIED
@@ -392,15 +393,17 @@ Navigation entries are taken from the page tree; the exact rail placement is the
 - **Fix:** a keyed lookup by HR id for scope checks; return the saved row instead of the directory. **Complexity:** Low–Medium.
 
 ### F-HR-021 — The employee directory cache is per process
-- **Severity:** Low · **Class:** Reliability · **Confidence:** UNVERIFIED (needs the number of production instances)
+- **Severity:** Low · **Class:** Reliability · **Confidence:** VERIFIED on 19 November (UNVERIFIED at the audit, when it needed the number of production instances)
 - **Files:** `src/lib/employees/employee-directory.ts:428, 537-539, 1441-1448`.
 - **Description:** invalidation drops only the local copy; with more than one instance another keeps a copy for up to 90 seconds (30 s TTL plus 60 s stale window). Not an access control path (the auth gate reads status itself), but pages and scope filters can lag.
+- **19 November 2026 — Fixed (#355, REC-083).** Each copy of the directory cache checks a shared change stamp every 10 seconds (`src/lib/employees/employee-directory.ts:554-578`), so another process now sees a change within about 10 seconds instead of up to 90. The 30-second limit still caps it. How many copies run no longer matters: a worker and a robot service run beside the website, and deploys overlap.
 
 ### F-HR-022 — The punch feed depends on one machine and one shared token
-- **Severity:** Medium · **Class:** Reliability · **Confidence:** UNVERIFIED (needs the deployment facts)
+- **Severity:** Medium · **Class:** Reliability · **Confidence:** VERIFIED on 19 November (UNVERIFIED at the audit, when it needed the deployment facts)
 - **Files:** `local-attendance-agent/README.md`; `app/api/attendance/raw-punches/route.ts:250-292` (device-map rows written one at a time), `:365-392` (single `ATTENDANCE_AGENT_TOKEN`); `src/lib/attendance/ingestion-health.ts`.
 - **Description:** a Windows service on a local PC reads the device; if that PC is off, punches stop arriving and attendance judgements for the field force and offices rely on punches downstream (digests, deductions). A health reader exists; whether it alarms an owner was not traced. The token is the only credential and "attendance feeds payroll" (README). The per-row device-map insert/update loops are an N+1 inside a bulk route.
 - **Fix:** an alarm when the last punch is older than a working-day threshold; batch the map writes. **Complexity:** Low–Medium.
+- **19 November 2026 — Partly fixed (#317, REC-085).** The stalled-feed alarm works and now also reaches Telegram (`src/lib/attendance/ingestion-health.ts:181-257`). The single machine and the single shared token stand. In the last 60 days the alarm fired on 21 days; the feed had 8 gaps over 48 hours, the longest 140 hours; 403 of 1,271 punches arrived more than 24 hours late. Severity stays Medium.
 
 ### F-HR-023 — The Cairo-calendar-day helper is copied across modules
 - **Severity:** Low · **Class:** Code quality · **Confidence:** VERIFIED

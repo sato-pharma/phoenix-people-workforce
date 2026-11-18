@@ -131,6 +131,16 @@ analyse tables without statistics (daily 02:20 UTC).
   a time.
 - **Complexity:** Medium · **Acceptance:** rows read by sequential scan on each of the four tables
   fall by at least 90% over a comparable twelve-day window.
+- **19 November 2026 — still holds; nothing has fallen.** The counters were read again in production.
+  The server last restarted cleanly on 12 November at 20:23 Cairo, before the audit's read, and the
+  statement counters still run from 1 November, so no counter was reset between the two reads. In the
+  six days since the audit: CRM visits, 14,234 more full-table reads and 1.67 billion more rows read
+  (about 279 million a day; the audit's total was 1.89 billion); CRM customers, 27,145 more and
+  754 million rows; sales customer map, 3,355 more and 188 million rows; sales fact rollup, 6,376 more
+  and 90 million rows. Full-table reads are a small share of all scans on the two CRM tables (0.42% and
+  0.07%) only because their index reads run to millions, but each full-table read still reads the
+  whole table. The rollup has the highest share (18.45%). No commit since the audit targets these
+  predicates. The six-day figures above are the baseline the acceptance should be measured against.
 
 ### F-DB-004 — Slow and time-limit-breaching functions
 

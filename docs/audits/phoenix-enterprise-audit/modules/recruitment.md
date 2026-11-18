@@ -312,10 +312,11 @@ routes (`invitation` and `invitations`) and two insights routes, `applications/[
 the size is justified. Handlers average 57 lines and delegate to domain functions; the singular/bulk pairs differ in validation and the 50-per-press
 ceiling (`candidates/ask-again/route.ts:19-34`). The only real redundancy is in naming. Complexity of merging: Medium, benefit small.
 
-### F-RCT-015 — Low — Functional — UNVERIFIED — vacancy model difference is not stated on screens
+### F-RCT-015 — Low — Functional — VERIFIED on 19 November (UNVERIFIED at the audit) — vacancy model difference is not stated on screens
 Recruitment reads open seats from `position_vacancies` (`vacancy-options.ts:6,198`) and org shape from `au_v_org_tree` (`:112`); the autopilot opens one
 requisition per seat (`requisition-autopilot.ts:32`). I found no screen text explaining that "open vacancy" (recruitment) and "vacant seat" (organogram) are
 two records. Confirm by: a browser look at the vacancy picker and the organogram vacancy rows.
+- **19 November 2026 — Verified by data; still holds.** Production has 23 vacant seats and 23 open vacancies, but they do not pair up: 2 open vacancies have no seat, and 2 vacant Medical Representative seats have no open vacancy. The recruiter's picker reads only open vacancies (`src/lib/recruitment/vacancy-options.ts:200`), so those two seats cannot be chosen when a CV is sent, and both screens say “Open Vacancy” (`org-chart.tsx:359`), so the difference cannot be seen. Severity on re-check: Medium (the register keeps the audit's Low). Owner question: should the two seats be recruited for, and do the two unlinked vacancies belong to a seat? The browser look is still not done.
 
 ### F-RCT-016 — Low — Security — VERIFIED — email signature address is permanent and unmetered
 `email-signature/signature-token.ts:38-43`: the sealed token is deterministic per person (nonce derived from the id), so it can never be revoked or rotated

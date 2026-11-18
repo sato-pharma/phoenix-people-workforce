@@ -560,7 +560,7 @@ announcement is a direct email with no retry (F-COM-001).
 
 **Where it can break:** a trip approved after its payout month was published is paid to nobody
 (F-PAY-011); status write, push and audit are three steps without one transaction (payroll-money
-§6 C); a second approve may re-run the push (F-PAY-015, UNVERIFIED); the expense decision appears
+§6 C); a second approve may re-run the push (F-PAY-015, UNVERIFIED at the audit; fixed by #315, re-checked 19 November); the expense decision appears
 to have no notice of its own (F-COM-024, LIKELY).
 **Confidence:** VERIFIED for approve and its guards; UNVERIFIED for push idempotency.
 

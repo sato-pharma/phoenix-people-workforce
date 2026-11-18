@@ -145,7 +145,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Make every payroll, deduction, dispute and collection change whole, traceable and impossible to lose silently.
 
-**2. Related findings (13: P0 1 · P1 2 · P2 6 · P3 4).** F-PAY-002, F-MKT-005, F-PAY-005, F-HR-010 (likely), F-HR-011, F-MKT-006 (likely), F-PAY-004 (likely), F-PAY-011 (likely), F-RCT-005, F-PAY-014 (likely), F-PAY-015 (unverified), F-PAY-016, F-PAY-017 (likely).
+**2. Related findings (13: P0 1 · P1 2 · P2 6 · P3 4).** F-PAY-002, F-MKT-005, F-PAY-005, F-HR-010 (likely), F-HR-011, F-MKT-006 (likely), F-PAY-004 (likely), F-PAY-011 (likely), F-RCT-005, F-PAY-014 (likely), F-PAY-015 (verified 19 Nov), F-PAY-016, F-PAY-017 (likely).
 
 **Recommendations carried out (4).** REC-047, REC-038, REC-029, REC-035.
 
@@ -230,7 +230,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Close the confirmed gaps in access, traceability and retention, without widening any audience.
 
-**2. Related findings (26: P0 1 · P1 4 · P2 4 · P3 17).** F-COM-003, F-COM-004, F-MKT-001, F-MKT-002, F-PAY-001, F-COM-005 (likely), F-HR-013, F-MKT-009, F-RCT-004, F-COM-014, F-COM-015, F-COM-017 (unverified), F-COM-023, F-DB-008, F-DB-009, F-HR-025 (likely), F-MKT-010, F-MKT-012 (likely), F-NAV-016, F-PLT-004, F-PLT-007, F-PLT-008 (likely), F-PLT-009, F-PLT-011, F-RCT-016, F-SAL-006 (likely).
+**2. Related findings (26: P0 1 · P1 4 · P2 4 · P3 17).** F-COM-003, F-COM-004, F-MKT-001, F-MKT-002, F-PAY-001, F-COM-005 (likely), F-HR-013, F-MKT-009, F-RCT-004, F-COM-014, F-COM-015, F-COM-017 (verified 19 Nov), F-COM-023, F-DB-008, F-DB-009, F-HR-025 (likely), F-MKT-010, F-MKT-012 (likely), F-NAV-016, F-PLT-004, F-PLT-007, F-PLT-008 (likely), F-PLT-009, F-PLT-011, F-RCT-016, F-SAL-006 (likely).
 
 **Recommendations carried out (8).** REC-052, REC-051, REC-053, REC-054, REC-055, REC-057, REC-059, REC-058.
 
@@ -499,7 +499,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Make every notice traceable and retried, every scheduled job visible, and the sender safe to run on more than one instance.
 
-**2. Related findings (12: P1 2 · P2 6 · P3 4).** F-COM-001 (likely), F-COM-002, F-COM-007 (unverified), F-COM-008 (likely), F-COM-010, F-COM-019, F-COM-020, F-HR-012, F-COM-012, F-HR-021 (unverified), F-PLT-005, F-PLT-012.
+**2. Related findings (12: P1 2 · P2 6 · P3 4).** F-COM-001 (likely), F-COM-002, F-COM-007 (verified 19 Nov), F-COM-008 (likely), F-COM-010, F-COM-019, F-COM-020, F-HR-012, F-COM-012, F-HR-021 (verified 19 Nov), F-PLT-005, F-PLT-012.
 
 **Recommendations carried out (5).** REC-048, REC-084, REC-049, REC-075, REC-083.
 
@@ -588,7 +588,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Make the hand-offs between modules complete or self-repairing, and bring every approval path under one registry and one interface.
 
-**2. Related findings (17: P1 3 · P2 11 · P3 3).** F-HR-002, F-HR-003, F-RCT-008, F-COM-016 (likely), F-COM-024, F-HR-004 (likely), F-HR-005, F-HR-006 (unverified), F-MKT-004 (likely), F-MKT-007, F-NAV-011 (likely), F-NAV-013, F-RCT-003, F-RCT-010 (likely), F-ENG-019, F-HR-024 (likely), F-NAV-012 (likely).
+**2. Related findings (17: P1 3 · P2 11 · P3 3).** F-HR-002, F-HR-003, F-RCT-008, F-COM-016 (likely), F-COM-024, F-HR-004 (likely), F-HR-005, F-HR-006 (verified 19 Nov), F-MKT-004 (likely), F-MKT-007, F-NAV-011 (likely), F-NAV-013, F-RCT-003, F-RCT-010 (likely), F-ENG-019, F-HR-024 (likely), F-NAV-012 (likely).
 
 **Recommendations carried out (10).** REC-027, REC-028, REC-005, REC-010, REC-031, REC-032, REC-033, REC-034, REC-050, REC-074.
 
@@ -699,7 +699,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Prove that every sales and target figure agrees with the published closing, and give plans, customers and imports one source each.
 
-**2. Related findings (9: P1 1 · P2 8).** F-SAL-001 (likely), F-CRM-008, F-MKT-011 (likely), F-PAY-007, F-PAY-008 (unverified), F-SAL-002, F-SAL-003, F-SAL-009 (likely), F-SAL-010.
+**2. Related findings (9: P1 1 · P2 8).** F-SAL-001 (verified 19 Nov), F-CRM-008, F-MKT-011 (likely), F-PAY-007, F-PAY-008 (refuted 19 Nov), F-SAL-002, F-SAL-003, F-SAL-009 (likely), F-SAL-010.
 
 **Recommendations carried out (8).** REC-065, REC-007, REC-008, REC-009, REC-030, REC-066, REC-069, REC-077.
 
@@ -899,7 +899,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Give the interface one of each building block, so that the locked look and accessible behaviour are met by construction.
 
-**2. Related findings (19: P1 2 · P2 7 · P3 10).** F-UXS-001, F-UXS-002, F-ENG-009, F-UXS-003, F-UXS-005, F-UXS-010, F-UXS-011, F-UXS-012, F-UXS-017, F-COM-021, F-MKT-014 (unverified), F-RCT-015 (unverified), F-SAL-014 (unverified), F-UXS-006 (likely), F-UXS-008, F-UXS-009, F-UXS-014, F-UXS-015 (likely), F-UXS-018.
+**2. Related findings (19: P1 2 · P2 7 · P3 10).** F-UXS-001, F-UXS-002, F-ENG-009, F-UXS-003, F-UXS-005, F-UXS-010, F-UXS-011, F-UXS-012, F-UXS-017, F-COM-021, F-MKT-014 (refuted 19 Nov), F-RCT-015 (verified 19 Nov), F-SAL-014 (verified 19 Nov), F-UXS-006 (likely), F-UXS-008, F-UXS-009, F-UXS-014, F-UXS-015 (likely), F-UXS-018.
 
 **Recommendations carried out (9).** REC-019, REC-020, REC-021, REC-022, REC-023, REC-025, REC-026, REC-024, REC-067.
 
@@ -1090,7 +1090,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Remove the measured causes of slow screens and protect the heavy reads.
 
-**2. Related findings (15: P1 1 · P2 11 · P3 3).** F-DB-003, F-COM-006 (likely), F-CRM-002 (likely), F-CRM-006 (likely), F-CRM-010 (likely), F-CRM-012 (likely), F-DB-004, F-ENG-008 (likely), F-MKT-003, F-PLT-001, F-SAL-004, F-UXS-013, F-CRM-009, F-HR-020, F-SAL-011 (unverified).
+**2. Related findings (15: P1 1 · P2 11 · P3 3).** F-DB-003, F-COM-006 (likely), F-CRM-002 (likely), F-CRM-006 (likely), F-CRM-010 (likely), F-CRM-012 (likely), F-DB-004, F-ENG-008 (likely), F-MKT-003, F-PLT-001, F-SAL-004, F-UXS-013, F-CRM-009, F-HR-020, F-SAL-011 (verified 19 Nov).
 
 **Recommendations carried out (6).** REC-042, REC-043, REC-044, REC-045, REC-046, REC-087.
 
@@ -1182,7 +1182,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Pay down structural debt — layering, file size, duplicate helpers and superseded code — without changing behaviour.
 
-**2. Related findings (35: P1 3 · P2 19 · P3 13).** F-ENG-001, F-MKT-008, F-RCT-001, F-COM-009, F-COM-011, F-CRM-001, F-CRM-004, F-ENG-002, F-ENG-003, F-ENG-007, F-HR-007, F-HR-008, F-HR-009, F-HR-017, F-PAY-006 (likely), F-PAY-009, F-PAY-010 (likely), F-PAY-012, F-RCT-002, F-RCT-006 (likely), F-SAL-007, F-SAL-008, F-COM-018 (unverified), F-CRM-003, F-CRM-013, F-CRM-014, F-CRM-015 (unverified), F-ENG-006, F-ENG-013, F-HR-016, F-HR-018, F-HR-023, F-NAV-019, F-PLT-010, F-RCT-014 (likely).
+**2. Related findings (35: P1 3 · P2 19 · P3 13).** F-ENG-001, F-MKT-008, F-RCT-001, F-COM-009, F-COM-011, F-CRM-001, F-CRM-004, F-ENG-002, F-ENG-003, F-ENG-007, F-HR-007, F-HR-008, F-HR-009, F-HR-017, F-PAY-006 (likely), F-PAY-009, F-PAY-010 (likely), F-PAY-012, F-RCT-002, F-RCT-006 (likely), F-SAL-007, F-SAL-008, F-COM-018 (verified 19 Nov), F-CRM-003, F-CRM-013, F-CRM-014, F-CRM-015 (refuted 19 Nov), F-ENG-006, F-ENG-013, F-HR-016, F-HR-018, F-HR-023, F-NAV-019, F-PLT-010, F-RCT-014 (likely).
 
 **Recommendations carried out (9).** REC-004, REC-001, REC-002, REC-003, REC-006, REC-011, REC-062, REC-064, REC-068.
 
@@ -1290,7 +1290,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Make gaps and outages visible the next morning, and make the system readable by someone new.
 
-**2. Related findings (11: P2 2 · P3 9).** F-ENG-014, F-HR-022 (unverified), F-COM-013, F-CRM-011, F-ENG-017, F-ENG-018, F-HR-014, F-HR-015, F-HR-019, F-MKT-013 (unverified), F-SAL-012.
+**2. Related findings (11: P2 2 · P3 9).** F-ENG-014, F-HR-022 (verified 19 Nov), F-COM-013, F-CRM-011, F-ENG-017, F-ENG-018, F-HR-014, F-HR-015, F-HR-019, F-MKT-013 (unverified), F-SAL-012.
 
 **Recommendations carried out (4).** REC-076, REC-082, REC-085, REC-086.
 

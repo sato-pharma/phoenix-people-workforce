@@ -32,10 +32,10 @@ recommendation, and no recommendation was split to raise the number.
 
 | Measure | Split |
 | --- | --- |
-| Classification | Confirmed 62 · Proposed 8 · Validation Required 17 |
+| Classification | Confirmed 65 · Proposed 9 · Validation Required 13 (19 November; at the audit: Confirmed 62 · Proposed 8 · Validation Required 17) |
 | Risk of making the change | Low 54 · Medium 33 · High 0 |
 | Complexity | Low 25 · Medium 44 · High 18 |
-| Findings answered | 210 of 211; the one not answered is a positive record that needs no action (section 5) |
+| Findings answered | 212 of 213 (19 November; 210 of 211 at the audit); the one not answered is a positive record that needs no action (section 5) |
 
 **What the three classifications mean.** *Confirmed* — the current state was read in code or in the
 production database and at least one finding it answers is verified; the Confidence line of each record
@@ -151,7 +151,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** REC-078 (behaviour tests first, because most tests today pin source text).
 - **Risk:** Medium · **Priority:** P1 · **Complexity:** High · **Estimated effort:** 6 to 10 weeks in total, in slices of 2 to 4 days
 - **Classification:** Confirmed
-- **Confidence:** 10 of 12 findings answered are verified. Not yet verified: F-COM-018 (unverified), F-RCT-014 (likely).
+- **Confidence:** 11 of 12 findings answered are verified (F-COM-018 since 19 November). Not yet verified: F-RCT-014 (likely).
 - **Acceptance criteria:** No file over 1,500 lines in the money and approval paths; every split merged with its behaviour tests green before and after.
 - **Findings answered:** F-ENG-001, F-MKT-008, F-PAY-012, F-RCT-001, F-CRM-004, F-HR-016, F-SAL-007, F-COM-009, F-COM-018, F-CRM-013, F-CRM-014, F-RCT-014 · **Follow-up session:** S11 — Technical debt — file splits, layering, dead code
 
@@ -185,7 +185,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** Owner decisions.
 - **Risk:** Medium · **Priority:** P2 · **Complexity:** Medium · **Estimated effort:** 1 to 2 days per record after the decision
 - **Classification:** Proposed
-- **Confidence:** 6 of 8 findings answered are verified. Not yet verified: F-PAY-010 (likely), F-CRM-015 (unverified).
+- **Confidence:** 6 of 7 findings answered are verified. Not yet verified: F-PAY-010 (likely). Refuted on 19 November, not counted: F-CRM-015.
 - **Acceptance criteria:** Every record DR-01 to DR-11 is marked kept or retired with the owner's decision and date.
 - **Findings answered:** F-CRM-001, F-SAL-008, F-PAY-010, F-CRM-015, F-PLT-010, F-NAV-019, F-HR-017, F-PAY-009 · **Follow-up session:** S11 — Technical debt — file splits, layering, dead code
 
@@ -531,7 +531,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** None.
 - **Risk:** Low · **Priority:** P2 · **Complexity:** High · **Estimated effort:** 3 to 4 weeks, spread
 - **Classification:** Confirmed
-- **Confidence:** 4 of 7 findings answered are verified. Not yet verified: F-UXS-015 (likely), F-SAL-014 (unverified), F-RCT-015 (unverified).
+- **Confidence:** 6 of 7 findings answered are verified (F-SAL-014, F-RCT-015 since 19 November). Not yet verified: F-UXS-015 (likely).
 - **Acceptance criteria:** The lint rules pass on changed files; one primitive of each kind remains.
 - **Findings answered:** F-UXS-011, F-UXS-012, F-UXS-017, F-UXS-014, F-UXS-015, F-SAL-014, F-RCT-015 · **Follow-up session:** S09 — Interface standardization
 
@@ -688,7 +688,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** None.
 - **Risk:** Medium · **Priority:** P3 · **Complexity:** Medium · **Estimated effort:** 1 week
 - **Classification:** Confirmed
-- **Confidence:** 1 of 2 findings answered are verified. Not yet verified: F-PAY-015 (unverified).
+- **Confidence:** 2 of 2 findings answered are verified (F-PAY-015 since 19 November).
 - **Acceptance criteria:** Cancel after download is refused; a second approve changes nothing.
 - **Findings answered:** F-PAY-016, F-PAY-015 · **Follow-up session:** S02 — Money integrity — payroll, deductions, disputes, collections
 
@@ -879,7 +879,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** None.
 - **Risk:** Low · **Priority:** P2 · **Complexity:** Medium · **Estimated effort:** 1 to 2 weeks
 - **Classification:** Confirmed
-- **Confidence:** 2 of 5 findings answered are verified. Not yet verified: F-SAL-011 (unverified), F-CRM-002 (likely), F-COM-006 (likely).
+- **Confidence:** 3 of 5 findings answered are verified (F-SAL-011 since 19 November). Not yet verified: F-CRM-002 (likely), F-COM-006 (likely).
 - **Acceptance criteria:** Each path has a stated cap and a test for it; the public count is served from cache.
 - **Findings answered:** F-SAL-011, F-CRM-002, F-MKT-003, F-PLT-001, F-COM-006 · **Follow-up session:** S10 — Performance optimization
 
@@ -932,7 +932,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** None.
 - **Risk:** Low · **Priority:** P2 · **Complexity:** Medium · **Estimated effort:** 1 week
 - **Classification:** Confirmed
-- **Confidence:** 2 of 4 findings answered are verified. Not yet verified: F-COM-008 (likely), F-COM-007 (unverified).
+- **Confidence:** 3 of 4 findings answered are verified (F-COM-007 since 19 November). Not yet verified: F-COM-008 (likely).
 - **Acceptance criteria:** Every scheduled route has a heartbeat; no route runs more than one unbounded job.
 - **Findings answered:** F-COM-008, F-HR-012, F-COM-007, F-PLT-005 · **Follow-up session:** S04 — Notification and communication reliability
 
@@ -1070,9 +1070,9 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** None.
 - **Risk:** Low · **Priority:** P2 · **Complexity:** Low · **Estimated effort:** 2 to 3 days
 - **Classification:** Confirmed
-- **Confidence:** 3 of 4 findings answered are verified. Not yet verified: F-HR-025 (likely).
+- **Confidence:** 4 of 5 findings answered are verified (F-CRM-016 since 19 November). Not yet verified: F-HR-025 (likely).
 - **Acceptance criteria:** No authorisation decision compares a role name outside the permission layer.
-- **Findings answered:** F-HR-013, F-MKT-010, F-HR-025, F-NAV-016 · **Follow-up session:** S01 — Security and authorization hardening
+- **Findings answered:** F-HR-013, F-MKT-010, F-HR-025, F-NAV-016, F-CRM-016 (added 19 November 2026) · **Follow-up session:** S01 — Security and authorization hardening
 
 #### REC-058 — Fail closed, and tighten the outer defences
 
@@ -1087,7 +1087,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** A per-function review before any revoke.
 - **Risk:** Medium · **Priority:** P3 · **Complexity:** Medium · **Estimated effort:** 1 to 2 weeks
 - **Classification:** Confirmed
-- **Confidence:** 6 of 8 findings answered are verified. Not yet verified: F-PLT-008 (likely), F-COM-017 (unverified).
+- **Confidence:** 7 of 8 findings answered are verified (F-COM-017 since 19 November). Not yet verified: F-PLT-008 (likely).
 - **Acceptance criteria:** An unreadable override table yields an error, not the defaults; the advisor reports no table without row-level security.
 - **Findings answered:** F-PLT-004, F-PLT-011, F-PLT-009, F-DB-008, F-DB-009, F-PLT-008, F-COM-014, F-COM-017 · **Follow-up session:** S01 — Security and authorization hardening
 
@@ -1209,8 +1209,8 @@ the findings it answers and the follow-up session that would carry it out.
 - **Technical impact:** The five readers; one scheduled comparison.
 - **Dependencies:** None.
 - **Risk:** Medium · **Priority:** P1 · **Complexity:** Medium · **Estimated effort:** 3 to 4 days to measure; the rest depends on the result
-- **Classification:** Validation Required
-- **Confidence:** 0 of 1 findings answered are verified. Not yet verified: F-SAL-001 (likely).
+- **Classification:** Confirmed (Validation Required until 19 November)
+- **Confidence:** 1 of 1 findings answered is verified (F-SAL-001 since 19 November).
 - **Acceptance criteria:** A monthly report shows zero unexplained difference between each reader and the published closing.
 - **Findings answered:** F-SAL-001 · **Follow-up session:** S06 — Sales truth and data consistency
 
@@ -1227,7 +1227,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** REC-065.
 - **Risk:** Medium · **Priority:** P2 · **Complexity:** Medium · **Estimated effort:** 1 week
 - **Classification:** Confirmed
-- **Confidence:** 1 of 2 findings answered are verified. Not yet verified: F-PAY-008 (unverified).
+- **Confidence:** 1 of 1 findings answered is verified. Refuted on 19 November, not counted: F-PAY-008.
 - **Acceptance criteria:** A past month's shown figure can be read back unchanged.
 - **Findings answered:** F-PAY-007, F-PAY-008 · **Follow-up session:** S06 — Sales truth and data consistency
 
@@ -1243,8 +1243,8 @@ the findings it answers and the follow-up session that would carry it out.
 - **Technical impact:** The ROI pages.
 - **Dependencies:** A browser check.
 - **Risk:** Low · **Priority:** P3 · **Complexity:** Low · **Estimated effort:** 1 to 2 days
-- **Classification:** Validation Required
-- **Confidence:** 0 of 1 findings answered are verified. Not yet verified: F-MKT-014 (unverified).
+- **Classification:** Proposed (Validation Required until 19 November; its only finding was refuted, so it stands as a proposal)
+- **Confidence:** its only finding, F-MKT-014, was refuted on 19 November: every ROI page states how far its data reaches. One small gap remains, offered as a proposal: no page shows when the hourly rebuild last ran.
 - **Acceptance criteria:** Every such page carries an "as of" time in Cairo local time.
 - **Findings answered:** F-MKT-014 · **Follow-up session:** S09 — Interface standardization
 
@@ -1358,7 +1358,7 @@ the findings it answers and the follow-up session that would carry it out.
 
 - **Category:** Automation Opportunities
 - **Current state:** Automatic probation exists only for Medical Representatives.
-- **Evidence:** F-HR-006 (UNVERIFIED whether this is intended).
+- **Evidence:** F-HR-006 (UNVERIFIED whether this is intended at the audit; on 19 November the owner's rule — field roles only — is in the code, #369).
 - **Problem:** Other joiners depend on someone opening a case by hand.
 - **Proposed change:** Ask the owner; if intended for all, open the case from the hire hand-off for every role.
 - **Business value:** No joiner misses probation tracking.
@@ -1366,8 +1366,8 @@ the findings it answers and the follow-up session that would carry it out.
 - **Technical impact:** `src/lib/probation/`, the hire hand-off.
 - **Dependencies:** An owner decision; REC-027.
 - **Risk:** Low · **Priority:** P2 · **Complexity:** Low · **Estimated effort:** 2 to 3 days after the decision
-- **Classification:** Validation Required
-- **Confidence:** 0 of 1 findings answered are verified. Not yet verified: F-HR-006 (unverified).
+- **Classification:** Confirmed (Validation Required until 19 November)
+- **Confidence:** 1 of 1 findings answered is verified (F-HR-006 since 19 November).
 - **Acceptance criteria:** The decision is recorded; the behaviour matches it.
 - **Findings answered:** F-HR-006 · **Follow-up session:** S05 — Workflow and hand-off fixes
 
@@ -1471,9 +1471,9 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** None. The route wrapper, when it arrives, makes the harness simpler.
 - **Risk:** Low · **Priority:** P2 · **Complexity:** Medium · **Estimated effort:** 1 to 2 weeks
 - **Classification:** Confirmed
-- **Confidence:** All 1 findings answered are verified.
+- **Confidence:** 2 of 2 findings answered are verified (F-PLT-013 since 19 November).
 - **Acceptance criteria:** Every mutating route is exercised twice and refused twice.
-- **Findings answered:** F-PLT-002 · **Follow-up session:** S12 — Testing and continuous integration
+- **Findings answered:** F-PLT-002, F-PLT-013 (added 19 November 2026) · **Follow-up session:** S12 — Testing and continuous integration
 
 #### REC-081 — A parallel test runner and a per-role browser smoke
 
@@ -1524,7 +1524,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** None.
 - **Risk:** Low · **Priority:** P3 · **Complexity:** Medium · **Estimated effort:** 1 week
 - **Classification:** Confirmed
-- **Confidence:** 2 of 3 findings answered are verified. Not yet verified: F-HR-021 (unverified).
+- **Confidence:** 3 of 3 findings answered are verified (F-HR-021 since 19 November).
 - **Acceptance criteria:** Two instances run in a test; one drains.
 - **Findings answered:** F-COM-012, F-PLT-012, F-HR-021 · **Follow-up session:** S04 — Notification and communication reliability
 
@@ -1557,8 +1557,8 @@ the findings it answers and the follow-up session that would carry it out.
 - **Technical impact:** The local agent, its ingest route, the daily deduction job.
 - **Dependencies:** Validation on site.
 - **Risk:** Medium · **Priority:** P2 · **Complexity:** Medium · **Estimated effort:** 3 to 5 days
-- **Classification:** Validation Required
-- **Confidence:** 0 of 1 findings answered are verified. Not yet verified: F-HR-022 (unverified).
+- **Classification:** Confirmed (Validation Required until 19 November)
+- **Confidence:** 1 of 1 findings answered is verified (F-HR-022 since 19 November).
 - **Acceptance criteria:** A simulated outage raises the alarm and produces no deduction candidate.
 - **Findings answered:** F-HR-022 · **Follow-up session:** S14 — Operations, observability and housekeeping
 
@@ -1612,6 +1612,7 @@ the findings it answers and the follow-up session that would carry it out.
 | F-PLT-010 | P3 | Verified | Three pieces of inert code in the security path, including a permission granted to nobody | REC-006 |
 | F-PLT-011 | P3 | Verified | The content security policy allows inline styles and images from any https source | REC-058 |
 | F-PLT-012 | P3 | Verified | The beacon and fallback rate limiters count per instance and reset at every deploy | REC-083 |
+| F-PLT-013 | P3 | Verified | The access registry is not applied at run time and disagrees with the code in both directions | REC-080 |
 | F-NAV-001 | P1 | Verified | The portal has two hand-maintained navigation lists that have drifted | REC-012 |
 | F-NAV-002 | P2 | Verified | The Super Admin rail is 235 rows in 58 sections while the governing document says 47 | REC-013 |
 | F-NAV-003 | P2 | Verified | The sidebar logo and the landing page disagree for several seats | REC-016 |
@@ -1639,7 +1640,7 @@ the findings it answers and the follow-up session that would carry it out.
 | F-HR-003 | P1 | Verified | "Complete a resignation" marks the record completed before the employee is changed | REC-028 |
 | F-HR-004 | P2 | Likely | Nothing prevents two open resignations for one person | REC-028 |
 | F-HR-005 | P2 | Verified | Probation runs on two data models joined by a best-effort mirror | REC-010 |
-| F-HR-006 | P2 | Unverified | Automatic probation exists only for Medical Representatives | REC-074 |
+| F-HR-006 | P2 | Verified (19 Nov) | Automatic probation exists only for Medical Representatives | REC-074 |
 | F-HR-007 | P2 | Verified | Leave is read directly from its table by about forty files, each with its own status set | REC-003 |
 | F-HR-008 | P2 | Verified | "Is this a working day?" is implemented in at least six places | REC-062 |
 | F-HR-009 | P2 | Verified | HR-id normalisation is re-implemented in at least sixteen private copies | REC-062 |
@@ -1654,8 +1655,8 @@ the findings it answers and the follow-up session that would carry it out.
 | F-HR-018 | P3 | Verified | Leave policy constants and one per-person exception are written into code | REC-003 |
 | F-HR-019 | P3 | Verified | The leave closure checklist is stale | REC-086 |
 | F-HR-020 | P3 | Verified | Whole-directory reads on single-record actions | REC-044 |
-| F-HR-021 | P3 | Unverified | The employee directory cache is per process | REC-083 |
-| F-HR-022 | P2 | Unverified | The punch feed depends on one machine and one shared token | REC-085 |
+| F-HR-021 | P3 | Verified (19 Nov) | The employee directory cache is per process | REC-083 |
+| F-HR-022 | P2 | Verified (19 Nov) | The punch feed depends on one machine and one shared token | REC-085 |
 | F-HR-023 | P3 | Verified | The Cairo-calendar-day helper is copied across modules | REC-062 |
 | F-HR-024 | P3 | Likely | Passing probation sets payroll eligibility and organogram visibility unconditionally | REC-010 |
 | F-HR-025 | P3 | Likely | The employee edit route has no per-record scope check | REC-057 |
@@ -1673,7 +1674,7 @@ the findings it answers and the follow-up session that would carry it out.
 | F-RCT-012 | P3 | Likely | Uploaded file type checks are declared-type only for hiring photos | REC-056 |
 | F-RCT-013 | P3 | Verified | Two import paths and two error shapes in the recruitment API | REC-061 |
 | F-RCT-014 | P3 | Likely | Near-duplicate handler families | REC-004 |
-| F-RCT-015 | P3 | Unverified | Vacancy model difference is not stated on screens | REC-026 |
+| F-RCT-015 | P3 | Verified (19 Nov) | Vacancy model difference is not stated on screens | REC-026 |
 | F-RCT-016 | P3 | Verified | Email signature address is permanent and unmetered | REC-055 |
 | F-PAY-001 | P1 | Verified | Downloading the bank-transfer files and finance sheets of a payroll run writes no audit row and has no rate limit | REC-054 |
 | F-PAY-002 | P0 | Verified | Held-salary balances are rebuilt from a log row whose write is allowed to fail silently | REC-047 |
@@ -1682,17 +1683,17 @@ the findings it answers and the follow-up session that would carry it out.
 | F-PAY-005 | P1 | Verified | A dispute decision is five or six separate writes, with the 'decided' event written last | REC-038 |
 | F-PAY-006 | P2 | Likely | Three rounding conventions for money that disagree at half-piastre boundaries | REC-062 |
 | F-PAY-007 | P2 | Verified | The incentive a person is shown is computed on read and stored nowhere | REC-066 |
-| F-PAY-008 | P2 | Unverified | A rep's incentive achievement may not read the published closing the way a manager's does | REC-066 |
+| F-PAY-008 | P2 | Refuted (19 Nov) | A rep's incentive achievement may not read the published closing the way a manager's does | REC-066 |
 | F-PAY-009 | P2 | Verified | Three producers write salary batches, and one approves outside the legacy workflow | REC-006 |
 | F-PAY-010 | P2 | Likely | A replace-everything publish route is still live with no caller | REC-006 |
 | F-PAY-011 | P2 | Likely | An expense approved after its payout month was published is picked up by no later run | REC-029 |
 | F-PAY-012 | P2 | Verified | The payroll transition engine, publish, money rules and workbook builders sit in single very large files | REC-004 |
 | F-PAY-013 | P3 | Verified | About 40 payroll handlers carry no guard in the route file — the guard is the service's first call | REC-063 |
 | F-PAY-014 | P3 | Likely | Publish computes its figures before taking the claim, and a claim older than 15 minutes can be taken over | REC-038 |
-| F-PAY-015 | P3 | Unverified | A second approve on an accepted expense claim re-runs the push to payroll | REC-035 |
+| F-PAY-015 | P3 | Verified (19 Nov) | A second approve on an accepted expense claim re-runs the push to payroll | REC-035 |
 | F-PAY-016 | P3 | Verified | A run can be cancelled in 'ready', after finance may already have executed the bank files | REC-035 |
 | F-PAY-017 | P3 | Likely | Step saves write draft rows with no per-row version | REC-038 |
-| F-SAL-001 | P1 | Likely | Five readers compute sales from the fact rollup, not the closing — area figures can differ from the published month | REC-065 |
+| F-SAL-001 | P1 | Verified (19 Nov) | Five readers compute sales from the fact rollup, not the closing — area figures can differ from the published month | REC-065 |
 | F-SAL-002 | P2 | Verified | The fingerprint of an uploaded sales file is computed but never stored | REC-069 |
 | F-SAL-003 | P2 | Verified | Three import front doors write the same tables, so each money rule must be wired three times | REC-008 |
 | F-SAL-004 | P2 | Verified | Database calls inside loops on the mapping-save and address-heal paths — up to 2,000 in sequence | REC-044 |
@@ -1702,10 +1703,10 @@ the findings it answers and the follow-up session that would carry it out.
 | F-SAL-008 | P2 | Verified | The frozen legacy closing-sheet import still has its write functions, routes and pages | REC-006 |
 | F-SAL-009 | P2 | Likely | Publishing a closing does not clear the Weekly Stock or Source of Sales dashboard caches | REC-030 |
 | F-SAL-010 | P2 | Verified | The customer master is split across five folders, with nine separate name-folding functions | REC-009 |
-| F-SAL-011 | P3 | Unverified | Concurrent readers can recompute the same heavy month | REC-046 |
+| F-SAL-011 | P3 | Verified (19 Nov) | Concurrent readers can recompute the same heavy month | REC-046 |
 | F-SAL-012 | P3 | Verified | A live route and its alarm are still named for a retired alert | REC-086 |
 | F-SAL-013 | P3 | Verified | Same-origin protection is global, so per-route calls are inconsistent | REC-063 |
-| F-SAL-014 | P3 | Unverified | The Production Planner's language choice is per browser while the stored title is always Arabic | REC-026 |
+| F-SAL-014 | P3 | Verified (19 Nov) | The Production Planner's language choice is per browser while the stored title is always Arabic | REC-026 |
 | F-CRM-001 | P2 | Verified | The retired vendor's sync, parity and scraper layer is still in the code and on two screens | REC-006 |
 | F-CRM-002 | P2 | Likely | The visits report and export page the unified visits view with a range and an exact count, against the module's own rule | REC-046 |
 | F-CRM-003 | P3 | Verified | The locked call-rate targets (AM 2, PM 10) are written as three separate literals | REC-062 |
@@ -1720,7 +1721,8 @@ the findings it answers and the follow-up session that would carry it out.
 | F-CRM-012 | P2 | Likely | The whole Phoenix CRM screen folder is client code sent to a phone browser | REC-045 |
 | F-CRM-013 | P3 | Verified | Two flat folders of more than 150 files each | REC-004 |
 | F-CRM-014 | P3 | Verified | Families of one-verb handlers that share one body shape | REC-004 |
-| F-CRM-015 | P3 | Unverified | A photo upload route with no caller in the web application | REC-006 |
+| F-CRM-015 | P3 | Refuted (19 Nov) | A photo upload route with no caller in the web application | REC-006 |
+| F-CRM-016 | P2 | Verified | The Early Birds decision is authorised by district scope only, so a Medical Rep and read-only managers can decide a district's pick | REC-057 |
 | F-MKT-001 | P1 | Verified | The Report It submit route checks sign-in only, not the report permission | REC-051 |
 | F-MKT-002 | P1 | Verified | Reading a patient safety report is not logged — the audit table has no reader or writer | REC-051 |
 | F-MKT-003 | P2 | Verified | The Report It list takes an uncapped page size and selects every column | REC-046 |
@@ -1734,7 +1736,7 @@ the findings it answers and the follow-up session that would carry it out.
 | F-MKT-011 | P2 | Likely | A pharmacy code is resolved once at capture and never again | REC-009, REC-077 |
 | F-MKT-012 | P3 | Likely | Share-link tokens are stored in clear; only the passcode is hashed | REC-055 |
 | F-MKT-013 | P3 | Unverified | Two live-sheet scripts are kept as documentation — the deployed copy was not compared | REC-086 |
-| F-MKT-014 | P3 | Unverified | Whether every ROI page shows the age of its data was not confirmed | REC-067 |
+| F-MKT-014 | P3 | Refuted (19 Nov) | Whether every ROI page shows the age of its data was not confirmed | REC-067 |
 | F-MKT-015 | P3 | Likely | The direct-order and Report It forms are very large single screens filled on a phone — not measured | REC-072 |
 | F-MKT-016 | P3 | Verified | All 97 marketing and direct-order mutation routes leave authorization to the service function | REC-063 |
 | F-COM-001 | P1 | Likely | Approval-path emails for leave, offers, CEO approvals and interview invitations are sent directly, outside the outbox | REC-048 |
@@ -1743,7 +1745,7 @@ the findings it answers and the follow-up session that would carry it out.
 | F-COM-004 | P1 | Verified | Any signed-in account can message any employee with company email, with no permission check and no rate limit | REC-053 |
 | F-COM-005 | P2 | Likely | No retention or purge rule was found for tablet screen recordings | REC-059 |
 | F-COM-006 | P2 | Likely | The recording upload buffers up to 256 MB in memory, twice, with no concurrency limit | REC-046 |
-| F-COM-007 | P2 | Unverified | One mailbox route runs five robot jobs in series inside a single request | REC-049 |
+| F-COM-007 | P2 | Verified (19 Nov) | One mailbox route runs five robot jobs in series inside a single request | REC-049 |
 | F-COM-008 | P2 | Likely | The daily notification route runs more than 22 jobs in one request with no step budget | REC-049 |
 | F-COM-009 | P2 | Verified | Nine communication files over 1,000 lines mix queueing, rendering, policy and special cases | REC-004 |
 | F-COM-010 | P2 | Verified | Outbound WhatsApp is outside the notification ledger | REC-048 |
@@ -1753,8 +1755,8 @@ the findings it answers and the follow-up session that would carry it out.
 | F-COM-014 | P3 | Verified | The Telegram webhook accepts unsigned posts in development while local development reads production data | REC-058 |
 | F-COM-015 | P3 | Verified | The outbox keeps the full rendered-email input, including pay and probation figures, for 90 days after sending | REC-059 |
 | F-COM-016 | P2 | Likely | An email that fails five times stops for good, with no re-queue action and no alert for a single approval email | REC-031, REC-048 |
-| F-COM-017 | P3 | Unverified | The Brevo webhook is protected by a shared bearer only — rotation and entropy not confirmed | REC-058 |
-| F-COM-018 | P3 | Unverified | Large template editors, and a missing details placeholder silently drops the payload | REC-004 |
+| F-COM-017 | P3 | Verified (19 Nov) | The Brevo webhook is protected by a shared bearer only — rotation and entropy not confirmed | REC-058 |
+| F-COM-018 | P3 | Verified (19 Nov) | Large template editors, and a missing details placeholder silently drops the payload | REC-004 |
 | F-COM-019 | P2 | Verified | Mailbox provisioning depends on a vendor console's page layout, with no API | REC-075 |
 | F-COM-020 | P2 | Verified | The mailbox robots run a headless browser without its sandbox inside the web container | REC-075 |
 | F-COM-021 | P3 | Verified | A tablet wipe has no second-person confirmation — confirm dialog and audit row not verified | REC-020 |

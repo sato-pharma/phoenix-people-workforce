@@ -214,9 +214,24 @@ Condition: the module is unusually well documented and defended. Every one of th
 **Files:** `app/api/phoenix-crm/list/` (25 handlers), `manager-plans/` (20), `validation-reviews/` (8).
 **Description:** families of one-verb handlers that share a body shape: `list/requests/{answer,withdraw,return,decide}`, `validation-reviews/{approve,refuse,restore,same-place,same-customer,shared-place,shared-place/restore}`, `list/curate/{drop,move}`, `manager-plans/customers/*` (10). Each repeats the CSRF, permission, viewer and failure boilerplate (six lines). One `decide` route taking an action would halve them; they are however each separately permission-tested today. **Complexity:** Medium. No behaviour change recommended unless the boilerplate is moved into a shared wrapper.
 
-### F-CRM-015 · Low · Integration · UNVERIFIED
+### F-CRM-015 · Low · Integration · REFUTED on 19 November (UNVERIFIED at the audit)
 **Files:** `app/api/phoenix-crm/photos/upload/route.ts`; `src/lib/security/access-registry.ts`.
 **Description:** a base64 photo upload route is registered but no browser caller exists in `src/`. It is size-capped (`photos.ts:162`) and gated like the slot route. Confirm which client calls it; remove if none. **Complexity:** Low.
+- **19 November 2026 — Refuted: not an orphan.** The route's header (`app/api/phoenix-crm/photos/upload/route.ts:13-18`) names its client, which lives outside the web application and outside this audit's scope. The route is registered (`access-registry.ts:1292`), covered by the boundary test (`tests/phoenix-crm-boundary.test.ts:447`), size-capped and behind the same slot check. The “remove if no caller” fix does not apply.
+
+### F-CRM-016 · Medium · Security · VERIFIED
+*Found 19 November 2026, in the guard census of the continuation (`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`, section 6).*
+**Files:** `app/api/approvals/early-bird/[id]/decision/route.ts:16-49`; `src/lib/early-birds/decisions.ts:259-315`; `src/lib/early-birds/permissions.ts:33-44, 193-202, 261-276`; `src/lib/auth/permissions.ts:1120, 1522`; `src/lib/security/access-registry.ts:1354`.
+**Description:** the Early Birds decision route declares `early_birds:approve` in the access registry, and only Super Admin and District Manager hold that permission. Neither the route nor `decideEarlyBirdsCandidate` asserts it. The service accepts anyone whose Early Birds scope contains the district (`decisions.ts:279-297`):
+- **Every district:** the eight company-wide roles of `COMPANY_WIDE_ROLES` — Super Admin, CEO, SFE Manager, Marketing Manager, Product Manager, Group Product Manager, Training Manager and HR Resourcing.
+- **Their own manager's district:** a Medical Rep (`permissions.ts:261-276`).
+- **Their line or subtree:** a National Sales Manager or a Regional Manager.
+
+A Medical Rep can therefore approve or reject the fortnight's recommendation in the district they compete in, which may name them. The database function records the actor's role (`p_actor_role`) but refuses no one. The service comment says a Regional Manager acting for a district under him is intended, for the five-day escalation, so the fix is not the bare permission.
+**Business impact:** the integrity of a company recognition: a rep, or a marketing, product, training or resourcing manager, can decide a district's Early Birds winner. No money moves.
+**Fix:** allow Super Admin, the district's own manager and a manager whose subtree holds the district. Refuse Medical Reps and the read-only company-wide roles. Refuse a decision whose candidate is the person deciding. Correct the registry entry to match.
+**Tests:** a Medical Rep and a Marketing Manager each get 403, with no row written; the District Manager and a Regional Manager over the district get 200.
+**Complexity:** Low. **Answered by:** REC-057.
 
 ## 5. Cross-module integrations
 

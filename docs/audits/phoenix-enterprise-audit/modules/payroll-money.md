@@ -292,12 +292,13 @@ Every row has a server-side check; no pay-data route lacked one. Findings follow
 - **Recommended fix:** persist the calculated figure per person per semester at a named moment, behind approval, and add a read-only reconciliation beside the typed Additions (the same pattern as the expenses-against-payslips tab). Do not touch the locked scheme.
 - **Complexity:** High. **Acceptance criteria:** a stored figure with its inputs and revision; a report of calculated versus paid. **Regression tests needed:** snapshot stays after a closing restatement.
 
-**F-PAY-008** · Medium · Integration · UNVERIFIED (needs the portal sales-row builder read, or a production comparison for one rep)
+**F-PAY-008** · Medium · Integration · REFUTED on 19 November (UNVERIFIED at the audit, when it needed the portal sales-row builder read, or a production comparison for one rep)
 - **Files and lines:** `src/lib/employee-portal/service.ts:3792-3822`; `src/lib/incentives/closing-semester-achievement.ts:1-60`.
 - **Description:** a manager's semester achievement is read from the published closing; a rep ("own bound") keeps the portal per-person rows (`allTimeTrend`). The 2026-10-26 incident (60.5% versus 55.8%) came from exactly this divergence for managers. I did not confirm that the rep path reads published months only or that its direct-order handling equals the closing.
 - **Business impact:** a rep's pay figure could differ from Monthly Closing for the same months.
 - **Recommended fix:** confirm; if different, route reps through the same closing reader or add a parity check to the reconciliation cron.
 - **Complexity:** Medium. **Acceptance criteria:** a rep's total equals the closing total for the same rows. **Regression tests needed:** parity test per bound kind.
+- **19 November 2026 — Refuted (checked in #401).** A rep's figures come from the closing engine, cut to the months published per line (`src/lib/employee-portal/portal-sales-canonical.ts:222-239`), and `tests/incentive-shown-figures.test.ts:163-169` pins it. One latent difference remains: the rep path divides all sales in the semester window, while the managers' path counts only months that carry a target. It cannot bite today, because every line has a target in every month from July to October 2026. Owner question, his alone: when a semester month has sales but no target, should a rep's figure count those sales? Severity on re-check: Low (latent).
 
 **F-PAY-009** · Medium · Architecture · VERIFIED
 - **Files and lines:** `src/lib/automated-payroll/run-service.ts:2560-2579` (`finalizeApproved`) versus `src/lib/payroll/service.ts:1749-1819` (`runPayrollWorkflow`, registry transition plus required audit row); `app/api/payroll/[id]/workflow/route.ts:46`.
@@ -341,11 +342,12 @@ Every row has a server-side check; no pay-data route lacked one. Findings follow
 - **Recommended fix:** re-run the stamp comparison under the claim, and have a long transition renew its claim.
 - **Complexity:** Low. **Regression tests needed:** claim-expiry test.
 
-**F-PAY-015** · Low · Functional · UNVERIFIED (needs `pushAcceptedOutstationExpenseToPayroll` read)
+**F-PAY-015** · Low · Functional · VERIFIED on 19 November (UNVERIFIED at the audit, when it needed `pushAcceptedOutstationExpenseToPayroll` read)
 - **Files and lines:** `src/lib/outstation/service.ts:3706-3716`.
 - **Description:** an approve on a claim already accepted skips the workflow registry check, so a second approve re-runs the push to payroll. The in-payroll check at `:3697-3699` stops it after import; before import it relies on the push being idempotent, which I did not read.
 - **Recommended fix:** confirm the push is an upsert keyed on the request; otherwise refuse a re-approve of an unchanged accepted claim.
 - **Complexity:** Low.
+- **19 November 2026 — Fixed (#315, REC-035).** Approving a claim that is already accepted, with no new comment and its payroll row already queued, now returns “already approved” with no write, push or audit row (`src/lib/outstation/service.ts:3726-3751`). A re-approve that carries a comment still pushes, but the push upserts on the trip (`src/lib/outstation/expenses.ts:1198`), so it changes nothing.
 
 **F-PAY-016** · Low · Functional · VERIFIED
 - **Files and lines:** `src/lib/automated-payroll/run-service.ts:667-692`; `app/api/automated-payroll/runs/[runId]/cancel/route.ts`.

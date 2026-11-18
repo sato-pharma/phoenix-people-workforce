@@ -296,12 +296,13 @@ Common to all: Audit status Audited unless stated. Owner-locked rules were read 
 - Fix: stream the file to storage or use a signed upload URL for the tablet; cap concurrent uploads.
 - Complexity: Medium. Confirm: container memory limit and two simultaneous 200 MB uploads in staging.
 
-### F-COM-007 · Medium · Reliability · UNVERIFIED
+### F-COM-007 · Medium · Reliability · VERIFIED on 19 November (UNVERIFIED at the audit)
 - Files: `app/api/cron/mailbox-offboarding-sweep/route.ts:17,70-82`; `src/lib/new-hire-mailbox/robot/turbify-joiner.ts:1113-1117`.
 - Description: one GET runs the departed-access sweep, personal mailbox purge, the sweep, the revocation robot and the joiner robot serially, each potentially a headless-Chromium sign-in to a vendor console, under `maxDuration = 60` and an external scheduler. Chromium runs inside the web container (`--no-sandbox`, system Chromium from the Dockerfile).
 - Impact: a slow console login can make the cron time out or hold a web worker; robots are off by default today, so the risk is latent until they are enabled.
 - Confirm: cron-job.org timeout for job 8350624 and real robot durations; consider a worker-only route (the process route already uses `refuseOnPageServer`).
 - Fix: move robot passes to a worker service and keep the cron to the cheap sweeps. Complexity: Medium.
+- **19 November 2026 — Partly fixed (#317, #354, REC-049).** The sweep now answers at once and finishes after the response (`app/api/cron/mailbox-offboarding-sweep/route.ts:79`), which cures the scheduler's 30-second cut-off. When the robot-service address is set, the two robot passes move to the robot service (`:93`); its heartbeat last succeeded 16.9 hours before the read, with no failure. Not read: whether the website has that address set and whether the robot switches are on, which is on Railway's variables screen. Severity on re-check: Low.
 
 ### F-COM-008 · Medium · Reliability · LIKELY
 - Files: `app/api/notifications/daily/route.ts:1-60` (imports of 22+ jobs), `maxDuration = 300`.
@@ -339,11 +340,13 @@ Common to all: Audit status Audited unless stated. Owner-locked rules were read 
 ### F-COM-016 · Medium · Functional · LIKELY
 - Files: `email.ts:1593-1597`, `1181-1215`. After five attempts (about 5 h 20 min of back-off) a row is `failed` and never picked up again (`.lt("attempts", 5)`, `email.ts:2290-2300`); it is counted as `terminalFailed` on the email admin screen, but no re-queue action or alert for a single terminal failure of an approval email was found. The in-app and Telegram twins usually reach the person, so the loss is of the email only. Fix: a Super Admin "send again" on terminal rows and a daily terminal-failed digest to Telegram. Complexity: Low. Confirm: read `email-notification-center.tsx` for action buttons.
 
-### F-COM-017 · Low · Integration · UNVERIFIED
+### F-COM-017 · Low · Integration · VERIFIED on 19 November (UNVERIFIED at the audit)
 - Description: delivery-event retention redacts `raw_event` and `recipients` at 90 days but keeps the row; Brevo webhook auth is a shared bearer (Brevo does not sign), so anyone with the bearer can inject suppression events. Needs confirmation that the bearer is high-entropy and rotated. Fix: rotate on schedule; verify event ids against the Brevo API for suppression-causing events. Complexity: Low.
+- **19 November 2026 — Fixed for the risk that mattered (#349).** A bounce, block, spam report or unsubscribe now changes the bounce list only after Brevo's own event log confirms the address and the message (`src/lib/email/brevo-webhook-events.ts:263-318`), and the bearer is compared in constant time. A holder of the secret can still add false open, click or delivered rows, which is reporting noise only. The secret's length and last rotation were not read (secrets are out of bounds); the owner can see them on Railway's variables screen and Brevo's webhook screen. Severity on re-check: Information.
 
-### F-COM-018 · Low · UX · UNVERIFIED
+### F-COM-018 · Low · UX · VERIFIED on 19 November (UNVERIFIED at the audit)
 - Description: the template editor (1,255 lines) and body editor (1,137) are large single components; the rule "a body without `{{detailsTable}}` silently drops the payload while every layer reports delivered" is a content trap in an editor that does not appear to block it (the draft validator route exists: `email-templates/validate-draft`). Confirm in a browser that the editor refuses a save of a body missing required tokens. Complexity: Low.
+- **19 November 2026 — Verified, with a live case.** Neither the template validator (`src/lib/email-templates/service.ts:1375-1444`) nor the save path checks that a body still carries a payload token. In production the stored resignation template, edited on 10 September 2026, uses only the employee's name, HR number and date, while its default carries the summary, the details table and the status. In the last 60 days 155 resignation emails were sent: all had summary text and 80 had detail rows, and none of it reached the email. Severity on re-check: Medium (the register keeps the audit's Low). Owner question: should the resignation email carry the update text, status and details again?
 
 ### F-COM-019 · Medium · Reliability · VERIFIED
 - Files: `src/lib/turbify/locators.ts`, `mailbox-offboarding/robot/turbify-console.ts:92-109`, `new-hire-mailbox/robot/turbify-joiner.ts` (1,936 lines), `.claude/rules/turbify.md` (29 rules, most from live failures, for example a six-second sign-in wait failing on 12 November 2026).

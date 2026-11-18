@@ -344,6 +344,7 @@ Plus the 50 cron routes (each: `assertCronAuthorized` appears twice in the file,
 **Recommended fix:** a second contract test that, for every `domain-helper` registry entry, resolves the called service function and requires an assertion in its first statements (or an explicit `@guard` annotation checked by the test), plus a break-the-fix check.
 **Possible side effects:** annotating ~200 service functions.
 **Complexity:** Medium. **Acceptance:** removing the assertion from any one delegated service fails CI. **Regression tests needed:** the new contract test and a planted-breach case.
+- **19 November 2026 — every delegating route traced.** The continuation followed all 352 mutating route files with no permission call in the file to their first write (the count is wider than 199 because it counts only explicit permission calls): 242 check a permission or role first, 24 limit the write to the caller's own record, 82 verify a secret or token first, 4 check something other than what the registry declares, and none is unguarded or checks after the write (`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`, section 6). That closes the coverage gap for today's code, not the finding: nothing yet fails CI when a delegated check is removed, so the status and the fix are unchanged. The census found F-CRM-016 and F-PLT-013.
 
 ### F-PLT-003 · Medium · Architecture / Security · VERIFIED (documented accepted state)
 **Files:** `src/lib/supabase/server.ts:308-335`; Grep counts (section PLT-12).
@@ -414,6 +415,27 @@ Plus the 50 cron routes (each: `assertCronAuthorized` appears twice in the file,
 **Description:** the beacon and the optional memory-fallback limiter keep their counters in process memory, so limits are per instance and reset at every deploy; bounded maps prevent unbounded growth (audit 2026-10-26 points 21-23 are fixed).
 **Business impact:** negligible for the beacon; for the fallback it only matters where a route opted into `onStoreError: "memory"` (two routes).
 **Recommended fix:** none needed; record as known.
+
+### F-PLT-013 · Low · Security / Documentation · VERIFIED
+*Found 19 November 2026, in the guard census of the continuation (`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`, section 6).*
+**Files:** `src/lib/security/access-registry.ts` (entries at 891, 900, 958, 964, 1354, 1470, 1491, 1521, 1538, 2597-2598, 2751); `app/api/exports/table/route.ts:70-90`; `app/api/errors/client/route.ts:34-92`; `app/api/direct-orders/report/export/route.ts:25-30`; `app/api/admin/question-prompts/route.ts:86`; `app/api/sales/weekly/normalizer/mappings/template/route.ts:30`.
+**Description:** the access registry is read by contract tests only; nothing applies it when a request arrives. The census traced 352 mutating routes and found the registry wrong in both directions.
+- **Stricter than the code** (the route allows more than the registry says):
+  - `exports/table` declares `overview:read` and checks sign-in only. It builds a workbook from posted rows and reads and writes nothing.
+  - `errors/client` is declared as a signed-in route and accepts guests. It is a crash beacon, open by design.
+  - `direct-orders/report/export` declares `direct_orders:export` and checks `direct_orders:read`. Today every role that holds read also holds export.
+  - The screening-question routes also accept `admin:update` in place of `recruitment:update`.
+  - The weekly mapping template lets the CEO through outside the registry.
+  - The Early Birds decision (F-CRM-016).
+- **Looser than the code** (the code is safer than the registry says):
+  - Vacations declares `leave:read` for every method.
+  - Automated payroll declares no permission while the code requires Super Admin or Finance.
+  - Eleven marketing-request routes have no entry of their own and fall to a catch-all declaring `expenses:read`.
+  - Contact lists, the vacation-day requests and area consolidation declare no permission while the code checks one.
+
+A reader of the registry, or a reviewer of a pull request, cannot tell what a route really requires.
+**Recommended fix:** drive REC-080's refusal harness from the registry, so a route that allows more than its entry fails a test. Correct the entries above.
+**Complexity:** Low. **Answered by:** REC-080.
 
 ---
 

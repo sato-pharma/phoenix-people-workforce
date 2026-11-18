@@ -8,6 +8,10 @@ operations.
 The only files written are the reports in this folder. Every problem found was recorded, queued for a
 later session, and the audit continued.
 
+> **Updated 19 November 2026.** The audit was continued six days later, read-only. Section 17 has what
+> `main` has fixed since, the 15 unverified findings settled, two new findings and the measured sales gap.
+> The tables below keep the figures of 13 November.
+
 ## 1. Executive summary
 
 ### Overall assessment
@@ -33,10 +37,10 @@ scored because no page could be opened in a browser during the audit
 | --- | --- |
 | Modules discovered | 157 — 49 fully audited, 108 partially, 0 blocked |
 | Features recorded | 433 — none proposed for removal |
-| Findings | 211 — Critical 0, High 20, Medium 107, Low 84 |
-| Confidence | Verified 150, likely 46, unverified 15 |
+| Findings | 211 — Critical 0, High 20, Medium 107, Low 84 (213 on 19 November; section 17) |
+| Confidence | Verified 150, likely 46, unverified 15 (on 19 November: verified 163, likely 45, unverified 2, refuted 3) |
 | Priority | P0 3, P1 25, P2 99, P3 84 |
-| Recommendations | 87 — Confirmed 62, Proposed 8, Validation Required 17 |
+| Recommendations | 87 — Confirmed 62, Proposed 8, Validation Required 17 (on 19 November: 65, 9 and 13) |
 | Follow-up sessions | 14, in five waves |
 
 ### Main strengths
@@ -69,7 +73,7 @@ scored because no page could be opened in a browser during the audit
 3. A person who has left may keep working mail access (F-COM-003).
 4. Patient safety reports can be read with no log of who read them (F-MKT-002).
 5. Sales figures on five screens are computed beside the published closing and never checked against it
-   (F-SAL-001 (likely) — the design is verified; a numeric difference was not measured).
+   (F-SAL-001 (verified 19 Nov) — the design is verified; a numeric difference was not measured).
 
 ### Greatest improvement opportunities
 
@@ -215,7 +219,7 @@ The employee lifecycle is complete from hire to exit. The record keeps no change
 
 | Module | Name | Audit status | Assessment | Open findings |
 | --- | --- | --- | --- | --- |
-| HR-01 | Employee master and directory | Audited | Priority attention | F-HR-001, F-HR-002, F-HR-016, F-HR-020, F-HR-021 (unverified), F-HR-025 (likely) |
+| HR-01 | Employee master and directory | Audited | Priority attention | F-HR-001, F-HR-002, F-HR-016, F-HR-020, F-HR-021 (verified 19 Nov), F-HR-025 (likely) |
 | HR-02 | Lifecycle workflow registry glue | Audited | No finding recorded | — |
 | HR-03 | Employee 360 | Partial | Minor points | F-HR-016 |
 | HR-04 | HR command centre, hub and HR landing logic | Partial | Minor points | F-HR-016, F-HR-020 |
@@ -225,14 +229,14 @@ The employee lifecycle is complete from hire to exit. The record keeps no change
 | HR-08 | Retention register | Audited | Confirmed weaknesses | F-HR-011, F-HR-015 |
 | HR-09 | Retention risk (silence detector) | Partial | No finding recorded | — |
 | HR-10 | Lifecycle risk (contract and probation deadlines) | Audited | Minor points | F-HR-023 |
-| HR-11 | Probation (cases, evaluations, intelligence, tracker) | Audited | Confirmed weaknesses | F-HR-005, F-HR-006 (unverified), F-HR-024 (likely) |
+| HR-11 | Probation (cases, evaluations, intelligence, tracker) | Audited | Confirmed weaknesses | F-HR-005, F-HR-006 (verified 19 Nov), F-HR-024 (likely) |
 | HR-12 | Milestones (birthdays, anniversaries, cards) | Partial | No finding recorded | — |
 | HR-13 | Contracts (renewal) | Partial | Minor points | F-HR-023 |
 | HR-14 | Organogram and org helpers | Audited | Confirmed weaknesses | F-HR-017 |
 | HR-15 | Workforce seat logic, classification and HR-id helpers | Audited | Confirmed weaknesses | F-HR-009 |
 | HR-16 | Field workforce compliance | Partial | Confirmed weaknesses | F-HR-008, F-HR-024 (likely) |
 | HR-17 | Vacation and leave | Audited | Confirmed weaknesses | F-HR-007, F-HR-010 (likely), F-HR-018, F-HR-019 |
-| HR-18 | Attendance (fingerprint punches, mapping, policies, reports, weekly digest) | Audited | Confirmed weaknesses | F-HR-008, F-HR-013, F-HR-022 (unverified) |
+| HR-18 | Attendance (fingerprint punches, mapping, policies, reports, weekly digest) | Audited | Confirmed weaknesses | F-HR-008, F-HR-013, F-HR-022 (verified 19 Nov) |
 | HR-19 | Excuses | Audited | Confirmed weaknesses | F-HR-007 |
 | HR-20 | Field absence calendar | Partial | Confirmed weaknesses | F-HR-008 |
 | HR-21 | Early Birds | Partial | No finding recorded | — |
@@ -240,7 +244,7 @@ The employee lifecycle is complete from hire to exit. The record keeps no change
 | HR-23 | Company calendar | Partial | No finding recorded | — |
 | HR-24 | Private calendar (incl. disputes and review requests) | Audited | Confirmed weaknesses | F-HR-007, F-HR-008 |
 | HR-25 | PV Training Evidence | Audited | No finding recorded | — |
-| HR-26 | Local attendance agent (punch source) | Partial | Confirmed weaknesses | F-HR-022 (unverified) |
+| HR-26 | Local attendance agent (punch source) | Partial | Confirmed weaknesses | F-HR-022 (verified 19 Nov) |
 
 Findings that apply to the cluster as a whole: F-HR-012.
 
@@ -258,7 +262,7 @@ The pipeline from CV to signed offer works end to end. Its core files are very l
 | RCT-04 | Screening and hiring-manager folders | Partial | No finding recorded | — |
 | RCT-05 | Interview calendar | Partial | Priority attention | F-RCT-001, F-RCT-003, F-RCT-004, F-RCT-009, F-RCT-014 (likely) |
 | RCT-06 | Medical Rep hiring workflow (8 Nov 2026) | Partial | Confirmed weaknesses | F-RCT-011 (likely) |
-| RCT-07 | Requisitions, seats and vacancies | Partial | Minor points | F-RCT-015 (unverified) |
+| RCT-07 | Requisitions, seats and vacancies | Partial | Minor points | F-RCT-015 (verified 19 Nov) |
 | RCT-08 | Job posts and careers publishing | Partial | No finding recorded | — |
 | RCT-09 | WhatsApp inbox, templates and applicant archive | Partial | No finding recorded | — |
 | RCT-10 | Offers and the joining form | Partial | Confirmed weaknesses | F-RCT-002, F-RCT-008, F-RCT-010 (likely) |
@@ -287,8 +291,8 @@ The run, payslips, deductions and disputes are in place and guarded. The held-sa
 | PAY-04 | Deductions module (candidates, decisions, publication, portal ledger) | Audited | Confirmed weaknesses | F-PAY-003, F-PAY-004 (likely), F-PAY-006 (likely), F-PAY-012 |
 | PAY-05 | Daily Deductions | Audited | Confirmed weaknesses | F-PAY-010 (likely) |
 | PAY-06 | Dispute Center (deduction, calendar and weekly-review disputes) | Audited | Confirmed weaknesses | F-PAY-004 (likely), F-PAY-005 |
-| PAY-07 | Incentives (portal Incentive tab) | Audited | Confirmed weaknesses | F-PAY-007, F-PAY-008 (unverified) |
-| PAY-08 | Outstation and expenses | Audited | Confirmed weaknesses | F-PAY-011 (likely), F-PAY-012, F-PAY-015 (unverified) |
+| PAY-07 | Incentives (portal Incentive tab) | Audited | Confirmed weaknesses | F-PAY-007, F-PAY-008 (refuted 19 Nov) |
+| PAY-08 | Outstation and expenses | Audited | Confirmed weaknesses | F-PAY-011 (likely), F-PAY-012, F-PAY-015 (verified 19 Nov) |
 | PAY-09 | Finance Command Center, reconciliation and calculator | Partial | No finding recorded | — |
 | PAY-10 | Employee portal money pages | Audited | No finding recorded | — |
 
@@ -298,17 +302,17 @@ Findings that apply to the cluster as a whole: F-PAY-017 (likely).
 
 Monthly Closing is built as the single source of sales and target figures. Five readers still compute their own figures beside it and nothing checks, month by month, that they agree.
 
-**17 modules · 14 findings** (High 1, Medium 8, Low 5). High: F-SAL-001 (likely) — Five readers compute sales from the fact rollup, not the closing — area figures can differ from the published month.
+**17 modules · 14 findings** (High 1, Medium 8, Low 5). High: F-SAL-001 (verified 19 Nov) — Five readers compute sales from the fact rollup, not the closing — area figures can differ from the published month.
 
 | Module | Name | Audit status | Assessment | Open findings |
 | --- | --- | --- | --- | --- |
 | SAL-01 | Source of Sales import (monthly import, flat upload, normaliser) | Partial | Confirmed weaknesses | F-SAL-002, F-SAL-003, F-SAL-004, F-SAL-009 (likely) |
 | SAL-02 | Customer, brick and area mapping (SoS master data and master map) | Partial | Confirmed weaknesses | F-SAL-004, F-SAL-005 (likely), F-SAL-010 |
 | SAL-03 | Attribution and rollups (the au engine) | Partial | Confirmed weaknesses | F-SAL-008, F-SAL-012 |
-| SAL-04 | Monthly closing engine, publication, lock and drift | Audited | Priority attention | F-SAL-001 (likely), F-SAL-007, F-SAL-011 (unverified) |
+| SAL-04 | Monthly closing engine, publication, lock and drift | Audited | Priority attention | F-SAL-001 (verified 19 Nov), F-SAL-007, F-SAL-011 (verified 19 Nov) |
 | SAL-05 | Closing exports, performance review, rep ranking workbooks | Partial | Confirmed weaknesses | F-SAL-007, F-SAL-013 |
-| SAL-06 | Targets, Sales vs Target, rankings, vs-target page | Partial | Minor points | F-SAL-011 (unverified) |
-| SAL-07 | Source of Sales dashboard and the CEO BI report | Audited | Priority attention | F-SAL-001 (likely) |
+| SAL-06 | Targets, Sales vs Target, rankings, vs-target page | Partial | Minor points | F-SAL-011 (verified 19 Nov) |
+| SAL-07 | Source of Sales dashboard and the CEO BI report | Audited | Priority attention | F-SAL-001 (verified 19 Nov) |
 | SAL-08 | Weekly Sales, Weekly Stock, Weekly Sheet | Partial | Confirmed weaknesses | F-SAL-007 |
 | SAL-09 | Business Review | Partial | No finding recorded | — |
 | SAL-10 | Make It Happen | Partial | No finding recorded | — |
@@ -320,7 +324,7 @@ Monthly Closing is built as the single source of sales and target figures. Five 
 | SAL-16 | Reports (organogram, vacancies, empty seats) and the export kit | Partial | No finding recorded | — |
 | SAL-17 | Legacy closing-sheet import (frozen) | Audited | Confirmed weaknesses | F-SAL-008 |
 
-Findings that apply to the cluster as a whole: F-SAL-014 (unverified).
+Findings that apply to the cluster as a whole: F-SAL-014 (verified 19 Nov).
 
 ### Phoenix CRM and field analytics
 
@@ -332,7 +336,7 @@ Visits, plans, coaching and the field boards work and their locked rules are tes
 | --- | --- | --- | --- | --- |
 | CRM-01 | Phoenix CRM core (the reps' own CRM) | Partial | Confirmed weaknesses | F-CRM-004, F-CRM-005 (likely), F-CRM-007, F-CRM-009, F-CRM-010 (likely), F-CRM-012 (likely), F-CRM-013, F-CRM-014 |
 | CRM-02 | Visit recording (form, day start, outbox) | Audited | Confirmed weaknesses | F-CRM-004, F-CRM-005 (likely) |
-| CRM-03 | Location and camera capture | Audited | Minor points | F-CRM-015 (unverified) |
+| CRM-03 | Location and camera capture | Audited | Minor points | F-CRM-015 (refuted 19 Nov) |
 | CRM-04 | Plans (rep week and month, edit requests, off-plan) | Partial | Confirmed weaknesses | F-CRM-008 |
 | CRM-05 | Manager plans, ride-alongs and training-manager plan | Partial | Confirmed weaknesses | F-CRM-008 |
 | CRM-06 | Place validation, signboard, place checks, merges | Partial | Minor points | F-CRM-009 |
@@ -355,7 +359,7 @@ Requests, return-on-investment and direct orders are complete. Patient safety re
 | --- | --- | --- | --- | --- |
 | MKT-01 | Marketing requests (lifecycle, approvals, finance) | Partial | Priority attention | F-MKT-005, F-MKT-006 (likely), F-MKT-007, F-MKT-008, F-MKT-012 (likely), F-MKT-016 |
 | MKT-02 | Customer validation, venues and pharmacy codes | Partial | Confirmed weaknesses | F-MKT-011 (likely) |
-| MKT-03 | Marketing ROI (fact rebuild, verdict, tracker, coverage, scorecard) | Partial | Minor points | F-MKT-010, F-MKT-014 (unverified) |
+| MKT-03 | Marketing ROI (fact rebuild, verdict, tracker, coverage, scorecard) | Partial | Minor points | F-MKT-010, F-MKT-014 (refuted 19 Nov) |
 | MKT-04 | Finance ageing, finance hold, doctor-list check, invoice nudges | Partial | No finding recorded | — |
 | MKT-05 | Live sheet and share links (marketing side) | Audited | No finding recorded | — |
 | MKT-06 | Direct orders | Partial | Priority attention | F-MKT-005, F-MKT-008, F-MKT-009 |
@@ -379,8 +383,8 @@ A retrying outbox and a drain monitor exist. Approval emails for several paths b
 | COM-03 | In-app surfaces (bell, nav badges, session pulse, daily digest, unread notices) | Partial | Priority attention | F-COM-002, F-COM-011 |
 | COM-04 | Telegram | Partial | Minor points | F-COM-014 |
 | COM-05 | Push notifications (OneSignal) | Partial | No finding recorded | — |
-| COM-06 | Email infrastructure (providers, send, suppression, webhooks) | Partial | Priority attention | F-COM-001 (likely), F-COM-017 (unverified) |
-| COM-07 | Email templates and control center | Partial | Confirmed weaknesses | F-COM-009, F-COM-018 (unverified) |
+| COM-06 | Email infrastructure (providers, send, suppression, webhooks) | Partial | Priority attention | F-COM-001 (likely), F-COM-017 (verified 19 Nov) |
+| COM-07 | Email templates and control center | Partial | Confirmed weaknesses | F-COM-009, F-COM-018 (verified 19 Nov) |
 | COM-08 | Notification confidence gate | Partial | No finding recorded | — |
 | COM-09 | Sato Email composer | Partial | Confirmed weaknesses | F-COM-009 |
 | COM-10 | CEO Email composer | Partial | No finding recorded | — |
@@ -389,9 +393,9 @@ A retrying outbox and a drain monitor exist. Approval emails for several paths b
 | COM-13 | Internal messages and record conversations | Partial | Confirmed weaknesses | F-COM-004, F-COM-011 |
 | COM-14 | Personal mailbox ("My email") | Partial | No finding recorded | — |
 | COM-15 | Mailbox monitor (page and routes only) | Partial | No finding recorded | — |
-| COM-16 | Turbify console driver (shared) | Partial | Confirmed weaknesses | F-COM-007 (unverified), F-COM-019 |
-| COM-17 | New-hire mailbox provisioning | Partial | Confirmed weaknesses | F-COM-007 (unverified), F-COM-019, F-COM-020 |
-| COM-18 | Mailbox offboarding | Partial | Priority attention | F-COM-003, F-COM-007 (unverified) |
+| COM-16 | Turbify console driver (shared) | Partial | Confirmed weaknesses | F-COM-007 (verified 19 Nov), F-COM-019 |
+| COM-17 | New-hire mailbox provisioning | Partial | Confirmed weaknesses | F-COM-007 (verified 19 Nov), F-COM-019, F-COM-020 |
+| COM-18 | Mailbox offboarding | Partial | Priority attention | F-COM-003, F-COM-007 (verified 19 Nov) |
 | COM-19 | Company device register | Partial | No finding recorded | — |
 | COM-20 | Tablet management server and rep tablets | Partial | Confirmed weaknesses | F-COM-005 (likely), F-COM-006 (likely), F-COM-021 |
 | COM-21 | Tablet screen recordings | Partial | Confirmed weaknesses | F-COM-005 (likely), F-COM-006 (likely) |
@@ -441,7 +445,7 @@ The full analysis is in `PHOENIX_MODULE_DEPENDENCY_MAP.md`. The points that matt
 | Hiring to the employee record, account, mailbox, device and probation | A chain of separate writes; the later steps are best-effort with nothing that retries or reports | F-HR-002, F-RCT-008 | REC-027 |
 | Resignation to the employee record | The resignation is marked completed before the employee is changed | F-HR-003 | REC-028 |
 | Expenses to payroll | A claim approved after its month was published is picked up by no later run | F-PAY-011 (likely) | REC-029 |
-| Monthly Closing to every sales screen | Five readers compute their own figures; nothing checks them against the published month | F-SAL-001 (likely) | REC-065 |
+| Monthly Closing to every sales screen | Five readers compute their own figures; nothing checks them against the published month | F-SAL-001 (verified 19 Nov) | REC-065 |
 | Closing publish to dashboards | Two dashboard caches are not refreshed | F-SAL-009 (likely) | REC-030 |
 | Plans to coverage, approvals and compliance | Two plan stores read by eight or more modules | F-CRM-008 | REC-007 |
 | Leave to payroll, attendance and dashboards | About forty direct readers, each with its own status list | F-HR-007 | REC-003 |
@@ -575,7 +579,7 @@ before and compared after: the two must be identical.
 | Reliability | Approval emails on several paths bypass the retrying outbox | F-COM-001 (likely) | Likely | REC-048 |
 | Reliability | One daily request runs more than 22 jobs | F-COM-008 (likely) | Likely | REC-049 |
 | Performance | Four tables are read in full tens of thousands of times a month | F-DB-003 | Counters verified; cause likely | REC-042 |
-| Performance | A few simultaneous heavy reads can exhaust memory or database time | F-SAL-011 (unverified), F-COM-006 (likely) and three more | Two verified, two likely, one unverified | REC-046 |
+| Performance | A few simultaneous heavy reads can exhaust memory or database time | F-SAL-011 (verified 19 Nov), F-COM-006 (likely) and three more | Three verified, two likely | REC-046 |
 | Change safety | Most tests check source text; refactoring is blocked and regressions can pass | F-ENG-010 (likely) | Counts verified; effect likely | REC-078 |
 
 No destructive test was run and nothing was exploited; each security item is a reading of the code.
@@ -888,7 +892,57 @@ Each confirmation the brief requires, with the evidence and any limit.
 | `PHOENIX_ROLE_ACCESS_MATRIX.md` | 19 roles: what each sees and may do |
 | `PHOENIX_60_PLUS_RECOMMENDATIONS.md` | The 87 recommendations in full |
 | `PHOENIX_SYSTEM_HEALTH_SCORECARD.md` | Fourteen dimensions, method, evidence, confidence |
-| `PHOENIX_AUDIT_FIX_BACKLOG.md` | The 211 findings in full |
+| `PHOENIX_AUDIT_FIX_BACKLOG.md` | The findings in full — 213 since 19 November, with their status on `main` |
 | `PHOENIX_FOLLOW_UP_SESSIONS.md` | 14 sessions with copy-ready prompts |
 | `PHOENIX_AUDIT_PROGRESS.md` | Coverage, limits and the continuation checkpoint |
+| `PHOENIX_AUDIT_CONTINUATION_2026-11-19.md` | The 19 November continuation: status of every finding, the guard census, the sales gap |
 | `modules/` | The twelve cluster records and the two complete route lists |
+
+## 17. Update — 19 November 2026
+
+The audit was continued on 19 November 2026 from 00:50 Cairo, read-only, against `main` at `cb31e8821`.
+Production was read with SELECT statements only. The full account is
+`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`.
+
+**What changed in six days.**
+
+- **The top priority list is a third done.** Of the 28 P0 and P1 findings, 11 are fixed, 7 partly fixed
+  and 10 still hold. Two of the three P0 items are fixed: the leaver app-password step is calibrated
+  (F-COM-003) and a published month can no longer lose its record of who was held (F-PAY-002). The
+  third, point-in-time recovery (F-DB-011), is the owner's decision and has not moved.
+- **Across all findings,** 45 were re-checked: 18 fixed, 9 partly fixed, 12 still hold, 4 not defects,
+  2 unsettled. A commit names 63 more, not re-checked; 103 show no change on `main`.
+- **The 15 unverified findings are down to 2.** Ten were verified and three refuted. Two were worse than
+  rated: the resignation email has dropped its update text, status and details since a template edit
+  on 10 September — 155 emails in 60 days (F-COM-018); and the sales-versus-target pile-up caused 504s on
+  18 November before #542 capped it (F-SAL-011, now fixed).
+
+**What the continuation measured that the audit could not.**
+
+- **The access boundary held.** All 352 mutating route files with no permission call in their own file
+  were traced to their first write. None is open to a signed-out visitor or the wrong role: 242 check a
+  permission or role first, 24 limit the write to the caller's own record, 82 verify a secret first, and
+  4 check something other than what the access registry declares.
+- **One real access gap — F-CRM-016 (P2, Medium, new).** The Early Birds decision route checks district
+  scope but not the approve permission, so a Medical Rep can decide the fortnight's pick in their own
+  district, and seven read-only company-wide roles can decide any district.
+- **The registry is documentation — F-PLT-013 (P3, Low, new).** Nothing applies it when a request
+  arrives, and it disagrees with the code in both directions.
+- **The sales dashboard and the published closing disagree by area — F-SAL-001 now VERIFIED.** October
+  line totals agree to the piastre, but 2.40 million EGP (16.3% of company value) shows in a different
+  area on the Source of Sales dashboard than in the published closing: 41% of Pedia and 41% of Anti
+  Infective. Pedia's Qalubeya shows 1,153,322 against 73,405. The cause is attribution as uploaded
+  against the closing's El Qema, EPDA, city-split and Office rules at read time. The nightly truth
+  check cannot see it, because it applies the same rules on purpose.
+- **The database is healthy, but its heaviest full-table reads have not fallen (F-DB-003).** A 99.46%
+  cache hit rate and 29 of 200 connections; in six days the four hot tables were read in full for
+  another 2.7 billion rows.
+- **The live access settings are clean.** One override, which changes nothing; three open-ended module
+  locks on two accounts; one read-all grant with its grantor recorded.
+
+**Still outstanding:** the browser pass and role sweep (sessions stay off the development server unless
+the owner asks), the phone-width and performance scores, the providers' own screens, and four business
+answers: what the resignation email should carry (F-COM-018), the two unpaired Medical Representative
+seats (F-RCT-015), whether a rep's semester figure counts sales in a month with no target (F-PAY-008),
+and whether the deployed sheet scripts match `docs/` (F-MKT-013). The first snapshot-schema decision
+falls due on 24 November.

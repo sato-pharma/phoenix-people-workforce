@@ -281,6 +281,7 @@ Description: `.dark` tokens, provider and storage exist; a single caller of `set
 ### F-UXS-016 — Phone width: 35 pages show no table or phone treatment in the code graph
 Severity: Medium. Class: UX. Confidence: UNVERIFIED (graph heuristic; needs the `main` scroll measurement at 375 px).
 Files/pages: 18 table pages with no phone layout evident (`/admin/approvals-hub`, `/attendance/holiday-calendar`, `/admin/finance-command-center`, `/admin/workflow-control`, `/admin/ceo-email`, `/admin/sato-email`, `/admin/email-templates`, `/admin/data-backup`, `/probation/cases/[caseId]`, `/employee-portals/approvals-hub`, …) and 17 with no evident treatment (list in G). Fix: measure first; add the card fallback where a table overflows. Complexity: Medium. Tests: `tests/table-structure-ratchet.test.ts` `noPhoneLayout` (baseline 19).
+- **19 November 2026 — Still unverified.** It needs the 375-pixel measurement of each page's main area, which needs the browser pass. Of the ten named page folders, only the approvals hub changed since the audit (2 commits), and the ratchet still allows 19 pages with no phone layout (`tests/table-structure-ratchet.test.ts:27`).
 
 ### F-UXS-017 — Overlapping primitives: badge, button, select, toast
 Severity: Medium. Class: Code quality. Confidence: VERIFIED.

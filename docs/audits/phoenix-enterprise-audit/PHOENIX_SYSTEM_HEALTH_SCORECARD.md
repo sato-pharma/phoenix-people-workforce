@@ -7,6 +7,11 @@ read-only; nothing was changed.
 the evidence listed beside it. Two people reading the same evidence could differ by several points. Where
 the evidence was not enough to judge, the dimension is marked **Not Fully Assessed** and no score is given.
 
+> **19 November 2026.** The scores below are still the 13 November reading; none was re-set. The
+> continuation (`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`) added evidence for Security and Performance,
+> recorded in sections 3.8 and 3.9 for the next re-score. A re-score of every dimension belongs with the
+> browser pass, which can also score the two open dimensions.
+
 ## 1. The scorecard
 
 | # | Dimension | Score | Confidence | One-line reading |
@@ -30,7 +35,8 @@ the evidence was not enough to judge, the dimension is marked **Not Fully Assess
 should be read as "working, with confirmed structural weaknesses", not as a grade.
 
 **No Critical finding was recorded.** Of 211 findings, 20 are High, 107 Medium and 84 Low; 150 are
-verified, 46 likely and 15 unverified. Three were raised to the top priority because of what they touch:
+verified, 46 likely and 15 unverified (on 19 November: 213 findings, 163 verified, 45 likely, 2 unverified,
+3 refuted). Three were raised to the top priority because of what they touch:
 the held-salary record (F-PAY-002), database recovery (F-DB-011) and a leaver's mail passwords (F-COM-003).
 
 ## 2. Scoring methodology
@@ -100,7 +106,7 @@ inventory: read in code, not exercised.
 - **Supporting evidence.** Hiring is a chain of independent writes with no reconciler (F-HR-002, F-RCT-008);
   a resignation is marked completed before the employee is changed (F-HR-003); an expense approved after
   its month was published is picked up by no later run (F-PAY-011 (likely)); five sales readers compute their own
-  figures beside the closing, with no scheduled check among 50 scheduled routes (F-SAL-001 (likely)); publishing a
+  figures beside the closing, with no scheduled check among 50 scheduled routes (F-SAL-001 (verified 19 Nov)); publishing a
   closing does not refresh two dashboards (F-SAL-009 (likely)).
 - **Confidence.** Medium — flows were read from code, not run.
 - **Main weaknesses.** Best-effort hand-offs; no reconciliation report; the sales-truth rule is not proven
@@ -185,6 +191,15 @@ inventory: read in code, not exercised.
   they cannot be reviewed.
 - **Target.** 78 after wave 1; 88 after the route wrapper and the guard-order test. Recommendations REC-051
   to REC-059, REC-063, REC-080.
+- **19 November 2026.** The sample limit is gone: all 352 mutating route files with no permission call in
+  the file were traced to their first write, and none is unguarded or checks after the write (242 check a
+  permission or role, 24 are limited to the caller's own record, 82 verify a secret, 4 check something
+  other than the registry declares). The live overrides, locks and grants were read and widen no role.
+  Five of the gaps named above are fixed on `main`: F-MKT-001, F-MKT-002, F-COM-004, F-PAY-001 and
+  F-COM-003. One new gap: the Early Birds decision checks district scope, not the approve permission
+  (F-CRM-016, Medium), and the access registry is not applied at run time (F-PLT-013, Low). Token storage
+  (F-MKT-012, F-SAL-006) is unchanged. This evidence supports a higher score and High confidence at the
+  next re-score.
 
 ### 3.9 Performance — Not Fully Assessed
 
@@ -199,6 +214,13 @@ inventory: read in code, not exercised.
   route, and the slow-query log for a full working week.
 - **Target.** Full-scan counters on the four tables down by 90%; a measured budget per page. Recommendations
   REC-042 to REC-046.
+- **19 November 2026 — the database side, measured.** Since 1 November: 22.2 hours of database time, a
+  99.46% table cache hit rate, 29 of 200 connections in use, and no statement above 3.81% of database
+  time. The full-table reads have not fallen: in the six days since the audit the four hot tables were read
+  in full for another 2.7 billion rows, 1.67 billion of them on CRM visits (F-DB-003). The sales-versus-
+  target pile-up caused 504s on 18 November and is now capped (F-SAL-011). On the database side alone the
+  reading would be **64, Low confidence**. It is not a score for the dimension and is not counted in the
+  mean, because pages and response times were still not measured.
 
 ### 3.10 Reliability — 57
 
@@ -265,7 +287,7 @@ inventory: read in code, not exercised.
 - **Supporting evidence.** The sender's overlap guard, two rate limiters, the employee directory cache and
   the permission cache live in one process (F-COM-012, F-PLT-012, F-PLT-004). 201 notice types and 111
   policy keys with no registry (F-COM-002). The attendance feed depends on one machine and one shared token
-  (F-HR-022 (unverified)). Visits, punches and import rows are never archived.
+  (F-HR-022 (verified 19 Nov)). Visits, punches and import rows are never archived.
 - **Confidence.** Low — no load was applied and growth was not measured over time.
 - **Main weaknesses.** Per-process state; no archive rule; one-machine dependencies.
 - **Target.** 65 after shared state and the notice registry; 78 after an archive rule based on a quarter of
