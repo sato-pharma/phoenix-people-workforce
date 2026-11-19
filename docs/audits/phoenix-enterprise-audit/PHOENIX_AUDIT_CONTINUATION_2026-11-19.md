@@ -437,6 +437,9 @@ defects that reach people today.
 
 1. **Resignation email (F-COM-018).** Should it carry the update text, status and details table again,
    or only the employee's name, HR number and date, as the template edited on 10 September does?
+   **Answered 19 November, about 02:35 Cairo: "Bring details back".** The live template was restored at
+   02:42 (history version 6, recipients unchanged), and PR 557 makes the editor refuse a body that drops
+   the details table.
 2. **Unpaired seats (F-RCT-015).** Should the two vacant Medical Representative seats with no open
    vacancy be recruited for, and do the two vacancies with no seat belong to a seat?
 3. **A rep's semester figure (F-PAY-008).** When a semester month has sales but no target, should a

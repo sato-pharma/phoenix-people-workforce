@@ -134,7 +134,8 @@ LIKELY to VERIFIED, so 45 findings are labelled LIKELY in `PHOENIX_AUDIT_FIX_BAC
    `codex/enterprise-audit` and were not pushed. Whether the repository is meant to be public was not
    examined by this audit and is not counted among its findings; it is the owner's to confirm.
 9. **Added 19 November** (continuation, sections 5, 8 and 9): what the resignation email should carry
-   (F-COM-018); whether to recruit for the two unpaired Medical Representative seats (F-RCT-015); whether a
+   (F-COM-018; answered "Bring details back" on 19 November, live template restored at 02:42 Cairo,
+   editor guard in PR 557); whether to recruit for the two unpaired Medical Representative seats (F-RCT-015); whether a
    rep's semester figure should count sales in a month with no target (F-PAY-008); whether the deployed
    sheet scripts match the files in `docs/` (F-MKT-013); whether the three open-ended module locks are
    still wanted; whether a negative area figure in a published closing is intended.
