@@ -20,10 +20,10 @@ one as it closes (20 rows, by design).
 | Modules blocked | 0 |
 | Current phase | 10 — final consolidation and quality gate: complete; continued on 19 November 2026 |
 | Current module | None — every cluster record is written |
-| Confirmed findings | 163 verified, of 213 recorded (High 20, Medium 108, Low 85, Critical 0); 3 more re-checked and refuted. At the audit: 150 of 211 |
+| Confirmed findings | 165 verified, of 215 recorded (High 20, Medium 109, Low 86, Critical 0); 3 more re-checked and refuted. At the audit: 150 of 211 |
 | Pending verification items | 47 — 45 likely and 2 unverified; each is labelled in the backlog. At the audit: 61 |
 | Recommendations created | 87 (Confirmed 65, Proposed 9, Validation Required 13 on 19 November; 62, 8 and 17 at the audit) |
-| Follow-up fixes queued | 213 findings in 14 sessions. On 19 November, of 45 re-checked on `main`: 18 fixed, 9 partly fixed, 12 still hold, 4 not defects, 2 unsettled |
+| Follow-up fixes queued | 215 findings in 14 sessions. On 19 November, of 45 re-checked on `main`: 18 fixed, 10 partly fixed, 11 still hold, 4 not defects, 2 unsettled |
 | Features recorded for preservation | 433; none proposed for removal; eleven decision records |
 
 ## 2. System size at baseline (read from the repository and the production catalogue)
@@ -62,7 +62,7 @@ one as it closes (20 rows, by design).
 
 | Cluster | Prefix | Record file | Modules | Fully audited | Findings | State |
 | --- | --- | --- | --- | --- | --- | --- |
-| Platform, access and operations | PLT | `modules/platform.md` | 13 | 12 | 13 | Complete; F-PLT-013 added 19 November |
+| Platform, access and operations | PLT | `modules/platform.md` | 13 | 12 | 15 | Complete; F-PLT-013 to F-PLT-015 added 19 November |
 | Navigation, shell and action hubs | NAV | `modules/navigation-shell.md` | 13 | 0 | 22 | Complete, from code |
 | People and HR | HR | `modules/people-hr.md` | 26 | 15 | 25 | Complete |
 | Recruitment and hiring documents | RCT | `modules/recruitment.md` | 20 | 0 | 16 | Complete, large files sampled |
@@ -74,7 +74,7 @@ one as it closes (20 rows, by design).
 | Engineering, tests and CI | ENG | `modules/engineering.md` | 9 | 5 | 19 | Complete |
 | Interface consistency (across all modules) | UXS | `modules/ux-consistency.md` | — | — | 18 | Complete from code; 12 of 27 pages measured in a browser on 19 November |
 | Database (production catalogue, read-only) | DB | `modules/database.md` | — | — | 13 | Complete |
-| **Total** | | | **157** | **49** | **213** | |
+| **Total** | | | **157** | **49** | **215** | |
 
 ## 5. Completed assessments
 
@@ -99,7 +99,7 @@ one as it closes (20 rows, by design).
 | Browser pass of every listed page at desktop and at 375 pixels | The local interface gave no answer on three attempts (last at 14:24 Cairo) | A running interface | **Partly done** — 12 of 27 pages measured on production in the owner's Chrome, all fit (continuation, section 14). Left: the rep portal and Phoenix CRM at 375 pixels, `/probation/cases/[caseId]`, two redirect targets and the 10 unnamed pages |
 | Per-role browser sweep with denial paths | Same | A running interface | **Done for 8 seats** through the read-only View as seat — every refusal held; refused office seats land in five different places (F-NAV-003). The refusal of a change was not tested |
 | Phone-width (web) experience score | Nothing was measured at phone width | The browser pass above | **Provisional 62, Low confidence** (scorecard 3.6) |
-| Performance score | No page load, response time or bundle size was measured | A week of response-time and slow-query figures | Database side measured (64, Low confidence, not in the mean); pages not measured |
+| Performance score | No page load, response time or bundle size was measured | A week of response-time and slow-query figures | **Provisional 52, Medium confidence** (scorecard 3.9): 14 days of production's own page times (continuation, section 15). Office pages and each page's script size not measured (F-PLT-015) |
 | Live permission overrides, module locks and per-person grants | They are database rows and were not read | A read-only read of those tables in production | **Done** — continuation, section 5 |
 | The 185 delegating services not opened | The access conclusion rests on 14 opened services and a 74-route sample | Open them, or build the guard-before-write harness (REC-080) | **Done** — all 352 traced; continuation, section 6. REC-080 is still the fix |
 | Hosting, scheduler and mail-provider dashboards | Not opened | The owner, on each provider's own screen | Still the owner's |
@@ -135,7 +135,7 @@ LIKELY to VERIFIED, so 45 findings are labelled LIKELY in `PHOENIX_AUDIT_FIX_BAC
    examined by this audit and is not counted among its findings; it is the owner's to confirm.
 9. **Added 19 November** (continuation, sections 5, 8 and 9): what the resignation email should carry
    (F-COM-018; answered "Bring details back" on 19 November, live template restored at 02:42 Cairo,
-   editor guard in PR 557); whether to recruit for the two unpaired Medical Representative seats (F-RCT-015); whether a
+   editor guard in PR 557, merged 02:50 and live since 02:53); whether to recruit for the two unpaired Medical Representative seats (F-RCT-015); whether a
    rep's semester figure should count sales in a month with no target (F-PAY-008); whether the deployed
    sheet scripts match the files in `docs/` (F-MKT-013); whether the three open-ended module locks are
    still wanted; whether a negative area figure in a published closing is intended.
@@ -147,8 +147,7 @@ LIKELY to VERIFIED, so 45 findings are labelled LIKELY in `PHOENIX_AUDIT_FIX_BAC
 2. The first follow-up session is S03 — Database integrity and recovery; then S02 and S01. S01 now
    carries F-CRM-016. Each session starts from the status in the backlog's Status column.
 3. When the spare laptop's server is back, finish the browser pass: the rep portal and Phoenix CRM pages
-   at 375 pixels signed in by role only, the pages in continuation section 13, first row, and a week of
-   page times to score Performance.
+   at 375 pixels signed in by role only, and the pages in continuation section 13, first row.
 
 ## 10. Continuation checkpoint
 

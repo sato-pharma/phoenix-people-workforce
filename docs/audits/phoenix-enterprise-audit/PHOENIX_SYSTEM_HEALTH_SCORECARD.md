@@ -7,11 +7,13 @@ read-only; nothing was changed.
 the evidence listed beside it. Two people reading the same evidence could differ by several points. Where
 the evidence was not enough to judge, the dimension is marked **Not Fully Assessed** and no score is given.
 
-> **19 November 2026.** The scores below are still the 13 November reading, with two changes. The
+> **19 November 2026.** The scores below are still the 13 November reading, with three changes. The
 > continuation (`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`) added evidence for Security and Performance,
 > recorded in sections 3.8 and 3.9. Its browser pass and role sweep on production (section 14 there) give
 > **Mobile Experience a provisional 62, Low confidence** (section 3.6), and raise **Security's confidence
-> to High** with its score unchanged (section 3.8). The other dimensions were not re-scored.
+> to High** with its score unchanged (section 3.8). Production's own record of page times (section 15
+> there) gives **Performance a provisional 52, Medium confidence** (section 3.9). The other dimensions
+> were not re-scored.
 
 ## 1. The scorecard
 
@@ -25,7 +27,7 @@ the evidence was not enough to judge, the dimension is marked **Not Fully Assess
 | 6 | Mobile Experience | **62** / 100 (provisional, 19 Nov) | Low | The 12 riskiest admin pages fit at 375 pixels; the rep portal and Phoenix CRM were not laid out |
 | 7 | Database Integrity | **52** / 100 | High | Row-level security is nearly everywhere; keys are mostly unprotected and recovery is thin |
 | 8 | Security and Authorization | **68** / 100 | High (Medium at the audit) | The server-side boundary held in every route opened and every seat viewed; logging, tokens and two open doors need work |
-| 9 | Performance | **Not Fully Assessed** | — | Database counters were read; no page or response time was measured |
+| 9 | Performance | **52** / 100 (provisional, 19 Nov) | Medium | Taps inside the app are fast; more than half of the portal's full page loads miss the usual lines, and one in ten waits 8 to 11 seconds |
 | 10 | Reliability | **57** / 100 | Medium | A retrying outbox and job heartbeats exist; several money and approval paths bypass them |
 | 11 | Maintainability | **48** / 100 | High | 28 files of 3,000 lines or more, many private copies of shared helpers |
 | 12 | Testing Coverage | **50** / 100 | Medium | A large suite and a firm gate; most tests check the wording of the code, not its behaviour |
@@ -34,10 +36,11 @@ the evidence was not enough to judge, the dimension is marked **Not Fully Assess
 
 **Across the twelve scored dimensions the mean is 58.** That number is a summary of twelve judgements and
 should be read as "working, with confirmed structural weaknesses", not as a grade. (19 November: with
-Mobile Experience's provisional 62, thirteen are scored and the mean is still 58.)
+Mobile Experience's provisional 62 and Performance's provisional 52, all fourteen are scored; the mean is
+57.5, which rounds to 58.)
 
 **No Critical finding was recorded.** Of 211 findings, 20 are High, 107 Medium and 84 Low; 150 are
-verified, 46 likely and 15 unverified (on 19 November: 213 findings, 163 verified, 45 likely, 2 unverified,
+verified, 46 likely and 15 unverified (on 19 November: 215 findings, 165 verified, 45 likely, 2 unverified,
 3 refuted). Three were raised to the top priority because of what they touch:
 the held-salary record (F-PAY-002), database recovery (F-DB-011) and a leaver's mail passwords (F-COM-003).
 
@@ -168,6 +171,9 @@ inventory: read in code, not exercised.
   has no service worker, a two-hour cap and no queue for managers (F-CRM-005 (likely)); two very large
   forms are filled on phones (F-MKT-015 (likely)); and touch targets, contrast and focus order were not
   read. The score firms up when the portal and CRM pages are measured as a rep.
+- **19 November 2026 — phone page times** (continuation, section 15). On the portal a phone's median full
+  load looks ready in 3.3 seconds, against 3.1 on a larger device, and a tap takes 0.18 seconds. The score
+  is unchanged: these times measure speed, not layout.
 
 ### 3.7 Database Integrity — 52
 
@@ -221,7 +227,7 @@ inventory: read in code, not exercised.
   boundary seen holding live, **confidence rises to High.** The score stays at 68: by section 5, it moves
   when the fixed gaps are verified in production, and the refusal of a change was not tested live.
 
-### 3.9 Performance — Not Fully Assessed
+### 3.9 Performance — Not Fully Assessed at the audit; provisional 52 on 19 November
 
 - **Why no score.** No page load, response time or bundle size was measured. Only the database side was
   observed.
@@ -247,6 +253,18 @@ inventory: read in code, not exercised.
   nine times at once: 17.4 seconds each for the rep and past 28 seconds for the District Manager — the
   overview's server work does not overlap well, which points at the same heavy reads as F-DB-003. Still
   no score.
+- **19 November 2026 — provisional score 52, Medium confidence.** Production keeps an hourly record of how
+  long each page takes for the people using it, with no names (continuation, section 15). Over 14 days it
+  holds 8,597 full page loads and 4,090 taps inside the app. Taps are fast: 0.12 to 0.32 seconds at the
+  median on every busy page. Full loads are not. On the portal the median wait for the server's first byte
+  is 1.7 to 2.0 seconds against a usual line of 0.8, and the median time for the page to look ready is 3.1
+  to 3.3 seconds against 2.5, so more than half of loads miss both. One load in ten waits 8 to 9 seconds
+  for the page, and 10.7 on the portal overview (F-PLT-014). Phones are barely slower than larger devices,
+  so most of the wait is the server's work for each page: the full-table reads above. What holds the score
+  at the top of its band: fast taps, a database with headroom, and 237 KB of compressed script on the
+  sign-in page. The confidence is Medium, not High: the record covers 360 of the 533 pages, the office
+  sections and the deeper portal pages are never timed (F-PLT-015), and the script size of each signed-in
+  page was not measured.
 
 ### 3.10 Reliability — 57
 
@@ -331,7 +349,7 @@ inventory: read in code, not exercised.
 | Mobile Experience | 62 (provisional, 19 Nov) | Measured | Every page fits at 375 pixels |
 | Database Integrity | 52 | 65 | 80 |
 | Security and Authorization | 68 | 80 | 88 |
-| Performance | Not Fully Assessed | Measured | Budgets met |
+| Performance | 52 (provisional, 19 Nov) | A budget set for every page | Budgets met |
 | Reliability | 57 | 72 | 84 |
 | Maintainability | 48 | 55 | 72 |
 | Testing Coverage | 50 | 65 | 78 |

@@ -1,7 +1,7 @@
 # Phoenix enterprise audit — continuation of 19 November 2026
 
 **Continued:** 19 November 2026, 00:50 to 01:31 Cairo; browser pass and role sweep 01:45 to 02:05 Cairo
-(section 14) · **Audit baseline (unchanged):** `origin/main` at
+(section 14); page times read 03:00 Cairo (section 15) · **Audit baseline (unchanged):** `origin/main` at
 `10e3a1486a6d7422940c555ad0ef7d1c05f6a118` · **Re-checked against:** `main` at `cb31e8821` (the two later commits,
 #547 and #548, name no audit item) · **Branch:** `codex/enterprise-audit`, local only.
 
@@ -25,7 +25,7 @@ It does three things:
 - **The top priority list is a third done.** Of the 28 P0 and P1 findings, 11 are fixed, 7 are partly
   fixed and 10 still hold on today's `main` (section 3). Of the three P0 items, two are fixed. The third,
   point-in-time recovery, is the owner's decision and has not changed.
-- **Across all 211 findings:** 45 were re-checked on `main`: 18 are fixed, 9 partly fixed and 12 still
+- **Across all 211 findings:** 45 were re-checked on `main`: 18 are fixed, 10 partly fixed and 11 still
   hold; 4 turned out not to be defects and 2 still cannot be settled without a browser or a Google
   Sheet. Of the other 166, a commit names 22 and the recommendation of 41 more; 103 show no change on
   `main` (section 4).
@@ -64,6 +64,17 @@ access registry declares (section 6).
   not meant to open; the two portal seats are turned away from all nine admin pages before the page is
   built. A refused office seat is sent to one of five places hard-coded in each page, two of them the
   wrong shell (F-NAV-003, section 14).
+- **Taps are fast; full page loads are slow.** Production keeps its own record of page times, with no
+  names. Over 14 days a tap inside the application reached its page in 0.12 to 0.32 seconds, but a full
+  load of the rep portal waited 1.7 to 2.0 seconds for the server and 3.1 to 3.3 seconds to look ready at
+  the median, past the usual lines of 0.8 and 2.5. One load in ten waits 8 to 11 seconds. Most of the wait
+  is the server's (new finding F-PLT-014, section 15). Performance is scored for the first time:
+  **provisional 52, Medium confidence**.
+- **The office pages are never timed.** The record keeps only portal and admin pages, so 173 of the 533
+  pages, 106 of them office pages, have no times at all (new finding F-PLT-015, section 15).
+- **The resignation email carries its details again.** The owner answered "Bring details back"; the live
+  template was restored at 02:42 and PR 557 has been live since 02:53 Cairo, with no new error in its first
+  15 minutes. F-COM-018 is partly fixed: the large editors still hold (section 9).
 
 ## 2. What section 6 of the progress file asked for, and what was done
 
@@ -72,7 +83,7 @@ access registry declares (section 6).
 | Browser pass of every listed page, desktop and 375 pixels | **Done for 12 of the 27 listed pages**, on production in the owner's Chrome (the spare laptop's server was offline). All 12 fit at both widths; 4 named pages and the 10 unnamed ones were not laid out at 375 pixels | Section 14 |
 | Per-role browser sweep with denial paths | **Done for 8 seats** through the read-only View as seat: every refusal held. Refusals of changes were not tested — that needs a write sent to production | Section 14 |
 | Phone-width (web) experience score | **Scored provisionally: 62, Low confidence** — the rep portal and Phoenix CRM were not laid out at 375 pixels | Scorecard 3.6 |
-| Performance score | **The database side was measured.** Page and response times were not | Section 7 |
+| Performance score | **Scored provisionally: 52, Medium confidence** — the database side (section 7) and 14 days of production's own page times (section 15). Office pages and each page's script size were not measured | Sections 7 and 15; scorecard 3.9 |
 | Live permission overrides, module locks and per-person grants | **Done** — read in production | Section 5 |
 | The 185 delegating services not opened | **Done, more widely** — every mutating route file with no permission call in the file (352) traced to its first write | Section 6 |
 | Hosting, scheduler and mail-provider dashboards | **Still the owner's** — each provider's own screen | Section 13 |
@@ -146,15 +157,15 @@ identifiers and 40 of the 87 recommendations.
 | Status | Findings |
 | --- | --- |
 | **Re-checked — fixed** | **18:** F-COM-003, F-PAY-002, F-COM-004, F-HR-001, F-MKT-001, F-MKT-002, F-MKT-005, F-PAY-001, F-PAY-003, F-PAY-005, F-RCT-008, F-PLT-004, F-MKT-009, F-HR-006, F-HR-021, F-PAY-015, F-SAL-011, F-COM-017 |
-| **Re-checked — partly fixed** | **9:** F-COM-001, F-COM-002, F-DB-001, F-DB-002, F-HR-002, F-HR-003, F-SAL-001, F-HR-022, F-COM-007 |
-| **Re-checked — still holds** | **12:** F-DB-003, F-DB-011, F-ENG-001, F-ENG-004, F-ENG-010, F-MKT-008, F-NAV-001, F-RCT-001, F-UXS-001, F-UXS-002, F-RCT-015, F-COM-018 |
+| **Re-checked — partly fixed** | **10:** F-COM-001, F-COM-002, F-DB-001, F-DB-002, F-HR-002, F-HR-003, F-SAL-001, F-HR-022, F-COM-007, F-COM-018 |
+| **Re-checked — still holds** | **11:** F-DB-003, F-DB-011, F-ENG-001, F-ENG-004, F-ENG-010, F-MKT-008, F-NAV-001, F-RCT-001, F-UXS-001, F-UXS-002, F-RCT-015 |
 | **Re-checked — not a defect** | **4:** F-PAY-008, F-SAL-014, F-CRM-015, F-MKT-014 |
 | **Re-checked — still unverified** | **2:** F-MKT-013, F-UXS-016 |
 | Worked on, not re-checked | 22 |
 | Its recommendation worked on, not re-checked | 41 |
 | Queued — no change seen on `main` | 103 |
-| **New on 19 November** | **2:** F-CRM-016, F-PLT-013 |
-| **Total** | **213** |
+| **New on 19 November** | **4:** F-CRM-016, F-PLT-013, F-PLT-014, F-PLT-015 |
+| **Total** | **215** |
 
 The status of each finding is in Appendix A of this file and in the Status column of
 `PHOENIX_AUDIT_FIX_BACKLOG.md`, section 2. "Worked on" is not "fixed": a commit can name a finding and
@@ -295,9 +306,9 @@ full for 2.7 billion rows in six days. The record's acceptance (rows read by ful
 90%) is met on none of the four, and no commit since the audit targets their predicates. The six-day
 figures are the baseline to measure a fix against.
 
-**Score.** The scorecard keeps Performance at **Not Fully Assessed**: no page load, response time or
-bundle size was measured. The database side alone would sit at **64, Low confidence**. That number is a
-reading of the database counters only and is not counted in the scorecard mean.
+**Score.** The database side alone would sit at **64, Low confidence**. With production's own page times
+(section 15), the scorecard now gives Performance a **provisional 52, Medium confidence**, counted in the
+mean.
 
 ## 8. F-SAL-001 — how far the five readers are from the published closing
 
@@ -422,7 +433,7 @@ here. None of the commits named was checked against the live deployment.
 | F-MKT-014 | UNVERIFIED → **REFUTED** | Not a defect | Low → Information | Each ROI page states how far its data reaches; the hourly rebuild ran 168 of 168 times in 7 days. No page shows the rebuild time |
 | F-COM-007 | UNVERIFIED → **VERIFIED** | Partly fixed (#317, #354) | Medium → Low | The sweep answers at once and hands the robots to the robot service, whose heartbeat is healthy; whether the website has the robot-service address set is on Railway's screen |
 | F-COM-017 | UNVERIFIED → **VERIFIED** | Fixed (#349) | Low → Information | A bounce or unsubscribe changes the bounce list only after Brevo's own event log confirms it; the secret's age was not read |
-| F-COM-018 | UNVERIFIED → **VERIFIED** | Still holds | Low → **Medium** | The validator never requires a payload token. The stored resignation template, edited on 10 September, drops the summary, status and details: 155 resignation emails in 60 days went out without them |
+| F-COM-018 | UNVERIFIED → **VERIFIED** | Still held at the re-check; **partly fixed since** (#557, live 02:53) | Low → **Medium** | The validator never requires a payload token. The stored resignation template, edited on 10 September, drops the summary, status and details: 155 resignation emails in 60 days went out without them |
 | F-UXS-016 | **UNVERIFIED**, unchanged | 12 of 27 measured, all fit | Medium → **Low** (proposed) | Measured in production at 375 and 1440 pixels on 19 November: none of the 12 scrolls sideways (section 14). Still to measure: 4 named pages and 10 the audit never named |
 
 **Totals.** 10 VERIFIED, 3 REFUTED, 2 still UNVERIFIED. Of the 15: 5 fixed, 2 partly fixed, 2 still
@@ -438,8 +449,8 @@ defects that reach people today.
 1. **Resignation email (F-COM-018).** Should it carry the update text, status and details table again,
    or only the employee's name, HR number and date, as the template edited on 10 September does?
    **Answered 19 November, about 02:35 Cairo: "Bring details back".** The live template was restored at
-   02:42 (history version 6, recipients unchanged), and PR 557 makes the editor refuse a body that drops
-   the details table.
+   02:42 (history version 6, recipients unchanged), and PR 557, merged at 02:50 and live since 02:53, makes
+   the editor refuse a body that drops the details table.
 2. **Unpaired seats (F-RCT-015).** Should the two vacant Medical Representative seats with no open
    vacancy be recruited for, and do the two vacancies with no seat belong to a seat?
 3. **A rep's semester figure (F-PAY-008).** When a semester month has sales but no target, should a
@@ -489,6 +500,8 @@ identifier in its cluster.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | F-CRM-016 | P2 | Medium | Security | VERIFIED | The Early Birds decision is authorised by district scope only, so a Medical Rep and read-only managers can decide a district's pick | Phoenix CRM and field analytics (`modules/crm-field.md`) | S01 | REC-057 |
 | F-PLT-013 | P3 | Low | Security / Documentation | VERIFIED | The access registry is not applied at run time and disagrees with the code in both directions | Platform, access and operations (`modules/platform.md`) | S12 | REC-080 |
+| F-PLT-014 | P2 | Medium | Performance | VERIFIED | Full page loads of the portal miss the usual first-byte and page-ready lines for more than half of loads; one in ten waits 8 to 11 seconds | Platform, access and operations (`modules/platform.md`) | S10 | REC-045 |
+| F-PLT-015 | P3 | Low | Observability | VERIFIED | The page-time record keeps only portal and admin pages, so 173 of 533 pages, 106 of them office pages, are never timed | Platform, access and operations (`modules/platform.md`) | S14 | REC-045 |
 
 F-SAL-001 is not new, but it changed: its confidence rose from LIKELY to VERIFIED (section 8).
 
@@ -500,13 +513,13 @@ F-SAL-001 is not new, but it changed: its confidence rose from LIKELY to VERIFIE
 | Rep portal and Phoenix CRM at 375 pixels, as a rep | Not laid out: a rep's view was fetched, not drawn, and Phoenix CRM pages were left out because opening the customer list or planner adds the territory's carried-over customers (`list.ts:845-865`) | A run on the spare laptop's server, signed in by role only |
 | Refusal of a change, per role | Not tested: it means sending a write to production, and if a check were missing the write would go through | A staging run, or the route tests; the census in section 6 is the list of expected refusals |
 | Phone-width (web) experience score | Scored provisionally (62, Low confidence) | The two rows above |
-| Performance — page and response times | A few were read during the sweep (section 14.4); not a measurement set | Response times for the twenty most-used pages per role, and bundle sizes per route |
+| Performance — each page's script size, and the office pages' times | 14 days of production's own page times were read (section 15); the record keeps no office page (F-PLT-015) and no script size | A signed-in reading of each page's scripts, or a size report from the build; the record widened to every signed-in page |
 | Hosting, scheduler and mail-provider dashboards | Each is the provider's own screen | The owner |
 | Files of several thousand lines read end to end | Sampled only; they have grown since (section 3) | The file splits of session S11 |
 | F-MKT-013 — the deployed sheet scripts | Phoenix cannot see the deployed Apps Script copy | The owner of the two Google Sheets (question 4 in section 9) |
 | F-UXS-016 — phone width of 35 pages | 12 measured, all fit (section 14); the rest are in the first row of this table | The same |
 | The robot-service address and the Brevo webhook secret's age | Each is on the provider's own screen | The owner, on Railway's variables screen and Brevo's webhook screen |
-| Four business answers | Questions 1 to 4 in section 9 | The owner |
+| Three business answers | Questions 2 to 4 in section 9 (question 1 was answered) | The owner |
 
 ## 14. Browser pass and role sweep — production, in the owner's Chrome
 
@@ -617,6 +630,131 @@ code, because testing a refusal means sending a write to production.
   burst: it says the overview's server work does not overlap well, which points at the same heavy reads as
   F-DB-003. Not a new finding.
 - CEO Command Center: 10.7 seconds, fetched alongside nine other pages.
+
+## 15. Performance — page times from production's own record
+
+**Where the numbers come from.** Production keeps a record of how long each page takes for the people
+using it: the `page_timings` table, added on 1 November 2026 on the owner's word, "hourly medians per
+page, 30 days, no names". A small script in every page reports its times when the tab is closed or
+hidden. The server sums them by the hour, by page shape (an id becomes `:id`), by kind and by device
+class, and keeps the count, the median, the 90th percentile and the worst. No person, login, address or
+browser is stored. The record was read with SELECT at 03:00 Cairo on 19 November, over the 14 days from
+5 November 03:00 to 19 November 01:00 Cairo.
+
+- **Full load** — the page opened from scratch: a sign-in, a bookmark, a reload. **First byte** is the
+  server's share of it. **Looks ready** is when the largest piece of content was painted (Safari does not
+  report it).
+- **Tap** — a tap inside the application reached its page; timed from the tap to the page drawn.
+- **Phone** — a device with four cores or fewer, or 4 GB of memory or less, as the browser reports it.
+
+The yardstick below is the web's usual line for a good page: the first byte within 0.8 seconds, and the
+page looking ready within 2.5 seconds. Where the median is past the line, more than half of the loads
+missed it.
+
+### 15.1 What the record holds
+
+| Measure | 14 days |
+| --- | --- |
+| Full loads (counted by first paint) | 8,597; 7,707 of them also reported the first byte |
+| Taps inside the application | 4,090 |
+| Page shapes | 155 |
+| Full loads on the portal | 94% (7,218 of the 7,707 with a first byte) |
+| Full loads on a phone | 49% (4,184 of 8,597) |
+
+### 15.2 By shell and device
+
+| Shell and device | Full loads | First byte, median / 90th | Looks ready, median / 90th | Tap, median / 90th |
+| --- | --- | --- | --- | --- |
+| Portal, phone | 3,988 | 2.0 / 5.5 s | 3.3 / 8.8 s | 0.18 / 0.47 s |
+| Portal, larger device | 4,126 | 1.7 / 5.1 s | 3.1 / 7.6 s | 0.15 / 0.29 s |
+| Admin, larger device | 287 | 1.1 / 1.8 s | 4.2 / 6.5 s | 0.26 / 0.34 s |
+| Admin, phone-class device | 196 | 0.5 / 0.7 s | 0.8 / 1.2 s | — |
+
+160 of the 196 admin loads on a phone-class device are one page, the reps list, which draws little
+before its data arrives. The admin shell is a small share of the record: office staff work mostly in
+sections the record does not keep (15.5).
+
+### 15.3 The busiest pages
+
+| Page | Full loads | First byte, median / 90th | Looks ready, median / 90th | Taps | Tap, median / 90th |
+| --- | --- | --- | --- | --- | --- |
+| `/employee-portals/field-crm/visits` | 3,160 | 1.7 / 5.8 s | 3.0 / 9.1 s | 162 | 0.18 / 0.32 s |
+| `/employee-portals` (portal overview) | 1,330 | 2.2 / 7.0 s | 3.4 / 10.7 s | 686 | 0.19 / 0.37 s |
+| `/employee-portals/field-crm/list` | 860 | 1.9 / 5.7 s | 3.5 / 8.1 s | 337 | 0.29 / 0.69 s |
+| `/employee-portals/field-crm/plan` | 455 | 1.7 / 3.6 s | 3.0 / 5.6 s | 48 | 0.14 / 0.16 s |
+| `/employee-portals/field-crm/team` | 432 | 1.5 / 4.4 s | 2.7 / 6.3 s | 11 | 0.29 / 0.30 s |
+| `/employee-portals/field-crm` | 348 | 2.1 / 5.5 s | 3.6 / 7.5 s | 2,308 | 0.12 / 0.33 s |
+| `/admin/reps-list` | 162 | 0.4 / 0.6 s | 0.6 / 1.0 s | 2 | — |
+| `/employee-portals/monthly-closing` | 142 | 1.9 / 4.4 s | 3.2 / 6.2 s | 16 | 0.18 / 0.23 s |
+| `/employee-portals/weekly-sales` | 95 | 2.1 / 3.6 s | 3.9 / 7.6 s | 10 | 0.32 / 0.48 s |
+| `/admin/field-crm` | 76 | 0.9 / 1.5 s | 3.9 / 8.2 s | 8 | 0.82 / 0.84 s |
+
+### 15.4 The slowest pages to look ready, among those with 20 or more full loads
+
+| Page | Full loads reporting it | Looks ready, median / 90th |
+| --- | --- | --- |
+| `/employee-portals/direct-orders` | 42 | 4.9 / 12.8 s |
+| `/employee-portals/vacation-request` | 24 | 2.6 / 11.8 s |
+| `/employee-portals/private-calendar` | 54 | 3.5 / 11.3 s |
+| `/employee-portals` | 1,220 | 3.4 / 10.7 s |
+| `/employee-portals/field-crm/visits` | 2,853 | 3.0 / 9.1 s |
+| `/admin/field-crm/validation-reviews` | 47 | 7.6 / 8.7 s |
+| `/employee-portals/field-crm/calendar` | 50 | 3.7 / 8.6 s |
+| `/employee-portals/business-review` | 31 | 3.4 / 8.3 s |
+| `/admin/field-crm` | 74 | 3.9 / 8.2 s |
+| `/admin/sfe-command-center` | 28 | 6.1 / 7.8 s |
+| `/employee-portals/organogram` | 22 | 7.6 / 7.7 s |
+
+### 15.5 What it shows
+
+- **Taps are fast; full loads are slow.** A tap inside the application reaches its page in 0.12 to 0.32
+  seconds at the median on every busy page, and under half a second at the 90th percentile on all but
+  two. A full load of the portal is another matter. The median first byte, 1.7 to 2.0 seconds, is two to
+  three times the line, and the median page-ready time, 3.1 to 3.3 seconds, is past it. So more than
+  half of the portal's full loads miss both. One load in ten makes a rep wait 5 to 6 seconds for the
+  server and 8 to 9 seconds for the page; on the portal overview, 7.0 and 10.7. New finding **F-PLT-014**.
+- **Most of the wait is the server's.** On the portal the first byte is about half of the page-ready
+  time at the median (1.7 of 3.1 seconds) and two-thirds at the 90th percentile (5.1 of 7.6). Phones
+  are barely slower than larger devices (3.3 against 3.1 seconds at the median), so the device and its
+  download are not the main cost. That points at the server's work for each page: the full-table reads
+  of F-DB-003 and the overview's poor overlap seen in section 14.4. The record does not split the
+  server's time, so which read costs most is not measured.
+- **The page's own data time is not used here.** The record also keeps when the page's first own data
+  request answered. It is read when the tab is hidden, so on a page that brings its data with the
+  server's answer, the first request of its own can be a later click. The figure then overstates: the
+  reps list's 90th percentile is 96 seconds.
+- **What the record leaves out.** It keeps a page only when its address starts with `/employee-portals`
+  or `/admin` and has at most four parts (`src/lib/observability/page-timing-intake.ts:24`; the table's
+  own check says the same). Of the 533 pages in the build on `main` at `9b51c4666`, 173 fall outside.
+  106 of them are office pages: sales 34, the workspace 20, recruitment 18, attendance 11, coaching 9,
+  leave 5, customer 360 5 and probation 4. The rest are public, print and share pages. Seven deeper
+  portal and admin pages are also left out: a rep's day, a manager's day, a team member's visits on a
+  date, and a coaching edit. A section whose name holds a digit is filed as an id, so the employee 360
+  pages are recorded as `/employee-portals/:id`. New finding **F-PLT-015**.
+
+### 15.6 Script and style size
+
+The sign-in page is public, so it was fetched directly at 03:00 Cairo. Its HTML is 32 KB and answered in
+0.40 seconds. It loads 15 scripts: 751 KB, or 237 KB as sent compressed, the largest 233 KB. It also loads
+one stylesheet of 573 KB, 75 KB compressed. The build log on `main` prints no sizes, because the builder
+in use does not. The scripts of a signed-in page are named only in that page's own HTML. So the script
+size of each signed-in page still needs a signed-in reading or a size report from the build
+(F-CRM-012, F-ENG-008, REC-045).
+
+### 15.7 The score, and one more status
+
+- **Performance: provisional 52, Medium confidence** (scorecard 3.9). The band is "significant gaps".
+  More than half of the portal's full loads miss the line on the pages reps use every day; one load in
+  ten waits 8 to 11 seconds for the page; the full-table reads have not fallen (section 7). What holds
+  it at the top of the band: taps are fast everywhere, the database has headroom (99.46% cache hits, 29
+  of 200 connections, no statement above 3.81% of its time), and the sign-in page sends 237 KB of
+  script. The confidence is Medium, not High: it is 14 days of real use on 360 of the 533 pages, but
+  office pages and each page's script size were not measured. With it, all fourteen dimensions are
+  scored and the mean is 57.5, which rounds to 58.
+- **F-COM-018 is now partly fixed.** PR 557 was merged at 02:50 Cairo and production served it from
+  02:53 (revision `9b51c4666`). The editor now refuses a body that drops the details its template's
+  default carries, and the live resignation template was restored at 02:42. The large editors, the
+  record's other half, still hold. The 15-finding totals of section 9 stay as at the re-check.
 
 ## Appendix A — status of every finding on 19 November 2026
 
@@ -756,7 +894,7 @@ Every finding, in the order of the backlog register. The same status is in the S
 | F-COM-014 | P3 | Low | The Telegram webhook accepts unsigned posts in development while local development reads production data | Worked on (#347) · not re-checked |
 | F-COM-015 | P3 | Low | The outbox keeps the full rendered-email input, including pay and probation figures, for 90 days after sending | Its recommendation worked on (REC-059 #321) · not re-checked |
 | F-COM-017 | P3 | Low | The Brevo webhook is protected by a shared bearer only — rotation and entropy not confirmed | Fixed (#349) · re-checked 19 Nov |
-| F-COM-018 | P3 | Low | Large template editors, and a missing details placeholder silently drops the payload | Still holds · re-checked 19 Nov |
+| F-COM-018 | P3 | Low | Large template editors, and a missing details placeholder silently drops the payload | Partly fixed (#557) · re-checked 19 Nov |
 | F-COM-021 | P3 | Low | A tablet wipe has no second-person confirmation — confirm dialog and audit row not verified | Queued · no change seen on main |
 | F-COM-022 | P3 | Low | Support-request attachments are stored as name, size and type only — the file itself is not uploaded on this route | Queued · no change seen on main |
 | F-COM-023 | P3 | Low | Two identical mailbox gates, and a header comment that still names a removed role | Its recommendation worked on (REC-052 #311) · not re-checked |
@@ -837,3 +975,5 @@ Every finding, in the order of the backlog register. The same status is in the S
 | F-UXS-018 | P3 | Low | Positive record — the locked look is mechanically pinned (no action queued) | Queued · no change seen on main |
 | F-CRM-016 | P2 | Medium | The Early Birds decision is authorised by district scope only, so a Medical Rep and read-only managers can decide a district's pick | New finding · found 19 Nov |
 | F-PLT-013 | P3 | Low | The access registry is not applied at run time and disagrees with the code in both directions | New finding · found 19 Nov |
+| F-PLT-014 | P2 | Medium | Full page loads of the portal miss the usual first-byte and page-ready lines for more than half of loads; one in ten waits 8 to 11 seconds | New finding · found 19 Nov |
+| F-PLT-015 | P3 | Low | The page-time record keeps only portal and admin pages, so 173 of 533 pages, 106 of them office pages, are never timed | New finding · found 19 Nov |

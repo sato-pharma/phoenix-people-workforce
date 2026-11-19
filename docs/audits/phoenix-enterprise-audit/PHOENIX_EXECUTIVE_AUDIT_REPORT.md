@@ -38,7 +38,7 @@ experience a provisional 62 at Low confidence; the mean of the thirteen is still
 | --- | --- |
 | Modules discovered | 157 — 49 fully audited, 108 partially, 0 blocked |
 | Features recorded | 433 — none proposed for removal |
-| Findings | 211 — Critical 0, High 20, Medium 107, Low 84 (213 on 19 November; section 17) |
+| Findings | 211 — Critical 0, High 20, Medium 107, Low 84 (215 on 19 November; section 17) |
 | Confidence | Verified 150, likely 46, unverified 15 (on 19 November: verified 163, likely 45, unverified 2, refuted 3) |
 | Priority | P0 3, P1 25, P2 99, P3 84 |
 | Recommendations | 87 — Confirmed 62, Proposed 8, Validation Required 17 (on 19 November: 65, 9 and 13) |
@@ -739,9 +739,9 @@ None was started. Each has a full record and a copy-ready prompt in `PHOENIX_FOL
 | 9 | S08 — Navigation restructuring | 4 | 18 | 7 | 5 to 6 weeks |
 | 10 | S09 — Interface standardization | 4 | 19 | 9 | 10 to 12 weeks, spread across the pages as they are touched |
 | 11 | S13 — Phone-width (web) experience | 4 | 3 | 4 | 5 to 7 weeks |
-| 12 | S10 — Performance optimization | 5 | 15 | 6 | 6 to 8 weeks, spread; the indexes are 3 to 5 days |
+| 12 | S10 — Performance optimization | 5 | 16 | 6 | 6 to 8 weeks, spread; the indexes are 3 to 5 days |
 | 13 | S11 — Technical debt — file splits, layering, dead code | 5 | 35 | 9 | 12 to 16 weeks, in slices of 2 to 4 days |
-| 14 | S14 — Operations, observability and housekeeping | 5 | 11 | 4 | 3 to 4 weeks |
+| 14 | S14 — Operations, observability and housekeeping | 5 | 12 | 4 | 3 to 4 weeks |
 
 Sizes are engineering time for one person and are estimates. Every session starts by confirming its
 findings still hold, ships as its own pull request or slices, and is merged only on the owner's word.
@@ -866,7 +866,7 @@ Each confirmation the brief requires, with the evidence and any limit.
 | 13 | All available evidence is referenced | Met, with a limit | File and line references are in the cluster records and the backlog. Counts taken from the cluster records were not all recounted during consolidation |
 | 14 | Unverified findings are clearly labeled | Met | 15 unverified and 46 likely findings carry their label; 17 recommendations are marked Validation Required |
 | 15 | Inaccessible areas are documented | Met | Section 2 of this report and `PHOENIX_AUDIT_PROGRESS.md` |
-| 16 | The executive report reflects the actual scope of completed work | Met | Two scorecard dimensions are marked Not Fully Assessed; partial modules are counted as partial. On 19 November one remains (Performance); the phone experience is scored provisionally |
+| 16 | The executive report reflects the actual scope of completed work | Met | Two scorecard dimensions are marked Not Fully Assessed; partial modules are counted as partial. On 19 November none remains: Performance and the phone experience are scored provisionally |
 
 **Requirements not fully satisfied, and the remaining work**
 
@@ -896,7 +896,7 @@ Each confirmation the brief requires, with the evidence and any limit.
 | `PHOENIX_ROLE_ACCESS_MATRIX.md` | 19 roles: what each sees and may do |
 | `PHOENIX_60_PLUS_RECOMMENDATIONS.md` | The 87 recommendations in full |
 | `PHOENIX_SYSTEM_HEALTH_SCORECARD.md` | Fourteen dimensions, method, evidence, confidence |
-| `PHOENIX_AUDIT_FIX_BACKLOG.md` | The findings in full — 213 since 19 November, with their status on `main` |
+| `PHOENIX_AUDIT_FIX_BACKLOG.md` | The findings in full — 215 since 19 November, with their status on `main` |
 | `PHOENIX_FOLLOW_UP_SESSIONS.md` | 14 sessions with copy-ready prompts |
 | `PHOENIX_AUDIT_PROGRESS.md` | Coverage, limits and the continuation checkpoint |
 | `PHOENIX_AUDIT_CONTINUATION_2026-11-19.md` | The 19 November continuation: status of every finding, the guard census, the sales gap |
@@ -914,7 +914,7 @@ Production was read with SELECT statements only, and its pages with GET only. Th
   and 10 still hold. Two of the three P0 items are fixed: the leaver app-password step is calibrated
   (F-COM-003) and a published month can no longer lose its record of who was held (F-PAY-002). The
   third, point-in-time recovery (F-DB-011), is the owner's decision and has not moved.
-- **Across all findings,** 45 were re-checked: 18 fixed, 9 partly fixed, 12 still hold, 4 not defects,
+- **Across all findings,** 45 were re-checked: 18 fixed, 10 partly fixed, 11 still hold, 4 not defects,
   2 unsettled. A commit names 63 more, not re-checked; 103 show no change on `main`.
 - **The 15 unverified findings are down to 2.** Ten were verified and three refuted. Two were worse than
   rated: the resignation email has dropped its update text, status and details since a template edit
@@ -944,6 +944,22 @@ Production was read with SELECT statements only, and its pages with GET only. Th
 - **The live access settings are clean.** One override, which changes nothing; three open-ended module
   locks on two accounts; one read-all grant with its grantor recorded.
 
+**Page times — production's own record, read at 03:00 Cairo.** Production keeps an hourly record of how
+long each page takes, with no names; 14 days were read (continuation, section 15).
+
+- **Taps are fast; full page loads are slow — F-PLT-014 (P2, Medium, new).** A tap inside the app reaches
+  its page in 0.12 to 0.32 seconds. A full load of the rep portal waits 1.7 to 2.0 seconds for the server
+  at the median and looks ready after 3.1 to 3.3 seconds, past the usual lines of 0.8 and 2.5, so more than
+  half of loads miss both; one in ten waits 8 to 11 seconds. Most of the wait is the server's work, not
+  the phone. Performance gets a **provisional 52, Medium confidence**; with it all fourteen dimensions are
+  scored and the mean stays 58.
+- **The office sections are never timed — F-PLT-015 (P3, Low, new).** The record keeps only portal and
+  admin pages: 173 of the 533 pages fall outside, 106 of them office pages such as sales, recruitment and
+  attendance.
+- **The resignation email carries its details again — F-COM-018, now partly fixed.** The owner answered
+  "Bring details back"; the live template was restored at 02:42, and PR 557, which makes the editor refuse
+  a body that drops the details, has been live since 02:53 with no new error in its first 15 minutes.
+
 **The browser pass and role sweep — production, in the owner's Chrome, 01:45 to 02:05 Cairo.** The spare
 laptop's server was offline, so the pass ran on production as the Super Admin, reading only.
 
@@ -963,8 +979,7 @@ laptop's server was offline, so the pass ran on production as the Super Admin, r
   change was not tested: that means sending a write to production.
 
 **Still outstanding:** the rest of the browser pass (the rep portal and Phoenix CRM at 375 pixels, four
-named pages and ten unnamed ones), the performance score, the providers' own screens, and four business
-answers: what the resignation email should carry (F-COM-018), the two unpaired Medical Representative
-seats (F-RCT-015), whether a rep's semester figure counts sales in a month with no target (F-PAY-008),
+named pages and ten unnamed ones), the script size of each signed-in page, the providers' own screens,
+and three business answers: the two unpaired Medical Representative seats (F-RCT-015), whether a rep's semester figure counts sales in a month with no target (F-PAY-008),
 and whether the deployed sheet scripts match `docs/` (F-MKT-013). The first snapshot-schema decision
 falls due on 24 November.

@@ -35,7 +35,7 @@ recommendation, and no recommendation was split to raise the number.
 | Classification | Confirmed 65 · Proposed 9 · Validation Required 13 (19 November; at the audit: Confirmed 62 · Proposed 8 · Validation Required 17) |
 | Risk of making the change | Low 54 · Medium 33 · High 0 |
 | Complexity | Low 25 · Medium 44 · High 18 |
-| Findings answered | 212 of 213 (19 November; 210 of 211 at the audit); the one not answered is a positive record that needs no action (section 5) |
+| Findings answered | 214 of 215 (19 November; 210 of 211 at the audit); the one not answered is a positive record that needs no action (section 5) |
 
 **What the three classifications mean.** *Confirmed* — the current state was read in code or in the
 production database and at least one finding it answers is verified; the Confidence line of each record
@@ -853,7 +853,7 @@ the findings it answers and the follow-up session that would carry it out.
 
 - **Category:** Performance
 - **Current state:** Nearly every component is a client component; the shell and workspaces carry heavy client code; the whole Phoenix CRM screen folder is sent to the phone browser.
-- **Evidence:** F-ENG-008, F-UXS-013, F-CRM-012.
+- **Evidence:** F-ENG-008, F-UXS-013, F-CRM-012; F-PLT-014 and F-PLT-015 (19 November: production's own page times — taps fast, full portal loads past the usual lines, office pages never timed).
 - **Problem:** Slow first load, most of all on a phone on a field connection.
 - **Proposed change:** Measure bundle size per route; move read-only pages to server rendering; load heavy panels on demand.
 - **Business value:** Faster first load in the field.
@@ -862,9 +862,9 @@ the findings it answers and the follow-up session that would carry it out.
 - **Dependencies:** A bundle measurement.
 - **Risk:** Medium · **Priority:** P2 · **Complexity:** High · **Estimated effort:** 3 to 4 weeks, spread
 - **Classification:** Validation Required
-- **Confidence:** 1 of 3 findings answered are verified. Not yet verified: F-ENG-008 (likely), F-CRM-012 (likely).
+- **Confidence:** 3 of 5 findings answered are verified (F-PLT-014 and F-PLT-015 since 19 November). Not yet verified: F-ENG-008 (likely), F-CRM-012 (likely).
 - **Acceptance criteria:** Measured script size for the rep's start page falls by an agreed amount.
-- **Findings answered:** F-ENG-008, F-UXS-013, F-CRM-012 · **Follow-up session:** S10 — Performance optimization
+- **Findings answered:** F-ENG-008, F-UXS-013, F-CRM-012, F-PLT-014, F-PLT-015 (added 19 November 2026) · **Follow-up session:** S10 — Performance optimization
 
 #### REC-046 — Protect the heavy reads with caps and single-flight
 
@@ -1613,6 +1613,8 @@ the findings it answers and the follow-up session that would carry it out.
 | F-PLT-011 | P3 | Verified | The content security policy allows inline styles and images from any https source | REC-058 |
 | F-PLT-012 | P3 | Verified | The beacon and fallback rate limiters count per instance and reset at every deploy | REC-083 |
 | F-PLT-013 | P3 | Verified | The access registry is not applied at run time and disagrees with the code in both directions | REC-080 |
+| F-PLT-014 | P2 | Verified | Full page loads of the portal miss the usual first-byte and page-ready lines for more than half of loads; one in ten waits 8 to 11 seconds | REC-045 |
+| F-PLT-015 | P3 | Verified | The page-time record keeps only portal and admin pages, so 173 of 533 pages, 106 of them office pages, are never timed | REC-045 |
 | F-NAV-001 | P1 | Verified | The portal has two hand-maintained navigation lists that have drifted | REC-012 |
 | F-NAV-002 | P2 | Verified | The Super Admin rail is 235 rows in 58 sections while the governing document says 47 | REC-013 |
 | F-NAV-003 | P2 | Verified | The sidebar logo and the landing page disagree for several seats | REC-016 |

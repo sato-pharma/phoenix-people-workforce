@@ -1090,7 +1090,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Remove the measured causes of slow screens and protect the heavy reads.
 
-**2. Related findings (15: P1 1 · P2 11 · P3 3).** F-DB-003, F-COM-006 (likely), F-CRM-002 (likely), F-CRM-006 (likely), F-CRM-010 (likely), F-CRM-012 (likely), F-DB-004, F-ENG-008 (likely), F-MKT-003, F-PLT-001, F-SAL-004, F-UXS-013, F-CRM-009, F-HR-020, F-SAL-011 (verified 19 Nov).
+**2. Related findings (16: P1 1 · P2 12 · P3 3).** F-DB-003, F-COM-006 (likely), F-CRM-002 (likely), F-CRM-006 (likely), F-CRM-010 (likely), F-CRM-012 (likely), F-DB-004, F-ENG-008 (likely), F-MKT-003, F-PLT-001, F-SAL-004, F-UXS-013, F-CRM-009, F-HR-020, F-SAL-011 (verified 19 Nov), F-PLT-014 (new 19 Nov).
 
 **Recommendations carried out (6).** REC-042, REC-043, REC-044, REC-045, REC-046, REC-087.
 
@@ -1182,7 +1182,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Pay down structural debt — layering, file size, duplicate helpers and superseded code — without changing behaviour.
 
-**2. Related findings (35: P1 3 · P2 19 · P3 13).** F-ENG-001, F-MKT-008, F-RCT-001, F-COM-009, F-COM-011, F-CRM-001, F-CRM-004, F-ENG-002, F-ENG-003, F-ENG-007, F-HR-007, F-HR-008, F-HR-009, F-HR-017, F-PAY-006 (likely), F-PAY-009, F-PAY-010 (likely), F-PAY-012, F-RCT-002, F-RCT-006 (likely), F-SAL-007, F-SAL-008, F-COM-018 (verified 19 Nov), F-CRM-003, F-CRM-013, F-CRM-014, F-CRM-015 (refuted 19 Nov), F-ENG-006, F-ENG-013, F-HR-016, F-HR-018, F-HR-023, F-NAV-019, F-PLT-010, F-RCT-014 (likely).
+**2. Related findings (35: P1 3 · P2 19 · P3 13).** F-ENG-001, F-MKT-008, F-RCT-001, F-COM-009, F-COM-011, F-CRM-001, F-CRM-004, F-ENG-002, F-ENG-003, F-ENG-007, F-HR-007, F-HR-008, F-HR-009, F-HR-017, F-PAY-006 (likely), F-PAY-009, F-PAY-010 (likely), F-PAY-012, F-RCT-002, F-RCT-006 (likely), F-SAL-007, F-SAL-008, F-COM-018 (verified 19 Nov, partly fixed #557), F-CRM-003, F-CRM-013, F-CRM-014, F-CRM-015 (refuted 19 Nov), F-ENG-006, F-ENG-013, F-HR-016, F-HR-018, F-HR-023, F-NAV-019, F-PLT-010, F-RCT-014 (likely).
 
 **Recommendations carried out (9).** REC-004, REC-001, REC-002, REC-003, REC-006, REC-011, REC-062, REC-064, REC-068.
 
@@ -1290,7 +1290,7 @@ Ship: one branch from origin/main in its own working folder; one pull request pe
 
 **1. Objective.** Make gaps and outages visible the next morning, and make the system readable by someone new.
 
-**2. Related findings (11: P2 2 · P3 9).** F-ENG-014, F-HR-022 (verified 19 Nov), F-COM-013, F-CRM-011, F-ENG-017, F-ENG-018, F-HR-014, F-HR-015, F-HR-019, F-MKT-013 (unverified), F-SAL-012.
+**2. Related findings (12: P2 2 · P3 10).** F-ENG-014, F-HR-022 (verified 19 Nov), F-COM-013, F-CRM-011, F-ENG-017, F-ENG-018, F-HR-014, F-HR-015, F-HR-019, F-MKT-013 (unverified), F-SAL-012, F-PLT-015 (new 19 Nov).
 
 **Recommendations carried out (4).** REC-076, REC-082, REC-085, REC-086.
 

@@ -27,9 +27,9 @@ full so this file stands alone.
 - **Confidence REFUTED** (added 19 November) — re-checked and found not to be a defect; the record
   says why.
 
-**Totals (19 November 2026):** 213 findings — Critical 0 · High 20 · Medium 108 · Low 85. Confidence: VERIFIED 163 · LIKELY 45 · UNVERIFIED 2 · REFUTED 3. Priority: P0 3 · P1 25 · P2 100 · P3 85.
+**Totals (19 November 2026):** 215 findings — Critical 0 · High 20 · Medium 109 · Low 86. Confidence: VERIFIED 165 · LIKELY 45 · UNVERIFIED 2 · REFUTED 3. Priority: P0 3 · P1 25 · P2 101 · P3 86.
 
-**At the audit (13 November):** 211 findings — High 20 · Medium 107 · Low 84; VERIFIED 150 · LIKELY 46 · UNVERIFIED 15; P0 3 · P1 25 · P2 99 · P3 84. The difference is two new findings (F-CRM-016, Medium; F-PLT-013, Low), F-SAL-001 raised from LIKELY to VERIFIED, and the 15 UNVERIFIED findings settled: 10 VERIFIED, 3 REFUTED, 2 still UNVERIFIED.
+**At the audit (13 November):** 211 findings — High 20 · Medium 107 · Low 84; VERIFIED 150 · LIKELY 46 · UNVERIFIED 15; P0 3 · P1 25 · P2 99 · P3 84. The difference is four new findings (F-CRM-016 and F-PLT-014, Medium; F-PLT-013 and F-PLT-015, Low), F-SAL-001 raised from LIKELY to VERIFIED, and the 15 UNVERIFIED findings settled: 10 VERIFIED, 3 REFUTED, 2 still UNVERIFIED.
 
 **Severity and priority stay as rated on 13 November.** The continuation proposes these re-ratings, recorded in each finding's 19 November note and not yet counted above: F-RCT-015 and F-COM-018 to Medium; F-COM-007 to Low; F-PAY-008 to Low (latent); F-COM-017 to Information; F-SAL-014, F-CRM-015 and F-MKT-014 to Information (not defects).
 
@@ -147,6 +147,7 @@ them and were spot-checked, not all re-read.
 | F-PLT-001 | P2 | Medium | Security / Performance | VERIFIED | The public vacancy-count endpoint reads three whole tables on every call, with no rate limit and no cache | Platform, access and operations | Low | S10 | Queued · no change seen on main |
 | F-PLT-002 | P2 | Medium | Architecture / Security | VERIFIED | The route-coverage test proves a guard is written in the file, not that it runs before the first write | Platform, access and operations | Medium | S12 | Queued · no change seen on main |
 | F-PLT-003 | P2 | Medium | Architecture / Security | VERIFIED | The service-role client is used at 2,671 call sites, so row-level security is not the working boundary | Platform, access and operations | High | S07 | Queued · no change seen on main |
+| F-PLT-014 | P2 | Medium | Performance | VERIFIED | Full page loads of the portal miss the usual first-byte and page-ready lines for more than half of loads; one in ten waits 8 to 11 seconds | Platform, access and operations | Medium | S10 | Queued · found 19 Nov |
 | F-RCT-002 | P2 | Medium | Architecture | VERIFIED | A second Chromium launcher beside the shared one | Recruitment and hiring documents | Low | S11 | Queued · no change seen on main |
 | F-RCT-003 | P2 | Medium | Reliability | VERIFIED | Zoom requests have no timeout | Recruitment and hiring documents | Low | S05 | Its recommendation worked on (REC-050 #356) · not re-checked |
 | F-RCT-004 | P2 | Medium | Security | VERIFIED | Interview calendar copy links never expire and the token lookup is not rate limited | Recruitment and hiring documents | Medium | S01 | Its recommendation worked on (REC-055 #352, REC-055 #339, REC-055 #334) · not re-checked |
@@ -179,7 +180,7 @@ them and were spot-checked, not all re-read.
 | F-COM-014 | P3 | Low | Security | VERIFIED | The Telegram webhook accepts unsigned posts in development while local development reads production data | Communication, mailboxes and devices | Low | S01 | Worked on (#347) · not re-checked |
 | F-COM-015 | P3 | Low | Database | VERIFIED | The outbox keeps the full rendered-email input, including pay and probation figures, for 90 days after sending | Communication, mailboxes and devices | Low | S01 | Its recommendation worked on (REC-059 #321) · not re-checked |
 | F-COM-017 | P3 | Low | Integration | VERIFIED | The Brevo webhook is protected by a shared bearer only — rotation and entropy not confirmed | Communication, mailboxes and devices | Low | S01 | Fixed (#349) · re-checked 19 Nov |
-| F-COM-018 | P3 | Low | UX | VERIFIED | Large template editors, and a missing details placeholder silently drops the payload | Communication, mailboxes and devices | Low | S11 | Still holds · re-checked 19 Nov |
+| F-COM-018 | P3 | Low | UX | VERIFIED | Large template editors, and a missing details placeholder silently drops the payload | Communication, mailboxes and devices | Low | S11 | Partly fixed (#557) · re-checked 19 Nov |
 | F-COM-021 | P3 | Low | Security | VERIFIED | A tablet wipe has no second-person confirmation — confirm dialog and audit row not verified | Communication, mailboxes and devices | Low | S09 | Queued · no change seen on main |
 | F-COM-022 | P3 | Low | Functional | LIKELY | Support-request attachments are stored as name, size and type only — the file itself is not uploaded on this route | Communication, mailboxes and devices | Low | S07 | Queued · no change seen on main |
 | F-COM-023 | P3 | Low | Code quality | VERIFIED | Two identical mailbox gates, and a header comment that still names a removed role | Communication, mailboxes and devices | Low | S01 | Its recommendation worked on (REC-052 #311) · not re-checked |
@@ -243,6 +244,7 @@ them and were spot-checked, not all re-read.
 | F-PLT-011 | P3 | Low | Security | VERIFIED | The content security policy allows inline styles and images from any https source | Platform, access and operations | Medium | S01 | Worked on (#342) · not re-checked |
 | F-PLT-012 | P3 | Low | Reliability | VERIFIED | The beacon and fallback rate limiters count per instance and reset at every deploy | Platform, access and operations | — | S04 | Worked on (#355) · not re-checked |
 | F-PLT-013 | P3 | Low | Security / Documentation | VERIFIED | The access registry is not applied at run time and disagrees with the code in both directions | Platform, access and operations | Low | S12 | Queued · found 19 Nov |
+| F-PLT-015 | P3 | Low | Observability | VERIFIED | The page-time record keeps only portal and admin pages, so 173 of 533 pages, 106 of them office pages, are never timed | Platform, access and operations | Low | S14 | Queued · found 19 Nov |
 | F-RCT-012 | P3 | Low | Security | LIKELY | Uploaded file type checks are declared-type only for hiring photos | Recruitment and hiring documents | Low | S07 | Queued · no change seen on main |
 | F-RCT-013 | P3 | Low | Code quality | VERIFIED | Two import paths and two error shapes in the recruitment API | Recruitment and hiring documents | Low | S07 | Queued · no change seen on main |
 | F-RCT-014 | P3 | Low | Architecture | LIKELY | Near-duplicate handler families | Recruitment and hiring documents | Low | S11 | Queued · no change seen on main |
@@ -273,11 +275,11 @@ them and were spot-checked, not all re-read.
 | S07 — API boundary — validation, errors, shared guards | F-PLT-003, F-PLT-006, F-RCT-007, F-RCT-009, F-RCT-011, F-RCT-012, F-RCT-013, F-PAY-013, F-SAL-013, F-CRM-007, F-MKT-016, F-COM-022, F-UXS-004, F-DB-012, F-ENG-004, F-ENG-005 |
 | S08 — Navigation restructuring | F-NAV-001, F-NAV-002, F-NAV-003, F-NAV-004, F-NAV-005, F-NAV-006, F-NAV-007, F-NAV-008, F-NAV-009, F-NAV-010, F-NAV-014, F-NAV-015, F-NAV-017, F-NAV-018, F-NAV-020, F-NAV-021, F-NAV-022, F-UXS-007 |
 | S09 — Interface standardization | F-RCT-015, F-SAL-014, F-MKT-014, F-COM-021, F-UXS-001, F-UXS-002, F-UXS-003, F-UXS-005, F-UXS-006, F-UXS-008, F-UXS-009, F-UXS-010, F-UXS-011, F-UXS-012, F-UXS-014, F-UXS-015, F-UXS-017, F-UXS-018, F-ENG-009 |
-| S10 — Performance optimization | F-PLT-001, F-HR-020, F-SAL-004, F-SAL-011, F-CRM-002, F-CRM-006, F-CRM-009, F-CRM-010, F-CRM-012, F-MKT-003, F-COM-006, F-UXS-013, F-DB-003, F-DB-004, F-ENG-008 |
+| S10 — Performance optimization | F-PLT-001, F-HR-020, F-SAL-004, F-SAL-011, F-CRM-002, F-CRM-006, F-CRM-009, F-CRM-010, F-CRM-012, F-MKT-003, F-COM-006, F-UXS-013, F-DB-003, F-DB-004, F-ENG-008, F-PLT-014 |
 | S11 — Technical debt — file splits, layering, dead code | F-PLT-010, F-NAV-019, F-HR-007, F-HR-008, F-HR-009, F-HR-016, F-HR-017, F-HR-018, F-HR-023, F-RCT-001, F-RCT-002, F-RCT-006, F-RCT-014, F-PAY-006, F-PAY-009, F-PAY-010, F-PAY-012, F-SAL-007, F-SAL-008, F-CRM-001, F-CRM-003, F-CRM-004, F-CRM-013, F-CRM-014, F-CRM-015, F-MKT-008, F-COM-009, F-COM-011, F-COM-018, F-ENG-001, F-ENG-002, F-ENG-003, F-ENG-006, F-ENG-007, F-ENG-013 |
 | S12 — Testing and continuous integration | F-PLT-002, F-ENG-010, F-ENG-011, F-ENG-012, F-ENG-015, F-PLT-013 |
 | S13 — Phone-width (web) experience | F-CRM-005, F-MKT-015, F-UXS-016 |
-| S14 — Operations, observability and housekeeping | F-HR-014, F-HR-015, F-HR-019, F-HR-022, F-SAL-012, F-CRM-011, F-MKT-013, F-COM-013, F-ENG-014, F-ENG-017, F-ENG-018 |
+| S14 — Operations, observability and housekeeping | F-HR-014, F-HR-015, F-HR-019, F-HR-022, F-SAL-012, F-CRM-011, F-MKT-013, F-COM-013, F-ENG-014, F-ENG-017, F-ENG-018, F-PLT-015 |
 
 ## 4. Full records
 
@@ -424,6 +426,29 @@ Each record below is the finding as written at discovery, with its files, eviden
 A reader cannot tell from the registry what a route requires.
 **Fix:** drive REC-080's refusal harness from the registry, so a route that allows more than its entry fails; correct the entries listed.
 **Answered by:** REC-080.
+
+#### F-PLT-014 — Full page loads of the portal miss the usual first-byte and page-ready lines for more than half of loads; one in ten waits 8 to 11 seconds
+
+**Priority** P2 · **Severity** Medium · **Class** Performance · **Confidence** VERIFIED · **Complexity** Medium · **Session** S10 — Performance optimization · **Status** New finding · found 19 Nov · **Found** 19 November 2026 (continuation, section 15)
+
+**Files:** production's `page_timings` table (read with SELECT, 5 to 19 November 2026); `src/lib/observability/page-timing-intake.ts`; `supabase/migrations/20261101233000_page_timings.sql`.
+**Description:** over 14 days of real use, a full load of the portal misses the usual lines for a good page at the median.
+- **First byte:** 1.7 seconds on larger devices and 2.0 on phones, against 0.8; 5.1 and 5.5 at the 90th percentile.
+- **Looks ready:** 3.1 and 3.3 seconds, against 2.5; 7.6 and 8.8 at the 90th percentile. The portal overview reaches 7.0 and 10.7 seconds at the 90th percentile, and direct orders 12.8 seconds to look ready.
+- **Taps inside the app** take 0.12 to 0.32 seconds at the median on every busy page, so the slowness is in full loads only.
+
+The first byte is half of the page-ready time at the median and two-thirds at the 90th percentile, and phones are barely slower than larger devices. So the cost is the server's work for each page: the full-table reads of F-DB-003 and the overview's poor overlap (continuation, section 14.4). The record does not split the server's time, so which read costs most is not measured.
+**Fix:** time the server's work, read by read, for the five busiest portal pages (Field CRM visits, the portal overview, Field CRM list, plan and team); cut the full-table reads behind them (REC-042); stream the slow parts; set a budget per page — a median first byte under 0.8 seconds and a page ready under 2.5 seconds — read from the same record.
+**Answered by:** REC-045.
+
+#### F-PLT-015 — The page-time record keeps only portal and admin pages, so 173 of 533 pages, 106 of them office pages, are never timed
+
+**Priority** P3 · **Severity** Low · **Class** Observability · **Confidence** VERIFIED · **Complexity** Low · **Session** S14 — Operations, observability and housekeeping · **Status** New finding · found 19 Nov · **Found** 19 November 2026 (continuation, section 15)
+
+**Files:** `src/lib/observability/page-timing-intake.ts:24`; `supabase/migrations/20261101233000_page_timings.sql:31`.
+**Description:** the record keeps a page only when its address starts with `/employee-portals` or `/admin` and has at most four parts; the table's own check refuses anything else. Of the 533 pages in the build on `main` at `9b51c4666`, 173 are never timed. 106 of them are office pages: sales 34, the workspace 20, recruitment 18, attendance 11, coaching 9, leave 5, customer 360 5 and probation 4. Seven deeper portal and admin pages are also left out. A section whose name holds a digit is filed as an id, so the employee 360 pages are recorded as `/employee-portals/:id`. The office staff's own pages cannot be measured or given a budget.
+**Fix:** widen the pattern, and the table's check in the same migration, to every signed-in page; allow one more level; recognise an id by its shape, not by any digit. Keep the no-names rule.
+**Answered by:** REC-045.
 
 ### Navigation, shell and action hubs — `modules/navigation-shell.md`
 
@@ -1827,11 +1852,12 @@ Totals: Critical 0 · High 2 · Medium 10 · Low 5.
 
 #### F-COM-018 — Large template editors, and a missing details placeholder silently drops the payload
 
-**Priority** P3 · **Severity** Low · **Class** UX · **Confidence** VERIFIED (19 Nov) · **Complexity** Low · **Session** S11 — Technical debt — file splits, layering, dead code · **Status** Still holds · re-checked 19 Nov
+**Priority** P3 · **Severity** Low · **Class** UX · **Confidence** VERIFIED (19 Nov) · **Complexity** Low · **Session** S11 — Technical debt — file splits, layering, dead code · **Status** Partly fixed (#557) · re-checked 19 Nov
 
 - Description: the template editor (1,255 lines) and body editor (1,137) are large single components; the rule "a body without `{{detailsTable}}` silently drops the payload while every layer reports delivered" is a content trap in an editor that does not appear to block it (the draft validator route exists: `email-templates/validate-draft`). Confirm in a browser that the editor refuses a save of a body missing required tokens. Complexity: Low.
 - **19 November 2026 — Verified, with a live case.** Neither the template validator (`src/lib/email-templates/service.ts:1375-1444`) nor the save path checks that a body still carries a payload token. In production the stored resignation template, edited on 10 September 2026, uses only the employee's name, HR number and date, while its default carries the summary, the details table and the status. In the last 60 days 155 resignation emails were sent: all had summary text and 80 had detail rows, and none of it reached the email. Severity on re-check: Medium (the register keeps the audit's Low). Owner question: should the resignation email carry the update text, status and details again?
 - **19 November 2026, 02:42 Cairo — Owner answered "Bring details back"; live template restored, editor guard in PR 557.** The production resignation template carries the update text, the details table and the status again (template history version 6; recipients unchanged). PR 557 (open, not merged at the time of writing) makes the editor refuse a body that drops the details table its own default carries, and shows the resignation status as words. Status: the live defect is closed in production; the guard lands with PR 557.
+- **19 November 2026, 03:10 Cairo — PR 557 merged and live.** Merged at 02:50 Cairo; production has served it since 02:53 (revision `9b51c4666`), `main`'s own CI for the merge passed, and the app's error table shows no new error in its first 15 minutes. The editor now refuses a body that drops the details its template's default carries. Status: partly fixed — the large single-component editors, the record's other half, still hold.
 
 #### F-COM-019 — Mailbox provisioning depends on a vendor console's page layout, with no API
 

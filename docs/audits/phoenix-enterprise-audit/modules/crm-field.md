@@ -205,6 +205,7 @@ Condition: the module is unusually well documented and defended. Every one of th
 ### F-CRM-012 · Medium · Performance · LIKELY
 **Files:** `src/components/phoenix-crm/` (111 files, 104 `"use client"`), `visit-log-form.tsx` 1,452, `plan-board.tsx` 1,749.
 **Description:** the whole Phoenix CRM component folder is client code; the rep's screens (form, plan, list) are large client modules sent to a phone browser. The outbox engine is already lazy-loaded (`visit-outbox-runner.tsx`), which shows the intent. **Confirm:** a production build's per-route first-load size for `/employee-portals/phoenix-crm` and `/field-crm`. **Fix:** split manager-only tabs out of the rep's bundle. **Complexity:** Medium.
+**19 November 2026 — page times measured; script size still not.** Production's own record of page times (`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`, section 15) gives the rep's Field CRM pages a median page-ready time of 2.7 to 3.6 seconds on a full load and 0.12 to 0.29 seconds on a tap. Most of a full load is the server's first byte, not the download (F-PLT-014). The public sign-in page sends 237 KB of compressed script (751 KB raw), the shared part every page carries. The size of the rep's own pages still needs a signed-in reading or a size report from the build, so this stays LIKELY.
 
 ### F-CRM-013 · Low · Code quality · VERIFIED
 **Files:** `src/lib/phoenix-crm/` (159 top-level files, 158 in `server/`).

@@ -67,7 +67,7 @@ Cluster prefix `PLT`. Baseline: `origin/main` at the audit baseline commit (work
 - **Location:** `src/lib/observability/*`, `src/lib/error-monitor/*`, `src/lib/system-audit/*`, `src/lib/synthetic-journeys/`, `app/api/{healthz,readyz,health/email,errors/*,telemetry/page-timing,admin/system-audit/*,admin/synthetic-journeys/*,admin/sentry-check}`, `instrumentation.ts`, pages `/admin/system-audit`, `/admin/synthetic-journeys`, `/admin/sentry-check`.
 - **Purpose:** structured logs, Sentry on production only, durable error events, a screenshot of what the employee saw on a block or crash (private bucket, 5-minute signed URLs, every view audited), the daily System Audit message, synthetic journeys, release-gate-aware readiness (`/api/readyz` answers booleans only), liveness (`/api/healthz` revision only).
 - **Business rules:** `.claude/rules/platform-observability.md` (22 rules), `platform-system-audit.md` (all locked items respected: board starts 23 Oct 2026 16:22 Cairo, unmasked screenshot, one audit row per screenshot view).
-- **Current problems:** F-PLT-012. **Audit status:** Audited at route/guard level; detectors and the 11,600-line System Audit library were not read line by line.
+- **Current problems:** F-PLT-012, F-PLT-014, F-PLT-015. **Audit status:** Audited at route/guard level; detectors and the 11,600-line System Audit library were not read line by line.
 
 ### PLT-08 · Share links, public and token routes
 - **Location:** `app/api/share/*` (8), `app/api/public/*` (3), `app/api/integrations/*` (6), `app/api/email/unsubscribe/[token]`, `app/api/email-signature/[token]`, `app/api/sato-email/media/[token]`, `src/lib/share-links/*`, `src/lib/share/*`, pages `app/share/*`, `app/join/[token]`.
@@ -436,6 +436,26 @@ Plus the 50 cron routes (each: `assertCronAuthorized` appears twice in the file,
 A reader of the registry, or a reviewer of a pull request, cannot tell what a route really requires.
 **Recommended fix:** drive REC-080's refusal harness from the registry, so a route that allows more than its entry fails a test. Correct the entries above.
 **Complexity:** Low. **Answered by:** REC-080.
+
+### F-PLT-014 · Medium · Performance · VERIFIED
+*Found 19 November 2026, in production's own record of page times (`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`, section 15).*
+**Files:** production's `page_timings` table (read with SELECT, 5 to 19 November 2026); `src/lib/observability/page-timing-intake.ts`; `supabase/migrations/20261101233000_page_timings.sql`.
+**Description:** full page loads of the portal miss the usual first-byte and page-ready lines for more than half of loads; one in ten waits 8 to 11 seconds.
+- **Portal, larger devices** (4,126 full loads): first byte 1.7 seconds at the median and 5.1 at the 90th percentile; page looks ready at 3.1 and 7.6.
+- **Portal, phones** (3,988 full loads): first byte 2.0 and 5.5; looks ready 3.3 and 8.8.
+- **The worst busy pages at the 90th percentile:** the portal overview 7.0 seconds for the first byte and 10.7 to look ready; direct orders 12.8 to look ready.
+- **Taps inside the app:** 0.12 to 0.32 seconds at the median on every busy page.
+
+The usual lines for a good page are a first byte within 0.8 seconds and a page ready within 2.5. The first byte is half of the page-ready time at the median, and phones are barely slower than larger devices, so the cost is the server's work for each page (F-DB-003; the overview's poor overlap, continuation section 14.4).
+**Recommended fix:** time the server's work, read by read, on the five busiest portal pages; cut the full-table reads behind them (REC-042); stream the slow parts; set a budget per page and read it from the same record.
+**Complexity:** Medium. **Answered by:** REC-045.
+
+### F-PLT-015 · Low · Observability · VERIFIED
+*Found 19 November 2026, with F-PLT-014.*
+**Files:** `src/lib/observability/page-timing-intake.ts:24`; `supabase/migrations/20261101233000_page_timings.sql:31`.
+**Description:** the page-time record keeps a page only when its address starts with `/employee-portals` or `/admin` and has at most four parts; the table's own check refuses anything else. Of the 533 pages in the build on `main` at `9b51c4666`, 173 are never timed, 106 of them office pages (sales 34, the workspace 20, recruitment 18, attendance 11, coaching 9, leave 5, customer 360 5, probation 4). Seven deeper portal and admin pages are also left out, and a section whose name holds a digit is filed as an id (employee 360 is recorded as `/employee-portals/:id`).
+**Recommended fix:** widen the pattern and the table's check to every signed-in page, allow one more level, and recognise an id by its shape. Keep the no-names rule.
+**Complexity:** Low. **Answered by:** REC-045.
 
 ---
 
