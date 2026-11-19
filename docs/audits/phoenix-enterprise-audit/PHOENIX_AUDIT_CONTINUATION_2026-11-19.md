@@ -793,6 +793,12 @@ its acceptance line (a 90% fall over a matching week) stands.
   none failed the new check and none changed.
 - F-PLT-015 is **not closed** until PR 564 is merged, production serves it, and an office page appears in
   `page_timings`.
+- **Shipped:** PR 564 was merged at 03:48 Cairo on the owner's word; production served it from 03:52
+  (revision `5c2b95b67`, then later merges carrying it); `main`'s CI passed; no new error in the app's
+  error table after 16 minutes. At 04:10 no office row was recorded yet: the table is written once an
+  hour ends, the 03:00 hour had about eight deploys (each restart drops the hour held in memory, as
+  before this change), and night hours carry 0 to 9 samples. The first office rows are due after the
+  first busy hour, about 10:00 Cairo; that read closes F-PLT-015.
 
 ### 16.3 Script size of the ten busiest pages (F-CRM-012, F-ENG-008, REC-045)
 

@@ -456,7 +456,7 @@ The usual lines for a good page are a first byte within 0.8 seconds and a page r
 **Description:** the page-time record keeps a page only when its address starts with `/employee-portals` or `/admin` and has at most four parts; the table's own check refuses anything else. Of the 533 pages in the build on `main` at `9b51c4666`, 173 are never timed, 106 of them office pages (sales 34, the workspace 20, recruitment 18, attendance 11, coaching 9, leave 5, customer 360 5, probation 4). Seven deeper portal and admin pages are also left out, and a section whose name holds a digit is filed as an id (employee 360 is recorded as `/employee-portals/:id`).
 **Recommended fix:** widen the pattern and the table's check to every signed-in page, allow one more level, and recognise an id by its shape. Keep the no-names rule.
 **Complexity:** Low. **Answered by:** REC-045.
-**Status (19 November, 04:00 Cairo):** fix open as PR 564; the table's check is already widened on staging and production (migration `20261119033509`, read back from `pg_constraint`). Closed once PR 564 serves in production and an office page appears in `page_timings` (continuation, section 16.2).
+**Status (19 November, 04:10 Cairo):** fixed in PR 564, merged 03:48 and served in production from 03:52 (revision `5c2b95b67`), no new error; the table's check is widened on staging and production (migration `20261119033509`, read back from `pg_constraint`). Closed once an office page appears in `page_timings`, due after the first busy hour, about 10:00 Cairo (continuation, section 16.2).
 
 ---
 
