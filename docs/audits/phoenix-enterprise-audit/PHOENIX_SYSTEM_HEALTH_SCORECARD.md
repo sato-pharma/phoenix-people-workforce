@@ -15,29 +15,42 @@ the evidence was not enough to judge, the dimension is marked **Not Fully Assess
 > there) gives **Performance a provisional 52, Medium confidence** (section 3.9). The other dimensions
 > were not re-scored.
 
+> **19 November 2026, 11:35 Cairo — phase 1 re-score.** Seven dimensions moved. Each move rests on fixes
+> whose merge commit is an ancestor of the revision production serves (`44a5ba493`, read from
+> `/api/healthz`); each record's dated entry names them. The moves: Security 68 → 74, Reliability 57 → 64,
+> Operational Readiness 60 → 66, Testing Coverage 50 → 54, Scalability 55 → 58, Database Integrity 52 → 54,
+> and Cross-Module Integration 58 → 60. Only Security changed band, entering Sound once every High finding
+> in its record was closed and serving. **The mean of all fourteen is 59.6, shown as 60** (835 points,
+> against 805 and 57.5). Performance waits for a full week of page times, due 26 November. Mobile waits
+> for the phone pass.
+
 ## 1. The scorecard
 
 | # | Dimension | Score | Confidence | One-line reading |
 | --- | --- | --- | --- | --- |
 | 1 | Overall Architecture | **62** / 100 | Medium | A sound domain-first layout whose own rules are not yet enforced |
 | 2 | Module Structure | **60** / 100 | Medium | 157 modules with clear purposes; five shared records each have more than one home |
-| 3 | Cross-Module Integration | **58** / 100 | Medium | The main flows work; the hand-offs between modules are best-effort |
+| 3 | Cross-Module Integration | **60** / 100 (58 at the audit) | Medium | The main flows work; hiring and resignation hand-offs are recorded and retried, and the sales readers are checked against the closing each night |
 | 4 | UI Consistency | **55** / 100 | Medium (code only) | The locked look is pinned by tests; the building blocks are rebuilt page by page |
 | 5 | Navigation and Discoverability | **66** / 100 | High | No dead link in 366 destinations; duplicates, two portal lists and few breadcrumbs |
 | 6 | Mobile Experience | **62** / 100 (provisional, 19 Nov) | Low | The 12 riskiest admin pages fit at 375 pixels; the rep portal and Phoenix CRM were not laid out |
-| 7 | Database Integrity | **52** / 100 | High | Row-level security is nearly everywhere; keys are mostly unprotected and recovery is thin |
-| 8 | Security and Authorization | **68** / 100 | High (Medium at the audit) | The server-side boundary held in every route opened and every seat viewed; logging, tokens and two open doors need work |
+| 7 | Database Integrity | **54** / 100 (52 at the audit) | High | Row-level security on every table, history on the employee record, keys on pay, leave and attendance; recovery is still thin |
+| 8 | Security and Authorization | **74** / 100 (68 at the audit) | High (Medium at the audit) | Every gap the audit named is fixed and serving; 81 routes still read the request before refusing the caller, and there is no route wrapper |
 | 9 | Performance | **52** / 100 (provisional, 19 Nov) | Medium | Taps inside the app are fast; more than half of the portal's full page loads miss the usual lines, and one in ten waits 8 to 11 seconds |
-| 10 | Reliability | **57** / 100 | Medium | A retrying outbox and job heartbeats exist; several money and approval paths bypass them |
+| 10 | Reliability | **64** / 100 (57 at the audit) | Medium | The held-salary record and every multi-step money change are now all-or-nothing; recovery and boundary validation are still open |
 | 11 | Maintainability | **48** / 100 | High | 28 files of 3,000 lines or more, many private copies of shared helpers |
-| 12 | Testing Coverage | **50** / 100 | Medium | A large suite and a firm gate; most tests check the wording of the code, not its behaviour |
-| 13 | Operational Readiness | **60** / 100 | Medium | A release gate, a health endpoint and drain monitoring; no point-in-time recovery |
-| 14 | Scalability | **55** / 100 | Low | Runs well as one instance; several parts assume there will only ever be one |
+| 12 | Testing Coverage | **54** / 100 (50 at the audit) | Medium | A guard harness drives every API route and the money paths have behaviour tests; most tests still check the wording of the code |
+| 13 | Operational Readiness | **66** / 100 (60 at the audit) | Medium | A commit that does not deploy now raises an alert and the schema is written down; no point-in-time recovery |
+| 14 | Scalability | **58** / 100 (55 at the audit) | Low | The drain lease and rate limits are shared across servers; the permission cache, the archive rule and the attendance feed are not |
 
 **Across the twelve scored dimensions the mean is 58.** That number is a summary of twelve judgements and
 should be read as "working, with confirmed structural weaknesses", not as a grade. (19 November: with
 Mobile Experience's provisional 62 and Performance's provisional 52, all fourteen are scored; the mean is
-57.5, which rounds to 58.)
+57.5, which rounds to 58.) **Phase 1 re-score, 19 November 2026, 11:35 Cairo: 835 points, a mean of 59.6,
+shown as 60.** The plan's phase 1 aim was about 62. The gap is three readings still due: Performance
+needs a full week of page times (26 November); Mobile needs the phone pass; and recovery (F-DB-011) is
+undecided. Recovery holds Operational Readiness below the 72 the audit set for after a rehearsed restore,
+and it is one of the two High findings that keep Database Integrity at the top of its band.
 
 **No Critical finding was recorded.** Of 211 findings, 20 are High, 107 Medium and 84 Low; 150 are
 verified, 46 likely and 15 unverified (on 19 November: 215 findings, 165 verified, 45 likely, 2 unverified,
@@ -89,6 +102,10 @@ inventory: read in code, not exercised.
   superseded layers still present (DR-01 to DR-11).
 - **Target.** 72 after waves 1 and 2 (boundary rules as tests); 82 after wave 5 (files split, one registry).
   Recommendations REC-001 to REC-006.
+- **19 November 2026 — phase 1 re-score: 62, unchanged.** Counted on `main` at `44a5ba493`: 15 domain files
+  still import from the component layer (15 at the audit), and 29 files are 3,000 lines or longer (28 at
+  the audit). The notice registry (#357) and the nightly sales-truth check (#388) partly answer F-COM-002
+  and F-SAL-001. The score is held by F-ENG-001 and by layering that no test enforces.
 
 ### 3.2 Module Structure — 60
 
@@ -102,8 +119,11 @@ inventory: read in code, not exercised.
 - **Confidence.** Medium.
 - **Main weaknesses.** Duplicate stores; no owner folder per shared record.
 - **Target.** 70 after wave 3; 80 after wave 5. Recommendations REC-003, REC-007 to REC-011.
+- **19 November 2026 — phase 1 re-score: 60, unchanged.** Phase 1 carried no work on the duplicate stores
+  (F-CRM-008, F-SAL-003, F-SAL-010, F-HR-005, F-COM-011, F-HR-007), and this record's evidence was not
+  re-counted.
 
-### 3.3 Cross-Module Integration — 58
+### 3.3 Cross-Module Integration — 60 on 19 November (58 at the audit)
 
 - **Current assessment.** The ten main business workflows were traced end to end and each completes
   (`PHOENIX_MODULE_DEPENDENCY_MAP.md`, section 10). The steps that pass work from one module to the next
@@ -117,6 +137,17 @@ inventory: read in code, not exercised.
 - **Main weaknesses.** Best-effort hand-offs; no reconciliation report; the sales-truth rule is not proven
   month by month.
 - **Target.** 72 after wave 3; 82 after wave 5. Recommendations REC-027 to REC-031, REC-065, REC-076.
+- **19 November 2026 — phase 1 re-score: 60 (58 at the audit).** Every fix below is in the serving revision
+  `44a5ba493`:
+  - each step of the hiring hand-off is recorded, and a reconciler retries a missed one (#360: F-RCT-008
+    fixed, F-HR-002 partly);
+  - completing a resignation changes the employee first (#356, F-HR-003 partly);
+  - a nightly check compares the sales readers with the closing (#388, F-SAL-001 partly);
+  - a late-approved expense can be carried into the next run (#337, F-PAY-011). This sits behind a switch
+    that starts off, and the rule is the owner's to set on the payroll screen.
+
+  The score stays inside its band because F-SAL-001 and F-HR-002 are High and only partly closed.
+  F-SAL-009 (likely) was not re-checked.
 
 ### 3.4 UI Consistency — 55
 
@@ -131,6 +162,13 @@ inventory: read in code, not exercised.
 - **Main weaknesses.** Missing shared primitives; accessibility wiring thin; destructive actions confirmed
   by a browser box.
 - **Target.** 68 after the dialog and confirm work; 82 after wave 4. Recommendations REC-019 to REC-026.
+- **19 November 2026 — phase 1 re-score: 55, unchanged.** Counted on `main` at `44a5ba493`:
+  - The browser's own confirm box fell from 58 sites in 39 files to 49 sites in 29 files.
+  - The shared dialog hook is used by 21 files (22 at the audit). The shared dialog that F-UXS-001 asks
+    for is not built.
+  - There are 11 error boundaries and still no not-found page.
+  - 283 raw table sites were counted. This uses a different definition from the audit's 157 files, so
+    the two are not compared.
 
 ### 3.5 Navigation and Discoverability — 66
 
@@ -146,6 +184,8 @@ inventory: read in code, not exercised.
 - **Main weaknesses.** Two sources for the portal menu; duplicates; no test that a page has a row.
 - **Target.** 78 after one catalogue; 88 after the sixteen areas and breadcrumbs. Recommendations REC-012 to
   REC-018; `PHOENIX_PROPOSED_STRUCTURE.md`.
+- **19 November 2026 — phase 1 re-score: 66, unchanged.** Phase 1 carried no navigation work (S08 is in
+  phase 4), and the navigation was not re-counted.
 
 ### 3.6 Mobile Experience — Not Fully Assessed at the audit; provisional 62 on 19 November
 
@@ -174,8 +214,11 @@ inventory: read in code, not exercised.
 - **19 November 2026 — phone page times** (continuation, section 15). On the portal a phone's median full
   load looks ready in 3.3 seconds, against 3.1 on a larger device, and a tap takes 0.18 seconds. The score
   is unchanged: these times measure speed, not layout.
+- **19 November 2026 — phase 1 re-score: 62, unchanged, Low confidence.** The portal and Phoenix CRM pages
+  at 375 pixels are still not measured. The spare laptop's signed-in-by-role server, which that pass
+  needs, is out until about 26 November.
 
-### 3.7 Database Integrity — 52
+### 3.7 Database Integrity — 54 on 19 November (52 at the audit)
 
 - **Current assessment.** Access to tables is well guarded. The data's own consistency is protected by the
   application rather than by the database, and the route back from a mistake is short.
@@ -190,8 +233,22 @@ inventory: read in code, not exercised.
   for the employee record or deduction decisions; recovery.
 - **Target.** 65 after wave 1 (recovery, history, atomic money changes); 80 after foreign keys on the money,
   leave and attendance tables. Recommendations REC-036 to REC-041.
+- **19 November 2026 — phase 1 re-score: 54 (52 at the audit), High confidence.**
+  - **Production catalogue** (read-only): 574 tables, every one with row-level security (three lacked it
+    at the audit, F-DB-008). 222 tables have no foreign key in either direction (228 at the audit). The
+    ledger holds 1,599 rows. The database is 4,065 MB.
+  - **Fixes in the serving revision:**
+    - the employee record and deduction decisions keep a change history (#309, REC-039);
+    - every pay, leave and attendance row must name a real employee, and the key count may only rise
+      (#310, #328, F-DB-001 partly);
+    - a restore puts rows back by key (#367);
+    - production's schema is written down and checked against production each night (#336, F-DB-010).
+  - **Snapshot schemas:** each has a recorded decision. The CRM copy may be dropped from 26 November and
+    the HR copy from 27 November.
+  - **Why 54:** it is the top of the band. The record still has two open High findings: recovery (F-DB-011,
+    still holds, with the add-on undecided) and the employee key (F-DB-001, partly fixed).
 
-### 3.8 Security and Authorization — 68
+### 3.8 Security and Authorization — 74 on 19 November (68 at the audit)
 
 - **Current assessment.** The boundary that matters — the server-side check before a change — was present
   in every mutating route that was opened. The weaknesses are around it: what is logged, how link tokens
@@ -226,6 +283,30 @@ inventory: read in code, not exercised.
   wrong shell — a navigation defect, not an access one (F-NAV-003). With the sample limit gone and the
   boundary seen holding live, **confidence rises to High.** The score stays at 68: by section 5, it moves
   when the fixed gaps are verified in production, and the refusal of a change was not tested live.
+- **19 November 2026 — phase 1 re-score: 74 (68 at the audit), High confidence. Security enters the
+  Sound band.**
+  - **Every High finding in this record is closed, with its fix in the serving revision `44a5ba493`:**
+    - reads of a safety report are logged (F-MKT-002, #313);
+    - payroll bank-file downloads write an audit row (F-PAY-001, #318);
+    - the step that removes a leaver's mail passwords can run (F-COM-003, #335).
+  - **The Medium findings are closed too:**
+    - the safety-report submit checks the report permission (F-MKT-001, #313);
+    - internal messages carry a permission and a per-sender limit (F-COM-004, #316);
+    - the Early Birds decision requires the approve permission (F-CRM-016, #566), read in the route on
+      `main`.
+  - **Low findings:**
+    - share-link and preview tokens are stored as hashes (#334, #339, #352: F-MKT-012, F-SAL-006). These
+      fixes are live but were not re-read line by line;
+    - the permission matrix fails closed on a cold start (#327, F-PLT-004).
+  - **The guard harness** now calls every mutating API route twice (#569, REC-080), and the access
+    registry was corrected to match the handlers (F-PLT-013). Its first findings:
+    - ten routes that refused with the wrong status are fixed and serving (#582);
+    - 81 routes that read the request before refusing the caller have a fix open (#585).
+  - **Why 74 and not the wave-1 target of 78:** the route wrapper is not built, the 81 routes are not
+    fixed yet, and the refusal of a change has still not been tested live.
+  - **F-ENG-004** (no schema validation at the boundary, High) is tagged Security and Reliability in the
+    backlog. As at the audit, this card scores it under Maintainability (3.11), and the wave-1 target was
+    set without it. Counted under Security, it would hold this dimension at 69.
 
 ### 3.9 Performance — Not Fully Assessed at the audit; provisional 52 on 19 November
 
@@ -265,8 +346,28 @@ inventory: read in code, not exercised.
   sign-in page. The confidence is Medium, not High: the record covers 360 of the 533 pages, the office
   sections and the deeper portal pages are never timed (F-PLT-015), and the script size of each signed-in
   page was not measured.
+- **19 November 2026 — phase 1 re-score: 52, unchanged.** The week of data falls due on 26 November.
+  - **Since PR 573.** PR 573 (Phoenix CRM list readiness measured less often, work-evidence visits paged
+    by keyset) has served since 07:28 Cairo.
+  - **An early signal, not a score.** Portal full page loads since then number 106. The median first
+    byte was 1.48 seconds and the median ready time 2.69 seconds. Over the previous seven days (4,117
+    loads) they were 1.80 and 3.10. The hourly 90th percentile of the first byte, averaged by loads, was
+    3.2 seconds against 5.4. These are a few morning hours, not a week, and time of day moves the figures.
+  - **Office pages are now timed** (F-PLT-015 closed). Office rows start from the 10:00 Cairo hour, and
+    HR pages served under `/hr` from the 11:00 hour (#564, #581).
+  - **Start point for the matching week of full-table reads** (19 November, 11:34 Cairo; scans / rows):
 
-### 3.10 Reliability — 57
+    | Table | Scans | Rows |
+    | --- | --- | --- |
+    | CRM visits | 33,781 | 3,710,581,463 |
+    | CRM customers | 75,503 | 1,977,890,026 |
+    | Sales customer map | 15,589 | 1,086,401,323 |
+    | Sales fact rollup | 20,897 | 348,669,000 |
+
+    The acceptance is a 90% fall in the rows read over the week to 26 November. If the counters are
+    reset in between, the comparison starts again.
+
+### 3.10 Reliability — 64 on 19 November (57 at the audit)
 
 - **Current assessment.** The machinery for reliable delivery exists — an outbox that retries, a drain
   monitor, heartbeats on scheduled jobs. Some of the most important paths do not use it.
@@ -278,6 +379,18 @@ inventory: read in code, not exercised.
 - **Confidence.** Medium — failure paths were read, not provoked.
 - **Main weaknesses.** Silent failure in a money record; direct sends; non-atomic changes; long job chains.
 - **Target.** 72 after waves 1 and 2; 84 after wave 3. Recommendations REC-038, REC-047 to REC-050.
+- **19 November 2026 — phase 1 re-score: 64 (57 at the audit).** Every fix below is in the serving revision
+  `44a5ba493`:
+  - held-salary balances no longer depend on a log write that may fail silently (F-PAY-002, #312, fixed);
+  - every multi-step money and status change is one all-or-nothing step (F-PAY-005, #333, fixed);
+  - the notification drain takes a database lease, so two servers cannot both drain (F-COM-012, #355). The
+    lease was read on `main` and the `claim_job_lease` function in production;
+  - approval emails survive a provider failure (F-COM-001, #353, partly);
+  - each morning job can run on its own schedule and records a heartbeat (F-COM-008, F-PLT-005, #359).
+
+  The score stays inside its band because three High findings are open: recovery (F-DB-011), no schema
+  validation at the boundary (F-ENG-004), and tests that pin wording (F-ENG-010 (likely)). The hiring
+  chain (F-HR-002) is only partly closed.
 
 ### 3.11 Maintainability — 48
 
@@ -294,8 +407,15 @@ inventory: read in code, not exercised.
   system.
 - **Target.** 58 after shared helpers and schemas; 72 after the file splits. Recommendations REC-004,
   REC-060 to REC-064, REC-086.
+- **19 November 2026 — phase 1 re-score: 48, unchanged.** Counted on `main` at `44a5ba493`:
+  - 29 files of 3,000 lines or more (28 at the audit), and 127 of 1,500 lines or more;
+  - 18 private copies of the employee-id normaliser (at least 16 at the audit);
+  - schema validation at the boundary is still absent (F-ENG-004).
 
-### 3.12 Testing Coverage — 50
+  17 untyped escapes were counted under a narrower definition than the audit's 178, so the two are not
+  compared.
+
+### 3.12 Testing Coverage — 54 on 19 November (50 at the audit)
 
 - **Current assessment.** There is a large suite and a firm gate: nothing reaches production without the
   required checks. What most tests check is the text of the code.
@@ -309,8 +429,20 @@ inventory: read in code, not exercised.
   tests that pin wording.
 - **Target.** 65 after behaviour tests on the money and access paths; 78 after the guard harness and a
   per-role browser smoke. Recommendations REC-078 to REC-082.
+- **19 November 2026 — phase 1 re-score: 54 (50 at the audit).**
+  - **Counts on `main`:** 2,982 test files (2,853 at the audit). 2,241 of them read source text (2,081), so
+    the share that checks the wording of the code rose slightly, from 73% to 75%.
+  - **PR 569, in the serving revision:**
+    - a guard harness calls every mutating API route through its real handler, signed out and as a
+      refused role (REC-080; F-PLT-002 worked on);
+    - the access registry was corrected to match the handlers (F-PLT-013);
+    - the first behaviour tests cover held salary, deductions and permissions (REC-078);
+    - a failed deploy raises an alert (REC-082).
+  - **The harness's first findings:** fixed in #582 (serving) and open in #585.
+  - **Why 54:** it is the top of the band. F-ENG-010 (High, likely) still holds, and the per-role browser
+    smoke is not built.
 
-### 3.13 Operational Readiness — 60
+### 3.13 Operational Readiness — 66 on 19 November (60 at the audit)
 
 - **Current assessment.** Releases are controlled and the running system reports its own state. Recovery
   from a data mistake, and noticing a release that did not happen, are the weak points.
@@ -323,8 +455,18 @@ inventory: read in code, not exercised.
 - **Main weaknesses.** Recovery; silent non-deploy; hand-offs with no morning report.
 - **Target.** 72 after the recovery decision and a rehearsed restore; 82 after the reconciliation report
   and the alerts. Recommendations REC-036, REC-041, REC-076, REC-082.
+- **19 November 2026 — phase 1 re-score: 66 (60 at the audit).**
+  - **A commit that does not reach production** now raises one Telegram alert per commit
+    (`deploy-drift-check.yml`, #569, REC-082). This answers the silent non-deploy in F-ENG-014. By the
+    owner's 4 November decision, the build stays out of the release gate.
+  - **Production's schema** is written down and checked against production each night (#336, REC-041,
+    F-DB-010).
+  - **Scheduled jobs** record heartbeats (#359).
+  - **Page timing:** production now times the office and HR pages (#564, #581).
+  - **Why it stays inside its band:** there is still no point-in-time recovery (F-DB-011). The audit set
+    72 for after the recovery decision and a rehearsed restore.
 
-### 3.14 Scalability — 55
+### 3.14 Scalability — 58 on 19 November (55 at the audit)
 
 - **Current assessment.** The system serves its company well as a single running instance. Several parts
   would misbehave with two, and the largest tables only grow.
@@ -336,25 +478,37 @@ inventory: read in code, not exercised.
 - **Main weaknesses.** Per-process state; no archive rule; one-machine dependencies.
 - **Target.** 65 after shared state and the notice registry; 78 after an archive rule based on a quarter of
   growth figures. Recommendations REC-083 to REC-087.
+- **19 November 2026 — phase 1 re-score: 58 (55 at the audit), Low confidence.**
+  - **Shared across servers now** (#355, in the serving revision):
+    - the drain's overlap guard is a database lease (F-COM-012; `job_leases` and `claim_job_lease` read
+      in production, and the drain's use read on `main`);
+    - rate limits count in a shared table (`api_rate_limit_consume`; F-PLT-012 worked on, not re-read
+      line by line);
+    - the employee directory notices writes made on another server.
+  - **Notice types** have one registry (#357, REC-084; F-COM-002 partly closed).
+  - **Still tied to one instance or never trimmed:** the permission cache, the attendance feed's one
+    machine and shared token (F-HR-022), and the lack of an archive rule for visits, punches and import
+    rows.
 
 ## 4. Targets at a glance
 
-| Dimension | Today | After waves 1 and 2 | After wave 5 |
-| --- | --- | --- | --- |
-| Overall Architecture | 62 | 72 | 82 |
-| Module Structure | 60 | 62 | 80 |
-| Cross-Module Integration | 58 | 62 | 82 |
-| UI Consistency | 55 | 58 | 82 |
-| Navigation and Discoverability | 66 | 66 | 88 |
-| Mobile Experience | 62 (provisional, 19 Nov) | Measured | Every page fits at 375 pixels |
-| Database Integrity | 52 | 65 | 80 |
-| Security and Authorization | 68 | 80 | 88 |
-| Performance | 52 (provisional, 19 Nov) | A budget set for every page | Budgets met |
-| Reliability | 57 | 72 | 84 |
-| Maintainability | 48 | 55 | 72 |
-| Testing Coverage | 50 | 65 | 78 |
-| Operational Readiness | 60 | 72 | 82 |
-| Scalability | 55 | 60 | 78 |
+| Dimension | At the audit | Phase 1 re-score, 19 Nov | After waves 1 and 2 | After wave 5 |
+| --- | --- | --- | --- | --- |
+| Overall Architecture | 62 | 62 | 72 | 82 |
+| Module Structure | 60 | 60 | 62 | 80 |
+| Cross-Module Integration | 58 | 60 | 62 | 82 |
+| UI Consistency | 55 | 55 | 58 | 82 |
+| Navigation and Discoverability | 66 | 66 | 66 | 88 |
+| Mobile Experience | 62 (provisional, 19 Nov) | 62 | Measured | Every page fits at 375 pixels |
+| Database Integrity | 52 | 54 | 65 | 80 |
+| Security and Authorization | 68 | 74 | 80 | 88 |
+| Performance | 52 (provisional, 19 Nov) | 52 | A budget set for every page | Budgets met |
+| Reliability | 57 | 64 | 72 | 84 |
+| Maintainability | 48 | 48 | 55 | 72 |
+| Testing Coverage | 50 | 54 | 65 | 78 |
+| Operational Readiness | 60 | 66 | 72 | 82 |
+| Scalability | 55 | 58 | 60 | 78 |
+| **Total / mean** | **805 / 57.5** | **835 / 59.6** | | |
 
 The targets are what the recommendations would support if carried out and verified; they are aims, not
 forecasts. The waves are defined in `PHOENIX_FOLLOW_UP_SESSIONS.md`.

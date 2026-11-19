@@ -3,7 +3,8 @@
 **Started:** 13 November 2026, 14:03 Cairo · **Consolidated:** 13 November 2026, 15:00 Cairo ·
 **Baseline:** `origin/main` at `10e3a1486a6d7422940c555ad0ef7d1c05f6a118` · **Branch:** `codex/enterprise-audit` ·
 **Continued:** 19 November 2026, from 00:50 Cairo; browser pass and role sweep 01:45 to 02:05 Cairo —
-`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`
+`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md` · **Phase 1 re-score:** 19 November 2026, 11:35 Cairo —
+835 points, a mean of 59.6, shown as 60 (was 57.5); `PHOENIX_SYSTEM_HEALTH_SCORECARD.md`, sections 1 and 4
 
 This audit is read-only. The only files written are under `docs/audits/phoenix-enterprise-audit/`.
 No code, setting, permission, migration or production record was changed, and no fix was started. The
@@ -91,6 +92,14 @@ one as it closes (20 rows, by design).
   findings re-checked; a census of all 352 mutating routes with no permission call in the file; the live
   access settings; the database side of performance; the numeric effect of F-SAL-001; a browser pass of
   12 listed pages at 1440 and 375 pixels and a read-only role sweep of 8 seats, both on production.
+- **19 November, 11:35 Cairo — phase 1 re-score.** The method:
+  - the counts were re-run on `main` at `44a5ba493`, and the production catalogue was re-read (read-only);
+  - 25 fix PRs were confirmed as ancestors of the serving revision;
+  - production was checked for the drain lease, the shared rate-limit table and the Early Birds guard.
+
+  The result: seven dimensions moved and Security entered the Sound band. The mean went from 57.5 to
+  59.6, shown as 60. Still due: Performance's week of page times and the full-table comparison
+  (26 November), the phone pass, and the recovery decision (F-DB-011).
 
 ## 6. Outstanding assessments and coverage limits
 
@@ -99,7 +108,7 @@ one as it closes (20 rows, by design).
 | Browser pass of every listed page at desktop and at 375 pixels | The local interface gave no answer on three attempts (last at 14:24 Cairo) | A running interface | **Partly done** — 12 of 27 pages measured on production in the owner's Chrome, all fit (continuation, section 14). Left: the rep portal and Phoenix CRM at 375 pixels, `/probation/cases/[caseId]`, two redirect targets and the 10 unnamed pages |
 | Per-role browser sweep with denial paths | Same | A running interface | **Done for 8 seats** through the read-only View as seat — every refusal held; refused office seats land in five different places (F-NAV-003). The refusal of a change was not tested |
 | Phone-width (web) experience score | Nothing was measured at phone width | The browser pass above | **Provisional 62, Low confidence** (scorecard 3.6) |
-| Performance score | No page load, response time or bundle size was measured | A week of response-time and slow-query figures | **Provisional 52, Medium confidence** (scorecard 3.9): 14 days of production's own page times (continuation, section 15). Script size of the ten busiest pages measured on 19 November (section 16.3); office pages are timed once PR 564 ships (F-PLT-015, section 16.2) |
+| Performance score | No page load, response time or bundle size was measured | A week of response-time and slow-query figures | **Provisional 52, Medium confidence** (scorecard 3.9): 14 days of production's own page times (continuation, section 15). Script size of the ten busiest pages measured on 19 November (section 16.3); office pages are timed from the 10:00 Cairo hour on 19 November and HR pages under `/hr` from 11:00 (PRs 564 and 581; F-PLT-015 closed). The week's read falls due 26 November |
 | Live permission overrides, module locks and per-person grants | They are database rows and were not read | A read-only read of those tables in production | **Done** — continuation, section 5 |
 | The 185 delegating services not opened | The access conclusion rests on 14 opened services and a 74-route sample | Open them, or build the guard-before-write harness (REC-080) | **Done** — all 352 traced; continuation, section 6. REC-080 is still the fix |
 | Hosting, scheduler and mail-provider dashboards | Not opened | The owner, on each provider's own screen | Still the owner's |
