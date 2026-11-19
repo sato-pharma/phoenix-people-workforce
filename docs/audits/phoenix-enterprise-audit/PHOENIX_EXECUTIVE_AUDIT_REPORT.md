@@ -29,7 +29,8 @@ mistake.
 Across the twelve dimensions that could be scored, the mean is **58 out of 100** — "working, with
 confirmed structural weaknesses". Two dimensions, the phone experience and performance, could not be
 scored because no page could be opened in a browser during the audit
-(`PHOENIX_SYSTEM_HEALTH_SCORECARD.md`).
+(`PHOENIX_SYSTEM_HEALTH_SCORECARD.md`). On 19 November a browser pass on production gave the phone
+experience a provisional 62 at Low confidence; the mean of the thirteen is still 58 (section 17).
 
 ### What was found
 
@@ -865,13 +866,16 @@ Each confirmation the brief requires, with the evidence and any limit.
 | 13 | All available evidence is referenced | Met, with a limit | File and line references are in the cluster records and the backlog. Counts taken from the cluster records were not all recounted during consolidation |
 | 14 | Unverified findings are clearly labeled | Met | 15 unverified and 46 likely findings carry their label; 17 recommendations are marked Validation Required |
 | 15 | Inaccessible areas are documented | Met | Section 2 of this report and `PHOENIX_AUDIT_PROGRESS.md` |
-| 16 | The executive report reflects the actual scope of completed work | Met | Two scorecard dimensions are marked Not Fully Assessed; partial modules are counted as partial |
+| 16 | The executive report reflects the actual scope of completed work | Met | Two scorecard dimensions are marked Not Fully Assessed; partial modules are counted as partial. On 19 November one remains (Performance); the phone experience is scored provisionally |
 
 **Requirements not fully satisfied, and the remaining work**
 
 1. **The live interface was not opened.** Remaining: a browser pass of every listed page at desktop and at
    375 pixels, and a per-role sweep with denial paths. Until then the interface findings are from code, and
-   the phone experience and performance carry no score.
+   the phone experience and performance carry no score. *19 November: 12 of the 27 listed pages were
+   measured on production and all fit; eight seats were viewed read-only and every refusal held; the phone
+   experience has a provisional score (section 17). The rep portal and Phoenix CRM at 375 pixels, and the
+   refusal of a change, remain.*
 2. **Live access data was not read.** Remaining: read the permission overrides, module locks and per-person
    grants in production, read-only, and compare with the compiled defaults.
 3. **The access conclusion rests on a sample.** Remaining: open the 185 services not yet read, or build the
@@ -901,7 +905,7 @@ Each confirmation the brief requires, with the evidence and any limit.
 ## 17. Update — 19 November 2026
 
 The audit was continued on 19 November 2026 from 00:50 Cairo, read-only, against `main` at `cb31e8821`.
-Production was read with SELECT statements only. The full account is
+Production was read with SELECT statements only, and its pages with GET only. The full account is
 `PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`.
 
 **What changed in six days.**
@@ -940,8 +944,26 @@ Production was read with SELECT statements only. The full account is
 - **The live access settings are clean.** One override, which changes nothing; three open-ended module
   locks on two accounts; one read-all grant with its grantor recorded.
 
-**Still outstanding:** the browser pass and role sweep (sessions stay off the development server unless
-the owner asks), the phone-width and performance scores, the providers' own screens, and four business
+**The browser pass and role sweep — production, in the owner's Chrome, 01:45 to 02:05 Cairo.** The spare
+laptop's server was offline, so the pass ran on production as the Super Admin, reading only.
+
+- **The pages the code feared for fit a phone.** Twelve of the 27 pages F-UXS-016 listed were opened at
+  1440 and 375 pixels wide. None scrolls sideways and every main area is exactly as wide as the screen; the
+  only sideways scroll is 4 pixels inside the admin menu drawer. Corners draw square. Mobile Experience gets
+  a **provisional 62, Low confidence**: the rep portal and Phoenix CRM, the phone pages used every day,
+  were not laid out at 375 pixels.
+- **Every refusal held.** Through the read-only View as seat, eight seats were viewed — CEO, Finance
+  Manager, the three HR seats, SFE Manager, one Medical Rep and one District Manager. No seat opened a page
+  outside its role, and the portal seats were turned away from every admin page before it was built.
+  Security's score stays 68, now at High confidence.
+- **One navigation defect seen live (F-NAV-003).** A refused office seat is sent to one of five places
+  written into each page; a CEO refused Workflow Control is first sent to the employee portal. Nothing
+  opens that should not.
+- Each view wrote its two audit rows by design (20 rows); nothing else was written. The refusal of a
+  change was not tested: that means sending a write to production.
+
+**Still outstanding:** the rest of the browser pass (the rep portal and Phoenix CRM at 375 pixels, four
+named pages and ten unnamed ones), the performance score, the providers' own screens, and four business
 answers: what the resignation email should carry (F-COM-018), the two unpaired Medical Representative
 seats (F-RCT-015), whether a rep's semester figure counts sales in a month with no target (F-PAY-008),
 and whether the deployed sheet scripts match `docs/` (F-MKT-013). The first snapshot-schema decision

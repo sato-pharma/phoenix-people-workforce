@@ -1,13 +1,17 @@
 # Phoenix enterprise audit — continuation of 19 November 2026
 
-**Continued:** 19 November 2026, 00:50 to 01:31 Cairo · **Audit baseline (unchanged):** `origin/main` at
+**Continued:** 19 November 2026, 00:50 to 01:31 Cairo; browser pass and role sweep 01:45 to 02:05 Cairo
+(section 14) · **Audit baseline (unchanged):** `origin/main` at
 `10e3a1486a6d7422940c555ad0ef7d1c05f6a118` · **Re-checked against:** `main` at `cb31e8821` (the two later commits,
 #547 and #548, name no audit item) · **Branch:** `codex/enterprise-audit`, local only.
 
 This continuation is read-only, like the audit it continues. The only files written are under
 `docs/audits/phoenix-enterprise-audit/`. No code, setting, permission, migration or production row was
 changed. Production was read with SELECT statements only, on the production project
-(`ozucdzovmcqvepbozvqf`), and no personal row is copied into this file.
+(`ozucdzovmcqvepbozvqf`), and no personal row is copied into this file. The one exception is by design:
+the role sweep in section 14 used the Super Admin's read-only **View as seat**, which writes one audit
+row when a view opens and one when it closes — 20 rows for 10 views, 01:56 to 01:59 Cairo. Nothing else
+was written; every page was fetched with GET only.
 
 It does three things:
 
@@ -50,21 +54,31 @@ access registry declares (section 6).
   the Source of Sales dashboard than in the published closing. That is 41% of Pedia and 41% of Anti
   Infective. Pedia's Qalubeya shows 1,153,322 on the dashboard against 73,405 in the closing. The nightly
   truth check added since the audit cannot see this. F-SAL-001 is now VERIFIED at High (section 8).
+- **The pages the code graph feared for fit a phone.** Twelve of the pages F-UXS-016 listed were opened
+  in production at 1440 and 375 pixels wide: none scrolls sideways, and every main area is exactly as
+  wide as the screen. The only sideways scroll found is 4 pixels inside the admin menu drawer. Corners
+  render square as rendered. The rep portal and Phoenix CRM, the phone pages used daily, were not laid
+  out at 375 pixels (section 14).
+- **Every role refusal held in production.** Eight seats were viewed read-only: CEO, Finance Manager,
+  the three HR seats, SFE Manager, one Medical Rep and one District Manager. No seat opened a page it is
+  not meant to open; the two portal seats are turned away from all nine admin pages before the page is
+  built. A refused office seat is sent to one of five places hard-coded in each page, two of them the
+  wrong shell (F-NAV-003, section 14).
 
 ## 2. What section 6 of the progress file asked for, and what was done
 
 | Outstanding at 13 November | State on 19 November | Where |
 | --- | --- | --- |
-| Browser pass of every listed page, desktop and 375 pixels | **Still outstanding.** Not run: a standing owner rule keeps sessions off the development server unless he asks | Section 13 |
-| Per-role browser sweep with denial paths | **Still outstanding**, for the same reason | Section 13 |
-| Phone-width (web) experience score | **Still outstanding** — it depends on the browser pass | Section 13 |
+| Browser pass of every listed page, desktop and 375 pixels | **Done for 12 of the 27 listed pages**, on production in the owner's Chrome (the spare laptop's server was offline). All 12 fit at both widths; 4 named pages and the 10 unnamed ones were not laid out at 375 pixels | Section 14 |
+| Per-role browser sweep with denial paths | **Done for 8 seats** through the read-only View as seat: every refusal held. Refusals of changes were not tested — that needs a write sent to production | Section 14 |
+| Phone-width (web) experience score | **Scored provisionally: 62, Low confidence** — the rep portal and Phoenix CRM were not laid out at 375 pixels | Scorecard 3.6 |
 | Performance score | **The database side was measured.** Page and response times were not | Section 7 |
 | Live permission overrides, module locks and per-person grants | **Done** — read in production | Section 5 |
 | The 185 delegating services not opened | **Done, more widely** — every mutating route file with no permission call in the file (352) traced to its first write | Section 6 |
 | Hosting, scheduler and mail-provider dashboards | **Still the owner's** — each provider's own screen | Section 13 |
 | Numeric effect of F-SAL-001 | **Done** — October and September compared area by area in production | Section 8 |
 | Files of several thousand lines | **Still outstanding** — it needs the file splits of session S11 | Section 13 |
-| The 15 unverified findings (section 7 of the progress file) | **Done for 13 of 15** — 10 VERIFIED, 3 REFUTED; F-MKT-013 and F-UXS-016 still need the Google Sheets' owner and the browser pass | Section 9 |
+| The 15 unverified findings (section 7 of the progress file) | **Done for 13 of 15** — 10 VERIFIED, 3 REFUTED; F-MKT-013 and F-UXS-016 still need the Google Sheets' owner and the rest of the browser pass (12 of F-UXS-016's 27 pages measured, all fit) | Sections 9 and 14 |
 
 ## 3. The 28 top-priority findings on today's `main`
 
@@ -409,7 +423,7 @@ here. None of the commits named was checked against the live deployment.
 | F-COM-007 | UNVERIFIED → **VERIFIED** | Partly fixed (#317, #354) | Medium → Low | The sweep answers at once and hands the robots to the robot service, whose heartbeat is healthy; whether the website has the robot-service address set is on Railway's screen |
 | F-COM-017 | UNVERIFIED → **VERIFIED** | Fixed (#349) | Low → Information | A bounce or unsubscribe changes the bounce list only after Brevo's own event log confirms it; the secret's age was not read |
 | F-COM-018 | UNVERIFIED → **VERIFIED** | Still holds | Low → **Medium** | The validator never requires a payload token. The stored resignation template, edited on 10 September, drops the summary, status and details: 155 resignation emails in 60 days went out without them |
-| F-UXS-016 | **UNVERIFIED**, unchanged | Still unverified | Medium, unchanged | Needs the 375-pixel measurement; the ratchet still allows 19 pages with no phone layout |
+| F-UXS-016 | **UNVERIFIED**, unchanged | 12 of 27 measured, all fit | Medium → **Low** (proposed) | Measured in production at 375 and 1440 pixels on 19 November: none of the 12 scrolls sideways (section 14). Still to measure: 4 named pages and 10 the audit never named |
 
 **Totals.** 10 VERIFIED, 3 REFUTED, 2 still UNVERIFIED. Of the 15: 5 fixed, 2 partly fixed, 2 still
 hold, 4 not defects and 2 unsettled. Each finding's record, in its cluster file and in the backlog,
@@ -479,16 +493,127 @@ F-SAL-001 is not new, but it changed: its confidence rose from LIKELY to VERIFIE
 
 | Item | Why it is still open | What it needs |
 | --- | --- | --- |
-| Browser pass of every listed page, desktop and 375 pixels | Not run in this continuation: a standing rule keeps sessions off the development server unless the owner asks | The owner's word to use the spare laptop's server, which reads production |
-| Per-role browser sweep with denial paths | The same | The same; the census in section 6 is its list of expected refusals |
-| Phone-width (web) experience score | Depends on the browser pass | The browser pass |
-| Performance — page and response times | Not measured | Response times for the twenty most-used pages per role, and bundle sizes per route |
+| Browser pass — the pages not laid out at 375 pixels | 12 of 27 listed pages were measured on 19 November (section 14). The phone-width window was minimised before the rest; no more windows were opened on the owner's screen | `/probation/cases/[caseId]` (needs a case), `/employee-portals/approvals-hub`, `/admin/field-crm`, `/admin/outstation/expense-command`, and the 10 pages the audit never named — measured on the spare laptop's server when it is back, or in a window the owner leaves open |
+| Rep portal and Phoenix CRM at 375 pixels, as a rep | Not laid out: a rep's view was fetched, not drawn, and Phoenix CRM pages were left out because opening the customer list or planner adds the territory's carried-over customers (`list.ts:845-865`) | A run on the spare laptop's server, signed in by role only |
+| Refusal of a change, per role | Not tested: it means sending a write to production, and if a check were missing the write would go through | A staging run, or the route tests; the census in section 6 is the list of expected refusals |
+| Phone-width (web) experience score | Scored provisionally (62, Low confidence) | The two rows above |
+| Performance — page and response times | A few were read during the sweep (section 14.4); not a measurement set | Response times for the twenty most-used pages per role, and bundle sizes per route |
 | Hosting, scheduler and mail-provider dashboards | Each is the provider's own screen | The owner |
 | Files of several thousand lines read end to end | Sampled only; they have grown since (section 3) | The file splits of session S11 |
 | F-MKT-013 — the deployed sheet scripts | Phoenix cannot see the deployed Apps Script copy | The owner of the two Google Sheets (question 4 in section 9) |
-| F-UXS-016 — phone width of 35 pages | Needs the 375-pixel measurement of each page's main area | The browser pass |
+| F-UXS-016 — phone width of 35 pages | 12 measured, all fit (section 14); the rest are in the first row of this table | The same |
 | The robot-service address and the Brevo webhook secret's age | Each is on the provider's own screen | The owner, on Railway's variables screen and Brevo's webhook screen |
 | Four business answers | Questions 1 to 4 in section 9 | The owner |
+
+## 14. Browser pass and role sweep — production, in the owner's Chrome
+
+**Where it ran.** The spare laptop's server was offline (no answer to ping or ssh; its scheduled follow task
+failed at 01:26 Cairo), and this laptop had 1.0 to 1.2 GB free, too little for a server of its own. So the
+pass ran on production, `https://phoenix-hr.satopharma.com`, signed in as the Super Admin, in the owner's
+Chrome through the browser extension, from 01:45 to 02:05 Cairo. Production refuses to be framed
+(`X-Frame-Options: DENY`), so each page was opened in a separate window sized to 1440 and to 375 CSS pixels
+and measured from the opening tab. A safety read came first: none of the 14 listed paths writes when it
+is opened (the holiday calendar fetches with GET; the finance and sales-versus-target database calls are
+reads by name).
+
+**What was measured on each page.** Whether the page scrolls sideways (the document's scroll width
+against its width); the `main` area's scroll width against its width; every element with a sideways
+scroll of its own (`overflow-x` auto or scroll, with wider content), which is the form the fits-the-screen
+rule forbids; and every element whose right edge passes the screen.
+
+**Two readings had to be thrown away.** Chrome runs no animation frames in a window it treats as hidden,
+so a page that streams in behind a loading screen stayed on its "Loading…" screen in the test windows.
+Ten readings were taken on a loading screen; all ten were taken again, with a longer wait or, for Finance
+Command Center, with the window's timers driven from the opening tab. The page itself is fast: its
+complete HTML arrived in 1.85 seconds. Separately, the 375-pixel window was minimised part-way through
+(it then reported 2,133 pixels); the readings taken after that were discarded, and no further windows were
+opened on the owner's screen.
+
+### 14.1 The pages
+
+| Listed path | Lands on | 1440 pixels | 375 pixels |
+| --- | --- | --- | --- |
+| `/admin/data-backup` | the same | Fits | Fits |
+| `/admin/approvals-hub` | the same | Fits | Fits (drawer note) |
+| `/attendance/holiday-calendar` | the same | Fits | Fits |
+| `/admin/finance-command-center` | the same | Fits | Fits (drawer note) |
+| `/admin/workflow-control` | the same | Fits | Fits |
+| `/admin/ceo-email` | the same | Fits | Fits |
+| `/admin/sato-email` | the same | Fits | Fits |
+| `/admin/email-templates` | the same | Fits | Fits |
+| `/admin/action-center` | `/admin/approvals-hub` | Fits | Fits |
+| `/sales/monthly-dashboard` | the same | Fits | Fits |
+| `/sales/vs-target` | the same | Fits | Fits |
+| `/sales/weekly/dashboard` | the same | Fits | Fits |
+| `/admin/phoenix-crm` | `/admin/field-crm` | Fits | Not laid out; its HTML has no `overflow-x-auto` and no fixed minimum width |
+| `/admin/outstation/requests` | `/admin/outstation/expense-command` | Fits | Not laid out; the same reading of its HTML |
+| `/employee-portals/approvals-hub`, `/employee-portals/actions` | Actions goes to the approvals hub | Opened as a rep and a District Manager in 14.2 | Not laid out |
+| `/probation/cases/[caseId]` | — | Not opened: it needs a case | — |
+
+**Fits** means the page does not scroll sideways, `main` is exactly the window's width (1,353 of 1,353
+pixels at 1440; 364 of 364 at 375), nothing inside the content scrolls sideways, and nothing passes the
+right edge. At 1440 pixels Outstation expenses has two elements past the edge — a decorative shape that
+takes no clicks, clipped by its card; the page does not scroll.
+
+- **Drawer note.** On the approvals hub and Finance Command Center at 375 pixels, the admin menu's own
+  scroll area holds 312 pixels of content in 308, so the menu drawer scrolls 4 pixels sideways when it is
+  open. On the other ten pages it is 0. Low; recorded on F-UXS-016.
+- **Square corners.** On Data Backup no visible element has a rounded corner. On Outstation expenses, 360
+  elements carry the `rounded-full` class and every one draws at 0 pixels; the only rounded elements are
+  Google's two map controls inside the map. The square-edge rule holds as rendered on both.
+
+### 14.2 What each seat sees
+
+**How.** The Super Admin's **View as seat** (`src/lib/auth/seat-view.ts`): it refuses every request but a
+read and its own exit, refuses server actions, and refuses the reads that leave a row behind
+(`SEAT_VIEW_REFUSED_READS`). Office seats are viewed by role alone. Portal seats need a person: one active
+Medical Rep and one active District Manager were chosen from the active logins, and their names are not
+recorded here. For each seat its landing page, nine admin pages and, for the portal seats, four portal
+pages were fetched with GET, and then the view was closed. All ten views closed (the exit answered 200
+each time), and afterwards the owner's own session read the View as seat page as the Super Admin again.
+A view applies to every production tab in that browser while it is open, so each was kept to between 2
+and 25 seconds; the ten spanned 01:56:23 to 01:58:59 Cairo, and each wrote its two audit rows.
+
+| Seat | Lands on (opens) | Also opens | Refused |
+| --- | --- | --- | --- |
+| CEO | CEO Command Center | CEO email composer, Achievement Dashboard, Approvals Hub | Data Backup, View as seat, Workflow Control, Finance Command Center, HR command center, Email Templates |
+| Finance Manager | Finance Command Center | Approvals Hub | Data Backup, View as seat, CEO email, Workflow Control, HR command center, Achievement Dashboard, Email Templates |
+| HR Operations, HR Administration, HR Resourcing (each) | HR command center | Approvals Hub, which takes them to the HR approvals hub | Data Backup, View as seat, CEO email, Workflow Control, Finance Command Center, Achievement Dashboard, Email Templates |
+| SFE Manager | SFE Command Center | Achievement Dashboard, Approvals Hub | Data Backup, View as seat, CEO email, Workflow Control, Finance Command Center, HR command center, Email Templates |
+| Medical Rep (one person) | Portal overview | Portal approvals hub; Actions goes to the approvals hub; Marketing requests goes back to the overview | All nine admin pages, before the page is built |
+| District Manager (one person) | Portal overview | Portal approvals hub, Marketing requests; Actions goes to the approvals hub | All nine admin pages, before the page is built |
+| Marketing Manager | — | — | Not viewed: it is a portal seat, so the view needs a person, and none was picked |
+
+**Reading.** No seat opened a page outside its role. The View as seat page refused every seat. The two
+portal seats were turned away from every admin page by an HTTP redirect in about 0.2 seconds, before any
+page work began.
+
+### 14.3 Where a refused person is sent (F-NAV-003)
+
+Each page writes its own destination for a refusal: `/admin` (Data Backup, CEO email, Finance Command
+Center's role check), `/employee-portals` (Workflow Control `page.tsx:16`, Email Templates `page.tsx:18`,
+Finance Command Center's first check `page.tsx:20`), `/admin/admin-tools` (View as seat `page.tsx:18`),
+`/admin/access` (the Achievement Dashboard, for the HR seats) or the seat's own landing page (the HR
+command center for every seat, the Achievement Dashboard for Finance). So a CEO or Finance Manager refused
+Workflow Control or Email Templates is first sent to the employee portal — the wrong shell — and is moved
+on from there. Nothing opens that should not; the person takes two hops, and the first looks like an
+error. It is the same cause as F-NAV-003 (more than one home map), and the same fix — every refusal reads
+`resolveLandingPathForRole` — covers it. Recorded as a 19 November note on F-NAV-003, not a new finding.
+
+**Not tested: the refusal of a change.** Every write route in the census (section 6) still rests on the
+code, because testing a refusal means sending a write to production.
+
+### 14.4 Times read in passing (not a measurement set)
+
+- Finance Command Center, as the Super Admin: complete HTML in 1.85 seconds.
+- The portal overview, fetched on its own: 2.3 seconds for the Medical Rep, 5.5 seconds for the District
+  Manager.
+- When the nine refused admin pages were fetched at once for a portal seat, each redirected to the
+  overview, so the overview was built nine times together: 17.4 seconds each for the Medical Rep, and past
+  28 seconds for the District Manager, where the fetches were stopped. One sample under an artificial
+  burst: it says the overview's server work does not overlap well, which points at the same heavy reads as
+  F-DB-003. Not a new finding.
+- CEO Command Center: 10.7 seconds, fetched alongside nine other pages.
 
 ## Appendix A — status of every finding on 19 November 2026
 
@@ -621,7 +746,7 @@ Every finding, in the order of the backlog register. The same status is in the S
 | F-UXS-011 | P2 | Medium | Type size and colour bypass the tokens at scale | Queued · no change seen on main |
 | F-UXS-012 | P2 | Medium | Date/number formatting is ad hoc beside the shared helpers | Queued · no change seen on main |
 | F-UXS-013 | P2 | Medium | Heavy client components in the shell and workspaces | Queued · no change seen on main |
-| F-UXS-016 | P2 | Medium | Phone width: 35 pages show no table or phone treatment in the code graph | Still unverified · re-checked 19 Nov |
+| F-UXS-016 | P2 | Medium | Phone width: 35 pages show no table or phone treatment in the code graph | Still unverified · 12 of 27 measured 19 Nov, all fit |
 | F-UXS-017 | P2 | Medium | Overlapping primitives: badge, button, select, toast | Queued · no change seen on main |
 | F-COM-012 | P3 | Low | The drain's overlap guard is per process, so two instances can both drain | Its recommendation worked on (REC-083 #355) · not re-checked |
 | F-COM-013 | P3 | Low | Stale comments name a retired host and a retired email as current | Queued · no change seen on main |

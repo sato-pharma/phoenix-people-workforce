@@ -1458,6 +1458,13 @@ Code-only transition tables (not governed by the registry):
 - Complexity: S.
 - Acceptance: for every role the logo href equals its landing path.
 - Regression tests: a role-sweep unit test comparing both functions.
+- **19 November 2026 — the same cause reaches refusals, seen live.** In the production role sweep
+  (continuation, section 14.3) a refused page sent each office seat to one of five places, each written
+  into the page: `/admin`, `/employee-portals` (`app/(admin)/admin/workflow-control/page.tsx:16`,
+  `email-templates/page.tsx:18`, `finance-command-center/page.tsx:20`), `/admin/admin-tools`
+  (`view-as-seat/page.tsx:18`), `/admin/access`, or the seat's landing page. A CEO or Finance Manager refused
+  Workflow Control or Email Templates is first sent to the employee portal, the wrong shell. Nothing opens
+  that should not. The fix widens to: every refusal and the logo read `resolveLandingPathForRole`.
 
 ### F-NAV-004 Monthly Closing is "alone" for some roles and inside a band for others
 - Severity Medium, class Inconsistency, confidence VERIFIED.

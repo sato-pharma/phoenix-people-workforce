@@ -7,10 +7,11 @@ read-only; nothing was changed.
 the evidence listed beside it. Two people reading the same evidence could differ by several points. Where
 the evidence was not enough to judge, the dimension is marked **Not Fully Assessed** and no score is given.
 
-> **19 November 2026.** The scores below are still the 13 November reading; none was re-set. The
+> **19 November 2026.** The scores below are still the 13 November reading, with two changes. The
 > continuation (`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`) added evidence for Security and Performance,
-> recorded in sections 3.8 and 3.9 for the next re-score. A re-score of every dimension belongs with the
-> browser pass, which can also score the two open dimensions.
+> recorded in sections 3.8 and 3.9. Its browser pass and role sweep on production (section 14 there) give
+> **Mobile Experience a provisional 62, Low confidence** (section 3.6), and raise **Security's confidence
+> to High** with its score unchanged (section 3.8). The other dimensions were not re-scored.
 
 ## 1. The scorecard
 
@@ -21,9 +22,9 @@ the evidence was not enough to judge, the dimension is marked **Not Fully Assess
 | 3 | Cross-Module Integration | **58** / 100 | Medium | The main flows work; the hand-offs between modules are best-effort |
 | 4 | UI Consistency | **55** / 100 | Medium (code only) | The locked look is pinned by tests; the building blocks are rebuilt page by page |
 | 5 | Navigation and Discoverability | **66** / 100 | High | No dead link in 366 destinations; duplicates, two portal lists and few breadcrumbs |
-| 6 | Mobile Experience | **Not Fully Assessed** | — | No page was measured at phone width in a browser |
+| 6 | Mobile Experience | **62** / 100 (provisional, 19 Nov) | Low | The 12 riskiest admin pages fit at 375 pixels; the rep portal and Phoenix CRM were not laid out |
 | 7 | Database Integrity | **52** / 100 | High | Row-level security is nearly everywhere; keys are mostly unprotected and recovery is thin |
-| 8 | Security and Authorization | **68** / 100 | Medium | The server-side boundary held in every route opened; logging, tokens and two open doors need work |
+| 8 | Security and Authorization | **68** / 100 | High (Medium at the audit) | The server-side boundary held in every route opened and every seat viewed; logging, tokens and two open doors need work |
 | 9 | Performance | **Not Fully Assessed** | — | Database counters were read; no page or response time was measured |
 | 10 | Reliability | **57** / 100 | Medium | A retrying outbox and job heartbeats exist; several money and approval paths bypass them |
 | 11 | Maintainability | **48** / 100 | High | 28 files of 3,000 lines or more, many private copies of shared helpers |
@@ -32,7 +33,8 @@ the evidence was not enough to judge, the dimension is marked **Not Fully Assess
 | 14 | Scalability | **55** / 100 | Low | Runs well as one instance; several parts assume there will only ever be one |
 
 **Across the twelve scored dimensions the mean is 58.** That number is a summary of twelve judgements and
-should be read as "working, with confirmed structural weaknesses", not as a grade.
+should be read as "working, with confirmed structural weaknesses", not as a grade. (19 November: with
+Mobile Experience's provisional 62, thirteen are scored and the mean is still 58.)
 
 **No Critical finding was recorded.** Of 211 findings, 20 are High, 107 Medium and 84 Low; 150 are
 verified, 46 likely and 15 unverified (on 19 November: 213 findings, 163 verified, 45 likely, 2 unverified,
@@ -142,7 +144,7 @@ inventory: read in code, not exercised.
 - **Target.** 78 after one catalogue; 88 after the sixteen areas and breadcrumbs. Recommendations REC-012 to
   REC-018; `PHOENIX_PROPOSED_STRUCTURE.md`.
 
-### 3.6 Mobile Experience — Not Fully Assessed
+### 3.6 Mobile Experience — Not Fully Assessed at the audit; provisional 62 on 19 November
 
 - **Why no score.** This dimension is about what a person sees and can do on a phone. No page was opened in
   a browser during the audit — the local interface gave no answer on three attempts — so nothing was
@@ -156,6 +158,16 @@ inventory: read in code, not exercised.
   the measured scroll width recorded.
 - **Target.** Every page measured, with scroll width equal to the viewport. Recommendations REC-070 to
   REC-073.
+- **19 November 2026 — provisional score 62, Low confidence.** Twelve of the 27 pages the code graph
+  feared for were opened in production at 375 and 1440 pixels (continuation, section 14). All twelve fit:
+  no sideways page scroll, `main` exactly the window's width, nothing in the content scrolling sideways.
+  The one sideways scroll is 4 pixels inside the admin menu drawer on two pages. Corners draw square as
+  rendered. So the riskiest pages by the code's own reading are sound, and the fits-the-screen ratchets
+  hold where they were checked. What keeps the score at 62 and the confidence Low: the pages a rep uses on
+  a phone every day — the portal and Phoenix CRM — were not laid out at 375 pixels; the offline visit queue
+  has no service worker, a two-hour cap and no queue for managers (F-CRM-005 (likely)); two very large
+  forms are filled on phones (F-MKT-015 (likely)); and touch targets, contrast and focus order were not
+  read. The score firms up when the portal and CRM pages are measured as a rep.
 
 ### 3.7 Database Integrity — 52
 
@@ -200,6 +212,14 @@ inventory: read in code, not exercised.
   (F-CRM-016, Medium), and the access registry is not applied at run time (F-PLT-013, Low). Token storage
   (F-MKT-012, F-SAL-006) is unchanged. This evidence supports a higher score and High confidence at the
   next re-score.
+- **19 November 2026 — the role sweep, on production.** Eight seats were viewed read-only through the Super
+  Admin's View as seat: CEO, Finance Manager, HR Operations, HR Administration, HR Resourcing, SFE Manager,
+  one Medical Rep and one District Manager (continuation, section 14.2). No seat opened a page outside its
+  role; the View as seat page refused every seat; the two portal seats were turned away from all nine
+  admin pages before the page was built. Refused office seats land in one of five places, two of them the
+  wrong shell — a navigation defect, not an access one (F-NAV-003). With the sample limit gone and the
+  boundary seen holding live, **confidence rises to High.** The score stays at 68: by section 5, it moves
+  when the fixed gaps are verified in production, and the refusal of a change was not tested live.
 
 ### 3.9 Performance — Not Fully Assessed
 
@@ -221,6 +241,12 @@ inventory: read in code, not exercised.
   target pile-up caused 504s on 18 November and is now capped (F-SAL-011). On the database side alone the
   reading would be **64, Low confidence**. It is not a score for the dimension and is not counted in the
   mean, because pages and response times were still not measured.
+- **19 November 2026 — a few page times, read in passing during the browser pass** (continuation, section
+  14.4; not a measurement set). Finance Command Center's complete HTML: 1.85 seconds. The rep portal
+  overview fetched on its own: 2.3 seconds for a Medical Rep, 5.5 seconds for a District Manager. Built
+  nine times at once: 17.4 seconds each for the rep and past 28 seconds for the District Manager — the
+  overview's server work does not overlap well, which points at the same heavy reads as F-DB-003. Still
+  no score.
 
 ### 3.10 Reliability — 57
 
@@ -302,7 +328,7 @@ inventory: read in code, not exercised.
 | Cross-Module Integration | 58 | 62 | 82 |
 | UI Consistency | 55 | 58 | 82 |
 | Navigation and Discoverability | 66 | 66 | 88 |
-| Mobile Experience | Not Fully Assessed | Measured | Every page fits at 375 pixels |
+| Mobile Experience | 62 (provisional, 19 Nov) | Measured | Every page fits at 375 pixels |
 | Database Integrity | 52 | 65 | 80 |
 | Security and Authorization | 68 | 80 | 88 |
 | Performance | Not Fully Assessed | Measured | Budgets met |

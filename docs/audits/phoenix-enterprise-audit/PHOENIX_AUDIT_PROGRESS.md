@@ -2,10 +2,13 @@
 
 **Started:** 13 November 2026, 14:03 Cairo · **Consolidated:** 13 November 2026, 15:00 Cairo ·
 **Baseline:** `origin/main` at `10e3a1486a6d7422940c555ad0ef7d1c05f6a118` · **Branch:** `codex/enterprise-audit` ·
-**Continued:** 19 November 2026, from 00:50 Cairo — `PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`
+**Continued:** 19 November 2026, from 00:50 Cairo; browser pass and role sweep 01:45 to 02:05 Cairo —
+`PHOENIX_AUDIT_CONTINUATION_2026-11-19.md`
 
 This audit is read-only. The only files written are under `docs/audits/phoenix-enterprise-audit/`.
-No code, setting, permission, migration or production record was changed, and no fix was started.
+No code, setting, permission, migration or production record was changed, and no fix was started. The
+19 November role sweep used the read-only View as seat, which writes one audit row as each view opens and
+one as it closes (20 rows, by design).
 
 ## 1. Status
 
@@ -13,7 +16,7 @@ No code, setting, permission, migration or production record was changed, and no
 | --- | --- |
 | Total discovered modules | 157 |
 | Modules fully audited | 49 |
-| Modules partially audited | 108 — read in code; not exercised in a browser, or largest files sampled |
+| Modules partially audited | 108 — read in code; not exercised in a browser, or largest files sampled (12 admin and sales pages and 8 seats' landing pages were opened in production on 19 November) |
 | Modules blocked | 0 |
 | Current phase | 10 — final consolidation and quality gate: complete; continued on 19 November 2026 |
 | Current module | None — every cluster record is written |
@@ -48,7 +51,7 @@ No code, setting, permission, migration or production record was changed, and no
 | 2 — Architectural baseline | Complete | Inventory sections 1 and 2; `modules/engineering.md` |
 | 3 — Module auditing | Complete, with the limits in section 6 | Twelve cluster records under `modules/` |
 | 4 — Cross-module auditing | Complete, from code | `PHOENIX_MODULE_DEPENDENCY_MAP.md` |
-| 5 — User-experience auditing | Complete from code; browser pass outstanding | `modules/ux-consistency.md`; `modules/navigation-shell.md` |
+| 5 — User-experience auditing | Complete from code; browser pass partly done on 19 November (12 of 27 pages, 8 seats) | `modules/ux-consistency.md`; `modules/navigation-shell.md` |
 | 6 — Data, security and reliability | Complete, with the limits in section 6 | `modules/database.md`; `modules/platform.md`; `PHOENIX_ROLE_ACCESS_MATRIX.md` |
 | 7 — Future architecture | Complete | `PHOENIX_PROPOSED_STRUCTURE.md`; `PHOENIX_FEATURE_PRESERVATION_MATRIX.md` |
 | 8 — Recommendations | Complete | `PHOENIX_60_PLUS_RECOMMENDATIONS.md` |
@@ -69,7 +72,7 @@ No code, setting, permission, migration or production record was changed, and no
 | Marketing, orders and pharmacovigilance | MKT | `modules/marketing-orders.md` | 10 | 2 | 16 | Complete, large files sampled |
 | Communication, mailboxes and devices | COM | `modules/communication-devices.md` | 25 | 0 | 24 | Complete, from code |
 | Engineering, tests and CI | ENG | `modules/engineering.md` | 9 | 5 | 19 | Complete |
-| Interface consistency (across all modules) | UXS | `modules/ux-consistency.md` | — | — | 18 | Complete from code; browser pass outstanding |
+| Interface consistency (across all modules) | UXS | `modules/ux-consistency.md` | — | — | 18 | Complete from code; 12 of 27 pages measured in a browser on 19 November |
 | Database (production catalogue, read-only) | DB | `modules/database.md` | — | — | 13 | Complete |
 | **Total** | | | **157** | **49** | **213** | |
 
@@ -86,15 +89,16 @@ No code, setting, permission, migration or production record was changed, and no
 - 87 recommendations, 14 follow-up sessions, a scorecard and the executive report.
 - **19 November:** the status of every finding on `main`; the 28 top-priority findings and 15 unverified
   findings re-checked; a census of all 352 mutating routes with no permission call in the file; the live
-  access settings; the database side of performance; the numeric effect of F-SAL-001.
+  access settings; the database side of performance; the numeric effect of F-SAL-001; a browser pass of
+  12 listed pages at 1440 and 375 pixels and a read-only role sweep of 8 seats, both on production.
 
 ## 6. Outstanding assessments and coverage limits
 
 | Outstanding | Why | What it needs | State on 19 November |
 | --- | --- | --- | --- |
-| Browser pass of every listed page at desktop and at 375 pixels | The local interface gave no answer on three attempts (last at 14:24 Cairo) | A running interface | Still outstanding — sessions stay off the development server unless the owner asks |
-| Per-role browser sweep with denial paths | Same | A running interface | Still outstanding; the guard census is its list of expected refusals |
-| Phone-width (web) experience score | Nothing was measured at phone width | The browser pass above | Still outstanding |
+| Browser pass of every listed page at desktop and at 375 pixels | The local interface gave no answer on three attempts (last at 14:24 Cairo) | A running interface | **Partly done** — 12 of 27 pages measured on production in the owner's Chrome, all fit (continuation, section 14). Left: the rep portal and Phoenix CRM at 375 pixels, `/probation/cases/[caseId]`, two redirect targets and the 10 unnamed pages |
+| Per-role browser sweep with denial paths | Same | A running interface | **Done for 8 seats** through the read-only View as seat — every refusal held; refused office seats land in five different places (F-NAV-003). The refusal of a change was not tested |
+| Phone-width (web) experience score | Nothing was measured at phone width | The browser pass above | **Provisional 62, Low confidence** (scorecard 3.6) |
 | Performance score | No page load, response time or bundle size was measured | A week of response-time and slow-query figures | Database side measured (64, Low confidence, not in the mean); pages not measured |
 | Live permission overrides, module locks and per-person grants | They are database rows and were not read | A read-only read of those tables in production | **Done** — continuation, section 5 |
 | The 185 delegating services not opened | The access conclusion rests on 14 opened services and a 74-route sample | Open them, or build the guard-before-write harness (REC-080) | **Done** — all 352 traced; continuation, section 6. REC-080 is still the fix |
@@ -110,7 +114,8 @@ in any report.
 At the audit, 15 findings were unverified: F-HR-006, F-HR-021, F-HR-022, F-RCT-015, F-PAY-008, F-PAY-015,
 F-SAL-011, F-SAL-014, F-CRM-015, F-MKT-013, F-MKT-014, F-COM-007, F-COM-017, F-COM-018, F-UXS-016.
 On 19 November, 10 were VERIFIED and 3 REFUTED (continuation, section 9). **Two remain unverified:**
-F-MKT-013 needs the Google Sheets' owner, and F-UXS-016 needs the browser pass. F-SAL-001 rose from
+F-MKT-013 needs the Google Sheets' owner, and F-UXS-016 needs the rest of the browser pass (12 of its 27
+pages were measured on 19 November and all fit; proposed severity Low). F-SAL-001 rose from
 LIKELY to VERIFIED, so 45 findings are labelled LIKELY in `PHOENIX_AUDIT_FIX_BACKLOG.md`, section 2.
 13 recommendations are classified Validation Required: no finding they answer is verified yet (17 at the audit; REC-065, REC-074 and REC-085 became Confirmed and REC-067 a proposal on 19 November).
 
@@ -140,8 +145,9 @@ LIKELY to VERIFIED, so 45 findings are labelled LIKELY in `PHOENIX_AUDIT_FIX_BAC
    items 1 and 2 above; the snapshot decision falls due on 24 November.
 2. The first follow-up session is S03 — Database integrity and recovery; then S02 and S01. S01 now
    carries F-CRM-016. Each session starts from the status in the backlog's Status column.
-3. When an interface is running, complete the browser pass and the role sweep and score the two open
-   scorecard dimensions.
+3. When the spare laptop's server is back, finish the browser pass: the rep portal and Phoenix CRM pages
+   at 375 pixels signed in by role only, the pages in continuation section 13, first row, and a week of
+   page times to score Performance.
 
 ## 10. Continuation checkpoint
 

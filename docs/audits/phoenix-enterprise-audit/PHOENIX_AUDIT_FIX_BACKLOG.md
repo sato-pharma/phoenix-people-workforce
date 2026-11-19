@@ -172,7 +172,7 @@ them and were spot-checked, not all re-read.
 | F-UXS-011 | P2 | Medium | Code quality / UX / Performance | VERIFIED | Type size and colour bypass the tokens at scale | Interface consistency | High | S09 | Queued · no change seen on main |
 | F-UXS-012 | P2 | Medium | Code quality / UX / Performance | VERIFIED | Date/number formatting is ad hoc beside the shared helpers | Interface consistency | Medium | S09 | Queued · no change seen on main |
 | F-UXS-013 | P2 | Medium | Code quality / UX / Performance | VERIFIED | Heavy client components in the shell and workspaces | Interface consistency | High | S10 | Queued · no change seen on main |
-| F-UXS-016 | P2 | Medium | Code quality / UX | UNVERIFIED | Phone width: 35 pages show no table or phone treatment in the code graph | Interface consistency | Medium | S13 | Still unverified · re-checked 19 Nov |
+| F-UXS-016 | P2 | Medium | Code quality / UX | UNVERIFIED | Phone width: 35 pages show no table or phone treatment in the code graph | Interface consistency | Medium | S13 | Still unverified · 12 of 27 measured 19 Nov, all fit |
 | F-UXS-017 | P2 | Medium | Code quality / UX | VERIFIED | Overlapping primitives: badge, button, select, toast | Interface consistency | Medium | S09 | Queued · no change seen on main |
 | F-COM-012 | P3 | Low | Reliability | VERIFIED | The drain's overlap guard is per process, so two instances can both drain | Communication, mailboxes and devices | Low | S04 | Its recommendation worked on (REC-083 #355) · not re-checked |
 | F-COM-013 | P3 | Low | Code quality | VERIFIED | Stale comments name a retired host and a retired email as current | Communication, mailboxes and devices | Low | S14 | Queued · no change seen on main |
@@ -474,6 +474,13 @@ A reader cannot tell from the registry what a route requires.
 - Complexity: S.
 - Acceptance: for every role the logo href equals its landing path.
 - Regression tests: a role-sweep unit test comparing both functions.
+- **19 November 2026 — the same cause reaches refusals, seen live.** In the production role sweep
+  (continuation, section 14.3) a refused page sent each office seat to one of five places, each written
+  into the page: `/admin`, `/employee-portals` (`app/(admin)/admin/workflow-control/page.tsx:16`,
+  `email-templates/page.tsx:18`, `finance-command-center/page.tsx:20`), `/admin/admin-tools`
+  (`view-as-seat/page.tsx:18`), `/admin/access`, or the seat's landing page. A CEO or Finance Manager refused
+  Workflow Control or Email Templates is first sent to the employee portal, the wrong shell. Nothing opens
+  that should not. The fix widens to: every refusal and the logo read `resolveLandingPathForRole`.
 
 #### F-NAV-004 — Monthly Closing is "alone" for some roles and inside a band for others
 
@@ -1992,11 +1999,12 @@ Description: `.dark` tokens, provider and storage exist; a single caller of `set
 
 #### F-UXS-016 — Phone width: 35 pages show no table or phone treatment in the code graph
 
-**Priority** P2 · **Severity** Medium · **Class** Code quality / UX · **Confidence** UNVERIFIED · **Complexity** Medium · **Session** S13 — Phone-width (web) experience · **Status** Still unverified · re-checked 19 Nov
+**Priority** P2 · **Severity** Medium · **Class** Code quality / UX · **Confidence** UNVERIFIED · **Complexity** Medium · **Session** S13 — Phone-width (web) experience · **Status** Still unverified · 12 of 27 measured 19 Nov, all fit
 
 Severity: Medium. Class: UX. Confidence: UNVERIFIED (graph heuristic; needs the `main` scroll measurement at 375 px).
 Files/pages: 18 table pages with no phone layout evident (`/admin/approvals-hub`, `/attendance/holiday-calendar`, `/admin/finance-command-center`, `/admin/workflow-control`, `/admin/ceo-email`, `/admin/sato-email`, `/admin/email-templates`, `/admin/data-backup`, `/probation/cases/[caseId]`, `/employee-portals/approvals-hub`, …) and 17 with no evident treatment (list in G). Fix: measure first; add the card fallback where a table overflows. Complexity: Medium. Tests: `tests/table-structure-ratchet.test.ts` `noPhoneLayout` (baseline 19).
 - **19 November 2026 — Still unverified.** It needs the 375-pixel measurement of each page's main area, which needs the browser pass. Of the ten named page folders, only the approvals hub changed since the audit (2 commits), and the ratchet still allows 19 pages with no phone layout (`tests/table-structure-ratchet.test.ts:27`).
+- **19 November 2026, 01:45 to 02:05 Cairo — 12 of the 27 listed pages measured in production, and all 12 fit.** Opened as the Super Admin in the owner's Chrome at 1440 and 375 CSS pixels (continuation, section 14): the eight named admin table pages, `/admin/action-center` (it lands on the approvals hub) and the three sales dashboards. On every one the page does not scroll sideways, `main` is exactly the window's width (364 of 364 pixels at 375), nothing in the content scrolls sideways and nothing passes the right edge. The one sideways scroll found is in the admin menu drawer: 312 pixels of content in 308 on the approvals hub and Finance Command Center (`phoenix-admin-sidebar-scroll`), a 4-pixel scroll when the drawer is open. Not laid out at 375: `/probation/cases/[caseId]` (needs a case), `/employee-portals/approvals-hub` (and `/employee-portals/actions`, which goes to it), `/admin/field-crm` and `/admin/outstation/expense-command` — the last two have no `overflow-x-auto` and no fixed minimum width in their HTML — and the 10 "no evident treatment" pages the audit never named. Proposed severity: Low, since every page measured fits and the code-graph test over-reports. Confidence stays UNVERIFIED until the rest are measured.
 
 #### F-UXS-017 — Overlapping primitives: badge, button, select, toast
 
