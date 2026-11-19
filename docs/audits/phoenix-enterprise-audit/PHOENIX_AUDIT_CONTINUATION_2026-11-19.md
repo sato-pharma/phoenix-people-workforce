@@ -756,6 +756,76 @@ size of each signed-in page still needs a signed-in reading or a size report fro
   default carries, and the live resignation template was restored at 02:42. The large editors, the
   record's other half, still hold. The 15-finding totals of section 9 stay as at the re-check.
 
+## 16. Score plan, phase 1, performance stream — first slice (19 November, 03:30 to 04:00 Cairo)
+
+The owner asked for a plan to lift the system score to at least 80 and approved it. This is the first
+slice of its performance stream (S10). Production was read with SELECT only; no personal row is quoted.
+
+### 16.1 The full-table reads are not a missing index (F-DB-003, REC-042)
+
+`pg_stat_statements` on production (PostgreSQL 17.6; `hypopg` and `index_advisor` are not installed) was
+read for every statement that touches the four hot tables, and the heaviest were planned by hand.
+
+| Statement | Calls | What the plan shows |
+| --- | --- | --- |
+| Plan items for a set of plans | 44,000 | Already uses the one-a-day index: 981 buffers, 33 ms for three plans. The cost is the customer and place details joined onto every item, not a scan |
+| Seat reference (one seat) | 27,000 | 145 buffers to run plus 726 to plan; the seat index is used by the literal and the generic plan. A `SECURITY DEFINER` SQL function, so it is never inlined |
+| Seat readiness | 22,225 | Called with up to 150 territories at once (`src/lib/phoenix-crm/server/list.ts:1391`): a company-wide read by design, about 6,000 blocks and 121 ms a call. Only in-flight calls are shared; results are deliberately not kept |
+| Save a visit | 8,988 | Every visits lookup in it is indexed. The visits table already carries 17 indexes, so another slows every save |
+| Unified visits view (5 reps, 18 days) | about 60,000 | 6,711 buffers and 89 ms. The visits half reads the whole date window (10,129 rows) and keeps 939, because it filters on `COALESCE(rep_hr_id, manager_hr_id)`; the rest is join filtering. An expression index would save about a quarter of that one read at best |
+| Work evidence | 22,000 | Pages with OFFSET through `fetchAllRows` (`src/lib/crm/phoenix-work-evidence.ts:265`); a keyset reader, `fetchAllRowsKeyset`, already exists |
+
+**Conclusion.** The full-table reads come from company-wide reads called about 1,200 times a day, plus
+the cost of planning them, not from a predicate that lacks an index. No index migration was written: the
+one candidate saves a quarter of one read and costs every visit save. The cure is calling them less often
+(share or keep the readiness and reference results for a short time, move the work-evidence walk to the
+keyset reader, read the plan items without the full customer record), which is a decision inside the
+Phoenix CRM module and its locked rules. REC-042's cause moves from "missing indexes" to "call frequency";
+its acceptance line (a 90% fall over a matching week) stands.
+
+### 16.2 Every signed-in page is now timed (F-PLT-015)
+
+- **PR 564** (open, 19 Nov) keeps every signed-in section (38 sections of the app, office pages
+  included), five parts deep, and keeps Customer 360 and Employee 360 as page names. A test reads `app/`
+  and fails when a section is added without the list.
+- **The table's check was widened on staging and production at about 03:37 Cairo** (migration
+  `20261119033509`), read back from `pg_constraint` (`convalidated = true`). Production held 18,498 rows;
+  none failed the new check and none changed.
+- F-PLT-015 is **not closed** until PR 564 is merged, production serves it, and an office page appears in
+  `page_timings`.
+
+### 16.3 Script size of the ten busiest pages (F-CRM-012, F-ENG-008, REC-045)
+
+The ten busiest pages of the last seven days were taken from production's `page_timings`, then each
+page's HTML was fetched in the owner's Chrome (GET only, as the Super Admin; no page script ran) and every
+script it names was sized.
+
+| Page | Full loads + taps, 7 days | Script (raw) | Script (sent compressed) |
+| --- | --- | --- | --- |
+| Field CRM visits | 1,612 + 99 | 1,414 KB | 414 KB |
+| Field CRM home | 193 + 1,372 | 1,384 KB | 404 KB |
+| Portal overview | 650 + 353 | 1,407 KB | 414 KB |
+| Field CRM list | 450 + 231 | 1,414 KB | 414 KB |
+| Field CRM team | 287 + 8 | 1,414 KB | 414 KB |
+| Field CRM plan | 214 + 30 | 1,414 KB | 414 KB |
+| Admin reps list | 98 + 2 | 1,469 KB | 434 KB |
+| Company activity report | 1 + 81 | 1,443 KB | 424 KB |
+| Portal weekly sales | 51 + 4 | 1,421 KB | 414 KB |
+| Admin Field CRM | 46 + 1 | 1,759 KB | 521 KB |
+
+- **17 chunks, 1,108 KB raw and 319 KB compressed, are the same on every one of these pages**: about 78%
+  of each page's script is the shell, not the page. The largest five shared chunks are 228, 221, 155, 110
+  and 107 KB raw. The weight to cut is in the root layout and the shell's providers, not in a page.
+- The HTML itself is 209 to 270 KB on the portal pages and 908 KB to 1,050 KB on the two admin lists.
+- **Limit:** read as the Super Admin. The Phoenix CRM portal loads its modules after the first paint, so a
+  rep downloads the module's own chunk on top of these figures.
+
+### 16.4 Effect on the score
+
+None yet. By the plan's own rule a score moves only on evidence verified in production. Performance stays
+**provisional 52**; its confidence can rise once a week of office-page times has been recorded after PR 564
+ships. The mean stays **57.5**.
+
 ## Appendix A — status of every finding on 19 November 2026
 
 Every finding, in the order of the backlog register. The same status is in the Status column of `PHOENIX_AUDIT_FIX_BACKLOG.md`, section 2. "Re-checked 19 Nov" was read again on `main`; "not re-checked" means only that a commit names the finding or its recommendation.

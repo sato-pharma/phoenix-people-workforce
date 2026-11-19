@@ -814,6 +814,7 @@ the findings it answers and the follow-up session that would carry it out.
 - **Confidence:** All 1 findings answered are verified.
 - **Acceptance criteria:** Full-scan counters on the four tables fall by at least 90% over a comparable week.
 - **Findings answered:** F-DB-003 · **Follow-up session:** S10 — Performance optimization
+- **Status (19 November):** the heaviest statements were planned on production. They already use their indexes; the full-table reads come from company-wide reads called about 1,200 times a day and their planning cost. No index was added. The fix is to call them less often (continuation, section 16.1).
 
 #### REC-043 — Fix the database functions that run slow or hit their time limit
 
