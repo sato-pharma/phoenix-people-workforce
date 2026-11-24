@@ -13,7 +13,11 @@ import {
   standingTransfersByCompact,
   type StandingTransfer,
 } from "../src/lib/automated-payroll/standing-transfers.ts";
-import type { DraftRow } from "../src/lib/automated-payroll/types.ts";
+import { buildBankCoverage } from "../src/lib/automated-payroll/exports/bank-coverage.ts";
+import { cibRowsForNonEmployees } from "../src/lib/automated-payroll/exports/cib-sheet.ts";
+import { fabRowsForNonEmployees } from "../src/lib/automated-payroll/exports/fab-sheet.ts";
+import { mergeStandingTransferLinesForExport } from "../src/lib/automated-payroll/exports/merge-standing-transfers.ts";
+import type { DraftRow, NonEmployeePayrollRow } from "../src/lib/automated-payroll/types.ts";
 import { fakeSupabaseClient } from "./fixtures/fake-supabase-table.ts";
 import { stripSqlComments } from "./support/comment-strip.ts";
 
@@ -249,4 +253,68 @@ export async function runAutomatedPayrollStandingTransfersTests() {
   assert.match(migration, /insert into recovery\.protected_tables/);
   assert.doesNotMatch(migration, /insert into public\.automated_payroll_standing_transfers/, "a transfer is data, written to the database and never to this file");
   assert.doesNotMatch(migration, /grant[^;]*\bto (anon|authenticated)\b/i, "no grant to anon or authenticated");
+
+  // ---- ONE LINE PER PAYEE PER PART ON THE SHEETS AND THE BANK FILES (owner, 2026-11-24) ----------
+  // "One line: 101,500" — the 1,500 transfer is ADDED onto Anwar's own line of the same part and the
+  // same account in the Excel and the CIB / FAB files; the run keeps the two stored rows.
+  const line = (id: string, part: "first" | "second", amount: number, over: Partial<NonEmployeePayrollRow> = {}): NonEmployeePayrollRow => ({
+    id,
+    runId: RUN,
+    part,
+    fullNameAr: "أنور",
+    fullNameEn: "Anwar Ibrahim Ahmed Ibrahim Gaweesh",
+    totalSalary: amount,
+    bankName: "CIB",
+    bankAccount: "100000000042",
+    recurringId: null,
+    standingTransferId: null,
+    createdBy: "B-10",
+    createdAt: "",
+    updatedAt: "",
+    ...over,
+  });
+  const november: NonEmployeePayrollRow[] = [
+    line("salary-1", "first", 100000),
+    line("transfer-1", "first", 1500, { standingTransferId: "st-first" }),
+    line("walaa", "first", 5000, { fullNameEn: "Walaa Abdelwahab", bankName: "Instapay", bankAccount: "01000000000" }),
+    line("salary-2", "second", 90000),
+    line("transfer-2", "second", 1500, { standingTransferId: "st-second", bankAccount: "1000 0000 0042" }),
+  ];
+  const merged = mergeStandingTransferLinesForExport(november);
+  assert.deepEqual(
+    merged.map((row) => [row.part, row.fullNameEn, row.totalSalary]),
+    [
+      ["first", "Anwar Ibrahim Ahmed Ibrahim Gaweesh", 101500],
+      ["first", "Walaa Abdelwahab", 5000],
+      ["second", "Anwar Ibrahim Ahmed Ibrahim Gaweesh", 91500],
+    ],
+    "one line per payee per part: 101,500 in Part 1 and 91,500 in Part 2 (spaces in the account do not matter)",
+  );
+  const sum = (rows: NonEmployeePayrollRow[]) => rows.reduce((total, row) => total + row.totalSalary, 0);
+  assert.equal(sum(merged), sum(november), "merging never changes a total");
+  assert.equal(november[0].totalSalary, 100000, "the stored rows are never mutated");
+
+  const cibPart1 = cibRowsForNonEmployees(november, "part1");
+  assert.deepEqual(cibPart1.map((row) => row.salary), [101500], "the CIB file sends Anwar ONE Part 1 transfer");
+  assert.deepEqual(cibRowsForNonEmployees(november, "part2").map((row) => row.salary), [91500]);
+  for (const scope of ["part1", "part2"] as const) {
+    const coverage = buildBankCoverage({ rows: [], nonEmployees: november, scope });
+    const cibEmitted = cibRowsForNonEmployees(november, scope);
+    const fabEmitted = fabRowsForNonEmployees(november, scope);
+    assert.equal(coverage.cib.rows, cibEmitted.length, `${scope}: coverage counts the lines the CIB file carries`);
+    assert.equal(coverage.fab.rows, fabEmitted.length, `${scope}: coverage counts the lines the FAB file carries`);
+  }
+
+  // A transfer whose payee has no other line that part, or another account, stays its own line.
+  const alone = mergeStandingTransferLinesForExport([
+    line("transfer-only", "first", 1500, { standingTransferId: "st-first" }),
+    line("other-account", "second", 90000, { bankAccount: "999" }),
+    line("transfer-2b", "second", 1500, { standingTransferId: "st-second" }),
+  ]);
+  assert.deepEqual(alone.map((row) => row.totalSalary), [1500, 90000, 1500], "nothing is lost when there is no matching line");
+
+  const exportSource = readFileSync(new URL("../src/lib/automated-payroll/run-service.ts", import.meta.url), "utf8");
+  assert.match(exportSource, /nonEmployees: mergeStandingTransferLinesForExport\(await getNonEmployeePayrollRows\(runId, "first"\)\)/, "the Part 1 sheet merges");
+  assert.match(exportSource, /nonEmployees: mergeStandingTransferLinesForExport\(await getNonEmployeePayrollRows\(runId\)\)/, "the full sheet merges");
+  assert.match(exportSource, /nonEmployees: mergeStandingTransferLinesForExport\(\s*scope === "part1"/, "the finance sheet merges");
 }
