@@ -75,9 +75,13 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   Cairo). The 23:12 copy is merged into the original since then (below).
 - **Distributor ids:** read `marketing_distributors` (`display_name`, never `name`). 26 Nov 2026: EGD 14,
   Ibn Sina 17, Overseas (POS) 19, Ramco 20, Sofico 21.
-- **Read the dry run's writes before `--apply`.** A desk save on a doctor already on file still PATCHes his
-  evidence fields to empty (harmless only when they ARE empty — check `marketing_customers` first) and adds
-  one more identical `marketing_customer_contacts` row every time. That is the app's own path, not the runner.
+- **Read the dry run's writes before `--apply`.** A body naming `existingCustomerId` for a doctor whose
+  `evidence_status` is not `complete` takes the "complete the customer" branch of
+  `createMarketingValidationRecord`, not the venue-only one. That branch PATCHes his evidence fields
+  (harmless only when they are already empty, so check `marketing_customers` first), re-stamps
+  `validated_at` and its notes, and INSERTs one more identical `marketing_customer_contacts` row. After the
+  save, switch off the extra contact with an audit row (Dr Othman, 26 Nov 2026: only FA892E43 stays
+  active). The app does this, not the runner; the fix is in session 3f642689's hands.
 - **Proof read in SQL:** `marketing_customer_pharmacies` has `active` (not `is_active`); join
   `marketing_pharmacy_distributor_codes` for the code and its `reference_status`.
 - **Refusal "that pharmacy is not one you can attach":** the `existingPharmacyId` belongs to another
