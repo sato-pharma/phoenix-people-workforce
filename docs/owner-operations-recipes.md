@@ -73,12 +73,20 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   minted again by the app, so the runner refuses that body. Send it with `existingCustomerId` instead.
   This is how Dr Othman El Shewehy was saved twice for Sahar ElGallad on 25 Nov 2026 (22:49 and 23:12
   Cairo). The 23:12 copy is merged into the original since then (below).
-- **Distributor ids:** read `marketing_distributors` (25 Nov 2026: Ibn Sina 17, Overseas 19, Sofico 21).
+- **Distributor ids:** read `marketing_distributors` (`display_name`, never `name`). 26 Nov 2026: EGD 14,
+  Ibn Sina 17, Overseas (POS) 19, Ramco 20, Sofico 21.
+- **Read the dry run's writes before `--apply`.** A desk save on a doctor already on file still PATCHes his
+  evidence fields to empty (harmless only when they ARE empty — check `marketing_customers` first) and adds
+  one more identical `marketing_customer_contacts` row every time. That is the app's own path, not the runner.
+- **Proof read in SQL:** `marketing_customer_pharmacies` has `active` (not `is_active`); join
+  `marketing_pharmacy_distributor_codes` for the code and its `reference_status`.
 - **Refusal "that pharmacy is not one you can attach":** the `existingPharmacyId` belongs to another
   seat. Send it as a new venue with its codes, then merge the old copy into it (below).
 - **Proof:** the employee's workspace lists the doctor, and `pharmaciesByCustomer[<customer id>]`
   holds every pharmacy.
 - First done for Dr Othman El Shewehy / Sahar ElGallad, 25 Nov 2026 (session 6c7fe3eb).
+- Second, with the runner: Salah El Hol pharmacy (New Damietta) under Dr Othman for Sahar ElGallad,
+  26 Nov 2026 00:06 Cairo — body with `existingCustomerId`, 4 codes all `matched`, 4 active links.
 
 ### Merge duplicate pharmacy copies
 
