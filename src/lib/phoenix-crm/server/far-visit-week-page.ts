@@ -27,7 +27,7 @@ export async function loadFarVisitWeekPage(
   viewer: PhoenixCrmViewer,
   params: Record<string, string | string[] | undefined>,
 ): Promise<{ report: FarVisitWeeksReport; selected: FarVisitWeekSelected | null }> {
-  const report = await loadFarVisitWeeksReport(viewer, all(params.week), parseFarVisitWeekFilter((name) => first(params[name])));
+  const report = await loadFarVisitWeeksReport(viewer, all(params.week), parseFarVisitWeekFilter((name) => params[name]));
   const seatId = first(params.seat);
   const date = first(params.date);
   // Only a row the report itself drew (after the filters), in a week it holds, can open — so a territory outside the

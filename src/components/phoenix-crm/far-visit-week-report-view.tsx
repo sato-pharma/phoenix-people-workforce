@@ -36,7 +36,7 @@ import type { FarVisitWeekCell, FarVisitWeekDayItem, FarVisitWeekOption, FarVisi
 
 export const FAR_VISIT_WEEK_EXPORT_PATH = "/api/phoenix-crm/far-visit-week-report/export";
 
-const NO_FILTER: FarVisitWeekFilter = { dm: null, line: null, rep: null };
+const NO_FILTER: FarVisitWeekFilter = { dm: null, line: null, rep: [] };
 
 const STANDING_CLASSES: Record<FarVisitWeekCell["standing"], string> = {
   clean: "border-emerald-200 bg-emerald-50 text-emerald-800",
@@ -57,7 +57,7 @@ function cellHref(reading: Reading, seatId: string, date: string): string {
 
 function Choice({ name, label, any, value, options }: { name: string; label: string; any: string; value: string | null; options: FarVisitWeekOption[] }) {
   return (
-    <label className="min-w-0">
+    <label className="min-w-0 lg:col-span-2">
       <span className={phxLabelClassName}>{label}</span>
       <select className={phxSelectClassName} defaultValue={value ?? ""} name={name}>
         <option value="">{any}</option>
@@ -68,6 +68,39 @@ function Choice({ name, label, any, value, options }: { name: string; label: str
         ))}
       </select>
     </label>
+  );
+}
+
+/**
+ * The reps as tick boxes (owner, 28 Nov 2026: "multiple select reps"), folded under one line that says how many are
+ * ticked, so a hundred names never push the page down until asked for. The list scrolls DOWN inside its box, never
+ * sideways. None ticked is every rep; a rep ticked stays ticked even when another filter hides his name from the list.
+ */
+function RepPicker({ options, chosen }: { options: FarVisitWeekOption[]; chosen: readonly string[] }) {
+  const ticked = new Set(chosen);
+  const offered = new Set(options.map((option) => option.value));
+  const hidden = chosen.filter((seatId) => !offered.has(seatId));
+  const summary = ticked.size === 0 ? "Every rep" : ticked.size === 1 ? "1 rep ticked" : `${ticked.size} reps ticked`;
+  return (
+    <fieldset className="min-w-0 sm:col-span-2 lg:col-span-4">
+      <legend className={phxLabelClassName}>Reps · tick one or several</legend>
+      <details className="min-w-0 border border-slate-200 bg-white" open={ticked.size > 0}>
+        <summary className="cursor-pointer px-3 py-2 text-sm font-bold text-slate-800">
+          {summary} · {options.length} to choose from
+        </summary>
+        <div className="grid max-h-72 grid-cols-1 gap-x-3 gap-y-1.5 overflow-y-auto border-t border-slate-100 px-3 py-2 sm:grid-cols-2 lg:grid-cols-3">
+          {options.map((option) => (
+            <label className="flex min-w-0 items-start gap-2 text-sm text-slate-800" key={option.value}>
+              <input className={phxCheckInputClassName} defaultChecked={ticked.has(option.value)} name="rep" type="checkbox" value={option.value} />
+              <span className="min-w-0 break-words">{option.label}</span>
+            </label>
+          ))}
+        </div>
+      </details>
+      {hidden.map((seatId) => (
+        <input key={seatId} name="rep" type="hidden" value={seatId} />
+      ))}
+    </fieldset>
   );
 }
 
@@ -98,8 +131,8 @@ function WeekFilters({ reading, report, today }: { reading: Reading; report: Far
       </fieldset>
       <Choice any="Every district manager" label="District manager" name="dm" options={options.districts} value={filter.dm} />
       <Choice any="Every line" label="Line" name="line" options={options.lines.map((line) => ({ value: line, label: line }))} value={filter.line} />
-      <Choice any="Every rep" label="Rep" name="rep" options={options.reps} value={filter.rep} />
-      <div className="flex min-w-0 flex-wrap items-end gap-2">
+      <RepPicker chosen={filter.rep} options={options.reps} />
+      <div className="flex min-w-0 flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
         <button className={phxButtonPrimaryClassName} type="submit">
           Show
         </button>

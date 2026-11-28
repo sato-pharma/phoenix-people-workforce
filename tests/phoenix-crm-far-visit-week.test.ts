@@ -10,6 +10,7 @@ import {
   FAR_VISIT_WEEK_PATHS,
   farVisitWeek,
   FAR_VISIT_WEEK_MAX,
+  FAR_VISIT_WEEK_REP_MAX,
   farVisitWeekCellText,
   farVisitWeekChoices,
   farVisitWeeks,
@@ -24,6 +25,7 @@ import {
   canReadFarVisitWeekReport,
   farVisitWeekSeats,
   combineFarVisitWeeks,
+  farVisitWeekRepsLabel,
   filterFarVisitWeekReport,
   type FarVisitWeekItem,
   type FarVisitWeekRow,
@@ -159,6 +161,9 @@ function thePagesTheRouteAndTheSidebarHoldTheirGates() {
   assert.doesNotMatch(view, /^"use client"|onClick|fetch\(|method="post"/im, "the view is read-only links and a GET form, drawn on the server");
   assert.match(view, /<form action=\{reading\.basePath\}[^>]*method="get"/, "the weeks and filters are a plain GET form on the page's own address");
   assert.match(view, /name="week" type="checkbox"/, "several weeks are ticked, each a repeated week= in the address");
+  assert.match(view, /name="rep" type="checkbox"/, "several reps are ticked, each a repeated rep= in the address");
+  assert.match(view, /overflow-y-auto/, "the rep list scrolls down inside its box, never sideways");
+  assert.match(exportRouteOf(), /parseFarVisitWeekFilter\(\(name\) => search\.getAll\(name\)\)/, "the Excel file reads every rep ticked, not just the first");
   for (const link of ["single.previous", "single.next", "reading.chosen"]) {
     assert.match(view, new RegExp(`farVisitWeekQuery\\(${link.replace(".", "\\.")}, filter\\)`), `the ${link} link keeps the filters`);
   }
@@ -169,6 +174,10 @@ function thePagesTheRouteAndTheSidebarHoldTheirGates() {
   assert.match(exportRoute, /loadFarVisitWeeksReport\(viewer, search\.getAll\("week"\), parseFarVisitWeekFilter\(/, "the Excel file is read with the same weeks and filters");
   assert.match(view, /<CrmTable columns=\{\["19%", \.\.\.week\.days\.map/, "the desktop grid is the module's fixed table (fits the screen)");
   assert.doesNotMatch(view, /rounded|overflow-x-auto|min-w-\[/, "no round corner, no sideways scroll");
+}
+
+function exportRouteOf(): string {
+  return stripComments(read("app/api/phoenix-crm/far-visit-week-report/export/route.ts"));
 }
 
 function weekRow(week: ReturnType<typeof farVisitWeek>, extra: Partial<FarVisitWeekRow> & Pick<FarVisitWeekRow, "seatId" | "repName">): FarVisitWeekRow {
@@ -208,16 +217,28 @@ function itemOf(seatId: string): FarVisitWeekItem {
 
 function theFilters() {
   // The address: three names, blanks are no filter, and every link keeps them.
-  const given: Record<string, string | null> = { dm: " dm-2 ", line: "", rep: null };
+  const given: Record<string, string | string[] | null> = { dm: " dm-2 ", line: "", rep: null };
   const filter = parseFarVisitWeekFilter((name) => given[name]);
-  assert.deepEqual(filter, { dm: "dm-2", line: null, rep: null });
-  assert.equal(farVisitWeekFilterNarrows(filter), true);
-  assert.equal(farVisitWeekFilterNarrows({ dm: null, line: null, rep: null }), false);
+  assert.deepEqual(filter, { dm: "dm-2", line: null, rep: [] });
+
+  // Several reps (owner, 28 Nov 2026: "multiple select reps"): each a repeated rep=, trimmed, repeats folded, blanks dropped.
+  const ticked = parseFarVisitWeekFilter((name) => ({ rep: [" t-1 ", "t-2", "t-1", ""] })[name]);
+  assert.deepEqual(ticked.rep, ["t-1", "t-2"], "every rep ticked, once each");
+  assert.equal(farVisitWeekFilterNarrows(ticked), true);
+  const flood = parseFarVisitWeekFilter((name) => (name === "rep" ? Array.from({ length: 500 }, (_, index) => `t-${index}`) : null));
+  assert.equal(flood.rep.length, FAR_VISIT_WEEK_REP_MAX, "the address names a bounded number of reps");
   assert.equal(
-    farVisitWeekQuery("2026-11-21", { dm: "dm-2", line: "Pedia", rep: null }, { seat: "t 1", date: "2026-11-23" }),
+    farVisitWeekQuery("2026-11-21", { dm: null, line: "CNS", rep: ["t-1", "t-2"] }),
+    "?week=2026-11-21&line=CNS&rep=t-1&rep=t-2",
+    "every rep ticked rides in the address",
+  );
+  assert.equal(farVisitWeekFilterNarrows(filter), true);
+  assert.equal(farVisitWeekFilterNarrows({ dm: null, line: null, rep: [] }), false);
+  assert.equal(
+    farVisitWeekQuery("2026-11-21", { dm: "dm-2", line: "Pedia", rep: [] }, { seat: "t 1", date: "2026-11-23" }),
     "?week=2026-11-21&dm=dm-2&line=Pedia&seat=t+1&date=2026-11-23",
   );
-  assert.equal(farVisitWeekQuery("2026-11-14", { dm: null, line: null, rep: null }), "?week=2026-11-14", "no filter, no noise in the address");
+  assert.equal(farVisitWeekQuery("2026-11-14", { dm: null, line: null, rep: [] }), "?week=2026-11-14", "no filter, no noise in the address");
 
   const week = farVisitWeek("2026-11-21", "2026-11-28");
   const rows = [
@@ -233,7 +254,7 @@ function theFilters() {
     }),
   ];
   const items = rows.map((row) => itemOf(row.seatId));
-  const none = { dm: null, line: null, rep: null };
+  const none = { dm: null, line: null, rep: [] };
 
   const all = filterFarVisitWeekReport({ week, rows, items }, none);
   assert.equal(all.rows.length, 3);
@@ -256,11 +277,20 @@ function theFilters() {
   assert.deepEqual(byLine.options.reps.map((option) => option.value), ["t-3", "t-2"], "the rep list follows the line picked (by name)");
   assert.equal(byLine.totals.repsWithRejections, 1);
 
-  const byRep = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: "t-1" });
+  const byRep = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: ["t-1"] });
   assert.deepEqual(byRep.rows.map((row) => row.seatId), ["t-1"]);
   assert.equal(byRep.filterLabel, "Rep: Rep One");
 
-  const outside = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: "someone-else" });
+  const byReps = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: ["t-3", "t-1"] });
+  assert.deepEqual(byReps.rows.map((row) => row.seatId), ["t-1", "t-3"], "every rep ticked, and only those");
+  assert.deepEqual(byReps.items.map((item) => item.seatId), ["t-1", "t-3"], "with the detail lines of those reps only");
+  assert.equal(byReps.totals.reps, 2);
+  assert.equal(byReps.totals.repsWithRejections, 1, "the totals are counted from the reps ticked");
+  assert.equal(byReps.filterLabel, "Reps: Rep One and Rep Three");
+  assert.equal(byReps.options.reps.length, 3, "the rep list keeps every name, so more can be ticked");
+  assert.equal(farVisitWeekRepsLabel(["A", "B", "C", "D", "E"]), "Reps: A, B, C and 2 more", "a long pick is named, never cut with an ellipsis");
+
+  const outside = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: ["someone-else"] });
   assert.equal(outside.rows.length, 0, "a rep outside the reader's scope is never drawn — a filter only takes rows away");
   assert.equal(outside.items.length, 0);
 }
@@ -305,7 +335,7 @@ async function theWorkbook() {
         placeId: "p-1",
       },
     ],
-  }, { dm: null, line: "CNS", rep: null });
+  }, { dm: null, line: "CNS", rep: [] });
   assert.equal(report.totals.reps, 1);
   const buffer = await buildFarVisitWeekWorkbook(combineFarVisitWeeks([report], report.filter), "Super Admin", "2026-11-28T17:00:00.000Z");
   const workbook = new ExcelJS.Workbook();
@@ -351,13 +381,13 @@ async function severalWeeks() {
   assert.equal(choices[0].start, "2026-11-28", "the picker opens on this week");
   assert.equal(choices[1].start, "2026-11-21", "then the weeks before it");
   assert.equal(
-    farVisitWeekQuery(["2026-11-21", "2026-11-14"], { dm: null, line: "CNS", rep: null }, { seat: "t-1", date: "2026-11-17" }),
+    farVisitWeekQuery(["2026-11-21", "2026-11-14"], { dm: null, line: "CNS", rep: [] }, { seat: "t-1", date: "2026-11-17" }),
     "?week=2026-11-21&week=2026-11-14&line=CNS&seat=t-1&date=2026-11-17",
     "every week chosen rides in the address, with the filters",
   );
 
   // One set of totals across the weeks: the reps once, a rep with a rejection once however many weeks held one.
-  const none = { dm: null, line: null, rep: null };
+  const none = { dm: null, line: null, rep: [] };
   const weekA = farVisitWeek("2026-11-21", today);
   const weekB = farVisitWeek("2026-11-14", today);
   const a = filterFarVisitWeekReport({ week: weekA, rows: [weekRow(weekA, { seatId: "t-1", repName: "Rep One" }), weekRow(weekA, { seatId: "t-2", repName: "Rep Two", totals: { visits: 30, doorRejected: 0, sfeRejected: 0, waiting: 1 } })], items: [itemOf("t-1")] }, none);

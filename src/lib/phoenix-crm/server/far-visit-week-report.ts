@@ -137,7 +137,7 @@ export type FarVisitWeeksReport = {
 
 export type FarVisitWeekDayItem = FarVisitWeekItem & { map: CaseMap | null; points: Array<{ index: number; label: string; lat: number; lon: number }> };
 
-const NO_FILTER: FarVisitWeekFilter = { dm: null, line: null, rep: null };
+const NO_FILTER: FarVisitWeekFilter = { dm: null, line: null, rep: [] };
 
 function totalsOf(rows: readonly FarVisitWeekRow[]): FarVisitWeekReport["totals"] {
   return rows.reduce(
@@ -155,6 +155,14 @@ function totalsOf(rows: readonly FarVisitWeekRow[]): FarVisitWeekReport["totals"
 
 const byLabel = (a: FarVisitWeekOption, b: FarVisitWeekOption): number => a.label.localeCompare(b.label);
 
+/** "Rep: Shahd Mohamed", "Reps: A, B and C", "Reps: A, B, C and 4 more" — the names, never an ellipsis. */
+export function farVisitWeekRepsLabel(names: readonly string[]): string {
+  if (names.length === 0) return "Rep: not in your report";
+  if (names.length === 1) return `Rep: ${names[0]}`;
+  if (names.length <= 3) return `Reps: ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `Reps: ${names.slice(0, 3).join(", ")} and ${names.length - 3} more`;
+}
+
 /**
  * Narrows a whole week to the reader's filters (pure, so the rule is pinned without a database): the rows, the
  * detail lines of those rows only, and the totals counted again from what is left. A filter can only take rows
@@ -169,12 +177,15 @@ export function filterFarVisitWeekReport(report: Pick<FarVisitWeekReport, "week"
     if (row.lineName) lines.add(row.lineName);
   }
   const byGroup = all.filter((row) => (!filter.dm || row.districtSeatId === filter.dm) && (!filter.line || row.lineName === filter.line));
-  const rows = byGroup.filter((row) => !filter.rep || row.seatId === filter.rep);
+  // Several reps may be ticked (owner, 28 Nov 2026: "multiple select reps"); none ticked keeps every rep.
+  const picked = new Set(filter.rep);
+  const rows = byGroup.filter((row) => picked.size === 0 || picked.has(row.seatId));
   const kept = new Set(rows.map((row) => row.seatId));
+  const pickedNames = all.filter((row) => picked.has(row.seatId)).map((row) => row.repName).sort((a, b) => a.localeCompare(b));
   const parts = [
     filter.dm ? `District manager: ${districts.get(filter.dm) ?? "not in your report"}` : null,
     filter.line ? `Line: ${filter.line}` : null,
-    filter.rep ? `Rep: ${all.find((row) => row.seatId === filter.rep)?.repName ?? "not in your report"}` : null,
+    picked.size > 0 ? farVisitWeekRepsLabel(pickedNames) : null,
   ].filter((part): part is string => part !== null);
   return {
     week: report.week,
