@@ -148,7 +148,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-telegram.ps1` | 2762 | `6f08e84e95cf8f22` |
 | `scripts/spare-test-one.ps1` | 5526 | `ca5f2ffe5c9bcd54` |
 | `scripts/spare-test.ps1` | 10493 | `909990d33d58f9a5` |
-| `scripts/spare-tunnel.ps1` | 7135 | `a530b9c9c157e4c1` |
+| `scripts/spare-tunnel.ps1` | 7328 | `bb49d92f87fc74f9` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
 | `scripts/spare.ps1` | 2341 | `87027b073fc6b6c2` |

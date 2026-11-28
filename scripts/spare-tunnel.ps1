@@ -78,7 +78,8 @@ while ($true) {
   while (-not $p.WaitForExit(60000)) {
     try { Invoke-WebRequest 'http://127.0.0.1:3000/api/healthz' -UseBasicParsing -TimeoutSec 20 | Out-Null; $miss = 0; continue } catch { $miss++ }
     if ($miss -lt 3) { continue }
-    $self = & ssh -o BatchMode=yes -o ConnectTimeout=15 -o LogLevel=ERROR -i $key "$spareUser@$addr" 'curl -s -o /dev/null -m 20 -w "%{http_code}" http://127.0.0.1:3000/api/healthz' 2>$null
+    # Keep-alives so this check can never hang (28 Nov 2026: one hung 6 h from 14:48 and held the whole loop, so localhost:3000 stayed dead).
+    $self = & ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o LogLevel=ERROR -i $key "$spareUser@$addr" 'curl -s -o /dev/null -m 20 -w "%{http_code}" http://127.0.0.1:3000/api/healthz' 2>$null
     if ("$self".Trim() -eq '200') {
       Log 'localhost:3000 missed 3 checks while the spare itself answers - the tunnel was broken; restarting it'
       Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $healed = $true; break
