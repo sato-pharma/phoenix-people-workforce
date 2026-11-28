@@ -247,6 +247,7 @@
     {"pattern":"/api/sales/brick-moves/refresh","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/sales/database-mapping/:master/export","file":"app/api/sales/database-mapping/[master]/export/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
     {"pattern":"/api/sales/database-mapping/validation/customer-map/export","file":"app/api/sales/database-mapping/validation/customer-map/export/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
+    {"pattern":"/api/sales/dm-assessment/export","file":"app/api/sales/dm-assessment/export/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
     {"pattern":"/api/sales/import/template","file":"app/api/sales/import/template/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
     {"pattern":"/api/sales/mapping-database/address-findings","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/sales/mapping-database/offline-workbook","file":"app/api/sales/mapping-database/offline-workbook/route.ts","reasons":["file:content-disposition","file:spreadsheet"]},
