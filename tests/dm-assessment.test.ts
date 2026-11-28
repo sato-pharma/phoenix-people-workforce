@@ -108,12 +108,12 @@ export async function runDmAssessmentTests(): Promise<void> {
       achievement("2026-10", "UE9", "AA001", 400, 500, "BS-REP"),
       achievement("2026-10", "UE1", "AA001", 9999, 1, "OTHER"),
     ];
-    const result = assessRep({
+    const assessHiredOn = (hireDate: string) => assessRep({
       rep: {
         seatId: "SEAT-BS",
         hrId: "BS-REP",
         name: "Beni Suef Rep",
-        hireDate: "2026-09-01",
+        hireDate,
         areaCodes: ["UE9"],
         areaNames: ["Beni Suef"],
         bricks: [{ brickId: "BS1", brickName: "Beni Suef City", current: true }],
@@ -128,6 +128,10 @@ export async function runDmAssessmentTests(): Promise<void> {
       personName: (hrId) => (hrId === "GZ-REP" ? "Giza Rep" : hrId === "BS-REP" ? "Beni Suef Rep" : "Vacant"),
       doubleVisits: NO_DOUBLE_VISITS,
     });
+    const result = assessHiredOn("2026-09-01");
+    const hiredAfter = assessHiredOn("2026-11-01");
+    assert.equal(hiredAfter.growth.basis, "none", "hired after the window: every month is before hire");
+    assert.equal(hiredAfter.growth.total.growth, null, "and nothing after it is no growth, never −100%");
     const july = result.achievement.months[0];
     assert.equal(july.actual, 800, "a month before the split reads the folded area the closing reported");
     assert.match(july.areaLabel, /Fayoum - Beni Suef/, "and names it as the closing did");

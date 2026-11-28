@@ -249,10 +249,10 @@ function GrowthTable({ rows, empty }: { rows: GrowthRow[]; empty: string }) {
   return (
     <FitTable
       columns={[
-        { label: "Product", width: "30%", render: (row: GrowthRow) => row.productName },
+        { label: "Product", width: "26%", render: (row: GrowthRow) => row.productName },
         { label: "Before · a month", width: "19%", align: "right", render: (row) => formatEgp(row.beforeValue) },
         { label: "After · a month", width: "19%", align: "right", render: (row) => formatEgp(row.afterValue) },
-        { label: "Growth", width: "13%", align: "right", render: (row) => <GrowthPill value={row.growth} /> },
+        { label: "Growth", width: "17%", align: "right", render: (row) => <GrowthPill value={row.growth} /> },
         {
           label: "Units a month",
           width: "19%",

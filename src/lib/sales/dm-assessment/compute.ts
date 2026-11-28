@@ -486,7 +486,8 @@ export function assessRep(input: AssessRepInput): RepAssessment {
       beforeLabel: split.beforeLabel,
       afterLabel: split.afterLabel,
       products: productGrowth,
-      total: { beforeValue: totalBefore, afterValue: totalAfter, growth: split.before.length > 0 ? growthOf(totalBefore, totalAfter) : null },
+      // Hired after the window ends: every month is "before", nothing is after — no growth, never −100%.
+      total: { beforeValue: totalBefore, afterValue: totalAfter, growth: split.basis === "none" ? null : growthOf(totalBefore, totalAfter) },
     },
     bricks,
     customers,
