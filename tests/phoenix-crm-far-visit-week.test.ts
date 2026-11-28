@@ -10,6 +10,7 @@ import {
   FAR_VISIT_WEEK_PATHS,
   farVisitWeek,
   FAR_VISIT_WEEK_MAX,
+  FAR_VISIT_WEEK_REP_MAX,
   farVisitWeekCellText,
   farVisitWeekChoices,
   farVisitWeeks,
@@ -17,6 +18,9 @@ import {
   farVisitWeekFilterNarrows,
   farVisitWeekQuery,
   farVisitWeekStanding,
+  FAR_VISIT_WEEK_FIELD_VISIT_KINDS,
+  isFarVisitWeekFieldVisit,
+  isFarVisitWeekRefusedVisit,
   parseFarVisitWeekFilter,
   weekSaturday,
 } from "../src/lib/phoenix-crm/far-visit-week-rules.ts";
@@ -24,11 +28,12 @@ import {
   canReadFarVisitWeekReport,
   farVisitWeekSeats,
   combineFarVisitWeeks,
+  farVisitWeekRepsLabel,
   filterFarVisitWeekReport,
   type FarVisitWeekItem,
   type FarVisitWeekRow,
 } from "../src/lib/phoenix-crm/server/far-visit-week-report.ts";
-import { FAR_VISIT_WEEK_SHEETS, buildFarVisitWeekWorkbook, farVisitWeekSheetName } from "../src/lib/phoenix-crm/server/far-visit-week-workbook.ts";
+import { FAR_VISIT_WEEK_SHEETS, FAR_VISIT_WEEK_XLSX_TONES, buildFarVisitWeekWorkbook, farVisitWeekSheetName } from "../src/lib/phoenix-crm/server/far-visit-week-workbook.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 function read(path: string): string {
@@ -112,17 +117,32 @@ function whoReadsIt() {
   assert.deepEqual(farVisitWeekSeats(sfe).map((entry) => entry.seatId), ["t-own", "t-team"], "the SFE Manager is blind on nothing");
 }
 
+// 🔴 ONLY FIELD VISITS COUNT (owner, 28 Nov 2026: "only field visits count in this module no admin no meeting no other
+// no anything except field visits").
+function onlyFieldVisitsCount(loader: string) {
+  assert.deepEqual([...FAR_VISIT_WEEK_FIELD_VISIT_KINDS], ["single", "double", "chain", "product_manager"], "a rep's call on a customer: alone, with the DM, at a chain, with the product manager");
+  for (const kind of FAR_VISIT_WEEK_FIELD_VISIT_KINDS) assert.equal(isFarVisitWeekFieldVisit(kind), true, `${kind} is a field visit`);
+  for (const kind of ["admin", "meeting", "training", "other", "conference", "", null, undefined]) assert.equal(isFarVisitWeekFieldVisit(kind), false, `${String(kind)} is never counted`);
+  assert.equal(isFarVisitWeekRefusedVisit("visit"), true);
+  assert.equal(isFarVisitWeekRefusedVisit("place"), false, "a place seating refused for distance is not a visit");
+  assert.match(loader, /\.from\("phoenix_crm_visits"\)[\s\S]{0,120}\.in\("kind", \[\.\.\.FAR_VISIT_WEEK_FIELD_VISIT_KINDS\]\)/, "the database is asked for field visits only");
+  assert.match(loader, /if \(!inScope\.has\(seatId\) \|\| !isFarVisitWeekFieldVisit\(row\.kind\)\) continue;\s*fieldVisitIds\.add/, "and any other row is kept out of the count");
+  assert.match(loader, /!row\.customer_id \|\| !isFarVisitWeekRefusedVisit\(row\.subject_kind\)\) continue;/, "a refused place seating is never a door rejection");
+  assert.match(loader, /if \(!inScope\.has\(seatId\) \|\| !fieldVisitIds\.has\(String\(row\.visit_id\)\)\) continue;/, "a held visit counts only when it is a field visit");
+}
+
 function theLoaderReadsOnlyWhatItMust() {
   const loader = stripComments(read("src/lib/phoenix-crm/server/far-visit-week-report.ts"));
-  assert.match(loader, /\.from\("phoenix_crm_visits"\)[\s\S]{0,200}\.eq\("is_test", false\)\s*\.is\("imported_from_ireports360_at", null\)/, "the visits are the rep's own entries, never a test or a copied iReports360 visit");
-  assert.match(loader, /\.from\("phoenix_crm_refused_readings"\)[\s\S]{0,300}\.eq\("reason", "far_from_place"\)\s*\.eq\("is_test", false\)/, "only far refusals, never a test");
+  onlyFieldVisitsCount(loader);
+  assert.match(loader, /\.from\("phoenix_crm_visits"\)[\s\S]{0,400}\.eq\("is_test", false\)\s*\.is\("imported_from_ireports360_at", null\)/, "the visits are the rep's own entries, never a test or a copied iReports360 visit");
+  assert.match(loader, /\.from\("phoenix_crm_refused_readings"\)[\s\S]{0,300}\.eq\("reason", "far_from_place"\)\s*\.eq\("subject_kind", "visit"\)\s*\.eq\("is_test", false\)/, "only far refusals of a VISIT, never a place seating, never a test");
   assert.match(loader, /\.from\("phoenix_crm_far_visit_holds"\)[\s\S]{0,300}\.in\("status", \["refused", "sfe_pending"\]\)\s*\.eq\("is_test", false\)/, "refused holds and waiting holds, never a test");
   // 🔴 A far try is refused at once and never accepted (owner, 28 Nov 2026): it is ALWAYS a rejection, even when the
   // rep then visited that customer from the right place the same day.
   assert.match(loader, /const loggedLater = logged\.has\(key\);\s*cellOf\(seatId, date\)\.doorRejected \+= 1;/, "every refused try counts as rejected");
   assert.doesNotMatch(loader, /if \(!loggedLater\)/, "and a later accepted visit never cancels it");
   assert.match(loader, /const companyWide = viewer\.isSuperAdmin \|\| viewer\.isSfeManager;/, "only the company readers skip the seat filter");
-  assert.match(loader, /if \(!inScope\.has\(seatId\)\) continue;/, "and every row is narrowed to the reader's scope again");
+  assert.ok((loader.match(/if \(!inScope\.has\(seatId\)/g) ?? []).length >= 3, "and every row (visits, refusals, holds) is narrowed to the reader's scope again");
   assert.match(loader, /export async function loadFarVisitWeekDay\([^)]*\)[^{]*\{\s*if \(!farVisitWeekSeats\(viewer\)\.some\(/, "a day is opened only for a territory in the reader's scope");
   assert.doesNotMatch(loader, /device_mocked|position_case/, "no mock-location evidence");
 }
@@ -159,6 +179,11 @@ function thePagesTheRouteAndTheSidebarHoldTheirGates() {
   assert.doesNotMatch(view, /^"use client"|onClick|fetch\(|method="post"/im, "the view is read-only links and a GET form, drawn on the server");
   assert.match(view, /<form action=\{reading\.basePath\}[^>]*method="get"/, "the weeks and filters are a plain GET form on the page's own address");
   assert.match(view, /name="week" type="checkbox"/, "several weeks are ticked, each a repeated week= in the address");
+  assert.match(view, /name="rep" type="checkbox"/, "several reps are ticked, each a repeated rep= in the address");
+  assert.match(view, /overflow-y-auto/, "the rep list scrolls down inside its box, never sideways");
+  assert.match(view, /const ordered = \[\.\.\.options\.filter\(\(option\) => ticked\.has\(option\.value\)\)/, "the reps ticked are listed first");
+  assert.match(view, /\{ordered\.map\(\(option\) =>/, "and the list is drawn in that order");
+  assert.match(exportRouteOf(), /parseFarVisitWeekFilter\(\(name\) => search\.getAll\(name\)\)/, "the Excel file reads every rep ticked, not just the first");
   for (const link of ["single.previous", "single.next", "reading.chosen"]) {
     assert.match(view, new RegExp(`farVisitWeekQuery\\(${link.replace(".", "\\.")}, filter\\)`), `the ${link} link keeps the filters`);
   }
@@ -169,6 +194,10 @@ function thePagesTheRouteAndTheSidebarHoldTheirGates() {
   assert.match(exportRoute, /loadFarVisitWeeksReport\(viewer, search\.getAll\("week"\), parseFarVisitWeekFilter\(/, "the Excel file is read with the same weeks and filters");
   assert.match(view, /<CrmTable columns=\{\["19%", \.\.\.week\.days\.map/, "the desktop grid is the module's fixed table (fits the screen)");
   assert.doesNotMatch(view, /rounded|overflow-x-auto|min-w-\[/, "no round corner, no sideways scroll");
+}
+
+function exportRouteOf(): string {
+  return stripComments(read("app/api/phoenix-crm/far-visit-week-report/export/route.ts"));
 }
 
 function weekRow(week: ReturnType<typeof farVisitWeek>, extra: Partial<FarVisitWeekRow> & Pick<FarVisitWeekRow, "seatId" | "repName">): FarVisitWeekRow {
@@ -208,16 +237,28 @@ function itemOf(seatId: string): FarVisitWeekItem {
 
 function theFilters() {
   // The address: three names, blanks are no filter, and every link keeps them.
-  const given: Record<string, string | null> = { dm: " dm-2 ", line: "", rep: null };
+  const given: Record<string, string | string[] | null> = { dm: " dm-2 ", line: "", rep: null };
   const filter = parseFarVisitWeekFilter((name) => given[name]);
-  assert.deepEqual(filter, { dm: "dm-2", line: null, rep: null });
-  assert.equal(farVisitWeekFilterNarrows(filter), true);
-  assert.equal(farVisitWeekFilterNarrows({ dm: null, line: null, rep: null }), false);
+  assert.deepEqual(filter, { dm: "dm-2", line: null, rep: [] });
+
+  // Several reps (owner, 28 Nov 2026: "multiple select reps"): each a repeated rep=, trimmed, repeats folded, blanks dropped.
+  const ticked = parseFarVisitWeekFilter((name) => ({ rep: [" t-1 ", "t-2", "t-1", ""] })[name]);
+  assert.deepEqual(ticked.rep, ["t-1", "t-2"], "every rep ticked, once each");
+  assert.equal(farVisitWeekFilterNarrows(ticked), true);
+  const flood = parseFarVisitWeekFilter((name) => (name === "rep" ? Array.from({ length: 500 }, (_, index) => `t-${index}`) : null));
+  assert.equal(flood.rep.length, FAR_VISIT_WEEK_REP_MAX, "the address names a bounded number of reps");
   assert.equal(
-    farVisitWeekQuery("2026-11-21", { dm: "dm-2", line: "Pedia", rep: null }, { seat: "t 1", date: "2026-11-23" }),
+    farVisitWeekQuery("2026-11-21", { dm: null, line: "CNS", rep: ["t-1", "t-2"] }),
+    "?week=2026-11-21&line=CNS&rep=t-1&rep=t-2",
+    "every rep ticked rides in the address",
+  );
+  assert.equal(farVisitWeekFilterNarrows(filter), true);
+  assert.equal(farVisitWeekFilterNarrows({ dm: null, line: null, rep: [] }), false);
+  assert.equal(
+    farVisitWeekQuery("2026-11-21", { dm: "dm-2", line: "Pedia", rep: [] }, { seat: "t 1", date: "2026-11-23" }),
     "?week=2026-11-21&dm=dm-2&line=Pedia&seat=t+1&date=2026-11-23",
   );
-  assert.equal(farVisitWeekQuery("2026-11-14", { dm: null, line: null, rep: null }), "?week=2026-11-14", "no filter, no noise in the address");
+  assert.equal(farVisitWeekQuery("2026-11-14", { dm: null, line: null, rep: [] }), "?week=2026-11-14", "no filter, no noise in the address");
 
   const week = farVisitWeek("2026-11-21", "2026-11-28");
   const rows = [
@@ -233,7 +274,7 @@ function theFilters() {
     }),
   ];
   const items = rows.map((row) => itemOf(row.seatId));
-  const none = { dm: null, line: null, rep: null };
+  const none = { dm: null, line: null, rep: [] };
 
   const all = filterFarVisitWeekReport({ week, rows, items }, none);
   assert.equal(all.rows.length, 3);
@@ -256,11 +297,20 @@ function theFilters() {
   assert.deepEqual(byLine.options.reps.map((option) => option.value), ["t-3", "t-2"], "the rep list follows the line picked (by name)");
   assert.equal(byLine.totals.repsWithRejections, 1);
 
-  const byRep = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: "t-1" });
+  const byRep = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: ["t-1"] });
   assert.deepEqual(byRep.rows.map((row) => row.seatId), ["t-1"]);
   assert.equal(byRep.filterLabel, "Rep: Rep One");
 
-  const outside = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: "someone-else" });
+  const byReps = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: ["t-3", "t-1"] });
+  assert.deepEqual(byReps.rows.map((row) => row.seatId), ["t-1", "t-3"], "every rep ticked, and only those");
+  assert.deepEqual(byReps.items.map((item) => item.seatId), ["t-1", "t-3"], "with the detail lines of those reps only");
+  assert.equal(byReps.totals.reps, 2);
+  assert.equal(byReps.totals.repsWithRejections, 1, "the totals are counted from the reps ticked");
+  assert.equal(byReps.filterLabel, "Reps: Rep One and Rep Three");
+  assert.equal(byReps.options.reps.length, 3, "the rep list keeps every name, so more can be ticked");
+  assert.equal(farVisitWeekRepsLabel(["A", "B", "C", "D", "E"]), "Reps: A, B, C and 2 more", "a long pick is named, never cut with an ellipsis");
+
+  const outside = filterFarVisitWeekReport({ week, rows, items }, { ...none, rep: ["someone-else"] });
   assert.equal(outside.rows.length, 0, "a rep outside the reader's scope is never drawn — a filter only takes rows away");
   assert.equal(outside.items.length, 0);
 }
@@ -305,7 +355,7 @@ async function theWorkbook() {
         placeId: "p-1",
       },
     ],
-  }, { dm: null, line: "CNS", rep: null });
+  }, { dm: null, line: "CNS", rep: [] });
   assert.equal(report.totals.reps, 1);
   const buffer = await buildFarVisitWeekWorkbook(combineFarVisitWeeks([report], report.filter), "Super Admin", "2026-11-28T17:00:00.000Z");
   const workbook = new ExcelJS.Workbook();
@@ -320,8 +370,14 @@ async function theWorkbook() {
   assert.equal(grid.getRow(6).getCell(3).value, "Clean · 5 visits");
   assert.equal(grid.getRow(6).getCell(6).value, "2 rejected · 4 visits", "Tuesday reads as the screen does");
   assert.equal(grid.getRow(6).getCell(9).value, "—", "an empty day is a dash");
-  const fill = grid.getRow(6).getCell(6).fill as { fgColor?: { argb?: string } } | undefined;
-  assert.ok(!fill || !fill.fgColor || /FFFFFFFF$/i.test(fill.fgColor.argb ?? "FFFFFFFF"), "🔴 the ink rule: a rejected day is words, never a coloured fill");
+  // 🔴 RED AND GREEN AS THE SCREEN (owner, 28 Nov 2026: "the exported xlsx sheet to be highlight in red and green as system ui").
+  const fillOf = (cell: ExcelJS.Cell) => (cell.fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb ?? null;
+  assert.equal(fillOf(grid.getRow(6).getCell(6)), FAR_VISIT_WEEK_XLSX_TONES.rejected.fill, "a rejected day is the screen's red");
+  assert.equal((grid.getRow(6).getCell(6).font as { color?: { argb?: string } }).color?.argb, FAR_VISIT_WEEK_XLSX_TONES.rejected.font);
+  assert.equal(fillOf(grid.getRow(6).getCell(3)), FAR_VISIT_WEEK_XLSX_TONES.clean.fill, "a clean day is the screen's green");
+  assert.notEqual(fillOf(grid.getRow(6).getCell(9)), FAR_VISIT_WEEK_XLSX_TONES.clean.fill, "an empty day is never green");
+  assert.notEqual(fillOf(grid.getRow(6).getCell(9)), FAR_VISIT_WEEK_XLSX_TONES.rejected.fill, "nor red");
+  assert.equal(fillOf(grid.getRow(6).getCell(1)), null, "the rep's name is not coloured");
 
   const details = workbook.getWorksheet(FAR_VISIT_WEEK_SHEETS.details)!;
   assert.equal(details.getRow(5).getCell(10).value, "Accepted later the same day");
@@ -329,6 +385,7 @@ async function theWorkbook() {
   assert.equal(line.getCell(5).value, "Dr. Example");
   assert.equal(line.getCell(6).value, FAR_VISIT_WEEK_KIND_LABELS.sfe);
   assert.equal(line.getCell(7).value, 311, "the distance is a real number");
+  assert.equal(fillOf(line.getCell(5)), FAR_VISIT_WEEK_XLSX_TONES.rejected.fill, "a rejection line is red in the details too");
   const link = line.getCell(11).value as ExcelJS.CellHyperlinkValue;
   assert.equal(link.hyperlink, "https://www.google.com/maps/search/?api=1&query=30.050000,31.250000", "where save was pressed opens in Google Maps");
   assert.ok(details.autoFilter, "the details can be filtered");
@@ -351,13 +408,13 @@ async function severalWeeks() {
   assert.equal(choices[0].start, "2026-11-28", "the picker opens on this week");
   assert.equal(choices[1].start, "2026-11-21", "then the weeks before it");
   assert.equal(
-    farVisitWeekQuery(["2026-11-21", "2026-11-14"], { dm: null, line: "CNS", rep: null }, { seat: "t-1", date: "2026-11-17" }),
+    farVisitWeekQuery(["2026-11-21", "2026-11-14"], { dm: null, line: "CNS", rep: [] }, { seat: "t-1", date: "2026-11-17" }),
     "?week=2026-11-21&week=2026-11-14&line=CNS&seat=t-1&date=2026-11-17",
     "every week chosen rides in the address, with the filters",
   );
 
   // One set of totals across the weeks: the reps once, a rep with a rejection once however many weeks held one.
-  const none = { dm: null, line: null, rep: null };
+  const none = { dm: null, line: null, rep: [] };
   const weekA = farVisitWeek("2026-11-21", today);
   const weekB = farVisitWeek("2026-11-14", today);
   const a = filterFarVisitWeekReport({ week: weekA, rows: [weekRow(weekA, { seatId: "t-1", repName: "Rep One" }), weekRow(weekA, { seatId: "t-2", repName: "Rep Two", totals: { visits: 30, doorRejected: 0, sfeRejected: 0, waiting: 1 } })], items: [itemOf("t-1")] }, none);

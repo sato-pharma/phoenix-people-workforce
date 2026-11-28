@@ -16,6 +16,26 @@
  * right place the same day, that is a separate accepted visit, and the detail says so beside the refused tries.
  */
 
+/**
+ * 🔴 ONLY FIELD VISITS COUNT (owner, 28 Nov 2026: "only field visits count in this module no admin no meeting no other
+ * no anything except field visits"). A field visit is a rep's call on a customer: alone ("single"), with the district
+ * manager ("double"), at a chain pharmacy ("chain") or with the product manager ("product_manager"). A day activity
+ * (admin, a meeting, training, anything else) is never read, and neither is a place SEATING refused for distance
+ * (a refused reading of subject "place" is the rep pinning a customer's place, not a visit). A new visit kind stays
+ * out until it is added here.
+ */
+export const FAR_VISIT_WEEK_FIELD_VISIT_KINDS = ["single", "double", "chain", "product_manager"] as const;
+
+/** True when a visit's kind is a field visit the week counts. */
+export function isFarVisitWeekFieldVisit(kind: unknown): boolean {
+  return (FAR_VISIT_WEEK_FIELD_VISIT_KINDS as readonly string[]).includes(String(kind));
+}
+
+/** True when a refused reading is a refused VISIT (never a place seating). */
+export function isFarVisitWeekRefusedVisit(subjectKind: unknown): boolean {
+  return subjectKind === "visit";
+}
+
 export type FarVisitWeekStanding = "clean" | "rejected" | "waiting" | "none";
 
 export type FarVisitWeekCellCounts = {
@@ -148,26 +168,35 @@ export function farVisitWeekRangeLabel(week: Pick<FarVisitWeek, "start" | "end">
 /**
  * The three filters above the week (owner, 28 Nov 2026: "filter by district manager … or by line or by rep"). Each
  * is a value from the address and nothing else: `dm` a district manager's SEAT id (or `none` for the reps with no
- * district manager above them), `line` the line's name, `rep` the rep's territory seat id. They narrow the rows, the
+ * district manager above them), `line` the line's name, `rep` the territory seat ids of the reps ticked — one or
+ * several (owner, 28 Nov 2026: "multiple select reps"), each a repeated `rep=`, none ticked meaning every rep. They
+ * narrow the rows, the
  * totals, the day detail and the Excel file together, and never widen what the reader's scope already holds.
  */
-export type FarVisitWeekFilter = { dm: string | null; line: string | null; rep: string | null };
+export type FarVisitWeekFilter = { dm: string | null; line: string | null; rep: string[] };
+
+/** The most reps one reading names: more than any scope holds today, and it keeps the address bounded. */
+export const FAR_VISIT_WEEK_REP_MAX = 200;
 
 /** The `dm` value for the reps no district manager sits above. */
 export const FAR_VISIT_WEEK_NO_DISTRICT = "none";
 
-export const FAR_VISIT_WEEK_FILTER_NAMES = ["dm", "line", "rep"] as const;
-
-export function parseFarVisitWeekFilter(read: (name: string) => string | null | undefined): FarVisitWeekFilter {
-  const clean = (name: string): string | null => {
-    const value = (read(name) ?? "").trim();
-    return value ? value.slice(0, 200) : null;
+/** Reads the filters from the address: `read` gives every value a name carries (a page's param or `getAll`). */
+export function parseFarVisitWeekFilter(read: (name: string) => string | readonly string[] | null | undefined): FarVisitWeekFilter {
+  const values = (name: string): string[] => {
+    const raw = read(name);
+    const list: readonly string[] = raw == null ? [] : typeof raw === "string" ? [raw] : raw;
+    return list.map((value) => value.trim().slice(0, 200)).filter(Boolean);
   };
-  return { dm: clean("dm"), line: clean("line"), rep: clean("rep") };
+  return {
+    dm: values("dm")[0] ?? null,
+    line: values("line")[0] ?? null,
+    rep: [...new Set(values("rep"))].slice(0, FAR_VISIT_WEEK_REP_MAX),
+  };
 }
 
 export function farVisitWeekFilterNarrows(filter: FarVisitWeekFilter): boolean {
-  return Boolean(filter.dm || filter.line || filter.rep);
+  return Boolean(filter.dm || filter.line || filter.rep.length > 0);
 }
 
 /**
@@ -177,10 +206,9 @@ export function farVisitWeekFilterNarrows(filter: FarVisitWeekFilter): boolean {
 export function farVisitWeekQuery(weeks: string | readonly string[], filter: FarVisitWeekFilter, extra: Record<string, string> = {}): string {
   const params = new URLSearchParams();
   for (const week of typeof weeks === "string" ? [weeks] : weeks) params.append("week", week);
-  for (const name of FAR_VISIT_WEEK_FILTER_NAMES) {
-    const value = filter[name];
-    if (value) params.set(name, value);
-  }
+  if (filter.dm) params.set("dm", filter.dm);
+  if (filter.line) params.set("line", filter.line);
+  for (const rep of filter.rep) params.append("rep", rep);
   for (const [name, value] of Object.entries(extra)) params.set(name, value);
   return `?${params.toString()}`;
 }

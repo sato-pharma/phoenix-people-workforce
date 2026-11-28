@@ -1,11 +1,16 @@
 /**
  * The Far-visit week as one workbook in the house identity (owner, 28 Nov 2026: "the details, I can export them to
  * Excel"): a "Week" sheet per week chosen is the screen's grid — a rep per row, a day per column, the day's words in
- * each cell, never a coloured fill (the ink rule: the zebra is the only fill) — and sheet "Details" is every refused or
+ * each cell, coloured as the screen colours it — and sheet "Details" is every refused or
  * held visit of those weeks, one line each, with where it was pressed as a Google Maps link. One week keeps the plain
  * sheet name "Week"; several (owner, 28 Nov 2026: "multi select multi weeks") name each sheet by its Saturday, newest
  * first. It is built from the same `FarVisitWeeksReport` the screen draws, so the file can never hold a rep, or a
  * line, the screen would not show this reader. Server-only: it imports ExcelJS.
+ *
+ * 🔴 RED AND GREEN AS THE SCREEN (owner, 28 Nov 2026: "the exported xlsx sheet to be highlight in red and green as
+ * system ui"). His word lifts the house ink rule for THIS file only: a clean day is the screen's green, a rejected day
+ * its red, a waiting day its amber, an empty day plain; in Details a rejection line is red, a waiting line amber, and
+ * "accepted later the same day" green. The colours are the screen's own Tailwind shades (`STANDING_CLASSES` in the view).
  */
 import ExcelJS from "exceljs";
 
@@ -16,6 +21,22 @@ import type { FarVisitWeekReport, FarVisitWeeksReport } from "@/lib/phoenix-crm/
 export const FAR_VISIT_WEEK_SHEETS = { week: "Week", details: "Details" } as const;
 
 const HEADER_ROW = 5;
+
+type Tone = { fill: string; font: string; edge: string };
+
+/** The screen's emerald, rose and amber (Tailwind 50 fill, 800 ink, 200/300 edge), as ARGB. */
+export const FAR_VISIT_WEEK_XLSX_TONES = {
+  clean: { fill: "FFECFDF5", font: "FF065F46", edge: "FFA7F3D0" },
+  rejected: { fill: "FFFFF1F2", font: "FF9F1239", edge: "FFFDA4AF" },
+  waiting: { fill: "FFFFFBEB", font: "FF92400E", edge: "FFFCD34D" },
+} as const satisfies Record<string, Tone>;
+
+function paint(cell: ExcelJS.Cell, tone: Tone, bold = false) {
+  const edge = { style: "thin" as const, color: { argb: tone.edge } };
+  cell.fill = { fgColor: { argb: tone.fill }, pattern: "solid", type: "pattern" };
+  cell.font = { ...cell.font, bold, color: { argb: tone.font } };
+  cell.border = { bottom: edge, left: edge, right: edge, top: edge };
+}
 
 function header(sheet: ExcelJS.Worksheet, labels: string[]) {
   const row = sheet.getRow(HEADER_ROW);
@@ -74,6 +95,11 @@ function writeWeekSheet(
       cell.value = value;
       houseBodyStyle(cell, { size: 9.5, zebra: rowIndex % 2 === 1 });
       cell.alignment = { horizontal: typeof value === "number" ? "right" : "left", indent: typeof value === "number" ? 0 : 1, vertical: "middle", wrapText: true };
+    });
+    // Each day as the screen shows it: green clean, red rejected, amber waiting; an empty day stays plain.
+    entry.cells.forEach((day, index) => {
+      if (day.standing === "none") return;
+      paint(row.getCell(3 + index), FAR_VISIT_WEEK_XLSX_TONES[day.standing], day.standing !== "clean");
     });
   });
   grid.views = [{ showGridLines: false, state: "frozen", xSplit: 1, ySplit: HEADER_ROW }];
@@ -135,6 +161,10 @@ export async function buildFarVisitWeekWorkbook(report: FarVisitWeeksReport, vie
       if (numeric) cell.numFmt = "#,##0";
       cell.alignment = { horizontal: numeric ? "right" : "left", indent: numeric ? 0 : 1, vertical: "middle", wrapText: !numeric };
     });
+    // A rejection line is red, a waiting one amber; a refused customer seen from the place later that day is green there.
+    const tone = item.kind === "waiting" ? FAR_VISIT_WEEK_XLSX_TONES.waiting : FAR_VISIT_WEEK_XLSX_TONES.rejected;
+    for (let column = 1; column <= detailLabels.length; column += 1) paint(row.getCell(column), tone, column === 6);
+    if (item.kind === "door" && item.loggedLater) paint(row.getCell(10), FAR_VISIT_WEEK_XLSX_TONES.clean, true);
   });
   details.views = [{ showGridLines: false, state: "frozen", ySplit: HEADER_ROW }];
   if (items.length > 0) {

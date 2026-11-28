@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     const viewer = await resolvePhoenixCrmViewer(access);
     const search = searchOf(request);
     // The same filters the screen was read with: the file holds exactly the rows the reader was looking at.
-    const report = await loadFarVisitWeeksReport(viewer, search.getAll("week"), parseFarVisitWeekFilter((name) => search.get(name)));
+    const report = await loadFarVisitWeeksReport(viewer, search.getAll("week"), parseFarVisitWeekFilter((name) => search.getAll(name)));
     const first = report.weeks[report.weeks.length - 1].week;
     const last = report.weeks[0].week;
     const names = await loadPeopleNames([viewer.hrId]);
