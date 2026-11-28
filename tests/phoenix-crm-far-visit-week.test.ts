@@ -163,6 +163,8 @@ function thePagesTheRouteAndTheSidebarHoldTheirGates() {
   assert.match(view, /name="week" type="checkbox"/, "several weeks are ticked, each a repeated week= in the address");
   assert.match(view, /name="rep" type="checkbox"/, "several reps are ticked, each a repeated rep= in the address");
   assert.match(view, /overflow-y-auto/, "the rep list scrolls down inside its box, never sideways");
+  assert.match(view, /const ordered = \[\.\.\.options\.filter\(\(option\) => ticked\.has\(option\.value\)\)/, "the reps ticked are listed first");
+  assert.match(view, /\{ordered\.map\(\(option\) =>/, "and the list is drawn in that order");
   assert.match(exportRouteOf(), /parseFarVisitWeekFilter\(\(name\) => search\.getAll\(name\)\)/, "the Excel file reads every rep ticked, not just the first");
   for (const link of ["single.previous", "single.next", "reading.chosen"]) {
     assert.match(view, new RegExp(`farVisitWeekQuery\\(${link.replace(".", "\\.")}, filter\\)`), `the ${link} link keeps the filters`);

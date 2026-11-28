@@ -81,6 +81,8 @@ function RepPicker({ options, chosen }: { options: FarVisitWeekOption[]; chosen:
   const offered = new Set(options.map((option) => option.value));
   const hidden = chosen.filter((seatId) => !offered.has(seatId));
   const summary = ticked.size === 0 ? "Every rep" : ticked.size === 1 ? "1 rep ticked" : `${ticked.size} reps ticked`;
+  // The reps ticked come first, so who is chosen shows at the top of the box instead of somewhere among a hundred names.
+  const ordered = [...options.filter((option) => ticked.has(option.value)), ...options.filter((option) => !ticked.has(option.value))];
   return (
     <fieldset className="min-w-0 sm:col-span-2 lg:col-span-4">
       <legend className={phxLabelClassName}>Reps · tick one or several</legend>
@@ -89,7 +91,7 @@ function RepPicker({ options, chosen }: { options: FarVisitWeekOption[]; chosen:
           {summary} · {options.length} to choose from
         </summary>
         <div className="grid max-h-72 grid-cols-1 gap-x-3 gap-y-1.5 overflow-y-auto border-t border-slate-100 px-3 py-2 sm:grid-cols-2 lg:grid-cols-3">
-          {options.map((option) => (
+          {ordered.map((option) => (
             <label className="flex min-w-0 items-start gap-2 text-sm text-slate-800" key={option.value}>
               <input className={phxCheckInputClassName} defaultChecked={ticked.has(option.value)} name="rep" type="checkbox" value={option.value} />
               <span className="min-w-0 break-words">{option.label}</span>
