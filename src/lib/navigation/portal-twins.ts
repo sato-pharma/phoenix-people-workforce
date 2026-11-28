@@ -274,6 +274,9 @@ const TWIN_RULES: readonly TwinRule[] = [
   // the same `sales:read`, so a portal-mode viewer asking for it belongs on the portal's own Sales
   // vs Target — the destination `app/(admin)/sales/rankings/page.tsx` already names.
   { from: "/sales/rankings", to: "/employee-portals/sales-vs-target" },
+  // DM Assessment (owner, 2026-11-28) — the same: a portal viewer lands on their own Sales vs Target,
+  // the destination `app/(admin)/sales/dm-assessment/page.tsx` already names.
+  { from: "/sales/dm-assessment", to: "/employee-portals/sales-vs-target" },
   { from: "/sales/targets", to: SOS },
   { from: "/sales/truth-check", to: SOS },
   { from: "/sales/upload", to: SOS },

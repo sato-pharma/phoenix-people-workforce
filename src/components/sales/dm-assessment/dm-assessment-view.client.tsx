@@ -335,7 +335,7 @@ function RepDetail({ rep }: { rep: RepAssessment }) {
                       <span className="min-w-0 break-words font-bold text-slate-800">
                         {brick.brickName}
                         {brick.movedDistrict ? (
-                          <span className="ml-2 border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-phx-2xs font-black uppercase tracking-[0.1em] text-amber-700">
+                          <span className="ml-2 border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-phx-xs font-black uppercase tracking-[0.1em] text-amber-700">
                             Was under another district
                           </span>
                         ) : null}
