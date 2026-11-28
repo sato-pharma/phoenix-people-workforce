@@ -13,6 +13,8 @@ import {
   type MonthFacts,
 } from "../src/lib/sales/dm-assessment/compute.ts";
 import { NO_DOUBLE_VISITS } from "../src/lib/sales/dm-assessment/compute.ts";
+import { buildDmAssessmentWorkbook, dmAssessmentFileName } from "../src/lib/sales/dm-assessment/workbook.ts";
+import ExcelJS from "exceljs";
 import { stripComments } from "./support/comment-strip.ts";
 
 // DM Assessment (owner, 28 Nov 2026): a DM's double visits spread over the reps, and each rep's
@@ -154,6 +156,47 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.equal(customers.windowCustomers, 3, "distinct pharmacies over the window");
     assert.equal(customers.beforeAvg, 2);
     assert.equal(customers.afterAvg, 2);
+
+    // ── 3b. The Excel file repeats the screen ───────────────────────────────
+    const buffer = await buildDmAssessmentWorkbook({
+      generatedAt: "2026-11-28T19:00:00.000Z",
+      generatedBy: "Test Viewer",
+      payload: {
+        dm: { seatId: "SEAT-DM", lineCode: "pedia", lineLabel: "Pedia", regionName: "Upper Egypt 1", dmHrId: "DM-1", dmName: "Test DM" },
+        from: "2026-07",
+        to: "2026-10",
+        months,
+        skippedMonths: [],
+        team: { achievement: result.achievement.window, reps: 2, vacantSeats: 0 },
+        doubleVisits: { totalVisits: 0, activeDays: 0, repsVisited: 0, teamReps: 2, coveragePct: 0, outsideRoster: [] },
+        reps: [result, hiredAfter],
+      },
+    });
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(buffer);
+    assert.deepEqual(
+      book.worksheets.map((sheet) => sheet.name),
+      ["Cover", "Double visits", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers"],
+      "one sheet for each section of the page, after the cover",
+    );
+    const cellsOf = (name: string) => {
+      const out: unknown[] = [];
+      book.getWorksheet(name)?.eachRow((excelRow) => excelRow.eachCell((cell) => out.push(cell.value)));
+      return out;
+    };
+    assert.ok(cellsOf("Months").includes("Fayoum - Beni Suef"), "the months before the split name the folded area the closing reported");
+    assert.ok(cellsOf("Months").includes("Giza Rep"), "with the rep credited then");
+    assert.ok(cellsOf("Brick months").includes("Giza"), "a brick's month names the district it sat under");
+    assert.ok(cellsOf("Bricks").includes("Yes"), "and the moved brick is flagged");
+    assert.equal(
+      cellsOf("Product growth").filter((value) => value === "Beni Suef Rep").length,
+      1,
+      "the same rep hired after the window has nothing to compare and adds no growth row",
+    );
+    assert.equal(
+      dmAssessmentFileName({ dm: { lineLabel: "Pedia", regionName: "Upper Egypt 1" }, from: "2026-01", to: "2026-10" } as never),
+      "dm-assessment-pedia-upper-egypt-1-2026-01-to-2026-10.xlsx",
+    );
   }
 
   // ── 4. Double visits spread over the roster ───────────────────────────────
@@ -200,6 +243,10 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.ok(page.includes('bound.kind !== "company"'), "and a company-wide sales bound");
     const nav = stripComments(readFileSync("src/config/system-navigation.ts", "utf8"));
     assert.ok(nav.includes('href: "/sales/dm-assessment"'), "the Sales vs Target group offers it");
+    const route = stripComments(readFileSync("app/api/sales/dm-assessment/export/route.ts", "utf8"));
+    assert.ok(route.includes('assertPermission(access, "sales", "read")'), "the export asks sales:read, as the page does");
+    assert.ok(route.includes('bound.kind !== "company"'), "and the same company-wide bound — the file names every rep");
+    assert.ok(route.includes("buildDmAssessmentPage("), "and builds from the screen's own payload");
     const widths = JSON.parse(readFileSync("tests/fixtures/sidebar-label-widths.json", "utf8")) as {
       admin?: Record<string, number>;
       fallback?: { admin?: Record<string, number> };

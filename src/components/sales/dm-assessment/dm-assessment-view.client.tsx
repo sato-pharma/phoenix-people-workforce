@@ -36,6 +36,7 @@ import type {
 import { cn } from "@/lib/utils";
 
 const ACTION = "/sales/dm-assessment";
+const EXPORT_ACTION = "/api/sales/dm-assessment/export";
 
 // ── A table on a desktop, cards on a phone ───────────────────────────────────
 
@@ -137,7 +138,7 @@ function dateLabel(iso: string | null): string {
 
 // ── The filter ───────────────────────────────────────────────────────────────
 
-function Filter({ page, dm, from, to }: { page: DmAssessmentPage; dm: string; from: string; to: string }) {
+function Filter({ page, dm, from, to, exportHref }: { page: DmAssessmentPage; dm: string; from: string; to: string; exportHref?: string }) {
   return (
     <form method="get" action={ACTION} className="flex w-full flex-wrap items-end gap-3">
       <label className="flex min-w-0 flex-[2_1_16rem] flex-col gap-1">
@@ -177,6 +178,12 @@ function Filter({ page, dm, from, to }: { page: DmAssessmentPage; dm: string; fr
         <a href={ACTION} className={phxButtonGhostClassName}>
           Reset
         </a>
+        {exportHref ? (
+          // The file of the window on screen, not of an unsubmitted choice in the selects.
+          <a href={exportHref} className={phxButtonGhostClassName}>
+            Export Excel
+          </a>
+        ) : null}
       </div>
     </form>
   );
@@ -444,7 +451,15 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
             <BandStat label="Seats" value={`${team.reps}`} note={team.vacantSeats > 0 ? `${team.vacantSeats} vacant` : "None vacant"} tone="amber" />
           </>
         }
-        footer={<Filter page={page} dm={dm.seatId} from={payload.from} to={payload.to} />}
+        footer={
+          <Filter
+            page={page}
+            dm={dm.seatId}
+            from={payload.from}
+            to={payload.to}
+            exportHref={`${EXPORT_ACTION}?${new URLSearchParams({ dm: dm.seatId, from: payload.from, to: payload.to }).toString()}`}
+          />
+        }
       />
 
       {payload.skippedMonths.length > 0 ? (
