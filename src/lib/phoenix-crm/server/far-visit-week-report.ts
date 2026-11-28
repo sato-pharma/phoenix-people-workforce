@@ -22,12 +22,15 @@
 import { buildCaseMap, type CaseMap } from "@/lib/crm-integrity/integrity-case-map";
 import { forbiddenError, notFoundError } from "@/lib/http/api-errors";
 import {
+  FAR_VISIT_WEEK_FIELD_VISIT_KINDS,
   FAR_VISIT_WEEK_NO_DISTRICT,
   FAR_VISIT_WEEK_POINT_LABELS,
   farVisitWeek,
   farVisitWeekFilterNarrows,
   farVisitWeeks,
   farVisitWeekStanding,
+  isFarVisitWeekFieldVisit,
+  isFarVisitWeekRefusedVisit,
   type FarVisitWeek,
   type FarVisitWeekCellCounts,
   type FarVisitWeekFilter,
@@ -254,7 +257,8 @@ export async function loadFarVisitWeekReport(
         bySeat(
           supabase
             .from("phoenix_crm_visits")
-            .select("id, seat_id, customer_id, visit_date")
+            .select("id, seat_id, customer_id, visit_date, kind")
+            .in("kind", [...FAR_VISIT_WEEK_FIELD_VISIT_KINDS])
             .gte("visit_date", week.start)
             .lte("visit_date", week.end)
             .eq("is_test", false)
@@ -267,8 +271,9 @@ export async function loadFarVisitWeekReport(
         bySeat(
           supabase
             .from("phoenix_crm_refused_readings")
-            .select("id, seat_id, rep_hr_id, customer_id, visit_date, refused_at, lat, lon, distance_meters, max_accuracy_meters, place_id")
+            .select("id, seat_id, rep_hr_id, customer_id, visit_date, refused_at, lat, lon, distance_meters, max_accuracy_meters, place_id, subject_kind")
             .eq("reason", "far_from_place")
+            .eq("subject_kind", "visit")
             .eq("is_test", false)
             .gte("visit_date", week.start)
             .lte("visit_date", week.end),
@@ -301,9 +306,12 @@ export async function loadFarVisitWeekReport(
     return cell;
   };
   const logged = new Set<string>();
+  // Field visits only (owner, 28 Nov 2026): the query asks for the field kinds, and this guard keeps any other row out.
+  const fieldVisitIds = new Set<string>();
   for (const row of visits) {
     const seatId = String(row.seat_id);
-    if (!inScope.has(seatId)) continue;
+    if (!inScope.has(seatId) || !isFarVisitWeekFieldVisit(row.kind)) continue;
+    fieldVisitIds.add(String(row.id));
     const date = String(row.visit_date);
     cellOf(seatId, date).visits += 1;
     logged.add(`${seatId}|${date}|${String(row.customer_id)}`);
@@ -316,7 +324,7 @@ export async function loadFarVisitWeekReport(
   const doorGroups = new Map<string, Row[]>();
   for (const row of refusals) {
     const seatId = String(row.seat_id);
-    if (!inScope.has(seatId) || !row.customer_id) continue;
+    if (!inScope.has(seatId) || !row.customer_id || !isFarVisitWeekRefusedVisit(row.subject_kind)) continue;
     const key = `${seatId}|${String(row.visit_date)}|${String(row.customer_id)}`;
     doorGroups.set(key, [...(doorGroups.get(key) ?? []), row]);
   }
@@ -348,7 +356,8 @@ export async function loadFarVisitWeekReport(
 
   for (const row of holds) {
     const seatId = String(row.seat_id);
-    if (!inScope.has(seatId)) continue;
+    // A held visit counts only when it is one of the week's field visits.
+    if (!inScope.has(seatId) || !fieldVisitIds.has(String(row.visit_id))) continue;
     const date = String(row.visit_date);
     const kind: FarVisitWeekKind = row.status === "refused" ? "sfe" : "waiting";
     if (kind === "sfe") cellOf(seatId, date).sfeRejected += 1;

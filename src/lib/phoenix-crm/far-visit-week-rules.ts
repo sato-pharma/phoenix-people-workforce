@@ -16,6 +16,26 @@
  * right place the same day, that is a separate accepted visit, and the detail says so beside the refused tries.
  */
 
+/**
+ * 🔴 ONLY FIELD VISITS COUNT (owner, 28 Nov 2026: "only field visits count in this module no admin no meeting no other
+ * no anything except field visits"). A field visit is a rep's call on a customer: alone ("single"), with the district
+ * manager ("double"), at a chain pharmacy ("chain") or with the product manager ("product_manager"). A day activity
+ * (admin, a meeting, training, anything else) is never read, and neither is a place SEATING refused for distance
+ * (a refused reading of subject "place" is the rep pinning a customer's place, not a visit). A new visit kind stays
+ * out until it is added here.
+ */
+export const FAR_VISIT_WEEK_FIELD_VISIT_KINDS = ["single", "double", "chain", "product_manager"] as const;
+
+/** True when a visit's kind is a field visit the week counts. */
+export function isFarVisitWeekFieldVisit(kind: unknown): boolean {
+  return (FAR_VISIT_WEEK_FIELD_VISIT_KINDS as readonly string[]).includes(String(kind));
+}
+
+/** True when a refused reading is a refused VISIT (never a place seating). */
+export function isFarVisitWeekRefusedVisit(subjectKind: unknown): boolean {
+  return subjectKind === "visit";
+}
+
 export type FarVisitWeekStanding = "clean" | "rejected" | "waiting" | "none";
 
 export type FarVisitWeekCellCounts = {

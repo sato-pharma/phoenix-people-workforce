@@ -18,6 +18,9 @@ import {
   farVisitWeekFilterNarrows,
   farVisitWeekQuery,
   farVisitWeekStanding,
+  FAR_VISIT_WEEK_FIELD_VISIT_KINDS,
+  isFarVisitWeekFieldVisit,
+  isFarVisitWeekRefusedVisit,
   parseFarVisitWeekFilter,
   weekSaturday,
 } from "../src/lib/phoenix-crm/far-visit-week-rules.ts";
@@ -30,7 +33,7 @@ import {
   type FarVisitWeekItem,
   type FarVisitWeekRow,
 } from "../src/lib/phoenix-crm/server/far-visit-week-report.ts";
-import { FAR_VISIT_WEEK_SHEETS, buildFarVisitWeekWorkbook, farVisitWeekSheetName } from "../src/lib/phoenix-crm/server/far-visit-week-workbook.ts";
+import { FAR_VISIT_WEEK_SHEETS, FAR_VISIT_WEEK_XLSX_TONES, buildFarVisitWeekWorkbook, farVisitWeekSheetName } from "../src/lib/phoenix-crm/server/far-visit-week-workbook.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 function read(path: string): string {
@@ -114,17 +117,32 @@ function whoReadsIt() {
   assert.deepEqual(farVisitWeekSeats(sfe).map((entry) => entry.seatId), ["t-own", "t-team"], "the SFE Manager is blind on nothing");
 }
 
+// 🔴 ONLY FIELD VISITS COUNT (owner, 28 Nov 2026: "only field visits count in this module no admin no meeting no other
+// no anything except field visits").
+function onlyFieldVisitsCount(loader: string) {
+  assert.deepEqual([...FAR_VISIT_WEEK_FIELD_VISIT_KINDS], ["single", "double", "chain", "product_manager"], "a rep's call on a customer: alone, with the DM, at a chain, with the product manager");
+  for (const kind of FAR_VISIT_WEEK_FIELD_VISIT_KINDS) assert.equal(isFarVisitWeekFieldVisit(kind), true, `${kind} is a field visit`);
+  for (const kind of ["admin", "meeting", "training", "other", "conference", "", null, undefined]) assert.equal(isFarVisitWeekFieldVisit(kind), false, `${String(kind)} is never counted`);
+  assert.equal(isFarVisitWeekRefusedVisit("visit"), true);
+  assert.equal(isFarVisitWeekRefusedVisit("place"), false, "a place seating refused for distance is not a visit");
+  assert.match(loader, /\.from\("phoenix_crm_visits"\)[\s\S]{0,120}\.in\("kind", \[\.\.\.FAR_VISIT_WEEK_FIELD_VISIT_KINDS\]\)/, "the database is asked for field visits only");
+  assert.match(loader, /if \(!inScope\.has\(seatId\) \|\| !isFarVisitWeekFieldVisit\(row\.kind\)\) continue;\s*fieldVisitIds\.add/, "and any other row is kept out of the count");
+  assert.match(loader, /!row\.customer_id \|\| !isFarVisitWeekRefusedVisit\(row\.subject_kind\)\) continue;/, "a refused place seating is never a door rejection");
+  assert.match(loader, /if \(!inScope\.has\(seatId\) \|\| !fieldVisitIds\.has\(String\(row\.visit_id\)\)\) continue;/, "a held visit counts only when it is a field visit");
+}
+
 function theLoaderReadsOnlyWhatItMust() {
   const loader = stripComments(read("src/lib/phoenix-crm/server/far-visit-week-report.ts"));
-  assert.match(loader, /\.from\("phoenix_crm_visits"\)[\s\S]{0,200}\.eq\("is_test", false\)\s*\.is\("imported_from_ireports360_at", null\)/, "the visits are the rep's own entries, never a test or a copied iReports360 visit");
-  assert.match(loader, /\.from\("phoenix_crm_refused_readings"\)[\s\S]{0,300}\.eq\("reason", "far_from_place"\)\s*\.eq\("is_test", false\)/, "only far refusals, never a test");
+  onlyFieldVisitsCount(loader);
+  assert.match(loader, /\.from\("phoenix_crm_visits"\)[\s\S]{0,400}\.eq\("is_test", false\)\s*\.is\("imported_from_ireports360_at", null\)/, "the visits are the rep's own entries, never a test or a copied iReports360 visit");
+  assert.match(loader, /\.from\("phoenix_crm_refused_readings"\)[\s\S]{0,300}\.eq\("reason", "far_from_place"\)\s*\.eq\("subject_kind", "visit"\)\s*\.eq\("is_test", false\)/, "only far refusals of a VISIT, never a place seating, never a test");
   assert.match(loader, /\.from\("phoenix_crm_far_visit_holds"\)[\s\S]{0,300}\.in\("status", \["refused", "sfe_pending"\]\)\s*\.eq\("is_test", false\)/, "refused holds and waiting holds, never a test");
   // 🔴 A far try is refused at once and never accepted (owner, 28 Nov 2026): it is ALWAYS a rejection, even when the
   // rep then visited that customer from the right place the same day.
   assert.match(loader, /const loggedLater = logged\.has\(key\);\s*cellOf\(seatId, date\)\.doorRejected \+= 1;/, "every refused try counts as rejected");
   assert.doesNotMatch(loader, /if \(!loggedLater\)/, "and a later accepted visit never cancels it");
   assert.match(loader, /const companyWide = viewer\.isSuperAdmin \|\| viewer\.isSfeManager;/, "only the company readers skip the seat filter");
-  assert.match(loader, /if \(!inScope\.has\(seatId\)\) continue;/, "and every row is narrowed to the reader's scope again");
+  assert.ok((loader.match(/if \(!inScope\.has\(seatId\)/g) ?? []).length >= 3, "and every row (visits, refusals, holds) is narrowed to the reader's scope again");
   assert.match(loader, /export async function loadFarVisitWeekDay\([^)]*\)[^{]*\{\s*if \(!farVisitWeekSeats\(viewer\)\.some\(/, "a day is opened only for a territory in the reader's scope");
   assert.doesNotMatch(loader, /device_mocked|position_case/, "no mock-location evidence");
 }
@@ -352,8 +370,14 @@ async function theWorkbook() {
   assert.equal(grid.getRow(6).getCell(3).value, "Clean · 5 visits");
   assert.equal(grid.getRow(6).getCell(6).value, "2 rejected · 4 visits", "Tuesday reads as the screen does");
   assert.equal(grid.getRow(6).getCell(9).value, "—", "an empty day is a dash");
-  const fill = grid.getRow(6).getCell(6).fill as { fgColor?: { argb?: string } } | undefined;
-  assert.ok(!fill || !fill.fgColor || /FFFFFFFF$/i.test(fill.fgColor.argb ?? "FFFFFFFF"), "🔴 the ink rule: a rejected day is words, never a coloured fill");
+  // 🔴 RED AND GREEN AS THE SCREEN (owner, 28 Nov 2026: "the exported xlsx sheet to be highlight in red and green as system ui").
+  const fillOf = (cell: ExcelJS.Cell) => (cell.fill as { fgColor?: { argb?: string } } | undefined)?.fgColor?.argb ?? null;
+  assert.equal(fillOf(grid.getRow(6).getCell(6)), FAR_VISIT_WEEK_XLSX_TONES.rejected.fill, "a rejected day is the screen's red");
+  assert.equal((grid.getRow(6).getCell(6).font as { color?: { argb?: string } }).color?.argb, FAR_VISIT_WEEK_XLSX_TONES.rejected.font);
+  assert.equal(fillOf(grid.getRow(6).getCell(3)), FAR_VISIT_WEEK_XLSX_TONES.clean.fill, "a clean day is the screen's green");
+  assert.notEqual(fillOf(grid.getRow(6).getCell(9)), FAR_VISIT_WEEK_XLSX_TONES.clean.fill, "an empty day is never green");
+  assert.notEqual(fillOf(grid.getRow(6).getCell(9)), FAR_VISIT_WEEK_XLSX_TONES.rejected.fill, "nor red");
+  assert.equal(fillOf(grid.getRow(6).getCell(1)), null, "the rep's name is not coloured");
 
   const details = workbook.getWorksheet(FAR_VISIT_WEEK_SHEETS.details)!;
   assert.equal(details.getRow(5).getCell(10).value, "Accepted later the same day");
@@ -361,6 +385,7 @@ async function theWorkbook() {
   assert.equal(line.getCell(5).value, "Dr. Example");
   assert.equal(line.getCell(6).value, FAR_VISIT_WEEK_KIND_LABELS.sfe);
   assert.equal(line.getCell(7).value, 311, "the distance is a real number");
+  assert.equal(fillOf(line.getCell(5)), FAR_VISIT_WEEK_XLSX_TONES.rejected.fill, "a rejection line is red in the details too");
   const link = line.getCell(11).value as ExcelJS.CellHyperlinkValue;
   assert.equal(link.hyperlink, "https://www.google.com/maps/search/?api=1&query=30.050000,31.250000", "where save was pressed opens in Google Maps");
   assert.ok(details.autoFilter, "the details can be filtered");
