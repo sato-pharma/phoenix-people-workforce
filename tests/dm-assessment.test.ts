@@ -1,0 +1,257 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import {
+  assessRep,
+  countedMonths,
+  distributeDoubleVisits,
+  monthFactsOf,
+  monthsBetween,
+  splitMonths,
+  type AssessmentAchievementRow,
+  type AssessmentClosingRow,
+  type MonthFacts,
+} from "../src/lib/sales/dm-assessment/compute.ts";
+import { NO_DOUBLE_VISITS } from "../src/lib/sales/dm-assessment/compute.ts";
+import { buildDmAssessmentWorkbook, dmAssessmentFileName } from "../src/lib/sales/dm-assessment/workbook.ts";
+import ExcelJS from "exceljs";
+import { stripComments } from "./support/comment-strip.ts";
+
+// DM Assessment (owner, 28 Nov 2026): a DM's double visits spread over the reps, and each rep's
+// achievement, sales growth per brick and per product, and customers per product over any window —
+// INCLUDING the months before the rep was hired, and a brick's sales while it sat under another
+// district ("Fayoum and Beni Suef were with Giza … even if other region, and list it").
+
+function row(overrides: Partial<AssessmentClosingRow> & { clientCode: string; productCode: string }): AssessmentClosingRow {
+  return {
+    distributorCode: "UCP",
+    clientName: `Pharmacy ${overrides.clientCode}`,
+    clientAddress: "",
+    areaCode: "UE9",
+    sheetAreaCode: "UE9",
+    areaName: "Beni Suef",
+    sheetAreaName: "Beni Suef",
+    brickId: "BS1",
+    brickName: "Beni Suef City",
+    productName: overrides.productCode,
+    salesValue: 100,
+    effectiveUnits: 2,
+    qty: 2,
+    isDirect: false,
+    evenSplitApplied: false,
+    includedInClosing: true,
+    operationalRegionName: "Upper Egypt 1",
+    ...overrides,
+  };
+}
+
+function achievement(period: string, areaCode: string, productCode: string, actualValue: number, targetValue: number, repHrId: string | null): AssessmentAchievementRow {
+  return { period, lineCode: "pedia", areaCode, productCode, actualValue, actualUnits: actualValue / 10, targetValue, repHrId };
+}
+
+export async function runDmAssessmentTests(): Promise<void> {
+  // ── 1. The two sides growth compares ──────────────────────────────────────
+  {
+    assert.deepEqual(monthsBetween("2025-11", "2026-02"), ["2025-11", "2025-12", "2026-01", "2026-02"]);
+    const hire = splitMonths(["2026-07", "2026-08", "2026-09", "2026-10"], "2026-09-01");
+    assert.equal(hire.basis, "hire", "months before the hire month make the comparison before vs since hire");
+    assert.deepEqual(hire.before, ["2026-07", "2026-08"]);
+    assert.deepEqual(hire.after, ["2026-09", "2026-10"], "the hire month is the rep's own");
+    const halves = splitMonths(["2026-01", "2026-02", "2026-03", "2026-04", "2026-05"], "2020-03-01");
+    assert.equal(halves.basis, "halves", "hired before the window → the earlier half against the later half");
+    assert.deepEqual(halves.before, ["2026-01", "2026-02"]);
+    assert.deepEqual(halves.after, ["2026-04", "2026-05"], "equal halves, the middle month of an odd window left out");
+    assert.equal(splitMonths(["2026-07"], null).basis, "none", "one month compares nothing");
+  }
+
+  // ── 2. A month's closing rows → brick sales and buying pharmacies ─────────
+  {
+    const facts = monthFactsOf([
+      row({ clientCode: "P1", productCode: "AA001", salesValue: 300 }),
+      row({ clientCode: "P1", productCode: "AA001", salesValue: -100, qty: -1, effectiveUnits: -1 }),
+      row({ clientCode: "P2", productCode: "AA001", salesValue: 50, qty: 2, effectiveUnits: 2 }),
+      row({ clientCode: "P2", productCode: "AA001", salesValue: -50, qty: -2, effectiveUnits: -2 }),
+      row({ clientCode: "D1", productCode: "AA001", salesValue: 999, isDirect: true }),
+      row({ clientCode: "Q1", productCode: "AA001", salesValue: 777, distributorCode: "QM" }),
+      row({ clientCode: "X1", productCode: "AA001", salesValue: 555, includedInClosing: false }),
+      // A wholesaler: the same customer booked in two areas is a city share, in no brick.
+      row({ clientCode: "W1", productCode: "AA001", salesValue: 400 }),
+      row({ clientCode: "W1", productCode: "AA001", salesValue: 400, areaCode: "UE1", sheetAreaCode: "UE1", brickId: "MN1" }),
+    ]);
+    const value = facts.sales.filter((cell) => cell.brickId === "BS1").reduce((sum, cell) => sum + cell.value, 0);
+    assert.equal(value, 200, "a direct order, El Qema, a row outside the closing and a wholesaler's share never reach a brick");
+    const buyers = facts.buyers.filter((buyer) => buyer.brickId === "BS1").map((buyer) => buyer.key).sort();
+    assert.deepEqual(buyers, ["UCP|P1"], "a +2 then −2 pharmacy did not buy; the net-positive one did");
+  }
+
+  // ── 3. One rep: Beni Suef, hired in September, the brick under Giza before ──
+  {
+    const months = ["2026-07", "2026-08", "2026-09", "2026-10"];
+    const facts = new Map<string, MonthFacts>(
+      months.map((period, index) => [
+        period,
+        monthFactsOf([
+          row({
+            clientCode: "P1",
+            productCode: "AA001",
+            salesValue: index < 2 ? 120 : 175,
+            operationalRegionName: index < 2 ? "Giza" : "Upper Egypt 1",
+            sheetAreaName: index < 2 ? "Fayoum - Beni Suef" : "Beni Suef",
+          }),
+          row({ clientCode: index < 2 ? "P2" : "P3", productCode: "AA001", salesValue: 100 }),
+        ]),
+      ]),
+    );
+    const achievementRows: AssessmentAchievementRow[] = [
+      // Until 2026-08 the Pedia closing reports Beni Suef inside Fayoum (GZ6), under the Giza DM's rep.
+      achievement("2026-07", "GZ6", "AA001", 800, 1000, "GZ-REP"),
+      achievement("2026-08", "GZ6", "AA001", 900, 1000, "GZ-REP"),
+      achievement("2026-09", "UE9", "AA001", 600, 500, "BS-REP"),
+      achievement("2026-10", "UE9", "AA001", 400, 500, "BS-REP"),
+      achievement("2026-10", "UE1", "AA001", 9999, 1, "OTHER"),
+    ];
+    const assessHiredOn = (hireDate: string) => assessRep({
+      rep: {
+        seatId: "SEAT-BS",
+        hrId: "BS-REP",
+        name: "Beni Suef Rep",
+        hireDate,
+        areaCodes: ["UE9"],
+        areaNames: ["Beni Suef"],
+        bricks: [{ brickId: "BS1", brickName: "Beni Suef City", current: true }],
+      },
+      lineCode: "pedia",
+      dmRegionName: "Upper Egypt 1",
+      months,
+      achievementRows,
+      facts,
+      productName: (code) => (code === "AA001" ? "Product A" : "Unnamed product"),
+      areaName: (code) => (code === "UE9" ? "Beni Suef" : "Fayoum"),
+      personName: (hrId) => (hrId === "GZ-REP" ? "Giza Rep" : hrId === "BS-REP" ? "Beni Suef Rep" : "Vacant"),
+      doubleVisits: NO_DOUBLE_VISITS,
+    });
+    const result = assessHiredOn("2026-09-01");
+    const hiredAfter = assessHiredOn("2026-11-01");
+    assert.equal(hiredAfter.growth.basis, "none", "hired after the window: every month is before hire");
+    assert.equal(hiredAfter.growth.total.growth, null, "and nothing after it is no growth, never −100%");
+    const july = result.achievement.months[0];
+    assert.equal(july.actual, 800, "a month before the split reads the folded area the closing reported");
+    assert.match(july.areaLabel, /Fayoum - Beni Suef/, "and names it as the closing did");
+    assert.equal(july.repThen, "Giza Rep", "with the rep the closing credited that month");
+    assert.equal(july.beforeHire, true);
+    assert.equal(result.monthsBeforeHire, 2);
+    assert.deepEqual(result.achievement.window, { actual: 2700, target: 3000, pct: 0.9 }, "the window is summed then divided once");
+    assert.equal(result.achievement.beforeHire?.pct, 0.85);
+    assert.equal(result.achievement.sinceHire?.pct, 1, "another area's row never leaks in");
+    assert.equal(result.growth.basis, "hire");
+    assert.equal(result.growth.products[0].beforeValue, 850);
+    assert.equal(result.growth.products[0].afterValue, 500);
+    const brick = result.bricks[0];
+    assert.equal(brick.beforeValue, 220);
+    assert.equal(brick.afterValue, 275);
+    assert.equal(brick.growth, 0.25);
+    assert.equal(brick.movedDistrict, true, "a brick booked under Giza in the window is flagged");
+    assert.equal(brick.months[0].region, "Giza", "and its month names the district it sat under");
+    const customers = result.customers[0];
+    assert.equal(customers.windowCustomers, 3, "distinct pharmacies over the window");
+    assert.equal(customers.beforeAvg, 2);
+    assert.equal(customers.afterAvg, 2);
+
+    // ── 3b. The Excel file repeats the screen ───────────────────────────────
+    const buffer = await buildDmAssessmentWorkbook({
+      generatedAt: "2026-11-28T19:00:00.000Z",
+      generatedBy: "Test Viewer",
+      payload: {
+        dm: { seatId: "SEAT-DM", lineCode: "pedia", lineLabel: "Pedia", regionName: "Upper Egypt 1", dmHrId: "DM-1", dmName: "Test DM" },
+        from: "2026-07",
+        to: "2026-10",
+        months,
+        skippedMonths: [],
+        team: { achievement: result.achievement.window, reps: 2, vacantSeats: 0 },
+        doubleVisits: { totalVisits: 0, activeDays: 0, repsVisited: 0, teamReps: 2, coveragePct: 0, outsideRoster: [] },
+        reps: [result, hiredAfter],
+      },
+    });
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(buffer);
+    assert.deepEqual(
+      book.worksheets.map((sheet) => sheet.name),
+      ["Cover", "Double visits", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers"],
+      "one sheet for each section of the page, after the cover",
+    );
+    const cellsOf = (name: string) => {
+      const out: unknown[] = [];
+      book.getWorksheet(name)?.eachRow((excelRow) => excelRow.eachCell((cell) => out.push(cell.value)));
+      return out;
+    };
+    assert.ok(cellsOf("Months").includes("Fayoum - Beni Suef"), "the months before the split name the folded area the closing reported");
+    assert.ok(cellsOf("Months").includes("Giza Rep"), "with the rep credited then");
+    assert.ok(cellsOf("Brick months").includes("Giza"), "a brick's month names the district it sat under");
+    assert.ok(cellsOf("Bricks").includes("Yes"), "and the moved brick is flagged");
+    assert.equal(
+      cellsOf("Product growth").filter((value) => value === "Beni Suef Rep").length,
+      1,
+      "the same rep hired after the window has nothing to compare and adds no growth row",
+    );
+    assert.equal(
+      dmAssessmentFileName({ dm: { lineLabel: "Pedia", regionName: "Upper Egypt 1" }, from: "2026-01", to: "2026-10" } as never),
+      "dm-assessment-pedia-upper-egypt-1-2026-01-to-2026-10.xlsx",
+    );
+  }
+
+  // ── 4. Double visits spread over the roster ───────────────────────────────
+  {
+    const { perRep, summary } = distributeDoubleVisits({
+      dmHrId: "DM-1",
+      pairs: [
+        { managerHrId: "dm-1", mrHrId: "R-1", mrName: "Rep One", visits: 6, days: 3, firstDate: "2026-09-02", lastDate: "2026-10-20" },
+        { managerHrId: "dm-1", mrHrId: "X-9", mrName: "Moved Rep", visits: 2, days: 1, firstDate: "2026-09-05", lastDate: "2026-09-05" },
+        { managerHrId: "OTHER", mrHrId: "R-2", mrName: "Rep Two", visits: 9, days: 4, firstDate: null, lastDate: null },
+      ],
+      rosterHrIds: ["R-1", "R-2", null],
+      activeDays: 4,
+    });
+    assert.equal(summary.totalVisits, 8, "only this DM's visits count");
+    assert.equal(perRep.get("r-1")?.share, 0.75);
+    assert.equal(perRep.get("r-2")?.visits, 0, "a rep he never visited is on the list with zero");
+    assert.equal(summary.repsVisited, 1);
+    assert.equal(summary.coveragePct, 0.5, "a vacant seat is not a rep");
+    assert.deepEqual(summary.outsideRoster, [{ name: "Moved Rep", visits: 2 }], "a visit off the roster is listed, never dropped");
+  }
+
+  // ── 5. Which months count ─────────────────────────────────────────────────
+  {
+    const { months, skipped } = countedMonths({
+      months: ["2025-12", "2026-06", "2026-07", "2026-08", "2026-12"],
+      floor: "2026-07",
+      historyFloor: "2026-01",
+      currentMonth: "2026-11",
+      isPublished: (period) => period === "2026-07",
+    });
+    assert.deepEqual(months, ["2026-06", "2026-07"], "history before July counts; from July only a published closing");
+    assert.deepEqual(
+      skipped.map((entry) => entry.period),
+      ["2025-12", "2026-08", "2026-12"],
+      "every month left out is named",
+    );
+  }
+
+  // ── 6. The page: company-wide viewers, in the sidebar, measured ───────────
+  {
+    const page = stripComments(readFileSync("app/(admin)/sales/dm-assessment/page.tsx", "utf8"));
+    assert.ok(page.includes('assertPermission(access, "sales", "read")'), "the page asks sales:read");
+    assert.ok(page.includes('bound.kind !== "company"'), "and a company-wide sales bound");
+    const nav = stripComments(readFileSync("src/config/system-navigation.ts", "utf8"));
+    assert.ok(nav.includes('href: "/sales/dm-assessment"'), "the Sales vs Target group offers it");
+    const route = stripComments(readFileSync("app/api/sales/dm-assessment/export/route.ts", "utf8"));
+    assert.ok(route.includes('assertPermission(access, "sales", "read")'), "the export asks sales:read, as the page does");
+    assert.ok(route.includes('bound.kind !== "company"'), "and the same company-wide bound — the file names every rep");
+    assert.ok(route.includes("buildDmAssessmentPage("), "and builds from the screen's own payload");
+    const widths = JSON.parse(readFileSync("tests/fixtures/sidebar-label-widths.json", "utf8")) as {
+      admin?: Record<string, number>;
+      fallback?: { admin?: Record<string, number> };
+    };
+    assert.equal(typeof widths.admin?.["DM Assessment"], "number", "the label has a measured width");
+    assert.equal(typeof widths.fallback?.admin?.["DM Assessment"], "number", "and one in the fallback face");
+  }
+}

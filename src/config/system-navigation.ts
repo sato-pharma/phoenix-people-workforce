@@ -1481,6 +1481,11 @@ export const adminNavigationSectionSeeds = [
       // same gate and the same three admin-shell roles as Sales vs Target above; portal roles are
       // redirected to their own scoped analytics by the page itself, exactly as that one does.
       { href: "/sales/rankings", icon: Trophy, label: "Rankings", permissions: [{ action: "read", resource: "sales" }], roles: ["Super Admin", "SFE Manager", "CEO"] },
+      // DM Assessment — each district manager's double visits over the reps, and each rep's
+      // achievement, growth by brick and product, and customers per product over any window,
+      // including the months before the rep was hired (owner, 2026-11-28). Same gate and roles as
+      // Rankings; the page also requires a company-wide sales bound.
+      { href: "/sales/dm-assessment", icon: ClipboardCheck, label: "DM Assessment", permissions: [{ action: "read", resource: "sales" }], roles: ["Super Admin", "SFE Manager", "CEO"] },
       // Make It Happen — the forecast planner (owner 2026-09-13). Of the admin-shell roles only SFE
       // Manager and Super Admin were named; the CEO was not. Enforced by canUseMakeItHappen in
       // src/lib/sales/make-it-happen/scope.ts; portal roles are redirected to their own twin.
