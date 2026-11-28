@@ -31,6 +31,8 @@ import type {
   AchievementMonth,
   BrickAssessment,
   BrickMonth,
+  CustomerGridProduct,
+  CustomerPivot,
   CustomerRow,
   DmDoubleVisitSummary,
   GrowthBasis,
@@ -468,6 +470,28 @@ export function assessRep(input: AssessRepInput): RepAssessment {
     }))
     .sort((left, right) => right.windowCustomers - left.windowCustomers);
 
+  // The owner's pivot: buying pharmacies per product, per brick, per month — counted, never merged.
+  const gridIndex = new Map<string, Map<string, number[]>>();
+  months.forEach((period, monthIndex) => {
+    for (const buyer of input.facts.get(period)?.buyers ?? []) {
+      if (!brickIds.has(buyer.brickId)) continue;
+      const perBrick = gridIndex.get(buyer.product) ?? new Map<string, number[]>();
+      const counts = perBrick.get(buyer.brickId) ?? months.map(() => 0);
+      counts[monthIndex] += 1;
+      perBrick.set(buyer.brickId, counts);
+      gridIndex.set(buyer.product, perBrick);
+    }
+  });
+  const customerGrid: CustomerGridProduct[] = [...gridIndex.entries()].map(([product, perBrick]) => ({
+    productCode: product,
+    productName: nameProduct(product),
+    bricks: [...perBrick.entries()].map(([brickId, counts]) => ({
+      brickId,
+      brickName: brickName.get(brickId) || "Unnamed brick",
+      counts,
+    })),
+  }));
+
   return {
     seatId: rep.seatId,
     hrId: rep.hrId,
@@ -491,8 +515,44 @@ export function assessRep(input: AssessRepInput): RepAssessment {
     },
     bricks,
     customers,
+    customerGrid,
     doubleVisits: input.doubleVisits,
   };
+}
+
+// ── Count of customer, per product ───────────────────────────────────────────
+
+const sumCounts = (rows: readonly number[][], width: number): number[] =>
+  Array.from({ length: width }, (_, index) => rows.reduce((sum, counts) => sum + (counts[index] ?? 0), 0));
+const total = (counts: readonly number[]) => counts.reduce((sum, value) => sum + value, 0);
+// Sorted on the server only (Arabic brick names), so the page never re-sorts with the browser's ICU.
+const byName = (left: string, right: string) => left.localeCompare(right, "ar");
+
+/**
+ * The owner's "Count of Customer for <product>" pivot, one per product: the reps' areas in name order,
+ * each a row summing its bricks, the bricks under it in name order, then the Grand Total row. Every
+ * total is a SUM of monthly counts, as his pivot adds them. A brick that no pharmacy bought from in the
+ * window is left out; an area whose bricks bought nothing stays, at zero (his "Beni Suef 2 0 0 0").
+ */
+export function buildCustomerPivots(reps: readonly Pick<RepAssessment, "name" | "areaNames" | "customerGrid">[], monthCount: number): CustomerPivot[] {
+  const products = new Map<string, string>();
+  for (const rep of reps) for (const grid of rep.customerGrid) products.set(grid.productCode, grid.productName);
+  const pivots: CustomerPivot[] = [...products.entries()].map(([productCode, productName]) => {
+    const areas = reps
+      .map((rep) => {
+        const grid = rep.customerGrid.find((entry) => entry.productCode === productCode);
+        const bricks = (grid?.bricks ?? [])
+          .map((brick) => ({ brickName: brick.brickName, counts: brick.counts, total: total(brick.counts) }))
+          .filter((brick) => brick.total > 0)
+          .sort((left, right) => byName(left.brickName, right.brickName));
+        const counts = sumCounts(bricks.map((brick) => brick.counts), monthCount);
+        return { label: rep.areaNames.join(" · ") || rep.name, repName: rep.name, counts, total: total(counts), bricks };
+      })
+      .sort((left, right) => byName(left.label, right.label));
+    const counts = sumCounts(areas.map((area) => area.counts), monthCount);
+    return { productCode, productName, areas, counts, total: total(counts) };
+  });
+  return pivots.filter((pivot) => pivot.total > 0).sort((left, right) => right.total - left.total || byName(left.productName, right.productName));
 }
 
 // ── Double visits ────────────────────────────────────────────────────────────

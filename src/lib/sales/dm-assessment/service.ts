@@ -23,6 +23,7 @@ import { isConfidentialRevealRole, RESTRICTED_PRODUCT_CODES } from "@/lib/sales/
 import {
   achievementOver,
   assessRep,
+  buildCustomerPivots,
   countedMonths,
   distributeDoubleVisits,
   isPeriod,
@@ -312,6 +313,7 @@ export async function buildDmAssessmentPage(input: {
       },
       doubleVisits: distribution.summary,
       reps: assessed,
+      customerPivots: buildCustomerPivots(assessed, months.length),
     },
   };
 }

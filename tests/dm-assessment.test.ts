@@ -13,6 +13,7 @@ import {
   type MonthFacts,
 } from "../src/lib/sales/dm-assessment/compute.ts";
 import { NO_DOUBLE_VISITS } from "../src/lib/sales/dm-assessment/compute.ts";
+import { buildCustomerPivots } from "../src/lib/sales/dm-assessment/compute.ts";
 import { buildDmAssessmentWorkbook, dmAssessmentFileName } from "../src/lib/sales/dm-assessment/workbook.ts";
 import ExcelJS from "exceljs";
 import { stripComments } from "./support/comment-strip.ts";
@@ -157,6 +158,20 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.equal(customers.beforeAvg, 2);
     assert.equal(customers.afterAvg, 2);
 
+    // ── 3a. Count of customer, per product, per brick, per rep — the owner's pivot ──
+    const pivots = buildCustomerPivots(
+      [result, { name: "Vacant", areaNames: ["Fayoum"], customerGrid: [] }, { name: "Asyut Rep", areaNames: ["Assuit 1"], customerGrid: [] }],
+      months.length,
+    );
+    assert.equal(pivots.length, 1, "one pivot per product sold");
+    assert.deepEqual(pivots[0].areas.map((area) => area.label), ["Assuit 1", "Beni Suef", "Fayoum"], "areas in name order");
+    const beniSuef = pivots[0].areas[1];
+    assert.deepEqual(beniSuef.bricks[0].counts, [2, 2, 2, 2], "a brick's month counts the pharmacies that bought that month");
+    assert.equal(beniSuef.bricks[0].total, 8, "a brick's Grand Total adds its months — a pharmacy buying every month counts every month");
+    assert.deepEqual(beniSuef.counts, [2, 2, 2, 2], "the area row adds its bricks");
+    assert.deepEqual(pivots[0].areas[2].counts, [0, 0, 0, 0], "an area whose bricks bought nothing stays, at zero");
+    assert.equal(pivots[0].total, 8);
+
     // ── 3b. The Excel file repeats the screen ───────────────────────────────
     const buffer = await buildDmAssessmentWorkbook({
       generatedAt: "2026-11-28T19:00:00.000Z",
@@ -170,13 +185,14 @@ export async function runDmAssessmentTests(): Promise<void> {
         team: { achievement: result.achievement.window, reps: 2, vacantSeats: 0 },
         doubleVisits: { totalVisits: 0, activeDays: 0, repsVisited: 0, teamReps: 2, coveragePct: 0, outsideRoster: [] },
         reps: [result, hiredAfter],
+        customerPivots: buildCustomerPivots([result, hiredAfter], months.length),
       },
     });
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(buffer);
     assert.deepEqual(
       book.worksheets.map((sheet) => sheet.name),
-      ["Cover", "Double visits", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers"],
+      ["Cover", "Double visits", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers · AA001"],
       "one sheet for each section of the page, after the cover",
     );
     const cellsOf = (name: string) => {
@@ -193,6 +209,13 @@ export async function runDmAssessmentTests(): Promise<void> {
       1,
       "the same rep hired after the window has nothing to compare and adds no growth row",
     );
+    const pivotSheet = book.getWorksheet("Customers · AA001");
+    let grandTotal: unknown = null;
+    pivotSheet?.eachRow((excelRow) => {
+      if (excelRow.getCell(1).value === "Grand Total") grandTotal = (excelRow.getCell(6).value as { result?: number } | null)?.result;
+    });
+    assert.ok(cellsOf("Customers · AA001").includes("Count of Customer for AA001"), "the sheet is titled as his pivot");
+    assert.equal(grandTotal, 16, "the Grand Total adds every month of every area, as his pivot does");
     assert.equal(
       dmAssessmentFileName({ dm: { lineLabel: "Pedia", regionName: "Upper Egypt 1" }, from: "2026-01", to: "2026-10" } as never),
       "dm-assessment-pedia-upper-egypt-1-2026-01-to-2026-10.xlsx",
