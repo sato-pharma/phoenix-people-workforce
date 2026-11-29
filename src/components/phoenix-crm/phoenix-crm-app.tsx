@@ -486,7 +486,7 @@ export function PhoenixCrmApp({
   // personas sent, every step of them his (owner, 2026-10-22). They belong on his own test tab, never on
   // Team, which reads the real field force.
   const testWaitingCount =
-    overview.tabs.testAccounts && waitingForYou?.isTest && !test
+    waitingForYou && overview.tabs.testAccounts && waitingForYou.isTest && !test
       ? waitingForYou.plans + waitingForYou.requests + waitingForYou.planEdits + waitingForYou.offPlanVisits
       : 0;
   const tabId = (key: TabKey) => `${idPrefix}-tab-${key}`;
