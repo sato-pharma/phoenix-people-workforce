@@ -36,8 +36,8 @@ export const PHOENIX_CRM_PORTAL_PATH = PHOENIX_CRM_PORTAL_BASE;
  * without giving it a card, or a card without a tab, and this file stops compiling. They cost nothing
  * at runtime — both are types.
  */
-type ModuleKeysCoverTabs = PhoenixCrmModuleKey extends keyof PhoenixCrmOverview["tabs"] ? true : never;
-type TabsCoverModuleKeys = keyof PhoenixCrmOverview["tabs"] extends PhoenixCrmModuleKey ? true : never;
+type ModuleKeysCoverTabs = PhoenixCrmModuleKey extends keyof PhoenixCrmOpeningOverview["tabs"] ? true : never;
+type TabsCoverModuleKeys = keyof PhoenixCrmOpeningOverview["tabs"] extends PhoenixCrmModuleKey ? true : never;
 const MODULES_AND_TABS_AGREE: [ModuleKeysCoverTabs, TabsCoverModuleKeys] = [true, true];
 void MODULES_AND_TABS_AGREE;
 export const PHOENIX_CRM_ADMIN_PATH = "/admin/field-crm";
