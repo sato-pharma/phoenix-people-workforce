@@ -96,7 +96,6 @@ const state: {
   noticeListeners: Set<NoticesListener>;
   sessionEndedListeners: Set<SessionListener>;
   inFlight: Promise<void> | null;
-  headersPending: boolean;
   heartbeatPending: boolean;
   sessionEndVersion: number;
   /** What the request in flight carries, so a subscriber arriving mid-request is not answered by a second one. */
@@ -127,7 +126,6 @@ const state: {
   noticeListeners: new Set(),
   sessionEndedListeners: new Set(),
   inFlight: null,
-  headersPending: false,
   heartbeatPending: false,
   sessionEndVersion: 0,
   inFlightBadges: false,
@@ -212,7 +210,7 @@ function pulse(): void {
   const now = Date.now();
   const sendHeartbeat = heartbeatDue(now);
   if (state.inFlight) {
-    if (sendHeartbeat && !state.headersPending) {
+    if (sendHeartbeat) {
       // The display data already has a request. There is nothing to gather for this heartbeat.
       void fetchHeartbeat(PULSE_ENDPOINT, now).catch(() => {
         // The next tick or activity retries after a transient failure.
@@ -239,11 +237,9 @@ function pulse(): void {
   const url = query ? `${PULSE_ENDPOINT}?${query}` : PULSE_ENDPOINT;
 
   const sessionEndVersion = state.sessionEndVersion;
-  state.headersPending = true;
   state.inFlight = (sendHeartbeat ? fetchHeartbeat(url, now) : globalThis.fetch(url))
     .then(async (response) => {
-      state.headersPending = false;
-      if (response.status === 401 || (!wantBadges && !wantNotices)) return;
+      if (response.status === 401 || state.sessionEndVersion !== sessionEndVersion || (!wantBadges && !wantNotices)) return;
       if (heartbeatDue(Date.now())) pulse();
       const body = (await response.json()) as { badges?: PulseBadges; notices?: PulseNotices } | null;
       if (state.sessionEndVersion !== sessionEndVersion) return;
@@ -265,7 +261,6 @@ function pulse(): void {
     })
     .finally(() => {
       state.inFlight = null;
-      state.headersPending = false;
       state.inFlightBadges = false;
       state.inFlightNotices = false;
       // A subscriber that arrived mid-request, or activity that came due, waits for no one.
@@ -413,7 +408,6 @@ export function _resetSessionPulse(): void {
   state.noticeListeners.clear();
   state.sessionEndedListeners.clear();
   state.inFlight = null;
-  state.headersPending = false;
   state.heartbeatPending = false;
   state.sessionEndVersion = 0;
   state.inFlightBadges = false;

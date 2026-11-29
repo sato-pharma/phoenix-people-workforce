@@ -362,16 +362,26 @@ export async function runSessionPulseTests() {
       reset();
     }
 
-    // ── 10. One request in flight at a time ────────────────────────────────────────────────────────────
+    // A pending display GET stays deduplicated while a due heartbeat can finish independently.
     {
-      install({ defer: true });
+      install();
       reset();
+      const display = Promise.withResolvers<Response>();
+      g["fetch"] = (url: string, init?: { method?: string }) => {
+        calls.push({ url, method: init?.method ?? "GET" });
+        return init?.method === "POST" ? Promise.resolve(new Response()) : display.promise;
+      };
       const unsub = subscribePulseBadges(() => {});
       ticks[0]();
       visibilityListeners.forEach((fn) => fn());
+      assert.equal(calls.length, 1, "10: a tick and a return share the pending display GET");
       notePulseActivity();
-      assert.equal(calls.length, 1, "10: a tick, a return and activity while a request is in flight must not start another");
-      (deferred as unknown as (v: Response) => void)({ status: 200, json: () => Promise.resolve({ badges: BADGES }) } as unknown as Response);
+      notePulseActivity();
+      assert.deepEqual(calls, [
+        { url: "/api/auth/pulse?badges=1", method: "GET" },
+        { url: "/api/auth/pulse", method: "POST" },
+      ], "10: a read-only refresh must not delay the due heartbeat, even before its headers");
+      display.resolve(new Response(JSON.stringify({ badges: BADGES })));
       await flush();
       unsub();
       reset();
