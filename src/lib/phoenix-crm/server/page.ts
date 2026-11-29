@@ -14,7 +14,7 @@ import { ApiError } from "@/lib/http/api-errors";
 import { recordTiming } from "@/lib/observability/timings";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { PHOENIX_CRM_PORTAL_BASE, type PhoenixCrmModuleKey } from "@/lib/phoenix-crm/modules";
-import { startPhoenixCrmOverview, type PhoenixCrmOpeningOverview, type PhoenixCrmOverviewDetails } from "@/lib/phoenix-crm/server/overview";
+import { startPhoenixCrmOverview, type PhoenixCrmOpeningOverview, type PhoenixCrmOverview, type PhoenixCrmOverviewDetails } from "@/lib/phoenix-crm/server/overview";
 
 // The sidebar half lives in its own module so the portal chrome never compiles the overview loader
 // (see sidebar-entries.ts). Re-exported, so every page that already imports it from here is unchanged.
@@ -36,8 +36,8 @@ export const PHOENIX_CRM_PORTAL_PATH = PHOENIX_CRM_PORTAL_BASE;
  * without giving it a card, or a card without a tab, and this file stops compiling. They cost nothing
  * at runtime — both are types.
  */
-type ModuleKeysCoverTabs = PhoenixCrmModuleKey extends keyof PhoenixCrmOpeningOverview["tabs"] ? true : never;
-type TabsCoverModuleKeys = keyof PhoenixCrmOpeningOverview["tabs"] extends PhoenixCrmModuleKey ? true : never;
+type ModuleKeysCoverTabs = PhoenixCrmModuleKey extends keyof PhoenixCrmOverview["tabs"] ? true : never;
+type TabsCoverModuleKeys = keyof PhoenixCrmOverview["tabs"] extends PhoenixCrmModuleKey ? true : never;
 const MODULES_AND_TABS_AGREE: [ModuleKeysCoverTabs, TabsCoverModuleKeys] = [true, true];
 void MODULES_AND_TABS_AGREE;
 export const PHOENIX_CRM_ADMIN_PATH = "/admin/field-crm";
