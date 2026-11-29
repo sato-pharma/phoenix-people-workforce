@@ -11,9 +11,10 @@
 import { canAccess, type AccessContext } from "@/lib/auth/permissions";
 import { isForbiddenError } from "@/lib/auth/server";
 import { ApiError } from "@/lib/http/api-errors";
+import { recordTiming } from "@/lib/observability/timings";
 import { resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { PHOENIX_CRM_PORTAL_BASE, type PhoenixCrmModuleKey } from "@/lib/phoenix-crm/modules";
-import { loadPhoenixCrmOverview, type PhoenixCrmOverview } from "@/lib/phoenix-crm/server/overview";
+import { startPhoenixCrmOverview, type PhoenixCrmOpeningOverview, type PhoenixCrmOverviewDetails } from "@/lib/phoenix-crm/server/overview";
 
 // The sidebar half lives in its own module so the portal chrome never compiles the overview loader
 // (see sidebar-entries.ts). Re-exported, so every page that already imports it from here is unchanged.
@@ -42,7 +43,7 @@ void MODULES_AND_TABS_AGREE;
 export const PHOENIX_CRM_ADMIN_PATH = "/admin/field-crm";
 
 export type PhoenixCrmPageLoad =
-  | { kind: "ready"; overview: PhoenixCrmOverview }
+  | { kind: "ready"; overview: PhoenixCrmOpeningOverview; details: Promise<PhoenixCrmOverviewDetails | null> }
   /** The viewer cannot open the module; the sentence says why. */
   | { kind: "refused"; message: string }
   | { kind: "failed"; error: unknown };
@@ -50,10 +51,14 @@ export type PhoenixCrmPageLoad =
 const NO_PERMISSION = "Phoenix CRM is for the field force, their managers and the SFE team.";
 
 export async function loadPhoenixCrmPage(access: AccessContext): Promise<PhoenixCrmPageLoad> {
+  const startedAt = Date.now();
   try {
     if (!(await canAccess(access, "phoenix_crm", "read"))) return { kind: "refused", message: NO_PERMISSION };
     const viewer = await resolvePhoenixCrmViewer(access);
-    return { kind: "ready", overview: await loadPhoenixCrmOverview(viewer) };
+    const { opening, details } = startPhoenixCrmOverview(viewer);
+    const overview = await opening;
+    recordTiming("field_crm.opening", Date.now() - startedAt);
+    return { kind: "ready", overview, details };
   } catch (error) {
     if (error instanceof ApiError && error.status < 500) return { kind: "refused", message: error.message };
     if (isForbiddenError(error)) return { kind: "refused", message: NO_PERMISSION };
@@ -62,7 +67,7 @@ export async function loadPhoenixCrmPage(access: AccessContext): Promise<Phoenix
 }
 
 /** The sentence under the page title, for who is looking. */
-export function phoenixCrmPageDescription(overview: PhoenixCrmOverview): string {
+export function phoenixCrmPageDescription(overview: PhoenixCrmOpeningOverview): string {
   const { viewer } = overview;
   if (viewer.isSuperAdmin) {
     // His test mode is retired (phoenix-crm-app.tsx `standingNote`), so the line no longer offers it.

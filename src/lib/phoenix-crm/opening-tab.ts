@@ -4,7 +4,7 @@
  * Plain code, so the screen and the page's first read (server/first-read.ts) answer from one rule.
  */
 
-import type { PhoenixCrmOverview, PhoenixCrmTabs, TerritorySummary } from "@/lib/phoenix-crm/view-types";
+import type { PhoenixCrmOpeningOverview, PhoenixCrmTabs, TerritorySummary } from "@/lib/phoenix-crm/view-types";
 
 /** Which shell the module is read in. */
 export type PhoenixCrmSurface = "admin" | "portal";
@@ -38,7 +38,7 @@ export function allowedTabs(tabs: PhoenixCrmTabs): TabKey[] {
  * where there is no Team tab (the Training Manager, a product manager). The portal keeps its own
  * landing exactly as it was — a rep still opens onto his day (A2, owner 2026-09-26).
  */
-export function openingTab(overview: PhoenixCrmOverview, requested: string | null, surface: PhoenixCrmSurface): TabKey {
+export function openingTab(overview: PhoenixCrmOpeningOverview, requested: string | null, surface: PhoenixCrmSurface): TabKey {
   const allowed = allowedTabs(overview.tabs);
   if (isTabKey(requested) && allowed.includes(requested)) return requested;
   const { tabs, viewer, visitSeatIds, waitingForYou } = overview;
@@ -49,7 +49,7 @@ export function openingTab(overview: PhoenixCrmOverview, requested: string | nul
   // The off-plan visits are one of the decisions since 2026-10-02 — a manager with one waiting and
   // nothing else lands on Team now, instead of on the tab he happened to be given first.
   const decisions =
-    (waitingForYou.isTest && !viewer.isTestPersona
+    (!waitingForYou || (waitingForYou.isTest && !viewer.isTestPersona)
       ? 0
       : waitingForYou.plans +
         waitingForYou.requests +
@@ -64,13 +64,13 @@ export function openingTab(overview: PhoenixCrmOverview, requested: string | nul
 }
 
 /** The territories a tab offers. A plan is its own rep's to change; the Super Admin reads any of them. */
-export function territoriesFor(overview: PhoenixCrmOverview, tab: SeatTab): TerritorySummary[] {
+export function territoriesFor(overview: PhoenixCrmOpeningOverview, tab: SeatTab): TerritorySummary[] {
   if (tab !== "plan" || overview.viewer.isSuperAdmin) return overview.territories;
   return overview.territories.filter((territory) => overview.ownSeatIds.includes(territory.seatId));
 }
 
 /** A tab's territory: the one chosen, when the tab offers it; else the viewer's own, else one they add visits for, else the first. */
-export function seatOf(overview: PhoenixCrmOverview, tab: SeatTab, chosen: string | null): string | null {
+export function seatOf(overview: PhoenixCrmOpeningOverview, tab: SeatTab, chosen: string | null): string | null {
   const options = territoriesFor(overview, tab);
   if (chosen !== null && options.some((territory) => territory.seatId === chosen)) return chosen;
   const own = options.find((territory) => overview.ownSeatIds.includes(territory.seatId));

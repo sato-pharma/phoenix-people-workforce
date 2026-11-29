@@ -56,7 +56,7 @@ import { isForecastLine } from "@/lib/phoenix-crm/daily-forecast";
 import { PHOENIX_CRM_PORTAL_BASE, PHOENIX_CRM_TEST_TAB_LABEL, phoenixCrmModulePath } from "@/lib/phoenix-crm/modules";
 import { allowedTabs, isTabKey, openingTab, seatOf, territoriesFor, type SeatTab, type TabKey } from "@/lib/phoenix-crm/opening-tab";
 import { showsTelegramCard } from "@/lib/phoenix-crm/telegram-card";
-import type { PhoenixCrmOverview, TerritorySummary } from "@/lib/phoenix-crm/view-types";
+import type { PhoenixCrmOpeningOverview, PhoenixCrmOverview, PhoenixCrmOverviewDetails, TerritorySummary } from "@/lib/phoenix-crm/view-types";
 import { runWakeRead, waitForNetwork, WAKE_ONLINE_WAIT_MS, WAKE_RETRY_SETTLE_MS, WAKE_SETTLE_MS, type WakeNetwork } from "@/lib/phoenix-crm/wake-refresh";
 import { cn } from "@/lib/utils";
 
@@ -226,19 +226,21 @@ function joinWords(words: ReadonlyArray<string>): string {
 }
 
 /** The distinct sentences saying when the viewer's lines open (one per line, not per territory). */
-function openingSentences(overview: PhoenixCrmOverview): string[] {
+function openingSentences(overview: PhoenixCrmOpeningOverview): string[] {
   return [...new Set(overview.waiting.map((entry) => entry.message))];
 }
 
 // ── The page ────────────────────────────────────────────────────────────────────────────────────
 
 export function PhoenixCrmApp({
+  initialDetails,
   initialOverview,
   initialTab,
   single = false,
   surface,
 }: {
-  initialOverview: PhoenixCrmOverview;
+  initialDetails?: Promise<PhoenixCrmOverviewDetails | null>;
+  initialOverview: PhoenixCrmOpeningOverview;
   /** The page's `?tab=` as typed; kept only when the viewer has that tab. */
   initialTab: string | null;
   /**
@@ -304,6 +306,20 @@ export function PhoenixCrmApp({
   const topRef = useRef<HTMLDivElement>(null);
   const refreshRun = useRef(0);
   const refreshedAt = useRef(0);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve(initialDetails).then((details) => {
+      if (!active || !details) return;
+      // A completed overview refresh has newer counts than the initial page stream.
+      setOverview((current) => current.waitingForYou ? current : { ...current, ...details });
+    }, () => {
+      // A disconnected page stream can fail on the browser. The next overview refresh can fill it in.
+    });
+    return () => {
+      active = false;
+    };
+  }, [initialDetails]);
 
   /** Reads the overview again. Only the latest read lands, so a slow answer never puts older counts back. */
   const refreshOverview = useCallback(() => {
@@ -460,9 +476,9 @@ export function PhoenixCrmApp({
   const { waitingForYou } = overview;
   // A rep's asks for a visit waiting for this viewer's answer (owner, 2026-10-02): counted on Team for a
   // manager, and on Reports for a product manager, who has no Team tab.
-  const visitAskCount = waitingForYou.isTest === test ? waitingForYou.visitAsks : 0;
+  const visitAskCount = waitingForYou?.isTest === test ? waitingForYou.visitAsks : 0;
   const waitingCount =
-    (waitingForYou.isTest === test
+    (waitingForYou?.isTest === test
       ? waitingForYou.plans + waitingForYou.requests + waitingForYou.planEdits + waitingForYou.offPlanVisits
       : 0) +
     visitAskCount;
@@ -470,7 +486,7 @@ export function PhoenixCrmApp({
   // personas sent, every step of them his (owner, 2026-10-22). They belong on his own test tab, never on
   // Team, which reads the real field force.
   const testWaitingCount =
-    overview.tabs.testAccounts && waitingForYou.isTest && !test
+    overview.tabs.testAccounts && waitingForYou?.isTest && !test
       ? waitingForYou.plans + waitingForYou.requests + waitingForYou.planEdits + waitingForYou.offPlanVisits
       : 0;
   const tabId = (key: TabKey) => `${idPrefix}-tab-${key}`;
@@ -1046,7 +1062,7 @@ export function PhoenixCrmApp({
       <div className="min-w-0 scroll-mt-24 space-y-4" ref={topRef} style={stickyOffset}>
         {/* "Get Phoenix CRM messages on Telegram" (owner, 2026-10-02): at the top, for the reps and
             managers the notices go to, until the server says he is connected. */}
-        {showsTelegramCard(overview.telegram) ? <TelegramConnectCard cairoToday={overview.cairoToday} /> : null}
+        {showsTelegramCard(overview.telegram ?? null) ? <TelegramConnectCard cairoToday={overview.cairoToday} /> : null}
         {standingNote()}
         {refreshNote()}
         {notice ? <CrmNote tone="warn">{notice}</CrmNote> : null}

@@ -15,6 +15,7 @@ import {
   type PulseBadges,
   type PulseNotices,
 } from "../src/lib/session-pulse-store.ts";
+import { streamPulsePayload } from "../src/lib/auth/pulse-response.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // The session pulse (/api/auth/pulse): ONE request where an open tab used to send three — the sidebar
@@ -54,6 +55,22 @@ function read(path: string) {
 }
 
 export async function runSessionPulseTests() {
+  const extras = Promise.withResolvers<Record<string, unknown>>();
+  const body = new Response(streamPulsePayload({ ok: true, expiresAt: 100 }, () => extras.promise));
+  const reader = body.body!.getReader();
+  const opening = await Promise.race([reader.read(), flush().then(() => null)]);
+  assert.ok(opening?.value, "heartbeat begins before the optional reads resolve");
+  const decoder = new TextDecoder();
+  assert.equal(decoder.decode(opening.value), '{"ok":true,"expiresAt":100');
+  extras.resolve({ badges: BADGES, notices: NOTICES });
+  const chunks = [decoder.decode(opening.value)];
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    chunks.push(decoder.decode(chunk.value));
+  }
+  assert.deepEqual(JSON.parse(chunks.join("")), { ok: true, expiresAt: 100, badges: BADGES, notices: NOTICES });
+
   const realNow = Date.now;
   const hadWindow = "window" in g;
   const hadDocument = "document" in g;
@@ -480,6 +497,8 @@ export async function runSessionPulseTests() {
     /resolveAccessContext/,
     "the POST must not go through resolveAccessContext — its seat-view and test-account guards refuse a POST and would stop those sessions refreshing",
   );
+  assert.match(postBody, /heartbeatResponse\(result, streamPulsePayload\(result\.body, \(\) => payloadFor\(/,
+    "the POST hands back the heartbeat with optional reads deferred into its stream");
   assert.match(postBody, /applySeatView\(/, "the POST must layer View as Seat on the heartbeat's own context");
   const getBody = route.slice(route.indexOf("export async function GET("), route.indexOf("export async function POST("));
   assert.match(getBody, /resolveAccessContext\(request\)/, "the GET resolves the viewer like every read route");

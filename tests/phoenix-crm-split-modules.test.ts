@@ -147,7 +147,7 @@ export function runPhoenixCrmSplitModulesTests(): void {
     );
 
     const page = source("app/employee-portals/field-crm/page.tsx");
-    assert.match(page, /<PhoenixCrmModuleChooser base=\{PHOENIX_CRM_PORTAL_PATH\} overview=\{load\.overview\} unread=\{unread\} \/>/, "it renders the chooser");
+    assert.match(page, /<PhoenixCrmModuleChooser base=\{PHOENIX_CRM_PORTAL_PATH\} overview=\{\{ \.\.\.load\.overview, \.\.\.details \}\} unread=\{unread\} \/>/, "it renders the chooser");
     assert.ok(!page.includes("<PhoenixCrmApp"), "🔴 and never the one-screen app — that is exactly what he removed");
 
     // `?tab=` is forwarded with `?add=`, never dropped: the portal's "+" actions still work.
@@ -187,7 +187,7 @@ export function runPhoenixCrmSplitModulesTests(): void {
   // address but every page still drew the tab bar and still mounted the other seven beside it.
   {
     const route = source("app/employee-portals/field-crm/[module]/page.tsx");
-    assert.match(route, /<PhoenixCrmApp initialOverview=\{load\.overview\} initialTab=\{moduleKey\} single surface="portal" \/>/, "the module page is single");
+    assert.match(route, /<PhoenixCrmApp initialDetails=\{load\.details\} initialOverview=\{load\.overview\} initialTab=\{moduleKey\} single surface="portal" \/>/, "the module page is single");
     assert.match(route, /All of Phoenix CRM/, "and carries the way back, because it has no bar of the others");
 
     const shell = source("src/components/phoenix-crm/phoenix-crm-app.tsx");

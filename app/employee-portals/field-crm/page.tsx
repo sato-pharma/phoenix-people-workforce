@@ -61,7 +61,7 @@ export default async function PhoenixCrmPortalPage({
     return (
       <EmployeePortalPageShell badge="CRM" description={phoenixCrmPageDescription(load.overview)} title="Phoenix CRM">
         <CrmPanel title="Phoenix CRM">
-          {/* The chooser draws at once with no pulses, and again with them once the unread read is in. */}
+          {/* The modules are usable while the approval counts, Telegram status and unread markers load. */}
           <Suspense fallback={<PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={load.overview} unread={null} />}>
             <ChooserWithUnread load={load} unreadRead={unreadRead} />
           </Suspense>
@@ -98,6 +98,6 @@ async function ChooserWithUnread({
   load: Extract<Awaited<ReturnType<typeof loadPhoenixCrmPage>>, { kind: "ready" }>;
   unreadRead: Promise<PhoenixCrmUnreadByModule | null>;
 }) {
-  const unread = await unreadRead;
-  return <PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={load.overview} unread={unread} />;
+  const [unread, details] = await Promise.all([unreadRead, load.details]);
+  return <PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={{ ...load.overview, ...details }} unread={unread} />;
 }
