@@ -585,12 +585,14 @@ At 20:01 Cairo, the process log recorded a badge refresh at 10.5 seconds and a S
 
 A successful combined pulse sends its session fields and cookie headers before the badge and
 notification data. It still uses the same POST and completes as one JSON document. The browser
-can apply the rotated cookie on receipt of the headers. Total response time still includes the
+can apply the rotated cookie on receipt of the headers. A later due heartbeat can run on its own
+if the earlier response is still waiting for optional data. Total response time still includes the
 optional data. Use the browser's response-start timing and the `session_pulse.heartbeat` process
 metric to measure the session stage.
 
 Field CRM still resolves permissions and builds the viewer's allowed tabs and territories before
 it opens. Approval counts and Telegram status are sent separately from the opening workspace.
+A failed count read displays an unavailable message while the workspace stays usable.
 Use the browser's page timings and the `field_crm.opening` process metric to check the opening
 stage, then confirm that approval counts arrive for the same viewer.
 

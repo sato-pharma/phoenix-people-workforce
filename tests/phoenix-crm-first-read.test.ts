@@ -277,6 +277,14 @@ export async function runPhoenixCrmFirstReadTests() {
   );
   const pageLoad = code("src/lib/phoenix-crm/server/page.ts");
   assert.match(pageLoad, /const overview = await opening;[^;]+;\s*return \{ kind: "ready", overview, details \};/, "the workspace returns before its overview details");
+  const unavailable = "Approval counts are temporarily unavailable.";
+  const workspace = code("src/components/phoenix-crm/phoenix-crm-app.tsx");
+  assert.match(workspace, /details === null\) \{\s*setApprovalCountsUnavailable\(true\)/);
+  assert.ok(squeeze(workspace).includes(`{approvalCountsUnavailable && !overview.waitingForYou ? ( <CrmNote tone="warn">${unavailable}</CrmNote>`),
+    "the workspace distinguishes a failed count read from an empty queue until a refresh succeeds");
+  const chooser = code("app/employee-portals/field-crm/page.tsx");
+  assert.ok(chooser.includes(`{details === null ? <CrmNote tone="warn">${unavailable}</CrmNote>`),
+    "the chooser shows the same unavailable state after a failed count read");
   testHandOverRules();
   await testAnswerOrItsOwnRead();
   testThePageCannotTellARefresh();

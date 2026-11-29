@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
 import { PhoenixCrmModuleChooser } from "@/components/phoenix-crm/module-chooser";
-import { CrmEmpty, CrmPanel } from "@/components/phoenix-crm/ui";
+import { CrmEmpty, CrmNote, CrmPanel } from "@/components/phoenix-crm/ui";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
@@ -99,5 +99,10 @@ async function ChooserWithUnread({
   unreadRead: Promise<PhoenixCrmUnreadByModule | null>;
 }) {
   const [unread, details] = await Promise.all([unreadRead, load.details]);
-  return <PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={{ ...load.overview, ...details }} unread={unread} />;
+  return (
+    <>
+      {details === null ? <CrmNote tone="warn">Approval counts are temporarily unavailable.</CrmNote> : null}
+      <PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={{ ...load.overview, ...details }} unread={unread} />
+    </>
+  );
 }

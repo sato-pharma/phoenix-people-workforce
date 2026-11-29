@@ -471,6 +471,44 @@ export async function runSessionPulseTests() {
       unsub();
       reset();
     }
+    // A streamed badge payload can outlive the heartbeat. Never overlap cookie rotations, but
+    // send the next due heartbeat as soon as the first has reached its headers.
+    {
+      install();
+      reset();
+      const headers = Promise.withResolvers<Response>();
+      const badgeBody = Promise.withResolvers<{ badges: PulseBadges }>();
+      g["fetch"] = (url: string, init?: { method?: string }) => {
+        calls.push({ url, method: init?.method ?? "GET" });
+        if (calls.length === 1) return headers.promise;
+        return Promise.resolve(new Response(null, { status: 401 }));
+      };
+      const received: PulseBadges[] = [];
+      let ended = 0;
+      const unsubEnded = subscribePulseSessionEnded(() => { ended += 1; });
+      notePulseActivity();
+      const unsubBadges = subscribePulseBadges((badge) => received.push(badge));
+      await flush();
+      assert.deepEqual(calls, [{ url: "/api/auth/pulse?badges=1", method: "POST" }]);
+
+      now += HEARTBEAT_GAP_MS;
+      notePulseActivity();
+      assert.equal(calls.length, 1, "no second heartbeat while the first cookie rotation is pending");
+      headers.resolve({ status: 200, json: () => badgeBody.promise } as unknown as Response);
+      await flush();
+      notePulseActivity();
+      await flush();
+      assert.deepEqual(calls[1], { url: "/api/auth/pulse", method: "POST" },
+        "a due heartbeat must run while the optional body is pending");
+      assert.equal(ended, 1, "the second heartbeat can end the session while optional data is pending");
+
+      badgeBody.resolve({ badges: BADGES });
+      await flush();
+      assert.deepEqual(received, [], "optional data from the ended session is discarded");
+      unsubBadges();
+      unsubEnded();
+      reset();
+    }
   } finally {
     Date.now = realNow;
     g["setInterval"] = realSetInterval;

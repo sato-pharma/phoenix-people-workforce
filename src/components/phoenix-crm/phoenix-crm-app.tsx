@@ -265,6 +265,7 @@ export function PhoenixCrmApp({
 }) {
   const idPrefix = useId();
   const [overview, setOverview] = useState(initialOverview);
+  const [approvalCountsUnavailable, setApprovalCountsUnavailable] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>(() => openingTab(initialOverview, initialTab, surface));
@@ -310,11 +311,15 @@ export function PhoenixCrmApp({
   useEffect(() => {
     let active = true;
     void Promise.resolve(initialDetails).then((details) => {
-      if (!active || !details) return;
-      // A completed overview refresh has newer counts than the initial page stream.
-      setOverview((current) => current.waitingForYou ? current : { ...current, ...details });
+      if (!active) return;
+      if (details) {
+        // A completed overview refresh has newer counts than the initial page stream.
+        setOverview((current) => current.waitingForYou ? current : { ...current, ...details });
+      } else if (details === null) {
+        setApprovalCountsUnavailable(true);
+      }
     }, () => {
-      // A disconnected page stream can fail on the browser. The next overview refresh can fill it in.
+      if (active) setApprovalCountsUnavailable(true);
     });
     return () => {
       active = false;
@@ -1066,6 +1071,9 @@ export function PhoenixCrmApp({
         {standingNote()}
         {refreshNote()}
         {notice ? <CrmNote tone="warn">{notice}</CrmNote> : null}
+        {approvalCountsUnavailable && !overview.waitingForYou ? (
+          <CrmNote tone="warn">Approval counts are temporarily unavailable.</CrmNote>
+        ) : null}
         {waitingNote()}
         {tabBar()}
         {startGuideLink()}
