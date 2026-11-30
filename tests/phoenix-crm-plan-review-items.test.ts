@@ -10,7 +10,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * The admin board opens on Team, which asks for the week's and the month's plan reviews. Their items came
  * through `loadPlanItemRows`: 50 plans a chunk, each chunk 1,000 rows a page, one page after another, so
  * the Super Admin's week waited 4 waves and his month 6, each paying the edge's ~450 ms (2.8-3.1 s each on
- * production). `phoenix_crm_plan_review_items` answers the same rows as one jsonb value.
+ * production). `phoenix_crm_plan_review_items_json` answers the same rows as one json value.
  *
  *   1. The function: read-only, SECURITY DEFINER on `public`, executable by the service role alone, every
  *      item of the given plans, in id order, a missing customer or place as null (PostgREST's embed).
@@ -20,7 +20,9 @@ import { stripComments } from "./support/comment-strip.ts";
  *   4. Both review loaders read through it.
  */
 
-const MIGRATION = "supabase/migrations/20261123204236_phoenix_crm_plan_review_items.sql";
+// 30 Nov 2026 ("cut those four reads"): the loader now asks phoenix_crm_plan_review_items_json, the same body
+// built as json (125 plans 490 → 184 ms). The jsonb function stays in the database, uncalled.
+const MIGRATION = "supabase/migrations/20261130133020_crm_plan_review_items_and_seat_reference_lighter.sql";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const code = (path: string) => stripComments(read(path)).replace(/\r\n/g, "\n");
@@ -43,10 +45,10 @@ function selectShape(columns: string): Record<string, true | string[]> {
   return shape;
 }
 
-/** The keys `jsonb_build_object` writes at the top level, and those of each nested object. */
+/** The keys `json_build_object` writes at the top level, and those of each nested object. */
 function functionShape(block: string): Record<string, true | string[]> {
   const shape: Record<string, true | string[]> = {};
-  for (const match of block.matchAll(/'(\w+)', (case when \w+\.id is null then null else jsonb_build_object\(([^)]*)\) end|\w+\.\w+)/g)) {
+  for (const match of block.matchAll(/'(\w+)', (case when \w+\.id is null then null else json_build_object\(([^)]*)\) end|\w+\.\w+)/g)) {
     const [, key, , nested] = match;
     shape[key] = nested === undefined ? true : [...nested.matchAll(/'(\w+)'/g)].map((m) => m[1]);
   }
@@ -55,23 +57,23 @@ function functionShape(block: string): Record<string, true | string[]> {
 
 export function runPhoenixCrmPlanReviewItemsTests(): void {
   const sql = code(MIGRATION);
-  const start = sql.indexOf("create or replace function public.phoenix_crm_plan_review_items(p_plan_ids uuid[])");
+  const start = sql.indexOf("create or replace function public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[])");
   assert.ok(start >= 0, "the function is created with one uuid[] argument");
   const block = sql.slice(start, sql.indexOf("$$;", start) + 3);
 
   // ── 1. The function ─────────────────────────────────────────────────────────────────────────────
   {
-    assert.match(block, /returns jsonb\s+language sql\s+stable\s+security definer\s+set search_path to 'public'/, "one jsonb value, read-only, definer on public");
+    assert.match(block, /returns json\s+language sql\s+stable\s+security definer\s+set search_path to 'public'/, "one json value, read-only, definer on public");
     assert.doesNotMatch(block, /\b(insert|update|delete|truncate)\b/i, "it writes nothing");
     assert.match(block, /order by i\.id/, "id order — the keyset walk's order inside each plan");
-    assert.match(block, /coalesce\(\s*jsonb_agg\([\s\S]*'\[\]'::jsonb\s*\)/, "no plans, an empty array, never null");
+    assert.match(block, /coalesce\(\s*json_agg\([\s\S]*'\[\]'::json\s*\)/, "no plans, an empty array, never null");
     assert.match(block, /left join public\.phoenix_crm_customers c on c\.id = i\.customer_id/, "a customer is joined, never required");
     assert.match(block, /left join public\.phoenix_crm_places p on p\.id = i\.place_id/, "a place is joined, never required");
     assert.match(block, /where i\.plan_id = any\(p_plan_ids\)/, "every item of the plans asked, and only those");
     assert.match(block, /case when p\.id is null then null else/, "an item with no place carries place null, as the embed did");
     assert.match(
       sql,
-      /revoke execute on function public\.phoenix_crm_plan_review_items\(uuid\[\]\) from public, anon, authenticated;\s*grant execute on function public\.phoenix_crm_plan_review_items\(uuid\[\]\) to service_role;/,
+      /revoke execute on function public\.phoenix_crm_plan_review_items_json\(uuid\[\]\) from public, anon, authenticated;\s*grant execute on function public\.phoenix_crm_plan_review_items_json\(uuid\[\]\) to service_role;/,
       "the browser roles cannot call it; the service role can",
     );
   }
@@ -91,7 +93,7 @@ export function runPhoenixCrmPlanReviewItemsTests(): void {
       /mapWithConcurrency\(chunk\(ids, REVIEW_ITEM_PLANS_PER_CALL\), PLAN_READ_CONCURRENCY,/,
       "a bounded group of plans per call, the groups in flight together",
     );
-    assert.match(loader, /\.rpc\("phoenix_crm_plan_review_items", \{ p_plan_ids: part \}\)/, "one call per group");
+    assert.match(loader, /\.rpc\("phoenix_crm_plan_review_items_json", \{ p_plan_ids: part \}\)/, "one call per group");
     assert.match(loader, /if \(!isMissingCrmRpcError\(error\)\) throwIfError\(error\);/, "any other failure is thrown, never read as no items");
     assert.match(loader, /if \(missing\) return loadPlanItemRows\(ids, REVIEW_ITEM_COLUMNS\);/, "only a missing function falls back, to the same columns");
     assert.match(loader, /if \(ids\.length === 0\) return \[\];/, "no plans, no request");

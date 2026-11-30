@@ -11,20 +11,25 @@ import {
 import { formatCount, formatList } from "@/lib/reconciliation/compare";
 import { partitionLoginsWithoutEmployeeRow } from "@/lib/reconciliation/logins-without-employee-row";
 import type { ReconciliationCheck, ReconciliationOutcome } from "@/lib/reconciliation/types";
-import { fetchAllRows } from "@/lib/supabase/paginated";
+import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type SentInAppDeliveryRow = {
   id: string;
   recipient_hr_id: string | null;
-  notification_event_id: string | null;
   notification_events: {
-    category: string | null;
     employee_hr_id: string | null;
     recipients: unknown;
     created_at: string | null;
     module: string | null;
   } | null;
+};
+
+/** One row of `phx_sent_in_app_delivery_categories()`: a category, its sent deliveries, its newest notice. */
+type SentInAppCategoryRow = {
+  category: string | null;
+  deliveries: number | string | null;
+  newest_created_at: string | null;
 };
 
 type IdentityGuardRejectionRow = {
@@ -40,22 +45,44 @@ type IdentityGuardRejectionRow = {
 /**
  * Every delivery the ledger claims actually reached a person's bell.
  *
- * Paginated: there are ~2,200 of these and PostgREST caps a response at 1,000, so an unpaginated
- * read would silently drop the newest third — and a check that cannot see the newest rows reports
- * green precisely when a fresh regression starts.
+ * Paginated: PostgREST caps a response at 1,000, so an unpaginated read would silently drop the newest
+ * rows — and a check that cannot see the newest rows reports green precisely when a fresh regression
+ * starts.
+ *
+ * 🔴 KEYSET, NEVER OFFSET (30 Nov 2026, the database at 98% busy): there were 82,230 of these, and an
+ * offset walk re-reads every earlier row on each page — 83 pages at 867 ms and 210,827 buffer pages
+ * EACH, run twice a night (this check and the category check both read them). The walk seeks on `id`
+ * and rides notification_deliveries_channel_status_id_idx (channel, status, id), so a page reads its
+ * own thousand rows. The category check no longer reads them at all (`loadSentInAppCategories`).
  */
 async function loadSentInAppDeliveries(): Promise<SentInAppDeliveryRow[]> {
-  return fetchAllRows<SentInAppDeliveryRow>(
+  return fetchAllRowsKeyset<SentInAppDeliveryRow>(
     () =>
       getSupabaseAdmin()
         .from("notification_deliveries")
-        .select(
-          "id,recipient_hr_id,notification_event_id,notification_events(category,employee_hr_id,recipients,created_at,module)",
-        )
+        .select("id,recipient_hr_id,notification_events(employee_hr_id,recipients,created_at,module)")
         .eq("channel", "in_app")
         .eq("status", "sent"),
-    "id",
+    { cursorColumn: "id", cursorOf: (row) => row.id },
   );
+}
+
+/**
+ * The sent in-app deliveries counted by category in the database — one call, 17 rows.
+ *
+ * 🔴 THE CATEGORY CHECK COUNTS IN SQL, NEVER BY DOWNLOADING EVERY DELIVERY (30 Nov 2026): it needs the
+ * count and the newest notice per category, and downloading 82,230 deliveries with their notices to count
+ * them in Node was about 72 s of a 2-core database per run. `phx_sent_in_app_delivery_categories` (migration
+ * 20261130132316) trims the category and names an empty one '(no category)', exactly as this file did.
+ */
+async function loadSentInAppCategories(): Promise<Array<{ category: string; count: number; newestCreatedAt: string | null }>> {
+  const { data, error } = await getSupabaseAdmin().rpc("phx_sent_in_app_delivery_categories");
+  if (error) throw error;
+  return ((data ?? []) as SentInAppCategoryRow[]).map((row) => ({
+    category: String(row.category ?? "").trim() || "(no category)",
+    count: Number(row.deliveries ?? 0),
+    newestCreatedAt: typeof row.newest_created_at === "string" ? row.newest_created_at : null,
+  }));
 }
 
 function cairoTimestamp(iso: string | null | undefined): string {
@@ -86,16 +113,15 @@ const sentInAppMustBeBellRenderable: ReconciliationCheck = {
   expectation: "holds",
   // Was known-open until 2026-10-23: every category written as an in_app delivery is on PERSONAL_BELL_CATEGORIES; the six that were missing were added and the 215 stranded rows now render.
   async run(): Promise<ReconciliationOutcome> {
-    const deliveries = await loadSentInAppDeliveries();
-    const categories = new Map<string, { count: number; newest: SentInAppDeliveryRow | null }>();
-    for (const delivery of deliveries) {
-      const category = String(delivery.notification_events?.category ?? "").trim() || "(no category)";
-      const entry = categories.get(category) ?? { count: 0, newest: null };
-      entry.count += 1;
-      const newestAt = entry.newest?.notification_events?.created_at ?? "";
-      if ((delivery.notification_events?.created_at ?? "") >= newestAt) entry.newest = delivery;
-      categories.set(category, entry);
+    const counted = await loadSentInAppCategories();
+    const categories = new Map<string, { count: number; newestCreatedAt: string | null }>();
+    for (const row of counted) {
+      const entry = categories.get(row.category) ?? { count: 0, newestCreatedAt: null };
+      entry.count += row.count;
+      if ((row.newestCreatedAt ?? "") > (entry.newestCreatedAt ?? "")) entry.newestCreatedAt = row.newestCreatedAt;
+      categories.set(row.category, entry);
     }
+    const sentTotal = [...categories.values()].reduce((sum, entry) => sum + entry.count, 0);
 
     const unrenderable = [...categories.entries()].filter(([category]) => !isPersonalBellCategory(category));
 
@@ -111,11 +137,11 @@ const sentInAppMustBeBellRenderable: ReconciliationCheck = {
       holds: unrenderable.length === 0,
       detail:
         unrenderable.length === 0
-          ? `All ${formatCount(deliveries.length, "in-app delivery")} marked sent belong to a category the bell renders.`
+          ? `All ${formatCount(sentTotal, "in-app delivery")} marked sent belong to a category the bell renders.`
           : formatList(
               unrenderable.map(
                 ([category, entry]) =>
-                  `${category}: ${formatCount(entry.count, "delivery", "deliveries")} recorded as sent that no bell can show, newest ${cairoTimestamp(entry.newest?.notification_events?.created_at)}`,
+                  `${category}: ${formatCount(entry.count, "delivery", "deliveries")} recorded as sent that no bell can show, newest ${cairoTimestamp(entry.newestCreatedAt)}`,
               ),
             ),
     };

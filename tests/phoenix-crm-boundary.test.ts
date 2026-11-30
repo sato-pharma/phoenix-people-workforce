@@ -1238,6 +1238,9 @@ const LATER_MIGRATIONS = [
   // The Focus list (owner, 28 Nov 2026): one NEW table, phoenix_crm_focus_customers, and one NEW read-only function,
   // phoenix_crm_focus_visits, the tracking a manager reads. It replaces nothing.
   "supabase/migrations/20261128135234_phoenix_crm_focus_list.sql",
+  // The plan reviews' items built as json, not jsonb (30 Nov 2026, "cut those four reads": 533 ms a call, the
+  // heaviest read on the database): one NEW read-only function, phoenix_crm_plan_review_items_json. It replaces nothing.
+  "supabase/migrations/20261130133020_crm_plan_review_items_and_seat_reference_lighter.sql",
 ];
 
 /**
