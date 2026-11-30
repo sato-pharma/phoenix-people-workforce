@@ -199,6 +199,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       salesWithheldOnly ? ["Team achievement", notPublished] : ["Team achievement", `${team.achievement.pct == null ? "No target" : `${(team.achievement.pct * 100).toFixed(1)}%`} — EGP ${Math.round(team.achievement.actual).toLocaleString("en-US")} of EGP ${Math.round(team.achievement.target).toLocaleString("en-US")}`],
       ["Double visits", `${dv.totalVisits.toLocaleString("en-US")} on ${dv.activeDays} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`],
       ["Own visits", payload.ownVisitsRead ? "Each rep's own logged visits, from the window or the rep's hire month to the day the file was made — AM, PM and pharmacies apart. The call rate runs to yesterday: AM against 2 a working day, PM against 10." : "Could not be read when the file was made."],
+      ["Plan against actual", payload.ownPlanRead ? "Phoenix CRM's sent plans, from the window or the rep's hire date to the day before the file was made: planned customers visited on their planned day. AM and PM apart; an off-plan visit is never in the kept share." : "Could not be read when the file was made."],
       ["Seats", `${team.reps} rep seats · ${team.vacantSeats} vacant`],
       ["Achievement", "The Monthly Closing's own actual ÷ target for each rep's areas, summed over the months and divided once. A month before the rep was hired reads the area the closing reported then, with the rep it credited."],
       ["Growth", "The monthly average before the rep's hire month against the average since it. With no month before hire in the window, the earlier half of the window against the later half."],
@@ -281,6 +282,34 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       "No rep is on this district's roster.",
       generatedAt,
       payload.ownVisitsHolidaysComplete ? undefined : "A holiday month could not be read, so a rate may count a holiday as a working day.",
+    );
+  }
+
+  // 1c · Each rep's plan against actual — AM and PM apart, never added.
+  if (payload.ownPlanRead) {
+    const planLane = (lane: { planned: number; kept: number; keptPct: number | null; missed: number; waiting: number; onLeave: number; offPlan: number } | undefined): CellValue[] =>
+      lane ? [lane.planned, lane.kept, lane.keptPct == null ? null : lane.keptPct / 100, lane.missed, lane.waiting, lane.onLeave, lane.offPlan] : [null, null, null, null, null, null, null];
+    const laneColumns = (session: string): TableColumn[] => [
+      { label: `${session} planned`, numFmt: UNITS, right: true, width: 10 },
+      { label: `${session} kept`, numFmt: UNITS, right: true, width: 10 },
+      { label: `${session} kept %`, numFmt: PCT, right: true, width: 10 },
+      { label: `${session} missed`, numFmt: UNITS, right: true, width: 10 },
+      { label: `${session} waiting`, numFmt: UNITS, right: true, width: 10 },
+      { label: `${session} on leave`, numFmt: UNITS, right: true, width: 10 },
+      { label: `${session} off plan`, numFmt: UNITS, right: true, width: 10 },
+    ];
+    addTableSheet(
+      workbook,
+      "Plan vs actual",
+      "Each rep's plan against actual",
+      `${who} · sent plans to the day before the file was made`,
+      [{ label: "Rep", width: 32 }, { label: "Area", width: 22 }, { label: "From", width: 14 }, { label: "Plan days", numFmt: UNITS, right: true, width: 10 }, ...laneColumns("AM"), ...laneColumns("PM")],
+      payload.reps
+        .filter((rep) => rep.hrId)
+        .map((rep) => [repLabel(rep), repArea(rep), dayLabel(rep.ownPlan?.from ?? null), rep.ownPlan?.planDays ?? null, ...planLane(rep.ownPlan?.am), ...planLane(rep.ownPlan?.pm)]),
+      "No rep is on this district's roster.",
+      generatedAt,
+      payload.ownPlanLeaveRead ? undefined : "Approved leave could not be read, so a leave day may read as missed.",
     );
   }
 
