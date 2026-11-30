@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import { readMarketingPanel } from "@/components/marketing-requests/marketing-panel-reads";
+import { useNearViewport } from "@/hooks/use-near-viewport";
 import type { MarketingSalesEvidence } from "@/lib/marketing-requests/sales-evidence";
 
 function egp(value: number) {
@@ -22,18 +24,21 @@ function egp(value: number) {
 export function MarketingRequestedProductHistory({ requestId }: { requestId: string }) {
   const [data, setData] = React.useState<MarketingSalesEvidence | null>(null);
   const [failed, setFailed] = React.useState(false);
+  // Reads only once the card is near the screen, through the shared queue — a 20-request inbox
+  // used to fire every strip at once (marketing-panel-reads.ts says what that did to the database).
+  const [nearRef, isNear] = useNearViewport<HTMLParagraphElement>();
 
   React.useEffect(() => {
+    if (!isNear) return;
     let cancelled = false;
     void (async () => {
       try {
-        const response = await fetch(`/api/marketing-requests/${requestId}/sales-evidence`, { cache: "no-store" });
-        if (!response.ok) {
+        const result = await readMarketingPanel(`/api/marketing-requests/${requestId}/sales-evidence`);
+        if (!result.ok) {
           if (!cancelled) setFailed(true);
           return;
         }
-        const payload = (await response.json()) as MarketingSalesEvidence;
-        if (!cancelled) setData(payload);
+        if (!cancelled) setData(result.payload as MarketingSalesEvidence);
       } catch {
         if (!cancelled) setFailed(true);
       }
@@ -41,7 +46,7 @@ export function MarketingRequestedProductHistory({ requestId }: { requestId: str
     return () => {
       cancelled = true;
     };
-  }, [requestId]);
+  }, [isNear, requestId]);
 
   if (failed) {
     return (
@@ -51,7 +56,11 @@ export function MarketingRequestedProductHistory({ requestId }: { requestId: str
     );
   }
   if (!data) {
-    return <p className="text-phx-xs font-bold text-slate-400">Loading requested-product history...</p>;
+    return (
+      <p className="text-phx-xs font-bold text-slate-400" ref={nearRef}>
+        Loading requested-product history...
+      </p>
+    );
   }
 
   const { requested } = data;

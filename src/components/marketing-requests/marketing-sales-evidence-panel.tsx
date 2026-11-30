@@ -5,6 +5,8 @@ import { AlertTriangle, ChevronDown, ChevronUp, CircleSlash, TrendingUp } from "
 
 import type { MarketingSalesEvidence } from "@/lib/marketing-requests/sales-evidence";
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { readMarketingPanel } from "@/components/marketing-requests/marketing-panel-reads";
+import { useNearViewport } from "@/hooks/use-near-viewport";
 
 function egp(value: number) {
   return `EGP ${Math.round(value).toLocaleString("en-US")}`;
@@ -73,19 +75,23 @@ export function MarketingSalesEvidencePanel({ requestId }: { requestId: string }
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [open, setOpen] = React.useState(false);
+  // Same shared queue as the inbox strip, so the decision page reuses the evidence the inbox already
+  // read for this request instead of reading it again (marketing-panel-reads.ts).
+  const [nearRef, isNear] = useNearViewport<HTMLDivElement>();
 
   React.useEffect(() => {
+    if (!isNear) return;
     let cancelled = false;
     void (async () => {
       try {
-        const response = await fetch(`/api/marketing-requests/${requestId}/sales-evidence`, { cache: "no-store" });
-        const payload = await response.json();
+        const result = await readMarketingPanel(`/api/marketing-requests/${requestId}/sales-evidence`);
         if (cancelled) return;
-        if (!response.ok) {
-          setError(payload.message ?? "Unable to load sales evidence.");
+        if (!result.ok) {
+          const message = (result.payload as { message?: unknown } | null)?.message;
+          setError(typeof message === "string" ? message : "Unable to load sales evidence.");
           return;
         }
-        setData(payload as MarketingSalesEvidence);
+        setData(result.payload as MarketingSalesEvidence);
       } catch {
         if (!cancelled) setError("Unable to load sales evidence.");
       } finally {
@@ -95,11 +101,14 @@ export function MarketingSalesEvidencePanel({ requestId }: { requestId: string }
     return () => {
       cancelled = true;
     };
-  }, [requestId]);
+  }, [isNear, requestId]);
 
   if (loading) {
     return (
-      <div className={`${adminSoftPanelClassName} rounded-[8px] px-4 py-3 text-phx-sm font-bold text-phx-ink-soft`}>
+      <div
+        className={`${adminSoftPanelClassName} rounded-[8px] px-4 py-3 text-phx-sm font-bold text-phx-ink-soft`}
+        ref={nearRef}
+      >
         Loading sales evidence...
       </div>
     );
