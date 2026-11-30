@@ -1,10 +1,11 @@
 import ExcelJS from "exceljs";
 
 import { buildHouseCoverSheet, writeHouseTable, type CellValue, type TableColumn } from "@/lib/export/house-table-workbook";
-import { HOUSE_MASTHEAD_ROWS, houseGeneratedAt, writeHouseMasthead } from "@/lib/export/house-xlsx-identity";
+import { HOUSE_MASTHEAD_ROWS, HOUSE_XLSX_COLORS, houseGeneratedAt, writeHouseMasthead } from "@/lib/export/house-xlsx-identity";
+import { HOUSE_XLSX_FONT } from "@/lib/export/house-xlsx-palette";
 import { sanitizeSheetName } from "@/lib/sales/sales-workbook-kit";
 
-import type { AchievementFigure, DmAssessmentPayload, RepAssessment } from "./types";
+import type { AchievementFigure, CustomerPivot, DmAssessmentPayload, RepAssessment } from "./types";
 
 // DM Assessment — the Excel file of exactly what the page shows for one DM and one window
 // (owner, 28 Nov 2026: "i need 2 see the exported excel before merge").
@@ -33,7 +34,6 @@ function dayLabel(iso: string | null): string {
 const EGP = "#,##0;-#,##0;0";
 const UNITS = "#,##0;-#,##0;0";
 const PCT = "0.0%;-0.0%;0.0%";
-const AVG = "0.0";
 
 const pctOrBlank = (value: number | null | undefined): CellValue => (value == null || !Number.isFinite(value) ? null : value);
 const figure = (value: AchievementFigure | null): CellValue[] => (value ? [value.actual, value.target, pctOrBlank(value.pct)] : [null, null, null]);
@@ -61,6 +61,110 @@ function addTableSheet(
   sheet.views = [{ state: "frozen", xSplit: 1, ySplit: start + 1 }];
 }
 
+/**
+ * "Count of Customer for <product>", laid out as the owner's own pivot: Row Labels, one column per
+ * month, Grand Total. Each rep's area is a bold row summing its bricks; a brick's empty month is a
+ * blank cell, an area's or a total's is 0. Totals are SUM formulas over the cells, so the sheet adds up
+ * in front of whoever opens it.
+ */
+function writeCustomerPivotSheet(
+  workbook: ExcelJS.Workbook,
+  name: string,
+  pivot: CustomerPivot,
+  months: string[],
+  subtitle: string,
+  generatedAt: string,
+) {
+  const sheet = workbook.addWorksheet(name, { properties: { defaultColWidth: 11 } });
+  const width = months.length + 2;
+  writeHouseMasthead(workbook, sheet, {
+    columns: Math.max(4, width),
+    provenance: [`Generated ${houseGeneratedAt(generatedAt)}`, "Every pharmacy invoice line of the closing, returns included · totals add the months"],
+    subtitle,
+    title: `Count of Customer for ${pivot.productName}`,
+  });
+  sheet.getColumn(1).width = 34;
+  for (let column = 2; column <= width; column += 1) sheet.getColumn(column).width = 11;
+  const hair = { style: "hair" as const, color: { argb: HOUSE_XLSX_COLORS.hair } };
+  const font = (bold: boolean, colour: string = HOUSE_XLSX_COLORS.body) => ({ bold, color: { argb: colour }, name: HOUSE_XLSX_FONT, size: 10 });
+  let row = HOUSE_MASTHEAD_ROWS + 2;
+
+  const titleRow = sheet.getRow(row);
+  sheet.mergeCells(row, 1, row, width);
+  titleRow.getCell(1).value = `Count of Customer for ${pivot.productName}`;
+  titleRow.getCell(1).font = { bold: true, color: { argb: HOUSE_XLSX_COLORS.deep }, name: HOUSE_XLSX_FONT, size: 12 };
+  titleRow.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
+  titleRow.getCell(1).border = { bottom: { style: "medium", color: { argb: HOUSE_XLSX_COLORS.blue } } };
+  titleRow.height = 22;
+  row += 1;
+
+  const head = sheet.getRow(row);
+  ["Row Labels", ...months.map((period) => workbookPeriod(period)), "Grand Total"].forEach((label, index) => {
+    const cell = head.getCell(index + 1);
+    cell.value = label;
+    cell.font = font(true, HOUSE_XLSX_COLORS.white);
+    cell.fill = { fgColor: { argb: HOUSE_XLSX_COLORS.blue }, pattern: "solid", type: "pattern" };
+    cell.alignment = { horizontal: index === 0 ? "left" : "center", indent: index === 0 ? 1 : 0, vertical: "middle", wrapText: true };
+    cell.border = { bottom: hair, left: hair, right: hair, top: hair };
+  });
+  head.height = 22;
+  row += 1;
+
+  const writeLine = (label: string, counts: number[], kind: "area" | "brick" | "total", areaRows?: number[]) => {
+    const excelRow = sheet.getRow(row);
+    const labelCell = excelRow.getCell(1);
+    labelCell.value = label;
+    labelCell.font = font(kind !== "brick", kind === "brick" ? HOUSE_XLSX_COLORS.body : HOUSE_XLSX_COLORS.deep);
+    labelCell.alignment = { horizontal: kind === "brick" ? "right" : "left", indent: 1, vertical: "middle", wrapText: true, readingOrder: kind === "brick" ? "rtl" : "ltr" };
+    counts.forEach((value, index) => {
+      const cell = excelRow.getCell(index + 2);
+      const letter = sheet.getColumn(index + 2).letter;
+      if (kind === "total" && areaRows && areaRows.length > 0) {
+        cell.value = { formula: areaRows.map((r) => `${letter}${r}`).join("+"), result: value };
+      } else {
+        cell.value = kind === "brick" && value === 0 ? null : value;
+      }
+      cell.numFmt = "0";
+    });
+    const first = sheet.getColumn(2).letter;
+    const last = sheet.getColumn(width - 1).letter;
+    excelRow.getCell(width).value = { formula: `SUM(${first}${row}:${last}${row})`, result: counts.reduce((sum, value) => sum + value, 0) };
+    excelRow.getCell(width).numFmt = "0";
+    for (let column = 1; column <= width; column += 1) {
+      const cell = excelRow.getCell(column);
+      if (column > 1) {
+        cell.font = font(kind !== "brick" || column === width, kind === "brick" ? HOUSE_XLSX_COLORS.body : HOUSE_XLSX_COLORS.deep);
+        cell.alignment = { horizontal: "center", vertical: "middle" };
+      }
+      cell.border =
+        kind === "total"
+          ? { bottom: { style: "double", color: { argb: HOUSE_XLSX_COLORS.blue } }, top: { style: "thin", color: { argb: HOUSE_XLSX_COLORS.blue } }, left: hair, right: hair }
+          : { bottom: hair, left: hair, right: hair, top: kind === "area" ? { style: "thin", color: { argb: HOUSE_XLSX_COLORS.blue } } : hair };
+      if (kind === "area") cell.fill = { fgColor: { argb: HOUSE_XLSX_COLORS.tint }, pattern: "solid", type: "pattern" };
+    }
+    excelRow.height = kind === "brick" ? 17 : 20;
+    row += 1;
+  };
+
+  const areaRowNumbers: number[] = [];
+  for (const area of pivot.areas) {
+    areaRowNumbers.push(row);
+    const areaRow = row;
+    writeLine(area.repName && area.repName !== area.label ? `${area.label} · ${area.repName}` : area.label, area.counts, "area");
+    const firstBrick = row;
+    for (const brick of area.bricks) writeLine(brick.brickName, brick.counts, "brick");
+    if (area.bricks.length > 0) {
+      // The area row adds its bricks, as a pivot's subtotal does.
+      months.forEach((_, index) => {
+        const letter = sheet.getColumn(index + 2).letter;
+        sheet.getRow(areaRow).getCell(index + 2).value = { formula: `SUM(${letter}${firstBrick}:${letter}${row - 1})`, result: area.counts[index] };
+      });
+    }
+  }
+  writeLine("Grand Total", pivot.counts, "total", areaRowNumbers);
+  sheet.views = [{ state: "frozen", xSplit: 1, ySplit: HOUSE_MASTHEAD_ROWS + 3 }];
+}
+
 const repLabel = (rep: RepAssessment) => rep.name;
 const repArea = (rep: RepAssessment) => rep.areaNames.join(" · ");
 
@@ -86,6 +190,8 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       ["District manager", who],
       ["Window", window],
       ["Months counted", payload.months.map(workbookPeriod).join(", ") || "None"],
+      ["Closing not published", payload.withheldMonths.map(workbookPeriod).join(", ") || "None"],
+      ["Double visits counted", payload.visitWindow ? `${dayLabel(payload.visitWindow.from)} to ${dayLabel(payload.visitWindow.to)}, unpublished months included` : "None"],
       ["Months left out", payload.skippedMonths.map((entry) => `${workbookPeriod(entry.period)} (${entry.reason})`).join(", ") || "None"],
       ["Team achievement", `${team.achievement.pct == null ? "No target" : `${(team.achievement.pct * 100).toFixed(1)}%`} — EGP ${Math.round(team.achievement.actual).toLocaleString("en-US")} of EGP ${Math.round(team.achievement.target).toLocaleString("en-US")}`],
       ["Double visits", `${dv.totalVisits.toLocaleString("en-US")} on ${dv.activeDays} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`],
@@ -93,7 +199,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       ["Achievement", "The Monthly Closing's own actual ÷ target for each rep's areas, summed over the months and divided once. A month before the rep was hired reads the area the closing reported then, with the rep it credited."],
       ["Growth", "The monthly average before the rep's hire month against the average since it. With no month before hire in the window, the earlier half of the window against the later half."],
       ["Bricks", "Pharmacy sales booked on the brick by distributors, wherever the closing booked them — even under another district. Direct orders, El Qema and wholesaler city shares belong to no brick, so bricks do not add up to the area figure."],
-      ["Customers", "Pharmacies on the rep's bricks that bought the product, net of returns. One pharmacy is one distributor customer."],
+      ["Customers", "Every pharmacy invoice line of the closing on the rep's bricks, per product and month, returns included, as the owner's Count of Customer pivot counts."],
       ["Units", "Units are only ever one product's units; value is the only figure that adds across products."],
       ["Generated", `${houseGeneratedAt(generatedAt)} by ${input.generatedBy}`],
     ],
@@ -337,25 +443,17 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
     generatedAt,
   );
 
-  // 8 · Customers per product
-  addTableSheet(
-    workbook,
-    "Customers",
-    "Customers per product",
-    `${who} · ${window} · pharmacies on the rep's bricks that bought, net of returns`,
-    [
-      { label: "Rep", width: 30 },
-      { label: "Product", width: 26 },
-      { label: "Pharmacies in the window", numFmt: UNITS, right: true, width: 14 },
-      { label: "Before · a month", numFmt: AVG, right: true, width: 13 },
-      { label: "After · a month", numFmt: AVG, right: true, width: 13 },
-    ],
-    payload.reps.flatMap((rep) =>
-      rep.customers.map((row) => [repLabel(rep), row.productName, row.windowCustomers, row.beforeAvg, row.afterAvg]),
-    ),
-    "No pharmacy bought on these bricks in the window.",
-    generatedAt,
-  );
+  // 8 · Count of customer — one sheet per product, the owner's pivot layout
+  if (payload.customerPivots.length === 0) {
+    addTableSheet(workbook, "Customers", "Count of customer", `${who} · ${window}`, [{ label: "Row labels", width: 30 }], [], "No pharmacy bought on these bricks in the window.", generatedAt);
+  }
+  const usedNames = new Set(workbook.worksheets.map((sheet) => sheet.name.toLowerCase()));
+  for (const pivot of payload.customerPivots) {
+    let name = sanitizeSheetName(`Customers · ${pivot.productName}`);
+    for (let n = 2; usedNames.has(name.toLowerCase()); n += 1) name = sanitizeSheetName(`Customers · ${pivot.productName}`.slice(0, 27) + ` ${n}`);
+    usedNames.add(name.toLowerCase());
+    writeCustomerPivotSheet(workbook, name, pivot, payload.months, `${who} · ${window}`, generatedAt);
+  }
 
   return workbook.xlsx.writeBuffer() as unknown as Promise<ArrayBuffer>;
 }
