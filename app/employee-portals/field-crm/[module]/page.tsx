@@ -111,7 +111,7 @@ export default async function PhoenixCrmModulePage({
             <ModuleNotices moduleKey={moduleKey} unreadRead={unreadRead} />
           </Suspense>
           <CrmFirstReadProvider firstRead={firstRead}>
-            <PhoenixCrmApp initialOverview={load.overview} initialTab={moduleKey} single surface="portal" />
+            <PhoenixCrmApp initialDetails={load.details} initialOverview={load.overview} initialTab={moduleKey} single surface="portal" />
           </CrmFirstReadProvider>
         </div>
       </EmployeePortalPageShell>

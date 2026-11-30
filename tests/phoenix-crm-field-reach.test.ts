@@ -235,7 +235,7 @@ export function runPhoenixCrmFieldReachTests() {
     assert.ok(connected.includes('.status === "connected"'), "connected means connected — a pending link is not");
 
     const overview = source("src/lib/phoenix-crm/server/overview.ts");
-    const wave = overview.slice(overview.indexOf("await Promise.all(["), overview.indexOf("]);", overview.indexOf("await Promise.all([")));
+    const wave = overview.slice(overview.indexOf("async function loadOverviewDetails("), overview.indexOf("export function startPhoenixCrmOverview("));
     assert.ok(wave.includes("telegramOffered ? telegramConnectedOrNull(viewer) : null,"), "read in the overview's own wave, and only for someone the card is for");
     assert.ok(overview.includes("telegram: telegramConnected === null ? null : { connected: telegramConnected },"), "the page is told connected or not, or nothing");
     const orNull = overview.slice(overview.indexOf("async function telegramConnectedOrNull("), overview.indexOf("export async function loadPhoenixCrmOverview("));
@@ -266,7 +266,7 @@ export function runPhoenixCrmFieldReachTests() {
     assert.doesNotMatch(card, /truncate|text-ellipsis|…/, "nothing cut short");
 
     // At the top of Phoenix CRM: the chooser and every module page.
-    const drawn = "{showsTelegramCard(overview.telegram) ? <TelegramConnectCard cairoToday={overview.cairoToday} /> : null}";
+    const drawn = "{showsTelegramCard(overview.telegram ?? null) ? <TelegramConnectCard cairoToday={overview.cairoToday} /> : null}";
     const app = source("src/components/phoenix-crm/phoenix-crm-app.tsx");
     assert.ok(app.includes(drawn), "every module page draws it");
     assertBefore(app, drawn, "{standingNote()}", "at the very top");

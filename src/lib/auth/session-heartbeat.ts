@@ -248,18 +248,15 @@ function expiredCookie(name: string): HeartbeatCookie {
   };
 }
 
-/**
- * The heartbeat's own response. `extra` is merged into the body for a caller that serves more off
- * the back of the same confirmed session (the pulse's badges and notices) — it can only ADD keys,
- * never change the session fields the client reads.
- */
+/** The heartbeat's status and cookies are ready before any optional response data. */
 export function heartbeatResponse(
   result: SessionHeartbeatResult,
-  extra?: Record<string, unknown>,
+  stream?: ReadableStream<Uint8Array>,
 ): NextResponse {
-  const response = NextResponse.json(extra ? { ...result.body, ...extra } : result.body, {
-    status: result.status,
-  });
+  const init = { status: result.status };
+  const response = stream
+    ? new NextResponse(stream, { ...init, headers: { "Content-Type": "application/json", "Cache-Control": "no-store, no-transform" } })
+    : NextResponse.json(result.body, init);
   for (const cookie of result.cookies) response.cookies.set(cookie);
   return response;
 }

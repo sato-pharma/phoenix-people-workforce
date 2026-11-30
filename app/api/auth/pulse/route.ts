@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { emptyBadgeCounts, loadBadgeCounts } from "@/lib/approvals-hub/badge-counts-payload";
 import type { AccessContext } from "@/lib/auth/permissions";
+import { streamPulsePayload } from "@/lib/auth/pulse-response";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { applySeatView } from "@/lib/auth/seat-view";
 import { phoenixSeatViewCookieName } from "@/lib/auth/seat-view-constants";
@@ -9,6 +10,7 @@ import { getCookieValue } from "@/lib/auth/session";
 import { heartbeatResponse, heartbeatSessionToken, runSessionHeartbeat } from "@/lib/auth/session-heartbeat";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { listInAppNoticeBundleForViewer } from "@/lib/notifications/in-app";
+import { recordTiming } from "@/lib/observability/timings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +38,7 @@ export const dynamic = "force-dynamic";
  * and notices only, and the client sends it on the ticks where nothing needs refreshing.
  *
  * POST runs the heartbeat — the live session read, the idle refresh and the cookie rotation — and
- * then serves the same badges and notices off the session it just confirmed. It deliberately does
+ * streams those fields before loading badges and notices for the session it just confirmed. It deliberately does
  * NOT call `resolveAccessContext`: that resolver applies the seat-view and test-account write
  * guards, which refuse every POST but the seat-view exit, so going through it would stop a View as
  * Seat and a test login from ever refreshing their session (the heartbeat has never gone through it
@@ -140,7 +142,10 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const startedAt = Date.now();
   const result = await runSessionHeartbeat(request);
-  if (!result.access) return heartbeatResponse(result);
+  recordTiming("session_pulse.heartbeat", Date.now() - startedAt);
+  if (!result.access || (!flagged(request, "badges") && !flagged(request, "notices"))) {
+    return heartbeatResponse(result);
+  }
 
   const viewer =
     applySeatView(
@@ -149,5 +154,5 @@ export async function POST(request: Request) {
       getCookieValue(request.headers.get("cookie"), phoenixSeatViewCookieName),
     ) ?? result.access;
 
-  return heartbeatResponse(result, await payloadFor(request, viewer, startedAt));
+  return heartbeatResponse(result, streamPulsePayload(result.body, () => payloadFor(request, viewer, startedAt)));
 }

@@ -578,6 +578,24 @@ can see were the same set (83 for the company readers, 0 for the rest).
 read of a seat that can see others' requests) and its `payroll_resignation_candidates` reads (now only the
 resignations page itself); compare the day's total with Wednesday 28 Oct's 689,708.
 
+### Session pulse and Field CRM during the 29 Nov 2026 slowdown
+
+At 20:01 Cairo, the process log recorded a badge refresh at 10.5 seconds and a Supabase fetch at
+7.4 seconds. Railway recorded an admin Field CRM response at 38.4 seconds during the incident.
+
+A successful combined pulse sends its session fields and cookie headers before the badge and
+notification data. It still uses the same POST and completes as one JSON document. The browser
+can apply the rotated cookie on receipt of the headers. A later due heartbeat can run on its own
+if the earlier response is still waiting for optional data. Total response time still includes the
+optional data. Use the browser's response-start timing and the `session_pulse.heartbeat` process
+metric to measure the session stage.
+
+Field CRM still resolves permissions and builds the viewer's allowed tabs and territories before
+it opens. Approval counts and Telegram status are sent separately from the opening workspace.
+A failed count read displays an unavailable message while the workspace stays usable.
+Use the browser's page timings and the `field_crm.opening` process metric to check the opening
+stage, then confirm that approval counts arrive for the same viewer.
+
 ### Cut 4 — Phoenix CRM's people's names, shared for a minute (31 Oct 2026)
 
 After the badges, the next-largest repeat on Wednesday 28 Oct was one `employees` read:

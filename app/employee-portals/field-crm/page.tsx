@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
 import { PhoenixCrmModuleChooser } from "@/components/phoenix-crm/module-chooser";
-import { CrmEmpty, CrmPanel } from "@/components/phoenix-crm/ui";
+import { CrmEmpty, CrmNote, CrmPanel } from "@/components/phoenix-crm/ui";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logPortalFailure } from "@/lib/observability/portal-logging";
@@ -61,7 +61,7 @@ export default async function PhoenixCrmPortalPage({
     return (
       <EmployeePortalPageShell badge="CRM" description={phoenixCrmPageDescription(load.overview)} title="Phoenix CRM">
         <CrmPanel title="Phoenix CRM">
-          {/* The chooser draws at once with no pulses, and again with them once the unread read is in. */}
+          {/* The modules are usable while the approval counts, Telegram status and unread markers load. */}
           <Suspense fallback={<PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={load.overview} unread={null} />}>
             <ChooserWithUnread load={load} unreadRead={unreadRead} />
           </Suspense>
@@ -98,6 +98,11 @@ async function ChooserWithUnread({
   load: Extract<Awaited<ReturnType<typeof loadPhoenixCrmPage>>, { kind: "ready" }>;
   unreadRead: Promise<PhoenixCrmUnreadByModule | null>;
 }) {
-  const unread = await unreadRead;
-  return <PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={load.overview} unread={unread} />;
+  const [unread, details] = await Promise.all([unreadRead, load.details]);
+  return (
+    <>
+      {details === null ? <CrmNote tone="warn">Approval counts are temporarily unavailable.</CrmNote> : null}
+      <PhoenixCrmModuleChooser base={PHOENIX_CRM_PORTAL_PATH} overview={{ ...load.overview, ...details }} unread={unread} />
+    </>
+  );
 }

@@ -15,6 +15,7 @@ import {
   type PulseBadges,
   type PulseNotices,
 } from "../src/lib/session-pulse-store.ts";
+import { streamPulsePayload } from "../src/lib/auth/pulse-response.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // The session pulse (/api/auth/pulse): ONE request where an open tab used to send three — the sidebar
@@ -54,6 +55,22 @@ function read(path: string) {
 }
 
 export async function runSessionPulseTests() {
+  const extras = Promise.withResolvers<Record<string, unknown>>();
+  const body = new Response(streamPulsePayload({ ok: true, expiresAt: 100 }, () => extras.promise));
+  const reader = body.body!.getReader();
+  const opening = await Promise.race([reader.read(), flush().then(() => null)]);
+  assert.ok(opening?.value, "heartbeat begins before the optional reads resolve");
+  const decoder = new TextDecoder();
+  assert.equal(decoder.decode(opening.value), '{"ok":true,"expiresAt":100');
+  extras.resolve({ badges: BADGES, notices: NOTICES });
+  const chunks = [decoder.decode(opening.value)];
+  for (;;) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    chunks.push(decoder.decode(chunk.value));
+  }
+  assert.deepEqual(JSON.parse(chunks.join("")), { ok: true, expiresAt: 100, badges: BADGES, notices: NOTICES });
+
   const realNow = Date.now;
   const hadWindow = "window" in g;
   const hadDocument = "document" in g;
@@ -345,16 +362,26 @@ export async function runSessionPulseTests() {
       reset();
     }
 
-    // ── 10. One request in flight at a time ────────────────────────────────────────────────────────────
+    // A pending display GET stays deduplicated while a due heartbeat can finish independently.
     {
-      install({ defer: true });
+      install();
       reset();
+      const display = Promise.withResolvers<Response>();
+      g["fetch"] = (url: string, init?: { method?: string }) => {
+        calls.push({ url, method: init?.method ?? "GET" });
+        return init?.method === "POST" ? Promise.resolve(new Response()) : display.promise;
+      };
       const unsub = subscribePulseBadges(() => {});
       ticks[0]();
       visibilityListeners.forEach((fn) => fn());
+      assert.equal(calls.length, 1, "10: a tick and a return share the pending display GET");
       notePulseActivity();
-      assert.equal(calls.length, 1, "10: a tick, a return and activity while a request is in flight must not start another");
-      (deferred as unknown as (v: Response) => void)({ status: 200, json: () => Promise.resolve({ badges: BADGES }) } as unknown as Response);
+      notePulseActivity();
+      assert.deepEqual(calls, [
+        { url: "/api/auth/pulse?badges=1", method: "GET" },
+        { url: "/api/auth/pulse", method: "POST" },
+      ], "10: a read-only refresh must not delay the due heartbeat, even before its headers");
+      display.resolve(new Response(JSON.stringify({ badges: BADGES })));
       await flush();
       unsub();
       reset();
@@ -454,6 +481,44 @@ export async function runSessionPulseTests() {
       unsub();
       reset();
     }
+    // A streamed badge payload can outlive the heartbeat. Never overlap cookie rotations, but
+    // send the next due heartbeat as soon as the first has reached its headers.
+    {
+      install();
+      reset();
+      const headers = Promise.withResolvers<Response>();
+      const badgeBody = Promise.withResolvers<{ badges: PulseBadges }>();
+      g["fetch"] = (url: string, init?: { method?: string }) => {
+        calls.push({ url, method: init?.method ?? "GET" });
+        if (calls.length === 1) return headers.promise;
+        return Promise.resolve(new Response(null, { status: 401 }));
+      };
+      const received: PulseBadges[] = [];
+      let ended = 0;
+      const unsubEnded = subscribePulseSessionEnded(() => { ended += 1; });
+      notePulseActivity();
+      const unsubBadges = subscribePulseBadges((badge) => received.push(badge));
+      await flush();
+      assert.deepEqual(calls, [{ url: "/api/auth/pulse?badges=1", method: "POST" }]);
+
+      now += HEARTBEAT_GAP_MS;
+      notePulseActivity();
+      assert.equal(calls.length, 1, "no second heartbeat while the first cookie rotation is pending");
+      headers.resolve({ status: 200, json: () => badgeBody.promise } as unknown as Response);
+      await flush();
+      notePulseActivity();
+      await flush();
+      assert.deepEqual(calls[1], { url: "/api/auth/pulse", method: "POST" },
+        "a due heartbeat must run while the optional body is pending");
+      assert.equal(ended, 1, "the second heartbeat can end the session while optional data is pending");
+
+      badgeBody.resolve({ badges: BADGES });
+      await flush();
+      assert.deepEqual(received, [], "optional data from the ended session is discarded");
+      unsubBadges();
+      unsubEnded();
+      reset();
+    }
   } finally {
     Date.now = realNow;
     g["setInterval"] = realSetInterval;
@@ -480,6 +545,8 @@ export async function runSessionPulseTests() {
     /resolveAccessContext/,
     "the POST must not go through resolveAccessContext — its seat-view and test-account guards refuse a POST and would stop those sessions refreshing",
   );
+  assert.match(postBody, /heartbeatResponse\(result, streamPulsePayload\(result\.body, \(\) => payloadFor\(/,
+    "the POST hands back the heartbeat with optional reads deferred into its stream");
   assert.match(postBody, /applySeatView\(/, "the POST must layer View as Seat on the heartbeat's own context");
   const getBody = route.slice(route.indexOf("export async function GET("), route.indexOf("export async function POST("));
   assert.match(getBody, /resolveAccessContext\(request\)/, "the GET resolves the viewer like every read route");
