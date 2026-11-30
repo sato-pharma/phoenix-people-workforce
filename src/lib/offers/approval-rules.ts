@@ -47,6 +47,45 @@ export function offerStatusMoveRefusal(current: OfferStatus, next: OfferStatus):
   return null;
 }
 
+/**
+ * Why this offer cannot be withdrawn, or null when it can (owner, 2026-11-30: "add a button withdraw
+ * job offer" — a visible Withdraw on every live offer, taken back silently, no email).
+ *
+ * Live = still in play for the company to take back:
+ *  - sent: the candidate holds it and has not answered;
+ *  - pending_approval: parked for the HR Manager, never reached the candidate;
+ *  - accepted, but nobody has joined from it yet (no `employeeHrId`).
+ *
+ * Refused: a draft (never sent — nothing to take back), a declined one (the candidate already closed
+ * it), an already withdrawn one, and an accepted one somebody has JOINED from — that person is on the
+ * Employee Master and leaving is the resignation's job, never the letter's. The Offers screen draws
+ * the button from this and the status PATCH refuses with the same words.
+ */
+export function offerWithdrawRefusal(offer: { employeeHrId?: string | null; status: OfferStatus }): string | null {
+  switch (offer.status) {
+    case "sent":
+    case "pending_approval":
+      return null;
+    case "accepted":
+      return offer.employeeHrId
+        ? "Somebody has already joined from this offer. They are on the Employee Master now, so record a resignation there instead."
+        : null;
+    case "draft":
+      return "This offer was never sent, so there is nothing to withdraw.";
+    case "declined":
+      return "The candidate already declined this offer, so there is nothing to withdraw.";
+    case "withdrawn":
+      return "This offer has already been withdrawn.";
+    default:
+      return "This offer cannot be withdrawn.";
+  }
+}
+
+/** True when the Offers screen shows Withdraw for this offer — the same answer the route enforces. */
+export function offerCanBeWithdrawn(offer: { employeeHrId?: string | null; status: OfferStatus }): boolean {
+  return offerWithdrawRefusal(offer) === null;
+}
+
 /** The status as a person reads it — never the raw key. */
 export function offerStatusLabel(status: OfferStatus): string {
   switch (status) {

@@ -66,7 +66,7 @@ import { cn } from "@/lib/utils";
 import { formatOfferVacancyLabel } from "@/lib/offers/vacancy-label";
 import { reportsToChoicesForTitle } from "@/lib/offers/reports-to-choices";
 import { OFFER_SEAT_REQUIRED_MESSAGE, OFFER_START_DATE_REQUIRED_MESSAGE, offerRequiresSeat } from "@/lib/offers/joining-form";
-import { offerStatusLabel } from "@/lib/offers/approval-rules";
+import { offerCanBeWithdrawn, offerStatusLabel } from "@/lib/offers/approval-rules";
 import {
   OFFER_LIST_PAGE,
   OFFER_LIST_STATUSES,
@@ -858,16 +858,25 @@ export function OfferComposer({
    * draft, which the route refuses outright. The only way forward from here is a new letter under
    * a new reference. That is a one-way door and it asks before going through it.
    *
-   * Only a SENT offer, like the two beside it. A draft was never sent, so there is nothing to take
-   * back; an accepted or declined one has been answered, and reaching back past a recorded fact is
-   * the mis-click this module has refused since Accepted shipped.
+   * ── Every LIVE offer, in view (owner, 2026-11-30: "add a button withdraw job offer") ──
+   * Sent, awaiting approval, or accepted with nobody joined yet — `offerCanBeWithdrawn`, the same
+   * rule the PATCH route refuses with. It is its own button on the row, no longer folded under More.
+   * Silent: the candidate is sent nothing; their link just says the offer was withdrawn. A draft was
+   * never sent, a declined one is already closed, and a joined one is a resignation on the Employee
+   * Master, never the letter's.
    */
   async function withdrawOffer(offer: OfferRecord) {
+    const reach =
+      offer.status === "pending_approval"
+        ? "It has not reached the candidate yet, and it will not go out for approval any more."
+        : offer.status === "accepted"
+          ? "The candidate accepted it, but nobody has joined from it. Their joining link closes and they are sent nothing."
+          : "The candidate is sent nothing; their offer link will say the offer was withdrawn.";
     if (
       !window.confirm(
         `Withdraw offer ${offer.reference} to ${offer.candidateName}?\n\n` +
-          "The offer is taken back. It can no longer be accepted, declined or resent, and it cannot " +
-          "be returned to a draft — reaching this candidate again means a new letter under a new reference.",
+          `${reach}\n\nIt can no longer be accepted, declined or resent. Reaching this candidate again ` +
+          "means Update offer, which goes through approval again.",
       )
     ) {
       return;
@@ -1993,7 +2002,7 @@ export function OfferComposer({
                           >
                             Declined
                           </Button>
-                          {/* Accepted and Declined are the answer, so they stay in view; Resend, Update, Withdraw and
+                          {/* Accepted and Declined are the answer, so they stay in view, and so does Withdraw (owner, 2026-11-30); Resend, Update and
                               Expire are rarer and fold under More (owner, 2026-11-10: "more and more" polish) — a sent
                               row carried seven buttons. A disclosure, not a floating menu: it opens in the row, so
                               nothing can be clipped or cover the next offer. */}
@@ -2019,15 +2028,6 @@ export function OfferComposer({
                                 variant="outline"
                               >
                                 <FilePenLine className="h-3.5 w-3.5" /> Update offer
-                              </Button>
-                              <Button
-                                disabled={busy !== null}
-                                onClick={() => void withdrawOffer(offer)}
-                                size="sm"
-                                type="button"
-                                variant="outline"
-                              >
-                                <Undo2 className="h-3.5 w-3.5" /> Withdraw
                               </Button>
                               <Button
                                 disabled={busy !== null}
@@ -2092,6 +2092,19 @@ export function OfferComposer({
                             <Undo2 className="h-3.5 w-3.5" /> Reject
                           </Button>
                         </>
+                      ) : null}
+                      {/* Withdraw: every LIVE offer, in view (owner, 2026-11-30) — sent, awaiting approval, or
+                          accepted with nobody joined. The same rule the PATCH route refuses with. */}
+                      {canManage && offerCanBeWithdrawn(offer) ? (
+                        <Button
+                          disabled={busy !== null}
+                          onClick={() => void withdrawOffer(offer)}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          <Undo2 className="h-3.5 w-3.5" /> Withdraw offer
+                        </Button>
                       ) : null}
                       {offer.employeeHrId ? (
                         <span className="text-xs font-semibold text-emerald-700">{joinedLabel(offer)}</span>
@@ -2209,7 +2222,7 @@ export function OfferComposer({
                     >
                       Declined
                     </Button>
-                    {/* Accepted and Declined are the answer, so they stay in view; Resend, Update, Withdraw and
+                    {/* Accepted and Declined are the answer, so they stay in view, and so does Withdraw (owner, 2026-11-30); Resend, Update and
                         Expire are rarer and fold under More (owner, 2026-11-10: "more and more" polish) — a sent
                         row carried seven buttons. A disclosure, not a floating menu: it opens in the row, so
                         nothing can be clipped or cover the next offer. */}
@@ -2235,15 +2248,6 @@ export function OfferComposer({
                           variant="outline"
                         >
                           <FilePenLine className="h-3.5 w-3.5" /> Update offer
-                        </Button>
-                        <Button
-                          disabled={busy !== null}
-                          onClick={() => void withdrawOffer(offer)}
-                          size="sm"
-                          type="button"
-                          variant="outline"
-                        >
-                          <Undo2 className="h-3.5 w-3.5" /> Withdraw
                         </Button>
                         <Button
                           disabled={busy !== null}
@@ -2308,6 +2312,18 @@ export function OfferComposer({
                       <Undo2 className="h-3.5 w-3.5" /> Reject
                     </Button>
                   </>
+                ) : null}
+                {/* Withdraw: every LIVE offer, in view (owner, 2026-11-30) — the same gate as the desktop row. */}
+                {canManage && offerCanBeWithdrawn(offer) ? (
+                  <Button
+                    disabled={busy !== null}
+                    onClick={() => void withdrawOffer(offer)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" /> Withdraw offer
+                  </Button>
                 ) : null}
                 {offer.employeeHrId ? (
                   <span className="text-xs font-semibold text-emerald-700">{joinedLabel(offer)}</span>
