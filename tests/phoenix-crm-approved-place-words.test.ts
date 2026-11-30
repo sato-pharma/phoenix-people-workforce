@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { stripComments } from "./support/comment-strip.ts";
 import {
   BUILDING_APPROVE_LABEL,
+  BUILDING_REJECT_AFTER_APPROVAL_LABEL,
   buildingApproveVariant,
+  buildingDecisionControls,
   buildingStatusPill,
   seatedTimetablePill,
 } from "../src/lib/phoenix-crm/approved-place-words.ts";
@@ -68,4 +70,27 @@ export function runPhoenixCrmApprovedPlaceWordsTests(): void {
 
   const done = stripComments(read("src/components/phoenix-crm/place-check-done.tsx"));
   assert.ok(!done.includes('text: "Kept"'), "a saved building never reads Kept");
+
+  // ── 5 · an approved building draws no Approve again — only "Reject after all" (owner, 30 Nov 2026) ─────
+  // Ghada Mohamed's Naqada General Hospital, approved 29 Nov 16:24 Cairo: the row still drew Approve + Reject.
+  const approvedAt = "29 Nov 2026, 16:24";
+  assert.equal(BUILDING_REJECT_AFTER_APPROVAL_LABEL, "Reject after all", "the page's own fourth verb, never a fifth");
+  assert.deepEqual(
+    buildingDecisionControls({ status: "active", decidedAtText: approvedAt, lockedBySuperAdmin: false }),
+    { approve: false, reject: "Reject after all", comment: true },
+    "an approved building offers its one take-back and no Approve",
+  );
+  assert.deepEqual(
+    buildingDecisionControls({ status: "active", decidedAtText: approvedAt, lockedBySuperAdmin: true }),
+    { approve: false, reject: null, comment: false },
+    "an approval only the Super Admin may take back draws no control and no comment box for anybody else",
+  );
+  assert.deepEqual(buildingDecisionControls({ status: "held", decidedAtText: null }), { approve: true, reject: "Reject", comment: true }, "a held building keeps the pair");
+  assert.deepEqual(
+    buildingDecisionControls({ status: "active", decidedAtText: null }),
+    { approve: true, reject: "Reject", comment: true },
+    "a building standing but never decided keeps the pair",
+  );
+  assert.ok(list.includes("buildingDecisionControls(row)"), "the building's decision reads which controls to draw");
+  assert.ok(list.includes("controls.approve ?"), "the Approve button is drawn only where the controls allow it");
 }
