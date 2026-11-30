@@ -175,3 +175,80 @@ function pastCeiling<T>(rows: T[], maxRows: number, options: PagedReadOptions<T>
     capped: true,
   };
 }
+
+/**
+ * The eight uuid ranges `readEveryRowByIdRanges` splits a uuid primary key into: below 2…, 2… to 4…, and so
+ * on to e… and above. A uuid's first hex digit is random, so each range holds about an eighth of the rows,
+ * and a uuid sorts byte by byte, which is the order of its lower-case hex text.
+ */
+export const UUID_RANGE_CUTS = ["2", "4", "6", "8", "a", "c", "e"].map((digit) => `${digit}0000000-0000-0000-0000-000000000000`);
+
+export type IdRangeReadOptions<T> = {
+  /** The most rows the read may hold — the same two answers as `readEveryPage` past it. */
+  maxRows: number;
+  whenFull: "refuse" | "stop";
+  what: string;
+  /** The row's uuid primary key, the column the factory's query ORDERS BY, descending. */
+  idOf: (row: T) => string;
+  pageSize?: number;
+};
+
+/**
+ * 🔴 EVERY ROW, WITH NO PAGE RE-READING THE ROWS BEFORE IT (30 Nov 2026, "cut the CRM places read next",
+ * the database at 98% busy). An OFFSET page makes the database walk, fetch and join every row ahead of it
+ * and then throw them away: Place checks' company read asked for eight pages at once, and its eighth page
+ * re-walked all 7,840 places and their customers (33,379 buffers) to return the last 708 — 826 ms a call,
+ * 3,798 calls and 52 minutes of database time since 1 Nov.
+ *
+ * Here the key is cut into `UUID_RANGE_CUTS`' eight ranges, all read at once, and each range is walked by
+ * its own id: the next page asks for ids below the last one received (`id < cursor`), so every page reads
+ * only its own rows. The factory's query must order by `id` DESCENDING — the walk's cursor is the
+ * smallest id so far. Each range still ends on an EMPTY page, never a short one (this file's header: a
+ * server whose ceiling sat below the page size would otherwise lose the rest), so a range of fewer rows
+ * than a page is two requests — one wave of eight pages and one of eight empty ones, as the waves were.
+ * The rows come back in the factory's order: id descending across the ranges.
+ */
+export async function readEveryRowByIdRanges<T>(
+  buildQuery: () => any, // eslint-disable-line @typescript-eslint/no-explicit-any
+  options: IdRangeReadOptions<T>,
+): Promise<PagedRead<T>> {
+  const pageSize = Math.max(1, Math.floor(options.pageSize ?? PHOENIX_CRM_PAGE_SIZE));
+  const maxRows = Math.max(0, Math.floor(options.maxRows));
+  const bounds = [null, ...UUID_RANGE_CUTS, null];
+  // Shared by the eight walks, so a state object rather than two `let`s a closure would hide from the compiler.
+  const state: { total: number; failure: unknown } = { total: 0, failure: null };
+  const ranges = await Promise.all(
+    bounds.slice(0, -1).map(async (from, index) => {
+      const below = bounds[index + 1];
+      const got: T[] = [];
+      let cursor: string | null = null;
+      // Stop once the whole read is past its ceiling: one row past it answers "is there more?".
+      while (state.failure === null && state.total <= maxRows) {
+        let query = buildQuery();
+        if (from !== null) query = query.gte("id", from);
+        if (below !== null) query = query.lt("id", below);
+        if (cursor !== null) query = query.lt("id", cursor);
+        const { data, error } = (await query.range(0, pageSize - 1)) as { data: unknown; error: unknown };
+        // A failed page is an error, never the end of the data.
+        if (error) {
+          state.failure = error;
+          break;
+        }
+        const page = (Array.isArray(data) ? data : []) as T[];
+        if (page.length === 0) break;
+        got.push(...page);
+        state.total += page.length;
+        const next = options.idOf(page[page.length - 1]);
+        // A cursor that does not move would ask for the same page for ever.
+        if (!next || next === cursor) break;
+        cursor = next;
+      }
+      return got;
+    }),
+  );
+  if (state.failure !== null) return { rows: [], error: state.failure, capped: false };
+  // The last range holds the largest ids, and each range is already id descending.
+  const rows = ranges.reverse().flat();
+  if (rows.length > maxRows) return pastCeiling(rows, maxRows, { maxRows, whenFull: options.whenFull, what: options.what });
+  return { rows, error: null, capped: false };
+}
