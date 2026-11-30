@@ -2121,9 +2121,21 @@ function buildScopeSummarySentence(total: number, covered: number, neglected: Do
 export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<DoubleVisitPortalFocus | null> {
   const role = access.role ?? "";
   if (!DV_ROLE_CODES[role]) return null;
+
+  // 🔴 THE PANEL'S FIRST READS START TOGETHER (2026-11-30, the portal home's second-slowest card —
+  // p50 6.3 s, max 32 s on production). The schema probe, the directory, the probation roster and the
+  // probation double-visit progress used to wait for each other — probe, then directory, then the other
+  // two — and the visits read waited for the progress read although only Block 3 uses it. None needs
+  // another's answer, so they start at once; the progress read is awaited only where Block 3 needs it.
+  // A "not ready" probe still answers null, exactly as before (its siblings' reads are dropped unread).
+  const employeesRead = getEmployeeDirectoryRows({ includeInactive: true });
+  const probationRowsRead = getProbationRows(access).catch(() => []);
+  const probationDvProgressRead = loadProbationDvProgress();
+  // A directory read that fails after a "not ready" probe answers nobody, so it must not surface unhandled.
+  employeesRead.catch(() => undefined);
   if (!(await isDoubleVisitSchemaReady())) return null;
 
-  const employees = await getEmployeeDirectoryRows({ includeInactive: true });
+  const employees = await employeesRead;
   const viewerKey = normalizedHrKey(resolveEmployeeIdentityId(access) ?? access.hrId ?? access.loginId);
   const viewer = viewerKey ? employees.find((employee) => normalizedHrKey(employee.hrId) === viewerKey) ?? null : null;
   // Canonical (alias-table + symbol-stripped) key — NOT a raw .toUpperCase() equality check,
@@ -2134,10 +2146,7 @@ export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<
   const trendStart = `${buckets[0].month}-01`;
   const periodTo = todayIso();
 
-  const [probationRows, probationDvProgress] = await Promise.all([
-    getProbationRows(access).catch(() => []),
-    loadProbationDvProgress(),
-  ]);
+  const probationRows = await probationRowsRead;
   // The probation watchlist must live inside the SAME double-visit scope as the coverage roster
   // below. getProbationRows is intentionally broader for some roles (e.g. an NSM gets his whole
   // line, while his DV scope is only the reporting chain resolved in resolveDoubleVisitAccessScope),
@@ -2235,6 +2244,7 @@ export async function getDoubleVisitPortalFocus(access: AccessContext): Promise<
   // probation double visit of its own, so it falls back to a raw DV count (any double-visitor,
   // matched the same canonical way as everything else in this function).
   const dvTier = PROBATION_DV_TIER_BY_ROLE[role];
+  const probationDvProgress = await probationDvProgressRead;
   const probation: DoubleVisitFocusProbationEntry[] = probationShown.map((row) => {
     const key = canonicalHrIdKey(row.hr_id);
     return {
