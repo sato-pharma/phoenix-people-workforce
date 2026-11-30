@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { stripComments } from "./support/comment-strip.ts";
 import { canonicalHrIdKey } from "../src/lib/hr-id.ts";
 import { decideDirectOrderHold } from "../src/lib/direct-orders/hold-decision.ts";
+import { buildingDecisionControls } from "../src/lib/phoenix-crm/approved-place-words.ts";
 import {
   LIST_STANDING_EVENTS,
   PLACE_STANDING_EVENTS,
@@ -174,7 +175,9 @@ function checkScreens(): void {
 
   const venues = placeCheckListSource("shared-place-list", read);
   assert.ok(venues.includes(`{row.lockedBySuperAdmin ? ${NOTE} : null}`), "a locked building shows the sentence");
-  assert.match(venues, /\{row\.lockedBySuperAdmin \? null : \(/, "and no Reject button");
+  // Since 30 Nov 2026 the building's buttons come from `buildingDecisionControls`, which draws no Reject on a lock.
+  assert.equal(buildingDecisionControls({ status: "active", decidedAtText: "29 Nov 2026, 16:24", lockedBySuperAdmin: true }).reject, null, "and no Reject button");
+  assert.ok(venues.includes("buildingDecisionControls(row)") && venues.includes("{controls.reject ? ("), "the building's Reject is drawn only from those controls");
   assert.match(venues, /takes: \(row\) => !row\.restorable && !row\.lockedBySuperAdmin/, "bulk reject skips a locked building");
 
   const validated = placeCheckListSource("validated-place-list", read);

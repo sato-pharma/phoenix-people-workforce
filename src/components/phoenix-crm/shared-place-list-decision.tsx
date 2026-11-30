@@ -29,7 +29,7 @@ import {
   NO_TIMETABLE_WITHDRAW_EXPLAINER,
   NO_TIMETABLE_WITHDRAW_LABEL,
 } from "@/lib/phoenix-crm/failing-timetable-rules";
-import { BUILDING_APPROVE_LABEL, BUILDING_APPROVING_LABEL, buildingApproveVariant } from "@/lib/phoenix-crm/approved-place-words";
+import { BUILDING_APPROVE_LABEL, BUILDING_APPROVING_LABEL, buildingApproveVariant, buildingDecisionControls } from "@/lib/phoenix-crm/approved-place-words";
 import { adviseOnBuilding } from "@/lib/phoenix-crm/place-check-advice";
 import { SUPER_ADMIN_APPROVAL_IS_FINAL_TEXT } from "@/lib/phoenix-crm/super-admin-approval-rules";
 import { placeNoteSubjectKey } from "@/lib/phoenix-crm/place-note-rules";
@@ -171,6 +171,9 @@ function Decision({ row, scope }: { row: SharedPlaceBoardRow; scope: VenueScope 
     return <RestoreVenue row={row} scope={scope} />;
   }
 
+  // An approved building draws no Approve again, only "Reject after all" (owner, 30 Nov 2026).
+  const controls = buildingDecisionControls(row);
+
   return (
     <div className="space-y-2">
       {row.decidedAtText ? (
@@ -180,7 +183,7 @@ function Decision({ row, scope }: { row: SharedPlaceBoardRow; scope: VenueScope 
           {row.decisionNote ? <p className="break-words text-xs text-slate-600">{row.decisionNote}</p> : null}
         </div>
       ) : null}
-      {/* What the administrator approved, only he rejects (owner, 2026-11-16). Approve-again stays: it changes nothing. */}
+      {/* What the administrator approved, only he rejects (owner, 2026-11-16). */}
       {row.lockedBySuperAdmin ? <CrmNote tone="neutral">{SUPER_ADMIN_APPROVAL_IS_FINAL_TEXT}</CrmNote> : null}
       {row.lockedBySuperAdmin ? null : <Cost row={row} />}
       {/* Reject is one press on a reason already chosen and two otherwise (owner, 23 Nov 2026): with none
@@ -192,7 +195,9 @@ function Decision({ row, scope }: { row: SharedPlaceBoardRow; scope: VenueScope 
         onChange={setReason}
         value={reason}
       />}
-      <DecisionComment disabled={saving !== null} id={`shared-place-note-${scope}-${row.sharedPlaceId}`} label={VALIDATION_NOTE_LABEL} onChange={setNote} value={note} />
+      {controls.comment ? (
+        <DecisionComment disabled={saving !== null} id={`shared-place-note-${scope}-${row.sharedPlaceId}`} label={VALIDATION_NOTE_LABEL} onChange={setNote} value={note} />
+      ) : null}
       {picking ? (
         <RefusalReasonPick
           disabled={saving !== null}
@@ -204,18 +209,20 @@ function Decision({ row, scope }: { row: SharedPlaceBoardRow; scope: VenueScope 
             void decide("reject", next);
           }}
         />
-      ) : (
-        <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
-          <CrmButton disabled={saving !== null} onClick={() => void decide("approve")} variant={buildingApproveVariant(row.decidedAtText)}>
-            {saving === "approve" ? BUILDING_APPROVING_LABEL : BUILDING_APPROVE_LABEL}
-          </CrmButton>
-          {row.lockedBySuperAdmin ? null : (
-            <CrmButton disabled={saving !== null} onClick={() => (reason === "" ? setPicking(true) : void decide("reject"))} variant="danger">
-              {saving === "reject" ? "Rejecting…" : "Reject"}
+      ) : controls.approve || controls.reject ? (
+        <div className={controls.approve && controls.reject ? "grid gap-2 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2" : "grid gap-2"}>
+          {controls.approve ? (
+            <CrmButton disabled={saving !== null} onClick={() => void decide("approve")} variant={buildingApproveVariant(row.decidedAtText)}>
+              {saving === "approve" ? BUILDING_APPROVING_LABEL : BUILDING_APPROVE_LABEL}
             </CrmButton>
-          )}
+          ) : null}
+          {controls.reject ? (
+            <CrmButton disabled={saving !== null} onClick={() => (reason === "" ? setPicking(true) : void decide("reject"))} variant="danger">
+              {saving === "reject" ? "Rejecting…" : controls.reject}
+            </CrmButton>
+          ) : null}
         </div>
-      )}
+      ) : null}
       {problem ? <CrmNote tone="bad">{problem}</CrmNote> : null}
     </div>
   );
