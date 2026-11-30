@@ -167,6 +167,13 @@ export type DmAssessmentPayload = {
   months: string[];
   /** Months asked for that are not counted, and why. */
   skippedMonths: { period: string; reason: string }[];
+  /**
+   * Months of the window whose line closing is not published yet: their SALES are withheld everywhere on the
+   * page (never a 0), while their visits count. 🔴 Never put one of these in `months`.
+   */
+  withheldMonths: string[];
+  /** The days the double visits are counted over: the whole window asked for, withheld months included, to today at the latest. */
+  visitWindow: { from: string; to: string } | null;
   team: {
     achievement: AchievementFigure;
     reps: number;

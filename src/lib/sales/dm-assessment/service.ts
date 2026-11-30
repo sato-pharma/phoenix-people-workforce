@@ -9,7 +9,8 @@ import "server-only";
 // July-on month's sales withheld (`withholdUnpublishedSales`) and the closing's area merges applied; brick
 // sales and customers are `loadMonthlyClosingDetails`, unpaged, exactly as the Customer Count dashboard
 // reads them. A month before July 2026 is history and counts; a month from July counts once its line's
-// closing is published, and the page names every month it left out.
+// closing is published, and the page names every month it left out. 🔴 An unpublished month is WITHHELD,
+// not dropped: no sale of it reaches the payload, but its double visits count (owner, 30 Nov 2026).
 
 import type { AccessContext } from "@/lib/auth/permissions";
 import { cairoTodayIso } from "@/lib/crm/dates";
@@ -187,6 +188,15 @@ export async function buildDmAssessmentPage(input: {
     isPublished: (period) => publishedAll.has(`${dm.lineCode}|${period}`),
   });
   const months = counted.months;
+  // Visits count over every month asked that has begun, published or not — only SALES wait for the closing.
+  const visitMonths = [...months, ...counted.withheld].sort();
+  const visitWindow =
+    visitMonths.length > 0
+      ? {
+          from: `${visitMonths[0]}-01`,
+          to: lastDayOf(visitMonths[visitMonths.length - 1]) < today ? lastDayOf(visitMonths[visitMonths.length - 1]) : today,
+        }
+      : null;
 
   // The roster: every rep seat under this DM, its areas today, its occupant and hire date.
   const supabase = getSupabaseAdmin();
@@ -262,12 +272,11 @@ export async function buildDmAssessmentPage(input: {
   const loaded = await inBatches(months, CONCURRENCY, async (period) => ({ period, facts: await monthFacts(access, dm.lineLabel, period) }));
   for (const { period, facts } of loaded) if (facts) factsByMonth.set(period, facts);
 
-  // Double visits over the same window.
+  // Double visits over the whole window asked, unpublished months included — a visit is not a sale.
   let distribution = distributeDoubleVisits({ dmHrId: dm.dmHrId, pairs: [], rosterHrIds: reps.map((rep) => rep.hrId), activeDays: 0 });
-  if (months.length > 0 && dm.dmHrId) {
+  if (visitWindow && dm.dmHrId) {
     try {
-      const dateTo = lastDayOf(months[months.length - 1]) < today ? lastDayOf(months[months.length - 1]) : today;
-      const dv = await getDoubleVisitDashboardData({ access, dateFrom: `${months[0]}-01`, dateTo });
+      const dv = await getDoubleVisitDashboardData({ access, dateFrom: visitWindow.from, dateTo: visitWindow.to });
       const dmKey = canonicalHrIdKey(dm.dmHrId);
       const summary = dv.managerSummaries.find((entry) => canonicalHrIdKey(entry.managerHrId) === dmKey);
       distribution = distributeDoubleVisits({
@@ -306,6 +315,8 @@ export async function buildDmAssessmentPage(input: {
       to,
       months,
       skippedMonths: [...skippedForLength, ...counted.skipped],
+      withheldMonths: counted.withheld,
+      visitWindow,
       team: {
         achievement: achievementOver(achievementRows, dm.lineCode, allAreaCodes, months),
         reps: reps.filter((rep) => rep.hrId).length,

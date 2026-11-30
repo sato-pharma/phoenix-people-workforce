@@ -198,7 +198,7 @@ function DoubleVisitsSection({ payload }: { payload: DmAssessmentPayload }) {
   return (
     <SectionCard
       title="Double visits by rep"
-      subtitle={`${formatNumber(dv.totalVisits)} double visits on ${formatNumber(dv.activeDays)} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`}
+      subtitle={`${payload.visitWindow ? `${dateLabel(payload.visitWindow.from)} – ${dateLabel(payload.visitWindow.to)} · ` : ""}${formatNumber(dv.totalVisits)} double visits on ${formatNumber(dv.activeDays)} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`}
       icon={Footprints}
     >
       <FitTable
@@ -522,7 +522,7 @@ function CustomerCountSection({ payload }: { payload: DmAssessmentPayload }) {
   return (
     <SectionCard
       title={pivot ? `Count of customer for ${pivot.productName}` : "Count of customer"}
-      subtitle="Pharmacies that bought, per brick and month, net of returns. Totals add the months, as a pivot does."
+      subtitle="Every pharmacy invoice line of the closing, per brick and month, returns included. Totals add the months, as a pivot does."
       icon={Store}
     >
       {pivot ? (
@@ -561,13 +561,14 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
   }
   const { payload } = page;
   const { dm, team } = payload;
-  const span = payload.months.length > 0 ? `${formatPeriod(payload.months[0])} – ${formatPeriod(payload.months[payload.months.length - 1])}` : "No month counted";
+  const span = payload.months.length > 0 ? `${formatPeriod(payload.months[0])} – ${formatPeriod(payload.months[payload.months.length - 1])}` : "No sales month published";
+  const visitSpan = payload.visitWindow ? `visits ${dateLabel(payload.visitWindow.from)} – ${dateLabel(payload.visitWindow.to)}` : null;
   return (
     <div className="space-y-5">
       <CommandBand
         kicker="Sales · District managers"
         title="DM Assessment"
-        subtitle={`${dm.dmName} · ${dm.regionName} · ${dm.lineLabel} · ${span}`}
+        subtitle={`${dm.dmName} · ${dm.regionName} · ${dm.lineLabel} · sales ${span}${visitSpan ? ` · ${visitSpan}` : ""}`}
         stats={
           <>
             <BandStat
@@ -595,6 +596,14 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
           />
         }
       />
+
+      {payload.withheldMonths.length > 0 ? (
+        <p className="border-l-[3px] border-l-sky-600 bg-white px-4 py-3 text-sm text-slate-600">
+          <CalendarRange className="mr-1.5 inline h-4 w-4 align-[-3px] text-sky-700" />
+          Closing not published: {payload.withheldMonths.map(formatPeriod).join(" · ")}. Its sales, achievement and customers show once the
+          closing is published; its double visits are counted below.
+        </p>
+      ) : null}
 
       {payload.skippedMonths.length > 0 ? (
         <p className="border-l-[3px] border-l-amber-500 bg-white px-4 py-3 text-sm text-slate-600">

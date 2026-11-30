@@ -83,6 +83,9 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.equal(value, 200, "a direct order, El Qema, a row outside the closing and a wholesaler's share never reach a brick");
     const buyers = facts.buyers.filter((buyer) => buyer.brickId === "BS1").map((buyer) => buyer.key).sort();
     assert.deepEqual(buyers, ["UCP|P1"], "a +2 then −2 pharmacy did not buy; the net-positive one did");
+    // His pivot ("Match my sheet", 28 Nov 2026): every pharmacy invoice line counts, returns included.
+    const lines = facts.lines.filter((line) => line.brickId === "BS1").reduce((sum, line) => sum + line.lines, 0);
+    assert.equal(lines, 4, "four pharmacy invoice lines, the two returns included; direct, El Qema, outside the closing and a wholesaler share never count");
   }
 
   // ── 3. One rep: Beni Suef, hired in September, the brick under Giza before ──
@@ -166,7 +169,7 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.equal(pivots.length, 1, "one pivot per product sold");
     assert.deepEqual(pivots[0].areas.map((area) => area.label), ["Assuit 1", "Beni Suef", "Fayoum"], "areas in name order");
     const beniSuef = pivots[0].areas[1];
-    assert.deepEqual(beniSuef.bricks[0].counts, [2, 2, 2, 2], "a brick's month counts the pharmacies that bought that month");
+    assert.deepEqual(beniSuef.bricks[0].counts, [2, 2, 2, 2], "a brick's month counts that month's pharmacy invoice lines");
     assert.equal(beniSuef.bricks[0].total, 8, "a brick's Grand Total adds its months — a pharmacy buying every month counts every month");
     assert.deepEqual(beniSuef.counts, [2, 2, 2, 2], "the area row adds its bricks");
     assert.deepEqual(pivots[0].areas[2].counts, [0, 0, 0, 0], "an area whose bricks bought nothing stays, at zero");
@@ -182,6 +185,8 @@ export async function runDmAssessmentTests(): Promise<void> {
         to: "2026-10",
         months,
         skippedMonths: [],
+        withheldMonths: ["2026-11"],
+        visitWindow: { from: "2026-07-01", to: "2026-11-30" },
         team: { achievement: result.achievement.window, reps: 2, vacantSeats: 0 },
         doubleVisits: { totalVisits: 0, activeDays: 0, repsVisited: 0, teamReps: 2, coveragePct: 0, outsideRoster: [] },
         reps: [result, hiredAfter],
@@ -244,7 +249,7 @@ export async function runDmAssessmentTests(): Promise<void> {
 
   // ── 5. Which months count ─────────────────────────────────────────────────
   {
-    const { months, skipped } = countedMonths({
+    const { months, skipped, withheld } = countedMonths({
       months: ["2025-12", "2026-06", "2026-07", "2026-08", "2026-12"],
       floor: "2026-07",
       historyFloor: "2026-01",
@@ -254,8 +259,14 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.deepEqual(months, ["2026-06", "2026-07"], "history before July counts; from July only a published closing");
     assert.deepEqual(
       skipped.map((entry) => entry.period),
-      ["2025-12", "2026-08", "2026-12"],
+      ["2025-12", "2026-12"],
       "every month left out is named",
+    );
+    assert.deepEqual(withheld, ["2026-08"], "an unpublished month is withheld — its sales nowhere, its visits still counted");
+    const service = stripComments(readFileSync("src/lib/sales/dm-assessment/service.ts", "utf8"));
+    assert.ok(
+      service.includes("[...months, ...counted.withheld]") && service.includes("dateFrom: visitWindow.from, dateTo: visitWindow.to"),
+      "the double visits read the whole window, unpublished months included",
     );
   }
 

@@ -162,7 +162,10 @@ export type BrickSaleCell = {
 /** One pharmacy that bought one product in one brick in that month. `key` never leaves the server. */
 export type BrickBuyer = { key: string; brickId: string; product: string };
 
-export type MonthFacts = { sales: BrickSaleCell[]; buyers: BrickBuyer[] };
+/** How many closing invoice lines one product had in one brick that month — returns included, the owner's pivot count. */
+export type BrickLineCount = { brickId: string; product: string; lines: number };
+
+export type MonthFacts = { sales: BrickSaleCell[]; buyers: BrickBuyer[]; lines: BrickLineCount[] };
 
 const isMaskedSource = (distributorCode: string | null | undefined) => MASKED_SOURCE_DISTRIBUTORS.has(up(distributorCode));
 
@@ -174,12 +177,17 @@ const isMaskedSource = (distributorCode: string | null | undefined) => MASKED_SO
 export function monthFactsOf(rows: readonly AssessmentClosingRow[]): MonthFacts {
   const shared = findSharedCustomerKeys([{ period: "", rows }]);
   const cells = new Map<string, BrickSaleCell>();
+  const lineCounts = new Map<string, BrickLineCount>();
   for (const row of rows) {
     if (row.includedInClosing !== true || row.isDirect || isMaskedSource(row.distributorCode)) continue;
     const brickId = String(row.brickId ?? "").trim();
     const product = up(row.productCode);
     if (!brickId || !product) continue;
     if (classifyRowKind(row, shared) !== "pharmacy") continue;
+    const lineId = `${brickId}§${product}`;
+    const lineCount = lineCounts.get(lineId) ?? { brickId, product, lines: 0 };
+    lineCount.lines += 1;
+    lineCounts.set(lineId, lineCount);
     const bookedAreaName = String(row.sheetAreaName || row.areaName || "").trim();
     const region = String(row.operationalRegionName || row.regionName || "").trim();
     const id = `${brickId}§${product}§${bookedAreaName}§${region}`;
@@ -203,7 +211,7 @@ export function monthFactsOf(rows: readonly AssessmentClosingRow[]): MonthFacts 
     const id = `${entry.key}§${entry.brickId}§${entry.product}`;
     if (!buyers.has(id)) buyers.set(id, { key: entry.key, brickId: entry.brickId, product: entry.product });
   }
-  return { sales: [...cells.values()], buyers: [...buyers.values()] };
+  return { sales: [...cells.values()], buyers: [...buyers.values()], lines: [...lineCounts.values()] };
 }
 
 // ── Achievement ──────────────────────────────────────────────────────────────
@@ -470,16 +478,17 @@ export function assessRep(input: AssessRepInput): RepAssessment {
     }))
     .sort((left, right) => right.windowCustomers - left.windowCustomers);
 
-  // The owner's pivot: buying pharmacies per product, per brick, per month — counted, never merged.
+  // The owner's pivot ("Match my sheet", 28 Nov 2026): every pharmacy invoice line of the closing on his
+  // bricks, per product, per brick, per month — returns included, exactly like his Excel "Count of Customer".
   const gridIndex = new Map<string, Map<string, number[]>>();
   months.forEach((period, monthIndex) => {
-    for (const buyer of input.facts.get(period)?.buyers ?? []) {
-      if (!brickIds.has(buyer.brickId)) continue;
-      const perBrick = gridIndex.get(buyer.product) ?? new Map<string, number[]>();
-      const counts = perBrick.get(buyer.brickId) ?? months.map(() => 0);
-      counts[monthIndex] += 1;
-      perBrick.set(buyer.brickId, counts);
-      gridIndex.set(buyer.product, perBrick);
+    for (const line of input.facts.get(period)?.lines ?? []) {
+      if (!brickIds.has(line.brickId)) continue;
+      const perBrick = gridIndex.get(line.product) ?? new Map<string, number[]>();
+      const counts = perBrick.get(line.brickId) ?? months.map(() => 0);
+      counts[monthIndex] += line.lines;
+      perBrick.set(line.brickId, counts);
+      gridIndex.set(line.product, perBrick);
     }
   });
   const customerGrid: CustomerGridProduct[] = [...gridIndex.entries()].map(([product, perBrick]) => ({
@@ -631,14 +640,18 @@ export function countedMonths(input: {
   historyFloor: string;
   currentMonth: string;
   isPublished: (period: string) => boolean;
-}): { months: string[]; skipped: { period: string; reason: string }[] } {
+}): { months: string[]; skipped: { period: string; reason: string }[]; withheld: string[] } {
   const months: string[] = [];
   const skipped: { period: string; reason: string }[] = [];
+  // 🔴 An unpublished month is WITHHELD, not dropped: its sales appear nowhere (the closing rule), but the
+  // visits and every other non-sales figure of that month still count (owner, 30 Nov 2026: "show me all
+  // data of the visits and other things already available").
+  const withheld: string[] = [];
   for (const period of input.months) {
     if (period < input.historyFloor) skipped.push({ period, reason: "Before the sales history starts" });
     else if (period > input.currentMonth) skipped.push({ period, reason: "Not started yet" });
-    else if (period >= input.floor && !input.isPublished(period)) skipped.push({ period, reason: "Closing not published yet" });
+    else if (period >= input.floor && !input.isPublished(period)) withheld.push(period);
     else months.push(period);
   }
-  return { months, skipped };
+  return { months, skipped, withheld };
 }

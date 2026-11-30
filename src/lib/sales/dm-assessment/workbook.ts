@@ -79,7 +79,7 @@ function writeCustomerPivotSheet(
   const width = months.length + 2;
   writeHouseMasthead(workbook, sheet, {
     columns: Math.max(4, width),
-    provenance: [`Generated ${houseGeneratedAt(generatedAt)}`, "Pharmacies that bought, net of returns · totals add the months"],
+    provenance: [`Generated ${houseGeneratedAt(generatedAt)}`, "Every pharmacy invoice line of the closing, returns included · totals add the months"],
     subtitle,
     title: `Count of Customer for ${pivot.productName}`,
   });
@@ -190,6 +190,8 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       ["District manager", who],
       ["Window", window],
       ["Months counted", payload.months.map(workbookPeriod).join(", ") || "None"],
+      ["Closing not published", payload.withheldMonths.map(workbookPeriod).join(", ") || "None"],
+      ["Double visits counted", payload.visitWindow ? `${dayLabel(payload.visitWindow.from)} to ${dayLabel(payload.visitWindow.to)}, unpublished months included` : "None"],
       ["Months left out", payload.skippedMonths.map((entry) => `${workbookPeriod(entry.period)} (${entry.reason})`).join(", ") || "None"],
       ["Team achievement", `${team.achievement.pct == null ? "No target" : `${(team.achievement.pct * 100).toFixed(1)}%`} — EGP ${Math.round(team.achievement.actual).toLocaleString("en-US")} of EGP ${Math.round(team.achievement.target).toLocaleString("en-US")}`],
       ["Double visits", `${dv.totalVisits.toLocaleString("en-US")} on ${dv.activeDays} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`],
@@ -197,7 +199,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       ["Achievement", "The Monthly Closing's own actual ÷ target for each rep's areas, summed over the months and divided once. A month before the rep was hired reads the area the closing reported then, with the rep it credited."],
       ["Growth", "The monthly average before the rep's hire month against the average since it. With no month before hire in the window, the earlier half of the window against the later half."],
       ["Bricks", "Pharmacy sales booked on the brick by distributors, wherever the closing booked them — even under another district. Direct orders, El Qema and wholesaler city shares belong to no brick, so bricks do not add up to the area figure."],
-      ["Customers", "Pharmacies on the rep's bricks that bought the product, net of returns. One pharmacy is one distributor customer."],
+      ["Customers", "Every pharmacy invoice line of the closing on the rep's bricks, per product and month, returns included, as the owner's Count of Customer pivot counts."],
       ["Units", "Units are only ever one product's units; value is the only figure that adds across products."],
       ["Generated", `${houseGeneratedAt(generatedAt)} by ${input.generatedBy}`],
     ],
