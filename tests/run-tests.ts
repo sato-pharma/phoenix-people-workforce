@@ -145,6 +145,7 @@ import { runMarketingReopenedRungRenotifyTests } from "./marketing-reopened-rung
 import { runMarketingReopenRejectedRequestTests } from "./marketing-reopen-rejected-request.test.ts";
 import { runMarketingCancelledStatusTests } from "./marketing-cancelled-status.test.ts";
 import { runMarketingCancelRequestTests } from "./marketing-cancel-request.test.ts";
+import { runMarketingPanelReadsTests } from "./marketing-panel-reads.test.ts";
 import { runMarketingInboxCancelTests } from "./marketing-inbox-cancel.test.ts";
 import { runRecruitmentAttachmentFilenameNameTests } from "./recruitment-attachment-filename-name.test.ts";
 import { runRecruitmentCvNoEmailTests } from "./recruitment-cv-no-email.test.ts";
@@ -3729,6 +3730,7 @@ await runTest("marketing reopened rung re-notify (only a rung opened twice gets 
 await runTest("marketing reopen rejected request (Super Admin only; only refusal-closed rungs restored)", runMarketingReopenRejectedRequestTests);
 await runTest("marketing cancelled status (terminal, never committed, human label, DB constraint widened)", runMarketingCancelledStatusTests);
 await runTest("marketing cancel request (Super Admin only; only live non-terminal statuses)", runMarketingCancelRequestTests);
+await runTest("marketing approver panels read near the screen, three at a time, reused for three minutes", runMarketingPanelReadsTests);
 await runTest("marketing inbox cancel (oversight-only affordance, gated two ways)", runMarketingInboxCancelTests);
 await runTest("Early Birds email block (in-app + Telegram only)", runEarlyBirdsEmailBlockTests);
 await runTest(
