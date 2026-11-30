@@ -628,6 +628,15 @@ export function distributeDoubleVisits(input: {
   };
 }
 
+/**
+ * 🔴 THE VISITS ARE ALWAYS UP TO DATE (owner, 30 Nov 2026: "regarding the visits, make it the most update,
+ * even if today"). The sales stop at the published closing; the double visits run from the window's first
+ * month to TODAY, whatever month the "To" filter names.
+ */
+export function visitWindowOf(input: { firstMonth: string; today: string }): { from: string; to: string } {
+  return { from: `${input.firstMonth}-01`, to: input.today };
+}
+
 export const NO_DOUBLE_VISITS: RepDoubleVisits = { visits: 0, days: 0, firstDate: null, lastDate: null, share: null };
 
 /**
