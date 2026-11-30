@@ -14,7 +14,11 @@ import "server-only";
 // double visits always run to TODAY, whatever month the sales stop at ("make it the most update, even if today").
 
 import type { AccessContext } from "@/lib/auth/permissions";
-import { cairoTodayIso } from "@/lib/crm/dates";
+import { countCallRateWorkingDays } from "@/lib/crm/call-rate";
+import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
+import { loadCallRateReport } from "@/lib/crm/call-rate-service";
+import { addDaysIso, cairoTodayIso } from "@/lib/crm/dates";
+import { resolveKpiBoardAgents } from "@/lib/crm/kpi-board-agents";
 import { getDoubleVisitDashboardData, buildManagerMrPairs } from "@/lib/double-visit-analytics/service";
 import { tidyAllCapitalsName } from "@/lib/employees/display-name";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
@@ -30,6 +34,8 @@ import {
   distributeDoubleVisits,
   isPeriod,
   monthFactsOf,
+  ownVisitsOf,
+  ownVisitsStart,
   visitWindowOf,
   monthsBetween,
   NO_DOUBLE_VISITS,
@@ -37,7 +43,7 @@ import {
   type MonthFacts,
   type RepInput,
 } from "@/lib/sales/dm-assessment/compute";
-import type { DmAssessmentPage, DmOption } from "@/lib/sales/dm-assessment/types";
+import type { DmAssessmentPage, DmOption, RepOwnVisits } from "@/lib/sales/dm-assessment/types";
 import { loadMonthlyClosingDetails } from "@/lib/sales/monthly-closing-details";
 import { listMonthlyClosingLines } from "@/lib/sales/monthly-distributor-import";
 import { loadAreaNameMap, loadProductNameMap, resolveTargetLineCode } from "@/lib/sales/monthly-targets";
@@ -279,6 +285,49 @@ export async function buildDmAssessmentPage(input: {
     }
   }
 
+  // Each rep's OWN visits — rows carrying his hr id, from the window's first day (or his hire month) to
+  // today; the rate through yesterday. The board's own reads, narrowed to this team: a team the narrowing
+  // cannot hold (more than eight people) is said to be unread rather than read company-wide for a year.
+  const yesterday = addDaysIso(today, -1);
+  const ownVisitsByRep = new Map<string, RepOwnVisits | null>();
+  let ownVisitsRead = true;
+  let ownVisitsHolidaysComplete = true;
+  const teamHrIds = reps.map((rep) => rep.hrId).filter((hrId): hrId is string => Boolean(hrId));
+  if (teamHrIds.length > 0) {
+    try {
+      const agents = await resolveKpiBoardAgents(
+        { kind: "agents", basis: "team", agentHrIds: teamHrIds, label: dm.dmName },
+        { from: visitWindow.from, to: today },
+      );
+      if (!agents) throw new Error("team too wide to narrow");
+      const holidays = await loadCallRateHolidays(visitWindow.from, today);
+      ownVisitsHolidaysComplete = holidays.complete;
+      const [countReport, rateReport] = await Promise.all([
+        loadCallRateReport({ dateFrom: visitWindow.from, dateTo: today, holidays, agents }),
+        yesterday >= visitWindow.from ? loadCallRateReport({ dateFrom: visitWindow.from, dateTo: yesterday, holidays, agents }) : null,
+      ]);
+      for (const rep of reps) {
+        if (!rep.hrId) continue;
+        const from = ownVisitsStart(visitWindow.from, rep.hireDate);
+        ownVisitsByRep.set(
+          rep.seatId,
+          ownVisitsOf({
+            hrId: rep.hrId,
+            countRows: countReport.reps,
+            rateRows: rateReport?.reps ?? [],
+            from,
+            to: today,
+            rateTo: yesterday,
+            workingDays: countCallRateWorkingDays(from, yesterday, holidays.dates),
+          }),
+        );
+      }
+    } catch {
+      // The visits failing must not blank the sales; the section says they could not be read.
+      ownVisitsRead = false;
+    }
+  }
+
   const assessed = reps.map((rep) =>
     assessRep({
       rep,
@@ -291,6 +340,7 @@ export async function buildDmAssessmentPage(input: {
       areaName,
       personName,
       doubleVisits: (rep.hrId && distribution.perRep.get(canonicalHrIdKey(rep.hrId) ?? "")) || NO_DOUBLE_VISITS,
+      ownVisits: ownVisitsByRep.get(rep.seatId) ?? null,
     }),
   );
 
@@ -312,6 +362,8 @@ export async function buildDmAssessmentPage(input: {
         vacantSeats: reps.filter((rep) => !rep.hrId).length,
       },
       doubleVisits: distribution.summary,
+      ownVisitsRead,
+      ownVisitsHolidaysComplete,
       reps: assessed,
       customerPivots: buildCustomerPivots(assessed, months.length),
     },

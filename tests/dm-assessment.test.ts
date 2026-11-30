@@ -9,6 +9,8 @@ import {
   monthFactsOf,
   monthsBetween,
   splitMonths,
+  ownVisitsOf,
+  ownVisitsStart,
   type AssessmentAchievementRow,
   type AssessmentClosingRow,
   type MonthFacts,
@@ -17,6 +19,7 @@ import { NO_DOUBLE_VISITS } from "../src/lib/sales/dm-assessment/compute.ts";
 import { buildCustomerPivots } from "../src/lib/sales/dm-assessment/compute.ts";
 import { buildDmAssessmentWorkbook, dmAssessmentFileName } from "../src/lib/sales/dm-assessment/workbook.ts";
 import ExcelJS from "exceljs";
+import type { RepCallRate } from "../src/lib/crm/call-rate.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // DM Assessment (owner, 28 Nov 2026): a DM's double visits spread over the reps, and each rep's
@@ -190,6 +193,8 @@ export async function runDmAssessmentTests(): Promise<void> {
         visitWindow: { from: "2026-07-01", to: "2026-11-30" },
         team: { achievement: result.achievement.window, reps: 2, vacantSeats: 0 },
         doubleVisits: { totalVisits: 0, activeDays: 0, repsVisited: 0, teamReps: 2, coveragePct: 0, outsideRoster: [] },
+        ownVisitsRead: true,
+        ownVisitsHolidaysComplete: true,
         reps: [result, hiredAfter],
         customerPivots: buildCustomerPivots([result, hiredAfter], months.length),
       },
@@ -198,7 +203,7 @@ export async function runDmAssessmentTests(): Promise<void> {
     await book.xlsx.load(buffer);
     assert.deepEqual(
       book.worksheets.map((sheet) => sheet.name),
-      ["Cover", "Double visits", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers · AA001"],
+      ["Cover", "Double visits", "Own visits", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers · AA001"],
       "one sheet for each section of the page, after the cover",
     );
     const cellsOf = (name: string) => {
@@ -263,6 +268,8 @@ export async function runDmAssessmentTests(): Promise<void> {
           visitWindow: { from: "2026-11-01", to: "2026-11-30" },
           team: { achievement: { actual: 0, target: 0, pct: null }, reps: 1, vacantSeats: 0 },
           doubleVisits: { totalVisits: 4, activeDays: 2, repsVisited: 1, teamReps: 1, coveragePct: 1, outsideRoster: [] },
+          ownVisitsRead: false,
+          ownVisitsHolidaysComplete: true,
           reps: [novemberOnly],
           customerPivots: buildCustomerPivots([novemberOnly], 0),
         },
@@ -304,6 +311,58 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.equal(summary.repsVisited, 1);
     assert.equal(summary.coveragePct, 0.5, "a vacant seat is not a rep");
     assert.deepEqual(summary.outsideRoster, [{ name: "Moved Rep", visits: 2 }], "a visit off the roster is listed, never dropped");
+  }
+
+  // ── 4b. Each rep's OWN visits — his hr id only, AM · PM · Pharmacies apart ─
+  {
+    const slice = (verified: number, unverified: number) => ({ verified, unverified, campaign: 0, total: verified + unverified });
+    const callRow = (agentHrId: string, basis: "verified" | "submitted", am: [number, number], pm: [number, number], pharmacies: number, awaiting = 0) =>
+      ({
+        agentCrmId: null,
+        agentHrId,
+        agentName: agentHrId,
+        basis,
+        workingDays: 20,
+        am: slice(...am),
+        pm: slice(...pm),
+        pharmacy: slice(pharmacies, 0),
+        unspecified: 0,
+        awaitingValidation: awaiting,
+      }) as unknown as RepCallRate;
+    // Two CRM accounts of the same rep (the old vendor's, GPS-verified only; Phoenix CRM's, every submitted
+    // visit) and a visit by somebody else in his area, which must never count as his.
+    const countRows = [
+      callRow("PD-0001", "verified", [10, 4], [60, 20], 5),
+      callRow("pd-0001", "submitted", [8, 2], [90, 10], 7, 3),
+      callRow("PD-0099", "submitted", [50, 50], [500, 500], 99),
+    ];
+    const rateRows = [
+      callRow("PD-0001", "verified", [10, 4], [60, 20], 5),
+      callRow("PD-0001", "submitted", [6, 2], [80, 10], 6),
+      callRow("PD-0099", "submitted", [50, 50], [500, 500], 99),
+    ];
+    const own = ownVisitsOf({ hrId: "PD-0001", countRows, rateRows, from: "2026-11-01", to: "2026-11-30", rateTo: "2026-11-29", workingDays: 20 });
+    assert.ok(own, "a rep with an hr id has his own visits");
+    assert.equal(own.am.visits, 24, "AM counts both his accounts to today, and nobody else's");
+    assert.equal(own.pm.visits, 180, "PM likewise, apart from AM");
+    assert.equal(own.pharmacies, 12, "pharmacies are a third figure, in neither AM nor PM");
+    assert.equal(own.awaitingValidation, 3);
+    // Scoring through yesterday: the old account only its verified visits, the Phoenix account every submitted one.
+    assert.equal(own.am.rate, (10 + 6 + 2) / 20, "AM a day: 10 verified + 8 submitted over 20 working days");
+    assert.equal(own.pm.rate, (60 + 80 + 10) / 20);
+    assert.equal(own.am.target, 2, "AM against 2");
+    assert.equal(own.pm.target, 10, "PM against 10");
+    assert.equal(own.am.attainmentPct, 45);
+    assert.equal(own.pm.attainmentPct, 75);
+    assert.equal(ownVisitsOf({ hrId: null, countRows, rateRows, from: "2026-11-01", to: "2026-11-30", rateTo: "2026-11-29", workingDays: 20 }), null, "a vacant seat has none");
+    assert.equal(
+      ownVisitsOf({ hrId: "PD-0001", countRows, rateRows, from: "2026-11-01", to: "2026-11-30", rateTo: "2026-11-29", workingDays: 0 })?.am.rate,
+      null,
+      "no working day yet is no rate, never a zero",
+    );
+    assert.equal(ownVisitsStart("2026-07-01", "2026-09-14"), "2026-09-01", "hired inside the window: counted from his hire month");
+    assert.equal(ownVisitsStart("2026-07-01", "2025-03-02"), "2026-07-01", "hired before it: the window's first day");
+    assert.equal(ownVisitsStart("2026-07-01", null), "2026-07-01");
   }
 
   // ── 5. Which months count ─────────────────────────────────────────────────

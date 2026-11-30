@@ -37,9 +37,12 @@ import type {
   DmDoubleVisitSummary,
   GrowthBasis,
   GrowthRow,
+  OwnVisitLane,
   RepAssessment,
   RepDoubleVisits,
+  RepOwnVisits,
 } from "@/lib/sales/dm-assessment/types";
+import { AM_CALL_RATE_TARGET, PM_CALL_RATE_TARGET, type RepCallRate } from "@/lib/crm/call-rate";
 
 const up = (value: string | null | undefined) => String(value ?? "").trim().toUpperCase();
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : Number(value) || 0);
@@ -294,6 +297,8 @@ export type AssessRepInput = {
   areaName: (code: string) => string;
   personName: (hrId: string | null) => string;
   doubleVisits: RepDoubleVisits;
+  /** His own field visits, read beside the assessment (null for a vacant seat or a failed read). */
+  ownVisits?: RepOwnVisits | null;
 };
 
 function averageOver(months: readonly string[], valueOf: (period: string) => number): number {
@@ -526,6 +531,7 @@ export function assessRep(input: AssessRepInput): RepAssessment {
     customers,
     customerGrid,
     doubleVisits: input.doubleVisits,
+    ownVisits: input.ownVisits ?? null,
   };
 }
 
@@ -635,6 +641,57 @@ export function distributeDoubleVisits(input: {
  */
 export function visitWindowOf(input: { firstMonth: string; today: string }): { from: string; to: string } {
   return { from: `${input.firstMonth}-01`, to: input.today };
+}
+
+/** The first day his own visits count from: the window's first day, or the 1st of the month he was hired in. */
+export function ownVisitsStart(windowFrom: string, hireDate: string | null): string {
+  const hireMonthStart = hireDate && /^\d{4}-\d{2}/.test(hireDate) ? `${hireDate.slice(0, 7)}-01` : null;
+  return hireMonthStart && hireMonthStart > windowFrom ? hireMonthStart : windowFrom;
+}
+
+/**
+ * One rep's OWN visits from the call-rate board's rows — the rows carrying HIS hr id, so a visit made in
+ * his area by anyone else never counts (owner, 30 Nov 2026). A rep can have more than one CRM account
+ * (the old vendor's and Phoenix CRM's), each a row of its own: their counts add, and the rate is
+ * recomputed once over his own working days — the board's own formula, scoring visits ÷ working days.
+ * `countRows` run to TODAY (what he did); `rateRows` to YESTERDAY (the call rate never scores today).
+ * AM and PM stay apart and Pharmacies stays out of both — never a combined figure.
+ */
+export function ownVisitsOf(input: {
+  hrId: string | null;
+  countRows: readonly RepCallRate[];
+  rateRows: readonly RepCallRate[];
+  from: string;
+  to: string;
+  rateTo: string;
+  workingDays: number;
+}): RepOwnVisits | null {
+  const key = canonicalHrIdKey(input.hrId);
+  if (!key) return null;
+  const mine = (rows: readonly RepCallRate[]) => rows.filter((row) => canonicalHrIdKey(row.agentHrId) === key);
+  const counted = mine(input.countRows);
+  const rated = mine(input.rateRows);
+  const lane = (session: "am" | "pm", target: number): OwnVisitLane => {
+    const visits = counted.reduce((sum, row) => sum + row[session].total, 0);
+    // The board's own headline per row: a started Phoenix team scores every submitted regular visit, a rep
+    // still on the old CRM only the GPS-verified ones (finalizeSlice in crm/call-rate.ts).
+    const scoring = rated.reduce(
+      (sum, row) => sum + row[session].verified + (row.basis === "submitted" ? row[session].unverified : 0),
+      0,
+    );
+    const rate = input.workingDays > 0 ? scoring / input.workingDays : null;
+    return { visits, rate, target, attainmentPct: rate == null ? null : (rate / target) * 100 };
+  };
+  return {
+    from: input.from,
+    to: input.to,
+    rateTo: input.rateTo,
+    workingDays: input.workingDays,
+    am: lane("am", AM_CALL_RATE_TARGET),
+    pm: lane("pm", PM_CALL_RATE_TARGET),
+    pharmacies: counted.reduce((sum, row) => sum + row.pharmacy.total, 0),
+    awaitingValidation: counted.reduce((sum, row) => sum + row.awaitingValidation, 0),
+  };
 }
 
 export const NO_DOUBLE_VISITS: RepDoubleVisits = { visits: 0, days: 0, firstDate: null, lastDate: null, share: null };

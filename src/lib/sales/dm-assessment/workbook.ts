@@ -198,6 +198,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       ["Months left out", payload.skippedMonths.map((entry) => `${workbookPeriod(entry.period)} (${entry.reason})`).join(", ") || "None"],
       salesWithheldOnly ? ["Team achievement", notPublished] : ["Team achievement", `${team.achievement.pct == null ? "No target" : `${(team.achievement.pct * 100).toFixed(1)}%`} — EGP ${Math.round(team.achievement.actual).toLocaleString("en-US")} of EGP ${Math.round(team.achievement.target).toLocaleString("en-US")}`],
       ["Double visits", `${dv.totalVisits.toLocaleString("en-US")} on ${dv.activeDays} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`],
+      ["Own visits", payload.ownVisitsRead ? "Each rep's own logged visits, from the window or the rep's hire month to the day the file was made — AM, PM and pharmacies apart. The call rate runs to yesterday: AM against 2 a working day, PM against 10." : "Could not be read when the file was made."],
       ["Seats", `${team.reps} rep seats · ${team.vacantSeats} vacant`],
       ["Achievement", "The Monthly Closing's own actual ÷ target for each rep's areas, summed over the months and divided once. A month before the rep was hired reads the area the closing reported then, with the rep it credited."],
       ["Growth", "The monthly average before the rep's hire month against the average since it. With no month before hire in the window, the earlier half of the window against the later half."],
@@ -241,6 +242,47 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
     "No double visit by this district manager in the window.",
     generatedAt,
   );
+
+  // 1b · Each rep's own visits — his own, never his area's; AM · PM · Pharmacies apart, never added.
+  if (payload.ownVisitsRead) {
+    const lane = (value: { visits: number; rate: number | null; attainmentPct: number | null } | undefined): CellValue[] =>
+      value ? [value.visits, value.rate, value.attainmentPct == null ? null : value.attainmentPct / 100] : [null, null, null];
+    addTableSheet(
+      workbook,
+      "Own visits",
+      "Each rep's own visits",
+      `${who} · counted to the day the file was made · call rate to yesterday`,
+      [
+        { label: "Rep", width: 32 },
+        { label: "Area", width: 22 },
+        { label: "Counted from", width: 14 },
+        { label: "Working days", numFmt: UNITS, right: true, width: 10 },
+        { label: "AM visits", numFmt: UNITS, right: true, width: 10 },
+        { label: "AM a day (of 2)", numFmt: "0.00", right: true, width: 11 },
+        { label: "AM attainment", numFmt: PCT, right: true, width: 11 },
+        { label: "PM visits", numFmt: UNITS, right: true, width: 10 },
+        { label: "PM a day (of 10)", numFmt: "0.00", right: true, width: 11 },
+        { label: "PM attainment", numFmt: PCT, right: true, width: 11 },
+        { label: "Pharmacies", numFmt: UNITS, right: true, width: 11 },
+        { label: "Not validated yet", numFmt: UNITS, right: true, width: 11 },
+      ],
+      payload.reps
+        .filter((rep) => rep.hrId)
+        .map((rep) => [
+          repLabel(rep),
+          repArea(rep),
+          dayLabel(rep.ownVisits?.from ?? null),
+          rep.ownVisits?.workingDays ?? null,
+          ...lane(rep.ownVisits?.am),
+          ...lane(rep.ownVisits?.pm),
+          rep.ownVisits?.pharmacies ?? null,
+          rep.ownVisits?.awaitingValidation ?? null,
+        ]),
+      "No rep is on this district's roster.",
+      generatedAt,
+      payload.ownVisitsHolidaysComplete ? undefined : "A holiday month could not be read, so a rate may count a holiday as a working day.",
+    );
+  }
 
   // 2 · Achievement by rep
   addTableSheet(

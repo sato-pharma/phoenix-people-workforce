@@ -6,7 +6,7 @@
 // horizontal scroll); a phone gets the same rows as cards. Names only — never an HR id or a code.
 
 import { Fragment, useState, type ReactNode } from "react";
-import { CalendarRange, Footprints, Grid3x3, Store, Target, TrendingUp, Users } from "lucide-react";
+import { CalendarRange, Footprints, Grid3x3, MapPin, Store, Target, TrendingUp, Users } from "lucide-react";
 
 import {
   achievementTone,
@@ -32,6 +32,7 @@ import type {
   DmAssessmentPage,
   DmAssessmentPayload,
   GrowthRow,
+  OwnVisitLane,
   RepAssessment,
 } from "@/lib/sales/dm-assessment/types";
 import { cn } from "@/lib/utils";
@@ -230,6 +231,65 @@ function DoubleVisitsSection({ payload }: { payload: DmAssessmentPayload }) {
           {dv.outsideRoster.map((entry) => `${entry.name} (${formatNumber(entry.visits)})`).join(" · ")}
         </p>
       ) : null}
+    </SectionCard>
+  );
+}
+
+/** One lane of a rep's own visits: the count, then his rate a working day and its share of the target. */
+function OwnLane({ lane }: { lane: OwnVisitLane }) {
+  const attainment = lane.attainmentPct == null ? null : lane.attainmentPct / 100;
+  return (
+    <span className="inline-flex flex-col items-end">
+      <span className="font-black tabular-nums text-slate-900">{formatNumber(lane.visits)}</span>
+      <span className="text-phx-xs text-slate-500">
+        {lane.rate == null ? "no working day yet" : `${lane.rate.toFixed(2)} a day of ${lane.target}`}{" "}
+        <span className={achievementTone(attainment)}>{formatPct(attainment)}</span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * 🔴 THE VISITS THE REP MADE HIMSELF (owner, 30 Nov 2026) — never the visits made in his area by whoever
+ * held it before. AM · PM · Pharmacies are three columns apart, the call rate AM against 2 and PM
+ * against 10, never added or averaged (the CRM golden rules).
+ */
+function OwnVisitsSection({ payload }: { payload: DmAssessmentPayload }) {
+  const reps = payload.reps.filter((rep) => rep.hrId);
+  return (
+    <SectionCard
+      title="Each rep's own visits"
+      subtitle="Visits the rep logged in person, from the window or the rep's hire month to today — never the area's visits by anyone else. The call rate runs to yesterday."
+      icon={MapPin}
+    >
+      {!payload.ownVisitsRead ? (
+        <p className="px-4 py-6 text-sm text-slate-500">The reps&apos; own visits could not be read just now; the sales below are unaffected.</p>
+      ) : (
+        <>
+          <FitTable
+            columns={[
+              { label: "Rep", width: "24%", render: (rep: RepAssessment) => rep.name },
+              { label: "Counted from", width: "14%", render: (rep) => dateLabel(rep.ownVisits?.from ?? null) },
+              { label: "AM", width: "17%", align: "right", render: (rep) => (rep.ownVisits ? <OwnLane lane={rep.ownVisits.am} /> : "—") },
+              { label: "PM", width: "17%", align: "right", render: (rep) => (rep.ownVisits ? <OwnLane lane={rep.ownVisits.pm} /> : "—") },
+              { label: "Pharmacies", width: "13%", align: "right", render: (rep) => (rep.ownVisits ? formatNumber(rep.ownVisits.pharmacies) : "—") },
+              {
+                label: "Not validated yet",
+                width: "15%",
+                align: "right",
+                render: (rep) => (rep.ownVisits ? formatNumber(rep.ownVisits.awaitingValidation) : "—"),
+              },
+            ]}
+            rows={reps}
+            rowKey={(rep) => rep.seatId}
+            empty="No rep is on this district's roster."
+          />
+          <p className="border-t border-slate-100 px-4 py-3 text-phx-xs text-slate-500">
+            A visit to a customer not validated yet scores nothing until the customer is validated.
+            {payload.ownVisitsHolidaysComplete ? "" : " A holiday month could not be read, so a rate may count a holiday as a working day."}
+          </p>
+        </>
+      )}
     </SectionCard>
   );
 }
@@ -642,6 +702,7 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
       ) : null}
 
       <DoubleVisitsSection payload={payload} />
+      <OwnVisitsSection payload={payload} />
       <AchievementSection payload={payload} />
       <CustomerCountSection payload={payload} />
 
