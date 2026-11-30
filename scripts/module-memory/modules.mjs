@@ -521,6 +521,8 @@ export const MODULES = [
       "src/components/phoenix-crm/first-read.ts",
       "src/lib/phoenix-crm/first-read.ts",
       "src/lib/phoenix-crm/server/first-read.ts",
+      "src/lib/phoenix-crm/server/page.ts",
+      "src/lib/phoenix-crm/server/overview.ts",
       "src/lib/phoenix-crm/server/http.ts",
       "src/lib/auth/signed-out-refusal.ts",
       "tests/phoenix-crm-signed-out*",
