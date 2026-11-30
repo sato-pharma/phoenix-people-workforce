@@ -3253,6 +3253,7 @@ import { runPediaSharkiaHanySaadHoldTests } from "./pedia-sharkia-hany-saad-hold
 import { runPhoenixCrmBoardReadsTests } from "./phoenix-crm-board-reads.test.ts";
 import { runPhoenixCrmTerritoryBundleTests } from "./phoenix-crm-territory-bundle.test.ts";
 import { runPhoenixCrmPlanReviewItemsTests } from "./phoenix-crm-plan-review-items.test.ts";
+import { runNotificationsSentInAppReadsTests } from "./notifications-sent-in-app-reads.test.ts";
 import { runPhoenixCrmTeamReadRoundsTests } from "./phoenix-crm-team-read-rounds.test.ts";
 import { runPhoenixCrmNoticesSeenPreviewTests } from "./phoenix-crm-notices-seen-preview.test.ts";
 import { runGithubWorkflowWatchTests } from "./github-workflow-watch.test.ts";
@@ -13092,8 +13093,12 @@ await runTest(
   runPhoenixCrmTerritoryBundleTests,
 );
 await runTest(
-  "Phoenix CRM plan reviews in one request (23 Nov 2026, the slow Field CRM board): phoenix_crm_plan_review_items answers the week's and the month's review items as one jsonb value with exactly REVIEW_ITEM_COLUMNS' keys, read-only and service-role only; both review loaders read through loadReviewItemRows, a bounded group of plans per call, and only a database without the function falls back to the paged read",
+  "Phoenix CRM plan reviews in one request (23 Nov 2026, the slow Field CRM board): phoenix_crm_plan_review_items_json answers the week's and the month's review items as one json value (json, not jsonb, since 30 Nov 2026: 490 → 184 ms) with exactly REVIEW_ITEM_COLUMNS' keys, read-only and service-role only; both review loaders read through loadReviewItemRows, a bounded group of plans per call, and only a database without the function falls back to the paged read",
   runPhoenixCrmPlanReviewItemsTests,
+);
+await runTest(
+  "The nightly notification checks read the sent in-app deliveries cheaply (30 Nov 2026, the database at 98% busy): the category check counts them in one call to phx_sent_in_app_delivery_categories (read-only, service role only) and never downloads them, and the recipient check walks them by id, never by offset, on notification_deliveries_channel_status_id_idx",
+  runNotificationsSentInAppReadsTests,
 );
 await runTest(
   "Phoenix CRM Team read rounds (23 Nov 2026, Speed up Team): today's far-visit holds ride beside each batch's plans and visits; the off-plan extras start on the off-plan rows and the requests' Place-checks holds and same-name matches on the request rows, both inside the first wave, the two marks together; the cards are built by one function and take their marks by request id",
