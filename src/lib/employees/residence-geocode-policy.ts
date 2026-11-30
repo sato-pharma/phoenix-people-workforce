@@ -32,6 +32,37 @@ export function residenceUnchanged(input: ResidenceFields): boolean {
   );
 }
 
+/** The residence row already on file, as `employee_locations` holds it. */
+export type StoredResidence = {
+  residence_address: string | null;
+  residence_area: string | null;
+  residence_city: string | null;
+  residence_latitude: number | null;
+  residence_longitude: number | null;
+};
+
+/**
+ * True when a save sends the very residence already on file, and that residence already has a pin.
+ *
+ * A whole-record save (the hiring pack's facts, the employee form) carries the address it read, so
+ * `residenceUnchanged` is false on every save of ANY field, and each one re-ran the geocode and moved
+ * the pin to whatever the lookup answered that day — 3 km for Yara Youssef on 30 Nov 2026, when only
+ * her insurance number was being saved. The home pin is where outstation distance is measured from,
+ * so it moves only when the address does. The hiring pack's own address sync makes the same check
+ * (`syncResidenceFromHiringAddress`). A row with no pin is looked up again, as before.
+ */
+export function residenceAlreadyPlaced(input: ResidenceFields, stored: StoredResidence | null): boolean {
+  if (!stored) return false;
+  if (stored.residence_latitude == null || stored.residence_longitude == null) return false;
+  const same = (left: string | null | undefined, right: string | null | undefined) =>
+    String(left ?? "").trim() === String(right ?? "").trim();
+  return (
+    same(input.residenceAddress, stored.residence_address)
+    && same(input.residenceArea, stored.residence_area)
+    && same(input.residenceCity, stored.residence_city)
+  );
+}
+
 /**
  * The address to geocode, or null when there is nothing worth looking up.
  *
