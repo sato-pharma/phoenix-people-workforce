@@ -327,3 +327,25 @@ requests are left for the `home.card.<name>` timers in `process_health` to rank 
 upgrade is the owner's, on the Supabase dashboard; the database host's memory did not improve with fewer requests
 (lowest free 229 MB of 1,932, swap 871 MB). `domInteractive` tracks a streamed page arriving, not tapping, so the
 beacon's "ready to tap" reads later than a person could really tap (reasoned from the code, not tested).
+
+### The rep's KPI tile, again (30 Nov 2026, "speed up the field KPIs card on the portal home")
+
+**What production read**, the `home.card.field_kpis` timer, 29 to 30 Nov: a median of 2.5 s and a worst of 25 s.
+
+**Why it was slow.** A cold trace of one rep's tile found three waits in a row before any of his own CRM rows. The scope
+step built the whole company directory, salaries and places included (about 1.3 s), only to learn that a rep's reach is
+himself. The Phoenix half then waited for that directory again, and for the month's holidays, which ask Google's
+calendar first (about 2 s cold), although only its fold reads either. And the month's confirmed holidays were read three
+times at once. A self role's scope is now answered from his own HR id, the Phoenix half awaits the directory and the
+holidays only where it folds, and the three asks share one read.
+
+| One rep's tile, production data, from the laptop | Before | After |
+| --- | --- | --- |
+| Directory cold, the rest warm, production's usual open (18 alternating opens each) | median 1,627 ms | median 1,301 ms |
+| Everything cold (4 alternating opens each) | 2,944 to 3,373 ms, 39 to 40 requests | 2,507 to 3,293 ms, 31 to 36 requests |
+| The figures, 18 cases: 7 reps, a District Manager and a National Sales Manager, November and October | | byte-identical |
+
+**Still open, on purpose.** A cold month still asks Google's calendar for about 1.6 s, and the superseded-names check
+asks two more months; the configured calendar answers nothing on every cold read before the next one does. The
+departed-rep list still builds the whole directory when its 15-minute copy runs out. Both are shared by every holiday or
+CRM reader, not the tile's own.
