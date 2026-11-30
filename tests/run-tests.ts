@@ -2469,6 +2469,7 @@ import { runCanonicalDashboardRowsTests } from "./canonical-dashboard-rows.test.
 import { runEmployee360CanonicalSalesTests } from "./employee-360-canonical-sales.test.ts";
 import { runNationalHolidaysObservanceFilterTests } from "./national-holidays-observance-filter.test.ts";
 import { runHolidaySubstituteDayOffTests } from "./holiday-substitute-day-off.test.ts";
+import { runHolidayCalendarColdReadTests } from "./holiday-calendar-cold-read.test.ts";
 import { runBenignClientDisconnectTests } from "./benign-client-disconnect.test.ts";
 import { runDescribeThrownTests } from "./describe-thrown.test.ts";
 import { runManagerCascadeFrozenTablesTests } from "./manager-cascade-frozen-tables.test.ts";
@@ -4553,6 +4554,10 @@ await runTest("attendance bulk holiday calendar", runAttendanceHolidayOverridesT
 await runTest(
   "a postponed national holiday is ONE day off — Google's `Day off for X` supersedes X (6 vs 8 October)",
   runHolidaySubstituteDayOffTests,
+);
+await runTest(
+  "a cold month asks Google's holiday calendar once: an id cut at `#` is put back, a 404 is kept ten minutes",
+  runHolidayCalendarColdReadTests,
 );
 await runTest("field workforce compliance", runFieldWorkforceComplianceTests);
 await runTest("field workforce compliance eligibility", runFieldWorkforceComplianceEligibilityTests);

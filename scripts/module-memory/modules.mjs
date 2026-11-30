@@ -1585,7 +1585,7 @@ export const MODULES = [
       "src/lib/phoenix-crm/server/plan-holidays.ts",
       "src/components/attendance/holiday-calendar-manager.tsx",
       "app/**/{holiday-calendar,national-holidays,holiday-confirmation}/**",
-      "tests/{attendance-holiday-overrides,company-holidays,holiday-calendar-outage-gates,holiday-substitute-day-off,national-holidays-observance-filter}*",
+      "tests/{attendance-holiday-overrides,company-holidays,holiday-calendar-cold-read,holiday-calendar-outage-gates,holiday-substitute-day-off,national-holidays-observance-filter}*",
     ],
     keywords: ["national holiday", "national holidays", "public holiday", "holiday override", "observed date", "holiday calendar", "confirmed holidays"],
     tables: ["attendance_holiday_overrides"],

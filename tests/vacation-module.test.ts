@@ -432,7 +432,6 @@ export function runVacationModuleTests() {
   assert.match(nationalHolidaysSource, /parseGoogleHolidayIcs/);
   assert.match(nationalHolidaysSource, /calendar\.google\.com\/calendar\/ical/);
   assert.match(nationalHolidaysSource, /en\.eg#holiday@group\.v\.calendar\.google\.com/);
-  assert.match(nationalHolidaysSource, /en\.egyptian#holiday@group\.v\.calendar\.google\.com/);
   assert.match(nationalHolidaysSource, /calendarCandidates/);
   assert.match(nationalHolidaysSource, /dateRangeIndex/);
   assert.match(nationalHolidaysSource, /mergeHolidayRows/);
