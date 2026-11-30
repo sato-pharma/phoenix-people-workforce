@@ -50,6 +50,11 @@ export const CRM_CUTOVER_TABLE = "crm_cutover";
  * `null not in (…)` would drop him from every read. */
 export const CRM_VISITS_UNIFIED_VIEW = "crm_visits_unified";
 
+/** One row per case-insensitive hr id — the cache both Phoenix halves of the visits door read their
+ * agent's CRM id from (`crm_person_by_hr_key_calc()` is its one body). `queryVisits` reads it to ask
+ * a CRM-id filter by hr id on the rep index (`buildVisitAgentCrmOrHrIdOrFilter`). */
+export const CRM_PERSON_BY_HR_KEY_TABLE = "crm_person_by_hr_key_cache";
+
 /** CHECK-INS on the same date split; a native visit with a captured GPS fix is its own check-in. */
 export const CRM_CHECKINS_UNIFIED_VIEW = "crm_checkins_unified";
 
