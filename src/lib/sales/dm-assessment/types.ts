@@ -111,6 +111,42 @@ export type CustomerPivot = {
   total: number;
 };
 
+/** One lane of a rep's plan against actual: AM or PM, never added together. */
+export type PlanLane = {
+  /** Customers on a SENT plan for the day — leave days he did not work out of it. */
+  planned: number;
+  /** Planned customers visited on their planned day, on a planned visit. */
+  kept: number;
+  /** Planned and not visited. */
+  missed: number;
+  /** Planned customers on a day HR approved his leave — neither kept nor missed. */
+  onLeave: number;
+  /** Planned, visited, but the visit still waits on a decision — never a miss, never kept yet. */
+  waiting: number;
+  /** kept ÷ planned, 0–100 with one decimal; null with nothing planned. */
+  keptPct: number | null;
+  /** Visits in this lane to customers not planned that day, decided or not — never in the kept share. */
+  offPlan: number;
+  /** Of those, still waiting on the manager or SFE. */
+  offPlanWaiting: number;
+  /** Of those, refused — they happened and never count. */
+  offPlanRefused: number;
+};
+
+/**
+ * The rep's plan against actual — Phoenix CRM's own Plan vs actual report, narrowed to the days since
+ * the rep started (the window's first day, or the hire date) and through yesterday, a day not yet over
+ * never being a miss. The plan belongs to the territory, so a day before the rep held it is left out.
+ */
+export type RepOwnPlan = {
+  from: string;
+  to: string;
+  /** Days with a sent plan in the range. Zero means no plan was sent — never a 0% kept. */
+  planDays: number;
+  am: PlanLane;
+  pm: PlanLane;
+};
+
 /** One call-rate lane of the rep's OWN visits: AM against 2 a day, PM against 10 — never added together, never averaged. */
 export type OwnVisitLane = {
   /** Every visit he logged himself in the window, to today. */
@@ -181,6 +217,7 @@ export type RepAssessment = {
   doubleVisits: RepDoubleVisits;
   /** His own field visits; null for a vacant seat, or when the visits could not be read. */
   ownVisits: RepOwnVisits | null;
+  ownPlan: RepOwnPlan | null;
 };
 
 export type DmDoubleVisitSummary = {
@@ -219,6 +256,10 @@ export type DmAssessmentPayload = {
   ownVisitsRead: boolean;
   /** False when a holiday month could not be read, so a rate's denominator may hold a holiday. */
   ownVisitsHolidaysComplete: boolean;
+  /** False when the Phoenix CRM plans could not be read — the section says so, never a zero. */
+  ownPlanRead: boolean;
+  /** False when HR's approved leave could not be read, so a leave day may read as missed. */
+  ownPlanLeaveRead: boolean;
   reps: RepAssessment[];
   /** One pivot per product, the best-bought first. */
   customerPivots: CustomerPivot[];
