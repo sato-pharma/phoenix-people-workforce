@@ -41,7 +41,10 @@ import type {
   RepAssessment,
   RepDoubleVisits,
   RepOwnVisits,
+  PlanLane,
+  RepOwnPlan,
 } from "@/lib/sales/dm-assessment/types";
+import { planKeptPercent, type PlanCounts, type PlanDay } from "@/lib/phoenix-crm/report-rules";
 import { AM_CALL_RATE_TARGET, PM_CALL_RATE_TARGET, type RepCallRate } from "@/lib/crm/call-rate";
 
 const up = (value: string | null | undefined) => String(value ?? "").trim().toUpperCase();
@@ -299,6 +302,7 @@ export type AssessRepInput = {
   doubleVisits: RepDoubleVisits;
   /** His own field visits, read beside the assessment (null for a vacant seat or a failed read). */
   ownVisits?: RepOwnVisits | null;
+  ownPlan?: RepOwnPlan | null;
 };
 
 function averageOver(months: readonly string[], valueOf: (period: string) => number): number {
@@ -532,6 +536,7 @@ export function assessRep(input: AssessRepInput): RepAssessment {
     customerGrid,
     doubleVisits: input.doubleVisits,
     ownVisits: input.ownVisits ?? null,
+    ownPlan: input.ownPlan ?? null,
   };
 }
 
@@ -691,6 +696,57 @@ export function ownVisitsOf(input: {
     pm: lane("pm", PM_CALL_RATE_TARGET),
     pharmacies: counted.reduce((sum, row) => sum + row.pharmacy.total, 0),
     awaitingValidation: counted.reduce((sum, row) => sum + row.awaitingValidation, 0),
+  };
+}
+
+/**
+ * The first day of a rep's PLAN: the window's first day, or the hire date itself when later. Unlike the
+ * visits (which carry his own hr id), a plan belongs to the territory, so the days before he held it are
+ * somebody else's plan and are left out to the day.
+ */
+export function ownPlanStart(windowFrom: string, hireDate: string | null): string {
+  const hireDay = hireDate && /^\d{4}-\d{2}-\d{2}/.test(hireDate) ? hireDate.slice(0, 10) : null;
+  return hireDay && hireDay > windowFrom ? hireDay : windowFrom;
+}
+
+/**
+ * One rep's plan against actual from his territory's plan days (groupPlanByTerritory, leave already
+ * applied), counting only the days from `from` to `to`. AM and PM stay apart; the off-plan visits never
+ * enter the kept share (planKeptPercent, the report's own ratio).
+ */
+export function ownPlanOf(input: { days: readonly PlanDay[]; from: string; to: string }): RepOwnPlan {
+  const inRange = input.days.filter((day) => day.date >= input.from && day.date <= input.to);
+  const lane = (session: "am" | "pm"): PlanLane => {
+    const sum: PlanCounts = { planned: 0, visitedPlanned: 0, plannedWaiting: 0, missed: 0, onLeave: 0, unplanned: 0, unplannedWaiting: 0, unplannedRefused: 0 };
+    for (const day of inRange) {
+      const counts = day[session];
+      sum.planned += counts.planned;
+      sum.visitedPlanned += counts.visitedPlanned;
+      sum.plannedWaiting += counts.plannedWaiting;
+      sum.missed += counts.missed;
+      sum.onLeave += counts.onLeave;
+      sum.unplanned += counts.unplanned;
+      sum.unplannedWaiting += counts.unplannedWaiting;
+      sum.unplannedRefused += counts.unplannedRefused;
+    }
+    return {
+      planned: sum.planned,
+      kept: sum.visitedPlanned,
+      missed: sum.missed,
+      onLeave: sum.onLeave,
+      waiting: sum.plannedWaiting,
+      keptPct: planKeptPercent(sum),
+      offPlan: sum.unplanned,
+      offPlanWaiting: sum.unplannedWaiting,
+      offPlanRefused: sum.unplannedRefused,
+    };
+  };
+  return {
+    from: input.from,
+    to: input.to,
+    planDays: inRange.filter((day) => day.am.planned + day.am.onLeave + day.pm.planned + day.pm.onLeave > 0).length,
+    am: lane("am"),
+    pm: lane("pm"),
   };
 }
 

@@ -9,6 +9,8 @@ import {
   monthFactsOf,
   monthsBetween,
   splitMonths,
+  ownPlanOf,
+  ownPlanStart,
   ownVisitsOf,
   ownVisitsStart,
   type AssessmentAchievementRow,
@@ -20,6 +22,7 @@ import { buildCustomerPivots } from "../src/lib/sales/dm-assessment/compute.ts";
 import { buildDmAssessmentWorkbook, dmAssessmentFileName } from "../src/lib/sales/dm-assessment/workbook.ts";
 import ExcelJS from "exceljs";
 import type { RepCallRate } from "../src/lib/crm/call-rate.ts";
+import { groupPlanByTerritory } from "../src/lib/phoenix-crm/report-rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // DM Assessment (owner, 28 Nov 2026): a DM's double visits spread over the reps, and each rep's
@@ -195,6 +198,8 @@ export async function runDmAssessmentTests(): Promise<void> {
         doubleVisits: { totalVisits: 0, activeDays: 0, repsVisited: 0, teamReps: 2, coveragePct: 0, outsideRoster: [] },
         ownVisitsRead: true,
         ownVisitsHolidaysComplete: true,
+        ownPlanRead: true,
+        ownPlanLeaveRead: true,
         reps: [result, hiredAfter],
         customerPivots: buildCustomerPivots([result, hiredAfter], months.length),
       },
@@ -203,7 +208,7 @@ export async function runDmAssessmentTests(): Promise<void> {
     await book.xlsx.load(buffer);
     assert.deepEqual(
       book.worksheets.map((sheet) => sheet.name),
-      ["Cover", "Double visits", "Own visits", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers · AA001"],
+      ["Cover", "Double visits", "Own visits", "Plan vs actual", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers · AA001"],
       "one sheet for each section of the page, after the cover",
     );
     const cellsOf = (name: string) => {
@@ -270,6 +275,8 @@ export async function runDmAssessmentTests(): Promise<void> {
           doubleVisits: { totalVisits: 4, activeDays: 2, repsVisited: 1, teamReps: 1, coveragePct: 1, outsideRoster: [] },
           ownVisitsRead: false,
           ownVisitsHolidaysComplete: true,
+          ownPlanRead: false,
+          ownPlanLeaveRead: true,
           reps: [novemberOnly],
           customerPivots: buildCustomerPivots([novemberOnly], 0),
         },
@@ -363,6 +370,53 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.equal(ownVisitsStart("2026-07-01", "2026-09-14"), "2026-09-01", "hired inside the window: counted from his hire month");
     assert.equal(ownVisitsStart("2026-07-01", "2025-03-02"), "2026-07-01", "hired before it: the window's first day");
     assert.equal(ownVisitsStart("2026-07-01", null), "2026-07-01");
+  }
+
+  // ── 4c. Each rep's plan against actual — from the rep's start, AM and PM apart ─
+  {
+    const planRow = (day: string, list_type: "AM" | "PM", planned: number, visited_planned: number, missed: number, unplanned = 0, seat_id = "SEAT-REP-1") => ({
+      seat_id,
+      day,
+      list_type,
+      planned,
+      visited_planned,
+      planned_waiting: 0,
+      missed,
+      unplanned,
+      unplanned_waiting: 0,
+      unplanned_refused: 0,
+    });
+    const rows = [
+      // The day before the rep took the territory: the previous holder's plan, never the rep's.
+      planRow("2026-10-10", "PM", 10, 0, 10),
+      planRow("2026-10-11", "AM", 2, 1, 1),
+      planRow("2026-10-11", "PM", 10, 6, 4, 3),
+      // A day of approved leave: the 8 customers not seen are on leave, neither kept nor missed.
+      planRow("2026-10-12", "PM", 10, 2, 8),
+      planRow("2026-10-13", "AM", 2, 2, 0, 1),
+      // Another territory on the same read.
+      planRow("2026-10-13", "PM", 10, 10, 0, 0, "SEAT-REP-2"),
+    ];
+    const { groups } = groupPlanByTerritory(rows, new Set(["SEAT-REP-1|2026-10-12"]));
+    const days = groups.find((group) => group.seatId === "SEAT-REP-1")?.days ?? [];
+    const from = ownPlanStart("2026-07-01", "2026-10-11");
+    assert.equal(from, "2026-10-11", "a plan counts from the hire DAY — the territory's earlier days are somebody else's plan");
+    assert.equal(ownPlanStart("2026-07-01", "2025-02-03"), "2026-07-01", "hired before the window: its first day");
+    assert.equal(ownPlanStart("2026-07-01", null), "2026-07-01");
+    const plan = ownPlanOf({ days, from, to: "2026-11-29" });
+    assert.equal(plan.planDays, 3, "the days with a sent plan from the rep's start");
+    assert.deepEqual(
+      [plan.am.planned, plan.am.kept, plan.am.missed, plan.am.keptPct, plan.am.offPlan],
+      [4, 3, 1, 75, 1],
+      "AM alone: 3 of 4 kept, the off-plan visit beside it and never in the share",
+    );
+    assert.deepEqual(
+      [plan.pm.planned, plan.pm.kept, plan.pm.missed, plan.pm.onLeave, plan.pm.keptPct, plan.pm.offPlan],
+      [12, 8, 4, 8, 66.7, 3],
+      "PM alone: the leave day's unseen customers out of planned, the previous holder's day out entirely",
+    );
+    assert.equal(ownPlanOf({ days: [], from, to: "2026-11-29" }).planDays, 0, "no plan sent reads as no plan, never 0% kept");
+    assert.equal(ownPlanOf({ days: [], from, to: "2026-11-29" }).am.keptPct, null);
   }
 
   // ── 5. Which months count ─────────────────────────────────────────────────

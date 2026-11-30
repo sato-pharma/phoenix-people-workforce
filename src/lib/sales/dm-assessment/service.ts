@@ -23,6 +23,9 @@ import { getDoubleVisitDashboardData, buildManagerMrPairs } from "@/lib/double-v
 import { tidyAllCapitalsName } from "@/lib/employees/display-name";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
 import { canonicalHrIdKey } from "@/lib/hr-id";
+import { leaveDayKey } from "@/lib/phoenix-crm/plan-leave";
+import { groupPlanByTerritory, type PlanDay } from "@/lib/phoenix-crm/report-rules";
+import { callPhoenixCrm } from "@/lib/phoenix-crm/server/db";
 import { applyAchievementAreaMerges } from "@/lib/sales/closing-area-merges";
 import { loadAreaBrickMaster } from "@/lib/sales/closing-brick-sales";
 import { isConfidentialRevealRole, RESTRICTED_PRODUCT_CODES } from "@/lib/sales/confidential-products";
@@ -34,6 +37,8 @@ import {
   distributeDoubleVisits,
   isPeriod,
   monthFactsOf,
+  ownPlanOf,
+  ownPlanStart,
   ownVisitsOf,
   ownVisitsStart,
   visitWindowOf,
@@ -43,7 +48,8 @@ import {
   type MonthFacts,
   type RepInput,
 } from "@/lib/sales/dm-assessment/compute";
-import type { DmAssessmentPage, DmOption, RepOwnVisits } from "@/lib/sales/dm-assessment/types";
+import type { DmAssessmentPage, DmOption, RepOwnPlan, RepOwnVisits } from "@/lib/sales/dm-assessment/types";
+import { loadApprovedLeaveDays } from "@/lib/vacation/approved-leave-days";
 import { loadMonthlyClosingDetails } from "@/lib/sales/monthly-closing-details";
 import { listMonthlyClosingLines } from "@/lib/sales/monthly-distributor-import";
 import { loadAreaNameMap, loadProductNameMap, resolveTargetLineCode } from "@/lib/sales/monthly-targets";
@@ -285,10 +291,55 @@ export async function buildDmAssessmentPage(input: {
     }
   }
 
+  const yesterday = addDaysIso(today, -1);
+
+  // Each rep's plan against actual — Phoenix CRM's own Plan vs actual report (sent plan days only, a
+  // dropped or moved customer out of the denominator), over the rep's territory from the day the rep started
+  // (window or hire date) through YESTERDAY: a day not over is never a miss. HR's approved leave moves a
+  // planned customer from missed to on leave, exactly as the report does.
+  const ownPlanByRep = new Map<string, RepOwnPlan>();
+  let ownPlanRead = true;
+  let ownPlanLeaveRead = true;
+  const planReps = reps
+    .filter((rep) => rep.hrId)
+    .map((rep) => ({ rep, from: ownPlanStart(visitWindow.from, rep.hireDate) }))
+    .filter((entry) => entry.from <= yesterday);
+  // Started here, awaited after the visits: the two reads are independent and run side by side.
+  const planRead = (async () => {
+    if (planReps.length > 0) {
+      const planFrom = planReps.reduce((earliest, entry) => (entry.from < earliest ? entry.from : earliest), planReps[0].from);
+      try {
+        const leave = new Set<string>();
+        try {
+          const seatByHrId = new Map(planReps.map(({ rep }) => [canonicalHrIdKey(rep.hrId) ?? "", rep.seatId]));
+          for (const row of await loadApprovedLeaveDays(seatByHrId.keys(), { from: planFrom, to: yesterday })) {
+            const seatId = seatByHrId.get(canonicalHrIdKey(row.hrId) ?? "");
+            if (seatId) leave.add(leaveDayKey(seatId, row.day));
+          }
+        } catch {
+          ownPlanLeaveRead = false;
+        }
+        const rows = await callPhoenixCrm<unknown>("phoenix_crm_report_plan_vs_actual", {
+          p_seat_ids: planReps.map(({ rep }) => rep.seatId),
+          p_from: planFrom,
+          p_to: yesterday,
+          p_include_test: false,
+        });
+        const { groups } = groupPlanByTerritory(Array.isArray(rows) ? rows : [], leave);
+        const daysBySeat = new Map<string, PlanDay[]>(groups.map((group) => [group.seatId, group.days]));
+        for (const { rep, from } of planReps) {
+          ownPlanByRep.set(rep.seatId, ownPlanOf({ days: daysBySeat.get(rep.seatId) ?? [], from, to: yesterday }));
+        }
+      } catch {
+        // The plan failing must not blank the sales or the visits; the section says it could not be read.
+        ownPlanRead = false;
+      }
+    }
+  })();
+
   // Each rep's OWN visits — rows carrying his hr id, from the window's first day (or his hire month) to
   // today; the rate through yesterday. The board's own reads, narrowed to this team: a team the narrowing
   // cannot hold (more than eight people) is said to be unread rather than read company-wide for a year.
-  const yesterday = addDaysIso(today, -1);
   const ownVisitsByRep = new Map<string, RepOwnVisits | null>();
   let ownVisitsRead = true;
   let ownVisitsHolidaysComplete = true;
@@ -328,6 +379,8 @@ export async function buildDmAssessmentPage(input: {
     }
   }
 
+  await planRead;
+
   const assessed = reps.map((rep) =>
     assessRep({
       rep,
@@ -341,6 +394,7 @@ export async function buildDmAssessmentPage(input: {
       personName,
       doubleVisits: (rep.hrId && distribution.perRep.get(canonicalHrIdKey(rep.hrId) ?? "")) || NO_DOUBLE_VISITS,
       ownVisits: ownVisitsByRep.get(rep.seatId) ?? null,
+      ownPlan: ownPlanByRep.get(rep.seatId) ?? null,
     }),
   );
 
@@ -364,6 +418,8 @@ export async function buildDmAssessmentPage(input: {
       doubleVisits: distribution.summary,
       ownVisitsRead,
       ownVisitsHolidaysComplete,
+      ownPlanRead,
+      ownPlanLeaveRead,
       reps: assessed,
       customerPivots: buildCustomerPivots(assessed, months.length),
     },

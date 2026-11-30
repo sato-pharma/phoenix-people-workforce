@@ -6,7 +6,7 @@
 // horizontal scroll); a phone gets the same rows as cards. Names only — never an HR id or a code.
 
 import { Fragment, useState, type ReactNode } from "react";
-import { CalendarRange, Footprints, Grid3x3, MapPin, Store, Target, TrendingUp, Users } from "lucide-react";
+import { CalendarCheck, CalendarRange, Footprints, Grid3x3, MapPin, Store, Target, TrendingUp, Users } from "lucide-react";
 
 import {
   achievementTone,
@@ -33,6 +33,7 @@ import type {
   DmAssessmentPayload,
   GrowthRow,
   OwnVisitLane,
+  PlanLane,
   RepAssessment,
 } from "@/lib/sales/dm-assessment/types";
 import { cn } from "@/lib/utils";
@@ -246,6 +247,71 @@ function OwnLane({ lane }: { lane: OwnVisitLane }) {
         <span className={achievementTone(attainment)}>{formatPct(attainment)}</span>
       </span>
     </span>
+  );
+}
+
+/** One lane of a rep's plan against actual: kept of planned and its share, then the misses and the off-plan visits. */
+function PlanLaneCell({ lane }: { lane: PlanLane }) {
+  if (lane.planned === 0 && lane.onLeave === 0 && lane.offPlan === 0) return <span className="text-slate-400">Nothing planned</span>;
+  const kept = lane.keptPct == null ? null : lane.keptPct / 100;
+  const extras = [
+    `${formatNumber(lane.missed)} missed`,
+    lane.waiting > 0 ? `${formatNumber(lane.waiting)} waiting` : null,
+    lane.onLeave > 0 ? `${formatNumber(lane.onLeave)} on leave` : null,
+    `${formatNumber(lane.offPlan)} off plan`,
+  ].filter(Boolean);
+  return (
+    <span className="inline-flex flex-col items-end">
+      <span className="tabular-nums text-slate-900">
+        <span className="font-black">{formatNumber(lane.kept)}</span> of {formatNumber(lane.planned)}{" "}
+        <span className={achievementTone(kept)}>{formatPct(kept)}</span>
+      </span>
+      <span className="text-phx-xs text-slate-500">{extras.join(" · ")}</span>
+    </span>
+  );
+}
+
+/**
+ * 🔴 EACH REP'S PLAN AGAINST ACTUAL (owner, 30 Nov 2026: "Plan vs actual") — Phoenix CRM's own report,
+ * from the day the rep started through yesterday. AM and PM apart, never added; an off-plan visit never
+ * enters the kept share.
+ */
+function OwnPlanSection({ payload }: { payload: DmAssessmentPayload }) {
+  const reps = payload.reps.filter((rep) => rep.hrId);
+  return (
+    <SectionCard
+      title="Each rep's plan against actual"
+      subtitle="Planned customers visited on their planned day, from the window or the rep's hire date to yesterday — Phoenix CRM's sent plans only. AM and PM apart."
+      icon={CalendarCheck}
+    >
+      {!payload.ownPlanRead ? (
+        <p className="px-4 py-6 text-sm text-slate-500">The plans could not be read just now; the sales and visits are unaffected.</p>
+      ) : (
+        <>
+          <FitTable
+            columns={[
+              { label: "Rep", width: "24%", render: (rep: RepAssessment) => rep.name },
+              { label: "From", width: "14%", render: (rep) => dateLabel(rep.ownPlan?.from ?? null) },
+              {
+                label: "Plan days",
+                width: "12%",
+                align: "right",
+                render: (rep) => (rep.ownPlan ? (rep.ownPlan.planDays > 0 ? formatNumber(rep.ownPlan.planDays) : "No plan sent") : "—"),
+              },
+              { label: "AM kept", width: "25%", align: "right", render: (rep) => (rep.ownPlan ? <PlanLaneCell lane={rep.ownPlan.am} /> : "—") },
+              { label: "PM kept", width: "25%", align: "right", render: (rep) => (rep.ownPlan ? <PlanLaneCell lane={rep.ownPlan.pm} /> : "—") },
+            ]}
+            rows={reps}
+            rowKey={(rep) => rep.seatId}
+            empty="No rep is on this district's roster."
+          />
+          <p className="border-t border-slate-100 px-4 py-3 text-phx-xs text-slate-500">
+            A visit still waiting on a decision is neither kept nor missed. A customer dropped or handed to another rep leaves the plan from that day.
+            {payload.ownPlanLeaveRead ? " A day of approved leave is neither kept nor missed." : " Approved leave could not be read, so a leave day may read as missed."}
+          </p>
+        </>
+      )}
+    </SectionCard>
   );
 }
 
@@ -703,6 +769,7 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
 
       <DoubleVisitsSection payload={payload} />
       <OwnVisitsSection payload={payload} />
+      <OwnPlanSection payload={payload} />
       <AchievementSection payload={payload} />
       <CustomerCountSection payload={payload} />
 
