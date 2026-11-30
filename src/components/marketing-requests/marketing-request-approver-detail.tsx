@@ -13,6 +13,8 @@ import { ListCheckTwoPhotos } from "@/components/marketing-requests/list-check-t
 import { NotOnCrmListFlag } from "@/components/marketing-requests/not-on-crm-list-flag";
 import { SamePharmacyCrossUseNotice } from "@/components/approvals-hub/same-pharmacy-cross-use-flag";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
+import { readMarketingPanel } from "@/components/marketing-requests/marketing-panel-reads";
+import { useNearViewport } from "@/hooks/use-near-viewport";
 import { formatStableEnGb } from "@/lib/format/cairo-datetime";
 import { stableCurrencyFormatter } from "@/lib/format/stable-currency";
 
@@ -205,24 +207,29 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
   // `.../marketing-requests/inbox`. The full-dossier page lives beside the inbox in whichever tree
   // the approver is in, so derive the base from the current path rather than hard-coding one shell.
   const pathname = usePathname();
+  // The heaviest read on the card (~12 database calls). It waits until the card is near the screen
+  // and goes through the shared queue — 20 of these at once on every inbox open was the 30 Nov
+  // slowdown (marketing-panel-reads.ts).
+  const [nearRef, isNear] = useNearViewport<HTMLDivElement>();
 
   // Same shape as MarketingRequestedProductHistory, the sibling per-row fetcher: an inline async
   // IIFE guarded by `cancelled`, never a useCallback the effect then invokes — that trips
   // react-hooks/set-state-in-effect, because the lint rule sees setState reachable directly from
   // the effect body.
   useEffect(() => {
+    if (!isNear) return;
     let cancelled = false;
     void (async () => {
       try {
-        const response = await fetch(`/api/marketing-requests/${encodeURIComponent(requestId)}/approver-detail`, {
-          cache: "no-store",
-        });
-        const payload = await response.json();
+        const result = await readMarketingPanel(
+          `/api/marketing-requests/${encodeURIComponent(requestId)}/approver-detail`,
+        );
         if (cancelled) return;
-        if (!response.ok) {
-          setError(typeof payload?.message === "string" ? payload.message : "Could not load the request detail.");
+        if (!result.ok) {
+          const message = (result.payload as { message?: unknown } | null)?.message;
+          setError(typeof message === "string" ? message : "Could not load the request detail.");
         } else {
-          setDetail(payload as MarketingApproverRequestDetail);
+          setDetail(result.payload as MarketingApproverRequestDetail);
           setError(null);
         }
       } catch {
@@ -234,11 +241,11 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
     return () => {
       cancelled = true;
     };
-  }, [requestId]);
+  }, [isNear, requestId]);
 
   if (isLoading) {
     return (
-      <div className="flex items-center gap-2 py-2 text-phx-xs font-medium text-slate-500">
+      <div className="flex items-center gap-2 py-2 text-phx-xs font-medium text-slate-500" ref={nearRef}>
         <LoadingSpinner /> Loading the full request…
       </div>
     );
