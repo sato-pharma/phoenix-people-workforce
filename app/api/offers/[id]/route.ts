@@ -8,7 +8,7 @@ import { offerJsonError } from "@/lib/offers/http";
 import { readOfferVacancyId } from "@/lib/offers/hire-draft";
 import { recordOfferDeclinedByCandidate } from "@/lib/recruitment/offer-outcome-sync";
 import type { OfferFields, OfferStatus } from "@/lib/offers/types";
-import { canApproveOffers, offerStatusMoveRefusal } from "@/lib/offers/approval";
+import { canApproveOffers, offerStatusMoveRefusal, offerWithdrawRefusal } from "@/lib/offers/approval";
 import { normalizeOfferEmailMessage } from "@/lib/offers/revision-rules";
 
 export const runtime = "nodejs";
@@ -60,9 +60,18 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       }
       // Approval moves only through its own buttons (owner, 2026-11-10): Send parks it, the HR
       // Manager's Approve and send or Reject decides it. A hand-set status must not skip him.
-      const moveRefusal = offerStatusMoveRefusal((await getOffer(id)).status, body.status as OfferStatus);
+      const current = await getOffer(id);
+      const moveRefusal = offerStatusMoveRefusal(current.status, body.status as OfferStatus);
       if (moveRefusal) {
         return NextResponse.json({ message: moveRefusal, success: false }, { status: 409 });
+      }
+      // Withdraw only takes back a LIVE offer (owner, 2026-11-30): sent, awaiting approval, or accepted
+      // with nobody joined yet. Silent — the candidate is sent nothing; the link just says withdrawn.
+      if (body.status === "withdrawn") {
+        const withdrawRefusal = offerWithdrawRefusal(current);
+        if (withdrawRefusal) {
+          return NextResponse.json({ message: withdrawRefusal, success: false }, { status: 409 });
+        }
       }
       const offer = await setOfferStatus(id, body.status as OfferStatus);
       // A candidate who says no is no longer a live candidate. The offers module knows nothing about

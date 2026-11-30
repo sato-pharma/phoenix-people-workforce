@@ -82,10 +82,12 @@ export function runOffersPagePolishTests() {
     const blockEnd = composer.indexOf(") : null}", gate);
     assert.ok(gate > -1 && close < blockEnd, "More lives inside the sent-only gate, so it never reaches a draft or an answered offer");
     const inside = composer.slice(at, close);
-    for (const action of ["resendOffer(offer)", "startUpdate(offer)", "withdrawOffer(offer)", "expireOffer(offer)"]) {
+    for (const action of ["resendOffer(offer)", "startUpdate(offer)", "expireOffer(offer)"]) {
       assert.ok(inside.includes(action), `${action} folds under More`);
     }
     assert.ok(!inside.includes("recordAnswer("), "Accepted and Declined stay in view, never folded");
+    // Owner, 2026-11-30: "add a button withdraw job offer" — Withdraw is its own button, never folded.
+    assert.ok(!inside.includes("withdrawOffer(offer)"), "Withdraw stays in view, never folded under More");
   }
   assert.match(composer, /event\.key === "Escape" && listQuery/, "Esc empties the search");
   assert.match(composer, /listQuery\.trim\(\) \|\| listStatus !== "all" \? \(/, "Clear shows only while the list is narrowed");

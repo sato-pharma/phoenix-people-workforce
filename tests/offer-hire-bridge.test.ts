@@ -223,9 +223,15 @@ export function runOfferHireBridgeTests() {
     /withdrawOffer[\s\S]{0,900}PATCH", \{ status: "withdrawn" \}/,
     "and it goes through the same PATCH the other answers use, not a second write path",
   );
-  // The gate: it belongs to a SENT offer only. Both Withdraw buttons sit inside the same
-  // `status === "sent"` block that already holds Accepted, Declined and Resend, so counting that
-  // block is what proves it cannot appear on a draft or on an offer already answered.
+  // The gate (owner, 2026-11-30): every LIVE offer — sent, awaiting approval, accepted with nobody
+  // joined — through `offerCanBeWithdrawn`, the rule the PATCH route refuses with. Pinned in full by
+  // tests/offer-withdraw.test.ts; here only that each surface asks it.
+  assert.equal(
+    (composer.match(/canManage && offerCanBeWithdrawn\(offer\) \? \(/g) ?? []).length,
+    2,
+    "Withdraw's gate is the shared rule, once per surface",
+  );
+  // Accepted, Declined and Resend still belong to a SENT offer only.
   assert.equal(
     (composer.match(/canManage && offer\.status === "sent"/g) ?? []).length,
     2,
