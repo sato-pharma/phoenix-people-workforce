@@ -784,7 +784,12 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.equal(isManagerPlanSent("draft"), false);
   assert.equal(isManagerPlanSent("returned"), false);
   assert.equal(isManagerPlanSent("submitted"), true);
-  const report = functionBody(source("src/lib/phoenix-crm/server/manager-plan-report.ts"), "export async function computeManagerReports(");
+  // The full report and the landing card's counts-only summaries share ONE body (2026-11-30), so the rule is
+  // read there, and both doors must reach it — neither may judge a week the other would not.
+  const reportFile = source("src/lib/phoenix-crm/server/manager-plan-report.ts");
+  assert.match(functionBody(reportFile, "export async function computeManagerReports("), /return buildManagerReports\(/, "the full report is the shared body's");
+  assert.match(functionBody(reportFile, "export async function computeManagerWeekSummaries("), /buildManagerReports\(/, "so is the landing card's summary");
+  const report = functionBody(reportFile, "async function buildManagerReports(");
   assert.match(report, /loadManagerSlotRows\(planRows\.filter\(\(plan\) => isManagerPlanSent\(plan\.status\)\)/, "an unsent week's half-days are neither planned nor missed");
   assert.match(report, /visit\.managerHrId === managerHrId && \(visit\.isUnplanned \|\| !weekSent\)/, "and its visits are still shown, apart");
 

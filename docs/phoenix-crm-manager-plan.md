@@ -311,6 +311,27 @@ Six readers showed a DM's legacy plan. Each now reads his Phoenix CRM week throu
 
 The Action Center's My Requests and History were already covered by the Hub plan tabs.
 
+**The landing-page plan card reads counts only (30 Nov 2026, "make the employee portal home open fast").**
+Production's card timers for 29 Nov 06:36 to 30 Nov 11:01 Cairo put it at p50 0.75 s but max 27.8 s over
+1,004 opens. For each of the last weeks it ran the full report: it read the week's plan row again (the card
+already holds it), read the people's names twice, read the unplanned customers' names, and read the
+companion visits once a week. The card prints four numbers and uses none of the names.
+
+`managerPlanAdherence` now asks `computeManagerWeekSummaries(viewer, managerHrId, plans, isTest)`:
+
+- every week is built from the plan row the card already read (`plans` option), which is safe because
+  `phoenix_crm_manager_plans_week_uniq` makes (manager, week, test) unique;
+- one companion-visit read is shared by every week;
+- `countsOnly` skips both name reads and the unplanned customers' names.
+
+The counts come from the same `buildManagerReports` path as the full report. On production, 142 weeks of 27
+managers gave the same summary both ways, 0 different. One district manager's card went from 24 requests
+(26 cold) and seven steps in a row to 19 requests and four steps.
+
+- **Never compute the card from `computeManagerReports` again.** `tests/portal-home-card-reads.test.ts`
+  (`testThePlanCardReadsEachWeeksCountsOnly`) fails on a second plan read, any name read or a companion read
+  per week, and checks the card's counts against the full report for every week.
+
 Five places were checked and left alone, because no DM appears in them:
 
 - attendance office days;
