@@ -194,7 +194,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       ["Window", window],
       ["Months counted", payload.months.map(workbookPeriod).join(", ") || "None"],
       ["Closing not published", payload.withheldMonths.map(workbookPeriod).join(", ") || "None"],
-      ["Double visits counted", payload.visitWindow ? `${dayLabel(payload.visitWindow.from)} to ${dayLabel(payload.visitWindow.to)}, unpublished months included` : "None"],
+      ["Double visits counted", payload.visitWindow ? `${dayLabel(payload.visitWindow.from)} to ${dayLabel(payload.visitWindow.to)}, up to the day the file was made — the sales stop at the published closing` : "None"],
       ["Months left out", payload.skippedMonths.map((entry) => `${workbookPeriod(entry.period)} (${entry.reason})`).join(", ") || "None"],
       salesWithheldOnly ? ["Team achievement", notPublished] : ["Team achievement", `${team.achievement.pct == null ? "No target" : `${(team.achievement.pct * 100).toFixed(1)}%`} — EGP ${Math.round(team.achievement.actual).toLocaleString("en-US")} of EGP ${Math.round(team.achievement.target).toLocaleString("en-US")}`],
       ["Double visits", `${dv.totalVisits.toLocaleString("en-US")} on ${dv.activeDays} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`],
