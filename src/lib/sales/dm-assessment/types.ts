@@ -81,6 +81,36 @@ export type CustomerRow = {
   afterAvg: number | null;
 };
 
+/** One brick's buying pharmacies for one product, one count per month of the window (aligned with
+ *  the payload's `months`). A month's count is the pharmacies that bought it that month, net of returns. */
+export type CustomerGridBrick = { brickId: string; brickName: string; counts: number[] };
+
+export type CustomerGridProduct = { productCode: string; productName: string; bricks: CustomerGridBrick[] };
+
+/**
+ * "Count of Customer for <product>" — the owner's pivot (28 Nov 2026: "as simple, as obvious, clear as
+ * those … per product, per brick, per rep"). Each rep's area is a row summing its bricks; the Grand
+ * Total column and row are SUMS of the monthly counts, exactly as his Excel pivot adds them — a
+ * pharmacy that bought in three months counts three times there.
+ */
+export type CustomerPivotArea = {
+  /** The rep's area(s) today ("Beni Suef"). */
+  label: string;
+  /** The rep, or "Vacant". */
+  repName: string;
+  counts: number[];
+  total: number;
+  bricks: { brickName: string; counts: number[]; total: number }[];
+};
+
+export type CustomerPivot = {
+  productCode: string;
+  productName: string;
+  areas: CustomerPivotArea[];
+  counts: number[];
+  total: number;
+};
+
 export type RepDoubleVisits = {
   visits: number;
   days: number;
@@ -114,6 +144,7 @@ export type RepAssessment = {
   };
   bricks: BrickAssessment[];
   customers: CustomerRow[];
+  customerGrid: CustomerGridProduct[];
   doubleVisits: RepDoubleVisits;
 };
 
@@ -136,6 +167,13 @@ export type DmAssessmentPayload = {
   months: string[];
   /** Months asked for that are not counted, and why. */
   skippedMonths: { period: string; reason: string }[];
+  /**
+   * Months of the window whose line closing is not published yet: their SALES are withheld everywhere on the
+   * page (never a 0), while their visits count. 🔴 Never put one of these in `months`.
+   */
+  withheldMonths: string[];
+  /** The days the double visits are counted over: the whole window asked for, withheld months included, to today at the latest. */
+  visitWindow: { from: string; to: string } | null;
   team: {
     achievement: AchievementFigure;
     reps: number;
@@ -143,6 +181,8 @@ export type DmAssessmentPayload = {
   };
   doubleVisits: DmDoubleVisitSummary;
   reps: RepAssessment[];
+  /** One pivot per product, the best-bought first. */
+  customerPivots: CustomerPivot[];
 };
 
 export type DmAssessmentPage =

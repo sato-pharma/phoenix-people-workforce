@@ -31,6 +31,8 @@ import type {
   AchievementMonth,
   BrickAssessment,
   BrickMonth,
+  CustomerGridProduct,
+  CustomerPivot,
   CustomerRow,
   DmDoubleVisitSummary,
   GrowthBasis,
@@ -160,7 +162,10 @@ export type BrickSaleCell = {
 /** One pharmacy that bought one product in one brick in that month. `key` never leaves the server. */
 export type BrickBuyer = { key: string; brickId: string; product: string };
 
-export type MonthFacts = { sales: BrickSaleCell[]; buyers: BrickBuyer[] };
+/** How many closing invoice lines one product had in one brick that month — returns included, the owner's pivot count. */
+export type BrickLineCount = { brickId: string; product: string; lines: number };
+
+export type MonthFacts = { sales: BrickSaleCell[]; buyers: BrickBuyer[]; lines: BrickLineCount[] };
 
 const isMaskedSource = (distributorCode: string | null | undefined) => MASKED_SOURCE_DISTRIBUTORS.has(up(distributorCode));
 
@@ -172,12 +177,17 @@ const isMaskedSource = (distributorCode: string | null | undefined) => MASKED_SO
 export function monthFactsOf(rows: readonly AssessmentClosingRow[]): MonthFacts {
   const shared = findSharedCustomerKeys([{ period: "", rows }]);
   const cells = new Map<string, BrickSaleCell>();
+  const lineCounts = new Map<string, BrickLineCount>();
   for (const row of rows) {
     if (row.includedInClosing !== true || row.isDirect || isMaskedSource(row.distributorCode)) continue;
     const brickId = String(row.brickId ?? "").trim();
     const product = up(row.productCode);
     if (!brickId || !product) continue;
     if (classifyRowKind(row, shared) !== "pharmacy") continue;
+    const lineId = `${brickId}§${product}`;
+    const lineCount = lineCounts.get(lineId) ?? { brickId, product, lines: 0 };
+    lineCount.lines += 1;
+    lineCounts.set(lineId, lineCount);
     const bookedAreaName = String(row.sheetAreaName || row.areaName || "").trim();
     const region = String(row.operationalRegionName || row.regionName || "").trim();
     const id = `${brickId}§${product}§${bookedAreaName}§${region}`;
@@ -201,7 +211,7 @@ export function monthFactsOf(rows: readonly AssessmentClosingRow[]): MonthFacts 
     const id = `${entry.key}§${entry.brickId}§${entry.product}`;
     if (!buyers.has(id)) buyers.set(id, { key: entry.key, brickId: entry.brickId, product: entry.product });
   }
-  return { sales: [...cells.values()], buyers: [...buyers.values()] };
+  return { sales: [...cells.values()], buyers: [...buyers.values()], lines: [...lineCounts.values()] };
 }
 
 // ── Achievement ──────────────────────────────────────────────────────────────
@@ -468,6 +478,29 @@ export function assessRep(input: AssessRepInput): RepAssessment {
     }))
     .sort((left, right) => right.windowCustomers - left.windowCustomers);
 
+  // The owner's pivot ("Match my sheet", 28 Nov 2026): every pharmacy invoice line of the closing on his
+  // bricks, per product, per brick, per month — returns included, exactly like his Excel "Count of Customer".
+  const gridIndex = new Map<string, Map<string, number[]>>();
+  months.forEach((period, monthIndex) => {
+    for (const line of input.facts.get(period)?.lines ?? []) {
+      if (!brickIds.has(line.brickId)) continue;
+      const perBrick = gridIndex.get(line.product) ?? new Map<string, number[]>();
+      const counts = perBrick.get(line.brickId) ?? months.map(() => 0);
+      counts[monthIndex] += line.lines;
+      perBrick.set(line.brickId, counts);
+      gridIndex.set(line.product, perBrick);
+    }
+  });
+  const customerGrid: CustomerGridProduct[] = [...gridIndex.entries()].map(([product, perBrick]) => ({
+    productCode: product,
+    productName: nameProduct(product),
+    bricks: [...perBrick.entries()].map(([brickId, counts]) => ({
+      brickId,
+      brickName: brickName.get(brickId) || "Unnamed brick",
+      counts,
+    })),
+  }));
+
   return {
     seatId: rep.seatId,
     hrId: rep.hrId,
@@ -491,8 +524,44 @@ export function assessRep(input: AssessRepInput): RepAssessment {
     },
     bricks,
     customers,
+    customerGrid,
     doubleVisits: input.doubleVisits,
   };
+}
+
+// ── Count of customer, per product ───────────────────────────────────────────
+
+const sumCounts = (rows: readonly number[][], width: number): number[] =>
+  Array.from({ length: width }, (_, index) => rows.reduce((sum, counts) => sum + (counts[index] ?? 0), 0));
+const total = (counts: readonly number[]) => counts.reduce((sum, value) => sum + value, 0);
+// Sorted on the server only (Arabic brick names), so the page never re-sorts with the browser's ICU.
+const byName = (left: string, right: string) => left.localeCompare(right, "ar");
+
+/**
+ * The owner's "Count of Customer for <product>" pivot, one per product: the reps' areas in name order,
+ * each a row summing its bricks, the bricks under it in name order, then the Grand Total row. Every
+ * total is a SUM of monthly counts, as his pivot adds them. A brick that no pharmacy bought from in the
+ * window is left out; an area whose bricks bought nothing stays, at zero (his "Beni Suef 2 0 0 0").
+ */
+export function buildCustomerPivots(reps: readonly Pick<RepAssessment, "name" | "areaNames" | "customerGrid">[], monthCount: number): CustomerPivot[] {
+  const products = new Map<string, string>();
+  for (const rep of reps) for (const grid of rep.customerGrid) products.set(grid.productCode, grid.productName);
+  const pivots: CustomerPivot[] = [...products.entries()].map(([productCode, productName]) => {
+    const areas = reps
+      .map((rep) => {
+        const grid = rep.customerGrid.find((entry) => entry.productCode === productCode);
+        const bricks = (grid?.bricks ?? [])
+          .map((brick) => ({ brickName: brick.brickName, counts: brick.counts, total: total(brick.counts) }))
+          .filter((brick) => brick.total > 0)
+          .sort((left, right) => byName(left.brickName, right.brickName));
+        const counts = sumCounts(bricks.map((brick) => brick.counts), monthCount);
+        return { label: rep.areaNames.join(" · ") || rep.name, repName: rep.name, counts, total: total(counts), bricks };
+      })
+      .sort((left, right) => byName(left.label, right.label));
+    const counts = sumCounts(areas.map((area) => area.counts), monthCount);
+    return { productCode, productName, areas, counts, total: total(counts) };
+  });
+  return pivots.filter((pivot) => pivot.total > 0).sort((left, right) => right.total - left.total || byName(left.productName, right.productName));
 }
 
 // ── Double visits ────────────────────────────────────────────────────────────
@@ -571,14 +640,18 @@ export function countedMonths(input: {
   historyFloor: string;
   currentMonth: string;
   isPublished: (period: string) => boolean;
-}): { months: string[]; skipped: { period: string; reason: string }[] } {
+}): { months: string[]; skipped: { period: string; reason: string }[]; withheld: string[] } {
   const months: string[] = [];
   const skipped: { period: string; reason: string }[] = [];
+  // 🔴 An unpublished month is WITHHELD, not dropped: its sales appear nowhere (the closing rule), but the
+  // visits and every other non-sales figure of that month still count (owner, 30 Nov 2026: "show me all
+  // data of the visits and other things already available").
+  const withheld: string[] = [];
   for (const period of input.months) {
     if (period < input.historyFloor) skipped.push({ period, reason: "Before the sales history starts" });
     else if (period > input.currentMonth) skipped.push({ period, reason: "Not started yet" });
-    else if (period >= input.floor && !input.isPublished(period)) skipped.push({ period, reason: "Closing not published yet" });
+    else if (period >= input.floor && !input.isPublished(period)) withheld.push(period);
     else months.push(period);
   }
-  return { months, skipped };
+  return { months, skipped, withheld };
 }

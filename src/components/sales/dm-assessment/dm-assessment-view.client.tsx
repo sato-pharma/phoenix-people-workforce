@@ -5,7 +5,7 @@
 // rule, white section cards, square edges. Desktop gets tables (`table-fixed` + `<colgroup>`, never a
 // horizontal scroll); a phone gets the same rows as cards. Names only — never an HR id or a code.
 
-import type { ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { CalendarRange, Footprints, Grid3x3, Store, Target, TrendingUp, Users } from "lucide-react";
 
 import {
@@ -28,6 +28,7 @@ import { phxButtonAccentClassName, phxButtonGhostClassName, phxSelectClassName }
 import { BRICK_SALES_CAVEAT } from "@/lib/phoenix-crm/brick-report";
 import type {
   AchievementFigure,
+  CustomerPivot,
   DmAssessmentPage,
   DmAssessmentPayload,
   GrowthRow,
@@ -197,7 +198,7 @@ function DoubleVisitsSection({ payload }: { payload: DmAssessmentPayload }) {
   return (
     <SectionCard
       title="Double visits by rep"
-      subtitle={`${formatNumber(dv.totalVisits)} double visits on ${formatNumber(dv.activeDays)} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`}
+      subtitle={`${payload.visitWindow ? `${dateLabel(payload.visitWindow.from)} – ${dateLabel(payload.visitWindow.to)} · ` : ""}${formatNumber(dv.totalVisits)} double visits on ${formatNumber(dv.activeDays)} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`}
       icon={Footprints}
     >
       <FitTable
@@ -382,36 +383,169 @@ function RepDetail({ rep }: { rep: RepAssessment }) {
             </ul>
           )}
         </div>
-
-        <div>
-          <p className={cn(LABEL_CLASS, "px-4 pb-1")}>Customers per product</p>
-          <p className="px-4 pb-2 text-phx-xs text-slate-500">
-            Pharmacies on these bricks that bought, net of returns. One pharmacy is one distributor customer.
-          </p>
-          <FitTable
-            columns={[
-              { label: "Product", width: "34%", render: (row: RepAssessment["customers"][number]) => row.productName },
-              { label: "In the window", width: "22%", align: "right", render: (row) => formatNumber(row.windowCustomers) },
-              {
-                label: g.basis === "hire" ? "Before hire · a month" : "Earlier · a month",
-                width: "22%",
-                align: "right",
-                render: (row) => (row.beforeAvg == null ? "—" : row.beforeAvg.toFixed(1)),
-              },
-              {
-                label: g.basis === "hire" ? "Since hire · a month" : "Later · a month",
-                width: "22%",
-                align: "right",
-                render: (row) => (row.afterAvg == null ? "—" : row.afterAvg.toFixed(1)),
-              },
-            ]}
-            rows={rep.customers}
-            rowKey={(row) => row.productCode}
-            empty="No pharmacy on these bricks bought in this window."
-          />
-        </div>
       </div>
     </details>
+  );
+}
+
+// ── Count of customer — the owner's pivot ────────────────────────────────────
+
+/** A brick's month with no buyer is blank, as in his pivot; an area or a total shows its 0. */
+const countCell = (value: number, blankZero: boolean) => (value === 0 && blankZero ? "" : formatNumber(value));
+
+function MonthHead({ period }: { period: string }) {
+  const [year, month] = period.split("-");
+  return (
+    <>
+      <span className="block">{MONTHS[Number(month) - 1] ?? period}</span>
+      <span className="block text-phx-xs font-semibold opacity-80">{year}</span>
+    </>
+  );
+}
+
+function CustomerPivotTable({ pivot, months }: { pivot: CustomerPivot; months: string[] }) {
+  const labelWidth = months.length > 8 ? 24 : 30;
+  const totalWidth = 9;
+  const monthWidth = (100 - labelWidth - totalWidth) / Math.max(1, months.length);
+  const cell = "px-2 py-2 text-right tabular-nums";
+  return (
+    <>
+      <table className="hidden w-full table-fixed border-collapse text-sm md:table">
+        <colgroup>
+          <col style={{ width: `${labelWidth}%` }} />
+          {months.map((period) => (
+            <col key={period} style={{ width: `${monthWidth}%` }} />
+          ))}
+          <col style={{ width: `${totalWidth}%` }} />
+        </colgroup>
+        <thead className={TABLE_HEAD_CLASS}>
+          <tr>
+            <th className="px-3 py-2.5 text-left align-bottom">Row labels</th>
+            {months.map((period) => (
+              <th key={period} className="px-2 py-2.5 text-right align-bottom">
+                <MonthHead period={period} />
+              </th>
+            ))}
+            <th className="px-2 py-2.5 text-right align-bottom">Grand total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pivot.areas.map((area) => (
+            <Fragment key={`${area.label}§${area.repName}`}>
+              <tr className="border-t border-slate-300 bg-slate-100 font-bold text-slate-900">
+                <td className="break-words px-3 py-2">
+                  {area.label}
+                  <span className="block text-phx-xs font-semibold text-slate-500">{area.repName}</span>
+                </td>
+                {area.counts.map((value, index) => (
+                  <td key={months[index]} className={cell}>
+                    {countCell(value, false)}
+                  </td>
+                ))}
+                <td className={cell}>{formatNumber(area.total)}</td>
+              </tr>
+              {area.bricks.map((brick) => (
+                <tr key={brick.brickName} className="border-t border-slate-100 text-slate-800">
+                  <td className="break-words py-1.5 pl-7 pr-3" dir="auto">
+                    {brick.brickName}
+                  </td>
+                  {brick.counts.map((value, index) => (
+                    <td key={months[index]} className={cn(cell, "py-1.5")}>
+                      {countCell(value, true)}
+                    </td>
+                  ))}
+                  <td className={cn(cell, "py-1.5 font-semibold")}>{formatNumber(brick.total)}</td>
+                </tr>
+              ))}
+            </Fragment>
+          ))}
+          <tr className="border-t-2 border-slate-900 font-black text-slate-900">
+            <td className="px-3 py-2.5">Grand total</td>
+            {pivot.counts.map((value, index) => (
+              <td key={months[index]} className={cn(cell, "py-2.5")}>
+                {formatNumber(value)}
+              </td>
+            ))}
+            <td className={cn(cell, "py-2.5")}>{formatNumber(pivot.total)}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <ul className="divide-y divide-slate-200 md:hidden">
+        {pivot.areas.map((area) => (
+          <li key={`${area.label}§${area.repName}`} className="px-4 py-3">
+            <div className="flex items-baseline justify-between gap-3 bg-slate-100 px-2 py-1.5">
+              <span className="min-w-0 break-words font-bold text-slate-900">
+                {area.label}
+                <span className="block text-phx-xs font-semibold text-slate-500">{area.repName}</span>
+              </span>
+              <span className="font-black tabular-nums text-slate-900">{formatNumber(area.total)}</span>
+            </div>
+            <p className="mt-1 px-2 text-phx-xs tabular-nums text-slate-600">
+              {months.map((period, index) => `${MONTHS[Number(period.slice(5, 7)) - 1]} ${area.counts[index]}`).join(" · ")}
+            </p>
+            {area.bricks.length > 0 ? (
+              <ul className="mt-2 space-y-1.5 px-2">
+                {area.bricks.map((brick) => (
+                  <li key={brick.brickName} className="text-sm">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="min-w-0 break-words text-slate-800" dir="auto">
+                        {brick.brickName}
+                      </span>
+                      <span className="font-semibold tabular-nums text-slate-900">{formatNumber(brick.total)}</span>
+                    </div>
+                    <p className="text-phx-xs tabular-nums text-slate-500">
+                      {months
+                        .map((period, index) => (brick.counts[index] ? `${MONTHS[Number(period.slice(5, 7)) - 1]} ${brick.counts[index]}` : null))
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </li>
+        ))}
+        <li className="flex items-baseline justify-between gap-3 px-4 py-3 font-black text-slate-900">
+          <span>Grand total</span>
+          <span className="tabular-nums">{formatNumber(pivot.total)}</span>
+        </li>
+      </ul>
+    </>
+  );
+}
+
+function CustomerCountSection({ payload }: { payload: DmAssessmentPayload }) {
+  const pivots = payload.customerPivots;
+  const [selected, setSelected] = useState(pivots[0]?.productCode ?? "");
+  const pivot = pivots.find((entry) => entry.productCode === selected) ?? pivots[0];
+  return (
+    <SectionCard
+      title={pivot ? `Count of customer for ${pivot.productName}` : "Count of customer"}
+      subtitle="Every pharmacy invoice line of the closing, per brick and month, returns included. Totals add the months, as a pivot does."
+      icon={Store}
+    >
+      {pivot ? (
+        <>
+          <div className="flex flex-wrap gap-2 px-4 pb-3 pt-1">
+            {pivots.map((entry) => (
+              <button
+                key={entry.productCode}
+                type="button"
+                onClick={() => setSelected(entry.productCode)}
+                aria-pressed={entry.productCode === pivot.productCode}
+                className={entry.productCode === pivot.productCode ? phxButtonAccentClassName : phxButtonGhostClassName}
+              >
+                {entry.productName}
+              </button>
+            ))}
+          </div>
+          <CustomerPivotTable pivot={pivot} months={payload.months} />
+        </>
+      ) : (
+        <p className="px-4 py-6 text-sm text-slate-500">No pharmacy on these reps&apos; bricks bought in this window.</p>
+      )}
+    </SectionCard>
   );
 }
 
@@ -427,13 +561,14 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
   }
   const { payload } = page;
   const { dm, team } = payload;
-  const span = payload.months.length > 0 ? `${formatPeriod(payload.months[0])} – ${formatPeriod(payload.months[payload.months.length - 1])}` : "No month counted";
+  const span = payload.months.length > 0 ? `${formatPeriod(payload.months[0])} – ${formatPeriod(payload.months[payload.months.length - 1])}` : "No sales month published";
+  const visitSpan = payload.visitWindow ? `visits ${dateLabel(payload.visitWindow.from)} – ${dateLabel(payload.visitWindow.to)}` : null;
   return (
     <div className="space-y-5">
       <CommandBand
         kicker="Sales · District managers"
         title="DM Assessment"
-        subtitle={`${dm.dmName} · ${dm.regionName} · ${dm.lineLabel} · ${span}`}
+        subtitle={`${dm.dmName} · ${dm.regionName} · ${dm.lineLabel} · sales ${span}${visitSpan ? ` · ${visitSpan}` : ""}`}
         stats={
           <>
             <BandStat
@@ -462,6 +597,14 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
         }
       />
 
+      {payload.withheldMonths.length > 0 ? (
+        <p className="border-l-[3px] border-l-sky-600 bg-white px-4 py-3 text-sm text-slate-600">
+          <CalendarRange className="mr-1.5 inline h-4 w-4 align-[-3px] text-sky-700" />
+          Closing not published: {payload.withheldMonths.map(formatPeriod).join(" · ")}. Its sales, achievement and customers show once the
+          closing is published; its double visits are counted below.
+        </p>
+      ) : null}
+
       {payload.skippedMonths.length > 0 ? (
         <p className="border-l-[3px] border-l-amber-500 bg-white px-4 py-3 text-sm text-slate-600">
           <CalendarRange className="mr-1.5 inline h-4 w-4 align-[-3px] text-amber-600" />
@@ -471,10 +614,11 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
 
       <DoubleVisitsSection payload={payload} />
       <AchievementSection payload={payload} />
+      <CustomerCountSection payload={payload} />
 
       <SectionCard
-        title="Each rep — sales, bricks and customers"
-        subtitle="Open a rep for the months, each product’s growth, every brick’s history and its customers"
+        title="Each rep — sales and bricks"
+        subtitle="Open a rep for the months, each product’s growth and every brick’s history"
         icon={Users}
       >
         <div className="space-y-2 p-3">
