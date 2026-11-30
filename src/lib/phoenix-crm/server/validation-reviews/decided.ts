@@ -12,7 +12,7 @@ import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
 import { placeChecksSeatScope, readsCompanyPlaceChecks, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { approvalLockFor } from "@/lib/phoenix-crm/server/super-admin-approval";
 import { numberOrNull, seatScoped, throwIfError } from "@/lib/phoenix-crm/server/db";
-import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
+import { readEveryPage, readEveryRowByIdRanges } from "@/lib/phoenix-crm/server/paged-read";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { loadSharedPlaceNames } from "@/lib/phoenix-crm/server/shared-places";
 import { parseSignboardPhotoProblem, signboardRetakeWaiting } from "@/lib/phoenix-crm/signboard-rules";
@@ -52,43 +52,51 @@ export async function loadValidatedPlaces(viewer: PhoenixCrmViewer, options?: Va
   const seats = placeChecksSeatScope(viewer);
   const seatedOnly = options?.seatedOnly === true;
   const decides = readsCompanyPlaceChecks(viewer);
-  const read = await readEveryPage<Row>(
-    () => {
-      const query = getSupabaseAdmin()
-        .from("phoenix_crm_places")
-        .select(
-          // 🔴 ONE STRING, AND A COLUMN THAT IS NOT THERE YET FAILS THE WHOLE READ. `shared_place_id`
-          // and `schedule_check` arrive with migration 20261010013001, which reaches staging and
-          // production before this file ships.
-          // The signboard by the keys the board reads, never whole (`SIGNBOARD_CHECK_KEYS_SELECT`): the
-          // whole column was 7.7 of this read's 16 MB. The timetable check is kept whole — 0.4 MB, and
-          // picking its seven keys out would cost more in empty keys than it saves.
-          `id, seat_id, customer_id, is_test, label, address, brick_name, area_name, lat, lon, pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, photo_path, created_by_hr_id, created_at, ${SIGNBOARD_CHECK_KEYS_SELECT}, shared_place_id, schedule_check, point_source, ${PLACE_CUSTOMER_STATUS_JOIN}`,
-        )
-        .eq("status", "active")
-        // A copy validated from another line has no evidence of its own to check; its source is on the board.
-        .neq("point_source", "line_twin")
-        // 🔴 A DROPPED CUSTOMER'S PLACE IS NOT "Validated, in use" (owner, 17 Nov 2026, the audit's wrong
-        // counts): 77 places of dropped customers were counted there, 63 of them under "Never looked at".
-        // His place stays active for the day he is brought back; it is simply nobody's work here.
-        .neq("customer.status", "dropped");
-      const scoped = seatScoped(query, seats);
-      return (seatedOnly ? scoped.not("shared_place_id", "is", null) : scoped).order("id", { ascending: false });
-    },
-    // Four pages at once (2026-11-08): ~5,400 active places are six pages, and one after another they
-    // were four seconds of the page on their own. Eight since 16 Nov 2026: 6,558 places are seven pages,
-    // and four at a time made three waves one after another (0.7 + 0.9 + 0.3 s) where one wave and the
-    // closing empty page now do. A district manager's team is about one page (438 places for the one
-    // measured, 16 Nov 2026), so his read goes one page at a time: eight at once sent seven empty ones.
-    {
-      maxRows: 10_000,
-      whenFull: "stop",
-      what: "The validated places in use",
-      uniqueBy: (row) => String(row.id),
-      // The seated places are one page too (513 on 23 Nov 2026), so that read never sends seven empty ones.
-      concurrentPages: seats || seatedOnly ? 1 : 8,
-    },
-  );
+  const placesQuery = () => {
+    const query = getSupabaseAdmin()
+      .from("phoenix_crm_places")
+      .select(
+        // 🔴 ONE STRING, AND A COLUMN THAT IS NOT THERE YET FAILS THE WHOLE READ. `shared_place_id`
+        // and `schedule_check` arrive with migration 20261010013001, which reaches staging and
+        // production before this file ships.
+        // The signboard by the keys the board reads, never whole (`SIGNBOARD_CHECK_KEYS_SELECT`): the
+        // whole column was 7.7 of this read's 16 MB. The timetable check is kept whole — 0.4 MB, and
+        // picking its seven keys out would cost more in empty keys than it saves.
+        `id, seat_id, customer_id, is_test, label, address, brick_name, area_name, lat, lon, pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, photo_path, created_by_hr_id, created_at, ${SIGNBOARD_CHECK_KEYS_SELECT}, shared_place_id, schedule_check, point_source, ${PLACE_CUSTOMER_STATUS_JOIN}`,
+      )
+      .eq("status", "active")
+      // A copy validated from another line has no evidence of its own to check; its source is on the board.
+      .neq("point_source", "line_twin")
+      // 🔴 A DROPPED CUSTOMER'S PLACE IS NOT "Validated, in use" (owner, 17 Nov 2026, the audit's wrong
+      // counts): 77 places of dropped customers were counted there, 63 of them under "Never looked at".
+      // His place stays active for the day he is brought back; it is simply nobody's work here.
+      .neq("customer.status", "dropped");
+    const scoped = seatScoped(query, seats);
+    return (seatedOnly ? scoped.not("shared_place_id", "is", null) : scoped).order("id", { ascending: false });
+  };
+  // A district manager's team is about one page (438 places for the one measured, 16 Nov 2026), and so are
+  // the seated places (513 on 23 Nov 2026): one page, one at a time, and the empty page that ends it.
+  //
+  // 🔴 THE COMPANY'S PLACES ARE READ IN ID RANGES, NEVER IN OFFSET PAGES (30 Nov 2026, "cut the CRM places
+  // read next"). Eight offset pages at once (16 Nov 2026) put every page on one wave, but an offset page
+  // makes the database walk and join every place ahead of it: the eighth re-read all 7,840 places and their
+  // customers (33,379 buffers) to return 708 — 826 ms a call under load, 52 minutes of database time since
+  // 1 Nov, the biggest Place checks read. `readEveryRowByIdRanges` reads eight id ranges at once, each by
+  // its own id, so each page reads only its own rows: still one wave of pages and one of empty ones.
+  const read = seats || seatedOnly
+    ? await readEveryPage<Row>(placesQuery, {
+        maxRows: 10_000,
+        whenFull: "stop",
+        what: "The validated places in use",
+        uniqueBy: (row) => String(row.id),
+        concurrentPages: 1,
+      })
+    : await readEveryRowByIdRanges<Row>(placesQuery, {
+        maxRows: 10_000,
+        whenFull: "stop",
+        what: "The validated places in use",
+        idOf: (row) => String(row.id),
+      });
   throwIfError(read.error);
   const places = [...read.rows].sort(newestValidatedFirst);
   if (places.length === 0) return { rows: [], capped: false };
