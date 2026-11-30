@@ -234,7 +234,30 @@ function DoubleVisitsSection({ payload }: { payload: DmAssessmentPayload }) {
   );
 }
 
+/**
+ * 🔴 The window holds ONLY unpublished months: there is no sale to show, and a sales figure prints "not
+ * published", never EGP 0 (the closing rule: unpublished sales appear nowhere, and never as a zero).
+ */
+function salesWithheldOnly(payload: DmAssessmentPayload): boolean {
+  return payload.months.length === 0 && payload.withheldMonths.length > 0;
+}
+
+function NotPublishedNote({ payload }: { payload: DmAssessmentPayload }) {
+  return (
+    <p className="px-4 py-6 text-sm text-slate-500">
+      Not published — the {payload.withheldMonths.map(formatPeriod).join(" · ")} closing is not published yet, so no sale of it shows here.
+    </p>
+  );
+}
+
 function AchievementSection({ payload }: { payload: DmAssessmentPayload }) {
+  if (salesWithheldOnly(payload)) {
+    return (
+      <SectionCard title="Achievement by rep" subtitle="The closing's own actual ÷ target, summed over the window" icon={Target}>
+        <NotPublishedNote payload={payload} />
+      </SectionCard>
+    );
+  }
   return (
     <SectionCard title="Achievement by rep" subtitle="The closing's own actual ÷ target, summed over the window" icon={Target}>
       <FitTable
@@ -525,7 +548,9 @@ function CustomerCountSection({ payload }: { payload: DmAssessmentPayload }) {
       subtitle="Every pharmacy invoice line of the closing, per brick and month, returns included. Totals add the months, as a pivot does."
       icon={Store}
     >
-      {pivot ? (
+      {salesWithheldOnly(payload) ? (
+        <NotPublishedNote payload={payload} />
+      ) : pivot ? (
         <>
           <div className="flex flex-wrap gap-2 px-4 pb-3 pt-1">
             {pivots.map((entry) => (
@@ -571,11 +596,15 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
         subtitle={`${dm.dmName} · ${dm.regionName} · ${dm.lineLabel} · sales ${span}${visitSpan ? ` · ${visitSpan}` : ""}`}
         stats={
           <>
-            <BandStat
-              label="Team achievement"
-              value={<span className={achievementTone(team.achievement.pct)}>{formatPct(team.achievement.pct)}</span>}
-              note={`${formatEgp(team.achievement.actual)} of ${formatEgp(team.achievement.target)}`}
-            />
+            {salesWithheldOnly(payload) ? (
+              <BandStat label="Team achievement" value={<span className="text-slate-500">Not published</span>} note={`${payload.withheldMonths.map(formatPeriod).join(" · ")} closing`} />
+            ) : (
+              <BandStat
+                label="Team achievement"
+                value={<span className={achievementTone(team.achievement.pct)}>{formatPct(team.achievement.pct)}</span>}
+                note={`${formatEgp(team.achievement.actual)} of ${formatEgp(team.achievement.target)}`}
+              />
+            )}
             <BandStat label="Double visits" value={formatNumber(payload.doubleVisits.totalVisits)} note={`${formatNumber(payload.doubleVisits.activeDays)} days in the field`} />
             <BandStat
               label="Reps visited"
@@ -621,11 +650,15 @@ export function DmAssessmentView({ page }: { page: DmAssessmentPage }) {
         subtitle="Open a rep for the months, each product’s growth and every brick’s history"
         icon={Users}
       >
-        <div className="space-y-2 p-3">
-          {payload.reps.map((rep) => (
-            <RepDetail key={rep.seatId} rep={rep} />
-          ))}
-        </div>
+        {salesWithheldOnly(payload) ? (
+          <NotPublishedNote payload={payload} />
+        ) : (
+          <div className="space-y-2 p-3">
+            {payload.reps.map((rep) => (
+              <RepDetail key={rep.seatId} rep={rep} />
+            ))}
+          </div>
+        )}
       </SectionCard>
 
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-phx-xs text-slate-500">
