@@ -78,6 +78,12 @@
 //                 Customers still waiting, with hours and no place, are seated in an approved building
 //                 at its own point; the building's timetable is then read for each, and only the ones it
 //                 NAMES are validated (phoenix_crm_settle_venue_timetable). It never validates by itself.
+//   enter-missed-visits enterMissedVisit              (POST /api/phoenix-crm/missed-records, the day page's
+//                 "Enter a missed record" panel; owner, 30 Nov 2026: "add those visits to ghoneim pedia alex
+//                 records" — a rep's paper sheet). One single visit per row, entered as the rep's own, with no
+//                 location (capture_source 'admin', "Entered by the Super Admin"). Every row is first checked
+//                 against the panel's own form (loadMissedRecordForm): the customer on the list, not visited
+//                 that day. The visit id is derived from seat, day and customer, so a re-run enters nothing twice.
 //
 // WHO IT ACTS AS. B-10, the owner, built the way a real signed-in request is: his live
 // app_auth_users row (active, not a test account, role read strictly), his employee lifecycle gate,
@@ -101,7 +107,7 @@
 
 import fs from "node:fs";
 
-import { OWNER_OPS_FLAGS, OWNER_OPS_USAGE, parseHiringFactsBody, parseOwnerOpsArgs, type OwnerOpsPlan } from "./lib/owner-ops-args.ts";
+import { OWNER_OPS_FLAGS, OWNER_OPS_USAGE, parseHiringFactsBody, parseMissedVisitsBody, parseOwnerOpsArgs, type OwnerOpsPlan } from "./lib/owner-ops-args.ts";
 import { installOwnerOpsDryRunFence, type FencedWrite } from "./lib/owner-ops-fence.ts";
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
@@ -720,6 +726,117 @@ async function seatInBuildingRows(plan: Extract<OwnerOpsPlan, { job: "seat-in-bu
   };
 }
 
+/**
+ * A visit id that is the same for the same seat, day and customer, in the uuid shape parseMissedVisit
+ * accepts — so a second run of one sheet is answered "duplicate" by phoenix_crm_admin_enter_visit and
+ * writes nothing, instead of being refused half-way as "already visited".
+ */
+async function missedVisitId(seatId: string, date: string, customerId: string): Promise<string> {
+  const { createHash } = await import("node:crypto");
+  const hex = createHash("sha256").update(`owner-ops:enter-missed-visits:${seatId}:${date}:${customerId}`).digest("hex");
+  const variant = ((parseInt(hex[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/**
+ * Visits a rep made and did not record, entered through enterMissedVisit — the Super Admin's own panel.
+ * The runner reads each day's panel form first (loadMissedRecordForm: the list as the panel offers it,
+ * whether a plan was sent that day, who was already visited) and refuses the whole run before one write
+ * when a row would be refused, because a dry run's fenced RPC never reaches the database's own checks.
+ */
+async function runEnterMissedVisits(plan: Extract<OwnerOpsPlan, { job: "enter-missed-visits" }>, owner: AccessContext) {
+  const parsedBody = parseMissedVisitsBody(JSON.parse(fs.readFileSync(plan.bodyPath, "utf8")) as unknown);
+  if (!parsedBody.ok) fail(`--body ${plan.bodyPath}: ${parsedBody.error}`, 2);
+  const visits = parsedBody.visits;
+  // The route's own gate (app/api/phoenix-crm/missed-records), narrowed again to the Super Admin alone in
+  // territoryForMissedRecord.
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "update");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { loadMissedRecordForm, enterMissedVisit } = await import("@/lib/phoenix-crm/server/missed-records");
+
+  const days = [...new Set(visits.map((visit) => visit.date))].sort();
+  const forms = new Map<string, Awaited<ReturnType<typeof loadMissedRecordForm>>>();
+  for (const day of days) forms.set(day, await loadMissedRecordForm(viewer, { seatId: plan.seatId, test: false, date: day }));
+  const first = forms.get(days[0]!)!;
+  console.log(`Territory: ${first.territory.name} (${plan.seatId}) — rep ${first.territory.repName ?? "?"}`);
+
+  const problems: string[] = [];
+  for (const day of days) {
+    const form = forms.get(day)!;
+    if (form.blockedReason) problems.push(`${day}: ${form.blockedReason}`);
+    if (form.activityIsRepsOwn) console.log(`  ${day}: the rep recorded a day activity himself (${JSON.stringify(form.dayActivity)})`);
+    console.log(`\n${day} — plan ${form.planSent ? "sent" : "NOT sent"} for this day`);
+    for (const visit of visits.filter((entry) => entry.date === day)) {
+      const customer = form.customers.find((option) => option.customerId === visit.customerId);
+      if (!customer) {
+        problems.push(`${day}: ${visit.sheetName ?? visit.customerId} is not on this territory's list`);
+        continue;
+      }
+      if (customer.visited) problems.push(`${day}: ${customer.name} already has a visit that day`);
+      console.log(
+        `  ${visit.planned ? "planned  " : "UNPLANNED"} ${customer.listType.padEnd(8)} ${customer.name}`
+          + `${customer.speciality ? ` (${customer.speciality})` : ""}${customer.pending ? " — not validated yet" : ""}`
+          + `${customer.onSentPlan ? " — on the sent plan" : ""}${visit.sheetName ? `   ← sheet: ${visit.sheetName}` : ""}`,
+      );
+    }
+  }
+  if (problems.length > 0) fail(`the panel would refuse this entry:\n  ${problems.join("\n  ")}`, 1);
+
+  const entered: string[] = [];
+  let duplicates = 0;
+  for (const visit of visits) {
+    const id = await missedVisitId(plan.seatId, visit.date, visit.customerId);
+    const result = await enterMissedVisit(viewer, {
+      seatId: plan.seatId,
+      test: false,
+      id,
+      customerId: visit.customerId,
+      visitDate: visit.date,
+      visitTime: visit.time ?? "",
+      planned: visit.planned,
+      kind: "single",
+      picked: [],
+      products: [],
+      comment: visit.comment ?? "",
+      reason: visit.reason ?? "",
+    });
+    if (result.duplicate) duplicates += 1;
+    entered.push(id);
+  }
+  console.log(`\nThe app ${plan.apply ? "entered" : "would enter"} ${visits.length - duplicates} visit(s)${duplicates ? `; ${duplicates} were already entered by an earlier run` : ""}`);
+
+  if (plan.apply) {
+    const { writeAuditLog } = await import("@/lib/admin/audit");
+    await writeAuditLog({
+      actorLoginId: owner.loginId ?? null,
+      entityId: plan.seatId,
+      entityType: "phoenix_crm_missed_visits",
+      summary: `Entered ${visits.length - duplicates} missed visit(s) for ${plan.seatId} on ${days.join(", ")} from the rep's paper sheet`,
+    });
+  }
+
+  try {
+    const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+    const after = await getSupabaseAdmin()
+      .from("phoenix_crm_visits")
+      .select("id, visit_date, list_type, kind, capture_source, entered_by_hr_id, rep_hr_id, is_unplanned, customer:phoenix_crm_customers(name)")
+      .in("id", entered);
+    if (after.error) throw after.error;
+    const rows = (after.data ?? []) as Array<Record<string, unknown>>;
+    console.log(`\nPROOF — ${rows.length} of ${entered.length} visit(s) on file${plan.apply ? "" : " (the dry run changed nothing)"}`);
+    for (const row of rows.sort((left, right) => String(left.visit_date).localeCompare(String(right.visit_date)))) {
+      const name = (row.customer as { name?: string } | null)?.name ?? "?";
+      console.log(`  ${String(row.visit_date)}  ${String(row.list_type).padEnd(8)} ${name}  ${String(row.kind)} · ${String(row.capture_source)} · entered by ${String(row.entered_by_hr_id)} for ${String(row.rep_hr_id)}${row.is_unplanned ? " · unplanned" : ""}`);
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 // ---------------------------------------------------------------------------------------------
 // The rep tablets' own position agent (26 Nov 2026)
 // ---------------------------------------------------------------------------------------------
@@ -1302,6 +1419,7 @@ async function main() {
     else if (plan.job === "remove-customer-pharmacy") outcome = await runRemoveCustomerPharmacy(plan, owner.access);
     else if (plan.job === "load-crm-list") outcome = await runLoadCrmList(plan, owner.access);
     else if (plan.job === "seat-in-building") outcome = await runSeatInBuilding(plan, owner.access);
+    else if (plan.job === "enter-missed-visits") outcome = await runEnterMissedVisits(plan, owner.access);
     else if (plan.job === "tablet-agents") outcome = await runTabletAgents(owner.access);
     else if (plan.job === "start-tablet-agent") outcome = await runStartTabletAgent(plan, owner.access);
     else if (plan.job === "bind-tablet-agent") outcome = await runBindTabletAgent(plan, owner.access);

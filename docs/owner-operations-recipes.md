@@ -522,6 +522,35 @@ without irritating the usage."*
 - **Proof:** each customer's status, `validated_at`, his new place and the board's verdict for him.
 - First done for Nora Kamal (`SEAT-PED-REP-D12`), 26 Nov 2026: the four doctors on the Tuesday timetable of مستشفي الشروق.
 
+### Enter visits from a rep's paper sheet ("add those visits to his records")
+
+- **Run:** `owner-ops.ts enter-missed-visits --seat <territory seat id> --body <file.json>`
+- **What it calls:** `enterMissedVisit` in `src/lib/phoenix-crm/server/missed-records.ts`. That is the Super
+  Admin's own "Enter a missed record" panel, behind `POST /api/phoenix-crm/missed-records`, and it calls
+  `phoenix_crm_admin_enter_visit`. The route's gate (`assertPermission(…, "phoenix_crm", "update")`) runs first.
+  Before any write, the runner reads each day's panel form (`loadMissedRecordForm`). It prints, for every row,
+  the list's own name beside the sheet's spelling, and whether a plan was sent that day. It refuses the whole run
+  if a customer is not on the territory's list or already has a visit that day.
+- **Body file:** one row per visit, single visits only. A sheet never says who went with the rep, so a double or chain visit is refused.
+
+  ```json
+  { "visits": [
+    { "date": "2026-11-14", "customerId": "<uuid from phoenix_crm_customers>", "planned": true, "sheetName": "<as the sheet wrote it>" },
+    { "date": "2026-11-14", "customerId": "<uuid>", "planned": false, "reason": "<10+ characters, read by the manager who decides it>" }
+  ] }
+  ```
+
+- 🔴 **`planned` is the owner's answer, asked as a multiple-choice question, never guessed.** The parser refuses a row
+  without it. An unplanned visit waits in the District Manager's queue, exactly as a rep's own does.
+- **Matching the sheet:** read the sheet, then find each name in `phoenix_crm_customers` by seat
+  (`status in ('active','pending')`). A customer still pending counts once he is validated. If a name is on another
+  rep's list and not on this seat, he is not this rep's customer: put it to the owner, never add him here.
+- **What lands:** `capture_source = 'admin'`, `entered_by_hr_id = 'B-10'`, the rep as `rep_hr_id`, no products, no
+  location. The panel marks these as entered by the Super Admin. The visit id comes from the seat, the day and the
+  customer, so a second run of the same sheet answers "already entered" and writes nothing. Each run writes one audit line.
+- First done for Ghoneim Mohamed (Pedia, Alex East, `SEAT-PED-REP-AB1`), 30 Nov 2026: 24 visits from his sheets for
+  14, 15 and 17 Nov, all planned on the owner's word. Four names were not on the territory's list and were left out: three on his word, and a fourth (مستشفي سانت تريز) by the same rule.
+
 ### How these were run before the runner
 
 On 25 Nov these routes were called on the SPARE laptop's dev server with dev-auth headers

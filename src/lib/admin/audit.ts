@@ -443,6 +443,9 @@ export type AuditEntityType =
   // The Super Admin seating customers still waiting to be validated in an approved building whose
   // timetable names them (owner, 26 Nov 2026), with the building as the entity id. No migration.
   | "phoenix_crm_seat_waiting_in_venue"
+  // Visits a rep made and did not record, entered by the Super Admin from his paper sheet through
+  // owner-ops enter-missed-visits (owner, 30 Nov 2026), with the territory seat as the entity id. No migration.
+  | "phoenix_crm_missed_visits"
   // Who pulled the shared Planning Calendar to XLSX, for which month. Gated to SFE
   // Manager / Super Admin; the month is the entity id so a row says WHICH period
   // was handed over. audit_logs has no CHECK on entity_type, so this needs no migration.
