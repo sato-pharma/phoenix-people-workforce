@@ -46,10 +46,13 @@ type ParsedIcsEvent = {
   startDate: string | null;
 };
 
-const egyptGoogleHolidayCalendarIds = [
-  "en.eg#holiday@group.v.calendar.google.com",
-  "en.egyptian#holiday@group.v.calendar.google.com",
-] as const;
+/**
+ * Google's own Egypt holiday calendar, asked after the configured one. It used to be followed by
+ * `en.egyptian#holiday@…`, which Google does not have: read on 30 Nov 2026 its feed answered 500
+ * and the Calendar API 404. It only cost round trips in an outage, so it is gone.
+ */
+const egyptGoogleHolidayCalendarIds = ["en.eg#holiday@group.v.calendar.google.com"] as const;
+const googleHolidayCalendarIdSuffix = "#holiday@group.v.calendar.google.com";
 const holidayFetchTimeoutMs = 3500;
 const holidayCacheTtlMs = 10 * 60 * 1000;
 const holidayCache = new Map<string, { expiresAt: number; result: EgyptianNationalHolidayResult }>();
@@ -242,8 +245,9 @@ async function fetchGoogleHolidayCalendarIcs(calendarId: string) {
  * after another. The body is now kept per calendar for the same ten minutes a month's answer is
  * kept, and months that ask at the same moment share one download.
  *
- * What each month does with the body is unchanged, and so is every failure: only a readable (`ok`)
- * body is kept, so an unreachable feed is asked again next time exactly as before; a failed fetch
+ * What each month does with the body is unchanged, and so is every failure but one: only a readable
+ * (`ok`) body is kept, so an unreachable feed is asked again next time exactly as before (the one
+ * exception, a 404, is kept apart in `googleHolidayCalendarMissing`); a failed fetch
  * still reads as `null`; and a body that fails to read still throws, now to each caller waiting on
  * it. An entry also remembers the `fetch` that downloaded it and is only handed back to that same
  * `fetch` — so anything that swaps `fetch` (every holiday test stubs it) gets its own answer, never a
@@ -253,19 +257,54 @@ type GoogleHolidayIcsDownload = { body: string | null; status: number };
 const googleHolidayIcsCache = new Map<string, { body: string; expiresAt: number; fetchImpl: typeof fetch; status: number }>();
 const googleHolidayIcsInFlight = new Map<string, { download: Promise<GoogleHolidayIcsDownload | null>; fetchImpl: typeof fetch }>();
 
+/**
+ * A CALENDAR GOOGLE SAYS IS NOT THERE IS NOT ASKED AGAIN FOR TEN MINUTES (30 Nov 2026, "fix the
+ * Google holiday calendar that fails on cold reads"). A wrong calendar id answered 404 on its feed
+ * and 404 on the Calendar API for EVERY month that missed `holidayCache`, before the next candidate
+ * was tried: about a second on each cold month, and the API was asked once per month. A 404 from
+ * either one is now kept per calendar for the same ten minutes a month's answer is kept, and the
+ * next cold month skips that ask.
+ *
+ * Only a 404 is kept. A network failure, a timeout, a 5xx or a 429 can pass in seconds, so each is
+ * asked again next time exactly as before. Like the feed body, an entry is only handed back to the
+ * `fetch` that read it, so a test that swaps `fetch` starts clean.
+ */
+type GoogleHolidayAsk = "api" | "ics";
+const googleHolidayCalendarMissing = new Map<string, { expiresAt: number; fetchImpl: typeof fetch; status: number }>();
+
+function rememberedMissingStatus(ask: GoogleHolidayAsk, calendarId: string): number | null {
+  const entry = googleHolidayCalendarMissing.get(`${ask}:${calendarId}`);
+  if (!entry || entry.fetchImpl !== globalThis.fetch || entry.expiresAt <= Date.now()) return null;
+  return entry.status;
+}
+
+function rememberIfMissing(ask: GoogleHolidayAsk, calendarId: string, status: number, fetchImpl: typeof fetch) {
+  if (status !== 404) return;
+  googleHolidayCalendarMissing.set(`${ask}:${calendarId}`, {
+    expiresAt: Date.now() + holidayCacheTtlMs,
+    fetchImpl,
+    status,
+  });
+}
+
 function loadGoogleHolidayCalendarIcs(calendarId: string): Promise<GoogleHolidayIcsDownload | null> {
   const fetchImpl = globalThis.fetch;
   const cached = googleHolidayIcsCache.get(calendarId);
   if (cached && cached.fetchImpl === fetchImpl && cached.expiresAt > Date.now()) {
     return Promise.resolve({ body: cached.body, status: cached.status });
   }
+  const missingStatus = rememberedMissingStatus("ics", calendarId);
+  if (missingStatus !== null) return Promise.resolve({ body: null, status: missingStatus });
   const inFlight = googleHolidayIcsInFlight.get(calendarId);
   if (inFlight && inFlight.fetchImpl === fetchImpl) return inFlight.download;
 
   const download = (async (): Promise<GoogleHolidayIcsDownload | null> => {
     const response = await fetchGoogleHolidayCalendarIcs(calendarId).catch(() => null);
     if (!response) return null;
-    if (!response.ok) return { body: null, status: response.status };
+    if (!response.ok) {
+      rememberIfMissing("ics", calendarId, response.status, fetchImpl);
+      return { body: null, status: response.status };
+    }
     const body = await response.text();
     googleHolidayIcsCache.set(calendarId, {
       body,
@@ -405,6 +444,30 @@ function icsEventsToHolidays(events: ParsedIcsEvent[], monthStart: string, month
     .filter((event): event is EgyptianNationalHoliday => Boolean(event)));
 }
 
+/**
+ * AN UNQUOTED `#` CUTS THE CALENDAR ID, SO THE CUT IS PUT BACK (30 Nov 2026, "fix the Google
+ * holiday calendar that fails on cold reads"). Every env-file reader here (Next's `@next/env`,
+ * dotenv, `node --env-file`) treats an unquoted `#` as the start of a comment, so
+ * `GOOGLE_HOLIDAY_CALENDAR_ID_EG=en.eg#holiday@group.v.calendar.google.com` in `.env.local` reaches
+ * the app as `en.eg`. Google has no calendar by that name: its feed and its API both answered 404,
+ * and every cold month paid about a second for them before the built-in id answered. Production
+ * reads Railway's variable whole and never had the cut; local dev and the spare's dev server did.
+ *
+ * A Google calendar id always holds an `@`. One without it is a cut holiday id when what is left is
+ * a holiday-calendar prefix (`en.eg`), and the rest is put back; anything else is not a calendar
+ * at all and is skipped, so the built-in id is asked first.
+ */
+export function configuredHolidayCalendarId(raw: string | null | undefined): string | null {
+  const value = String(raw ?? "")
+    .trim()
+    .replace(/^(["'])(.*)\1$/, "$2")
+    .trim();
+  if (!value) return null;
+  if (value.includes("@")) return value;
+  const prefix = value.split("#", 1)[0]?.trim() ?? "";
+  return /^[a-z]{2,3}(?:[-_][a-z0-9]+)?\.[a-z0-9_]+$/i.test(prefix) ? `${prefix}${googleHolidayCalendarIdSuffix}` : null;
+}
+
 export async function getEgyptianNationalHolidays(input: {
   month: number;
   year: number;
@@ -417,7 +480,7 @@ export async function getEgyptianNationalHolidays(input: {
   if (cached && cached.expiresAt > Date.now()) return cached.result;
 
   const company = companyHolidayRows(month, year);
-  const configuredCalendarId = process.env.GOOGLE_HOLIDAY_CALENDAR_ID_EG?.trim();
+  const configuredCalendarId = configuredHolidayCalendarId(process.env.GOOGLE_HOLIDAY_CALENDAR_ID_EG);
   const calendarCandidates = Array.from(new Set([
     configuredCalendarId,
     ...egyptGoogleHolidayCalendarIds,
@@ -458,6 +521,12 @@ export async function getEgyptianNationalHolidays(input: {
 
     if (!apiKey.trim()) continue;
 
+    const apiMissingStatus = rememberedMissingStatus("api", candidateCalendarId);
+    if (apiMissingStatus !== null) {
+      lastStatus = apiMissingStatus;
+      continue;
+    }
+    const apiFetchImpl = globalThis.fetch;
     const apiResponse = await fetchGoogleHolidayCalendar({
       apiKey,
       calendarId: candidateCalendarId,
@@ -469,6 +538,7 @@ export async function getEgyptianNationalHolidays(input: {
       continue;
     }
     lastStatus = apiResponse.status;
+    rememberIfMissing("api", candidateCalendarId, apiResponse.status, apiFetchImpl);
     if (apiResponse.ok) {
       const payload = await apiResponse.json() as { items?: GoogleCalendarEvent[] };
       const result = {
