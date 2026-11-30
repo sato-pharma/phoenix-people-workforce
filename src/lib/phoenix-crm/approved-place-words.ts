@@ -13,6 +13,8 @@
  * Pure words and tones, so a test can pin them without a browser.
  */
 
+import { PLACE_CHECK_VERBS } from "@/lib/phoenix-crm/place-check-lanes";
+
 export type ApprovedTone = "good" | "warn" | "neutral" | "bad" | "info";
 
 /** What the building's approve button says — always "Approve", never "Keep it". */
@@ -27,6 +29,30 @@ export const BUILDING_APPROVING_LABEL = "Approving…";
  */
 export function buildingApproveVariant(decidedAtText: string | null): "primary" | "secondary" {
   return decidedAtText ? "secondary" : "primary";
+}
+
+/** What the one take-back on an approved building says — the page's own verb for it, never a fifth one. */
+export const BUILDING_REJECT_AFTER_APPROVAL_LABEL = PLACE_CHECK_VERBS.rejectAfterAll;
+
+/**
+ * Which controls a building's decision draws (owner, 30 Nov 2026, on Ghada Mohamed's Naqada General Hospital,
+ * approved 29 Nov 16:24 Cairo: "I approve the place but later on I found the approve and reject button appear
+ * again"). The database held the approval; the row still drew the whole Approve + Reject pair under its
+ * Approved pill, so a decided building looked undecided.
+ *
+ * 🔴 AN APPROVED BUILDING DRAWS NO APPROVE. It is the single clinic's approved row (`RejectAfterApproval`):
+ * the Approved pill, who and when, and ONE control — "Reject after all" — or none at all where only the
+ * Super Admin may take his approval back. A building still held, or standing but never decided, keeps the pair.
+ * The comment box is drawn only where a button can send it.
+ */
+export function buildingDecisionControls(row: { status: "active" | "held" | "retired"; decidedAtText: string | null; lockedBySuperAdmin?: boolean }): {
+  approve: boolean;
+  reject: "Reject" | typeof BUILDING_REJECT_AFTER_APPROVAL_LABEL | null;
+  comment: boolean;
+} {
+  const approved = row.status === "active" && row.decidedAtText !== null;
+  const reject = row.lockedBySuperAdmin === true ? null : approved ? BUILDING_REJECT_AFTER_APPROVAL_LABEL : "Reject";
+  return { approve: !approved, reject, comment: !approved || reject !== null };
 }
 
 /** The building's status pill: an approved building says Approved, not only "In use". Company board only. */
