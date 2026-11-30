@@ -6,9 +6,11 @@ import { kpiBoardDiscovery } from "../src/lib/crm/kpi-board-agents.ts";
 import { getKpisBoard } from "../src/lib/crm/kpis-board.ts";
 import { PHOENIX_VISIT_DETAIL_COLUMNS } from "../src/lib/crm/phoenix-visit-detail.ts";
 import { scanPlanEntries, type PlanChunkMemo } from "../src/lib/crm/rep-doctor-lists.ts";
-import { getLiveDoubleVisitRows } from "../src/lib/double-visit-analytics/service.ts";
+import { getDoubleVisitPortalFocus, getLiveDoubleVisitRows } from "../src/lib/double-visit-analytics/service.ts";
 import { timedCard } from "../src/lib/employee-portal/home-snapshot.ts";
 import { drainTimings } from "../src/lib/observability/timings.ts";
+import { managerPlanAdherence } from "../src/lib/phoenix-crm/server/manager-plan-readers.ts";
+import { computeManagerReports } from "../src/lib/phoenix-crm/server/manager-plan-report.ts";
 import { listMyUpcomingInterviewsFor } from "../src/lib/recruitment/interview-calendar.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -26,8 +28,11 @@ const VISITS = "crm_visits_unified";
 const BOOKINGS = "ats_interview_bookings";
 const MONTH = { from: "2026-11-01", to: "2026-11-30" };
 
+/** An answer is the rows to send back, or a whole Response (an error the reader must meet). */
 type Answer = (table: string, url: URL) => unknown;
-type Fake = { asked: Array<{ table: string; url: URL }>; count: (table: string) => number; mostAtOnce: () => number };
+/** `at` is when the request left, `doneAt` when its answer arrived (undefined while it is on its way). */
+type Asked = { table: string; url: URL; at: number; doneAt?: number };
+type Fake = { asked: Asked[]; count: (table: string) => number; mostAtOnce: () => number };
 
 async function withFakeDatabase<T>(answer: Answer, run: (fake: Fake) => Promise<T>, delayOf: (table: string, url: URL) => number = () => 1): Promise<T> {
   const saved = { fetch: globalThis.fetch, key: process.env.SUPABASE_SERVICE_ROLE_KEY, url: process.env.NEXT_PUBLIC_SUPABASE_URL };
@@ -42,14 +47,18 @@ async function withFakeDatabase<T>(answer: Answer, run: (fake: Fake) => Promise<
     const table = url.pathname.replace("/rest/v1/", "");
     const method = String(init?.method ?? (typeof input === "object" && "method" in input ? input.method : "GET")).toUpperCase();
     assert.ok(method === "GET" || method === "HEAD" || table.startsWith("rpc/"), `a landing read must never write: ${method} ${table}`);
-    asked.push({ table, url });
+    const request: Asked = { at: performance.now(), table, url };
+    asked.push(request);
     if (table === PLANS) {
       inFlight += 1;
       most = Math.max(most, inFlight);
     }
     await new Promise((resolve) => setTimeout(resolve, delayOf(table, url)));
     if (table === PLANS) inFlight -= 1;
-    return new Response(JSON.stringify(answer(table, url) ?? []), { headers: { "content-type": "application/json" }, status: 200 });
+    request.doneAt = performance.now();
+    const answered = answer(table, url);
+    if (answered instanceof Response) return answered;
+    return new Response(JSON.stringify(answered ?? []), { headers: { "content-type": "application/json" }, status: 200 });
   }) as typeof fetch;
   try {
     return await run({ asked, count: (table) => asked.filter((request) => request.table === table).length, mostAtOnce: () => most });
@@ -239,6 +248,156 @@ async function testTheFocusPanelLeavesTheFieldSetBehind() {
   assert.ok(!tallies.slice(0, tallies.indexOf("\n}\n")).includes("phoenix_detail"), "the tallies never read what the panel left out");
 }
 
+// ── 30 Nov 2026, "make the employee portal home page open fast" ──────────────────────────────────────
+// Production, 29 Nov 06:36 → 30 Nov 11:01 Cairo: the double-visit panel's p50 was 6.3 s (max 32 s) and the
+// plan card's max 27.8 s. The panel's first four reads waited for each other, and its visits read waited for
+// a progress read only Block 3 uses; the plan card re-read each week's plan row, named every person and
+// unplanned customer for four numbers, and read the same companion list once per week.
+
+const PROBE_MS = 60;
+const PROGRESS_MS = 180;
+const isProbe = (table: string, url: URL) => table === VISITS && url.searchParams.get("select") === "id" && url.searchParams.get("limit") === "1";
+/** The progress read's first request (`getActiveProbationDvProgressByEmployee`): the active cases, two columns. */
+const isProgressRead = (table: string, url: URL) => table === "probation_cases" && url.searchParams.get("select") === "id,employee_hr_id";
+
+async function testTheFocusPanelsFirstReadsStartTogether() {
+  const manager = createAccessContext({ hrId: "B-9502", loginId: "B-9502", role: parseRoleStrict("District Manager"), source: "dev-header", testPersona: null });
+  const delayOf = (table: string, url: URL) => (isProbe(table, url) ? PROBE_MS : isProgressRead(table, url) ? PROGRESS_MS : 1);
+  await withFakeDatabase(
+    () => [],
+    async ({ asked }) => {
+      const focus = await getDoubleVisitPortalFocus(manager);
+      assert.ok(focus, "a ready schema answers the panel");
+      const probe = asked.find((request) => isProbe(request.table, request.url));
+      const progress = asked.find((request) => isProgressRead(request.table, request.url));
+      assert.ok(probe?.doneAt !== undefined && progress?.doneAt !== undefined, "the panel probes the view and reads the probation progress");
+      const directory = asked.find((request) => request.table === "employees");
+      const roster = asked.find((request) => request.table === "employee_probation");
+      assert.ok(directory && roster, "and reads the directory and the probation roster");
+      for (const [name, request] of [["directory", directory], ["probation roster", roster], ["probation progress", progress]] as const) {
+        assert.ok(request.at < probe.doneAt, `the ${name} read starts while the schema probe is still on its way — it needs nothing the probe answers`);
+      }
+      const focusRead = asked.find((request) => request.table === VISITS && !isProbe(request.table, request.url));
+      assert.ok(focusRead, "the panel reads its people's double-visit days");
+      assert.ok(focusRead.at < progress.doneAt, "the visits read never waits for the probation progress — only Block 3 reads it, after the visits");
+    },
+    delayOf,
+  );
+  // A view that is not there still answers no panel, and the reads started beside the probe go unread.
+  const missing = () =>
+    new Response(JSON.stringify({ code: "PGRST205", message: "Could not find the table in the schema cache" }), { headers: { "content-type": "application/json" }, status: 404 });
+  await withFakeDatabase(
+    (table, url) => (isProbe(table, url) ? missing() : []),
+    async ({ asked }) => {
+      assert.equal(await getDoubleVisitPortalFocus(manager), null, "a missing visits view answers null, as it always did");
+      assert.ok(!asked.some((request) => request.table === VISITS && !isProbe(request.table, request.url)), "and nothing reads a view that is not there");
+    },
+  );
+}
+
+const PLANNER = "B-9601";
+const PLAN_DAY = { cairoToday: "2026-11-30", visitDay: "2026-11-30" };
+const WEEKS = ["2026-11-14", "2026-11-21"];
+const planOfWeek = (weekStart: string, index: number) => ({
+  first_approver_hr_id: "B-9602",
+  id: `plan-${index + 1}`,
+  line_code: "PD",
+  manager_hr_id: PLANNER,
+  manager_seat_id: "seat-dm",
+  planner_kind: "dm",
+  status: index === 0 ? "approved" : "submitted",
+  version: 1,
+  week_start: weekStart,
+});
+const SLOTS = [
+  { half: "AM", id: "slot-1", kind: "with_rep", plan_date: "2026-11-15", plan_id: "plan-1", rep_hr_id: "B-9701", rep_seat_id: "seat-1" },
+  { area_name: "Area One", area_seat_id: "seat-2", half: "PM", id: "slot-2", kind: "single_visit", plan_date: "2026-11-16", plan_id: "plan-1" },
+  { half: "AM", id: "slot-3", kind: "with_rep", plan_date: "2026-11-22", plan_id: "plan-2", rep_hr_id: "B-9701", rep_seat_id: "seat-1" },
+];
+const SLOT_CUSTOMERS = [
+  { customer: { name: "Customer One", status: "active" }, customer_id: "cust-1", id: "pc-1", slot_id: "slot-1" },
+  { customer: { name: "Customer Two", status: "active" }, customer_id: "cust-2", id: "pc-2", slot_id: "slot-1" },
+  { id: "pc-3", manager_customer_id: "own-1", own: { name: "Own One", status: "active" }, slot_id: "slot-2" },
+  { customer: { name: "Customer One", status: "active" }, customer_id: "cust-1", id: "pc-4", slot_id: "slot-3" },
+];
+const MANAGER_VISITS = [
+  { id: "mv-1", is_unplanned: false, manager_customer_id: "own-1", manager_hr_id: PLANNER, plan_slot_id: "slot-2", visit_date: "2026-11-16" },
+  { customer_id: "cust-9", id: "mv-2", is_unplanned: true, manager_hr_id: PLANNER, visit_date: "2026-11-17" },
+];
+/** The rep's double visit naming him: Customer One on his with-a-rep morning of the first week. */
+const REP_VISITS = [
+  { customer_id: "cust-1", id: "rv-1", kind: "double", manager_hr_id: PLANNER, product_manager_hr_id: null, seat_id: "seat-1", senior_hr_id: null, visit_date: "2026-11-15" },
+];
+
+const listed = (url: URL, column: string) =>
+  (url.searchParams.get(column) ?? "")
+    .replace(/^in\.\(|\)$/g, "")
+    .split(",");
+const inWindow = (url: URL, date: string) =>
+  url.searchParams
+    .getAll("visit_date")
+    .every((filter) => (filter.startsWith("gte.") ? date >= filter.slice(4) : filter.startsWith("lte.") ? date <= filter.slice(4) : true));
+const planAdherenceAnswer: Answer = (table, url) => {
+  if (table === "phoenix_crm_manager_plans") {
+    const week = url.searchParams.get("week_start");
+    return WEEKS.map(planOfWeek).filter((plan) => !week?.startsWith("eq.") || plan.week_start === week.slice(3));
+  }
+  if (table === "phoenix_crm_manager_plan_slots") return SLOTS.filter((slot) => listed(url, "plan_id").includes(slot.plan_id));
+  if (table === "phoenix_crm_manager_plan_customers") return SLOT_CUSTOMERS.filter((row) => listed(url, "slot_id").includes(row.slot_id));
+  if (table === "phoenix_crm_manager_visits") return MANAGER_VISITS.filter((visit) => inWindow(url, visit.visit_date));
+  if (table === "phoenix_crm_countable_visits_with_history") {
+    return url.searchParams.has("manager_hr_id") ? REP_VISITS.filter((visit) => inWindow(url, visit.visit_date) && listed(url, "seat_id").includes(visit.seat_id)) : [];
+  }
+  if (table === "employees") return listed(url, "hr_id").map((hrId) => ({ full_name: `Person ${hrId}`, hr_id: hrId, nickname: null }));
+  if (table === "phoenix_crm_customers" || table === "phoenix_crm_manager_customers") return listed(url, "id").map((id) => ({ id, name: `Named ${id}` }));
+  return [];
+};
+const isCompanionList = (request: Asked) => request.table === "phoenix_crm_visit_companions" && request.url.searchParams.has("hr_id");
+
+async function testThePlanCardReadsEachWeeksCountsOnly() {
+  const SLOTS_MS = 40;
+  const card = await withFakeDatabase(
+    planAdherenceAnswer,
+    async ({ asked, count }) => {
+      const weeks = await managerPlanAdherence(PLANNER, PLAN_DAY, 4);
+      assert.deepEqual(
+        weeks.map((week) => week.weekStart),
+        [...WEEKS].reverse(),
+        "both sent weeks, newest first",
+      );
+      assert.equal(count("phoenix_crm_manager_plans"), 1, "his weeks are read once — no week reads its own plan row again");
+      for (const table of ["employees", "phoenix_crm_customers", "phoenix_crm_manager_customers"]) {
+        assert.equal(count(table), 0, `the card prints four numbers, so it never reads ${table} for a name`);
+      }
+      const companionLists = asked.filter(isCompanionList);
+      assert.equal(companionLists.length, 1, "the visits naming him as a companion name no week, so his weeks share one read");
+      const firstSlots = asked.find((request) => request.table === "phoenix_crm_manager_plan_slots");
+      assert.ok(firstSlots?.doneAt !== undefined && companionLists[0].at < firstSlots.doneAt, "and that read starts beside the half-days, never after them");
+      return weeks;
+    },
+    (table) => (table === "phoenix_crm_manager_plan_slots" ? SLOTS_MS : 1),
+  );
+  // The counts are the full report's own, week by week.
+  await withFakeDatabase(planAdherenceAnswer, async ({ count }) => {
+    for (const week of card) {
+      const full = (await computeManagerReports(PLAN_DAY, [PLANNER], week.weekStart, false, new Map())).get(PLANNER)?.summary;
+      assert.ok(full, `the full report has the week of ${week.weekStart}`);
+      assert.deepEqual(
+        { checkable: week.checkable, kept: week.kept },
+        { checkable: full.done + full.notDone, kept: full.done },
+        `the card's week of ${week.weekStart} counts what the report counts`,
+      );
+    }
+    assert.ok(count("phoenix_crm_customers") > 0, "the full report names the unplanned customer — the read the card leaves out is a real one");
+  });
+  const first = card.find((week) => week.weekStart === WEEKS[0]);
+  assert.deepEqual(
+    first && { checkable: first.checkable, kept: first.kept, scorePct: first.scorePct },
+    { checkable: 3, kept: 2, scorePct: 67 },
+    "Customer One met by the rep's double visit, Customer Two not, his own single visit met",
+  );
+}
+
 async function testEachCardIsTimed() {
   drainTimings();
   assert.equal(await timedCard("test_ok", Promise.resolve("value")), "value", "a timer hands the answer on");
@@ -262,5 +421,7 @@ export async function runPortalHomeCardReadsTests() {
   await testARepsBoardReadsHisPlanOnce();
   await testTheInterviewCardAsksOnlyWhenThereIsAnInterview();
   await testTheFocusPanelLeavesTheFieldSetBehind();
+  await testTheFocusPanelsFirstReadsStartTogether();
+  await testThePlanCardReadsEachWeeksCountsOnly();
   await testEachCardIsTimed();
 }

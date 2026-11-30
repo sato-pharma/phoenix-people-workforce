@@ -4,10 +4,13 @@ import { readFileSync } from "node:fs";
 import {
   assessRep,
   countedMonths,
+  visitWindowOf,
   distributeDoubleVisits,
   monthFactsOf,
   monthsBetween,
   splitMonths,
+  ownVisitsOf,
+  ownVisitsStart,
   type AssessmentAchievementRow,
   type AssessmentClosingRow,
   type MonthFacts,
@@ -16,6 +19,7 @@ import { NO_DOUBLE_VISITS } from "../src/lib/sales/dm-assessment/compute.ts";
 import { buildCustomerPivots } from "../src/lib/sales/dm-assessment/compute.ts";
 import { buildDmAssessmentWorkbook, dmAssessmentFileName } from "../src/lib/sales/dm-assessment/workbook.ts";
 import ExcelJS from "exceljs";
+import type { RepCallRate } from "../src/lib/crm/call-rate.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // DM Assessment (owner, 28 Nov 2026): a DM's double visits spread over the reps, and each rep's
@@ -189,6 +193,8 @@ export async function runDmAssessmentTests(): Promise<void> {
         visitWindow: { from: "2026-07-01", to: "2026-11-30" },
         team: { achievement: result.achievement.window, reps: 2, vacantSeats: 0 },
         doubleVisits: { totalVisits: 0, activeDays: 0, repsVisited: 0, teamReps: 2, coveragePct: 0, outsideRoster: [] },
+        ownVisitsRead: true,
+        ownVisitsHolidaysComplete: true,
         reps: [result, hiredAfter],
         customerPivots: buildCustomerPivots([result, hiredAfter], months.length),
       },
@@ -197,7 +203,7 @@ export async function runDmAssessmentTests(): Promise<void> {
     await book.xlsx.load(buffer);
     assert.deepEqual(
       book.worksheets.map((sheet) => sheet.name),
-      ["Cover", "Double visits", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers · AA001"],
+      ["Cover", "Double visits", "Own visits", "Achievement", "Months", "Product growth", "Bricks", "Brick months", "Brick products", "Customers · AA001"],
       "one sheet for each section of the page, after the cover",
     );
     const cellsOf = (name: string) => {
@@ -225,6 +231,66 @@ export async function runDmAssessmentTests(): Promise<void> {
       dmAssessmentFileName({ dm: { lineLabel: "Pedia", regionName: "Upper Egypt 1" }, from: "2026-01", to: "2026-10" } as never),
       "dm-assessment-pedia-upper-egypt-1-2026-01-to-2026-10.xlsx",
     );
+
+    // ── 3c. A window of unpublished months only: "not published", never EGP 0 ──
+    const novemberOnly = assessRep({
+      rep: {
+        seatId: "SEAT-BS",
+        hrId: "BS-REP",
+        name: "Beni Suef Rep",
+        hireDate: "2026-09-01",
+        areaCodes: ["UE9"],
+        areaNames: ["Beni Suef"],
+        bricks: [{ brickId: "BS1", brickName: "Beni Suef City", current: true }],
+      },
+      lineCode: "pedia",
+      dmRegionName: "Upper Egypt 1",
+      months: [],
+      achievementRows: [],
+      facts: new Map(),
+      productName: () => "Product A",
+      areaName: () => "Beni Suef",
+      personName: () => "Beni Suef Rep",
+      doubleVisits: { visits: 4, days: 2, firstDate: "2026-11-03", lastDate: "2026-11-20", share: 1 },
+    });
+    const novemberBook = new ExcelJS.Workbook();
+    await novemberBook.xlsx.load(
+      await buildDmAssessmentWorkbook({
+        generatedAt: "2026-11-30T09:00:00.000Z",
+        generatedBy: "Test Viewer",
+        payload: {
+          dm: { seatId: "SEAT-DM", lineCode: "pedia", lineLabel: "Pedia", regionName: "Upper Egypt 1", dmHrId: "DM-1", dmName: "Test DM" },
+          from: "2026-11",
+          to: "2026-11",
+          months: [],
+          skippedMonths: [],
+          withheldMonths: ["2026-11"],
+          visitWindow: { from: "2026-11-01", to: "2026-11-30" },
+          team: { achievement: { actual: 0, target: 0, pct: null }, reps: 1, vacantSeats: 0 },
+          doubleVisits: { totalVisits: 4, activeDays: 2, repsVisited: 1, teamReps: 1, coveragePct: 1, outsideRoster: [] },
+          ownVisitsRead: false,
+          ownVisitsHolidaysComplete: true,
+          reps: [novemberOnly],
+          customerPivots: buildCustomerPivots([novemberOnly], 0),
+        },
+      }),
+    );
+    const novemberCells = (name: string) => {
+      const out: unknown[] = [];
+      novemberBook.getWorksheet(name)?.eachRow((excelRow) => excelRow.eachCell((cell) => out.push(cell.value)));
+      return out;
+    };
+    const novemberNote = "Not published — the Nov 2026 closing is not published yet.";
+    for (const sheet of ["Achievement", "Bricks", "Customers"]) {
+      assert.ok(novemberCells(sheet).includes(novemberNote), `${sheet}: an unpublished month reads "not published"`);
+    }
+    assert.ok(novemberCells("Cover").includes(novemberNote), "the cover's team achievement reads \"not published\", never EGP 0 of EGP 0");
+    assert.ok(novemberCells("Double visits").includes(4), "while its double visits are written");
+    const view = stripComments(readFileSync("src/components/sales/dm-assessment/dm-assessment-view.client.tsx", "utf8"));
+    assert.ok(
+      view.includes("payload.months.length === 0 && payload.withheldMonths.length > 0") && (view.match(/salesWithheldOnly\(payload\)/g) ?? []).length >= 4,
+      "the page prints \"not published\" for the team figure, achievement, customers and the rep cards",
+    );
   }
 
   // ── 4. Double visits spread over the roster ───────────────────────────────
@@ -247,6 +313,58 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.deepEqual(summary.outsideRoster, [{ name: "Moved Rep", visits: 2 }], "a visit off the roster is listed, never dropped");
   }
 
+  // ── 4b. Each rep's OWN visits — his hr id only, AM · PM · Pharmacies apart ─
+  {
+    const slice = (verified: number, unverified: number) => ({ verified, unverified, campaign: 0, total: verified + unverified });
+    const callRow = (agentHrId: string, basis: "verified" | "submitted", am: [number, number], pm: [number, number], pharmacies: number, awaiting = 0) =>
+      ({
+        agentCrmId: null,
+        agentHrId,
+        agentName: agentHrId,
+        basis,
+        workingDays: 20,
+        am: slice(...am),
+        pm: slice(...pm),
+        pharmacy: slice(pharmacies, 0),
+        unspecified: 0,
+        awaitingValidation: awaiting,
+      }) as unknown as RepCallRate;
+    // Two CRM accounts of the same rep (the old vendor's, GPS-verified only; Phoenix CRM's, every submitted
+    // visit) and a visit by somebody else in his area, which must never count as his.
+    const countRows = [
+      callRow("PD-0001", "verified", [10, 4], [60, 20], 5),
+      callRow("pd-0001", "submitted", [8, 2], [90, 10], 7, 3),
+      callRow("PD-0099", "submitted", [50, 50], [500, 500], 99),
+    ];
+    const rateRows = [
+      callRow("PD-0001", "verified", [10, 4], [60, 20], 5),
+      callRow("PD-0001", "submitted", [6, 2], [80, 10], 6),
+      callRow("PD-0099", "submitted", [50, 50], [500, 500], 99),
+    ];
+    const own = ownVisitsOf({ hrId: "PD-0001", countRows, rateRows, from: "2026-11-01", to: "2026-11-30", rateTo: "2026-11-29", workingDays: 20 });
+    assert.ok(own, "a rep with an hr id has his own visits");
+    assert.equal(own.am.visits, 24, "AM counts both his accounts to today, and nobody else's");
+    assert.equal(own.pm.visits, 180, "PM likewise, apart from AM");
+    assert.equal(own.pharmacies, 12, "pharmacies are a third figure, in neither AM nor PM");
+    assert.equal(own.awaitingValidation, 3);
+    // Scoring through yesterday: the old account only its verified visits, the Phoenix account every submitted one.
+    assert.equal(own.am.rate, (10 + 6 + 2) / 20, "AM a day: 10 verified + 8 submitted over 20 working days");
+    assert.equal(own.pm.rate, (60 + 80 + 10) / 20);
+    assert.equal(own.am.target, 2, "AM against 2");
+    assert.equal(own.pm.target, 10, "PM against 10");
+    assert.equal(own.am.attainmentPct, 45);
+    assert.equal(own.pm.attainmentPct, 75);
+    assert.equal(ownVisitsOf({ hrId: null, countRows, rateRows, from: "2026-11-01", to: "2026-11-30", rateTo: "2026-11-29", workingDays: 20 }), null, "a vacant seat has none");
+    assert.equal(
+      ownVisitsOf({ hrId: "PD-0001", countRows, rateRows, from: "2026-11-01", to: "2026-11-30", rateTo: "2026-11-29", workingDays: 0 })?.am.rate,
+      null,
+      "no working day yet is no rate, never a zero",
+    );
+    assert.equal(ownVisitsStart("2026-07-01", "2026-09-14"), "2026-09-01", "hired inside the window: counted from his hire month");
+    assert.equal(ownVisitsStart("2026-07-01", "2025-03-02"), "2026-07-01", "hired before it: the window's first day");
+    assert.equal(ownVisitsStart("2026-07-01", null), "2026-07-01");
+  }
+
   // ── 5. Which months count ─────────────────────────────────────────────────
   {
     const { months, skipped, withheld } = countedMonths({
@@ -265,8 +383,13 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.deepEqual(withheld, ["2026-08"], "an unpublished month is withheld — its sales nowhere, its visits still counted");
     const service = stripComments(readFileSync("src/lib/sales/dm-assessment/service.ts", "utf8"));
     assert.ok(
-      service.includes("[...months, ...counted.withheld]") && service.includes("dateFrom: visitWindow.from, dateTo: visitWindow.to"),
-      "the double visits read the whole window, unpublished months included",
+      service.includes("visitWindowOf({ firstMonth: from, today })") && service.includes("dateFrom: visitWindow.from, dateTo: visitWindow.to"),
+      "the double visits read from the window's first month",
+    );
+    assert.deepEqual(
+      visitWindowOf({ firstMonth: "2026-07", today: "2026-11-30" }),
+      { from: "2026-07-01", to: "2026-11-30" },
+      "the double visits run to TODAY even when the sales stop at October — his \"make it the most update, even if today\"",
     );
   }
 

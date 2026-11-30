@@ -36,8 +36,10 @@ import {
   collectHiringPackGaps,
   emptyOffboardingProfile,
   resolveContractTerms,
+  hiringFactsEmployeeMutation,
   resolveFactsCompensationFields,
 } from "../src/lib/hiring-pack/service.ts";
+import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directory.ts";
 import type {
   ExitFacts,
   HiringPackData,
@@ -931,7 +933,64 @@ function testFactsSaveAnchorsBaseSalaryEditThroughTheRealFormula() {
   assert.deepEqual(resolveFactsCompensationFields(current, null), current);
 }
 
+
+/**
+ * A facts save hands `upsertEmployee` a WHOLE record, and `upsertEmployee` writes every column it
+ * names — a field left out is written as NULL. Fourteen Employee Master fields were left out until
+ * 30 Nov 2026, so saving a joiner's facts on the hiring pack silently emptied her birthplace,
+ * probation end, university and work-booklet number. Each must ride through untouched.
+ */
+function testFactsSaveCarriesEveryEmployeeMasterField() {
+  const carried = {
+    birthPlace: "الدقهلية - مركز بني عبيد",
+    collegeMajor: "Pharmacy",
+    contractDuration: "12",
+    contractRenewalDate: "2027-12-01",
+    kaabElamaalIssueDate: "2026-06-29",
+    kaabElamaalIssuer: "مكتب تشغيل دكرنس",
+    kaabElamaalNumber: "30107171201687202601",
+    kaabElamaalRefund: "No",
+    medicalInsuranceCardReceivedDate: "2026-12-10",
+    probationEndDate: "2027-03-01",
+    qualification: "بكالوريوس صيدلة",
+    seniorYear: "2024",
+    socialInsuranceStartDate: "2026-12-01",
+    universityName: "جامعة المنصورة",
+  } as const;
+  const current = {
+    ...carried,
+    areaId: 1109,
+    baseSalary: 13077,
+    basicSalary: 9154,
+    grossSalary: 15000,
+    healthCardNumber: "H-1",
+    hrId: "PD-0043",
+    netSalary: 12000,
+    socialInsuranceWage: 13077,
+  } as unknown as EmployeeDirectoryRow;
+
+  const merged = hiringFactsEmployeeMutation(current, {
+    fullName: "Yara Youssef Mohamed",
+    nameAr: "يارا يوسف محمد عمر عبدالعزيز",
+    socialInsuranceNumber: "90392716",
+  });
+
+  for (const [field, value] of Object.entries(carried)) {
+    assert.equal(
+      merged[field as keyof typeof merged],
+      value,
+      `a facts save must carry ${field} through, or upsertEmployee writes it as NULL`,
+    );
+  }
+  assert.equal(merged.nameAr, "يارا يوسف محمد عمر عبدالعزيز", "the edited Arabic name is what is saved");
+  assert.equal(merged.socialInsuranceNumber, "90392716");
+  assert.equal(merged.healthCardNumber, "H-1");
+  assert.equal(merged.socialInsuranceWage, 13077);
+  assert.equal(merged.areaId, 1109, "an edit never empties the area of someone who holds a seat");
+}
+
 export function runHiringPackTests() {
+  testFactsSaveCarriesEveryEmployeeMasterField();
   testForm1LayoutIsTheMeasuredForm();
   testWagePoundsAreOnTheLeft();
   testTheBackOfForm1CarriesItsDeclaration();
