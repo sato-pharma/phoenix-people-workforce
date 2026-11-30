@@ -141,6 +141,7 @@ async function loadWithRepDone(
   isTest: boolean,
   productManagerHrIds: ReadonlyArray<string> = [],
   peerPlannerHrIds: ReadonlyArray<string> = [],
+  sharedCompanionVisitIds?: Promise<string[]>,
 ): Promise<Map<string, Set<string>>> {
   const done = new Map<string, Set<string>>();
   const peerPlanners = new Set(dedupeIds(peerPlannerHrIds));
@@ -150,7 +151,8 @@ async function loadWithRepDone(
   const weekEnd = managerVisitWindow(weekStart).to;
   // Any mix of companions (owner, 2026-10-27): a planner past the visit's three fixed places is on
   // `phoenix_crm_visit_companions` alone, so the visits naming him there are read by their own id too.
-  const companionVisitIds = await loadVisitIdsWithCompanions([...managers, ...productManagers]);
+  // A caller summing several weeks of ONE manager hands the same read in: it names no week.
+  const companionVisitIds = await (sharedCompanionVisitIds ?? loadVisitIdsWithCompanions([...managers, ...productManagers]));
   const readBy = (column: "id" | "manager_hr_id" | "senior_hr_id" | "product_manager_hr_id", part: string[]): Promise<Row[]> => {
     // The product manager's own slot is asked of the managers who plan as one, and not at all when none does.
     const ids = column === "id" ? companionVisitIds : column === "product_manager_hr_id" ? productManagers : managers;
@@ -228,24 +230,79 @@ export async function computeManagerReports(
   isTest: boolean,
   names: PeopleNames,
 ): Promise<Map<string, ManagerReport>> {
+  return buildManagerReports(viewer, managerHrIds, weekStart, isTest, names, {});
+}
+
+/**
+ * Only the counts of one manager's weeks — planned, done, not done, unplanned — keyed by week start, for a
+ * reader that prints no name: the landing's plan card. 🔴 THE COUNTS ARE THE REPORT'S OWN (2026-11-30, the
+ * portal home's plan card, max 27.8 s on production): every outcome is decided by the same code as the full
+ * report, and only what dresses it is skipped — the people's names and the unplanned customers' names, which
+ * feed titles, the status line and the unplanned list's labels, never a count. `plans` are his week rows the
+ * caller already read for `isTest`'s world (one per manager and week — `phoenix_crm_manager_plans_week_uniq`),
+ * so no week's plan is read a second time, and the visits naming him as a companion are read ONCE for every
+ * week: that read names no week, and one manager's weeks ask it of exactly the same person.
+ */
+export async function computeManagerWeekSummaries(
+  viewer: Pick<PhoenixCrmViewer, "cairoToday" | "visitDay">,
+  managerHrId: string,
+  plans: ReadonlyArray<ManagerPlanRow>,
+  isTest: boolean,
+): Promise<Map<string, ManagerPlanSummary>> {
+  const key = personKey(managerHrId);
+  const weeks = key ? plans.filter((plan) => plan.managerHrId === key) : [];
+  if (!key || weeks.length === 0) return new Map();
+  const companionVisitIds = loadVisitIdsWithCompanions([key]);
+  // A week with no rep's territory never asks for it, so a failed read must not surface unhandled.
+  companionVisitIds.catch(() => undefined);
+  const reports = await Promise.all(
+    weeks.map((plan) => buildManagerReports(viewer, [key], plan.weekStart, isTest, new Map(), { companionVisitIds, countsOnly: true, plans: [plan] })),
+  );
+  return new Map(weeks.flatMap((plan, index) => {
+    const summary = reports[index].get(key)?.summary;
+    return summary ? [[plan.weekStart, summary] as const] : [];
+  }));
+}
+
+type ManagerReportOptions = {
+  /** The visits naming these managers as a companion, read once for several of one manager's weeks. */
+  companionVisitIds?: Promise<string[]>;
+  /** Skip the name reads: the report's counts are exact, its names are fallbacks. Never handed to a reader that prints it. */
+  countsOnly?: boolean;
+  /** The week's plan rows, already read for this world — the week is not read again. */
+  plans?: ReadonlyArray<ManagerPlanRow>;
+};
+
+async function buildManagerReports(
+  viewer: Pick<PhoenixCrmViewer, "cairoToday" | "visitDay">,
+  managerHrIds: ReadonlyArray<string>,
+  weekStart: string,
+  isTest: boolean,
+  names: PeopleNames,
+  options: ManagerReportOptions,
+): Promise<Map<string, ManagerReport>> {
   const managers = dedupeIds(managerHrIds);
   const reports = new Map<string, ManagerReport>();
   if (managers.length === 0) return reports;
   const planRows: ManagerPlanRow[] = [];
-  for (const part of chunk(managers, 100)) {
-    const rows = await fetchAllRowsKeyset<Row>(
-      () =>
-        getSupabaseAdmin()
-          .from("phoenix_crm_manager_plans")
-          .select(MANAGER_PLAN_COLUMNS)
-          .in("manager_hr_id", part)
-          .eq("week_start", weekStart)
-          .eq("is_test", isTest),
-      { cursorColumn: "id", cursorOf: (row) => String(row.id) },
-    );
-    for (const row of rows) {
-      const plan = managerPlanRowOf(row);
-      if (plan) planRows.push(plan);
+  if (options.plans) {
+    for (const plan of options.plans) if (plan.weekStart === weekStart && managers.includes(plan.managerHrId)) planRows.push(plan);
+  } else {
+    for (const part of chunk(managers, 100)) {
+      const rows = await fetchAllRowsKeyset<Row>(
+        () =>
+          getSupabaseAdmin()
+            .from("phoenix_crm_manager_plans")
+            .select(MANAGER_PLAN_COLUMNS)
+            .in("manager_hr_id", part)
+            .eq("week_start", weekStart)
+            .eq("is_test", isTest),
+        { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+      );
+      for (const row of rows) {
+        const plan = managerPlanRowOf(row);
+        if (plan) planRows.push(plan);
+      }
     }
   }
   const planOf = new Map(planRows.map((plan) => [plan.managerHrId, plan]));
@@ -267,6 +324,7 @@ export async function computeManagerReports(
       // The Training Manager is on a rep's visit in the same slot as a product manager (owner, 2026-10-24).
       planRows.filter((plan) => isSeatlessPlannerKind(plan.plannerKind)).map((plan) => plan.managerHrId),
       planRows.filter((plan) => plan.plannerKind === "rsm" || plan.plannerKind === "nsm" || plan.plannerKind === "pm").map((plan) => plan.managerHrId),
+      options.companionVisitIds,
     ),
   ]);
   const customersBySlot = new Map<string, typeof slotCustomers>();
@@ -277,15 +335,18 @@ export async function computeManagerReports(
     keys.set(`${visit.visitDate}|${visit.customerId ? `c:${visit.customerId}` : `m:${visit.managerCustomerId}`}`, visit);
     visitedBy.set(visit.managerHrId, keys);
   }
-  const [repNames, deciderNames] = await Promise.all([
-    loadPeopleNames([...slots.map((slot) => slot.repHrId), ...slots.map((slot) => slot.dmVisit?.dmHrId), ...slots.flatMap((slot) => managerSeniorPeople(slot.seniorVisit).map((person) => person.hrId))]),
-    loadPeopleNames(planRows.flatMap((plan) => [plan.firstApproverHrId, plan.secondApproverHrId, plan.decidedByHrId])),
-  ]);
+  const noNames: PeopleNames = new Map();
+  const [repNames, deciderNames] = options.countsOnly
+    ? [noNames, noNames]
+    : await Promise.all([
+        loadPeopleNames([...slots.map((slot) => slot.repHrId), ...slots.map((slot) => slot.dmVisit?.dmHrId), ...slots.flatMap((slot) => managerSeniorPeople(slot.seniorVisit).map((person) => person.hrId))]),
+        loadPeopleNames(planRows.flatMap((plan) => [plan.firstApproverHrId, plan.secondApproverHrId, plan.decidedByHrId])),
+      ]);
   const personName = (hrId: string) => (deciderNames.has(hrId) ? nameOf(deciderNames, hrId) : nameOf(names, hrId));
 
-  // The customer names of his unplanned visits.
-  const unplannedRep = visits.filter((visit) => visit.isUnplanned && visit.customerId).map((visit) => String(visit.customerId));
-  const unplannedOwn = visits.filter((visit) => visit.isUnplanned && visit.managerCustomerId).map((visit) => String(visit.managerCustomerId));
+  // The customer names of his unplanned visits (none for the counts alone: a name is never a count).
+  const unplannedRep = options.countsOnly ? [] : visits.filter((visit) => visit.isUnplanned && visit.customerId).map((visit) => String(visit.customerId));
+  const unplannedOwn = options.countsOnly ? [] : visits.filter((visit) => visit.isUnplanned && visit.managerCustomerId).map((visit) => String(visit.managerCustomerId));
   const [repCustomerRows, ownCustomerRows] = await Promise.all([
     unplannedRep.length === 0
       ? Promise.resolve([] as Row[])

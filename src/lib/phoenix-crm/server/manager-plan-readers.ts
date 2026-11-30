@@ -324,10 +324,13 @@ export async function managerPlanAdherence(
     .slice(0, limit);
   if (plans.length === 0) return [];
   // Loaded here, not at the top: the report reaches the visit and customer services, which send notices.
-  const { computeManagerReports } = await import("@/lib/phoenix-crm/server/manager-plan-report");
-  const reports = await Promise.all(plans.map((plan) => computeManagerReports(day, [key], plan.weekStart, false, new Map())));
-  return plans.map((plan, index) => {
-    const summary = reports[index].get(key)?.summary ?? { planned: 0, done: 0, notDone: 0, unplanned: 0 };
+  const { computeManagerWeekSummaries } = await import("@/lib/phoenix-crm/server/manager-plan-report");
+  // 🔴 THE CARD READS EACH WEEK'S COUNTS ONLY, FROM THE PLAN ROW ABOVE (2026-11-30, the portal home's plan
+  // card, max 27.8 s): every week re-read its own plan row and named every person and unplanned customer for
+  // a card that prints four numbers. The counts are the full report's own; the name reads are skipped.
+  const summaries = await computeManagerWeekSummaries(day, key, plans, false);
+  return plans.map((plan) => {
+    const summary = summaries.get(plan.weekStart) ?? { planned: 0, done: 0, notDone: 0, unplanned: 0 };
     const checkable = summary.done + summary.notDone;
     return {
       planId: plan.planId,
