@@ -66,7 +66,7 @@ export function CustomerNameEdit({
   const [savedName, setSavedName] = useState<string | null>(null);
 
   if (!canEdit || !customerId) return null;
-  const doctor = listType.toUpperCase() === "PM";
+  const isPm = listType.toUpperCase() === "PM";
   const idPrefix = `name-edit-${idKey}-${customerId}`;
 
   const open = () => {
@@ -88,7 +88,7 @@ export function CustomerNameEdit({
     try {
       const renamed = await crmPost<{ customerName: string; changed: boolean }>(
         CUSTOMER_NAME_ROUTE,
-        doctor ? { customerId, nameParts: draft.parts, allowSameName } : { customerId, name: draft.single, allowSameName },
+        isPm ? { customerId, nameParts: draft.parts, allowSameName } : { customerId, name: draft.single, allowSameName },
         "renamed",
       );
       setSavedName(renamed.customerName);
@@ -127,7 +127,7 @@ export function CustomerNameEdit({
         void save(false);
       }}
     >
-      {doctor ? (
+      {isPm ? (
         <DoctorNameFields
           disabled={saving}
           idPrefix={idPrefix}
