@@ -98,7 +98,7 @@ other credentials in this file or in Git. Never assume a pasted preview URL is c
 | Variable | Description |
 |---|---|
 | GOOGLE_CALENDAR_API_KEY | Calendar API key for national holidays |
-| GOOGLE_HOLIDAY_CALENDAR_ID_EG | Egyptian holiday calendar ID |
+| GOOGLE_HOLIDAY_CALENDAR_ID_EG | Egyptian holiday calendar ID. Empty asks Google's own Egypt calendar, `en.eg#holiday@group.v.calendar.google.com`. In an env file, quote it: an unquoted `#` starts a comment. The app puts a cut `en.eg` back (`configuredHolidayCalendarId`), but a quoted value never needs it. |
 
 ## Interview Calendar — Zoom (Optional)
 
