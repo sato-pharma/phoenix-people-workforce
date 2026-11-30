@@ -14,7 +14,9 @@ import { getEmployeePhotoMap } from "@/lib/employees/employee-photo";
 import {
   residenceCoordinateColumns,
   residenceGeocodeQuery,
+  residenceAlreadyPlaced,
   residenceUnchanged,
+  type StoredResidence,
 } from "@/lib/employees/residence-geocode-policy";
 import { employeeRegionFields, resolveRegionByIds } from "@/lib/employees/region-resolver";
 import { quotedInList } from "@/lib/supabase/search-filter";
@@ -2872,6 +2874,17 @@ async function upsertEmployeeResidenceLocation(
   // The three rules below are in residence-geocode-policy.ts so they can be asserted without a
   // Supabase client -- see the notes there for what each one cost.
   if (residenceUnchanged(input)) return;
+
+  // The same address with a pin already on file is not a move: no new lookup, no new pin. A failed
+  // read falls through to the write, as before this check existed.
+  try {
+    const stored = await supabaseRest<StoredResidence[]>(
+      `employee_locations?employee_hr_id=eq.${encodeURIComponent(hrId)}&select=residence_address,residence_area,residence_city,residence_latitude,residence_longitude`,
+    );
+    if (residenceAlreadyPlaced(input, stored[0] ?? null)) return;
+  } catch {
+    // Read failed: write as before.
+  }
 
   await writeEmployeeResidenceLocation(hrId, {
     residenceAddress: input.residenceAddress ?? null,

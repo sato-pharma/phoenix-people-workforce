@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { parseOwnerOpsArgs } from "../scripts/lib/owner-ops-args.ts";
+import { parseHiringFactsBody, parseOwnerOpsArgs } from "../scripts/lib/owner-ops-args.ts";
 import { installOwnerOpsDryRunFence, type FencedWrite } from "../scripts/lib/owner-ops-fence.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -310,8 +310,30 @@ function theRunnerFencesBeforeItLoadsTheApp() {
   assert.doesNotMatch(unlinkJob, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
 }
 
+// The joiner's papers (owner, 30 Nov 2026): one employee, a body file, a dry run until --apply; and the
+// facts body sets only the fields read off papers, never pay, the hire date or a contract term.
+function theHiringJobsAreNarrow() {
+  for (const job of ["file-hiring-documents", "hiring-facts"]) {
+    assert.deepEqual(plan([job, "--employee", "pd-0043", "--body", "b.json"]), { apply: false, bodyPath: "b.json", hrId: "PD-0043", job }, `${job} names one employee and is a dry run until --apply`);
+    refused([job, "--body", "b.json"], "never aimed at nobody");
+    refused([job, "--employee", "PD-0043,PD-0042", "--body", "b.json"], "one employee per run");
+    refused([job, "--employee", "Yara Youssef", "--body", "b.json"], "an HR id, never a name");
+    refused([job, "--employee", "PD-0043"], "the body says what is filed or saved");
+  }
+  const ok = parseHiringFactsBody({ facts: { socialInsuranceNumber: " 90392716 " }, master: { kaabElamaalIssueDate: "2026-06-29" }, profile: { nationality: "مصرية", addressBuilding: "" } });
+  assert.equal(ok.ok, true);
+  assert.deepEqual((ok as Extract<typeof ok, { ok: true }>).body, { facts: { socialInsuranceNumber: "90392716" }, master: { kaabElamaalIssueDate: "2026-06-29" }, profile: { addressBuilding: null, nationality: "مصرية" } }, "values are trimmed and an empty one is a clear");
+  assert.equal(parseHiringFactsBody({ facts: { baseSalary: "15000" } }).ok, false, "pay is never set from a paper");
+  assert.equal(parseHiringFactsBody({ facts: { hireDate: "2026-12-01" } }).ok, false, "nor the hire date");
+  assert.equal(parseHiringFactsBody({ profile: { contractDurationMonths: "12" } }).ok, false, "nor a contract term");
+  assert.equal(parseHiringFactsBody({ master: { kaabElamaalIssueDate: "29/06/2026" } }).ok, false, "a date is written 2026-06-29");
+  assert.equal(parseHiringFactsBody({ salary: {} }).ok, false, "an unknown section is refused, never ignored");
+  assert.equal(parseHiringFactsBody({ facts: {} }).ok, false, "a body that names nothing saves nothing");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
+  theHiringJobsAreNarrow();
   await theFenceSendsNoWrite();
   theRunnerFencesBeforeItLoadsTheApp();
 }

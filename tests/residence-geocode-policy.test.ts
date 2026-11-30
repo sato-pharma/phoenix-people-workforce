@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import {
+  residenceAlreadyPlaced,
   residenceCoordinateColumns,
   residenceGeocodeQuery,
   residenceUnchanged,
@@ -16,6 +17,22 @@ import {
 // (3) is the destructive one and has no recovery path: nothing in the system can re-derive a
 // residence coordinate once it is gone.
 export function runResidenceGeocodePolicyTests() {
+  // A whole-record save that sends the residence already on file never moves a pin that is there.
+  const onFile = {
+    residence_address: "قريه الصلاحات مركز بني عبيد الدقهلية",
+    residence_area: "بنى عبيد الدقهلية",
+    residence_city: "الدقهليه",
+    residence_latitude: 31.0033946,
+    residence_longitude: 31.6264255,
+  };
+  const sameAddress = { residenceAddress: onFile.residence_address, residenceArea: onFile.residence_area, residenceCity: onFile.residence_city };
+  assert.equal(residenceAlreadyPlaced(sameAddress, onFile), true, "the same address with a pin is not a move — no new lookup");
+  assert.equal(residenceAlreadyPlaced({ ...sameAddress, residenceAddress: ` ${onFile.residence_address} ` }, onFile), true, "spacing is not a move");
+  assert.equal(residenceAlreadyPlaced({ ...sameAddress, residenceAddress: "شارع المجلس - الصلاحات" }, onFile), false, "a new address is looked up");
+  assert.equal(residenceAlreadyPlaced({ ...sameAddress, residenceCity: "القاهرة" }, onFile), false, "a new city is looked up");
+  assert.equal(residenceAlreadyPlaced(sameAddress, { ...onFile, residence_latitude: null }), false, "a row with no pin is looked up again");
+  assert.equal(residenceAlreadyPlaced(sameAddress, null), false, "no row on file is looked up");
+
   // --- 1. the skip guard ------------------------------------------------------------------
   // The Employee Management form always sends all three residence fields, as null, on every
   // save. An `=== undefined` check therefore never fired and a salary edit re-geocoded.
