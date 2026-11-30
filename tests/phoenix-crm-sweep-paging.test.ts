@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { PHOTO_CORPUS_MAX, loadPhotoCorpus } from "../src/lib/phoenix-crm/server/photo-dupes.ts";
 import { VISIT_READ_MAX, readMonthVisits } from "../src/lib/phoenix-crm/server/behaviour.ts";
-import { PHOENIX_CRM_PAGE_SIZE, readEveryPage } from "../src/lib/phoenix-crm/server/paged-read.ts";
+import { PHOENIX_CRM_PAGE_SIZE, UUID_RANGE_CUTS, readEveryPage, readEveryRowByIdRanges } from "../src/lib/phoenix-crm/server/paged-read.ts";
 import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 import { placeCheckSplitSource } from "./support/place-check-split-source.ts";
 
@@ -138,6 +138,40 @@ const fingerprintRow = (n: number): Row => ({
   sha256: "a".repeat(64),
   dhash: "0123456789abcdef",
 });
+
+/**
+ * A fake PostgREST builder for an id-keyed walk: it honours `.gte("id")` / `.lt("id")` (every `.lt` ANDed,
+ * as PostgREST ANDs repeated filters), orders by id descending and, like the real server, never answers
+ * more than `ceiling` rows. `state.offsets` records where each `.range()` began — an id walk always asks
+ * from 0.
+ */
+function idRangeClient(ids: string[], ceiling = 1_000, failOnCall?: number) {
+  const state = { calls: 0, offsets: [] as number[] };
+  return {
+    state,
+    from() {
+      const filters: Array<(id: string) => boolean> = [];
+      const chain: Record<string, unknown> = {};
+      for (const method of ["select", "eq", "neq", "in", "not", "is", "order"]) chain[method] = () => chain;
+      chain.gte = (_column: string, value: string) => {
+        filters.push((id) => id >= value);
+        return chain;
+      };
+      chain.lt = (_column: string, value: string) => {
+        filters.push((id) => id < value);
+        return chain;
+      };
+      chain.range = (from: number, to: number) => {
+        state.calls += 1;
+        state.offsets.push(from);
+        if (failOnCall && state.calls === failOnCall) return Promise.resolve({ data: null, error: { message: "the read failed" } });
+        const kept = ids.filter((id) => filters.every((keep) => keep(id))).sort().reverse();
+        return Promise.resolve({ data: kept.slice(from, from + Math.min(to - from + 1, ceiling)).map((id) => ({ id })), error: null });
+      };
+      return chain;
+    },
+  };
+}
 
 export async function runPhoenixCrmSweepPagingTests(): Promise<void> {
   // ── 1 · A MONTH BIGGER THAN ONE PAGE IS JUDGED WHOLE ───────────────────────────────────────────
@@ -402,9 +436,14 @@ export async function runPhoenixCrmSweepPagingTests(): Promise<void> {
     assert.ok(validated.includes('rpc("phoenix_crm_validated_place_facts"'), "RED the four lookups behind the validated places are one database call");
     assert.equal(validated.includes('selectByIds<Row>("phoenix_crm_visits"'), false, "and the visit count is not read in 150-id chunks again");
     assert.ok(
-      validated.includes("concurrentPages: seats || seatedOnly ? 1 : 8"),
-      "the active places are read eight pages at a time for the company, one for a team or for the seated places alone, which fit in one page",
+      validated.includes("seats || seatedOnly") && validated.includes("concurrentPages: 1"),
+      "a team's places, or the seated places alone, which fit in one page, are read one page at a time",
     );
+    assert.ok(
+      validated.includes("readEveryRowByIdRanges<Row>(placesQuery"),
+      "RED the company's places are read by id ranges, never by OFFSET pages that re-walk every place before them",
+    );
+    assert.equal(validated.includes("concurrentPages: seats || seatedOnly ? 1 : 8"), false, "and not eight OFFSET pages at once again");
     const facts = sql("supabase/migrations/20261108200549_phoenix_crm_validated_place_facts.sql");
     assert.ok(facts.includes("revoke execute on function public.phoenix_crm_validated_place_facts(uuid[], uuid[]) from public, anon, authenticated"), "and its function is the service role's alone");
     const notes = source("src/lib/phoenix-crm/server/place-notes.ts");
@@ -413,6 +452,50 @@ export async function runPhoenixCrmSweepPagingTests(): Promise<void> {
     const integrity = source("src/lib/phoenix-crm/server/integrity-board.ts");
     const placeCases = integrity.slice(integrity.indexOf("export async function loadPlaceCheckIntegrity"), integrity.indexOf("export type VisitReportCaseFacts"));
     assert.ok(placeCases.includes("selectByIdsFewestRequests<Row>("), "RED and so does the device evidence");
+  }
+
+  // 🔴 THE COMPANY PLACES READ WALKS ID RANGES (30 Nov 2026, "cut the CRM places read next"): an OFFSET
+  // page re-walks every row before it — the eighth page read 33,379 buffers to return 708 places.
+  {
+    const ids = Array.from({ length: 2_345 }, (_unused, index) => {
+      // Spread over the whole uuid space, so every one of the eight ranges holds rows.
+      const head = Math.floor((index * 0xffffffff) / 2_345).toString(16).padStart(8, "0");
+      return `${head}-0000-4000-8000-${String(index).padStart(12, "0")}`;
+    });
+    const ranged = idRangeClient(ids);
+    const read = await readEveryRowByIdRanges<Row>(() => ranged.from(), {
+      maxRows: 10_000, whenFull: "stop", what: "places", idOf: (row) => String(row.id),
+    });
+    assert.equal(read.error, null);
+    assert.equal(read.rows.length, ids.length, `RED every place is read once — read ${read.rows.length} of ${ids.length}`);
+    assert.equal(new Set(read.rows.map((row) => row.id)).size, ids.length, "RED and none twice");
+    const descending = [...ids].sort().reverse();
+    assert.deepEqual(read.rows.map((row) => row.id), descending, "RED the rows come back id descending, the factory's order");
+    assert.equal(UUID_RANGE_CUTS.length, 7, "eight ranges: seven cuts");
+    assert.equal(ranged.state.offsets.filter((offset) => offset !== 0).length, 0, "RED no page is an OFFSET page: every one starts at row 0 of its own range");
+    // Each range ends on an EMPTY page, never a short one — 8 ranges of under 1,000 rows: one page and one empty page each.
+    assert.equal(ranged.state.calls, 16, "RED each range ends on an empty page, never trusting a short one");
+
+    // A server whose ceiling sits below the page size: the empty-page rule is what reads the rest.
+    const low = idRangeClient(ids, 50);
+    const lowRead = await readEveryRowByIdRanges<Row>(() => low.from(), { maxRows: 10_000, whenFull: "stop", what: "places", idOf: (row) => String(row.id) });
+    assert.equal(lowRead.rows.length, ids.length, "RED a short page is not the end of a range");
+
+    const failing = idRangeClient(ids, 1_000, 3);
+    const failed = await readEveryRowByIdRanges<Row>(() => failing.from(), { maxRows: 10_000, whenFull: "stop", what: "places", idOf: (row) => String(row.id) });
+    assert.equal(failed.rows.length, 0, "RED a failed page answers with no rows, never a partial list");
+    assert.ok(failed.error, "and carries the error");
+
+    const stop = await readEveryRowByIdRanges<Row>(() => idRangeClient(ids, 100).from(), {
+      maxRows: 500, whenFull: "stop", what: "places", idOf: (row) => String(row.id), pageSize: 100,
+    });
+    assert.equal(stop.rows.length, 500, "RED a stop answers with exactly the ceiling");
+    assert.equal(stop.capped, true, "and says it was capped");
+    const refuse = await readEveryRowByIdRanges<Row>(() => idRangeClient(ids, 100).from(), {
+      maxRows: 500, whenFull: "refuse", what: "places", idOf: (row) => String(row.id), pageSize: 100,
+    });
+    assert.equal(refuse.rows.length, 0, "RED a refusal answers with no rows");
+    assert.ok(refuse.error instanceof Error);
   }
 
   console.log("phoenix-crm sweep paging: OK");
