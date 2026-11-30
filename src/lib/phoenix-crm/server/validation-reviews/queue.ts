@@ -210,6 +210,7 @@ export async function loadValidationReviews(
       territory: seat ? territoryName(seat) : "Territory no longer in the organogram",
       line: seat?.lineName ?? null,
       region: seat?.regionName ?? null,
+      customerId: String(row.customer_id),
       customerName: String(customer.name ?? "Unknown customer"),
       listType: String(customer.list_type ?? ""),
       speciality: customerKindText(text(customer.customer_type), text(customer.speciality)),

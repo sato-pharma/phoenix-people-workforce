@@ -37,6 +37,8 @@ export type ValidationReviewRow = {
   /** The seat's line and region, carried apart from `territory` so the page can filter by each. */
   line: string | null;
   region: string | null;
+  /** The customer the capture is for — what Edit name renames (owner, 30 Nov 2026). Optional for the older fixtures. */
+  customerId?: string;
   customerName: string;
   listType: string;
   speciality: string | null;

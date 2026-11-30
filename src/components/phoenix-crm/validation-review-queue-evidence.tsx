@@ -13,6 +13,7 @@
 
 import type { ReactNode } from "react";
 
+import { CustomerNameEdit } from "@/components/phoenix-crm/place-check-name-edit";
 import { CrmPill } from "@/components/phoenix-crm/ui";
 import { earlierDecisionShort, earlierDecisionText } from "@/lib/phoenix-crm/earlier-decision";
 import type { ValidationReviewRow } from "@/lib/phoenix-crm/view-types";
@@ -69,6 +70,7 @@ function Who({ children, part, row }: { children?: ReactNode; part?: "summary" |
   if (part === "rest") {
     return (
       <div className="min-w-0 space-y-1" data-who-rest>
+        <CustomerNameEdit customerId={row.customerId} customerName={row.customerName} idKey={`card-${row.reviewId}`} listType={row.listType} />
         <p className="break-words text-xs text-slate-500">Captured {row.createdAtText}</p>
         {row.earlierDecision ? <p className="break-words text-xs font-semibold text-slate-700">{earlierDecisionText(row.earlierDecision)}</p> : null}
       </div>
@@ -97,6 +99,7 @@ function Who({ children, part, row }: { children?: ReactNode; part?: "summary" |
       <p className="break-words text-sm font-black text-slate-900" dir="auto">
         {row.customerName}
       </p>
+      <CustomerNameEdit customerId={row.customerId} customerName={row.customerName} idKey={`row-${row.reviewId}`} listType={row.listType} />
       <p className="break-words text-xs font-semibold text-slate-500">{what}</p>
       <p className="break-words text-sm text-slate-700">{row.repName}</p>
       <p className="break-words text-xs text-slate-500">{row.territory}</p>

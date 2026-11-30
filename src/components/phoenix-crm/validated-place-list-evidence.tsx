@@ -12,6 +12,7 @@
  */
 
 import type { PlaceCheckNotesMode } from "@/components/phoenix-crm/place-check-notes";
+import { CustomerNameEdit } from "@/components/phoenix-crm/place-check-name-edit";
 import { CrmPill } from "@/components/phoenix-crm/ui";
 import { decisionStamp } from "@/lib/phoenix-crm/decision-stamp";
 import type { ValidatedPlaceRow } from "@/lib/phoenix-crm/view-types";
@@ -87,6 +88,7 @@ function Who({ row, mode }: { row: ValidatedPlaceRow; mode: PlaceCheckNotesMode 
       <p className="break-words text-sm font-black text-slate-900" dir="auto">
         {row.customerName}
       </p>
+      {mode === "team" ? null : <CustomerNameEdit customerId={row.customerId} customerName={row.customerName} idKey={row.placeId} listType={row.listType} />}
       <p className="break-words text-xs font-semibold text-slate-500">{[row.listType, row.speciality].filter(Boolean).join(" · ")}</p>
       <p className="break-words text-sm text-slate-700">{row.repName}</p>
       <p className="break-words text-xs text-slate-500">{row.territory}</p>

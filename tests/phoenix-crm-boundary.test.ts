@@ -227,6 +227,9 @@ const ROUTE_GATES: RouteGate[] = [
   // `approve` at the route, and `decideHeldFullName` narrows it to the Super Admin and the SFE Manager
   // before a row is read.
   post("full-names", "approve"),
+  // Edit name on Place checks (owner, 30 Nov 2026: "make an option in check places to edit the dr names"): `approve`
+  // at the route, and `editCustomerName` narrows it to the Super Admin before a row is read.
+  post("customer-name", "approve"),
   // The Polyclinic Caps page (owner, 2026-11-02): one switch or one number on one rep's venue. `approve` at the route,
   // and `setVenueCap` narrows it to the Super Admin (alone since 19 Nov 2026) before a row is read.
   post("venue-caps", "approve"),
