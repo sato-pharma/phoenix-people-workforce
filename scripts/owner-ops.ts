@@ -66,6 +66,14 @@
 //                 number goes onto the Employee Master; national ID, birth date, gender and mobile only where
 //                 the master is blank. Differences are listed, never written. Each write names B-10 to the
 //                 history log itself (it sets the actor headers), so this one is NOT unattributed.
+//   file-hiring-documents attachHiringDocumentFiles   (POST /api/hiring-documents/files, Scan & Upload)
+//                 (owner, 30 Nov 2026: "these are yara youssef hiring documents put them in her records").
+//                 Files a joiner's photographed papers against her checklist, one polished A4 PDF per paper
+//                 in colour, and ticks the paper submitted. A paper already on file is refused unless "add".
+//   hiring-facts  saveHiringPackEmployeeFacts · saveHiringPackProfile   (PUT /api/hiring-pack/<hrId>[/facts])
+//                 The facts read off those papers (Arabic name, insurance number, nationality, address,
+//                 birthplace, education, the labour registration certificate), only the fields named; the
+//                 Employee Master ones ride the same whole-record save (hiringFactsEmployeeMutation).
 //   seat-in-building seatWaitingCustomersInVenue     (the Super Admin's door; no screen calls it yet)
 //                 Customers still waiting, with hours and no place, are seated in an approved building
 //                 at its own point; the building's timetable is then read for each, and only the ones it
@@ -93,7 +101,7 @@
 
 import fs from "node:fs";
 
-import { OWNER_OPS_FLAGS, OWNER_OPS_USAGE, parseOwnerOpsArgs, type OwnerOpsPlan } from "./lib/owner-ops-args.ts";
+import { OWNER_OPS_FLAGS, OWNER_OPS_USAGE, parseHiringFactsBody, parseOwnerOpsArgs, type OwnerOpsPlan } from "./lib/owner-ops-args.ts";
 import { installOwnerOpsDryRunFence, type FencedWrite } from "./lib/owner-ops-fence.ts";
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
@@ -1053,6 +1061,206 @@ PROOF — the claim as it stands now${plan.apply ? "" : " (the dry run changed n
   return { employees: [], focus: {}, proofDone: true };
 }
 
+/** The content types the hiring-documents bucket takes, by file extension (file-storage.ts). */
+const HIRING_FILE_TYPES: Record<string, string> = {
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".webp": "image/webp",
+};
+
+function readJsonBody(bodyPath: string): unknown {
+  if (!fs.existsSync(bodyPath)) fail(`--body ${bodyPath}: no such file`, 2);
+  try {
+    return JSON.parse(fs.readFileSync(bodyPath, "utf8")) as unknown;
+  } catch (error) {
+    fail(`--body ${bodyPath} is not JSON: ${errorText(error)}`, 2);
+  }
+}
+
+async function readEmployeeLabel(hrId: string): Promise<string> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { data, error } = await getSupabaseAdmin()
+    .from("employees")
+    .select("hr_id, full_name, nickname")
+    .eq("hr_id", hrId)
+    .maybeSingle();
+  if (error) throw new Error(`could not read ${hrId}: ${error.message}`);
+  if (!data) throw new Error(`${hrId} is not an employee`);
+  const row = data as { full_name: string; nickname: string | null };
+  return `${row.nickname || row.full_name} (${hrId})`;
+}
+
+async function runFileHiringDocuments(plan: Extract<OwnerOpsPlan, { job: "file-hiring-documents" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  const { attachHiringDocumentFiles } = await import("@/lib/hiring-documents/service");
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  // The same check Scan & Upload's POST /api/hiring-documents/files makes before it files anything.
+  await assertPermission(owner, "employee_documents", "update");
+  console.log(`For: ${await readEmployeeLabel(plan.hrId)}`);
+
+  const body = readJsonBody(plan.bodyPath) as { documents?: unknown };
+  const entries = Array.isArray(body.documents) ? (body.documents as Array<Record<string, unknown>>) : [];
+  if (entries.length === 0) fail('the body names no paper: {"documents":[{"document":"…","files":["…"]}]}', 2);
+
+  const { data: definitions, error: definitionError } = await getSupabaseAdmin()
+    .from("hiring_document_definitions")
+    .select("id, name")
+    .eq("is_active", true);
+  if (definitionError) throw new Error(`could not read the checklist: ${definitionError.message}`);
+  const checklist = (definitions ?? []) as Array<{ id: string; name: string }>;
+
+  const { data: onFile, error: onFileError } = await getSupabaseAdmin()
+    .from("hiring_document_files")
+    .select("document_id")
+    .eq("employee_hr_id", plan.hrId);
+  if (onFileError) throw new Error(`could not read the files on record: ${onFileError.message}`);
+  const papersOnFile = new Set(((onFile ?? []) as Array<{ document_id: string }>).map((row) => row.document_id));
+
+  // Every entry is checked BEFORE the first file is stored: a bad fourth paper must not leave three filed.
+  const jobs: Array<{ id: string; name: string; mode: "scan" | "upload"; pages: Array<{ bytes: Buffer; contentType: string; fileName: string }> }> = [];
+  for (const entry of entries) {
+    const wanted = String(entry.document ?? "").trim();
+    const match = checklist.filter((row) => row.id === wanted.toLowerCase() || row.name.trim().toLowerCase() === wanted.toLowerCase());
+    if (match.length !== 1) fail(`"${wanted}" is ${match.length === 0 ? "not a paper on the checklist" : "more than one paper"}; the checklist has: ${checklist.map((row) => row.name).join(" · ")}`, 2);
+    const definition = match[0]!;
+    if (jobs.some((job) => job.id === definition.id)) fail(`${definition.name} is named twice`, 2);
+    if (papersOnFile.has(definition.id) && entry.add !== true) {
+      fail(`${definition.name} already has a file on record — leave it, or set "add": true to file these beside it`, 2);
+    }
+    const mode = entry.mode === "upload" ? "upload" : entry.mode === undefined || entry.mode === "scan" ? "scan" : null;
+    if (!mode) fail(`${definition.name}: mode must be "scan" or "upload"`, 2);
+    const files = Array.isArray(entry.files) ? (entry.files as unknown[]).map((file) => String(file)) : [];
+    if (files.length === 0) fail(`${definition.name}: name at least one file`, 2);
+    const pages = files.map((filePath) => {
+      const extension = filePath.slice(filePath.lastIndexOf(".")).toLowerCase();
+      const contentType = HIRING_FILE_TYPES[extension];
+      if (!contentType) fail(`${filePath}: hiring documents are PDF, JPG, PNG or WEBP`, 2);
+      if (!fs.existsSync(filePath)) fail(`${filePath}: no such file`, 2);
+      return { bytes: fs.readFileSync(filePath), contentType, fileName: filePath.split(/[\\/]/).pop() ?? "document" };
+    });
+    jobs.push({ id: definition.id, mode, name: definition.name, pages });
+  }
+
+  const verb = plan.apply ? "Filing" : "Would file";
+  for (const job of jobs) {
+    console.log(`  ${verb} ${job.name}: ${job.pages.length} page(s) by ${job.mode}${job.mode === "scan" ? " (one A4 PDF, colour)" : ""}`);
+    const filed = await attachHiringDocumentFiles(owner, {
+      documentId: job.id,
+      employeeHrId: plan.hrId,
+      mode: job.mode,
+      pages: job.pages,
+      scanMode: job.mode === "scan" ? "colour" : undefined,
+      uploadedByHrId: owner.hrId ?? null,
+    });
+    for (const file of filed) console.log(`    ${file.fileName}${file.pageCount ? `, ${file.pageCount} page(s)` : ""}`);
+  }
+
+  // The proof: every paper on her checklist that has a file, and its tick, as the database holds them now.
+  const [{ data: files, error: filesError }, { data: statuses, error: statusError }] = await Promise.all([
+    getSupabaseAdmin().from("hiring_document_files").select("document_id, file_name, page_count, size_bytes, source, uploaded_at").eq("employee_hr_id", plan.hrId).order("uploaded_at"),
+    getSupabaseAdmin().from("hiring_document_statuses").select("document_id, status").eq("employee_hr_id", plan.hrId),
+  ]);
+  if (filesError || statusError) {
+    console.error(`\nPROOF NOT READ — ${(filesError ?? statusError)!.message}`);
+    process.exitCode = 3;
+    return { employees: [], focus: {}, proofDone: true };
+  }
+  const names = new Map(checklist.map((row) => [row.id, row.name]));
+  const ticks = new Map(((statuses ?? []) as Array<{ document_id: string; status: string }>).map((row) => [row.document_id, row.status]));
+  console.log(`\nPROOF — her papers with a file on record${plan.apply ? "" : " (the dry run changed nothing)"}:`);
+  for (const row of (files ?? []) as Array<{ document_id: string; file_name: string; page_count: number | null; size_bytes: number | null; source: string; uploaded_at: string }>) {
+    const kb = row.size_bytes ? `${Math.round(row.size_bytes / 1024)} KB` : "";
+    console.log(`  ${names.get(row.document_id) ?? row.document_id} — ${row.file_name} (${row.source}${row.page_count ? `, ${row.page_count} page(s)` : ""}${kb ? `, ${kb}` : ""}) — checklist: ${ticks.get(row.document_id) ?? "pending"}`);
+  }
+  return { employees: [], focus: {}, proofDone: true };
+}
+
+async function runHiringFacts(plan: Extract<OwnerOpsPlan, { job: "hiring-facts" }>, owner: AccessContext) {
+  const parsed = parseHiringFactsBody(readJsonBody(plan.bodyPath));
+  if (!parsed.ok) fail(`--body: ${parsed.error}`, 2);
+  const { facts, master, profile } = parsed.body;
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  const service = await import("@/lib/hiring-pack/service");
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  // The hiring pack's own saves check employee_documents:update (PUT /api/hiring-pack/<hrId> and /facts).
+  await assertPermission(owner, "employee_documents", "update");
+  console.log(`For: ${await readEmployeeLabel(plan.hrId)}`);
+
+  const before = await service.getHiringPack(plan.hrId);
+  const hasMaster = Object.keys(master).length > 0;
+  if (hasMaster && before.employee.departed) fail("the Employee Master fields are not saved for someone who has left", 1);
+  const verb = plan.apply ? "Saving" : "Would save";
+  const show = (section: string, values: Record<string, string | null>, old: Record<string, unknown>) => {
+    for (const [key, value] of Object.entries(values)) {
+      console.log(`  ${verb} ${section}.${key}: ${JSON.stringify(old[key] ?? null)} → ${JSON.stringify(value)}`);
+    }
+  };
+
+  if (Object.keys(facts).length > 0 || hasMaster) {
+    const employee = before.employee;
+    // Everything the facts form shows, as it is on record, with only the named fields changed. No base
+    // salary is sent, so the pay on record is kept (resolveFactsCompensationFields); the line is sent as it is.
+    const factsInput = {
+      baseSalary: null,
+      birthDate: employee.birthDate,
+      fullName: employee.fullName,
+      hireDate: employee.hireDate,
+      jobTitle: employee.jobTitle,
+      lineId: employee.lineId,
+      mobileNumber: employee.mobileNumber,
+      nameAr: employee.nameAr,
+      nationalId: employee.nationalId,
+      residenceAddress: employee.residenceAddress,
+      socialInsuranceNumber: employee.socialInsuranceNumber,
+      workEmail: employee.workEmail,
+      ...facts,
+    };
+    show("facts", facts, employee as unknown as Record<string, unknown>);
+    if (!hasMaster) {
+      await service.saveHiringPackEmployeeFacts(plan.hrId, factsInput, owner.hrId ?? null);
+    } else {
+      // The Employee Master fields ride the same whole-record save, built by the same function the facts
+      // save uses, so every field not named here is carried through from the row on file.
+      const { getEmployeeDirectory, upsertEmployee } = await import("@/lib/employees/employee-directory");
+      const { hrIdForStorage, hrIdsMatch } = await import("@/lib/hr-id");
+      const current = (await getEmployeeDirectory()).employees.find((row) => hrIdsMatch(row.hrId, plan.hrId));
+      if (!current) throw new Error(`${plan.hrId} is not in the employee directory`);
+      show("master", master, current as unknown as Record<string, unknown>);
+      await upsertEmployee({ ...service.hiringFactsEmployeeMutation(current, factsInput), ...master }, { actorHrId: hrIdForStorage(owner.hrId) });
+    }
+  }
+
+  if (Object.keys(profile).length > 0) {
+    // The STORED profile, never the pack's: the pack's profile carries what auto-fill derives at print
+    // time, and saving that would freeze a derived value as though HR had typed it.
+    const { data: storedRow, error } = await getSupabaseAdmin().from("employee_hiring_profile").select("*").eq("hr_id", plan.hrId).maybeSingle();
+    if (error) throw new Error(`could not read the stored hiring profile: ${error.message}`);
+    const stored = storedRow ? service.mapProfile(storedRow as never) : service.emptyProfile(plan.hrId);
+    show("profile", profile, stored as unknown as Record<string, unknown>);
+    await service.saveHiringPackProfile(plan.hrId, { ...stored, ...profile }, owner.hrId ?? null);
+  }
+
+  // The proof: the pack as the papers will read it now, and what it still lacks.
+  try {
+    const after = await service.getHiringPack(plan.hrId);
+    const pick = (source: Record<string, unknown>, keys: string[]) => Object.fromEntries(keys.map((key) => [key, source[key] ?? null]));
+    console.log(`\nPROOF — her hiring pack as it reads now${plan.apply ? "" : " (the dry run changed nothing)"}:`);
+    console.log(`  facts:   ${JSON.stringify(pick(after.employee as unknown as Record<string, unknown>, Object.keys(facts)))}`);
+    console.log(`  profile: ${JSON.stringify(pick(after.profile as unknown as Record<string, unknown>, Object.keys(profile)))}`);
+    if (hasMaster) {
+      const { data } = await getSupabaseAdmin().from("employees").select(["hr_id", "birth_place", "qualification", "university_name", "college_major", "senior_year", "kaab_elamaal_number", "kaab_elamaal_issuer", "kaab_elamaal_issue_date", "probation_end_date"].join(",")).eq("hr_id", plan.hrId).maybeSingle();
+      console.log(`  master:  ${JSON.stringify(data)}`);
+    }
+    console.log(`  still missing: ${after.gaps.map((gap) => `${gap.labelEn}${gap.blocking ? " (blocks printing)" : ""}`).join(", ") || "nothing"}`);
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [], focus: {}, proofDone: true };
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -1104,6 +1312,8 @@ async function main() {
     else if (plan.job === "end-insurance-cover") outcome = await runEndInsuranceCover(plan, owner.access);
     else if (plan.job === "reinstate-insurance-cover") outcome = await runReinstateInsuranceCover(plan, owner.access);
     else if (plan.job === "reject-expense") outcome = await runRejectExpense(plan, owner.access);
+    else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
+    else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {
     refused = errorText(error);

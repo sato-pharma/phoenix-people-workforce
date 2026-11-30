@@ -183,6 +183,9 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
   const who = `${payload.dm.dmName} · ${payload.dm.regionName} · ${payload.dm.lineLabel}`;
   const dv = payload.doubleVisits;
   const team = payload.team;
+  // 🔴 A window of unpublished months only: no sale of it is written, and none reads as EGP 0.
+  const salesWithheldOnly = payload.months.length === 0 && payload.withheldMonths.length > 0;
+  const notPublished = `Not published — the ${payload.withheldMonths.map(workbookPeriod).join(", ")} closing is not published yet.`;
 
   buildHouseCoverSheet(workbook, {
     confidentialNote: "CONFIDENTIAL — named district managers and representatives with their sales, targets and visits. Internal distribution only.",
@@ -191,10 +194,11 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       ["Window", window],
       ["Months counted", payload.months.map(workbookPeriod).join(", ") || "None"],
       ["Closing not published", payload.withheldMonths.map(workbookPeriod).join(", ") || "None"],
-      ["Double visits counted", payload.visitWindow ? `${dayLabel(payload.visitWindow.from)} to ${dayLabel(payload.visitWindow.to)}, unpublished months included` : "None"],
+      ["Double visits counted", payload.visitWindow ? `${dayLabel(payload.visitWindow.from)} to ${dayLabel(payload.visitWindow.to)}, up to the day the file was made — the sales stop at the published closing` : "None"],
       ["Months left out", payload.skippedMonths.map((entry) => `${workbookPeriod(entry.period)} (${entry.reason})`).join(", ") || "None"],
-      ["Team achievement", `${team.achievement.pct == null ? "No target" : `${(team.achievement.pct * 100).toFixed(1)}%`} — EGP ${Math.round(team.achievement.actual).toLocaleString("en-US")} of EGP ${Math.round(team.achievement.target).toLocaleString("en-US")}`],
+      salesWithheldOnly ? ["Team achievement", notPublished] : ["Team achievement", `${team.achievement.pct == null ? "No target" : `${(team.achievement.pct * 100).toFixed(1)}%`} — EGP ${Math.round(team.achievement.actual).toLocaleString("en-US")} of EGP ${Math.round(team.achievement.target).toLocaleString("en-US")}`],
       ["Double visits", `${dv.totalVisits.toLocaleString("en-US")} on ${dv.activeDays} days · ${dv.repsVisited} of ${dv.teamReps} reps visited`],
+      ["Own visits", payload.ownVisitsRead ? "Each rep's own logged visits, from the window or the rep's hire month to the day the file was made — AM, PM and pharmacies apart. The call rate runs to yesterday: AM against 2 a working day, PM against 10." : "Could not be read when the file was made."],
       ["Seats", `${team.reps} rep seats · ${team.vacantSeats} vacant`],
       ["Achievement", "The Monthly Closing's own actual ÷ target for each rep's areas, summed over the months and divided once. A month before the rep was hired reads the area the closing reported then, with the rep it credited."],
       ["Growth", "The monthly average before the rep's hire month against the average since it. With no month before hire in the window, the earlier half of the window against the later half."],
@@ -239,6 +243,47 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
     generatedAt,
   );
 
+  // 1b · Each rep's own visits — his own, never his area's; AM · PM · Pharmacies apart, never added.
+  if (payload.ownVisitsRead) {
+    const lane = (value: { visits: number; rate: number | null; attainmentPct: number | null } | undefined): CellValue[] =>
+      value ? [value.visits, value.rate, value.attainmentPct == null ? null : value.attainmentPct / 100] : [null, null, null];
+    addTableSheet(
+      workbook,
+      "Own visits",
+      "Each rep's own visits",
+      `${who} · counted to the day the file was made · call rate to yesterday`,
+      [
+        { label: "Rep", width: 32 },
+        { label: "Area", width: 22 },
+        { label: "Counted from", width: 14 },
+        { label: "Working days", numFmt: UNITS, right: true, width: 10 },
+        { label: "AM visits", numFmt: UNITS, right: true, width: 10 },
+        { label: "AM a day (of 2)", numFmt: "0.00", right: true, width: 11 },
+        { label: "AM attainment", numFmt: PCT, right: true, width: 11 },
+        { label: "PM visits", numFmt: UNITS, right: true, width: 10 },
+        { label: "PM a day (of 10)", numFmt: "0.00", right: true, width: 11 },
+        { label: "PM attainment", numFmt: PCT, right: true, width: 11 },
+        { label: "Pharmacies", numFmt: UNITS, right: true, width: 11 },
+        { label: "Not validated yet", numFmt: UNITS, right: true, width: 11 },
+      ],
+      payload.reps
+        .filter((rep) => rep.hrId)
+        .map((rep) => [
+          repLabel(rep),
+          repArea(rep),
+          dayLabel(rep.ownVisits?.from ?? null),
+          rep.ownVisits?.workingDays ?? null,
+          ...lane(rep.ownVisits?.am),
+          ...lane(rep.ownVisits?.pm),
+          rep.ownVisits?.pharmacies ?? null,
+          rep.ownVisits?.awaitingValidation ?? null,
+        ]),
+      "No rep is on this district's roster.",
+      generatedAt,
+      payload.ownVisitsHolidaysComplete ? undefined : "A holiday month could not be read, so a rate may count a holiday as a working day.",
+    );
+  }
+
   // 2 · Achievement by rep
   addTableSheet(
     workbook,
@@ -261,7 +306,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       { label: "Since hire ach.", numFmt: PCT, right: true, width: 11 },
       { label: "Sales growth", numFmt: PCT, right: true, width: 11 },
     ],
-    payload.reps.map((rep) => [
+    (salesWithheldOnly ? [] : payload.reps).map((rep) => [
       repLabel(rep),
       repArea(rep),
       dayLabel(rep.hireDate),
@@ -271,7 +316,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       ...figure(rep.achievement.sinceHire),
       pctOrBlank(rep.growth.total.growth),
     ]),
-    "No rep on this district's roster.",
+    salesWithheldOnly ? notPublished : "No rep on this district's roster.",
     generatedAt,
     "Sales growth: the monthly average before the hire month against since it; with no month before hire, the earlier half against the later half.",
   );
@@ -292,7 +337,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       { label: "Target (EGP)", numFmt: EGP, right: true, width: 14 },
       { label: "Ach.", numFmt: PCT, right: true, width: 10 },
     ],
-    payload.reps.flatMap((rep) =>
+    (salesWithheldOnly ? [] : payload.reps).flatMap((rep) =>
       rep.achievement.months.map((month) => [
         repLabel(rep),
         workbookPeriod(month.period),
@@ -304,7 +349,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
         pctOrBlank(month.pct),
       ]),
     ),
-    "No month in the window.",
+    salesWithheldOnly ? notPublished : "No month in the window.",
     generatedAt,
   );
 
@@ -324,7 +369,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       { label: "Units before · a month", numFmt: UNITS, right: true, width: 13 },
       { label: "Units after · a month", numFmt: UNITS, right: true, width: 13 },
     ],
-    payload.reps.flatMap((rep) =>
+    (salesWithheldOnly ? [] : payload.reps).flatMap((rep) =>
       rep.growth.basis === "none"
         ? []
         : rep.growth.products.map((row) => [
@@ -338,7 +383,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
             row.afterUnits,
           ]),
     ),
-    "Too few months to compare.",
+    salesWithheldOnly ? notPublished : "Too few months to compare.",
     generatedAt,
   );
 
@@ -358,7 +403,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       { label: "Growth", numFmt: PCT, right: true, width: 11 },
       { label: "Window total (EGP)", numFmt: EGP, right: true, width: 15 },
     ],
-    payload.reps.flatMap((rep) =>
+    (salesWithheldOnly ? [] : payload.reps).flatMap((rep) =>
       rep.bricks.map((brick) => [
         repLabel(rep),
         brick.brickName,
@@ -370,7 +415,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
         brick.months.reduce((sum, month) => sum + month.value, 0),
       ]),
     ),
-    "No brick on these reps' areas.",
+    salesWithheldOnly ? notPublished : "No brick on these reps' areas.",
     generatedAt,
     "Bricks do not add up to the area's closing figure: direct orders, El Qema, wholesaler city shares and the Office allocation belong to no brick.",
   );
@@ -390,7 +435,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       { label: "District that month", width: 20 },
       { label: "Value (EGP)", numFmt: EGP, right: true, width: 14 },
     ],
-    payload.reps.flatMap((rep) =>
+    (salesWithheldOnly ? [] : payload.reps).flatMap((rep) =>
       rep.bricks.flatMap((brick) =>
         brick.months.map((month) => [
           repLabel(rep),
@@ -403,7 +448,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
         ]),
       ),
     ),
-    "No brick on these reps' areas.",
+    salesWithheldOnly ? notPublished : "No brick on these reps' areas.",
     generatedAt,
   );
 
@@ -423,7 +468,7 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
       { label: "Units before · a month", numFmt: UNITS, right: true, width: 13 },
       { label: "Units after · a month", numFmt: UNITS, right: true, width: 13 },
     ],
-    payload.reps.flatMap((rep) =>
+    (salesWithheldOnly ? [] : payload.reps).flatMap((rep) =>
       rep.growth.basis === "none"
         ? []
         : rep.bricks.flatMap((brick) =>
@@ -439,13 +484,13 @@ export async function buildDmAssessmentWorkbook(input: DmAssessmentWorkbookInput
             ]),
           ),
     ),
-    "Too few months to compare, or nothing sold on these bricks.",
+    salesWithheldOnly ? notPublished : "Too few months to compare, or nothing sold on these bricks.",
     generatedAt,
   );
 
   // 8 · Count of customer — one sheet per product, the owner's pivot layout
   if (payload.customerPivots.length === 0) {
-    addTableSheet(workbook, "Customers", "Count of customer", `${who} · ${window}`, [{ label: "Row labels", width: 30 }], [], "No pharmacy bought on these bricks in the window.", generatedAt);
+    addTableSheet(workbook, "Customers", "Count of customer", `${who} · ${window}`, [{ label: "Row labels", width: 30 }], [], salesWithheldOnly ? notPublished : "No pharmacy bought on these bricks in the window.", generatedAt);
   }
   const usedNames = new Set(workbook.worksheets.map((sheet) => sheet.name.toLowerCase()));
   for (const pivot of payload.customerPivots) {

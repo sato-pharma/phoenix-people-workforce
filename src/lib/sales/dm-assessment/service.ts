@@ -10,10 +10,15 @@ import "server-only";
 // sales and customers are `loadMonthlyClosingDetails`, unpaged, exactly as the Customer Count dashboard
 // reads them. A month before July 2026 is history and counts; a month from July counts once its line's
 // closing is published, and the page names every month it left out. 🔴 An unpublished month is WITHHELD,
-// not dropped: no sale of it reaches the payload, but its double visits count (owner, 30 Nov 2026).
+// not dropped: no sale of it reaches the payload, but its double visits count (owner, 30 Nov 2026). And the
+// double visits always run to TODAY, whatever month the sales stop at ("make it the most update, even if today").
 
 import type { AccessContext } from "@/lib/auth/permissions";
-import { cairoTodayIso } from "@/lib/crm/dates";
+import { countCallRateWorkingDays } from "@/lib/crm/call-rate";
+import { loadCallRateHolidays } from "@/lib/crm/call-rate-holidays";
+import { loadCallRateReport } from "@/lib/crm/call-rate-service";
+import { addDaysIso, cairoTodayIso } from "@/lib/crm/dates";
+import { resolveKpiBoardAgents } from "@/lib/crm/kpi-board-agents";
 import { getDoubleVisitDashboardData, buildManagerMrPairs } from "@/lib/double-visit-analytics/service";
 import { tidyAllCapitalsName } from "@/lib/employees/display-name";
 import { getEmployeeDirectoryRows } from "@/lib/employees/employee-directory";
@@ -29,13 +34,16 @@ import {
   distributeDoubleVisits,
   isPeriod,
   monthFactsOf,
+  ownVisitsOf,
+  ownVisitsStart,
+  visitWindowOf,
   monthsBetween,
   NO_DOUBLE_VISITS,
   type AssessmentClosingRow,
   type MonthFacts,
   type RepInput,
 } from "@/lib/sales/dm-assessment/compute";
-import type { DmAssessmentPage, DmOption } from "@/lib/sales/dm-assessment/types";
+import type { DmAssessmentPage, DmOption, RepOwnVisits } from "@/lib/sales/dm-assessment/types";
 import { loadMonthlyClosingDetails } from "@/lib/sales/monthly-closing-details";
 import { listMonthlyClosingLines } from "@/lib/sales/monthly-distributor-import";
 import { loadAreaNameMap, loadProductNameMap, resolveTargetLineCode } from "@/lib/sales/monthly-targets";
@@ -70,12 +78,6 @@ function addMonths(period: string, delta: number): string {
   const [year, month] = period.split("-").map(Number);
   const index = year * 12 + (month - 1) + delta;
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
-}
-
-function lastDayOf(period: string): string {
-  const [year, month] = period.split("-").map(Number);
-  const day = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return `${period}-${String(day).padStart(2, "0")}`;
 }
 
 /** The DM seats of every line, with the closing's own line label. A seat with no rep under it is left out. */
@@ -188,15 +190,8 @@ export async function buildDmAssessmentPage(input: {
     isPublished: (period) => publishedAll.has(`${dm.lineCode}|${period}`),
   });
   const months = counted.months;
-  // Visits count over every month asked that has begun, published or not — only SALES wait for the closing.
-  const visitMonths = [...months, ...counted.withheld].sort();
-  const visitWindow =
-    visitMonths.length > 0
-      ? {
-          from: `${visitMonths[0]}-01`,
-          to: lastDayOf(visitMonths[visitMonths.length - 1]) < today ? lastDayOf(visitMonths[visitMonths.length - 1]) : today,
-        }
-      : null;
+  // The visits run from the window's first month to TODAY, whatever "To" says — only SALES wait for the closing.
+  const visitWindow = visitWindowOf({ firstMonth: from, today });
 
   // The roster: every rep seat under this DM, its areas today, its occupant and hire date.
   const supabase = getSupabaseAdmin();
@@ -274,7 +269,7 @@ export async function buildDmAssessmentPage(input: {
 
   // Double visits over the whole window asked, unpublished months included — a visit is not a sale.
   let distribution = distributeDoubleVisits({ dmHrId: dm.dmHrId, pairs: [], rosterHrIds: reps.map((rep) => rep.hrId), activeDays: 0 });
-  if (visitWindow && dm.dmHrId) {
+  if (dm.dmHrId) {
     try {
       const dv = await getDoubleVisitDashboardData({ access, dateFrom: visitWindow.from, dateTo: visitWindow.to });
       const dmKey = canonicalHrIdKey(dm.dmHrId);
@@ -290,6 +285,49 @@ export async function buildDmAssessmentPage(input: {
     }
   }
 
+  // Each rep's OWN visits — rows carrying his hr id, from the window's first day (or his hire month) to
+  // today; the rate through yesterday. The board's own reads, narrowed to this team: a team the narrowing
+  // cannot hold (more than eight people) is said to be unread rather than read company-wide for a year.
+  const yesterday = addDaysIso(today, -1);
+  const ownVisitsByRep = new Map<string, RepOwnVisits | null>();
+  let ownVisitsRead = true;
+  let ownVisitsHolidaysComplete = true;
+  const teamHrIds = reps.map((rep) => rep.hrId).filter((hrId): hrId is string => Boolean(hrId));
+  if (teamHrIds.length > 0) {
+    try {
+      const agents = await resolveKpiBoardAgents(
+        { kind: "agents", basis: "team", agentHrIds: teamHrIds, label: dm.dmName },
+        { from: visitWindow.from, to: today },
+      );
+      if (!agents) throw new Error("team too wide to narrow");
+      const holidays = await loadCallRateHolidays(visitWindow.from, today);
+      ownVisitsHolidaysComplete = holidays.complete;
+      const [countReport, rateReport] = await Promise.all([
+        loadCallRateReport({ dateFrom: visitWindow.from, dateTo: today, holidays, agents }),
+        yesterday >= visitWindow.from ? loadCallRateReport({ dateFrom: visitWindow.from, dateTo: yesterday, holidays, agents }) : null,
+      ]);
+      for (const rep of reps) {
+        if (!rep.hrId) continue;
+        const from = ownVisitsStart(visitWindow.from, rep.hireDate);
+        ownVisitsByRep.set(
+          rep.seatId,
+          ownVisitsOf({
+            hrId: rep.hrId,
+            countRows: countReport.reps,
+            rateRows: rateReport?.reps ?? [],
+            from,
+            to: today,
+            rateTo: yesterday,
+            workingDays: countCallRateWorkingDays(from, yesterday, holidays.dates),
+          }),
+        );
+      }
+    } catch {
+      // The visits failing must not blank the sales; the section says they could not be read.
+      ownVisitsRead = false;
+    }
+  }
+
   const assessed = reps.map((rep) =>
     assessRep({
       rep,
@@ -302,6 +340,7 @@ export async function buildDmAssessmentPage(input: {
       areaName,
       personName,
       doubleVisits: (rep.hrId && distribution.perRep.get(canonicalHrIdKey(rep.hrId) ?? "")) || NO_DOUBLE_VISITS,
+      ownVisits: ownVisitsByRep.get(rep.seatId) ?? null,
     }),
   );
 
@@ -323,6 +362,8 @@ export async function buildDmAssessmentPage(input: {
         vacantSeats: reps.filter((rep) => !rep.hrId).length,
       },
       doubleVisits: distribution.summary,
+      ownVisitsRead,
+      ownVisitsHolidaysComplete,
       reps: assessed,
       customerPivots: buildCustomerPivots(assessed, months.length),
     },

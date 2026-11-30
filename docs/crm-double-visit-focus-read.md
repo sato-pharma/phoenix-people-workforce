@@ -105,3 +105,26 @@ budget is 40,000 and past it the oldest week goes first.
   read this loader live.
 - **Do not refresh this copy from a visit save.** A new visit is dated inside the last 7 days, which are live, and
   hundreds of saves a day would empty the copy all day.
+
+## The first reads start together (30 Nov 2026, "make the employee portal home open fast")
+
+Production's card timers for 29 Nov 06:36 to 30 Nov 11:01 Cairo put this panel at p50 6.3 s and max 32 s over
+161 opens, the slowest card on the home. Its first four reads ran one after another although none needs
+another's answer: the schema probe, then the directory, then the probation roster with the probation
+double-visit progress. The visit reads then waited for the progress read, which only the watchlist uses.
+
+`getDoubleVisitPortalFocus` now:
+
+- starts the directory, the probation roster and the progress read before it awaits the probe;
+- returns null on a "not ready" probe exactly as before, dropping its siblings' answers unread (each read
+  started early carries a no-op catch, so an early return never leaves an unhandled rejection);
+- awaits the progress read only where the watchlist is built.
+
+The critical path went from five steps to three before the first visit read. Back to back on production, the
+National Sales Manager's cold open fell from 11.6 s to 6.6 s and a warm one from about 2 s to about 1 s; a
+district manager's warm open is inside the noise of production load. The answer is byte-identical to the old
+code's for a national sales manager and two district managers.
+
+- **Never put an `await` back between these reads.** `tests/portal-home-card-reads.test.ts`
+  (`testTheFocusPanelsFirstReadsStartTogether`) delays the probe and the progress read and fails if the
+  directory waits for the probe or the visit reads wait for the progress read.
