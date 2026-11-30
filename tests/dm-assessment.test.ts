@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   assessRep,
   countedMonths,
+  visitWindowOf,
   distributeDoubleVisits,
   monthFactsOf,
   monthsBetween,
@@ -323,8 +324,13 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.deepEqual(withheld, ["2026-08"], "an unpublished month is withheld — its sales nowhere, its visits still counted");
     const service = stripComments(readFileSync("src/lib/sales/dm-assessment/service.ts", "utf8"));
     assert.ok(
-      service.includes("[...months, ...counted.withheld]") && service.includes("dateFrom: visitWindow.from, dateTo: visitWindow.to"),
-      "the double visits read the whole window, unpublished months included",
+      service.includes("visitWindowOf({ firstMonth: from, today })") && service.includes("dateFrom: visitWindow.from, dateTo: visitWindow.to"),
+      "the double visits read from the window's first month",
+    );
+    assert.deepEqual(
+      visitWindowOf({ firstMonth: "2026-07", today: "2026-11-30" }),
+      { from: "2026-07-01", to: "2026-11-30" },
+      "the double visits run to TODAY even when the sales stop at October — his \"make it the most update, even if today\"",
     );
   }
 

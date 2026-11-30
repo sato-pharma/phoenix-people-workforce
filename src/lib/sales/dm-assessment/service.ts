@@ -10,7 +10,8 @@ import "server-only";
 // sales and customers are `loadMonthlyClosingDetails`, unpaged, exactly as the Customer Count dashboard
 // reads them. A month before July 2026 is history and counts; a month from July counts once its line's
 // closing is published, and the page names every month it left out. 🔴 An unpublished month is WITHHELD,
-// not dropped: no sale of it reaches the payload, but its double visits count (owner, 30 Nov 2026).
+// not dropped: no sale of it reaches the payload, but its double visits count (owner, 30 Nov 2026). And the
+// double visits always run to TODAY, whatever month the sales stop at ("make it the most update, even if today").
 
 import type { AccessContext } from "@/lib/auth/permissions";
 import { cairoTodayIso } from "@/lib/crm/dates";
@@ -29,6 +30,7 @@ import {
   distributeDoubleVisits,
   isPeriod,
   monthFactsOf,
+  visitWindowOf,
   monthsBetween,
   NO_DOUBLE_VISITS,
   type AssessmentClosingRow,
@@ -70,12 +72,6 @@ function addMonths(period: string, delta: number): string {
   const [year, month] = period.split("-").map(Number);
   const index = year * 12 + (month - 1) + delta;
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
-}
-
-function lastDayOf(period: string): string {
-  const [year, month] = period.split("-").map(Number);
-  const day = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return `${period}-${String(day).padStart(2, "0")}`;
 }
 
 /** The DM seats of every line, with the closing's own line label. A seat with no rep under it is left out. */
@@ -188,15 +184,8 @@ export async function buildDmAssessmentPage(input: {
     isPublished: (period) => publishedAll.has(`${dm.lineCode}|${period}`),
   });
   const months = counted.months;
-  // Visits count over every month asked that has begun, published or not — only SALES wait for the closing.
-  const visitMonths = [...months, ...counted.withheld].sort();
-  const visitWindow =
-    visitMonths.length > 0
-      ? {
-          from: `${visitMonths[0]}-01`,
-          to: lastDayOf(visitMonths[visitMonths.length - 1]) < today ? lastDayOf(visitMonths[visitMonths.length - 1]) : today,
-        }
-      : null;
+  // The visits run from the window's first month to TODAY, whatever "To" says — only SALES wait for the closing.
+  const visitWindow = visitWindowOf({ firstMonth: from, today });
 
   // The roster: every rep seat under this DM, its areas today, its occupant and hire date.
   const supabase = getSupabaseAdmin();
@@ -274,7 +263,7 @@ export async function buildDmAssessmentPage(input: {
 
   // Double visits over the whole window asked, unpublished months included — a visit is not a sale.
   let distribution = distributeDoubleVisits({ dmHrId: dm.dmHrId, pairs: [], rosterHrIds: reps.map((rep) => rep.hrId), activeDays: 0 });
-  if (visitWindow && dm.dmHrId) {
+  if (dm.dmHrId) {
     try {
       const dv = await getDoubleVisitDashboardData({ access, dateFrom: visitWindow.from, dateTo: visitWindow.to });
       const dmKey = canonicalHrIdKey(dm.dmHrId);
