@@ -5,6 +5,7 @@ import { Building2, ChevronDown, MapPinCheck } from "lucide-react";
 import { AdminStatCard } from "@/components/admin/admin-design-system";
 import { PlaceChecksWithDeck } from "@/components/place-review-deck/place-checks-with-deck";
 import { FullNameChecks } from "@/components/phoenix-crm/full-name-checks";
+import { PlaceCheckNameEditProvider } from "@/components/phoenix-crm/place-check-name-edit";
 import { PlaceCheckRestoreProvider } from "@/components/phoenix-crm/place-check-restore";
 import { PlaceChecksInUseFigures } from "@/components/phoenix-crm/place-checks/in-use-figures";
 import { canAccess } from "@/lib/auth/permissions";
@@ -15,6 +16,7 @@ import { placeChecksBoardSets } from "@/lib/phoenix-crm/place-checks-board-sets"
 import { decidedSentWithPage, seatedInVenues, seatedPlacesInUse, venuesSentWithPage } from "@/lib/phoenix-crm/place-checks-on-demand";
 import { canRestoreValidation, readsCompanyPlaceChecks, resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { SFE_RECOMMENDATIONS_PATH } from "@/lib/phoenix-crm/sfe-recommendations";
+import { canEditCustomerNames } from "@/lib/phoenix-crm/server/customer-name-edit";
 import { canCorrectHeldFullName, loadHeldFullNames } from "@/lib/phoenix-crm/server/full-name-reviews";
 import { loadPlaceCheckIntegrity } from "@/lib/phoenix-crm/server/integrity-board";
 import { loadPlaceNoteIndex } from "@/lib/phoenix-crm/server/place-notes";
@@ -223,6 +225,8 @@ export default async function PhoenixCrmValidationReviewsPage({ searchParams }: 
           wait for you" stands beside the title (`PlaceChecksWithDeck`). */}
       {/* Taking a rejection back — the Super Admin alone, never the SFE Manager (owner, 2026-11-10). */}
       <PlaceCheckRestoreProvider canRestore={canRestoreValidation(viewer)}>
+        {/* Edit name beside every customer — the Super Admin alone (owner, 30 Nov 2026). */}
+        <PlaceCheckNameEditProvider canEdit={canEditCustomerNames(viewer)}>
         <PlaceChecksWithDeck
           agreement={agreement}
           capped={capped}
@@ -249,6 +253,7 @@ export default async function PhoenixCrmValidationReviewsPage({ searchParams }: 
           }}
           validated={seatedInUse}
         />
+        </PlaceCheckNameEditProvider>
       </PlaceCheckRestoreProvider>
     </div>
   );
