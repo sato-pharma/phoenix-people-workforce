@@ -665,6 +665,7 @@ import { runCrmCountsInKpiReadersTests } from "./crm-counts-in-kpi-readers.test.
 import { runCrmVisitTimeTests } from "./crm-visit-time.test.ts";
 import { runCrmReadsHrIdCasingTests } from "./crm-reads-hrid-casing.test.ts";
 import { runCrmVisitsSelfScopeTests } from "./crm-visits-self-scope.test.ts";
+import { runCrmVisitsAgentFilterIndexTests } from "./crm-visits-agent-filter-index.test.ts";
 import { runMyVisitsFieldSplitTests } from "./my-visits-field-split.test.ts";
 import { runMyVisitsViewTests } from "./my-visits-view.test.ts";
 import { runCrmDuplicateVisitCollapseTests } from "./crm-duplicate-visit-collapse.test.ts";
@@ -4875,6 +4876,10 @@ await runTest("crm counts_in_kpi (visit counts filter it; deductions, attendance
 await runTest("crm visit time (GPS check-in → save time → none; never visit_date_time)", runCrmVisitTimeTests);
 await runTest("crm reads hr-id casing (door matches agent/double hr ids case-insensitively)", runCrmReadsHrIdCasingTests);
 await runTest("crm visits self-scope (My Visits portal module: exact agent/double hrId scoping, no searchParams override)", runCrmVisitsSelfScopeTests);
+await runTest(
+  "CRM visits: a rep's \"CRM id OR hr id\" read rides the rep index (speed, 30 Nov 2026 — in the Phoenix halves of crm_visits_unified agent_crm_id is a lookup, so the plain OR read the whole company's month: 54,056 pages for one rep's 358 visits. The CRM-id arm is held to the old-CRM half by raw_payload IS NOT NULL, which the planner settles, and the Phoenix half is re-asked by the hr ids that carry those CRM ids in crm_person_by_hr_key_cache; old and new expressions select the same rows of an in-memory door, every agent_crm_id arm keeps its guard, no bound source value, and the door still gives raw_payload NOT NULL on old rows and a literal NULL on Phoenix rows)",
+  runCrmVisitsAgentFilterIndexTests,
+);
 await runTest("my visits field split (My Visits and Team Visits count calls only, like the KPI drill-down)", runMyVisitsFieldSplitTests);
 await runTest("my visits sends every tab's count and only the 25 rows on screen, never the whole 90-day window (956 KB for one rep, 12 Nov 2026)", runMyVisitsViewTests);
 await runTest("crm duplicate visit collapse (contact-keyed: one rep+contact+day = one stop; comment text never groups)", runCrmDuplicateVisitCollapseTests);

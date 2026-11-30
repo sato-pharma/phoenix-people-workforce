@@ -1111,6 +1111,9 @@ export function runPostgrestSearchFilterTests() {
         "above — a non-finite id is dropped, so nothing but digits reaches the list (3 splices, one line)",
       "if (crmIds.length > 0) parts.push(`agent_crm_id.in.(${crmIds.join(\",\")})`);":
         "the same numeric filter for the check-in read; the hr half on the line below IS quoted",
+      "parts.push(`and(raw_payload.not.is.null,agent_crm_id.in.(${crmIds.join(\",\")}))`);":
+        "the visits read's split of the same arm (buildVisitAgentCrmOrHrIdOrFilter): `crmIds` is built " +
+        "the same way — `Number(id)` then `Number.isFinite` — so only digits reach it; both hr arms there ARE quoted",
     },
     "src/lib/direct-orders/service.ts": {
       "? `created_by_hr_id.in.(${quoteInList(myHrIdKeys)}),id.in.(${Array.from(fromApprovedOrders).join(\",\")})`":
@@ -1201,7 +1204,7 @@ export function runPostgrestSearchFilterTests() {
   );
   assert.equal(
     inListsExempt,
-    16,
+    17,
     "the written-down in-list exemptions must all still be reached, and no more of them",
   );
 
