@@ -33,10 +33,7 @@
 
 ## Inbox — new notes land here
 
-- [A name for an HR ID is READ, never guessed](a-name-for-an-hr-id-is-read-never-guessed.md) — owner 27 Nov: "train yourself on all HRIDs and names"; `node ~/.claude/scripts/hr-names.mjs <ids>` (production only), skill `employee-names`. AA = Anwar Gaweesh, CEO.
-- [Heavy RAM fix 27 Nov](heavy-ram-fix-2026-11-27.md) — playwright + chrome-devtools MCP REMOVED from ~/.claude.json (every session spawned them, ~4 GB commit) — never re-add; spare: zram1 added, zram sysctls, MemoryLow live / MemoryHigh preview.
-- [Laptop WhatsApp = Edge web app](laptop-whatsapp-is-an-edge-web-app.md) — receives only while open; starts with Windows since 27 Nov; watchdog rule 14 (closing it under 2.6 GB) turned OFF on his pick, 27 Nov 23:05.
-- [Ahmed Helal B-3: July+Aug paid OUTSIDE Phoenix](ahmed-helal-b3-july-august-paid-outside-phoenix.md) — owner 27 Nov: never release his held July/Aug pay; B-3 + CN-0013 are a re-hire, never merge.
+- [Ubuntu boot stick = the Kingston since 28 Nov](the-ubuntu-boot-stick-is-the-kingston-since-2026-11-28.md) — G: ESD-USB FAT32 (ISO + efi fix + phoenix/fix.sh, no autoinstall) + I: USB FILES (his 258 files); external 500 GB drive untouched.
 
 
 
