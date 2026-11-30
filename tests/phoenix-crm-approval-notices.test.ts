@@ -107,7 +107,7 @@ export function runPhoenixCrmApprovalNoticeTests() {
   // ── 1b. …and every place that SUMS those counts takes it ──────────────────────────────────────
   {
     const chooser = source("src/components/phoenix-crm/module-chooser.tsx");
-    assert.match(chooser, /overview\.waitingForYou\.offPlanVisits \+/, "the module chooser's Team card counts it");
+    assert.match(chooser, /const decisions = waitingForYou\s*\? [^\n]+\+ waitingForYou\.offPlanVisits/, "the module chooser's Team card counts it");
     const app = source("src/components/phoenix-crm/phoenix-crm-app.tsx");
     // Three sums, and they are different questions: `decisions` picks the tab the page OPENS on,
     // `waitingCount` is the number on the Team tab, and `testWaitingCount` the number on the Super

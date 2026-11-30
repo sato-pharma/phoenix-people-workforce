@@ -6,7 +6,7 @@
  * the phone's bundle — it only borrows the names.
  */
 
-export type { PhoenixCrmOverview, PhoenixCrmTabs } from "@/lib/phoenix-crm/server/overview";
+export type { PhoenixCrmOpeningOverview, PhoenixCrmOverview, PhoenixCrmOverviewDetails, PhoenixCrmTabs } from "@/lib/phoenix-crm/server/overview";
 export type { TerritorySummary } from "@/lib/phoenix-crm/server/territory";
 export type {
   SavedVisit,

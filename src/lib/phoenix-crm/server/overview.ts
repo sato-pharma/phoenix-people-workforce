@@ -143,6 +143,10 @@ export type PhoenixCrmOverview = {
   managerPlans: { planner: boolean; reads: "own" | "pick" } | null;
 };
 
+export type PhoenixCrmOverviewDetails = Pick<PhoenixCrmOverview, "waitingForYou" | "telegram">;
+export type PhoenixCrmOpeningOverview = Omit<PhoenixCrmOverview, keyof PhoenixCrmOverviewDetails> &
+  Partial<PhoenixCrmOverviewDetails>;
+
 /** Seats, once each, in the order first seen. */
 function dedupeSeats(seats: readonly OrgSeat[]): OrgSeat[] {
   const seen = new Map<string, OrgSeat>();
@@ -237,16 +241,11 @@ async function visitAsksWaitingOrZero(viewer: PhoenixCrmViewer, isTest: boolean)
 }
 
 export async function loadPhoenixCrmOverview(viewer: PhoenixCrmViewer): Promise<PhoenixCrmOverview> {
-  const scope = viewer.scopeTerritories;
-  const ownSeatIds = viewer.isSuperAdmin ? [] : viewer.ownTerritories.map((seat) => seat.seatId);
-  const visitSeats: OrgSeat[] = viewer.isSuperAdmin
-    ? scope
-    : viewer.canCreate
-      ? scope.filter(
-          (seat) =>
-            ownSeatIds.includes(seat.seatId) || managerChain(viewer.org, seat.seatId).some((member) => member.hrId === viewer.hrId),
-        )
-      : [];
+  const [opening, details] = await Promise.all([loadOpeningOverview(viewer), loadOverviewDetails(viewer)]);
+  return { ...opening, ...details };
+}
+
+async function loadOverviewDetails(viewer: PhoenixCrmViewer): Promise<PhoenixCrmOverviewDetails> {
   // Who decides what, in which world — the ONE producer of that rule (server/decision-queues.ts),
   // shared with the central Needs You board so the two can never disagree about whose turn it is.
   const decisionSeats = phoenixCrmDecisionSeats(viewer);
@@ -256,15 +255,13 @@ export async function loadPhoenixCrmOverview(viewer: PhoenixCrmViewer): Promise<
   const telegramOffered = telegramCardOffered({
     isSuperAdmin: viewer.isSuperAdmin,
     isTestPersona: viewer.isTestPersona,
-    isRep: ownSeatIds.length > 0,
+    isRep: !viewer.isSuperAdmin && viewer.ownTerritories.length > 0,
     isManager: viewer.managerSeats.length > 0,
     isSfeManager: viewer.isSfeManager,
   });
 
-  const managerReach = managerPlanReach(viewer);
-  const [names, requests, plans, managerEdits, sfeEdits, telegramConnected, visitAsks, offPlanVisits, managerPlanner] =
+  const [requests, plans, managerEdits, sfeEdits, telegramConnected, visitAsks, offPlanVisits] =
     await Promise.all([
-      loadPeopleNames([viewer.hrId, ...territoryPeople(viewer.org, [...scope, ...viewer.waitingTerritories])]),
       // The list requests at his own step — the reviewer's and the SFE's, summed by the one producer
       // (server/decision-queues.ts). An out-of-list visit's approval is one of these: the visit files
       // an `add` whose first step is the district manager.
@@ -292,13 +289,52 @@ export async function loadPhoenixCrmOverview(viewer: PhoenixCrmViewer): Promise<
       // The off-plan visits at his own step — the manager's on the territories he reviews, SFE's across
       // his scope, and both steps in the Super Admin's test world.
       countPhoenixCrmOffPlanVisitsWaitingForYou(decisionSeats),
-      // Only a manager who plans his own week asks the live-team switch; it fails open, a product manager
-      // always plans here (he files both), and a test persona always does — the same answer the save's own
-      // gate gives (`assertPlansHere`).
-      managerReach?.mode === "own"
-        ? viewer.isTestPersona || plansManagerWeekHere(viewer).catch(() => true)
-        : false,
     ]);
+
+  return {
+    waitingForYou: {
+      requests,
+      plans,
+      planEdits: managerEdits + sfeEdits,
+      isTest: waitingIsTest,
+      visitAsks,
+      offPlanVisits,
+    },
+    telegram: telegramConnected === null ? null : { connected: telegramConnected },
+  };
+}
+
+/** Page renders can use the authorized workspace while its optional decorations finish. */
+export function startPhoenixCrmOverview(viewer: PhoenixCrmViewer) {
+  const opening = loadOpeningOverview(viewer);
+  const details = loadOverviewDetails(viewer).catch((error: unknown) => {
+    logError("Phoenix CRM overview details failed to load", { error, labels: { event: "phoenix_crm_overview_details_failed" } });
+    return null;
+  });
+  return { opening, details };
+}
+
+async function loadOpeningOverview(viewer: PhoenixCrmViewer): Promise<PhoenixCrmOpeningOverview> {
+  const scope = viewer.scopeTerritories;
+  const ownSeatIds = viewer.isSuperAdmin ? [] : viewer.ownTerritories.map((seat) => seat.seatId);
+  const visitSeats: OrgSeat[] = viewer.isSuperAdmin
+    ? scope
+    : viewer.canCreate
+      ? scope.filter(
+          (seat) =>
+            ownSeatIds.includes(seat.seatId) || managerChain(viewer.org, seat.seatId).some((member) => member.hrId === viewer.hrId),
+        )
+      : [];
+  const managerReach = managerPlanReach(viewer);
+  const [names, managerPlanner] = await Promise.all([
+    loadPeopleNames([viewer.hrId, ...territoryPeople(viewer.org, [...scope, ...viewer.waitingTerritories])]),
+    // Only a manager who plans his own week asks the live-team switch; it fails open, a product manager
+    // always plans here (he files both), and a test persona always does — the same answer the save's own
+    // gate gives (`assertPlansHere`).
+    managerReach?.mode === "own"
+      ? viewer.isTestPersona || plansManagerWeekHere(viewer).catch(() => true)
+      : false,
+  ]);
 
   const territories = scope
     .map((seat) => describeTerritory(viewer.org, seat, names))
@@ -365,16 +401,7 @@ export async function loadPhoenixCrmOverview(viewer: PhoenixCrmViewer): Promise<
       territory: describeTerritory(viewer.org, seat, names),
       message: lineOpeningText(viewer, seat),
     })),
-    waitingForYou: {
-      requests,
-      plans,
-      planEdits: managerEdits + sfeEdits,
-      isTest: waitingIsTest,
-      visitAsks,
-      offPlanVisits,
-    },
     closedMessage: closedMessage(viewer),
-    telegram: telegramConnected === null ? null : { connected: telegramConnected },
     managerPlans: managerReach ? { planner: managerPlanner, reads: managerReach.mode } : null,
   };
 }

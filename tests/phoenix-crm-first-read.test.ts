@@ -245,11 +245,11 @@ function testEachLoadIsItsRoutesOwn() {
 function testThePagesAndTheHook() {
   const portal = squeeze(code("app/employee-portals/field-crm/[module]/page.tsx"));
   assert.ok(portal.includes('await startPhoenixCrmFirstRead(access, load.overview, moduleKey, "portal")'), "RED every portal module starts its read");
-  assert.ok(portal.includes('<CrmFirstReadProvider firstRead={firstRead}> <PhoenixCrmApp initialOverview={load.overview} initialTab={moduleKey} single surface="portal" /> </CrmFirstReadProvider>'), "RED and hands it to the screen");
+  assert.ok(portal.includes('<CrmFirstReadProvider firstRead={firstRead}> <PhoenixCrmApp initialDetails={load.details} initialOverview={load.overview} initialTab={moduleKey} single surface="portal" /> </CrmFirstReadProvider>'), "RED and hands it to the screen");
 
   const admin = squeeze(code("app/(admin)/admin/field-crm/page.tsx"));
   assert.ok(admin.includes('await startPhoenixCrmFirstRead(access, load.overview, tab, "admin")'), "RED the admin twin too");
-  assert.ok(admin.includes('<CrmFirstReadProvider firstRead={firstRead}> <PhoenixCrmApp initialOverview={load.overview} initialTab={tab} surface="admin" /> </CrmFirstReadProvider>'), "RED and hands it over");
+  assert.ok(admin.includes('<CrmFirstReadProvider firstRead={firstRead}> <PhoenixCrmApp initialDetails={load.details} initialOverview={load.overview} initialTab={tab} surface="admin" /> </CrmFirstReadProvider>'), "RED and hands it over");
 
   const hook = squeeze(code("src/components/phoenix-crm/api.ts"));
   assert.ok(hook.includes("const handedOver = nonce === 0 ? firstReadFor(firstRead, url, key) : null;"), "RED a reload wants newer data than the page had, so it never takes the page's read");
@@ -264,6 +264,27 @@ function testThePagesAndTheHook() {
 }
 
 export async function runPhoenixCrmFirstReadTests() {
+  const { waitingForYou, ...opening } = overview({}, { isRep: false });
+  assert.deepEqual(
+    phoenixCrmFirstReadTarget(opening, null, "admin")?.url,
+    phoenixCrmFirstReadTarget({ ...opening, waitingForYou }, null, "admin")?.url,
+    "the default admin tab starts the same read while counts are pending",
+  );
+  assert.deepEqual(
+    phoenixCrmFirstReadTarget(opening, "reports", "portal")?.url,
+    phoenixCrmFirstReadTarget({ ...opening, waitingForYou }, "reports", "portal")?.url,
+    "a named portal tab starts the same read while counts are pending",
+  );
+  const pageLoad = code("src/lib/phoenix-crm/server/page.ts");
+  assert.match(pageLoad, /const overview = await opening;[^;]+;\s*return \{ kind: "ready", overview, details \};/, "the workspace returns before its overview details");
+  const unavailable = "Approval counts are temporarily unavailable.";
+  const workspace = code("src/components/phoenix-crm/phoenix-crm-app.tsx");
+  assert.match(workspace, /details === null\) \{\s*setApprovalCountsUnavailable\(true\)/);
+  assert.ok(squeeze(workspace).includes(`{approvalCountsUnavailable && !overview.waitingForYou ? ( <CrmNote tone="warn">${unavailable}</CrmNote>`),
+    "the workspace distinguishes a failed count read from an empty queue until a refresh succeeds");
+  const chooser = code("app/employee-portals/field-crm/page.tsx");
+  assert.ok(chooser.includes(`{details === null ? <CrmNote tone="warn">${unavailable}</CrmNote>`),
+    "the chooser shows the same unavailable state after a failed count read");
   testHandOverRules();
   await testAnswerOrItsOwnRead();
   testThePageCannotTellARefresh();

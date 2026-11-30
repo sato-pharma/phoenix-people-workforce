@@ -12,7 +12,7 @@
  *
  * What it guarantees:
  *  - One 30 s interval and one `visibilitychange` listener, however many subscribers exist.
- *  - One request in flight at a time.
+ *  - One optional-data request in flight. A due heartbeat can run on its own while that request drains.
  *  - The interval skips a hidden tab (nobody can see its badges); a tab shown again refetches unless
  *    it fetched inside PULSE_RETURN_GAP_MS.
  *  - A tick asks only for what a subscriber wants: badges when a badge is mounted and its counts are at
@@ -96,6 +96,8 @@ const state: {
   noticeListeners: Set<NoticesListener>;
   sessionEndedListeners: Set<SessionListener>;
   inFlight: Promise<void> | null;
+  heartbeatPending: boolean;
+  sessionEndVersion: number;
   /** What the request in flight carries, so a subscriber arriving mid-request is not answered by a second one. */
   inFlightBadges: boolean;
   inFlightNotices: boolean;
@@ -124,6 +126,8 @@ const state: {
   noticeListeners: new Set(),
   sessionEndedListeners: new Set(),
   inFlight: null,
+  heartbeatPending: false,
+  sessionEndVersion: 0,
   inFlightBadges: false,
   inFlightNotices: false,
   intervalId: null,
@@ -150,7 +154,7 @@ function hasSubscribers(): boolean {
 }
 
 function heartbeatDue(now: number): boolean {
-  return state.activitySinceHeartbeat && now - state.lastHeartbeatAt >= HEARTBEAT_GAP_MS;
+  return !state.heartbeatPending && state.activitySinceHeartbeat && now - state.lastHeartbeatAt >= HEARTBEAT_GAP_MS;
 }
 
 function clearHeartbeatHold(): void {
@@ -176,9 +180,26 @@ function holdBareHeartbeat(): boolean {
   return true;
 }
 
+async function fetchHeartbeat(url: string, now: number): Promise<Response> {
+  state.lastHeartbeatAt = now;
+  state.activitySinceHeartbeat = false;
+  state.heartbeatPending = true;
+  clearHeartbeatHold();
+  try {
+    const response = await globalThis.fetch(url, { method: "POST" });
+    if (response.status === 401) {
+      state.sessionEndVersion += 1;
+      state.sessionEndedListeners.forEach((listener) => listener());
+    }
+    return response;
+  } finally {
+    // Fetch resolves at the headers, when the browser can apply the rotated cookie.
+    state.heartbeatPending = false;
+  }
+}
+
 /** One request that carries whatever is wanted right now, or nothing when nothing is. */
 function pulse(): void {
-  if (state.inFlight) return;
   if (!hasSubscribers()) {
     // Everyone who asked has already left (a page change inside the same task).
     state.needBadges = false;
@@ -187,11 +208,21 @@ function pulse(): void {
   }
 
   const now = Date.now();
+  const sendHeartbeat = heartbeatDue(now);
+  if (state.inFlight) {
+    if (sendHeartbeat) {
+      // The display data already has a request. There is nothing to gather for this heartbeat.
+      void fetchHeartbeat(PULSE_ENDPOINT, now).catch(() => {
+        // The next tick or activity retries after a transient failure.
+      });
+    }
+    return;
+  }
+
   const wantBadges =
     (state.badgeListeners.size > 0 && now - state.lastBadgesAt >= BADGES_GAP_MS) || state.needBadges;
   const wantNotices =
     (state.noticeListeners.size > 0 && now - state.lastNoticesAt >= NOTICES_GAP_MS) || state.needNotices;
-  const sendHeartbeat = heartbeatDue(now);
   if (!wantBadges && !wantNotices && !sendHeartbeat) return;
   // A heartbeat that would travel empty waits a moment for a badge or the bell to ride with it.
   if (sendHeartbeat && !wantBadges && !wantNotices && holdBareHeartbeat()) return;
@@ -201,24 +232,17 @@ function pulse(): void {
   state.lastFetchStartedAt = now;
   state.inFlightBadges = wantBadges;
   state.inFlightNotices = wantNotices;
-  if (sendHeartbeat) {
-    state.lastHeartbeatAt = now;
-    state.activitySinceHeartbeat = false;
-    clearHeartbeatHold();
-  }
 
   const query = [wantBadges ? "badges=1" : "", wantNotices ? "notices=1" : ""].filter(Boolean).join("&");
   const url = query ? `${PULSE_ENDPOINT}?${query}` : PULSE_ENDPOINT;
 
-  state.inFlight = globalThis
-    .fetch(url, sendHeartbeat ? { method: "POST" } : undefined)
+  const sessionEndVersion = state.sessionEndVersion;
+  state.inFlight = (sendHeartbeat ? fetchHeartbeat(url, now) : globalThis.fetch(url))
     .then(async (response) => {
-      if (response.status === 401) {
-        // Only the POST confirms the session; a GET resolves the viewer softly and never answers 401.
-        state.sessionEndedListeners.forEach((listener) => listener());
-        return;
-      }
+      if (response.status === 401 || state.sessionEndVersion !== sessionEndVersion || (!wantBadges && !wantNotices)) return;
+      if (heartbeatDue(Date.now())) pulse();
       const body = (await response.json()) as { badges?: PulseBadges; notices?: PulseNotices } | null;
+      if (state.sessionEndVersion !== sessionEndVersion) return;
       if (body?.badges) {
         state.badges = body.badges;
         state.lastBadgesAt = Date.now();
@@ -384,6 +408,8 @@ export function _resetSessionPulse(): void {
   state.noticeListeners.clear();
   state.sessionEndedListeners.clear();
   state.inFlight = null;
+  state.heartbeatPending = false;
+  state.sessionEndVersion = 0;
   state.inFlightBadges = false;
   state.inFlightNotices = false;
   state.lastFetchStartedAt = 0;

@@ -10,7 +10,7 @@ import type { PhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/notice-badge-ru
 import { showsTelegramCard } from "@/lib/phoenix-crm/telegram-card";
 // Through `view-types`, never `server/overview`: a component may not import server code (the
 // boundary test), and that file exists to re-export exactly these shapes for the screens.
-import type { PhoenixCrmOverview } from "@/lib/phoenix-crm/view-types";
+import type { PhoenixCrmOpeningOverview } from "@/lib/phoenix-crm/view-types";
 
 /**
  * Phoenix CRM — the chooser the sidebar opens.
@@ -56,7 +56,7 @@ export function PhoenixCrmModuleChooser({
   unread,
 }: {
   base: string;
-  overview: PhoenixCrmOverview;
+  overview: PhoenixCrmOpeningOverview;
   /** The viewer's unread notices by module (owner, 2026-10-08), or null when they could not be read. */
   unread: PhoenixCrmUnreadByModule | null;
 }) {
@@ -64,29 +64,24 @@ export function PhoenixCrmModuleChooser({
   // The Super Admin's counts are test entries, so the badge follows the same rule the tab bar uses.
   // The off-plan visits are in the sum since 2026-10-02: an off-plan visit counts in nothing until it
   // is decided, so leaving it out made the one delay that costs a rep his figures the invisible one.
-  const waiting =
-    overview.waitingForYou.plans +
-    overview.waitingForYou.requests +
-    overview.waitingForYou.planEdits +
-    overview.waitingForYou.offPlanVisits +
-    overview.waitingForYou.visitAsks;
-  // A product manager has no Team module: the visits his line's reps ask of him wait on Reports
-  // (owner, 2026-10-02), so that card carries the count instead.
-  const reportsWaiting = overview.tabs.team ? 0 : overview.waitingForYou.visitAsks;
-  // The Super Admin's counts are the test world's (owner, 2026-10-22): they belong on his test tab.
-  const testWaiting =
-    overview.tabs.testAccounts && overview.waitingForYou.isTest && !overview.viewer.isTestPersona
-      ? overview.waitingForYou.plans +
-        overview.waitingForYou.requests +
-        overview.waitingForYou.planEdits +
-        overview.waitingForYou.offPlanVisits
-      : 0;
+  const { waitingForYou } = overview;
+  const decisions = waitingForYou
+    ? waitingForYou.plans + waitingForYou.requests + waitingForYou.planEdits + waitingForYou.offPlanVisits
+    : 0;
+  const visitAsks = waitingForYou?.visitAsks ?? 0;
+  const waiting = decisions + visitAsks;
+  // A product manager has no Team module, so the visit asks from their line wait on Reports.
+  const reportsWaiting = overview.tabs.team ? 0 : visitAsks;
+  // The Super Admin's counts belong on their test tab.
+  const testWaiting = overview.tabs.testAccounts && waitingForYou?.isTest && !overview.viewer.isTestPersona
+    ? decisions
+    : 0;
 
   return (
     <div className="grid min-w-0 gap-4">
       {/* Owner, 2026-10-02: the reps and managers the notices go to are asked to connect Telegram, at the
           top of Phoenix CRM, until the server says they have. */}
-      {showsTelegramCard(overview.telegram) ? <TelegramConnectCard cairoToday={overview.cairoToday} /> : null}
+      {showsTelegramCard(overview.telegram ?? null) ? <TelegramConnectCard cairoToday={overview.cairoToday} /> : null}
       <p className="break-words text-sm font-semibold leading-6 text-slate-600">
         Choose what to open. Each one is its own page, so you can keep its address and come back to it.
       </p>

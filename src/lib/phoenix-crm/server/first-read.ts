@@ -16,7 +16,7 @@ import { isForecastLine } from "@/lib/phoenix-crm/daily-forecast";
 import type { CrmFirstRead } from "@/lib/phoenix-crm/first-read";
 import { allowedTabs, openingTab, seatOf, type PhoenixCrmSurface } from "@/lib/phoenix-crm/opening-tab";
 import { readWorldFor, resolvePhoenixCrmViewer, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
-import type { PhoenixCrmOverview } from "@/lib/phoenix-crm/view-types";
+import type { PhoenixCrmOpeningOverview } from "@/lib/phoenix-crm/view-types";
 
 type FirstReadTarget = {
   key: string;
@@ -38,7 +38,7 @@ const managerToday = (test: boolean): FirstReadTarget => ({
  * What the opening tab asks for first, or null when it asks for nothing. This reads the overview the way
  * `tabContent` (phoenix-crm-app.tsx) does on its first render, when no other territory has been chosen yet.
  */
-export function phoenixCrmFirstReadTarget(overview: PhoenixCrmOverview, requested: string | null, surface: PhoenixCrmSurface): FirstReadTarget | null {
+export function phoenixCrmFirstReadTarget(overview: PhoenixCrmOpeningOverview, requested: string | null, surface: PhoenixCrmSurface): FirstReadTarget | null {
   if (overview.closedMessage !== null || allowedTabs(overview.tabs).length === 0) return null;
   const who = overview.viewer;
   const test = who.isTestPersona;
@@ -209,7 +209,7 @@ async function runFirstRead(access: AccessContext, target: FirstReadTarget): Pro
  */
 export async function startPhoenixCrmFirstRead(
   access: AccessContext,
-  overview: PhoenixCrmOverview,
+  overview: PhoenixCrmOpeningOverview,
   requested: string | null,
   surface: PhoenixCrmSurface,
 ): Promise<CrmFirstRead | null> {

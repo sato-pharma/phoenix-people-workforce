@@ -1007,6 +1007,6 @@ export async function runPhoenixCrmVisitAsksTests(): Promise<void> {
       /const count =\s*key === "team"\s*\?\s*waitingCount\s*:\s*key === "reports" && !overview\.tabs\.team\s*\?\s*visitAskCount\s*:\s*key === "testAccounts"\s*\?\s*testWaitingCount\s*:\s*0;/,
     );
     const chooser = source("src/components/phoenix-crm/module-chooser.tsx");
-    assert.match(chooser, /const reportsWaiting = overview\.tabs\.team \? 0 : overview\.waitingForYou\.visitAsks;/);
+    assert.match(chooser, /const visitAsks = waitingForYou\?\.visitAsks \?\? 0;[\s\S]*const reportsWaiting = overview\.tabs\.team \? 0 : visitAsks;/);
   }
 }

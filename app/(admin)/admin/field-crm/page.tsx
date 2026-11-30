@@ -53,7 +53,7 @@ export default async function AdminPhoenixCrmFieldPage({
       <div className="space-y-5">
         <AdminPageHero description={phoenixCrmPageDescription(load.overview)} eyebrow="CRM" icon={HERO_ICON} title="Phoenix CRM" />
         <CrmFirstReadProvider firstRead={firstRead}>
-          <PhoenixCrmApp initialOverview={load.overview} initialTab={tab} surface="admin" />
+          <PhoenixCrmApp initialDetails={load.details} initialOverview={load.overview} initialTab={tab} surface="admin" />
         </CrmFirstReadProvider>
       </div>
     );
