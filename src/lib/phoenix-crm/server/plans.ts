@@ -256,7 +256,7 @@ export async function loadPlanItemRows(planIds: ReadonlyArray<string>, columns: 
   return pages.flat();
 }
 
-/** How many plans one `phoenix_crm_plan_review_items` call answers (~70 items a plan, ~260 ms on production). */
+/** How many plans one `phoenix_crm_plan_review_items_json` call answers (~70 items a plan, ~184 ms on production). */
 export const REVIEW_ITEM_PLANS_PER_CALL = 125;
 
 /**
@@ -266,13 +266,18 @@ export const REVIEW_ITEM_PLANS_PER_CALL = 125;
  * month 6, each wave paying the edge's ~450 ms. `phoenix_crm_plan_review_items` (20261123204236) returns
  * the same rows in the `REVIEW_ITEM_COLUMNS` shape, in id order, as one jsonb value. Until it is applied
  * (PGRST202) the old read stands, unchanged.
+ *
+ * 30 Nov 2026 ("cut those four reads"): it was the heaviest read on the database — 533 ms a call, 21% of
+ * all SQL time while the 2-core host sat at 98%. `phoenix_crm_plan_review_items_json` (20261130133020)
+ * builds the same answer as json, not jsonb: 125 plans 490 → 184 ms, (json)::jsonb identical over 300
+ * plans. PostgREST hands either back as the same array, so the parse below did not change.
  */
 export async function loadReviewItemRows(planIds: ReadonlyArray<string>): Promise<Row[]> {
   const ids = [...new Set(planIds)];
   if (ids.length === 0) return [];
   let missing = false;
   const answers = await mapWithConcurrency(chunk(ids, REVIEW_ITEM_PLANS_PER_CALL), PLAN_READ_CONCURRENCY, async (part) => {
-    const { data, error } = await getSupabaseAdmin().rpc("phoenix_crm_plan_review_items", { p_plan_ids: part });
+    const { data, error } = await getSupabaseAdmin().rpc("phoenix_crm_plan_review_items_json", { p_plan_ids: part });
     if (!error) return Array.isArray(data) ? data.map((item) => record(item)) : [];
     if (!isMissingCrmRpcError(error)) throwIfError(error);
     missing = true;

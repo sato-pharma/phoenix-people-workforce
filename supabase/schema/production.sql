@@ -15036,6 +15036,38 @@ $$;
 ALTER FUNCTION public.phoenix_crm_plan_review_items(p_plan_ids uuid[]) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_plan_review_items_json(uuid[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) RETURNS json
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(
+    json_agg(
+      json_build_object(
+        'id', i.id,
+        'plan_id', i.plan_id,
+        'plan_date', i.plan_date,
+        'customer_id', i.customer_id,
+        'list_type', i.list_type,
+        'receives', i.receives,
+        'customer', case when c.id is null then null else json_build_object('status', c.status) end,
+        'place', case when p.id is null then null else json_build_object('lat', p.lat, 'lon', p.lon, 'status', p.status) end
+      )
+      order by i.id
+    ),
+    '[]'::json
+  )
+  from public.phoenix_crm_plan_items i
+  left join public.phoenix_crm_customers c on c.id = i.customer_id
+  left join public.phoenix_crm_places p on p.id = i.place_id
+  where i.plan_id = any(p_plan_ids);
+$$;
+
+ALTER FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_plan_transition(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -19893,6 +19925,12 @@ CREATE FUNCTION public.phoenix_crm_seat_reference(p_seat_ids text[], p_is_test b
       and s.seat_tier = 'REP'
       and nullif(trim(o.occupant_hr_id), '') is not null
   ),
+  -- 🔴 THE CUSTOMER BEHIND AN ENTRY IS FOUND BY THE ID THE ASSIGNMENT CARRIES, which for a doctor the rep
+  -- added himself is his OWN id (the refresh keys on coalesce(reference_contact_crm_id, own_contact_crm_id)).
+  -- Matching the vendor id alone returned NULL for him, and a NULL customer is what
+  -- phoenix_crm_ensure_reference_customers mints a pending copy for -- a second live row for one doctor.
+  -- One row per entry: when a seat already holds a pair (an original and its copy), the live one wins,
+  -- then the active one, then the earliest. Picked ONCE per seat and id, not once per entry.
   seat_customer as (
     select distinct on (c.seat_id, coalesce(c.reference_contact_crm_id, c.own_contact_crm_id))
       c.seat_id,
@@ -19911,12 +19949,18 @@ CREATE FUNCTION public.phoenix_crm_seat_reference(p_seat_ids text[], p_is_test b
       c.created_at asc,
       c.id asc
   ),
+  -- 🔴 A PHOENIX_CRM ASSIGNMENT IS ONLY A MIRROR OF A CUSTOMER ON THE SEAT: the hourly refresh (pass 5b)
+  -- opens one for every customer it finds there. Every key a customer of the seat carries, live, test or
+  -- dropped, so a mirror row with none behind it can be told apart from the vendor list.
   seat_mirror as (
     select distinct c.seat_id || '|' || coalesce(c.reference_contact_crm_id, c.own_contact_crm_id)::text as seat_key
     from public.phoenix_crm_customers c
     join seats s on s.seat_id = c.seat_id
+    -- The real reading counts only real customers: a test customer's key never keeps a real seat's
+    -- leftover mirror row. The test reading still counts every customer, as before.
     where p_is_test or c.is_test = false
   ),
+  -- A pending drop names either the customer, or -- for an entry never minted -- only the contact.
   pending_drop_customer as (
     select distinct q.seat_id, q.customer_id
     from public.phoenix_crm_list_requests q
@@ -19993,6 +20037,9 @@ CREATE FUNCTION public.phoenix_crm_seat_reference(p_seat_ids text[], p_is_test b
    and drop_by_contact.reference_contact_crm_id = a.contact_crm_id
   left join seat_mirror mirror
     on mirror.seat_key = ch.seat_id || '|' || a.contact_crm_id::text
+  -- A mirror row with no customer of the seat behind it is a leftover of a customer who has since moved
+  -- away; read as a list entry, phoenix_crm_ensure_reference_customers would mint a pending copy of him
+  -- back onto this list. Every other source (the vendor list) reads exactly as before.
   where a.source is distinct from 'phoenix_crm'
      or mirror.seat_key is not null;
 $$;
@@ -44663,6 +44710,33 @@ end;
 $$;
 
 ALTER FUNCTION public.phx_seat_start_follows_hire_date() OWNER TO postgres;
+
+--
+-- Name: phx_sent_in_app_delivery_categories(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_sent_in_app_delivery_categories() RETURNS TABLE(category text, deliveries bigint, newest_created_at timestamp with time zone)
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  select
+    coalesce(nullif(btrim(e.category), ''), '(no category)') as category,
+    count(*)::bigint as deliveries,
+    max(e.created_at) as newest_created_at
+  from public.notification_deliveries d
+  left join public.notification_events e on e.id = d.notification_event_id
+  where d.channel = 'in_app'
+    and d.status = 'sent'
+  group by 1
+$$;
+
+ALTER FUNCTION public.phx_sent_in_app_delivery_categories() OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_sent_in_app_delivery_categories(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_sent_in_app_delivery_categories() IS 'Sent in-app deliveries counted by notice category, with the newest notice per category. Read by the reconciliation check in-app-sent-must-be-bell-renderable (src/lib/reconciliation/checks/notifications-integrity.ts) in place of downloading every delivery.';
 
 --
 -- Name: phx_sos_distinct_distributors(text[], text[]); Type: FUNCTION; Schema: public; Owner: postgres
@@ -87633,6 +87707,12 @@ CREATE UNIQUE INDEX new_hire_mailbox_tasks_employee_idx ON public.new_hire_mailb
 CREATE INDEX new_hire_mailbox_tasks_pending_idx ON public.new_hire_mailbox_tasks USING btree (status, opened_at DESC);
 
 --
+-- Name: notification_deliveries_channel_status_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX notification_deliveries_channel_status_id_idx ON public.notification_deliveries USING btree (channel, status, id);
+
+--
 -- Name: notification_deliveries_event_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -104689,6 +104769,13 @@ REVOKE ALL ON FUNCTION public.phoenix_crm_plan_review_items(p_plan_ids uuid[]) F
 GRANT ALL ON FUNCTION public.phoenix_crm_plan_review_items(p_plan_ids uuid[]) TO service_role;
 
 --
+-- Name: FUNCTION phoenix_crm_plan_review_items_json(p_plan_ids uuid[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_plan_review_items_json(p_plan_ids uuid[]) TO service_role;
+
+--
 -- Name: FUNCTION phoenix_crm_plan_transition(p jsonb); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -107267,6 +107354,13 @@ GRANT ALL ON FUNCTION public.phx_search_direct_order_customers(p_query text, p_d
 
 REVOKE ALL ON FUNCTION public.phx_seat_start_follows_hire_date() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_seat_start_follows_hire_date() TO service_role;
+
+--
+-- Name: FUNCTION phx_sent_in_app_delivery_categories(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_sent_in_app_delivery_categories() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_sent_in_app_delivery_categories() TO service_role;
 
 --
 -- Name: FUNCTION phx_sos_distinct_distributors(p_lines text[], p_regions text[]); Type: ACL; Schema: public; Owner: postgres
