@@ -60,6 +60,8 @@ export type SeatedTimetable = {
 export type SeatedCustomer = ValidationReviewFilterable & {
   /** Unique within the board: the place when there is one, the customer for a sent-back row. */
   key: string;
+  /** The customer himself — what Edit name renames (owner, 30 Nov 2026). Null only on an older row that never carried it. */
+  customerId?: string | null;
   sharedPlaceId: string;
   state: SeatedState;
   isTest: boolean;
@@ -146,6 +148,7 @@ function fromReview(row: ValidationReviewRow, sharedPlaceId: string, state: Seat
   return {
     ...filterableOf(row),
     key: row.placeId,
+    customerId: row.customerId ?? null,
     sharedPlaceId,
     state,
     isTest: row.isTest,
@@ -178,6 +181,7 @@ function fromValidated(row: ValidatedPlaceRow, sharedPlaceId: string): SeatedCus
   return {
     ...filterableOf(row),
     key: row.placeId,
+    customerId: row.customerId,
     sharedPlaceId,
     state: "in_use",
     isTest: row.isTest,
@@ -217,6 +221,7 @@ function fromReopened(row: ReopenedCustomerRow, sharedPlaceId: string): SeatedCu
     brickName: null,
     areaName: null,
     key: `customer-${row.customerId}`,
+    customerId: row.customerId,
     sharedPlaceId,
     state: "sent_back",
     isTest: row.isTest,
