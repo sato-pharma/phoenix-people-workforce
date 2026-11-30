@@ -111,6 +111,39 @@ export type CustomerPivot = {
   total: number;
 };
 
+/** One call-rate lane of the rep's OWN visits: AM against 2 a day, PM against 10 — never added together, never averaged. */
+export type OwnVisitLane = {
+  /** Every visit he logged himself in the window, to today. */
+  visits: number;
+  /** Visits that score (verified, or submitted on a started Phoenix team) through yesterday, a working day's average. */
+  rate: number | null;
+  target: number;
+  /** rate ÷ target, as a percentage. */
+  attainmentPct: number | null;
+};
+
+/**
+ * The visits the rep made HIMSELF — his own hr id on the visit, never the visits made in his area by
+ * whoever held it before (owner, 30 Nov 2026: "the actual visits he himself made, not the visits done
+ * in the area"). AM · PM · Pharmacies are three figures apart (the CRM golden rule).
+ */
+export type RepOwnVisits = {
+  /** First day counted: the window's first day, or the 1st of his hire month when he joined later. */
+  from: string;
+  /** Last day of the visit counts: today. */
+  to: string;
+  /** Last day of the rate: yesterday (the call rate always scores through yesterday). */
+  rateTo: string;
+  /** Saturday–Wednesday days from `from` to `rateTo`, holidays out — the rate's denominator. */
+  workingDays: number;
+  am: OwnVisitLane;
+  pm: OwnVisitLane;
+  /** Pharmacy calls: counted apart, no target. */
+  pharmacies: number;
+  /** Visits saved on a customer not validated yet: they score nothing until it is. */
+  awaitingValidation: number;
+};
+
 export type RepDoubleVisits = {
   visits: number;
   days: number;
@@ -146,6 +179,8 @@ export type RepAssessment = {
   customers: CustomerRow[];
   customerGrid: CustomerGridProduct[];
   doubleVisits: RepDoubleVisits;
+  /** His own field visits; null for a vacant seat, or when the visits could not be read. */
+  ownVisits: RepOwnVisits | null;
 };
 
 export type DmDoubleVisitSummary = {
@@ -172,7 +207,7 @@ export type DmAssessmentPayload = {
    * page (never a 0), while their visits count. 🔴 Never put one of these in `months`.
    */
   withheldMonths: string[];
-  /** The days the double visits are counted over: the whole window asked for, withheld months included, to today at the latest. */
+  /** The days the double visits are counted over: from the window's first month to TODAY, whatever month the sales stop at. */
   visitWindow: { from: string; to: string } | null;
   team: {
     achievement: AchievementFigure;
@@ -180,6 +215,10 @@ export type DmAssessmentPayload = {
     vacantSeats: number;
   };
   doubleVisits: DmDoubleVisitSummary;
+  /** False when the reps' own visits could not be read — the section says so, never a row of zeros. */
+  ownVisitsRead: boolean;
+  /** False when a holiday month could not be read, so a rate's denominator may hold a holiday. */
+  ownVisitsHolidaysComplete: boolean;
   reps: RepAssessment[];
   /** One pivot per product, the best-bought first. */
   customerPivots: CustomerPivot[];
