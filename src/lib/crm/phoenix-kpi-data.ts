@@ -143,7 +143,9 @@ export async function loadPhoenixRepKpis(input: {
   window: PhoenixKpiWindow;
   month: { start: string; end: string };
   today: string;
-  employees: readonly PhoenixEmployeeDates[];
+  /** The directory's dates, or the read that brings them: only the fold below needs them, so the KPIs
+   * board hands its read over unawaited and this half's CRM reads never wait for it. */
+  employees: readonly PhoenixEmployeeDates[] | PromiseLike<readonly PhoenixEmployeeDates[]>;
   standards?: RepKpiStandards;
   /** Read only the scope's reps when it is a few people (see above). The KPIs board passes false for
    * its Coverage tab, which keeps the company-wide read exactly as its doctor-list half does. */
@@ -160,10 +162,13 @@ export async function loadPhoenixRepKpis(input: {
 }): Promise<PhoenixKpiLoad> {
   const reuseRecentWindow = input.reuseRecentWindow === true;
   const hasWindow = input.window.dateTo >= input.month.start;
-  const [panelRows, holidays] = await Promise.all([
-    loadPanelRows({ reuseRecentWindow }),
-    loadCallRateHolidays(input.month.start, input.month.end),
-  ]);
+  // THE HOLIDAYS ARE ASKED NOW AND AWAITED AT THE FOLD (30 Nov 2026, "speed up the field KPIs card on the
+  // portal home"). Only the fold reads them, yet the narrowing and every row read below waited on them:
+  // a cold month asks Google's calendar first, about 2 s on a rep's landing. loadCallRateHolidays answers
+  // a failed month as incomplete and never throws; the catch only keeps an early return quiet.
+  const holidaysRead = loadCallRateHolidays(input.month.start, input.month.end);
+  holidaysRead.catch(() => undefined);
+  const panelRows = await loadPanelRows({ reuseRecentWindow });
   const narrowed = input.narrowToScope
     ? await narrowPhoenixKpiReads(
         {
@@ -178,7 +183,7 @@ export async function loadPhoenixRepKpis(input: {
       )
     : null;
   const people = narrowed ? { agentCrmOrHrIds: { crmIds: narrowed.crmIds, hrIds: narrowed.hrIds } } : {};
-  const [planRows, visitRows, checkinRows, formerPanelRows] = await Promise.all([
+  const [planRows, visitRows, checkinRows, formerPanelRows, holidays, employees] = await Promise.all([
     narrowed
       ? // Two passes (CRM ids, then hr ids) are folded one after the other; the company-wide read
         // comes back in entry-id order, so the union is put back into it.
@@ -215,6 +220,8 @@ export async function loadPhoenixRepKpis(input: {
     // The list periods that closed inside the month: a doctor archived mid-month still belongs to it,
     // so his visits there credit the plan days coverage still counts (owner, 25 Nov 2026).
     loadFormerPanelRows(input.month, narrowed?.hrIds),
+    holidaysRead,
+    input.employees,
   ]);
 
   // Rule 10 (owner, 2026-09-20): which Regular visits have a matching GPS check-in. The SAME
@@ -293,7 +300,7 @@ export async function loadPhoenixRepKpis(input: {
   }
 
   const datesByRep = new Map<string, PhoenixEmployeeDates>();
-  for (const employee of input.employees) {
+  for (const employee of employees) {
     const key = canonicalHrIdKey(employee.hrId);
     if (key) datesByRep.set(key, employee);
   }

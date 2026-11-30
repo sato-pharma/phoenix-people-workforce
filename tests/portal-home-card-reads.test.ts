@@ -8,10 +8,12 @@ import { PHOENIX_VISIT_DETAIL_COLUMNS } from "../src/lib/crm/phoenix-visit-detai
 import { scanPlanEntries, type PlanChunkMemo } from "../src/lib/crm/rep-doctor-lists.ts";
 import { getDoubleVisitPortalFocus, getLiveDoubleVisitRows } from "../src/lib/double-visit-analytics/service.ts";
 import { timedCard } from "../src/lib/employee-portal/home-snapshot.ts";
+import { invalidateEmployeeDirectoryCache } from "../src/lib/employees/employee-directory.ts";
 import { drainTimings } from "../src/lib/observability/timings.ts";
 import { managerPlanAdherence } from "../src/lib/phoenix-crm/server/manager-plan-readers.ts";
 import { computeManagerReports } from "../src/lib/phoenix-crm/server/manager-plan-report.ts";
 import { listMyUpcomingInterviewsFor } from "../src/lib/recruitment/interview-calendar.ts";
+import { invalidateHolidayOverrideCache, listHolidayOverridesOverlappingRange } from "../src/lib/vacation/holiday-override-store.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // 2 Nov 2026, "fix the portal home slow opens". 95 of the morning's 130 landing opens were medical reps,
@@ -142,16 +144,18 @@ async function testABoardsDiscoveryIsAskedOnceAndFeedsTheMemo() {
 }
 
 /** The whole tile, end to end: the regression this file exists for. */
+/** A medical rep, B-59 (CRM id 7), whose team went live in October, so his tile loads the Phoenix half too. */
+const repBoardAnswer: Answer = (table, url) => {
+  if (table === "rpc/phoenix_crm_started_team_reps") return [{ agent_crm_id: 7, counted_from: "2026-10-01", counted_until: null, hr_id: "B-59" }];
+  if (table === "employees") {
+    return [{ employment_status: "Active", full_name: "A Rep", hr_id: "B-59", job_title: "Medical Rep", line_name: "Delta" }];
+  }
+  if (table === VISITS) return url.searchParams.get("select")?.trim() === "agent_crm_id" ? [{ agent_crm_id: 7 }] : [];
+  return planAnswer(table, url);
+};
+
 async function testARepsBoardReadsHisPlanOnce() {
-  const answer: Answer = (table, url) => {
-    if (table === "rpc/phoenix_crm_started_team_reps") return [{ agent_crm_id: 7, counted_from: "2026-10-01", counted_until: null, hr_id: "B-59" }];
-    if (table === "employees") {
-      return [{ employment_status: "Active", full_name: "A Rep", hr_id: "B-59", job_title: "Medical Rep", line_name: "Delta" }];
-    }
-    if (table === VISITS) return url.searchParams.get("select")?.trim() === "agent_crm_id" ? [{ agent_crm_id: 7 }] : [];
-    return planAnswer(table, url);
-  };
-  await withFakeDatabase(answer, async ({ asked, count }) => {
+  await withFakeDatabase(repBoardAnswer, async ({ asked, count }) => {
     const access = createAccessContext({ hrId: "B-59", loginId: "B-59", role: parseRoleStrict("Medical Rep"), source: "dev-header", testPersona: null });
     const board = await getKpisBoard({ access, month: "2026-11", todayIso: "2026-11-15" });
     assert.notEqual(board.scopeLabel, "No reach", `the fake must give the rep his own reach: ${board.scopeReason ?? ""}`);
@@ -162,6 +166,106 @@ async function testARepsBoardReadsHisPlanOnce() {
     assert.equal(new Set(passes).size, passes.length, `a board never asks one pass of one window twice — it asked ${passes.join(" | ")}`);
     assert.ok(count(PLANS) <= 4, `a rep's tile reads his plan in at most two windows of two passes, never six in turn: ${count(PLANS)}`);
   });
+}
+
+const OVERRIDES = "attendance_holiday_overrides";
+
+// 30 Nov 2026, "speed up the field KPIs card on the portal home". A rep's tile waited for the whole company
+// directory, salaries and places included, before it asked for a single CRM row: the scope step built it
+// only to find his own reach, and the Phoenix half took it as an argument. Its Phoenix rows also waited for
+// the month's holidays, which only the fold reads, and the month's confirmed holidays were read three times
+// at once. On production the directory is kept 90 seconds and the departed-rep list 15 minutes, so the
+// usual open is exactly this one: the directory cold, the rest warm.
+async function testARepsTileAsksItsRowsBeforeTheDirectoryAnswers() {
+  const open = () => getKpisBoard({ access: ME, month: "2026-11", todayIso: "2026-11-15" });
+  try {
+    await withFakeDatabase(repBoardAnswer, open);
+    invalidateEmployeeDirectoryCache();
+    invalidateHolidayOverrideCache();
+    const SLOW = 120;
+    await withFakeDatabase(
+      repBoardAnswer,
+      async ({ asked, count }) => {
+        const board = await open();
+        assert.notEqual(board.scopeLabel, "No reach", `the fake must give the rep his own reach: ${board.scopeReason ?? ""}`);
+        const firstAsk = (table: string) => Math.min(...asked.filter((request) => request.table === table).map((request) => request.at));
+        const firstAnswer = (table: string) =>
+          Math.min(...asked.filter((request) => request.table === table).map((request) => request.doneAt ?? Number.POSITIVE_INFINITY));
+        const directory = firstAnswer("employees");
+        assert.ok(Number.isFinite(directory), "the directory was dropped, so this open reads it again");
+        assert.ok(firstAsk(PLANS) < directory, "a rep's own plan is asked before the company directory answers");
+        // Its list periods are read by the Phoenix half alone (its open assignments come from the minute-old
+        // shared copy by now), so this read is the half's own clock.
+        // The holidays answer last, after the directory, so this check sees a half held back by them alone.
+        const phoenixRows = firstAsk("crm_contact_assignments");
+        assert.ok(
+          phoenixRows < firstAnswer(OVERRIDES),
+          "the Phoenix half asks its rows before the month's holidays come back",
+        );
+        assert.ok(phoenixRows < directory, "the Phoenix half asks its rows beside the directory read, never after it");
+        assert.equal(count(OVERRIDES), 1, "the tile's three asks for the month's confirmed holidays share one read");
+      },
+      (table) => (table === "employees" ? SLOW : table === OVERRIDES ? 2 * SLOW : 1),
+    );
+  } finally {
+    invalidateHolidayOverrideCache();
+  }
+}
+
+// The read the tile's three asks share must never hand back a calendar from before an admin's save.
+async function testConfirmedHolidaysAskedTogetherShareOneRead() {
+  const override = (holidayName: string) => ({
+    holiday_name: holidayName,
+    id: 1,
+    notes: null,
+    observed_date: "2026-11-05",
+    observed_end_date: "2026-11-05",
+    official_date: "2026-11-04",
+  });
+  const names = (rows: Array<{ holidayName: string }>) => rows.map((row) => row.holidayName);
+  const ask = () => listHolidayOverridesOverlappingRange(MONTH.from, MONTH.to);
+  try {
+    invalidateHolidayOverrideCache();
+    await withFakeDatabase(
+      (table) => (table === OVERRIDES ? [override("Shared")] : []),
+      async ({ count }) => {
+        const answers = await Promise.all([ask(), ask(), ask()]);
+        assert.equal(count(OVERRIDES), 1, "three asks at the same moment send one request");
+        assert.deepEqual(answers.map(names), [["Shared"], ["Shared"], ["Shared"]], "and each gets the same answer");
+      },
+      (table) => (table === OVERRIDES ? 20 : 1),
+    );
+
+    invalidateHolidayOverrideCache();
+    const labelOf = new WeakMap<URL, string>();
+    let sent = 0;
+    await withFakeDatabase(
+      (table, url) => (table === OVERRIDES ? [override(labelOf.get(url) ?? "unlabelled")] : []),
+      async ({ count }) => {
+        const before = ask();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        invalidateHolidayOverrideCache(); // what saving a confirmation does
+        const after = ask();
+        assert.deepEqual(names(await after), ["After the save"], "an ask after a save never joins the read from before it");
+        assert.deepEqual(names(await before), ["Before the save"], "the ask from before it still gets its own answer");
+        assert.equal(count(OVERRIDES), 2, "so the save costs one more read");
+        assert.deepEqual(
+          names(await ask()),
+          ["After the save"],
+          "and the read from before the save, landing last, kept nothing: the next ask is served the later copy",
+        );
+        assert.equal(count(OVERRIDES), 2, "from the copy, with no third read");
+      },
+      (table, url) => {
+        if (table !== OVERRIDES) return 1;
+        sent += 1;
+        labelOf.set(url, sent === 1 ? "Before the save" : "After the save");
+        return sent === 1 ? 60 : 5;
+      },
+    );
+  } finally {
+    invalidateHolidayOverrideCache();
+  }
 }
 
 const ME = createAccessContext({ hrId: "B-59", loginId: "B-59", role: parseRoleStrict("Medical Rep"), source: "dev-header", testPersona: null });
@@ -419,6 +523,8 @@ export async function runPortalHomeCardReadsTests() {
   await testThePassesRunSideBySideAndFoldInOrder();
   await testABoardsDiscoveryIsAskedOnceAndFeedsTheMemo();
   await testARepsBoardReadsHisPlanOnce();
+  await testARepsTileAsksItsRowsBeforeTheDirectoryAnswers();
+  await testConfirmedHolidaysAskedTogetherShareOneRead();
   await testTheInterviewCardAsksOnlyWhenThereIsAnInterview();
   await testTheFocusPanelLeavesTheFieldSetBehind();
   await testTheFocusPanelsFirstReadsStartTogether();

@@ -1432,7 +1432,7 @@ export async function getKpisBoard(input: {
   // PHASE 6. Loaded when the company-wide cutover has passed, OR when ANY team in scope went live before
   // this period — the per-team switch (owner, 2026-10-07).
   const loadPhoenixHalf = (
-    employees: Awaited<typeof employeesRead>,
+    employees: Awaited<typeof employeesRead> | typeof employeesRead,
     cutover: Awaited<typeof cutoverRead>,
     startedWindows: Awaited<typeof startedRead>,
   ) =>
@@ -1461,10 +1461,15 @@ export async function getKpisBoard(input: {
   // BESIDE THE FIRST HALF, NOT AFTER IT, when the board reads a few people: a rep's KPI tile finished last
   // on his landing because this half only started once the other had come back. A company-wide board keeps
   // the two halves in turn, so one open never doubles the day-slice requests in flight on the database.
+  // NOR AFTER THE DIRECTORY (30 Nov 2026, "speed up the field KPIs card on the portal home"): the half
+  // reads its CRM rows first and puts dates to people only when it folds them, so it is handed the
+  // directory read itself and awaits it there. A cold directory (about 1.3 s on production) no longer
+  // holds back the rep's own Phoenix reads; whether this half runs at all still waits on the two
+  // settings that decide it.
   const phoenixBeside = agentsRead.then((agents) =>
     agents
-      ? Promise.all([employeesRead, cutoverRead, startedRead]).then(async ([employees, cutover, startedWindows]) => ({
-          load: await loadPhoenixHalf(employees, cutover, startedWindows),
+      ? Promise.all([cutoverRead, startedRead]).then(async ([cutover, startedWindows]) => ({
+          load: await loadPhoenixHalf(employeesRead, cutover, startedWindows),
         }))
       : null,
   );

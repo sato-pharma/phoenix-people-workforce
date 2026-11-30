@@ -1567,6 +1567,29 @@ export const MODULES = [
     keywords: ["private calendar", "no activity recorded", "day tile", "daily timeline", "calendar dispute", "weekly review", "gap notice"],
     tables: ["private_calendar"],
   },
+  // 🔴 SPLIT 30 Nov 2026, THE SECOND TIME `time-off` HAS HIT THE POINTER MARGIN: it stood at 3,997 bytes of the
+  // 4,000 `tests/module-memory.test.ts` holds, so the shared-read rule of "speed up the field KPIs card on the
+  // portal home" could not land there. NATIONAL HOLIDAYS are the clean cut: the Google source, the admin's
+  // confirmed dates, the T-3-day confirmation and the readers that share them (the call rate's working days,
+  // the plans' holidays) are one family, read by every calendar, plan and KPI board, and none of it is a leave
+  // request or a punch. `time-off` KEEPS EVERY GLOB IT HAD, so a holiday file loads the PAIR and nothing that
+  // used to arrive stops arriving. The holiday-bridge deduction stays with payroll. Account: `docs/module-memory.md`, "Limits".
+  {
+    id: "national-holidays",
+    title: "National holidays — the Google source, the confirmed dates and the readers that share them",
+    scope: "Egypt's national holidays as every calendar, plan, attendance and KPI surface reads them: the Google calendar source and its cache, the company holidays, the System Admin's confirmed observed dates (attendance_holiday_overrides) and the T-3-day confirmation, the holiday calendar screen, and the call rate's and plans' holiday readers.",
+    globs: [
+      "src/lib/vacation/{national-holidays,holiday-override-store,holiday-confirmation,company-holidays,employee-holiday-list}.ts",
+      "src/lib/attendance/holiday-overrides.ts",
+      "src/lib/crm/call-rate-holidays.ts",
+      "src/lib/phoenix-crm/server/plan-holidays.ts",
+      "src/components/attendance/holiday-calendar-manager.tsx",
+      "app/**/{holiday-calendar,national-holidays,holiday-confirmation}/**",
+      "tests/{attendance-holiday-overrides,company-holidays,holiday-calendar-outage-gates,holiday-substitute-day-off,national-holidays-observance-filter}*",
+    ],
+    keywords: ["national holiday", "national holidays", "public holiday", "holiday override", "observed date", "holiday calendar", "confirmed holidays"],
+    tables: ["attendance_holiday_overrides"],
+  },
   {
     id: "expenses",
     title: "Expenses and outstation trips",

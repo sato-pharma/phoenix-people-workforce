@@ -67,14 +67,38 @@ export type HolidayOverrideInput = {
  */
 const HOLIDAY_OVERRIDE_CACHE_TTL_MS = 10 * 60 * 1000;
 let holidayOverrideCache: { expiresAt: number; rows: readonly HolidayOverride[] } | null = null;
+/**
+ * CALLERS THAT ASK AT THE SAME MOMENT SHARE ONE READ (30 Nov 2026, "speed up the field KPIs card on the
+ * portal home"). A medical rep's KPI tile asks for one month's holidays three times at once (the board,
+ * its call rate and its Phoenix half), and with the entry expired each ask sent its own request for the
+ * same two rows. A write bumps the generation and drops the read on its way, so a caller after the write
+ * never gets the copy from before it, and that read keeps nothing when it lands.
+ */
+let holidayOverrideGeneration = 0;
+let holidayOverrideInFlight: Promise<readonly HolidayOverride[]> | null = null;
 
 /** Drop the cached table. Called on every write; exported so tests can start from a clean slate. */
 export function invalidateHolidayOverrideCache(): void {
   holidayOverrideCache = null;
+  holidayOverrideGeneration += 1;
+  holidayOverrideInFlight = null;
 }
 
-async function loadAllHolidayOverrides(): Promise<readonly HolidayOverride[]> {
-  if (holidayOverrideCache && holidayOverrideCache.expiresAt > Date.now()) return holidayOverrideCache.rows;
+function loadAllHolidayOverrides(): Promise<readonly HolidayOverride[]> {
+  if (holidayOverrideCache && holidayOverrideCache.expiresAt > Date.now()) return Promise.resolve(holidayOverrideCache.rows);
+  if (holidayOverrideInFlight) return holidayOverrideInFlight;
+  const load = readAllHolidayOverrides(holidayOverrideGeneration);
+  holidayOverrideInFlight = load;
+  const release = () => {
+    if (holidayOverrideInFlight === load) holidayOverrideInFlight = null;
+  };
+  // Both handlers, so this bookkeeping can never itself be an unhandled rejection; each caller still
+  // receives the read's own rejection from the promise returned above.
+  void load.then(release, release);
+  return load;
+}
+
+async function readAllHolidayOverrides(generation: number): Promise<readonly HolidayOverride[]> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("attendance_holiday_overrides")
@@ -98,7 +122,10 @@ async function loadAllHolidayOverrides(): Promise<readonly HolidayOverride[]> {
   }));
   // Frozen because the array is shared by every caller for the life of the entry — a consumer
   // that mutated a row in place would otherwise poison the cache for everyone.
-  holidayOverrideCache = { expiresAt: Date.now() + HOLIDAY_OVERRIDE_CACHE_TTL_MS, rows: Object.freeze(rows) };
+  const frozen = Object.freeze(rows);
+  // A write landed while this read was on its way: answer the callers who asked before it, keep nothing.
+  if (generation !== holidayOverrideGeneration) return frozen;
+  holidayOverrideCache = { expiresAt: Date.now() + HOLIDAY_OVERRIDE_CACHE_TTL_MS, rows: frozen };
   return holidayOverrideCache.rows;
 }
 

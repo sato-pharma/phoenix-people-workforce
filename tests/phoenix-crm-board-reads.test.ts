@@ -171,7 +171,7 @@ export function runPhoenixCrmBoardReadsTests(): void {
     assert.match(pages, /\.range\(page \* PAGE_SIZE, page \* PAGE_SIZE \+ PAGE_SIZE - 1\)/, "the page walk is kept for a database without the function");
     assert.match(panel, /loadPanelRows\(\{ reuseRecentWindow: input\.reuseRecentWindow === true \}\),/, "loadRepKpiReports shares the copy only when its caller opted in");
     const phoenixKpis = code("src/lib/crm/phoenix-kpi-data.ts");
-    assert.match(phoenixKpis, /loadPanelRows\(\{ reuseRecentWindow \}\),/, "loadPhoenixRepKpis passes its own opt-in through");
+    assert.match(phoenixKpis, /loadPanelRows\(\{ reuseRecentWindow \}\)[,;]/, "loadPhoenixRepKpis passes its own opt-in through");
     // The system audit reads the open assignments live: no file of it opts in.
     const auditDir = new URL("../src/lib/system-audit/", import.meta.url);
     const auditFiles = readdirSync(auditDir, { recursive: true }).map(String).filter((name) => name.endsWith(".ts"));

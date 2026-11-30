@@ -456,6 +456,14 @@ export async function getDoctorCoverageScope(access: AccessContext): Promise<Doc
   if (basis === "company") {
     return { kind: "company", basis: "company", label: `${access.role} · all lines` };
   }
+  // A MEDICAL REP'S OWN PANEL NEEDS NEITHER THE DIRECTORY NOR THE CONFIG (30 Nov 2026, "speed up the
+  // field KPIs card on the portal home"). The pure core answers a `self` scope from the session's own
+  // HR id before it looks at either, so it is asked with none: the same function, the same answer. The
+  // rep's landing KPI tile used to build the whole directory (salaries and residences included) and
+  // read the config before its first CRM read, 1.3 s of a 3.5 s cold open on production.
+  if (basis === "self") {
+    return resolveDoctorCoverageScope({ role: access.role, viewerHrId: access.hrId, employees: [] });
+  }
   // includeInactive: the hierarchy map needs every node to stay walkable — see the note above.
   // Line overrides come from the same cached config the norms do, so this costs no extra read on a
   // warm cache and degrades to "no overrides" (each viewer's own line) if the table is missing.
