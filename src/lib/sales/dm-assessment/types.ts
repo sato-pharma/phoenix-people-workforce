@@ -172,7 +172,7 @@ export type DmAssessmentPayload = {
    * page (never a 0), while their visits count. 🔴 Never put one of these in `months`.
    */
   withheldMonths: string[];
-  /** The days the double visits are counted over: the whole window asked for, withheld months included, to today at the latest. */
+  /** The days the double visits are counted over: from the window's first month to TODAY, whatever month the sales stop at. */
   visitWindow: { from: string; to: string } | null;
   team: {
     achievement: AchievementFigure;

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   assessRep,
   countedMonths,
+  visitWindowOf,
   distributeDoubleVisits,
   monthFactsOf,
   monthsBetween,
@@ -225,6 +226,64 @@ export async function runDmAssessmentTests(): Promise<void> {
       dmAssessmentFileName({ dm: { lineLabel: "Pedia", regionName: "Upper Egypt 1" }, from: "2026-01", to: "2026-10" } as never),
       "dm-assessment-pedia-upper-egypt-1-2026-01-to-2026-10.xlsx",
     );
+
+    // ── 3c. A window of unpublished months only: "not published", never EGP 0 ──
+    const novemberOnly = assessRep({
+      rep: {
+        seatId: "SEAT-BS",
+        hrId: "BS-REP",
+        name: "Beni Suef Rep",
+        hireDate: "2026-09-01",
+        areaCodes: ["UE9"],
+        areaNames: ["Beni Suef"],
+        bricks: [{ brickId: "BS1", brickName: "Beni Suef City", current: true }],
+      },
+      lineCode: "pedia",
+      dmRegionName: "Upper Egypt 1",
+      months: [],
+      achievementRows: [],
+      facts: new Map(),
+      productName: () => "Product A",
+      areaName: () => "Beni Suef",
+      personName: () => "Beni Suef Rep",
+      doubleVisits: { visits: 4, days: 2, firstDate: "2026-11-03", lastDate: "2026-11-20", share: 1 },
+    });
+    const novemberBook = new ExcelJS.Workbook();
+    await novemberBook.xlsx.load(
+      await buildDmAssessmentWorkbook({
+        generatedAt: "2026-11-30T09:00:00.000Z",
+        generatedBy: "Test Viewer",
+        payload: {
+          dm: { seatId: "SEAT-DM", lineCode: "pedia", lineLabel: "Pedia", regionName: "Upper Egypt 1", dmHrId: "DM-1", dmName: "Test DM" },
+          from: "2026-11",
+          to: "2026-11",
+          months: [],
+          skippedMonths: [],
+          withheldMonths: ["2026-11"],
+          visitWindow: { from: "2026-11-01", to: "2026-11-30" },
+          team: { achievement: { actual: 0, target: 0, pct: null }, reps: 1, vacantSeats: 0 },
+          doubleVisits: { totalVisits: 4, activeDays: 2, repsVisited: 1, teamReps: 1, coveragePct: 1, outsideRoster: [] },
+          reps: [novemberOnly],
+          customerPivots: buildCustomerPivots([novemberOnly], 0),
+        },
+      }),
+    );
+    const novemberCells = (name: string) => {
+      const out: unknown[] = [];
+      novemberBook.getWorksheet(name)?.eachRow((excelRow) => excelRow.eachCell((cell) => out.push(cell.value)));
+      return out;
+    };
+    const novemberNote = "Not published — the Nov 2026 closing is not published yet.";
+    for (const sheet of ["Achievement", "Bricks", "Customers"]) {
+      assert.ok(novemberCells(sheet).includes(novemberNote), `${sheet}: an unpublished month reads "not published"`);
+    }
+    assert.ok(novemberCells("Cover").includes(novemberNote), "the cover's team achievement reads \"not published\", never EGP 0 of EGP 0");
+    assert.ok(novemberCells("Double visits").includes(4), "while its double visits are written");
+    const view = stripComments(readFileSync("src/components/sales/dm-assessment/dm-assessment-view.client.tsx", "utf8"));
+    assert.ok(
+      view.includes("payload.months.length === 0 && payload.withheldMonths.length > 0") && (view.match(/salesWithheldOnly\(payload\)/g) ?? []).length >= 4,
+      "the page prints \"not published\" for the team figure, achievement, customers and the rep cards",
+    );
   }
 
   // ── 4. Double visits spread over the roster ───────────────────────────────
@@ -265,8 +324,13 @@ export async function runDmAssessmentTests(): Promise<void> {
     assert.deepEqual(withheld, ["2026-08"], "an unpublished month is withheld — its sales nowhere, its visits still counted");
     const service = stripComments(readFileSync("src/lib/sales/dm-assessment/service.ts", "utf8"));
     assert.ok(
-      service.includes("[...months, ...counted.withheld]") && service.includes("dateFrom: visitWindow.from, dateTo: visitWindow.to"),
-      "the double visits read the whole window, unpublished months included",
+      service.includes("visitWindowOf({ firstMonth: from, today })") && service.includes("dateFrom: visitWindow.from, dateTo: visitWindow.to"),
+      "the double visits read from the window's first month",
+    );
+    assert.deepEqual(
+      visitWindowOf({ firstMonth: "2026-07", today: "2026-11-30" }),
+      { from: "2026-07-01", to: "2026-11-30" },
+      "the double visits run to TODAY even when the sales stop at October — his \"make it the most update, even if today\"",
     );
   }
 
