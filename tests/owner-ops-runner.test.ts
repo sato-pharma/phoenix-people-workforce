@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { parseHiringFactsBody, parseOwnerOpsArgs } from "../scripts/lib/owner-ops-args.ts";
+import { MISSED_VISITS_MAX_PER_RUN, parseHiringFactsBody, parseMissedVisitsBody, parseOwnerOpsArgs } from "../scripts/lib/owner-ops-args.ts";
 import { installOwnerOpsDryRunFence, type FencedWrite } from "../scripts/lib/owner-ops-fence.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -265,7 +265,7 @@ function theRunnerFencesBeforeItLoadsTheApp() {
   const body = source.slice(mainAt);
   const fence = body.indexOf("installOwnerOpsDryRunFence(fenced)");
   const firstAppUse = Math.min(
-    ...[/await import\(["']@\//, /await liveAccessContext\(/, /await run(?:LinkDoctor|MergeVenues|PinPharmacy|LoadCrmList|SeatInBuilding)\(/]
+    ...[/await import\(["']@\//, /await liveAccessContext\(/, /await run(?:LinkDoctor|MergeVenues|PinPharmacy|LoadCrmList|SeatInBuilding|EnterMissedVisits)\(/]
       .map((pattern) => body.search(pattern))
       .filter((at) => at >= 0),
   );
@@ -331,9 +331,37 @@ function theHiringJobsAreNarrow() {
   assert.equal(parseHiringFactsBody({ facts: {} }).ok, false, "a body that names nothing saves nothing");
 }
 
+// A rep's paper sheet (owner, 30 Nov 2026: Ghoneim Mohamed's visits of 14, 15 and 17 Nov): one territory,
+// a body file, a dry run until --apply. 🔴 "planned" is the owner's answer and is never defaulted; the job
+// goes through the Super Admin's own "Enter a missed record" door and never writes a visit by hand.
+function theMissedVisitsJobIsTheOwnersPanel() {
+  assert.deepEqual(plan(["enter-missed-visits", "--seat", "SEAT-PED-REP-AB1", "--body", "v.json"]), { apply: false, bodyPath: "v.json", job: "enter-missed-visits", seatId: "SEAT-PED-REP-AB1" }, "one territory, a dry run until --apply");
+  refused(["enter-missed-visits", "--seat", "PD-0035", "--body", "v.json"], "an HR id is not a territory seat id");
+  refused(["enter-missed-visits", "--seat", "SEAT-PED-REP-AB1"], "the body names the visits");
+  const ok = parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY.toUpperCase(), planned: true, sheetName: " علي غازي " }] });
+  assert.equal(ok.ok, true);
+  assert.deepEqual((ok as Extract<typeof ok, { ok: true }>).visits, [{ comment: null, customerId: PHARMACY, date: "2026-11-14", planned: true, reason: null, sheetName: "علي غازي", time: null }], "the id is read in lower case and the sheet's name is kept beside it");
+  assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY }] }).ok, false, "planned is never guessed");
+  assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY, planned: false, reason: "late" }] }).ok, false, "an unplanned visit carries a real reason");
+  assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY, planned: false, reason: "the sheet says he went off plan" }] }).ok, true);
+  assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY, planned: true }, { date: "2026-11-14", customerId: PHARMACY, planned: true }] }).ok, false, "one visit a customer a day");
+  assert.equal(parseMissedVisitsBody({ visits: [{ date: "14/11", customerId: PHARMACY, planned: true }] }).ok, false, "a date is written 2026-11-14");
+  assert.equal(parseMissedVisitsBody({ visits: [{ date: "2026-11-14", customerId: PHARMACY, planned: true, kind: "double" }] }).ok, false, "a single visit only — a sheet never says who went with him");
+  assert.equal(parseMissedVisitsBody({ visits: Array.from({ length: MISSED_VISITS_MAX_PER_RUN + 1 }, (_, day) => ({ date: "2026-11-14", customerId: `eea2f512-0000-4000-8000-${String(day).padStart(12, "0")}`, planned: true })) }).ok, false, "a week of sheets, never a history load");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runEnterMissedVisits(");
+  assert.ok(jobAt > 0, "the enter-missed-visits job is found");
+  const job = source.slice(jobAt, source.indexOf("async function ", jobAt + 1));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "update"\)/, "the route's own gate");
+  assert.match(job, /loadMissedRecordForm\(viewer, \{/, "each day's panel form is read first");
+  assert.match(job, /enterMissedVisit\(viewer, \{/, "handed to the panel's own function");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no visit");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
   theHiringJobsAreNarrow();
+  theMissedVisitsJobIsTheOwnersPanel();
   await theFenceSendsNoWrite();
   theRunnerFencesBeforeItLoadsTheApp();
 }

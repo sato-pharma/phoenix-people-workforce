@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -59,6 +59,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "reject-expense": ["--claim", "--reason"],
   "file-hiring-documents": ["--employee", "--body"],
   "hiring-facts": ["--employee", "--body"],
+  "enter-missed-visits": ["--seat", "--body"],
 };
 
 /** A tablet's number as Headwind holds it — PHX-TAB-0008. Never a database row id. */
@@ -97,7 +98,68 @@ export type OwnerOpsPlan =
   | { job: "reinstate-insurance-cover"; apply: boolean; hrIds: string[] }
   | { job: "reject-expense"; apply: boolean; requestId: number; reason: string }
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
-  | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string };
+  | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
+  | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string };
+
+/** The most visits one run enters — a week of a rep's paper sheets, never a bulk history load. */
+export const MISSED_VISITS_MAX_PER_RUN = 60;
+
+/** One visit off a rep's paper sheet, as the Super Admin's "Enter a missed record" panel takes it. */
+export type MissedVisitRow = {
+  date: string;
+  customerId: string;
+  planned: boolean;
+  /** "14:30" or null — the panel's own default (noon) stands in when the sheet gives no time. */
+  time: string | null;
+  comment: string | null;
+  /** Required on an unplanned visit: the manager who decides it reads why. */
+  reason: string | null;
+  /** The name as the sheet wrote it, printed beside the list's own name so a human can see the match. */
+  sheetName: string | null;
+};
+
+const HH_MM = /^([01]?\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * The enter-missed-visits body: {"visits":[{"date","customerId","planned", "time"?, "comment"?, "reason"?,
+ * "sheetName"?}]}. A single visit, entered as the rep's own — never a double or a chain, which need the
+ * person who went with him and a paper sheet does not say. 🔴 "planned" is REQUIRED and never defaulted:
+ * it is the owner's choice (missed-records.ts), and an unplanned visit waits in the manager's queue.
+ * One customer once a day, as the database's phoenix_crm_visits_one_a_day holds.
+ */
+export function parseMissedVisitsBody(raw: unknown): { ok: true; visits: MissedVisitRow[] } | { ok: false; error: string } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "the body must be a JSON object with a visits list" };
+  const extra = Object.keys(raw as Record<string, unknown>).filter((key) => key !== "visits");
+  if (extra.length > 0) return { ok: false, error: `the body takes only "visits", not ${extra.join(", ")}` };
+  const list = (raw as Record<string, unknown>).visits;
+  if (!Array.isArray(list) || list.length === 0) return { ok: false, error: "visits must be a list naming at least one visit" };
+  if (list.length > MISSED_VISITS_MAX_PER_RUN) return { ok: false, error: `at most ${MISSED_VISITS_MAX_PER_RUN} visits in one run` };
+  const known = new Set(["date", "customerId", "planned", "time", "comment", "reason", "sheetName"]);
+  const seen = new Set<string>();
+  const visits: MissedVisitRow[] = [];
+  for (const [index, entry] of list.entries()) {
+    const at = `visit ${index + 1}`;
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return { ok: false, error: `${at} must be an object` };
+    const row = entry as Record<string, unknown>;
+    const unknown = Object.keys(row).filter((key) => !known.has(key));
+    if (unknown.length > 0) return { ok: false, error: `${at}: ${unknown.join(", ")} is not a field (a single visit only — no double, chain or products here)` };
+    const date = typeof row.date === "string" ? row.date.trim() : "";
+    if (!ISO_DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return { ok: false, error: `${at}: date must be written 2026-11-14` };
+    const customerId = typeof row.customerId === "string" ? row.customerId.trim().toLowerCase() : "";
+    if (!UUID.test(customerId)) return { ok: false, error: `${at}: customerId must be the customer's id (a uuid)` };
+    if (row.planned !== true && row.planned !== false) return { ok: false, error: `${at}: planned must be true or false — it is the owner's choice, never guessed` };
+    const text = (key: string): string | null => (typeof row[key] === "string" ? (row[key] as string).trim() : "") || null;
+    const time = text("time");
+    if (time && !HH_MM.test(time)) return { ok: false, error: `${at}: time must be written 14:30, or left out` };
+    const reason = text("reason");
+    if (row.planned === false && (!reason || reason.length < 10)) return { ok: false, error: `${at}: an unplanned visit needs a reason of 10 characters or more` };
+    const key = `${date}|${customerId}`;
+    if (seen.has(key)) return { ok: false, error: `${at}: the same customer twice on ${date} — one visit a customer a day` };
+    seen.add(key);
+    visits.push({ date, customerId, planned: row.planned, time, comment: text("comment"), reason: row.planned ? null : reason, sheetName: text("sheetName") });
+  }
+  return { ok: true, visits };
+}
 
 /** The hiring-pack facts (written to `employees` by saveHiringPackEmployeeFacts) this job may set. Never pay, hire date, title or line. */
 export const HIRING_FACT_KEYS = ["fullName", "nameAr", "nationalId", "socialInsuranceNumber", "birthDate", "mobileNumber", "workEmail", "residenceAddress"] as const;
@@ -224,6 +286,13 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       {"facts":{...},"profile":{...},"master":{...}} — only the fields named, everything else kept
       as it is on record. facts: ${HIRING_FACT_KEYS.join(", ")}. profile: ${HIRING_PROFILE_KEYS.join(", ")}.
       master (Employee Master): ${HIRING_MASTER_KEYS.join(", ")}.
+  enter-missed-visits --seat <seat id> --body <file.json>
+      Enter visits a rep made but did not record (his paper sheet) exactly as the Super Admin's
+      "Enter a missed record" panel does: {"visits":[{"date":"2026-11-14","customerId":"<id>",
+      "planned":true,"time":"10:30","comment":"...","sheetName":"<as the sheet wrote it>"}]}. Single
+      visits only, no location (marked "Entered by the Super Admin"). "planned" is required; an
+      unplanned one needs "reason" and goes to the manager's approval. A day the rep already
+      recorded that customer is refused, and a re-run enters nothing twice.
 
   --apply      write for real (refused from a tree behind origin/main)
   --employee   whose draft workspace the proof read opens; by default every employee holding a
@@ -366,6 +435,15 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const seatId = need("--seat");
     if (typeof seatId !== "string") return { ok: false, ...seatId };
     if (!/^SEAT-[A-Z0-9-]+$/i.test(seatId)) return { ok: false, error: `--seat must be a territory seat id like SEAT-PED-REP-D12, got "${seatId}"` };
+    return { ok: true, plan: { job, apply, seatId: seatId.toUpperCase(), bodyPath } };
+  }
+
+  if (job === "enter-missed-visits") {
+    const seatId = need("--seat");
+    if (typeof seatId !== "string") return { ok: false, ...seatId };
+    if (!/^SEAT-[A-Z0-9-]+$/i.test(seatId)) return { ok: false, error: `--seat must be a territory seat id like SEAT-PED-REP-AB1, got "${seatId}"` };
+    const bodyPath = need("--body");
+    if (typeof bodyPath !== "string") return { ok: false, ...bodyPath };
     return { ok: true, plan: { job, apply, seatId: seatId.toUpperCase(), bodyPath } };
   }
 
