@@ -1038,7 +1038,10 @@ async function readPersonByHrKeyRows(): Promise<PersonByHrKeyRow[] | null> {
         { cursorColumn: "hr_key", cursorOf: (row) => row.hr_key },
       );
     } catch (error) {
-      logError("crm.visits.agent-mapping-unreadable", error);
+      logError("The CRM agent mapping could not be read; the visit read keeps its plain filter", {
+        labels: { event: "crm_visits_agent_mapping_unreadable" },
+        error,
+      });
       return null;
     }
   })();
