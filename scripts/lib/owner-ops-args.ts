@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -57,6 +57,8 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "end-insurance-cover": ["--employee"],
   "reinstate-insurance-cover": ["--employee"],
   "reject-expense": ["--claim", "--reason"],
+  "file-hiring-documents": ["--employee", "--body"],
+  "hiring-facts": ["--employee", "--body"],
 };
 
 /** A tablet's number as Headwind holds it — PHX-TAB-0008. Never a database row id. */
@@ -93,7 +95,51 @@ export type OwnerOpsPlan =
   | { job: "sync-insurance-master"; apply: boolean }
   | { job: "end-insurance-cover"; apply: boolean; hrIds: string[] }
   | { job: "reinstate-insurance-cover"; apply: boolean; hrIds: string[] }
-  | { job: "reject-expense"; apply: boolean; requestId: number; reason: string };
+  | { job: "reject-expense"; apply: boolean; requestId: number; reason: string }
+  | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
+  | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string };
+
+/** The hiring-pack facts (written to `employees` by saveHiringPackEmployeeFacts) this job may set. Never pay, hire date, title or line. */
+export const HIRING_FACT_KEYS = ["fullName", "nameAr", "nationalId", "socialInsuranceNumber", "birthDate", "mobileNumber", "workEmail", "residenceAddress"] as const;
+/** The hiring profile (employee_hiring_profile) fields this job may set. Never the contract's own terms. */
+export const HIRING_PROFILE_KEYS = ["nationality", "qualification", "birthPlace", "jobTitleAr", "occupationCode", "insuranceOffice", "addressBuilding", "addressDistrict", "addressStreet", "addressMarkaz", "addressGovernorate"] as const;
+/** The Employee Master fields read off a joiner's papers: birthplace, education, the labour registration certificate. */
+export const HIRING_MASTER_KEYS = ["birthPlace", "qualification", "universityName", "collegeMajor", "seniorYear", "kaabElamaalNumber", "kaabElamaalIssuer", "kaabElamaalIssueDate"] as const;
+
+export type HiringFactsBody = {
+  facts: Partial<Record<(typeof HIRING_FACT_KEYS)[number], string | null>>;
+  profile: Partial<Record<(typeof HIRING_PROFILE_KEYS)[number], string | null>>;
+  master: Partial<Record<(typeof HIRING_MASTER_KEYS)[number], string | null>>;
+};
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The hiring-facts body, checked before anything is read. A key outside its section's list is refused,
+ * never ignored: a typo would otherwise run as a save that changed nothing, and a pay or contract-term
+ * key here is somebody reaching past what this job is for.
+ */
+export function parseHiringFactsBody(raw: unknown): { ok: true; body: HiringFactsBody } | { ok: false; error: string } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "the body must be a JSON object" };
+  const sections = { facts: HIRING_FACT_KEYS, master: HIRING_MASTER_KEYS, profile: HIRING_PROFILE_KEYS } as const;
+  const body: HiringFactsBody = { facts: {}, master: {}, profile: {} };
+  let count = 0;
+  for (const [section, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(section in sections)) return { ok: false, error: `"${section}" is not a section; the body takes facts, profile and master` };
+    if (!value || typeof value !== "object" || Array.isArray(value)) return { ok: false, error: `${section} must be an object of fields` };
+    const allowed = sections[section as keyof typeof sections] as readonly string[];
+    for (const [key, field] of Object.entries(value as Record<string, unknown>)) {
+      if (!allowed.includes(key)) return { ok: false, error: `${section}.${key} is not a field this job sets; ${section} takes ${allowed.join(", ")}` };
+      if (field !== null && typeof field !== "string") return { ok: false, error: `${section}.${key} must be text or null` };
+      const text = typeof field === "string" ? field.trim() : null;
+      if (text !== null && /date$/i.test(key) && !ISO_DATE.test(text)) return { ok: false, error: `${section}.${key} must be a date like 2026-06-29, got "${text}"` };
+      (body[section as keyof HiringFactsBody] as Record<string, string | null>)[key] = text === "" ? null : text;
+      count += 1;
+    }
+  }
+  if (count === 0) return { ok: false, error: "the body names no field to save" };
+  return { ok: true, body };
+}
 
 export type OwnerOpsParse = { ok: true; plan: OwnerOpsPlan } | { ok: false; error: string };
 
@@ -168,6 +214,17 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       the claim's own version, the in-payroll lock and the employee's notice (in-app, Telegram, push;
       never email). The reason is what the employee reads on the claim. One claim per run.
 
+  file-hiring-documents --employee <HR id> --body <file.json>
+      File an employee's hiring papers against her checklist exactly as Hiring Documents' Scan &
+      Upload does: {"documents":[{"document":"<checklist name or id>","files":["<path>",...],
+      "mode":"scan"|"upload","add":false}]}. "scan" makes one polished A4 PDF per paper, in colour.
+      A paper that already has a file on record is refused unless "add" is true.
+  hiring-facts --employee <HR id> --body <file.json>
+      Save the facts read off an employee's papers through the hiring pack's own saves:
+      {"facts":{...},"profile":{...},"master":{...}} — only the fields named, everything else kept
+      as it is on record. facts: ${HIRING_FACT_KEYS.join(", ")}. profile: ${HIRING_PROFILE_KEYS.join(", ")}.
+      master (Employee Master): ${HIRING_MASTER_KEYS.join(", ")}.
+
   --apply      write for real (refused from a tree behind origin/main)
   --employee   whose draft workspace the proof read opens; by default every employee holding a
                doctor linked to the pharmacy
@@ -241,6 +298,15 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const bad = hrIds.find((hrId) => !/^[A-Za-z]{1,4}-\d{1,5}$/.test(hrId));
     if (bad) return { ok: false, error: `--employee takes HR ids like PD-0042, got "${bad}"` };
     return { ok: true, plan: { job, apply, hrIds } };
+  }
+
+  if (job === "file-hiring-documents" || job === "hiring-facts") {
+    const raw = need("--employee");
+    if (typeof raw !== "string") return { ok: false, ...raw };
+    if (!/^[A-Za-z]{1,4}-\d{1,5}$/.test(raw)) return { ok: false, error: `--employee takes one HR id like PD-0043, got "${raw}"` };
+    const bodyPath = need("--body");
+    if (typeof bodyPath !== "string") return { ok: false, ...bodyPath };
+    return { ok: true, plan: { job, apply, hrId: raw.toUpperCase(), bodyPath } };
   }
 
   if (job === "reject-expense") {

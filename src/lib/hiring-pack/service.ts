@@ -16,6 +16,7 @@ import {
   getEmployeeDirectory,
   upsertEmployee,
   writeEmployeeResidenceLocation,
+  type EmployeeDirectoryRow,
   type EmployeeMutationInput,
 } from "@/lib/employees/employee-directory";
 import { composeResidenceFromHiringAddress } from "@/lib/hiring-pack/residence-address";
@@ -1305,6 +1306,98 @@ export function resolveFactsCompensationFields(
 }
 
 /**
+ * The WHOLE employee record a facts save hands to `upsertEmployee`: what this screen edits, and every
+ * other field carried through from the row on file.
+ *
+ * `upsertEmployee` writes every column it names, so a field left out of this object is written as
+ * NULL. Until 30 Nov 2026 fourteen Employee Master fields were left out (birthplace, qualification,
+ * university, major, graduation year, contract duration, renewal date, probation end, medical card
+ * received, insurance start and the four work-booklet fields), so every facts save on a current
+ * employee silently emptied them. Pure, so `tests/hiring-pack.test.ts` can pin it with no database.
+ */
+export function hiringFactsEmployeeMutation(
+  current: EmployeeDirectoryRow,
+  input: HiringPackEmployeeFactsInput,
+): EmployeeMutationInput {
+  const compensation = resolveFactsCompensationFields(current, toNumber(input.baseSalary));
+
+  // Every field below either carries the current row through untouched or applies exactly what
+  // this screen's facts form edits — never a blend of the two for the same field, so a value the
+  // form does not show can never be silently dropped by omission.
+  return {
+    areaId: current.areaId,
+    bankAccount: current.bankAccount,
+    bankName: current.bankName,
+    baseSalary: compensation.baseSalary,
+    basicSalary: compensation.basicSalary,
+    birthDate: cleanText(input.birthDate),
+    birthPlace: current.birthPlace,
+    collegeMajor: current.collegeMajor,
+    contractDuration: current.contractDuration,
+    contractRenewalDate: current.contractRenewalDate,
+    contractType: current.contractType,
+    crmId: current.crmId,
+    crmUsername: current.crmUsername,
+    departmentId: current.departmentId,
+    education: current.education,
+    employmentStatus: current.employmentStatus,
+    extraCostOfLiving: current.extraCostOfLiving,
+    fuelAllowance: current.fuelAllowance,
+    fullName: cleanText(input.fullName),
+    gender: current.gender,
+    grossSalary: compensation.grossSalary,
+    hasBankAccount: current.hasBankAccount,
+    // The government health card is nothing to do with the hiring pack, and saving one would
+    // otherwise silently erase it.
+    healthCardNumber: current.healthCardNumber,
+    healthCardReceivedDate: current.healthCardReceivedDate,
+    healthCardStatus: current.healthCardStatus,
+    hireDate: cleanText(input.hireDate),
+    hrId: current.hrId,
+    jobTitle: cleanText(input.jobTitle),
+    kaabElamaalIssueDate: current.kaabElamaalIssueDate,
+    kaabElamaalIssuer: current.kaabElamaalIssuer,
+    kaabElamaalNumber: current.kaabElamaalNumber,
+    kaabElamaalRefund: current.kaabElamaalRefund,
+    lineId: input.lineId ?? null,
+    managerHrId: current.managerHrId,
+    medicalInsurance: current.medicalInsurance,
+    medicalInsuranceCardReceivedDate: current.medicalInsuranceCardReceivedDate,
+    medicalInsuranceNumber: current.medicalInsuranceNumber,
+    medicalInsuranceStatus: current.medicalInsuranceStatus,
+    mobileNumber: cleanText(input.mobileNumber),
+    nameAr: cleanText(input.nameAr),
+    nationalId: cleanText(input.nationalId),
+    netSalary: compensation.netSalary,
+    nickname: current.nickname,
+    originalHrId: current.hrId,
+    payrollEligible: current.payrollEligible,
+    positionId: current.positionId,
+    probationEndDate: current.probationEndDate,
+    qualification: current.qualification,
+    regionName: current.regionName,
+    residenceAddress: cleanText(input.residenceAddress),
+    residenceArea: current.residenceArea,
+    residenceCity: current.residenceCity,
+    salaryDetails: current.salaryDetails ?? null,
+    salaryPaymentMode: current.salaryPaymentMode,
+    seniorYear: current.seniorYear,
+    socialInsurance: current.socialInsurance,
+    socialInsuranceNumber: cleanText(input.socialInsuranceNumber),
+    socialInsuranceStartDate: current.socialInsuranceStartDate,
+    socialInsuranceStatus: current.socialInsuranceStatus,
+    // Carried through, never submitted. The pack derives the insurance wage it PRINTS from the base
+    // salary and no longer edits this column; writing `input.socialInsuranceWage` here would send
+    // undefined and blank a real payroll figure on every save.
+    socialInsuranceWage: current.socialInsuranceWage,
+    taxes: current.taxes,
+    teamId: current.teamId,
+    universityName: current.universityName,
+    workEmail: cleanText(input.workEmail)?.toLowerCase() ?? null,
+  };
+}
+
+/**
  * Save "What Phoenix already knows" — the facts block was read-only until 2026-08-31, when the
  * owner asked for every field on this screen to be editable, salary and department included.
  *
@@ -1373,69 +1466,7 @@ export async function saveHiringPackEmployeeFacts(
   const current = directory.employees.find((row) => hrIdsMatch(row.hrId, hrId));
   if (!current) throw new HiringPackEmployeeNotFoundError(hrId);
 
-  const compensation = resolveFactsCompensationFields(current, toNumber(input.baseSalary));
-
-  // Every field below either carries the current row through untouched or applies exactly what
-  // this screen's facts form edits — never a blend of the two for the same field, so a value the
-  // form does not show can never be silently dropped by omission.
-  const merged: EmployeeMutationInput = {
-    areaId: current.areaId,
-    bankAccount: current.bankAccount,
-    bankName: current.bankName,
-    baseSalary: compensation.baseSalary,
-    basicSalary: compensation.basicSalary,
-    birthDate: cleanText(input.birthDate),
-    contractType: current.contractType,
-    crmId: current.crmId,
-    crmUsername: current.crmUsername,
-    departmentId: current.departmentId,
-    education: current.education,
-    employmentStatus: current.employmentStatus,
-    extraCostOfLiving: current.extraCostOfLiving,
-    fuelAllowance: current.fuelAllowance,
-    fullName,
-    gender: current.gender,
-    grossSalary: compensation.grossSalary,
-    hasBankAccount: current.hasBankAccount,
-    // CARRIED THROUGH, NOT DERIVED. This object is a WHOLE employee record — `upsertEmployee` writes
-    // every column it names — so a field left out here is written as NULL. The government health
-    // card is nothing to do with the hiring pack, and saving one would otherwise silently erase it.
-    healthCardNumber: current.healthCardNumber,
-    healthCardReceivedDate: current.healthCardReceivedDate,
-    healthCardStatus: current.healthCardStatus,
-    hireDate: cleanText(input.hireDate),
-    hrId: current.hrId,
-    jobTitle: cleanText(input.jobTitle),
-    lineId: input.lineId ?? null,
-    managerHrId: current.managerHrId,
-    medicalInsurance: current.medicalInsurance,
-    medicalInsuranceNumber: current.medicalInsuranceNumber,
-    medicalInsuranceStatus: current.medicalInsuranceStatus,
-    mobileNumber: cleanText(input.mobileNumber),
-    nameAr: cleanText(input.nameAr),
-    nationalId: cleanText(input.nationalId),
-    netSalary: compensation.netSalary,
-    nickname: current.nickname,
-    originalHrId: current.hrId,
-    payrollEligible: current.payrollEligible,
-    positionId: current.positionId,
-    regionName: current.regionName,
-    residenceAddress: cleanText(input.residenceAddress),
-    residenceArea: current.residenceArea,
-    residenceCity: current.residenceCity,
-    salaryDetails: current.salaryDetails ?? null,
-    salaryPaymentMode: current.salaryPaymentMode,
-    socialInsurance: current.socialInsurance,
-    socialInsuranceNumber: cleanText(input.socialInsuranceNumber),
-    socialInsuranceStatus: current.socialInsuranceStatus,
-    // Carried through, never submitted. The pack derives the insurance wage it PRINTS from the base
-    // salary and no longer edits this column; writing `input.socialInsuranceWage` here would send
-    // undefined and blank a real payroll figure on every save.
-    socialInsuranceWage: current.socialInsuranceWage,
-    taxes: current.taxes,
-    teamId: current.teamId,
-    workEmail: cleanText(input.workEmail)?.toLowerCase() ?? null,
-  };
+  const merged = hiringFactsEmployeeMutation(current, input);
 
   await upsertEmployee(merged, { actorHrId: hrIdForStorage(actorHrId) });
   return getHiringPack(hrId);

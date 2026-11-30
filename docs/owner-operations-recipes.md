@@ -197,6 +197,46 @@ runs by itself the moment management approves (`.claude/rules/time-off.md`).
 - **Proof:** each request reads `status` approved, `hr_decision_by_hr_id` B-10, its HR step approved, one
   `hr_own_request_auto_acknowledged` event; no `pending_hr` request has an HR step assigned to its own sender.
 
+## Hiring documents
+
+### File a joiner's papers ("put them in her records")
+
+First run 30 Nov 2026, on the owner's "these are yara youssef hiring documents put them in her records" with six
+photos. Four were filed for Yara Youssef: graduation certificate, birth certificate, criminal record and the labour
+registration certificate (Kaab Elamaal). Her National ID front and back were already on file from 19 Nov, so they
+were left alone.
+
+- **Run:** `owner-ops.ts file-hiring-documents --employee <HR id> --body <file.json>` (dry run first, then `--apply`).
+- **Body:** `{"documents":[{"document":"Birth certificate","files":["<photo path>"],"mode":"scan"}]}`. `document` is
+  the checklist's own label. `mode` is `scan` (the colour scanner pass that makes one PDF) or `add` (file another
+  copy next to one already on file).
+- **Function:** `attachHiringDocumentFiles` (`src/lib/hiring-documents/`), the Hiring Documents screen's own upload.
+  It writes the PDF to the `hiring-documents` bucket, ticks the checklist row "submitted" and writes the audit row.
+- **What it refuses:** a paper already on file, unless the body says `add`. A file type the screen would refuse.
+- **Proof:** the run reads back each stored file (name and size) and its checklist tick.
+
+### Save what the papers say ("extract the needed data for the hiring package")
+
+Same first run. From the photos it saved Yara's Arabic name and social insurance number, which were the only gaps
+blocking her contract, Form 1 and Form 6. It also saved her birthplace, district and markaz, her degree (Mansoura
+University, Pharmacy, 2024) and her labour registration certificate number, issuer and date.
+
+- **Run:** `owner-ops.ts hiring-facts --employee <HR id> --body <file.json>` (dry run first, then `--apply`).
+- **Body:** three optional sections, each holding only the fields it lists:
+  - `facts`: the hiring pack's facts (the Arabic name, National ID, social insurance number and the like).
+  - `profile`: the hiring profile (nationality, birthplace, the address parts, occupation code).
+  - `master`: Employee Master fields read off the papers (birthplace, education, the Kaab Elamaal number, issuer
+    and date).
+  
+  Dates are written `YYYY-MM-DD`. An unknown key is refused. So is any pay, hire-date or contract-term key.
+- **Function:** `saveHiringPackEmployeeFacts` and `saveHiringPackProfile` (`src/lib/hiring-pack/service.ts`). When
+  `master` is present, the save goes through `upsertEmployee` with `hiringFactsEmployeeMutation`. A profile save
+  starts from the STORED profile row, never from the values the pack fills in by itself.
+- 🔴 **Leave the street and building blank unless the owner gives them.** A typed street re-geocodes the home pin
+  through `syncResidenceFromHiringAddress`, and outstation distance is measured from that pin.
+- **Proof:** the run re-reads the employee row, the hiring profile and the pack's list of what is still missing.
+  Pay, posting and probation end are unchanged.
+
 ## Medical insurance
 
 ### Fill the Employee Master from the medical insurance register ("sync insurance to the master")
