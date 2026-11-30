@@ -9,7 +9,7 @@
  */
 
 import { isMissingRpcError } from "@/lib/supabase/errors";
-import { fetchAllRows } from "@/lib/supabase/paginated";
+import { fetchAllRows, fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
 import { getEmployeeDirectoryRows, isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
 import { indexCheckinsByAgentContactDay, pickCheckinForVisit } from "@/lib/crm/checkin-match";
@@ -17,7 +17,12 @@ import { indexCheckinsByAgentContactDay, pickCheckinForVisit } from "@/lib/crm/c
 // its start — that team's own Phoenix visits instead of its reps' vendor rows (phoenix-team-starts.ts).
 // CRM_VISITS_TABLE stays for the two IDENTITY reads only — who a CRM id belonged to is a fact about the
 // vendor's records, not about visits in general.
-import { CRM_CHECKINS_UNIFIED_VIEW, CRM_VISITS_TABLE, CRM_VISITS_UNIFIED_VIEW } from "@/lib/crm/tables";
+import {
+  CRM_CHECKINS_UNIFIED_VIEW,
+  CRM_PERSON_BY_HR_KEY_TABLE,
+  CRM_VISITS_TABLE,
+  CRM_VISITS_UNIFIED_VIEW,
+} from "@/lib/crm/tables";
 // The one test for "this row is Phoenix CRM's own". src/lib/crm/phoenix-team-starts.ts says why the
 // unified view carries Phoenix rows (owner, 2026-10-02: a started team's visits, from its start).
 import { IREPORTS360_VISIT_SOURCE, isPhoenixNativeVisitRow } from "@/lib/crm/phoenix-team-starts";
@@ -740,8 +745,16 @@ export type CrmVisitFilter = {
    * and in the single scan's id order. Unlike the participant filters it never matches the
    * double-visit partner. Nothing usable on either side → no rows (fails closed). Not to be combined
    * with `doubleOnly` or the participant filters, which bring their own `or`.
+   *
+   * `phoenixAgentHrIdsOfCrmIds` is NOT for callers: `queryVisits` fills it from the door's own agent
+   * mapping so the Phoenix half can be asked by hr id, on its index (see
+   * {@link buildVisitAgentCrmOrHrIdOrFilter}). Left unset, the read runs the plain expression.
    */
-  agentCrmOrHrIds?: { crmIds?: readonly number[]; hrIds?: readonly string[] };
+  agentCrmOrHrIds?: {
+    crmIds?: readonly number[];
+    hrIds?: readonly string[];
+    phoenixAgentHrIdsOfCrmIds?: readonly string[];
+  };
 };
 
 /**
@@ -930,11 +943,122 @@ export function applyVisitFilter(
     result = participantOr ? result.or(participantOr) : result.in("agent_crm_id", []);
   }
   if (filter.agentCrmOrHrIds) {
-    const identityOr = buildAgentCrmOrHrIdOrFilter(filter.agentCrmOrHrIds);
+    const identityOr = buildVisitAgentCrmOrHrIdOrFilter(filter.agentCrmOrHrIds);
     // Fail CLOSED, exactly as the check-in door does: never widen to every visit.
     result = identityOr ? result.or(identityOr) : result.in("agent_crm_id", []);
   }
   return result;
+}
+
+/**
+ * The VISITS door's `or` expression for {@link CrmVisitFilter.agentCrmOrHrIds} — the same rows as
+ * {@link buildAgentCrmOrHrIdOrFilter}, asked so that every half of the door can use its rep index.
+ * `null` means no rows. Pure, exported for its unit test.
+ *
+ * Why (speed, 30 Nov 2026, "the system is deadly unacceptable slow"): in the Phoenix halves of the
+ * door `agent_crm_id` is not a column but a lookup of the agent's hr id in
+ * `crm_person_by_hr_key_cache`, so `agent_crm_id IN (…) OR agent_hr_id IN (…)` cannot be answered from
+ * `phoenix_crm_visits_agent_day_idx`: Postgres read the WHOLE COMPANY's month, looked every visit's
+ * agent up, and kept one rep's. Measured on production for one rep's November (358 rows): 54,056
+ * pages and 168 ms. The KPI board asks three such reads per load (doctor lists, call rate, KPIs) —
+ * 47 loads in a quiet 7 minutes made them half of all database time.
+ *
+ * So the CRM-id half is split by which half of the door a row comes from, with a test the planner
+ * settles before it reads anything: `raw_payload` is NOT NULL on every old-CRM row (a column
+ * constraint on `ireports360_visits`) and a literal `NULL::jsonb` in both Phoenix halves.
+ *   · old-CRM rows: `raw_payload IS NOT NULL AND agent_crm_id IN (…)` — exactly the old arm;
+ *   · Phoenix rows: the same `agent_crm_id IN (…)` re-asked as `agent_hr_id IN (the hr ids whose
+ *     cache row carries one of those CRM ids)`, which IS the door's own definition of their
+ *     `agent_crm_id`, and rides the index. The same read: 4,299 pages, 24 ms, the same 358 rows.
+ * Never a parameter in the split (`source.eq.phoenix`): PostgREST binds values, and a bound value
+ * cannot be folded, so the Phoenix half would scan the month again under a generic plan.
+ *
+ * Phoenix rows store their hr id canonical (upper-case, trimmed — 0 of 126,294 visits and of every
+ * day activity otherwise, 30 Nov 2026); the list carries the key, its lower-case form and the
+ * stored hr id, each of which the door maps back to the same cache row. Without the resolved list
+ * (`phoenixAgentHrIdsOfCrmIds` unset — the mapping could not be read) this is the plain expression.
+ */
+export function buildVisitAgentCrmOrHrIdOrFilter(ids: {
+  crmIds?: readonly number[];
+  hrIds?: readonly string[];
+  phoenixAgentHrIdsOfCrmIds?: readonly string[];
+}): string | null {
+  const crmIds = Array.from(new Set((ids.crmIds ?? []).map((id) => Number(id)).filter((id) => Number.isFinite(id))));
+  if (crmIds.length === 0 || ids.phoenixAgentHrIdsOfCrmIds === undefined) return buildAgentCrmOrHrIdOrFilter(ids);
+  const hrValues = usableHrIdFilterValues(ids.hrIds ?? []);
+  const parts: string[] = [];
+  if (hrValues.length > 0) parts.push(`agent_hr_id.in.(${quotedInList(hrValues)})`);
+  parts.push(`and(raw_payload.not.is.null,agent_crm_id.in.(${crmIds.join(",")}))`);
+  // A value already in the hr list matches every half of the door through the first arm.
+  const listed = new Set(hrValues);
+  const phoenixOnly = Array.from(
+    new Set(ids.phoenixAgentHrIdsOfCrmIds.filter((value) => value.length > 0 && !listed.has(value))),
+  );
+  if (phoenixOnly.length > 0) parts.push(`and(raw_payload.is.null,agent_hr_id.in.(${quotedInList(phoenixOnly)}))`);
+  return parts.join(",");
+}
+
+/** One row of `crm_person_by_hr_key_cache` — the table both Phoenix halves of the door read their
+ * agent's CRM id from. */
+type PersonByHrKeyRow = { hr_key: string | null; hr_id: string | null; crm_id: string | null };
+
+/**
+ * The hr ids whose door rows carry one of these CRM ids in the Phoenix halves — the door's own rule,
+ * `CASE WHEN agent.crm_id ~ '^[0-9]+$' THEN agent.crm_id::bigint END`, over the cache row its
+ * `upper(btrim(hr id))` finds. Each match gives its key, the key in lower case and the stored hr id:
+ * all three map back to that one row, so none can pull in another person's visits.
+ * Pure, exported for its unit test.
+ */
+export function phoenixAgentHrIdsOfCrmIds(rows: readonly PersonByHrKeyRow[], crmIds: readonly number[]): string[] {
+  const wanted = new Set(crmIds.map((id) => Number(id)).filter((id) => Number.isFinite(id)));
+  const out = new Set<string>();
+  for (const row of rows) {
+    const crm = String(row.crm_id ?? "");
+    if (!/^[0-9]+$/.test(crm) || !wanted.has(Number(crm))) continue;
+    for (const value of [row.hr_key, row.hr_key?.toLowerCase(), row.hr_id]) if (value) out.add(value);
+  }
+  return Array.from(out);
+}
+
+let personByHrKeyInFlight: Promise<PersonByHrKeyRow[] | null> | null = null;
+
+/**
+ * The whole agent mapping (one row per hr key, a few hundred), read fresh for every burst of visit
+ * reads: reads that start together share one request — the KPI board starts three at once — and
+ * nothing is kept after it answers, so a CRM id moved a second ago is already the one the door
+ * uses. `null` when it cannot be read; the visit read then runs its plain expression, slower and
+ * identical.
+ */
+async function readPersonByHrKeyRows(): Promise<PersonByHrKeyRow[] | null> {
+  if (personByHrKeyInFlight) return personByHrKeyInFlight;
+  const read = (async () => {
+    try {
+      return await fetchAllRowsKeyset<PersonByHrKeyRow>(
+        () => getSupabaseAdmin().from(CRM_PERSON_BY_HR_KEY_TABLE).select("hr_key, hr_id, crm_id"),
+        { cursorColumn: "hr_key", cursorOf: (row) => row.hr_key },
+      );
+    } catch (error) {
+      logError("crm.visits.agent-mapping-unreadable", error);
+      return null;
+    }
+  })();
+  personByHrKeyInFlight = read;
+  void read.finally(() => {
+    if (personByHrKeyInFlight === read) personByHrKeyInFlight = null;
+  });
+  return read;
+}
+
+/** The Phoenix hr ids for a visit read's CRM-id list, or `undefined` when there is nothing to resolve
+ * or the mapping could not be read (the read then keeps its plain expression). */
+async function resolvePhoenixAgentHrIds(
+  ids: CrmVisitFilter["agentCrmOrHrIds"],
+): Promise<string[] | undefined> {
+  if (!ids || ids.phoenixAgentHrIdsOfCrmIds !== undefined) return undefined;
+  const crmIds = (ids.crmIds ?? []).map((id) => Number(id)).filter((id) => Number.isFinite(id));
+  if (crmIds.length === 0) return undefined;
+  const rows = await readPersonByHrKeyRows();
+  return rows ? phoenixAgentHrIdsOfCrmIds(rows, crmIds) : undefined;
 }
 
 /** Ensure the `id` column is present in a projection (needed for keyset pagination). */
@@ -1240,6 +1364,8 @@ export async function queryVisits<T = CrmVisitRow>(
   if (participantFilterMatchesNobody(options)) return [];
   if (options.agentCrmOrHrIds && buildAgentCrmOrHrIdOrFilter(options.agentCrmOrHrIds) === null) return [];
   const supabase = getSupabaseAdmin();
+  // Started beside the exclusion reads below, so it adds no wait of its own.
+  const phoenixAgentHrIds = resolvePhoenixAgentHrIds(options.agentCrmOrHrIds);
   // `creditDepartedAgentPartners` lifts the exclusion the same way `includeResignedAgents` does; the
   // difference is what happens to the rows it lets through — they come back anonymous on the agent
   // side (see the option, and the marking pass after the scan).
@@ -1258,9 +1384,14 @@ export async function queryVisits<T = CrmVisitRow>(
   );
   const pageSize = options.pageSize ?? DEFAULT_PAGE_SIZE;
   type Row = T & { id: string };
+  const resolvedPhoenixAgentHrIds = await phoenixAgentHrIds;
+  const filterOptions: CrmVisitFilter =
+    resolvedPhoenixAgentHrIds && options.agentCrmOrHrIds
+      ? { ...options, agentCrmOrHrIds: { ...options.agentCrmOrHrIds, phoenixAgentHrIdsOfCrmIds: resolvedPhoenixAgentHrIds } }
+      : options;
   const filtered = () => {
     const query = supabase.from(CRM_VISITS_UNIFIED_VIEW).select(projection);
-    return applyVisitFilter(query as unknown as VisitFilterableQuery, options, excludedInList) as unknown as typeof query;
+    return applyVisitFilter(query as unknown as VisitFilterableQuery, filterOptions, excludedInList) as unknown as typeof query;
   };
   /** One keyset scan (order by id) of the filter, narrowed to one run of `visit_date`s when `run` is
    * set: a lone day by equality, as every day was read before runs existed, and a longer run by its
