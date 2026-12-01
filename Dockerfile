@@ -22,7 +22,7 @@
 # and replace the digest here. Pinned by tests/dockerfile-reproducible.test.ts. Since 20 Nov 2026 Dependabot's
 # docker entry (.github/dependabot.yml) proposes the tag's current digest once a month, so Node and Alpine
 # security fixes arrive as a PR; a Node major stays a deliberate upgrade.
-FROM public.ecr.aws/docker/library/node:24-alpine@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53 AS base
+FROM public.ecr.aws/docker/library/node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c AS base
 
 # Install dependencies only when needed
 FROM base AS deps
