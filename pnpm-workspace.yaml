@@ -85,6 +85,11 @@ overrides:
   # 2026-08-16 05:45 UTC and installs clean, writing no `minimumReleaseAgeExclude` entry.
   deepmerge-ts: ^8.0.1
   body-parser: ^2.3.0
+  # Added 2026-12-01 for GHSA-ghv9-86vm-4v8m (critical: command injection on Windows when spawning
+  # batch files, >=7.0.0 <7.1.0). Reached in production only through @modelcontextprotocol/sdk, which
+  # resolved 7.0.6, so the audit failed every PR the day the advisory landed. Not one of our own
+  # dependencies, so the bare entry is safe. 7.1.0 published 2026-11-29, past the cooling-off window.
+  cross-spawn: ^7.1.0
   # Bumped 2026-08-03 for GHSA-7p8r-x3mc-p8w7 (host confusion via a backslash authority
   # introducer). The advisory covers `>=3.0.0 <3.1.5`, so the previous ^3.1.3 floor ALLOWED the
   # patched version but the lockfile had resolved below it — the same shape as the

@@ -87,13 +87,15 @@ export function MrResultForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isDecision = step === "final_decision";
-  const isInterview = step !== "hr_screening" && !isDecision;
+  // The screening comment is optional (owner, 1 Dec 2026) — screening is HR's and Talent Acquisition's alone.
+  const isScreening = step === "hr_screening";
+  const isInterview = !isScreening && !isDecision;
   const commentLabel =
     step === "dsm" && !decidedWithoutDsm ? "Your feedback" : step === "rsm" ? "Your evaluation" : isDecision ? "Reason for the decision" : "Comment";
 
   async function submit() {
     if (!result) return setError("Choose one answer.");
-    if (!comment.trim()) return setError("Write a short comment — every result carries one.");
+    if (!comment.trim() && !isScreening) return setError("Write a short comment — every result carries one.");
     if (isFirst && result === "pass" && !area) return setError("Confirm the area the candidate is applying to.");
     if (isFirst && result === "pass" && !line) return setError("Confirm the line — Pedia, Anti Infective or CNS.");
     setBusy(true);
@@ -195,10 +197,14 @@ export function MrResultForm({
         </FormField>
       ) : null}
       <FormField
-        hint="Kept on the candidate's record. Everyone involved in this hire can read it."
+        hint={
+          isScreening
+            ? "Optional. Kept on the candidate's record. Everyone involved in this hire can read it."
+            : "Kept on the candidate's record. Everyone involved in this hire can read it."
+        }
         htmlFor="mr-comment"
         label={commentLabel}
-        required
+        required={!isScreening}
       >
         <textarea
           className={phxTextareaClassName}

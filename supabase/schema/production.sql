@@ -54724,7 +54724,7 @@ CREATE TABLE public.ats_mr_hiring_step_results (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     confirmed_area_name text,
     confirmed_line text,
-    CONSTRAINT ats_mr_hiring_step_results_comment_present CHECK (((char_length(btrim(comment)) >= 1) AND (char_length(btrim(comment)) <= 2000))),
+    CONSTRAINT ats_mr_hiring_step_results_comment_present CHECK (((char_length(btrim(comment)) <= 2000) AND ((step = 'hr_screening'::text) OR (char_length(btrim(comment)) >= 1)))),
     CONSTRAINT ats_mr_hiring_step_results_confirmed_area_length CHECK (((confirmed_area_name IS NULL) OR ((char_length(btrim(confirmed_area_name)) >= 1) AND (char_length(btrim(confirmed_area_name)) <= 120)))),
     CONSTRAINT ats_mr_hiring_step_results_confirmed_line_known CHECK (((confirmed_line IS NULL) OR (confirmed_line = ANY (ARRAY['pedia'::text, 'anti_infective'::text, 'cns'::text])))),
     CONSTRAINT ats_mr_hiring_step_results_confirmed_only_hr_first CHECK (((step = 'hr_first'::text) OR ((confirmed_area_name IS NULL) AND (confirmed_line IS NULL)))),
