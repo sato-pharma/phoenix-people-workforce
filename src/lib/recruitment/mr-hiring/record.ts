@@ -67,7 +67,7 @@ async function moveCandidateStatus(access: AccessContext, candidateId: string, c
       const reason = input.step === "hr_screening" ? (input.rejectionReason ?? "other") : "failed_interview";
       const { error } = await recruitmentDb()
         .from("ats_candidates")
-        .update({ rejection_reason: reason, rejection_reason_note: input.comment.slice(0, 300) })
+        .update({ rejection_reason: reason, rejection_reason_note: input.comment.slice(0, 300) || null })
         .eq("id", candidateId);
       if (error) throw error;
     }

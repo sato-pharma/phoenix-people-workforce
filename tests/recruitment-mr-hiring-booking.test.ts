@@ -124,6 +124,11 @@ export function runRecruitmentMrHiringBookingTests() {
 
   // Every result carries a comment (the evaluation is written "on the candidate's CV").
   assert.throws(() => parseMrResultInput({ comment: "  ", result: "pass", step: "dsm" }), /comment/, "a result with no comment is refused");
+  assert.throws(() => parseMrResultInput({ comment: "", result: "not_pass", step: "final_decision" }), /comment/, "the final decision still carries one");
+  // …except screening, HR's and Talent Acquisition's own step (owner, 1 Dec 2026: the screening comment is optional).
+  const screened = parseMrResultInput({ comment: "  ", result: "pass", step: "hr_screening" });
+  assert.equal(screened.comment, "", "a screening result may carry no comment");
+  assert.equal(parseMrResultInput({ result: "not_pass", rejectionReason: "other", step: "hr_screening" }).comment, "", "nor a screening rejection");
   assert.throws(() => parseMrResultInput({ comment: "ok", decidedWithoutDsm: true, result: "pass", step: "hr_first" }), /DSM interview only/, "no-feedback applies to the DSM step only");
   assert.throws(() => parseMrResultInput({ comment: "ok", rating: 6, result: "pass", step: "dsm" }), /1 to 5/, "the rating is 1 to 5");
   // §8 — an offer recommendation names the salary and the joining date.

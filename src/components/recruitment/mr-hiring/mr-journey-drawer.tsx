@@ -281,7 +281,7 @@ export function MrJourneyDrawer({
                                 <span className="font-bold">{mrResultLabel(result.step, result.result)}</span>
                                 {result.decidedWithoutDsm ? " · decided by HR, no DSM feedback" : result.byName ? ` · ${result.byName}` : ""}
                                 {result.rating ? ` · rating ${result.rating} of 5` : ""} · {cairoWhen(result.createdAt)}
-                                <span className="mt-0.5 block whitespace-pre-wrap text-slate-600">{result.comment}</span>
+                                {result.comment ? <span className="mt-0.5 block whitespace-pre-wrap text-slate-600">{result.comment}</span> : null}
                               </p>
                             ) : null}
                             {recommendation ? (
