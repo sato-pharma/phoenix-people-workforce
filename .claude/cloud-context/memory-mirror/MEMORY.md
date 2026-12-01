@@ -33,7 +33,6 @@
 
 ## Inbox — new notes land here
 
-- [Ubuntu boot stick = the Kingston since 28 Nov](the-ubuntu-boot-stick-is-the-kingston-since-2026-11-28.md) — G: ESD-USB FAT32 (ISO + efi fix + phoenix/fix.sh, no autoinstall) + I: USB FILES (his 258 files); external 500 GB drive untouched.
 
 
 
