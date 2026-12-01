@@ -2852,6 +2852,12 @@ const hrNavigationSectionSeeds = [
       // so this one reads "Fingerprint Report" as it does for the Finance Manager.
       { href: "/hr/workspace", icon: Briefcase, label: "My Workspace", permissions: [{ resource: "employee_profile" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
       { href: "/hr/workspace/leave-management/vacation-request", icon: CalendarCheck, label: "Request Vacation", permissions: [{ resource: "leave", action: "create" }] },
+      // Her OWN vacation report (owner, 2026-12-01: "to track her requests not the company requests")
+      // — each request with its approval steps, and the Entitlements tab with how her balance moved.
+      // The page reads her alone: getVacationVisibilityScope gives HR Resourcing SELF. It was only a
+      // tab inside My Workspace before, with no row, so she could not find it. Her seat only: HR
+      // Operations has the leave module's own "Vacation Report" row, and two would read the same.
+      { href: "/hr/workspace/leave-management/vacation-report", icon: FileClock, label: "Vacation Report", permissions: [{ resource: "leave", action: "read" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
       { href: "/hr/workspace/excuses", icon: Clock, label: "Submit Excuse" },
       // Her own punches: the company report is fenced off the HR Operations Specialist, this one is hers.
       { href: "/hr/workspace/fingerprint-report", icon: Fingerprint, label: "Fingerprint Report", permissions: [{ resource: "attendance", action: "read" }], roles: ["HR Resourcing", "HR Administration"], excludedRoles: ["Super Admin"] },
