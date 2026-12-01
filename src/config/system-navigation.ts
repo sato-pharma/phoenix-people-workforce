@@ -2853,7 +2853,7 @@ const hrNavigationSectionSeeds = [
       { href: "/hr/workspace", icon: Briefcase, label: "My Workspace", permissions: [{ resource: "employee_profile" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
       { href: "/hr/workspace/leave-management/vacation-request", icon: CalendarCheck, label: "Request Vacation", permissions: [{ resource: "leave", action: "create" }] },
       // Her OWN vacation report (owner, 2026-12-01: "to track her requests not the company requests")
-      // — each request with its approval steps, and the Entitlements tab with how her balance moved.
+      // — each request with its approval steps, and the My Balance tab with how her balance moved.
       // The page reads her alone: getVacationVisibilityScope gives HR Resourcing SELF. It was only a
       // tab inside My Workspace before, with no row, so she could not find it. Her seat only: HR
       // Operations has the leave module's own "Vacation Report" row, and two would read the same.
