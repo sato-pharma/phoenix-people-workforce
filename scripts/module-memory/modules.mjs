@@ -245,6 +245,24 @@ export const MODULES = [
     keywords: ["master map", "master map sheet", "find a pharmacy", "customer merge", "plan cache", "Code.gs"],
     tables: [],
   },
+  // 🔴 SPLIT 2026-12-02, FOR THE SAME REASON: `sales-imports` measured a 4,131-byte pointer against the 4,000
+  // margin once EPDA's one-sheet book (`EP-ALL`) landed. Which LAYOUT a distributor's sheet is read as — the
+  // second EPDA templates, EGD's older layouts, several sheets in one Normalizer selection, the one-sheet EPDA
+  // book — is its own family, so those four rules moved VERBATIM. `sales-imports` KEEPS EVERY GLOB IT HAD, so a
+  // normalizer file loads the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "sales-normalizer-templates",
+    title: "Source of Sales — the Source Normalizer's distributor templates",
+    scope: "Which layout a distributor's sheet is read as on the Source Normalizer: the template picker, a second template for one distributor, older layouts read as the same fields, several sheets in one selection, and a one-sheet book split across two distributors.",
+    globs: [
+      "src/lib/sales/normalizer/{distributor-templates,epda-combined,multi-file,profiles,detect-distributor,distributor-profile-store,header-normalize}.ts",
+      "src/lib/sales/recognize.ts",
+      "src/components/sales/normalizer-workspace.tsx",
+      "tests/normalizer-*",
+    ],
+    keywords: ["normalizer template", "distributor template", "epda bulk 2", "epda pharmacies 2", "one sheet", "EP-ALL"],
+    tables: [],
+  },
   {
     id: "sales-attribution",
     title: "Attribution, achievement, targets and sales territory",
