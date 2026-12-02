@@ -67,7 +67,7 @@ function epdaBook(headers: string[] = HEADERS): ExcelJS.Workbook {
   sheet.mergeCells("D1:J3");
   sheet.mergeCells("K1:N3");
   sheet.getRow(4).values = headers;
-  const rows: unknown[][] = [
+  const rows: ExcelJS.CellValue[][] = [
     // who_me, inv_no, inv_date, req_type, cust_code, cust_name, class_code, class_name, is_bonus, qnt, customer_type, cust_address, [sector], [town]
     [1, 1261100357, "11/8/2026", 1, 163868, "سيناء لتجارة وتوزيع الادويه - المعادى", 18751420, PRODUCT_SHEET_NAME, 0, 15000, "جملة", "مدينه المعراج", "جملة", "المعادى"],
     [1, 1261100181, "11/4/2026", 1, 164162, "شركة اورينت جروب - بهتيم", 18751420, PRODUCT_SHEET_NAME, 0, 25, "Pharmacy", "بهتيم", "جملة", "بهتيم"],
