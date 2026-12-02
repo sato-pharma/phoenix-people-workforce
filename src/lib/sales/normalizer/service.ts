@@ -14,7 +14,7 @@ import { applyCustomerBrickCorrections } from "@/lib/sales/normalizer/customer-m
 import { pickBestSheet, profileForWorkbook } from "@/lib/sales/normalizer/engine";
 import { HEADER_SCAN_ROWS } from "@/lib/sales/normalizer/header-normalize";
 import { saveMappings, type MappingInput } from "@/lib/sales/normalizer/mapping";
-import { withSecondTemplates } from "@/lib/sales/normalizer/distributor-templates";
+import { EPDA_COMBINED_CODE, EPDA_COMBINED_NAME, SECOND_TEMPLATES, withSecondTemplates } from "@/lib/sales/normalizer/distributor-templates";
 import { PHOENIX_TEMPLATE_CODE, PHOENIX_TEMPLATE_NAME } from "@/lib/sales/normalizer/phoenix-template-code";
 import { RAW_DISTRIBUTOR_PROFILES } from "@/lib/sales/normalizer/profiles";
 import { recognizeWorkbookFiles } from "@/lib/sales/normalizer/multi-file";
@@ -230,7 +230,19 @@ export function listNormalizerDistributors(): NormalizerDistributorOption[] {
  * profiled distributor and must never appear there.
  */
 export function listNormalizerSourceOptions(): NormalizerDistributorOption[] {
-  return [{ code: PHOENIX_TEMPLATE_CODE, name: PHOENIX_TEMPLATE_NAME }, ...withSecondTemplates(listNormalizerDistributors())];
+  return [{ code: PHOENIX_TEMPLATE_CODE, name: PHOENIX_TEMPLATE_NAME }, ...withEpdaCombined(withSecondTemplates(listNormalizerDistributors()))];
+}
+
+/**
+ * EPDA's one-sheet book of pharmacies and bulk, offered right after EPDA's last own option. Only the
+ * Source Normalizer offers it: it is the screen that files one batch per distributor of a file.
+ */
+export function withEpdaCombined(options: readonly NormalizerDistributorOption[]): NormalizerDistributorOption[] {
+  const epda = new Set(["EP-BK", "EP-PHS", ...SECOND_TEMPLATES.map((t) => t.code)]);
+  let last = -1;
+  options.forEach((option, i) => { if (epda.has(normalizeCodeKey(option.code))) last = i; });
+  const combined = { code: EPDA_COMBINED_CODE, name: EPDA_COMBINED_NAME };
+  return last < 0 ? [...options, combined] : [...options.slice(0, last + 1), combined, ...options.slice(last + 1)];
 }
 
 // ── Coded XLSX (the format the user produces by hand today; Phoenix-branded) ──

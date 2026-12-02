@@ -5,6 +5,8 @@ import { loadSalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import { loadCrosswalks } from "@/lib/sales/normalizer/crosswalks";
 import { listMergedDistributorProfiles, resolveDistributorProfile } from "@/lib/sales/normalizer/distributor-profile-store";
 import { headerRowTexts, normalizeRows, pickBestSheet, profileForWorkbook, sheetCarriesDate, validateSheetHeaders, type HeaderValidationFailure } from "@/lib/sales/normalizer/engine";
+import { EPDA_COMBINED_NAME, isEpdaCombinedCode } from "@/lib/sales/normalizer/distributor-templates";
+import { EPDA_BULK_CODE, EPDA_PHARMACIES_CODE, splitEpdaCombinedSheet, type EpdaSectorCode } from "@/lib/sales/normalizer/epda-combined";
 import { distinctUnknowns, type DistinctUnknown, type ProductRef } from "@/lib/sales/normalizer/mapping";
 import {
   PHOENIX_TEMPLATE_BASE_PROFILE,
@@ -193,9 +195,12 @@ export async function recognizeWorkbookParts(distributorCode: string, file: File
   // name to a real code below, after the workbook is open. Until then it borrows the template's
   // headers-only profile so the right worksheet can be picked.
   const isTemplate = isPhoenixTemplateCode(distributorCode);
+  // EPDA's one-sheet book reads EPDA's own (old) layout, which EP-BK and EP-PHS share byte for byte;
+  // its rows are split between the two books below, once the headers are known to be there.
+  const isEpdaCombined = isEpdaCombinedCode(distributorCode);
   let profile: DistributorProfile | null = isTemplate
     ? PHOENIX_TEMPLATE_BASE_PROFILE
-    : await resolveDistributorProfile(distributorCode);
+    : await resolveDistributorProfile(isEpdaCombined ? EPDA_PHARMACIES_CODE : distributorCode);
   if (!profile) throw new Error(`No normalizer profile for distributor ${distributorCode}.`);
   // Loaded at most once per call, and only when something actually needs it.
   let mergedProfiles: DistributorProfile[] | null = null;
@@ -273,10 +278,34 @@ export async function recognizeWorkbookParts(distributorCode: string, file: File
     };
   }
 
+  // EPDA's one-sheet book: every row filed under EPDA-BULK or EPDA-Pharmacies by EPDA's own rule.
+  let epdaSectors: Map<number, EpdaSectorCode> | null = null;
+  let epdaBooks: { code: EpdaSectorCode; name: string }[] = [];
+  if (isEpdaCombined) {
+    const split = splitEpdaCombinedSheet(sheet, profile);
+    if (!split.ok) return { status: "template_error", distributorName: EPDA_COMBINED_NAME, message: split.message };
+    epdaSectors = split.sectorByRow;
+    for (const code of [EPDA_BULK_CODE, EPDA_PHARMACIES_CODE] as const) {
+      if (split.rows[code] === 0) continue;
+      epdaBooks.push({ code, name: (await resolveDistributorProfile(code))?.distributorName ?? code });
+    }
+    // A sheet with no data rows still answers as one (empty) pharmacies book, as an empty file of it would.
+    if (epdaBooks.length === 0) epdaBooks = [{ code: EPDA_PHARMACIES_CODE, name: profile.distributorName }];
+  }
+
   const maps = await loadCrosswalks(refs);
   const products: ProductRef[] = refs.products.map((p) => ({ code: p.productCode, family: p.family, name: p.productName }));
   const parts: NormalizePart[] = [];
-  if (templateRuns.length > 1) {
+  if (epdaSectors) {
+    // One pass per book over that book's own rows, under that book's code, so each is coded, keyed in the
+    // customer crosswalk and imported exactly as that book's own file would be.
+    const sectors = epdaSectors;
+    for (const book of epdaBooks) {
+      const bookProfile: DistributorProfile = { ...profile, distributorCode: book.code, distributorName: book.name };
+      const result = normalizeRows(sheet, bookProfile, maps, { includeRow: (r) => sectors.get(r) === book.code, undatedPeriod });
+      parts.push({ distributorCode: book.code, distributorName: book.name, period: dominantPeriod(result.coded), result });
+    }
+  } else if (templateRuns.length > 1) {
     // One pass of the engine per distributor, over that distributor's own rows. Each pass carries
     // its OWN profile, so every coded row is stamped with the real distributor and the customer
     // crosswalk is keyed `${realDistributor} ${customerCode}` exactly as that distributor's own file

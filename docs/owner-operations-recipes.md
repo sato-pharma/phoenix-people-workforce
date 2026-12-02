@@ -587,3 +587,30 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   decided_on, reason, removed_photo_path }`. The `phoenix_crm_places_photo_or_trusted` CHECK needs one of the
   two. The stored file stays in storage, and its path stays in `removed_photo_path`. Only after that comes
   the take-back above, so the line copies are made without the photo. The point stays the photo's own reading.
+
+## Sales imports
+
+### Load a distributor's month through the Source Normalizer ("load EPDA's November file")
+
+- **What it calls:** the two routes the Normalizer screen takes, in order. First comes Auto-map
+  (`app/api/sales/normalizer/mappings/auto-map/route.ts`), then Import (`app/api/sales/normalizer/import/route.ts`).
+  1. `recognizeWorkbookFiles(code, [file], {})` (`src/lib/sales/normalizer/multi-file.ts`) splits a book
+     into parts. EPDA's one-sheet book `EP-ALL` comes back as two parts: `EP-BK` (bulk) and `EP-PHS` (pharmacies).
+  2. Auto-map runs once for each part, because mappings are keyed per book:
+     - `distinctUnknowns(part.result.exceptions, rec.products).customers` gives the unknowns, as `{raw, rawName, rawAddress, rawTerritory}`.
+     - `suggestCustomerBricks(unknowns, {ai: hasAiKey()})` makes the suggestions.
+     - `partitionAutoApply(suggestions, autoAcceptMin())` decides which are accepted.
+     - `saveMappings(accepted, {backfill: true, mappedBy: "B-10", source: "auto"})` saves them.
+     - `writeAuditLog` writes one line, and `writeMappingAudit` writes one for each accepted mapping.
+  3. Run the recognizer again, then call `persistNormalizedBatch({distributorCode: part.distributorCode, …,
+     fileSha256: uploadFingerprint(digestsOfNamedFiles(...), uploadPartQualifier(part, parts))})` for each
+     part that has coded rows. Rows still in exceptions are left out, exactly as on the screen. EPDA's bonus
+     deduction and the locked-month refusal run inside it (`import-store-rules.ts`).
+- **Before:** read `source_of_sales_import_batches` for that book and month, to see whether a batch is
+  already there; a second one is refused. Read `monthly_closing_locks` too: a locked month refuses the import.
+- **Proof:** `source_of_sales_import_batches` holds the new batch for each book and month, with its row count,
+  `total_qty` and `total_value`. The parked pharmacy codes are the ones still to map, by hand on the Mapping screen.
+- First done 2 Dec 2026, for EPDA's November demo book ("Sato Sales Report.xlsx", the `EP-ALL` one-sheet template):
+  - Auto-map saved 35 pharmacy codes (3 Bulk, 32 Pharmacies) and parked 12 below its 95 gate.
+  - Bulk: 58 rows, 58,543 units, EGP 11,925,705. Pharmacies: 834 rows, 2,945 units, EGP 617,983.
+  - 17 Pharmacies rows were left out under the 12 parked codes.

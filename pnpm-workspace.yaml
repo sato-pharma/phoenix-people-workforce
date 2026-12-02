@@ -251,7 +251,11 @@ overrides:
   tar: ^7.5.21
   tmp: ^0.2.6
   uuid: 11.1.1
-  ws: 8.21.0
+  # Bumped 2026-12-02 from 8.21.0 for GHSA-37g9-w4hg-h9qr (high: memory exhaustion via unbounded
+  # automatic pong responses, >=8.0.0 <8.23.0). Reached in production only through openai > ws and
+  # puppeteer-core > ws, so the audit failed every PR the day the advisory landed. Not one of our own
+  # dependencies, so the bare entry is safe. 8.23.0 published 2026-11-12, past the cooling-off window.
+  ws: 8.23.0
   # Added 2026-09-02 for GHSA-6gmq-8vp8-gcm6 (medium): XML fragment injection via an invalid
   # EntityReference.nodeName during requireWellFormed serialization. Advisory covers
   # `>=0.7.0 <=0.8.14` and patches at 0.8.15; the graph had resolved 0.8.13.

@@ -23,7 +23,7 @@ import {
 import { packCustomersByPharmacy } from "@/lib/sales/normalizer/customer-request-packing";
 import { mappingLeft, needsMappingTabLabel, stillNeedMappingSentence } from "@/lib/sales/normalizer/mapping-left";
 import { pickConfidence } from "@/lib/sales/normalizer/pick-confidence";
-import { salesDistributorCode } from "@/lib/sales/normalizer/distributor-templates";
+import { isEpdaCombinedCode, isReadOffTheSheetCode, salesDistributorCode } from "@/lib/sales/normalizer/distributor-templates";
 import { isPhoenixTemplateCode } from "@/lib/sales/normalizer/phoenix-template-code";
 import type { PreviewIgnoredRow } from "@/lib/sales/recognize";
 import { MAX_UPLOAD_FILES } from "@/lib/sales/sales-upload-files";
@@ -311,7 +311,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
   // The template is offered FIRST in the picker (the owner asked for it beside the distributors), but
   // the default selection stays a real distributor — the per-distributor path is still the daily one.
   const [pickedSource, setPickedSource] = useState(
-    distributors.find((d) => !isPhoenixTemplateCode(d.code))?.code ?? distributors[0]?.code ?? "",
+    distributors.find((d) => !isReadOffTheSheetCode(d.code))?.code ?? distributors[0]?.code ?? "",
   );
   // EPDA Bulk 2 is offered beside EPDA-BULK, but everything posted and learned files under the real
   // distributor, so a template's code can never reach a batch or the mapping dictionary.
@@ -392,6 +392,8 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
 
   // What the picker posted — the sentinel on the Phoenix-template path.
   const templateSelected = isPhoenixTemplateCode(distributorCode);
+  // EPDA's one-sheet book: the sheet is split into EPDA-BULK and EPDA-Pharmacies by EPDA's own rule.
+  const epdaCombinedSelected = isEpdaCombinedCode(distributorCode);
   // What the sheet turned out to BE. Mappings, auto-map and history mining are filed under this, so a
   // template upload teaches the real distributor's dictionary rather than a distributor that isn't.
   const effectiveDistributorCode = preview?.distributorCode || distributorCode;
@@ -403,8 +405,8 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
   // template path that distributor is only known once the sheet has been read, so they wait for it
   // rather than writing a dictionary under the sentinel.
   function resolvedDistributor(): string | null {
-    if (!isPhoenixTemplateCode(effectiveDistributorCode)) return effectiveDistributorCode;
-    setError("Analyze the filled template first — the distributor is read off the sheet, and this saves what it learns under that distributor.");
+    if (!isReadOffTheSheetCode(effectiveDistributorCode)) return effectiveDistributorCode;
+    setError("Analyze the file first — the distributor is read off the sheet, and this saves what it learns under that distributor.");
     return null;
   }
 
@@ -924,7 +926,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
             <label className="flex flex-col gap-1 sm:w-44">
               <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Distributor</span>
               <SearchableSelect className={selectClass} disabled={busy !== null} onChange={(e) => { setPickedSource(e.target.value); resetParts(); }} value={pickedSource}>
-                {distributors.map((d) => <option key={d.code} value={d.code}>{isPhoenixTemplateCode(d.code) ? d.name : `${d.name} / ${d.code}`}</option>)}
+                {distributors.map((d) => <option key={d.code} value={d.code}>{isReadOffTheSheetCode(d.code) ? d.name : `${d.name} / ${d.code}`}</option>)}
               </SearchableSelect>
             </label>
             <label className="flex flex-col gap-1 sm:w-60">
@@ -1000,7 +1002,9 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
           {!preview ? (
             <AdminCallout tone="neutral"><Upload className="mt-0.5 h-4 w-4" /><p>{templateSelected
               ? "Download the template above, fill it, choose it as the Raw file and click Analyze. Nothing is saved until you choose Download or Import."
-              : "Pick the distributor, choose its raw export file, and click Analyze. Nothing is saved until you choose Download or Import."}</p></AdminCallout>
+              : epdaCombinedSelected
+                ? "Choose EPDA's one-sheet book (pharmacies and bulk together) and click Analyze. Each row goes to EPDA-BULK when its customer type is جملة or its who_me is 1, and to EPDA-Pharmacies otherwise, exactly as EPDA's own sheet decides. The two books are mapped on their own tabs and imported as their own batches. Nothing is saved until you choose Download or Import."
+                : "Pick the distributor, choose its raw export file, and click Analyze. Nothing is saved until you choose Download or Import."}</p></AdminCallout>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1048,7 +1052,7 @@ export function NormalizerWorkspace({ aiEnabled, distributors, references }: { a
                       </button>
                     ))}
                   </div>
-                ) : templateSelected ? (
+                ) : templateSelected || epdaCombinedSelected ? (
                   <div className="flex items-center gap-2">
                     <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">Detected distributor</span>
                     <span className="inline-flex items-center gap-1.5 border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-800"><Sparkles className="h-3.5 w-3.5 text-orange-500" />{preview.distributorName}</span>
