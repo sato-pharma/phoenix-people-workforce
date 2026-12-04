@@ -1,5 +1,6 @@
 import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { applyEpdaBonusDeduction } from "@/lib/sales/import-epda-bonus-deduction";
+import { withEpdaOwnerException } from "@/lib/sales/epda-owner-exception";
 import { assertNotADuplicateUpload, repriceableUploadRow, totalValueAtPeriod } from "@/lib/sales/import-duplicate-guard";
 import { loadProductPeriodPrices } from "@/lib/sales/product-period-price";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -19,7 +20,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 // `applyImportStoreRules` is now the only place those rules run, in this order, before a batch row
 // exists:
 //   1. EPDA's bonus deduction (import-epda-bonus-deduction.ts) — only on a batch that will count as sales;
-//      a blocked batch is kept as the sheet said.
+//      a blocked batch is kept as the sheet said. Then the owner's flat additions for that book and month
+//      (epda-owner-exception.ts), after the deduction so they are counted in full.
 //   2. A locked month is refused (`assertPeriodNotLocked`), and a month whose lock cannot be read too.
 //   3. The same workbook already stored under another month is refused (import-duplicate-guard.ts), on
 //      each stored batch's own month's price and deduction — only for a batch that will count as sales.
@@ -137,8 +139,15 @@ export async function applyImportStoreRules<R extends StoreRuleRow>(input: {
    */
   fileSha256?: string | null;
 }, seams: ImportStoreRuleSeams = {}): Promise<{ rows: R[]; deducted: boolean; totalQty: number; totalValue: number }> {
-  // 1. EPDA's bonus deduction.
-  const rows = input.countsAsSales ? applyEpdaBonusDeduction(input.sheetRows, input.deductionMonthOf) : input.sheetRows;
+  // 1. EPDA's bonus deduction, then the owner's flat additions for this book and month — after the
+  // deduction, so no 15% comes off them, and on every upload of that book, so a re-upload keeps them.
+  const prices = input.countsAsSales ? await (seams.loadPrices ?? loadProductPeriodPrices)() : null;
+  const withOwnerException = (stored: R[], atPeriod: string | null) =>
+    prices ? withEpdaOwnerException(stored, input.distributorCode, atPeriod, prices.priceFor) : stored;
+  const rows = input.countsAsSales
+    ? withOwnerException(applyEpdaBonusDeduction(input.sheetRows, input.deductionMonthOf), input.period)
+    : input.sheetRows;
+  // True when the rows to store differ from the sheet's — deducted, added to, or both.
   const deducted = rows !== input.sheetRows;
   const totals =
     !deducted && input.sheetTotals
@@ -152,11 +161,12 @@ export async function applyImportStoreRules<R extends StoreRuleRow>(input: {
   await assertPeriodNotLocked(input.period, seams.lockReader);
 
   // 3. The same workbook already stored under another month.
-  if (input.countsAsSales) {
-    const prices = await (seams.loadPrices ?? loadProductPeriodPrices)();
+  if (input.countsAsSales && prices) {
     // Each stored batch is compared as the file would have been stored in ITS month: on that month's
-    // price, and with EPDA's deduction only if that month carries it.
-    const rowsStoredAt = (atPeriod: string | null) => applyEpdaBonusDeduction(input.sheetRows, () => atPeriod);
+    // price, with EPDA's deduction only if that month carries it, and the owner's additions only if that
+    // book and month carry one.
+    const rowsStoredAt = (atPeriod: string | null) =>
+      withOwnerException(applyEpdaBonusDeduction(input.sheetRows, () => atPeriod), atPeriod);
     const repriceableAt = (atPeriod: string | null) =>
       rowsStoredAt(atPeriod).map((row) =>
         repriceableUploadRow({

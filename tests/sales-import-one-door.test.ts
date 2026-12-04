@@ -109,6 +109,10 @@ const prices = productPeriodPricesFromRows(
   [
     { productCode: "IV001", factoryPrice: 10 },
     { productCode: "AB001", factoryPrice: 5 },
+    // EPDA-BULK's November carries the owner's flat Saginko and Royafloxacin (epda-owner-exception.ts), so a
+    // file compared as stored in November is valued with them.
+    { productCode: "SA001", factoryPrice: 170.52 },
+    { productCode: "RO001", factoryPrice: 60.7 },
   ],
   [{ productCode: "IV001", effectivePeriod: "2026-11", factoryPrice: 12 }],
 );
