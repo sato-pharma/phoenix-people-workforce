@@ -5,6 +5,7 @@ import { JOBS as DECLARED_JOBS, ROBOT } from "../scripts/cronjob-sync.mjs";
 import { createTurbifyConsoleDriver } from "../src/lib/mailbox-offboarding/robot/turbify-console.ts";
 import { parseRobotActor } from "../src/lib/new-hire-mailbox/robot/actions/actor.ts";
 import { forwardToRobotService, ROBOT_ACTIONS, robotActionPath } from "../src/lib/new-hire-mailbox/robot/actions/forward.ts";
+import { mailboxRobotsRunFailure, ROBOT_FAILURE_DETAIL_CHARS } from "../src/lib/new-hire-mailbox/robot/robots-run-verdict.ts";
 import { createJoinerDriverFromEnv } from "../src/lib/new-hire-mailbox/robot/sweep-deps.ts";
 import { jobSchedulesFor } from "../src/lib/observability/job-schedule.ts";
 import { resolveProcessRole, robotOnlyRouteRefusal, runsBackgroundJobs, workerOnlyRouteRefusal } from "../src/lib/platform/process-role.ts";
@@ -33,7 +34,8 @@ import { stripComments } from "./support/comment-strip.ts";
  *      after them; the forwarder passes the robot service's answer through unchanged and says 502,
  *      without a credential, when it cannot reach it;
  *   5. the daily sweep skips the two robot passes once the switch is on;
- *   6. the Railway block for the service is Europe, robot role, and none of the website's variables.
+ *   6. the Railway block for the service is Europe, robot role, and none of the website's variables;
+ *   7. the robots' heartbeat reads what each pass reported, so a pass that could not run turns it red.
  */
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -397,6 +399,65 @@ function runCronJobCases() {
   }
 }
 
+/**
+ * 7. THE ROBOTS' HEARTBEAT SAYS WHAT THE ROBOTS DID (deep audit, 4 Dec 2026).
+ *
+ * The new-hire robot could not sign in to Turbify on 23 mornings running (12 Nov – 4 Dec) and
+ * `phoenix-mailbox-robots` read `success` on every one: the passes never throw, and the route pinged
+ * success whenever they returned. The verdict is read from each pass's report now, and the route pings
+ * `fail` with it.
+ */
+function runHeartbeatVerdictCases() {
+  const off = { dryRun: true, enabled: false, error: null, ran: false, result: null };
+  const leaverResult = (failed: number) => ({ deferred: 0, deleted: 0, dryRun: false, failed, refused: 0, reset: 0 });
+  const joinerResult = (over: Record<string, unknown> = {}) => ({
+    blocked: null, considered: 3, deferred: 0, dryRun: false, enabled: true, failed: 0, outcomes: [], partial: 0, provisioned: 0, refused: 0,
+    ...over,
+  });
+  const leaver = (over: Record<string, unknown>) => ({ ...off, enabled: true, ran: true, ...over }) as never;
+  const joiner = (over: Record<string, unknown>) => ({ ...off, enabled: true, ran: true, ...over }) as never;
+  const refusal = "Turbify refused the administrator's sign-in: its login service answered 401 to the email and password";
+
+  // The measured morning: the leaver robot off, the joiner's sign-in refused.
+  const measured = mailboxRobotsRunFailure(off as never, joiner({ error: refusal, ran: false, result: null }));
+  assert.ok(measured, "a joiner pass that could not run is a FAILED run — it read success on 23 mornings");
+  assert.match(measured, /^The new-hire mailbox robot could not run: Turbify refused the administrator's sign-in/);
+
+  assert.equal(mailboxRobotsRunFailure(off as never, off as never), null, "both robots off: nothing failed");
+  assert.equal(mailboxRobotsRunFailure(off as never, joiner({ result: joinerResult({ provisioned: 2 }) })), null, "a run that created mailboxes succeeded");
+  assert.equal(
+    mailboxRobotsRunFailure(leaver({ result: leaverResult(0) }), joiner({ result: joinerResult({ deferred: 4, partial: 1, refused: 2 }) })),
+    null,
+    "a gate's refusal, a deferral and a half-finished mailbox (Turbify's terms page is a person's step) are not job failures",
+  );
+  assert.equal(
+    mailboxRobotsRunFailure({ ...off, error: "left over from a disabled pass" } as never, off as never),
+    null,
+    "a switched-off pass is never judged",
+  );
+  assert.match(
+    mailboxRobotsRunFailure(off as never, joiner({ result: joinerResult({ blocked: "No usable company password is set." }) })) ?? "",
+    /refused the whole run: No usable company password is set\./,
+  );
+  assert.match(mailboxRobotsRunFailure(off as never, joiner({ result: joinerResult({ failed: 2 }) })) ?? "", /failed on 2 mailbox\(es\)/);
+  assert.match(mailboxRobotsRunFailure(leaver({ result: leaverResult(1) }), off as never) ?? "", /^The leaver mailbox robot failed on 1 mailbox/);
+  const both = mailboxRobotsRunFailure(leaver({ error: "driver not calibrated", ran: false, result: null }), joiner({ error: refusal, ran: false, result: null }));
+  assert.match(both ?? "", /^The leaver mailbox robot could not run: driver not calibrated \| The new-hire mailbox robot could not run: /, "both passes are named");
+  const long = mailboxRobotsRunFailure(off as never, joiner({ error: `x${"y".repeat(5000)}`, ran: false, result: null })) ?? "";
+  assert.ok(long.length < ROBOT_FAILURE_DETAIL_CHARS + 60, "a long refusal is cut so the alert stays readable");
+
+  // The route pings its heartbeat FROM the verdict — never a bare success after the passes.
+  const route = code("../app/api/cron/mailbox-robots/route.ts");
+  const run = route.slice(route.indexOf("const joiner = await runJoinerSweepPass("));
+  const verdictAt = run.indexOf("mailboxRobotsRunFailure(robot, joiner)");
+  const failAt = run.indexOf('pingDeadMansSwitch(JOB_SLUG, "fail", failure)');
+  const successAt = run.indexOf('pingDeadMansSwitch(JOB_SLUG, "success")');
+  assert.ok(verdictAt > -1, "the route reads the passes' reports");
+  assert.ok(failAt > verdictAt, "a failed verdict pings fail with its detail");
+  assert.ok(successAt > failAt, "success is pinged only after the failure branch");
+  assert.match(run.slice(verdictAt, successAt), /if \(failure\) \{[\s\S]*return NextResponse\.json\(/, "the failure branch returns before the success ping");
+}
+
 export async function runMailboxRobotServiceTests() {
   await runFactoryGuardCases();
   await runRobotOnlyRouteCases();
@@ -405,4 +466,5 @@ export async function runMailboxRobotServiceTests() {
   runSweepCases();
   runRailwayBlockCases();
   runCronJobCases();
+  runHeartbeatVerdictCases();
 }

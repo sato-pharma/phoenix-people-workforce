@@ -5,6 +5,7 @@ import { answerNowThenFinish } from "@/lib/http/answer-now";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { runRobotSweepPass } from "@/lib/mailbox-offboarding/robot/sweep-hook";
 import { defaultJoinerSweepDeps } from "@/lib/new-hire-mailbox/robot/sweep-deps";
+import { mailboxRobotsRunFailure } from "@/lib/new-hire-mailbox/robot/robots-run-verdict";
 import { runJoinerSweepPass } from "@/lib/new-hire-mailbox/robot/sweep-hook";
 import { pingDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError, logInfo } from "@/lib/observability/log";
@@ -37,7 +38,10 @@ const LEASE_TTL_SECONDS = 3600;
  * pointed at the website or the worker can never open a robot browser there); then a 202 at once,
  * because the scheduler hangs up at 30 seconds and a live robot pass takes minutes. Then a job lease,
  * so a re-fire or a second replica never drives the same mailboxes twice, then the two passes. Each
- * pass is off by default and dry-run by default once enabled, and never throws (sweep-hook.ts).
+ * pass is off by default and dry-run by default once enabled, and never throws (sweep-hook.ts) — so
+ * the heartbeat reads each pass's REPORT, and a pass that could not run, refused the whole run or
+ * failed a mailbox turns it red (`mailboxRobotsRunFailure`). The sweep-hook files' "must not turn
+ * that switch red" is about the LEAVER SWEEP's switch; this heartbeat belongs to the robots alone.
  *
  * The heartbeat `phoenix-mailbox-robots` has been declared in JOB_SCHEDULES since 14 Nov 2026, the
  * change that armed this job. It was left out until then on purpose: a declared job that cannot
@@ -67,6 +71,14 @@ async function runRobots(): Promise<Response> {
     try {
       const robot = await runRobotSweepPass();
       const joiner = await runJoinerSweepPass(defaultJoinerSweepDeps());
+      // 🔴 THE PASSES NEVER THROW, SO THEIR REPORTS ARE THE ONLY PLACE A FAILURE SHOWS. Until 4 Dec
+      // 2026 this pinged "success" unconditionally, and the heartbeat read green on all 23 mornings
+      // the new-hire robot could not sign in to Turbify (robots-run-verdict.ts).
+      const failure = mailboxRobotsRunFailure(robot, joiner);
+      if (failure) {
+        await pingDeadMansSwitch(JOB_SLUG, "fail", failure);
+        return NextResponse.json({ failure, joiner, ran: true, robot, success: false });
+      }
       await pingDeadMansSwitch(JOB_SLUG, "success");
       return NextResponse.json({ joiner, ran: true, robot, success: true });
     } finally {
