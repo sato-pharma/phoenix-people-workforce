@@ -296,6 +296,7 @@ import { runProbationEmailsTests } from "./probation-emails.test.ts";
 import { runProbationMilestoneEmailsTests } from "./probation-milestone-emails.test.ts";
 import { runProbationReminderOutboxGuardTests } from "./probation-reminder-outbox-guard.test.ts";
 import { runVacationInformedHrTests } from "./vacation-informed-hr.test.ts";
+import { runVacationDeductionsPanelFilterTests } from "./vacation-deductions-panel-filter.test.ts";
 import { runVacantSeatRecipientsTests } from "./vacant-seat-recipients.test.ts";
 import { runProbationCairoTodayConsistencyTests } from "./probation-cairo-today-consistency.test.ts";
 import { runProbationNotificationControlsTests } from "./probation-notification-controls.test.ts";
@@ -4049,6 +4050,7 @@ await runTest(
   runProbationReminderOutboxGuardTests,
 );
 await runTest("vacation informed HR + on-a-vacation-today panel (owner 2026-09-29, re-addressed 2026-10-20: the HR Generalist seat, or the Super Admin while it is empty, is informed of every annual vacation without becoming an approver; the landing page names today's absences)", runVacationInformedHrTests);
+await runTest("vacation report deductions panel follows the person filters (owner 2026-12-01: filtered to one employee, it lists her deductions only; with no person filter it lists every charge as before)", runVacationDeductionsPanelFilterTests);
 await runTest("vacant seat stand-ins (owner 2026-10-20): an empty HR Generalist seat hands its notices to the Super Admin and a failed read never does, nobody gets two copies, the probation milestones go to the owner alone without re-sending one already received, and no sender names a person for the seat", runVacantSeatRecipientsTests);
 await runTest("probation Cairo-today consistency (dashboard/report/emails share one Cairo-aware clock, not silent UTC default)", runProbationCairoTodayConsistencyTests);
 await runTest("probation notification controls (MOD-3 daily cap + MOD-4 pre-send audit)", runProbationNotificationControlsTests);

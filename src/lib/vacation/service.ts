@@ -769,6 +769,27 @@ function addMonthsToDateOnly(value: string | null | undefined, months: number) {
   return toDateOnlyString(date);
 }
 
+/**
+ * The "Deductions taken from annual leave" panel follows the report's person filters (owner,
+ * 2026-12-01: the report filtered to one employee still listed eight other people's deductions —
+ * "HER VACATIONS ONLY"). The same employee, manager, department, line and search filters the
+ * Entitlements tab applies, through employeeEligibilityFilterMatches, never a copy. With none set the
+ * panel is unchanged. A charge whose person is not in the viewer's directory has nothing to match a
+ * filter against, so it shows only while no person filter is set.
+ */
+export function leaveDeductionChargesForReportFilters<Charge extends { employeeHrId: string }>(
+  charges: readonly Charge[],
+  people: readonly EmployeeDirectoryRow[],
+  filters: VacationReportFilters,
+): Charge[] {
+  const personFilterSet = Boolean(filters.employee || filters.manager || filters.department || filters.line || text(filters.search));
+  if (!personFilterSet) return [...charges];
+  return charges.filter((charge) => {
+    const person = people.find((employee) => hrIdsMatch(employee.hrId, charge.employeeHrId));
+    return person ? employeeEligibilityFilterMatches(person, filters) : false;
+  });
+}
+
 function employeeEligibilityFilterMatches(
   employee: EmployeeDirectoryRow,
   filters: VacationReportFilters,
@@ -7532,7 +7553,7 @@ async function loadVacationReportData(access: AccessContext, clean: VacationRepo
     filters: clean,
     leaveBalanceDeductions: {
       failed: leaveBalanceRead.failed,
-      rows: leaveBalanceRead.charges.map((charge) => {
+      rows: leaveDeductionChargesForReportFilters(leaveBalanceRead.charges, visibleIncludingDeparted, clean).map((charge) => {
         // The wider list, or a leaver's own charge reads "Name unavailable" — his rule is names,
         // never ids, and this section is where the comment the employee reads is shown.
         const person = visibleIncludingDeparted.find((employee) => hrIdsMatch(employee.hrId, charge.employeeHrId));
