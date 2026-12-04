@@ -13,9 +13,15 @@
 //        in-app notice and the Telegram message, which are per person and need no email address.
 // CC   — CEO, Marketing Manager, SFE Manager (each a company-wide singleton role — resolved by
 //        role, so a personnel change updates the recipient automatically), the published line's
-//        own National Sales Manager and Product/Group Product Manager, and Ahmed Sharaf (named
-//        explicitly by the owner — not the line's own PM on every line, see
-//        resolveClosingPublishRecipients).
+//        own National Sales Manager and Product/Group Product Manager, Ahmed Sharaf and the Finance
+//        Manager (both named explicitly by the owner — see NAMED_CC_HR_IDS).
+//
+// The line's product manager is found TWO ways (owner, 2026-12-04: "make sure all anti infective
+// district managers, national sales manager and product managers are informed when I publish the
+// closing"): an active login on the line whose ROLE is Product/Group Product Manager, OR an active
+// login on the line whose employee JOB TITLE says "product manager". Anti Infective's Senior Product
+// Manager signs in with the role "Employee", so the role alone left her off the notice. The title
+// match is the whole phrase, so "Production Manager" never matches.
 // BCC  — Omar Anwar (Super Admin), named explicitly by the owner.
 
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
@@ -37,8 +43,16 @@ export type ClosingPublishRecipients = {
   warnings: string[];
 };
 
-/** Named by the owner, not by role — CC'd on every line's publish regardless of seat. */
-const NAMED_CC_HR_IDS = ["B-155"] as const; // Ahmed Sharaf
+/**
+ * Named by the owner, not by role — CC'd on every line's publish regardless of seat. The Finance
+ * Manager is named rather than added to FIXED_CC_ROLES on purpose: that list is pinned to roles whose
+ * email link opens a closing page (tests/closing-publish-email-destination.test.ts), and his lands on
+ * his own home page.
+ */
+const NAMED_CC_HR_IDS = [
+  "B-155", // Ahmed Sharaf
+  "B-185", // Ahmed El Maraghy, Finance Manager (owner, 2026-12-04)
+] as const;
 /** Named by the owner — BCC'd on every line's publish. */
 const NAMED_BCC_HR_IDS = ["B-10"] as const; // Omar Anwar (Super Admin)
 
@@ -47,7 +61,12 @@ const NAMED_BCC_HR_IDS = ["B-10"] as const; // Omar Anwar (Super Admin)
  * list: owner 2026-09-11, the lists belong to the Sato Email Composer and nothing else.
  */
 const FIXED_CC_ROLES: readonly PhoenixRole[] = ["CEO", "Marketing Manager", "SFE Manager"];
-const LINE_PRODUCT_MANAGER_ROLES = ["Product Manager", "Group Product Manager"] as const;
+const LINE_PRODUCT_MANAGER_ROLES: readonly string[] = ["Product Manager", "Group Product Manager"];
+/** "Product Manager", "Senior Product Manager", "Group Product Manager" — never "Production Manager". */
+const PRODUCT_MANAGER_TITLE = /\bproduct\s+manager\b/i;
+
+/** The narrow slice of the Supabase client this resolver reads — a test passes an in-memory one. */
+type RecipientsClient = Pick<ReturnType<typeof getSupabaseAdmin>, "from">;
 
 // Who is skipped regardless of employment_status now lives in sales-notification-exclusions.ts,
 // shared with the weekly upload notification, because the owner extended the same decision about
@@ -61,6 +80,7 @@ type EmployeeRow = {
   nickname: string | null;
   work_email: string | null;
   employment_status: string | null;
+  job_title?: string | null;
 };
 
 /** The name only. Who receives the notice is decided by the seat and the role, never by this. */
@@ -91,16 +111,19 @@ function toRecipient(row: EmployeeRow): ClosingPublishRecipient {
  * publish action can never be blocked by a notification-recipient outage — the caller decides
  * whether an empty `to` means "skip the send".
  */
-export async function resolveClosingPublishRecipients(officialLine: string): Promise<ClosingPublishRecipients> {
+export async function resolveClosingPublishRecipients(
+  officialLine: string,
+  client?: RecipientsClient,
+): Promise<ClosingPublishRecipients> {
   const warnings: string[] = [];
   const line = String(officialLine ?? "").trim();
   if (!line) return { to: [], team: [], cc: [], bcc: [], warnings: ["No line given."] };
 
-  const supabase = getSupabaseAdmin();
+  const supabase = client ?? getSupabaseAdmin();
   const lineCode = resolveTargetLineCode(line);
 
   try {
-    const [seatResult, fixedRoleResult, namedResult, pmResult] = await Promise.all([
+    const [seatResult, fixedRoleResult, namedResult, lineLoginResult] = await Promise.all([
       lineCode
         ? supabase.from("au_v_org_tree").select("seat_tier,line_code,occupant_hr_id").eq("line_code", lineCode)
         : Promise.resolve({ data: [] as Array<Record<string, unknown>>, error: null }),
@@ -109,17 +132,14 @@ export async function resolveClosingPublishRecipients(officialLine: string): Pro
         .from("employees")
         .select("hr_id,full_name,nickname,work_email,employment_status")
         .in("hr_id", [...NAMED_CC_HR_IDS, ...NAMED_BCC_HR_IDS]),
-      supabase
-        .from("app_auth_users")
-        .select("hr_id,role")
-        .eq("is_active", true)
-        .in("role", [...LINE_PRODUCT_MANAGER_ROLES])
-        .ilike("line", line),
+      // Every active login on the line: its role finds a Product/Group Product Manager, and its
+      // employee's job title (read below) finds a product manager who signs in with another role.
+      supabase.from("app_auth_users").select("hr_id,role").eq("is_active", true).ilike("line", line),
     ]);
     if (seatResult.error) throw seatResult.error;
     if (fixedRoleResult.error) throw fixedRoleResult.error;
     if (namedResult.error) throw namedResult.error;
-    if (pmResult.error) throw pmResult.error;
+    if (lineLoginResult.error) throw lineLoginResult.error;
 
     if (!lineCode) {
       warnings.push(`"${line}" has no organogram line code — no District Managers or NSM resolved for it.`);
@@ -146,20 +166,38 @@ export async function resolveClosingPublishRecipients(officialLine: string): Pro
       .map((row) => String(row.hr_id ?? "").trim())
       .filter(Boolean)
       .filter(notManuallyExcluded);
-    const pmHrIds = ((pmResult.data ?? []) as Array<{ hr_id: string | null }>)
-      .map((row) => String(row.hr_id ?? "").trim())
-      .filter(Boolean)
-      .filter(notManuallyExcluded);
+    const lineLogins = ((lineLoginResult.data ?? []) as Array<{ hr_id: string | null; role: string | null }>)
+      .map((row) => ({ hrId: String(row.hr_id ?? "").trim(), role: String(row.role ?? "").trim() }))
+      .filter((row) => row.hrId && notManuallyExcluded(row.hrId));
+    const lineLoginHrIds = lineLogins.map((row) => row.hrId);
 
-    const allHrIds = [...new Set([...lineMemberHrIds, ...nsmHrIds, ...fixedRoleHrIds, ...pmHrIds])];
+    const allHrIds = [...new Set([...lineMemberHrIds, ...nsmHrIds, ...fixedRoleHrIds, ...lineLoginHrIds])];
     const employeeResult = allHrIds.length > 0
-      ? await supabase.from("employees").select("hr_id,full_name,nickname,work_email,employment_status").in("hr_id", allHrIds)
+      ? await supabase
+          .from("employees")
+          .select("hr_id,full_name,nickname,work_email,employment_status,job_title")
+          .in("hr_id", allHrIds)
       : { data: [] as EmployeeRow[], error: null };
     if (employeeResult.error) throw employeeResult.error;
 
     const employeeByHrId = new Map<string, EmployeeRow>();
     for (const row of (employeeResult.data ?? []) as EmployeeRow[]) employeeByHrId.set(row.hr_id, row);
-    for (const row of (namedResult.data ?? []) as EmployeeRow[]) employeeByHrId.set(row.hr_id, row);
+    for (const row of (namedResult.data ?? []) as EmployeeRow[]) {
+      if (!employeeByHrId.has(row.hr_id)) employeeByHrId.set(row.hr_id, row);
+    }
+
+    // The line's product managers: by login role, or by the employee's own job title.
+    const pmHrIds = [
+      ...new Set(
+        lineLogins
+          .filter(
+            (login) =>
+              LINE_PRODUCT_MANAGER_ROLES.includes(login.role) ||
+              PRODUCT_MANAGER_TITLE.test(String(employeeByHrId.get(login.hrId)?.job_title ?? "")),
+          )
+          .map((login) => login.hrId),
+      ),
+    ];
 
     const to: ClosingPublishRecipient[] = [];
     const seenTo = new Set<string>();
