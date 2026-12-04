@@ -1553,3 +1553,47 @@ not promised.
 **What it does NOT do.** It does not suspend, disable or change anything. Whatever the form shows,
 acting on it is a separate change with the owner's approval. Pinned by
 `tests/mailbox-edit-form-capture.test.ts` (11 of 11 deliberate breaks fired).
+
+## 2026-12-04: Turbify refused the login for 23 mornings, and the heartbeat read green
+
+**What happened.** The new-hire robot failed on every daily run from 12 November to 4 December 2026,
+at 08:20 Cairo. That is 23 runs, with one `app_error_events` row per day, route
+`new_hire_robot_pass_failed`. Each refusal opened "Signed in as the administrator but the expected page
+never appeared". Nobody was alerted after the first day, because the heartbeat `phoenix-mailbox-robots`
+recorded `last_outcome = success` every morning (`last_fail_at` was null). In those days
+`new_hire_mailbox_tasks` grew to 59 rows, all still pending.
+
+**What the measurement said.** Since 14 November, `watchSignInExchanges` has recorded the network answers
+to the sign-in press. Every one of those answers includes
+`POST platform-api.turbify.com/api/idm/user/login -> 401`. That is Turbify's identity service rejecting
+the email and password before any console page is served. The fields were filled to the right lengths (23 and 11
+characters), the form was valid, there was no captcha widget and the click was delivered. So this was
+never a slow page or a bot check. It was the credential. The wording put a sign-in that never happened
+in front of the one line that said so.
+
+**Why the heartbeat stayed green.** Each robot pass "never throws" on purpose. It was written to ride the
+leaver sweep, whose own switch answers a different question and must not go red because a robot could not
+sign in. When the passes moved to their own route and their own heartbeat (14 Nov), that route kept the old
+reasoning and pinged `success` whenever the passes returned. They always return, so the switch whose only
+job is to say "the robots failed" could never say it.
+
+**What changed.**
+
+- `mailboxRobotsRunFailure` (`src/lib/new-hire-mailbox/robot/robots-run-verdict.ts`) reads both passes'
+  reports. A pass that is switched on and has an `error`, a joiner `blocked`, or `failed > 0` turns the
+  heartbeat red, with the reason clipped to 700 characters per pass. The route pings `fail` with it, and the
+  once-a-Cairo-day failing alert follows. A refusal for a person, a deferral, a `partial` and a dry run are
+  not failures.
+- `refusedLoginExchange` finds a POST answered 401 or 403 on a path ending `/idm/user/login`. When it
+  does, `describeSignInStall` says Turbify refused the sign-in and names where the password is held: the
+  robot service's `PHOENIX_TURBIFY_ADMIN_PASSWORD`. It says either that password no longer opens the login
+  or the login is locked.
+- Pinned by `runHeartbeatVerdictCases` (`tests/mailbox-robot-service.test.ts`) and section 17 of
+  `runSignInLandingCases` (`tests/new-hire-mailbox-robot.test.ts`), which uses the exchanges measured in
+  production. Three breaks were made: the verdict always null, the route's unconditional ping put back,
+  and the refused-login branch removed. Each one failed on its new assertion.
+
+**What it does not fix.** The credential itself. Only the owner holds the Turbify admin password, and a
+session never types it into Turbify. He signs in by hand with the same login. If it opens with a different
+password, that password goes into the robot service's variable. If Turbify says the login is locked, he
+unlocks it there. The next 08:20 run then tries by itself, and the heartbeat now says which happened.

@@ -798,6 +798,7 @@ export function describeSignInStall(
   blockers: SignInBlockers,
   page: string,
   secrets: readonly string[],
+  passwordHeldAs?: string,
 ): string {
   const seconds = Math.round(waitedMs / 1000);
   const notices = blockers.notices.map((notice) => withoutSecrets(notice, secrets)).filter((notice) => notice.length > 0);
@@ -808,8 +809,39 @@ export function describeSignInStall(
       + `so it stopped.${said} A person signing in to Turbify by hand once with the same login usually makes `
       + `Turbify trust it again; the next daily sweep then tries by itself.${measured} The page it was on — ${page}`;
   }
+  // 🔴 A REFUSED LOGIN IS NAMED AS ONE, NEVER AS "SIGNED IN". From 14 Nov to 4 Dec 2026 every daily
+  // refusal carried `POST platform-api.turbify.com/api/idm/user/login -> 401` in its measurement and
+  // still opened with "Signed in as the administrator but the expected page never appeared" — a
+  // sentence about a sign-in that never happened, read on 23 mornings as a slow page.
+  const refused = refusedLoginExchange(blockers.exchanges);
+  if (refused) {
+    const held = passwordHeldAs ? ` (${passwordHeldAs})` : "";
+    return `Turbify refused ${who}'s sign-in: its login service answered ${refused.status} to the email and password `
+      + `(${refused.method} ${withoutSecrets(refused.target, secrets)}), so the robot was never signed in and stopped `
+      + `before touching anything. The password Phoenix holds for this login${held} no longer opens it, or Turbify `
+      + `has locked the login. Sign in to Turbify by hand with the same login: if it opens with a different `
+      + `password, put that password in Phoenix; if Turbify says it is locked, unlock it there. The next daily `
+      + `run then tries by itself.${said}${measured} The page it was on — ${page}`;
+  }
   return `Signed in as ${who} but the expected page never appeared within ${seconds} seconds, so the robot `
     + `stopped rather than act on an unknown page.${said}${measured} The page it was on — ${page}`;
+}
+
+/**
+ * The answer that refuses the login itself: Turbify's login page sends the email and password to its
+ * identity service (`platform-api.turbify.com/api/idm/user/login`, measured in the 14 Nov – 4 Dec 2026
+ * refusals), and a 401 or 403 from THAT call is the credential being refused — not a slow page, not a
+ * hidden bot check. Matched by the measured PATH on any host, POST only; anything else falls through
+ * to the general stall wording.
+ */
+export function refusedLoginExchange(exchanges: readonly SignInExchange[] | undefined): SignInExchange | null {
+  for (const entry of exchanges ?? []) {
+    if (entry.method.toUpperCase() !== "POST" || entry.failed) continue;
+    if (entry.status !== 401 && entry.status !== 403) continue;
+    const slash = entry.target.indexOf("/");
+    if (slash > -1 && /\/idm\/user\/login\/?$/.test(entry.target.slice(slash))) return entry;
+  }
+  return null;
 }
 
 /** The measured half of a stall: the network answers to the press and the hidden checks on the page. */
@@ -1556,6 +1588,7 @@ export async function createTurbifyJoinerDriver(
     proof: () => Promise<boolean>,
     who: string,
     secrets: readonly string[],
+    passwordHeldAs?: string,
   ) {
     await target.goto(url, { waitUntil: "networkidle2", timeout: 60_000 });
     // 🔴 THERE ARE TWO DIFFERENT TURBIFY LOGIN PAGES AND THEIR EMAIL FIELDS DO NOT SHARE A SELECTOR.
@@ -1618,7 +1651,7 @@ export async function createTurbifyJoinerDriver(
       // flashed after the press, which a description read at the end of the wait cannot see.
       const blockers: SignInBlockers = { ...(await readSignInBlockers(target)), exchanges: answered };
       throw new TurbifyJoinerStepError(
-        describeSignInStall(who, SIGN_IN_LANDING_TIMEOUT_MS, blockers, await describePage(target, secrets), secrets),
+        describeSignInStall(who, SIGN_IN_LANDING_TIMEOUT_MS, blockers, await describePage(target, secrets), secrets, passwordHeldAs),
       );
     }
   }
@@ -1634,6 +1667,7 @@ export async function createTurbifyJoinerDriver(
       async () => isConsoleHost(page.url()),
       "the administrator",
       [credentials.password],
+      "the robot service's PHOENIX_TURBIFY_ADMIN_PASSWORD variable",
     );
   }
 

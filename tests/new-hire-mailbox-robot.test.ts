@@ -34,6 +34,8 @@ import {
   MAILBOX_LOGIN_URL,
   readSignInBlockersInPage,
   recordSignInNotices,
+  refusedLoginExchange,
+  type SignInExchange,
   watchSignInExchanges,
   SIGN_IN_LANDING_TIMEOUT_MS,
   SIGN_IN_MINIMUM_WAIT_MS,
@@ -1504,6 +1506,63 @@ async function runSignInLandingCases(): Promise<void> {
   assert.ok(watchAt > -1 && watchAt < press, "the watcher must be installed before the sign-in press");
   assert.match(signIn, /finally \{\s*answered = exchanges\.stop\(\);\s*\}/, "the watcher must be stopped on every path");
   assert.match(signIn, /exchanges: answered/, "the answers must reach the stall description");
+
+  // 17. A REFUSED LOGIN IS NAMED AS ONE (deep audit, 4 Dec 2026). The 23 daily refusals from 12 Nov
+  //     carried the identity service's 401 in their measurement and still opened with "Signed in as
+  //     the administrator but the expected page never appeared". The exchanges below are the ones
+  //     measured in production on 4 Dec 2026 08:20 Cairo, in order.
+  const measuredRefusal: SignInExchange[] = [
+    { failed: null, method: "POST", status: 200, target: "login.turbify.com/login" },
+    { failed: null, method: "GET", status: 200, target: "login.turbify.com/login" },
+    { failed: null, method: "OPTIONS", status: 204, target: "platform-api.turbify.com/api/idm/user/login" },
+    { failed: null, method: "POST", status: 401, target: "platform-api.turbify.com/api/idm/user/login" },
+    { failed: null, method: "POST", status: 200, target: "login.turbify.com/api/sync" },
+    { failed: null, method: "GET", status: 200, target: "login.turbify.com/consent" },
+  ];
+  const refusedText = describeSignInStall(
+    "the administrator",
+    30_000,
+    { botChecks: [], captcha: false, exchanges: measuredRefusal, notices: [], webdriver: true },
+    "url https://login.turbify.com/login",
+    [secret],
+    "the robot service's PHOENIX_TURBIFY_ADMIN_PASSWORD variable",
+  );
+  assert.match(refusedText, /^Turbify refused the administrator's sign-in: its login service answered 401 to the email and password/);
+  assert.ok(!refusedText.includes("Signed in as"), "a refused login must never be reported as a sign-in that happened");
+  assert.match(refusedText, /\(POST platform-api\.turbify\.com\/api\/idm\/user\/login\)/, "the refusing call is named");
+  assert.match(refusedText, /PHOENIX_TURBIFY_ADMIN_PASSWORD/, "the administrator's refusal names where Phoenix holds the password");
+  assert.match(refusedText, /After the press the page made 6 request\(s\)/, "the measurement still follows the verdict");
+  assert.ok(!refusedText.includes(secret), "the refusal never prints the password");
+  assert.equal(
+    describeSignInStall("the administrator", 30_000, { captcha: true, exchanges: measuredRefusal, notices: [] }, "url x", []).startsWith("Turbify showed"),
+    true,
+    "a captcha on the page still wins: it is the reason the login was refused",
+  );
+  assert.ok(
+    !describeSignInStall("someone@satopharma.com", 30_000, { captcha: false, exchanges: measuredRefusal, notices: [] }, "url x", []).includes("PHOENIX_TURBIFY_ADMIN_PASSWORD"),
+    "a mailbox's refusal never points at the administrator's variable",
+  );
+  assert.deepEqual(refusedLoginExchange(measuredRefusal), measuredRefusal[3]);
+  const one = (method: string, status: number | null, target: string, failed: string | null = null): SignInExchange[] => [
+    { failed, method, status, target },
+  ];
+  assert.equal(refusedLoginExchange(one("POST", 403, "platform-api.turbify.com/api/idm/user/login"))?.status, 403, "a 403 refuses too");
+  assert.equal(refusedLoginExchange(one("OPTIONS", 401, "platform-api.turbify.com/api/idm/user/login")), null, "only the POST carries the credential");
+  assert.equal(refusedLoginExchange(one("POST", 200, "platform-api.turbify.com/api/idm/user/login")), null, "an accepted login is not a refusal");
+  assert.equal(refusedLoginExchange(one("POST", 500, "platform-api.turbify.com/api/idm/user/login")), null, "a server error is not a credential refusal");
+  assert.equal(refusedLoginExchange(one("POST", 401, "platform-api.turbify.com/api/idm/user/logins")), null, "the path is matched whole");
+  assert.equal(refusedLoginExchange(one("POST", 401, "login.turbify.com/login")), null, "the form post is not the identity call");
+  assert.equal(refusedLoginExchange(one("POST", null, "platform-api.turbify.com/api/idm/user/login", "net::ERR_ABORTED")), null);
+  assert.equal(refusedLoginExchange(undefined), null);
+  assert.ok(
+    signIn.includes("secrets, passwordHeldAs)"),
+    "signInAs must hand the password's location to the stall description",
+  );
+  const adminSignIn = source.slice(source.indexOf("async function signInAsAdministrator("));
+  assert.ok(
+    adminSignIn.slice(0, adminSignIn.indexOf("return {")).includes("PHOENIX_TURBIFY_ADMIN_PASSWORD variable"),
+    "the administrator's sign-in names the variable that holds its password",
+  );
 }
 
 export async function runNewHireMailboxRobotTests(): Promise<void> {

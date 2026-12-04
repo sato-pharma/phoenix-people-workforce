@@ -7,6 +7,7 @@ import { CAIRO_MONTHS, cairoDate, cairoDateTime, cairoDateTime12h, cairoDateTime
 import { offerWhen } from "../src/components/offers/offer-ui.ts";
 import { cairoStamp } from "../src/components/recruitment/workspace/workspace-format.ts";
 import { compareMyMapNames } from "../src/lib/phoenix-crm/my-map-rules.ts";
+import { cairoShortTime } from "../src/lib/outstation/dm-expense-rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // React error #418 is a hydration mismatch: the server renders a text node one way, the browser
@@ -733,5 +734,41 @@ export function runReact418HydrationSafeTextTests() {
     ratchetBreaks,
     [],
     `🔴 client components asking the browser for a 12-hour time — the AM/PM space Safari draws as U+202F and the server as a plain space, React #418:\n  ${ratchetBreaks.join("\n  ")}`,
+  );
+
+  // (d7) The District Manager cards (deep audit, 4 Dec 2026). `cairoShortTime` — "28 Nov, 14:05" on
+  // the DM visit card and the departure photo card, both in the first render of submit-expense and
+  // the expense dashboard — asked the engine for an en-GB date AND time zoned to Africa/Cairo, so the
+  // phone composed the text itself. Two District Managers on iPhone filed 12 claims there in November
+  // without a #418 and threw 24 from the evening #867 put this text on their cards (28 Nov). The same
+  // hole as (d3): dm-expense-rules.ts is a plain module two client cards import, so 3f never saw it.
+  const dmServerBefore = new RealDateTimeFormat("en-GB", {
+    day: "numeric", hour: "2-digit", hourCycle: "h23", minute: "2-digit", month: "short", timeZone: "Africa/Cairo",
+  });
+  for (const iso of [
+    "2026-11-28T12:05:00Z", "2026-09-03T22:05:00Z", "2026-01-01T00:00:00Z", "2026-04-23T21:59:00Z",
+    "2026-04-23T22:00:00Z", "2026-10-29T20:59:00Z", "2026-10-29T21:00:00Z", "2026-12-31T22:00:00Z",
+    "2026-06-01T21:59:00Z", "2026-02-09T07:00:00Z",
+  ]) {
+    const ms = Date.parse(iso);
+    assert.equal(cairoShortTime(ms), dmServerBefore.format(new Date(ms)), `${iso}: the DM cards' time must read exactly as the server printed it before`);
+  }
+  assert.equal(cairoShortTime(Number.NaN), "-", "an unparseable instant is a dash, never a thrown RangeError mid-render");
+  try {
+    (Intl as { DateTimeFormat: unknown }).DateTimeFormat = function IphoneLike() {
+      return { format: () => "28 Nov at 14:05", formatToParts: () => [], resolvedOptions: () => ({}) };
+    } as unknown as typeof Intl.DateTimeFormat;
+    assert.equal(cairoShortTime(Date.parse("2026-11-28T12:05:00Z")), "28 Nov, 14:05", "🔴 the DM cards' time must not depend on the reader's engine at all");
+  } finally {
+    (Intl as { DateTimeFormat: unknown }).DateTimeFormat = RealDateTimeFormat;
+  }
+  // The function itself, not the whole file: dmAllowanceApprovalHold's long date in the same module is
+  // built on the server only (claim-row.ts) and reaches the page as finished words.
+  const shortTimeBody = /export function cairoShortTime\([\s\S]*?\n\}/.exec(codeOnly(read("src/lib/outstation/dm-expense-rules.ts")))?.[0] ?? "";
+  assert.ok(shortTimeBody.includes("cairoWallClock("), "cairoShortTime reads the Cairo offset from the shipped table");
+  assert.doesNotMatch(
+    shortTimeBody,
+    /Intl\.DateTimeFormat|\.toLocale(?:Date|Time)?String|\bCAIRO_TIME\b/,
+    "🔴 cairoShortTime is drawn by two client cards — its text may not be composed by the reader's engine",
   );
 }

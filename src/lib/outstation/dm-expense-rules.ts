@@ -21,6 +21,8 @@
  *      him, and the confirmation records where he was. A day without both loses its whole allowance.
  */
 import { cairoMidnightUtcIso } from "@/lib/attendance/timezone";
+import { CAIRO_MONTHS } from "@/lib/format/cairo-datetime";
+import { cairoWallClock } from "@/lib/format/cairo-zone";
 
 const HOUR_MS = 60 * 60 * 1000;
 const CAIRO = "Africa/Cairo";
@@ -45,18 +47,26 @@ function instant(value: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-const CAIRO_TIME = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  hour: "2-digit",
-  hourCycle: "h23",
-  minute: "2-digit",
-  month: "short",
-  timeZone: CAIRO,
-});
-
-/** e.g. "28 Nov, 14:05" in Cairo time — the words a refusal prints. */
+/**
+ * e.g. "28 Nov, 14:05" in Cairo time — the words a refusal prints, and the time two District Manager
+ * cards draw in their FIRST render (dm-visit-confirm-card.tsx, departure-photo-card.tsx).
+ *
+ * 🔴 BUILT FROM DIGITS, NEVER ASKED OF THE ENGINE (deep audit, 4 Dec 2026). Until then this was an
+ * en-GB `Intl.DateTimeFormat` zoned to Africa/Cairo, so the phone composed the text itself — the zone,
+ * the month spelling and how the date and the time are joined. Two District Managers on iPhone (Chrome
+ * for iOS, iOS 27.2.1) had filed 12 claims on submit-expense in November with no React #418; from the
+ * evening this text first reached their cards (#867, 28 Nov) they threw 24, on submit-expense and the
+ * expense dashboard, while every other date on those pages (built from digits or long dates) was
+ * unchanged. Node's own text is kept byte for byte — en-GB's "Sept", a day without a leading zero, ", "
+ * then a 24-hour clock — and the Cairo offset comes from the shipped table (`cairoWallClock`), the
+ * platform rule for every Cairo time a client component draws. Pinned by
+ * tests/react-418-hydration-safe-text.test.ts §4 (d7).
+ */
 export function cairoShortTime(ms: number): string {
-  return CAIRO_TIME.format(new Date(ms));
+  if (!Number.isFinite(ms)) return "-";
+  const wall = cairoWallClock(new Date(ms));
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${wall.getUTCDate()} ${CAIRO_MONTHS[wall.getUTCMonth()]}, ${pad(wall.getUTCHours())}:${pad(wall.getUTCMinutes())}`;
 }
 
 // ── 1. The 3-hour gap ────────────────────────────────────────────────────────────────────────────
