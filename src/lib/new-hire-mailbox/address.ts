@@ -8,7 +8,8 @@
  *    will enter the email of the hired in the employee master in his record, you take what I enter
  *    and make his email with it."). The form types the local part against a fixed, greyed
  *    `@satopharma.com`; a hire saved without one opens a task with NO address and the robot WAITS
- *    (`loadJoinerCandidates`). Nothing here guesses for that door.
+ *    (`loadJoinerCandidates`) until HR types it on the record (`taskMailboxAddress`). Nothing here
+ *    guesses for that door.
  * 2. The candidate's joining form (the offer email's Accept button): THE ADDRESS IS GENERATED, and
  *    when it cannot be, the page SAYS so and HR types it in the mailbox task (owner, 2026-10-08:
  *    "generate it automatically but if it couldn't, it tell it couldn't … and if couldn't the HR can
@@ -34,6 +35,49 @@ export function isCompanyAddress(address: string | null | undefined): boolean {
   const at = value.lastIndexOf("@");
   if (at <= 0) return false;
   return value.slice(at + 1) === COMPANY_MAIL_DOMAIN && /^[a-z0-9._-]+$/.test(value.slice(0, at));
+}
+
+/**
+ * The address a new hire's task OPENS with: the company address HR typed on the hire's own record,
+ * or null.
+ *
+ * `holders` maps every company address already in use to the canonical HR-id keys that carry it — as
+ * a work email on an employee record, or on another open task. An address is taken only when SOMEBODY
+ * ELSE holds it; the hire's own key never counts, and an unkeyed holder ("") always does.
+ *
+ * 🔴 WHY THE OWN KEY IS EXCLUDED (deep audit, 4 Dec 2026). The task is opened AFTER the employee is
+ * written, from a directory read that already holds the hire — typed work email included. The old
+ * check put every directory address in one `taken` set, the hire's own with it, so the typed address
+ * always read as taken and EVERY task opened from 5 Oct 2026 stored no address: 43 of 43 on
+ * production, against 16 of 16 before that day. The robot skips a task with no address, so 36 active
+ * hires waited for a mailbox that was never going to come, and nothing said so.
+ */
+export function typedTaskAddress(input: {
+  typed: string | null | undefined;
+  hireKey: string;
+  holders: ReadonlyMap<string, ReadonlySet<string>>;
+}): string | null {
+  const value = String(input.typed ?? "").trim().toLowerCase();
+  if (!isCompanyAddress(value)) return null;
+  const held = input.holders.get(value);
+  if (held && [...held].some((key) => !key || key !== input.hireKey)) return null;
+  return value;
+}
+
+/**
+ * The address a task is WORKED at: the one stored on the task, else the company address HR typed on
+ * the hire's own record — read live, so an address typed AFTER the hire was saved reaches the robot
+ * and the New Hire Mailboxes card instead of leaving the task waiting for ever. Still never derived
+ * from a name: a hire whose record carries no company address has none.
+ */
+export function taskMailboxAddress(
+  stored: string | null | undefined,
+  typedOnRecord: string | null | undefined,
+): string | null {
+  const own = String(stored ?? "").trim().toLowerCase();
+  if (own) return own;
+  const typed = String(typedOnRecord ?? "").trim().toLowerCase();
+  return isCompanyAddress(typed) ? typed : null;
 }
 
 /** Words that are never a whole first or second name on their own — a compound name starts with one. */
