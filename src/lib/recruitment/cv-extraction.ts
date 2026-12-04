@@ -41,7 +41,7 @@ import { selectAutoApplyFields } from "@/lib/recruitment/cv-auto-apply";
 import { resolveCandidateFullNameFromCv } from "@/lib/recruitment/candidate-name-from-cv";
 import {
   normalizeStoredExtractionFields,
-  withoutNulBytes,
+  withoutUnstorableCharacters,
   type ExtractedCandidateFields,
   type ExtractedField,
   type StoredCvExtraction,
@@ -698,12 +698,28 @@ export function selectCvFile(files: readonly RecruitmentFile[], fileId?: string)
 // result afterwards via persistCvExtraction, so a bulk import still costs one AI call per CV.
 //
 // Every read of a CV leaves through here, whichever engine answered — the rules, the model, a scan
-// read by OCR, or the merge of two — so this is the one place a misspelt Gmail or Yahoo ending the
-// CV itself prints ("yahoo.om", "gmail.con") is put right before intake writes it to a candidate.
+// read by OCR, or the merge of two — so this is the one place the read is finished (finishCvRead)
+// before intake or a re-read writes any of it anywhere.
 export async function extractCvFieldsFromBytes(
   input: Parameters<typeof readCvFieldsFromBytes>[0],
 ): Promise<CvFieldExtraction> {
-  return withCorrectedWebmailEnding(await readCvFieldsFromBytes(input));
+  return finishCvRead(await readCvFieldsFromBytes(input));
+}
+
+/**
+ * The last two steps every CV read takes, in this order, at the one exit above.
+ *
+ * 1. Characters Postgres refuses (a NUL, a lone surrogate) are taken out of every value — FIRST, so
+ *    nothing after it ever sees one. Without this, one NUL in an ordinary field made intake's
+ *    auto-apply raise 22P05 and lose every high-confidence field for that candidate (production,
+ *    21 Nov and 3 Dec 2026). The candidate's identity, the extraction row and the gap-fill write all
+ *    take their values from here, so all three are clean — see withoutUnstorableCharacters.
+ * 2. A misspelt Gmail or Yahoo ending the CV itself prints ("yahoo.om", "gmail.con") is put right.
+ *
+ * Pure and exported so a test can drive the exact composition the exit uses.
+ */
+export function finishCvRead(extraction: CvFieldExtraction): CvFieldExtraction {
+  return withCorrectedWebmailEnding({ ...extraction, fields: withoutUnstorableCharacters(extraction.fields) });
 }
 
 export function withCorrectedWebmailEnding(extraction: CvFieldExtraction): CvFieldExtraction {
@@ -1150,9 +1166,10 @@ export async function persistCvExtraction(input: {
       ai_model: input.extraction.model,
       candidate_id: input.candidateId,
       created_by: input.access.hrId ?? input.access.loginId ?? null,
-      // Scrubbed here as well as at the call site below, because cv-intake-service.ts reaches this
-      // function directly. This is the statement that actually raises 22P05, so the guard belongs on it.
-      extracted_fields: withoutNulBytes(input.extraction.fields),
+      // Every extraction reaching here already left finishCvRead clean. Kept on the INSERT anyway, as
+      // this exported writer's own last guard: it is the statement that raised 22P05 on 2026-09-04,
+      // and the scrub is idempotent, so a caller that ever hands it a hand-built read is still safe.
+      extracted_fields: withoutUnstorableCharacters(input.extraction.fields),
       file_id: input.fileId,
       // NULL — not the boolean — when no model judged this document. A rules-only read arrives here
       // with isCv already true (the rule engine's own six-signal heuristic; ruleOnly() is reached
@@ -1218,18 +1235,17 @@ export async function extractCandidateFieldsFromCv(
     );
   }
 
-  const rawExtraction = await extractCvFieldsFromBytes({
+  // Already clean: extractCvFieldsFromBytes finishes every read with finishCvRead, which takes out
+  // the NUL bytes and lone surrogates Postgres refuses. Three things below read these values and
+  // each lands in a text or jsonb column — the extraction row, the auto-apply write to
+  // ats_candidates, and the proposal returned to the caller — so this path needs no scrub of its own.
+  const extraction = await extractCvFieldsFromBytes({
     bytes: downloaded.bytes,
     fileName: downloaded.fileName,
     forceModel: options?.forceModel === true,
     mimeType: downloaded.mimeType,
     positionKey: schema.positionKey,
   });
-  // One scrub for the whole path. Three separate things read these values and every one of them
-  // lands in a Postgres text or jsonb column: the extraction row below, the auto-apply write to
-  // ats_candidates after it, and the proposal this function returns to its caller. Scrubbing here
-  // rather than only at the insert means the candidate write cannot fail for the same reason.
-  const extraction = { ...rawExtraction, fields: withoutNulBytes(rawExtraction.fields) };
   const extractionId = await persistCvExtraction({ access, candidateId, extraction, fileId: cvFile.id });
 
   // Fill the candidate's still-empty columns from this read, by the same conservative rule inbound

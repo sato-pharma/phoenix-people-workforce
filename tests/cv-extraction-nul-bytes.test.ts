@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { withoutNulBytes } from "@/lib/recruitment/cv-extraction-fields";
+import { withoutUnstorableCharacters } from "@/lib/recruitment/cv-extraction-fields";
 
 // A CV whose text carries a NUL byte (U+0000) could never be read, and the failure was disguised.
 //
@@ -39,7 +39,7 @@ export function runCvExtractionNulByteTests() {
     ["weird" + NUL + "Key"]: { value: "kept", confidence: "low" as const },
   };
 
-  const cleaned = withoutNulBytes(dirty);
+  const cleaned = withoutUnstorableCharacters(dirty);
 
   // THE HEADLINE. Assert on the SERIALIZED form and on the ESCAPED sequence, because that is what
   // travels to Postgres and what it rejects. JSON.stringify never emits a literal U+0000 — it emits
@@ -76,7 +76,7 @@ export function runCvExtractionNulByteTests() {
     nationalId: { value: null, confidence: "low" as const },
     certifications: { value: [], confidence: "high" as const },
   };
-  const passedThrough = withoutNulBytes(scalars);
+  const passedThrough = withoutUnstorableCharacters(scalars);
   assert.equal(passedThrough.hasMedicalRepExperience?.value, false, "boolean false is an answer, not a blank");
   assert.equal(passedThrough.totalExperienceYears?.value, 0, "the number 0 is an answer, not a blank");
   assert.equal(passedThrough.graduationYear?.value, 2011, "a number survives the scrub");
@@ -85,19 +85,21 @@ export function runCvExtractionNulByteTests() {
 
   // A clean object must come back equal — the scrub is never allowed to reshape ordinary input.
   const clean = { university: { value: "Cairo University", confidence: "high" as const } };
-  assert.deepEqual(withoutNulBytes(clean), clean, "input with no NUL byte is returned unchanged");
+  assert.deepEqual(withoutUnstorableCharacters(clean), clean, "input with no NUL byte is returned unchanged");
 
   // Wiring: the guard has to sit on the statement that actually raises 22P05. cv-intake-service.ts
   // calls persistCvExtraction directly, so scrubbing only at the re-read call site would leave
   // inbound intake exposed to the identical failure.
   assert.ok(
-    /extracted_fields:\s*withoutNulBytes\(/.test(extractionSource),
+    /extracted_fields:\s*withoutUnstorableCharacters\(/.test(extractionSource),
     "the extracted_fields INSERT must scrub NUL bytes — this is the statement that raises 22P05",
   );
   // And the candidate gap-fill writes the same values into text columns a moment later, so it needs
-  // clean input too, not just the row.
+  // clean input too, not just the row. Since 2026-12-04 that is done ONCE, at the exit every read
+  // leaves through, so intake's auto-apply is covered as well as the re-read — intake's was the
+  // write the first fix missed (tests/cv-auto-apply-unstorable-characters.test.ts).
   assert.ok(
-    extractionSource.includes("fields: withoutNulBytes(rawExtraction.fields)"),
-    "the re-read must scrub before the auto-apply write, not only before the row insert",
+    extractionSource.includes("fields: withoutUnstorableCharacters(extraction.fields)"),
+    "finishCvRead must scrub every read before anything downstream writes it",
   );
 }
