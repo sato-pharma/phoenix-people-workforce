@@ -635,6 +635,10 @@ export async function ingestInboundCv(input: InboundCvIntakeInput): Promise<Inbo
     let enrichedCandidate = candidate;
     try {
       if (extraction) {
+        // extraction.fields is already free of the NUL bytes and lone surrogates Postgres refuses:
+        // extractCvFieldsFromBytes finishes every read with finishCvRead. Before 2026-12-04 it was
+        // not, and one NUL in an ordinary field threw this whole write away — the identity retry
+        // below could not help, because the NUL was not in an identity column.
         const autoApply = selectAutoApplyFields({
           candidate,
           candidateWasCreatedByThisIntake: created,

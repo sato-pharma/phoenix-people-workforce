@@ -27,6 +27,7 @@ import {
   SEAT_PAGE_FENCES,
 } from "../src/lib/auth/seat-page-fences.ts";
 import { canPrintBusinessCards } from "../src/lib/business-cards/access.ts";
+import { getVacationVisibilityScope } from "../src/lib/vacation/visibility-scope.ts";
 import { getNavigationSections } from "../src/config/system-navigation.ts";
 import { getSections, navigationItemVisible, type PermissionLookup } from "../src/lib/navigation/active-path.ts";
 import {
@@ -530,6 +531,28 @@ export async function runHrResourcingSeatTests() {
     rail.find((section) => section.id === "hr-self")?.items[0]?.label,
     "My Workspace",
     "her own workspace opens her own section",
+  );
+  // Her own vacation report (owner, 2026-12-01: "to track her requests not the company requests").
+  // A row of its own under My Requests, opening the workspace copy, which reads her alone.
+  assert.deepEqual(
+    rail.find((section) => section.id === "hr-self")?.items.map((row) => `${row.label} → ${row.href}`),
+    [
+      "My Workspace → /hr/workspace",
+      "Request Vacation → /hr/workspace/leave-management/vacation-request",
+      "Vacation Report → /hr/workspace/leave-management/vacation-report",
+      "Submit Excuse → /hr/workspace/excuses",
+      "Fingerprint Report → /hr/workspace/fingerprint-report",
+      "Report It → /hr/admin/report-it/new",
+    ],
+    "My Requests carries her own Vacation Report",
+  );
+  assert.ok(!isPageFencedForRole(SEAT, "/hr/workspace/leave-management/vacation-report"), "her own vacation report is open to her");
+  assert.equal(getVacationVisibilityScope({ role: SEAT, scope: "company" }), "SELF", "her vacation report lists her requests only, never the company's");
+  assert.ok(
+    !railFor("HR Operations")
+      .flatMap((section) => section.items)
+      .some((row) => row.href === "/hr/workspace/leave-management/vacation-report"),
+    "HR Operations keeps the leave module's Vacation Report alone — no second row with the same name",
   );
   assert.deepEqual(
     rail.map((section) => section.label),
