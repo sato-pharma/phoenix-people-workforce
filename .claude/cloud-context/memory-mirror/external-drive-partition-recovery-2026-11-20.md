@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 323777ba-1988-474a-b861-0cf5e09e2db4
-  modified: 2026-11-20T11:12:26.202Z
+  modified: 2026-12-04T17:38:33.983Z
 ---
 
 Owner, 20 Nov 2026 ~11:45 Cairo: he made a Windows install USB for the spare laptop from one of the two drives (J: and H:) on his "Generic External" 500 GB USB disk (Windows disk 1, MBR now, serial S3P1CB0M). The other held his data (**over 200 GB, his answer**). Windows then shows only G: "ESD-USB" (32 GB FAT32, 1 MiB to 32 GiB) and, since ~12:55, an H: that is a RAW logical partition 32 GiB to the end (not made by Claude; shows 0 GB, no filesystem). **Do not format H: or G:, never click "Scan and fix".**
@@ -23,5 +23,7 @@ Files (durable copy): `C:\Users\satoh\.claude\docs\external-drive-recovery-2026-
 **Why:** the Windows tool rewrote the partition list and the first 32 GiB; the data partition's start (16 MiB, after the MSR) was inside that area, so its own boot sector is gone and Windows cannot see it. Free space here: C: 80 GB, E: 36 GB, D: 19 GB — over 200 GB of recovered files will not fit, so a second external drive of 500 GB or more is needed if files must be copied off.
 
 **How to apply:** when he says "complete": (1) re-read the scan log (`DONE` line, everything past 420 GiB); (2) with his OK at each UAC, run map-disk.ps1 (classifies every GiB as empty / random-looking / structured) and read the top-level folder names of the intact 48 GB volume by parsing its MFT (read-only); (3) decide: rewrite a partition entry ONLY if a volume's start, size and file index are confirmed intact (saved sector backups make it undoable), otherwise copy files out by MFT or file signature onto a second drive he supplies. Ask whether the drive was ever BitLocker/VeraCrypt-encrypted (random bytes at the 140 GiB volume). Never write to the drive before that.
+
+**Where the 29 Nov work lives (4 Dec 2026, owner's pick "Move checkpoint to D:"):** the workspace is `C:\Users\satoh\Documents\Codex\2026-11-29\mission-advanced-ntfs-in-place-partition` (~13 GB left on C:; status in its `outputs\NATIVE_DEPLOYMENT_STATUS.md`: N: on hold, Seagate disconnected, SystemRescue acquisition staged on `E:\Seagate-Recovery-Live`). Its full 13.2 GB checkpoint `work\native-scale-stages\stage-324643` is now a JUNCTION to `D:\C-Offload\Recovery-2026-11-29\native-scale-stages\stage-324643` (SHA-256 verified; README beside it). Spares he did NOT approve deleting: early stages 100/1000/10000/10000-rootpath-failed/50000 (3.8 GB, named by no script), a byte-identical second rescue ISO in `work\acquisition-media`, the WSL distro `Seagate-Recovery-Disposable` (2.3 GB). E: has ~15 GB free, short of the live acquisition's planned 14.9 GB + 8 GB reserve: re-check before running it.
 
 Related: [[the-spare-laptop-was-reinstalled-2026-11-20]].
