@@ -237,6 +237,38 @@ University, Pharmacy, 2024) and her labour registration certificate number, issu
 - **Proof:** the run re-reads the employee row, the hiring profile and the pack's list of what is still missing.
   Pay, posting and probation end are unchanged.
 
+## Recruitment
+
+### Fill a candidate's empty fields from the CV already read ("gap-fill them")
+
+Use this when intake's own fill was lost, as with a `cv_auto_apply_failed` row in `app_error_events`.
+It fills the card from the candidate's latest SAVED extraction and pays for no new CV read.
+
+- **Chain (intake's own, in order):**
+  1. `getLatestCvExtraction(candidateId)` (`src/lib/recruitment/cv-extraction.ts`). Check that its
+     `extractionId` is the one you inspected.
+  2. `getCandidate(candidateId)`.
+  3. `selectAutoApplyFields({ candidate, candidateWasCreatedByThisIntake, extractedFields: extraction.fields, positionKey: extraction.positionKey })`
+     (`cv-auto-apply.ts`). `candidateWasCreatedByThisIntake` is true only when the candidate's
+     `ats_cv_intake_events` say `candidate_created` and never `candidate_matched`. It is the gate that
+     lets the email and phone fill.
+  4. `updateCandidate(candidateId, payload)`. If the write is refused, retry once without
+     `email`/`phone`, the way `cv-intake-service.ts` does.
+- **Only blank columns are filled.** A human edit always wins.
+- **A value the owner holds back is DELETED from the payload, never sent as null.**
+- **Never write:**
+  - `applied_fields`, which means "a human reviewed it";
+  - raw SQL on `email`, `phone` or `national_id`, because `updateCandidate` keeps `email_norm` and
+    `phone_norm` right.
+- **The whole pool at once:** `scripts/recruitment-apply-reread-fields.ts`, dry run with `--dry-run`.
+  It runs the same chain over every candidate's latest extraction and skips rejected candidates.
+- **Proof:** read the candidate row back, comparing the columns before and after, `email_norm`,
+  `position_specific_fields` block counts, and a status unchanged. Also check that the extraction's
+  `applied_fields` is still null.
+- **First run:** 4 Dec 2026, Hatem Hassan Ahmed and Ahmed Adel Younes, after PR 908. One NUL character
+  in their CV reads had made intake's fill fail. The owner held back Hatem's misread graduation year
+  (2026, born 1987) and chose to fill Ahmed's card although he was rejected.
+
 ## Medical insurance
 
 ### Fill the Employee Master from the medical insurance register ("sync insurance to the master")
