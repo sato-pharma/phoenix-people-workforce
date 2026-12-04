@@ -178,6 +178,25 @@ export const MODULES = [
     keywords: ["make it happen", "forecast planner", "forecast per brick", "brick tab", "per dsm", "per mr"],
     tables: ["phx_make_it_happen"],
   },
+  // 🔴 SPLIT 2026-12-04, FOR THE SAME REASON AND BY THE SAME TEST AS `sales-closing-exports` ABOVE: the
+  // owner's one-month EPDA flat addition took `sales-closing` to a 4,035-byte pointer, over the 4,000
+  // margin. The Business Review's pages, coverage notes and portal tallies are the half that decides no
+  // number — they say how a figure is shown and which months it covers, never what it is. The golden rule
+  // that the review reads the live engine stays in AGENTS.md §4, and `sales-closing` KEEPS EVERY GLOB IT
+  // HAD (business-review included), so a review file loads the PAIR and every money rule still arrives.
+  {
+    id: "sales-business-review",
+    title: "The Business Review — its pages, coverage notes and portal tallies",
+    scope: "How the Business Review and its pack SHOW what the closing engine computes: the brick, customer and channel pages and the months they read, the coverage banner and its notes, the portal's district cards and earner tally against the header, and the names a review is headed by. What a number IS stays in `sales-closing`.",
+    globs: [
+      "src/lib/business-review/**",
+      "src/components/business-review/**",
+      "app/**/business-review/**",
+      "tests/*business-review*",
+    ],
+    keywords: ["business review", "review pack", "coverage banner", "district cards", "earners"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-10-15, FOR THE SAME REASON AND BY THE SAME TEST AS `sales-closing-exports` ABOVE:
   // the Kafr El-Sheikh 2 rule took `sales-closing` from 35 rules to 36 and its pointer from 3,960 to
   // 4,149, over the 4,000 margin. 🔴 THE MODULE WAS ALREADY AT THE MARGIN WITH 35 — 40 bytes under —
