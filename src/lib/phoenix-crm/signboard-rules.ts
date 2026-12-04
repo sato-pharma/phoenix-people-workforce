@@ -1333,13 +1333,18 @@ export function signboardApplies(listType: PhoenixCrmListType): boolean {
  * transcribing a damaged or half-lit signboard emits both. Both are DROPPED rather than replaced: they
  * carry no meaning in a transcription, and a replacement character would read as something the sign
  * said. Everything else — Arabic, an emoji, an unmatched quote — is kept exactly as it was read.
+ *
+ * The lone LOW surrogate is found with a LOOKBEHIND (4 Dec 2026). The old `(^|[^\uD800-\uDBFF])`
+ * capture consumed the character in front of the match, so of two lone low surrogates in a row it
+ * dropped the first and left the second — and that one character was enough for jsonb to refuse the
+ * verdict all over again. Same pattern as recruitment's `withoutUnstorableText`.
  */
 export function jsonbSafe<T>(value: T): T {
   const clean = (text: string): string =>
     text
       .replace(/\u0000/g, "")
       .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, "")
-      .replace(/(^|[^\uD800-\uDBFF])([\uDC00-\uDFFF])/g, "$1");
+      .replace(/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
   return JSON.parse(
     JSON.stringify(value, (_key, inner) => (typeof inner === "string" ? clean(inner) : inner)),
   ) as T;

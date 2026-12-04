@@ -477,6 +477,23 @@ function checkManySigns(): void {
   assert.equal(safe.signs[0].text, "Clinic4", "including a NUL and a lone surrogate inside a sign's own text");
   assert.equal(safe.signs[0].personNames[0], "\uD83D\uDE00 اسلام", "a PAIRED surrogate is a character and survives; a lone one is not");
   assert.equal(safe.verdict, "match", "and the verdict itself is untouched");
+  // 11d · 🔴 TWO LONE LOW SURROGATES IN A ROW ARE BOTH DROPPED (4 Dec 2026). The old capture
+  //       `(^|[^\uD800-\uDBFF])` swallowed the character in front of its match, so the second of the
+  //       pair survived and jsonb refused the verdict anyway. A lookbehind consumes nothing.
+  assert.equal(
+    jsonbSafe({ text: "Clinic\uDC00\uDC00 4" }).text,
+    "Clinic 4",
+    "two lone low surrogates in a row are both dropped, not just the first",
+  );
+  assert.equal(jsonbSafe({ text: "\uDFFF\uDC00\uDC00" }).text, "", "and three at the very start of the text all go too");
+  assert.equal(
+    jsonbSafe({ text: "\uD83D\uDE00\uDE00 اسلام" }).text,
+    "\uD83D\uDE00 اسلام",
+    "a stray low surrogate straight after a paired emoji goes, and the emoji and the Arabic stay",
+  );
+  const mixed = jsonbSafe({ a: "\uDC00\uDC00\uD800\uD800\u0000x", b: ["\uDBFF\uDBFF\uDFFF"] });
+  assert.equal(mixed.a, "x", "lone lows, lone highs and a NUL all go, wherever they sit in the value");
+  assert.equal(mixed.b[0], "\uDBFF\uDFFF", "and inside an array only the lone high goes; the pair behind it stays");
 
   // 11 · Every sign stays on the record, so the queue can show what else was in the photograph.
   assert.equal(shop.signs.length, 2, "the board that was not read is kept as the evidence of why");
