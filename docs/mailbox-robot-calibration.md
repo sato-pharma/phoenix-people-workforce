@@ -1597,3 +1597,51 @@ job is to say "the robots failed" could never say it.
 session never types it into Turbify. He signs in by hand with the same login. If it opens with a different
 password, that password goes into the robot service's variable. If Turbify says the login is locked, he
 unlocks it there. The next 08:20 run then tries by itself, and the heartbeat now says which happened.
+
+## 2026-12-04, 16:14 Cairo: the first run with the new password, and the two things it showed
+
+**What the run did.** The owner put the new Turbify admin password on the robot service and one run was
+started by hand. Turbify let the robot in. The leaver robot was still on a dry run (5 resets planned, 1
+refused, 14 deferred). The new-hire robot looked up 11 hires, found every one's mailbox already in Turbify,
+and created nothing. Robot service log: 11 `new_hire_robot_exists` lines, then `new_hire_robot_sweep` with
+`failed: 11`.
+
+**Cause 1: an existing mailbox was counted as a failure.** `runTurbifyJoinerRobot` already logged the
+already-exists refusal at INFO as the expected skip, but it still added it to `failed`. Until that morning
+nothing read `failed`. Then the heartbeat verdict above began reading it, and `phoenix-mailbox-robots` went
+red with "failed on 11 mailbox(es) in the Turbify console" while nothing was wrong in the console. An
+existing mailbox now has its own count (`existing`) and outcome status (`exists`), and `failed` means a real
+console failure only. Pinned in `runExistingMailboxTakesNoSlotCases` (`tests/new-hire-mailbox-robot.test.ts`):
+a whole queue of existing mailboxes must read `failed: 0`, and the verdict must stay green.
+
+**Cause 2: since 5 Oct no new hire's task had an address, so the robot never reached them.** Production
+counts, 4 Dec: all 43 tasks opened from 5 Oct to 26 Nov had no `email_address`, and all 16 opened before 5 Oct
+had one. Every hire's employee record carries a work email.
+
+- `openNewHireMailboxTasks` runs after the employee is saved, from a directory read that already holds the
+  hire's own typed work email.
+- It put every directory address into one `taken` set, the hire's own included. So the typed address always
+  read as taken and the task stored null.
+- `loadJoinerCandidates` skips a task with no address, and nothing ever filled one in later. So 36 active
+  hires (every one with a Phoenix login and a past hire date) were passed over in silence.
+
+The source-pinned test (`tests/new-hire-mailbox.test.ts` §2) matched the buggy line letter for letter and
+never ran it. Fixed in two places:
+
+- `typedTaskAddress` (`src/lib/new-hire-mailbox/address.ts`) treats an address as taken only when somebody
+  ELSE's HR-id key holds it. A holder whose key cannot be read always counts as somebody else.
+- `getNewHireMailboxQueue` works a task at its stored address, or else the company address typed on the
+  hire's own record, read live (`taskMailboxAddress`). This also covers an address typed AFTER the hire was
+  saved. Nothing is ever derived from a name.
+
+Both are pinned by real cases in §2 of that test.
+
+**What this sets moving once merged.** From the next 08:20 run, the 36 hires reach the robot. The newest
+come first, up to 15 lookups and 3 creates a run. A mailbox Turbify already holds is skipped as `exists`.
+One that does not exist is created at the address typed on the record.
+
+The 11 existing mailboxes keep their open tasks: Mostafa Ahmed Mahmoud Mohamed, Esraa Ibrahim Saad, Ahmed
+Mohamed Abd-Elnaim, Norhan Samir Selim Ramla, Snagik Ayman ElSayed Mohamed Ali, Norhan Gamal Hamed Abdelaziz,
+Osama Mohamed Ali, Mariam Younan Gaber Kends, Farah Mossad Al-Sayed Mahmoud Al-Sheikh, Taha Sheeba Alhammed
+Mohamed Abdelkhaleq and Jonia Wageh. Their mailboxes work but Phoenix holds no app password for them. Closing
+those tasks is adoption, which resets a working mailbox's password, so it stays the owner's decision.

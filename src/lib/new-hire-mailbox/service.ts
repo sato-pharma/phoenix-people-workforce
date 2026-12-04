@@ -31,7 +31,7 @@ import {
 import { logError } from "@/lib/observability/log";
 import { connectNewHireMailbox } from "@/lib/personal-mailbox/service";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { COMPANY_MAIL_DOMAIN, isCompanyAddress } from "@/lib/new-hire-mailbox/address";
+import { COMPANY_MAIL_DOMAIN, isCompanyAddress, taskMailboxAddress, typedTaskAddress } from "@/lib/new-hire-mailbox/address";
 import type { NewHireMailboxSubject } from "@/lib/new-hire-mailbox/messages";
 
 export const NEW_HIRE_MAILBOX_TABLE = "new_hire_mailbox_tasks" as const;
@@ -163,14 +163,21 @@ export async function openNewHireMailboxTasks(input: {
   const warnings: string[] = [];
   if (input.hires.length === 0) return { opened: [], warnings };
 
-  const taken = new Set<string>();
-  for (const row of input.everyone) {
-    const address = lower(row.workEmail);
-    if (address) taken.add(address);
-  }
+  // Who holds each company address, by canonical HR-id key — so the hire's OWN typed address, which
+  // `everyone` (read after this hire was saved) already carries, is never mistaken for somebody else's
+  // (`typedTaskAddress`: that mistake opened every task from 5 Oct to 4 Dec 2026 with no address).
+  const holders = new Map<string, Set<string>>();
+  const hold = (address: string | null | undefined, hrId: string | null | undefined) => {
+    const value = lower(address);
+    if (!value) return;
+    const keys = holders.get(value) ?? new Set<string>();
+    keys.add(canonicalHrIdKey(hrId) ?? "");
+    holders.set(value, keys);
+  };
+  for (const row of input.everyone) hold(row.workEmail, row.hrId);
   try {
     for (const task of await readTasks()) {
-      if (task.status !== "not_needed" && task.email_address) taken.add(lower(task.email_address));
+      if (task.status !== "not_needed" && task.email_address) hold(task.email_address, task.employee_hr_id);
     }
   } catch (error) {
     if (isNewHireMailboxSchemaMissing(error)) {
@@ -198,8 +205,7 @@ export async function openNewHireMailboxTasks(input: {
     // So a hire saved without a company work email opens with NO address, and waits. The Employee
     // Master's own field now types the local part against a fixed @satopharma.com, so there is one
     // place that address comes from and nothing invents one.
-    const typed = String(hire.workEmail ?? "").trim().toLowerCase();
-    const proposed = isCompanyAddress(typed) && !taken.has(typed) ? typed : null;
+    const proposed = typedTaskAddress({ hireKey: key, holders, typed: hire.workEmail });
     const row = {
       email_address: proposed,
       employee_hr_id: hrIdForStorage(hire.hrId),
@@ -220,7 +226,7 @@ export async function openNewHireMailboxTasks(input: {
         }
       }
       if (error) throw error;
-      if (proposed) taken.add(proposed);
+      if (proposed) hold(proposed, hire.hrId);
       opened.push(subjectFromEmployee(hire, proposed));
     } catch (error) {
       const detail = error instanceof Error ? error.message : JSON.stringify(error);
@@ -275,7 +281,9 @@ export async function getNewHireMailboxQueue(): Promise<NewHireMailboxQueue> {
     const key = canonicalHrIdKey(hrId) ?? "";
     const employee = employees.get(key);
     const resolver = employees.get(canonicalHrIdKey(row.resolved_by_hr_id) ?? "");
-    const emailAddress = row.email_address ?? null;
+    // The stored address, else the one HR typed on the hire's record (`taskMailboxAddress`), so a
+    // task that opened with none is worked as soon as the record carries it.
+    const emailAddress = taskMailboxAddress(row.email_address, employee?.workEmail);
     return {
       employeeLeft: employee
         ? employeeLeftFlag({ employmentStatus: employee.employmentStatus, lastWorkingDate: employee.lastWorkingDate })

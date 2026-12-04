@@ -103,11 +103,12 @@ export async function runJoinerSweepPass(deps: JoinerSweepDeps): Promise<JoinerS
 
     // A pass that created anything, left a mailbox half-finished, or refused for a real reason is
     // worth a line outside the sweep response too: this is automation making live accounts.
-    if (result.provisioned > 0 || result.partial > 0 || result.refused > 0 || result.failed > 0) {
+    if (result.provisioned > 0 || result.partial > 0 || result.refused > 0 || result.existing > 0 || result.failed > 0) {
       logInfo("New hire mailbox robot ran during the sweep", {
         labels: {
           dryRun: result.dryRun,
           event: "new_hire_robot_sweep",
+          existing: result.existing,
           failed: result.failed,
           partial: result.partial,
           provisioned: result.provisioned,

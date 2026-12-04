@@ -58,7 +58,7 @@ type JoinerOutcome = {
   hrId: string;
   displayName: string;
   address: string | null;
-  status: "provisioned" | "partial" | "refused" | "deferred" | "failed";
+  status: "provisioned" | "partial" | "refused" | "deferred" | "exists" | "failed";
   /** The gate that refused it, when one did. */
   refusal?: ProvisionRefusal;
   detail?: string;
@@ -77,7 +77,12 @@ export type JoinerRunResult = {
   refused: number;
   /** A gate said no for ordinary reasons — already done, not needed, too early. */
   deferred: number;
-  /** The console failed in a way that is not a gate. */
+  /**
+   * The console showed the mailbox ALREADY EXISTS, so nothing was created and the task stays open for
+   * a person (adoption). Never counted in `failed`: the robot read the console correctly and declined.
+   */
+  existing: number;
+  /** The console failed in a way that is not a gate, and is not an existing mailbox. */
   failed: number;
   /** Set when the whole pass refused before touching anything. */
   blocked: string | null;
@@ -110,7 +115,7 @@ export type JoinerRunnerDeps = {
 
 function emptyResult(enabled: boolean, dryRun: boolean, blocked: string | null = null): JoinerRunResult {
   return {
-    blocked, considered: 0, deferred: 0, dryRun, enabled, failed: 0, outcomes: [],
+    blocked, considered: 0, deferred: 0, dryRun, enabled, existing: 0, failed: 0, outcomes: [],
     partial: 0, provisioned: 0, refused: 0,
   };
 }
@@ -233,7 +238,15 @@ export async function runTurbifyJoinerRobot(options: {
         // 🔴 The distinction that matters: did the mailbox get made? If it did, this is PARTIAL —
         // a live account Phoenix cannot read — and the task stays open so a person finishes it.
         const partial = created !== null;
+        // 🔴 AN EXISTING MAILBOX IS NOT A FAILURE, IN THE COUNT AS WELL AS IN THE LOG. Until 4 Dec 2026
+        // it was logged at INFO (below) but still counted in `failed`, so the first run after the
+        // robots' heartbeat began reading `failed` (robots-run-verdict.ts) went red on eleven hires
+        // whose mailboxes were simply already there: 11 `new_hire_robot_exists`, `failed: 11`, nothing
+        // wrong in the console. `failed` now means a real console failure and nothing else.
+        const expectedExists =
+          !partial && error instanceof TurbifyJoinerStepError && error.alreadyExists;
         if (partial) result.partial += 1;
+        else if (expectedExists) result.existing += 1;
         else result.failed += 1;
         result.outcomes.push({
           address: created?.address ?? address,
@@ -242,7 +255,7 @@ export async function runTurbifyJoinerRobot(options: {
             : detail,
           displayName,
           hrId,
-          status: partial ? "partial" : "failed",
+          status: partial ? "partial" : expectedExists ? "exists" : "failed",
         });
         // 🔴 THE ONE EXPECTED FAILURE IS NOT LOGGED AT ERROR. When `createMailbox` finds the mailbox
         // already exists in Turbify it throws with `alreadyExists`, and that is not a console failure
@@ -255,8 +268,6 @@ export async function runTurbifyJoinerRobot(options: {
         // real console problem and stays at ERROR. A partial can never be this case: `createMailbox`
         // throws its existence refusal before `created` is ever set, so `partial` is always false
         // here — the `!partial` guard only makes that explicit.
-        const expectedExists =
-          !partial && error instanceof TurbifyJoinerStepError && error.alreadyExists;
         if (expectedExists) {
           // Nothing was created, so the slot goes to the next allowed hire.
           tookCreateSlot = false;

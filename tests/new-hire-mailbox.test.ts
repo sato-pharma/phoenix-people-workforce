@@ -81,9 +81,53 @@ export async function runNewHireMailboxTests() {
     "utf8",
   ).replace(/\s+/g, " ");
   assert.match(
-    openSource, /const proposed = isCompanyAddress\(typed\) && !taken\.has\(typed\) \? typed : null;/,
+    openSource, /const proposed = typedTaskAddress\(\{ hireKey: key, holders, typed: hire\.workEmail \}\);/,
     "the register must store the typed company address or nothing",
   );
+  assert.match(
+    openSource, /for \(const row of input\.everyone\) hold\(row\.workEmail, row\.hrId\);/,
+    "every directory address is held BY ITS OWNER'S KEY, so the hire's own address is not somebody else's",
+  );
+  assert.match(
+    openSource, /const emailAddress = taskMailboxAddress\(row\.email_address, employee\?\.workEmail\);/,
+    "the queue works a task at its stored address, else at the one typed on the hire's record",
+  );
+
+  //    🔴 THE HIRE'S OWN TYPED ADDRESS IS NOT "TAKEN" (deep audit, 4 Dec 2026). The task opens after the
+  //    employee is saved, from a directory read that already holds the hire's typed work email. The
+  //    old check counted it as taken, so every task opened from 5 Oct stored no address — 43 of 43 on
+  //    production, 16 of 16 before — and the robot, which skips a task with no address, never made a
+  //    mailbox for 36 active hires. Break-the-fix: drop the own-key exclusion in `typedTaskAddress`
+  //    and the first assertion fires.
+  const holdersOf = (entries: Array<[string, string[]]>) => new Map(entries.map(([a, keys]) => [a, new Set(keys)]));
+  assert.equal(
+    address.typedTaskAddress({ hireKey: "PD-0041", holders: holdersOf([["nour.adel@satopharma.com", ["PD-0041"]]]), typed: "Nour.Adel@satopharma.com" }),
+    "nour.adel@satopharma.com",
+    "the hire's own typed address, already on their saved record, is THEIRS — the task must open with it",
+  );
+  assert.equal(
+    address.typedTaskAddress({ hireKey: "PD-0041", holders: holdersOf([["nour.adel@satopharma.com", ["PD-0007"]]]), typed: "nour.adel@satopharma.com" }),
+    null,
+    "an address another employee holds is never given to the hire",
+  );
+  assert.equal(
+    address.typedTaskAddress({ hireKey: "PD-0041", holders: holdersOf([["nour.adel@satopharma.com", ["PD-0041", "PD-0007"]]]), typed: "nour.adel@satopharma.com" }),
+    null,
+    "held by the hire AND somebody else is still taken",
+  );
+  assert.equal(
+    address.typedTaskAddress({ hireKey: "PD-0041", holders: holdersOf([["nour.adel@satopharma.com", [""]]]), typed: "nour.adel@satopharma.com" }),
+    null,
+    "a holder whose HR id cannot be read counts as somebody else — fail closed",
+  );
+  assert.equal(address.typedTaskAddress({ hireKey: "PD-0041", holders: holdersOf([]), typed: "nour.adel@gmail.com" }), null, "a personal address is never a task address");
+  assert.equal(address.typedTaskAddress({ hireKey: "PD-0041", holders: holdersOf([]), typed: "" }), null, "nothing typed, no address — the robot waits");
+
+  //    And a task that opened with none is worked at the address typed on the record LATER.
+  assert.equal(address.taskMailboxAddress(null, "Nour.Adel@satopharma.com"), "nour.adel@satopharma.com");
+  assert.equal(address.taskMailboxAddress("first.pick@satopharma.com", "nour.adel@satopharma.com"), "first.pick@satopharma.com", "a stored address wins");
+  assert.equal(address.taskMailboxAddress(null, "nour.adel@gmail.com"), null, "a personal work email is never worked as a mailbox");
+  assert.equal(address.taskMailboxAddress(null, null), null, "nothing typed anywhere: still no address, never a derived one");
   const sweepSource = readFileSync(
     new URL("src/lib/new-hire-mailbox/robot/sweep-deps.ts", new URL("../", import.meta.url)),
     "utf8",

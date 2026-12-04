@@ -48,6 +48,7 @@ import {
   type JoinerCandidate,
   type JoinerRunnerDeps,
 } from "../src/lib/new-hire-mailbox/robot/runner.ts";
+import { mailboxRobotsRunFailure } from "../src/lib/new-hire-mailbox/robot/robots-run-verdict.ts";
 import {
   APP_PASSWORD_PAGE,
   APP_PASSWORD_WORDINGS,
@@ -1280,6 +1281,29 @@ async function runExistingMailboxTakesNoSlotCases(): Promise<void> {
   const all = await runWith(new Set(hires.map((_, index) => `hire.${index + 1}`)));
   assert.equal(all.lookedUp.length, hires.length);
   assert.deepEqual(all.recorded, []);
+
+  // 🔴 AND NONE OF IT IS A FAILURE — in the count, not only in the log. The 4 Dec 2026 morning, as
+  // the robot service logged it: eleven `new_hire_robot_exists`, `failed: 11`, nothing wrong in the
+  // console, and `phoenix-mailbox-robots` turned red with "failed on 11 mailbox(es) in the Turbify
+  // console". Break-the-fix: count the existing mailbox in `failed` again (runner.ts) and both the
+  // `failed` assertion and the heartbeat verdict below fire.
+  assert.equal(all.result.failed, 0, `an existing mailbox is not a console failure — failed read ${all.result.failed}`);
+  assert.equal(all.result.existing, hires.length, "every existing mailbox is counted as existing");
+  assert.ok(all.result.outcomes.every((outcome) => outcome.status === "exists"), "and each outcome says exists");
+  const switchedOff = { dryRun: true, enabled: false, error: null, ran: false, result: null };
+  assert.equal(
+    mailboxRobotsRunFailure(switchedOff, { dryRun: false, enabled: true, error: null, ran: true, result: all.result }),
+    null,
+    "a run that found every hire's mailbox already there must leave the robots' heartbeat green",
+  );
+  // A real console failure in the same run still turns it red — the control.
+  assert.match(
+    mailboxRobotsRunFailure(switchedOff, {
+      dryRun: false, enabled: true, error: null, ran: true,
+      result: { ...all.result, failed: 1 },
+    }) ?? "",
+    /failed on 1 mailbox\(es\)/,
+  );
 
   // And the read-only lookups have their own ceiling, so a queue of existing mailboxes is bounded.
   const bounded = await runWith(new Set(hires.map((_, index) => `hire.${index + 1}`)), { maxLookupsPerRun: 5 });
