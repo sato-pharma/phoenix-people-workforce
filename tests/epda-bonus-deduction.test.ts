@@ -228,7 +228,10 @@ export function runEpdaBonusDeductionTests() {
     // (import-store-rules.ts), before any total is taken.
     const rules = readFileSync("src/lib/sales/import-store-rules.ts", "utf8");
     const door = rules.slice(rules.indexOf("export async function applyImportStoreRules<"));
-    const applied = door.indexOf("const rows = input.countsAsSales ? applyEpdaBonusDeduction(input.sheetRows, input.deductionMonthOf)");
+    // The owner's flat additions (epda-owner-exception.ts) wrap the deducted rows, so they are never deducted.
+    const applied = door.search(
+      /const rows = input\.countsAsSales\s*\?\s*(?:withOwnerException\()?applyEpdaBonusDeduction\(input\.sheetRows, input\.deductionMonthOf\)/,
+    );
     assert.ok(applied > 0, "the one door deducts, on a batch that will count");
     assert.ok(applied < door.indexOf("const totals ="), "before its totals");
     assert.match(door, /totalQtyAt: \(atPeriod\) =>/, "and its duplicate check crosses the start month");

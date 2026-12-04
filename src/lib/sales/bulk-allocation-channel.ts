@@ -5,7 +5,7 @@
  * A leaf module on purpose, and for exactly the reason `office-distributor.ts` is one: the rule that
  * spreads these rows (`closing-bulk-allocation.ts`) is read by the city split, the closing's own
  * split loader and the attribution net, and `store-sales-city-split.ts` has to ASK the question
- * without importing the rule that answers it. It imports nothing at all.
+ * without importing the rule that answers it. It imports only `epda-owner-exception.ts`, itself a leaf.
  *
  * THE RULE (owner, 2026-10-09, in his words): "Starting from September closing, the ابدأ bulk will
  * be distributed and calculated exactly as office, but in line Pedia it will be you will get the
@@ -25,6 +25,8 @@
  * month" — it is that AND "is this Ivyronc". Every other product of the same book keeps the area its
  * invoice names and takes the ordinary rules, the city split included.
  */
+
+import { isEpdaOwnerExceptionRow } from "./epda-owner-exception.ts";
 
 /** The distributor code the bulk sector's own uploads carry. */
 export const BULK_DISTRIBUTOR_CODE = "EP-BK";
@@ -185,12 +187,16 @@ export function isBulkAllocationActive(period: string | null | undefined): boole
  * `productCode` is optional ONLY so the pure-arithmetic callers can keep asking with a row alone;
  * absent, it answers FALSE, which is the safe direction — a row this cannot read is a row whose
  * published area must not move.
+ *
+ * 🔴 THE OWNER'S FLAT ADDITIONS ARE NEVER ALLOCATED ROWS (epda-owner-exception.ts, owner 2026-12-04):
+ * they stand on the area each rep's flat share was stored on, so no surface moves or re-credits them.
  */
 export function isBulkAllocatedRow(
-  row: { distributorCode?: string | null; officialLine?: string | null; productCode?: string | null },
+  row: { clientCode?: string | null; distributorCode?: string | null; officialLine?: string | null; productCode?: string | null },
   period: string | null | undefined,
 ): boolean {
   if (!isBulkAllocationActive(period)) return false;
+  if (isEpdaOwnerExceptionRow(row)) return false;
   // Rule 2 from October: both books and three products, so the city split leaves all of them alone.
   if (isEpdaContributionActive(period)) {
     return isEpdaContributionDistributor(row.distributorCode)

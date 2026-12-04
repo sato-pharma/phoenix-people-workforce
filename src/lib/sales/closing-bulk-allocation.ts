@@ -54,6 +54,7 @@ import {
   type RespreadRow,
 } from "@/lib/sales/contribution-respread";
 import { classifyCustomerChannel, isStoreCustomerForPeriod } from "@/lib/sales/customer-channel";
+import { isEpdaOwnerExceptionRow } from "@/lib/sales/epda-owner-exception";
 import { isEpdaBonusDeductionActive } from "@/lib/sales/import-epda-bonus-deduction";
 import { areaProductKey, type SplitRegions } from "@/lib/sales/store-sales-city-split";
 
@@ -167,6 +168,9 @@ function buildEpdaContribution(
   const byProduct = new Map<string, { base: BulkAllocationRow[]; moved: BulkAllocationRow[] }>();
   for (const row of rows) {
     if (!isEpdaContributionCandidate(row, period)) continue;
+    // The owner's flat additions (epda-owner-exception.ts) are neither moved nor a weight: each rep keeps
+    // exactly his flat share, and EPDA's own units are spread as if the additions were not there.
+    if (isEpdaOwnerExceptionRow(row)) continue;
     // A caller that names its line gets that line's products only: Ivyronc is never Anti Infective's to move.
     if (namedLine && String(row.officialLine ?? "").trim().toUpperCase() !== namedLine) continue;
     const productCode = String(row.productCode ?? "").trim().toUpperCase();
@@ -248,7 +252,8 @@ function isEpdaContributionCandidate(row: BulkAllocationRow, period: string | nu
  *
  * A spread product's units are its IN legs, every moved unit's new home. A product no retail
  * distributor sold that month was not spread and keeps its invoiced areas, so its units are read off
- * the EPDA rows themselves (`rows`) — without them the tab would drop a product the closing holds.
+ * the EPDA rows themselves (`rows`) — without them the tab would drop a product the closing holds. The
+ * owner's flat additions (epda-owner-exception.ts) are read off the rows the same way, at their own area.
  */
 export function epdaUnitsLanded(
   bulk: Pick<BulkAllocation, "movements">,
@@ -268,7 +273,8 @@ export function epdaUnitsLanded(
     if (!isEpdaContributionDistributor(row.distributorCode)) continue;
     if (!isEpdaContributionCandidate(row, period)) continue;
     const productCode = String(row.productCode ?? "").trim().toUpperCase();
-    if (spread.has(productCode)) continue;
+    // The owner's flat additions are never spread, so they stand where they were stored, spread or not.
+    if (spread.has(productCode) && !isEpdaOwnerExceptionRow(row)) continue;
     const units = Number(row.qty);
     if (!Number.isFinite(units) || units === 0) continue;
     const key = areaProductKey(String(row.areaCode ?? ""), productCode);
