@@ -19,6 +19,23 @@
 //   - rule 2 neither moves them nor lets them weigh (`isEpdaOwnerExceptionRow`), so EPDA's own boxes are
 //     spread exactly as before and each rep keeps exactly his flat share.
 //
+// 🔴 THEY ARE STORED AS EPDA SHARE ROWS — NO CUSTOMER CODE (NULL) AND THE NAME "EPDA share" — NEVER UNDER A
+// MADE-UP CUSTOMER CODE. The owner's ruling on how EPDA reads (2026-12-04: "only we announce the figures
+// after deduction no need to say anything other"): no label, no caption, no row that explains itself. So
+// an added row reads exactly as rule 2's own per-area share rows read in a viewer's file
+// (closing-main-stores.ts, `creditEpdaSpread`): the exported Details sheet prints "EPDA share" with no
+// code; `phx_closing_customers` (which keeps `client_code is not null`) leaves them out of the Top 10,
+// the Pareto and every customer count, as it leaves Office's NULL-coded rows out; the engine data keys
+// them as the area's EPDA share (closing-engine-data.ts); a rep's action list files them as a share,
+// never a pharmacy (sos-pharmacy-actions.ts, `classifyRowKind`); and the import's brick coverage does
+// not count them as pharmacies missing a brick (import-coverage.ts). The first build stored them under
+// the customer code `OWNER-FLAT-2026-11`, which would have printed that code in the Details sheet, ranked
+// it a top customer worth EGP 311,568 and listed it as a pharmacy in reps' action lists.
+//
+// The same two fields are the mark: a share row has no buyer behind it, so rule 2 never moves it again
+// and never lets it weigh, whoever made it. Rule 2's own share rows exist only in a viewer's credited
+// rows, which never reach the spread (every spread caller is handed the whole month as stored).
+//
 // ─────────────────────────────────────────────────────────────────────────────
 // ANTI INFECTIVE · NOVEMBER 2026 (owner, 2026-12-04, Cairo)
 //
@@ -35,8 +52,12 @@
 // 🔴 A NEW ENTRY IS THE OWNER'S WORD FOR ONE NAMED MONTH, NEVER A SESSION'S INFERENCE, and it is added
 // before that month is published (a published month never moves).
 
-/** What every added row carries as its customer code — the one mark rule 2 reads to leave it alone. */
-export const EPDA_OWNER_EXCEPTION_CLIENT_PREFIX = "OWNER-FLAT-";
+/**
+ * The name every added row carries, with no customer code: the same "EPDA share" that rule 2's own
+ * share rows carry (`EPDA_SHARE_LABEL` in closing-main-stores.ts, which imports the city split and so
+ * cannot be imported back here — tests/epda-owner-exception.test.ts pins the two equal).
+ */
+export const EPDA_OWNER_EXCEPTION_CLIENT_NAME = "EPDA share" as const;
 
 export type EpdaOwnerExceptionSeat = {
   /** The rep seat, for the reader of this file. */
@@ -137,9 +158,12 @@ export function epdaOwnerExceptionFor(
   return EPDA_OWNER_EXCEPTIONS.find((entry) => entry.period === key && fold(entry.distributorCode) === fold(distributorCode)) ?? null;
 }
 
-/** True for a row this file added: rule 2 neither moves it nor lets it weigh. */
-export function isEpdaOwnerExceptionRow(row: { clientCode?: string | null }): boolean {
-  return fold(row.clientCode).startsWith(EPDA_OWNER_EXCEPTION_CLIENT_PREFIX);
+/**
+ * True for an EPDA share row — no customer code, and "EPDA share" for a name — which every row this file
+ * adds is: rule 2 neither moves it nor lets it weigh, and no pharmacy stands behind it.
+ */
+export function isEpdaOwnerExceptionRow(row: { clientCode?: string | null; clientName?: string | null }): boolean {
+  return fold(row.clientCode) === "" && String(row.clientName ?? "").trim() === EPDA_OWNER_EXCEPTION_CLIENT_NAME;
 }
 
 /** `units` in whole shares over `count` places; the remainder's extra ones start at the chosen end. */
@@ -156,7 +180,9 @@ function wholeShares(units: number, count: number, extrasFrom: "first" | "last")
 export type EpdaOwnerExceptionLine = {
   areaCode: string;
   areaName: string;
-  clientCode: string;
+  /** Always null: an EPDA share has no buyer behind it (see the header). */
+  clientCode: null;
+  clientName: typeof EPDA_OWNER_EXCEPTION_CLIENT_NAME;
   officialLine: string;
   productCode: string;
   productName: string;
@@ -173,7 +199,6 @@ export type EpdaOwnerExceptionLine = {
  */
 export function epdaOwnerExceptionLines(exception: EpdaOwnerException): EpdaOwnerExceptionLine[] {
   const lines: EpdaOwnerExceptionLine[] = [];
-  const clientCode = `${EPDA_OWNER_EXCEPTION_CLIENT_PREFIX}${exception.period}`;
   for (const product of exception.products) {
     const seatShares = wholeShares(product.units, exception.seats.length, product.extrasFrom);
     exception.seats.forEach((seat, seatIndex) => {
@@ -183,7 +208,8 @@ export function epdaOwnerExceptionLines(exception: EpdaOwnerException): EpdaOwne
         lines.push({
           areaCode: place.code,
           areaName: place.name,
-          clientCode,
+          clientCode: null,
+          clientName: EPDA_OWNER_EXCEPTION_CLIENT_NAME,
           officialLine: product.officialLine,
           productCode: product.productCode,
           productName: product.productName,
@@ -209,8 +235,8 @@ function lastDayOf(period: string): string {
  * The batch's rows with the owner's exception added, or the SAME array when no exception reaches this
  * distributor and month. Each added row takes the shape of the batch's first row — whichever writer's row
  * type that is — with every field that row type carries set for the added line: no brick (the units are
- * the area's, not any pharmacy's), no customer name, the month's last day, zero bonus and discount, and
- * the value at the product's price for the month. A batch with no rows gets nothing added: there is no
+ * the area's, not any pharmacy's), no customer code and "EPDA share" for a name, the month's last day,
+ * zero bonus and discount, and the value at the product's price for the month. A batch with no rows gets nothing added: there is no
  * row to take the shape of, and an empty upload is refused before it is stored anyway.
  */
 export function withEpdaOwnerException<R extends { distributorCode: string; productCode: string; qty: number; value: number; areaCode: string | null }>(
@@ -247,7 +273,7 @@ export function withEpdaOwnerException<R extends { distributorCode: string; prod
       brickName: "",
       clientAddress: null,
       clientCode: line.clientCode,
-      clientName: null,
+      clientName: line.clientName,
       discount: 0,
       // Monthly Import's rows carry the day here; the Normalizer's carry the month here and the day below.
       invoiceDate: typeof template.invoiceDate === "string" && /^\d{4}-\d{2}$/.test(template.invoiceDate) ? exception.period : day,

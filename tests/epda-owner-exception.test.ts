@@ -5,18 +5,22 @@ import { fileURLToPath } from "node:url";
 
 import { isBulkAllocatedRow } from "../src/lib/sales/bulk-allocation-channel.ts";
 import { buildBulkAllocation, epdaUnitsLanded, type BulkAllocationRow } from "../src/lib/sales/closing-bulk-allocation.ts";
-import { applyCreditedAreaView } from "../src/lib/sales/closing-main-stores.ts";
+import { applyCreditedAreaView, EPDA_SHARE_LABEL, isEpdaShareRow } from "../src/lib/sales/closing-main-stores.ts";
+import { isStoreCustomerForPeriod } from "../src/lib/sales/customer-channel.ts";
 import {
+  EPDA_OWNER_EXCEPTION_CLIENT_NAME,
   EPDA_OWNER_EXCEPTIONS,
   epdaOwnerExceptionFor,
   epdaOwnerExceptionLines,
   isEpdaOwnerExceptionRow,
   withEpdaOwnerException,
 } from "../src/lib/sales/epda-owner-exception.ts";
+import { computeBrickCoverage } from "../src/lib/sales/import-coverage.ts";
 import type { assertNotADuplicateUpload } from "../src/lib/sales/import-duplicate-guard.ts";
 import { applyEpdaBonusDeduction } from "../src/lib/sales/import-epda-bonus-deduction.ts";
 import { applyImportStoreRules, type PeriodLockReader } from "../src/lib/sales/import-store-rules.ts";
 import { productPeriodPricesFromRows } from "../src/lib/sales/product-period-price.ts";
+import { classifyRowKind, type PharmacyActionRow } from "../src/lib/sales/sos-pharmacy-actions.ts";
 import { areaProductKey, isSplitEligible } from "../src/lib/sales/store-sales-city-split.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -30,7 +34,10 @@ import { areaProductKey, isSplitEligible } from "../src/lib/sales/store-sales-ci
 //   3. the one import door adds the rows on both writers, after the deduction, and the duplicate check
 //      compares them only in the month that carries them;
 //   4. rule 2 neither moves nor weighs them, the EPDA tab and a viewer's rows keep them where they stand;
-//   5. only the import door adds them.
+//   5. they read as EPDA share rows — no customer code, "EPDA share" for a name — so the exported Details
+//      sheet prints no made-up code, no customer list ranks them, no rep's action list calls them a
+//      pharmacy, the rep ranking never carves them as a store, and the brick coverage never counts them;
+//   6. only the import door adds them.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -219,7 +226,10 @@ async function testTheDoorAddsThemOnBothWriters() {
       `${name}: the sheet's own rows take the 15% deduction, untouched by the addition`,
     );
     assert.equal(added.length, 78, `${name}: 78 flat rows added`);
-    assert.ok(added.every((row) => isEpdaOwnerExceptionRow(row as { clientCode?: string })), `${name}: every added row carries the owner's mark`);
+    assert.ok(
+      added.every((row) => isEpdaOwnerExceptionRow(row as { clientCode?: string | null; clientName?: string | null })),
+      `${name}: every added row carries the owner's mark`,
+    );
     assert.equal(sum(added.filter((row) => row.productCode === "SA001").map((row) => Number(row.qty))), 1400, `${name}: 1,400 Saginko, no 15% off`);
     assert.equal(sum(added.filter((row) => row.productCode === "RO001").map((row) => Number(row.qty))), 1200, `${name}: 1,200 Royafloxacin`);
     assert.equal(money(sum(added.map((row) => Number(row.value)))), 311568, `${name}: valued at November's prices`);
@@ -230,7 +240,10 @@ async function testTheDoorAddsThemOnBothWriters() {
     );
     assert.equal(stored.deducted, true, `${name}: the stored rows differ from the sheet`);
     for (const row of added) {
-      assert.equal(row.clientName, null, `${name}: no customer name`);
+      // NULL, never "": `phx_closing_customers` keeps `client_code is not null`, so a blank string would
+      // put "EPDA share" in the Top 10 as a customer worth EGP 311,568.
+      assert.equal(row.clientCode, null, `${name}: no customer code`);
+      assert.equal(row.clientName, EPDA_SHARE_LABEL, `${name}: named as an EPDA share, as rule 2's own share rows are`);
       assert.equal(row.brickId, "", `${name}: no brick — the boxes are the area's, not a pharmacy's`);
       assert.equal(row.distributorCode, BULK, `${name}: on EPDA-BULK's own batch`);
       assert.equal(row.isDirect, false, `${name}: never a direct order`);
@@ -281,11 +294,12 @@ function testRuleTwoLeavesThemAlone() {
 
   const exception = epdaOwnerExceptionFor(BULK, PERIOD);
   assert.ok(exception);
+  // As the closing reads a stored row back: a NULL code is "" (monthly-closing-details.ts, `text`).
   const owner = epdaOwnerExceptionLines(exception).map((line) =>
     row({
       areaCode: line.areaCode,
-      clientCode: line.clientCode,
-      clientName: null,
+      clientCode: line.clientCode ?? "",
+      clientName: line.clientName,
       distributorCode: BULK,
       effectiveUnits: line.qty,
       productCode: line.productCode,
@@ -313,16 +327,60 @@ function testRuleTwoLeavesThemAlone() {
   assert.equal(landed.get(areaProductKey("D21", "SA001")), 90 + 37, "Dakahlia 1: its 90% of EPDA's and its flat 37");
   assert.equal(landed.get(areaProductKey("OT9", "RO001")), 16, "Ismailia: its half of the shared Royafloxacin share");
 
-  // A viewer's rows keep every added row on its own area, at its own boxes.
+  // A viewer's rows keep every added row on its own area, at its own boxes, beside rule 2's own share
+  // rows for EPDA's spread boxes — and both read "EPDA share", so his file names neither apart.
   const label = (code: string) => ({ areaName: `Area ${code}`, regionCode: "R1", regionName: "Region 1" });
   const viewed = applyCreditedAreaView([...book, ...owner] as never[], { areaLabelOf: label, line: LINE, period: PERIOD }) as BulkAllocationRow[];
-  const kept = viewed.filter((added) => isEpdaOwnerExceptionRow(added));
-  assert.equal(kept.length, owner.length, "no added row is dropped from a viewer's file");
+  const shares = viewed.filter((added) => isEpdaShareRow(added));
+  const spreadLegs = withThem.movements.filter((leg) => leg.inQty > 0).map((leg) => `${leg.areaCode}|${leg.productCode}|${leg.inQty}`);
+  assert.equal(spreadLegs.length, 2, "EPDA's own Saginko lands on two areas");
   assert.deepEqual(
-    kept.map((added) => `${added.areaCode}|${added.productCode}|${added.qty}`).sort(),
-    owner.map((added) => `${added.areaCode}|${added.productCode}|${added.qty}`).sort(),
-    "each stays where it was stored",
+    shares.map((added) => `${added.areaCode}|${added.productCode}|${added.qty}`).sort(),
+    [...owner.map((added) => `${added.areaCode}|${added.productCode}|${added.qty}`), ...spreadLegs].sort(),
+    "every added row stays where it was stored, beside the spread, and no added row is dropped",
   );
+  assert.equal(sum(shares.map((added) => added.qty)), 2600 + 100, "his 2,600 boxes and EPDA's 100 spread Saginko");
+}
+
+function testTheyReadAsEpdaShares() {
+  assert.equal(EPDA_OWNER_EXCEPTION_CLIENT_NAME, EPDA_SHARE_LABEL, "the added rows carry rule 2's own share label");
+  const exception = epdaOwnerExceptionFor(BULK, PERIOD);
+  assert.ok(exception);
+  // An added row as the closing reads it back: NULL code read as "", no brick, no address.
+  const readBack = epdaOwnerExceptionLines(exception).map((line) => ({
+    areaCode: line.areaCode,
+    brickId: "",
+    clientAddress: "",
+    clientCode: "",
+    clientName: line.clientName,
+    distributorCode: BULK,
+    isDirect: false,
+    productCode: line.productCode,
+    qty: line.qty,
+  }));
+  for (const row of readBack) {
+    // HEADLINE: the engine data and the action list read it as the area's EPDA share, never a customer.
+    assert.equal(isEpdaShareRow(row), true, "an EPDA share row, as the engine data keys it");
+    assert.equal(classifyRowKind(row as unknown as PharmacyActionRow, new Set()), "wholesalerShare", "a share in a rep's action list, never a pharmacy");
+    assert.equal(isEpdaOwnerExceptionRow(row), true, "and rule 2 still knows it");
+  }
+  assert.equal(
+    isStoreCustomerForPeriod(EPDA_SHARE_LABEL, "", BULK, PERIOD, LINE),
+    false,
+    "never carved as a store, so the rep ranking leaves it in the distributor book where it stands",
+  );
+
+  // A real buyer is never mistaken for one: a pharmacy with a code, or one whose code is simply missing.
+  assert.equal(isEpdaOwnerExceptionRow({ clientCode: "P-1", clientName: EPDA_SHARE_LABEL }), false, "a coded customer is a customer");
+  assert.equal(isEpdaOwnerExceptionRow({ clientCode: null, clientName: "صيدلية النور" }), false, "an uncoded pharmacy is a pharmacy");
+  assert.equal(isEpdaOwnerExceptionRow({ clientCode: null, clientName: null }), false, "an Office row is Office");
+
+  // The import's brick coverage counts pharmacies missing a brick, never an area's share.
+  const sheet = [{ brickId: "B-1", clientCode: "P-1", clientName: "صيدلية النور", isDirect: false, qty: 10 }];
+  const coverage = computeBrickCoverage([...sheet, ...readBack.map((row) => ({ ...row, clientCode: null }))]);
+  assert.equal(coverage.coveragePct, 100, "every pharmacy found its brick, so the batch reads 100%");
+  assert.equal(coverage.rowsNeedingBrick, 1, "the 78 added rows need no brick");
+  assert.deepEqual(coverage.unmappedCustomerCodes, [], "and none is listed as an unmapped customer");
 }
 
 function sourceFiles(dir: string): string[] {
@@ -372,5 +430,6 @@ export async function runEpdaOwnerExceptionTests() {
   testItReachesEpdaBulkNovemberOnly();
   await testTheDoorAddsThemOnBothWriters();
   testRuleTwoLeavesThemAlone();
+  testTheyReadAsEpdaShares();
   testOnlyTheDoorAddsThem();
 }

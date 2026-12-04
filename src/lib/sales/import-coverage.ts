@@ -1,4 +1,5 @@
 import { logError } from "@/lib/observability/log";
+import { isEpdaOwnerExceptionRow } from "@/lib/sales/epda-owner-exception";
 import type { ImportPreviewDiff } from "@/lib/sales/import-preview";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -140,6 +141,7 @@ type CoverageInputRow = {
   brickId?: string | null;
   bonusQty?: number | null;
   clientCode?: string | null;
+  clientName?: string | null;
   isDirect?: boolean | null;
   qty?: number | null;
 };
@@ -162,10 +164,15 @@ function num(value: unknown): number {
  * failure: those sell at brick level and carry no customer code by design, so they can never have
  * a per-customer brick and would permanently drag the number down.
  *
+ * An EPDA SHARE row (epda-owner-exception.ts — the owner's flat additions to a month's EPDA-BULK) is
+ * excluded the same way: it is an area's share of a book, with no customer and no brick by
+ * construction, so counting it would log November 2026's EPDA-BULK at 58 of 136 rows (42.6%) and raise
+ * the below-threshold error for a batch whose every pharmacy found its brick.
+ *
  * Pure so the invariant is unit-tested without a database.
  */
 export function computeBrickCoverage(rows: readonly CoverageInputRow[]): BrickCoverage {
-  const needing = rows.filter((row) => !row.isDirect);
+  const needing = rows.filter((row) => !row.isDirect && !isEpdaOwnerExceptionRow(row));
   const hasBrick = (row: CoverageInputRow) => String(row.brickId ?? "").trim() !== "";
 
   const withBrick = needing.filter(hasBrick);
