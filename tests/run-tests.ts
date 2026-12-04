@@ -1604,6 +1604,7 @@ import { runSosOfficeRowAndDuplicateUploadTests } from "./sos-office-row-and-dup
 import { runClosingPublicationSnapshotTests } from "./closing-publication-snapshot.test.ts";
 import { runClosingPublishSilentlyTests } from "./closing-publish-silently.test.ts";
 import { runClosingPublishLineWideTests } from "./closing-publish-line-wide.test.ts";
+import { runClosingPublishFinanceAndProductManagerTests } from "./closing-publish-finance-and-product-manager.test.ts";
 import { runOfficialNumbersExcludeWeeklyTests } from "./official-numbers-exclude-weekly.test.ts";
 import { runLactoLineFamilyGroupingTests } from "./lacto-line-family-grouping.test.ts";
 import { runIdentityCardSignatureLockTests } from "./identity-card-signature-lock.test.ts";
@@ -6720,6 +6721,7 @@ await runTest('Top Customers shows Office as one row; the same workbook cannot l
 await runTest('Publishing a closing records what was published (insert-only snapshot)', runClosingPublicationSnapshotTests);
 await runTest('A closing can be published silently, and silence is opt-out only', runClosingPublishSilentlyTests);
 await runTest('Publishing a closing tells everyone on the line by email, Telegram and in-app', runClosingPublishLineWideTests);
+await runTest("Publishing a closing copies the Finance Manager and finds the line's product manager by job title as well as by role", runClosingPublishFinanceAndProductManagerTests);
 await runTest('SALES TRUTH (one area, one number — every surface reconciles to Monthly Closing)', runSalesTruthNoMismatchTests);
 await runTest('SALES TRUTH Source of Sales carries the closing\'s own store split and asks the merge about its own month', runSalesTruthStoreSplitTests);
 await runTest('SALES TRUTH runs every night and only the declared differences are quiet', runSalesTruthDeclaredTests);
