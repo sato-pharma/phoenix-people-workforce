@@ -411,7 +411,7 @@ function runHeartbeatVerdictCases() {
   const off = { dryRun: true, enabled: false, error: null, ran: false, result: null };
   const leaverResult = (failed: number) => ({ deferred: 0, deleted: 0, dryRun: false, failed, refused: 0, reset: 0 });
   const joinerResult = (over: Record<string, unknown> = {}) => ({
-    blocked: null, considered: 3, deferred: 0, dryRun: false, enabled: true, failed: 0, outcomes: [], partial: 0, provisioned: 0, refused: 0,
+    blocked: null, considered: 3, deferred: 0, dryRun: false, enabled: true, existing: 0, failed: 0, outcomes: [], partial: 0, provisioned: 0, refused: 0,
     ...over,
   });
   const leaver = (over: Record<string, unknown>) => ({ ...off, enabled: true, ran: true, ...over }) as never;
@@ -429,6 +429,11 @@ function runHeartbeatVerdictCases() {
     mailboxRobotsRunFailure(leaver({ result: leaverResult(0) }), joiner({ result: joinerResult({ deferred: 4, partial: 1, refused: 2 }) })),
     null,
     "a gate's refusal, a deferral and a half-finished mailbox (Turbify's terms page is a person's step) are not job failures",
+  );
+  assert.equal(
+    mailboxRobotsRunFailure(off as never, joiner({ result: joinerResult({ existing: 11 }) })),
+    null,
+    "eleven mailboxes already in Turbify (the 4 Dec 16:14 run) are not a failed run",
   );
   assert.equal(
     mailboxRobotsRunFailure({ ...off, error: "left over from a disabled pass" } as never, off as never),

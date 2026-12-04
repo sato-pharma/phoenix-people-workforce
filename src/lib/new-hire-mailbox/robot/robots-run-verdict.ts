@@ -16,8 +16,10 @@
  *   - refused the whole run before touching anything (`blocked`: no usable company password), or
  *   - had a mailbox fail in the console (`failed > 0`).
  * A switched-off pass, a dry run's plan, a gate's refusal for a person to read (`refused`), a
- * deferral and a half-finished mailbox (`partial` — Turbify's own terms page is a step only a person
- * may finish) are NOT failures of the job.
+ * deferral, a mailbox the console showed ALREADY EXISTS (`existing` — counted apart from `failed`
+ * since 4 Dec 2026, when eleven of them turned this heartbeat red on its first honest run) and a
+ * half-finished mailbox (`partial` — Turbify's own terms page is a step only a person may finish)
+ * are NOT failures of the job.
  */
 
 import type { RobotSweepReport } from "@/lib/mailbox-offboarding/robot/sweep-hook";

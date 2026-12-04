@@ -90,7 +90,10 @@ export async function loadJoinerCandidates(): Promise<JoinerCandidate[]> {
     // derivation created a mailbox at `el.sayed@satopharma.com` for a hire whose first name is
     // "Elsayed", one word. A task opened before that field was filled therefore has no address, and
     // the right behaviour is to WAIT: it costs one more sweep, where inventing one costs a real
-    // mailbox at the wrong address on the live domain and a deletion to undo it.
+    // mailbox at the wrong address on the live domain and a deletion to undo it. The wait ends when
+    // HR types it on the record: the queue reads the record's typed address live
+    // (`taskMailboxAddress`). Until 4 Dec 2026 nothing did, and the opener counted a hire's own typed
+    // address as taken, so 36 active hires waited here for a mailbox that was never going to come.
     if (!address) continue;
 
     // Held by another EMPLOYEE, or claimed by another open TASK. `key` excludes this person.
