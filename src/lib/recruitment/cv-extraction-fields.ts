@@ -67,30 +67,62 @@ export function isEmptyExtractedField(field: ExtractedField<ExtractedCvValue> | 
 //
 // STRIP, never reject. A NUL is never meaningful text in a CV, so dropping one invisible byte is
 // plainly better than dropping the whole candidate — the same fail-open instinct as `is_cv`.
-const NUL_BYTE = /\u0000/g;
+//
+// 🔴 THE SCRUB USED TO SIT ON THE TWO WRITES THAT HAD FAILED, AND INTAKE'S AUTO-APPLY WAS A THIRD.
+// The 2026-09-04 fix cleaned the extraction row's INSERT and the re-read path, but inbound intake
+// handed the raw read straight to selectAutoApplyFields and updateCandidate. Production, 21 Nov
+// 17:04 and 3 Dec 22:58 Cairo: two candidates' auto-apply raised the same 22P05 and every
+// high-confidence field — governorate, university and the rest — was lost, the identity-stripped
+// retry included, because the NUL sat in an ordinary field. Since 2026-12-04 the scrub runs ONCE, on
+// finishCvRead in cv-extraction.ts — the exported exit every CV read leaves through — so identity,
+// the row and the gap-fill all receive the same clean text. Never add a scrub at a single write
+// instead: the next new writer would be the next hole.
+//
+// A LONE UTF-16 SURROGATE is refused the same way: jsonb rejects an unpaired \uD800-\uDFFF outright
+// and PostgREST will not hand a text column one either, and a damaged PDF text layer or a model
+// reading one emits it. Dropped, not replaced with U+FFFD — a replacement character would read as
+// something the CV said. A correctly PAIRED surrogate (an emoji, a rare script) is real text and is
+// kept. The lone LOW surrogate is found with a lookbehind, not phoenix-crm jsonbSafe's
+// `(^|[^\uD800-\uDBFF])` capture: that capture consumes the character before the match, so of two
+// lone low surrogates in a row it removes the first and leaves the second.
+const UNSTORABLE_NUL = /\u0000/g;
+const UNSTORABLE_LONE_HIGH_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g;
+const UNSTORABLE_LONE_LOW_SURROGATE = /(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** One string with every character Postgres refuses in `text` or `jsonb` taken out. */
+export function withoutUnstorableText(text: string): string {
+  return text
+    .replace(UNSTORABLE_NUL, "")
+    .replace(UNSTORABLE_LONE_HIGH_SURROGATE, "")
+    .replace(UNSTORABLE_LONE_LOW_SURROGATE, "");
+}
 
 // Recurses because the value is not always a scalar: the universal schema stores repeating blocks
 // (workHistory, educationHistory, certifications, skills, languages) as arrays of objects, and a NUL
 // inside one of those entries fails the insert exactly as a top-level one does. jsonb KEYS are
 // scrubbed too — a key is text and is subject to the same rule.
-function scrubNulBytes(value: unknown): unknown {
-  if (typeof value === "string") return value.replace(NUL_BYTE, "");
-  if (Array.isArray(value)) return value.map(scrubNulBytes);
+function scrubUnstorableText(value: unknown): unknown {
+  if (typeof value === "string") return withoutUnstorableText(value);
+  if (Array.isArray(value)) return value.map(scrubUnstorableText);
   if (value && typeof value === "object") {
     const cleaned: Record<string, unknown> = {};
     for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
-      cleaned[key.replace(NUL_BYTE, "")] = scrubNulBytes(inner);
+      cleaned[withoutUnstorableText(key)] = scrubUnstorableText(inner);
     }
     return cleaned;
   }
   return value;
 }
 
-/** Every extracted value with NUL bytes removed, so the row and the candidate write cannot 22P05. */
-export function withoutNulBytes(fields: ExtractedCandidateFields): ExtractedCandidateFields {
+/**
+ * Every extracted value with NUL bytes and lone surrogates removed, so neither the extraction row
+ * nor the candidate write can raise 22P05. Confidence, booleans, numbers, null and empty blocks pass
+ * through untouched.
+ */
+export function withoutUnstorableCharacters(fields: ExtractedCandidateFields): ExtractedCandidateFields {
   const cleaned: ExtractedCandidateFields = {};
   for (const [key, field] of Object.entries(fields)) {
-    cleaned[key.replace(NUL_BYTE, "")] = { ...field, value: scrubNulBytes(field.value) as ExtractedCvValue };
+    cleaned[withoutUnstorableText(key)] = { ...field, value: scrubUnstorableText(field.value) as ExtractedCvValue };
   }
   return cleaned;
 }

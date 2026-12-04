@@ -2535,6 +2535,7 @@ import { runRepoDoctorUnpushedCommitsTests } from "./repo-doctor-unpushed-commit
 import { runRepoDoctorArchiveRefsTests, runStrandedArchiveCases } from "./repo-doctor-archive-refs.test.ts";
 
 import { runCvExtractionNulByteTests } from "./cv-extraction-nul-bytes.test.ts";
+import { runCvAutoApplyUnstorableCharactersTests } from "./cv-auto-apply-unstorable-characters.test.ts";
 import { runCvContentFingerprintTests } from "./cv-content-fingerprint.test.ts";
 import { runCalendarCandidateDedupeTests } from "./calendar-candidate-dedupe.test.ts";
 import { runCvRereadAppliesWhatItReadsTests } from "./cv-reread-applies-what-it-reads.test.ts";
@@ -9928,6 +9929,12 @@ await runTest(
   "CV extraction NUL bytes (a U+0000 in a CV cannot reach jsonb — Postgres 22P05 loses the whole "
     + "read and leaves the candidate unreadable forever)",
   runCvExtractionNulByteTests,
+);
+
+await runTest(
+  "CV intake auto-apply and unstorable characters (a NUL or lone surrogate read off a CV is scrubbed "
+    + "at the one exit, so intake's gap-fill writes \"Cairo\", not a 22P05 that loses every field)",
+  runCvAutoApplyUnstorableCharactersTests,
 );
 
 await runTest(

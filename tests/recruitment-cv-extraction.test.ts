@@ -980,10 +980,17 @@ export function runRecruitmentCvExtractionTests() {
   // (production, 2026-10-19; owner: "make the CV reader correct a misspelt Yahoo or Gmail ending").
   // The rules, the model, OCR and the merge each return from their own place inside the engine, so
   // the correction sits on the exported entry that every one of them leaves through.
+  // Since 2026-12-04 the exit hands the read to finishCvRead, which scrubs the characters Postgres
+  // refuses FIRST and then corrects the email (tests/cv-auto-apply-unstorable-characters.test.ts).
   assert.match(
     cvEngineSource,
-    /export async function extractCvFieldsFromBytes\([\s\S]{0,120}\): Promise<CvFieldExtraction> \{\s*return withCorrectedWebmailEnding\(await readCvFieldsFromBytes\(input\)\);\s*\}/,
-    "every CV read leaves through the one exported entry, and that entry corrects the email",
+    /export async function extractCvFieldsFromBytes\([\s\S]{0,120}\): Promise<CvFieldExtraction> \{\s*return finishCvRead\(await readCvFieldsFromBytes\(input\)\);\s*\}/,
+    "every CV read leaves through the one exported entry, and that entry finishes the read",
+  );
+  assert.match(
+    cvEngineSource,
+    /export function finishCvRead\(extraction: CvFieldExtraction\): CvFieldExtraction \{\s*return withCorrectedWebmailEnding\(/,
+    "finishing a read corrects the email",
   );
   const ayasRead = {
     fields: {
