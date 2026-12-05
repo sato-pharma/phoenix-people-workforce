@@ -32,8 +32,6 @@ import { stopWhereParts } from "@/lib/phoenix-crm/today-rules";
 import { todayPlanGroupNote, todayPlanGroups, type TodayPlanGroup, type TodayPlanRow } from "@/lib/phoenix-crm/today-plan-list-rules";
 import type { ListCustomer, TerritoryListView, TodayView } from "@/lib/phoenix-crm/view-types";
 
-const GROUP_TITLE = { AM: "AM · accounts", PM: "PM · doctors" } as const;
-
 export function TodayPlanSection({
   onRowAction,
   resource,
@@ -81,9 +79,31 @@ function TodayPlanGroupBlock({
   group: TodayPlanGroup<ListCustomer>;
   onRowAction: (customer: ListCustomer, action: ListRowAction) => void;
 }) {
-  const title = `${GROUP_TITLE[group.listType]} · ${todayPlanGroupNote(group)}`;
+  const title = `${group.listType} · ${todayPlanGroupNote(group)}`;
   return (
     <CrmBlock className="border-t border-slate-100" title={title}>
+      <CrmCardsOnPhone>
+        {group.rows.map((row) => (
+          <article
+            className={`min-w-0 border-l-[3px] bg-white px-3 py-3 ${row.validated ? "border-l-emerald-500" : "border-l-amber-500"}`}
+            key={row.stop.customerId}
+          >
+            <CustomerName row={row} />
+            <div className="mt-1">
+              <WhereParts row={row} />
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              <ValidatedPill validated={row.validated} />
+              <VisitedPill row={row} />
+            </div>
+            {row.customer ? (
+              <div className="mt-2 flex flex-wrap gap-2">
+                <CustomerRowAction canValidate={canValidate} customer={row.customer} onAction={onRowAction} />
+              </div>
+            ) : null}
+          </article>
+        ))}
+      </CrmCardsOnPhone>
       <CrmTable columns={["30%", "32%", "14%", "12%", "12%"]}>
         <thead>
           <tr>
@@ -126,28 +146,6 @@ function TodayPlanGroupBlock({
           ))}
         </tbody>
       </CrmTable>
-      <CrmCardsOnPhone>
-        {group.rows.map((row) => (
-          <article
-            className={`min-w-0 border-l-[3px] bg-white px-3 py-3 ${row.validated ? "border-l-emerald-500" : "border-l-amber-500"}`}
-            key={row.stop.customerId}
-          >
-            <CustomerName row={row} />
-            <div className="mt-1">
-              <WhereParts row={row} />
-            </div>
-            <div className="mt-2 flex flex-wrap gap-1">
-              <ValidatedPill validated={row.validated} />
-              <VisitedPill row={row} />
-            </div>
-            {row.customer ? (
-              <div className="mt-2 flex flex-wrap gap-2">
-                <CustomerRowAction canValidate={canValidate} customer={row.customer} onAction={onRowAction} />
-              </div>
-            ) : null}
-          </article>
-        ))}
-      </CrmCardsOnPhone>
     </CrmBlock>
   );
 }
