@@ -155,6 +155,15 @@ export function SupportBotConnection() {
             label="Understands voice notes"
             says={connection.voiceReady ? "A voice note is written out and read like a typed message." : "No speech key is set on this server, so the bot asks the person to type instead."}
           />
+          <SupportFact
+            good={connection.pictureReady}
+            label="Reads photos and screenshots"
+            says={
+              connection.pictureReady
+                ? "A photo or a screenshot is read: what it shows and the words in it. You see the reading under the picture on the ticket; the bot never repeats it to the person."
+                : "No AI key is set on this server, so a picture is kept on the ticket and the bot asks the person to say what the problem is."
+            }
+          />
         </div>
       </SupportPanel>
     </div>

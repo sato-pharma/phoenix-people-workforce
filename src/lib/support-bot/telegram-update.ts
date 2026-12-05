@@ -117,6 +117,13 @@ export function parseSupportBotUpdate(body: unknown): SupportBotUpdate | null {
     }
   }
 
+  // A screenshot sent "as a file" arrives as a document, uncompressed. It is a picture all the same, and
+  // whether it really is one is settled later from the file's own first bytes (picture.ts), not from this label.
+  const document = record(message.document);
+  if (document && typeof document.file_id === "string" && document.file_id && typeof document.mime_type === "string" && document.mime_type.trim().toLowerCase().startsWith("image/")) {
+    return { ...base, caption: typeof message.caption === "string" && message.caption.trim() ? message.caption.trim() : null, fileId: document.file_id, kind: "photo" };
+  }
+
   const text = typeof message.text === "string" ? message.text.trim() : "";
   if (!text) return { ...base, kind: "other" };
   const command = parseSupportBotCommand(text);

@@ -192,13 +192,16 @@ export async function sendSupportBotTyping(chatId: string, deps: SupportBotApiDe
 
 export type SupportBotFile = { bytes: Buffer; ok: true } | { ok: false; reason: "too_large" | "unavailable" };
 
-/** A voice note's bytes. Telegram names the file first (getFile), then serves it from its file address. */
-export async function downloadSupportBotFile(fileId: string, deps: SupportBotApiDeps = {}): Promise<SupportBotFile> {
+/**
+ * A voice note's or a picture's bytes. Telegram names the file first (getFile), then serves it from its file
+ * address. `maxBytes` is the caller's own ceiling; a file past it is never fetched.
+ */
+export async function downloadSupportBotFile(fileId: string, deps: SupportBotApiDeps = {}, maxBytes: number = SUPPORT_VOICE_MAX_BYTES): Promise<SupportBotFile> {
   const token = supportBotToken();
   if (!token || !fileId) return { ok: false, reason: "unavailable" };
   const named = await callSupportBot<{ file_path?: string; file_size?: number }>("getFile", { file_id: fileId }, deps);
   if (!named.ok || !named.result?.file_path) return { ok: false, reason: "unavailable" };
-  if (typeof named.result.file_size === "number" && named.result.file_size > SUPPORT_VOICE_MAX_BYTES) return { ok: false, reason: "too_large" };
+  if (typeof named.result.file_size === "number" && named.result.file_size > maxBytes) return { ok: false, reason: "too_large" };
   const fetchImpl = deps.fetchImpl ?? fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(timeoutMs(), 15_000));
@@ -206,7 +209,7 @@ export async function downloadSupportBotFile(fileId: string, deps: SupportBotApi
     const response = await fetchImpl(`${TELEGRAM_API}/file/bot${token}/${named.result.file_path}`, { signal: controller.signal });
     if (!response.ok) return { ok: false, reason: "unavailable" };
     const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.byteLength > SUPPORT_VOICE_MAX_BYTES) return { ok: false, reason: "too_large" };
+    if (bytes.byteLength > maxBytes) return { ok: false, reason: "too_large" };
     return { bytes, ok: true };
   } catch {
     return { ok: false, reason: "unavailable" };

@@ -202,12 +202,21 @@ function SupportMessageRow({ message, personName }: { message: SupportMessageVie
             {message.body}
           </p>
         ) : null}
+        {message.pictureText ? (
+          // What the bot read in the picture. It is for the owner alone: the bot never says it back to the person.
+          <div className="min-w-0 border-l-[3px] border-phx-line pl-2">
+            <span className="block text-[11px] font-bold uppercase tracking-wide text-phx-ink-faint">What the bot read in the picture</span>
+            <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-phx-ink" dir="auto">
+              {message.pictureText}
+            </p>
+          </div>
+        ) : null}
         {message.fileUrl ? (
           <ActionLink className="self-start" href={message.fileUrl} rel="noreferrer" target="_blank" tone="ghost">
             {message.kind === "voice" ? "Open the voice note" : "Open the photo"}
           </ActionLink>
         ) : null}
-        {message.sendError ? <span className="break-words text-[11px] font-bold text-phx-danger">Not delivered: {message.sendError}</span> : null}
+        {message.sendError ? <span className="break-words text-[11px] font-bold text-phx-danger">Not delivered. {message.sendError}</span> : null}
         <span className="text-[11px] tabular-nums text-phx-ink-faint">{message.createdAtText ?? ""}</span>
       </div>
     </li>
@@ -233,8 +242,12 @@ function SupportThread({ onBack, onClosed, onSent, thread }: { onBack: () => voi
     setProblem(null);
     try {
       const data = await postJson(`${SUPPORT_ADMIN_API}/reply`, { text: reply, ticket: ticket.id });
-      if (data.delivered === false) setProblem(`Telegram did not deliver this reply${typeof data.error === "string" && data.error ? `: ${data.error}` : "."} It is kept on the ticket, marked not delivered.`);
-      else setReply("");
+      if (data.delivered === false) {
+        const why = typeof data.error === "string" && data.error ? data.error : null;
+        setProblem(["This reply was not delivered.", why, "It is kept on the ticket, marked not delivered."].filter(Boolean).join(" "));
+      } else {
+        setReply("");
+      }
       onSent();
     } catch (caught) {
       setProblem(caught instanceof Error ? caught.message : "The reply was not sent.");

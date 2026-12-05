@@ -32,6 +32,7 @@ export const SUPPORT_AI_READS_PER_DAY = 1500;
 export const SUPPORT_UNDERSTANDING_INSTRUCTIONS = [
   "You label one message an employee of a pharmaceutical company sent to the support desk of Phoenix, the company's internal app.",
   "The message may be in Egyptian Arabic, in English, or mixed. It may be a voice note written out, so expect spoken phrasing and small mistakes.",
+  "The message may include notes in square brackets about a picture the employee sent: what it shows, and the words written in it. Read them as part of the message. A Phoenix notice or error shown in the picture says what the problem is; a picture with no problem shown or stated is confident false.",
   "You never answer the employee and never give advice. You only return the label.",
   "",
   "Most messages are about VALIDATING a customer: a medical representative stands at a doctor's clinic, a hospital or a polyclinic and records it in the app with a live photo of the signboard, the location, and the days and hours. A customer inside a polyclinic or centre is recorded with a photo of the timetable on the wall instead of a signboard. When a validation is not accepted the app shows a notice titled Validate again.",

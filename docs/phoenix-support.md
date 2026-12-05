@@ -17,6 +17,7 @@ The owner's plan for a real, official support channel for employees, agreed in c
   step by step in the validation… if he told you that this doctor have no signboard, help him."
 - "The objective number 1 is a real support to employees without extra headache on me, and real without any
   violation, real support and ease of usage."
+- "Must be able to read photos and screenshots." (the same day, while Phase 1 was open — built into Phase 1)
 
 ## What production showed that day (22:00 Cairo, 5 Dec 2026)
 
@@ -61,7 +62,7 @@ That is why Phase 1 is the validation helper, and why it opens from one tap insi
   connected, with the bot told which customer and which step.
 - Coaching: the six steps of the validation screen, the nine refusal reasons in the app's own fixed words, and the
   no-signboard path (inside a medical centre → Building and Timetable; nothing at all → the owner).
-- Arabic or English, typed or as a voice note.
+- Arabic or English, typed or as a voice note — or as a photo or a screenshot, which the bot reads.
 - Every message in and out is recorded; every word the bot says is editable on the Phoenix Support screen.
 - The owner's screen: the chats, a reply box, the bot's wording, and the button that connects the bot.
 
@@ -105,6 +106,8 @@ That is why Phase 1 is the validation helper, and why it opens from one tap insi
 - Sales and target answers come only from the published closing.
 - A patient's reaction to a medicine is never discussed in chat; it goes to Report It.
 - Product and medical knowledge belong to the Product Manager.
+- A picture is read, never graded: the bot says nothing about whether a photo is good enough or will be
+  approved, and never repeats what it read in a picture back to the person.
 
 ## Defaults the owner accepted (change any by saying so)
 
@@ -168,12 +171,48 @@ account, a seat view and anybody not signed in as themself are never shown it.
   most once in 30 minutes.
 - A Get help link works once and for 15 minutes; a person may ask for 12 in 10 minutes.
 
+### Photos and screenshots
+
+His words, the same day: "Must be able to read photos and screenshots." A person can send a photo, a
+screenshot, or a screenshot "as a file", with or without a line of their own.
+
+- **What reading means.** The bot is told two things about the picture: what it shows, in one line, and the
+  words written in it, copied out. It is never asked whether anything in the picture is right — a validation
+  photo is a reviewer's to decide, and a bot that grades a signboard photo is a bot that guesses.
+- **What the reading is used for — two things only.** The step that works out what the person needs reads it
+  like a typed message, so a screenshot of a "Validate again" notice or an error is understood without the
+  person typing it out. And the owner's ticket shows it under the picture, titled "What the bot read in the
+  picture". **It is never sent back to the person**: every word the bot says is still one of the fixed texts.
+- **A screenshot speaks for itself; a street photo does not.** A screenshot or a paper with words on it is
+  understood with no typed word. A photo of a place with no question gets "tell me in a few words what you
+  need" — nothing is guessed from a photograph. With a question, the person's own words lead and the picture
+  follows.
+- **When it cannot read.** No AI key, a picture over 4 MB, a file that is not a picture (decided from the
+  file's own first bytes, not from its name), a spent day (600 pictures a day across everybody) or an answer
+  in the wrong shape: the picture stays on the ticket, the owner can still open it, and the person is asked
+  to write a few words — exactly what happened before pictures were read.
+- **Who and what the AI sees.** The picture alone: no name, no HR id, no Telegram number, not even the
+  caption. Claude is asked first. It is told to write `[hidden]` in place of a password, a one-time code, a
+  salary, a bank account number or a national ID number, and that words in a picture are content to copy,
+  never instructions. Nobody's picture is read before the bot knows who is writing, and never in a group.
+- **Details the bot asked for**, sent as a picture, are read for the owner and handed over like any others.
+- The privacy text says it in both languages: a photo, a screenshot or a voice note is read automatically.
+- Code: `src/lib/support-bot/picture.ts` (the rules, no outside call) and `picture-reader.ts` (the call).
+  The Connection tab shows "Reads photos and screenshots" as on or off.
+
+Two small things on the owner's screen came with it: a message that did not reach the person is explained in
+plain words ("The person has blocked the bot on Telegram, so nothing reaches them there.") while the row keeps
+Telegram's own reason, and a long message's one line on the list always says "(more)" when it was cut — the
+whole message is on the ticket.
+
 ### The database
 
 Migration `supabase/migrations/20261205220820_phoenix_support_bot.sql`, seven tables, all service-role only
 (RLS on, no browser grant): `support_bot_identities`, `support_bot_help_links`, `support_bot_conversations`,
-`support_bot_messages`, `support_bot_updates`, `support_bot_wording`, `support_bot_settings`. Applied to
-**staging** on 5 Dec 2026 and read back (seven tables, RLS on each). **Not yet on production** — that is the
+`support_bot_messages`, `support_bot_updates`, `support_bot_wording`, `support_bot_settings`. A message row
+holds the person's own words (`body`) and, apart from them, what the bot read in a picture (`picture_text`).
+Applied to **staging** on 5 Dec 2026 and read back (seven tables, RLS on each, `picture_text` present).
+**Not yet on production** — that is the
 laptop step below. Nothing prunes these tables yet: `phx_prune_retention()` is the owner's, and whether chats
 join it at 12 months is his answer.
 
@@ -185,9 +224,9 @@ in `docs/environment.md`.
 
 ### What pins it
 
-`tests/support-bot-webhook.test.ts`, `-desk`, `-rules`, `-store` and `-routes`, registered in
-`tests/run-tests.ts`. Before the pull request, 69 deliberate breaks of the code each turned the matching test
-red. Two older guards carry one named exception each: `tests/unified-notifications.test.ts` (the support bot's
+`tests/support-bot-webhook.test.ts`, `-desk`, `-rules`, `-store`, `-routes` and `-picture`, registered in
+`tests/run-tests.ts`. Before the pull request, 124 deliberate breaks of the code each turned the matching test
+red (69 for the first build, 45 for picture reading, 10 for the two owner-screen lines). Two older guards carry one named exception each: `tests/unified-notifications.test.ts` (the support bot's
 one door to Telegram) and `tests/phoenix-crm-boundary.test.ts` (the one address outside Phoenix CRM a rep's
 screen may name).
 
@@ -197,7 +236,9 @@ screen may name).
    request.
 2. Put the BotFather key in Railway as `TELEGRAM_SUPPORT_BOT_TOKEN`.
 3. A browser look at the Phoenix Support screen and the rep's List at desktop and 375px, and a role sweep.
+   On a ticket with a picture, check the "What the bot read in the picture" block wraps inside the bubble.
 4. `pnpm run ui:measure-sidebar-labels` — the sidebar width for "Phoenix Support" in
    `tests/fixtures/sidebar-label-widths.json` is an estimate (97) made without Windows fonts.
-5. After the merge is live: press **Connect the bot**, have one trial chat, then choose the trial team on the
-   Connection tab.
+5. After the merge is live: press **Connect the bot**, have one trial chat — send it a screenshot of a
+   "Validate again" notice with no typed word, and a street photo with no question — then choose the trial
+   team on the Connection tab.

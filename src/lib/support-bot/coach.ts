@@ -111,7 +111,7 @@ export type CoachEvent =
   | { kind: "tap"; tap: SupportTap }
   /** Words of the person's own. `understanding` is null when no model could be asked. */
   | { kind: "said"; understanding: SupportUnderstanding | null }
-  /** A photo with no words. */
+  /** A photo with no words that states no problem by itself: a street photo, or one that could not be read. */
   | { kind: "photo" }
   | { kind: "ask_owner" };
 

@@ -10,12 +10,15 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { hasAiApiKey } from "@/lib/ai/openai-client";
 import { ApiError, validationError } from "@/lib/http/api-errors";
 import { isUuid } from "@/lib/http/uuid";
+import { isSupportPictureReadingConfigured } from "@/lib/support-bot/picture-reader";
 import {
   SUPPORT_ADMIN_API,
   SUPPORT_BOT_LANGUAGES,
   SUPPORT_OWNER_REPLY_MAX,
   formatSupportTicket,
   supportHandoverLabel,
+  supportPreviewLine,
+  supportSendProblem,
   type SupportBotLanguage,
 } from "@/lib/support-bot/rules";
 import {
@@ -95,6 +98,9 @@ export type SupportMessageView = {
   fileUrl: string | null;
   id: string;
   kind: SupportMessage["kind"];
+  /** What the bot read in a picture the person sent: what it shows, then the words in it. */
+  pictureText: string | null;
+  /** Why it did not reach the person, in plain words (`supportSendProblem`). Null when it was delivered. */
   sendError: string | null;
 };
 
@@ -135,7 +141,8 @@ function messageView(conversationId: string, message: SupportMessage): SupportMe
     fileUrl: message.hasFile ? supportFileUrl(conversationId, message.id) : null,
     id: message.id,
     kind: message.kind,
-    sendError: message.sendError,
+    pictureText: message.pictureText,
+    sendError: supportSendProblem(message.sendError),
   };
 }
 
@@ -206,7 +213,7 @@ export async function replyToSupportTicket(input: { actor: SupportDeskActor; con
     telegramMessageId: sent.ok ? sent.messageId : null,
     wordingKey: "owner_reply",
   });
-  await updateSupportConversation(conversation, { lastMessageAt: at, lastMessagePreview: `You: ${text.replace(/\s+/g, " ").slice(0, 120)}`, unreadForOwner: 0 });
+  await updateSupportConversation(conversation, { lastMessageAt: at, lastMessagePreview: `You: ${supportPreviewLine(text) ?? ""}`, unreadForOwner: 0 });
   await writeAuditLog({
     actorLoginId: auditActor(input.actor),
     entityId: conversation.id,
@@ -214,7 +221,7 @@ export async function replyToSupportTicket(input: { actor: SupportDeskActor; con
     newValues: { delivered: sent.ok, length: text.length, ticket: formatSupportTicket(conversation.ticketNumber) },
     summary: `Replied on Phoenix Support ticket ${formatSupportTicket(conversation.ticketNumber)}.`,
   });
-  return { delivered: sent.ok, error: sent.ok ? null : sent.error };
+  return { delivered: sent.ok, error: sent.ok ? null : supportSendProblem(sent.error) };
 }
 
 /** Closes a ticket and tells the person so, in their language. Works on a ticket the bot is still helping with too. */
@@ -246,7 +253,7 @@ export async function closeSupportTicket(input: { actor: SupportDeskActor; conve
     oldValues: { status: conversation.status },
     summary: `Closed Phoenix Support ticket ${formatSupportTicket(conversation.ticketNumber)} as ${input.solved ? "solved" : "not solved"}.`,
   });
-  return { delivered: sent.ok, error: sent.ok ? null : sent.error };
+  return { delivered: sent.ok, error: sent.ok ? null : supportSendProblem(sent.error) };
 }
 
 // ── The bot's wording ──
@@ -323,6 +330,8 @@ export type SupportConnectionView = {
   botUsername: string | null;
   /** Whether the bot's key is set on this server. */
   keySet: boolean;
+  /** Whether the bot can read a photo or a screenshot (without it, a picture is kept and the person is asked). */
+  pictureReady: boolean;
   /** One plain sentence on where things stand. */
   state: "connected" | "key_missing" | "not_connected" | "unreachable";
   voiceReady: boolean;
@@ -332,7 +341,7 @@ export type SupportConnectionView = {
 };
 
 export async function loadSupportConnection(): Promise<SupportConnectionView> {
-  const base = { aiReady: hasAiApiKey(), voiceReady: isSupportVoiceConfigured() };
+  const base = { aiReady: hasAiApiKey(), pictureReady: isSupportPictureReadingConfigured(), voiceReady: isSupportVoiceConfigured() };
   if (!supportBotToken()) {
     return { ...base, botUsername: null, keySet: false, state: "key_missing", waitingMessages: null, webhookError: null, webhookErrorAtText: null };
   }

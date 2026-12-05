@@ -150,8 +150,11 @@ create table if not exists public.support_bot_messages (
   direction text not null check (direction in ('in', 'out')),
   author text not null check (author in ('person', 'bot', 'owner')),
   kind text not null check (kind in ('text', 'voice', 'photo', 'tap', 'command')),
-  -- What was said. A voice note's transcript; a tap's own label.
+  -- What was said. A voice note's transcript; a tap's own label; a picture's caption.
   body text,
+  -- What the bot read in a picture the person sent (what it shows, then the words in it). For the owner's
+  -- screen and the label step only: it is never sent back to the person.
+  picture_text text,
   -- Which fixed wording the bot sent. Null for a person's message and for the owner's own reply.
   wording_key text,
   telegram_message_id text,
@@ -161,6 +164,9 @@ create table if not exists public.support_bot_messages (
   sent_by_hr_id text,
   created_at timestamptz not null default now()
 );
+
+-- Staging was given this table before the column existed; production gets it from the statement above.
+alter table public.support_bot_messages add column if not exists picture_text text;
 
 comment on table public.support_bot_messages is
   'Phoenix Support: every message of a ticket — the person''s, the bot''s (with the wording key it sent) and the owner''s. Service role only.';

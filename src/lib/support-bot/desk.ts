@@ -28,6 +28,7 @@ import {
   formatSupportTicket,
   handoverLeavesCustomerWithOwner,
   supportHandoverSummary,
+  supportPreviewLine,
   type SupportBotLanguage,
   type SupportHandoverReason,
   type SupportHelpContext,
@@ -41,6 +42,7 @@ import type {
   SupportMessageDraft,
   SupportPerson,
 } from "@/lib/support-bot/store";
+import { supportPictureLine, supportPictureNote, supportPictureWords, type SupportPictureReading } from "@/lib/support-bot/picture";
 import type { SupportBotSendInput, SupportBotSendResult } from "@/lib/support-bot/telegram-api";
 import type { SupportBotCommand, SupportBotUpdate } from "@/lib/support-bot/telegram-update";
 import {
@@ -80,6 +82,8 @@ export type SupportDeskPorts = {
   loadWording(): Promise<SupportWordingOverrides>;
   notifyOwner(notice: SupportOwnerNotice): Promise<void>;
   now(): Date;
+  /** What a picture shows and the words in it, or null when it could not be read. Never throws. */
+  readPicture(fileId: string): Promise<SupportPictureReading | null>;
   recordMessage(draft: SupportMessageDraft): Promise<void>;
   saveIdentity(identity: SupportIdentity): Promise<void>;
   /** Never throws: a failed send comes back as `{ ok: false }` and is written on the thread. */
@@ -116,7 +120,14 @@ type Turn = {
 };
 
 /** What a person sent in their own words, as the thread keeps it. */
-type Heard = { fileId: string | null; kind: "photo" | "text" | "voice"; words: string | null };
+type Heard = {
+  fileId: string | null;
+  kind: "photo" | "text" | "voice";
+  /** For a photo: what the bot read in it, or null when it could not be read. */
+  picture?: SupportPictureReading | null;
+  /** The person's own words: what they typed, what they said aloud, or a photo's caption. */
+  words: string | null;
+};
 
 const HOUR_MS = 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
@@ -126,12 +137,7 @@ function olderThan(iso: string | null, now: Date, ms: number): boolean {
   return !Number.isFinite(at) || now.getTime() - at > ms;
 }
 
-/** One line of what was said, for the owner's list. Cut at a word, and it says so rather than trailing dots. */
-function preview(value: string | null): string | null {
-  const clean = String(value ?? "").replace(/\s+/g, " ").trim();
-  if (!clean) return null;
-  return clean.length > 140 ? `${clean.slice(0, 140).trimEnd()} (more)` : clean;
-}
+const preview = supportPreviewLine;
 
 /** The label a pressed button carried, so the owner's thread shows what the person chose. */
 export function supportTapLabelKey(tap: SupportTap): SupportWordingKey | null {
@@ -179,15 +185,27 @@ async function say(turn: Turn, conversation: SupportConversation | null, reply: 
   });
 }
 
-async function hear(turn: Turn, conversation: SupportConversation, draft: Pick<SupportMessageDraft, "body" | "kind"> & { fileId?: string | null }): Promise<void> {
+async function hear(turn: Turn, conversation: SupportConversation, draft: Pick<SupportMessageDraft, "body" | "kind" | "pictureText"> & { fileId?: string | null }): Promise<void> {
   await turn.ports.recordMessage({
     author: "person",
     body: draft.body,
     conversationId: conversation.id,
     direction: "in",
     kind: draft.kind,
+    pictureText: draft.pictureText ?? null,
     telegramFileId: draft.fileId ?? null,
   });
+}
+
+/** A person's message as the thread keeps it: their own words, and beside a picture what the bot read in it. */
+function heardDraft(heard: Heard): Pick<SupportMessageDraft, "body" | "kind" | "pictureText"> & { fileId: string | null } {
+  return { body: heard.words, fileId: heard.fileId, kind: heard.kind, pictureText: heard.picture ? supportPictureNote(heard.picture) : null };
+}
+
+/** One line for the owner's list when the person sent no words of their own. */
+function wordlessLine(heard: Heard): string | null {
+  if (heard.kind === "voice") return "Sent a voice note";
+  return heard.kind === "photo" ? supportPictureLine(heard.picture ?? null) : null;
 }
 
 async function openTicket(turn: Turn, coach: CoachState): Promise<SupportConversation> {
@@ -248,16 +266,16 @@ async function step(turn: Turn, conversation: SupportConversation, event: CoachE
 
 /** Something written to a ticket that is already the owner's: added to it, acknowledged once, alerted once. */
 async function followUp(turn: Turn, waiting: SupportConversation, heard: Heard): Promise<SupportDeskOutcome> {
-  await hear(turn, waiting, { body: heard.words, fileId: heard.fileId, kind: heard.kind });
+  await hear(turn, waiting, heardDraft(heard));
   const at = turn.now.toISOString();
   const acknowledge = olderThan(waiting.followUpAckAt, turn.now, SUPPORT_FOLLOW_UP_ACK_MINUTES * MINUTE_MS);
   const alert = olderThan(waiting.ownerNoticeAt, turn.now, SUPPORT_OWNER_NOTICE_MINUTES * MINUTE_MS);
-  const line = preview(heard.words) ?? (heard.kind === "voice" ? "Sent a voice note" : heard.kind === "photo" ? "Sent a photo" : null);
+  const line = preview(heard.words) ?? wordlessLine(heard);
   await turn.ports.updateConversation(waiting, {
     language: turn.language,
     lastMessageAt: at,
     lastMessagePreview: line ?? waiting.lastMessagePreview,
-    lastSaid: heard.words ?? waiting.lastSaid,
+    lastSaid: heard.words ?? (heard.picture ? supportPictureLine(heard.picture) : null) ?? waiting.lastSaid,
     unreadForOwner: waiting.unreadForOwner + 1,
     ...(acknowledge ? { followUpAckAt: at } : {}),
     ...(alert ? { ownerNoticeAt: at } : {}),
@@ -285,11 +303,17 @@ async function listen(turn: Turn, open: SupportConversation | null, heard: Heard
     if (waiting) return followUp(turn, waiting, heard);
     conversation = await openTicket(turn, initialCoachState());
   }
-  await hear(turn, conversation, { body: heard.words, fileId: heard.fileId, kind: heard.kind });
+  await hear(turn, conversation, heardDraft(heard));
   const awaited = conversation.coach.stage === "await_details";
+  // What there is to label: the person's own words, and for a picture what it shows and says (picture.ts).
+  // What the picture says is never sent back to the person — every reply is still a fixed text.
+  const words = heard.kind === "photo" ? supportPictureWords(heard.picture ?? null, heard.words) : heard.words;
+  // What the owner's list and the hand-over line carry: the person's own words, else one line on the picture.
+  const said = heard.words ?? (heard.picture ? supportPictureLine(heard.picture) : null);
 
-  if (!heard.words) {
-    if (heard.kind === "photo") return step(turn, conversation, { kind: "photo" }, { preview: "Sent a photo", said: null });
+  if (!words) {
+    // A photo with no words that states no problem by itself (a street photo, or one that could not be read).
+    if (heard.kind === "photo") return step(turn, conversation, { kind: "photo" }, { preview: wordlessLine(heard), said });
     // A voice note nobody could write out. When the bot had asked for details it still goes to the owner,
     // who can play it; otherwise the person is asked once more and nothing is counted against them.
     if (awaited) return step(turn, conversation, { kind: "said", understanding: null }, { preview: "Sent a voice note", said: null });
@@ -298,13 +322,14 @@ async function listen(turn: Turn, open: SupportConversation | null, heard: Heard
     return "answered";
   }
 
-  // Details the bot asked for are the owner's to read: no model is consulted about them (coach.ts).
+  // Details the bot asked for are the owner's to read: the label step is not consulted about them
+  // (coach.ts). A voice note is still written out and a picture still read, so the ticket shows both in words.
   let understanding: SupportUnderstanding | null = null;
   if (!awaited) {
     await turn.ports.typing(turn.chatId);
-    understanding = await turn.ports.understand(heard.words, conversation.coach.topic);
+    understanding = await turn.ports.understand(words, conversation.coach.topic);
   }
-  return step(turn, conversation, { kind: "said", understanding }, { preview: heard.words, said: heard.words });
+  return step(turn, conversation, { kind: "said", understanding }, { preview: said, said });
 }
 
 async function startAfresh(turn: Turn, open: SupportConversation | null): Promise<SupportDeskOutcome> {
@@ -508,8 +533,12 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
       return pressed(turn, open, update.data);
     case "text":
       return listen(turn, open, { fileId: null, kind: "text", words: update.text });
-    case "photo":
-      return listen(turn, open, { fileId: update.fileId, kind: "photo", words: update.caption });
+    case "photo": {
+      await ports.typing(update.chatId);
+      // Read before anything is decided: a screenshot of a notice says what is wrong without a typed word.
+      const picture = await ports.readPicture(update.fileId);
+      return listen(turn, open, { fileId: update.fileId, kind: "photo", picture, words: update.caption });
+    }
     case "voice": {
       await ports.typing(update.chatId);
       const words = (await ports.transcribe(update.fileId, update.mimeType))?.trim() || null;

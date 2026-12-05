@@ -292,6 +292,34 @@ export function handoverLeavesCustomerWithOwner(reason: SupportHandoverReason): 
   return reason === "no_sign_no_name" || reason === "no_timetable" || reason === "name_not_on_timetable" || reason === "building_no_sign";
 }
 
+/** The longest line the owner's list keeps of one message. The whole message is always on the ticket itself. */
+export const SUPPORT_PREVIEW_MAX_CHARS = 140;
+
+/** One line of what was said, for the owner's list. A long one is cut and says so in a word, never with dots. */
+export function supportPreviewLine(value: string | null | undefined): string | null {
+  const clean = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return null;
+  return clean.length > SUPPORT_PREVIEW_MAX_CHARS ? `${clean.slice(0, SUPPORT_PREVIEW_MAX_CHARS).trimEnd()} (more)` : clean;
+}
+
+/**
+ * Why a message did not reach the person, in the owner's words. Telegram answers in its own shorthand
+ * ("Forbidden: bot was blocked by the user"); the row keeps that as it came, and the screen shows this.
+ * A reason this list does not know is shown as Telegram gave it, said to be Telegram's — never hidden.
+ * Every answer is a whole sentence, so the screen can put it between two others.
+ */
+export function supportSendProblem(error: string | null | undefined): string | null {
+  const raw = String(error ?? "").replace(/\s+/g, " ").trim();
+  if (!raw) return null;
+  if (/blocked by the user/i.test(raw)) return "The person has blocked the bot on Telegram, so nothing reaches them there.";
+  if (/user is deactivated/i.test(raw)) return "This Telegram account no longer exists.";
+  if (/chat not found/i.test(raw)) return "Telegram no longer has this chat. The person has to write to the bot again first.";
+  if (/too many requests|retry after/i.test(raw)) return "Telegram asked the bot to slow down. Send it again in a minute.";
+  if (/timed out|is unavailable/i.test(raw)) return "Telegram did not answer. Send it again.";
+  if (/bot key is not set/i.test(raw)) return "The Phoenix Support bot is not connected on this server.";
+  return `Telegram refused it and gave this reason: "${raw.replace(/[.\s]+$/, "")}".`;
+}
+
 /** The one line the owner reads: why, about whom, and the person's own words. */
 export function supportHandoverSummary(input: { customerName: string | null; reason: SupportHandoverReason; said: string | null }): string {
   const about = input.customerName ? ` — ${input.customerName}` : "";

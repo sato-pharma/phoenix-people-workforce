@@ -26,6 +26,8 @@ import {
   supportHandoverSummary,
   supportHelpButtonShows,
   supportLinkCaller,
+  supportPreviewLine,
+  supportSendProblem,
   validationStepKey,
   type SupportTap,
 } from "../src/lib/support-bot/rules.ts";
@@ -367,6 +369,33 @@ function testWhatTheOwnerReads() {
   const text = supportOwnerNoticeText(notice);
   assert.ok(!`${text.title} ${text.message}`.includes("E-1"), "a name, never an HR id");
   assert.equal(supportTicketAdminUrl("a b/c"), "/admin/phoenix-support?ticket=a%20b%2Fc", "the alert opens the Phoenix Support screen on its own ticket");
+
+  // The one line the list keeps of a message: whole when it fits, and a cut one says so in a word.
+  assert.equal(supportPreviewLine("  The clinic\n has no sign  "), "The clinic has no sign");
+  assert.equal(supportPreviewLine("   "), null);
+  assert.equal(supportPreviewLine(null), null);
+  assert.equal(supportPreviewLine("a".repeat(140)), "a".repeat(140), "a line that fits is never marked as cut");
+  const cut = supportPreviewLine("word ".repeat(60))!;
+  assert.ok(cut.endsWith(" (more)") && cut.length <= 147, "🔴 a long message is cut and says so — never silently");
+  assert.ok(!cut.includes("…") && !cut.includes("..."), "and never with an ellipsis");
+
+  // A message that did not reach the person is explained in the owner's words, not in Telegram's shorthand.
+  assert.equal(supportSendProblem(null), null);
+  assert.equal(supportSendProblem("  "), null, "a delivered message has no problem line");
+  assert.equal(supportSendProblem("Forbidden: bot was blocked by the user"), "The person has blocked the bot on Telegram, so nothing reaches them there.");
+  assert.equal(supportSendProblem("Forbidden: user is deactivated"), "This Telegram account no longer exists.");
+  assert.equal(supportSendProblem("Bad Request: chat not found"), "Telegram no longer has this chat. The person has to write to the bot again first.");
+  assert.equal(supportSendProblem("Too Many Requests: retry after 31"), "Telegram asked the bot to slow down. Send it again in a minute.");
+  assert.equal(supportSendProblem("Telegram sendMessage timed out."), "Telegram did not answer. Send it again.");
+  assert.equal(supportSendProblem("Telegram sendMessage is unavailable."), "Telegram did not answer. Send it again.");
+  assert.equal(supportSendProblem("The Phoenix Support bot key is not set on this server."), "The Phoenix Support bot is not connected on this server.");
+  assert.equal(supportSendProblem("Bad Request: something  new."), 'Telegram refused it and gave this reason: "Bad Request: something new".', "🔴 a reason nobody listed is shown as Telegram's own — never hidden, never dressed up");
+  for (const any of ["Forbidden: bot was blocked by the user", "Bad Request: something new", "Telegram sendMessage timed out.", "Too Many Requests: retry after 31"]) {
+    assert.ok(supportSendProblem(any)!.endsWith("."), "every answer is a whole sentence");
+  }
+  for (const known of ["Forbidden: bot was blocked by the user", "Bad Request: chat not found", "Telegram sendMessage timed out."]) {
+    assert.ok(!/forbidden|bad request|sendMessage/i.test(supportSendProblem(known)!), `"${known}" reaches the owner in plain words`);
+  }
 }
 
 function testUnderstandingAndVoice() {

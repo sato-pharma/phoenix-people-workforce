@@ -34,6 +34,8 @@ import { DEV_AUTH_ENV, RATE_LIMIT_ALLOWS, devAuthRequest, outboundCalls, withPos
 
 const TICKET = "11111111-1111-4111-8111-111111111111";
 const MESSAGE = "22222222-2222-4222-8222-222222222222";
+const PICTURE = "33333333-3333-4333-8333-333333333333";
+const BLOCKED = "44444444-4444-4444-8444-444444444444";
 const RESETS = { env: DEV_AUTH_ENV, resets: [invalidateSupportHelpAudienceCache, invalidateSupportWordingCache] };
 
 type Handler = (request: Request) => Promise<Response>;
@@ -75,7 +77,11 @@ function world(): StandIn {
       support_bot_conversations: [
         { chat_id: "501", context: {}, hr_id: "E-1", id: TICKET, language: "en", last_message_at: "2026-12-05T09:00:00.000Z", person_name: "Mona Adel", status: "handed_over", ticket_number: 1001, unread_for_owner: 2 },
       ],
-      support_bot_messages: [{ author: "person", body: "The clinic has no sign", conversation_id: TICKET, direction: "in", id: MESSAGE, kind: "voice", telegram_file_id: "voice-file" }],
+      support_bot_messages: [
+        { author: "person", body: "The clinic has no sign", conversation_id: TICKET, created_at: "2026-12-05T08:58:00.000Z", direction: "in", id: MESSAGE, kind: "voice", telegram_file_id: "voice-file" },
+        { author: "person", body: null, conversation_id: TICKET, created_at: "2026-12-05T08:59:00.000Z", direction: "in", id: PICTURE, kind: "photo", picture_text: "A Phoenix screen with a red notice\n\nValidate again", telegram_file_id: "picture-file" },
+        { author: "bot", body: "Passed to the HR Manager.", conversation_id: TICKET, created_at: "2026-12-05T09:00:00.000Z", direction: "out", id: BLOCKED, kind: "text", send_error: "Forbidden: bot was blocked by the user" },
+      ],
     },
   };
 }
@@ -123,6 +129,20 @@ async function testTheSuperAdminIsServedAndCrossSiteIsNot() {
       assert.deepEqual(boardBody.counts, { closed: 0, handed_over: 1, open: 0 });
       assert.equal(boardBody.tickets?.length, 1);
 
+      // The ticket itself: the picture with what the bot read in it, and a failed send in plain words.
+      type Line = { body: string | null; fileUrl: string | null; id: string; kind: string; pictureText: string | null; sendError: string | null };
+      const opened = await ticketsGet(request("GET", `${SUPPORT_ADMIN_API}/tickets?ticket=${TICKET}`, owner));
+      const thread = ((await opened.json()) as { thread?: { messages?: Line[] } }).thread?.messages ?? [];
+      const picture = thread.find((line) => line.id === PICTURE);
+      assert.deepEqual(
+        { body: picture?.body, fileUrl: picture?.fileUrl, kind: picture?.kind, pictureText: picture?.pictureText },
+        { body: null, fileUrl: `${SUPPORT_ADMIN_API}/file?ticket=${TICKET}&message=${PICTURE}`, kind: "photo", pictureText: "A Phoenix screen with a red notice\n\nValidate again" },
+        "the owner reads under a picture what the bot read in it, and can open the picture itself",
+      );
+      assert.equal(thread.find((line) => line.id === MESSAGE)?.pictureText, null, "a voice note has no reading of a picture");
+      assert.equal(thread.find((line) => line.id === BLOCKED)?.sendError, "The person has blocked the bot on Telegram, so nothing reaches them there.", "🔴 a message that did not arrive is explained in the owner's words, not Telegram's");
+      assert.equal(thread.find((line) => line.id === MESSAGE)?.sendError, null);
+
       // 2. A write from another site: refused before the role is even asked.
       for (const route of DESK.filter((candidate) => candidate.method === "POST")) {
         const mark = seen.length;
@@ -165,6 +185,26 @@ async function testTheSuperAdminIsServedAndCrossSiteIsNot() {
       assert.equal(off.body.audience?.mode, "off");
       assert.deepEqual(standIn.tables.support_bot_settings?.map((row) => row.value), [{ mode: "off" }], "and it can always be turned back off");
       assert.equal(outboundCalls(seen).length, 0);
+
+      // The owner's own reply, on a server where the bot is not connected: kept, and the reason is a plain sentence.
+      const long = `${"word ".repeat(60)}end`;
+      const savedKey = process.env.TELEGRAM_SUPPORT_BOT_TOKEN;
+      delete process.env.TELEGRAM_SUPPORT_BOT_TOKEN;
+      let replied: Response;
+      try {
+        replied = await replyPost(request("POST", `${SUPPORT_ADMIN_API}/reply`, owner, { text: long, ticket: TICKET }));
+      } finally {
+        if (savedKey !== undefined) process.env.TELEGRAM_SUPPORT_BOT_TOKEN = savedKey;
+      }
+      const repliedBody = (await replied.json()) as { delivered?: boolean; error?: string | null };
+      assert.equal(replied.status, 200);
+      assert.deepEqual(repliedBody.delivered === false ? repliedBody.error : "delivered", "The Phoenix Support bot is not connected on this server.", "a reply that did not go out says why in the owner's words");
+      const kept = standIn.tables.support_bot_messages?.find((row) => row.author === "owner");
+      assert.equal(kept?.body, long.trim(), "the whole reply is kept on the ticket");
+      assert.equal(kept?.send_error, "The Phoenix Support bot key is not set on this server.", "and the row keeps the reason as it came");
+      const line = String(standIn.tables.support_bot_conversations?.[0]?.last_message_preview);
+      assert.ok(line.startsWith("You: word word") && line.endsWith(" (more)"), `🔴 a long reply's line on the list is cut and says so — never silently (${line})`);
+      assert.ok(!line.includes("…") && !line.includes("..."));
     },
     RESETS,
   );

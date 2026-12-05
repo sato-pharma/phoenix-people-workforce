@@ -107,11 +107,13 @@ const ENTRIES = [
     en: text(
       "Phoenix Support keeps a record of this chat so your problem can be followed up.",
       "Only the HR Manager can open it, and it is kept for 12 months.",
+      "A photo, a screenshot or a voice note you send is read automatically, so you do not have to type it out.",
       "Please never send a password here.",
     ),
     ar: text(
       "دعم فينيكس يحتفظ بسجل لهذه المحادثة حتى يمكن متابعة مشكلتك.",
       "مدير الموارد البشرية فقط هو من يستطيع فتحه، ويُحفظ لمدة ١٢ شهراً.",
+      "أي صورة أو لقطة شاشة أو رسالة صوتية ترسلها تُقرأ آلياً، فلا تحتاج إلى كتابتها.",
       "برجاء عدم إرسال أي كلمة سر هنا أبداً.",
     ),
   },
@@ -155,7 +157,7 @@ const ENTRIES = [
   {
     key: "photo_received",
     group: "menu",
-    when: "A photo arrives with no words",
+    when: "A photo arrives with no words and shows no problem by itself (a street photo, or one the bot could not read)",
     en: "I have the photo. Tell me in a few words what the problem is, or choose below.",
     ar: "وصلتني الصورة. قل لي في كلمات قليلة ما المشكلة، أو اختر من الأسفل.",
   },

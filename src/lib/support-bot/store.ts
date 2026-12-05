@@ -44,7 +44,7 @@ const SETTINGS = "support_bot_settings";
 
 const CONVERSATION_COLUMNS =
   "id,ticket_number,chat_id,hr_id,person_name,status,topic,language,context,summary,handover_reason,handed_over_at,closed_at,closed_by,solved,unread_for_owner,last_message_at,last_message_preview,created_at";
-const MESSAGE_COLUMNS = "id,conversation_id,direction,author,kind,body,wording_key,telegram_file_id,send_error,created_at";
+const MESSAGE_COLUMNS = "id,conversation_id,direction,author,kind,body,picture_text,wording_key,telegram_file_id,send_error,created_at";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 const isUniqueViolation = (error: unknown) => Boolean(error && typeof error === "object" && (error as { code?: unknown }).code === "23505");
@@ -404,6 +404,8 @@ export type SupportMessageDraft = {
   conversationId: string;
   direction: "in" | "out";
   kind: "text" | "voice" | "photo" | "tap" | "command";
+  /** What the bot read in a picture the person sent. For the owner; never sent back to the person. */
+  pictureText?: string | null;
   sendError?: string | null;
   sentByHrId?: string | null;
   telegramFileId?: string | null;
@@ -420,6 +422,7 @@ export async function recordSupportMessage(draft: SupportMessageDraft): Promise<
       conversation_id: draft.conversationId,
       direction: draft.direction,
       kind: draft.kind,
+      picture_text: draft.pictureText ? draft.pictureText.slice(0, 4000) : null,
       send_error: draft.sendError ?? null,
       sent_by_hr_id: hrIdForStorage(draft.sentByHrId),
       telegram_file_id: draft.telegramFileId ?? null,
@@ -437,6 +440,7 @@ export type SupportMessage = {
   hasFile: boolean;
   id: string;
   kind: SupportMessageDraft["kind"];
+  pictureText: string | null;
   sendError: string | null;
   wordingKey: string | null;
 };
@@ -452,6 +456,7 @@ export async function listSupportMessages(conversationId: string): Promise<Suppo
     hasFile: Boolean(text(row.telegram_file_id)),
     id: String(row.id ?? ""),
     kind: (["voice", "photo", "tap", "command"] as const).find((kind) => kind === row.kind) ?? "text",
+    pictureText: text(row.picture_text),
     sendError: text(row.send_error),
     wordingKey: text(row.wording_key),
   }));

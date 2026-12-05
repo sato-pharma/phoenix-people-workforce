@@ -6,6 +6,7 @@ import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-l
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskOutcome, type SupportDeskPorts } from "@/lib/support-bot/desk";
 import { notifySupportOwner } from "@/lib/support-bot/handover";
+import { readSupportPicture } from "@/lib/support-bot/picture-reader";
 import { SUPPORT_BOT_CONNECT_PATH } from "@/lib/support-bot/rules";
 import {
   claimSupportUpdate,
@@ -64,6 +65,7 @@ export function liveSupportDeskPorts(): SupportDeskPorts {
     loadWording: loadSupportWordingOverrides,
     notifyOwner: notifySupportOwner,
     now: () => new Date(),
+    readPicture: (fileId) => readSupportPicture(fileId),
     recordMessage: recordSupportMessage,
     saveIdentity: saveSupportIdentity,
     send: (input) => sendSupportBotMessage(input),

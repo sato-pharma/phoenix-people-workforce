@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 
 import type { SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
 import { handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskPorts, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
+import type { SupportPictureReading } from "../src/lib/support-bot/picture.ts";
 import { formatSupportTicket, supportHandoverLabel, type SupportBotLanguage, type SupportHelpContext } from "../src/lib/support-bot/rules.ts";
 import type { SupportConversation, SupportConversationPatch, SupportIdentity, SupportMessageDraft, SupportPerson } from "../src/lib/support-bot/store.ts";
 import type { SupportBotSendInput } from "../src/lib/support-bot/telegram-api.ts";
@@ -48,6 +49,8 @@ type World = {
   now: number;
   patches: Array<{ id: string; patch: SupportConversationPatch }>;
   people: Map<string, SupportPerson>;
+  /** What the bot reads in the next picture, or null when it cannot read it. */
+  picture: SupportPictureReading | null;
   ports: SupportDeskPorts;
   sent: SupportBotSendInput[];
   throttled: boolean;
@@ -102,6 +105,7 @@ function makeWorld(options: { known?: boolean } = {}): World {
     now: START,
     patches: [],
     people: new Map([["E-1", MONA]]),
+    picture: null,
     sent: [],
     throttled: false,
     transcript: null,
@@ -165,6 +169,10 @@ function makeWorld(options: { known?: boolean } = {}): World {
       world.notices.push(notice);
     },
     now: () => new Date(world.now),
+    async readPicture() {
+      world.log.push("readPicture");
+      return world.picture;
+    },
     async recordMessage(draft) {
       world.log.push(`record:${draft.author}:${draft.wordingKey ?? draft.kind}`);
       world.messages.push(draft);
@@ -211,6 +219,7 @@ const said = (text: string, chatId?: string): SupportBotUpdate => ({ ...base(cha
 const tapped = (data: string, chatId?: string): SupportBotUpdate => ({ ...base(chatId), callbackQueryId: "cb-1", data, kind: "tap" });
 const commanded = (command: SupportBotCommand, argument: string | null = null, chatId?: string): SupportBotUpdate => ({ ...base(chatId), argument, command, kind: "command" });
 const voiced = (): SupportBotUpdate => ({ ...base(), durationSeconds: 4, fileId: "voice-file", kind: "voice", mimeType: "audio/ogg" });
+const pictured = (caption: string | null = null, chatId?: string): SupportBotUpdate => ({ ...base(chatId), caption, fileId: "picture-file", kind: "photo" });
 
 const english = (key: SupportWordingKey, tokens: Record<string, string> = {}) => renderSupportWording(key, "en", NO_OVERRIDES, tokens);
 const bilingual = (key: SupportWordingKey) => renderSupportWordingBilingual(key, NO_OVERRIDES);
@@ -489,6 +498,126 @@ async function testVoiceAndLanguage() {
   assert.equal(spoken.conversations[0]!.language, "ar");
 }
 
+// Owner, 5 Dec 2026: "Must be able to read photos and screenshots."
+async function testPicturesAreReadAndNeverRepeated() {
+  const NOTICE: SupportPictureReading = {
+    kind: "screenshot",
+    shows: "A Phoenix screen with a red notice under a customer's name",
+    text: "Validate again\nThe timetable does not show this customer's name\nBasic salary 12,345",
+  };
+  const STREET: SupportPictureReading = { kind: "place", shows: "A building entrance with a blue signboard", text: "Dr Hany Clinic" };
+  const neverRepeated = (world: World, why: string) => {
+    for (const out of world.sent) {
+      for (const secret of ["12,345", "A Phoenix screen", "The timetable does not show", "Dr Hany", "A building entrance"]) {
+        assert.ok(!out.text.includes(secret), `🔴 ${why}: what the bot read in a picture is never said back to the person (found "${secret}")`);
+      }
+    }
+    for (const message of world.messages.filter((candidate) => candidate.author !== "person")) {
+      assert.equal(message.pictureText ?? null, null, `${why}: a reading is kept only on the person's own picture`);
+    }
+  };
+
+  // A screenshot of the notice, with not one typed word: read, understood, and answered with the fixed guide.
+  const shot = makeWorld();
+  shot.picture = NOTICE;
+  shot.understanding = { confident: true, intent: "validation_again", reason: "schedule_other_name" };
+  assert.equal(await handleSupportBotUpdate(pictured(), shot.ports), "answered");
+  assert.ok(shot.log.indexOf("readPicture") !== -1 && shot.log.indexOf("readPicture") < shot.log.indexOf("understand"), "the picture is read first, and what it says is what gets labelled");
+  assert.ok(shot.log.indexOf("person?") < shot.log.indexOf("readPicture"), "🔴 and only after the desk knows who is writing");
+  assert.equal(shot.understood.length, 1);
+  assert.ok(shot.understood[0]!.includes("It shows: A Phoenix screen with a red notice under a customer's name"), "the label step is told what the picture shows");
+  assert.ok(shot.understood[0]!.includes("Words written in the picture: Validate again The timetable does not show this customer's name"), "and the words in it");
+  assert.equal(botKeys(shot).at(-1), "reason_schedule_other_name", "a screenshot of the notice gets that notice's own guide");
+  const kept = shot.messages.find((message) => message.author === "person")!;
+  assert.equal(kept.kind, "photo");
+  assert.equal(kept.body, null, "the person wrote nothing, and nothing is put in their mouth");
+  assert.equal(kept.pictureText, `${NOTICE.shows}\n\n${NOTICE.text}`, "the owner reads under the picture what the bot read in it");
+  assert.equal(kept.telegramFileId, "picture-file", "and can still open the picture itself");
+  assert.equal(shot.conversations[0]!.lastMessagePreview, "Sent a picture: A Phoenix screen with a red notice under a customer's name");
+  neverRepeated(shot, "a screenshot");
+
+  // A street photo with no question: read for the owner, but nothing is guessed from a photograph.
+  const street = makeWorld();
+  street.picture = STREET;
+  street.understanding = { confident: true, intent: "validation_photo", reason: null };
+  assert.equal(await handleSupportBotUpdate(pictured(), street.ports), "answered");
+  assert.equal(street.understood.length, 0, "🔴 a photo of a place with no question is never labelled — the bot asks, it does not guess");
+  assert.equal(botKeys(street).at(-1), "photo_received");
+  assert.equal(street.conversations[0]!.coach.unclearCount, 0, "and it is not counted as an unclear answer");
+  assert.equal(street.messages.find((message) => message.author === "person")?.pictureText, "A building entrance with a blue signboard\n\nDr Hany Clinic");
+  assert.equal(street.conversations[0]!.lastMessagePreview, "Sent a picture: A building entrance with a blue signboard");
+  neverRepeated(street, "a street photo");
+
+  // The same photo WITH a question: the person's words first, then the picture.
+  const asked = makeWorld();
+  asked.picture = STREET;
+  asked.understanding = { confident: true, intent: "validation_name", reason: null };
+  assert.equal(await handleSupportBotUpdate(pictured("the name on the sign is shorter than his full name"), asked.ports), "answered");
+  assert.equal(asked.understood.length, 1);
+  assert.ok(asked.understood[0]!.startsWith("the name on the sign is shorter than his full name\n[The employee sent a picture."), "the caption leads, the picture follows");
+  assert.equal(asked.conversations[0]!.lastMessagePreview, "the name on the sign is shorter than his full name", "the owner's list shows the person's own words");
+  assert.equal(asked.messages.find((message) => message.author === "person")?.body, "the name on the sign is shorter than his full name");
+  neverRepeated(asked, "a photo with a question");
+
+  // A picture nobody could read: kept, and the person is asked — exactly as before pictures were read.
+  const blank = makeWorld();
+  assert.equal(await handleSupportBotUpdate(pictured(), blank.ports), "answered");
+  assert.equal(blank.understood.length, 0);
+  assert.equal(botKeys(blank).at(-1), "photo_received");
+  assert.equal(blank.messages.find((message) => message.author === "person")?.pictureText ?? null, null);
+  assert.equal(blank.conversations[0]!.lastMessagePreview, "Sent a photo");
+  // …and one that could not be read but came with words is read by its words alone.
+  const captioned = makeWorld();
+  captioned.understanding = { confident: true, intent: "validation_nosign", reason: null };
+  assert.equal(await handleSupportBotUpdate(pictured("no signboard here"), captioned.ports), "answered");
+  assert.deepEqual(captioned.understood, ["no signboard here"]);
+
+  // An English screenshot does not switch an Arabic speaker to English: only their own words set the language.
+  const arabic = makeWorld();
+  arabic.identities.set(CHAT, { chatId: CHAT, hrId: "E-1", language: "ar", linkedVia: "help_link", loginId: "mona" });
+  arabic.picture = NOTICE;
+  arabic.understanding = { confident: true, intent: "validation_steps", reason: null };
+  assert.equal(await handleSupportBotUpdate(pictured(), arabic.ports), "answered");
+  assert.equal(arabic.conversations[0]!.language, "ar", "the words inside a picture never choose the language of the reply");
+
+  // Details the bot asked for, sent as a screenshot: read for the owner, never labelled, and handed over.
+  const details = makeWorld();
+  details.understanding = { confident: true, intent: "validation_nosign", reason: null };
+  await handleSupportBotUpdate(said("The doctor has no signboard"), details.ports);
+  await handleSupportBotUpdate(tapped("n:shared_no"), details.ports);
+  await handleSupportBotUpdate(tapped("n:plate_no"), details.ports);
+  assert.equal(details.conversations[0]!.coach.stage, "await_details");
+  details.picture = NOTICE;
+  details.log.length = 0;
+  assert.equal(await handleSupportBotUpdate(pictured(), details.ports), "handed_over");
+  assert.ok(details.log.includes("readPicture"), "the picture is read, so the ticket shows it in words");
+  assert.equal(details.understood.length, 1, "🔴 HEADLINE 4 holds for a picture too: details the bot asked for are never labelled");
+  assert.equal(details.messages.filter((message) => message.author === "person").at(-1)?.pictureText, `${NOTICE.shows}\n\n${NOTICE.text}`);
+  assert.ok(details.notices[0]?.summary.includes("Sent a picture: A Phoenix screen with a red notice"), "the owner's alert says a picture came, in one line");
+  assert.ok(!details.notices[0]?.summary.includes("12,345"), "and carries none of the words inside it");
+  neverRepeated(details, "a picture sent as details");
+
+  // A picture that follows up a ticket the owner already has: on the thread with its reading, and no model.
+  details.log.length = 0;
+  details.picture = STREET;
+  assert.equal(await handleSupportBotUpdate(pictured(), details.ports), "follow_up");
+  assert.equal(details.understood.length, 1);
+  assert.equal(details.messages.filter((message) => message.author === "person").at(-1)?.pictureText, "A building entrance with a blue signboard\n\nDr Hany Clinic");
+  assert.equal(details.conversations[0]!.lastMessagePreview, "Sent a picture: A building entrance with a blue signboard");
+  assert.equal(details.conversations[0]!.lastSaid, "Sent a picture: A building entrance with a blue signboard", "the last thing the ticket holds from the person is the picture, in one line");
+
+  // Nobody's picture is read before the desk knows who sent it, and never in a group.
+  const stranger = makeWorld({ known: false });
+  stranger.picture = NOTICE;
+  assert.equal(await handleSupportBotUpdate(pictured(), stranger.ports), "unidentified");
+  assert.ok(!stranger.log.includes("readPicture"), "🔴 a stranger's picture is not read");
+  assertNothingRead(stranger, "a stranger's picture");
+  const group = makeWorld();
+  group.picture = NOTICE;
+  assert.equal(await handleSupportBotUpdate({ ...base(CHAT, false), caption: null, fileId: "f", kind: "photo" }, group.ports), "not_private");
+  assert.ok(!group.log.includes("readPicture"), "🔴 a picture dropped in a group is not read");
+}
+
 async function testFailureIsNeverAFalseComfort() {
   const update = said("My validation was refused and I do not know why");
 
@@ -527,5 +656,6 @@ export async function runSupportBotDeskTests(): Promise<void> {
   await testOtherRoutesToTheOwner();
   await testTicketsDoNotLeakOrLinger();
   await testVoiceAndLanguage();
+  await testPicturesAreReadAndNeverRepeated();
   await testFailureIsNeverAFalseComfort();
 }
