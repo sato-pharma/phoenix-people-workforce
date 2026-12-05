@@ -25,10 +25,11 @@
 // inside renderEmailTemplate. Any other line keeps the shared Phoenix layout.
 //
 // 🔴 THE Cc ROSTER RIDES IN Bcc. Every templated email fans a To of more than one person out to
-// Bcc behind one neutral address (send-phoenix-email.ts), and that fan-out sets Cc to nothing — so
-// on 4 Dec 2026 none of the seven on the Cc list received the November Anti Infective notice by
-// email, and it had to be re-sent to them by hand. closingPublishEmailRouting puts them in Bcc
-// from the start, which is where the fan-out would have put everyone else anyway.
+// Bcc behind one neutral address (send-phoenix-email.ts), and until 5 Dec 2026 that fan-out set Cc
+// to nothing — so on 4 Dec 2026 none of the seven on the Cc list received the November Anti
+// Infective notice by email, and it had to be re-sent to them by hand. The fan-out now carries Cc
+// into Bcc for every email (fanoutBccRecipients); closingPublishEmailRouting still puts the roster
+// in Bcc from the start, so the notice never depends on how many people are in To.
 
 import { closingEmailDressFor, renderClosingLedger } from "@/emails/closing-published-email";
 import { renderPhoenixMetadataTable, renderPhoenixMetadataTableText } from "@/emails/phoenix-email-layout";
@@ -60,8 +61,8 @@ function periodLabel(period: string): string {
 /**
  * Who the shared email is addressed to. Pure, so the Cc rule is tested without a send.
  *
- * To stays the line; the Cc roster joins the Bcc roster, because the fan-out drops Cc entirely
- * (see the header). Anyone already in To is not copied again, and the comparison ignores case.
+ * To stays the line; the Cc roster joins the Bcc roster, so it is hidden and received whatever
+ * the size of To (see the header). Anyone already in To is not copied again, and the comparison ignores case.
  */
 export function closingPublishEmailRouting(recipients: {
   to: ReadonlyArray<{ email: string }>;
