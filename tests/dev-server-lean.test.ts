@@ -123,8 +123,11 @@ function loadTheHookFromNextConfig(): WebpackHook {
   const hook = source.match(/\n {2}webpack: (\(config, \{ dev, isServer \}\) => \{[\s\S]*?\n {2}\}),\n/)?.[1];
   assert.ok(hook, "next.config.ts must carry the dev-only `webpack: (config, { dev, isServer }) => { … }` hook that --lean relies on");
   const ts = createRequire(resolve("package.json"))("typescript") as { transpile: (input: string, options: object) => string };
-  const js = ts.transpile(`(${hook})`, { target: 9 /* ES2022 */ });
-  return new Function("process", `return ${js}`)(process) as WebpackHook;
+  // TypeScript 6 starts a script's output with a `"use strict";` prologue (5 did not), so `return ${js}` returned
+  // that string and the hook was "not a function" (#659). Naming the hook and returning the name reads the same
+  // under both: where the prologue appears it is simply the function body's own directive.
+  const js = ts.transpile(`const leanHook = (${hook});`, { target: 9 /* ES2022 */ });
+  return new Function("process", `${js}\nreturn leanHook;`)(process) as WebpackHook;
 }
 
 function testTheConfigHook() {
