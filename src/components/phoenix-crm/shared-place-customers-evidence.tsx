@@ -17,6 +17,7 @@ import { usePlaceCheckDecides } from "@/components/phoenix-crm/place-check-decid
 import type { PlaceCheckNotesMode } from "@/components/phoenix-crm/place-check-notes";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
 import { TimetablePages } from "@/components/phoenix-crm/timetable-pages";
+import { CustomerListTypeSwitch } from "@/components/phoenix-crm/customer-list-type-switch";
 import { CustomerNameEdit } from "@/components/phoenix-crm/place-check-name-edit";
 import { CrmPill } from "@/components/phoenix-crm/ui";
 import { seatedTimetablePill } from "@/lib/phoenix-crm/approved-place-words";
@@ -74,6 +75,7 @@ function Who({ customer, mode }: { customer: SeatedCustomer; mode: PlaceCheckNot
         {customer.customerName}
       </p>
       {mode === "team" ? null : <CustomerNameEdit customerId={customer.customerId} customerName={customer.customerName} idKey={customer.key} listType={customer.listType} />}
+      {mode === "team" ? null : <CustomerListTypeSwitch customerId={customer.customerId} idKey={customer.key} listType={customer.listType} />}
       <p className="break-words text-xs font-semibold text-slate-500">{[customer.listType, customer.speciality].filter(Boolean).join(" · ")}</p>
       <p className="break-words text-sm text-slate-700">{customer.repName}</p>
       <p className="break-words text-xs text-slate-500">{customer.territory}</p>

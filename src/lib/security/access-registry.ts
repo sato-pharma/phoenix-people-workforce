@@ -1138,6 +1138,7 @@ export const accessRegistry = [
   // The Super Admin corrects any customer's name from Place checks (owner, 30 Nov 2026): gate two is
   // `canEditCustomerNames` (= `canDecideValidationReviews`) in the service, the same people as above.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/customer-name", permission: { resource: "phoenix_crm", action: "approve" }, guard: "assert-permission", csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/customer-list-type", permission: { resource: "phoenix_crm", action: "approve" }, guard: "assert-permission", csrfRequired: true }),
   // A comment on a place check, and a manager's recommendation about it (owner, 2026-10-13). NEITHER
   // decides anything — the decision is still the Super Admin's alone, above.
   //
