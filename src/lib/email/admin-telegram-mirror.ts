@@ -138,12 +138,81 @@ export async function resolveAdminTelegramChatIds(): Promise<string[]> {
 }
 
 /**
+ * A DROPPED CONNECTION IS RETRIED; TELEGRAM'S OWN ANSWER IS NOT (5 Dec 2026).
+ *
+ * The mirror used to try once. Every one of its 23 failures on production from 3 Oct to 5 Dec 2026
+ * was undici's bare `TypeError: fetch failed`: the request never got an answer from Telegram at all.
+ * None was Telegram refusing a message. Each one lost that email's only copy for good. The retrying
+ * Telegram queue (`notification_deliveries`) went through the same drops in the same window: 27,085
+ * sent, 19 of them saved by a retry, 3 lost. 14 of the mirror's 23 were one-off drops, with no other
+ * Telegram send needing a retry within ten minutes either side. A fresh connection a few seconds
+ * later is what saves those. The other nine fell inside two longer Telegram outages (12 Oct, 19 Nov),
+ * which these few seconds cannot outlast.
+ *
+ * Only `fetch failed` is retried. A timeout may already have delivered the message, and a refusal
+ * ("chat not found", a bad token) gives the same answer every time. A drop after the request went out
+ * can rarely deliver a copy twice. A second copy is better than none.
+ * The waits cost nothing: the one caller fires this with `void` once the email has gone.
+ */
+export const MIRROR_RETRY_DELAYS_MS: readonly number[] = [2_000, 10_000];
+
+/** True when the send never got an answer from Telegram — undici's own `fetch failed`. */
+export function isTelegramConnectionDrop(error: unknown): boolean {
+  return error instanceof Error && error.message.trim().toLowerCase() === "fetch failed";
+}
+
+/**
+ * The reason undici keeps in `cause` (`ECONNRESET read ECONNRESET`, `UND_ERR_SOCKET other side
+ * closed`, `ENOTFOUND …`). The logged row used to keep only "fetch failed", which names none of them,
+ * so the 23 rows above could not say WHY. It now rides in a label, at the front of the row's stack.
+ */
+export function connectionDropReason(error: unknown): string | null {
+  const cause = error instanceof Error ? (error as Error & { cause?: unknown }).cause : null;
+  if (!cause || typeof cause !== "object") return null;
+  const { code, message } = cause as { code?: unknown; message?: unknown };
+  const reason = [code, message]
+    .filter((part): part is string => typeof part === "string" && part.trim() !== "")
+    .join(" ")
+    .trim();
+  return reason === "" ? null : reason.slice(0, 200);
+}
+
+type MirrorCopy = { chatId: string; message: string; title: string };
+
+/**
+ * One chat's copy: the first send, then one more per entry in MIRROR_RETRY_DELAYS_MS while the
+ * connection keeps dropping. Never throws; a copy that never got through comes back with its last error
+ * for the caller to log. `send` and `sleep` are injectable so a test drives every branch without the
+ * network or a real wait.
+ */
+export async function sendMirrorCopy(
+  copy: MirrorCopy,
+  deps: { send?: (copy: MirrorCopy) => Promise<unknown>; sleep?: (ms: number) => Promise<void> } = {},
+): Promise<{ attempts: number; ok: true } | { attempts: number; error: unknown; ok: false }> {
+  const send = deps.send ?? sendTelegramNotification;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let attempts = 0;
+  for (;;) {
+    attempts += 1;
+    try {
+      await send(copy);
+      return { attempts, ok: true };
+    } catch (error) {
+      const delay = MIRROR_RETRY_DELAYS_MS[attempts - 1];
+      if (delay === undefined || !isTelegramConnectionDrop(error)) return { attempts, error, ok: false };
+      await sleep(delay);
+    }
+  }
+}
+
+/**
  * The standing admin's copy of every automated email: after an email has been dispatched, send him
  * a Telegram copy (the mail BCC that used to accompany it stopped on 2026-11-06). Best-effort by design —
  *
  *  • Fire-and-forget (never awaited into the email result) and it can NEVER throw: a Telegram
  *    outage, a missing bot token, or an unconnected admin must not affect the email that just
  *    went out. Every failure is swallowed and logged.
+ *  • A dropped connection is tried again (sendMirrorCopy above); a refusal is logged at once.
  *  • It only ever runs for a live, just-sent email — it never re-sends history.
  *  • Payslip mail never reaches the email send path at all (it is hard-blocked upstream), so no
  *    payslip content can ever be mirrored here.
@@ -154,14 +223,12 @@ export async function mirrorEmailToAdminTelegram(email: AdminMirrorEmail): Promi
     if (chatIds.length === 0) return;
     const { message, title } = buildAdminMirrorMessage(email);
     for (const chatId of chatIds) {
-      try {
-        await sendTelegramNotification({ chatId, message, title });
-      } catch (error) {
-        logError("Admin Telegram email-mirror: send failed", {
-          labels: { event: "admin_telegram_mirror_send_failed" },
-          error,
-        });
-      }
+      const outcome = await sendMirrorCopy({ chatId, message, title });
+      if (outcome.ok) continue;
+      logError("Admin Telegram email-mirror: send failed", {
+        labels: { event: "admin_telegram_mirror_send_failed", attempts: outcome.attempts, cause: connectionDropReason(outcome.error) },
+        error: outcome.error,
+      });
     }
   } catch (error) {
     logError("Admin Telegram email-mirror: could not resolve or deliver", {
