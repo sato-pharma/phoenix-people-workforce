@@ -978,6 +978,21 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   The door's board names د. سعيد سالم الطبولي (his father's clinic); the same door was rejected as the wrong name
   on 23 Nov.
 
+### Reject a place check waiting in "Your call" ("approve that one, reject those")
+
+- **Approving is the runner job above** (`approve-crm-validation`). Rejecting has no runner job yet.
+- **What it calls:** `decideValidationReview(viewer, { reviewId, decision: "reject", refusalReason, note })` in
+  `src/lib/phoenix-crm/server/validation-reviews.ts`, the same path the Reject button takes
+  (`POST /api/phoenix-crm/validation-reviews`). The viewer is built as in "Approve a rejected validation after all"
+  above. A reject needs a `refusalReason` key from `VALIDATION_REFUSAL_REASONS`
+  (`src/lib/phoenix-crm/validation-feedback.ts`); the `note` reaches the rep and their manager in-app. On 5 Dec 2026
+  it ran from a throwaway file in a worktree detached at `origin/main`, with the alias loader and
+  `--env-file-if-exists=.env.local`.
+- **Ids:** `phoenix_crm_validation_reviews.id` where `status = 'pending'`, found by the customer.
+- **There is no "duplicate" reason.** For a second entry of a doctor already on the rep's list, reject with the
+  nearest key and say "duplicate" in the note (or merge the two instead: "Merge a duplicate customer" above).
+- **Proof:** the review is `rejected` with `decided_by_hr_id = 'B-10'`.
+
 ### A hospital or polyclinic with no timetable ("No-timetable exception")
 
 - **Run, in order** (dry run first, then `--apply`, each one):
