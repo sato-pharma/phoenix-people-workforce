@@ -12,8 +12,8 @@
  * How it is safe on production:
  *   - It never replaces the owner's session. A separate cookie (seat-view-token.ts) is honoured only on
  *     top of HIS live Super Admin session, and only the one it names — `applySeatView` below.
- *   - Nothing writes. Every non-read request is refused (`seatViewMayRun`), the only exception being the
- *     exit itself; server actions are refused too; and reads that would leave a row behind (an export,
+ *   - Nothing writes. Every non-read request is refused (`seatViewMayRun`), the only exceptions being the
+ *     exit itself and the few POSTs that are reads (`SEAT_VIEW_READ_POSTS`); server actions are refused too; and reads that would leave a row behind (an export,
  *     a CV opened, a pack printed, a search logged) are refused as well. `isPreviewSession` treats a view
  *     as a preview, so the payroll and expense decision guards refuse it a second time.
  *   - The view carries the login id SEAT-VIEW — never the owner's (his mailbox, layouts and actor would
@@ -151,11 +151,26 @@ export const SEAT_VIEW_REFUSED_READS: readonly RegExp[] = [
   /^\/api\/admin\/outstation\/approvals\/[^/]+\/pdf(\/|$)/,
 ];
 
+/**
+ * POST routes that are READS: the page sends its filters in the body because they do not fit a URL, and
+ * nothing the handler calls writes. A view may send these, by EXACT path, and no other POST but the exit.
+ *
+ * Owner, 2026-12-05: "let View as Seat open the ROI Tracker" — the tracker fetched its figures with a
+ * POST, so every view of it (the Financial Advisor's, the CEO's, any marketing seat's) showed only the
+ * refusal. A path joins this list only after its whole call path is traced against production: for
+ * /api/marketing-requests/roi-tracker every table call was a GET, and its three database functions
+ * (phx_marketing_roi_latest_validated_period, phx_marketing_request_roi_actuals_v2,
+ * phx_marketing_coverage_export_sales_detail) are STABLE, which Postgres refuses to let write.
+ * tests/seat-view.test.ts fails when a listed handler, or the tracker's service, gains a write call.
+ */
+export const SEAT_VIEW_READ_POSTS: ReadonlySet<string> = new Set(["/api/marketing-requests/roi-tracker"]);
+
 /** Whether a request with this method and path may run during a seat view. */
 export function seatViewMayRun(method: string | null | undefined, pathname: string | null | undefined): boolean {
   const verb = String(method ?? "GET").toUpperCase();
   const path = String(pathname ?? "");
   if (verb === "POST" && path === SEAT_VIEW_EXIT_PATH) return true;
+  if (verb === "POST" && SEAT_VIEW_READ_POSTS.has(path)) return true;
   if (!READ_METHODS.has(verb)) return false;
   if (EXPORT_LIKE_PATH.test(path)) return false;
   return !SEAT_VIEW_REFUSED_READS.some((pattern) => pattern.test(path));
