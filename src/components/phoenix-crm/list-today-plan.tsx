@@ -28,8 +28,15 @@ import {
   crmThClassName,
 } from "@/components/phoenix-crm/ui";
 import type { ListRowAction } from "@/lib/phoenix-crm/list-request-rules";
-import { stopWhereParts } from "@/lib/phoenix-crm/today-rules";
-import { todayPlanGroupNote, todayPlanGroups, type TodayPlanGroup, type TodayPlanRow } from "@/lib/phoenix-crm/today-plan-list-rules";
+import { stopWhereParts, type TodayExtra } from "@/lib/phoenix-crm/today-rules";
+import { unplannedKindLabel } from "@/lib/phoenix-crm/unplanned-rules";
+import {
+  todayAlsoVisitedTitle,
+  todayPlanGroupNote,
+  todayPlanGroups,
+  type TodayPlanGroup,
+  type TodayPlanRow,
+} from "@/lib/phoenix-crm/today-plan-list-rules";
 import type { ListCustomer, TerritoryListView, TodayView } from "@/lib/phoenix-crm/view-types";
 
 export function TodayPlanSection({
@@ -52,11 +59,16 @@ export function TodayPlanSection({
   }
 
   const groups = todayPlanGroups(today.stops, view.customers);
+  // The day's visits that were not on the plan — his own work, beside the plan and never inside it.
+  const alsoVisited = <AlsoVisitedBlock extras={today.alsoVisited} />;
   if (groups.length === 0) {
     return (
-      <div className="border-t border-slate-100">
-        <CrmEmpty message={today.emptyReason ?? "No customer is on today's approved plan."} title="Nothing planned for today" />
-      </div>
+      <>
+        <div className="border-t border-slate-100">
+          <CrmEmpty message={today.emptyReason ?? "No customer is on today's approved plan."} title="Nothing planned for today" />
+        </div>
+        {alsoVisited}
+      </>
     );
   }
 
@@ -66,8 +78,71 @@ export function TodayPlanSection({
       {groups.map((group) => (
         <TodayPlanGroupBlock canValidate={view.canEdit} group={group} key={group.listType} onRowAction={onRowAction} />
       ))}
+      {alsoVisited}
     </>
   );
+}
+
+/**
+ * "Also visited today" (owner, 2026-12-05): each visit today to somebody who was not on the plan, with
+ * its clock, whether it was out of plan or out of the list, and where its approval has got to — the
+ * approval HE asked for, so his own (golden rule #1). Nothing here judges the visit.
+ */
+function AlsoVisitedBlock({ extras }: { extras: readonly TodayExtra[] }) {
+  const title = todayAlsoVisitedTitle(extras);
+  if (!title) return null;
+  return (
+    <CrmBlock className="border-t border-slate-100" title={title}>
+      <CrmCardsOnPhone>
+        {extras.map((extra) => (
+          <article className="min-w-0 border-l-[3px] border-l-sky-500 bg-white px-3 py-3" key={`${extra.customerId}-${extra.doneAt}`}>
+            <span className="block break-words text-sm font-black text-slate-950" dir="auto">
+              {extra.name}
+            </span>
+            <span className="block break-words text-xs font-semibold text-slate-500">{alsoVisitedWhat(extra)}</span>
+            <div className="mt-2 flex flex-wrap gap-1">
+              <CrmPill tone="good">{`Visited ${extra.doneAt}`}</CrmPill>
+            </div>
+          </article>
+        ))}
+      </CrmCardsOnPhone>
+      <CrmTable columns={["36%", "44%", "20%"]}>
+        <thead>
+          <tr>
+            <th className={crmThClassName} scope="col">
+              Customer
+            </th>
+            <th className={crmThClassName} scope="col">
+              Visit
+            </th>
+            <th className={crmThClassName} scope="col">
+              Visited
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {extras.map((extra) => (
+            <tr key={`${extra.customerId}-${extra.doneAt}`}>
+              <td className={crmTdClassName}>
+                <span className="block break-words text-sm font-black text-slate-950" dir="auto">
+                  {extra.name}
+                </span>
+              </td>
+              <td className={crmTdClassName}>{alsoVisitedWhat(extra)}</td>
+              <td className={crmTdClassName}>
+                <CrmPill tone="good">{`Visited ${extra.doneAt}`}</CrmPill>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </CrmTable>
+    </CrmBlock>
+  );
+}
+
+/** "AM · Out of list · Waiting for the district manager" — the list, the kind, and where it stands. */
+function alsoVisitedWhat(extra: TodayExtra): string {
+  return [extra.listType, extra.offKind ? unplannedKindLabel(extra.offKind) : null, extra.statusLabel].filter(Boolean).join(" · ");
 }
 
 function TodayPlanGroupBlock({

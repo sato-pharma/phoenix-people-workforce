@@ -23,6 +23,7 @@ import {
 } from "../src/lib/phoenix-crm/today-rules.ts";
 import {
   stopIsValidated,
+  todayAlsoVisitedTitle,
   todayPlanChoiceNote,
   todayPlanGroupNote,
   todayPlanGroups,
@@ -675,6 +676,35 @@ export function runPhoenixCrmTodayTests(): void {
     assert.ok(tab.indexOf('value: "today" as const') < tab.indexOf('value: "board" as const'), "first in the row");
     const opening = tab.slice(tab.indexOf("function homeSectionFor("), tab.indexOf("function homeSectionFor(") + 1500);
     assert.ok(!opening.includes('"today"'), "and the List does not open on it by itself");
+  }
+
+  // ── "Also visited today" under the Today plan (owner, 2026-12-05) ────────────────────────────────
+  //
+  // Nadeen Muhammad's first three visits were all out of list, so her plan said 0 visited and her
+  // morning's work was nowhere on it. The off-plan visits get their own block — AM and PM apart in its
+  // heading, and NEVER added into a group's "visited", which counts the plan's own stops.
+  {
+    const built = buildTodayStops({
+      planned: [stop({ customerId: "p1", name: "Dr One", listType: "PM" })],
+      visitsToday: [
+        visit({ customerId: "x1", name: "Dr Off", listType: "PM", doneAt: "12:19", offKind: "out_of_list" }),
+        visit({ customerId: "x2", name: "Dr Off Two", listType: "PM", doneAt: "12:27", offKind: "out_of_list" }),
+        visit({ customerId: "x3", name: "Clinic", listType: "AM", doneAt: "12:34", offKind: "out_of_plan" }),
+      ],
+    });
+    assert.deepEqual(built.alsoVisited.map((extra) => extra.customerId), ["x1", "x2", "x3"], "every off-plan visit is listed");
+    const groups = todayPlanGroups(built.stops, []);
+    assert.equal(groups[0]?.visited, 0, "an off-plan visit is never counted as a planned stop visited");
+    assert.equal(todayAlsoVisitedTitle(built.alsoVisited), "Also visited today · AM 1 · PM 2", "AM and PM apart, never one total");
+    assert.equal(todayAlsoVisitedTitle(built.alsoVisited.filter((extra) => extra.listType === "PM")), "Also visited today · PM 2", "a list at zero is left out");
+    assert.equal(todayAlsoVisitedTitle([]), null, "no off-plan visit, no block");
+
+    const screen = source("src/components/phoenix-crm/list-today-plan.tsx");
+    const block = screen.slice(screen.indexOf("function AlsoVisitedBlock("));
+    assert.ok(block.indexOf("<CrmCardsOnPhone>") > 0 && block.indexOf("<CrmCardsOnPhone>") < block.indexOf("<CrmTable"), "phone cards first, the desktop table right after");
+    assert.ok(block.includes("unplannedKindLabel("), "each visit says Out of plan or Out of list");
+    const section = screen.slice(screen.indexOf("export function TodayPlanSection("), screen.indexOf("function AlsoVisitedBlock("));
+    assert.equal(section.split("{alsoVisited}").length - 1, 2, "the block shows under the plan AND under the empty note when nothing was planned");
   }
 
   console.log("phoenix-crm today: OK");
