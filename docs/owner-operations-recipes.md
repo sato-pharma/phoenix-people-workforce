@@ -618,6 +618,30 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ## Phoenix CRM
 
+### Validate a waiting doctor from another line's place ("Same customer", "approve the 3")
+
+- **Run:** `owner-ops.ts crm-same-customer --waiting <waiting customer id> --source <validated customer id>`.
+  Dry run first, then the same line with `--apply`. One pair per run. No note is sent to the rep.
+- **What it calls:** `answerLineLookalike(viewer, { answer: "same", waitingCustomerId, sourceCustomerId })` in
+  `src/lib/phoenix-crm/server/line-lookalikes.ts`, the "Same customer" button of the "Same customer, other line" card
+  (`POST /api/phoenix-crm/validation-reviews/line-lookalikes`). Every guard of the card is asked again on the area as
+  it stands, and a pair once answered "Not the same" is refused. The waiting row gets a copy of the source's places
+  (`point_source line_twin`, no photo of its own) and is validated in the source validator's name.
+- **Finding the pairs:** the rep's waiting rows (`status pending`, no active place) against the other two lines'
+  active, validated rows in the same area code with `similarity(name, name)` (pg_trgm) and the same speciality.
+  Read `phoenix_crm_line_lookalike_answers` first: a pair he answered `not_same` stays out.
+- First run 5 Dec 2026 23:14 Cairo, on the owner's "Approve the 3": Ibrahim Hawas (Pedia, Port Said - Domiat,
+  `SEAT-PED-REP-D26`). سلوى أبو النجا and هشام أبو العطا from Ahmed Helal's CNS places, سلام السيد رمضان from Mirna
+  Al-Nazmi's Anti Infective place.
+- **The trap behind the trusted point:** his 44 waiting rows carried only a Phoenix-made `own_contact_crm_id`
+  (1000038872 and up) and no `reference_contact_crm_id`, so `previewTrustedPointFor` read 0 old-CRM check-ins for all
+  of them. The same doctors had months of check-ins by the previous rep under their own old contact ids (83299 and so
+  on), found only by name in `crm_checkins_unified`. A "no readings" answer for a list loaded on 11 Oct 2026 is a
+  missing link, not an unvisited doctor. Since 5 Dec 2026 `buildPreview` also reads the old contact of the
+  customer's own `imported_history` archived copy on the seat (`archivedCopyContactIds`), and 17 of the 44 were
+  validated on the owner's "Validate the 18" with `scripts/phoenix-crm-trusted-point.ts --apply --actor B-10`;
+  مستشفى الصفا بدمياط fell short (4 agreeing check-ins on its own contact).
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.
