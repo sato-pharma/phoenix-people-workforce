@@ -31,6 +31,7 @@ import type { ListRowAction } from "@/lib/phoenix-crm/list-request-rules";
 import { stopWhereParts, type TodayExtra } from "@/lib/phoenix-crm/today-rules";
 import { unplannedKindLabel } from "@/lib/phoenix-crm/unplanned-rules";
 import {
+  todayAlsoVisitedRows,
   todayAlsoVisitedTitle,
   todayPlanGroupNote,
   todayPlanGroups,
@@ -88,7 +89,8 @@ export function TodayPlanSection({
  * its clock, whether it was out of plan or out of the list, and where its approval has got to — the
  * approval HE asked for, so his own (golden rule #1). Nothing here judges the visit.
  */
-function AlsoVisitedBlock({ extras }: { extras: readonly TodayExtra[] }) {
+function AlsoVisitedBlock({ extras: dayExtras }: { extras: readonly TodayExtra[] }) {
+  const extras = todayAlsoVisitedRows(dayExtras);
   const title = todayAlsoVisitedTitle(extras);
   if (!title) return null;
   return (
