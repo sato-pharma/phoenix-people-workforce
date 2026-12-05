@@ -378,31 +378,54 @@ function theMissedVisitsJobIsTheOwnersPanel() {
   assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no visit");
 }
 
-// The visits an accepted calendar review request names (owner, 5 Dec 2026: "whenever anyone submit doctors in
-// calendar disputes ... find them in their list, add them, count them as visits"). The accept button runs it
-// since that day; this job runs the SAME function over the requests accepted before it. Every accepted request
-// when no flag is given, one request, or one person's — and a dry run until --apply.
-function theRequestVisitsJobIsTheAcceptButtonsOwnEntry() {
-  assert.deepEqual(plan(["enter-request-visits"]), { apply: false, employeeHrId: null, job: "enter-request-visits", requestId: null }, "every accepted request, a dry run until --apply");
-  assert.deepEqual(plan(["enter-request-visits", "--request", PHARMACY.toUpperCase(), "--apply"]), { apply: true, employeeHrId: null, job: "enter-request-visits", requestId: PHARMACY }, "one request, read in lower case");
-  assert.deepEqual(plan(["enter-request-visits", "--employee", "pd-0043"]), { apply: false, employeeHrId: "PD-0043", job: "enter-request-visits", requestId: null }, "one person's requests");
+// The visits an accepted calendar review request names (owner, 5 Dec 2026: "find them in their list, add them,
+// count them as visits", then "there must be confirmation first" — he chose "You tick each one"). Without
+// --customers the job LISTS what each accepted request finds and enters nothing; with --request and --customers
+// it enters only those keys, and --apply without them is refused, so no run can enter a visit he did not tick.
+function theRequestVisitsJobListsAndEntersOnlyTheTicked() {
+  const DOCTOR = "eea2f512-0000-4000-8000-000000000001";
+  const OWN = "eea2f512-0000-4000-8000-000000000002";
+  assert.deepEqual(plan(["enter-request-visits"]), { apply: false, customerKeys: null, employeeHrId: null, job: "enter-request-visits", requestId: null }, "every accepted request, listed");
+  assert.deepEqual(plan(["enter-request-visits", "--employee", "pd-0043"]), { apply: false, customerKeys: null, employeeHrId: "PD-0043", job: "enter-request-visits", requestId: null }, "one person's requests");
+  assert.deepEqual(
+    plan(["enter-request-visits", "--request", PHARMACY.toUpperCase(), "--customers", `${DOCTOR}, M:${OWN.toUpperCase()}`, "--apply"]),
+    { apply: true, customerKeys: [DOCTOR, `m:${OWN}`], employeeHrId: null, job: "enter-request-visits", requestId: PHARMACY },
+    "the ticked keys of one request, read in lower case",
+  );
+  assert.deepEqual(
+    plan(["enter-request-visits", "--request", PHARMACY, "--customers", `c:${DOCTOR}`]),
+    { apply: false, customerKeys: [`c:${DOCTOR}`], employeeHrId: null, job: "enter-request-visits", requestId: PHARMACY },
+    "a manager's rep-list key, a dry run",
+  );
+  refused(["enter-request-visits", "--apply"], "--apply with no tick enters nothing he did not choose");
+  refused(["enter-request-visits", "--request", PHARMACY, "--apply"], "one request, still no tick");
+  refused(["enter-request-visits", "--customers", DOCTOR], "the ticks belong to one request");
+  refused(["enter-request-visits", "--request", PHARMACY, "--customers", "Dr Ahmed"], "a key, never a name");
+  refused(["enter-request-visits", "--request", PHARMACY, "--customers", `x:${DOCTOR}`], "only c: and m: prefixes");
+  refused(["enter-request-visits", "--request", PHARMACY, "--customers", `${DOCTOR},${DOCTOR.toUpperCase()}`], "a customer once");
   refused(["enter-request-visits", "--request", "6c600f43"], "a request id is a whole uuid");
   refused(["enter-request-visits", "--employee", "Yara Yusuf"], "an HR id, never a name");
   refused(["enter-request-visits", "--seat", "SEAT-PED-REP-AB1"], "the request names the person, never a seat");
+
   const source = stripComments(readFileSync(RUNNER, "utf8"));
   const jobAt = source.indexOf("async function runEnterRequestVisits(");
   assert.ok(jobAt > 0, "the enter-request-visits job is found");
   const job = source.slice(jobAt, source.indexOf("async function ", jobAt + 1));
   assert.match(job, /await assertPermission\(owner, "phoenix_crm", "update"\)/, "the missed-record doors' own gate");
   assert.match(job, /listAcceptedWholeDayDisputes\(owner, \{ requestId: plan\.requestId, employeeHrId: plan\.employeeHrId \}\)/, "the requests come from the review desk's own read");
-  assert.match(job, /enterNamedVisitsForRequests\(owner, requests, \{ apply: plan\.apply \}\)/, "the accept button's own entry, writing only under --apply");
+  const listing = job.slice(job.indexOf("if (!plan.customerKeys) {"), job.indexOf("const request = requests[0]!;"));
+  assert.match(listing, /previewNamedVisits\(owner, request\)/, "without ticks it lists, through the box's own read");
+  assert.ok(!listing.includes("enterTickedNamedVisits"), "and the listing enters nothing");
+  assert.match(listing, /NOTHING was entered/, "and says so");
+  assert.match(job, /enterTickedNamedVisits\(owner, request, plan\.customerKeys\)/, "the box's own entry, with his ticks only");
+  assert.ok(!/enterNamedVisitsForRequests/.test(source), "no job enters every name a request finds");
   assert.doesNotMatch(job, /\.(?:from|insert|update|upsert|delete|rpc)\(/, "and the runner itself reads or writes no row");
   assert.match(source, /plan\.job === "enter-request-visits"\) outcome = await runEnterRequestVisits\(plan, owner\.access\)/, "dispatched");
 }
 
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
-  theRequestVisitsJobIsTheAcceptButtonsOwnEntry();
+  theRequestVisitsJobListsAndEntersOnlyTheTicked();
   theHiringJobsAreNarrow();
   theMissedVisitsJobIsTheOwnersPanel();
   theRestoreJobIsPlaceChecksApproveAfterAll();

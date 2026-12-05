@@ -28,6 +28,7 @@ import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
+  EXPLAIN_UNLOGGED_CALENDAR_ONLY,
   explainDatesPhrase,
   explainDayLabel,
   explainReason,
@@ -35,6 +36,7 @@ import {
   explanationFacts,
   explanationSummary,
   initialConfirmationStatus,
+  reasonFitsCase,
   type DisputeExplanation,
   type ExplainCaseKind,
   type ExplainConfirmationStatus,
@@ -335,6 +337,8 @@ export async function prepareCaseExplanation(input: {
   } catch (error) {
     throw validationError(error instanceof Error ? error.message : "Choose why first.");
   }
+  // "Visits I did not log on Phoenix" picks each visit from the calendar day's own list (owner, 5 Dec 2026).
+  if (!reasonFitsCase(reason.reasonCode, input.caseKind)) throw validationError(EXPLAIN_UNLOGGED_CALENDAR_ONLY);
   const explanation: ValidExplanation = { ...reason, dates: [...input.dates] };
   const confirmer = await resolveExplanationConfirmer(input.employeeHrId, explanation);
   const otherKinds = (["calendar", "deduction", "daily"] as const).filter((kind) => kind !== input.caseKind);

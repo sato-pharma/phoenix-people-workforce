@@ -39,6 +39,8 @@ export async function POST(request: Request) {
       detailText: body.detailText,
       displayedSummaries: summaries,
       reasonCode: body.reasonCode,
+      // "Visits I did not log on Phoenix": each visit picked from the person's own list, checked by the domain.
+      visits: body.visits,
     });
     return NextResponse.json({ data: disputes, success: true });
   } catch (error) {

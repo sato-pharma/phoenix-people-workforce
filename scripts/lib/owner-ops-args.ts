@@ -64,7 +64,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "hiring-facts": ["--employee", "--body"],
   "enter-missed-visits": ["--seat", "--body"],
   "restore-crm-validation": ["--review", "--name"],
-  "enter-request-visits": ["--request", "--employee"],
+  "enter-request-visits": ["--request", "--employee", "--customers"],
 };
 
 /** A tablet's number as Headwind holds it — PHX-TAB-0008. Never a database row id. */
@@ -83,6 +83,8 @@ export const EGYPT_LATITUDE_RANGE = [21.5, 32] as const;
 export const EGYPT_LONGITUDE_RANGE = [24.5, 37] as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A customer key the request-visits list prints: a rep customer's id, or a manager list's c:/m: and an id. */
+const NAMED_VISIT_KEY = /^(?:[cm]:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export type OwnerOpsPlan =
   | { job: "link-doctor"; apply: boolean; bodyPath: string }
@@ -106,7 +108,7 @@ export type OwnerOpsPlan =
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
-  | { job: "enter-request-visits"; apply: boolean; requestId: string | null; employeeHrId: string | null };
+  | { job: "enter-request-visits"; apply: boolean; requestId: string | null; employeeHrId: string | null; customerKeys: string[] | null };
 
 /** The most visits one run enters — a week of a rep's paper sheets, never a bulk history load. */
 export const MISSED_VISITS_MAX_PER_RUN = 60;
@@ -306,10 +308,15 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       validated in the rep's name. With --name the customer is then renamed through the Super Admin's
       own name edit (editCustomerName), so the list keeps the old and the new name. No note is sent.
   enter-request-visits [--request <review request id>] [--employee <HR id>]
-      The visits an ACCEPTED calendar review request names, entered on the person's own Phoenix CRM
-      record exactly as the accept button now does (enterNamedVisitsForRequests): each name found once on
-      that person's own list that day becomes a planned visit, "Entered by the Super Admin"; a name that
-      is nobody or two people is left out. Every accepted whole-day request when neither flag is given.
+      LISTS what an ACCEPTED calendar review request's words find on the person's own Phoenix CRM list
+      that day (previewNamedVisits), each customer with his key, whether he was on that day's plan and
+      whether he can still be entered; a name that is nobody or two people is listed apart. Every accepted
+      whole-day request when neither flag is given. It enters NOTHING (owner, 5 Dec 2026: "there must be
+      confirmation first").
+  enter-request-visits --request <review request id> --customers <key,key,...> [--apply]
+      Enters ONLY the customers the owner ticked, by the keys the list printed, exactly as the Dispute
+      Center's "Enter the ticked visits" does (enterTickedNamedVisits): a planned visit, "Entered by the
+      Super Admin"; a key the request's words no longer find is refused and nothing is entered.
       Nobody is told. A re-run enters nothing twice.
 
   --apply      write for real (refused from a tree behind origin/main)
@@ -386,7 +393,20 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (requestId !== null && !UUID.test(requestId)) return { ok: false, error: `--request must be a review request id (a uuid), got "${requestId}"` };
     const employee = values.get("--employee") ?? null;
     if (employee !== null && !/^[A-Za-z]{1,4}-\d{1,5}$/.test(employee)) return { ok: false, error: `--employee takes one HR id like PD-0043, got "${employee}"` };
-    return { ok: true, plan: { job, apply, requestId: requestId?.toLowerCase() ?? null, employeeHrId: employee?.toUpperCase() ?? null } };
+    const list = values.get("--customers") ?? null;
+    let customerKeys: string[] | null = null;
+    if (list !== null) {
+      if (requestId === null) return { ok: false, error: "--customers needs --request: the ticks belong to one review request" };
+      customerKeys = list.split(",").map((key) => key.trim().toLowerCase()).filter(Boolean);
+      if (customerKeys.length === 0) return { ok: false, error: "--customers names no customer" };
+      const bad = customerKeys.find((key) => !NAMED_VISIT_KEY.test(key));
+      if (bad) return { ok: false, error: `--customers takes the keys the list printed (a customer id, or c:/m: and an id), got "${bad}"` };
+      if (new Set(customerKeys).size !== customerKeys.length) return { ok: false, error: "--customers names a customer twice" };
+    }
+    if (apply && customerKeys === null) {
+      return { ok: false, error: "--apply enters only the customers the owner ticked: list them first without --apply, then pass --request and --customers" };
+    }
+    return { ok: true, plan: { job, apply, requestId: requestId?.toLowerCase() ?? null, employeeHrId: employee?.toUpperCase() ?? null, customerKeys } };
   }
 
   if (job === "tablet-agents" || job === "lock-rep-tablets" || job === "sync-insurance-master") {

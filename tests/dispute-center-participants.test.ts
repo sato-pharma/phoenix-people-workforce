@@ -113,6 +113,7 @@ export async function runDisputeCenterParticipantsTests() {
     "app/api/dispute-center/cases/[kind]/[ref]/decide/route.ts",
     "app/api/dispute-center/cases/[kind]/[ref]/reopen/route.ts",
     "app/api/dispute-center/cases/[kind]/[ref]/assist/route.ts",
+    "app/api/dispute-center/cases/[kind]/[ref]/named-visits/route.ts",
     "app/api/dispute-center/attachments/[id]/route.ts",
   ]) {
     const source = readFileSync(route, "utf8");
@@ -149,11 +150,21 @@ export async function runDisputeCenterParticipantsTests() {
     "/api/dispute-center/cases/:kind/:ref/decide",
     "/api/dispute-center/cases/:kind/:ref/reopen",
     "/api/dispute-center/cases/:kind/:ref/assist",
+    "/api/dispute-center/cases/:kind/:ref/named-visits",
     "/api/dispute-center/attachments/:id",
   ]) {
     assert.ok(registry.includes(`pattern: "${pattern}"`), `${pattern} is registered in the access registry`);
   }
-  for (const pattern of ["/decide", "/reopen", "/messages"]) {
+  // The visits a calendar review request names are offered and entered for the Super Admin alone (owner,
+  // 5 Dec 2026: "there must be confirmation first"): the route asks the decision gate before it reads the
+  // path or the body, and nothing but his tick enters a visit.
+  const namedVisits = readFileSync("app/api/dispute-center/cases/[kind]/[ref]/named-visits/route.ts", "utf8");
+  assert.ok(
+    namedVisits.indexOf("assertDisputeDecisionActor(access)") > 0 &&
+      namedVisits.indexOf("assertDisputeDecisionActor(access)") < namedVisits.indexOf("context.params"),
+    "the named-visits route refuses anybody but the Super Admin before it reads the request",
+  );
+  for (const pattern of ["/decide", "/reopen", "/messages", "/named-visits"]) {
     const row = registry.split("\n").find((line) => line.includes(`pattern: "/api/dispute-center/cases/:kind/:ref${pattern}"`));
     assert.ok(row && row.includes("csrfRequired: true"), `the ${pattern} route requires a CSRF token`);
     assert.ok(row && row.includes('classification: "mutation"'), `the ${pattern} route is audited as a mutation`);

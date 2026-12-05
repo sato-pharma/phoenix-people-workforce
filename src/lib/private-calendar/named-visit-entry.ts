@@ -1,34 +1,37 @@
 /**
- * Private calendar — the visits an accepted review request NAMES, entered on the person's own Phoenix CRM record.
+ * Private calendar — the visits a review request NAMES, offered to the Super Admin, and entered only when he ticks them.
  *
  * Owner, 5 Dec 2026: "Whenever anyone submit doctors in calendar disputes, and they can be, you find them in their
- * list, add them, count them as visits, instead of me then taking them manual doing." When the Super Admin
- * accepts a request about an empty day, its words are read (`named-visits.ts`, pure) against the person's own list
- * on that day, and every customer found is entered through the Super Admin's OWN missed-record doors —
- * `enterMissedVisit` for a rep, `enterManagerMissedVisit` for a manager — so every rule those doors keep still
- * holds: one visit a customer a day, a day after the rep left is refused, an unopened line is refused, the visit
- * carries no location and reads "Entered by the Super Admin".
+ * list, add them, count them as visits" — and the same evening, "to avoid false visits and violation, there must be
+ * confirmation first". He chose "You tick each one": ACCEPTING A REQUEST ENTERS NOTHING. The request's words are
+ * read (`named-visits.ts`, pure) against the person's own list on that day, and the case shows him what was found
+ * — each doctor marked on that day's plan or not, already visited, not validated yet — plus every name that was
+ * nobody or two people. Only the ones he ticks and confirms are entered, through the Super Admin's OWN
+ * missed-record doors — `enterMissedVisit` for a rep, `enterManagerMissedVisit` for a manager — so every rule those
+ * doors keep still holds: one visit a customer a day, a day after the rep left is refused, an unopened line is
+ * refused, the visit carries no location and reads "Entered by the Super Admin".
  *
- * 🔴 PLANNED, SO IT COUNTS AT ONCE. The Super Admin already ruled on the day by accepting it, so the visit asks
- *    nobody's approval (an unplanned entry would wait on the manager and SFE). A customer carried over and not
- *    validated yet counts once he is, exactly as the rep's own visit would.
- * 🔴 NOTHING IS SENT TO ANYONE. The person was already told the request was accepted; the doors send nothing for a
- *    planned rep visit or for a manager's own visit.
- * 🔴 ONLY WHAT IS FOUND ON HIS OWN LIST, ONCE. A name that is nobody, or two people, is left out and written in the
- *    record; a customer already visited that day keeps the visit he has.
- * 🔴 A MANAGER'S DOUBLE VISIT IS NOT ENTERED. Riding with a rep is the rep's visit to log naming him (the manager
- *    plan's own rule), so only "Something else" enters a manager's own single visits.
- * 🔴 THE SAME ID EVERY RUN (`namedVisitId`). A second accept, the backfill job and a retry write nothing twice, and a
- *    rejection after a reopen takes back exactly the visits this request put there (`takeBackNamedVisits`) — never a
- *    visit the person or anyone else entered.
- *
- * It never throws: the decision it follows is already saved, so a failure is written into the outcome and the log.
+ * 🔴 NOTHING IS ENTERED WITHOUT HIS TICK. No accept hook, no job and no bulk path enters a visit; the owner-ops
+ *    runner lists proposals and enters only the customers named on its own command line.
+ * 🔴 ONLY AN ACCEPTED REQUEST TAKES TICKS. The list shows on a pending request too, so he can read it before he
+ *    decides the day, but the server refuses an entry until the day is accepted.
+ * 🔴 A TICK IS CHECKED AGAIN ON THE SERVER. The match is read afresh when he confirms; a key that is not among the
+ *    customers this request's words find on his list today is refused and nothing is entered.
+ * 🔴 PLANNED, SO IT COUNTS AT ONCE. He ruled on the day and ticked the doctor himself, so the visit asks nobody's
+ *    approval. A customer not validated yet counts once he is, exactly as the rep's own visit would.
+ * 🔴 NOTHING IS SENT TO ANYONE. The doors send nothing for a planned rep visit or for a manager's own visit.
+ * 🔴 A MANAGER'S DOUBLE VISIT IS NOT OFFERED. Riding with a rep is the rep's visit to log naming him (the manager
+ *    plan's own rule), so only "Something else" offers a manager's own single visits.
+ * 🔴 THE SAME ID EVERY TIME (`namedVisitId`). A second confirm writes nothing twice, and a rejection after a reopen
+ *    takes back exactly the visits this request put there (`takeBackNamedVisits`) — never a visit the person or
+ *    anyone else entered.
  */
 
 import { writeAuditLog } from "@/lib/admin/audit";
 import { normalizeHrId, type AccessContext } from "@/lib/auth/permissions";
 import { loadExplanationsByCase } from "@/lib/dispute-center/explanations.ts";
 import type { DisputeExplanation } from "@/lib/dispute-center/explain-reasons.ts";
+import { validationError } from "@/lib/http/api-errors";
 import { logError } from "@/lib/observability/log";
 import { adminDeleteRecord } from "@/lib/phoenix-crm/server/admin-delete";
 import { resolvePhoenixCrmViewer, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
@@ -45,7 +48,13 @@ import {
   namedVisitRequestSkip,
   NAMED_VISIT_SKIP_TEXT,
   type NamedVisitCustomer,
+  type NamedVisitItemState,
+  type NamedVisitOutcome,
+  type NamedVisitProposal,
+  type NamedVisitProposalItem,
 } from "@/lib/private-calendar/named-visits";
+
+export type { NamedVisitItemState, NamedVisitOutcome, NamedVisitProposal, NamedVisitProposalItem };
 
 /** The request, as the calendar's own dispute row carries it. */
 export type NamedVisitRequest = {
@@ -56,28 +65,6 @@ export type NamedVisitRequest = {
   itemSource: string | null;
   status: string;
   explanation?: DisputeExplanation | null;
-};
-
-export type NamedVisitOutcome = {
-  disputeId: string;
-  employeeHrId: string;
-  employeeName: string | null;
-  date: string;
-  /** False on a dry run: `entered` then lists what WOULD be entered, and nothing was written. */
-  applied: boolean;
-  status: "entered" | "nothing_to_enter" | "skipped" | "failed";
-  /** Why the request's words were not read, or why it failed, in one sentence. */
-  why: string | null;
-  entered: Array<{ name: string; pending: boolean }>;
-  /** Entered from this request before — a second accept or a re-run writes nothing. */
-  enteredEarlier: string[];
-  /** He already has a visit to this customer that day, so it stands as it is. */
-  alreadyVisited: string[];
-  /** A vacant territory's customer with no address on file: a manager's visit there needs one. */
-  needsAddress: string[];
-  ambiguous: Array<{ phrase: string; names: string[] }>;
-  notOnList: string[];
-  failed: Array<{ name: string; error: string }>;
 };
 
 export type NamedVisitTakeBack = {
@@ -100,27 +87,8 @@ function codeOf(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
-function emptyOutcome(request: NamedVisitRequest, applied: boolean): NamedVisitOutcome {
-  return {
-    disputeId: request.id,
-    employeeHrId: request.employeeHrId,
-    employeeName: request.employeeName,
-    date: request.disputeDate,
-    applied,
-    status: "nothing_to_enter",
-    why: null,
-    entered: [],
-    enteredEarlier: [],
-    alreadyVisited: [],
-    needsAddress: [],
-    ambiguous: [],
-    notOnList: [],
-    failed: [],
-  };
-}
-
 /** The rep territories the person holds as the seat's own rep — a second occupant's seat is the other rep's. */
-function ownRepSeats(viewer: PhoenixCrmViewer, hrId: string): OrgSeat[] {
+export function ownRepSeats(viewer: PhoenixCrmViewer, hrId: string): OrgSeat[] {
   const key = personKey(hrId);
   return ownTerritories(viewer.org, hrId).filter((seat) => personKey(seat.occupantHrId) === key);
 }
@@ -143,16 +111,26 @@ async function explanationsFor(requests: readonly NamedVisitRequest[]): Promise<
   return out;
 }
 
-type RepCandidate = NamedVisitCustomer & { seatId: string; visited: boolean; pending: boolean };
+async function explanationOf(request: NamedVisitRequest): Promise<DisputeExplanation | null> {
+  if (request.explanation !== undefined) return request.explanation;
+  return (await loadExplanationsByCase("calendar", [request.id])).get(request.id) ?? null;
+}
 
-async function enterForRep(
-  viewer: PhoenixCrmViewer,
-  request: NamedVisitRequest,
-  explanation: DisputeExplanation,
-  seats: OrgSeat[],
-  outcome: NamedVisitOutcome,
-): Promise<void> {
+/** One customer the request's words found on his list, with the one door that enters him. */
+type FoundCustomer = Omit<NamedVisitProposalItem, "phrase" | "state"> & {
+  visited: boolean;
+  enteredHere: boolean;
+  needsAddress: boolean;
+  enter: () => Promise<{ duplicate: boolean }>;
+};
+
+type FoundList =
+  | { skip: string }
+  | { matched: Array<{ phrase: string; customer: FoundCustomer }>; ambiguous: Array<{ phrase: string; names: string[] }>; notOnList: string[] };
+
+async function readRepList(viewer: PhoenixCrmViewer, request: NamedVisitRequest, explanation: DisputeExplanation, seats: OrgSeat[]): Promise<FoundList> {
   const date = request.disputeDate;
+  type RepCandidate = NamedVisitCustomer & { seatId: string; visited: boolean; pending: boolean; onPlan: boolean };
   const candidates: RepCandidate[] = [];
   const chainOf = new Map<string, string[]>();
   const ours = new Set<string>();
@@ -174,45 +152,210 @@ async function enterForRep(
         seatId: seat.seatId,
         visited: customer.visited,
         pending: customer.pending,
+        onPlan: customer.onSentPlan,
       });
     }
   }
 
   const match = matchNamedVisits(explanation.detailText, candidates);
-  outcome.ambiguous = match.ambiguous;
-  outcome.notOnList = match.notOnList;
   // On a double visit the person who confirmed it is the one who was on it — named on the visit when his own
   // form offers him, else it is entered as his single visit and the visit still counts for him.
   const confirmer = personKey(explanation.confirmerHrId);
-  for (const { customer } of match.matched) {
-    const id = namedVisitId(request.id, customer.key);
-    if (customer.visited) {
-      (ours.has(id) ? outcome.enteredEarlier : outcome.alreadyVisited).push(customer.name);
-      continue;
-    }
-    if (!outcome.applied) {
-      outcome.entered.push({ name: customer.name, pending: customer.pending });
-      continue;
-    }
-    const companion =
-      explanation.reasonCode === "double_visit" && confirmer
-        ? ((chainOf.get(customer.seatId) ?? []).find((hrId) => personKey(hrId) === confirmer) ?? null)
-        : null;
+  return {
+    ambiguous: match.ambiguous,
+    notOnList: match.notOnList,
+    matched: match.matched.map(({ phrase, customer }) => {
+      const id = namedVisitId(request.id, customer.key);
+      const companion =
+        explanation.reasonCode === "double_visit" && confirmer
+          ? ((chainOf.get(customer.seatId) ?? []).find((hrId) => personKey(hrId) === confirmer) ?? null)
+          : null;
+      return {
+        phrase,
+        customer: {
+          key: customer.key,
+          name: customer.name,
+          speciality: customer.speciality,
+          isPharmacy: customer.isPharmacy,
+          onPlan: customer.onPlan,
+          pending: customer.pending,
+          visited: customer.visited,
+          enteredHere: ours.has(id),
+          needsAddress: false,
+          enter: () =>
+            enterMissedVisit(viewer, {
+              seatId: customer.seatId,
+              test: false,
+              id,
+              customerId: customer.key,
+              visitDate: date,
+              visitTime: "",
+              planned: true,
+              kind: companion ? "double" : "single",
+              picked: companion ? [companion] : [],
+              products: [],
+              comment: namedVisitComment(date),
+              reason: "",
+            }),
+        },
+      };
+    }),
+  };
+}
+
+async function readManagerList(viewer: PhoenixCrmViewer, request: NamedVisitRequest, explanation: DisputeExplanation): Promise<FoundList> {
+  const date = request.disputeDate;
+  const list = await loadManagerNamedVisitList(viewer, managerKeyOf(viewer, request.employeeHrId), date);
+  const ours = new Set(list.adminEntered.map((visit) => visit.enteredId));
+  const match = matchNamedVisits(explanation.detailText, list.customers);
+  return {
+    ambiguous: match.ambiguous,
+    notOnList: match.notOnList,
+    matched: match.matched.map(({ phrase, customer }) => {
+      const id = namedVisitId(request.id, customer.key);
+      return {
+        phrase,
+        customer: {
+          key: customer.key,
+          name: customer.name,
+          speciality: customer.speciality,
+          isPharmacy: customer.isPharmacy,
+          onPlan: customer.planned,
+          pending: false,
+          visited: customer.visited,
+          enteredHere: ours.has(id),
+          needsAddress: customer.vacant && !customer.knownAddress,
+          enter: () =>
+            enterManagerMissedVisit(viewer, {
+              manager: list.managerKey,
+              id,
+              customerId: customer.customerId,
+              managerCustomerId: customer.managerCustomerId,
+              visitDate: date,
+              visitTime: "",
+              products: [],
+              comment: namedVisitComment(date),
+              address: customer.knownAddress,
+            }),
+        },
+      };
+    }),
+  };
+}
+
+/**
+ * Read the request's words against the person's own list. The status is not judged here — the proposal shows on a
+ * pending request too — so the skip is asked as if accepted, and only the reasons that name no visit stop it.
+ */
+async function readFoundList(viewer: PhoenixCrmViewer, request: NamedVisitRequest, explanation: DisputeExplanation): Promise<FoundList> {
+  const seats = ownRepSeats(viewer, request.employeeHrId);
+  if (seats.length > 0) return readRepList(viewer, request, explanation, seats);
+  if (!managerPlanWriterFor(viewer, request.employeeHrId)) {
+    return { skip: "This person keeps no Phoenix CRM list, so there is nobody to find the names on." };
+  }
+  if (explanation.reasonCode === "double_visit") return { skip: "A manager's double visit is the rep's visit to log, naming the manager." };
+  return readManagerList(viewer, request, explanation);
+}
+
+function stateOf(customer: FoundCustomer): NamedVisitItemState {
+  if (customer.visited) return customer.enteredHere ? "entered" : "already_visited";
+  if (customer.needsAddress) return "needs_address";
+  return "can_enter";
+}
+
+function emptyProposal(request: NamedVisitRequest): NamedVisitProposal {
+  return {
+    disputeId: request.id,
+    employeeHrId: request.employeeHrId,
+    employeeName: request.employeeName,
+    date: request.disputeDate,
+    status: "ready",
+    why: null,
+    canEnter: request.status === "accepted",
+    detailText: null,
+    items: [],
+    ambiguous: [],
+    notOnList: [],
+  };
+}
+
+/**
+ * What the request's words find on the person's own list that day — for the Super Admin to read and tick. Reads
+ * only; it never throws, a failed read is the proposal's own `failed` status.
+ */
+export async function previewNamedVisits(access: AccessContext, request: NamedVisitRequest): Promise<NamedVisitProposal> {
+  const proposal = emptyProposal(request);
+  try {
+    const explanation = await explanationOf(request);
+    proposal.detailText = explanation?.detailText ?? null;
+    const skip = namedVisitRequestSkip({ status: "accepted", itemSource: request.itemSource, explanation });
+    if (skip) return { ...proposal, status: "skipped", why: NAMED_VISIT_SKIP_TEXT[skip], canEnter: false };
+    const found = await readFoundList(await resolvePhoenixCrmViewer(access), request, explanation as DisputeExplanation);
+    if ("skip" in found) return { ...proposal, status: "skipped", why: found.skip, canEnter: false };
+    proposal.ambiguous = found.ambiguous;
+    proposal.notOnList = found.notOnList;
+    proposal.items = found.matched.map(({ phrase, customer }) => ({
+      key: customer.key,
+      name: customer.name,
+      speciality: customer.speciality,
+      isPharmacy: customer.isPharmacy,
+      phrase,
+      onPlan: customer.onPlan,
+      pending: customer.pending,
+      state: stateOf(customer),
+    }));
+    return proposal;
+  } catch (error) {
+    logError("Named visits: the request's names could not be read against the list", {
+      labels: { event: "private_calendar_named_visits_failed", disputeId: request.id },
+      error,
+    });
+    return { ...proposal, status: "failed", why: messageOf(error), canEnter: false };
+  }
+}
+
+/**
+ * Enter the visits the Super Admin TICKED — nothing else. The request must be accepted, and every key must be a
+ * customer this request's words find on his list now (read afresh here); otherwise it is refused and nothing is
+ * entered. One outcome; each customer's failure is written into it rather than thrown, and the whole is audited.
+ */
+export async function enterTickedNamedVisits(access: AccessContext, request: NamedVisitRequest, keys: readonly string[]): Promise<NamedVisitOutcome> {
+  const ticked = [...new Set(keys.map((key) => key.trim().toLowerCase()).filter(Boolean))];
+  if (ticked.length === 0) throw validationError("Tick at least one visit to enter.");
+  if (request.status !== "accepted") throw validationError("Accept the request first — a visit is entered only for a day you accepted.");
+  const explanation = await explanationOf(request);
+  const skip = namedVisitRequestSkip({ status: request.status, itemSource: request.itemSource, explanation });
+  if (skip) throw validationError(NAMED_VISIT_SKIP_TEXT[skip]);
+  const viewer = await resolvePhoenixCrmViewer(access);
+  const found = await readFoundList(viewer, request, explanation as DisputeExplanation);
+  if ("skip" in found) throw validationError(found.skip);
+
+  const byKey = new Map(found.matched.map(({ customer }) => [customer.key.toLowerCase(), customer]));
+  const unknown = ticked.filter((key) => !byKey.has(key));
+  if (unknown.length > 0) {
+    throw validationError("A ticked visit is no longer among the names this request finds on the list. Reload the list and tick again.");
+  }
+
+  const outcome: NamedVisitOutcome = {
+    disputeId: request.id,
+    employeeHrId: request.employeeHrId,
+    employeeName: request.employeeName,
+    date: request.disputeDate,
+    entered: [],
+    enteredEarlier: [],
+    alreadyVisited: [],
+    needsAddress: [],
+    failed: [],
+  };
+  for (const key of ticked) {
+    const customer = byKey.get(key) as FoundCustomer;
+    const state = stateOf(customer);
+    if (state === "entered") outcome.enteredEarlier.push(customer.name);
+    else if (state === "already_visited") outcome.alreadyVisited.push(customer.name);
+    else if (state === "needs_address") outcome.needsAddress.push(customer.name);
+    if (state !== "can_enter") continue;
     try {
-      const saved = await enterMissedVisit(viewer, {
-        seatId: customer.seatId,
-        test: false,
-        id,
-        customerId: customer.key,
-        visitDate: date,
-        visitTime: "",
-        planned: true,
-        kind: companion ? "double" : "single",
-        picked: companion ? [companion] : [],
-        products: [],
-        comment: namedVisitComment(date),
-        reason: "",
-      });
+      const saved = await customer.enter();
       if (saved.duplicate) outcome.enteredEarlier.push(customer.name);
       else outcome.entered.push({ name: customer.name, pending: customer.pending });
     } catch (error) {
@@ -220,135 +363,30 @@ async function enterForRep(
       else outcome.failed.push({ name: customer.name, error: messageOf(error) });
     }
   }
-}
 
-async function enterForManager(
-  viewer: PhoenixCrmViewer,
-  request: NamedVisitRequest,
-  explanation: DisputeExplanation,
-  outcome: NamedVisitOutcome,
-): Promise<void> {
-  const date = request.disputeDate;
-  const list = await loadManagerNamedVisitList(viewer, managerKeyOf(viewer, request.employeeHrId), date);
-  const ours = new Set(list.adminEntered.map((visit) => visit.enteredId));
-  const match = matchNamedVisits(explanation.detailText, list.customers);
-  outcome.ambiguous = match.ambiguous;
-  outcome.notOnList = match.notOnList;
-  for (const { customer } of match.matched) {
-    const id = namedVisitId(request.id, customer.key);
-    if (customer.visited) {
-      (ours.has(id) ? outcome.enteredEarlier : outcome.alreadyVisited).push(customer.name);
-      continue;
-    }
-    if (customer.vacant && !customer.knownAddress) {
-      outcome.needsAddress.push(customer.name);
-      continue;
-    }
-    if (!outcome.applied) {
-      outcome.entered.push({ name: customer.name, pending: false });
-      continue;
-    }
-    try {
-      const saved = await enterManagerMissedVisit(viewer, {
-        manager: list.managerKey,
-        id,
-        customerId: customer.customerId,
-        managerCustomerId: customer.managerCustomerId,
-        visitDate: date,
-        visitTime: "",
-        products: [],
-        comment: namedVisitComment(date),
-        address: customer.knownAddress,
-      });
-      if (saved.duplicate) outcome.enteredEarlier.push(customer.name);
-      else outcome.entered.push({ name: customer.name, pending: false });
-    } catch (error) {
-      if (codeOf(error) === "already_visited") outcome.alreadyVisited.push(customer.name);
-      else outcome.failed.push({ name: customer.name, error: messageOf(error) });
-    }
+  await writeAuditLog({
+    actorLoginId: access.loginId ?? normalizeHrId(access.hrId) ?? "system",
+    entityId: request.id,
+    entityType: "private_calendar_named_visits",
+    newValues: {
+      date: outcome.date,
+      employeeHrId: outcome.employeeHrId,
+      ticked: ticked.map((key) => byKey.get(key)?.name ?? key),
+      entered: outcome.entered.map((entry) => entry.name),
+      enteredEarlier: outcome.enteredEarlier,
+      alreadyVisited: outcome.alreadyVisited,
+      needsAddress: outcome.needsAddress,
+      failed: outcome.failed,
+    },
+    summary: `${outcome.entered.length} ticked visit(s) entered from the calendar review request for ${outcome.date}`,
+  });
+  if (outcome.failed.length > 0) {
+    logError("Named visits: a ticked visit could not be entered", {
+      labels: { event: "private_calendar_named_visits_failed", disputeId: request.id },
+      context: { failed: outcome.failed },
+    });
   }
-}
-
-/**
- * Enter the visits each accepted request names (the accept button, after the reply; the backfill job). One
- * outcome per request, in the order given. `apply: false` reads everything and writes nothing.
- */
-export async function enterNamedVisitsForRequests(
-  access: AccessContext,
-  requests: readonly NamedVisitRequest[],
-  options: { apply?: boolean } = {},
-): Promise<NamedVisitOutcome[]> {
-  const applied = options.apply !== false;
-  const outcomes: NamedVisitOutcome[] = [];
-  let explanations: Map<string, DisputeExplanation>;
-  let viewer: PhoenixCrmViewer | null = null;
-  try {
-    explanations = await explanationsFor(requests);
-  } catch (error) {
-    logError("Named visits: the explanations could not be read", { labels: { event: "private_calendar_named_visits_failed" }, error });
-    return requests.map((request) => ({ ...emptyOutcome(request, applied), status: "failed", why: messageOf(error) }));
-  }
-
-  for (const request of requests) {
-    const outcome = emptyOutcome(request, applied);
-    outcomes.push(outcome);
-    const explanation = explanations.get(request.id) ?? null;
-    const skip = namedVisitRequestSkip({ status: request.status, itemSource: request.itemSource, explanation });
-    if (skip) {
-      outcome.status = "skipped";
-      outcome.why = NAMED_VISIT_SKIP_TEXT[skip];
-      continue;
-    }
-    try {
-      viewer ??= await resolvePhoenixCrmViewer(access);
-      const seats = ownRepSeats(viewer, request.employeeHrId);
-      if (seats.length > 0) {
-        await enterForRep(viewer, request, explanation as DisputeExplanation, seats, outcome);
-      } else if (!managerPlanWriterFor(viewer, request.employeeHrId)) {
-        outcome.status = "skipped";
-        outcome.why = "This person keeps no Phoenix CRM list, so there is nobody to find the names on.";
-        continue;
-      } else if ((explanation as DisputeExplanation).reasonCode === "double_visit") {
-        outcome.status = "skipped";
-        outcome.why = "A manager's double visit is the rep's visit to log, naming the manager.";
-        continue;
-      } else {
-        await enterForManager(viewer, request, explanation as DisputeExplanation, outcome);
-      }
-      outcome.status = outcome.failed.length > 0 ? "failed" : outcome.entered.length > 0 ? "entered" : "nothing_to_enter";
-    } catch (error) {
-      outcome.status = "failed";
-      outcome.why = messageOf(error);
-    }
-
-    if (applied && (outcome.entered.length > 0 || outcome.status === "failed")) {
-      await writeAuditLog({
-        actorLoginId: access.loginId ?? normalizeHrId(access.hrId) ?? "system",
-        entityId: request.id,
-        entityType: "private_calendar_named_visits",
-        newValues: {
-          date: outcome.date,
-          employeeHrId: outcome.employeeHrId,
-          entered: outcome.entered.map((entry) => entry.name),
-          enteredEarlier: outcome.enteredEarlier,
-          alreadyVisited: outcome.alreadyVisited,
-          needsAddress: outcome.needsAddress,
-          ambiguous: outcome.ambiguous,
-          notOnList: outcome.notOnList,
-          failed: outcome.failed,
-          why: outcome.why,
-        },
-        summary: `${outcome.entered.length} visit(s) entered from the calendar review request for ${outcome.date}`,
-      });
-    }
-    if (outcome.status === "failed") {
-      logError("Named visits: a request's visits could not all be entered", {
-        labels: { event: "private_calendar_named_visits_failed", disputeId: request.id },
-        context: { why: outcome.why, failed: outcome.failed },
-      });
-    }
-  }
-  return outcomes;
+  return outcome;
 }
 
 /**
@@ -371,7 +409,9 @@ export async function takeBackNamedVisits(access: AccessContext, requests: reado
     out.push(result);
     const explanation = explanations.get(request.id) ?? null;
     const skip = namedVisitRequestSkip({ status: "accepted", itemSource: request.itemSource, explanation });
-    if (skip) continue;
+    // A visit approved from "Visits I did not log on Phoenix" (`visit-claims.ts`) carries the same id, so it is
+    // taken back exactly as a ticked one is.
+    if (skip && skip !== "picked_from_list") continue;
     try {
       viewer ??= await resolvePhoenixCrmViewer(access);
       const seats = ownRepSeats(viewer, request.employeeHrId);
@@ -387,7 +427,11 @@ export async function takeBackNamedVisits(access: AccessContext, requests: reado
             }
           }
         }
-      } else if (managerPlanWriterFor(viewer, request.employeeHrId) && (explanation as DisputeExplanation).reasonCode !== "double_visit") {
+      } else if (
+        skip !== "picked_from_list" &&
+        managerPlanWriterFor(viewer, request.employeeHrId) &&
+        (explanation as DisputeExplanation).reasonCode !== "double_visit"
+      ) {
         const list = await loadManagerNamedVisitList(viewer, managerKeyOf(viewer, request.employeeHrId), request.disputeDate);
         for (const visit of list.adminEntered) {
           if (visit.enteredId !== namedVisitId(request.id, visit.key)) continue;
