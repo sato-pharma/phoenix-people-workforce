@@ -250,7 +250,7 @@ function checkScreens(): void {
     "the List page no longer reads the ranking itself — nothing above the chooser ranks anything",
   );
   // Nothing may sit between the screen's own head and the chooser again.
-  const chooser = tab.indexOf('<CrmChoice columns={7} label="Which part of the list"');
+  const chooser = tab.indexOf('<CrmChoice columns={sectionOptions.length === 8 ? 8 : 7} label="Which part of the list"');
   assert.ok(chooser > 0, "the chooser is still what opens the list");
   const head = tab.indexOf("{error ? <CrmLoadError");
   assert.ok(head > 0 && head < chooser, "the load error is the only thing before it");
