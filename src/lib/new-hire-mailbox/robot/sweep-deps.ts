@@ -33,7 +33,7 @@ import { assertRobotDriverAllowedHere } from "@/lib/platform/robot-service";
 import { connectNewHireMailboxTask, getNewHireMailboxQueue, NEW_HIRE_MAILBOX_TABLE } from "../service";
 import { initialPasswordRecord } from "../initial-password-store";
 import { createTurbifyJoinerDriver } from "./turbify-joiner";
-import { pollForInvitation, type InviteInboxReaderDeps } from "./invite-inbox-reader";
+import { inviteInboxUnreadableReason, pollForInvitation, type InviteInboxReaderDeps } from "./invite-inbox-reader";
 import { readCompanyInitialPassword } from "./initial-password";
 import { ROBOT_ACTOR } from "./safety";
 import { runTurbifyJoinerRobot, type JoinerCandidate, type JoinerRunnerDeps } from "./runner";
@@ -173,6 +173,9 @@ export async function recordProvisionedMailbox(input: {
 export function defaultJoinerRunnerDeps(): JoinerRunnerDeps {
   return {
     companyPassword: () => readCompanyInitialPassword(),
+    // Asked once per live pass, before anything is created: the same inbox, through the same monitor,
+    // that `createJoinerDriverFromEnv` below hands the driver to read each invitation from.
+    inviteInboxUnreadable: () => inviteInboxUnreadableReason({ deps: defaultInviteInboxReaderDeps() }),
     loadCandidates: loadJoinerCandidates,
     record: recordProvisionedMailbox,
     today: cairoToday,

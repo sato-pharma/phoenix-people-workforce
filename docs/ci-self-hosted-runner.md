@@ -1972,7 +1972,7 @@ cache, `next typegen` under 2s, install 11-14s. So nothing that left the typeche
 this job, and the wall clock of a PR was this job.
 
 **The gate is now the native compiler**, installed as `typescript-native`, an `npm:typescript@7.0.2`
-alias in `package.json`. `typescript@5` stays installed and must: typescript-eslint loads it through
+alias in `package.json`. The classic `typescript` (5.x, 6.x since #659) stays installed and must: typescript-eslint loads it through
 `eslint-config-next/typescript`, Next loads it because a `tsconfig.json` exists, twelve tests import
 the compiler API from it, and the editor's language service is it.
 

@@ -295,7 +295,7 @@ export function runPnpmWorktreeGuardTests() {
           const native = runGuard(worktree, "pnpm run typecheck").reason;
           assert.ok(
             native.includes("node node_modules/typescript-native/bin/tsc --noEmit --pretty false"),
-            `with the native alias installed, \`tsc\` must resolve to IT and not to typescript@5.\n${native}`,
+            `with the native alias installed, \`tsc\` must resolve to IT and not to the classic typescript.\n${native}`,
           );
         } finally {
           rmSync(join(worktree, "node_modules", "typescript-native"), { recursive: true, force: true });

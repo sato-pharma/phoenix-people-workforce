@@ -253,10 +253,23 @@ export class TurbifyJoinerStepError extends Error {
    * duplication that buried genuinely-new failures. Every OTHER throw here is a real problem.
    */
   readonly alreadyExists: boolean;
-  constructor(message: string, options: { alreadyExists?: boolean } = {}) {
+  /**
+   * True ONLY when the create form was saved and the console, re-read afterwards, showed the mailbox
+   * there — so the throw is about a mailbox that now EXISTS on the live domain, not one that never got
+   * made. The runner counts it as `partial` on the strength of this flag.
+   *
+   * 🔴 WHY IT EXISTS (5 Dec 2026, 08:20 Cairo). Both mailboxes the robot made that morning threw from
+   * inside `createMailbox` — "The mailbox WAS CREATED and is PENDING", the invite inbox unreadable — so
+   * the runner never saw a `created` value, counted each one in `failed`, and the outcome said nothing
+   * was made. The next run would have called the same two "already exists" and skipped them for good,
+   * as though somebody else had made them. The sentence was right; the count was not.
+   */
+  readonly mailboxCreated: boolean;
+  constructor(message: string, options: { alreadyExists?: boolean; mailboxCreated?: boolean } = {}) {
     super(message);
     this.name = "TurbifyJoinerStepError";
     this.alreadyExists = options.alreadyExists === true;
+    this.mailboxCreated = options.mailboxCreated === true;
   }
 }
 
@@ -470,6 +483,10 @@ async function readExistingRow(page: ConsolePage, address: string): Promise<Exis
  *
  * The controls go through `buildControlReport`, which is redaction-first, and the address is passed
  * as a known value so it cannot survive into the message either.
+ *
+ * `created` is true only when the re-read row showed the mailbox there. "Was not created" and "could
+ * not be re-read" both leave it false: the runner calls a throw `partial` only on proof that a live
+ * mailbox now exists, and an unknown stays a `failed` that turns the heartbeat red for a person.
  */
 async function describeCreateWithoutPassword(
   page: ConsolePage,
@@ -485,7 +502,7 @@ async function describeCreateWithoutPassword(
    * of Turbify's to re-read.
    */
   invitationRefusal?: string | null,
-): Promise<string> {
+): Promise<{ message: string; created: boolean }> {
   // Read the post-save view BEFORE navigating away from it.
   const observed = await page
     .evaluate<ObservedControl[]>(CONTROL_READ_EXPRESSION)
@@ -494,6 +511,7 @@ async function describeCreateWithoutPassword(
   const controls = report.controls.slice(0, 10).join(" · ");
 
   let landed = "could not be re-read, so whether it exists is unknown";
+  let created = false;
   try {
     await page.goto(consoleUrl, { timeout: 60_000, waitUntil: "networkidle2" });
     const reading = await readExistingRow(page, address);
@@ -501,8 +519,10 @@ async function describeCreateWithoutPassword(
     else if (!reading.exists) landed = "was NOT created";
     else if (reading.status === "unknown") landed = "WAS CREATED, in a state the row did not name";
     else landed = `WAS CREATED and is ${reading.status.toUpperCase()}`;
+    created = !("refusal" in reading) && reading.exists;
   } catch {
     landed = "could not be re-read, so whether it exists is unknown";
+    created = false;
   }
 
   // The mailbox's state comes FIRST in both wordings. It is the one fact that decides what anybody
@@ -515,7 +535,22 @@ async function describeCreateWithoutPassword(
       + `could not be read: ${invitationRefusal}`
     : "Turbify's create path hands the password over through its invitation rather than through that "
       + "dialog, and this driver was built with no way to read the invite inbox";
-  return head + why + (controls.length > 0 ? `. The view it left behind offered: ${controls}` : ".");
+  return { created, message: head + why + (controls.length > 0 ? `. The view it left behind offered: ${controls}` : ".") };
+}
+
+/**
+ * The created-without-password report as the error to throw, flagged so the runner can count a live
+ * mailbox. Returned rather than thrown here, so each call site reads `throw await …` and the compiler
+ * sees that nothing after it runs.
+ */
+async function createWithoutPasswordError(
+  page: ConsolePage,
+  address: string,
+  consoleUrl: string,
+  invitationRefusal?: string | null,
+): Promise<TurbifyJoinerStepError> {
+  const { created, message } = await describeCreateWithoutPassword(page, address, consoleUrl, invitationRefusal);
+  return new TurbifyJoinerStepError(message, { mailboxCreated: created });
 }
 
 const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -1734,7 +1769,7 @@ export async function createTurbifyJoinerDriver(
       // create, that password is used and nothing is read from any inbox.
       if (!(await hasHeading(page, ONE_TIME_PASSWORD_DIALOG.heading))) {
         if (!ports.readInvitation) {
-          throw new TurbifyJoinerStepError(await describeCreateWithoutPassword(page, address, consoleUrl));
+          throw await createWithoutPasswordError(page, address, consoleUrl);
         }
         // Reading the inbox does not navigate this page, so the post-save view — and the control
         // report `describeCreateWithoutPassword` takes off it — survives the wait intact.
@@ -1749,9 +1784,7 @@ export async function createTurbifyJoinerDriver(
           // are spent by signing in as the mailbox and setting the company password in step 2.
           return { address, oneTimePassword: invitation.credentials.tempPassword };
         }
-        throw new TurbifyJoinerStepError(
-          await describeCreateWithoutPassword(page, address, consoleUrl, invitation.refusal),
-        );
+        throw await createWithoutPasswordError(page, address, consoleUrl, invitation.refusal);
       }
 
       const oneTimePassword = await readOneTimePassword(page, address);

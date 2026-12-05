@@ -282,6 +282,48 @@ export async function pollForInvitation(input: {
   return last.reading;
 }
 
+/**
+ * Can the invite inbox be read RIGHT NOW? `null` when it can; otherwise the reason it cannot.
+ *
+ * 🔴 ASKED BEFORE A MAILBOX IS CREATED, NOT AFTER (5 Dec 2026). Until then the inbox was first read
+ * after the create form had been saved, so an inbox that could not be read was discovered only once a
+ * mailbox already existed: at 08:20 Cairo that morning the robot made two real mailboxes, both were
+ * left PENDING with their only password in an inbox nothing could open, and the monitor showed the
+ * inbox's last good read on 4 Oct. A create cannot be finished without this inbox, so a run that
+ * cannot read it must create nothing — the runner refuses the whole pass on this answer.
+ *
+ * One header from INBOX is enough to prove the credential and the folder. It goes through the same
+ * monitor read as the poll, so it is audited under the robot's actor and it puts the monitor's health
+ * back to green by itself the first morning the inbox is reconnected.
+ */
+export async function inviteInboxUnreadableReason(input: {
+  deps: InviteInboxReaderDeps;
+  inbox?: string;
+}): Promise<string | null> {
+  const inbox = String(input.inbox ?? INVITE_INBOX_ADDRESS).trim().toLowerCase();
+  if (inbox.length === 0) {
+    return "No invite inbox is configured (TURBIFY_INVITE_RECIPIENT is empty), so Turbify's invitation "
+      + "would go nowhere and a created mailbox could never be finished.";
+  }
+  let monitorId: string | null = null;
+  try {
+    monitorId = await input.deps.findMonitorId(inbox);
+  } catch (error) {
+    return `Could not look up the invite inbox ${inbox} in the mailbox monitor. (${describe(error)})`;
+  }
+  if (!monitorId) {
+    return `${inbox} is not connected to Phoenix. Connect it on the Mailbox Monitor page with an app `
+      + "password for that mailbox; the connection is tested before it is saved.";
+  }
+  try {
+    const listed = await input.deps.listMessages(monitorId, INVITE_INBOX_FOLDER, 1);
+    if (!Array.isArray(listed)) return `Reading ${inbox} returned no message list.`;
+  } catch (error) {
+    return `Could not read ${inbox}. (${describe(error)})`;
+  }
+  return null;
+}
+
 /** An error's message, for a refusal. Never the error itself: a stack can carry a URL and a token. */
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

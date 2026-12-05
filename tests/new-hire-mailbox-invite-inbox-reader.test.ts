@@ -18,6 +18,7 @@ import { readFileSync } from "node:fs";
 import {
   INVITATION_POLL,
   INVITE_INBOX_FOLDER,
+  inviteInboxUnreadableReason,
   looksLikeInvitationFor,
   pollForInvitation,
   readInviteInbox,
@@ -403,7 +404,7 @@ function runDriverSeamCases(): void {
 
   // The refusal must still state what was left behind on the live domain, WITH the inbox's reason.
   assert.match(
-    create, /describeCreateWithoutPassword\(page, address, consoleUrl, invitation\.refusal\)/,
+    create, /createWithoutPasswordError\(page, address, consoleUrl, invitation\.refusal\)/,
     "a failed invitation read must still report what the create left behind, carrying the reason",
   );
 
@@ -428,6 +429,74 @@ function runDriverSeamCases(): void {
     code, /ports: JoinerDriverPorts = \{\}/,
     "the driver must take its invitation reader as an injected port, not import a mailbox itself",
   );
+}
+
+/**
+ * 🔴 CAN THE INBOX BE READ, ASKED BEFORE A MAILBOX IS MADE (5 Dec 2026). The joiner runner refuses a
+ * live pass on any reason this returns, so a wrong `null` is a mailbox left Pending with its one
+ * password unreadable — the two of that morning. Break-the-fix: return null after the listing throws
+ * and the "Command failed" assertion fires.
+ */
+async function runReadableBeforeCreateCases(): Promise<void> {
+  // Readable: one header from INBOX, nothing opened.
+  const readable = fakeDeps({ bodies: {}, listed: [listed(1, "Fri, 05 Dec 2026 08:20:00 +0200")] });
+  const limits: number[] = [];
+  const folders: string[] = [];
+  const listing = readable.deps.listMessages;
+  readable.deps.listMessages = async (monitorId, folder, limit) => {
+    folders.push(folder);
+    limits.push(limit);
+    return listing(monitorId, folder, limit);
+  };
+  assert.equal(await inviteInboxUnreadableReason({ deps: readable.deps, inbox: INBOX }), null);
+  assert.deepEqual(readable.calls.lookups, [INBOX], "the monitor is resolved for the invite inbox itself");
+  assert.deepEqual(limits, [1], "one header proves the credential — the check reads no more than it needs");
+  assert.deepEqual(folders, [INVITE_INBOX_FOLDER]);
+  assert.deepEqual(readable.calls.opened, [], "and it never opens a message: a body is where a password lives");
+
+  // An empty inbox is still a readable one.
+  const empty = fakeDeps({ bodies: {}, listed: [] });
+  assert.equal(await inviteInboxUnreadableReason({ deps: empty.deps, inbox: INBOX }), null);
+
+  // The 5 Dec state: the monitor row exists, the IMAP read fails with "Command failed".
+  const failing = fakeDeps({ bodies: {}, listed: [] }, {
+    listMessages: async () => { throw new Error("Command failed"); },
+  });
+  const failed = await inviteInboxUnreadableReason({ deps: failing.deps, inbox: INBOX });
+  assert.match(failed ?? "", /Could not read hr\.mailbox@satopharma\.com\. \(Command failed\)/);
+
+  // Not connected at all: the reason names where it is fixed.
+  const notConnected = fakeDeps({ bodies: {}, listed: [] }, { findMonitorId: async () => null });
+  assert.match(
+    await inviteInboxUnreadableReason({ deps: notConnected.deps, inbox: INBOX }) ?? "",
+    /is not connected to Phoenix\. Connect it on the Mailbox Monitor page/,
+  );
+
+  // The monitor table itself cannot be read.
+  const lookupFails = fakeDeps({ bodies: {}, listed: [] }, {
+    findMonitorId: async () => { throw new Error("monitor table unreachable"); },
+  });
+  assert.match(
+    await inviteInboxUnreadableReason({ deps: lookupFails.deps, inbox: INBOX }) ?? "",
+    /Could not look up the invite inbox .*monitor table unreachable/,
+  );
+
+  // A reader that answers with no list is not a readable inbox.
+  const noList = fakeDeps({ bodies: {}, listed: [] }, { listMessages: async () => null as unknown as ListedMessage[] });
+  assert.match(await inviteInboxUnreadableReason({ deps: noList.deps, inbox: INBOX }) ?? "", /returned no message list/);
+
+  // No inbox configured: nothing is even looked up.
+  const unconfigured = fakeDeps({ bodies: {}, listed: [] });
+  assert.match(
+    await inviteInboxUnreadableReason({ deps: unconfigured.deps, inbox: "  " }) ?? "",
+    /No invite inbox is configured/,
+  );
+  assert.deepEqual(unconfigured.calls.lookups, []);
+
+  // The address is matched as the monitor stores it: lower-case and trimmed.
+  const shouted = fakeDeps({ bodies: {}, listed: [] });
+  assert.equal(await inviteInboxUnreadableReason({ deps: shouted.deps, inbox: "  HR.Mailbox@SatoPharma.com " }), null);
+  assert.deepEqual(shouted.calls.lookups, [INBOX]);
 }
 
 /** The production wiring: the real reader is attached once, and its reads are attributed. */
@@ -463,6 +532,14 @@ function runProductionWiringCases(): void {
   assert.match(
     deps, /lower\(monitor\.emailAddress\) === wanted/,
     "the monitor must be resolved by IDENTITY — this chooses which mailbox Phoenix is about to read",
+  );
+
+  // 🔴 The joiner run asks the SAME inbox, through the SAME attributed reads, before it creates
+  // anything (5 Dec 2026). A runner dep that skipped the question would compile only as a hand-written
+  // `async () => null`, so the production line itself is pinned.
+  assert.match(
+    code, /inviteInboxUnreadable: \(\) => inviteInboxUnreadableReason\(\{ deps: defaultInviteInboxReaderDeps\(\) \}\)/,
+    "defaultJoinerRunnerDeps must ask the real invite inbox before a live pass creates anything",
   );
 }
 
@@ -510,6 +587,7 @@ export async function runNewHireMailboxInviteInboxReaderTests(): Promise<void> {
   await runWrongMailboxCases();
   await runRetryableCases();
   await runPollCases();
+  await runReadableBeforeCreateCases();
   runDriverSeamCases();
   runProductionWiringCases();
   await runNoLeakCases();

@@ -2304,6 +2304,7 @@ import { runPhoenixCrmPlaceChecksSpeedTests } from "./phoenix-crm-place-checks-s
 import { runPhoenixCrmPlaceChecksFirstReadTests } from "./phoenix-crm-place-checks-first-read.test.ts";
 import { runPhoenixCrmFullNameCorrectionTests } from "./phoenix-crm-full-name-correction.test.ts";
 import { runPhoenixCrmCustomerNameEditTests } from "./phoenix-crm-customer-name-edit.test.ts";
+import { runPhoenixCrmCustomerListTypeTests } from "./phoenix-crm-customer-list-type.test.ts";
 import { runPhoenixCrmFullNameBoardTests } from "./phoenix-crm-full-name-board.test.ts";
 import { runPhoenixCrmValidationReviewFiltersTests } from "./phoenix-crm-validation-review-filters.test.ts";
 import { runPhoenixCrmTrustedPointTests } from "./phoenix-crm-trusted-point.test.ts";
@@ -8960,6 +8961,10 @@ await runTest(
   "Phoenix CRM lets the Super Admin edit any customer's name on Place checks (owner, 30 Nov 2026: \"make an option in check places to edit the dr names\"): canEditCustomerNames is canDecideValidationReviews, never the SFE Manager, a district manager or a test account; anybody else and a request with no customer are refused before the database is read; a PM doctor keeps the rep's three-box rule and an AM account one free name; the route asks approve once and the registry declares it; the rename goes through phoenix_crm_rename_customer with the speciality sent back as it is; and Edit name is drawn only inside the provider the Super Admin's page fills, on the captures, the places in use and the seated customers, never on a district manager's board",
   runPhoenixCrmCustomerNameEditTests,
 );
+await runTest(
+  "Phoenix CRM lets the Super Admin move a customer between the AM and PM lists from Place checks (owner, 5 Dec 2026: \"make an option for the admin to change from am to pm or vice versa\"): canChangeCustomerListType is canDecideValidationReviews and anybody else is refused before the database is called; AM and PM swap, a pharmacy moves nowhere and a type the new list does not offer is refused; one function, phoenix_crm_change_list_type, moves the customer, the plan items, the visits and the list requests together and writes list_type_changed; the route asks approve once, the registry declares it, and the switch is drawn beside Edit name inside the same provider",
+  runPhoenixCrmCustomerListTypeTests,
+);
 
 await runTest(
   "Phoenix CRM opens every row of PM full names to check on the customer's signboard and closes it again (owner, 2026-11-08: \"to be able to accurate validate i need the collapse and expand on every row carrying a dr name; if expanded the sign board photo with its validation data appear and if collapsed collapsed\"): the loader reads each held customer's active places through selectByIds with the photo, where the rep stood, who validated it and when, and the stored signboard and timetable readings in the validated list's own readers, plus a seated customer's venue timetable; every row starts closed and the board is drawn only while it is open, on phone cards and the desktop table, where the panel is the joined TableRowDetail its toggle names",
@@ -12703,7 +12708,7 @@ await runTest(
 await runTest("secret-drift-check.yml raises \"BRANCH PROTECTION MAY BE GONE — MERGE NOTHING\" on a real 404 and never on a commit id: its escalation grep is anchored to the `[required-checks] SKIPPED — protection returned 404` line that check-required-checks.mjs actually prints, never the bare substring `404` it used until 2026-10-06, which matched the checkout short SHA carried in every run of that script and so raised the loudest alarm in the repo on a healthy gate about one run in 500-1000; the sample it is exercised against is COMPOSED from required-check-names.mjs's own skip reason and check-required-checks.mjs's own SKIPPED template, so rewording either script fails this test rather than silently disarming the alarm, a healthy run and an ordinary drift report whose SHA contains 404 both stay unmatched, and the branch still emits its ::error:: annotation, sets gate_missing=true and exits 1 so the finding reaches the report step", runSecretDrift404MatcherTests);
 
 await runTest(
-  "the type gate is the NATIVE compiler and stays there: `typescript-native` is an `npm:typescript@7` alias (what pnpm links `.bin/tsc` to, and therefore what `pnpm run typecheck`, ci.yml's `checks` job and the box all run), `typescript` stays on 5.x for typescript-eslint, Next, the editor and the twelve tests that import the compiler API, both callers still pass `--checkers` — the one flag TypeScript 5 refuses, so a lost alias FAILS instead of silently restoring the ~180s compiler — and the binary actually linked answers 7",
+  "the type gate is the NATIVE compiler and stays there: `typescript-native` is an `npm:typescript@7` alias (what pnpm links `.bin/tsc` to, and therefore what `pnpm run typecheck`, ci.yml's `checks` job and the box all run), the classic `typescript` stays on 5.x or 6.x for typescript-eslint, Next, the editor and the twelve tests that import the compiler API, both callers still pass `--checkers` — the one flag TypeScript 5 and 6 refuse, so a lost alias FAILS instead of silently restoring the ~180s compiler — and the binary actually linked answers 7",
   runTypecheckNativeCompilerTests,
 );
 

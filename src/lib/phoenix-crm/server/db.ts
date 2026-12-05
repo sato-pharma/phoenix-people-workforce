@@ -80,6 +80,8 @@ const REFUSALS: Record<string, Refusal> = {
   // The database's own check on the phone (owner, 2026-09-30), in the same words the form uses.
   bad_phone: { status: 400, message: CUSTOMER_PHONE_ERROR },
   customer_dropped: { status: 409, message: "This customer has left the list." },
+  // The Super Admin's AM ⇄ PM move (owner, 5 Dec 2026; phoenix_crm_change_list_type). A pharmacy has its own list.
+  pharmacy_list_type: { status: 409, message: "A pharmacy stays on the pharmacy list, so it cannot move to AM or PM." },
   // A pharmacy's own location and its responsible person's phone (owner, 2026-10-09) belong to a
   // pharmacy alone: a clinic's place is captured at the door with a photo and two readings.
   not_a_pharmacy: { status: 409, message: "Only a pharmacy keeps its location this way. Reload the list." },
@@ -408,6 +410,7 @@ export const CUSTOMER_360_PHOENIX_WRITERS: ReadonlySet<string> = new Set([
   "phoenix_crm_add_place",
   "phoenix_crm_admin_edit_visit",
   "phoenix_crm_archive_outside",
+  "phoenix_crm_change_list_type",
   "phoenix_crm_decide_manager_customer_removal",
   "phoenix_crm_decide_request",
   "phoenix_crm_decide_shared_place",
