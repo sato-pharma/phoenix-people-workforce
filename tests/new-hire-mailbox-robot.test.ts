@@ -622,8 +622,18 @@ function runExistenceWiringCases(): void {
   // the mailbox PENDING and hands the password over by invitation, so "no dialog" is not "nothing
   // happened" — two real mailboxes were created while the run reported none provisioned.
   assert.match(
-    createBody, /describeCreateWithoutPassword/,
+    createBody, /createWithoutPasswordError/,
     "the create step must report what it actually left behind",
+  );
+  // 🔴 AND THE THROW MUST CARRY WHETHER THE MAILBOX NOW EXISTS (5 Dec 2026). The report is built by
+  // describeCreateWithoutPassword, which re-reads the row; the error it becomes must carry that
+  // answer as `mailboxCreated`, or the runner counts a live Pending mailbox as a plain failure.
+  const errorStart = driver.indexOf("async function createWithoutPasswordError(");
+  const errorEnd = driver.indexOf("const settle =", errorStart);
+  assert.ok(errorStart > 0 && errorEnd > errorStart, "could not locate createWithoutPasswordError");
+  assert.match(
+    driver.slice(errorStart, errorEnd), /mailboxCreated: created/,
+    "the created-without-password error must be flagged with whether the re-read row showed the mailbox",
   );
   // And the fresh load before the search.
   assert.match(flat, /page\.goto\(consoleUrl/, "each existence check must start from a fresh page load");
@@ -1087,6 +1097,7 @@ async function runAlreadyExistsLogLevelCases(): Promise<void> {
   };
   const deps: JoinerRunnerDeps = {
     companyPassword: () => "Sato@2027",
+    inviteInboxUnreadable: async () => null,
     loadCandidates: async () => [candidate],
     record: async () => {
       throw new Error("record must not be called for a mailbox that was never provisioned");
@@ -1213,6 +1224,7 @@ async function runExistingMailboxTakesNoSlotCases(): Promise<void> {
       const result = await runTurbifyJoinerRobot({
         deps: {
           companyPassword: () => "Sato@2027",
+          inviteInboxUnreadable: async () => null,
           loadCandidates: async () => hires,
           record: async ({ hrId }) => void recorded.push(hrId),
           today: () => TODAY,
@@ -1264,6 +1276,7 @@ async function runExistingMailboxTakesNoSlotCases(): Promise<void> {
     await runTurbifyJoinerRobot({
       deps: {
         companyPassword: () => "Sato@2027",
+        inviteInboxUnreadable: async () => null,
         loadCandidates: async () => hires,
         record: async () => {},
         today: () => TODAY,
