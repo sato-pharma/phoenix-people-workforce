@@ -95,6 +95,10 @@
 //                 Place checks' "Approve it after all" (POST /api/phoenix-crm/validation-reviews/restore),
 //                 then the Super Admin's name edit (POST /api/phoenix-crm/customer-name). First used
 //                 5 Dec 2026 for Ahmed Helal's hospital, rejected for its name and renamed on his word.
+//   crm-same-customer answerLineLookalike   (POST /api/phoenix-crm/validation-reviews/line-lookalikes)
+//                 The "Same customer, other line" card's "Same customer": a waiting row validated from the
+//                 place another line's rep photographed for the same doctor. First used 5 Dec 2026 for three
+//                 of Ibrahim Hawas's Pedia doctors in Port Said - Domiat, on the owner's "Approve the 3".
 //   enter-request-visits enterNamedVisitsForRequests   (the calendar review desk's accept button, which runs it
 //                 after the reply since 5 Dec 2026; owner: "whenever anyone submit doctors in calendar disputes
 //                 ... find them in their list, add them, count them as visits"). For requests accepted before
@@ -1244,6 +1248,67 @@ PROOF NOT READ — ${errorText(error)}`);
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+/** Both customers of a "Same customer" pair as the database holds them, with any active place. */
+async function crmSameCustomerRows(ids: string[]) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const [customers, places, answers] = await Promise.all([
+    supabase.from("phoenix_crm_customers").select("id, name, list_type, status, speciality, seat_id, validated_by_hr_id, validated_at").in("id", ids),
+    supabase.from("phoenix_crm_places").select("id, customer_id, point_source, brick_name, address").in("customer_id", ids).eq("status", "active"),
+    supabase.from("phoenix_crm_line_lookalike_answers").select("waiting_customer_id, source_customer_id, answer, decided_by_hr_id").in("waiting_customer_id", ids),
+  ]);
+  for (const result of [customers, places, answers]) if (result.error) throw result.error;
+  return { customers: customers.data ?? [], places: places.data ?? [], answers: answers.data ?? [] };
+}
+
+function describeCrmSameCustomer(read: Awaited<ReturnType<typeof crmSameCustomerRows>>, ids: string[]): string {
+  return ids
+    .map((id, index) => {
+      const row = read.customers.find((customer) => String(customer.id) === id);
+      if (!row) return `  ${index === 0 ? "waiting" : "source "}  ${id}: no such customer`;
+      const places = read.places.filter((place) => String(place.customer_id) === id);
+      const answer = read.answers.find((held) => String(held.waiting_customer_id) === id);
+      return [
+        `  ${index === 0 ? "waiting" : "source "}  ${String(row.name)} · ${String(row.list_type)} · ${String(row.speciality ?? "no speciality")} · ${String(row.seat_id)} · ${String(row.status)}`,
+        `           validated ${row.validated_at ? `${String(row.validated_at)} in ${String(row.validated_by_hr_id ?? "—")}'s name` : "no"}`,
+        ...places.map((place) => `           place ${String(place.point_source)} · ${String(place.brick_name ?? "no brick")} · ${String(place.address ?? "")}`),
+        ...(answer ? [`           answered ${String(answer.answer)} by ${String(answer.decided_by_hr_id)}`] : []),
+      ].join("\n");
+    })
+    .join("\n");
+}
+
+/**
+ * The "Same customer, other line" card's "Same customer", through its own answerLineLookalike (the route's gate
+ * first): the waiting row is validated from the other line's places after every guard is asked again. The runner
+ * writes no row itself.
+ */
+async function runCrmSameCustomer(plan: Extract<OwnerOpsPlan, { job: "crm-same-customer" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { answerLineLookalike } = await import("@/lib/phoenix-crm/server/line-lookalikes");
+
+  const ids = [plan.waitingCustomerId, plan.sourceCustomerId];
+  console.log(`Before:
+${describeCrmSameCustomer(await crmSameCustomerRows(ids), ids)}`);
+  const saved = await answerLineLookalike(viewer, { answer: "same", waitingCustomerId: plan.waitingCustomerId, sourceCustomerId: plan.sourceCustomerId });
+  console.log(`
+The app ${plan.apply ? "saved" : "would save"} "Same customer": validated ${saved.validated}`);
+
+  try {
+    console.log(`
+PROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:
+${describeCrmSameCustomer(await crmSameCustomerRows(ids), ids)}`);
+  } catch (error) {
+    console.error(`
+PROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -1613,6 +1678,7 @@ async function main() {
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
     else if (plan.job === "enter-request-visits") outcome = await runEnterRequestVisits(plan, owner.access);
+    else if (plan.job === "crm-same-customer") outcome = await runCrmSameCustomer(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {
     refused = errorText(error);

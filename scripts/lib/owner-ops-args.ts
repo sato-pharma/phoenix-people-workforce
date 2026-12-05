@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -37,8 +37,10 @@ export const OWNER_OPS_FLAGS = [
   "--retired",
   "--review",
   "--seat",
+  "--source",
   "--survivor",
   "--tablet",
+  "--waiting",
   "-h",
 ] as const;
 
@@ -65,6 +67,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "enter-missed-visits": ["--seat", "--body"],
   "restore-crm-validation": ["--review", "--name"],
   "enter-request-visits": ["--request", "--employee"],
+  "crm-same-customer": ["--waiting", "--source"],
 };
 
 /** A tablet's number as Headwind holds it — PHX-TAB-0008. Never a database row id. */
@@ -106,7 +109,8 @@ export type OwnerOpsPlan =
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
-  | { job: "enter-request-visits"; apply: boolean; requestId: string | null; employeeHrId: string | null };
+  | { job: "enter-request-visits"; apply: boolean; requestId: string | null; employeeHrId: string | null }
+  | { job: "crm-same-customer"; apply: boolean; waitingCustomerId: string; sourceCustomerId: string };
 
 /** The most visits one run enters — a week of a rep's paper sheets, never a bulk history load. */
 export const MISSED_VISITS_MAX_PER_RUN = 60;
@@ -305,6 +309,11 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       (restoreValidation): the place comes back, a dropped customer is put back on the list and he is
       validated in the rep's name. With --name the customer is then renamed through the Super Admin's
       own name edit (editCustomerName), so the list keeps the old and the new name. No note is sent.
+  crm-same-customer --waiting <customer id> --source <customer id>
+      The Super Admin's "Same customer" on the "Same customer, other line" card (answerLineLookalike):
+      the waiting row on one line is validated from the photographed place another line's rep already
+      validated for the same doctor. Every guard of the card is asked again on the area as it stands; a
+      pair he once answered "Not the same" is refused. One pair a run. No note is sent.
   enter-request-visits [--request <review request id>] [--employee <HR id>]
       The visits an ACCEPTED calendar review request names, entered on the person's own Phoenix CRM
       record exactly as the accept button now does (enterNamedVisitsForRequests): each name found once on
@@ -379,6 +388,17 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const name = values.get("--name") ?? null;
     if (name !== null && (name.length < 3 || name.length > 120)) return { ok: false, error: "--name must be 3 to 120 characters: the customer's whole name" };
     return { ok: true, plan: { job, apply, reviewId: reviewId.toLowerCase(), name } };
+  }
+
+  if (job === "crm-same-customer") {
+    const waiting = need("--waiting");
+    if (typeof waiting !== "string") return { ok: false, ...waiting };
+    const source = need("--source");
+    if (typeof source !== "string") return { ok: false, ...source };
+    if (!UUID.test(waiting)) return { ok: false, error: `--waiting must be a customer id (a uuid), got "${waiting}"` };
+    if (!UUID.test(source)) return { ok: false, error: `--source must be a customer id (a uuid), got "${source}"` };
+    if (waiting.toLowerCase() === source.toLowerCase()) return { ok: false, error: "--waiting and --source name the same customer" };
+    return { ok: true, plan: { job, apply, waitingCustomerId: waiting.toLowerCase(), sourceCustomerId: source.toLowerCase() } };
   }
 
   if (job === "enter-request-visits") {

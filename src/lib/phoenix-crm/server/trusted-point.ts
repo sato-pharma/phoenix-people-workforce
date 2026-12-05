@@ -123,6 +123,38 @@ async function loadCustomer(customerId: string): Promise<CustomerRow> {
   };
 }
 
+/**
+ * The old-CRM contacts of THIS customer's own archived copy on the same territory — the row the old list import
+ * archived as `imported_history` when the territory's list was loaded again under Phoenix ids (owner, 5 Dec 2026:
+ * "check old crm locations", Ibrahim Hawas's Pedia list in Port Said - Domiat). The waiting row cannot carry that
+ * contact itself: one territory holds a contact once (`phoenix_crm_customers_reference_uidx`) and a reference is
+ * never added late (`phoenix_crm_customers_no_late_reference`). Without this, a doctor the previous rep checked in
+ * on for months read as "no reading at all". Matched strictly: same seat, same test flag, the same name once its
+ * spaces are folded — never a look-alike. NOT the same list: the old import filed hospitals under PM, and Damietta
+ * Military Hospital and Al-Safa Hospital wait as AM accounts. Only the readings are borrowed, never a list or a count.
+ */
+function sameNameKey(name: unknown): string {
+  return String(name ?? "").replace(/\s+/g, " ").trim();
+}
+
+async function archivedCopyContactIds(customer: Pick<CustomerRow, "seatId" | "name" | "isTest">): Promise<number[]> {
+  const key = sameNameKey(customer.name);
+  if (!key) return [];
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_customers")
+    .select("name, reference_contact_crm_id")
+    .eq("seat_id", customer.seatId)
+    .eq("is_test", customer.isTest)
+    .eq("status", "dropped")
+    .eq("dropped_reason", "imported_history")
+    .not("reference_contact_crm_id", "is", null);
+  throwIfError(error);
+  return ((data ?? []) as Row[])
+    .filter((row) => sameNameKey(row.name) === key)
+    .map((row) => numberOrNull(row.reference_contact_crm_id))
+    .filter((id): id is number => id !== null);
+}
+
 /** Read every reading of where a rep stood with this customer; `mergeTrustedPointReadings` merges and de-duplicates them. */
 async function gatherTrustedPointReadings(customer: Pick<CustomerRow, "id" | "isTest" | "contactIds">): Promise<TrustedPointGathered> {
   const supabase = getSupabaseAdmin();
@@ -183,7 +215,8 @@ type PreviewInternals = { preview: TrustedPointPreview; locationColumns: Record<
 
 async function buildPreview(customerId: string): Promise<PreviewInternals> {
   if (!isUuid(customerId)) throw validationError("Choose the customer.");
-  const customer = await loadCustomer(customerId.toLowerCase());
+  const loaded = await loadCustomer(customerId.toLowerCase());
+  const customer = { ...loaded, contactIds: [...new Set([...loaded.contactIds, ...(await archivedCopyContactIds(loaded))])] };
   const [gathered, blockedReason] = await Promise.all([gatherTrustedPointReadings(customer), blockedReasonFor(customer)]);
   const result = findTrustedPoint(gathered.readings);
   let location: TrustedPointLocation | null = null;

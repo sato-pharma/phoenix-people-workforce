@@ -351,6 +351,23 @@ function theRestoreJobIsPlaceChecksApproveAfterAll() {
   assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
 }
 
+// "Same customer" on the other-line card (owner, 5 Dec 2026: "Approve the 3", Ibrahim Hawas's Pedia doctors in
+// Port Said - Domiat): the card's own answerLineLookalike, one pair a run — the runner writes no row itself.
+function theSameCustomerJobIsTheCardsOwnAnswer() {
+  const other = "11111111-2222-4333-8444-555555555555";
+  assert.deepEqual(plan(["crm-same-customer", "--waiting", PHARMACY.toUpperCase(), "--source", other]), { apply: false, job: "crm-same-customer", sourceCustomerId: other, waitingCustomerId: PHARMACY }, "one pair, a dry run until --apply");
+  refused(["crm-same-customer", "--waiting", PHARMACY], "the source is named");
+  refused(["crm-same-customer", "--waiting", PHARMACY, "--source", PHARMACY], "two different customers");
+  refused(["crm-same-customer", "--waiting", "d38c2b10", "--source", other], "a customer id is a whole uuid");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runCrmSameCustomer(");
+  assert.ok(jobAt > 0, "the crm-same-customer job is found");
+  const job = source.slice(jobAt, source.indexOf("async function ", jobAt + 1));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(job, /answerLineLookalike\(viewer, \{ answer: "same"/, "the card's own function");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+}
+
 // A rep's paper sheet (owner, 30 Nov 2026: Ghoneim Mohamed's visits of 14, 15 and 17 Nov): one territory,
 // a body file, a dry run until --apply. 🔴 "planned" is the owner's answer and is never defaulted; the job
 // goes through the Super Admin's own "Enter a missed record" door and never writes a visit by hand.
@@ -406,6 +423,7 @@ export async function runOwnerOpsRunnerTests() {
   theHiringJobsAreNarrow();
   theMissedVisitsJobIsTheOwnersPanel();
   theRestoreJobIsPlaceChecksApproveAfterAll();
+  theSameCustomerJobIsTheCardsOwnAnswer();
   await theFenceSendsNoWrite();
   theRunnerFencesBeforeItLoadsTheApp();
 }
