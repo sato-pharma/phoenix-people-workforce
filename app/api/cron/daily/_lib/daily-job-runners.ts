@@ -26,7 +26,7 @@ import {
 } from "@/lib/outstation/service";
 import { runDeadTelegramLinkAlert } from "@/lib/notifications/dead-telegram-link-alert";
 import { processProbationMilestoneEmails } from "@/lib/probation/intelligence/milestone-emails";
-import { runMarketingFunctionsMonthlySummary } from "@/lib/marketing-functions/notify";
+import { runMarketingFunctionsMorning } from "@/lib/marketing-functions/notify";
 import { runResignationSlaDaily } from "@/lib/resignations/service";
 import { runWeeklyPlansDriftCheck } from "@/lib/weekly-planning/drift-check";
 import { runExcuseDriftCheck } from "@/lib/excuses/drift-check";
@@ -442,15 +442,15 @@ export const DAILY_JOB_RUNNERS: Readonly<Record<DailyJobKey, DailyJobRunner>> = 
         })),
       ),
   },
-  // Last month's Monthly Marketing Functions summary to the Group Product Manager and the Marketing
-  // Manager (owner, 2026-12-05). Sends only on the 1st (Cairo); keyed per month and person, so a re-fire
-  // sends nothing twice. Bell and email.
+  // Monthly Marketing Functions (owner, 2026-12-05): on the 1st (Cairo) last month's summary to the
+  // Group Product Manager and the Marketing Manager; on the 15th a reminder to each Product Manager whose
+  // draft still holds items with no status. Keyed per month and person, so a re-fire sends nothing
+  // twice. Bell and email. Every other day it does nothing and reports a skip.
   "marketing-functions-summary": {
     resultName: "marketingFunctionsSummary",
     run: (_request, onJobFailure) =>
-      runMarketingFunctionsMonthlySummary().catch(
+      runMarketingFunctionsMorning().catch(
         onJobFailure("daily-marketing-functions-summary", (message) => ({
-          authors: 0,
           sent: 0,
           skipped: true,
           error: message,

@@ -6,13 +6,17 @@
 //     Dr. Nahed), CC the Marketing Manager, BCC Omar Gawish.
 //   * Reviewed or reopened → To the Product Manager, with the reviewer's note and every per-item note.
 //   * On the 1st → one summary of last month to the Group Product Manager and the Marketing Manager.
+//   * On the 15th → each Product Manager whose draft still holds items with no status gets a reminder
+//     listing them (owner, 2026-12-05, "Mid-month reminder").
 // Every email also rings the bell, as before. The wording around her figures is Phoenix's; every
 // category name is hers (vocabulary.ts).
 
+import { shortDateLabel } from "./months";
 import { monthFigures, isItemOverdue, itemHasNoStatus, submitReadiness, withoutStatusSentence } from "./rules";
 import type { MarketingFunctionItem } from "./types";
 import {
   MARKETING_FUNCTION_CATEGORIES,
+  MARKETING_FUNCTION_COLUMNS,
   MARKETING_FUNCTIONS_TITLE,
   MARKETING_MONTH_STATUS_LABELS,
   type MarketingMonthStatus,
@@ -252,6 +256,51 @@ export function monthlySummaryContent(input: {
           ? "Every sheet is submitted and reviewed."
           : `Every sheet is submitted; ${waiting} still ${waiting === 1 ? "waits" : "wait"} for review.`
         : `Not submitted yet: ${notSent.map((author) => author.authorName).join(", ")}.`,
+    metrics,
+  };
+}
+
+/** The most items one reminder lists by name; the rest are counted in one line. */
+export const MID_MONTH_REMINDER_MAX_ITEMS = 30;
+
+/**
+ * Does this Product Manager's month get the reminder on the 15th? Only a draft (a submitted or reviewed
+ * month is no longer his to change) that holds at least one item with no status at all. An empty month
+ * is left to the summary on the 1st, which names it.
+ */
+export function needsMidMonthReminder(row: Pick<SummaryAuthor, "status" | "items">): boolean {
+  return row.status === "draft" && row.items.some(itemHasNoStatus);
+}
+
+/** The reminder on the 15th: To the Product Manager alone, every item still without a status, by name. */
+export function midMonthReminderContent(input: {
+  authorName: string;
+  monthTitle: string;
+  items: readonly MarketingFunctionItem[];
+  todayIso: string;
+}): SubmittedEmailContent {
+  const readiness = submitReadiness(input.items, input.todayIso);
+  const open = input.items.filter(itemHasNoStatus);
+  const listed = open.slice(0, MID_MONTH_REMINDER_MAX_ITEMS);
+  const categoryTitle = new Map(MARKETING_FUNCTION_CATEGORIES.map((category) => [category.key, category.title]));
+  const metrics: EmailMetric[] = [
+    { label: "Month", value: input.monthTitle },
+    { label: "Without a status", value: withoutStatusSentence(readiness) },
+    { label: "Overdue", value: readiness.overdue === 0 ? "None" : String(readiness.overdue) },
+    ...listed.map((item) => {
+      const parts = [categoryTitle.get(item.categoryKey) ?? ""];
+      if (item.dueDate) parts.push(`due ${shortDateLabel(item.dueDate)}`);
+      if (isItemOverdue(item, input.todayIso)) parts.push("Overdue");
+      return { label: itemLabel(item), value: parts.filter(Boolean).join(" · ") };
+    }),
+    ...(open.length > listed.length ? [{ label: "And", value: `${open.length - listed.length} more on the sheet` }] : []),
+  ];
+  const count = open.length;
+  return {
+    subject: `${MARKETING_FUNCTIONS_TITLE} · ${input.monthTitle} · ${count} ${count === 1 ? "item needs" : "items need"} a mid-month status`,
+    title: `${input.monthTitle}: set your mid-month statuses`,
+    summary: `Dear ${input.authorName}, it is the middle of ${input.monthTitle}. ${count} of the ${input.items.length} ${input.items.length === 1 ? "item" : "items"} on your ${MARKETING_FUNCTIONS_TITLE} sheet ${count === 1 ? "has" : "have"} no status yet.`,
+    status: `Open the sheet and set "${MARKETING_FUNCTION_COLUMNS.statusMid}" on each item listed here.`,
     metrics,
   };
 }

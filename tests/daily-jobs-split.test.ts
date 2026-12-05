@@ -63,7 +63,7 @@ const FUNCTIONS_THE_OLD_FAN_OUT_RAN = [
   "runExcuseDriftCheck",
   "runExcuseSlaDaily",
   "runHolidayConfirmationReminder",
-  "runMarketingFunctionsMonthlySummary",
+  "runMarketingFunctionsMorning",
   "runMarketingSlaDaily",
   "runMilestoneDueNotices",
   "runNeedsYouDailyDigest",

@@ -754,9 +754,9 @@ const JOBS = {
     requestTimeout: 300,
   },
   "daily-marketing-functions-summary": {
-    title: "Phoenix — morning job: Monthly Marketing Functions summary (the 1st)",
+    title: "Phoenix — morning job: Monthly Marketing Functions summary (the 1st) and mid-month reminders (the 15th)",
     path: "/api/cron/daily/marketing-functions-summary",
-    // 07:34 Cairo, daily — it sends only on the 1st and reports a skip on every other day. Matches
+    // 07:34 Cairo, daily — it sends only on the 1st and the 15th and reports a skip on every other day. Matches
     // DAILY_JOBS and JOB_SCHEDULES exactly.
     schedule: { hours: [7], minutes: [34], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,

@@ -7,7 +7,10 @@
 //     note and every per-item note.
 //   * He withdraws it before review → his manager's bell only.
 //   * The 1st of the month → the Group Product Manager and the Marketing Manager get last month's
-//     summary (runMarketingFunctionsMonthlySummary, a morning job).
+//     summary (runMarketingFunctionsMonthlySummary).
+//   * The 15th → each Product Manager whose draft still holds items with no status gets a reminder
+//     listing them (runMarketingFunctionsMidMonthReminders). Both run from ONE morning job,
+//     runMarketingFunctionsMorning ("marketing-functions-summary", 07:34 Cairo).
 //
 // Who and what is decided in email-content.ts (pure, tested); this file reads the directory and the
 // sheet and sends. Best effort by design: a month that was submitted or reviewed is never lost because a
@@ -27,7 +30,9 @@ import {
   decisionAudience,
   decisionEmailContent,
   marketingManagerOf,
+  midMonthReminderContent,
   monthlySummaryContent,
+  needsMidMonthReminder,
   submittedAudience,
   submittedEmailContent,
   summaryRecipients,
@@ -294,4 +299,66 @@ export async function runMarketingFunctionsMonthlySummary(
     if (ok) sent += 1;
   }
   return { authors: rows.length, monthKey, sent, skipped: false };
+}
+
+/** Is today (Cairo) the day the mid-month reminders go out? The 15th only. */
+export function isMidMonthReminderDay(todayIso: string): boolean {
+  return todayIso.slice(8, 10) === "15";
+}
+
+/**
+ * On the 15th (Cairo): each active Product Manager whose month is still a draft with items carrying no
+ * status gets one bell and one email, To himself alone, listing those items. Keyed per month and person,
+ * so a re-run of the morning sends nothing twice. Any other day it does nothing and says so.
+ */
+export async function runMarketingFunctionsMidMonthReminders(
+  options: { todayIso?: string } = {},
+): Promise<{ skipped: boolean; reason?: string; monthKey?: string; sent: number; authors: number }> {
+  const todayIso = options.todayIso ?? todayInCairo();
+  if (!isMidMonthReminderDay(todayIso)) {
+    return { authors: 0, reason: "Only on the 15th of the month.", sent: 0, skipped: true };
+  }
+  const monthKey = monthKeyOf(todayIso);
+  const title = monthTitle(monthKey);
+  const [people, rows] = await Promise.all([directoryPeople(), loadMonthSummaryRows(monthKey)]);
+  let sent = 0;
+  let due = 0;
+  for (const row of rows) {
+    if (!needsMidMonthReminder(row)) continue;
+    const author = personOf(people, row.authorHrId);
+    if (!author?.active) continue;
+    due += 1;
+    const content = midMonthReminderContent({ authorName: row.authorName, items: row.items, monthTitle: title, todayIso });
+    const ok = await sendNotice({
+      actionUrl: sheetUrl(row.authorHrId, monthKey),
+      audience: decisionAudience(author),
+      bellMessage: `${content.summary} ${content.status}`,
+      bellTitle: `Monthly Marketing Functions · ${title}: set your mid-month statuses`,
+      content,
+      ctaLabel: "Open my sheet",
+      eventType: "marketing_functions.mid_month_reminder",
+      idempotencyKey: `marketing_functions:mid_month_reminder:${monthKey}:${canonicalHrIdKey(row.authorHrId)}`,
+      recipientHrId: row.authorHrId,
+      recordId: `mid-month:${monthKey}:${canonicalHrIdKey(row.authorHrId)}`,
+      subjectHrId: row.authorHrId,
+      tone: "warning",
+    });
+    if (ok) sent += 1;
+  }
+  return { authors: due, monthKey, sent, skipped: false };
+}
+
+/**
+ * The module's one morning job ("marketing-functions-summary", 07:34 Cairo): the summary on the 1st and
+ * the mid-month reminders on the 15th. Each half reports its own result; every other day both skip.
+ */
+export async function runMarketingFunctionsMorning(options: { todayIso?: string } = {}): Promise<{
+  summary: Awaited<ReturnType<typeof runMarketingFunctionsMonthlySummary>>;
+  midMonth: Awaited<ReturnType<typeof runMarketingFunctionsMidMonthReminders>>;
+  sent: number;
+  skipped: boolean;
+}> {
+  const summary = await runMarketingFunctionsMonthlySummary(options);
+  const midMonth = await runMarketingFunctionsMidMonthReminders(options);
+  return { midMonth, sent: summary.sent + midMonth.sent, skipped: summary.skipped && midMonth.skipped, summary };
 }
