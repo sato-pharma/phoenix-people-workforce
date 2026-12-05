@@ -331,6 +331,26 @@ function theHiringJobsAreNarrow() {
   assert.equal(parseHiringFactsBody({ facts: {} }).ok, false, "a body that names nothing saves nothing");
 }
 
+// "Accept its validation" on a rejected place (owner, 5 Dec 2026: Ahmed Helal's hospital, renamed on his word):
+// Place checks' own "Approve it after all", then the Super Admin's own name edit — the runner writes no row itself.
+function theRestoreJobIsPlaceChecksApproveAfterAll() {
+  assert.deepEqual(plan(["restore-crm-validation", "--review", PHARMACY.toUpperCase()]), { apply: false, job: "restore-crm-validation", name: null, reviewId: PHARMACY }, "one review, a dry run until --apply, no rename unless asked");
+  assert.deepEqual(plan(["restore-crm-validation", "--review", PHARMACY, "--name", " مستشفى بورسعيد ", "--apply"]), { apply: true, job: "restore-crm-validation", name: "مستشفى بورسعيد", reviewId: PHARMACY }, "the corrected name rides along");
+  refused(["restore-crm-validation"], "the review is named");
+  refused(["restore-crm-validation", "--review", "d38c2b10"], "a review id is a whole uuid");
+  refused(["restore-crm-validation", "--review", PHARMACY, "--name", "ab"], "a name is a whole name");
+  refused(["restore-crm-validation", "--review", PHARMACY, "--reason", "because"], "no note is sent to the rep");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runRestoreCrmValidation(");
+  assert.ok(jobAt > 0, "the restore-crm-validation job is found");
+  const job = source.slice(jobAt, source.indexOf("async function ", jobAt + 1));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(job, /restoreValidation\(viewer, \{ reviewId: plan\.reviewId \}\)/, "Place checks' own function, with no note");
+  assert.match(job, /editCustomerName\(viewer, \{/, "the rename is the Super Admin's own name edit");
+  assert.ok(job.indexOf("restoreValidation(viewer") < job.indexOf("editCustomerName(viewer"), "restored first: the edit refuses a dropped customer");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+}
+
 // A rep's paper sheet (owner, 30 Nov 2026: Ghoneim Mohamed's visits of 14, 15 and 17 Nov): one territory,
 // a body file, a dry run until --apply. 🔴 "planned" is the owner's answer and is never defaulted; the job
 // goes through the Super Admin's own "Enter a missed record" door and never writes a visit by hand.
@@ -362,6 +382,7 @@ export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
   theHiringJobsAreNarrow();
   theMissedVisitsJobIsTheOwnersPanel();
+  theRestoreJobIsPlaceChecksApproveAfterAll();
   await theFenceSendsNoWrite();
   theRunnerFencesBeforeItLoadsTheApp();
 }
