@@ -35,6 +35,10 @@ export type MarketingFunctionItem = {
   noteMid: string | null;
   statusEnd: MarketingFunctionStatus | null;
   noteEnd: string | null;
+  /** The reviewer's note on this one item (owner, 2026-12-05). Written only by a reviewer. */
+  reviewerNote: string | null;
+  reviewerNoteByHrId: string | null;
+  reviewerNoteAt: string | null;
 };
 
 export type MarketingFunctionMonth = {
@@ -69,6 +73,12 @@ export type MarketingMonthSheet = {
   canReview: boolean;
   canReopen: boolean;
   canCarryForward: boolean;
+  /** The author takes his own submitted month back to Draft before it is reviewed. */
+  canWithdraw: boolean;
+  /** A reviewer writes a note on a single item of a submitted month. */
+  canNoteItems: boolean;
+  /** Reviewers' names by HR id, for the per-item notes. */
+  reviewerNames: Record<string, string>;
 };
 
 export type FieldFeedbackRatings = Partial<Record<CallRemarkKey, CallRating>>;

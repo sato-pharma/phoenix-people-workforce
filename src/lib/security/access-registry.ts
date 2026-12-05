@@ -2528,11 +2528,13 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/hr-ops-reports/rebuild", permission: { resource: "hr_ops_reports", action: "approve" }, csrfRequired: true }),
   // Monthly Marketing Functions and the Marketing Field Visit Feedback (owner, 2026-11-10): Dr. Rasha's two
   // sheets. The Product Manager fills, his Group Product Manager or the Marketing Manager reviews; the
-  // service narrows rows (marketing-functions/scope.ts). Bell only, never an email.
+  // service narrows rows (marketing-functions/scope.ts). Bell and email since 2026-12-05 (notify.ts).
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["PUT"], pattern: "/api/marketing-functions/items", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/submit", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/review", permission: { resource: "marketing_functions", action: "approve" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/carry-forward", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/withdraw", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/item-note", permission: { resource: "marketing_functions", action: "approve" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/marketing-functions/export", permission: { resource: "marketing_functions", action: "export" } }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-field-feedback", permission: { resource: "marketing_field_feedback", action: "create" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/weekly-plans", permission: { resource: "weekly_plans", action: "read" }, guard: "domain-helper" }),

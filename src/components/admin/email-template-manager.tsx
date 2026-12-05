@@ -44,6 +44,7 @@ const CATEGORY_DISPLAY_ORDER = [
   "Resignations",
   "Outstation & Expenses",
   "Marketing Requests",
+  "Marketing Functions",
   "Weekly & Monthly Plans",
   "Attendance",
   "Coaching",

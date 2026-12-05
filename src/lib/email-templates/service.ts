@@ -60,6 +60,7 @@ export const EMAIL_TEMPLATE_KEYS = {
   LEAVE_SUBMISSION_CONFIRMATION: "leave_submission_confirmation",
   VACATION_BALANCE_SETTLEMENT: "vacation_balance_settlement",
   MARKETING_REQUEST: "marketing_request",
+  MARKETING_FUNCTIONS: "marketing_functions",
   OFFER_STATUS: "offer_status",
   OUTSTATION: "outstation",
   PASSWORD_SETUP: "password_setup",
@@ -319,6 +320,7 @@ export type EmailTemplateCategory =
   | "Excuses"
   | "General"
   | "Leave Management"
+  | "Marketing Functions"
   | "Marketing Requests"
   | "Outstation & Expenses"
   | "Payroll"
@@ -517,6 +519,9 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   contract_renewal: emptyRules(["manager_chain"], ["hr"]),
   general: emptyRules(["admin"], ["hr"]),
   marketing_request: emptyRules(["admin"], ["hr"]),
+  // Every Marketing Functions email names its own To, CC and BCC (src/lib/marketing-functions/notify.ts),
+  // so the template adds nobody.
+  marketing_functions: emptyRules(),
   excuse_request: emptyRules(["direct_manager"], ["hr"]),
   excuse_decision: emptyRules(["employee"], ["direct_manager"]),
   offer_status: emptyRules(["hr"], []),
@@ -609,6 +614,18 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     subject: "{{subject}}",
     templateKey: "marketing_request",
     templateName: "Marketing Request",
+  },
+  marketing_functions: {
+    bodyHtml: "<p>{{summary}}</p>{{detailsTable}}<p>{{status}}</p>",
+    bodyText: "{{summary}}\n\n{{detailsTable}}\n\n{{status}}",
+    closingText: "Open the sheet in Phoenix Workforce to see every item.",
+    description: "Monthly Marketing Functions: a sheet submitted for review, a sheet reviewed or reopened, and the monthly summary on the 1st.",
+    greeting: "Dear {{honorific}}{{recipientName}},",
+    isActive: true,
+    previewText: "A Monthly Marketing Functions update.",
+    subject: "{{subject}}",
+    templateKey: "marketing_functions",
+    templateName: "Monthly Marketing Functions",
   },
   excuse_request: {
     bodyHtml: "<p>{{summary}}</p>{{detailsTable}}<p>{{status}}</p>",
@@ -1255,6 +1272,7 @@ const templateCategories: Record<EmailTemplateKey, EmailTemplateCategory> = {
   leave_resubmit_confirmation: "Leave Management",
   leave_returned: "Leave Management",
   leave_submission_confirmation: "Leave Management",
+  marketing_functions: "Marketing Functions",
   marketing_request: "Marketing Requests",
   offer: "Recruitment",
   offer_status: "Recruitment",
