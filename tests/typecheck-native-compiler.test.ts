@@ -15,13 +15,15 @@
 // `node_modules/.bin/tsc` to the higher of the two installed versions. So dropping the
 // `typescript-native` alias, or letting `typescript` float past 7, does not fail: the gate silently reverts to the ~180s compiler, or silently moves to one nobody chose,
 // with every command and every doc still reading correctly. The `--checkers` flag is the one
-// mechanical tell, because TypeScript 5 rejects it outright — which is why it is passed rather than
-// left at its default, and why this file asserts it is still there.
+// mechanical tell, because the classic compiler (TypeScript 5, and 6) rejects it outright — which is why it is passed
+// rather than left at its default, and why this file asserts it is still there.
 //
-// `typescript` 5.x STAYS INSTALLED and must: typescript-eslint loads it through
+// The classic `typescript` STAYS INSTALLED and must: typescript-eslint loads it through
 // `eslint-config-next/typescript`, Next loads it because a tsconfig.json exists, twelve tests import
 // the compiler API from it, and the editor's language service is it. Removing it to "finish the
-// migration" breaks lint and the editor while the gate goes on passing.
+// migration" breaks lint and the editor while the gate goes on passing. It was 5.x until December 2026;
+// 6.x is allowed since #659, because typescript-eslint 8.73 accepts TypeScript `>=4.8.4 <6.1.0` and 6 still
+// refuses `--checkers`. 7 is never the classic one: that is the native alias's version.
 
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
@@ -57,16 +59,17 @@ export function runTypecheckNativeCompilerTests() {
       "Below 7 this is the ~180s compiler again, and nothing else in the repo would say so.",
   );
 
-  // 2 — typescript@5 stays, for the editor, Next and typescript-eslint (see the header).
+  // 2 — the classic typescript (5 or 6) stays, for the editor, Next and typescript-eslint (see the header).
   const classic = pkg.devDependencies.typescript;
   assert.ok(
-    typeof classic === "string" && major(classic) === 5,
-    "devDependencies.typescript must stay on 5.x. It is not the gate any more, but typescript-eslint, " +
-      "Next's own tsconfig handling, the editor's language service and twelve tests that import the " +
-      "compiler API all load it by that name. Read: " + JSON.stringify(classic),
+    typeof classic === "string" && [5, 6].includes(major(classic)),
+    "devDependencies.typescript must stay on the classic compiler, 5.x or 6.x. It is not the gate any more, but " +
+      "typescript-eslint, Next's own tsconfig handling, the editor's language service and twelve tests that import the " +
+      "compiler API all load it by that name, and typescript-eslint accepts nothing from 6.1 on. Read: " +
+      JSON.stringify(classic),
   );
 
-  // 3 — `--checkers` is the mechanical tell. TypeScript 5 refuses the flag, so if the alias is ever
+  // 3 — `--checkers` is the mechanical tell. TypeScript 5 and 6 refuse the flag, so if the alias is ever
   // lost the typecheck fails loudly on an unknown option instead of quietly running the old
   // compiler. The one caller left is ci.yml's `static` job, which runs the package script — so the
   // flag lives there, and the job must still run that script rather than a spelling of its own.
@@ -75,7 +78,7 @@ export function runTypecheckNativeCompilerTests() {
     /--checkers\s+\d+/,
     "package.json's `typecheck` script no longer passes `--checkers`. That flag is the only thing " +
       "that makes a lost `typescript-native` alias FAIL rather than silently fall back to " +
-      "TypeScript 5 — every other part of the command is identical between the two compilers.",
+      "the classic TypeScript — every other part of the command is identical between the two compilers.",
   );
   const ci = read(".github/workflows/ci.yml")
     .split("\n")
