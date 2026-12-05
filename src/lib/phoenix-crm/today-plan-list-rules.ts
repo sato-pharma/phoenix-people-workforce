@@ -86,6 +86,14 @@ export function todayPlanGroupNote(group: Pick<TodayPlanGroup, "planned" | "vali
   return `${group.planned} planned · ${group.validated} validated · ${group.visited} visited`;
 }
 
+/** The rows of "Also visited today": the AM and PM visits off the plan, and only those. */
+export function todayAlsoVisitedRows<E extends Pick<TodayExtra, "listType">>(extras: readonly E[]): E[] {
+  // 🔴 The day's off-plan list also carries his pharmacy visits (a pharmacy is never on a plan), and
+  // pharmacies are their own count — never beside AM and PM in this block. On 5 Dec 2026 Hadeer
+  // Abdelnaser's block read "PM 2" over four rows, two of them pharmacies.
+  return extras.filter((extra) => extra.listType === "AM" || extra.listType === "PM");
+}
+
 /**
  * The heading over the day's visits that were NOT on the plan (owner, 2026-12-05: "Add 'Also visited
  * today'", after Nadeen Muhammad's three out-of-list visits read as nothing on her Today plan). AM and PM
