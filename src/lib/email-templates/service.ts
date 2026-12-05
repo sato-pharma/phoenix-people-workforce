@@ -10,6 +10,11 @@ import {
   type PhoenixEmailHeroStat,
 } from "@/emails/phoenix-email-layout";
 import { systemEmail } from "@/config/system-settings";
+import {
+  closingEmailDressFor,
+  renderClosingLedger,
+  renderClosingPublishedEmailHtml,
+} from "@/emails/closing-published-email";
 import { summarizeEmailTemplateReadiness } from "@/lib/communication/metrics";
 import { sanitizeEmailTemplateHtml } from "@/lib/email/email-safety";
 import { listEmailCustomVariables, resolveEmailCustomVariables, sampleEmailCustomVariables } from "./custom-variables";
@@ -2421,9 +2426,27 @@ export function renderEmailTemplate(
   // Curated per-key banners (birthday) win; otherwise the template's preview text doubles
   // as the visible banner line under the header title so admins can edit it per template.
   const subtitle = templateSubtitle(template.templateKey) ?? (previewLine || undefined);
+  // The closing-published email wears its LINE's identity (owner, 4 Dec 2026: "premium polish").
+  // Same wording, same tokens, same recipients; only the dress changes. A line with no identity,
+  // and every other template, keeps the shared Phoenix layout below.
+  const closingDress = template.templateKey === EMAIL_TEMPLATE_KEYS.MONTHLY_CLOSING_PUBLISHED
+    ? closingEmailDressFor(variables.line)
+    : null;
+  const html = closingDress
+    ? renderClosingPublishedEmailHtml({
+      action,
+      bodyHtml: bodyHtml.trim() ? bodyHtml : renderEmailParagraphs(bodyText),
+      closingText,
+      dress: closingDress,
+      greeting,
+      periodLabel: text(variables.periodLabel) || subject,
+      previewText,
+      subject,
+    })
+    : null;
 
   return {
-    html: renderPhoenixEmailHtml({
+    html: html ?? renderPhoenixEmailHtml({
       action,
       bodyHtml: bodyHtml.trim() ? bodyHtml : renderEmailParagraphs(bodyText),
       closingText,
@@ -2444,6 +2467,26 @@ export function renderEmailTemplate(
       heroStat: options.heroStat ?? undefined,
       title: subject,
     }),
+  };
+}
+
+/** The admin preview of the closing-published email: a dressed line, so the preview shows the
+ * dress a real publish sends rather than the shared layout an undressed sample line falls back to. */
+function sampleClosingPublishedContext(): Partial<EmailTemplateContext> {
+  const dress = closingEmailDressFor("Anti Infective")!;
+  const rows = [
+    { label: "Line", value: dress.lineName },
+    { label: "Period", value: "November 2026" },
+    { label: "Published at", value: "4 Dec 2026, 8:12 PM" },
+  ];
+  return {
+    ctaLabel: "Open the closing",
+    ctaUrl: "https://phoenix-hr.satopharma.com/api/sales/monthly-closing/go?line=Anti+Infective&period=2026-11",
+    detailsTable: renderClosingLedger(dress, rows),
+    detailsTableText: rows.map((row) => `${row.label}: ${row.value}`).join(String.fromCharCode(10)),
+    line: dress.lineName,
+    periodLabel: "November 2026",
+    subject: `${dress.lineName} — November 2026 Monthly Closing Published`,
   };
 }
 
@@ -2560,6 +2603,8 @@ export async function previewTemplate(templateKey: string, input: {
     context = { ...input.context, ...sampleCoachingScoreContext() };
   } else if (templateKey === EMAIL_TEMPLATE_KEYS.MARKETING_REQUEST && !text(input.context?.productsTable).includes("<table")) {
     context = { ...sampleMarketingContext(), ...input.context };
+  } else if (templateKey === EMAIL_TEMPLATE_KEYS.MONTHLY_CLOSING_PUBLISHED && !closingEmailDressFor(input.context?.line)) {
+    context = { ...input.context, ...sampleClosingPublishedContext() };
   }
   // Use the real employee's values when the admin supplied a sample HR ID, otherwise show
   // representative samples so a custom token never previews as a blank gap.

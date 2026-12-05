@@ -1805,10 +1805,10 @@ export async function buildRepRankingWorkbook(input: {
   // (closing-rows-sheet.ts), so the two files cannot disagree about what a counted row is.
   //
   // 🔴 IT CARRIES NO LETTERHEAD STRIP, AND THAT IS DELIBERATE RATHER THAN AN OMISSION. Every strip
-  // in `public/brand/anti-infective-ranking/` names ONE tab and bakes a MONTH into the artwork
-  // ("SEPTEMBER 2026"); there is no strip for this tab, and borrowing another's would print both
-  // the wrong tab name and a month this file may not be. The identity's own keycard band is drawn
-  // instead, from the figures this build actually counted.
+  // names ONE tab in its artwork; there is no strip for this tab, and borrowing another's would
+  // print the wrong tab name. (The first Anti-Infective strips also baked "SEPTEMBER 2026" in; they
+  // were re-rendered month-free on 5 Dec 2026.) The identity's own keycard band is drawn instead,
+  // from the figures this build actually counted.
   //
   // ONLY THE CLOSING MONTH, never the trend: the trend months are shown as figures on the
   // month-by-month tabs, and three months of invoice rows is a different and much larger file. The
