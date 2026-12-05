@@ -1,0 +1,247 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { GET as audienceGet, POST as audiencePost } from "../app/api/admin/support-bot/audience/route.ts";
+import { POST as closePost } from "../app/api/admin/support-bot/close/route.ts";
+import { GET as connectionGet, POST as connectionPost } from "../app/api/admin/support-bot/connection/route.ts";
+import { GET as fileGet } from "../app/api/admin/support-bot/file/route.ts";
+import { POST as replyPost } from "../app/api/admin/support-bot/reply/route.ts";
+import { GET as ticketsGet } from "../app/api/admin/support-bot/tickets/route.ts";
+import { GET as wordingGet, POST as wordingPost } from "../app/api/admin/support-bot/wording/route.ts";
+import { GET as connectGet } from "../app/api/support-bot/connect/route.ts";
+import { POST as helpLinkPost } from "../app/api/support-bot/help-link/route.ts";
+import { getNavigationSections } from "../src/config/system-navigation.ts";
+import { phoenixRoles } from "../src/lib/auth/permissions.ts";
+import { SUPPORT_ADMIN_API, SUPPORT_BOT_ADMIN_PATH, SUPPORT_BOT_CONNECT_PATH, SUPPORT_BOT_HELP_LINK_PATH } from "../src/lib/support-bot/rules.ts";
+import { invalidateSupportHelpAudienceCache, invalidateSupportWordingCache } from "../src/lib/support-bot/store.ts";
+import { stripComments } from "./support/comment-strip.ts";
+import { DEV_AUTH_ENV, RATE_LIMIT_ALLOWS, devAuthRequest, outboundCalls, withPostgrestStandIn, writesTo, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PHOENIX SUPPORT — the routes, called for real against the in-memory database.
+//
+// These are employees' own words about their own problems, and the bot tells each of them "only the
+// HR Manager can open it". So:
+//   1. EVERY route of the desk refuses EVERY role but the Super Admin — by role, not by a permission
+//      the matrix could hand to somebody else — and a refusal reads no ticket, writes nothing and
+//      calls nobody.
+//   2. A write from another site is refused before anything else.
+//   3. The dial that shows the Get help button saves only one of its three stops, and only a team
+//      that is really on the list.
+//   4. A link that ties a Telegram to a person is never made for a caller who is not that person
+//      signed in as themself.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const TICKET = "11111111-1111-4111-8111-111111111111";
+const MESSAGE = "22222222-2222-4222-8222-222222222222";
+const RESETS = { env: DEV_AUTH_ENV, resets: [invalidateSupportHelpAudienceCache, invalidateSupportWordingCache] };
+
+type Handler = (request: Request) => Promise<Response>;
+const DESK: Array<{ body?: unknown; handler: Handler; method: "GET" | "POST"; path: string }> = [
+  { handler: ticketsGet, method: "GET", path: `${SUPPORT_ADMIN_API}/tickets?ticket=${TICKET}` },
+  { body: { text: "On my way", ticket: TICKET }, handler: replyPost, method: "POST", path: `${SUPPORT_ADMIN_API}/reply` },
+  { body: { solved: true, ticket: TICKET }, handler: closePost, method: "POST", path: `${SUPPORT_ADMIN_API}/close` },
+  { handler: wordingGet, method: "GET", path: `${SUPPORT_ADMIN_API}/wording` },
+  { body: { bodyText: "Hello", key: "btn_solved", language: "en" }, handler: wordingPost, method: "POST", path: `${SUPPORT_ADMIN_API}/wording` },
+  { handler: connectionGet, method: "GET", path: `${SUPPORT_ADMIN_API}/connection` },
+  { body: {}, handler: connectionPost, method: "POST", path: `${SUPPORT_ADMIN_API}/connection` },
+  { handler: fileGet, method: "GET", path: `${SUPPORT_ADMIN_API}/file?ticket=${TICKET}&message=${MESSAGE}` },
+  { handler: audienceGet, method: "GET", path: `${SUPPORT_ADMIN_API}/audience` },
+  { body: { mode: "everyone" }, handler: audiencePost, method: "POST", path: `${SUPPORT_ADMIN_API}/audience` },
+];
+
+function request(method: string, path: string, who: { hrId: string; role: string } | null, body?: unknown, origin = "http://localhost:3000"): Request {
+  if (who && origin === "http://localhost:3000" && method !== "GET") return devAuthRequest(method, path, who, body ?? {});
+  return new Request(`http://localhost:3000${path}`, {
+    ...(method === "GET" ? {} : { body: JSON.stringify(body ?? {}) }),
+    headers: { "content-type": "application/json", host: "localhost:3000", origin, ...(who ? { "x-phoenix-hr-id": who.hrId, "x-phoenix-role": who.role } : {}) },
+    method,
+  });
+}
+
+function orgRow(values: { hr: string | null; parent: string | null; path: string[]; seat: string; tier: string }): Row {
+  return { area_code: null, area_name: "Delta (1)", is_other_pseudo_dm: false, line_code: "PED", line_name: "Pedia", occupant_hr_id: values.hr, parent_seat_id: values.parent, path: values.path, region_code: null, region_name: null, seat_id: values.seat, seat_label: null, seat_tier: values.tier };
+}
+
+function world(): StandIn {
+  return {
+    rpc: { ...RATE_LIMIT_ALLOWS },
+    tables: {
+      au_v_org_tree: [
+        orgRow({ hr: "D-1", parent: null, path: ["DM1"], seat: "DM1", tier: "DM" }),
+        orgRow({ hr: "E-1", parent: "DM1", path: ["DM1", "REP1"], seat: "REP1", tier: "REP" }),
+        orgRow({ hr: "E-2", parent: "DM1", path: ["DM1", "REP2"], seat: "REP2", tier: "REP" }),
+      ],
+      support_bot_conversations: [
+        { chat_id: "501", context: {}, hr_id: "E-1", id: TICKET, language: "en", last_message_at: "2026-12-05T09:00:00.000Z", person_name: "Mona Adel", status: "handed_over", ticket_number: 1001, unread_for_owner: 2 },
+      ],
+      support_bot_messages: [{ author: "person", body: "The clinic has no sign", conversation_id: TICKET, direction: "in", id: MESSAGE, kind: "voice", telegram_file_id: "voice-file" }],
+    },
+  };
+}
+
+const touchedTheDesk = (seen: Seen[]) => seen.filter((entry) => (entry.table ?? "").startsWith("support_bot_"));
+const anyWrite = (seen: Seen[]) => seen.filter((entry) => entry.kind === "write");
+
+async function testEveryRoleButTheSuperAdminIsRefused() {
+  const refusedRoles = phoenixRoles.filter((role) => role !== "Super Admin");
+  assert.ok(refusedRoles.length >= 10 && refusedRoles.includes("CEO") && refusedRoles.includes("HR Operations"), "the sweep covers every other role, the CEO and HR included");
+
+  const standIn = world();
+  const before = JSON.stringify(standIn.tables);
+  await withPostgrestStandIn(
+    standIn,
+    async (seen) => {
+      for (const route of DESK) {
+        for (const who of [...refusedRoles.map((role) => ({ hrId: "X-1", role })), null]) {
+          const mark = seen.length;
+          const response = await route.handler(request(route.method, route.path, who, route.body));
+          const label = `${route.method} ${route.path.split("?")[0]} as ${who?.role ?? "nobody signed in"}`;
+          assert.equal(response.status, 403, `🔴 HEADLINE 1: ${label} is refused (got ${response.status})`);
+          const since = seen.slice(mark);
+          assert.equal(touchedTheDesk(since).length, 0, `🔴 HEADLINE 1: ${label} reads no ticket, no wording and no setting`);
+          assert.equal(anyWrite(since).length, 0, `${label} writes nothing`);
+          assert.equal(outboundCalls(since).length, 0, `${label} never reaches Telegram`);
+        }
+      }
+    },
+    RESETS,
+  );
+  assert.equal(JSON.stringify(standIn.tables), before, "after every refusal the database is exactly as it was");
+}
+
+async function testTheSuperAdminIsServedAndCrossSiteIsNot() {
+  const owner = { hrId: "B-10", role: "Super Admin" };
+  const standIn = world();
+  await withPostgrestStandIn(
+    standIn,
+    async (seen) => {
+      // The same sweep must say yes to somebody, or the refusals above would prove nothing.
+      const board = await ticketsGet(request("GET", `${SUPPORT_ADMIN_API}/tickets`, owner));
+      const boardBody = (await board.json()) as { counts?: Record<string, number>; success?: boolean; tickets?: Array<{ ticket?: string }> };
+      assert.equal(board.status, 200, `the Super Admin opens the desk (got ${board.status} ${JSON.stringify(boardBody)})`);
+      assert.deepEqual(boardBody.counts, { closed: 0, handed_over: 1, open: 0 });
+      assert.equal(boardBody.tickets?.length, 1);
+
+      // 2. A write from another site: refused before the role is even asked.
+      for (const route of DESK.filter((candidate) => candidate.method === "POST")) {
+        const mark = seen.length;
+        const response = await route.handler(request("POST", route.path, owner, route.body, "https://elsewhere.example"));
+        assert.equal(response.status, 403, `🔴 HEADLINE 2: POST ${route.path} from another site is refused even for the Super Admin`);
+        assert.equal(seen.length, mark, `POST ${route.path} from another site reaches nothing at all`);
+      }
+
+      // 3. The dial.
+      const dial = async (body: unknown) => {
+        const response = await audiencePost(request("POST", `${SUPPORT_ADMIN_API}/audience`, owner, body));
+        return { body: (await response.json()) as { audience?: { mode?: string; says?: string; teamSeatId?: string | null; teams?: Array<{ label: string; reps: number; seatId: string }> }; message?: string }, status: response.status };
+      };
+      const read = await audienceGet(request("GET", `${SUPPORT_ADMIN_API}/audience`, owner));
+      const readBody = (await read.json()) as { audience?: { mode?: string; teams?: Array<{ reps: number; seatId: string }> } };
+      assert.equal(readBody.audience?.mode, "off", "🔴 HEADLINE 3: until the owner turns it, the dial is OFF");
+      assert.deepEqual(readBody.audience?.teams?.map((team) => ({ reps: team.reps, seatId: team.seatId })), [{ reps: 2, seatId: "DM1" }], "the picker lists each team with its reps");
+
+      for (const bad of [{}, { mode: "all" }, { mode: "team" }, { mode: "team", teamSeatId: "NOT-ON-THE-LIST" }, { mode: "team", teamSeatId: "REP1" }]) {
+        const mark = seen.length;
+        const answer = await dial(bad);
+        assert.equal(answer.status, 400, `🔴 HEADLINE 3: ${JSON.stringify(bad)} is refused (got ${answer.status})`);
+        assert.ok(answer.body.message?.startsWith("Choose "), `with a sentence the owner can act on: ${answer.body.message}`);
+        assert.equal(writesTo(seen.slice(mark), "support_bot_settings").length, 0, `${JSON.stringify(bad)} saves nothing`);
+      }
+
+      const team = await dial({ mode: "team", teamSeatId: "DM1" });
+      assert.equal(team.status, 200, `one real team is saved (got ${team.status} ${JSON.stringify(team.body)})`);
+      assert.deepEqual({ mode: team.body.audience?.mode, teamSeatId: team.body.audience?.teamSeatId }, { mode: "team", teamSeatId: "DM1" });
+      assert.deepEqual(standIn.tables.support_bot_settings?.map((row) => ({ by: row.updated_by_hr_id, key: row.setting_key, value: row.value })), [
+        { by: "B-10", key: "help_audience", value: { mode: "team", teamSeatId: "DM1" } },
+      ]);
+      const audit = (standIn.tables.audit_logs ?? []).map((row) => row.entity_type);
+      assert.ok(audit.includes("support_bot_settings"), `turning the dial is written to the audit log (${JSON.stringify(Object.keys(standIn.tables))})`);
+
+      const everyone = await dial({ mode: "everyone", teamSeatId: "DM1" });
+      assert.deepEqual(standIn.tables.support_bot_settings?.map((row) => row.value), [{ mode: "everyone" }], "every rep carries no team");
+      assert.equal(everyone.body.audience?.says, "Every rep sees the Get help button on the validation screen.");
+      const off = await dial({ mode: "off" });
+      assert.equal(off.body.audience?.mode, "off");
+      assert.deepEqual(standIn.tables.support_bot_settings?.map((row) => row.value), [{ mode: "off" }], "and it can always be turned back off");
+      assert.equal(outboundCalls(seen).length, 0);
+    },
+    RESETS,
+  );
+}
+
+async function testALinkIsNeverMadeForSomebodyWhoIsNotThemself() {
+  const rep = { hrId: "E-1", role: "Medical Rep" };
+  const standIn: StandIn = { rpc: { ...RATE_LIMIT_ALLOWS }, tables: { support_bot_help_links: [] } };
+  await withPostgrestStandIn(
+    standIn,
+    async (seen) => {
+      // A dev-header caller is a name typed into a header, not a person signed in.
+      const asked = await helpLinkPost(request("POST", SUPPORT_BOT_HELP_LINK_PATH, rep, { customerName: "Dr Hany Fawzy", topic: "validation" }));
+      const body = (await asked.json()) as { message?: string; url?: string };
+      assert.equal(asked.status, 403, `🔴 HEADLINE 4: no help link for a caller who is not signed in as themself (got ${asked.status} ${JSON.stringify(body)})`);
+      assert.equal(body.message, "Sign in to Phoenix with your own account to reach Phoenix Support.");
+      assert.equal(body.url, undefined);
+
+      const crossSite = await helpLinkPost(request("POST", SUPPORT_BOT_HELP_LINK_PATH, rep, { topic: "validation" }, "https://elsewhere.example"));
+      assert.equal(crossSite.status, 403);
+
+      const confirm = await connectGet(request("GET", SUPPORT_BOT_CONNECT_PATH, rep));
+      assert.equal(confirm.status, 403, "🔴 HEADLINE 4: no confirm link for a caller who is not signed in as themself");
+      assert.equal(await confirm.text(), "Sign in to Phoenix with your own account to reach Phoenix Support.");
+
+      // Nobody signed in: sent to sign in and back — on this app's own address.
+      const signedOut = await connectGet(request("GET", SUPPORT_BOT_CONNECT_PATH, null));
+      assert.ok([302, 307].includes(signedOut.status), `a signed-out person is sent to sign in (got ${signedOut.status})`);
+      const target = new URL(signedOut.headers.get("location") ?? "");
+      assert.equal(target.pathname, "/login");
+      assert.equal(target.searchParams.get("returnUrl"), SUPPORT_BOT_CONNECT_PATH, "and comes back to be connected");
+
+      assert.equal(standIn.tables.support_bot_help_links?.length, 0, "🔴 HEADLINE 4: not one link was written");
+      assert.equal(writesTo(seen, "support_bot_help_links").length, 0);
+      assert.equal(outboundCalls(seen).length, 0);
+    },
+    RESETS,
+  );
+}
+
+/** Every object under `value` that carries this `href`. */
+function navItems(value: unknown, href: string, found: Array<Record<string, unknown>> = []): Array<Record<string, unknown>> {
+  if (Array.isArray(value)) for (const entry of value) navItems(entry, href, found);
+  else if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (record.href === href) found.push(record);
+    for (const [key, entry] of Object.entries(record)) if (key !== "icon") navItems(entry, href, found);
+  }
+  return found;
+}
+
+function testTheScreenAndItsSidebarRow() {
+  const rows = navItems(getNavigationSections("admin"), SUPPORT_BOT_ADMIN_PATH);
+  assert.equal(rows.length, 1, "Phoenix Support has one row in the admin sidebar");
+  assert.deepEqual(rows[0]!.roles, ["Super Admin"], "shown to the Super Admin only");
+  assert.equal(rows[0]!.label, "Phoenix Support");
+  assert.equal(navItems(getNavigationSections("hr"), SUPPORT_BOT_ADMIN_PATH).length, 0);
+  assert.equal(navItems(getNavigationSections("employee-portal"), SUPPORT_BOT_ADMIN_PATH).length, 0);
+
+  // The page is a server component a plain node run cannot render; its gate is one line, read as text.
+  // The behaviour behind it — who `canManageSupportBot` says yes to — is tests/support-bot-rules.test.ts.
+  const page = stripComments(readFileSync("app/(admin)/admin/phoenix-support/page.tsx", "utf8"));
+  const gate = page.indexOf('if (!canManageSupportBot(access)) redirect("/admin");');
+  assert.ok(gate > 0, "the page turns away everyone but the Super Admin");
+  assert.ok(gate < page.indexOf("loadSupportDeskBoard("), "before a single ticket is read");
+
+  // The rep's button asks the server whether it is shown; it never decides that itself.
+  const portalPage = stripComments(readFileSync("app/employee-portals/field-crm/[module]/page.tsx", "utf8"));
+  assert.ok(portalPage.includes("supportHelpButtonFor(access)"), "the rep's page asks the server who sees Get help");
+  const button = stripComments(readFileSync("src/components/phoenix-crm/get-help.tsx", "utf8"));
+  assert.ok(button.includes("createContext(false)"), "🔴 with no answer from the server the button is NOT shown");
+  assert.ok(button.includes('url.startsWith("https://t.me/")'), "the one link the screen opens is a Telegram address, whatever the server sent");
+}
+
+export async function runSupportBotRoutesTests(): Promise<void> {
+  await testEveryRoleButTheSuperAdminIsRefused();
+  await testTheSuperAdminIsServedAndCrossSiteIsNot();
+  await testALinkIsNeverMadeForSomebodyWhoIsNotThemself();
+  testTheScreenAndItsSidebarRow();
+}

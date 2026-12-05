@@ -5,6 +5,8 @@ import { join, relative } from "node:path";
 import { stripComments } from "./support/comment-strip.ts";
 
 const rootPath = fileURLToPath(new URL("..", import.meta.url));
+/** Phoenix Support's own Telegram client — the one file outside the notifications module that may call Telegram. */
+const SUPPORT_BOT_TELEGRAM_DOOR = "src/lib/support-bot/telegram-api.ts";
 
 function source(path: string) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -121,8 +123,12 @@ export function runUnifiedNotificationsTests() {
     .map((file) => ({ file: relative(rootPath, file).replace(/\\/g, "/"), text: readFileSync(file, "utf8") }))
     .filter(({ file }) => !file.startsWith("src/lib/notifications/"))
     .filter(({ file }) => !file.startsWith("app/api/integrations/telegram/"))
-    // Actually calling the Telegram HTTP API is forbidden everywhere else, no exceptions.
-    .filter(({ file, text }) => /api\.telegram\.org/.test(text) ||
+    // Actually calling the Telegram HTTP API is forbidden everywhere else, with ONE named exception:
+    // Phoenix Support (owner, 5 Dec 2026: "I want a separate Telegram channel rather than the notification
+    // channel") is a second bot with its own key, and src/lib/support-bot/telegram-api.ts is its one door.
+    // The second condition still applies to that file — it may never name the notification bot's key —
+    // and it is pinned below to share nothing with the notification bot's sender.
+    .filter(({ file, text }) => (/api\.telegram\.org/.test(text) && file !== SUPPORT_BOT_TELEGRAM_DOOR) ||
       // Reading TELEGRAM_BOT_TOKEN's presence (not its value, and not calling the API with
       // it) is allowed for src/lib/observability/config-drift.ts's operator-facing drift
       // warning — it only calls the notifications module's own telegramEnvironmentStatus()
@@ -137,6 +143,13 @@ export function runUnifiedNotificationsTests() {
     .map(({ file }) => file);
 
   assert.deepEqual(forbidden, [], "modules must not call Telegram directly");
+  const supportDoor = stripComments(source(SUPPORT_BOT_TELEGRAM_DOOR));
+  assert.match(supportDoor, /TELEGRAM_SUPPORT_BOT_TOKEN/, "the support bot's door holds the support bot's own key");
+  assert.doesNotMatch(
+    supportDoor,
+    /@\/lib\/notifications\/|telegram_connections/,
+    "and it shares nothing with the notification bot: not its sender, not its connections table",
+  );
   assert.match(
     source("src/lib/observability/config-drift.ts"),
     /telegramEnvironmentStatus/,

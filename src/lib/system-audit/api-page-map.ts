@@ -64,6 +64,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/admin/scope-visibility": { admin: "/admin/scope-visibility" },
   "/api/admin/screening-questions": { admin: "/admin/screening-questions", hr: "/hr/admin/screening-questions" },
   "/api/admin/seat-view": { admin: "/admin/view-as-seat" },
+  "/api/admin/support-bot": { admin: "/admin/phoenix-support" },
   "/api/admin/support-requests": { admin: "/admin/support-requests", hr: "/hr/admin/support-requests" },
   "/api/admin/synthetic-journeys": { admin: "/admin/synthetic-journeys" },
   "/api/admin/system-audit": { admin: "/admin/system-audit" },
@@ -209,6 +210,8 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
 
   // ── Field force: Phoenix CRM, field work, outstation ──────────────────────────────────────────
   "/api/phoenix-crm": { admin: "/admin/field-crm", portal: "/employee-portals/field-crm" },
+  // Phoenix Support's "Get help" button, on the rep's own validation screens (never the admin shell).
+  "/api/support-bot/help-link": { portal: "/employee-portals/field-crm" },
   "/api/phoenix-crm/double-visit-requests": {
     admin: "/admin/phoenix-crm/double-visit-requests",
     portal: "/employee-portals/double-visit-requests",
@@ -342,6 +345,7 @@ export const API_NO_UI: Readonly<Record<string, string>> = {
   "/api/dev-auth": "Developer sign-in",
   "/api/employee-portal": "Portal account (activation, profile photo)",
   "/api/whatsapp": "WhatsApp connection setup",
+  "/api/support-bot/connect": "Phoenix Support's Confirm in Phoenix link (opened from the bot's chat on Telegram, never by a page)",
   "/api/errors": "Error reporter",
   "/api/telemetry": "Browser timing beacon (every page)",
   "/api/security/csp-report": "Browser-sent report-only content security policy reports (every page)",
