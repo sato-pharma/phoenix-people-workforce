@@ -3,7 +3,7 @@
 // WHY. Node 24 opens a connection to a host that has BOTH an IPv4 and an IPv6 address by trying them in
 // turn ("happy eyeballs", net.getDefaultAutoSelectFamily() is true), and gives every address but the last
 // only `autoSelectFamilyAttemptTimeout`: 250 ms by default. On Railway the IPv4 address is tried first and
-// the IPv6 one cannot work at all. Railway's DNS log answers AAAA for api.telegram.org, its network flow
+// the IPv6 one cannot work at all. Railway's DNS log answers AAAA for Telegram's API host, its network flow
 // log has never shown one IPv6 connection from either service, and the attempt fails on the spot with
 // ENETUNREACH. So an IPv4 handshake that takes longer than a quarter of a second does not wait for its
 // retransmitted SYN, which Linux sends at about 1 s and again at 3 s. It is dropped, IPv6 fails
@@ -11,7 +11,7 @@
 // [ETIMEDOUT, ENETUNREACH].
 //
 // MEASURED, night of 4–5 Dec 2026. Railway's flow log for the worker shows 27 of its 31 connections to
-// api.telegram.org as ONE 74-byte packet (a SYN) and nothing after it. That evening 18 of 20 had carried a
+// Telegram's API as ONE 74-byte packet (a SYN) and nothing after it. That evening 18 of 20 had carried a
 // message. Three Telegram notices to the Super Admin used all five of their attempts over six hours and
 // were lost; one was the punch-feed alert. Web's 28 Telegram connections the next morning all opened. A
 // probe on node v24.15.0 against a SYN-swallowing IPv4 address and an unroutable IPv6 one gives the same
