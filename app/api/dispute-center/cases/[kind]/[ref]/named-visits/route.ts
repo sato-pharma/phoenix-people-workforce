@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { assertSignedIn } from "@/lib/auth/require-signed-in";
 import { resolveAccessContext } from "@/lib/auth/server";
+import type { AccessContext } from "@/lib/auth/permissions";
 import { disputeCenterError } from "@/lib/dispute-center/http.ts";
 import { notFoundError, validationError } from "@/lib/http/api-errors";
 import { parseJsonBody } from "@/lib/http/request-body";
@@ -23,8 +24,7 @@ const TickedVisitsBodySchema = z.object({
 // "You tick each one"). GET reads the request's words against the person's own list and offers what it finds;
 // POST enters ONLY the ticked customers, re-checked on the server, and only on an accepted request. Super Admin
 // only (assertDisputeDecisionActor, asked before the path or the body is read).
-async function requestOf(request: Request, context: { params: Promise<{ kind: string; ref: string }> }) {
-  const access = await resolveAccessContext(request);
+async function disputeOf(access: AccessContext, context: { params: Promise<{ kind: string; ref: string }> }) {
   assertSignedIn(access);
   assertDisputeDecisionActor(access);
   const { kind, ref } = await context.params;
@@ -33,12 +33,13 @@ async function requestOf(request: Request, context: { params: Promise<{ kind: st
   if (!isUuid(id)) throw notFoundError("That review request does not exist.");
   const dispute = await getPrivateCalendarDisputeForReviewer(access, id);
   if (!dispute) throw notFoundError("That review request does not exist.");
-  return { access, dispute };
+  return dispute;
 }
 
 export async function GET(request: Request, context: { params: Promise<{ kind: string; ref: string }> }) {
   try {
-    const { access, dispute } = await requestOf(request, context);
+    const access = await resolveAccessContext(request);
+    const dispute = await disputeOf(access, context);
     const proposal = await previewNamedVisits(access, dispute);
     return NextResponse.json({ proposal, success: true });
   } catch (error) {
@@ -50,7 +51,8 @@ export async function POST(request: Request, context: { params: Promise<{ kind: 
   try {
     const csrf = assertSameOriginMutation(request);
     if (csrf) return csrf;
-    const { access, dispute } = await requestOf(request, context);
+    const access = await resolveAccessContext(request);
+    const dispute = await disputeOf(access, context);
     const parsed = await parseJsonBody(request, TickedVisitsBodySchema);
     if (!parsed.ok) throw validationError(parsed.message);
     const outcome = await enterTickedNamedVisits(access, dispute, parsed.data.keys);
