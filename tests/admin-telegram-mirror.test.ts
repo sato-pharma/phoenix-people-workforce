@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { ADMIN_STANDING_EMAIL, buildAdminMirrorMessage } from "@/lib/email/admin-telegram-mirror.ts";
+import {
+  ADMIN_STANDING_EMAIL,
+  MIRROR_RETRY_DELAYS_MS,
+  buildAdminMirrorMessage,
+  connectionDropReason,
+  isTelegramConnectionDrop,
+  sendMirrorCopy,
+} from "@/lib/email/admin-telegram-mirror.ts";
 import { shouldMirrorEmailToAdminTelegram } from "@/lib/email/transactional-types.ts";
 
 /**
@@ -79,4 +86,89 @@ export async function runAdminTelegramMirrorTests() {
   const mirrorSource = readFileSync("src/lib/email/admin-telegram-mirror.ts", "utf8");
   assert.match(mirrorSource, /sendTelegramNotification/, "the mirror sends via the shared Telegram client");
   assert.match(mirrorSource, /catch \(error\)/, "the mirror swallows failures so email is never affected");
+
+  await runMirrorRetryTests();
+}
+
+/** undici's own shape for a dropped connection: a TypeError "fetch failed" with the reason in `cause`. */
+function connectionDrop(code = "ECONNRESET", message = "read ECONNRESET"): TypeError {
+  return new TypeError("fetch failed", { cause: Object.assign(new Error(message), { code }) });
+}
+
+/**
+ * A DROPPED CONNECTION IS RETRIED; TELEGRAM'S OWN ANSWER IS NOT (5 Dec 2026). All 23 of the mirror's
+ * production failures from 3 Oct to 5 Dec were a bare `fetch failed` on its single try, and each lost
+ * an email's only copy.
+ */
+async function runMirrorRetryTests() {
+  const copy = { chatId: "100", message: "To: a@b.com", title: "Leave approved" };
+  const scripted = (outcomes: Array<Error | "ok">) => {
+    const calls: string[] = [];
+    const waits: number[] = [];
+    let index = 0;
+    return {
+      calls,
+      waits,
+      deps: {
+        send: async (sent: typeof copy) => {
+          calls.push(sent.chatId);
+          const outcome = outcomes[Math.min(index, outcomes.length - 1)];
+          index += 1;
+          if (outcome !== "ok") throw outcome;
+        },
+        sleep: async (ms: number) => {
+          waits.push(ms);
+        },
+      },
+    };
+  };
+
+  // --- One dropped connection, then the copy goes through on the next try ----------------
+  const recovered = scripted([connectionDrop(), "ok"]);
+  const recoveredOutcome = await sendMirrorCopy(copy, recovered.deps);
+  assert.deepEqual(recoveredOutcome, { attempts: 2, ok: true }, "a copy whose first try dropped is sent on the retry, not lost");
+  assert.deepEqual(recovered.waits, [MIRROR_RETRY_DELAYS_MS[0]], "the retry waits the first delay before reconnecting");
+
+  // --- A connection that keeps dropping is given up after every retry, with its error ------
+  const dead = scripted([connectionDrop("UND_ERR_SOCKET", "other side closed")]);
+  const deadOutcome = await sendMirrorCopy(copy, dead.deps);
+  assert.equal(deadOutcome.ok, false, "a copy that never got through reports itself as not sent");
+  assert.equal(deadOutcome.attempts, MIRROR_RETRY_DELAYS_MS.length + 1, "it tries once, then once per retry delay, and no more");
+  assert.deepEqual(dead.waits, [...MIRROR_RETRY_DELAYS_MS], "each retry waits its own delay");
+  assert.equal(dead.calls.length, MIRROR_RETRY_DELAYS_MS.length + 1, "no send beyond the last retry");
+  assert.ok(!deadOutcome.ok && isTelegramConnectionDrop(deadOutcome.error), "the last error comes back for the log");
+
+  // --- Telegram's own refusal is final: no retry, no wait ---------------------------------
+  const refused = scripted([new Error("Bad Request: chat not found")]);
+  const refusedOutcome = await sendMirrorCopy(copy, refused.deps);
+  assert.equal(refusedOutcome.attempts, 1, "a refusal from Telegram is not retried");
+  assert.deepEqual(refused.waits, [], "a refusal is logged at once, with no wait");
+
+  // --- A timeout may already have delivered the message: no retry --------------------------
+  const timedOut = scripted([new Error("Telegram request timed out.")]);
+  assert.equal((await sendMirrorCopy(copy, timedOut.deps)).attempts, 1, "a timeout is not retried, so no copy is sent twice");
+
+  // --- What counts as a dropped connection ----------------------------------------------
+  assert.equal(isTelegramConnectionDrop(connectionDrop()), true, "undici's fetch failed is a dropped connection");
+  assert.equal(isTelegramConnectionDrop(new Error("Google Drive metadata fetch failed.")), false, "our own sentence that ends in fetch failed is not");
+  assert.equal(isTelegramConnectionDrop("fetch failed"), false, "a bare string is not an Error from undici");
+
+  // --- The row now names WHY the connection dropped ---------------------------------------
+  assert.equal(connectionDropReason(connectionDrop()), "ECONNRESET read ECONNRESET", "undici's cause is read: code, then message");
+  assert.equal(
+    connectionDropReason(connectionDrop("UND_ERR_SOCKET", "other side closed")),
+    "UND_ERR_SOCKET other side closed",
+    "a socket closed by the far side is named",
+  );
+  assert.equal(connectionDropReason(new Error("Bad Request: chat not found")), null, "an error with no cause adds no label");
+  assert.equal(connectionDropReason(null), null, "nothing thrown, nothing named");
+
+  // --- Wiring: the mirror sends through the retrying helper and logs the reason ------------
+  const mirrorSource = readFileSync("src/lib/email/admin-telegram-mirror.ts", "utf8");
+  assert.match(
+    mirrorSource,
+    /await sendMirrorCopy\(\{ chatId, message, title \}\)/,
+    "every chat's copy goes through sendMirrorCopy, not a single bare send",
+  );
+  assert.match(mirrorSource, /cause: connectionDropReason\(outcome\.error\)/, "the failure row carries undici's reason");
 }
