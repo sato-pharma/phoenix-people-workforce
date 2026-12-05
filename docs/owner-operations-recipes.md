@@ -582,6 +582,10 @@ without irritating the usage."*
   customer, so a second run of the same sheet answers "already entered" and writes nothing. Each run writes one audit line.
 - First done for Ghoneim Mohamed (Pedia, Alex East, `SEAT-PED-REP-AB1`), 30 Nov 2026: 24 visits from his sheets for
   14, 15 and 17 Nov, all planned on the owner's word. Four names were not on the territory's list and were left out: three on his word, and a fourth (مستشفي سانت تريز) by the same rule.
+- **A name on nobody's list, and the owner says add it:** run `load-crm-list` first (a PM row with the sheet's
+  speciality and where to find him), then this job with the new customer's id. A customer still `pending` takes the
+  visit; the run prints him as "not validated yet". Done for Ahmed Helal (CNS, Port Said - Domiat, `SEAT-CNS-REP-D26`),
+  5 Dec 2026: طاهر الصديق (ENT) and ياسر مأمون (Internal Medicine) at مستشفى دار الحياه بدمياط الجديدة, both planned, for Sunday 29 Nov.
 
 ### How these were run before the runner
 
