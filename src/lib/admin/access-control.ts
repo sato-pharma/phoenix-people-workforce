@@ -735,11 +735,25 @@ async function upsertAccessUserCore(input: AccessUserMutation, actor?: AccessAct
     : null;
 
   try {
-    const { error } = await supabase
-      .from("app_auth_users")
-      .upsert(payload, { onConflict: "login_id" });
+    // 🔴 AN EXISTING LOGIN IS UPDATED IN PLACE, NEVER UPSERTED. app_auth_users.password_hash is
+    // NOT NULL (since the 9 May 2026 auth repair) and an edit's payload carries no password_hash,
+    // so an upsert's INSERT half was refused (23502) before ON CONFLICT could turn it into an
+    // update — every edit of an existing login on Users & Access failed from 9 May to 5 Dec 2026
+    // (the last screen edit that saved is 2 May), found giving a Senior Product Manager her role.
+    // A new login still goes through the upsert: its payload holds the new password_hash.
+    const { data: writtenRows, error } = existing
+      ? await supabase
+        .from("app_auth_users")
+        .update(payload)
+        .eq("login_id", loginId)
+        .select("login_id")
+      : await supabase
+        .from("app_auth_users")
+        .upsert(payload, { onConflict: "login_id" })
+        .select("login_id");
 
     if (error) throw error;
+    if (!writtenRows?.length) throw new Error(`No login row was saved for ${loginId}.`);
     appUserWritten = true;
 
     if (authUserId) {

@@ -2485,6 +2485,7 @@ import { runManagerCascadeFrozenTablesTests } from "./manager-cascade-frozen-tab
 import { runSalesBatchDeleteGuardTests } from "./sales-batch-delete-guard.test.ts";
 import { runReassignOwnershipFrozenWriteTests } from "./reassign-ownership-frozen-write.test.ts";
 import { runAccessProfileSyncTests } from "./access-profile-sync.test.ts";
+import { runAccessSaveUpdatesExistingLoginTests } from "./access-save-updates-existing-login.test.ts";
 import { runMarketingPharmacyCodeCompactTests } from "./marketing-pharmacy-code-compact.test.ts";
 import { runMasterMapMergeTests } from "./master-map-merge.test.ts";
 import { runMasterMapOrganogramRegionsTests } from "./master-map-organogram-regions.test.ts";
@@ -9596,6 +9597,10 @@ await runTest(
 await runTest(
   "user_access_profiles always syncs with an account's role, and a missing auth_user_id now logs instead of silently skipping the profile write",
   runAccessProfileSyncTests,
+);
+await runTest(
+  "Users & Access saves an existing login with an update, never an upsert that the NOT NULL password_hash refuses",
+  runAccessSaveUpdatesExistingLoginTests,
 );
 await runTest(
   "a zero-padded POS pharmacy code is found by the code the pharmacy quotes, and the canonical padded code is what gets stored so ROI still attributes",
