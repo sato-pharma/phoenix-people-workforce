@@ -2480,6 +2480,7 @@ import { runNationalHolidaysObservanceFilterTests } from "./national-holidays-ob
 import { runHolidaySubstituteDayOffTests } from "./holiday-substitute-day-off.test.ts";
 import { runHolidayCalendarColdReadTests } from "./holiday-calendar-cold-read.test.ts";
 import { runBenignClientDisconnectTests } from "./benign-client-disconnect.test.ts";
+import { runConnectWindowTests } from "./connect-window.test.ts";
 import { runDescribeThrownTests } from "./describe-thrown.test.ts";
 import { runManagerCascadeFrozenTablesTests } from "./manager-cascade-frozen-tables.test.ts";
 import { runSalesBatchDeleteGuardTests } from "./sales-batch-delete-guard.test.ts";
@@ -9577,6 +9578,10 @@ await runTest(
 await runTest(
   "thrown-error serialization (PostgrestError keeps message/code/hint, never '[object Object]'; instrumentation.ts routes through it)",
   runDescribeThrownTests,
+);
+await runTest(
+  "the per-address connect window is widened at boot to 3.5 s and never lowered (Node's 250 ms dropped every slow IPv4 handshake to Telegram on 4–5 Dec, then failed over to an IPv6 Railway cannot route)",
+  runConnectWindowTests,
 );
 await runTest(
   "benign client disconnects never reach the error table (Next 16.3.3's 'The destination stream closed early.' carries no errno and made 15 rows in 8 hours), while a real 'Connection closed.' still does",
