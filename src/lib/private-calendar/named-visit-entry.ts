@@ -88,7 +88,7 @@ function codeOf(error: unknown): string | null {
 }
 
 /** The rep territories the person holds as the seat's own rep — a second occupant's seat is the other rep's. */
-function ownRepSeats(viewer: PhoenixCrmViewer, hrId: string): OrgSeat[] {
+export function ownRepSeats(viewer: PhoenixCrmViewer, hrId: string): OrgSeat[] {
   const key = personKey(hrId);
   return ownTerritories(viewer.org, hrId).filter((seat) => personKey(seat.occupantHrId) === key);
 }
@@ -409,7 +409,9 @@ export async function takeBackNamedVisits(access: AccessContext, requests: reado
     out.push(result);
     const explanation = explanations.get(request.id) ?? null;
     const skip = namedVisitRequestSkip({ status: "accepted", itemSource: request.itemSource, explanation });
-    if (skip) continue;
+    // A visit approved from "Visits I did not log on Phoenix" (`visit-claims.ts`) carries the same id, so it is
+    // taken back exactly as a ticked one is.
+    if (skip && skip !== "picked_from_list") continue;
     try {
       viewer ??= await resolvePhoenixCrmViewer(access);
       const seats = ownRepSeats(viewer, request.employeeHrId);
@@ -425,7 +427,11 @@ export async function takeBackNamedVisits(access: AccessContext, requests: reado
             }
           }
         }
-      } else if (managerPlanWriterFor(viewer, request.employeeHrId) && (explanation as DisputeExplanation).reasonCode !== "double_visit") {
+      } else if (
+        skip !== "picked_from_list" &&
+        managerPlanWriterFor(viewer, request.employeeHrId) &&
+        (explanation as DisputeExplanation).reasonCode !== "double_visit"
+      ) {
         const list = await loadManagerNamedVisitList(viewer, managerKeyOf(viewer, request.employeeHrId), request.disputeDate);
         for (const visit of list.adminEntered) {
           if (visit.enteredId !== namedVisitId(request.id, visit.key)) continue;

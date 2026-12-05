@@ -10,6 +10,7 @@ import { CaseBriefingPanel } from "@/components/disputes/case-briefing-panel";
 import { DisputeConversation } from "@/components/disputes/dispute-conversation";
 import { DisputeDecisionPanel } from "@/components/disputes/dispute-decision-panel";
 import { NamedVisitsPanel } from "@/components/disputes/named-visits-panel";
+import { VisitClaimsCasePanel } from "@/components/disputes/visit-claims-panel";
 import {
   DISPUTE_CASE_KIND_LABELS,
   DISPUTE_CASE_STATE_LABELS,
@@ -274,6 +275,9 @@ export function DisputeCenterWorkspace({
   );
   const [open, setOpen] = useState<DisputeCase | null>(null);
   const [openBusy, setOpenBusy] = useState(false);
+  // A calendar request that names visits it did not log (owner, 5 Dec 2026): how many it names and how many still
+  // wait, per case. While any waits the visits decide the day, so the day-level decision is held back.
+  const [visitCounts, setVisitCounts] = useState<{ ref: string; total: number; waiting: number } | null>(null);
 
   const query = useMemo(() => (kinds && kinds.length > 0 ? `?${kinds.map((kind) => `kind=${kind}`).join("&")}` : ""), [kinds]);
 
@@ -451,11 +455,33 @@ export function DisputeCenterWorkspace({
               {canAssist && current.viewer.isReviewer ? <CaseBriefingPanel dispute={current} /> : null}
               {/* The visits a calendar request names — offered to the Super Admin, entered only when he ticks them.
                   Keyed by the state, so a decision reads the list again (Accept is what opens the ticks). */}
-              {canAssist && current.viewer.isReviewer && current.kind === "calendar" ? (
+              {/* The visits a request picked from the person's own list as not logged on Phoenix, decided one by one
+                  (owner, 5 Dec 2026). Both sides read it; only the Super Admin, on an open request, ticks and answers. */}
+              {current.kind === "calendar" ? (
+                <VisitClaimsCasePanel
+                  disputeId={current.ref}
+                  key={`visit-claims-${current.ref}-${current.state}`}
+                  onCounts={(counts) => setVisitCounts({ ref: current.ref, ...counts })}
+                  onDecided={refreshBoth}
+                />
+              ) : null}
+              {canAssist &&
+              current.viewer.isReviewer &&
+              current.kind === "calendar" &&
+              !(visitCounts?.ref === current.ref && visitCounts.total > 0) ? (
                 <NamedVisitsPanel disputeId={current.ref} key={`named-visits-${current.ref}-${current.state}`} />
               ) : null}
               <DisputeConversation dispute={current} onSent={refreshBoth} />
-              {current.viewer.isReviewer ? <DisputeDecisionPanel dispute={current} onDone={refreshBoth} /> : null}
+              {current.viewer.isReviewer ? (
+                current.kind === "calendar" && visitCounts?.ref === current.ref && visitCounts.waiting > 0 ? (
+                  <p className="border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700">
+                    Decide each visit above. The day closes itself when its last visit is decided: accepted if any visit
+                    was approved, rejected if none was.
+                  </p>
+                ) : (
+                  <DisputeDecisionPanel dispute={current} onDone={refreshBoth} />
+                )
+              ) : null}
               {current.viewer.isOwner && !current.viewer.isReviewer ? <ReopenRequest dispute={current} onDone={refreshBoth} /> : null}
               <History dispute={current} />
             </>

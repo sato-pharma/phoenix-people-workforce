@@ -2600,6 +2600,9 @@ export const accessRegistry = [
   // offers what the words find on the person's own list; POST enters only the ticked ones. SUPER ADMIN ONLY
   // (assertDisputeDecisionActor), a named-role test the matrix cannot express, so it lives in the domain helper.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/dispute-center/cases/:kind/:ref/named-visits", permission: { resource: "attendance", action: "read" }, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ methods: ["GET"], pattern: "/api/dispute-center/cases/:kind/:ref/visit-claims", permission: { resource: "attendance", action: "read" }, guard: "domain-helper" }),
+  sessionApi({ methods: ["GET"], pattern: "/api/private-calendar/unlogged-visits", permission: { resource: "attendance", action: "read" }, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/private-calendar/visit-claims", permission: { resource: "attendance", action: "approve" }, guard: "domain-helper", csrfRequired: true }),
   // One picture from a dispute. Not audited: it is an image behind a conversation the reader already
   // has open, fetched once per thumbnail, and the participant check runs before a byte is read.
   sessionApi({ methods: ["GET"], pattern: "/api/dispute-center/attachments/:id", permission: { resource: "attendance", action: "read" }, guard: "domain-helper" }),

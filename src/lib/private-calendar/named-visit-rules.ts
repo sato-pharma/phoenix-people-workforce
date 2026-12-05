@@ -80,7 +80,8 @@ export type NamedVisitSkip =
   | "names_an_item"
   | "no_explanation"
   | "reason_names_no_visit"
-  | "several_days";
+  | "several_days"
+  | "picked_from_list";
 
 export const NAMED_VISIT_SKIP_TEXT: Readonly<Record<NamedVisitSkip, string>> = {
   not_accepted: "The request is not accepted.",
@@ -88,6 +89,7 @@ export const NAMED_VISIT_SKIP_TEXT: Readonly<Record<NamedVisitSkip, string>> = {
   no_explanation: "The request was filed before the reason list, so it names no visits.",
   reason_names_no_visit: "Training and Meeting name who was in the room, never a visit.",
   several_days: "The explanation covers several days, so which day each visit was on cannot be told.",
+  picked_from_list: "Each visit was picked from the list and is decided on its own.",
 };
 
 /**
@@ -103,6 +105,9 @@ export function namedVisitRequestSkip(input: {
   if (input.status !== "accepted") return "not_accepted";
   if (input.itemSource) return "names_an_item";
   if (!input.explanation) return "no_explanation";
+  // "Visits I did not log on Phoenix" names no visit in words: each one was picked and is decided on its own
+  // (`visit-claims.ts`). Its approved visits carry the same ids, so a rejection takes them back the same way.
+  if (input.explanation.reasonCode === "unlogged_visits") return "picked_from_list";
   if (!NAMED_VISIT_REASONS.has(input.explanation.reasonCode)) return "reason_names_no_visit";
   if (new Set(input.explanation.dates).size !== 1) return "several_days";
   return null;

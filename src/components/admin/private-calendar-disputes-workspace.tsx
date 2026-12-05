@@ -12,6 +12,7 @@ import {
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 import { NamedVisitsPanel } from "@/components/disputes/named-visits-panel";
+import { VisitClaimsQueue } from "@/components/disputes/visit-claims-panel";
 import { PrivateCalendarReviewRequestThread } from "@/components/private-calendar/review-request-thread";
 import {
   EXPLAIN_CONFIRMATION_LABELS,
@@ -87,6 +88,14 @@ function asReviewRequest(dispute: AdminPrivateCalendarDispute): PrivateCalendarR
  */
 function canNameVisits(dispute: AdminPrivateCalendarDispute): boolean {
   return namedVisitRequestSkip({ status: "accepted", itemSource: dispute.itemSource, explanation: dispute.explanation ?? null }) === null;
+}
+
+/**
+ * "Visits I did not log on Phoenix" (owner, 5 Dec 2026: "Visits decide the day"): its visits are decided one by one
+ * in the queue at the top, and the day closes itself with its last visit, so its card carries no Accept or Reject.
+ */
+function decidedByVisits(dispute: AdminPrivateCalendarDispute): boolean {
+  return dispute.explanation?.reasonCode === "unlogged_visits";
 }
 
 /** The decided request's own case in the Dispute Center, where its named visits are ticked. */
@@ -186,7 +195,8 @@ function groupByReason(disputes: AdminPrivateCalendarDispute[]): ReasonGroup[] {
     const code = dispute.explanation?.reasonCode ?? null;
     const key = code ?? "legacy";
     const group = groups.get(key) ?? {
-      bulkAcceptable: code !== null && code !== "other",
+      // Never "Something else" (read each one), never unlogged visits (each visit is decided on its own).
+      bulkAcceptable: code !== null && code !== "other" && code !== "unlogged_visits",
       disputes: [],
       key,
       reasonCode: code,
@@ -426,6 +436,8 @@ export function PrivateCalendarDisputesWorkspace({
                     <p className="mt-0.5 whitespace-pre-wrap break-words text-sm font-semibold text-slate-700">{dispute.explanation.confirmationNote}</p>
                   ) : null}
                 </>
+              ) : decidedByVisits(dispute) ? (
+                <p className="mt-1 text-sm font-semibold text-slate-700">Nobody confirms it: each visit is decided on its own.</p>
               ) : (
                 <p className="mt-1 text-sm font-semibold text-slate-700">Nobody to confirm it. Read their words and decide.</p>
               )}
@@ -477,44 +489,56 @@ export function PrivateCalendarDisputesWorkspace({
 
       {/* THE DECISION IS ALWAYS ON THE CARD (owner, 2026-11-07: "today I do not have the option
           except reply"). It sat behind a small "Review" button under the conversation, which
-          read as if replying were the only thing this inbox could do. */}
-      <div className="mt-3 border border-slate-200 bg-slate-50 p-3">
-        {/* What each button actually does, beside the buttons. Accepting overlays the
-            verified correction on the calendar day; the original punch or CRM visit is
-            never rewritten, because Phoenix does not own that upstream record. */}
-        <p className="text-sm font-semibold text-slate-600">
-          <span className="font-black text-emerald-800">Accept</span> marks that day as explained in their calendar and
-          sends them your note. The original punch or visit record is not changed.{" "}
-          <span className="font-black text-red-800">Reject</span> leaves the day exactly as it is and emails them why.
+          read as if replying were the only thing this inbox could do. A day of unlogged visits is the
+          one exception: its visits are its decision, in the queue at the top (owner, 5 Dec 2026). */}
+      {decidedByVisits(dispute) ? (
+        <p className="mt-3 border border-slate-200 bg-slate-50 p-3 text-sm font-semibold text-slate-700">
+          Its visits are decided one by one in <span className="font-black">Visits waiting for your decision</span> at the
+          top. The day closes itself when its last visit is decided: accepted if any visit was approved, rejected if none
+          was.{" "}
+          <Link className="font-black underline" href={disputeCenterCaseHref(dispute.id)}>
+            Open the case
+          </Link>
         </p>
-        <textarea
-          className={cn(phxTextareaClassName, "mt-2")}
-          onChange={(event) => setNoteById((current) => ({ ...current, [dispute.id]: event.target.value }))}
-          placeholder="Decision note (optional — what you found when you checked)"
-          rows={2}
-          value={noteById[dispute.id] ?? ""}
-        />
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button
-            className={phxButtonApproveClassName}
-            disabled={submittingId === dispute.id}
-            onClick={() => decide(dispute.id, "accept")}
-            type="button"
-          >
-            <Check className="h-3.5 w-3.5" />
-            Accept
-          </button>
-          <button
-            className={phxButtonDangerClassName}
-            disabled={submittingId === dispute.id}
-            onClick={() => decide(dispute.id, "reject")}
-            type="button"
-          >
-            <X className="h-3.5 w-3.5" />
-            Reject
-          </button>
+      ) : (
+        <div className="mt-3 border border-slate-200 bg-slate-50 p-3">
+          {/* What each button actually does, beside the buttons. Accepting overlays the
+              verified correction on the calendar day; the original punch or CRM visit is
+              never rewritten, because Phoenix does not own that upstream record. */}
+          <p className="text-sm font-semibold text-slate-600">
+            <span className="font-black text-emerald-800">Accept</span> marks that day as explained in their calendar and
+            sends them your note. The original punch or visit record is not changed.{" "}
+            <span className="font-black text-red-800">Reject</span> leaves the day exactly as it is and emails them why.
+          </p>
+          <textarea
+            className={cn(phxTextareaClassName, "mt-2")}
+            onChange={(event) => setNoteById((current) => ({ ...current, [dispute.id]: event.target.value }))}
+            placeholder="Decision note (optional — what you found when you checked)"
+            rows={2}
+            value={noteById[dispute.id] ?? ""}
+          />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              className={phxButtonApproveClassName}
+              disabled={submittingId === dispute.id}
+              onClick={() => decide(dispute.id, "accept")}
+              type="button"
+            >
+              <Check className="h-3.5 w-3.5" />
+              Accept
+            </button>
+            <button
+              className={phxButtonDangerClassName}
+              disabled={submittingId === dispute.id}
+              onClick={() => decide(dispute.id, "reject")}
+              type="button"
+            >
+              <X className="h-3.5 w-3.5" />
+              Reject
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 
@@ -563,6 +587,16 @@ export function PrivateCalendarDisputesWorkspace({
           </span>
         </div>
       ) : null}
+
+      {/* Every visit still waiting, across people, ticked and answered with one press. */}
+      <VisitClaimsQueue
+        caseHref={disputeCenterCaseHref}
+        onClosed={(closedIds) => {
+          const closed = new Set(closedIds);
+          setDisputes((current) => current.filter((dispute) => !closed.has(dispute.id)));
+          router.refresh();
+        }}
+      />
 
       {disputes.length === 0 ? (
         <div className="p-10 text-center">

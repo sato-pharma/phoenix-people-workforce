@@ -222,10 +222,14 @@ function acceptEntersNothingAndARejectionTakesBack() {
     const guard = body.slice(Math.max(0, at - 120), at);
     assert.match(guard, /if \(nextStatus === "rejected"\) \{\s*await $/, `${name}: the hook runs on a rejection only`);
     const hook = slice(body.slice(at), 'afterResponse("private_calendar_named_visits', "});");
-    assert.match(hook, /await import\("@\/lib\/private-calendar\/named-visit-entry"\)/, `${name}: loaded only then`);
-    assert.ok(hook.includes(`await entry.takeBackNamedVisits(access, ${list});`), `${name}: a rejection takes back`);
+    assert.ok(hook.includes(`await takeBackAndMarkClaims(access, ${list}, adminHrId);`), `${name}: a rejection takes back`);
     assert.ok(body.indexOf(".update({") < at, `${name}: only after the decision is saved`);
   }
+  // Both paths share one take-back (5 Dec 2026: it also marks a picked visit's claim "Taken back"); the entry
+  // module is still loaded only then.
+  const takeBack = slice(disputes, "async function takeBackAndMarkClaims(", "\n}\n");
+  assert.match(takeBack, /await import\("@\/lib\/private-calendar\/named-visit-entry"\)/, "loaded only then");
+  assert.ok(takeBack.includes("await entry.takeBackNamedVisits(access, disputes);"), "a rejection takes back what the request entered");
 }
 
 // What he ticks is checked again on the server: only an accepted request, only the keys this request's words

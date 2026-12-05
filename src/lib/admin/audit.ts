@@ -455,6 +455,9 @@ export type AuditEntityType =
   // (owner, 5 Dec 2026), or taken back when that request is rejected after a reopen, with the request as
   // the entity id. No migration.
   | "private_calendar_named_visits"
+  // The Super Admin approving or rejecting the visits a calendar day says were not logged on Phoenix (owner,
+  // 5 Dec 2026), the first request decided as the entity id. No migration.
+  | "private_calendar_visit_claims"
   | "probation_case"
   | "probation_config"
   | "probation_decision"

@@ -37,6 +37,13 @@ import { cairoTodayIso } from "@/lib/attendance/working-days";
 import { resolveSuperAdminRecipients } from "@/lib/private-calendar/notify-admin";
 import { privateCalendarHrIdPattern, type PrivateCalendarSource } from "@/lib/private-calendar/logic";
 import { currentVerificationSourceText } from "@/lib/private-calendar/verification-sources";
+import { claimsOutcomeNote, type VisitClaimStatus } from "@/lib/private-calendar/unlogged-visit-rules";
+import {
+  disputeIdsWithPendingClaims,
+  insertVisitClaims,
+  markApprovedClaimsTakenBack,
+  type PreparedVisitClaim,
+} from "@/lib/private-calendar/visit-claims-store";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 // Private Calendar review requests. Since 2026-11-16 an employee no longer
@@ -135,6 +142,17 @@ export function assertDisputeDecisionActor(access: Pick<AccessContext, "role">) 
   }
 }
 
+/** "Dr Ahmed, Dr Salma and 3 more" — the visits a request names, short enough for the stored claim text. */
+function visitClaimNames(claims: readonly PreparedVisitClaim[]): string {
+  const names = claims.map((claim) => claim.customerName);
+  if (names.length <= 5) return names.join(", ");
+  return `${names.slice(0, 5).join(", ")} and ${names.length - 5} more`;
+}
+
+/** The words that refuse a day-level decision while its visits wait (owner, 5 Dec 2026: "Visits decide the day"). */
+export const VISITS_DECIDE_THE_DAY =
+  "Decide each visit on this request first. The day closes itself when its last visit is decided.";
+
 /**
  * The employee EXPLAINS one or more of his own days (owner, 2026-11-16) — a reason from the list, the
  * person who can confirm it, and his words for "Something else". One request row per day, written in
@@ -158,6 +176,8 @@ export async function submitPrivateCalendarDataDispute(
     /** Pictures the employee attached to the request itself (owner, 2026-10-09). Kept on the first day. */
     images?: CheckedDisputeImage[];
     reasonCode: unknown;
+    /** "Visits I did not log on Phoenix" (owner, 5 Dec 2026): each visit picked from his own list, with his answers. */
+    visits?: unknown;
   },
 ): Promise<PrivateCalendarDataDispute[]> {
   await assertPermission(access, "attendance", "read");
@@ -182,6 +202,13 @@ export async function submitPrivateCalendarDataDispute(
   );
   const confirmer = await resolveExplanationConfirmer(employeeHrId, explanation);
   const dates = explanation.dates;
+  // Each visit is checked against his own list that day, read afresh, before anything is written
+  // (visit-claims.ts). Read lazily: it reaches the Phoenix CRM readers, which no other reason needs.
+  let visitClaims: PreparedVisitClaim[] = [];
+  if (explanation.reasonCode === "unlogged_visits") {
+    const claimsModule = await import("@/lib/private-calendar/visit-claims");
+    visitClaims = await claimsModule.prepareVisitClaims(access, dates[0]!, input.visits);
+  }
 
   // A day already asked about is never asked twice: one waiting is waited on, one decided is reopened.
   const { data: existing, error: existingError } = await getSupabaseAdmin()
@@ -207,7 +234,9 @@ export async function submitPrivateCalendarDataDispute(
   await assertDaysStillExplainable(employeeHrId, dates);
 
   const claimText = tidyDisputeText(
-    explanationSummary({ confirmerName: confirmer?.name ?? null, detailText: explanation.detailText, reasonCode: explanation.reasonCode }),
+    visitClaims.length > 0
+      ? `${explainReason("unlogged_visits").label}: ${visitClaimNames(visitClaims)}`
+      : explanationSummary({ confirmerName: confirmer?.name ?? null, detailText: explanation.detailText, reasonCode: explanation.reasonCode }),
   );
   const claimSourceText = explanationVerifySource({ confirmerName: confirmer?.name ?? null, reasonCode: explanation.reasonCode });
 
@@ -276,6 +305,28 @@ export async function submitPrivateCalendarDataDispute(
   const explanationByRef = new Map(explanations.map((row) => [row.caseRef, row]));
   for (const dispute of disputes) dispute.explanation = explanationByRef.get(dispute.id) ?? null;
 
+  const removeExplanations = async () => {
+    const { error: explanationsError } = await getSupabaseAdmin().from("dispute_explanations").delete().eq("group_id", groupId);
+    if (explanationsError) {
+      logError("Calendar explanation rows could not be removed after a failed save", {
+        error: explanationsError,
+        labels: { event: "private_calendar_explanation_cleanup_failed", group_id: groupId },
+      });
+    }
+  };
+
+  // The visits hang off the one day's request; without them there is nothing to decide, so the request goes too
+  // (the claims, if any were written, go with it — the foreign key cascades).
+  if (visitClaims.length > 0 && disputes[0]) {
+    try {
+      await insertVisitClaims(disputes[0].id, visitClaims);
+    } catch (claimsError) {
+      await removeExplanations();
+      await removeAll();
+      throw claimsError;
+    }
+  }
+
   let pictureCount = 0;
   if ((input.images?.length ?? 0) > 0 && disputes[0]) {
     try {
@@ -288,13 +339,7 @@ export async function submitPrivateCalendarDataDispute(
       });
       pictureCount = stored.length;
     } catch (storeError) {
-      const { error: explanationsError } = await getSupabaseAdmin().from("dispute_explanations").delete().eq("group_id", groupId);
-      if (explanationsError) {
-        logError("Calendar explanation rows could not be removed after a failed save", {
-          error: explanationsError,
-          labels: { event: "private_calendar_explanation_cleanup_failed", group_id: groupId },
-        });
-      }
+      await removeExplanations();
       await removeAll();
       throw storeError;
     }
@@ -311,6 +356,7 @@ export async function submitPrivateCalendarDataDispute(
       pictureCount,
       reasonCode: explanation.reasonCode,
       status: "pending_review",
+      visits: visitClaims.map((claim) => ({ customer: claim.customerName, offline: claim.offlineCode, why: claim.whyCode })),
     },
     summary: `Private calendar ${dates.length === 1 ? "day" : `${dates.length} days`} explained: ${explainReason(explanation.reasonCode).label}`,
   });
@@ -464,6 +510,8 @@ export async function decidePrivateCalendarDataDispute(
   assertDisputeDecisionActor(access);
   // The note is OPTIONAL (owner, 2026-10-18): accept or reject with or without words.
   const note = input.note.trim();
+  // A request naming visits it did not log is decided visit by visit, and closes itself (visit-claims.ts).
+  if ((await disputeIdsWithPendingClaims([input.disputeId])).size > 0) throw conflictError(VISITS_DECIDE_THE_DAY);
 
   const adminHrId = normalizeHrId(access.hrId) ?? normalizeHrId(access.loginId) ?? "system";
   const now = new Date().toISOString();
@@ -533,11 +581,93 @@ export async function decidePrivateCalendarDataDispute(
   // (named-visit-entry.ts). A rejection still takes back what this request's ticks entered before a reopen.
   if (nextStatus === "rejected") {
     await afterResponse("private_calendar_named_visits", async () => {
-      const entry = await import("@/lib/private-calendar/named-visit-entry");
-      await entry.takeBackNamedVisits(access, [dispute]);
+      await takeBackAndMarkClaims(access, [dispute], adminHrId);
     });
   }
 
+  return dispute;
+}
+
+/**
+ * A rejected request takes back the visits it put on the record — ticked from its words or approved from its list —
+ * and a claim whose visit came off says so. A claim is marked only when its request's visits all came off cleanly.
+ */
+async function takeBackAndMarkClaims(access: AccessContext, disputes: readonly PrivateCalendarDataDispute[], adminHrId: string): Promise<void> {
+  const entry = await import("@/lib/private-calendar/named-visit-entry");
+  const results = await entry.takeBackNamedVisits(access, disputes);
+  for (const result of results) {
+    if (result.failed.length > 0 || result.why) continue;
+    try {
+      await markApprovedClaimsTakenBack(result.disputeId, adminHrId);
+    } catch (error) {
+      logError("Visit claims: a rejected request's approved visits could not be marked as taken back", {
+        error,
+        labels: { disputeId: result.disputeId, event: "private_calendar_visit_claims_failed" },
+      });
+    }
+  }
+}
+
+/**
+ * The day closes itself once its last visit is decided (owner, 5 Dec 2026: "Visits decide the day") — accepted
+ * when at least one visit was approved, rejected when none was. Written exactly as a decision is (pending only, the
+ * same row, the audit and the case history), its note the visits' tally. The person is told in the app, never by
+ * email: each visit's own answer is on the Disputes page. Nothing is taken back — a rejected day had no approved
+ * visit.
+ */
+export async function closeCalendarRequestFromVisits(
+  access: AccessContext,
+  input: { disputeId: string; statuses: readonly VisitClaimStatus[]; status: "accepted" | "rejected" },
+): Promise<PrivateCalendarDataDispute> {
+  assertDisputeDecisionActor(access);
+  const adminHrId = normalizeHrId(access.hrId) ?? normalizeHrId(access.loginId) ?? "system";
+  const now = new Date().toISOString();
+  const note = claimsOutcomeNote(input.statuses);
+  const { data, error } = await getSupabaseAdmin()
+    .from("private_calendar_data_disputes")
+    .update({ admin_decision_note: note, admin_hr_id: adminHrId, decided_at: now, status: input.status, updated_at: now })
+    .eq("id", input.disputeId)
+    .eq("status", "pending_review")
+    .select(DISPUTE_COLUMNS)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw conflictError("This request has already been decided.");
+  const dispute = mapDisputeRow(data as DisputeRow);
+
+  await writeAuditLog({
+    actorLoginId: access.loginId ?? adminHrId,
+    entityId: dispute.id,
+    entityType: "private_calendar_data_dispute",
+    newValues: { adminDecisionNote: note, decidedAt: now, fromVisits: true, status: input.status },
+    summary: `Private calendar request ${input.status}: its last visit was decided by Super Admin`,
+  });
+  await recordCaseEvent({
+    actorHrId: adminHrId,
+    actorRole: access.role,
+    details: { decision: input.status, disputeDate: dispute.disputeDate, fromVisits: true },
+    eventType: "decided",
+    kind: "calendar",
+    note,
+    ref: dispute.id,
+  }).catch(() => undefined);
+
+  const approved = input.statuses.filter((status) => status === "approved").length;
+  const day = explainDayLabel(dispute.disputeDate);
+  await afterResponse("private_calendar_notice:visits_decided", async () => {
+    await createSystemNotification({
+      actionUrl: "/employee-portals/disputes",
+      actorId: adminHrId,
+      channels: ["in_app", "push"],
+      eventType: "private_calendar_dispute_decided",
+      message: `The visits you did not log on ${day} were reviewed: ${approved} of ${input.statuses.length} approved. Open your Disputes to read the answer on each one.`,
+      metadata: { disputeId: dispute.id, employeeHrId: dispute.employeeHrId, idempotencyKey: `private-calendar-dispute:${dispute.id}:visits-decided:${now}` },
+      module: "private_calendar",
+      priority: "normal",
+      recipientHrId: dispute.employeeHrId,
+      subjectHrId: dispute.employeeHrId,
+      title: `Visits reviewed — ${day}`,
+    });
+  });
   return dispute;
 }
 
@@ -559,6 +689,14 @@ export async function decidePrivateCalendarDataDisputes(
   const adminHrId = normalizeHrId(access.hrId) ?? normalizeHrId(access.loginId) ?? "system";
   const now = new Date().toISOString();
   const nextStatus: PrivateCalendarDisputeStatus = input.decision === "accept" ? "accepted" : "rejected";
+
+  // A request naming visits it did not log is decided visit by visit (owner, 5 Dec 2026), never together.
+  const waitingOnVisits = await disputeIdsWithPendingClaims(ids);
+  if (waitingOnVisits.size > 0) {
+    throw validationError(
+      `${waitingOnVisits.size} of these ${ids.length} requests ${waitingOnVisits.size === 1 ? "names visits" : "name visits"} decided one by one. Untick ${waitingOnVisits.size === 1 ? "it" : "them"}.`,
+    );
+  }
 
   // Accepting together is for requests the person named has CONFIRMED (owner, 2026-11-16: "manager
   // first then me"). "Something else", a request filed before the reason list, and anything still
@@ -650,8 +788,7 @@ export async function decidePrivateCalendarDataDisputes(
   // Accepting enters no visit; a rejection takes back what each request's ticks entered — as for one, above.
   if (nextStatus === "rejected") {
     await afterResponse("private_calendar_named_visits_together", async () => {
-      const entry = await import("@/lib/private-calendar/named-visit-entry");
-      await entry.takeBackNamedVisits(access, decided);
+      await takeBackAndMarkClaims(access, decided, adminHrId);
     });
   }
 
