@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -33,6 +33,7 @@ export const OWNER_OPS_FLAGS = [
   "--name",
   "--pharmacy",
   "--reason",
+  "--request",
   "--retired",
   "--review",
   "--seat",
@@ -63,6 +64,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "hiring-facts": ["--employee", "--body"],
   "enter-missed-visits": ["--seat", "--body"],
   "restore-crm-validation": ["--review", "--name"],
+  "enter-request-visits": ["--request", "--employee"],
 };
 
 /** A tablet's number as Headwind holds it — PHX-TAB-0008. Never a database row id. */
@@ -103,7 +105,8 @@ export type OwnerOpsPlan =
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
-  | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null };
+  | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
+  | { job: "enter-request-visits"; apply: boolean; requestId: string | null; employeeHrId: string | null };
 
 /** The most visits one run enters — a week of a rep's paper sheets, never a bulk history load. */
 export const MISSED_VISITS_MAX_PER_RUN = 60;
@@ -302,6 +305,12 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       (restoreValidation): the place comes back, a dropped customer is put back on the list and he is
       validated in the rep's name. With --name the customer is then renamed through the Super Admin's
       own name edit (editCustomerName), so the list keeps the old and the new name. No note is sent.
+  enter-request-visits [--request <review request id>] [--employee <HR id>]
+      The visits an ACCEPTED calendar review request names, entered on the person's own Phoenix CRM
+      record exactly as the accept button now does (enterNamedVisitsForRequests): each name found once on
+      that person's own list that day becomes a planned visit, "Entered by the Super Admin"; a name that
+      is nobody or two people is left out. Every accepted whole-day request when neither flag is given.
+      Nobody is told. A re-run enters nothing twice.
 
   --apply      write for real (refused from a tree behind origin/main)
   --employee   whose draft workspace the proof read opens; by default every employee holding a
@@ -370,6 +379,14 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const name = values.get("--name") ?? null;
     if (name !== null && (name.length < 3 || name.length > 120)) return { ok: false, error: "--name must be 3 to 120 characters: the customer's whole name" };
     return { ok: true, plan: { job, apply, reviewId: reviewId.toLowerCase(), name } };
+  }
+
+  if (job === "enter-request-visits") {
+    const requestId = values.get("--request") ?? null;
+    if (requestId !== null && !UUID.test(requestId)) return { ok: false, error: `--request must be a review request id (a uuid), got "${requestId}"` };
+    const employee = values.get("--employee") ?? null;
+    if (employee !== null && !/^[A-Za-z]{1,4}-\d{1,5}$/.test(employee)) return { ok: false, error: `--employee takes one HR id like PD-0043, got "${employee}"` };
+    return { ok: true, plan: { job, apply, requestId: requestId?.toLowerCase() ?? null, employeeHrId: employee?.toUpperCase() ?? null } };
   }
 
   if (job === "tablet-agents" || job === "lock-rep-tablets" || job === "sync-insurance-master") {

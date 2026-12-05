@@ -451,6 +451,10 @@ export type AuditEntityType =
   // was handed over. audit_logs has no CHECK on entity_type, so this needs no migration.
   | "planning_calendar_export"
   | "private_calendar_data_dispute"
+  // The visits an accepted calendar review request named, entered on the person's own Phoenix CRM record
+  // (owner, 5 Dec 2026), or taken back when that request is rejected after a reopen, with the request as
+  // the entity id. No migration.
+  | "private_calendar_named_visits"
   | "probation_case"
   | "probation_config"
   | "probation_decision"

@@ -95,6 +95,12 @@
 //                 Place checks' "Approve it after all" (POST /api/phoenix-crm/validation-reviews/restore),
 //                 then the Super Admin's name edit (POST /api/phoenix-crm/customer-name). First used
 //                 5 Dec 2026 for Ahmed Helal's hospital, rejected for its name and renamed on his word.
+//   enter-request-visits enterNamedVisitsForRequests   (the calendar review desk's accept button, which runs it
+//                 after the reply since 5 Dec 2026; owner: "whenever anyone submit doctors in calendar disputes
+//                 ... find them in their list, add them, count them as visits"). For requests accepted before
+//                 that: each name found once on the person's own list that day is entered as a planned visit
+//                 through the missed-record doors. The visit id comes from the request and the customer, so a
+//                 re-run, or a later accept of the same request, enters nothing twice.
 //
 // 🔴 A DRY RUN UNLESS `--apply` IS ON THE COMMAND LINE. The dry run is the app's own test-account fence
 // (scripts/lib/owner-ops-fence.ts): the job runs fully, every write it tries is listed and answered
@@ -1238,6 +1244,93 @@ PROOF NOT READ — ${errorText(error)}`);
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-12-01" → "Tue 1 Dec 2026". A calendar day, so it is read as written, never shifted by a zone. */
+function calendarDayText(iso: string): string {
+  const day = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(day.getTime())) return iso;
+  return `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`;
+}
+
+function describeNamedVisitOutcome(outcome: import("@/lib/private-calendar/named-visit-entry").NamedVisitOutcome, apply: boolean): string {
+  const lines = [`${calendarDayText(outcome.date)} · ${outcome.employeeName ?? outcome.employeeHrId} (${outcome.employeeHrId}) · request ${outcome.disputeId}`];
+  if (outcome.status === "skipped") {
+    lines.push(`  not read: ${outcome.why ?? "no reason given"}`);
+    return lines.join("\n");
+  }
+  if (outcome.entered.length > 0) {
+    const names = outcome.entered.map((visit) => `${visit.name}${visit.pending ? " (not validated yet — counts once validated)" : ""}`);
+    lines.push(`  ${apply ? "ENTERED" : "would enter"} ${outcome.entered.length}: ${names.join(" · ")}`);
+  }
+  if (outcome.enteredEarlier.length > 0) lines.push(`  entered from this request before: ${outcome.enteredEarlier.join(" · ")}`);
+  if (outcome.alreadyVisited.length > 0) lines.push(`  already visited that day, kept as it is: ${outcome.alreadyVisited.join(" · ")}`);
+  if (outcome.needsAddress.length > 0) lines.push(`  vacant territory with no address on file, left out: ${outcome.needsAddress.join(" · ")}`);
+  for (const item of outcome.ambiguous) lines.push(`  "${item.phrase}" fits more than one on the list, left out: ${item.names.join(" / ")}`);
+  if (outcome.notOnList.length > 0) lines.push(`  not on the list: ${outcome.notOnList.join(" · ")}`);
+  for (const item of outcome.failed) lines.push(`  FAILED ${item.name}: ${item.error}`);
+  if (outcome.status === "failed" && outcome.failed.length === 0) lines.push(`  FAILED: ${outcome.why ?? "no reason given"}`);
+  if (outcome.status === "nothing_to_enter" && lines.length === 1) lines.push("  names nobody on the list");
+  return lines.join("\n");
+}
+
+/**
+ * The accept button's own entry (enterNamedVisitsForRequests), run over the requests already accepted
+ * before it existed. The dry run reads every list and enters nothing; --apply enters through the
+ * Super Admin's missed-record doors. The proof is the same reading again, after the write: each visit
+ * this run entered must now read "entered from this request before".
+ */
+async function runEnterRequestVisits(plan: Extract<OwnerOpsPlan, { job: "enter-request-visits" }>, owner: AccessContext) {
+  // The missed-record doors' own gate (app/api/phoenix-crm/missed-records), narrowed to the Super Admin
+  // again inside each door; the request read asks the review desk's own Super Admin rule.
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "update");
+  const { listAcceptedWholeDayDisputes } = await import("@/lib/private-calendar/disputes");
+  const { enterNamedVisitsForRequests } = await import("@/lib/private-calendar/named-visit-entry");
+
+  const requests = await listAcceptedWholeDayDisputes(owner, { requestId: plan.requestId, employeeHrId: plan.employeeHrId });
+  if (plan.requestId && requests.length === 0) fail(`--request ${plan.requestId}: not an accepted review request about a whole day`, 1);
+  const scope = plan.requestId ? "this request" : plan.employeeHrId ? `${plan.employeeHrId}'s accepted requests` : "every accepted request";
+  console.log(`Accepted whole-day review requests (${scope}): ${requests.length}`);
+
+  const outcomes = await enterNamedVisitsForRequests(owner, requests, { apply: plan.apply });
+  const worth = outcomes.filter((outcome) => outcome.status !== "skipped" || plan.requestId);
+  const skipped = outcomes.length - worth.length;
+  for (const outcome of worth) console.log(`\n${describeNamedVisitOutcome(outcome, plan.apply)}`);
+  if (skipped > 0) console.log(`\n${skipped} request(s) name no visit to read (training, meeting, several days, or filed before the reason list).`);
+
+  const entered = outcomes.reduce((sum, outcome) => sum + outcome.entered.length, 0);
+  const failed = outcomes.filter((outcome) => outcome.status === "failed");
+  console.log(`\nThe app ${plan.apply ? "entered" : "would enter"} ${entered} visit(s) across ${outcomes.filter((outcome) => outcome.entered.length > 0).length} request(s).`);
+  if (failed.length > 0) {
+    console.error(`${failed.length} request(s) FAILED — read the FAILED lines above; what was entered stays.`);
+    process.exitCode = 1;
+  }
+
+  if (plan.apply && entered > 0) {
+    try {
+      const enteredBy = new Map(outcomes.map((outcome) => [outcome.disputeId, outcome.entered.map((visit) => visit.name)]));
+      const again = await enterNamedVisitsForRequests(owner, requests.filter((request) => (enteredBy.get(request.id) ?? []).length > 0), { apply: false });
+      let onFile = 0;
+      console.log("\nPROOF — the same reading again, after the write:");
+      for (const outcome of again) {
+        const expected = enteredBy.get(outcome.disputeId) ?? [];
+        const found = expected.filter((name) => outcome.enteredEarlier.includes(name));
+        onFile += found.length;
+        const missing = expected.filter((name) => !found.includes(name));
+        console.log(`  ${calendarDayText(outcome.date)} · ${outcome.employeeName ?? outcome.employeeHrId}: ${found.length} of ${expected.length} on file${missing.length ? ` — NOT ON FILE: ${missing.join(" · ")}` : ""}`);
+      }
+      console.log(`  ${onFile} of ${entered} visit(s) on file.`);
+      if (onFile !== entered) process.exitCode = 3;
+    } catch (error) {
+      console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+      process.exitCode = 3;
+    }
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 function describeDeskClaim(claim: import("@/lib/outstation/approvals/types").DeskClaim): string {
   return `claim ${claim.requestId} · ${claim.employeeName} (${claim.hrId ?? "no HR id"}) · ${claim.from} → ${claim.to} · ${claim.tripStart} to ${claim.tripEnd} · EGP ${claim.total} · ${claim.standing}${claim.decidedAt ? ` · decided ${claim.decidedAt}` : ""}${claim.locked ? " · LOCKED by payroll" : ""}`;
 }
@@ -1519,6 +1612,7 @@ async function main() {
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
+    else if (plan.job === "enter-request-visits") outcome = await runEnterRequestVisits(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {
     refused = errorText(error);
