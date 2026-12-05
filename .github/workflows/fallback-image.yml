@@ -197,6 +197,7 @@ jobs:
           NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: ${{ vars.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || secrets.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID }}
           NEXT_PUBLIC_SMI_USE_FACT_TABLES: ${{ vars.NEXT_PUBLIC_SMI_USE_FACT_TABLES || secrets.NEXT_PUBLIC_SMI_USE_FACT_TABLES }}
           NEXT_PUBLIC_ONESIGNAL_APP_ID: ${{ vars.NEXT_PUBLIC_ONESIGNAL_APP_ID || secrets.NEXT_PUBLIC_ONESIGNAL_APP_ID }}
+          EVENT: ${{ github.event_name }}
         run: |
           set -uo pipefail
           # Browser-visible by design (they are inlined into the client bundle), so printing the NAMES is harmless
@@ -207,8 +208,25 @@ jobs:
             echo "source=railway" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::Railway's variables could not be read, so the build uses GitHub's copies of the NEXT_PUBLIC values. Compare them with Railway's before relying on this image."
-            node "${RUNNER_TEMP}/fallback-tools/fallback-image-deploy.mjs" build-values --from-env --out "${RUNNER_TEMP}/build-values.env"
-            echo "source=github (Railway unreadable — NOT verified against Railway)" >> "$GITHUB_STEP_SUMMARY"
+            if node "${RUNNER_TEMP}/fallback-tools/fallback-image-deploy.mjs" build-values --from-env --out "${RUNNER_TEMP}/build-values.env"; then
+              echo "source=github (Railway unreadable — NOT verified against Railway)" >> "$GITHUB_STEP_SUMMARY"
+            elif [ "${EVENT}" = "pull_request" ]; then
+              # 🔴 A DEPENDABOT PULL REQUEST GETS NONE OF GITHUB'S COPIES. GitHub hands a run that Dependabot started only
+              # Dependabot's own secrets, and there are none, so every NEXT_PUBLIC value above arrives empty and this step
+              # used to stop the build. #901, the Node base-image bump, sat red from 1 Dec 2026 for exactly that, on the one
+              # kind of pull request this build exists to prove. A pull request's image is built and booted and NEVER pushed
+              # (PUSH above), so it bakes the public STAGING values the login smoke test in ci.yml already commits (the URL
+              # and anon key are public and RLS-protected) and the staging address. Any value that did arrive is kept.
+              # Never on a dispatch or a call: those push, so they bake production's own values or stop above.
+              export NEXT_PUBLIC_APP_URL="${NEXT_PUBLIC_APP_URL:-https://phoenix-people-workforce-staging.up.railway.app}"
+              export NEXT_PUBLIC_SUPABASE_URL="${NEXT_PUBLIC_SUPABASE_URL:-https://cifwmndunmlxjhyjugxa.supabase.co}"
+              export NEXT_PUBLIC_SUPABASE_ANON_KEY="${NEXT_PUBLIC_SUPABASE_ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNpZndtbmR1bm1seGpoeWp1Z3hhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM3NzQxMzEsImV4cCI6MjA5OTM1MDEzMX0.2bWjOI1gH67H8Fj1wr2XheQjlDhM5pOQ6xPD8YLd5lc}" # gitleaks:allow (public staging anon key, RLS-protected, as in ci.yml)
+              echo "::warning::This pull request's run got none of GitHub's NEXT_PUBLIC copies (a Dependabot run gets no repository secrets), so the image proves itself with the public STAGING values. It is never pushed."
+              node "${RUNNER_TEMP}/fallback-tools/fallback-image-deploy.mjs" build-values --from-env --out "${RUNNER_TEMP}/build-values.env"
+              echo "source=staging stand-ins (a pull request with no GitHub copies — this image is never pushed)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              exit 1
+            fi
           fi
 
       # 🔴 THE BUILD RUNS THE RUNNER OUT OF DISK, AND A RUNNER THAT DOES LEAVES NO LOG. On 4 Nov 2026 run 41768605796 died 9
