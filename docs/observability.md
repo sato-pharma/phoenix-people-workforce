@@ -796,6 +796,7 @@ policy):
    | `phoenix-daily-probation-milestone-emails` | `28 7 * * *` | 1h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-daily-outstation-workload-restamp` | `29 7 * * *` | 1h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-daily-tablet-recording-retention` | `32 7 * * *` | 1h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
+   | `phoenix-daily-marketing-functions-summary` | `34 7 * * *` | 1h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-production-planning-fx` | `7 6 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-production-planning-reorder` | `11 6 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-marketing-field-capture-nudge` | `50 6 * * *` | 1h | cron-job.org job `8348773` |
@@ -935,6 +936,7 @@ policy):
    | `phoenix-daily-probation-milestone-emails` | `hr silent-when-clean in-house-only` | Sends the probation Day 30, 60 and 75 milestone emails to the owner alone, once per case and milestone. A red means a probation milestone can pass with nobody told. |
    | `phoenix-daily-outstation-workload-restamp` | `hr silent-when-clean in-house-only` | Re-reads the CRM for undecided trips stamped before the day's visits were typed, and refreshes the workload only when the CRM holds more. A red means a trip is judged on a stale count. |
    | `phoenix-daily-tablet-recording-retention` | `platform in-house-only` | Removes tablet screen recordings older than 90 days, the file and then its row. A red means recordings are kept past the 90 days the owner set. |
+   | `phoenix-daily-marketing-functions-summary` | `marketing silent-when-clean in-house-only` | On the 1st, emails last month's Monthly Marketing Functions summary to the Group Product Manager and the Marketing Manager; on the 15th, emails each Product Manager whose draft still holds items with no status a reminder listing them; every other day it does nothing and still reports. A red means the summary did not go out, or the job stopped. |
    | `phoenix-production-planning-fx` | `production-planning in-house-only` | The one dollar rate a day that keeps every dollar-typed material price deriving a current pound figure. A red means the planner is costing the buy list on a stale rate. |
    | `phoenix-production-planning-reorder` | `production-planning in-house-only` | The Ivyronc reorder and expiry alarm, naming the materials whose cover has fallen to about one run. A red means nothing warned him, and the imported material takes about six months to arrive. |
    | `phoenix-marketing-list-check` | `marketing` | Re-checks every validated marketing customer against the reps' doctor lists, sending nothing. A red means the approval flags and the list-check board have stopped following the lists. |

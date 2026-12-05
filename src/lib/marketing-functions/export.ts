@@ -7,10 +7,15 @@
 // cell of a band in her fill, "creation" in red, thin borders all round. One title line sits above her
 // header row to say whose month it is. No data validation and no conditional formatting: those are
 // the parts ExcelJS writes in a shape Excel repairs.
+//
+// Since 2026-12-05 (owner: "Notes in the Excel export") her five columns carry two more facts without a
+// sixth column: a reviewer's note on an item prints under its description ("Note from <name>: …", in
+// italics), and an overdue item's due date reads "Overdue" under the date, bold, in her red.
 
 import ExcelJS from "exceljs";
 
 import { monthTitle, shortDateLabel } from "./months";
+import { isItemOverdue } from "./rules";
 import type { FieldActivityLine, MarketingFunctionItem, MarketingMonthSheet } from "./types";
 import {
   FIELD_VISIT_TYPE_LABELS,
@@ -66,14 +71,32 @@ function categoryRichText(category: MarketingFunctionCategory): ExcelJS.CellRich
   return { richText: parts };
 }
 
-type BandRow = { description: string; dueDate: string; mid: string; end: string };
+export type BandRow = {
+  description: string;
+  /** "Note from Rasha Sabry: Add the printing quote." — the reviewer's note on this item, or null. */
+  reviewerNote: string | null;
+  dueDate: string;
+  overdue: boolean;
+  mid: string;
+  end: string;
+};
 
-function bandRows(sheet: MarketingMonthSheet, category: MarketingFunctionCategory): BandRow[] {
+/** "Note from Rasha Sabry: …" — the name from the sheet's reviewer names, else "the reviewer". */
+export function reviewerNoteLine(item: MarketingFunctionItem, reviewerNames: Record<string, string>): string | null {
+  if (!item.reviewerNote) return null;
+  const name = (item.reviewerNoteByHrId && reviewerNames[item.reviewerNoteByHrId]) || "the reviewer";
+  return `Note from ${name}: ${item.reviewerNote}`;
+}
+
+/** One band's rows as the workbook writes them. Exported for the tests; `todayIso` is Cairo's today. */
+export function bandRows(sheet: MarketingMonthSheet, category: MarketingFunctionCategory, todayIso: string): BandRow[] {
   const rows: BandRow[] = sheet.items
     .filter((item) => item.categoryKey === category.key)
     .map((item) => ({
       description: descriptionText(item),
+      reviewerNote: reviewerNoteLine(item, sheet.reviewerNames ?? {}),
       dueDate: shortDateLabel(item.dueDate),
+      overdue: isItemOverdue(item, todayIso),
       mid: statusText(item.statusMid, item.noteMid),
       end: statusText(item.statusEnd, item.noteEnd),
     }));
@@ -81,13 +104,15 @@ function bandRows(sheet: MarketingMonthSheet, category: MarketingFunctionCategor
     rows.push(
       ...sheet.fieldActivity.map((line: FieldActivityLine) => ({
         description: `${FIELD_VISIT_TYPE_LABELS[line.visitType]} visit with ${line.repName} (field visit feedback signed)`,
+        reviewerNote: null,
         dueDate: shortDateLabel(line.visitDate),
+        overdue: false,
         mid: "",
         end: MARKETING_FUNCTION_STATUS_LABELS.done,
       })),
     );
   }
-  while (rows.length < MIN_BAND_ROWS) rows.push({ description: "", dueDate: "", mid: "", end: "" });
+  while (rows.length < MIN_BAND_ROWS) rows.push({ description: "", reviewerNote: null, dueDate: "", overdue: false, mid: "", end: "" });
   return rows;
 }
 
@@ -96,7 +121,22 @@ export function marketingFunctionsFileName(sheet: Pick<MarketingMonthSheet, "aut
   return `marketing-functions-${who}-${sheet.monthKey}.xlsx`;
 }
 
-export async function buildMarketingFunctionsWorkbook(sheet: MarketingMonthSheet): Promise<ArrayBuffer> {
+const CELL_FONT = { name: "Calibri", size: 11, color: { argb: "FF000000" } };
+
+/** The description, and under it the reviewer's note in italics. */
+function descriptionValue(band: BandRow): ExcelJS.CellValue {
+  if (!band.reviewerNote) return band.description;
+  return { richText: [{ text: `${band.description}\n`, font: CELL_FONT }, { text: band.reviewerNote, font: { ...CELL_FONT, italic: true } }] };
+}
+
+/** The due date, and under it "Overdue", bold, in her red. */
+function dueDateValue(band: BandRow): ExcelJS.CellValue {
+  if (!band.overdue) return band.dueDate;
+  const overdue = { ...CELL_FONT, bold: true, color: { argb: argb(MARKETING_FUNCTION_EMPHASIS_COLOR) } };
+  return { richText: [...(band.dueDate ? [{ text: `${band.dueDate}\n`, font: CELL_FONT }] : []), { text: "Overdue", font: overdue }] };
+}
+
+export async function buildMarketingFunctionsWorkbook(sheet: MarketingMonthSheet, options: { todayIso: string }): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Phoenix";
   const title = monthTitle(sheet.monthKey);
@@ -139,18 +179,19 @@ export async function buildMarketingFunctionsWorkbook(sheet: MarketingMonthSheet
 
   let rowNumber = HEADER_ROW + 1;
   for (const category of MARKETING_FUNCTION_CATEGORIES) {
-    const rows = bandRows(sheet, category);
+    const rows = bandRows(sheet, category, options.todayIso);
     const first = rowNumber;
     for (const band of rows) {
       const row = worksheet.getRow(rowNumber);
-      const values = [null, band.description, band.dueDate, band.mid, band.end];
+      const values: ExcelJS.CellValue[] = [null, descriptionValue(band), dueDateValue(band), band.mid, band.end];
       for (let column = 1; column <= 5; column += 1) {
         const cell = row.getCell(column);
         if (column > 1) cell.value = values[column - 1];
         fill(cell, column === 3 && category.dueDateFill ? category.dueDateFill : category.fill);
         cell.border = BORDER;
         cell.alignment = { vertical: "middle", wrapText: true, horizontal: column === 3 ? "center" : "left" };
-        if (column > 1) cell.font = { name: "Calibri", size: 11 };
+        // A rich-text cell carries its own fonts; a plain one takes the band's.
+        if (column > 1 && !(typeof values[column - 1] === "object" && values[column - 1] !== null)) cell.font = { name: "Calibri", size: 11 };
       }
       rowNumber += 1;
     }

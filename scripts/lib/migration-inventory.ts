@@ -2753,6 +2753,17 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // present with row-level security on, 1 policy, grants to postgres and service_role only, 3 indexes, 0 rows on
   // production. Re-applying is a no-op (`if not exists`, `drop ... if exists`).
   "20261128125508_private_calendar_day_records.sql",
+  // A reviewer's note on one Monthly Marketing Functions item (owner, 5 Dec 2026). Three nullable columns on
+  // marketing_function_items and one length check; no row changed. Both Supabase MCP servers refused it from a cloud
+  // session with -32600 "You do not have permission"; on the owner's own words, 5 Dec 2026 ~23:45 Cairo ("Apply
+  // migration 20261205232412 to production"), the file was sent whole, in its own begin/commit, through the
+  // Supabase Management API (POST /v1/projects/<ref>/database/query, the route the CLI uses), production then
+  // staging, which writes NO ledger row. Read back on ozucdzovmcqvepbozvqf (project name Phoenix HR) and on
+  // cifwmndunmlxjhyjugxa straight after: reviewer_note text, reviewer_note_by_hr_id text, reviewer_note_at
+  // timestamptz, all nullable; marketing_function_items_reviewer_note_length CHECK in place on both; 15 items intact on
+  // production, 0 carrying a note; row-level security on; anon and authenticated hold neither SELECT nor INSERT,
+  // service_role both. No function, so no prosrc digest. Re-applying is a no-op (`if not exists`, `drop ... if exists`).
+  "20261205232412_marketing_functions_item_reviewer_note.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };

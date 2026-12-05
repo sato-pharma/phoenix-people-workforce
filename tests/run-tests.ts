@@ -2759,6 +2759,7 @@ import { runImportDiagnosticsVerdictTests } from "./import-diagnostics-verdict.t
 import { runMarketAwarenessTests } from "./market-awareness.test.ts";
 import {
   runMarketingFunctionsAccessTests,
+  runMarketingFunctionsEmailAndSubmitTests,
   runMarketingFunctionsLifecycleTests,
   runMarketingFunctionsTrackingTests,
   runMarketingFunctionsVocabularyTests,
@@ -10714,6 +10715,7 @@ await runTest("marketing functions: her words and colours, word for word and fil
 await runTest("marketing functions: product managers fill, the NSM reads only his line's signed feedback, every route asserts", runMarketingFunctionsAccessTests);
 await runTest("marketing functions: strengths and recurring gaps from signed forms only", runMarketingFunctionsTrackingTests);
 await runTest("marketing functions: a reviewed month and a signed form lock; carry-forward leaves done behind", runMarketingFunctionsLifecycleTests);
+await runTest("marketing functions: who each email reaches, the check before submit, withdraw, overdue and the per-item note", runMarketingFunctionsEmailAndSubmitTests);
 await runTest(
   "notification channel wiring (both telegram gates, the workflow cc, one subject per email)",
   runNotificationChannelWiringTests,
