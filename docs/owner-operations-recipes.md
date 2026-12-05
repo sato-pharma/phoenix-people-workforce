@@ -197,6 +197,23 @@ runs by itself the moment management approves (`.claude/rules/time-off.md`).
 - **Proof:** each request reads `status` approved, `hr_decision_by_hr_id` B-10, its HR step approved, one
   `hr_own_request_auto_acknowledged` event; no `pending_hr` request has an HR step assigned to its own sender.
 
+### Reject a leave request, or change its type and approve it ("reject Yomna, make Mostafa annual and accept it")
+
+First run 5 Dec 2026: VAC-0883 (a compensatory day whose "event photo" was a hiring poster) rejected, and
+VAC-0938 (a sick day whose "note" was a handwritten medicine list) changed to annual and approved.
+
+- **Run:** a throwaway script in a worktree, with `--env-file-if-exists=.env.local` and the alias loader, as B-10:
+  `createAccessContext({ hrId: "B-10", loginId: "B-10", role: parseRoleStrict("Super Admin"), source: "session" })`.
+- **Reject:** `decideVacationRequest(access, { requestId, decision: "reject", decisionComment })` — a reason is
+  required. It decides his HR step through the same path as his click.
+- **Change the type and approve:** `updateVacationRequestAsAdmin(access, { requestId, vacationType, dayPart,
+  startDate, endDate, status: "approved", notes })` — the Super Admin's manual record update; it re-prices the
+  request against the new type's balance. The unanswered manager steps stay `pending` on an approved request,
+  and no queue shows them (queues read the request's status). The type is never changed by an employee's
+  resubmit: a wrong type is this, or a new request.
+- **Proof:** the request reads `status` rejected/approved and `hr_decision_by_hr_id` B-10, with one
+  `approval_hr_rejected` or `admin_updated` event. Emails are skipped on a local run.
+
 ## Hiring documents
 
 ### File a joiner's papers ("put them in her records")
