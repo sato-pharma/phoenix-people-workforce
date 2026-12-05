@@ -132,6 +132,33 @@ export type SendPhoenixEmailResult =
   | { id?: string; skipped?: false }
   | { reason: string; skipped: true };
 
+/**
+ * Who a fan-out blind-copies: every To, then every Cc, then the caller's own Bcc — each address
+ * once, compared without case, first spelling kept.
+ *
+ * 🔴 THE Cc RIDES IN Bcc, NEVER DROPPED (owner, 5 Dec 2026: "Fix it for every email"). The fan-out
+ * used to set Cc to nothing, so everyone a sender copied on an email to two or more people got
+ * nothing while every layer reported sent — the seven on the 4 Dec 2026 closing notice, and a
+ * payroll "Part 1 submitted for review" email on 24 Nov. The Cc list has already passed the
+ * suppression list and the Recipient Assurance Guard by the time this runs, so this adds no one
+ * those checks refused. Pinned by tests/email-fanout-keeps-cc.test.ts.
+ */
+export function fanoutBccRecipients(
+  to: readonly string[],
+  cc: readonly string[] | undefined,
+  bcc: readonly string[] | undefined,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const address of [...to, ...(cc ?? []), ...(bcc ?? [])]) {
+    const key = address.trim().toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(address);
+  }
+  return out;
+}
+
 // Resend caps total payload at ~40MB; keep a margin and also avoid Gmail's ~102KB body
 // clipping by never letting attachments balloon the request unbounded.
 const maxAttachmentBytes = 38 * 1024 * 1024;
@@ -402,9 +429,10 @@ export async function sendPhoenixEmail(input: SendPhoenixEmailInput): Promise<Se
     }
   }
   // Privacy: a multi-recipient fan-out must not expose every recipient to the others.
-  // Move them to BCC behind a neutral visible To (never in testing-redirect mode).
+  // Move them to BCC behind a neutral visible To (never in testing-redirect mode). The Cc list
+  // goes into BCC with them; it is never dropped (fanoutBccRecipients).
   if (input.fanoutToBcc && !testingRecipients && finalTo.length > 1) {
-    bcc = Array.from(new Set([...finalTo, ...(bcc ?? [])]));
+    bcc = fanoutBccRecipients(finalTo, cc, bcc);
     cc = undefined;
     // The Reply-To is the default stand-in, and stays so for every sender that names no other.
     // A caller whose replies go somewhere other than its own mailbox passes fanoutVisibleTo, so

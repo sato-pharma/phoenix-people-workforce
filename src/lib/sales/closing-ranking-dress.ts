@@ -27,12 +27,14 @@ import { normalizeLineKey } from "@/lib/sales/confidential-products";
 //   closing sheet has a table, and the Anti-Infective identity has none because its one sheet is a
 //   grid of cards.
 //
-// 🔴 THE CHROME IS MONTH-AGNOSTIC ON EVERY LINE FROM HERE ON. The Anti-Infective strips were
+// 🔴 THE CHROME IS MONTH-AGNOSTIC ON EVERY LINE. The first Anti-Infective strips (13 Oct 2026) were
 // rendered with SEPTEMBER 2026, 51.54% and 47 SEATS · 33 RANKED · 21 VACANT baked into the
-// artwork, so every later month's file prints September's month and September's figures over its
-// own cells. The CNS chrome carries the line, the identity and the title only; every figure and the
-// month itself live in cells, where they are built from the month being exported. New art for the
-// Anti-Infective strips is the owner's to commission — this file cannot repair pixels.
+// artwork, so every later month's file printed September over its own cells. The owner caught it
+// on 4 Dec 2026 ("take care the header of the rep ranking is written in September closing") and the
+// Anti-Infective chrome was re-rendered month-free on 5 Dec from its own
+// reference/ranking-chrome.html. Every line's chrome now carries the line, the identity and the
+// title only; every figure and the month itself live in cells, built from the month being exported.
+// A month rendered into a picture cannot be repaired in code — only re-rendered.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** ARGB as ExcelJS wants it: alpha first, eight hex digits, upper case. */
@@ -123,8 +125,8 @@ export const ANTI_INFECTIVE_RANKING_DRESS: RankingDress = {
     zebra: "FFF5F7FA",
   },
   dressRows: [
-    ["The masthead", "Rendered pixels, not an imitation: reference/one-sheet.html at its own 2480 width, with the grid of cards removed and its height collapsed. Real Playfair Display, Inter and Cairo, fetched at render time. The navy radial, the grain, the vignette, the double keyline, the arc sets, the red/blue seam, the two cartons, the Arabic wordmark and the base bar are all the identity's own. It sits on THIS sheet, which is the document-identity page and is never scrolled for a figure."],
-    ["The month and the figures ON the masthead - STALE BY CONSTRUCTION", "The strips were rendered with September 2026, 51.54% and the September seat counts baked into the artwork, so on any other month the picture disagrees with the cells beside it. THE CELLS ARE THE FIGURES; the picture is letterhead. New art is the only fix, and the CNS chrome beside it was built month-agnostic so it cannot happen again."],
+    ["The masthead", "Rendered pixels, not an imitation: reference/ranking-chrome.html, built from reference/one-sheet.html at its own 2480 width with the grid of cards removed and its height collapsed. Real Playfair Display, Inter and Cairo, loaded from the self-hosted font folder rather than from a CDN, which fails DNS on the machine that renders these. The navy radial, the grain, the vignette, the double keyline, the arc sets, the red/blue seam, the two cartons, the Arabic wordmark and the base bar are all the identity's own. It sits on THIS sheet, which is the document-identity page and is never scrolled for a figure."],
+    ["The chrome carries NO month and NO figure - deliberately", "Every strip and the masthead name the line, the identity and the tab, and nothing else. The first strips, of 13 October 2026, had September 2026, 51.54% and the September seat counts baked into the artwork, so every later month's file showed September beside its own cells. They were re-rendered month-free on 5 December 2026. The month and every figure are cells, built from the month being exported."],
     ["The carton lockup", "Never overlapped and never shrunk to make room: Royafloxacin 368px in front, Saginkgo 350px, 54px margin - the one sheet's own values at this width. Measured clear on the render, not taken on trust. Both products are named in full in the In combination block."],
     ["The Arabic wordmark", "Laid to the right trim and never cropped, with about 62% of its ink behind the cartons - measured at 62.8%, which is the one sheet's own figure. Its ink centre sits at 63.2% of the file's height, as the identity requires."],
     ["The table's colours", "The identity's own tokens: ink #0a1322, hair #dde4e8, soft #69757e, Royafloxacin red #d20000 and its #8e0000, Saginkgo blue #0384db, the navy field's #001641 for the keycards, eyebrow blue #67c2f6 for their labels."],
@@ -188,7 +190,7 @@ export const CNS_RANKING_DRESS: RankingDress = {
   },
   dressRows: [
     ["The masthead", "Rendered pixels, not an imitation: reference/ranking-chrome.html at its own 2480 width, with real Playfair Display, Inter, Cairo and Amiri loaded from the identity's self-hosted folder rather than from a CDN, which fails DNS on the machine that renders these. The forest-green radial and its four stops, the connectome, the grain, the vignette, the double keyline, the ginkgo seal, the leaf/amber seam, the two Tebofortin cartons, the Arabic wordmark and the base bar are all the identity's own. It sits on THIS sheet, which is the document-identity page and is never scrolled for a figure."],
-    ["The chrome carries NO month and NO figure - deliberately", "Every strip and the masthead name the line, the identity and the tab, and nothing else. A month or a percentage rendered into artwork is stale the following month and disagrees with the cells beside it, which is exactly what the Anti-Infective strips do. Here the month and every figure are cells, built from the month being exported."],
+    ["The chrome carries NO month and NO figure - deliberately", "Every strip and the masthead name the line, the identity and the tab, and nothing else. A month or a percentage rendered into artwork is stale the following month and disagrees with the cells beside it, which is what the first Anti-Infective strips did until they were re-rendered month-free on 5 December 2026. Here the month and every figure are cells, built from the month being exported."],
     ["The ginkgo", "A circular sector of radius 104 about the stalk head, 155 degrees to 25, blade 189 x 104 - wider than it is tall, and never two lobes with a notch, which reads as a playing-card heart at the size this mark is used. One ink through currentColor. It is the centre of the ruleset and the face of the corner seal, and it is never a watermark: that is the Arabic wordmark's job."],
     ["The connectome", "Sato's own texture, not a trace of the carton's printed network: generated deterministically by reference/connectome.py and cut to this chrome's height rather than cropped from the sheet's. One white ink at 26%, edges capped so no chord runs across the title."],
     ["The Arabic wordmark", "Laid to the right trim and never cropped, behind the pack lockup on the white foot at 11% and across the field at 5%. A watermark a reader can see over a number has stopped being a watermark."],
@@ -262,7 +264,7 @@ export const PEDIA_RANKING_DRESS: RankingDress = {
   },
   dressRows: [
     ["The masthead", "Rendered pixels, not an imitation: reference/ranking-chrome.html at its own 2480 width, with real Playfair Display, Inter, Cairo and Amiri loaded from the CNS identity's self-hosted folder rather than from a CDN, which fails DNS on the machine that renders these. The teal radial and its four stops, the honeycomb, the grain, the vignette, the double keyline, the hexagon-cluster seal, the gold/aqua seam, the three Pedia packs, the Arabic wordmark and the base bar are all the identity's own. It sits on THIS sheet, which is the document-identity page and is never scrolled for a figure."],
-    ["The chrome carries NO month and NO figure - deliberately", "Every strip and the masthead name the line, the identity and the tab, and nothing else. A month or a percentage rendered into artwork is stale the following month and disagrees with the cells beside it, which is exactly what the Anti-Infective strips do. Here the month and every figure are cells, built from the month being exported."],
+    ["The chrome carries NO month and NO figure - deliberately", "Every strip and the masthead name the line, the identity and the tab, and nothing else. A month or a percentage rendered into artwork is stale the following month and disagrees with the cells beside it, which is what the first Anti-Infective strips did until they were re-rendered month-free on 5 December 2026. Here the month and every figure are cells, built from the month being exported."],
     ["The hexagon cluster", "Three hexagons, one large and two small, taken from the arrangement of the badges on the Lacto cans. One ink through currentColor. It is the centre of the ruleset and the face of the corner seal, and it is never a watermark: that is the Arabic wordmark's job."],
     ["The honeycomb", "Sato's own texture, not a trace of the cans' printed badges: patches of cells generated deterministically by reference/hexfield.py and cut to this chrome's height rather than cropped from the sheet's. One white ink at low opacity, never in the seam's gold or aqua, and the centre kept clear for the title."],
     ["The Arabic wordmark", "Laid to the right trim and never cropped, behind the pack lockup on the white foot at 11% and across the field at 5%. A watermark a reader can see over a number has stopped being a watermark."],

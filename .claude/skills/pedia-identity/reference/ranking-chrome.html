@@ -1,20 +1,20 @@
 <!doctype html>
-<!-- Pedia identity — the rep ranking workbook's chrome.
+<!-- Pedia identity — the rep ranking workbook's chrome, and the closing email's masthead.
 
-     This file renders the TEN pieces of letterhead that the CNS rep ranking
-     workbook carries: one masthead (2480 × 1382) for its Trust sheet, and nine
-     bars (2480 × 176), one for each sheet that is read for figures. Excel cannot
-     draw a radial field, a hexfield, a grain, a vignette or a box-reflect, so
-     the chrome is RENDERED here and embedded as pixels rather than imitated in
-     cells. The tables beside it wear the identity's own tokens.
+     This file renders ELEVEN pieces: one masthead (2480 × 1382) for the Pedia rep
+     ranking workbook's Trust sheet, nine bars (2480 × 176), one for each sheet that
+     is read for figures, and ?piece=email (1200 × 520), the masthead of the
+     "closing published" email (public/brand/closing-email/pedia.jpg). Excel and
+     email clients cannot draw a radial field, a hexfield, a grain, a vignette or a
+     box-reflect, so the chrome is RENDERED here and embedded as pixels rather than
+     imitated. The tables beside it wear the identity's own tokens.
 
      🔴 NOT ONE FIGURE AND NOT ONE MONTH IS RENDERED INTO THIS ARTWORK. Every
-     piece carries the line, the identity and the tab's name, and nothing else.
-     The Anti-Infective chrome beside it was rendered with SEPTEMBER 2026, 51.54%
-     and its seat counts baked in, so every later month's file prints September's
-     month over its own cells — a defect that cannot be fixed in code, only
-     re-rendered. Here the month and every figure are CELLS, built from the month
-     being exported.
+     piece carries the line, the identity and the tab's name, and nothing else;
+     the month and every figure are CELLS (or HTML text, in the email), built
+     from the month being exported. The Anti-Infective chrome was first rendered
+     with September 2026 baked in and re-rendered month-free on 5 Dec 2026 —
+     a picture cannot be corrected in code, only re-rendered.
 
      Render (headless Chrome, absolute file:/// URL and absolute --screenshot,
      both of which cost a render here if they are relative):
@@ -25,7 +25,8 @@
          --screenshot="<abs>/banner-full.png" \
          "file:///<abs>/ranking-chrome.html?piece=full"
 
-       …and for each bar, --window-size=2480,176 with ?piece=strip&tab=ranking
+       …and for each bar, --window-size=2480,176 with ?piece=strip&tab=ranking;
+       the email masthead with --window-size=1200,520 and ?piece=email.
 
      Renders from this folder with no build step: every asset path is ../assets/.
 -->
@@ -174,6 +175,33 @@
   .strip .ruleset .gk{width:26px;height:23px;margin:0 12px;flex:none;opacity:.95;}
   .strip .scope{position:absolute;right:52px;top:66px;color:rgba(255,255,255,.72);font-size:20px;
                 font-weight:700;letter-spacing:.26em;text-transform:uppercase;}
+  /* ═══════════════ the closing email's masthead, 1200 × 520 ═══════════════
+     Shown at 600 px wide in the "closing published" email, so every size here is twice what it
+     reads at. It names the LINE, big; the month is the email's own HTML text directly under it,
+     never pixels here. */
+  body.email{width:1200px;height:520px;}
+  .email .piece{position:relative;width:1200px;height:520px;overflow:hidden;background:#fff;}
+  .email .field{bottom:10px;background:radial-gradient(1550px 900px at 50% 26%,
+      #1c7f6c 0%, #136356 36%, #0a4645 70%, #032427 100%);}
+  .email .vig{background:radial-gradient(900px 640px at 50% 40%,
+             rgba(0,0,0,0) 40%, rgba(0,0,0,.42) 100%);}
+  .email .fr1{position:absolute;inset:26px;border:1px solid rgba(255,255,255,.15);}
+  .email .fr2{position:absolute;inset:34px;border:1px solid rgba(255,255,255,.055);}
+  .email .seam{bottom:0;height:10px;}
+  .email .logo{position:absolute;left:58px;top:58px;height:62px;
+              filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));}
+  .email .head{position:absolute;left:0;right:0;top:136px;text-align:center;}
+  .email .eyebrow{color:var(--eyebrow);font-size:24px;font-weight:700;letter-spacing:.34em;
+                 text-transform:uppercase;}
+  .email .sato{margin-top:22px;font-family:'Playfair Display',serif;font-size:30px;font-weight:400;
+              letter-spacing:.66em;text-indent:.66em;color:rgba(255,255,255,.80);}
+  .email .evt{margin-top:0;font-family:'Playfair Display',serif;font-size:140px;font-weight:500;
+             letter-spacing:.02em;color:#fff;line-height:1.04;text-shadow:0 3px 24px rgba(0,0,0,.40);}
+  .email .ruleset{margin:14px auto 0;display:flex;align-items:center;justify-content:center;width:420px;}
+  .email .ruleset s{display:block;height:3px;flex:1;}
+  .email .ruleset s.l{background:linear-gradient(90deg,rgba(193,126,17,0),var(--gold));}
+  .email .ruleset s.a{background:linear-gradient(90deg,var(--aqua),rgba(62,171,149,0));}
+  .email .ruleset .gk{width:44px;height:38px;margin:0 20px;flex:none;opacity:.95;}
 </style>
 </head>
 <body>
@@ -183,9 +211,9 @@
     <img class="net" src="../assets/hexfield-ranking.svg" alt="">
     <svg class="grain"><filter id="gr"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="4" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#gr)"/></svg>
     <div class="vig"></div>
-    <div class="fr1 only-full"></div><div class="fr2 only-full"></div>
+    <div class="fr1 only-full only-email"></div><div class="fr2 only-full only-email"></div>
 
-    <img class="logo only-full" src="../assets/sato-pharma-reverse.png" alt="Sato Pharma">
+    <img class="logo only-full only-email" src="../assets/sato-pharma-reverse.png" alt="Sato Pharma">
     <div class="mark only-strip">
       <img src="../assets/sato-pharma-reverse.png" alt="Sato Pharma">
     </div>
@@ -195,8 +223,8 @@
     </div>
 
     <div class="head">
-      <div class="eyebrow">Monthly&nbsp;closing &nbsp;&middot;&nbsp; Medical&nbsp;representative&nbsp;ranking</div>
-      <div class="sato only-full">SATO</div>
+      <div class="eyebrow" id="eyebrow">Monthly&nbsp;closing &nbsp;&middot;&nbsp; Medical&nbsp;representative&nbsp;ranking</div>
+      <div class="sato only-full only-email">SATO</div>
       <div class="evt" id="title">REP RANKING</div>
       <div class="ruleset"><s class="l"></s>
         <svg class="gk" viewBox="0 0 240 200" fill="currentColor" aria-hidden="true"><polygon points="118,38 171.7,69 171.7,131 118,162 64.3,131 64.3,69"/><polygon points="38,16 67.4,33 67.4,67 38,84 8.6,67 8.6,33"/><polygon points="204,114 233.4,131 233.4,165 204,182 174.6,165 174.6,131"/></svg>
@@ -263,15 +291,22 @@
     units:     ["UNITS × PRODUCT × MONTH", "One product at a time · never added"]
   };
   var q = new URLSearchParams(location.search);
-  var piece = q.get("piece") === "strip" ? "strip" : "full";
+  var piece = q.get("piece") === "strip" ? "strip" : q.get("piece") === "email" ? "email" : "full";
   document.body.className = piece;
   if (piece === "strip") {
     var tab = TABS[q.get("tab")] || TABS.ranking;
     document.getElementById("title").textContent = tab[0];
     document.getElementById("scope").textContent = tab[1];
   }
-  var hide = piece === "full" ? ".only-strip" : ".only-full";
-  document.querySelectorAll(hide).forEach(function (el) { el.style.display = "none"; });
+  if (piece === "email") {
+    document.getElementById("eyebrow").innerHTML = "Monthly&nbsp;closing &nbsp;&middot;&nbsp; Published";
+    document.getElementById("title").textContent = "PEDIA";
+  }
+  // An element marked only-* shows on the pieces it names and nowhere else; an unmarked one shows
+  // on all three. For full and strip this hides exactly what the old two-way rule hid.
+  document.querySelectorAll("[class*='only-']").forEach(function (el) {
+    if (!el.classList.contains("only-" + piece)) el.style.display = "none";
+  });
 </script>
 </body>
 </html>

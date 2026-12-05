@@ -19,7 +19,19 @@
 // app/api/sales/monthly-closing/go/route.ts, which resolves each clicker's own correct destination
 // (admin Matrix, portal tab, or their existing landing page) rather than embedding one link that
 // only works for some of the recipients.
+//
+// THE DRESS (owner, 4 Dec 2026: "premium polish"): a line with an identity (Anti Infective, CNS,
+// Pedia) gets its own masthead and a flat ledger — src/emails/closing-published-email.ts, chosen
+// inside renderEmailTemplate. Any other line keeps the shared Phoenix layout.
+//
+// 🔴 THE Cc ROSTER RIDES IN Bcc. Every templated email fans a To of more than one person out to
+// Bcc behind one neutral address (send-phoenix-email.ts), and until 5 Dec 2026 that fan-out set Cc
+// to nothing — so on 4 Dec 2026 none of the seven on the Cc list received the November Anti
+// Infective notice by email, and it had to be re-sent to them by hand. The fan-out now carries Cc
+// into Bcc for every email (fanoutBccRecipients); closingPublishEmailRouting still puts the roster
+// in Bcc from the start, so the notice never depends on how many people are in To.
 
+import { closingEmailDressFor, renderClosingLedger } from "@/emails/closing-published-email";
 import { renderPhoenixMetadataTable, renderPhoenixMetadataTableText } from "@/emails/phoenix-email-layout";
 import { sendTemplatedEmail } from "@/lib/email-templates/service";
 import { formatPhoenixDateTime } from "@/lib/i18n/format";
@@ -44,6 +56,31 @@ function periodLabel(period: string): string {
   if (!match) return period;
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1));
   return date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/**
+ * Who the shared email is addressed to. Pure, so the Cc rule is tested without a send.
+ *
+ * To stays the line; the Cc roster joins the Bcc roster, so it is hidden and received whatever
+ * the size of To (see the header). Anyone already in To is not copied again, and the comparison ignores case.
+ */
+export function closingPublishEmailRouting(recipients: {
+  to: ReadonlyArray<{ email: string }>;
+  cc: ReadonlyArray<{ email: string }>;
+  bcc: ReadonlyArray<{ email: string }>;
+}): { to: string[]; cc: string[]; bcc: string[]; replaceRecipients: true } {
+  const clean = (list: ReadonlyArray<{ email: string }>) =>
+    list.map((recipient) => recipient.email.trim()).filter(Boolean);
+  const to = clean(recipients.to);
+  const seen = new Set(to.map((email) => email.toLowerCase()));
+  const bcc: string[] = [];
+  for (const email of [...clean(recipients.cc), ...clean(recipients.bcc)]) {
+    const key = email.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    bcc.push(email);
+  }
+  return { bcc, cc: [], replaceRecipients: true, to };
 }
 
 export type ClosingPublishNotificationResult = {
@@ -132,11 +169,12 @@ export async function notifyClosingPublished(input: {
   // The wording lives in /admin/email-templates under "Monthly Closing Published". Only the
   // live values are supplied here; routing stays ours (replaceRecipients), because who receives
   // a closing is decided by the publish itself, not by the template's recipient rules.
+  const dress = closingEmailDressFor(input.line);
   const result = await sendTemplatedEmail({
     context: {
-      ctaLabel: "Open Phoenix Workforce",
+      ctaLabel: dress ? "Open the closing" : "Open Phoenix Workforce",
       ctaUrl: ctaHref,
-      detailsTable: renderPhoenixMetadataTable(metadataRows),
+      detailsTable: dress ? renderClosingLedger(dress, metadataRows) : renderPhoenixMetadataTable(metadataRows),
       detailsTableText: renderPhoenixMetadataTableText(metadataRows),
       line: input.line,
       periodLabel: label,
@@ -146,12 +184,7 @@ export async function notifyClosingPublished(input: {
     fallbackTo: to.map((recipient) => recipient.email),
     idempotencyKey: `closing-published:${input.line}:${input.period}:${input.publishedAt}`,
     origin: { eventType: "closing_published", module: "sales" },
-    overrides: {
-      bcc: bcc.map((recipient) => recipient.email),
-      cc: cc.map((recipient) => recipient.email),
-      replaceRecipients: true,
-      to: to.map((recipient) => recipient.email),
-    },
+    overrides: closingPublishEmailRouting({ bcc, cc, to }),
     templateKey: "monthly_closing_published",
   });
 
