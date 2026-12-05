@@ -5,6 +5,10 @@
  * team, or free-hand ticks), then copy their work emails to the clipboard or export
  * just that slice as a sheet.
  *
+ * Opened from two places: a line's chart (`scope="line"`, that line's rows) and the line
+ * picker before any line is chosen (`scope="allLines"`, every row the viewer's report
+ * holds), so "every Medical Representative" is one pick instead of one copy per line.
+ *
  * Presentation only: every rule — what a filter means, what an empty tick set means,
  * which emails come out, what the sheet's columns are — lives in
  * `@/lib/reports/organogram-audience`. The rows handed in are already scoped to the
@@ -19,7 +23,6 @@ import { ExportXlsxButton } from "@/components/ui/export-xlsx-button";
 import { useDialogA11y } from "@/components/ui/use-dialog-a11y";
 import {
   EMPTY_ORGANOGRAM_AUDIENCE_FILTERS,
-  ORGANOGRAM_AUDIENCE_FACETS,
   ORGANOGRAM_AUDIENCE_FACET_LABELS,
   ORGANOGRAM_EXPORT_COLUMNS,
   buildOrganogramAudienceOptions,
@@ -28,12 +31,14 @@ import {
   isOrganogramCompanyEmail,
   filterOrganogramAudience,
   formatOrganogramEmailList,
+  organogramAudienceFacetOrder,
   organogramAudienceKey,
   organogramAudienceName,
   organogramAudienceRole,
   resolveOrganogramAudienceSelection,
   type OrganogramAudienceFacet,
   type OrganogramAudienceFilters,
+  type OrganogramAudienceScope,
 } from "@/lib/reports/organogram-audience";
 import { fetchOrganogramMobileNumbers } from "@/lib/reports/organogram-contact-numbers-client";
 import type { OrganogramRow } from "@/lib/reports/organogram-view-model";
@@ -43,6 +48,8 @@ import { phxFieldClassName } from "@/components/ui/form-tokens";
 type Props = {
   onClose: () => void;
   rows: OrganogramRow[];
+  /** Where it was opened from — decides which facet row leads. Absent is one line's chart. */
+  scope?: OrganogramAudienceScope;
   scopeLabel: string;
 };
 
@@ -103,8 +110,9 @@ function FacetChip({
   );
 }
 
-export function OrganogramAudienceDialog({ onClose, rows, scopeLabel }: Props) {
+export function OrganogramAudienceDialog({ onClose, rows, scope = "line", scopeLabel }: Props) {
   const dialogRef = useDialogA11y<HTMLDivElement>({ open: true, onClose });
+  const facetOrder = React.useMemo(() => organogramAudienceFacetOrder(scope), [scope]);
 
   const [filters, setFilters] = React.useState<OrganogramAudienceFilters>(
     EMPTY_ORGANOGRAM_AUDIENCE_FILTERS,
@@ -230,10 +238,25 @@ export function OrganogramAudienceDialog({ onClose, rows, scopeLabel }: Props) {
           </button>
         </div>
 
-        {/* Filters — one horizontally scrolling chip row per facet, so a long area list
-            never wraps into a wall and never truncates a name. */}
-        <div className="space-y-2 border-b border-phx-line bg-slate-50/70 px-5 py-3">
-          {ORGANOGRAM_AUDIENCE_FACETS.map((facet) => {
+        {/*
+          The body — filters, then people — between a fixed header and a fixed action bar.
+          Opened across ALL lines the chip rows hold every line's regions and areas, and on a
+          phone the filters alone outgrew the 90vh dialog: the people list shrank to nothing and
+          the action bar's last line was cut off by `overflow-hidden` (measured at 375px,
+          2026-12-05). So on a phone the whole body scrolls as ONE column and the Copy button stays
+          on screen; from `md` the filters keep their place, capped at 40vh with their own scroll,
+          and the people list scrolls under its sticky header as it always did.
+        */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:overflow-hidden">
+        {/* Filters — one chip row per facet, wrapping so a long area list never truncates a name. */}
+        <div className="space-y-2 border-b border-phx-line bg-slate-50/70 px-5 py-3 md:max-h-[40vh] md:shrink-0 md:overflow-y-auto">
+          {scope === "allLines" ? (
+            <p className="break-words text-phx-xs font-medium text-slate-500">
+              Pick a role to copy it across every line at once — tick both Medical Representative and
+              District Sales Manager for the two together. Add a line to narrow it.
+            </p>
+          ) : null}
+          {facetOrder.map((facet) => {
             const values = options[facet];
             if (values.length === 0) return null;
             return (
@@ -264,7 +287,9 @@ export function OrganogramAudienceDialog({ onClose, rows, scopeLabel }: Props) {
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <input
               aria-label="Search people"
-              className={`${phxFieldClassName} min-w-0 flex-1`}
+              // A floor of 12rem: below it the box wraps to its own full-width line instead of
+              // squeezing to "Searc" beside the controls on a phone.
+              className={`${phxFieldClassName} min-w-[12rem] flex-1`}
               onChange={(event) =>
                 setFilters((previous) => ({ ...previous, search: event.target.value }))
               }
@@ -304,7 +329,7 @@ export function OrganogramAudienceDialog({ onClose, rows, scopeLabel }: Props) {
         </div>
 
         {/* People — a table on desktop, cards on mobile. */}
-        <div className="flex-1 overflow-auto">
+        <div className="md:min-h-0 md:flex-1 md:overflow-auto">
           {filtered.length === 0 ? (
             <p className="px-5 py-10 text-center text-phx-md font-medium text-slate-500">
               No one matches these filters.
@@ -450,9 +475,10 @@ export function OrganogramAudienceDialog({ onClose, rows, scopeLabel }: Props) {
             </>
           )}
         </div>
+        </div>
 
         {/* Actions */}
-        <div className="space-y-2 border-t border-phx-line bg-slate-50/70 px-5 py-3">
+        <div className="shrink-0 space-y-2 border-t border-phx-line bg-slate-50/70 px-5 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="break-words text-phx-xs font-bold text-slate-500">
               {usingTicks
