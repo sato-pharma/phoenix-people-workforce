@@ -189,7 +189,9 @@ export async function sendMirrorCopy(
   copy: MirrorCopy,
   deps: { send?: (copy: MirrorCopy) => Promise<unknown>; sleep?: (ms: number) => Promise<void> } = {},
 ): Promise<{ attempts: number; ok: true } | { attempts: number; error: unknown; ok: false }> {
-  const send = deps.send ?? sendTelegramNotification;
+  // Called by name, never passed as a value: the notification type registry finds a Telegram send by
+  // reading `sendTelegramNotification(` (tests/notification-type-registry.test.ts, UNTYPED_SENDS).
+  const send = deps.send ?? ((sent: MirrorCopy) => sendTelegramNotification(sent));
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   let attempts = 0;
   for (;;) {
