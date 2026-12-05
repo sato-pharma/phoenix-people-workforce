@@ -378,8 +378,31 @@ function theMissedVisitsJobIsTheOwnersPanel() {
   assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no visit");
 }
 
+// The visits an accepted calendar review request names (owner, 5 Dec 2026: "whenever anyone submit doctors in
+// calendar disputes ... find them in their list, add them, count them as visits"). The accept button runs it
+// since that day; this job runs the SAME function over the requests accepted before it. Every accepted request
+// when no flag is given, one request, or one person's — and a dry run until --apply.
+function theRequestVisitsJobIsTheAcceptButtonsOwnEntry() {
+  assert.deepEqual(plan(["enter-request-visits"]), { apply: false, employeeHrId: null, job: "enter-request-visits", requestId: null }, "every accepted request, a dry run until --apply");
+  assert.deepEqual(plan(["enter-request-visits", "--request", PHARMACY.toUpperCase(), "--apply"]), { apply: true, employeeHrId: null, job: "enter-request-visits", requestId: PHARMACY }, "one request, read in lower case");
+  assert.deepEqual(plan(["enter-request-visits", "--employee", "pd-0043"]), { apply: false, employeeHrId: "PD-0043", job: "enter-request-visits", requestId: null }, "one person's requests");
+  refused(["enter-request-visits", "--request", "6c600f43"], "a request id is a whole uuid");
+  refused(["enter-request-visits", "--employee", "Yara Yusuf"], "an HR id, never a name");
+  refused(["enter-request-visits", "--seat", "SEAT-PED-REP-AB1"], "the request names the person, never a seat");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runEnterRequestVisits(");
+  assert.ok(jobAt > 0, "the enter-request-visits job is found");
+  const job = source.slice(jobAt, source.indexOf("async function ", jobAt + 1));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "update"\)/, "the missed-record doors' own gate");
+  assert.match(job, /listAcceptedWholeDayDisputes\(owner, \{ requestId: plan\.requestId, employeeHrId: plan\.employeeHrId \}\)/, "the requests come from the review desk's own read");
+  assert.match(job, /enterNamedVisitsForRequests\(owner, requests, \{ apply: plan\.apply \}\)/, "the accept button's own entry, writing only under --apply");
+  assert.doesNotMatch(job, /\.(?:from|insert|update|upsert|delete|rpc)\(/, "and the runner itself reads or writes no row");
+  assert.match(source, /plan\.job === "enter-request-visits"\) outcome = await runEnterRequestVisits\(plan, owner\.access\)/, "dispatched");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
+  theRequestVisitsJobIsTheAcceptButtonsOwnEntry();
   theHiringJobsAreNarrow();
   theMissedVisitsJobIsTheOwnersPanel();
   theRestoreJobIsPlaceChecksApproveAfterAll();
