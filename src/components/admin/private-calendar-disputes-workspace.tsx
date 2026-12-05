@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertTriangle, Check, X } from "lucide-react";
@@ -10,6 +11,7 @@ import {
   phxLabelTextClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
+import { NamedVisitsPanel } from "@/components/disputes/named-visits-panel";
 import { PrivateCalendarReviewRequestThread } from "@/components/private-calendar/review-request-thread";
 import {
   EXPLAIN_CONFIRMATION_LABELS,
@@ -22,6 +24,7 @@ import {
   type ExplainReasonCode,
 } from "@/lib/dispute-center/explain-reasons";
 import type { DisputeContext } from "@/lib/private-calendar/dispute-context";
+import { namedVisitRequestSkip } from "@/lib/private-calendar/named-visit-rules";
 import type { PrivateCalendarReviewMessage, PrivateCalendarReviewRequest } from "@/lib/private-calendar/logic";
 import { cn } from "@/lib/utils";
 
@@ -78,6 +81,19 @@ function asReviewRequest(dispute: AdminPrivateCalendarDispute): PrivateCalendarR
 // is CORRECT and must stay: it is what stops the calendar day being shifted by a zone offset. Not an
 // instant — do not "fix" this one to Cairo.
 /** "9 Nov 2026" — the same day-month spelling as every other date on the card, plus the year. */
+/**
+ * Whether a waiting request's words can name visits (owner, 5 Dec 2026): asked as if accepted, with the server's
+ * own rule, so a Training or Meeting card spends no read on the doctors box.
+ */
+function canNameVisits(dispute: AdminPrivateCalendarDispute): boolean {
+  return namedVisitRequestSkip({ status: "accepted", itemSource: dispute.itemSource, explanation: dispute.explanation ?? null }) === null;
+}
+
+/** The decided request's own case in the Dispute Center, where its named visits are ticked. */
+function disputeCenterCaseHref(disputeId: string): string {
+  return `/admin/disputes?kind=calendar&case=${encodeURIComponent(disputeId)}`;
+}
+
 function formatDate(iso: string) {
   const label = explainDayLabel(iso);
   // A value that is not a real day comes back as sent; anything else drops its weekday ("Mon ").
@@ -254,6 +270,8 @@ export function PrivateCalendarDisputesWorkspace({
   const [disputes, setDisputes] = useState(initialDisputes);
   const [error, setError] = useState(initialError);
   const [done, setDone] = useState<string | null>(null);
+  // An accepted request that names visits: its case, where the Super Admin ticks the ones to enter.
+  const [doneCaseHref, setDoneCaseHref] = useState<string | null>(null);
   const [noteById, setNoteById] = useState<Record<string, string>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
   // "Accept all" takes two clicks: the first arms one group, the second sends it.
@@ -265,6 +283,7 @@ export function PrivateCalendarDisputesWorkspace({
   async function acceptGroup(group: ReasonGroup) {
     setError(null);
     setDone(null);
+    setDoneCaseHref(null);
     setBulkBusy(true);
     try {
       const response = await fetch("/api/private-calendar/disputes/decide-many", {
@@ -279,8 +298,11 @@ export function PrivateCalendarDisputesWorkspace({
       );
       const people = new Set(group.disputes.filter((dispute) => decidedIds.has(dispute.id)).map((dispute) => dispute.employeeHrId)).size;
       setDisputes((current) => current.filter((dispute) => !decidedIds.has(dispute.id)));
+      const namingVisits = group.disputes.filter((dispute) => decidedIds.has(dispute.id) && canNameVisits(dispute)).length;
       setDone(
-        `Accepted ${decidedIds.size} ${group.title.toLowerCase()} request${decidedIds.size === 1 ? "" : "s"} from ${people} ${people === 1 ? "person" : "people"}. Each person was told once, with every day listed.`,
+        `Accepted ${decidedIds.size} ${group.title.toLowerCase()} request${decidedIds.size === 1 ? "" : "s"} from ${people} ${people === 1 ? "person" : "people"}. Each person was told once, with every day listed.${
+          namingVisits > 0 ? ` No visit was entered: tick the visits ${namingVisits === 1 ? "it names on its case" : "they name on each case"} in the Dispute Center.` : ""
+        }`,
       );
     } catch (bulkError) {
       setError(bulkError instanceof Error ? bulkError.message : "Unable to accept these requests.");
@@ -294,6 +316,7 @@ export function PrivateCalendarDisputesWorkspace({
     const note = (noteById[disputeId] ?? "").trim();
     setError(null);
     setDone(null);
+    setDoneCaseHref(null);
     setSubmittingId(disputeId);
     try {
       const response = await fetch(`/api/private-calendar/disputes/${disputeId}/decide`, {
@@ -308,11 +331,15 @@ export function PrivateCalendarDisputesWorkspace({
       setDisputes((current) => current.filter((dispute) => dispute.id !== disputeId));
       // It leaves this inbox, which holds only what is waiting; the decided case stays readable in the
       // Dispute Center for both sides, for ever.
+      const namesVisits = decision === "accept" && decided ? canNameVisits(decided) : false;
       setDone(
         decision === "accept"
-          ? `Accepted. ${who}'s day now shows as explained, and they were told. It stays readable in the Dispute Center.`
+          ? `Accepted. ${who}'s day now shows as explained, and they were told. It stays readable in the Dispute Center.${
+              namesVisits ? " No visit was entered: tick the ones to enter on its case." : ""
+            }`
           : `Rejected. ${who}'s day stays as it was, and they were told why. It stays readable in the Dispute Center.`,
       );
+      setDoneCaseHref(namesVisits ? disputeCenterCaseHref(disputeId) : null);
     } catch (decideError) {
       setError(decideError instanceof Error ? decideError.message : "Unable to decide this dispute.");
     } finally {
@@ -435,6 +462,19 @@ export function PrivateCalendarDisputesWorkspace({
         />
       </div>
 
+      {/* The doctors the request names, found on the person's own list (owner, 5 Dec 2026: "there must be
+          confirmation first"). Read here before the day is decided; Accept enters none of them — they are
+          ticked on the case in the Dispute Center once it is accepted. */}
+      {canNameVisits(dispute) ? (
+        <div className="mt-3">
+          <NamedVisitsPanel
+            acceptFirst="Accepting enters none of these. Once you accept, tick the ones to enter on its case in the Dispute Center."
+            disputeId={dispute.id}
+            readOnOpen={false}
+          />
+        </div>
+      ) : null}
+
       {/* THE DECISION IS ALWAYS ON THE CARD (owner, 2026-11-07: "today I do not have the option
           except reply"). It sat behind a small "Review" button under the conversation, which
           read as if replying were the only thing this inbox could do. */}
@@ -510,7 +550,17 @@ export function PrivateCalendarDisputesWorkspace({
       {done ? (
         <div className="flex items-center gap-2 border-b border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-800" role="status">
           <Check className="h-4 w-4 shrink-0" />
-          {done}
+          <span className="min-w-0 break-words">
+            {done}
+            {doneCaseHref ? (
+              <>
+                {" "}
+                <Link className="font-black underline" href={doneCaseHref}>
+                  Open the case to tick the visits
+                </Link>
+              </>
+            ) : null}
+          </span>
         </div>
       ) : null}
 

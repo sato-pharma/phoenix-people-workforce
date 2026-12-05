@@ -9,6 +9,7 @@ import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { CaseBriefingPanel } from "@/components/disputes/case-briefing-panel";
 import { DisputeConversation } from "@/components/disputes/dispute-conversation";
 import { DisputeDecisionPanel } from "@/components/disputes/dispute-decision-panel";
+import { NamedVisitsPanel } from "@/components/disputes/named-visits-panel";
 import {
   DISPUTE_CASE_KIND_LABELS,
   DISPUTE_CASE_STATE_LABELS,
@@ -448,6 +449,11 @@ export function DisputeCenterWorkspace({
 
               <Facts dispute={current} />
               {canAssist && current.viewer.isReviewer ? <CaseBriefingPanel dispute={current} /> : null}
+              {/* The visits a calendar request names — offered to the Super Admin, entered only when he ticks them.
+                  Keyed by the state, so a decision reads the list again (Accept is what opens the ticks). */}
+              {canAssist && current.viewer.isReviewer && current.kind === "calendar" ? (
+                <NamedVisitsPanel disputeId={current.ref} key={`named-visits-${current.ref}-${current.state}`} />
+              ) : null}
               <DisputeConversation dispute={current} onSent={refreshBoth} />
               {current.viewer.isReviewer ? <DisputeDecisionPanel dispute={current} onDone={refreshBoth} /> : null}
               {current.viewer.isOwner && !current.viewer.isReviewer ? <ReopenRequest dispute={current} onDone={refreshBoth} /> : null}

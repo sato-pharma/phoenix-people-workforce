@@ -388,53 +388,81 @@ the missing part of a day, so a half-day choice would have meant re-pricing the 
 > submit doctors in calendar disputes, and they can be, you find them in their list, add them, count them
 > as visits, instead of me then taking them manual doing."
 
+Then, the next message, before any request was entered: "But wait, to avoid false visits and violation, there must
+be confirmation first." Asked how, he chose **"You tick each one"**: accepting a request enters nothing, the
+Super Admin sees the doctors Phoenix found and ticks the ones to enter. And **"Keep it, fix in one PR"**: the
+first version (#930, where an accept entered every name found) stayed live until this replaced it.
+
 People explaining an empty day under **Something else** (and under **Double visit**) often write the
 customers they saw. The 16 November rule still stands: the reason list never offers "unlogged visit". What
-changed is what an **accepted** request does with the names it carries.
+changed is that the names an accepted request carries can become visits, **one tick at a time**.
 
-**When the Super Admin accepts** a request about a whole day (no `item_source`), after the reply
-(`afterResponse`, so the button never waits), Phoenix reads its words against that person's **own** Phoenix
-CRM list for that day:
+**Accepting a request enters no visit.** On a calendar case in the Dispute Center, the Super Admin sees a box,
+**"Visits named in this request"**. It reads the request's words against that person's **own** Phoenix CRM list
+for that day and lists every customer it finds, with what he needs to judge each one:
+
+- **On that day's plan, or not.** A rep's sent weekly plan for that day (`onSentPlan` on the missed-record form);
+  a manager's own plan for that day (`planned` on `loadManagerNamedVisitList`, the same single-visit half-days the
+  manager's day page reads).
+- **Not validated yet.** A customer still waiting for validation; the visit counts once he is, as his own would.
+- **Already visited that day** (kept as it is, cannot be ticked), **entered from this request** (cannot be ticked
+  again), or **a vacant area with no address on file** (enter it by hand).
+- Beside the list: a name that fits **more than one** customer (not offered) and a name that is **nobody** on the
+  list.
+
+Only the ones he **ticks** are entered, with **"Enter the ticked visits"**, and only once the request is
+**accepted**: on a request still waiting the box shows the list and says to accept it first. Nothing starts ticked.
+The Calendar Disputes inbox shows the same list on each card (read when he asks, not for every card at once); after
+an Accept it says no visit was entered and links to the case, where he ticks.
 
 - **Read only for Something else and Double visit, explained for ONE day.** Training and Meeting name who was in
   the room, never a visit. A request explained over several days cannot say which visit was on which day, and a
   request filed before the reason list has no explanation to read. `namedVisitRequestSkip` in
-  `src/lib/private-calendar/named-visits.ts`.
+  `src/lib/private-calendar/named-visit-rules.ts` (the browser-safe half; the box and the inbox load it). A request
+  that names no visit shows no box.
 - **Matched one short line at a time** (six words at most; a sentence is never mined for names), spelled as the
   database folds a customer's name (`customerNameKey`). Two names agree when they share the first and the last word
   with at least two words each, the shorter inside the longer, or word for word; a one-word line answers only a
-  pharmacy of that name. A name that fits nobody, or two people on the list, is **left out** and written in the
-  record. `matchNamedVisits`, pure.
+  pharmacy of that name. A name that fits nobody, or two people on the list, is **left out**. `matchNamedVisits`,
+  pure, in `src/lib/private-calendar/named-visits.ts`.
+- **The tick is checked again on the server.** `enterTickedNamedVisits` refuses a request that is not accepted, an
+  empty tick list, and any key the request's words no longer find on the list (read afresh), before it enters
+  anything. A ticked visit that can no longer be entered is reported, never forced.
 - **Entered through the Super Admin's own missed-record doors**, so every rule those doors keep still holds (one
   visit a customer a day, nothing after the person left, a line not yet started is refused): `enterMissedVisit`
   for a rep, `enterManagerMissedVisit` for a district, regional or product manager. **Planned**, so it counts at
-  once and waits on nobody; a customer not validated yet counts once he is, as his own visit would. The visit
-  reads "Entered by the Super Admin" and carries the comment "Entered from the calendar review request for
-  Tue 1 Dec."
-- **A customer already visited that day keeps the visit he has.** A manager's **double visit is not entered**: riding
-  with a rep is the rep's visit to log, naming the manager (the manager plan's own rule).
+  once and waits on nobody. The visit reads "Entered by the Super Admin" and carries the comment "Entered from the
+  calendar review request for Tue 1 Dec."
+- A manager's **double visit is not offered**: riding with a rep is the rep's visit to log, naming the manager (the
+  manager plan's own rule).
 - **Nobody is told.** The person was told the request was accepted; the doors send nothing for a planned rep visit or
-  a manager's own visit. One audit line per request that entered something (`private_calendar_named_visits`).
-- **The same visit id every time** (`namedVisitId`, from the request and the customer). Accepting the request again,
-  the backfill and a retry enter nothing twice.
-- **A rejection takes back exactly what that request entered** (`takeBackNamedVisits`): a rep visit through
-  `removeMissedVisit`, a manager visit through `adminDeleteRecord` — only rows whose id is the request's own, never
-  a visit the person or anyone else entered.
+  a manager's own visit. One audit line per tick (`private_calendar_named_visits`).
+- **The same visit id every time** (`namedVisitId`, from the request and the customer). A second tick of the same
+  customer, or the runner, enters nothing twice.
+- **A rejection takes back exactly what that request entered** (`takeBackNamedVisits`, after the reply): a rep
+  visit through `removeMissedVisit`, a manager visit through `adminDeleteRecord` — only rows whose id is the
+  request's own, never a visit the person or anyone else entered.
 
-The requests accepted before 5 December are entered with the runner, from a checkout on `origin/main`:
-`owner-ops.ts enter-request-visits [--request <id>] [--employee <HR id>]`, dry run first, then `--apply`
+The route is `GET` / `POST /api/dispute-center/cases/calendar/<request id>/named-visits`: Super Admin only
+(`assertDisputeDecisionActor`, asked before the path is read), `POST` same-origin and a zod list of 1 to 60 keys.
+
+The runner does the same from a checkout on `origin/main`: `owner-ops.ts enter-request-visits [--request <id>]
+[--employee <HR id>]` LISTS what each accepted request finds and enters nothing; `--request <id> --customers
+<key,key>` enters only those keys (dry run, then `--apply`), and `--apply` without `--customers` is refused
 (`docs/owner-operations-recipes.md`, "Enter the visits an accepted review request names").
 
-Where it lives: `src/lib/private-calendar/named-visits.ts` (pure), `src/lib/private-calendar/named-visit-entry.ts`
-(the entry and the take-back), the two hooks in `decidePrivateCalendarDataDispute` and
-`decidePrivateCalendarDataDisputes` (`src/lib/private-calendar/disputes.ts`), and the manager list read
-`loadManagerNamedVisitList` (`src/lib/phoenix-crm/server/manager-missed-records.ts`).
+Where it lives: `src/lib/private-calendar/named-visits.ts` (the matcher, the visit id), `named-visit-rules.ts`
+(the reasons, the skip rule and the shapes, browser-safe), `named-visit-entry.ts` (`previewNamedVisits`,
+`enterTickedNamedVisits`, `takeBackNamedVisits`), the route above, `src/components/disputes/named-visits-panel.tsx`
+(the box), the take-back hooks in `decidePrivateCalendarDataDispute` and `decidePrivateCalendarDataDisputes`
+(`src/lib/private-calendar/disputes.ts`, a rejection only), and the manager list read `loadManagerNamedVisitList`
+(`src/lib/phoenix-crm/server/manager-missed-records.ts`).
 
 ## What it is pinned by
 
 | Test | What it refuses |
 | --- | --- |
-| `tests/private-calendar-named-visits.test.ts` | a name matched on one short word or to two people, a request read for Training or Meeting or over several days, an entry that is unplanned, tells anyone or writes a Phoenix table by hand, an accept with no entry or a rejection with no take-back, a take-back that could remove a visit the request did not enter |
+| `tests/private-calendar-named-visits.test.ts` | a name matched on one short word or to two people, a request read for Training or Meeting or over several days, an accept that enters a visit, a tick not checked again on the server or entered on a request not accepted, a box that starts ticked, a browser file importing the server half, an entry that is unplanned, tells anyone or writes a Phoenix table by hand, a rejection with no take-back, a take-back that could remove a visit the request did not enter |
 | `tests/dispute-explanations.test.ts` | a device-problem or leave reason, a named reason with no confirmer, "Something else" in a few words, a calendar explanation over 14 days or in the future, a confirmer told by email, a day explained in two modules, an inbox that calls the day wrong or bulk-accepts an unconfirmed or free-text request |
 | `tests/daily-deductions-disputes.test.ts` | a released daily line with no Dispute box, a won day charged again by either month-end door or the daily tally, an open or rejected dispute sparing a day, a reduce on a daily case |
 | `tests/dispute-center-state.test.ts` | a stored state, a case that expires, an employee reopening their own case |
