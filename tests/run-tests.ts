@@ -3128,6 +3128,7 @@ import { runChainVisitOneVisitBothManagersTests } from "./chain-visit-one-visit-
 import { runManagerOwnVisitsEverywhereTests } from "./manager-own-visits-everywhere.test.ts";
 import { runPrivateCalendarDayTileTests } from "./private-calendar-day-tile.test.ts";
 import { runPrivateCalendarPlanActualTests } from "./private-calendar-plan-actual.test.ts";
+import { runPrivateCalendarNamedVisitsTests } from "./private-calendar-named-visits.test.ts";
 import { runPrivateCalendarNoticePeriodTests } from "./private-calendar-notice-period.test.ts";
 import { runPrivateCalendarReadsStartTogetherTests } from "./private-calendar-reads-start-together.test.ts";
 import { runPhoenixCrmOffplanDayTests } from "./phoenix-crm-offplan-day.test.ts";
@@ -12537,6 +12538,10 @@ await runTest(
 await runTest(
   "One person's day in the private calendar is ONE Plan | Actual table (owner, 2026-10-29: \"put each point beside the point\"): each planned half-day sits beside what was recorded for it with a ✓ or ✗ read from the plan's structured activity and the visit tile, never a title — a plan with a rep matches only a visit with that rep, Office needs an office punch — whatever no plan asked for is its own neutral Not on the plan row, both plan sources carry the activity, and the table fits its box square and flat, replacing the plan cards in the one-person view only",
   runPrivateCalendarPlanActualTests,
+);
+await runTest(
+  "A calendar review request that names doctors enters them on the person's own Phoenix CRM list (owner, 5 Dec 2026: \"find them in their list, add them, count them as visits\"): a short line matches a customer only when the first and last words agree and the shorter name sits inside the longer, two words at least, or word for word; two candidates is nobody; a speciality hint can say no; a pharmacy line answers only a pharmacy; a manager's own list answers before the territories he reaches; a sentence, a Training or a Meeting names nobody; the visit id is the same on every run; accepting enters them through the Super Admin's own missed-record doors as planned visits after the reply, and a rejection after a reopen takes back exactly what that request entered",
+  runPrivateCalendarNamedVisitsTests,
 );
 await runTest(
   "Phoenix CRM off-plan day and moved day (owner, 2026-10-02): the off-plan visits waiting at the viewer's step are one card per rep per visit day, oldest first, and a person still decides each visit — Approve all is the per-visit decision once per visit through the one decide route, behind a confirm, naming any that fail; an out-of-plan visit to a customer on the SENT plan for another day of the same field week (Saturday to Thursday, Friday with the week before) fills the reason with that day for the rep to change, and the approver reads that day from the plan as it stood at the visit's captured_at, never a returned day, a plan sent after, or a passed day he was seen on, and never from the rep's text",
