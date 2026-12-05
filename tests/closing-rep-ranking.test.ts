@@ -546,8 +546,8 @@ export async function runClosingRepRankingTests(): Promise<void> {
     "and it is the only tab the detail rows add",
   );
   // 🔴 EVERY OTHER TAB WEARS A LETTERHEAD STRIP AND THIS ONE DOES NOT — on purpose. Each strip in
-  // public/brand/anti-infective-ranking/ names ONE tab and bakes a MONTH into the artwork, so
-  // borrowing one would print both the wrong tab name and a month this file may not be.
+  // public/brand/<line>-ranking/ names ONE tab in its artwork, so borrowing one would print the
+  // wrong tab name.
   assert.equal(
     withRows.facts.bannersEmbedded,
     withRows.facts.sheetNames.length - 1,

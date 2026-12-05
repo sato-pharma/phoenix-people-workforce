@@ -3425,3 +3425,18 @@ turned to `if (false)` → "the refusal must name the typo"; `cronjob-sync` drop
 --apply itself"; a wrong `entry` → "must pass entry: import.meta.url"; a strict probe → "a gated module
 IMPORTED by the probed script must pass quietly"; `restate-area-month` dropping `--area` → the same
 own-flag message.
+
+## The test loader sends a real email bare — 2026-12-04
+
+`tests/alias-loader.mjs` (registered by `tests/register-alias-loader.mjs`) maps two email modules to
+stubs for the suite: `@/emails/phoenix-email-layout` → `tests/stubs/phoenix-email-layout.ts` and
+`@/emails/general-notification` → `tests/stubs/general-notification.ts`. That is right for tests
+and wrong for anything that reaches a person. On 4 Dec 2026 the closing-published notice was resent
+to seven people on production through the one-test harness, which loads that loader: the email went
+out as 530 bytes of plain text, while the same notice sent from the app at 20:12 Cairo was the full
+19,177-byte layout. Nothing failed and every delivery row read sent.
+
+- Send a real email from the running app, or with `railway run` and no alias loader.
+- Before anything leaves, render it and read the HTML length; a bare render is a few hundred bytes.
+- The dressed closing email (`src/emails/closing-published-email.ts`) imports nothing from the
+  stubbed layout, so it renders whole under either loader. Other templates do not.
