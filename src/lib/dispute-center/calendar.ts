@@ -2,9 +2,11 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { conflictError, notFoundError } from "@/lib/http/api-errors";
 import { canonicalHrIdKey } from "@/lib/hr-id";
+import { logError } from "@/lib/observability/log";
 import type { PrivateCalendarDataDispute } from "@/lib/private-calendar/disputes";
 import { listMessagesForDisputes, type PrivateCalendarDisputeMessage } from "@/lib/private-calendar/dispute-messages";
 import { currentVerificationSourceText } from "@/lib/private-calendar/verification-sources";
+import { reopenRejectedClaims } from "@/lib/private-calendar/visit-claims-store";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -406,11 +408,23 @@ export async function decideCalendarReopen(
   }
   if (!data) throw conflictError("Somebody else changed this dispute while you were looking at it. Reload and try again.");
 
+  // A request naming visits it did not log (owner, 5 Dec 2026): the visits not approved wait again, so another look
+  // is a look at them, and the day closes itself again when the last is decided. An approved visit stays approved.
+  let visitsWaitingAgain = 0;
+  try {
+    visitsWaitingAgain = await reopenRejectedClaims(input.disputeId);
+  } catch (claimsError) {
+    logError("Visit claims: a reopened request's visits could not be put back to waiting", {
+      error: claimsError,
+      labels: { disputeId: input.disputeId, event: "private_calendar_visit_claims_failed" },
+    });
+  }
+
   await writeAuditLog({
     actorLoginId: access.loginId ?? participant.viewerHrId ?? "unknown",
     entityId: input.disputeId,
     entityType: "private_calendar_data_dispute",
-    newValues: { reopenedAt: now, reopenedFrom: dispute.status, status: "pending_review" },
+    newValues: { reopenedAt: now, reopenedFrom: dispute.status, status: "pending_review", visitsWaitingAgain },
     summary: `Private calendar dispute for ${dispute.disputeDate} reopened by the reviewer`,
   });
   await notifyDisputeCase({
