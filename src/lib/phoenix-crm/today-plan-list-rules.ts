@@ -1,6 +1,6 @@
 import { awaitsValidation, type ListCustomerFacts } from "@/lib/phoenix-crm/list-request-rules";
 import type { PhoenixCrmListType } from "@/lib/phoenix-crm/types";
-import type { TodayStop } from "@/lib/phoenix-crm/today-rules";
+import { alsoTodayParts, type TodayExtra, type TodayStop } from "@/lib/phoenix-crm/today-rules";
 
 /**
  * Phoenix CRM — the List's "Today plan" part (owner, 2026-12-05: "in the list add a tab that shows the
@@ -84,6 +84,20 @@ export function todayPlanGroups<C extends TodayPlanCustomer>(stops: readonly Tod
 /** The group's one line of counts: "3 planned · 2 validated · 1 visited". */
 export function todayPlanGroupNote(group: Pick<TodayPlanGroup, "planned" | "validated" | "visited">): string {
   return `${group.planned} planned · ${group.validated} validated · ${group.visited} visited`;
+}
+
+/**
+ * The heading over the day's visits that were NOT on the plan (owner, 2026-12-05: "Add 'Also visited
+ * today'", after Nadeen Muhammad's three out-of-list visits read as nothing on her Today plan). AM and PM
+ * apart, each left out at zero, never one total (`alsoTodayParts`) — and never added into a group's
+ * "visited", which counts the plan's own stops. Null when he went nowhere off the plan: no block at all.
+ */
+export function todayAlsoVisitedTitle(extras: readonly Pick<TodayExtra, "listType">[]): string | null {
+  const parts = alsoTodayParts({
+    extraAm: extras.filter((extra) => extra.listType === "AM").length,
+    extraPm: extras.filter((extra) => extra.listType === "PM").length,
+  });
+  return parts.length > 0 ? `Also visited today · ${parts.join(" · ")}` : null;
 }
 
 /** The chooser's note under "Today plan": what is still to validate today, or that the day is ready. */
