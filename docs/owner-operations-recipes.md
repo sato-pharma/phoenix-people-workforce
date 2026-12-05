@@ -594,13 +594,27 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ## Phoenix CRM
 
-### Approve a rejected validation after all ("Approve it after all")
+### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
+- **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.
+  Dry run first, then the same line with `--apply`. One review per run. No note is sent to the rep.
+- **With `--name`** the customer is renamed AFTER the restore, through the Super Admin's own name edit
+  (`editCustomerName`, `POST /api/phoenix-crm/customer-name`). The edit refuses a dropped customer, and the
+  restore is what puts him back on the list. The list keeps a `customer_renamed` event with the old and new name.
+  An AM account or a pharmacy takes one free name. A PM doctor's name must pass the three-name rule.
+- **Finding the review:** the rep's seat (`SEAT-…`, his CRM history or `au_v_org_tree`), then
+  `phoenix_crm_customers` by seat and name, `phoenix_crm_places.customer_id`, and the review by `place_id`.
+  The name the owner quotes may be the one on the photo's signboard (`phoenix_crm_places.signboard_check`), not the
+  customer's name.
+- First run 5 Dec 2026 14:51 Cairo, on the owner's word: Ahmed Helal (CNS, Port Said - Domiat, `SEAT-CNS-REP-D26`).
+  He had written the hospital as مستشفي بور سعيد العام and photographed the sign of عيادات مستشفى دمياط العسكري. The
+  owner had rejected it as the wrong name on 27 Nov. Review `d38c2b10-acd2-414c-9bd4-d90dd3795005` was approved, and
+  the customer was renamed مستشفى بورسعيد, `active` and validated.
 - **What it calls:** `restoreValidation(viewer, { reviewId, note })` in `src/lib/phoenix-crm/server/validation-reviews.ts`,
   the same path `POST /api/phoenix-crm/validation-reviews/restore` takes. The viewer is
   `resolvePhoenixCrmViewer(createAccessContext({ hrId: "B-10", loginId, role, source: "session" }))`, built
   from his one active, non-test `app_auth_users` row (as `liveAccessContext` in `scripts/owner-ops.ts` does).
-  There is no runner job for it yet. On 26 Nov 2026 it ran from a throwaway file in the worktree with the
+  Before the runner job (5 Dec 2026), on 26 Nov 2026 it ran from a throwaway file in the worktree with the
   alias loader and `--env-file-if-exists=.env.local`, one call per review id.
 - **Ids:** the place's ONE `phoenix_crm_validation_reviews` row (`place_id` is unique). A customer with two
   places has two reviews. The second answers `validated: false` once the first has validated him, which is

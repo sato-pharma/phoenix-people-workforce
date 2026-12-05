@@ -91,6 +91,11 @@
 // assertMarketingOnBehalfAccess, the Super Admin decision rule) runs exactly as on the screen. The proof
 // read opens the EMPLOYEE's own draft workspace the same way, as her.
 //
+//   restore-crm-validation restoreValidation (+ editCustomerName with --name)
+//                 Place checks' "Approve it after all" (POST /api/phoenix-crm/validation-reviews/restore),
+//                 then the Super Admin's name edit (POST /api/phoenix-crm/customer-name). First used
+//                 5 Dec 2026 for Ahmed Helal's hospital, rejected for its name and renamed on his word.
+//
 // 🔴 A DRY RUN UNLESS `--apply` IS ON THE COMMAND LINE. The dry run is the app's own test-account fence
 // (scripts/lib/owner-ops-fence.ts): the job runs fully, every write it tries is listed and answered
 // without being sent, and no e-mail, Telegram or push leaves. `--apply` also refuses a tree behind
@@ -1152,6 +1157,87 @@ PROOF — the register rows as they are now${plan.apply ? "" : " (the dry run ch
   return { employees: [], focus: {}, proofDone: true };
 }
 
+type CrmRestoreRows = { review: Record<string, unknown> | null; place: Record<string, unknown> | null; customer: Record<string, unknown> | null };
+
+async function crmRestoreRows(reviewId: string): Promise<CrmRestoreRows> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const review = await supabase
+    .from("phoenix_crm_validation_reviews")
+    .select("id, status, seat_id, customer_id, place_id, refusal_reason, decided_by_hr_id, decided_at")
+    .eq("id", reviewId)
+    .maybeSingle();
+  if (review.error) throw review.error;
+  const row = review.data as Record<string, unknown> | null;
+  if (!row) return { review: null, place: null, customer: null };
+  const place = await supabase.from("phoenix_crm_places").select("id, status, retired_at, label").eq("id", String(row.place_id)).maybeSingle();
+  if (place.error) throw place.error;
+  const customer = await supabase
+    .from("phoenix_crm_customers")
+    .select("id, name, list_type, status, validated_at, seat_id")
+    .eq("id", String(row.customer_id))
+    .maybeSingle();
+  if (customer.error) throw customer.error;
+  return { review: row, place: place.data as Record<string, unknown> | null, customer: customer.data as Record<string, unknown> | null };
+}
+
+function describeCrmRestore(rows: CrmRestoreRows): string {
+  const { review, place, customer } = rows;
+  return [
+    `  customer  ${String(customer?.name ?? "?")}  (${String(customer?.list_type ?? "?")}, ${String(customer?.status ?? "?")}, validated ${String(customer?.validated_at ?? "—")}) on ${String(customer?.seat_id ?? "?")}`,
+    `  place     ${String(place?.status ?? "?")}${place?.retired_at ? ` (retired ${String(place.retired_at)})` : ""}`,
+    `  review    ${String(review?.status ?? "?")}${review?.refusal_reason ? ` — refused as ${String(review.refusal_reason)}` : ""}, decided by ${String(review?.decided_by_hr_id ?? "—")} at ${String(review?.decided_at ?? "—")}`,
+  ].join("\n");
+}
+
+/**
+ * A rejected place approved after all, through Place checks' own restoreValidation (the route's gate first),
+ * and with --name the customer renamed through the Super Admin's own editCustomerName afterwards — the edit
+ * refuses a dropped customer, and the restore is what puts him back on the list. No note goes to the rep.
+ */
+async function runRestoreCrmValidation(plan: Extract<OwnerOpsPlan, { job: "restore-crm-validation" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { restoreValidation } = await import("@/lib/phoenix-crm/server/validation-reviews");
+  const { customerNameOf, editCustomerName } = await import("@/lib/phoenix-crm/server/customer-name-edit");
+
+  const before = await crmRestoreRows(plan.reviewId);
+  if (!before.review || !before.customer) fail(`--review ${plan.reviewId}: no such validation review`, 1);
+  console.log(`Before:
+${describeCrmRestore(before)}`);
+  if (before.review.status !== "rejected") fail(`the review is ${String(before.review.status)}, not rejected — there is nothing to approve after all`, 1);
+  // The edit's own rule for the name, read before anything is written (a PM doctor needs his full name).
+  const name = plan.name === null ? null : customerNameOf(String(before.customer.list_type ?? ""), { name: plan.name });
+  if (name !== null) console.log(`  name      ${String(before.customer.name)}  ->  ${name}`);
+
+  const restored = await restoreValidation(viewer, { reviewId: plan.reviewId });
+  console.log(`
+The app ${plan.apply ? "approved" : "would approve"} it after all: validated ${restored.validated}${restored.waitingForBuilding ? ", waiting for its building" : ""}`);
+
+  if (name !== null) {
+    if (plan.apply) {
+      const renamed = await editCustomerName(viewer, { customerId: String(before.customer.id), name });
+      console.log(`The app ${renamed.changed ? "renamed" : "kept"} the customer: ${renamed.customerName}`);
+    } else {
+      // The edit refuses a dropped customer, and the dry run's restore was rolled back, so it is not sent.
+      console.log(`Would then rename the customer to ${name} (editCustomerName, once the restore has put him back on the list)`);
+    }
+  }
+
+  try {
+    console.log(`
+PROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:
+${describeCrmRestore(await crmRestoreRows(plan.reviewId))}`);
+  } catch (error) {
+    console.error(`
+PROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 function describeDeskClaim(claim: import("@/lib/outstation/approvals/types").DeskClaim): string {
   return `claim ${claim.requestId} · ${claim.employeeName} (${claim.hrId ?? "no HR id"}) · ${claim.from} → ${claim.to} · ${claim.tripStart} to ${claim.tripEnd} · EGP ${claim.total} · ${claim.standing}${claim.decidedAt ? ` · decided ${claim.decidedAt}` : ""}${claim.locked ? " · LOCKED by payroll" : ""}`;
 }
@@ -1432,6 +1518,7 @@ async function main() {
     else if (plan.job === "reject-expense") outcome = await runRejectExpense(plan, owner.access);
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
+    else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {
     refused = errorText(error);
