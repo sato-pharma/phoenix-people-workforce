@@ -230,6 +230,9 @@ const ROUTE_GATES: RouteGate[] = [
   // Edit name on Place checks (owner, 30 Nov 2026: "make an option in check places to edit the dr names"): `approve`
   // at the route, and `editCustomerName` narrows it to the Super Admin before a row is read.
   post("customer-name", "approve"),
+  // The AM ⇄ PM move on Place checks (owner, 5 Dec 2026): `approve` at the route, and `changeCustomerListType`
+  // narrows it to the Super Admin before anything is written.
+  post("customer-list-type", "approve"),
   // The Polyclinic Caps page (owner, 2026-11-02): one switch or one number on one rep's venue. `approve` at the route,
   // and `setVenueCap` narrows it to the Super Admin (alone since 19 Nov 2026) before a row is read.
   post("venue-caps", "approve"),
@@ -1244,6 +1247,9 @@ const LATER_MIGRATIONS = [
   // The plan reviews' items built as json, not jsonb (30 Nov 2026, "cut those four reads": 533 ms a call, the
   // heaviest read on the database): one NEW read-only function, phoenix_crm_plan_review_items_json. It replaces nothing.
   "supabase/migrations/20261130133020_crm_plan_review_items_and_seat_reference_lighter.sql",
+  // The Super Admin's AM ⇄ PM move (owner, 5 Dec 2026): one NEW write function, phoenix_crm_change_list_type, that
+  // moves the customer, the plan items, the visits and the list requests together. It replaces nothing.
+  "supabase/migrations/20261205114451_phoenix_crm_change_list_type.sql",
 ];
 
 /**

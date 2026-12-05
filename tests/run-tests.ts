@@ -2302,6 +2302,7 @@ import { runPhoenixCrmPlaceChecksSpeedTests } from "./phoenix-crm-place-checks-s
 import { runPhoenixCrmPlaceChecksFirstReadTests } from "./phoenix-crm-place-checks-first-read.test.ts";
 import { runPhoenixCrmFullNameCorrectionTests } from "./phoenix-crm-full-name-correction.test.ts";
 import { runPhoenixCrmCustomerNameEditTests } from "./phoenix-crm-customer-name-edit.test.ts";
+import { runPhoenixCrmCustomerListTypeTests } from "./phoenix-crm-customer-list-type.test.ts";
 import { runPhoenixCrmFullNameBoardTests } from "./phoenix-crm-full-name-board.test.ts";
 import { runPhoenixCrmValidationReviewFiltersTests } from "./phoenix-crm-validation-review-filters.test.ts";
 import { runPhoenixCrmTrustedPointTests } from "./phoenix-crm-trusted-point.test.ts";
@@ -8955,6 +8956,10 @@ await runTest(
 await runTest(
   "Phoenix CRM lets the Super Admin edit any customer's name on Place checks (owner, 30 Nov 2026: \"make an option in check places to edit the dr names\"): canEditCustomerNames is canDecideValidationReviews, never the SFE Manager, a district manager or a test account; anybody else and a request with no customer are refused before the database is read; a PM doctor keeps the rep's three-box rule and an AM account one free name; the route asks approve once and the registry declares it; the rename goes through phoenix_crm_rename_customer with the speciality sent back as it is; and Edit name is drawn only inside the provider the Super Admin's page fills, on the captures, the places in use and the seated customers, never on a district manager's board",
   runPhoenixCrmCustomerNameEditTests,
+);
+await runTest(
+  "Phoenix CRM lets the Super Admin move a customer between the AM and PM lists from Place checks (owner, 5 Dec 2026: \"make an option for the admin to change from am to pm or vice versa\"): canChangeCustomerListType is canDecideValidationReviews and anybody else is refused before the database is called; AM and PM swap, a pharmacy moves nowhere and a type the new list does not offer is refused; one function, phoenix_crm_change_list_type, moves the customer, the plan items, the visits and the list requests together and writes list_type_changed; the route asks approve once, the registry declares it, and the switch is drawn beside Edit name inside the same provider",
+  runPhoenixCrmCustomerListTypeTests,
 );
 
 await runTest(
