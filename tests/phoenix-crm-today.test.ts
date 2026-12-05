@@ -23,6 +23,7 @@ import {
 } from "../src/lib/phoenix-crm/today-rules.ts";
 import {
   stopIsValidated,
+  todayAlsoVisitedRows,
   todayAlsoVisitedTitle,
   todayPlanChoiceNote,
   todayPlanGroupNote,
@@ -695,12 +696,25 @@ export function runPhoenixCrmTodayTests(): void {
     assert.deepEqual(built.alsoVisited.map((extra) => extra.customerId), ["x1", "x2", "x3"], "every off-plan visit is listed");
     const groups = todayPlanGroups(built.stops, []);
     assert.equal(groups[0]?.visited, 0, "an off-plan visit is never counted as a planned stop visited");
+    const screen = source("src/components/phoenix-crm/list-today-plan.tsx");
+    const block = screen.slice(screen.indexOf("function AlsoVisitedBlock("));
     assert.equal(todayAlsoVisitedTitle(built.alsoVisited), "Also visited today · AM 1 · PM 2", "AM and PM apart, never one total");
     assert.equal(todayAlsoVisitedTitle(built.alsoVisited.filter((extra) => extra.listType === "PM")), "Also visited today · PM 2", "a list at zero is left out");
     assert.equal(todayAlsoVisitedTitle([]), null, "no off-plan visit, no block");
 
-    const screen = source("src/components/phoenix-crm/list-today-plan.tsx");
-    const block = screen.slice(screen.indexOf("function AlsoVisitedBlock("));
+    // A pharmacy visit is in the day's off-plan list, and NEVER in this block: pharmacies are their own
+    // count (Hadeer Abdelnaser, 5 Dec 2026: "PM 2" over four rows, two of them pharmacies).
+    const withPharmacy = buildTodayStops({
+      planned: [],
+      visitsToday: [
+        visit({ customerId: "x1", name: "Dr Off", listType: "PM", doneAt: "15:27", offKind: "out_of_list" }),
+        visit({ customerId: "ph1", name: "Pharmacy One", listType: "Pharmacy", doneAt: "11:02" }),
+      ],
+    });
+    assert.ok(withPharmacy.alsoVisited.some((extra) => extra.listType === "Pharmacy"), "the day's list does carry the pharmacy");
+    assert.deepEqual(todayAlsoVisitedRows(withPharmacy.alsoVisited).map((extra) => extra.customerId), ["x1"], "the block keeps AM and PM only");
+    assert.ok(block.includes("todayAlsoVisitedRows("), "and the screen draws its rows from that rule");
+
     assert.ok(block.indexOf("<CrmCardsOnPhone>") > 0 && block.indexOf("<CrmCardsOnPhone>") < block.indexOf("<CrmTable"), "phone cards first, the desktop table right after");
     assert.ok(block.includes("unplannedKindLabel("), "each visit says Out of plan or Out of list");
     const section = screen.slice(screen.indexOf("export function TodayPlanSection("), screen.indexOf("function AlsoVisitedBlock("));
