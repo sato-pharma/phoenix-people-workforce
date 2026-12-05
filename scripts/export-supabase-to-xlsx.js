@@ -6,7 +6,13 @@ require("dotenv").config({ path: ".env.local" });
 // query. `postgres` IS a dependency and is what the other two SUPABASE_DB_URL scripts
 // (audit-image-evidence-storage.ts, phase21-security-readiness-smoke.ts) already use, so
 // standardising on it keeps one Postgres driver instead of adding a second.
-const postgres = require("postgres");
+//
+// `.default`, because postgres.js 4 ships as an ES module only. On Node 24 `require("postgres")`
+// then returns the module namespace, `{ default, PostgresError }`, not the function, so the first
+// connection threw "postgres is not a function". Version 3's CommonJS build returned the function
+// itself, which `?? postgresModule` still takes.
+const postgresModule = require("postgres");
+const postgres = postgresModule.default ?? postgresModule;
 const ExcelJS = require("exceljs");
 const fs = require("fs");
 const path = require("path");
