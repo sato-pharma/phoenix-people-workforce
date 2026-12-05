@@ -1645,3 +1645,47 @@ Mohamed Abd-Elnaim, Norhan Samir Selim Ramla, Snagik Ayman ElSayed Mohamed Ali, 
 Osama Mohamed Ali, Mariam Younan Gaber Kends, Farah Mossad Al-Sayed Mahmoud Al-Sheikh, Taha Sheeba Alhammed
 Mohamed Abdelkhaleq and Jonia Wageh. Their mailboxes work but Phoenix holds no app password for them. Closing
 those tasks is adoption, which resets a working mailbox's password, so it stays the owner's decision.
+
+## 2026-12-05, 08:20 Cairo: two mailboxes created and left Pending, because the invite inbox could not be read
+
+**What the run did.** The first scheduled run with the fixes of 4 Dec looked up 15 hires. 13 mailboxes
+already existed (`existing: 13`). For the other two, Samar Kamel Abd ELall Ali and Nourhan Abdelmoniem, it
+saved the create form, Turbify made both mailboxes, and then the robot could not read
+`hr.mailbox@satopharma.com`, the inbox Turbify sends each new mailbox's only password to. Both errors read
+"The mailbox WAS CREATED and is PENDING … Could not read hr.mailbox … (Command failed)". The heartbeat
+`phoenix-mailbox-robots` went red with "failed on 2 mailbox(es) in the Turbify console". Samar Kamel's record
+was marked as a leaver at 11:51 that day, after the run, so the gate was right to let her through at 08:20.
+
+**Cause.** The inbox's `mailbox_monitors` row was `failing` with "Command failed". Its last good read was
+4 Oct, 08:15, and the monitor's access log holds no read between 4 Oct and 5 Dec. That evening (4 Oct,
+19:15 and 19:21) two adoption attempts reset that mailbox and both stopped on Turbify's terms page, and at
+19:23 the app-password rehearsal minted one and removed it. Which of those broke the stored app password is
+not proven. Nothing read the inbox for two months, so nothing noticed until a create needed it. The robot
+read the inbox only AFTER the save, so a dead inbox was found out only once a mailbox already existed.
+
+**Three changes:**
+
+- **Gate 5, the invite inbox, before the browser.** A live pass asks `inviteInboxUnreadableReason` (one
+  header from INBOX, through the same audited monitor read the poll uses) after the gates and before the
+  driver signs in. Any reason, or a check that throws, refuses the whole pass: `blocked` names the inbox and
+  its error, the heartbeat goes red with it, and nothing is created. A dry run and a pass with nobody to
+  create for never ask. The first morning the inbox reads again, the gate opens by itself.
+- **A create the console shows made counts `partial`, not `failed`.** Both 5 Dec mailboxes threw from
+  inside `createMailbox`, so the runner never held a `created` value and counted them as failures.
+  `TurbifyJoinerStepError` now carries `mailboxCreated`, true only when the re-read row showed the mailbox.
+  The task stays open and the run still logs `new_hire_robot_partial` at ERROR. A throw with no proof the
+  mailbox exists stays `failed`.
+- **The look-up window moves on each day.** An existing mailbox hands its create slot on but still uses a
+  look-up, and nothing remembers the answer. With more allowed hires than look-ups, the same first 15 were
+  looked up every morning. `rotateForToday` starts each Cairo day's window where the last one ended, so a
+  queue of N hires is reached within ceil(N / 15) days. A queue that fits in one window keeps its order.
+
+Pinned in `tests/new-hire-mailbox-runner.test.ts` (`runInviteInboxGateCases`,
+`runCreatedWithoutPasswordCases`, `runLookupWindowCases`) and `tests/new-hire-mailbox-invite-inbox-reader.test.ts`
+(`runReadableBeforeCreateCases` and the production-wiring pin). Each was broken by hand and its own assertion
+fired.
+
+**Left for the owner.** Reconnecting the inbox needs his sign-in to `hr.mailbox@`, Turbify's terms accepted
+and a new app password saved on the Mailbox Monitor page. What happens to the two Pending mailboxes is his
+call too. Samar Kamel has left. Nourhan Abdelmoniem is still active, and her mailbox needs its invitation
+read or sent again.

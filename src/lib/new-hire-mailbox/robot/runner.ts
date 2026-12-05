@@ -15,6 +15,10 @@
  *                                 whose mailbox the console shows ALREADY EXISTS takes no slot:
  *                                 nothing was created, so the run moves on to the next allowed hire
  *                                 (see "AN EXISTING MAILBOX TAKES NO SLOT" below).
+ *   5. the invite inbox         → a LIVE pass refuses whole, before the browser, when the inbox
+ *                                 Turbify mails each new mailbox's only password to cannot be read.
+ *                                 A create it cannot read the password for leaves a live PENDING
+ *                                 mailbox nobody holds a password for (5 Dec 2026, two of them).
  *
  * Only then does a driver appear, and on a dry run it is the one that touches nothing.
  *
@@ -107,6 +111,13 @@ export type JoinerRunnerDeps = {
     actor: string;
   }) => Promise<void>;
   today: () => string;
+  /**
+   * Why the invite inbox cannot be read right now, or `null` when it can. Asked once per LIVE pass,
+   * after the gates and before the browser; a reason refuses the whole pass (`blocked`), so the
+   * robots' heartbeat turns red with it and nothing is created. Required, not optional: a pass that
+   * could skip this question is the pass that made two unfinishable mailboxes on 5 Dec 2026.
+   */
+  inviteInboxUnreadable: () => Promise<string | null>;
   /** Mailboxes the run may try to create. Defaults to ROBOT_DEFAULT_MAX_CREATES_PER_RUN (3). */
   maxPerRun?: number;
   /** Hires the run may look up in the console at all. Defaults to ROBOT_MAX_CONSOLE_LOOKUPS_PER_RUN. */
@@ -199,12 +210,44 @@ export async function runTurbifyJoinerRobot(options: {
     return result;
   }
 
+  // Gate 5 — the invite inbox, before the browser, on a live pass only (a dry run creates nothing and
+  // needs no password). 🔴 5 Dec 2026, 08:20 Cairo: the inbox had not been readable since 4 Oct, the
+  // robot found out only AFTER saving each create form, and it left two real mailboxes PENDING with
+  // their only password unreadable. Asking first turns that into a refused pass that creates nothing,
+  // names the reason on the heartbeat, and resumes by itself on the first run the inbox can be read.
+  if (!dryRun) {
+    let unreadable: string | null;
+    try {
+      unreadable = await deps.inviteInboxUnreadable();
+    } catch (error) {
+      unreadable = `The invite inbox check itself failed. (${error instanceof Error ? error.message : String(error)})`;
+    }
+    if (unreadable) {
+      result.blocked = "No mailbox was created: the inbox Turbify sends each new mailbox's password to "
+        + `cannot be read, so any mailbox made now would be left Pending with no password. ${unreadable}`;
+      logError("New hire mailbox robot refused the whole pass", {
+        error: new Error(result.blocked),
+        labels: { event: "new_hire_robot_blocked" },
+      });
+      return result;
+    }
+  }
+
+  // 🔴 THE LOOK-UP WINDOW MOVES THROUGH THE QUEUE, ONE WINDOW A DAY (5 Dec 2026). A hire whose mailbox
+  // already exists hands its CREATE slot on, but still spends a look-up, and nothing remembers the
+  // answer — so with more allowed hires than look-ups, the same first fifteen were looked up every
+  // morning and everyone behind them waited for ever. That morning they were the two new mailboxes
+  // and thirteen that already existed, which would have filled every look-up from then on. Each Cairo
+  // day the window starts where the last one ended, so the whole queue is reached within
+  // ceil(queue / look-ups) days; with a queue no longer than the window nothing moves.
+  const lookupWindow = rotateForToday(allowed, lookupLimit, deps.today());
+
   try {
     await driver.signIn();
 
     let createSlotsTaken = 0;
     let lookups = 0;
-    for (const { address, candidate } of allowed) {
+    for (const { address, candidate } of lookupWindow) {
       if (createSlotsTaken >= createLimit || lookups >= lookupLimit) break;
       lookups += 1;
       // Every attempt takes a slot unless the console proves the mailbox already existed.
@@ -237,7 +280,9 @@ export async function runTurbifyJoinerRobot(options: {
         const detail = error instanceof Error ? error.message : String(error);
         // 🔴 The distinction that matters: did the mailbox get made? If it did, this is PARTIAL —
         // a live account Phoenix cannot read — and the task stays open so a person finishes it.
-        const partial = created !== null;
+        // A throw from INSIDE `createMailbox` can also come after the save: the form went in, the row
+        // re-read showed the mailbox, and only its password could not be had (`mailboxCreated`).
+        const partial = created !== null || (error instanceof TurbifyJoinerStepError && error.mailboxCreated);
         // 🔴 AN EXISTING MAILBOX IS NOT A FAILURE, IN THE COUNT AS WELL AS IN THE LOG. Until 4 Dec 2026
         // it was logged at INFO (below) but still counted in `failed`, so the first run after the
         // robots' heartbeat began reading `failed` (robots-run-verdict.ts) went red on eleven hires
@@ -299,6 +344,23 @@ export async function runTurbifyJoinerRobot(options: {
     });
   }
   return result;
+}
+
+/**
+ * `items` rotated so a run starts `windowSize` places further on each Cairo day.
+ *
+ * Day N starts at (N × windowSize) mod length, so consecutive days' windows sit end to end around the
+ * queue and none is skipped. A queue that fits in one window, or a date that does not parse, is
+ * returned in its own order.
+ */
+export function rotateForToday<T>(items: readonly T[], windowSize: number, today: string): T[] {
+  if (items.length <= windowSize || windowSize <= 0) return [...items];
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(today ?? "").trim());
+  if (!match) return [...items];
+  const day = Math.floor(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / 86_400_000);
+  if (!Number.isFinite(day)) return [...items];
+  const start = (((day * windowSize) % items.length) + items.length) % items.length;
+  return [...items.slice(start), ...items.slice(0, start)];
 }
 
 export { ROBOT_ACTOR };
