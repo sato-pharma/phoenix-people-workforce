@@ -68,6 +68,35 @@ export const ORGANOGRAM_AUDIENCE_FACET_LABELS: Record<OrganogramAudienceFacet, s
   roles: "Role",
 };
 
+/**
+ * Where the picker was opened from.
+ *
+ * - `line` — the "Select & email" button inside one line's chart. The rows are that line's.
+ * - `allLines` — the button on the line picker, BEFORE any line is chosen (owner, 2026-12-05:
+ *   "before I filter by line, copy all medical reps, all district managers" — instead of opening
+ *   Anti infective, CNS and Pedia one by one and copying three times). The rows are everything
+ *   the viewer's report already holds, across every line in their scope.
+ *
+ * Both are handed rows the server has already scoped, so neither can reach a person the viewer
+ * was not shown — see the header.
+ */
+export type OrganogramAudienceScope = "line" | "allLines";
+
+/** The dialog's subtitle when it was opened across every line. */
+export const ORGANOGRAM_AUDIENCE_ALL_LINES_LABEL = "All lines";
+
+/**
+ * The order the facet rows are drawn in. Across every line the viewer is picking by ROLE ("every
+ * Medical Representative"), so Role leads — otherwise it sits under a long Area list he has to
+ * scroll past. Inside one line the structure leads, as it always has.
+ */
+export function organogramAudienceFacetOrder(
+  scope: OrganogramAudienceScope,
+): OrganogramAudienceFacet[] {
+  if (scope === "allLines") return ["roles", "lineNames", "regionNames", "areaNames"];
+  return [...ORGANOGRAM_AUDIENCE_FACETS];
+}
+
 export type OrganogramAudienceFilters = {
   areaNames: string[];
   /** Vacant seats have nobody to email; off by default, on when exporting structure. */

@@ -18,6 +18,7 @@ import {
   adminSoftPanelClassName,
 } from "@/components/admin/admin-design-system";
 import { OrgChartTree } from "@/components/organogram/org-chart";
+import { OrganogramAllLinesAudience } from "@/components/organogram/organogram-all-lines-audience";
 import { OrganogramAsOfPicker } from "@/components/organogram/organogram-as-of";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -364,6 +365,11 @@ export function OrganogramReport({
                   value={lineFilter}
                 />
               ) : null}
+              {/* Every line's people at once, before a line is picked (owner, 2026-12-05). `rows` is
+                  the whole report the server scoped to this viewer, never `filteredRows`. Not for a
+                  one-line viewer (the chart's own button covers it), and not on a past "View as of"
+                  picture, as the chart's own button is not. */}
+              {!fixedLine && !reportAsOf ? <OrganogramAllLinesAudience rows={rows} /> : null}
               {/* Two columns at tablet width, three only from xl: with the status box as a third column it was
                   squeezed to 91px (186px tall) between 768 and about 1100px. Below xl it drops to its own row. */}
               <div className="grid gap-3 md:grid-cols-[minmax(240px,360px)_minmax(200px,260px)] xl:grid-cols-[minmax(240px,360px)_minmax(200px,260px)_1fr]">
