@@ -583,6 +583,30 @@ without irritating the usage."*
 - First done for Ghoneim Mohamed (Pedia, Alex East, `SEAT-PED-REP-AB1`), 30 Nov 2026: 24 visits from his sheets for
   14, 15 and 17 Nov, all planned on the owner's word. Four names were not on the territory's list and were left out: three on his word, and a fourth (مستشفي سانت تريز) by the same rule.
 
+### Enter the visits an accepted review request names ("add those visits in her visit record")
+
+- **Since 5 Dec 2026 the accept button does this by itself** (owner: "whenever anyone submit doctors in calendar
+  disputes … find them in their list, add them, count them as visits"). This job is for requests accepted before
+  that, or to re-run one that failed. Account: `docs/dispute-center.md`, "Visits named in a request".
+- **Run:** `owner-ops.ts enter-request-visits` (every accepted whole-day request), `--request <review request id>`
+  (one), or `--employee <HR id>` (one person's). Dry run first, then the same line with `--apply`.
+- **What it calls:** `listAcceptedWholeDayDisputes` (the review desk's own Super Admin read, case-blind by HR id),
+  then `enterNamedVisitsForRequests` in `src/lib/private-calendar/named-visit-entry.ts`, which the accept button
+  runs. That enters each name found once on the person's OWN list that day through `enterMissedVisit` (a rep) or
+  `enterManagerMissedVisit` (a manager), planned, with no location. The route gate
+  (`assertPermission(…, "phoenix_crm", "update")`) runs first.
+- **What it prints, per request:** the visits entered (or that would be), the ones entered from that request
+  before, a customer already visited that day (kept as it is), a name that fits two people, a name that is nobody
+  on the list. Requests about Training, a Meeting, several days or filed before the reason list are counted in one
+  line, not read.
+- **Proof:** after `--apply` it reads the same requests again: every visit it entered must now read "entered from
+  this request before". Exit 3 when one does not.
+- A name left out is never forced in. If the owner says who it was, enter it with `enter-missed-visits` above.
+- What a read-only pass over production found on 5 Dec 2026, before the job's first `--apply`: Yara Youssef (PD-0043),
+  1 Dec, 3 names on her list (each carried over and waiting for validation, so they count once validated); Samaa
+  (AI-0014, a manager), 21 Nov, 3 names on her own list. Rowaida's named customers were already visited, and the
+  other requests named nobody on the list. Write the `--apply` run's own result here once it has run.
+
 ### How these were run before the runner
 
 On 25 Nov these routes were called on the SPARE laptop's dev server with dev-auth headers

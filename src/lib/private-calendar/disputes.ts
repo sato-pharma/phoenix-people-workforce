@@ -389,6 +389,40 @@ export async function listPendingPrivateCalendarDataDisputes(
 }
 
 /**
+ * The accepted requests about a whole day (no `item_source`) — the ones whose words can name visits
+ * (`named-visit-entry.ts`). For the owner-ops backfill: every one, one request by id, or one person's,
+ * read case-blind by HR id like every other request read. Keyset-paged on the id, so a long history
+ * never stops at a row ceiling.
+ */
+export async function listAcceptedWholeDayDisputes(
+  access: AccessContext,
+  filter: { requestId?: string | null; employeeHrId?: string | null } = {},
+): Promise<PrivateCalendarDataDispute[]> {
+  assertDisputeDecisionActor(access);
+  const rows: DisputeRow[] = [];
+  let after: string | null = null;
+  for (;;) {
+    let query = getSupabaseAdmin()
+      .from("private_calendar_data_disputes")
+      .select(DISPUTE_COLUMNS)
+      .eq("status", "accepted")
+      .is("item_source", null);
+    if (filter.requestId) query = query.eq("id", filter.requestId);
+    if (filter.employeeHrId) query = query.ilike("employee_hr_id", privateCalendarHrIdPattern(filter.employeeHrId));
+    if (after) query = query.gt("id", after);
+    const { data, error } = await query.order("id", { ascending: true }).limit(500);
+    if (error) throw error;
+    const page = (data ?? []) as DisputeRow[];
+    rows.push(...page);
+    if (page.length < 500) break;
+    after = page[page.length - 1]!.id;
+  }
+  return rows
+    .map(mapDisputeRow)
+    .sort((left, right) => left.disputeDate.localeCompare(right.disputeDate) || left.employeeHrId.localeCompare(right.employeeHrId));
+}
+
+/**
  * All private-calendar disputes in [start, end] for one employee, any
  * status — used by the calendar display to overlay a visible status badge on
  * the affected day (pending / accepted-with-correction / rejected-with-note),
@@ -481,6 +515,15 @@ export async function decidePrivateCalendarDataDispute(
       subjectHrId: dispute.employeeHrId,
       title: `Explanation ${nextStatus} — ${dispute.disputeDate}`,
     });
+  });
+
+  // The doctors the request names, found on the person's own Phoenix CRM list and entered as visits (owner,
+  // 5 Dec 2026: "you find them in their list, add them, count them as visits"); a rejection after an earlier
+  // accept takes back what that accept entered. After the reply, and it never throws (named-visit-entry.ts).
+  await afterResponse("private_calendar_named_visits", async () => {
+    const entry = await import("@/lib/private-calendar/named-visit-entry");
+    if (nextStatus === "accepted") await entry.enterNamedVisitsForRequests(access, [dispute]);
+    else await entry.takeBackNamedVisits(access, [dispute]);
   });
 
   return dispute;
@@ -590,6 +633,13 @@ export async function decidePrivateCalendarDataDisputes(
         });
       }),
     );
+  });
+
+  // The doctors each request names, entered as that person's visits — as for one request, above.
+  await afterResponse("private_calendar_named_visits_together", async () => {
+    const entry = await import("@/lib/private-calendar/named-visit-entry");
+    if (nextStatus === "accepted") await entry.enterNamedVisitsForRequests(access, decided);
+    else await entry.takeBackNamedVisits(access, decided);
   });
 
   return { decided };
