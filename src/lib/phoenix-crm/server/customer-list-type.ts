@@ -1,4 +1,5 @@
 import { forbiddenError, validationError } from "@/lib/http/api-errors";
+import { doctorListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { isListedCustomerType, normalizeCustomerType } from "@/lib/phoenix-crm/speciality-list";
 import { canDecideValidationReviews, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
@@ -69,7 +70,7 @@ export async function changeCustomerListType(viewer: PhoenixCrmViewer, raw: unkn
   return {
     customerId: String(result.customer_id ?? request.customerId),
     customerName: String(result.customer_name ?? ""),
-    listType: result.list_type === "AM" ? "AM" : "PM",
+    listType: doctorListType(result.list_type) ?? request.listType,
     customerType: typeof result.customer_type === "string" ? result.customer_type : null,
     changed: result.changed === true,
     planItems: Number(result.plan_items ?? 0),
