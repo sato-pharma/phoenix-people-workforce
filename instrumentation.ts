@@ -22,6 +22,17 @@ import { SERVER_FORWARD_PROOF_HEADER, signServerErrorForward } from "@/lib/error
 // started here was removed with the vendor, retired on 6 November 2026.)
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
+    // FIRST, before any socket opens: give an IPv4 handshake 3.5 s instead of Node's 250 ms before it
+    // falls over to IPv6, which Railway cannot route. That quarter-second window is how three Telegram
+    // notices were lost on the night of 4–5 Dec 2026. See src/lib/observability/connect-window.ts.
+    try {
+      const { widenConnectAttemptWindow } = await import("@/lib/observability/connect-window");
+      const window = widenConnectAttemptWindow();
+      console.log(`[connect-window] per-address connect window ${window.beforeMs}ms -> ${window.afterMs}ms`);
+    } catch (error) {
+      console.error("[connect-window] failed to widen:", error);
+    }
+
     // THE TEST-ACCOUNT FENCE, before any call can leave: a test account's save outside Phoenix CRM runs
     // every check and saves nothing (owner, 2026-11-06) because this wrapper answers each write it makes
     // (src/lib/auth/test-dry-run.ts). If it fails to install, resolveAccessContext refuses those saves
