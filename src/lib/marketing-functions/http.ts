@@ -23,7 +23,12 @@ export function marketingFunctionsErrorResponse(error: unknown, fallback: string
     );
   }
   if (isMarketingFunctionsError(error)) {
-    return NextResponse.json({ message: error.message }, { status: error.status });
+    // A submit that still has items with no status carries the counts, so the screen can ask again.
+    const readiness = (error as { readiness?: unknown }).readiness;
+    return NextResponse.json(
+      readiness ? { message: error.message, needsConfirmation: true, readiness } : { message: error.message },
+      { status: error.status },
+    );
   }
   if (isForbiddenError(error)) {
     return NextResponse.json({ message: (error as Error).message }, { status: 403 });

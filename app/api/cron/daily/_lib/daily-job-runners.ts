@@ -26,6 +26,7 @@ import {
 } from "@/lib/outstation/service";
 import { runDeadTelegramLinkAlert } from "@/lib/notifications/dead-telegram-link-alert";
 import { processProbationMilestoneEmails } from "@/lib/probation/intelligence/milestone-emails";
+import { runMarketingFunctionsMonthlySummary } from "@/lib/marketing-functions/notify";
 import { runResignationSlaDaily } from "@/lib/resignations/service";
 import { runWeeklyPlansDriftCheck } from "@/lib/weekly-planning/drift-check";
 import { runExcuseDriftCheck } from "@/lib/excuses/drift-check";
@@ -437,6 +438,21 @@ export const DAILY_JOB_RUNNERS: Readonly<Record<DailyJobKey, DailyJobRunner>> = 
           expired: 0,
           filesRemoved: 0,
           rowsDeleted: 0,
+          error: message,
+        })),
+      ),
+  },
+  // Last month's Monthly Marketing Functions summary to the Group Product Manager and the Marketing
+  // Manager (owner, 2026-12-05). Sends only on the 1st (Cairo); keyed per month and person, so a re-fire
+  // sends nothing twice. Bell and email.
+  "marketing-functions-summary": {
+    resultName: "marketingFunctionsSummary",
+    run: (_request, onJobFailure) =>
+      runMarketingFunctionsMonthlySummary().catch(
+        onJobFailure("daily-marketing-functions-summary", (message) => ({
+          authors: 0,
+          sent: 0,
+          skipped: true,
           error: message,
         })),
       ),

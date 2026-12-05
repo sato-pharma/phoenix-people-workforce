@@ -79,6 +79,7 @@ export const DAILY_JOBS = [
   { key: "probation-milestone-emails", name: "Probation Day 30, 60 and 75 emails", hour: 7, minute: 28 },
   { key: "outstation-workload-restamp", name: "Outstation workload refresh", hour: 7, minute: 29 },
   { key: "tablet-recording-retention", name: "Tablet recording retention", hour: 7, minute: 32 },
+  { key: "marketing-functions-summary", name: "Monthly Marketing Functions summary (the 1st)", hour: 7, minute: 34 },
 ] as const satisfies readonly DailyJobDeclaration[];
 
 export type DailyJobKey = (typeof DAILY_JOBS)[number]["key"];

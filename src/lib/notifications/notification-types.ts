@@ -205,6 +205,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "marketing_functions", eventType: "marketing_functions.month_submitted", label: "A monthly Marketing Functions sheet is waiting for your review", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reviewed", label: "Your monthly Marketing Functions sheet was reviewed", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reopened", label: "Your monthly Marketing Functions sheet was reopened", sentFrom: [MARKETING_FUNCTIONS] },
+  { module: "marketing_functions", eventType: "marketing_functions.month_withdrawn", label: "A monthly Marketing Functions sheet was withdrawn before review", sentFrom: [MARKETING_FUNCTIONS] },
+  { module: "marketing_functions", eventType: "marketing_functions.monthly_summary", label: "Last month's Marketing Functions summary", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_requests", eventType: "request_submitted", label: "Your marketing request was submitted", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_assigned", label: "A marketing request is waiting for your approval", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_approved", label: "A marketing request was approved", sentFrom: [MARKETING_REQUESTS] },
