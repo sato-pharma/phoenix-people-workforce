@@ -1474,6 +1474,9 @@ export function migratedTemplateKeyForNotification(input: NotificationEmailInput
     if (moduleLabel === "marketing requests" || moduleLabel === "marketing request") {
       return EMAIL_TEMPLATE_KEYS.MARKETING_REQUEST;
     }
+    if (moduleLabel === "marketing functions") {
+      return EMAIL_TEMPLATE_KEYS.MARKETING_FUNCTIONS;
+    }
     if (moduleLabel === "excuse" || moduleLabel === "excuses") {
       return EMAIL_TEMPLATE_KEYS.EXCUSE_REQUEST;
     }

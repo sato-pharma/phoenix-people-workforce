@@ -2551,11 +2551,13 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/hr-ops-reports/rebuild", permission: { resource: "hr_ops_reports", action: "approve" }, csrfRequired: true }),
   // Monthly Marketing Functions and the Marketing Field Visit Feedback (owner, 2026-11-10): Dr. Rasha's two
   // sheets. The Product Manager fills, his Group Product Manager or the Marketing Manager reviews; the
-  // service narrows rows (marketing-functions/scope.ts). Bell only, never an email.
+  // service narrows rows (marketing-functions/scope.ts). Bell and email since 2026-12-05 (notify.ts).
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["PUT"], pattern: "/api/marketing-functions/items", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/submit", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/review", permission: { resource: "marketing_functions", action: "approve" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/carry-forward", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/withdraw", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/item-note", permission: { resource: "marketing_functions", action: "approve" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/marketing-functions/export", permission: { resource: "marketing_functions", action: "export" } }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-field-feedback", permission: { resource: "marketing_field_feedback", action: "create" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/weekly-plans", permission: { resource: "weekly_plans", action: "read" }, guard: "domain-helper" }),
@@ -2619,6 +2621,13 @@ export const accessRegistry = [
   // The case briefing. SUPER ADMIN ONLY (assertAssistActor — the owner's own answer, "only me"),
   // which is a named-role test the matrix cannot express, so it lives in the domain helper.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/dispute-center/cases/:kind/:ref/assist", permission: { resource: "attendance", action: "read" }, guard: "domain-helper", csrfRequired: true }),
+  // The visits a calendar review request names (owner, 5 Dec 2026: "there must be confirmation first"). GET
+  // offers what the words find on the person's own list; POST enters only the ticked ones. SUPER ADMIN ONLY
+  // (assertDisputeDecisionActor), a named-role test the matrix cannot express, so it lives in the domain helper.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/dispute-center/cases/:kind/:ref/named-visits", permission: { resource: "attendance", action: "read" }, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ methods: ["GET"], pattern: "/api/dispute-center/cases/:kind/:ref/visit-claims", permission: { resource: "attendance", action: "read" }, guard: "domain-helper" }),
+  sessionApi({ methods: ["GET"], pattern: "/api/private-calendar/unlogged-visits", permission: { resource: "attendance", action: "read" }, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/private-calendar/visit-claims", permission: { resource: "attendance", action: "approve" }, guard: "domain-helper", csrfRequired: true }),
   // One picture from a dispute. Not audited: it is an image behind a conversation the reader already
   // has open, fetched once per thumbnail, and the participant check runs before a byte is read.
   sessionApi({ methods: ["GET"], pattern: "/api/dispute-center/attachments/:id", permission: { resource: "attendance", action: "read" }, guard: "domain-helper" }),
