@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -30,9 +30,11 @@ export const OWNER_OPS_FLAGS = [
   "--lat",
   "--lng",
   "--loser",
+  "--name",
   "--pharmacy",
   "--reason",
   "--retired",
+  "--review",
   "--seat",
   "--survivor",
   "--tablet",
@@ -60,6 +62,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "file-hiring-documents": ["--employee", "--body"],
   "hiring-facts": ["--employee", "--body"],
   "enter-missed-visits": ["--seat", "--body"],
+  "restore-crm-validation": ["--review", "--name"],
 };
 
 /** A tablet's number as Headwind holds it — PHX-TAB-0008. Never a database row id. */
@@ -99,7 +102,8 @@ export type OwnerOpsPlan =
   | { job: "reject-expense"; apply: boolean; requestId: number; reason: string }
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
-  | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string };
+  | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
+  | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null };
 
 /** The most visits one run enters — a week of a rep's paper sheets, never a bulk history load. */
 export const MISSED_VISITS_MAX_PER_RUN = 60;
@@ -293,6 +297,11 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       visits only, no location (marked "Entered by the Super Admin"). "planned" is required; an
       unplanned one needs "reason" and goes to the manager's approval. A day the rep already
       recorded that customer is refused, and a re-run enters nothing twice.
+  restore-crm-validation --review <validation review id> [--name "<the customer's corrected name>"]
+      Approve a rejected place after all, exactly as Place checks' "Approve it after all" does
+      (restoreValidation): the place comes back, a dropped customer is put back on the list and he is
+      validated in the rep's name. With --name the customer is then renamed through the Super Admin's
+      own name edit (editCustomerName), so the list keeps the old and the new name. No note is sent.
 
   --apply      write for real (refused from a tree behind origin/main)
   --employee   whose draft workspace the proof read opens; by default every employee holding a
@@ -353,6 +362,15 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof value !== "string") return value;
     return UUID.test(value) ? value.toLowerCase() : { error: `${name} must be ${job === "merge-customers" || name === "--customer" ? "a customer" : "a pharmacy"} id (a uuid), got "${value}"` };
   };
+
+  if (job === "restore-crm-validation") {
+    const reviewId = need("--review");
+    if (typeof reviewId !== "string") return { ok: false, ...reviewId };
+    if (!UUID.test(reviewId)) return { ok: false, error: `--review must be a validation review id (a uuid), got "${reviewId}"` };
+    const name = values.get("--name") ?? null;
+    if (name !== null && (name.length < 3 || name.length > 120)) return { ok: false, error: "--name must be 3 to 120 characters: the customer's whole name" };
+    return { ok: true, plan: { job, apply, reviewId: reviewId.toLowerCase(), name } };
+  }
 
   if (job === "tablet-agents" || job === "lock-rep-tablets" || job === "sync-insurance-master") {
     return { ok: true, plan: { job, apply } };

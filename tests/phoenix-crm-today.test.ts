@@ -21,6 +21,13 @@ import {
   type PlannedStop,
   type TodayVisit,
 } from "../src/lib/phoenix-crm/today-rules.ts";
+import {
+  stopIsValidated,
+  todayPlanChoiceNote,
+  todayPlanGroupNote,
+  todayPlanGroups,
+  type TodayPlanCustomer,
+} from "../src/lib/phoenix-crm/today-plan-list-rules.ts";
 
 /**
  * Phoenix CRM — A2: the app opens on his day.
@@ -602,6 +609,72 @@ export function runPhoenixCrmTodayTests(): void {
       panel.includes("{planned === undefined ? `${label} ${done}` : `${label} ${done} of ${planned}`}"),
       'a pharmacy has no denominator, so its chip reads "Pharmacies 2" and never "n of m"',
     );
+  }
+
+  // ── The List's "Today plan" part (owner, 2026-12-05) ──────────────────────────────────────────────
+  //
+  // His approved day, AM and PM apart, each customer validated or not and visited or not. "Validated" is
+  // the List's own rule (`awaitsValidation` — what files him under To validate), so the two parts can
+  // never disagree; the waiting ones lead each group, in the order he drives the day.
+  {
+    const listed = (customerId: string, status: TodayPlanCustomer["status"], listType = "PM"): TodayPlanCustomer => ({
+      customerId,
+      status,
+      listType,
+      origin: "reference",
+      validatedAt: status === "active" ? "2026-11-01T08:00:00Z" : null,
+    });
+    const built = buildTodayStops({
+      planned: [
+        stop({ customerId: "p1", name: "Dr One", listType: "PM" }),
+        stop({ customerId: "p2", name: "Dr Two", listType: "PM" }),
+        stop({ customerId: "p3", name: "Dr Three", listType: "PM" }),
+        stop({ customerId: "a1", name: "Hospital", listType: "AM", hasPlace: false }),
+      ],
+      visitsToday: [visit({ customerId: "p1", name: "Dr One", doneAt: "09:40" }), visit({ customerId: "p2", name: "Dr Two", doneAt: "10:15" })],
+    });
+    const groups = todayPlanGroups(built.stops, [listed("p1", "active"), listed("p2", "pending"), listed("p3", "pending"), listed("a1", "pending", "AM")]);
+
+    assert.deepEqual(groups.map((group) => group.listType), ["AM", "PM"], "AM and PM are two groups, AM first");
+    const pm = groups[1]!;
+    assert.deepEqual(
+      pm.rows.map((row) => row.stop.customerId),
+      ["p2", "p3", "p1"],
+      "the waiting ones lead, each keeping the driving order, and the validated one follows",
+    );
+    assert.deepEqual(
+      pm.rows.map((row) => [row.validated, row.visited, row.visitedAt]),
+      [
+        [false, true, "10:15"],
+        [false, false, null],
+        [true, true, "09:40"],
+      ],
+      "each row says validated or not and visited or not, with the visit's own clock",
+    );
+    assert.equal(pm.rows[2]?.customer?.customerId, "p1", "the row carries the List's own customer, for its one button");
+    assert.deepEqual([pm.planned, pm.validated, pm.visited], [3, 1, 2], "the group's counts are its own");
+    assert.equal(todayPlanGroupNote(pm), "3 planned · 1 validated · 2 visited");
+    assert.equal(todayPlanGroupNote(groups[0]!), "1 planned · 0 validated · 0 visited", "AM is counted apart — never added into PM");
+    assert.equal(todayPlanChoiceNote(groups), "3 to validate", "the chooser says what is left to validate today");
+
+    // A pharmacy is never waiting to be validated, so a pending one reads as validated — the List's rule.
+    assert.equal(stopIsValidated({ hasPlace: false }, { status: "pending", listType: "Pharmacy" }), true);
+    // A stop the List's read does not hold falls back to whether a place is saved for him.
+    assert.equal(stopIsValidated({ hasPlace: true }, null), true);
+    assert.equal(stopIsValidated({ hasPlace: false }, null), false);
+    assert.equal(todayPlanGroups(built.stops, [])[0]?.rows[0]?.customer, null, "and then the row has no button");
+
+    assert.equal(todayPlanChoiceNote(null), "Your day", "before the day is read the chooser makes no claim");
+    assert.equal(todayPlanChoiceNote([]), "Nothing planned");
+    assert.equal(todayPlanChoiceNote(todayPlanGroups(built.stops, built.stops.map((row) => listed(row.customerId, "active", row.listType)))), "All validated");
+
+    // The List never OPENS on it (owner, 2026-12-05: "just add a section called today plan"): the part is
+    // in the chooser, first, and the opening rule does not name it.
+    const tab = source("src/components/phoenix-crm/list-tab.tsx");
+    assert.ok(tab.includes('{ value: "today" as const, label: "Today plan"'), "the chooser offers Today plan");
+    assert.ok(tab.indexOf('value: "today" as const') < tab.indexOf('value: "board" as const'), "first in the row");
+    const opening = tab.slice(tab.indexOf("function homeSectionFor("), tab.indexOf("function homeSectionFor(") + 1500);
+    assert.ok(!opening.includes('"today"'), "and the List does not open on it by itself");
   }
 
   console.log("phoenix-crm today: OK");

@@ -39,11 +39,12 @@ import { Plus, Search } from "lucide-react";
 import { RepsListTiles } from "@/components/crm/reps-list-board";
 import { RepsListContacts } from "@/components/crm/reps-list-tables";
 import { AddPharmacyScreen } from "@/components/phoenix-crm/add-pharmacy";
-import { useCrmGet, type CrmResource } from "@/components/phoenix-crm/api";
+import { crmUrl, useCrmGet, type CrmResource } from "@/components/phoenix-crm/api";
 import { CustomerListBoard, CustomerRowAction, type CustomerListVariant } from "@/components/phoenix-crm/customer-list-board";
 import { countText, dayLabel, dayLabelWithYear } from "@/components/phoenix-crm/format";
 import { placeName, territoryLine } from "@/components/phoenix-crm/labels";
 import { CustomerScreen } from "@/components/phoenix-crm/list-customer";
+import { TodayPlanSection } from "@/components/phoenix-crm/list-today-plan";
 import {
   AddPlaceScreen,
   AddRequestScreen,
@@ -92,6 +93,7 @@ import type { RepsListBoard } from "@/lib/crm/reps-list-board";
 import { weekdayOfIsoDay } from "@/lib/phoenix-crm/calendar";
 import { needsAddRequest, needsGradeText, type ListRowAction } from "@/lib/phoenix-crm/list-request-rules";
 import { foldedWordsMatch } from "@/lib/phoenix-crm/name-fold";
+import { todayPlanChoiceNote, todayPlanGroups } from "@/lib/phoenix-crm/today-plan-list-rules";
 import { addedPharmacyNote } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import {
   formatTimingWindow,
@@ -101,11 +103,11 @@ import {
   windowsForWeekday,
 } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmDoctorListType, PhoenixCrmListType, PhoenixCrmSeason, PhoenixCrmTiming } from "@/lib/phoenix-crm/types";
-import type { ListCustomer, ListPlace, TerritoryListView } from "@/lib/phoenix-crm/view-types";
+import type { ListCustomer, ListPlace, TerritoryListView, TodayView } from "@/lib/phoenix-crm/view-types";
 import { cn } from "@/lib/utils";
 
 /** The parts of the list home, in the order the owner named them (2026-09-29). */
-type HomeSection = "board" | "to_validate" | "your_list" | "outside" | "requests" | "archive" | "timetable";
+type HomeSection = "today" | "board" | "to_validate" | "your_list" | "outside" | "requests" | "archive" | "timetable";
 type TypeFilter = "all" | PhoenixCrmListType;
 
 /**
@@ -308,6 +310,21 @@ export function ListTab({
   // State derived while rendering, never in an effect — the same shape the page uses for its address.
   if (boardOnScreen && !boardWanted) setBoardWanted(true);
   const board = useCrmGet<RepsListBoard | null>(boardWanted ? listBoardUrl(seatId, test) : null, "board");
+
+  // The "Today plan" part's read (owner, 2026-12-05) — the same day the rep's own day screen reads. Held
+  // HERE for the board's reason above: asked for the first time the part is on screen, then kept for the
+  // life of the tab, so moving between parts never asks again. Picking the part again reads it afresh
+  // (`pickSection`), because a visit entered on Visits since is exactly what it should now show. The
+  // List never OPENS on it (owner, 2026-12-05: "just add a section") — `homeSectionFor` is unchanged.
+  const todayOnScreen = view !== null && current.name === "home" && homeSectionFor(view, section) === "today";
+  const [todayWanted, setTodayWanted] = useState(false);
+  if (todayOnScreen && !todayWanted) setTodayWanted(true);
+  const today = useCrmGet<TodayView>(todayWanted ? crmUrl("/api/phoenix-crm/today", { seatId, test }) : null, "today");
+
+  function pickSection(next: HomeSection) {
+    if (next === "today" && today.data) today.reload();
+    setSection(next);
+  }
 
   let body: ReactNode;
 
@@ -648,10 +665,11 @@ export function ListTab({
             seatId={seatId}
             setQuery={setQuery}
             setSeason={setSeason}
-            setSection={setSection}
+            setSection={pickSection}
             setTypeFilter={setTypeFilter}
             setWeekday={setWeekday}
             test={test}
+            today={today}
             typeFilter={typeFilter}
             view={view}
             weekday={weekday}
@@ -688,6 +706,7 @@ function ListHome({
   setTypeFilter,
   setWeekday,
   test,
+  today,
   typeFilter,
   view,
   weekday,
@@ -713,6 +732,8 @@ function ListHome({
   setTypeFilter: (next: TypeFilter) => void;
   setWeekday: (next: number) => void;
   test: boolean;
+  /** The "Today plan" part's read, held by the tab like the board's. */
+  today: CrmResource<TodayView>;
   typeFilter: TypeFilter;
   view: TerritoryListView;
   weekday: number | null;
@@ -737,7 +758,11 @@ function ListHome({
   const needle = query.trim().toLowerCase();
   const typeMatches = (listType: PhoenixCrmListType) => typeFilter === "all" || typeFilter === listType;
 
+  // "Today plan" leads the row (owner, 2026-12-05): his approved day, each customer validated or not and
+  // visited or not. Its note is what is still to validate today, once the day has been read.
+  const todayGroups = today.data ? todayPlanGroups(today.data.stops, view.customers) : null;
   const sectionOptions = [
+    { value: "today" as const, label: "Today plan", note: todayPlanChoiceNote(todayGroups) },
     { value: "board" as const, label: "The list", note: "By brick · AM · PM · pharmacies" },
     ...(hasReference
       ? [{ value: "to_validate" as const, label: "To validate", note: pending.length > 0 ? `${countText(pending.length)} to go` : "All done" }]
@@ -794,7 +819,7 @@ function ListHome({
           summary, a strip or a banner back above the chooser: what ranks a customer for validating
           belongs INSIDE To validate, on its rows. */}
       <CrmBlock className="border-t border-slate-100" title="Which part of the list">
-        <CrmChoice columns={7} label="Which part of the list" onChange={setSection} options={sectionOptions} value={current} />
+        <CrmChoice columns={sectionOptions.length === 8 ? 8 : 7} label="Which part of the list" onChange={setSection} options={sectionOptions} value={current} />
       </CrmBlock>
 
       {/* The Super Admin's photo validation asks for this territory's live location (owner, 2026-11-20). Drawn
@@ -838,6 +863,8 @@ function ListHome({
           </div>
         </CrmBlock>
       ) : null}
+
+      {current === "today" ? <TodayPlanSection onRowAction={onRowAction} resource={today} view={view} /> : null}
 
       {current === "board" ? <BoardSection onRowAction={onRowAction} resource={board} view={view} /> : null}
 
