@@ -247,10 +247,10 @@ export function runPhoenixCrmFieldReachTests() {
     assert.ok(helper.includes('fetch("/api/notifications/settings", { cache: "no-store" })'), "and the existing settings read to learn he is connected");
     const panel = source("src/components/notifications/notification-settings-panel.tsx");
     assert.ok(panel.includes('from "@/components/notifications/telegram-connect";'), "the Notification Settings panel connects through the same helper");
-    assert.ok(panel.includes("await requestTelegramConnectLink();"), "and its Connect Telegram button calls it");
+    assert.ok(panel.includes("await openTelegramConnectInsidePress();"), "and its Connect Telegram button calls it");
     assert.equal(panel.includes('fetch("/api/integrations/telegram/connect"'), false, "with no second copy of the request left in the panel");
     const card = source("src/components/phoenix-crm/telegram-connect-card.tsx");
-    assert.ok(card.includes("await requestTelegramConnectLink();"), "the card's button goes into that same flow");
+    assert.ok(card.includes("await openTelegramConnectInsidePress();"), "the card's button goes into that same flow");
     assert.equal(/\bfetch\(/.test(card), false, "and builds no request of its own");
     assert.equal(existsSync("app/api/phoenix-crm/telegram"), false, "there is no second Telegram route");
 
