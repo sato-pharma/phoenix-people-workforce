@@ -551,6 +551,10 @@ export type AuditEntityType =
   | "approvals_whatsapp_broadcast"
   | "approvals_whatsapp_list"
   | "approvals_whatsapp_template"
+  // Added 2026-12-06 with the Satoslim dashboard: the agency's daily returns sheet loaded on /admin/satoslim.
+  | "satoslim_returns_upload"
+  // The Satoslim WhatsApp bot's settings, template, questions and replies (/admin/satoslim/whatsapp, Super Admin only).
+  | "satoslim_whatsapp_bot"
   // Added 5 Dec 2026 with Phoenix Support (the separate Telegram support bot; /admin/phoenix-support, Super Admin
   // only). `support_bot_ticket` is the owner answering or closing one employee's ticket — whether it was delivered
   // and how long it was, never the words, which stay on the ticket's own thread. `support_bot_settings` is a change

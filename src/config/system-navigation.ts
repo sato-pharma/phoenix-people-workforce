@@ -114,6 +114,7 @@ import {
   UsersRound,
   Waypoints,
   Wrench,
+  ShoppingBag,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -1494,6 +1495,10 @@ export const adminNavigationSectionSeeds = [
       // Make It Happen — the forecast planner (owner 2026-09-13). Of the admin-shell roles only SFE
       // Manager and Super Admin were named; the CEO was not. Enforced by canUseMakeItHappen in
       // src/lib/sales/make-it-happen/scope.ts; portal roles are redirected to their own twin.
+      // Satoslim online sales (owner, 6 Dec 2026) — the agency's Easy Orders store. CONFIDENTIAL product: the page
+      // gates on canViewSatoslimDashboard (CEO, Finance Manager, Marketing Manager, Super Admin); the Marketing
+      // Manager, a portal seat, has the portal twin below. UX only — the page is the gate.
+      { href: "/admin/satoslim", icon: ShoppingBag, label: "Satoslim Online Sales", roles: ["Super Admin", "CEO", "Finance Manager"] },
       { href: "/sales/make-it-happen", icon: Sparkles, label: "Make It Happen", permissions: [{ action: "read", resource: "sales" }], roles: ["Super Admin", "SFE Manager"] },
       // Daily Forecast — the CNS reps' boxes for today, pre-filled from the target: the Phoenix CRM tab
       // of that name, given a row under Make It Happen (owner, 2026-10-01: "put it under forecast in
@@ -2066,6 +2071,8 @@ const employeePortalNavigationSectionSeeds = [
     // FIELD_FEEDBACK_PORTAL_ROLES, which draw the portal links; UX only, the routes gate.
     id: "employee-marketing-functions",
     items: [
+      // Satoslim online sales — the Marketing Manager's portal twin of /admin/satoslim (owner, 6 Dec 2026).
+      { href: "/employee-portals/satoslim", icon: ShoppingBag, label: "Satoslim Online Sales", roles: ["Marketing Manager"] },
       {
         href: "/employee-portals/marketing-functions",
         icon: ClipboardList,

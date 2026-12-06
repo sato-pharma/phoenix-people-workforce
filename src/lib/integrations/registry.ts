@@ -28,7 +28,8 @@ export type IntegrationCategory =
   | "Hiring"
   | "Devices and attendance"
   | "Monitoring and backup"
-  | "Open data and assets";
+  | "Open data and assets"
+  | "Online orders";
 
 export const INTEGRATION_CATEGORIES: readonly IntegrationCategory[] = [
   "Hosting and scheduling",
@@ -42,6 +43,7 @@ export const INTEGRATION_CATEGORIES: readonly IntegrationCategory[] = [
   "Devices and attendance",
   "Monitoring and backup",
   "Open data and assets",
+  "Online orders",
 ];
 
 /**
@@ -451,6 +453,16 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     health: { kind: "none", why: NOT_LOGGED_PER_CALL },
   },
 
+  // ── Online orders ──────────────────────────────────────────────────────────────────────────────────────
+  {
+    id: "easy-orders",
+    name: "Easy Orders",
+    provider: "Easy Orders",
+    category: "Online orders",
+    usedFor: "Copies the Satoslim online orders from the agency's store every two minutes, for the Satoslim dashboard and the 09:00 email.",
+    credential: { kind: "env", anyOf: [["EASY_ORDERS_API_KEY"]] },
+    health: { kind: "none", why: "The order sync records its last success and last error on the Satoslim dashboard, not per call." },
+  },
   // ── Hiring ─────────────────────────────────────────────────────────────────────────────────────────────
   {
     id: "zoom",

@@ -65,6 +65,7 @@ export const emailTemplateKeys = [
   "telegram_connect",
   "weekly_sales_uploaded",
   "targets_uploaded",
+  "satoslim_daily_report",
   "production_planning_reorder",
   "production_planning_expiry",
 ] as const;

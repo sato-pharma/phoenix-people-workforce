@@ -28,6 +28,7 @@ import {
 } from "@/lib/recruitment/inbound/whatsapp-payload-parser";
 import { recordUnattributedWhatsAppMessage } from "@/lib/recruitment/inbound/whatsapp-unattributed-sender";
 import { verifyWhatsAppWebhookHandshake, verifyWhatsAppWebhookSignature } from "@/lib/recruitment/inbound/whatsapp-webhook-events";
+import { handleSatoslimInbound, takeSatoslimMessages } from "@/lib/satoslim-orders/whatsapp/inbound";
 import { approvalsLinePhoneNumberId } from "@/lib/whatsapp-inbox/lines";
 import { APPROVALS_WHATSAPP_STORE, recordInboxDelivery } from "@/lib/whatsapp-inbox/record";
 import { extractFtpSubmissionIds } from "@/lib/whatsapp-videos/handoff-contract";
@@ -165,12 +166,20 @@ export async function POST(request: Request) {
     return null;
   });
 
+  // 🔴 A SATOSLIM BUYER THE BOT IS TALKING TO LEAVES THE RECRUITMENT PIPELINE HERE (owner, 6 Dec 2026). Per message:
+  // only a sender on the Recruitment line with a Satoslim chat whose template went out in the last seven days is taken
+  // (src/lib/satoslim-orders/whatsapp/inbound.ts); every other message, and every tick, goes on exactly as before. After
+  // the inbox, so the Inbox thread keeps both sides of the chat. Never throws.
+  const satoslim = await takeSatoslimMessages(payload);
+  payload = satoslim.payload;
+  const satoslimOutcomes = satoslim.taken.length > 0 ? await handleSatoslimInbound(satoslim.taken) : [];
+
   // `unattributed` holds the nodes with no message id or no sender at all. They are recorded after the
   // loop below — never silently dropped, which is how a username sender's videos vanished on 14 Sep.
   const delivery = parseWhatsAppWebhookDelivery(payload);
   const messages = delivery.messages;
   const importSenders = parseWhatsAppImportSenders(process.env.RECRUITMENT_WHATSAPP_IMPORT_SENDERS);
-  const outcomes: Array<{ wamid: string | null; outcome: string }> = [];
+  const outcomes: Array<{ wamid: string | null; outcome: string }> = [...satoslimOutcomes];
   let classifyPromptsSent = 0;
   // Bounded exactly like classifyPromptsSent, and for the same reason: each reply is a Graph round
   // trip inside a request whose job is to ack fast.

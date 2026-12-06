@@ -1,0 +1,187 @@
+/**
+ * SATOSLIM ONLINE ORDERS — turning one Easy Orders order into the row Phoenix keeps.
+ *
+ * Satoslim is also sold to consumers online, through an agency's store on Easy Orders (app.easy-orders.net).
+ * Phoenix reads that store's orders through Easy Orders' public API and keeps one row per order for the
+ * Satoslim orders page. Pure functions only: no database, no network, so the tests can load this file.
+ *
+ * 🔴 ONLY THE BUYER'S FIRST NAME AND PHONE ARE KEPT, AND ONLY FOR THE WHATSAPP ORDER CONFIRMATION. Easy Orders
+ * also sends the address, e-mail and IP; none of them is copied. The dashboard and the daily email never show the
+ * name or the phone — they need the governorate, the units, the money and where the order came from.
+ *
+ * 🔴 THE STATUS IS EASY ORDERS' OWN, AND IT IS MOSTLY "pending" FOR EVER. The agency confirms and ships outside
+ * Easy Orders, so (sampled 6 Dec 2026) about 93% of orders never leave "pending". The page shows the status as
+ * Easy Orders holds it and never presents it as delivered or returned counts.
+ *
+ * Satoslim is a Head Office product: these orders are their own channel and never enter Monthly Closing.
+ */
+
+export type EasyOrdersCartItem = {
+  price?: number | null;
+  quantity?: number | null;
+  product?: { name?: string | null; sku?: string | null } | null;
+};
+
+export type EasyOrdersOrder = {
+  id: string;
+  short_id: number;
+  created_at: string;
+  updated_at?: string | null;
+  status?: string | null;
+  cost?: number | null;
+  shipping_cost?: number | null;
+  total_cost?: number | null;
+  government?: string | null;
+  full_name?: string | null;
+  phone?: string | null;
+  payment_method?: string | null;
+  payment_status?: string | null;
+  utm_source?: string | null;
+  utm_campaign?: string | null;
+  is_low_quality?: boolean | null;
+  ip_country?: string | null;
+  metadata?: { tracking?: { referrer?: string | null } | null } | null;
+  cart_items?: EasyOrdersCartItem[] | null;
+};
+
+export type SatoslimOrderItem = { name: string; quantity: number; unitPrice: number };
+
+export type SatoslimOrderRow = {
+  easy_orders_id: string;
+  order_number: number;
+  ordered_at: string;
+  source_updated_at: string | null;
+  status: string;
+  governorate: string | null;
+  district: string | null;
+  units: number;
+  products_value: number;
+  shipping_value: number;
+  total_value: number;
+  payment_method: string | null;
+  payment_status: string | null;
+  traffic_source: TrafficSource;
+  utm_campaign: string | null;
+  low_quality: boolean;
+  items: SatoslimOrderItem[];
+  customer_first_name: string | null;
+  customer_phone: string | null;
+};
+
+export type TrafficSource = "Facebook" | "Instagram" | "TikTok" | "Google" | "WhatsApp" | "Direct" | "Other";
+
+const SOURCE_PATTERNS: ReadonlyArray<readonly [TrafficSource, RegExp]> = [
+  ["Instagram", /(^|[^a-z])(ig|instagram)/i],
+  ["Facebook", /(^|[^a-z])(fb|facebook)/i],
+  ["TikTok", /tiktok/i],
+  ["Google", /google|gclid/i],
+  ["WhatsApp", /whatsapp|wa\.me/i],
+];
+
+/** Where the order came from: the ad's utm_source first, then the page that referred the buyer. */
+export function trafficSourceOf(utmSource: string | null | undefined, referrer: string | null | undefined): TrafficSource {
+  for (const raw of [utmSource, referrer]) {
+    const value = (raw ?? "").trim();
+    if (!value) continue;
+    for (const [source, pattern] of SOURCE_PATTERNS) if (pattern.test(value)) return source;
+    return "Other";
+  }
+  return "Direct";
+}
+
+/** "الجيزة (العمرانية)" → governorate "الجيزة", district "العمرانية". A plain name has no district. */
+export function splitGovernorate(value: string | null | undefined): { governorate: string | null; district: string | null } {
+  const text = (value ?? "").trim();
+  if (!text) return { governorate: null, district: null };
+  const match = /^(.*?)\s*\((.*)\)\s*$/.exec(text);
+  if (!match) return { governorate: text, district: null };
+  return { governorate: match[1].trim() || null, district: match[2].trim() || null };
+}
+
+/** The first word of the name the buyer typed, for a greeting; nothing else of the name is kept. */
+export function firstNameOf(fullName: string | null | undefined): string | null {
+  const first = (fullName ?? "").trim().split(/\s+/)[0] ?? "";
+  return first ? first.slice(0, 40) : null;
+}
+
+const ARABIC_DIGITS = /[٠-٩۰-۹]/g;
+
+/**
+ * An Egyptian mobile number in international form (+201XXXXXXXXX), or null when the text is not one.
+ * Buyers type 01…, 201…, +20 1…, 0020 1… and Arabic-Indic digits; anything else is not messaged.
+ */
+export function egyptianMobileE164(phone: string | null | undefined): string | null {
+  const western = (phone ?? "").replace(ARABIC_DIGITS, (d) => String((d.charCodeAt(0) & 0xf) % 10));
+  let digits = western.replace(/\D/g, "");
+  if (digits.startsWith("0020")) digits = digits.slice(4);
+  else if (digits.startsWith("20") && digits.length === 12) digits = digits.slice(2);
+  if (digits.length === 11 && digits.startsWith("01")) digits = digits.slice(1);
+  if (!/^1[0125]\d{8}$/.test(digits)) return null;
+  return "+20" + digits;
+}
+
+const money = (value: number | null | undefined) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+
+/**
+ * Units of Satoslim in the order. Only lines whose product is Satoslim count: units of different products are
+ * never added together.
+ */
+export function satoslimUnits(items: readonly EasyOrdersCartItem[] | null | undefined): number {
+  let units = 0;
+  for (const item of items ?? []) {
+    if (!/sato\s*slim/i.test(item.product?.name ?? "")) continue;
+    units += Math.max(0, Math.trunc(money(item.quantity)));
+  }
+  return units;
+}
+
+export function normalizeEasyOrder(order: EasyOrdersOrder): SatoslimOrderRow {
+  const { governorate, district } = splitGovernorate(order.government);
+  return {
+    easy_orders_id: order.id,
+    order_number: order.short_id,
+    ordered_at: order.created_at,
+    source_updated_at: order.updated_at ?? null,
+    status: (order.status ?? "").trim() || "unknown",
+    governorate,
+    district,
+    units: satoslimUnits(order.cart_items),
+    products_value: money(order.cost),
+    shipping_value: money(order.shipping_cost),
+    total_value: money(order.total_cost),
+    payment_method: order.payment_method ?? null,
+    payment_status: order.payment_status ?? null,
+    traffic_source: trafficSourceOf(order.utm_source, order.metadata?.tracking?.referrer),
+    utm_campaign: order.utm_campaign?.trim() || null,
+    low_quality: order.is_low_quality === true,
+    customer_first_name: firstNameOf(order.full_name),
+    customer_phone: egyptianMobileE164(order.phone),
+    items: (order.cart_items ?? []).map((item) => ({
+      name: (item.product?.name ?? "").trim() || "Unknown product",
+      quantity: Math.max(0, Math.trunc(money(item.quantity))),
+      unitPrice: money(item.price),
+    })),
+  };
+}
+
+/** Easy Orders' status words, in the order an order moves through them, with the label the page shows. */
+export const EASY_ORDERS_STATUS_LABELS: Readonly<Record<string, string>> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  pending_payment: "Awaiting payment",
+  paid: "Paid",
+  paid_failed: "Payment failed",
+  processing: "Processing",
+  waiting_for_pickup: "Waiting for pickup",
+  in_delivery: "In delivery",
+  delivered: "Delivered",
+  canceled: "Cancelled",
+  returning_from_delivery: "Returning",
+  request_refund: "Refund requested",
+  refund_in_progress: "Refund in progress",
+  refunded: "Refunded",
+};
+
+export function statusLabel(status: string): string {
+  return EASY_ORDERS_STATUS_LABELS[status] ?? status.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+}

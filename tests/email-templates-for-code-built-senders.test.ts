@@ -36,6 +36,7 @@ const CONVERTED: ReadonlyArray<{
   { file: "src/lib/notifications/telegram-onboarding.ts", key: "telegram_connect", idempotencyPrefix: "telegram-onboard:" },
   { file: "src/lib/sales/weekly/upload-notification.ts", key: "weekly_sales_uploaded", idempotencyPrefix: "weekly-upload:" },
   { file: "src/lib/sales/targets-uploaded-notification.ts", key: "targets_uploaded", idempotencyPrefix: "targets-uploaded:" },
+  { file: "src/lib/satoslim-orders/daily-report.ts", key: "satoslim_daily_report", idempotencyPrefix: "satoslim-daily-report:" },
 ];
 
 function templateDefaultBlock(source: string, key: string) {

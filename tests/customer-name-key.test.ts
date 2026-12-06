@@ -135,6 +135,7 @@ const NOT_A_CUSTOMER_NAME: Readonly<Record<string, string>> = {
   "src/lib/sales/closing-organogram-regions.ts": "a region of the organogram",
   "src/lib/sales/normalizer/address-brick.ts": "an address",
   "src/lib/sales/weekly/governorates.ts": "a governorate",
+  "src/lib/satoslim-orders/whatsapp/rules.ts": "a WhatsApp buyer's reply, matched to an answer's words",
   "src/lib/venues/pharmacy-code-suggestions.ts": "a town",
 };
 
