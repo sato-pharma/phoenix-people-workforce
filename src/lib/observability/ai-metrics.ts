@@ -57,7 +57,10 @@ export type AiCallComponent =
   | "private_calendar_day_questions"
   | "sales_ai_provider"
   | "sales_normalizer_ai_suggest"
-  | "sales_weekly_ai_verify";
+  | "sales_weekly_ai_verify"
+  // `support_bot` labels a message an employee sent to Phoenix Support (5 Dec 2026): one small call per
+  // message that is not a button tap, capped per day, and it only ever returns a label — never an answer.
+  | "support_bot";
 
 /**
  * What became of one LEG of a call — not of the call.
@@ -130,6 +133,7 @@ const COMPONENT_LABELS: Record<AiCallComponent, string> = {
   sales_ai_provider: "Sales AI provider",
   sales_normalizer_ai_suggest: "Sales normalizer — AI suggest",
   sales_weekly_ai_verify: "Weekly sales — AI verify",
+  support_bot: "Phoenix Support — reading what an employee wrote to the bot",
 };
 
 /** The feature's name as a human reads it — the same words the failure row uses. */

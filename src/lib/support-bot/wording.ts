@@ -1,0 +1,1024 @@
+// Phoenix Support — every word the bot says, in English and in Arabic. Pure: no I/O.
+//
+// THE BOT NEVER WRITES AN ANSWER OF ITS OWN. Owner, 5 Dec 2026: "this must be 100% accurate". No assistant
+// is, so the promise kept here is a different one: the bot only ever sends a sentence from this file (or
+// the owner's own edit of it on the Phoenix Support screen), chosen by a button or by what the person said.
+// The AI is asked which sentence fits — never to compose one. What it cannot place goes to the owner.
+//
+// WHERE THE VALIDATION WORDING COMES FROM. Each guide says what the validation screen itself asks for, in
+// the screen's own names (its six steps, "Validate again", "held for admin approval", "Add another photo of
+// the timetable"), so a rep reads the same words in the chat and on the form. The nine reasons on a
+// "Validate again" notice are NOT copied here: `{appSays}` is filled at send time from
+// `validationRefusalRepText`, the app's own closed list, so the two can never drift apart.
+//
+// 🔴 A REP NEVER FEELS CHECKED (golden rule, .claude/rules/phoenix-crm.md). Nothing below names a distance,
+// a tracker, a flag, a reviewer or a decision, and none may be added: "precise location" and "the system
+// could not confirm this place" are the app's own words and the furthest any sentence here goes. The one
+// named exception is the owner's own — a seating the timetable door holds is "held for admin approval".
+// A customer is "customer" and a place is "clinic", as on the rep's screens.
+
+import type { SupportBotLanguage } from "@/lib/support-bot/rules";
+
+export type SupportWordingGroup = "start" | "menu" | "validation" | "steps" | "reasons" | "no_sign" | "handover" | "buttons";
+
+export const SUPPORT_WORDING_GROUPS: ReadonlyArray<{ id: SupportWordingGroup; title: string }> = [
+  { id: "start", title: "Starting a chat and confirming who it is" },
+  { id: "menu", title: "The menu and everyday replies" },
+  { id: "validation", title: "Validation — the guides" },
+  { id: "steps", title: "Validation — the six steps" },
+  { id: "reasons", title: "Validation — what a “Validate again” notice said" },
+  { id: "no_sign", title: "Validation — no signboard, no timetable" },
+  { id: "handover", title: "Passing a chat to you" },
+  { id: "buttons", title: "Buttons" },
+];
+
+type Entry = { ar: string; en: string; group: SupportWordingGroup; key: string; when: string };
+
+const text = (...lines: string[]) => lines.join("\n");
+
+const ENTRIES = [
+  // ── Starting a chat ──
+  {
+    key: "not_private",
+    group: "start",
+    when: "Somebody writes to the bot from a group",
+    en: "Phoenix Support answers in a private chat only. Open the bot and write to it directly.",
+    ar: "دعم فينيكس يرد في المحادثة الخاصة فقط. افتح البوت واكتب له مباشرة.",
+  },
+  {
+    key: "welcome_unknown",
+    group: "start",
+    when: "A Telegram the bot does not know yet",
+    en: text(
+      "This is Phoenix Support, for Sato Pharma employees.",
+      "First I need to confirm who you are. Press the button below: it opens Phoenix, and brings you back here connected.",
+    ),
+    ar: text(
+      "هذا دعم فينيكس لموظفي ساتو فارما.",
+      "أولاً أحتاج أن أتأكد من هويتك. اضغط الزر بالأسفل: سيفتح فينيكس ثم يعيدك إلى هنا وأنت متصل.",
+    ),
+  },
+  {
+    key: "link_invalid",
+    group: "start",
+    when: "A Get help link that was already used or is too old",
+    en: "That link was already used, or it is too old. Press the button below to get a new one.",
+    ar: "هذا الرابط تم استخدامه من قبل أو انتهت مدته. اضغط الزر بالأسفل للحصول على رابط جديد.",
+  },
+  {
+    key: "identity_shared",
+    group: "start",
+    when: "A Telegram connected to two Phoenix accounts",
+    en: "This Telegram is connected to more than one Phoenix account, so I cannot tell who is writing. Press the button below to confirm in Phoenix.",
+    ar: "هذا التليجرام مرتبط بأكثر من حساب على فينيكس، فلا أستطيع معرفة من يكتب. اضغط الزر بالأسفل للتأكيد من داخل فينيكس.",
+  },
+  {
+    key: "account_inactive",
+    group: "start",
+    when: "The person's Phoenix account is not active",
+    en: "I could not find an active Phoenix account for you. If you think this is a mistake, please speak to HR.",
+    ar: "لم أجد لك حساباً نشطاً على فينيكس. إذا كان هذا خطأ، برجاء التواصل مع الموارد البشرية.",
+  },
+  {
+    key: "connected",
+    group: "start",
+    when: "Right after Get help connected the person",
+    en: "Thank you, {firstName}. You are connected to Phoenix Support.",
+    ar: "شكراً يا {firstName}. أنت الآن متصل بدعم فينيكس.",
+  },
+  {
+    key: "welcome",
+    group: "start",
+    when: "A known person starts a chat",
+    en: text("Hello {firstName}. This is Phoenix Support.", "Tell me what you need — write it or send a voice note — or choose below."),
+    ar: text("أهلاً يا {firstName}. هذا دعم فينيكس.", "قل لي ما تحتاجه — اكتبه أو أرسل رسالة صوتية — أو اختر من الأسفل."),
+  },
+  {
+    key: "hello_customer",
+    group: "start",
+    when: "Get help was pressed on a customer's validation",
+    en: "Hello {firstName}. I can see you are validating {customer}.",
+    ar: "أهلاً يا {firstName}. أرى أنك تعمل على توثيق العميل {customer}.",
+  },
+  {
+    key: "privacy",
+    group: "start",
+    when: "The person sends /privacy",
+    en: text(
+      "Phoenix Support keeps a record of this chat so your problem can be followed up.",
+      "Only the HR Manager can open it, and it is kept for 12 months.",
+      "A photo, a screenshot or a voice note you send is read automatically, so you do not have to type it out.",
+      "Please never send a password here.",
+    ),
+    ar: text(
+      "دعم فينيكس يحتفظ بسجل لهذه المحادثة حتى يمكن متابعة مشكلتك.",
+      "مدير الموارد البشرية فقط هو من يستطيع فتحه، ويُحفظ لمدة ١٢ شهراً.",
+      "أي صورة أو لقطة شاشة أو رسالة صوتية ترسلها تُقرأ آلياً، فلا تحتاج إلى كتابتها.",
+      "برجاء عدم إرسال أي كلمة سر هنا أبداً.",
+    ),
+  },
+
+  // ── The menu and everyday replies ──
+  {
+    key: "menu_unclear",
+    group: "menu",
+    when: "The bot could not tell what the message is about",
+    en: "I want to be sure I understand. Which of these is it?",
+    ar: "أريد أن أتأكد أنني فهمت. أي واحدة من هذه؟",
+  },
+  {
+    key: "new_question",
+    group: "menu",
+    when: "The person asks to start a new question",
+    en: "Of course. What do you need help with?",
+    ar: "بالتأكيد. في ماذا تحتاج المساعدة؟",
+  },
+  {
+    key: "other_ask",
+    group: "menu",
+    when: "The person chose Something else",
+    en: "Tell me the problem in a message or a voice note — which screen, and what happens. I will pass it to Omar Gawish in your own words.",
+    ar: "اشرح لي المشكلة في رسالة أو رسالة صوتية — في أي شاشة، وماذا يحدث. سأنقلها إلى عمر جاويش بكلامك أنت.",
+  },
+  {
+    key: "owner_ask",
+    group: "menu",
+    when: "The person asks for Omar before saying what it is about",
+    en: "Of course. Tell me in a message or a voice note what it is about, so Omar Gawish has the whole picture.",
+    ar: "بالتأكيد. اكتب لي أو أرسل رسالة صوتية عن الموضوع، حتى يكون أمام عمر جاويش.",
+  },
+  {
+    key: "ask_details",
+    group: "menu",
+    when: "The guide did not solve it",
+    en: "Tell me what happens when you try — write it, send a voice note, or send a screenshot.",
+    ar: "قل لي ماذا يحدث عندما تحاول — اكتبه، أو أرسل رسالة صوتية، أو أرسل صورة للشاشة.",
+  },
+  {
+    key: "photo_received",
+    group: "menu",
+    when: "A photo arrives with no words and shows no problem by itself (a street photo, or one the bot could not read)",
+    en: "I have the photo. Tell me in a few words what the problem is, or choose below.",
+    ar: "وصلتني الصورة. قل لي في كلمات قليلة ما المشكلة، أو اختر من الأسفل.",
+  },
+  {
+    key: "voice_unreadable",
+    group: "menu",
+    when: "A voice note the bot could not write out",
+    en: "I could not make out that voice note. Please send it again, or write it.",
+    ar: "لم أستطع فهم الرسالة الصوتية. برجاء إرسالها مرة أخرى أو كتابتها.",
+  },
+  {
+    key: "tickets_none",
+    group: "menu",
+    when: "The person sends /tickets and has none",
+    en: "You have no tickets yet.",
+    ar: "ليس لديك أي تذاكر حتى الآن.",
+  },
+  {
+    key: "tickets_list",
+    group: "menu",
+    when: "The person sends /tickets",
+    en: text("Your latest tickets:", "{tickets}"),
+    ar: text("آخر تذاكرك:", "{tickets}"),
+  },
+  {
+    key: "ticket_open",
+    group: "menu",
+    when: "A ticket's state in the /tickets list: the bot is helping",
+    en: "open",
+    ar: "مفتوحة",
+  },
+  {
+    key: "ticket_with_owner",
+    group: "menu",
+    when: "A ticket's state in the /tickets list: passed to you",
+    en: "with Omar Gawish",
+    ar: "عند عمر جاويش",
+  },
+  {
+    key: "ticket_closed",
+    group: "menu",
+    when: "A ticket's state in the /tickets list: closed",
+    en: "closed",
+    ar: "مغلقة",
+  },
+  {
+    key: "solved_thanks",
+    group: "menu",
+    when: "The person presses Solved",
+    en: "Good. Ticket {ticket} is closed. Write to me any time.",
+    ar: "ممتاز. تم إغلاق التذكرة {ticket}. اكتب لي في أي وقت.",
+  },
+
+  // ── Validation: the guides ──
+  {
+    key: "val_menu",
+    group: "validation",
+    when: "The person needs help validating a customer",
+    en: "Which part of validating is the problem?",
+    ar: "أي جزء في التوثيق فيه المشكلة؟",
+  },
+  {
+    key: "val_again_menu",
+    group: "validation",
+    when: "The person saw “Validate again”",
+    en: "What did the “Validate again” notice say?",
+    ar: "ماذا كان مكتوباً في إشعار «Validate again»؟",
+  },
+  {
+    key: "val_again_unknown",
+    group: "validation",
+    when: "“Validate again” with no reason the person can name",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "What to do:",
+      "1. Open your List. This customer is at the top of To validate.",
+      "2. Open the customer and go through the six steps again.",
+      "3. Stand at the entrance for the photo and for the location, with precise location on.",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "",
+      "المطلوب:",
+      "١. افتح قائمتك (List). هذا العميل في أعلى قسم To validate.",
+      "٢. افتح العميل وأعد الخطوات الست من جديد.",
+      "٣. قف عند المدخل وقت الصورة ووقت تحديد الموقع، مع تشغيل الموقع الدقيق.",
+    ),
+  },
+  {
+    key: "guide_timetable",
+    group: "validation",
+    when: "Help with the timetable",
+    en: text(
+      "The timetable is for a customer who receives in a polyclinic or centre. You photograph it instead of a signboard.",
+      "",
+      "• Photograph the board on the wall that shows who receives and at what hours — the whole board, straight on, readable.",
+      "• This customer's name must be on it, with the hours beside the name.",
+      "• For a long board press “Add another photo of the timetable” — up to five photos.",
+      "• Photograph the real board, not a picture of it on a phone or a computer screen.",
+      "• If Phoenix says the timetable of this building is already on file, you do not photograph it again.",
+      "",
+      "If Phoenix says “held for admin approval”, it is saved and you have nothing more to do for now.",
+    ),
+    ar: text(
+      "جدول المواعيد يخص العميل الذي يستقبل داخل مجمع عيادات أو مركز. تصوّره بدلاً من اللافتة.",
+      "",
+      "• صوّر اللوحة المعلقة على الحائط التي توضح من يستقبل وفي أي ساعات — اللوحة كاملة، من الأمام، وبشكل مقروء.",
+      "• يجب أن يكون اسم هذا العميل مكتوباً فيها وبجواره المواعيد.",
+      "• إذا كانت اللوحة طويلة اضغط «Add another photo of the timetable» — حتى خمس صور.",
+      "• صوّر اللوحة الحقيقية، وليس صورة لها على شاشة موبايل أو كمبيوتر.",
+      "• إذا قال فينيكس إن جدول هذا المبنى محفوظ بالفعل، فلا تصوّره مرة أخرى.",
+      "",
+      "إذا ظهرت عبارة «held for admin approval» فقد تم الحفظ ولا يوجد شيء آخر مطلوب منك الآن.",
+    ),
+  },
+  {
+    key: "guide_name",
+    group: "validation",
+    when: "Help with the customer's name",
+    en: text(
+      "For a customer in a clinic, Phoenix needs the first name and the last name, written as the sign or the timetable spells them.",
+      "",
+      "• Step 1 (Customer) has a box for the first, the middle and the last name. The middle one is optional.",
+      "• Each box takes a real name: الدين, الله, عبد or ابو alone in a box is not accepted.",
+      "• The same name twice side by side is not accepted (محمد محمد is the one exception).",
+      "• If your list spells the name differently from the sign, write it as the sign spells it.",
+    ),
+    ar: text(
+      "للعميل صاحب العيادة، فينيكس يحتاج الاسم الأول والاسم الأخير، مكتوبين كما هما على اللافتة أو في جدول المواعيد.",
+      "",
+      "• الخطوة ١ (Customer) فيها خانة للاسم الأول والأوسط والأخير. الاسم الأوسط اختياري.",
+      "• كل خانة تأخذ اسماً حقيقياً: لا تُقبل «الدين» أو «الله» أو «عبد» أو «ابو» وحدها في خانة.",
+      "• لا يُقبل نفس الاسم مرتين متتاليتين (الاستثناء الوحيد: محمد محمد).",
+      "• إذا كان الاسم في قائمتك مكتوباً بشكل مختلف عن اللافتة، اكتبه كما هو على اللافتة.",
+    ),
+  },
+  {
+    key: "guide_photo",
+    group: "validation",
+    when: "Help with the photo or the camera",
+    en: text(
+      "The signboard photo is taken live, with the camera inside Phoenix.",
+      "",
+      "• When your phone asks, allow the camera and the location.",
+      "• Stand at the entrance, facing the sign, close enough that the name is readable.",
+      "• Good light, a clean lens, and hold the phone still.",
+      "• If the wrong lens opens, press Switch camera.",
+      "• Photograph the building and its sign — never a paper, a card or another screen.",
+      "",
+      "If Phoenix cannot read a name in the photo, it asks you to take it again and says what to fix.",
+    ),
+    ar: text(
+      "صورة اللافتة تؤخذ مباشرة بالكاميرا من داخل فينيكس.",
+      "",
+      "• عندما يطلب الموبايل، اسمح باستخدام الكاميرا والموقع.",
+      "• قف عند المدخل في مواجهة اللافتة، قريباً بما يكفي ليكون الاسم مقروءاً.",
+      "• إضاءة جيدة، وعدسة نظيفة، وثبّت الموبايل.",
+      "• إذا فُتحت العدسة الخطأ اضغط Switch camera.",
+      "• صوّر المبنى ولافتته — وليس ورقة أو كارت أو شاشة أخرى.",
+      "",
+      "إذا لم يستطع فينيكس قراءة اسم في الصورة، سيطلب منك إعادة التصوير ويخبرك بما يجب إصلاحه.",
+    ),
+  },
+  {
+    key: "guide_location",
+    group: "validation",
+    when: "Help with the location",
+    en: text(
+      "The location is captured at the entrance, in the same place you took the photo.",
+      "",
+      "• Allow location for Phoenix on your phone, with precise location switched on.",
+      "• If you have just arrived or just unlocked the phone, wait a few seconds, then capture.",
+      "• Take the photo and capture the location without walking away in between.",
+    ),
+    ar: text(
+      "تحديد الموقع يكون عند المدخل، في نفس المكان الذي التقطت فيه الصورة.",
+      "",
+      "• اسمح لفينيكس باستخدام الموقع على موبايلك، مع تشغيل الموقع الدقيق.",
+      "• إذا كنت وصلت للتو أو فتحت الموبايل للتو، انتظر ثوانٍ قليلة ثم حدد الموقع.",
+      "• التقط الصورة وحدد الموقع دون أن تبتعد عن المكان بينهما.",
+    ),
+  },
+  {
+    key: "val_steps",
+    group: "validation",
+    when: "The person asks for the steps",
+    en: text(
+      "Validating a customer is six steps, one at a time. Next stays grey until the step is answered.",
+      "",
+      "1. Customer — confirm who you validate.",
+      "2. Where — in their own clinic, or in a polyclinic or centre.",
+      "3. Signboard — a live photo. (In a polyclinic: Building — choose it.)",
+      "4. Location — where you stand. (In a polyclinic: Timetable — photograph the board.)",
+      "5. Hours — the days and hours they receive.",
+      "6. Save — check, then press “Validate the customer”.",
+      "",
+      "Nothing is saved until you press “Validate the customer”. Choose a step below for its details.",
+    ),
+    ar: text(
+      "توثيق العميل ست خطوات، خطوة في كل مرة. زر Next يبقى رمادياً حتى تكتمل الخطوة.",
+      "",
+      "١. Customer — تأكيد العميل الذي توثقه.",
+      "٢. Where — في عيادته الخاصة، أو في مجمع عيادات أو مركز.",
+      "٣. Signboard — صورة مباشرة للافتة. (في المجمع: Building — اختيار المبنى.)",
+      "٤. Location — المكان الذي تقف فيه. (في المجمع: Timetable — تصوير جدول المواعيد.)",
+      "٥. Hours — أيام وساعات الاستقبال.",
+      "٦. Save — راجع ثم اضغط «Validate the customer».",
+      "",
+      "لا يُحفظ أي شيء حتى تضغط «Validate the customer». اختر خطوة من الأسفل لمعرفة تفاصيلها.",
+    ),
+  },
+
+  // ── Validation: the six steps ──
+  {
+    key: "step_customer",
+    group: "steps",
+    when: "Step 1 — Customer",
+    en: text(
+      "Step 1 — Customer.",
+      "Confirm this is the customer you are standing at.",
+      "• If Phoenix asks for the full name, write the first name and the last name in their boxes, as the sign or the timetable spells them. The middle name is optional.",
+      "• The phone number is optional.",
+      "Then press Next.",
+    ),
+    ar: text(
+      "الخطوة ١ — Customer.",
+      "تأكد أن هذا هو العميل الذي تقف عنده.",
+      "• إذا طلب فينيكس الاسم الكامل، اكتب الاسم الأول والاسم الأخير في خانتيهما كما هما على اللافتة أو في جدول المواعيد. الاسم الأوسط اختياري.",
+      "• رقم التليفون اختياري.",
+      "ثم اضغط Next.",
+    ),
+  },
+  {
+    key: "step_where",
+    group: "steps",
+    when: "Step 2 — Where",
+    en: text(
+      "Step 2 — Where.",
+      "Choose where this customer receives:",
+      "• In their own clinic — you photograph their signboard and capture the location.",
+      "• In a polyclinic or centre — several customers behind one door. You photograph the timetable instead.",
+      "Tap one and the form moves on.",
+    ),
+    ar: text(
+      "الخطوة ٢ — Where.",
+      "اختر أين يستقبل هذا العميل:",
+      "• In their own clinic (في عيادته الخاصة) — تصوّر لافتته وتحدد الموقع.",
+      "• In a polyclinic or centre (في مجمع عيادات أو مركز) — أكثر من عميل خلف باب واحد. تصوّر جدول المواعيد بدلاً من اللافتة.",
+      "اضغط على اختيارك وستنتقل للخطوة التالية.",
+    ),
+  },
+  {
+    key: "step_signboard",
+    group: "steps",
+    when: "Step 3 — Signboard",
+    en: text(
+      "Step 3 — Signboard.",
+      "Take a live photo of the signboard with the camera inside Phoenix.",
+      "• Stand at the entrance, facing the sign.",
+      "• The customer's name must be readable in the photo. For a hospital or a centre, it is the place's name.",
+      "• Good light, and hold the phone still.",
+      "• If the wrong lens opens, press Switch camera.",
+      "If Phoenix cannot read a name, it asks for another photo and says what to fix.",
+    ),
+    ar: text(
+      "الخطوة ٣ — Signboard.",
+      "التقط صورة مباشرة للافتة بالكاميرا من داخل فينيكس.",
+      "• قف عند المدخل في مواجهة اللافتة.",
+      "• يجب أن يكون اسم العميل مقروءاً في الصورة. وللمستشفى أو المركز يكون اسم المكان نفسه.",
+      "• إضاءة جيدة، وثبّت الموبايل.",
+      "• إذا فُتحت العدسة الخطأ اضغط Switch camera.",
+      "إذا لم يستطع فينيكس قراءة اسم، سيطلب صورة أخرى ويخبرك بما يجب إصلاحه.",
+    ),
+  },
+  {
+    key: "step_location",
+    group: "steps",
+    when: "Step 4 — Location",
+    en: text(
+      "Step 4 — Location.",
+      "Capture the location while you stand at the entrance — the same place you took the photo.",
+      "• Location must be allowed for Phoenix on your phone, with precise location switched on.",
+      "• If you have just arrived, wait a few seconds, then capture.",
+      "Then press Next.",
+    ),
+    ar: text(
+      "الخطوة ٤ — Location.",
+      "حدد الموقع وأنت واقف عند المدخل — نفس المكان الذي التقطت فيه الصورة.",
+      "• يجب السماح لفينيكس باستخدام الموقع على موبايلك، مع تشغيل الموقع الدقيق.",
+      "• إذا كنت وصلت للتو، انتظر ثوانٍ قليلة ثم حدد الموقع.",
+      "ثم اضغط Next.",
+    ),
+  },
+  {
+    key: "step_building",
+    group: "steps",
+    when: "Step 3 in a polyclinic — Building",
+    en: text(
+      "Step 3 — Building.",
+      "Choose the polyclinic or centre this customer receives in, and whether they receive there in the AM or the PM.",
+      "• If the building is not in the list yet, add it once: a live photo of the sign on the building, the name exactly as the sign spells it, and what kind of place it is.",
+      "• Do this while you are at the building.",
+      "Then press Next.",
+    ),
+    ar: text(
+      "الخطوة ٣ — Building.",
+      "اختر المجمع أو المركز الذي يستقبل فيه هذا العميل، وهل يستقبل هناك صباحاً (AM) أم مساءً (PM).",
+      "• إذا لم يكن المبنى في القائمة، أضفه مرة واحدة: صورة مباشرة للافتة المبنى، والاسم كما هو مكتوب على اللافتة بالضبط، ونوع المكان.",
+      "• افعل ذلك وأنت موجود عند المبنى.",
+      "ثم اضغط Next.",
+    ),
+  },
+  {
+    key: "step_timetable",
+    group: "steps",
+    when: "Step 4 in a polyclinic — Timetable",
+    en: text(
+      "Step 4 — Timetable.",
+      "Photograph the timetable on the wall — the board that shows who receives and at what hours.",
+      "• The whole board, straight on, readable, with this customer's name on it.",
+      "• For a long board press “Add another photo of the timetable” — up to five photos.",
+      "• Photograph the real board, not a picture of it on a screen.",
+      "• If the timetable of this building is already on file, Phoenix tells you and you do not photograph it again.",
+      "If Phoenix says “held for admin approval”, it is saved and you have nothing more to do for now.",
+    ),
+    ar: text(
+      "الخطوة ٤ — Timetable.",
+      "صوّر جدول المواعيد المعلق على الحائط — اللوحة التي توضح من يستقبل وفي أي ساعات.",
+      "• اللوحة كاملة، من الأمام، مقروءة، وفيها اسم هذا العميل.",
+      "• إذا كانت اللوحة طويلة اضغط «Add another photo of the timetable» — حتى خمس صور.",
+      "• صوّر اللوحة الحقيقية، وليس صورة لها على شاشة.",
+      "• إذا كان جدول هذا المبنى محفوظاً بالفعل، سيخبرك فينيكس ولن تحتاج لتصويره مرة أخرى.",
+      "إذا ظهرت عبارة «held for admin approval» فقد تم الحفظ ولا يوجد شيء آخر مطلوب منك الآن.",
+    ),
+  },
+  {
+    key: "step_hours",
+    group: "steps",
+    when: "Step 5 — Hours",
+    en: text("Step 5 — Hours.", "Tick the days this customer receives and set the hours for each day.", "Then press Next."),
+    ar: text("الخطوة ٥ — Hours.", "علّم على الأيام التي يستقبل فيها العميل وحدد الساعات لكل يوم.", "ثم اضغط Next."),
+  },
+  {
+    key: "step_save",
+    group: "steps",
+    when: "Step 6 — Save",
+    en: text(
+      "Step 6 — Save.",
+      "Check the summary, then press “Validate the customer”. Nothing is saved until you press it.",
+      "After that the customer may show “The system is checking this place” for a while. That is normal, and you have nothing more to do.",
+    ),
+    ar: text(
+      "الخطوة ٦ — Save.",
+      "راجع الملخص ثم اضغط «Validate the customer». لا يُحفظ أي شيء قبل الضغط عليه.",
+      "بعدها قد تظهر على العميل عبارة «The system is checking this place» لبعض الوقت. هذا طبيعي ولا يوجد شيء آخر مطلوب منك.",
+    ),
+  },
+
+  // ── Validation: what a "Validate again" notice said ──
+  {
+    key: "reason_schedule_missing",
+    group: "reasons",
+    when: "Validate again — no timetable in the photo",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "What to do:",
+      "1. Open this customer from To validate and go through the steps again.",
+      "2. On the Timetable step, photograph the board on the wall that lists the names and the hours — the whole board, straight on, with light.",
+      "3. For a long board press “Add another photo of the timetable” — up to five photos.",
+      "",
+      "If this place has no timetable at all, press the button below.",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "المعنى: لا يوجد جدول مواعيد في الصورة.",
+      "",
+      "المطلوب:",
+      "١. افتح هذا العميل من To validate وأعد الخطوات.",
+      "٢. في خطوة Timetable صوّر اللوحة المعلقة على الحائط التي فيها الأسماء والمواعيد — اللوحة كاملة، من الأمام، وبإضاءة جيدة.",
+      "٣. إذا كانت اللوحة طويلة اضغط «Add another photo of the timetable» — حتى خمس صور.",
+      "",
+      "إذا لم يكن في هذا المكان جدول مواعيد أصلاً، اضغط الزر بالأسفل.",
+    ),
+  },
+  {
+    key: "reason_schedule_other_name",
+    group: "reasons",
+    when: "Validate again — the timetable shows another name",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "What to do:",
+      "1. Check that you chose the right building for this customer.",
+      "2. On the Timetable step, photograph the part of the board where this customer's own name is written, with the hours beside it.",
+      "3. If the board is long, add more photos — up to five.",
+      "",
+      "If this customer's name is not written on the board at all, press the button below.",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "المعنى: جدول المواعيد في الصورة لا يظهر فيه اسم هذا العميل.",
+      "",
+      "المطلوب:",
+      "١. تأكد أنك اخترت المبنى الصحيح لهذا العميل.",
+      "٢. في خطوة Timetable صوّر الجزء من اللوحة المكتوب فيه اسم هذا العميل نفسه وبجواره المواعيد.",
+      "٣. إذا كانت اللوحة طويلة أضف صوراً أخرى — حتى خمس صور.",
+      "",
+      "إذا لم يكن اسم هذا العميل مكتوباً على اللوحة أصلاً، اضغط الزر بالأسفل.",
+    ),
+  },
+  {
+    key: "reason_short_name",
+    group: "reasons",
+    when: "Validate again — the name is too short",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "What to do:",
+      "1. Open this customer from To validate.",
+      "2. On step 1 (Customer), write the first name and the last name in their boxes, exactly as the sign or the timetable spells them. The middle name is optional.",
+      "3. A box cannot hold only الدين, الله, عبد or ابو, and the same name cannot be written twice side by side (محمد محمد is the one exception).",
+      "4. Finish the steps and press “Validate the customer”.",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "المعنى: اكتب الاسم الأول والاسم الأخير للعميل كما هما على اللافتة أو في جدول المواعيد.",
+      "",
+      "المطلوب:",
+      "١. افتح هذا العميل من To validate.",
+      "٢. في الخطوة ١ (Customer) اكتب الاسم الأول والاسم الأخير في خانتيهما كما هما على اللافتة أو في الجدول بالضبط. الاسم الأوسط اختياري.",
+      "٣. لا تُقبل «الدين» أو «الله» أو «عبد» أو «ابو» وحدها في خانة، ولا يُكتب نفس الاسم مرتين متتاليتين (الاستثناء الوحيد: محمد محمد).",
+      "٤. أكمل الخطوات واضغط «Validate the customer».",
+    ),
+  },
+  {
+    key: "reason_wrong_name",
+    group: "reasons",
+    when: "Validate again — the sign shows another name",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "What to do:",
+      "1. Make sure you are at this customer's own entrance, not a neighbour's.",
+      "2. Photograph the sign that carries this customer's name. For a hospital or a centre, the sign with the place's own name.",
+      "3. If this customer receives inside a polyclinic or centre, go back to step 2 (Where) and choose “In a polyclinic or centre” — then you photograph the timetable instead.",
+      "",
+      "If the sign really shows a different name from your list, press “Still not working” and tell me what the sign says.",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "المعنى: الاسم على اللافتة في الصورة ليس اسم هذا العميل.",
+      "",
+      "المطلوب:",
+      "١. تأكد أنك عند مدخل هذا العميل نفسه وليس مدخل جاره.",
+      "٢. صوّر اللافتة التي عليها اسم هذا العميل. وللمستشفى أو المركز صوّر اللافتة التي عليها اسم المكان نفسه.",
+      "٣. إذا كان العميل يستقبل داخل مجمع عيادات أو مركز، ارجع للخطوة ٢ (Where) واختر «In a polyclinic or centre» — وعندها تصوّر جدول المواعيد بدلاً من اللافتة.",
+      "",
+      "إذا كانت اللافتة فعلاً عليها اسم مختلف عن قائمتك، اضغط «مازالت لا تعمل» وقل لي ما المكتوب على اللافتة.",
+    ),
+  },
+  {
+    key: "reason_no_signboard",
+    group: "reasons",
+    when: "Validate again — the photo does not show the signboard",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "If there is a sign: stand where it is readable and take the photo again.",
+      "If you could not find a sign, answer this for me:",
+      "Does this customer receive inside a polyclinic, a medical centre or a hospital — several customers behind one door?",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "المعنى: الصورة لا تظهر فيها لافتة العيادة.",
+      "",
+      "إذا كانت هناك لافتة: قف في مكان تكون فيه مقروءة وأعد التصوير.",
+      "وإذا لم تجد لافتة، أجبني على هذا السؤال:",
+      "هل يستقبل هذا العميل داخل مجمع عيادات أو مركز طبي أو مستشفى — أكثر من عميل خلف باب واحد؟",
+    ),
+  },
+  {
+    key: "reason_photo_of_paper",
+    group: "reasons",
+    when: "Validate again — the photo shows paper or a screen",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "What to do:",
+      "1. Open this customer from To validate.",
+      "2. On the Signboard step take a live photo of the building and its sign, at the entrance.",
+      "3. Do not photograph a printed paper, a card, or another phone's screen.",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "المعنى: الصورة فيها ورقة أو شاشة وليست العيادة نفسها.",
+      "",
+      "المطلوب:",
+      "١. افتح هذا العميل من To validate.",
+      "٢. في خطوة Signboard التقط صورة مباشرة للمبنى ولافتته عند المدخل.",
+      "٣. لا تصوّر ورقة مطبوعة أو كارت أو شاشة موبايل آخر.",
+    ),
+  },
+  {
+    key: "reason_too_dark",
+    group: "reasons",
+    when: "Validate again — the photo is too dark or blurred",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "What to do:",
+      "1. Open this customer from To validate.",
+      "2. Take the photo again with more light. In the evening, stand where the sign is lit.",
+      "3. Wipe the lens, hold the phone still, and stand close enough that the name is readable.",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "المعنى: الصورة مظلمة أو مهزوزة ولا يمكن قراءتها.",
+      "",
+      "المطلوب:",
+      "١. افتح هذا العميل من To validate.",
+      "٢. أعد التصوير بإضاءة أفضل. وفي المساء قف حيث تكون اللافتة مضاءة.",
+      "٣. امسح العدسة، وثبّت الموبايل، واقترب حتى يكون الاسم مقروءاً.",
+    ),
+  },
+  {
+    key: "reason_not_at_door",
+    group: "reasons",
+    when: "Validate again — the photo was not taken at the entrance",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "What to do:",
+      "1. Open this customer from To validate.",
+      "2. Get out of the car and walk to the entrance.",
+      "3. Take the photo standing at the door, facing the sign.",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "المعنى: الصورة لم تؤخذ عند المدخل — تبدو مأخوذة من بعيد أو من داخل سيارة.",
+      "",
+      "المطلوب:",
+      "١. افتح هذا العميل من To validate.",
+      "٢. انزل من السيارة واذهب إلى المدخل.",
+      "٣. التقط الصورة وأنت واقف عند الباب في مواجهة اللافتة.",
+    ),
+  },
+  {
+    key: "reason_point_off",
+    group: "reasons",
+    when: "Validate again — the location does not match the photo",
+    en: text(
+      "Phoenix says: “{appSays}”",
+      "",
+      "What to do:",
+      "1. In your phone's settings, allow location for Phoenix and switch precise location on.",
+      "2. Stand at the entrance and wait a few seconds for the location to settle.",
+      "3. Take the photo, then capture the location again without walking away.",
+    ),
+    ar: text(
+      "فينيكس يقول: «{appSays}»",
+      "المعنى: الموقع المحفوظ مع الصورة ليس المكان الذي التُقطت فيه.",
+      "",
+      "المطلوب:",
+      "١. من إعدادات الموبايل اسمح لفينيكس باستخدام الموقع وشغّل الموقع الدقيق.",
+      "٢. قف عند المدخل وانتظر ثوانٍ قليلة حتى يثبت الموقع.",
+      "٣. التقط الصورة ثم حدد الموقع مرة أخرى دون أن تبتعد.",
+    ),
+  },
+
+  // ── Validation: no signboard, no timetable ──
+  {
+    key: "nosign_q1",
+    group: "no_sign",
+    when: "The customer has no signboard — first question",
+    en: "Does this customer receive inside a polyclinic, a medical centre or a hospital — several customers behind one door?",
+    ar: "هل يستقبل هذا العميل داخل مجمع عيادات أو مركز طبي أو مستشفى — أكثر من عميل خلف باب واحد؟",
+  },
+  {
+    key: "nosign_shared",
+    group: "no_sign",
+    when: "No signboard, inside a polyclinic or centre",
+    en: text(
+      "Then this customer does not need a signboard of their own.",
+      "",
+      "1. On step 2 (Where) choose “In a polyclinic or centre”.",
+      "2. On the Building step choose the building. If it is not in the list, add it once with a live photo of the sign on the building.",
+      "3. On the Timetable step photograph the board on the wall that shows who receives and at what hours.",
+      "4. Tick the days and hours, then press “Validate the customer”.",
+    ),
+    ar: text(
+      "إذن هذا العميل لا يحتاج لافتة خاصة به.",
+      "",
+      "١. في الخطوة ٢ (Where) اختر «In a polyclinic or centre».",
+      "٢. في خطوة Building اختر المبنى. وإذا لم يكن في القائمة أضفه مرة واحدة بصورة مباشرة للافتة المبنى.",
+      "٣. في خطوة Timetable صوّر اللوحة المعلقة على الحائط التي توضح من يستقبل وفي أي ساعات.",
+      "٤. علّم على الأيام والساعات ثم اضغط «Validate the customer».",
+    ),
+  },
+  {
+    key: "nosign_q2",
+    group: "no_sign",
+    when: "No signboard, own clinic — second question",
+    en: "Is there anything at the entrance with the customer's name on it — a small plate by the door, a sign on the balcony or the window, or the building's board of names?",
+    ar: "هل يوجد عند المدخل أي شيء عليه اسم العميل — لوحة صغيرة بجوار الباب، أو لافتة على البلكونة أو الشباك، أو لوحة أسماء العمارة؟",
+  },
+  {
+    key: "nosign_plate",
+    group: "no_sign",
+    when: "No signboard, but something at the entrance carries the name",
+    en: text(
+      "Then photograph that.",
+      "",
+      "• On the Signboard step take the live photo of it, standing at the entrance.",
+      "• Close enough that the name is readable, and with light.",
+      "Phoenix reads the name from the photo.",
+    ),
+    ar: text(
+      "إذن صوّر هذا.",
+      "",
+      "• في خطوة Signboard التقط له الصورة المباشرة وأنت واقف عند المدخل.",
+      "• اقترب حتى يكون الاسم مقروءاً، وبإضاءة جيدة.",
+      "فينيكس يقرأ الاسم من الصورة.",
+    ),
+  },
+  {
+    key: "nosign_handover_ask",
+    group: "no_sign",
+    when: "No signboard and nothing with the name — before passing to you",
+    en: text(
+      "Understood. Some customers have nothing at the entrance with their name.",
+      "I will pass this customer to Omar Gawish, who can validate them another way.",
+      "",
+      "Send me the customer's name as it is on your list, and a few words or a voice note about what is at the entrance.",
+    ),
+    ar: text(
+      "مفهوم. بعض العملاء لا يوجد عند مدخلهم أي شيء عليه الاسم.",
+      "سأحوّل هذا العميل إلى عمر جاويش، وهو يستطيع توثيقه بطريقة أخرى.",
+      "",
+      "أرسل لي اسم العميل كما هو في قائمتك، وكلمات قليلة أو رسالة صوتية عما يوجد عند المدخل.",
+    ),
+  },
+  {
+    key: "notimetable_handover_ask",
+    group: "no_sign",
+    when: "The building has no timetable — before passing to you",
+    en: text(
+      "Understood. Some buildings have no timetable on the wall.",
+      "I will pass this to Omar Gawish.",
+      "",
+      "Send me the customer's name, the name of the building, and a few words or a voice note about what you found there.",
+    ),
+    ar: text(
+      "مفهوم. بعض المباني لا يوجد بها جدول مواعيد على الحائط.",
+      "سأحوّل هذا إلى عمر جاويش.",
+      "",
+      "أرسل لي اسم العميل، واسم المبنى، وكلمات قليلة أو رسالة صوتية عما وجدته هناك.",
+    ),
+  },
+  {
+    key: "name_not_on_board_ask",
+    group: "no_sign",
+    when: "The customer's name is not on the timetable — before passing to you",
+    en: text(
+      "Understood. I will pass this to Omar Gawish.",
+      "",
+      "Send me the customer's name, the name of the building, and a few words or a voice note about what the timetable shows.",
+    ),
+    ar: text(
+      "مفهوم. سأحوّل هذا إلى عمر جاويش.",
+      "",
+      "أرسل لي اسم العميل، واسم المبنى، وكلمات قليلة أو رسالة صوتية عما هو مكتوب في جدول المواعيد.",
+    ),
+  },
+  {
+    key: "building_no_sign_ask",
+    group: "no_sign",
+    when: "The building itself has no sign — before passing to you",
+    en: text(
+      "Understood. I will pass this to Omar Gawish.",
+      "",
+      "Send me the name of the building, the customer's name, and a few words or a voice note about what is at its entrance.",
+    ),
+    ar: text(
+      "مفهوم. سأحوّل هذا إلى عمر جاويش.",
+      "",
+      "أرسل لي اسم المبنى، واسم العميل، وكلمات قليلة أو رسالة صوتية عما يوجد عند مدخله.",
+    ),
+  },
+
+  // ── Passing a chat to the owner ──
+  {
+    key: "handover_done",
+    group: "handover",
+    when: "A chat is passed to you",
+    en: "I have passed this to Omar Gawish with everything you told me. Your ticket is {ticket}. The answer will reach you here.",
+    ar: "حوّلت الموضوع إلى عمر جاويش بكل ما قلته لي. رقم تذكرتك {ticket}. سيرد عليك هنا.",
+  },
+  {
+    key: "handover_done_customer",
+    group: "handover",
+    when: "A customer that cannot be validated at the door is passed to you",
+    en: text(
+      "I have passed this customer to Omar Gawish. Your ticket is {ticket}.",
+      "You have nothing more to do for this customer for now — carry on with your other customers. The answer will reach you here.",
+    ),
+    ar: text(
+      "حوّلت هذا العميل إلى عمر جاويش. رقم تذكرتك {ticket}.",
+      "لا يوجد شيء آخر مطلوب منك لهذا العميل الآن — أكمل مع باقي عملائك. سيرد عليك هنا.",
+    ),
+  },
+  {
+    key: "handover_follow_up",
+    group: "handover",
+    when: "The person adds to a chat that is already with you",
+    en: "Added to your ticket {ticket}.",
+    ar: "تمت الإضافة إلى تذكرتك {ticket}.",
+  },
+  {
+    key: "owner_reply",
+    group: "handover",
+    when: "Your reply, as the person receives it",
+    en: text("Omar Gawish:", "{text}"),
+    ar: text("عمر جاويش:", "{text}"),
+  },
+  {
+    key: "closed_by_owner",
+    group: "handover",
+    when: "You close a ticket",
+    en: "Omar Gawish has closed ticket {ticket}. If it is not solved, write to me again.",
+    ar: "أغلق عمر جاويش التذكرة {ticket}. إذا لم تُحل المشكلة، اكتب لي مرة أخرى.",
+  },
+  {
+    key: "bot_error",
+    group: "handover",
+    when: "The bot fails while answering",
+    en: "Something went wrong on my side. Your message is saved and Omar Gawish has been told.",
+    ar: "حدث خطأ من جانبي. رسالتك محفوظة وتم إبلاغ عمر جاويش.",
+  },
+
+  // ── Buttons ──
+  { key: "btn_confirm_in_phoenix", group: "buttons", when: "Opens Phoenix to confirm who the person is", en: "Confirm in Phoenix", ar: "التأكيد من فينيكس" },
+  { key: "btn_validation", group: "buttons", when: "Menu", en: "Validating a customer", ar: "توثيق عميل" },
+  { key: "btn_other", group: "buttons", when: "Menu", en: "Something else", ar: "شيء آخر" },
+  { key: "btn_owner", group: "buttons", when: "Menu, and under every guide", en: "Talk to Omar Gawish", ar: "التحدث مع عمر جاويش" },
+  { key: "btn_new", group: "buttons", when: "Under a ticket that is with you", en: "A new question", ar: "سؤال جديد" },
+  { key: "btn_solved", group: "buttons", when: "Under every guide", en: "Solved, thank you", ar: "تم الحل، شكراً" },
+  { key: "btn_stuck", group: "buttons", when: "Under every guide", en: "Still not working", ar: "مازالت لا تعمل" },
+  { key: "btn_val_again", group: "buttons", when: "Validation menu", en: "It says “Validate again”", ar: "ظهر لي «Validate again»" },
+  { key: "btn_val_timetable", group: "buttons", when: "Validation menu", en: "The timetable", ar: "جدول المواعيد" },
+  { key: "btn_val_name", group: "buttons", when: "Validation menu", en: "The customer's name", ar: "اسم العميل" },
+  { key: "btn_val_nosign", group: "buttons", when: "Validation menu", en: "There is no signboard", ar: "لا توجد لافتة" },
+  { key: "btn_val_photo", group: "buttons", when: "Validation menu", en: "The photo or the camera", ar: "الصورة أو الكاميرا" },
+  { key: "btn_val_location", group: "buttons", when: "Validation menu", en: "The location", ar: "الموقع" },
+  { key: "btn_val_steps", group: "buttons", when: "Validation menu", en: "Show me the steps", ar: "اعرض لي الخطوات" },
+  { key: "btn_val_else", group: "buttons", when: "Validation menu", en: "Something else in validation", ar: "شيء آخر في التوثيق" },
+  { key: "btn_reason_schedule_missing", group: "buttons", when: "What the notice said", en: "No timetable in the photo", ar: "لا يوجد جدول مواعيد في الصورة" },
+  { key: "btn_reason_schedule_other_name", group: "buttons", when: "What the notice said", en: "The timetable shows another name", ar: "الجدول لا يظهر فيه اسم العميل" },
+  { key: "btn_reason_short_name", group: "buttons", when: "What the notice said", en: "Write the first and last name", ar: "اكتب الاسم الأول والأخير" },
+  { key: "btn_reason_wrong_name", group: "buttons", when: "What the notice said", en: "The sign shows another name", ar: "اللافتة عليها اسم آخر" },
+  { key: "btn_reason_no_signboard", group: "buttons", when: "What the notice said", en: "The photo does not show the signboard", ar: "الصورة لا تظهر فيها اللافتة" },
+  { key: "btn_reason_photo_of_paper", group: "buttons", when: "What the notice said", en: "The photo shows paper or a screen", ar: "الصورة فيها ورقة أو شاشة" },
+  { key: "btn_reason_too_dark", group: "buttons", when: "What the notice said", en: "The photo is too dark or blurred", ar: "الصورة مظلمة أو مهزوزة" },
+  { key: "btn_reason_not_at_door", group: "buttons", when: "What the notice said", en: "Not taken at the entrance", ar: "لم تؤخذ عند المدخل" },
+  { key: "btn_reason_point_off", group: "buttons", when: "What the notice said", en: "The location does not match the photo", ar: "الموقع لا يطابق الصورة" },
+  { key: "btn_reason_unknown", group: "buttons", when: "What the notice said", en: "It did not say why", ar: "لم يذكر السبب" },
+  { key: "btn_step_customer", group: "buttons", when: "The steps", en: "1 · Customer", ar: "١ · Customer" },
+  { key: "btn_step_where", group: "buttons", when: "The steps", en: "2 · Where", ar: "٢ · Where" },
+  { key: "btn_step_signboard", group: "buttons", when: "The steps", en: "3 · Signboard", ar: "٣ · Signboard" },
+  { key: "btn_step_location", group: "buttons", when: "The steps", en: "4 · Location", ar: "٤ · Location" },
+  { key: "btn_step_building", group: "buttons", when: "The steps", en: "3 · Building (polyclinic)", ar: "٣ · Building (مجمع عيادات)" },
+  { key: "btn_step_timetable", group: "buttons", when: "The steps", en: "4 · Timetable (polyclinic)", ar: "٤ · Timetable (مجمع عيادات)" },
+  { key: "btn_step_hours", group: "buttons", when: "The steps", en: "5 · Hours", ar: "٥ · Hours" },
+  { key: "btn_step_save", group: "buttons", when: "The steps", en: "6 · Save", ar: "٦ · Save" },
+  { key: "btn_shared_yes", group: "buttons", when: "No signboard", en: "Yes, in a polyclinic or centre", ar: "نعم، في مجمع أو مركز" },
+  { key: "btn_shared_no", group: "buttons", when: "No signboard", en: "No, their own clinic", ar: "لا، عيادته الخاصة" },
+  { key: "btn_plate_yes", group: "buttons", when: "No signboard", en: "Yes, something carries the name", ar: "نعم، يوجد شيء عليه الاسم" },
+  { key: "btn_plate_no", group: "buttons", when: "No signboard", en: "No, nothing with the name", ar: "لا، لا يوجد شيء عليه الاسم" },
+  { key: "btn_no_timetable", group: "buttons", when: "Timetable guides", en: "There is no timetable", ar: "لا يوجد جدول مواعيد" },
+  { key: "btn_name_not_on_board", group: "buttons", when: "Timetable guides", en: "The name is not on the timetable", ar: "الاسم غير موجود في الجدول" },
+  { key: "btn_building_no_sign", group: "buttons", when: "Polyclinic guide", en: "The building has no sign", ar: "المبنى ليس له لافتة" },
+] as const satisfies readonly Entry[];
+
+export type SupportWordingKey = (typeof ENTRIES)[number]["key"];
+
+export const SUPPORT_WORDING: readonly Entry[] = ENTRIES;
+export const SUPPORT_WORDING_KEYS: readonly SupportWordingKey[] = ENTRIES.map((entry) => entry.key);
+
+const BY_KEY = new Map<string, Entry>(ENTRIES.map((entry) => [entry.key, entry]));
+
+/** Telegram's own ceiling is 4,096 characters; a guide stays well inside it so tokens never push it over. */
+export const SUPPORT_WORDING_MAX_LENGTH = 3500;
+/** A button is one line on a phone. */
+export const SUPPORT_BUTTON_MAX_LENGTH = 48;
+
+export function isSupportWordingKey(value: unknown): value is SupportWordingKey {
+  return typeof value === "string" && BY_KEY.has(value);
+}
+
+export function supportWordingDefault(key: SupportWordingKey, language: SupportBotLanguage): string {
+  const entry = BY_KEY.get(key);
+  if (!entry) throw new Error(`Unknown support wording: ${key}`);
+  return language === "ar" ? entry.ar : entry.en;
+}
+
+/** The `{tokens}` a text carries, each once, in the order they first appear. */
+export function supportWordingTokens(body: string): string[] {
+  return [...new Set((body.match(/\{[a-zA-Z]+\}/g) ?? []).map((token) => token.slice(1, -1)))];
+}
+
+/** The owner's edits, keyed `<key>:<language>`. A missing key means the default above. */
+export type SupportWordingOverrides = ReadonlyMap<string, string>;
+
+export function supportWordingOverrideKey(key: string, language: SupportBotLanguage): string {
+  return `${key}:${language}`;
+}
+
+/**
+ * What is wrong with an edit, in the owner's words; empty when it may be saved.
+ *
+ * An edit that drops a `{token}` its default carries is refused: `{ticket}` is the number a person quotes
+ * and `{appSays}` is the app's own sentence, and a text without them would still send — just emptier — with
+ * nothing anywhere saying so. (The same fault emptied two password emails on 7 Oct 2026.)
+ */
+export function supportWordingViolations(input: { bodyText: string; key: string; language: SupportBotLanguage }): string[] {
+  const entry = BY_KEY.get(input.key);
+  if (!entry) return ["This wording is not one the bot uses."];
+  const body = input.bodyText.trim();
+  const problems: string[] = [];
+  if (!body) return ["Write the text, or press Reset to bring back the original."];
+  const max = entry.group === "buttons" ? SUPPORT_BUTTON_MAX_LENGTH : SUPPORT_WORDING_MAX_LENGTH;
+  if (body.length > max) problems.push(`This is ${body.length} characters; the most this text can hold is ${max}.`);
+  if (entry.group === "buttons" && /\n/.test(body)) problems.push("A button is one line.");
+  const allowed = supportWordingTokens(entry.en);
+  const present = supportWordingTokens(body);
+  for (const token of allowed) {
+    if (!present.includes(token)) problems.push(`Keep {${token}} in the text — the bot fills it in when it sends.`);
+  }
+  for (const token of present) {
+    if (!allowed.includes(token)) problems.push(`{${token}} is not something the bot can fill in here.`);
+  }
+  return problems;
+}
+
+/**
+ * The text to send: the owner's edit when one is saved and still valid, else the default, with its tokens
+ * filled. A token with no value is replaced by nothing rather than sent as `{braces}` to an employee.
+ */
+export function renderSupportWording(
+  key: SupportWordingKey,
+  language: SupportBotLanguage,
+  overrides: SupportWordingOverrides,
+  tokens: Readonly<Record<string, string>> = {},
+): string {
+  const saved = overrides.get(supportWordingOverrideKey(key, language))?.trim();
+  const body = saved && supportWordingViolations({ bodyText: saved, key, language }).length === 0 ? saved : supportWordingDefault(key, language);
+  return body.replace(/\{([a-zA-Z]+)\}/g, (_match, name: string) => tokens[name] ?? "").trim();
+}
+
+/** Both languages in one message, for somebody the bot cannot yet address in their own. */
+export function renderSupportWordingBilingual(key: SupportWordingKey, overrides: SupportWordingOverrides, tokens: Readonly<Record<string, string>> = {}): string {
+  return `${renderSupportWording(key, "en", overrides, tokens)}\n\n${renderSupportWording(key, "ar", overrides, tokens)}`;
+}

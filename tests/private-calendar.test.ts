@@ -558,11 +558,13 @@ export async function runPrivateCalendarTests() {
     const disputesSource = readFileSync("src/lib/private-calendar/disputes.ts", "utf8");
     assert.doesNotMatch(disputesSource, /\.eq\(\s*"employee_hr_id"/, "a review request is never read by an exact, case-sensitive HR id");
     // Three since 2026-11-16: the explanation's own "is this day already asked about?" check reads the
-    // same way, so a day asked about under the login's spelling is never asked twice.
+    // same way, so a day asked about under the login's spelling is never asked twice. Four since
+    // 2026-12-05: the accepted whole-day requests the owner-ops backfill reads by one person
+    // (listAcceptedWholeDayDisputes, the visits a request names) match the same way.
     assert.equal(
       (disputesSource.match(/\.ilike\("employee_hr_id", privateCalendarHrIdPattern\(/g) ?? []).length,
-      3,
-      "the calendar's read, the employee's own list and the already-asked check all match the HR id whatever its case",
+      4,
+      "the calendar's read, the employee's own list, the already-asked check and the accepted-request read all match the HR id whatever its case",
     );
     // The sender's name on a request comes from their own record and is the DISPLAY name (a nickname holder reads the same
     // on the confirmer's card as on their calendar), and a failed read stops the request instead of storing no name.

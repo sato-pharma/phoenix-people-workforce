@@ -2480,6 +2480,7 @@ import { runNationalHolidaysObservanceFilterTests } from "./national-holidays-ob
 import { runHolidaySubstituteDayOffTests } from "./holiday-substitute-day-off.test.ts";
 import { runHolidayCalendarColdReadTests } from "./holiday-calendar-cold-read.test.ts";
 import { runBenignClientDisconnectTests } from "./benign-client-disconnect.test.ts";
+import { runConnectWindowTests } from "./connect-window.test.ts";
 import { runDescribeThrownTests } from "./describe-thrown.test.ts";
 import { runManagerCascadeFrozenTablesTests } from "./manager-cascade-frozen-tables.test.ts";
 import { runSalesBatchDeleteGuardTests } from "./sales-batch-delete-guard.test.ts";
@@ -2758,6 +2759,7 @@ import { runImportDiagnosticsVerdictTests } from "./import-diagnostics-verdict.t
 import { runMarketAwarenessTests } from "./market-awareness.test.ts";
 import {
   runMarketingFunctionsAccessTests,
+  runMarketingFunctionsEmailAndSubmitTests,
   runMarketingFunctionsLifecycleTests,
   runMarketingFunctionsTrackingTests,
   runMarketingFunctionsVocabularyTests,
@@ -3127,6 +3129,8 @@ import { runChainVisitOneVisitBothManagersTests } from "./chain-visit-one-visit-
 import { runManagerOwnVisitsEverywhereTests } from "./manager-own-visits-everywhere.test.ts";
 import { runPrivateCalendarDayTileTests } from "./private-calendar-day-tile.test.ts";
 import { runPrivateCalendarPlanActualTests } from "./private-calendar-plan-actual.test.ts";
+import { runPrivateCalendarNamedVisitsTests } from "./private-calendar-named-visits.test.ts";
+import { runPrivateCalendarUnloggedVisitsTests } from "./private-calendar-unlogged-visits.test.ts";
 import { runPrivateCalendarNoticePeriodTests } from "./private-calendar-notice-period.test.ts";
 import { runPrivateCalendarReadsStartTogetherTests } from "./private-calendar-reads-start-together.test.ts";
 import { runPhoenixCrmOffplanDayTests } from "./phoenix-crm-offplan-day.test.ts";
@@ -3391,6 +3395,12 @@ import {
   runOverviewSalesCardTests,
   runOverviewTrendsTests,
 } from "./admin-overview-numbers.test.ts";
+import { runSupportBotDeskTests } from "./support-bot-desk.test.ts";
+import { runSupportBotPictureTests } from "./support-bot-picture.test.ts";
+import { runSupportBotRoutesTests } from "./support-bot-routes.test.ts";
+import { runSupportBotRulesTests } from "./support-bot-rules.test.ts";
+import { runSupportBotStoreTests } from "./support-bot-store.test.ts";
+import { runSupportBotWebhookTests } from "./support-bot-webhook.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -9579,6 +9589,10 @@ await runTest(
   runDescribeThrownTests,
 );
 await runTest(
+  "the per-address connect window is widened at boot to 3.5 s and never lowered (Node's 250 ms dropped every slow IPv4 handshake to Telegram on 4–5 Dec, then failed over to an IPv6 Railway cannot route)",
+  runConnectWindowTests,
+);
+await runTest(
   "benign client disconnects never reach the error table (Next 16.3.3's 'The destination stream closed early.' carries no errno and made 15 rows in 8 hours), while a real 'Connection closed.' still does",
   runBenignClientDisconnectTests,
 );
@@ -10707,6 +10721,7 @@ await runTest("marketing functions: her words and colours, word for word and fil
 await runTest("marketing functions: product managers fill, the NSM reads only his line's signed feedback, every route asserts", runMarketingFunctionsAccessTests);
 await runTest("marketing functions: strengths and recurring gaps from signed forms only", runMarketingFunctionsTrackingTests);
 await runTest("marketing functions: a reviewed month and a signed form lock; carry-forward leaves done behind", runMarketingFunctionsLifecycleTests);
+await runTest("marketing functions: who each email reaches, the check before submit, withdraw, overdue and the per-item note", runMarketingFunctionsEmailAndSubmitTests);
 await runTest(
   "notification channel wiring (both telegram gates, the workflow cc, one subject per email)",
   runNotificationChannelWiringTests,
@@ -12534,6 +12549,14 @@ await runTest(
   runPrivateCalendarPlanActualTests,
 );
 await runTest(
+  "A calendar review request that names doctors enters them on the person's own Phoenix CRM list (owner, 5 Dec 2026: \"find them in their list, add them, count them as visits\"): a short line matches a customer only when the first and last words agree and the shorter name sits inside the longer, two words at least, or word for word; two candidates is nobody; a speciality hint can say no; a pharmacy line answers only a pharmacy; a manager's own list answers before the territories he reaches; a sentence, a Training or a Meeting names nobody; the visit id is the same on every run; accepting enters them through the Super Admin's own missed-record doors as planned visits after the reply, and a rejection after a reopen takes back exactly what that request entered",
+  runPrivateCalendarNamedVisitsTests,
+);
+await runTest(
+  "A calendar day explained as \"Visits I did not log on Phoenix\" (owner, 5 Dec 2026: \"he must clarify why ... make him choose ready-made answers, and this is a must ... the approval is per visit\"): each visit is picked from the person's own list for ONE day and answered from four ready-made reasons, none saying a logged visit did not show; No network asks why the offline save was not used; Something else needs the comment, which is otherwise optional; a deduction box refuses the reason; nobody confirms it; the Super Admin decides each visit, many with one press, and the day closes itself — accepted if any visit was approved, rejected if none — while the day-level decision is refused as long as a visit waits",
+  runPrivateCalendarUnloggedVisitsTests,
+);
+await runTest(
   "Phoenix CRM off-plan day and moved day (owner, 2026-10-02): the off-plan visits waiting at the viewer's step are one card per rep per visit day, oldest first, and a person still decides each visit — Approve all is the per-visit decision once per visit through the one decide route, behind a confirm, naming any that fail; an out-of-plan visit to a customer on the SENT plan for another day of the same field week (Saturday to Thursday, Friday with the week before) fills the reason with that day for the rep to change, and the approver reads that day from the plan as it stood at the visit's captured_at, never a returned day, a plan sent after, or a passed day he was seen on, and never from the rep's text",
   runPhoenixCrmOffplanDayTests,
 );
@@ -13313,6 +13336,12 @@ await runTest("System Administrator overview, coaching red zone (27 Nov 2026): a
 await runTest("System Administrator overview, double visits (27 Nov 2026): Last DV on a range running past today is measured to today, a closed range keeps its own end", runOverviewDoubleVisitAgeTests);
 await runTest("System Administrator overview, double visits (27 Nov 2026): a manager who has left is dropped from the CEO table as a leaderboard row and as an idle manager", runOverviewDoubleVisitLeaverTests);
 await runTest("System Administrator overview, labels (27 Nov 2026): Staffed areas, Reps double-visited and Spend by Area name what each figure counts", runOverviewLabelTests);
+await runTest("Phoenix Support (5 Dec 2026): the support bot's webhook refuses every update without its own key and secret, in every environment, and the notification bot's key and secret open nothing here", runSupportBotWebhookTests);
+await runTest("Phoenix Support (5 Dec 2026): the desk identifies nobody in a group, reads nothing before it knows who is writing, saves a hand-over before saying so, shows the awaited details to no model, and never tells a false comfort", runSupportBotDeskTests);
+await runTest("Phoenix Support (5 Dec 2026): a picture is read for what it shows and the words in it and never graded, a street photo with no question is never labelled, a file is what its own bytes say, the reader fails to no reading, and the model is sent the picture and nothing about the person", runSupportBotPictureTests);
+await runTest("Phoenix Support (5 Dec 2026): the bot is told only what the screen showed, every button and text exists in both languages and lets nobody feel checked, a link names only the person themself, and the Get help dial reads OFF", runSupportBotRulesTests);
+await runTest("Phoenix Support (5 Dec 2026): an update is taken in once, a link works once and only its hash is stored, the dial reads OFF when unreadable, and only an active person is served — against the in-memory database", runSupportBotStoreTests);
+await runTest("Phoenix Support (5 Dec 2026): every desk route refuses every role but the Super Admin and reads nothing, a write from another site is refused, the dial saves only a real team, and no link is made for a caller who is not themself", runSupportBotRoutesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

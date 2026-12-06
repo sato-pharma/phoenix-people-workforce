@@ -109,6 +109,19 @@ export function canReopenMonth(viewer: Viewer, input: { authorHrId: string; stat
   );
 }
 
+/**
+ * The author takes his own submitted month back to Draft (owner, 2026-12-05) — only while it waits for
+ * review. A reviewed month is the record: only a reviewer reopens it.
+ */
+export function canWithdrawMonth(viewer: Viewer, input: { authorHrId: string; status: MarketingMonthStatus | null }): boolean {
+  return isMarketingFunctionsAuthor(viewer) && isSamePerson(viewer.hrId, input.authorHrId) && input.status === "submitted";
+}
+
+/** A reviewer notes a single item while the month waits for review — never on a sheet of their own. */
+export function canNoteMonthItems(viewer: Viewer, input: { authorHrId: string; status: MarketingMonthStatus | null }): boolean {
+  return canStampMonth(viewer, input);
+}
+
 export type FieldFeedbackVisibility =
   | { kind: "all" }
   | { kind: "author"; hrId: string }

@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     const sheet = await loadMonthSheet(access, { authorHrId: url.searchParams.get("author"), monthKey });
     if (!sheet) return NextResponse.json({ message: "Choose a Product Manager first." }, { status: 404 });
 
-    const buffer = await buildMarketingFunctionsWorkbook(sheet);
+    const buffer = await buildMarketingFunctionsWorkbook(sheet, { todayIso: todayInCairo() });
     await writeAuditLog({
       actorLoginId: access.loginId ?? null,
       entityId: sheet.month?.id ?? `${sheet.authorHrId}:${monthKey}`,

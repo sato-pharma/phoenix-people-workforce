@@ -556,7 +556,8 @@ export type PhoenixTeamStartsPanelData = {
   readiness: PhoenixTeamReadinessPanelData;
 };
 
-function teamTitle(seat: OrgSeat | null, names: (hrId: string) => string | null): string {
+/** A team's name as every screen prints it. Exported for Phoenix Support's team picker, so both name a team alike. */
+export function teamTitle(seat: OrgSeat | null, names: (hrId: string) => string | null): string {
   const manager = seat?.occupantHrId ? names(seat.occupantHrId) : null;
   const who = !seat
     ? "A team no longer in the organogram"

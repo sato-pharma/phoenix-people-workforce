@@ -93,6 +93,10 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "coaching", eventType: "report_submitted", label: "A new coaching report was submitted", sentFrom: ["app/api/coaching/reports/[id]/submit/route.ts"] },
   { module: "business_card_requests", eventType: "business_card_request_created", label: "A new business card request", sentFrom: ["src/lib/business-cards/request-service.ts"] },
   { module: "support_requests", eventType: "support_request_created", label: "A new support request", sentFrom: ["src/lib/support-requests/service.ts"] },
+  // Phoenix Support, the Telegram support bot (docs/phoenix-support.md): to the Super Admin alone, on the bell,
+  // Telegram and push — never email (operator-watch-channel-guard.ts).
+  { module: "support_requests", eventType: "support_bot_handover", label: "The support bot handed a chat to the HR Manager", sentFrom: ["src/lib/support-bot/handover.ts"] },
+  { module: "support_requests", eventType: "support_bot_follow_up", label: "An employee wrote again on a support ticket that is waiting", sentFrom: ["src/lib/support-bot/handover.ts"] },
 
   // ── Contracts, probation, resignations ──────────────────────────────────────────────────────
   { module: "contract_renewal", eventType: "renewal_reminder", label: "An employee's contract is due for renewal", sentFrom: ["app/api/notifications/contract-renewals/route.ts"] },
@@ -205,6 +209,9 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "marketing_functions", eventType: "marketing_functions.month_submitted", label: "A monthly Marketing Functions sheet is waiting for your review", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reviewed", label: "Your monthly Marketing Functions sheet was reviewed", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_functions", eventType: "marketing_functions.month_reopened", label: "Your monthly Marketing Functions sheet was reopened", sentFrom: [MARKETING_FUNCTIONS] },
+  { module: "marketing_functions", eventType: "marketing_functions.month_withdrawn", label: "A monthly Marketing Functions sheet was withdrawn before review", sentFrom: [MARKETING_FUNCTIONS] },
+  { module: "marketing_functions", eventType: "marketing_functions.monthly_summary", label: "Last month's Marketing Functions summary", sentFrom: [MARKETING_FUNCTIONS] },
+  { module: "marketing_functions", eventType: "marketing_functions.mid_month_reminder", label: "Mid-month reminder: Marketing Functions items still without a status", sentFrom: [MARKETING_FUNCTIONS] },
   { module: "marketing_requests", eventType: "request_submitted", label: "Your marketing request was submitted", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_assigned", label: "A marketing request is waiting for your approval", sentFrom: [MARKETING_REQUESTS] },
   { module: "marketing_requests", eventType: "request_approved", label: "A marketing request was approved", sentFrom: [MARKETING_REQUESTS] },

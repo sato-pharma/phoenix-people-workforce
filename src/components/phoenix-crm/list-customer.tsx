@@ -52,6 +52,7 @@ import {
 } from "@/components/phoenix-crm/labels";
 import { ListGone, movesOf, twoStepText, type ListNotice, type ListScreen, type ListScreenBase } from "@/components/phoenix-crm/list-screens";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
+import { CrmGetHelp } from "@/components/phoenix-crm/get-help";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { pointSourceText } from "@/components/phoenix-crm/place-move-screen";
 import { RequestCard, sortRequests } from "@/components/phoenix-crm/request-card";
@@ -291,6 +292,21 @@ export function CustomerScreen({
                 refusal from before the list existed falls back to the impersonal sentence. */}
             {validationRefusalRepText(customer.validateAgainReason) ?? LOCATION_NOT_CONFIRMED_TEXT}
           </CrmNote>
+        ) : null}
+        {/* Optional help with exactly that note (owner, 5 Dec 2026). It sends the bot the reason printed
+            above and nothing else about this customer. */}
+        {pending && !checking && notConfirmed ? (
+          <CrmGetHelp
+            className="mt-2"
+            context={{
+              topic: "validation",
+              customerId: customer.customerId,
+              customerName: customer.name,
+              listType: customer.listType,
+              reason: customer.validateAgainReason,
+            }}
+            lead="Not sure what to change? Phoenix Support on Telegram walks you through it."
+          />
         ) : null}
         {/* A comment somebody chose to show him about this customer (owner, 2026-10-13). It is the ONE
             thing in his app that comes from a person rather than the system, and it is exactly this

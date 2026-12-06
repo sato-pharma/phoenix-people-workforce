@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { OrgChartTree, type OrgChartKpiLabels } from "@/components/organogram/org-chart";
+import { OrganogramAllLinesAudience } from "@/components/organogram/organogram-all-lines-audience";
 import { OrganogramAsOfPicker } from "@/components/organogram/organogram-as-of";
 import { Card } from "@/components/ui/card";
 import { WorkspaceErrorBoundary } from "@/components/ui/workspace-error-boundary";
@@ -185,6 +186,14 @@ export function EmployeeOrganogramDashboard({
                   </button>
                 );
               })}
+            </div>
+          )}
+          {/* Every line's people at once, before a line is picked (owner, 2026-12-05). `rows` is the
+              whole report the server scoped to this viewer, never `filteredRows`. Left out on a past
+              "View as of" picture, as the chart's own button is. */}
+          {reportAsOf ? null : (
+            <div className="mt-4 border-t border-slate-100 pt-3">
+              <OrganogramAllLinesAudience rows={rows} />
             </div>
           )}
         </Card>

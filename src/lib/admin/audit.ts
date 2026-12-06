@@ -451,6 +451,13 @@ export type AuditEntityType =
   // was handed over. audit_logs has no CHECK on entity_type, so this needs no migration.
   | "planning_calendar_export"
   | "private_calendar_data_dispute"
+  // The visits an accepted calendar review request named, entered on the person's own Phoenix CRM record
+  // (owner, 5 Dec 2026), or taken back when that request is rejected after a reopen, with the request as
+  // the entity id. No migration.
+  | "private_calendar_named_visits"
+  // The Super Admin approving or rejecting the visits a calendar day says were not logged on Phoenix (owner,
+  // 5 Dec 2026), the first request decided as the entity id. No migration.
+  | "private_calendar_visit_claims"
   | "probation_case"
   | "probation_config"
   | "probation_decision"
@@ -544,6 +551,12 @@ export type AuditEntityType =
   | "approvals_whatsapp_broadcast"
   | "approvals_whatsapp_list"
   | "approvals_whatsapp_template"
+  // Added 5 Dec 2026 with Phoenix Support (the separate Telegram support bot; /admin/phoenix-support, Super Admin
+  // only). `support_bot_ticket` is the owner answering or closing one employee's ticket — whether it was delivered
+  // and how long it was, never the words, which stay on the ticket's own thread. `support_bot_settings` is a change
+  // to what the bot says, or connecting the bot to Phoenix.
+  | "support_bot_settings"
+  | "support_bot_ticket"
   | "workflow_registry";
 
 export type AuditLogInput = {

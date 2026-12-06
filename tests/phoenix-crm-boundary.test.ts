@@ -633,7 +633,12 @@ function runRouteTests() {
     const path = `/api/phoenix-crm/${gate.route}`;
     methodsByPath.set(path, new Set([...(methodsByPath.get(path) ?? []), gate.method]));
   }
+  // 🔒 ONE NAMED WAY OUT (Phoenix Support, 5 Dec 2026). The optional "Get help" button asks Phoenix for the
+  // person's own one-time Telegram link. It is the only address outside /api/phoenix-crm a screen here may
+  // name, it lives in one file, and it is counted below so the exception cannot outlive the button.
+  const OUTSIDE_ROUTES: Record<string, string> = { "src/components/phoenix-crm/get-help.tsx": "/api/support-bot/help-link" };
   let calls = 0;
+  let outsideCalls = 0;
   let patchCalls = 0;
   for (const file of walk("src/components/phoenix-crm")) {
     const source = readFileSync(file, "utf8");
@@ -644,6 +649,10 @@ function runRouteTests() {
     );
     const pathOf = (argument: string): string | null => pathConstants.get(argument) ?? (argument.startsWith("/api/") ? argument : null);
     for (const match of source.matchAll(/["'`](\/api\/[^"'`?$]*)/g)) {
+      if (OUTSIDE_ROUTES[file] === match[1]) {
+        outsideCalls += 1;
+        continue;
+      }
       assert.ok(methodsByPath.has(match[1]), `${file} calls ${match[1]}, which is not a Phoenix CRM route`);
     }
     for (const match of source.matchAll(/\bcrmPost(?:<[^();{}\n]*>)?\(\s*"([^"]+)"/g)) {
@@ -665,6 +674,7 @@ function runRouteTests() {
   }
   assert.ok(calls >= 15, `the screens' calls were found only ${calls} times — the scan has stopped seeing them`);
   assert.ok(patchCalls >= 1, "the crmPatch sweep found no call at all - it has stopped seeing the write-up box");
+  assert.equal(outsideCalls, 1, "Get help names its one Phoenix Support address exactly once — an exception no screen uses is deleted, never kept");
 }
 
 // ── 3. Isolation from the pilot and from iReports360 ────────────────────────────────────────────────

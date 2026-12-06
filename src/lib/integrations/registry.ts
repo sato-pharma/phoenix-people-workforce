@@ -269,6 +269,16 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     health: { kind: "deliveries", channel: "telegram", provider: "telegram" },
   },
   {
+    // A SEPARATE bot from the notification bot above, with its own key (docs/phoenix-support.md).
+    id: "telegram-support",
+    name: "Phoenix Support bot",
+    provider: "Telegram",
+    category: "Messages and notifications",
+    usedFor: "Answers employees who write to the Phoenix Support bot, and hands the chats it cannot solve to the HR Manager.",
+    credential: { kind: "env", anyOf: [["TELEGRAM_SUPPORT_BOT_TOKEN"]] },
+    health: { kind: "none", why: "Its chats are on the Phoenix Support screen, which also shows whether the bot is connected." },
+  },
+  {
     id: "onesignal",
     name: "Web push",
     provider: "OneSignal",

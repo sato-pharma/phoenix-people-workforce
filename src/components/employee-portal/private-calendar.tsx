@@ -54,6 +54,12 @@ import {
   useExplainConfirmers,
   type ExplainReasonDraft,
 } from "@/components/disputes/explain-reason-fields";
+import {
+  UnloggedVisitsPicker,
+  unloggedOptionName,
+  useUnloggedVisitOptions,
+} from "@/components/disputes/unlogged-visits-picker";
+import { unloggedClaimsProblem, type UnloggedVisitDraft } from "@/lib/private-calendar/unlogged-visit-rules";
 import { PrivateCalendarReviewRequestThread } from "@/components/private-calendar/review-request-thread";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { requestStatusLabel } from "@/lib/approvals-hub/request-status-label";
@@ -781,6 +787,17 @@ export function PrivateCalendar({
   const [disputeFormOpen, setDisputeFormOpen] = useState(false);
   const [explainDraft, setExplainDraft] = useState<ExplainReasonDraft>(EMPTY_EXPLAIN_DRAFT);
   const [explainExtraDates, setExplainExtraDates] = useState<string[]>([]);
+  // "Visits I did not log on Phoenix" (owner, 5 Dec 2026): the visits picked from the person's own list for the
+  // day, each with its ready-made answers. Read only while that reason is chosen on an open form.
+  const [unloggedVisits, setUnloggedVisits] = useState<UnloggedVisitDraft[]>([]);
+  const explainingUnlogged = explainDraft.reasonCode === "unlogged_visits";
+  const { load: unloggedLoad, retry: retryUnloggedLoad } = useUnloggedVisitOptions(
+    selectedDate,
+    disputeFormOpen && explainingUnlogged && selectedDayExplainable,
+  );
+  const unloggedProblem = explainingUnlogged
+    ? unloggedClaimsProblem(unloggedVisits, (key) => unloggedOptionName(unloggedLoad, key))
+    : null;
   const [disputeSubmitting, setDisputeSubmitting] = useState(false);
   // What the last send said: a refusal to fix, or the receipt naming who confirms it next.
   const [disputeNotice, setDisputeNotice] = useState<{ dates?: string[]; text: string; tone: "error" | "sent" } | null>(null);
@@ -791,12 +808,16 @@ export function PrivateCalendar({
   // otherwise make the button count a day that the send folds into the first. And only a day the picker still LISTS
   // is sent: stepping to another month leaves earlier ticks in state while the picker shows only that month's days,
   // so without this the button counted, and the request carried, days the person could no longer see.
-  const explainExtraDatesToSend = explainExtraDates.filter((date) => date !== selectedDate && explainableDays.includes(date));
+  // Unlogged visits are explained one day at a time, so that reason sends the day on the grid alone.
+  const explainExtraDatesOffered = explainExtraDates.filter((date) => date !== selectedDate && explainableDays.includes(date));
+  // Unlogged visits are picked from ONE day's list, so that reason carries no extra day.
+  const explainExtraDatesToSend = explainingUnlogged ? [] : explainExtraDatesOffered;
 
   function openExplainForm() {
     setDisputeFormOpen((open) => !open);
     setDisputeNotice(null);
     setExplainExtraDates([]);
+    setUnloggedVisits([]);
   }
 
   function toggleExplainExtraDate(date: string) {
@@ -824,10 +845,12 @@ export function PrivateCalendar({
     };
     try {
       validateExplanation(draft, today);
+      if (unloggedProblem) throw new Error(unloggedProblem);
     } catch (error) {
       setDisputeNotice({ text: error instanceof Error ? error.message : "Check the explanation and try again.", tone: "error" });
       return;
     }
+    const visits = explainingUnlogged ? unloggedVisits : undefined;
     setDisputeSubmitting(true);
     try {
       const response = await fetch("/api/private-calendar/disputes", {
@@ -835,6 +858,7 @@ export function PrivateCalendar({
           ...draft,
           displayedSummaries: Object.fromEntries(dates.map((date) => [date, shownOnDay(date)])),
           employeeName: selectedEmployee.fullName,
+          ...(visits ? { visits } : {}),
         }),
         headers: { "Content-Type": "application/json" },
         method: "POST",
@@ -846,12 +870,15 @@ export function PrivateCalendar({
         : undefined;
       setExplainDraft(EMPTY_EXPLAIN_DRAFT);
       setExplainExtraDates([]);
+      setUnloggedVisits([]);
       setDisputeFormOpen(false);
       setDisputeNotice({
         dates,
-        text: confirmerName
-          ? `Sent for ${explainDatesPhrase(dates)}. ${confirmerName} confirms it first, then the Super Admin decides.`
-          : `Sent for ${explainDatesPhrase(dates)}. The Super Admin will read it and decide.`,
+        text: visits
+          ? `Sent ${visits.length} ${visits.length === 1 ? "visit" : "visits"} for ${explainDatesPhrase(dates)}. The Super Admin decides each one; the answer on each is in your Disputes.`
+          : confirmerName
+            ? `Sent for ${explainDatesPhrase(dates)}. ${confirmerName} confirms it first, then the Super Admin decides.`
+            : `Sent for ${explainDatesPhrase(dates)}. The Super Admin will read it and decide.`,
         tone: "sent",
       });
       // Re-read the month so the day shows its "Review Requested — Pending" status now, not
@@ -1632,6 +1659,7 @@ export function PrivateCalendar({
                   Super Admin decides. Nothing on your calendar changes until then.
                 </p>
                 <ExplainReasonFields
+                  caseKind="calendar"
                   extraDays={{ onToggle: toggleExplainExtraDate, options: otherExplainableDays, selected: explainExtraDates }}
                   name="explain-calendar-day"
                   onChange={(next) => {
@@ -1641,6 +1669,23 @@ export function PrivateCalendar({
                   subject="this day has no record"
                   value={explainDraft}
                 />
+                {explainingUnlogged ? (
+                  <div className="mt-5">
+                    <UnloggedVisitsPicker
+                      load={unloggedLoad}
+                      name="explain-calendar-visit"
+                      onChange={(next) => {
+                        setUnloggedVisits(next);
+                        setDisputeNotice(null);
+                      }}
+                      onRetry={retryUnloggedLoad}
+                      value={unloggedVisits}
+                    />
+                    {unloggedProblem && unloggedVisits.length > 0 ? (
+                      <p className="mt-3 text-xs font-bold text-slate-700">{unloggedProblem}</p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {disputeNotice?.tone === "error" ? <p className={`mt-4 ${phxFormErrorClassName}`}>{disputeNotice.text}</p> : null}
                 <FormActions
                   left={
@@ -1651,13 +1696,15 @@ export function PrivateCalendar({
                   right={
                     <button
                       className={phxButtonAccentClassName}
-                      disabled={disputeSubmitting || !explainDraft.reasonCode}
+                      disabled={disputeSubmitting || !explainDraft.reasonCode || Boolean(unloggedProblem)}
                       onClick={submitDayDispute}
                       type="button"
                     >
                       {disputeSubmitting
                         ? "Sending"
-                        : explainExtraDatesToSend.length > 0
+                        : explainingUnlogged && unloggedVisits.length > 0
+                          ? `Send ${unloggedVisits.length} ${unloggedVisits.length === 1 ? "visit" : "visits"}`
+                          : explainExtraDatesToSend.length > 0
                           ? `Send for ${explainExtraDatesToSend.length + 1} days`
                           : "Send"}
                     </button>

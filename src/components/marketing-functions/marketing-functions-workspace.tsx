@@ -18,7 +18,7 @@ import {
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import { monthStartDate, monthTitle, shortDateLabel } from "@/lib/marketing-functions/months";
-import { categoryFigures, monthFigures } from "@/lib/marketing-functions/rules";
+import { categoryFigures, isItemOverdue, monthFigures, submitReadiness, withoutStatusSentence, type SubmitReadiness } from "@/lib/marketing-functions/rules";
 import type { MarketingFunctionItem, MarketingMonthSheet, RepOption } from "@/lib/marketing-functions/types";
 import {
   FIELD_VISIT_TYPE_LABELS,
@@ -140,6 +140,84 @@ function StatusChip({
         </option>
       ))}
     </select>
+  );
+}
+
+/** Red, square, beside the due date: past due and neither Done nor Cancelled (owner, 2026-12-05). */
+function OverdueTag() {
+  return <span className="ml-1 inline-block border border-rose-400 bg-rose-50 px-1.5 py-0.5 text-phx-xs font-black uppercase tracking-wide text-rose-700">Overdue</span>;
+}
+
+/**
+ * The reviewer's note on one item: read by everyone who sees the sheet, written by a reviewer while the
+ * month waits for review (owner, 2026-12-05).
+ */
+function ReviewerNote({
+  row,
+  reviewerName,
+  canNote,
+  busy,
+  onSave,
+}: {
+  row: Row;
+  reviewerName: string | null;
+  canNote: boolean;
+  busy: boolean;
+  onSave: (row: Row, note: string) => Promise<boolean>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(row.reviewerNote ?? "");
+  if (!row.reviewerNote && !canNote) return null;
+  if (editing) {
+    return (
+      <div className="mt-2 space-y-2">
+        <textarea
+          aria-label={`Reviewer note on: ${row.description}`}
+          className={phxTextareaClassName}
+          maxLength={2000}
+          onChange={(event) => setText(event.target.value)}
+          rows={2}
+          value={text}
+        />
+        <div className="flex flex-wrap gap-2">
+          <button
+            className={phxButtonPrimaryClassName}
+            disabled={busy}
+            onClick={async () => {
+              if (await onSave(row, text)) setEditing(false);
+            }}
+            type="button"
+          >
+            Save note
+          </button>
+          <button className={phxButtonGhostClassName} disabled={busy} onClick={() => setEditing(false)} type="button">
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-2">
+      {row.reviewerNote ? (
+        <p className="break-words border-l-2 border-orange-500 bg-orange-50 px-2 py-1 text-xs text-slate-800">
+          <span className="font-black">{reviewerName ? `Note from ${reviewerName}: ` : "Reviewer note: "}</span>
+          {row.reviewerNote}
+        </p>
+      ) : null}
+      {canNote ? (
+        <button
+          className="mt-1 text-xs font-black text-slate-900 underline underline-offset-2"
+          onClick={() => {
+            setText(row.reviewerNote ?? "");
+            setEditing(true);
+          }}
+          type="button"
+        >
+          {row.reviewerNote ? "Edit note" : "Add a note on this item"}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -287,6 +365,8 @@ export function MarketingFunctionsWorkspace({
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [reviewNote, setReviewNote] = useState("");
+  // Set when Submit found items with no status: the panel asks once, and "Submit anyway" confirms it.
+  const [confirmSubmit, setConfirmSubmit] = useState<SubmitReadiness | null>(null);
   const [, startTransition] = useTransition();
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -317,6 +397,10 @@ export function MarketingFunctionsWorkspace({
       const response = await fetch(url, { ...init, headers: { "content-type": "application/json" } });
       const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
       if (!response.ok) {
+        if (body.needsConfirmation === true && body.readiness && typeof body.readiness === "object") {
+          setConfirmSubmit(body.readiness as SubmitReadiness);
+          return null;
+        }
         setError(typeof body.message === "string" ? body.message : "That did not save. Try again.");
         return null;
       }
@@ -356,6 +440,9 @@ export function MarketingFunctionsWorkspace({
       noteMid: null,
       origin,
       product: null,
+      reviewerNote: null,
+      reviewerNoteAt: null,
+      reviewerNoteByHrId: null,
       statusEnd: null,
       statusMid: null,
     });
@@ -382,10 +469,48 @@ export function MarketingFunctionsWorkspace({
     );
   }
 
-  async function submit() {
-    const body = await call("/api/marketing-functions/submit", { body: JSON.stringify({ month: monthKey }), method: "POST" }, "Submitted for review.");
+  async function submit(confirmMissingStatus = false) {
+    // Asked here first, from what is on his screen; the server asks again on its own reading.
+    if (!confirmMissingStatus) {
+      const readiness = submitReadiness(items, todayIso);
+      if (!readiness.ready) {
+        setConfirmSubmit(readiness);
+        return;
+      }
+    }
+    setConfirmSubmit(null);
+    const body = await call(
+      "/api/marketing-functions/submit",
+      { body: JSON.stringify({ confirmMissingStatus, month: monthKey }), method: "POST" },
+      "Submitted for review. Your manager has been told.",
+    );
     if (body) startTransition(() => router.refresh());
   }
+
+  async function withdraw() {
+    const body = await call(
+      "/api/marketing-functions/withdraw",
+      { body: JSON.stringify({ month: monthKey }), method: "POST" },
+      "Taken back to Draft. Change what you need, then submit it again.",
+    );
+    if (body) startTransition(() => router.refresh());
+  }
+
+  async function saveItemNote(row: Row, note: string): Promise<boolean> {
+    if (!row.id) return false;
+    const body = await call(
+      "/api/marketing-functions/item-note",
+      { body: JSON.stringify({ itemId: row.id, note }), method: "POST" },
+      note.trim() ? "Note saved. It goes to the Product Manager with your review." : "Note removed.",
+    );
+    if (!body) return false;
+    const saved = typeof body.note === "string" ? body.note : null;
+    setRows((current) => current.map((entry) => (entry.key === row.key ? { ...entry, reviewerNote: saved, reviewerNoteByHrId: saved ? entry.reviewerNoteByHrId : null } : entry)));
+    startTransition(() => router.refresh());
+    return true;
+  }
+
+  const reviewerNameOf = (row: Row) => (row.reviewerNoteByHrId ? (sheet?.reviewerNames?.[row.reviewerNoteByHrId] ?? null) : null);
 
   async function carryForward() {
     const body = await call(
@@ -506,13 +631,39 @@ export function MarketingFunctionsWorkspace({
                   Carry unfinished to next month
                 </button>
               ) : null}
+              {sheet.canWithdraw ? (
+                <button className={phxButtonGhostClassName} disabled={busy} onClick={withdraw} type="button">
+                  Take back to change
+                </button>
+              ) : null}
               {sheet.canSubmit ? (
-                <button className={phxButtonAccentClassName} disabled={busy || rows.length === 0} onClick={submit} type="button">
+                <button className={phxButtonAccentClassName} disabled={busy || rows.length === 0} onClick={() => submit(false)} type="button">
                   Submit for review
                 </button>
               ) : null}
             </div>
           </section>
+
+          {confirmSubmit && sheet.canSubmit ? (
+            <section className="border-2 border-orange-500 bg-orange-50 p-4" role="alertdialog" aria-label="Before you submit">
+              <p className="text-sm font-black text-slate-900">Before you submit</p>
+              <p className="mt-1 text-sm text-slate-800">
+                {withoutStatusSentence(confirmSubmit)}
+                {confirmSubmit.overdue > 0
+                  ? ` ${confirmSubmit.overdue} ${confirmSubmit.overdue === 1 ? "item is" : "items are"} past the due date and not done.`
+                  : ""}{" "}
+                Once submitted, the sheet waits for your manager&apos;s review.
+              </p>
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                <button className={phxButtonGhostClassName} disabled={busy} onClick={() => setConfirmSubmit(null)} type="button">
+                  Set the statuses first
+                </button>
+                <button className={phxButtonAccentClassName} disabled={busy} onClick={() => submit(true)} type="button">
+                  Submit anyway
+                </button>
+              </div>
+            </section>
+          ) : null}
 
           {sheet.canReview || sheet.canReopen ? (
             <section className="border border-slate-200 bg-white p-4">
@@ -600,9 +751,11 @@ export function MarketingFunctionsWorkspace({
                                       </button>
                                     ) : null}
                                   </p>
+                                  <ReviewerNote busy={busy} canNote={sheet.canNoteItems && Boolean(row.id)} onSave={saveItemNote} reviewerName={reviewerNameOf(row)} row={row} />
                                 </td>
                                 <td className="px-3 py-2 tabular-nums" style={category.dueDateFill ? { backgroundColor: category.dueDateFill } : undefined}>
                                   {row.dueDate ? shortDateLabel(row.dueDate) : ""}
+                                  {isItemOverdue(row, todayIso) ? <OverdueTag /> : null}
                                 </td>
                                 <td className="px-3 py-2">
                                   <StatusChip editable={editable} label={`${MARKETING_FUNCTION_COLUMNS.statusMid}: ${row.description}`} disabled={busy} onChange={(value) => setStatus(row, "statusMid", value)} value={row.statusMid} />
@@ -674,7 +827,9 @@ export function MarketingFunctionsWorkspace({
                           <p className="text-xs font-bold text-slate-600">
                             {MARKETING_FUNCTION_ORIGIN_LABELS[row.origin]}
                             {row.dueDate ? ` · ${MARKETING_FUNCTION_COLUMNS.dueDate} ${shortDateLabel(row.dueDate)}` : ""}
+                            {isItemOverdue(row, todayIso) ? <OverdueTag /> : null}
                           </p>
+                          <ReviewerNote busy={busy} canNote={sheet.canNoteItems && Boolean(row.id)} onSave={saveItemNote} reviewerName={reviewerNameOf(row)} row={row} />
                           <div className="grid grid-cols-2 gap-2">
                             <div>
                               <p className="mb-1 text-phx-xs font-black uppercase tracking-wide text-slate-500">{MARKETING_FUNCTION_COLUMNS.statusMid}</p>

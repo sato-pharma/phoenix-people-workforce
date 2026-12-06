@@ -390,3 +390,23 @@ export async function removeMissedVisit(
 
   return { removed: true, visitId, visitDate: String(result.visit_date) };
 }
+
+// ── The visits the Super Admin entered on one territory and day ─────────────────────────────────
+
+/**
+ * The visits the Super Admin entered (capture_source 'admin') on one territory and day, real data only — so a
+ * calendar review request can tell its own entries from the rep's (`private-calendar/named-visit-entry.ts`): the
+ * id it gave the door is the visit's id. A copied iReports360 visit is never an entry of his, so it is skipped.
+ */
+export async function loadAdminEnteredVisitsOn(seatId: string, date: string): Promise<Array<{ visitId: string; customerId: string }>> {
+  const read = await getSupabaseAdmin()
+    .from("phoenix_crm_visits")
+    .select("id, customer_id")
+    .eq("seat_id", seatId)
+    .eq("is_test", false)
+    .eq("visit_date", date)
+    .eq("capture_source", "admin")
+    .is("imported_from_ireports360_at", null);
+  throwIfError(read.error);
+  return ((read.data ?? []) as Row[]).map((row) => ({ visitId: String(row.id).toLowerCase(), customerId: String(row.customer_id).toLowerCase() }));
+}
