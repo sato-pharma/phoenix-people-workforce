@@ -12414,6 +12414,95 @@ $$;
 ALTER FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_file_pharmacy_details(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_seat text := nullif(trim(coalesce(p ->> 'seat_id', '')), '');
+  v_actor text := upper(nullif(trim(coalesce(p ->> 'actor_hr_id', '')), ''));
+  v_is_test boolean := coalesce((p ->> 'is_test')::boolean, false);
+  v_source text := coalesce(p ->> 'source', '');
+  v_codes jsonb := case when jsonb_typeof(p -> 'codes') = 'array' then p -> 'codes' else '[]'::jsonb end;
+  v_pin jsonb := case when jsonb_typeof(p -> 'pin') = 'object' then p -> 'pin' else null end;
+  v_customer_id uuid;
+  v_visit_id uuid;
+  v_pharmacy public.phoenix_crm_customers;
+  v_codes_added integer := 0;
+  v_pinned boolean := false;
+begin
+  begin
+    v_customer_id := nullif(trim(coalesce(p ->> 'customer_id', '')), '')::uuid;
+    v_visit_id := nullif(trim(coalesce(p ->> 'visit_id', '')), '')::uuid;
+  exception when invalid_text_representation then
+    raise exception 'phoenix_crm:bad_input';
+  end;
+  if v_seat is null or v_actor is null or v_customer_id is null
+    or v_source not in ('visit', 'visit_detail', 'add_pharmacy')
+    or jsonb_array_length(v_codes) > 4 then
+    raise exception 'phoenix_crm:bad_input';
+  end if;
+  if v_pin is not null and ((v_pin -> 'lat') is null or (v_pin -> 'lon') is null) then
+    raise exception 'phoenix_crm:bad_input';
+  end if;
+
+  -- The pharmacy must be a pharmacy of THIS territory in THIS world. Its status is not read: one in the
+  -- Archive is the same shop, and recording its code never brings it back to the list.
+  select c.* into v_pharmacy
+  from public.phoenix_crm_customers c
+  where c.id = v_customer_id
+    and c.seat_id = v_seat
+    and c.is_test = v_is_test
+    and c.list_type = 'Pharmacy'
+  for update;
+  if v_pharmacy.id is null then
+    raise exception 'phoenix_crm:customer_not_found';
+  end if;
+
+  -- A code already on this pharmacy is left as it stands: the first person to give it keeps the row.
+  with filed as (
+    insert into public.phoenix_crm_pharmacy_codes (crm_customer_id, distributor, code, code_key, reported_by_hr_id, source, visit_id)
+    select v_pharmacy.id, entry ->> 'distributor', entry ->> 'code', entry ->> 'code_key', v_actor, v_source, v_visit_id
+    from jsonb_array_elements(v_codes) as entry
+    on conflict (crm_customer_id, distributor, code_key) do nothing
+    returning 1
+  )
+  select count(*)::integer into v_codes_added from filed;
+
+  -- 🔴 THE LOCATION IS FILLED ONLY WHERE THERE IS NONE. A pharmacy already pinned keeps its pin: this
+  -- is the reading taken while a DOCTOR's visit was being logged, and it must never move a location a rep
+  -- captured standing in the pharmacy itself. Correcting one stays on the pharmacy's own screen.
+  if v_pin is not null and v_pharmacy.pharmacy_pin_lat is null then
+    update public.phoenix_crm_customers c
+    set pharmacy_pin_lat = (v_pin ->> 'lat')::double precision,
+        pharmacy_pin_lon = (v_pin ->> 'lon')::double precision,
+        pharmacy_pin_accuracy_meters = (v_pin ->> 'accuracy_meters')::numeric,
+        pharmacy_pin_captured_at = coalesce((v_pin ->> 'captured_at')::timestamptz, now()),
+        pharmacy_pin_captured_by_hr_id = v_actor,
+        pharmacy_pin_address = left(v_pin ->> 'address', 400),
+        pharmacy_pin_governorate = left(v_pin ->> 'governorate', 120),
+        pharmacy_pin_area_code = left(v_pin ->> 'area_code', 40),
+        pharmacy_pin_area_name = left(v_pin ->> 'area_name', 120),
+        pharmacy_pin_brick_id = left(v_pin ->> 'brick_id', 40),
+        pharmacy_pin_brick_name = left(v_pin ->> 'brick_name', 120),
+        pharmacy_pin_brick_distance_km = (v_pin ->> 'brick_distance_km')::numeric,
+        pharmacy_pin_brick_lookup = v_pin ->> 'brick_lookup',
+        updated_at = now()
+    where c.id = v_pharmacy.id
+      and c.pharmacy_pin_lat is null;
+    v_pinned := found;
+  end if;
+
+  return jsonb_build_object('customer_id', v_pharmacy.id, 'codes_added', v_codes_added, 'pinned', v_pinned);
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_focus_visits(uuid[], boolean, date, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -44539,6 +44628,58 @@ CREATE FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) RETURNS
 ALTER FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) OWNER TO postgres;
 
 --
+-- Name: phx_satoslim_orders_summary(date, date); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  with o as (
+    select (ordered_at at time zone 'Africa/Cairo')::date as day, *
+    from public.satoslim_online_orders
+    where (ordered_at at time zone 'Africa/Cairo')::date between p_from and p_to
+  ),
+  r as (
+    select ret.returned_on, ret.order_number, so.easy_orders_id, so.units, so.products_value
+    from public.satoslim_order_returns ret
+    left join public.satoslim_online_orders so on so.order_number = ret.order_number
+    where ret.returned_on between p_from and p_to
+  )
+  select jsonb_build_object(
+    'totals', (select jsonb_build_object(
+        'orders', count(*), 'units', coalesce(sum(units), 0), 'value', coalesce(sum(products_value), 0),
+        'shipping', coalesce(sum(shipping_value), 0), 'low_quality', count(*) filter (where low_quality)) from o),
+    'returns', (select jsonb_build_object(
+        'orders', count(*), 'units', coalesce(sum(units), 0), 'value', coalesce(sum(products_value), 0),
+        'unmatched', count(*) filter (where easy_orders_id is null)) from r),
+    'days', coalesce((select jsonb_agg(d order by d->>'day') from (
+        select jsonb_build_object('day', day, 'orders', count(*), 'units', sum(units), 'value', sum(products_value)) d
+        from o group by day) x), '[]'::jsonb),
+    'return_days', coalesce((select jsonb_agg(d order by d->>'day') from (
+        select jsonb_build_object('day', returned_on, 'orders', count(*), 'units', coalesce(sum(units), 0)) d
+        from r group by returned_on) x), '[]'::jsonb),
+    'months', coalesce((select jsonb_agg(m order by m->>'month') from (
+        select jsonb_build_object('month', to_char(day, 'YYYY-MM'), 'orders', count(*), 'units', sum(units), 'value', sum(products_value)) m
+        from o group by to_char(day, 'YYYY-MM')) x), '[]'::jsonb),
+    'governorates', coalesce((select jsonb_agg(g order by (g->>'orders')::int desc) from (
+        select jsonb_build_object('governorate', coalesce(governorate, 'Not given'), 'orders', count(*), 'units', sum(units), 'value', sum(products_value)) g
+        from o group by coalesce(governorate, 'Not given')) x), '[]'::jsonb),
+    'sources', coalesce((select jsonb_agg(s order by (s->>'orders')::int desc) from (
+        select jsonb_build_object('source', traffic_source, 'orders', count(*), 'units', sum(units), 'value', sum(products_value)) s
+        from o group by traffic_source) x), '[]'::jsonb),
+    'statuses', coalesce((select jsonb_agg(t order by (t->>'orders')::int desc) from (
+        select jsonb_build_object('status', status, 'orders', count(*), 'units', sum(units)) t
+        from o group by status) x), '[]'::jsonb),
+    'bundles', coalesce((select jsonb_agg(b order by (b->>'units')::int) from (
+        select jsonb_build_object('units', units, 'orders', count(*)) b
+        from o group by units) x), '[]'::jsonb)
+  );
+$$;
+
+ALTER FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) OWNER TO postgres;
+
+--
 -- Name: phx_save_attendance_policy(bigint, text, text, text, text, text, integer, date, date, boolean, smallint[], jsonb, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -70292,6 +70433,47 @@ COMMENT ON COLUMN public.phoenix_crm_offplan_exemptions.shared_place_id IS 'Owne
 COMMENT ON COLUMN public.phoenix_crm_offplan_exemptions.ended_by_hr_id IS 'Who ended the row from the Polyclinic Caps page. Null on a row ended by a migration or by hand.';
 
 --
+-- Name: phoenix_crm_pharmacy_codes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_pharmacy_codes (
+    id bigint NOT NULL,
+    crm_customer_id uuid NOT NULL,
+    distributor text NOT NULL,
+    code text NOT NULL,
+    code_key text NOT NULL,
+    reported_by_hr_id text NOT NULL,
+    source text NOT NULL,
+    visit_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT phoenix_crm_pharmacy_codes_code_check CHECK (((char_length(code) >= 3) AND (char_length(code) <= 30))),
+    CONSTRAINT phoenix_crm_pharmacy_codes_code_key_check CHECK (((char_length(code_key) >= 1) AND (char_length(code_key) <= 30))),
+    CONSTRAINT phoenix_crm_pharmacy_codes_distributor_check CHECK ((distributor = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text]))),
+    CONSTRAINT phoenix_crm_pharmacy_codes_source_check CHECK ((source = ANY (ARRAY['visit'::text, 'visit_detail'::text, 'add_pharmacy'::text])))
+);
+
+ALTER TABLE public.phoenix_crm_pharmacy_codes OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_pharmacy_codes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_pharmacy_codes IS 'The Pharma Overseas or Ibn Sina code a rep gave for a pharmacy on his Phoenix CRM list (owner, 6 Dec 2026). Taken as typed, never checked against the distributor master. Written only by phoenix_crm_file_pharmacy_details().';
+
+--
+-- Name: phoenix_crm_pharmacy_codes_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_pharmacy_codes ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.phoenix_crm_pharmacy_codes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -73970,6 +74152,178 @@ ALTER TABLE public.sato_email_templates OWNER TO postgres;
 COMMENT ON TABLE public.sato_email_templates IS 'Fixed templates for the Sato Email Composer. Manual email only: no system event sends one of these.';
 
 --
+-- Name: satoslim_online_orders; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_online_orders (
+    easy_orders_id uuid NOT NULL,
+    order_number integer NOT NULL,
+    ordered_at timestamp with time zone NOT NULL,
+    source_updated_at timestamp with time zone,
+    status text NOT NULL,
+    governorate text,
+    district text,
+    units integer DEFAULT 0 NOT NULL,
+    products_value numeric(12,2) DEFAULT 0 NOT NULL,
+    shipping_value numeric(12,2) DEFAULT 0 NOT NULL,
+    total_value numeric(12,2) DEFAULT 0 NOT NULL,
+    payment_method text,
+    payment_status text,
+    traffic_source text DEFAULT 'Direct'::text NOT NULL,
+    utm_campaign text,
+    low_quality boolean DEFAULT false NOT NULL,
+    items jsonb DEFAULT '[]'::jsonb NOT NULL,
+    customer_first_name text,
+    customer_phone text,
+    first_synced_at timestamp with time zone DEFAULT now() NOT NULL,
+    synced_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_online_orders_units_check CHECK ((units >= 0))
+);
+
+ALTER TABLE public.satoslim_online_orders OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_online_orders; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_online_orders IS 'Satoslim online orders copied from the agency''s Easy Orders store by /api/cron/satoslim-orders-sync. Confidential product: read only through src/lib/satoslim-orders (CEO, Super Admin, Finance Manager, Marketing Manager). Phone and first name exist only for the WhatsApp order confirmation.';
+
+--
+-- Name: satoslim_order_returns; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_order_returns (
+    order_number integer NOT NULL,
+    returned_on date NOT NULL,
+    reason text,
+    source_file text,
+    uploaded_by_hr_id text,
+    uploaded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.satoslim_order_returns OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_order_returns; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_order_returns IS 'Satoslim returns loaded from the agency''s daily returns sheet on the Satoslim dashboard. order_number is the Easy Orders order number; a re-upload of the same order updates its row.';
+
+--
+-- Name: satoslim_order_sync_state; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_order_sync_state (
+    id smallint DEFAULT 1 NOT NULL,
+    newest_number integer,
+    backfill_floor integer,
+    last_run_at timestamp with time zone,
+    last_success_at timestamp with time zone,
+    last_error text,
+    reads_last_run integer DEFAULT 0 NOT NULL,
+    CONSTRAINT satoslim_order_sync_state_id_check CHECK ((id = 1))
+);
+
+ALTER TABLE public.satoslim_order_sync_state OWNER TO postgres;
+
+--
+-- Name: satoslim_whatsapp_auto_replies; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_whatsapp_auto_replies (
+    key text NOT NULL,
+    body text NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.satoslim_whatsapp_auto_replies OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_whatsapp_auto_replies; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_whatsapp_auto_replies IS 'The owner''s wording of the Satoslim bot''s automatic replies. An absent row means the code default.';
+
+--
+-- Name: satoslim_whatsapp_conversations; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_whatsapp_conversations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    easy_orders_id uuid NOT NULL,
+    wa_id text,
+    status text NOT NULL,
+    current_question_key text,
+    answers jsonb DEFAULT '{}'::jsonb NOT NULL,
+    buyer_decision text,
+    template_sent_at timestamp with time zone,
+    last_inbound_at timestamp with time zone,
+    last_outbound_at timestamp with time zone,
+    done_reply_sent_at timestamp with time zone,
+    failure text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_whatsapp_conversations_buyer_decision_check CHECK (((buyer_decision IS NULL) OR (buyer_decision = ANY (ARRAY['confirmed'::text, 'change'::text, 'cancel'::text])))),
+    CONSTRAINT satoslim_whatsapp_conversations_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'open'::text, 'done'::text, 'failed'::text, 'skipped'::text])))
+);
+
+ALTER TABLE public.satoslim_whatsapp_conversations OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_whatsapp_conversations; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_whatsapp_conversations IS 'One row per Satoslim order the WhatsApp bot handled. The unique easy_orders_id is the claim: losing the insert race means another run already greeted that order, so no second message is ever sent.';
+
+--
+-- Name: satoslim_whatsapp_questions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_whatsapp_questions (
+    key text NOT NULL,
+    "position" integer,
+    prompt text,
+    kind text,
+    options jsonb,
+    is_active boolean,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_whatsapp_questions_kind_check CHECK (((kind IS NULL) OR (kind = ANY (ARRAY['list'::text, 'free_text'::text]))))
+);
+
+ALTER TABLE public.satoslim_whatsapp_questions OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_whatsapp_questions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_whatsapp_questions IS 'The owner''s wording and order of the Satoslim bot''s follow-up questions. An absent row or NULL column means the code default; reset is a delete.';
+
+--
+-- Name: satoslim_whatsapp_settings; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_whatsapp_settings (
+    id smallint DEFAULT 1 NOT NULL,
+    enabled boolean DEFAULT false NOT NULL,
+    template_name text DEFAULT 'satoslim_order_confirmation'::text NOT NULL,
+    template_language text DEFAULT 'ar'::text NOT NULL,
+    template_body text,
+    button_confirm text,
+    button_change text,
+    button_cancel text,
+    updated_by_hr_id text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT satoslim_whatsapp_settings_id_check CHECK ((id = 1))
+);
+
+ALTER TABLE public.satoslim_whatsapp_settings OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_whatsapp_settings; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_whatsapp_settings IS 'The Satoslim order-confirmation WhatsApp bot: the switch (OFF by default, production only) and the template wording. NULL wording = the code default (src/lib/satoslim-orders/whatsapp/rules.ts).';
+
+--
 -- Name: sensitive_data_access_audit; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -74949,6 +75303,78 @@ ALTER TABLE public.support_bot_conversations OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.support_bot_conversations IS 'Phoenix Support: one row per ticket. open = the bot is helping, handed_over = it is the owner''s, closed. Service role only; the Super Admin alone reads it, through the app.';
+
+--
+-- Name: support_bot_fix_sessions; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.support_bot_fix_sessions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    conversation_id uuid,
+    outage_id uuid,
+    status text NOT NULL,
+    session_id text,
+    session_url text,
+    fail_code text,
+    started_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    started_at timestamp with time zone,
+    CONSTRAINT support_bot_fix_sessions_fail_code_check CHECK (((fail_code IS NULL) OR (length(fail_code) <= 80))),
+    CONSTRAINT support_bot_fix_sessions_session_id_check CHECK (((session_id IS NULL) OR (length(session_id) <= 200))),
+    CONSTRAINT support_bot_fix_sessions_session_url_check CHECK (((session_url IS NULL) OR ((length(session_url) <= 400) AND (session_url ~ '^https://claude\.ai/'::text)))),
+    CONSTRAINT support_bot_fix_sessions_started_by_hr_id_check CHECK (((started_by_hr_id IS NULL) OR ((length(btrim(started_by_hr_id)) >= 1) AND (length(btrim(started_by_hr_id)) <= 40)))),
+    CONSTRAINT support_bot_fix_sessions_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'started'::text, 'failed'::text])))
+);
+
+ALTER TABLE public.support_bot_fix_sessions OWNER TO postgres;
+
+--
+-- Name: TABLE support_bot_fix_sessions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.support_bot_fix_sessions IS 'Phoenix Support: a Claude session the owner started from a ticket or a failing screen, claimed before it is started so one ticket never starts two. Holds the session''s address, never an employee''s words. Service role only.';
+
+--
+-- Name: support_bot_fixes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.support_bot_fixes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    conversation_id uuid,
+    hr_id text NOT NULL,
+    chat_id text,
+    person_name text,
+    language text DEFAULT 'en'::text NOT NULL,
+    field text NOT NULL,
+    old_value jsonb,
+    new_value jsonb,
+    status text DEFAULT 'proposed'::text NOT NULL,
+    decided_by_hr_id text,
+    decided_at timestamp with time zone,
+    undo_until timestamp with time zone,
+    undone_at timestamp with time zone,
+    undone_by_hr_id text,
+    values_wiped_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_bot_fixes_chat_id_check CHECK (((chat_id IS NULL) OR (chat_id ~ '^[0-9]{1,20}$'::text))),
+    CONSTRAINT support_bot_fixes_decided_by_hr_id_check CHECK (((decided_by_hr_id IS NULL) OR ((length(btrim(decided_by_hr_id)) >= 1) AND (length(btrim(decided_by_hr_id)) <= 40)))),
+    CONSTRAINT support_bot_fixes_field_check CHECK ((field = ANY (ARRAY['mobile_number'::text, 'home_address'::text]))),
+    CONSTRAINT support_bot_fixes_hr_id_check CHECK (((length(btrim(hr_id)) >= 1) AND (length(btrim(hr_id)) <= 40))),
+    CONSTRAINT support_bot_fixes_language_check CHECK ((language = ANY (ARRAY['en'::text, 'ar'::text]))),
+    CONSTRAINT support_bot_fixes_person_name_check CHECK (((person_name IS NULL) OR (length(person_name) <= 200))),
+    CONSTRAINT support_bot_fixes_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'approved'::text, 'rejected'::text, 'undone'::text]))),
+    CONSTRAINT support_bot_fixes_undone_by_hr_id_check CHECK (((undone_by_hr_id IS NULL) OR ((length(btrim(undone_by_hr_id)) >= 1) AND (length(btrim(undone_by_hr_id)) <= 40)))),
+    CONSTRAINT support_bot_fixes_values_fit CHECK ((((old_value IS NULL) OR (pg_column_size(old_value) <= 4000)) AND ((new_value IS NULL) OR (pg_column_size(new_value) <= 4000))))
+);
+
+ALTER TABLE public.support_bot_fixes OWNER TO postgres;
+
+--
+-- Name: TABLE support_bot_fixes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.support_bot_fixes IS 'Phoenix Support: a correction a person asked for on their own record (mobile number or home address). Changed only on the owner''s Approve, reversible for 24 hours; the values are wiped once it cannot be undone. Service role only.';
 
 --
 -- Name: support_bot_guide_approvals; Type: TABLE; Schema: public; Owner: postgres
@@ -81408,6 +81834,20 @@ ALTER TABLE ONLY public.phoenix_crm_offplan_exemptions
     ADD CONSTRAINT phoenix_crm_offplan_exemptions_pkey PRIMARY KEY (id);
 
 --
+-- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_one_per_code; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_pharmacy_codes
+    ADD CONSTRAINT phoenix_crm_pharmacy_codes_one_per_code UNIQUE (crm_customer_id, distributor, code_key);
+
+--
+-- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_pharmacy_codes
+    ADD CONSTRAINT phoenix_crm_pharmacy_codes_pkey PRIMARY KEY (id);
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links phoenix_crm_pharmacy_distributor_links_pair_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -82458,6 +82898,69 @@ ALTER TABLE ONLY public.sato_email_templates
     ADD CONSTRAINT sato_email_templates_pkey PRIMARY KEY (template_key);
 
 --
+-- Name: satoslim_online_orders satoslim_online_orders_order_number_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_online_orders
+    ADD CONSTRAINT satoslim_online_orders_order_number_key UNIQUE (order_number);
+
+--
+-- Name: satoslim_online_orders satoslim_online_orders_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_online_orders
+    ADD CONSTRAINT satoslim_online_orders_pkey PRIMARY KEY (easy_orders_id);
+
+--
+-- Name: satoslim_order_returns satoslim_order_returns_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_order_returns
+    ADD CONSTRAINT satoslim_order_returns_pkey PRIMARY KEY (order_number);
+
+--
+-- Name: satoslim_order_sync_state satoslim_order_sync_state_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_order_sync_state
+    ADD CONSTRAINT satoslim_order_sync_state_pkey PRIMARY KEY (id);
+
+--
+-- Name: satoslim_whatsapp_auto_replies satoslim_whatsapp_auto_replies_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_whatsapp_auto_replies
+    ADD CONSTRAINT satoslim_whatsapp_auto_replies_pkey PRIMARY KEY (key);
+
+--
+-- Name: satoslim_whatsapp_conversations satoslim_whatsapp_conversations_easy_orders_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_whatsapp_conversations
+    ADD CONSTRAINT satoslim_whatsapp_conversations_easy_orders_id_key UNIQUE (easy_orders_id);
+
+--
+-- Name: satoslim_whatsapp_conversations satoslim_whatsapp_conversations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_whatsapp_conversations
+    ADD CONSTRAINT satoslim_whatsapp_conversations_pkey PRIMARY KEY (id);
+
+--
+-- Name: satoslim_whatsapp_questions satoslim_whatsapp_questions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_whatsapp_questions
+    ADD CONSTRAINT satoslim_whatsapp_questions_pkey PRIMARY KEY (key);
+
+--
+-- Name: satoslim_whatsapp_settings satoslim_whatsapp_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_whatsapp_settings
+    ADD CONSTRAINT satoslim_whatsapp_settings_pkey PRIMARY KEY (id);
+
+--
 -- Name: sensitive_data_access_audit sensitive_data_access_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -82771,6 +83274,20 @@ ALTER TABLE ONLY public.support_bot_conversations
 
 ALTER TABLE ONLY public.support_bot_conversations
     ADD CONSTRAINT support_bot_conversations_ticket_number_key UNIQUE (ticket_number);
+
+--
+-- Name: support_bot_fix_sessions support_bot_fix_sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_fix_sessions
+    ADD CONSTRAINT support_bot_fix_sessions_pkey PRIMARY KEY (id);
+
+--
+-- Name: support_bot_fixes support_bot_fixes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_fixes
+    ADD CONSTRAINT support_bot_fixes_pkey PRIMARY KEY (id);
 
 --
 -- Name: support_bot_guide_approvals support_bot_guide_approvals_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -89514,6 +90031,12 @@ CREATE UNIQUE INDEX phoenix_crm_offplan_exemptions_one_per_venue ON public.phoen
 CREATE INDEX phoenix_crm_offplan_exemptions_seat_idx ON public.phoenix_crm_offplan_exemptions USING btree (seat_id) WHERE (ended_at IS NULL);
 
 --
+-- Name: phoenix_crm_pharmacy_codes_code_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_pharmacy_codes_code_idx ON public.phoenix_crm_pharmacy_codes USING btree (distributor, code_key);
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links_customer_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -90708,6 +91231,36 @@ CREATE INDEX sato_email_media_created_at_idx ON public.sato_email_media USING bt
 CREATE INDEX sato_email_sends_created_at_idx ON public.sato_email_sends USING btree (created_at DESC);
 
 --
+-- Name: satoslim_online_orders_ordered_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_online_orders_ordered_at_idx ON public.satoslim_online_orders USING btree (ordered_at DESC);
+
+--
+-- Name: satoslim_online_orders_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_online_orders_status_idx ON public.satoslim_online_orders USING btree (status);
+
+--
+-- Name: satoslim_order_returns_returned_on_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_order_returns_returned_on_idx ON public.satoslim_order_returns USING btree (returned_on);
+
+--
+-- Name: satoslim_whatsapp_conversations_created_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_whatsapp_conversations_created_idx ON public.satoslim_whatsapp_conversations USING btree (created_at DESC);
+
+--
+-- Name: satoslim_whatsapp_conversations_wa_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_whatsapp_conversations_wa_status_idx ON public.satoslim_whatsapp_conversations USING btree (wa_id, status);
+
+--
 -- Name: sensitive_data_access_audit_actor_created_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -91270,6 +91823,60 @@ CREATE UNIQUE INDEX support_bot_conversations_one_open_per_chat_idx ON public.su
 --
 
 CREATE INDEX support_bot_conversations_status_recent_idx ON public.support_bot_conversations USING btree (status, last_message_at DESC);
+
+--
+-- Name: support_bot_fix_sessions_conversation_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_fix_sessions_conversation_id_fk_idx ON public.support_bot_fix_sessions USING btree (conversation_id);
+
+--
+-- Name: support_bot_fix_sessions_one_per_outage_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX support_bot_fix_sessions_one_per_outage_key ON public.support_bot_fix_sessions USING btree (outage_id) WHERE ((outage_id IS NOT NULL) AND (status = ANY (ARRAY['claimed'::text, 'started'::text])));
+
+--
+-- Name: support_bot_fix_sessions_one_per_ticket_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX support_bot_fix_sessions_one_per_ticket_key ON public.support_bot_fix_sessions USING btree (conversation_id) WHERE ((conversation_id IS NOT NULL) AND (status = ANY (ARRAY['claimed'::text, 'started'::text])));
+
+--
+-- Name: support_bot_fix_sessions_outage_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_fix_sessions_outage_id_fk_idx ON public.support_bot_fix_sessions USING btree (outage_id);
+
+--
+-- Name: support_bot_fix_sessions_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_fix_sessions_recent_idx ON public.support_bot_fix_sessions USING btree (created_at DESC);
+
+--
+-- Name: support_bot_fixes_conversation_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_fixes_conversation_id_fk_idx ON public.support_bot_fixes USING btree (conversation_id);
+
+--
+-- Name: support_bot_fixes_one_waiting_per_detail_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX support_bot_fixes_one_waiting_per_detail_key ON public.support_bot_fixes USING btree (hr_id, field) WHERE (status = 'proposed'::text);
+
+--
+-- Name: support_bot_fixes_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_fixes_recent_idx ON public.support_bot_fixes USING btree (created_at DESC);
+
+--
+-- Name: support_bot_fixes_to_wipe_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_fixes_to_wipe_idx ON public.support_bot_fixes USING btree (undo_until) WHERE (values_wiped_at IS NULL);
 
 --
 -- Name: support_bot_help_links_expires_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -96055,6 +96662,13 @@ ALTER TABLE ONLY public.phoenix_crm_monthly_plan_events
     ADD CONSTRAINT phoenix_crm_monthly_plan_events_monthly_plan_id_fkey FOREIGN KEY (monthly_plan_id) REFERENCES public.phoenix_crm_monthly_plans(id);
 
 --
+-- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_crm_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_pharmacy_codes
+    ADD CONSTRAINT phoenix_crm_pharmacy_codes_crm_customer_id_fkey FOREIGN KEY (crm_customer_id) REFERENCES public.phoenix_crm_customers(id) ON DELETE CASCADE;
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links phoenix_crm_pharmacy_distributor_links_crm_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -96790,6 +97404,13 @@ ALTER TABLE ONLY public.sales_records
     ADD CONSTRAINT sales_records_manager_hr_id_fkey FOREIGN KEY (manager_hr_id) REFERENCES public.employees(hr_id);
 
 --
+-- Name: satoslim_whatsapp_conversations satoslim_whatsapp_conversations_easy_orders_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_whatsapp_conversations
+    ADD CONSTRAINT satoslim_whatsapp_conversations_easy_orders_id_fkey FOREIGN KEY (easy_orders_id) REFERENCES public.satoslim_online_orders(easy_orders_id) ON DELETE CASCADE;
+
+--
 -- Name: sos_map_change_holds sos_map_change_holds_log_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -96949,6 +97570,27 @@ ALTER TABLE ONLY public.support_bot_answers
 
 ALTER TABLE ONLY public.support_bot_console_messages
     ADD CONSTRAINT support_bot_console_messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.support_bot_conversations(id) ON DELETE CASCADE;
+
+--
+-- Name: support_bot_fix_sessions support_bot_fix_sessions_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_fix_sessions
+    ADD CONSTRAINT support_bot_fix_sessions_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.support_bot_conversations(id) ON DELETE SET NULL;
+
+--
+-- Name: support_bot_fix_sessions support_bot_fix_sessions_outage_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_fix_sessions
+    ADD CONSTRAINT support_bot_fix_sessions_outage_id_fkey FOREIGN KEY (outage_id) REFERENCES public.support_bot_outages(id) ON DELETE SET NULL;
+
+--
+-- Name: support_bot_fixes support_bot_fixes_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_fixes
+    ADD CONSTRAINT support_bot_fixes_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.support_bot_conversations(id) ON DELETE SET NULL;
 
 --
 -- Name: support_bot_messages support_bot_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -101502,6 +102144,18 @@ ALTER TABLE public.phoenix_crm_offplan_exemptions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY phoenix_crm_offplan_exemptions_service_role ON public.phoenix_crm_offplan_exemptions TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: phoenix_crm_pharmacy_codes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_pharmacy_codes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_pharmacy_codes_service_role ON public.phoenix_crm_pharmacy_codes TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -102612,6 +103266,18 @@ CREATE POLICY phx_support_bot_console_messages_service_role ON public.support_bo
 CREATE POLICY phx_support_bot_conversations_service_role ON public.support_bot_conversations TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: support_bot_fix_sessions phx_support_bot_fix_sessions_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_support_bot_fix_sessions_service_role ON public.support_bot_fix_sessions TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: support_bot_fixes phx_support_bot_fixes_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_support_bot_fixes_service_role ON public.support_bot_fixes TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: support_bot_guide_approvals phx_support_bot_guide_approvals_service_role; Type: POLICY; Schema: public; Owner: postgres
 --
 
@@ -103256,6 +103922,48 @@ ALTER TABLE public.sato_email_sends ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sato_email_templates ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: satoslim_online_orders; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_online_orders ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_order_returns; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_order_returns ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_order_sync_state; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_order_sync_state ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_whatsapp_auto_replies; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_whatsapp_auto_replies ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_whatsapp_conversations; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_whatsapp_conversations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_whatsapp_questions; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_whatsapp_questions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: satoslim_whatsapp_settings; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_whatsapp_settings ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: sensitive_data_access_audit; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -103716,6 +104424,18 @@ ALTER TABLE public.support_bot_console_messages ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.support_bot_conversations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: support_bot_fix_sessions; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_fix_sessions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: support_bot_fixes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_fixes ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: support_bot_guide_approvals; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -105721,6 +106441,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_expire_manager_single_visit_days(p json
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_file_pharmacy_details(p jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_focus_visits(p_customer_ids uuid[], p_is_test boolean, p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
@@ -108469,6 +109196,13 @@ GRANT ALL ON FUNCTION public.phx_sales_vs_target_cache_token() TO service_role;
 
 REVOKE ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) TO service_role;
+
+--
+-- Name: FUNCTION phx_satoslim_orders_summary(p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) TO service_role;
 
 --
 -- Name: FUNCTION phx_save_attendance_policy(p_id bigint, p_policy_name text, p_target_type text, p_target_value text, p_sched_start text, p_sched_end text, p_grace_minutes integer, p_effective_from date, p_effective_to date, p_is_active boolean, p_weekdays smallint[], p_rules jsonb, p_now timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
@@ -112705,6 +113439,18 @@ GRANT ALL ON TABLE public.phoenix_crm_monthly_plans TO service_role;
 GRANT ALL ON TABLE public.phoenix_crm_offplan_exemptions TO service_role;
 
 --
+-- Name: TABLE phoenix_crm_pharmacy_codes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_pharmacy_codes TO service_role;
+
+--
+-- Name: SEQUENCE phoenix_crm_pharmacy_codes_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.phoenix_crm_pharmacy_codes_id_seq TO service_role;
+
+--
 -- Name: TABLE phoenix_crm_pharmacy_distributor_links; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113380,6 +114126,48 @@ GRANT ALL ON TABLE public.sato_email_sends TO service_role;
 GRANT ALL ON TABLE public.sato_email_templates TO service_role;
 
 --
+-- Name: TABLE satoslim_online_orders; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_online_orders TO service_role;
+
+--
+-- Name: TABLE satoslim_order_returns; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_order_returns TO service_role;
+
+--
+-- Name: TABLE satoslim_order_sync_state; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_order_sync_state TO service_role;
+
+--
+-- Name: TABLE satoslim_whatsapp_auto_replies; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_whatsapp_auto_replies TO service_role;
+
+--
+-- Name: TABLE satoslim_whatsapp_conversations; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_whatsapp_conversations TO service_role;
+
+--
+-- Name: TABLE satoslim_whatsapp_questions; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_whatsapp_questions TO service_role;
+
+--
+-- Name: TABLE satoslim_whatsapp_settings; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_whatsapp_settings TO service_role;
+
+--
 -- Name: TABLE sensitive_data_access_audit; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113664,6 +114452,18 @@ GRANT ALL ON TABLE public.support_bot_console_messages TO service_role;
 --
 
 GRANT ALL ON TABLE public.support_bot_conversations TO service_role;
+
+--
+-- Name: TABLE support_bot_fix_sessions; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.support_bot_fix_sessions TO service_role;
+
+--
+-- Name: TABLE support_bot_fixes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.support_bot_fixes TO service_role;
 
 --
 -- Name: TABLE support_bot_guide_approvals; Type: ACL; Schema: public; Owner: postgres

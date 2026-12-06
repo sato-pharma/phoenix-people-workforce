@@ -5178,6 +5178,10 @@ Pharmacies figure read each box as a pharmacy of its own (his day read 8 where h
 
 ### He adds a pharmacy himself — the same night
 
+🔴 **Amended 6 Dec 2026:** a pharmacy he adds now needs its name, one code (Pharma Overseas or Ibn Sina)
+and its captured location — "A pharmacy's details are all or nothing", below. The account that follows
+is as it stood; the photo, the hours and the approvals are still absent.
+
 He asked: *"he can add to his list pharmacies without approval normally … then he goes to visits and
 when he press add a visit … in pharmacy visit … all his pharmacies to be listed and he can also add a
 pharmacy without any validation or without any approval"*, and to keep the doctor visit's pharmacy box
@@ -5218,7 +5222,9 @@ offered nothing, and the List's Add new customer is AM/PM only, with a photo and
 - Never split the box on "/" or "-": the first is the reps' "ص/", the second names a branch.
 - Never put a photo, a request or an approval back on Add a pharmacy, and never match its name by
   half — an exact key or a new pharmacy. 🔴 **The location is the one exception, and only as he set it
-  on 2026-10-09: an OPTIONAL pin, never required, never checked** — see the next account.
+  on 2026-10-09: an OPTIONAL pin, never required, never checked** — see the next account. 🔴 Since
+  6 Dec 2026 the location IS needed where a pharmacy is added, and it is still never checked — "A
+  pharmacy's details are all or nothing".
 
 ## A pharmacy's own place and its responsible person's phone are optional — owner ruling, 2026-10-09
 
@@ -5276,13 +5282,91 @@ inconsistency and "fixes" the pharmacy down to 250 m. `tests/phoenix-crm-pharmac
 the ruling where it asserts the line, so a session that tightens it reads whose decision it is in the
 failure itself.
 
-**What must NOT be "fixed".** Never make either one required. Never measure a pharmacy visit against
+**What must NOT be "fixed".** Never make either one required on the pharmacy's own details screen
+(🔴 since 6 Dec 2026 the location, with a code, IS needed where a pharmacy's data is entered — the
+next account). Never measure a pharmacy visit against
 the pin, never let it gate or flag anything, and never show a rep an accuracy or a brick distance.
 Never tighten the 500 m line to a validated place's 250 m — it is his own confirmed choice, above.
 Never resolve the geography a second time anywhere — `tests/phoenix-crm-place-location-frozen.test.ts`
 pins `resolvePinGeography` as the file's only caller of the address service for exactly that reason.
 
 Pinned by `tests/phoenix-crm-pharmacy-pin.test.ts`; the module rule is in `.claude/rules/phoenix-crm.md`.
+
+## A pharmacy's details are all or nothing — owner ruling, 2026-12-06
+
+**What he asked**, with a screenshot of Add visit's step "5 · Pharmacy you took feedback from":
+*"TO SUBMIT THE PHARMACY DETAILS WHILE LOGGING A VISIST MUST ADD PHARMACY NAME PHARMACY CODE IN pos OR
+IBNSINA ADD A BUTTON TO CAPTURE THE PHARMACY LOCATION"*. Asked whether the step itself becomes
+required: *"THE PHARMACY IS OIPTIONAL BUT IF WILL ENTER ITS DATA MUST ENTER ALL WHAT I SAID"*. Asked
+where the code is required, the same answer again: *"IF WILL ENTER THE PHARMACY DATA MUST ENTER ALL
+WHAT I SAID"*.
+
+**The reading it was built on.** "POS" is Pharma Overseas (`src/lib/marketing-requests/bulk-import.ts`
+labels distributor code PS "Pharma Overseas (POS)"). The pharmacy stays OPTIONAL; once anything about
+one is entered — a name, a stock answer, a code or a captured location — its NAME, ONE code (Pharma
+Overseas or Ibn Sina, either is enough) and its captured LOCATION are all needed. It holds on every rep
+screen that takes a pharmacy's data: Add visit step 5, the visit's write-up when a pharmacy name is
+ADDED there, and Add a pharmacy. It amends two earlier rulings — "by its name alone" (2026-10-03) and
+"optional to add its location" (2026-10-09). What survives of them: no photo, no approval, no
+validation, and the pin is still a record nothing is measured against.
+
+**Measured on production that day** (last 30 days): 15,382 doctor visits, of which 1,048 named a
+pharmacy, 10 answered stock with no name, 195 named one with no stock answer and 6 named two in one
+box. 2,772 live pharmacies had no pin and 384 had one. Active saved distributor links: Pharma Overseas
+659 pharmacies (and 1 on its tender book), Ibn Sina 618, Ibn Sina stores 206.
+
+**How it is built.**
+- **One rule, on the screen and on the server.** `pharmacyDetailsProblem`
+  (`src/lib/phoenix-crm/pharmacy-details-rules.ts`) names the FIRST missing thing in the order the boxes
+  stand — name, code, location — or nothing. The form's bar, Log visit and `saveVisit` all run it with
+  the same list, so the save can only refuse what the screen already named. Add a pharmacy, which has
+  no list to match on its screen, runs `addedPharmacyDetailsProblem`.
+- **Nothing is asked twice.** `loadPharmaciesOnFile` (`server/pharmacy-details.ts`) reads his
+  pharmacies, the Archive included, with what each already holds. A code is on file when a rep gave
+  one (`phoenix_crm_pharmacy_codes`) or the pharmacy has an ACTIVE saved link to Pharma Overseas or
+  Ibn Sina (`phoenix_crm_pharmacy_distributor_links`, codes PS, PS-T, IS, IS-S, IS-L — his 13 Nov
+  word, "save the exact and strong matches as links"). A pharmacy already pinned is not asked to be
+  pinned again. The screen then shows "Its code is already saved." or "Its location is already saved."
+  in place of the box.
+- **The code is taken as he types it.** Its shape is all that is read (3 to 30 letters or digits, a
+  digit somewhere; an Arabic keyboard's digits are digits; spaces are dropped; the key it is compared
+  by drops case and leading zeros). It is NEVER looked up in the distributor's master in front of the
+  rep and never refused for not being found: he is recording what the pharmacy told him, and a screen
+  that answers "that code is wrong" is a check on the rep (Golden Rule #1).
+- **One pharmacy per box once details are asked** — one code and one location cannot belong to two
+  shops. A name that half-matches two or more of his pharmacies is refused with "write its full name".
+  A name in his Archive keeps its details on the archived row and stays feedback-only, as rule 3c says.
+- **Refused before the write, filed after it.** The refusal happens before `phoenix_crm_save_visit`,
+  `phoenix_crm_edit_visit_detail` or `phoenix_crm_add_pharmacy` is called. The code and the location
+  are then filed by their own function, `phoenix_crm_file_pharmacy_details` (migration
+  `20261206172432`), so a doctor's visit is never lost to a pharmacy's code: on the door it runs after
+  the reply, and a save sent again files again on purpose — the function keeps a code already there
+  (`on conflict do nothing`) and fills a location only where the pharmacy has none.
+- 🔴 **A captured location never moves one already saved.** The reading on a doctor's visit is taken
+  wherever the rep stands when he presses the button — usually the doctor's clinic. It is stored as
+  the pharmacy's place only while the pharmacy has none; correcting one stays on the pharmacy's own
+  screen (`phoenix_crm_set_pharmacy_details`).
+- 🔴 **A screen without the boxes is asked nothing.** The rule is enforced for a save whose body
+  carries the `pharmacyDetails` key, which every screen with the boxes sends on every save. A save
+  without it comes from a screen that cannot show them — a tab still running the bundle from before
+  this shipped, a press the phone was already holding — and refusing it would name a box that is not
+  on the rep's screen, so it is saved exactly as it was before the rule.
+- **Unchanged:** a pharmacy's OWN visit (there is no other pharmacy to name, so the form sends
+  `pharmacyDetails: null`); the pharmacy's own details screen, where the pin and the phone stay
+  optional; the responsible person's phone everywhere; the stock answers on the write-up of a visit
+  named before the rule, which are never held up.
+- **The way out.** Step 5 shows "Remove the pharmacy from this visit" as soon as anything is entered:
+  one press empties the name, the codes, the location and the stock answers, and the visit logs
+  without a pharmacy.
+
+**What must NOT be "fixed".** Never make the pharmacy step itself required. Never drop one of the
+three once something is entered, and never ask for both codes. Never validate the code against the
+distributor master on a rep's screen, and never show him how good his location reading was. Never let
+the filing run before the visit is saved or inside its function. Never refuse a save that carries no
+`pharmacyDetails` key. Never overwrite a saved pin from a visit.
+
+Pinned by `tests/phoenix-crm-pharmacy-details.test.ts`; the module rule is in
+`.claude/rules/phoenix-crm-visit-pharmacy.md`.
 
 ## Add visit keeps every point, and its optional steps start folded — owner ruling, 2026-10-02 (night)
 

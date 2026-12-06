@@ -102,11 +102,13 @@ export function runPhoenixCrmVisitFormEaseTests(): void {
     assert.equal(/setProblem\(next\.problem\)/.test(refused), false, "and never freezes a copy of the sentence that goes stale as he fills it in");
 
     // The jump order is the draft's order: a customer already visited first (no step answers that),
-    // then the reason, who, the products and the comment.
+    // then the reason, who, the products and the comment. The pharmacy stands between the comment and
+    // the double visit question since 6 Dec 2026 — it is a stop only once he entered something about
+    // one and something else about it is still missing (tests/phoenix-crm-pharmacy-details.test.ts).
     const jump = /const openStep = ([\s\S]*?);\n/.exec(form)?.[1]?.replace(/\s+/g, " ") ?? "";
     assert.equal(
       jump,
-      "customer.visitedToday ? null : !reasonDone ? STEP_REASON : !whoDone ? STEP_WHO : !productsDone ? STEP_PRODUCTS : !commentDone ? STEP_COMMENT : !doubleVisitDone ? STEP_DOUBLE : null",
+      "customer.visitedToday ? null : !reasonDone ? STEP_REASON : !whoDone ? STEP_WHO : !productsDone ? STEP_PRODUCTS : !commentDone ? STEP_COMMENT : !pharmacyDone ? STEP_PHARMACY : !doubleVisitDone ? STEP_DOUBLE : null",
       "the step the bar points at follows the draft's own order, and the double visit question is the LAST stop",
     );
     for (const [step, anchor] of [

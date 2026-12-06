@@ -72,8 +72,8 @@ export function runPhoenixCrmAddPharmacyMatchesByResolvedIdTests() {
     // The early return for a plain existing match (nothing captured) is untouched: this fix adds a
     // second line of defense for the path that falls through, it does not remove the first one.
     assert.ok(
-      addPharmacy.includes('if (match.kind === "existing" && phone.value === null && pin.value === null) {'),
-      "an existing match with nothing extra captured still returns before ever reaching the database",
+      addPharmacy.includes('if (match.kind === "existing" && phone.value === null && pin.value === null && codes.value.length === 0) {'),
+      "an existing match with nothing extra given — no phone, no pin and, since 6 Dec 2026, no code — still returns before ever reaching the database",
     );
   }
 

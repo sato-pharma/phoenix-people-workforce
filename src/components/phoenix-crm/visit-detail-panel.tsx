@@ -3,7 +3,9 @@
 import { useState } from "react";
 
 import { crmPost, crmUrl, useCrmAction, useCrmGet } from "@/components/phoenix-crm/api";
+import type { CapturedPin } from "@/components/phoenix-crm/capture-location";
 import { cairoStamp } from "@/components/phoenix-crm/format";
+import { NO_PHARMACY_CODES, PharmacyCodeAndLocation, pharmacyCodesPayload, type PharmacyCodesTyped } from "@/components/phoenix-crm/pharmacy-code-location";
 import {
   CrmButton,
   CrmChoice,
@@ -16,6 +18,7 @@ import {
   crmTextareaClassName,
 } from "@/components/phoenix-crm/ui";
 import { PHARMACY_NAME_MAX, type ProductAvailability } from "@/lib/phoenix-crm/entry-rules";
+import { pharmacyDetailsNeeded, pharmacyDetailsProblem } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { SAMPLE_MATERIALS, type SamplesGiven } from "@/lib/phoenix-crm/samples";
 import {
   VISIT_DETAIL_COMMENT_MAX,
@@ -63,6 +66,12 @@ import { cn } from "@/lib/utils";
  * The pharmacy name is ADD-ONLY (his answer, asked directly): a name files a real visit to that
  * pharmacy, so changing one would delete a logged visit. The server says so in a sentence rather than
  * dropping the field, and this panel reads that sentence back.
+ *
+ * 🔴 A PHARMACY ADDED HERE NEEDS ITS CODE AND ITS LOCATION, AS AT THE DOOR (owner, 6 Dec 2026: "the
+ * pharmacy is optional, but if will enter its data must enter all what I said"). The two code boxes and
+ * the Capture location button appear the moment he types a name, each only while that pharmacy does not
+ * hold it yet, and the check is the save's own (`pharmacyDetailsProblem`). The stock answers alone ask
+ * nothing here: they may belong to a pharmacy named long before the rule.
  */
 
 /** One product's shelf answer, the same two-chip row the visit form uses. */
@@ -134,6 +143,19 @@ function DetailForm({
   const [samples, setSamples] = useState<SamplesGiven>(form.samples);
   const [availability, setAvailability] = useState<Record<string, ProductAvailability>>(form.availability);
   const [pharmacyName, setPharmacyName] = useState("");
+  const [pharmacyCodes, setPharmacyCodes] = useState<PharmacyCodesTyped>(NO_PHARMACY_CODES);
+  const [pharmacyPin, setPharmacyPin] = useState<CapturedPin | null>(null);
+  const [pharmacyProblemShown, setPharmacyProblemShown] = useState<string | null>(null);
+  // Asked only when he ADDS a name, and only for what that pharmacy does not hold yet. A box that is
+  // not on screen sends nothing, so a code typed for one name is never filed on the next.
+  const namingPharmacy = form.pharmacyAddable && pharmacyName.trim().length > 0;
+  const pharmacyNeeds = pharmacyDetailsNeeded(pharmacyName, form.pharmaciesOnFile ?? []);
+  const pharmacyEntry = {
+    name: namingPharmacy ? pharmacyName : null,
+    stockAnswers: 0,
+    codes: namingPharmacy && pharmacyNeeds.needsCode ? { pharmaOverseas: pharmacyCodes.pharma_overseas, ibnSina: pharmacyCodes.ibn_sina } : {},
+    pinCaptured: namingPharmacy && pharmacyNeeds.needsPin && pharmacyPin !== null,
+  };
   const busy = action.busy !== null;
   const commentLength = detailComment.trim().length;
   const tooLong = commentLength > VISIT_DETAIL_COMMENT_MAX;
@@ -158,6 +180,10 @@ function DetailForm({
   }
 
   async function save() {
+    // The same check the server runs, before anything travels: the first thing still missing.
+    const pharmacyProblem = pharmacyDetailsProblem(pharmacyEntry, form.pharmaciesOnFile ?? []);
+    setPharmacyProblemShown(pharmacyProblem);
+    if (pharmacyProblem) return;
     await action.run(
       "save",
       () =>
@@ -175,6 +201,11 @@ function DetailForm({
             samplesGiven: samples,
             productAvailability: availability,
             pharmacyName: form.pharmacyAddable ? pharmacyName.trim() || null : null,
+            // The KEY tells the server this screen has the boxes; it is empty when he named nobody.
+            pharmacyDetails: {
+              ...pharmacyCodesPayload(namingPharmacy && pharmacyNeeds.needsCode ? pharmacyCodes : NO_PHARMACY_CODES),
+              pin: namingPharmacy && pharmacyNeeds.needsPin ? pharmacyPin : null,
+            },
           },
           "saved",
         ),
@@ -312,7 +343,7 @@ function DetailForm({
         ) : null}
         {form.pharmacyAddable ? (
           <CrmField
-            hint="Optional · one box can name several, separated by a comma"
+            hint="Optional. Write one pharmacy; it then needs one of its two codes and its location."
             htmlFor={`phoenix-crm-visit-detail-pharmacy-${form.visitId}`}
             label="A pharmacy you took feedback from"
           >
@@ -323,7 +354,10 @@ function DetailForm({
               id={`phoenix-crm-visit-detail-pharmacy-${form.visitId}`}
               list={`phoenix-crm-detail-pharmacies-${form.visitId}`}
               maxLength={PHARMACY_NAME_MAX}
-              onChange={(event) => setPharmacyName(event.target.value)}
+              onChange={(event) => {
+                setPharmacyProblemShown(null);
+                setPharmacyName(event.target.value);
+              }}
               value={pharmacyName}
             />
           </CrmField>
@@ -337,6 +371,24 @@ function DetailForm({
             ))}
           </datalist>
         ) : null}
+        {namingPharmacy ? (
+          <PharmacyCodeAndLocation
+            codes={pharmacyCodes}
+            disabled={busy}
+            idPrefix={`phoenix-crm-visit-detail-pharmacy-${form.visitId}`}
+            needsCode={pharmacyNeeds.needsCode}
+            needsPin={pharmacyNeeds.needsPin}
+            onCodes={(next) => {
+              setPharmacyProblemShown(null);
+              setPharmacyCodes(next);
+            }}
+            onPin={(next) => {
+              setPharmacyProblemShown(null);
+              setPharmacyPin(next);
+            }}
+            pin={pharmacyPin}
+          />
+        ) : null}
         <p className="break-words text-sm font-black text-slate-800">Does this pharmacy have these products?</p>
         <p className="break-words text-xs font-semibold text-slate-500">Answer the ones you checked — leave the rest blank.</p>
         <div className="grid min-w-0 gap-1.5">
@@ -346,6 +398,7 @@ function DetailForm({
         </div>
       </div>
 
+      {pharmacyProblemShown ? <CrmNote tone="bad">{pharmacyProblemShown}</CrmNote> : null}
       {action.error ? <CrmSaveError message={action.error} onRetry={action.retry} /> : null}
       <div className="grid gap-2 sm:flex sm:flex-wrap">
         <CrmButton busy={busy} disabled={tooLong} onClick={() => void save()} variant="primary">

@@ -27,12 +27,15 @@
 
 import { notFoundError, validationError } from "@/lib/http/api-errors";
 import type { ProductAvailability } from "@/lib/phoenix-crm/entry-rules";
+import { parsePharmacyPin } from "@/lib/phoenix-crm/entry-rules";
 import { linkedPharmaciesNote, linkNamedPharmacies, type ListedPharmacy } from "@/lib/phoenix-crm/pharmacy-call-rules";
+import { parsePharmacyCodes, pharmacyDetailsProblem, type PharmacyOnFile } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { narrowSamplesToLine, type SamplesGiven } from "@/lib/phoenix-crm/samples";
 import { readTestFlag, territoryForRepWrite, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { callPhoenixCrm, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
-import { loadListedPharmacies } from "@/lib/phoenix-crm/server/list";
+import { loadListedPharmacies, resolvePharmacyPinPayload } from "@/lib/phoenix-crm/server/list";
+import { filePharmacyDetails, loadPharmaciesOnFile, pharmacyDetailsSent, pharmacyHoldingDetails } from "@/lib/phoenix-crm/server/pharmacy-details";
 import { lineProductsByFamily, type LineProductFamily } from "@/lib/phoenix-crm/server/products";
 import { loadSeatPharmacies } from "@/lib/phoenix-crm/server/visits";
 import {
@@ -76,6 +79,11 @@ export type VisitDetailForm = {
   pharmacyBlockedReason: string | null;
   /** Names to suggest as he types. Empty whenever no name may be added. */
   pharmacies: string[];
+  /**
+   * His pharmacies with what each already has on file, so a name he adds is asked for its code and its
+   * location only where they are missing (owner, 6 Dec 2026). Empty whenever no name may be added.
+   */
+  pharmaciesOnFile: PharmacyOnFile[];
   /** When he last changed the detail, for the "Edited · <date and time>" line. */
   detailEditedAt: string | null;
 };
@@ -147,9 +155,12 @@ export async function loadVisitDetailForm(
 
   // The suggestions are read only when there is a name to add, so an edit of the stock answers alone
   // costs no extra query.
-  const [productFamilies, pharmacies] = await Promise.all([
+  const namable = editable.editable && pharmacy.addable;
+  const pharmaciesOnFileRead = namable ? loadPharmaciesOnFile(seat.seatId, isTest) : Promise.resolve([] as PharmacyOnFile[]);
+  const [productFamilies, pharmacies, pharmaciesOnFile] = await Promise.all([
     lineProductsByFamily(seat.lineName),
-    editable.editable && pharmacy.addable ? loadSeatPharmacies(seat.seatId, isTest) : Promise.resolve([] as string[]),
+    namable ? loadSeatPharmacies(seat.seatId, isTest, pharmaciesOnFileRead) : Promise.resolve([] as string[]),
+    pharmaciesOnFileRead,
   ]);
 
   return {
@@ -172,6 +183,7 @@ export async function loadVisitDetailForm(
     pharmacyAddable: pharmacy.addable,
     pharmacyBlockedReason: pharmacy.addable ? null : pharmacy.reason,
     pharmacies,
+    pharmaciesOnFile,
     detailEditedAt: textOrNull(visit.detail_edited_at),
   };
 }
@@ -203,6 +215,23 @@ export async function saveVisitDetail(viewer: PhoenixCrmViewer, raw: unknown): P
   });
   if (entry.pharmacyName && !pharmacy.addable) throw validationError(pharmacy.reason);
 
+  // 🔴 A PHARMACY HE NAMES HERE NEEDS ITS CODE AND ITS LOCATION, EXACTLY AS AT THE DOOR (owner, 6 Dec
+  // 2026: "if will enter its data must enter all what I said"). Asked only when he ADDS a name: the
+  // stock answers on this screen belong to a visit that may have been named long before the rule, and
+  // an edit of them is never held up. Refused here, before anything is written. Null from a screen with
+  // no such boxes (`pharmacyDetailsSent`), which saves as it did.
+  const pharmacyDetails = entry.pharmacyName ? pharmacyDetailsSent(body) : null;
+  const pharmacyPin = parsePharmacyPin(pharmacyDetails?.pin, { required: true });
+  if (!pharmacyPin.ok) throw validationError(pharmacyPin.error);
+  const pharmaciesOnFile = pharmacyDetails ? await loadPharmaciesOnFile(seat.seatId, isTest) : [];
+  if (pharmacyDetails) {
+    const pharmacyProblem = pharmacyDetailsProblem(
+      { name: entry.pharmacyName, stockAnswers: 0, codes: pharmacyDetails.codes, pinCaptured: pharmacyPin.value !== null },
+      pharmaciesOnFile,
+    );
+    if (pharmacyProblem) throw validationError(pharmacyProblem);
+  }
+
   // Narrowed to the line's own products, exactly as `saveVisit` narrows them, and for the same reason:
   // a product dropped from the line since the panel loaded is quietly left out rather than blocking the
   // save. The stock answers are per PRODUCT (concentration), the samples per product or material.
@@ -217,7 +246,11 @@ export async function saveVisitDetail(viewer: PhoenixCrmViewer, raw: unknown): P
   // The pharmacy he just named is a visit to that pharmacy too (owner, 2026-10-03): his list's
   // pharmacies decide WHICH, one box can name several, and each is matched on its own and sent in
   // `linked_pharmacies` — the same contract `saveVisit` already uses.
-  const listedPharmacies: ListedPharmacy[] = entry.pharmacyName ? await loadListedPharmacies(seat.seatId, isTest) : [];
+  const listedPharmacies: ListedPharmacy[] = pharmacyDetails
+    ? pharmaciesOnFile
+    : entry.pharmacyName
+      ? await loadListedPharmacies(seat.seatId, isTest)
+      : [];
   const pharmacyLinks = linkNamedPharmacies(entry.pharmacyName, listedPharmacies);
 
   const result = await callPhoenixCrm<Row>("phoenix_crm_edit_visit_detail", {
@@ -241,6 +274,37 @@ export async function saveVisitDetail(viewer: PhoenixCrmViewer, raw: unknown): P
       })),
     },
   });
+
+  // Its code and its location, filed on the pharmacy the name is — after the detail is saved, and never
+  // costing it: a failure here is logged and the write-up he just made stands.
+  if (pharmacyDetails && entry.pharmacyName) {
+    const codes = parsePharmacyCodes(pharmacyDetails.codes);
+    if (codes.ok && (codes.value.length > 0 || pharmacyPin.value)) {
+      try {
+        const customerId = await pharmacyHoldingDetails({
+          seatId: seat.seatId,
+          isTest,
+          name: entry.pharmacyName,
+          listed: pharmaciesOnFile,
+          linkedPharmacies: result.linked_pharmacies,
+        });
+        if (customerId) {
+          await filePharmacyDetails({
+            seatId: seat.seatId,
+            actorHrId: viewer.hrId,
+            isTest,
+            customerId,
+            source: "visit_detail",
+            visitId: entry.visitId,
+            codes: codes.value,
+            pin: pharmacyPin.value ? await resolvePharmacyPinPayload(pharmacyPin.value, seat) : null,
+          });
+        }
+      } catch (error) {
+        console.error("[phoenix-crm] pharmacy details not filed on the write-up", error);
+      }
+    }
+  }
 
   const filed = (Array.isArray(result.linked_pharmacies) ? result.linked_pharmacies : [])
     .filter((linked): linked is Row => Boolean(linked) && typeof linked === "object" && textOrNull((linked as Row).visit_id) !== null)
