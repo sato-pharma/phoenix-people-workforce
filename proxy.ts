@@ -305,6 +305,9 @@ function securityProxy(request: NextRequest): NextResponse | null {
       request.nextUrl.pathname === "/api/attendance/raw-punches" ||
       request.nextUrl.pathname === "/api/admin/synthetic-journeys/ingest" ||
       request.nextUrl.pathname === "/api/integrations/telegram/webhook" ||
+      // The Phoenix Support bot's webhook: Telegram POSTs with no Origin; the route refuses anything
+      // without the support bot's own secret-token header before it reads the body.
+      request.nextUrl.pathname === "/api/integrations/telegram-support/webhook" ||
       request.nextUrl.pathname === "/api/webhooks/resend" ||
       // Brevo transactional webhook: the provider POSTs cross-origin; a shared secret in the
       // Authorization: Bearer header (verified in the route; ?token= is refused) authorises it, so it is CSRF-exempt.

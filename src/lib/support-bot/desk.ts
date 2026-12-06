@@ -1,0 +1,595 @@
+// Phoenix Support — the desk: one Telegram update in, the replies out.
+//
+// This file decides WHO is writing, WHICH ticket the message belongs to, and what happens to that ticket.
+// WHAT to say is the coach's (coach.ts) and the words are the catalogue's (wording.ts). Everything it
+// touches outside itself comes through `SupportDeskPorts`, so the whole desk runs in a test with no
+// database, no Telegram and no model (tests/support-bot-desk.test.ts).
+//
+// THE ORDER IS THE SAFETY:
+//   1. Not a private chat → one line, and nobody is identified (telegram-update.ts explains why).
+//   2. Who is it → a one-time link from Phoenix, else the identity already saved, else the SAME Telegram
+//      on the notification bot when it belongs to exactly one person. Anything else is asked to confirm in
+//      Phoenix; the bot never asks for an HR id or a password in the chat, so nobody can claim to be
+//      somebody else by typing.
+//   3. Is their account still active → asked on every message (store.ts, `loadSupportPerson`).
+//   4. Only then is a word of theirs read, recorded or answered.
+
+import { hrIdsMatch } from "@/lib/hr-id";
+import { SUPPORT_MAIN_MENU, coachStep, initialCoachState, type CoachButton, type CoachEvent, type CoachReply, type CoachState, type SupportUnderstanding } from "@/lib/support-bot/coach";
+import {
+  SUPPORT_FOLLOW_UP_ACK_MINUTES,
+  SUPPORT_FOLLOW_UP_HOURS,
+  SUPPORT_HANDOVER_REASONS,
+  SUPPORT_IDLE_HOURS,
+  SUPPORT_OWNER_NOTICE_MINUTES,
+  decodeSupportTap,
+  detectSupportLanguage,
+  encodeSupportTap,
+  formatSupportTicket,
+  handoverLeavesCustomerWithOwner,
+  supportHandoverSummary,
+  supportPreviewLine,
+  type SupportBotLanguage,
+  type SupportHandoverReason,
+  type SupportHelpContext,
+  type SupportTap,
+} from "@/lib/support-bot/rules";
+import type {
+  SupportConversation,
+  SupportConversationDraft,
+  SupportConversationPatch,
+  SupportIdentity,
+  SupportMessageDraft,
+  SupportPerson,
+} from "@/lib/support-bot/store";
+import { supportPictureLine, supportPictureNote, supportPictureWords, type SupportPictureReading } from "@/lib/support-bot/picture";
+import type { SupportBotSendInput, SupportBotSendResult } from "@/lib/support-bot/telegram-api";
+import type { SupportBotCommand, SupportBotUpdate } from "@/lib/support-bot/telegram-update";
+import {
+  isSupportWordingKey,
+  renderSupportWording,
+  renderSupportWordingBilingual,
+  type SupportWordingKey,
+  type SupportWordingOverrides,
+} from "@/lib/support-bot/wording";
+
+/** What the owner is told. `summary` is already in his words (rules.ts, `supportHandoverSummary`). */
+export type SupportOwnerNotice = {
+  conversationId: string;
+  hrId: string;
+  kind: "follow_up" | "handover";
+  personName: string | null;
+  reason: SupportHandoverReason | null;
+  summary: string;
+  ticketNumber: number;
+};
+
+export type SupportDeskPorts = {
+  /** Stops the spinner on a pressed button. Never throws. */
+  answerTap(callbackQueryId: string): Promise<void>;
+  /** False when this chat has written more than a person plausibly would; the update is then dropped. */
+  claimThrottle(chatId: string): Promise<boolean>;
+  /** The signed-in Phoenix address that connects a person, or null when the app's own address is unknown. */
+  connectUrl(): string | null;
+  consumeHelpLink(token: string, chatId: string): Promise<{ context: SupportHelpContext | null; hrId: string; loginId: string | null } | null>;
+  createConversation(draft: SupportConversationDraft): Promise<SupportConversation>;
+  findHandedOver(chatId: string): Promise<SupportConversation | null>;
+  findIdentity(chatId: string): Promise<SupportIdentity | null>;
+  findNotificationHrIds(chatId: string): Promise<string[]>;
+  findOpen(chatId: string): Promise<SupportConversation | null>;
+  listOfChat(chatId: string, limit: number): Promise<SupportConversation[]>;
+  loadPerson(hrId: string): Promise<SupportPerson | null>;
+  loadWording(): Promise<SupportWordingOverrides>;
+  notifyOwner(notice: SupportOwnerNotice): Promise<void>;
+  now(): Date;
+  /** What a picture shows and the words in it, or null when it could not be read. Never throws. */
+  readPicture(fileId: string): Promise<SupportPictureReading | null>;
+  recordMessage(draft: SupportMessageDraft): Promise<void>;
+  saveIdentity(identity: SupportIdentity): Promise<void>;
+  /** Never throws: a failed send comes back as `{ ok: false }` and is written on the thread. */
+  send(input: SupportBotSendInput): Promise<SupportBotSendResult>;
+  touchIdentity(chatId: string, language: SupportBotLanguage | null): Promise<void>;
+  /** A voice note written out, or null when it could not be. Never throws. */
+  transcribe(fileId: string, mimeType: string | null): Promise<string | null>;
+  typing(chatId: string): Promise<void>;
+  /** Which of the coach's intents a message is, or null. Never throws. */
+  understand(message: string, topic: "validation" | "other" | null): Promise<SupportUnderstanding | null>;
+  updateConversation(current: SupportConversation, patch: SupportConversationPatch): Promise<void>;
+};
+
+export type SupportDeskOutcome =
+  | "answered"
+  | "closed"
+  | "follow_up"
+  | "handed_over"
+  | "inactive"
+  | "link_invalid"
+  | "not_private"
+  | "shared_identity"
+  | "throttled"
+  | "unidentified";
+
+type Turn = {
+  chatId: string;
+  firstName: string;
+  language: SupportBotLanguage;
+  now: Date;
+  person: SupportPerson;
+  ports: SupportDeskPorts;
+  wording: SupportWordingOverrides;
+};
+
+/** What a person sent in their own words, as the thread keeps it. */
+type Heard = {
+  fileId: string | null;
+  kind: "photo" | "text" | "voice";
+  /** For a photo: what the bot read in it, or null when it could not be read. */
+  picture?: SupportPictureReading | null;
+  /** The person's own words: what they typed, what they said aloud, or a photo's caption. */
+  words: string | null;
+};
+
+const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+
+function olderThan(iso: string | null, now: Date, ms: number): boolean {
+  const at = iso ? Date.parse(iso) : Number.NaN;
+  return !Number.isFinite(at) || now.getTime() - at > ms;
+}
+
+const preview = supportPreviewLine;
+
+/** The label a pressed button carried, so the owner's thread shows what the person chose. */
+export function supportTapLabelKey(tap: SupportTap): SupportWordingKey | null {
+  const key =
+    tap.kind === "menu"
+      ? `btn_${tap.item}`
+      : tap.kind === "validation"
+        ? `btn_val_${tap.item}`
+        : tap.kind === "reason"
+          ? `btn_reason_${tap.reason}`
+          : tap.kind === "step"
+            ? `btn_step_${tap.step}`
+            : tap.kind === "nosign"
+              ? `btn_${tap.answer}`
+              : `btn_${tap.answer}`;
+  return isSupportWordingKey(key) ? key : null;
+}
+
+function keyboard(buttons: readonly CoachButton[] | undefined, language: SupportBotLanguage, wording: SupportWordingOverrides): SupportBotSendInput["buttons"] {
+  if (!buttons || buttons.length === 0) return null;
+  // One button a row: every label is a sentence, and two side by side are cut short on a phone.
+  return buttons.map((button) => [{ data: encodeSupportTap(button.tap), kind: "tap" as const, label: renderSupportWording(button.label, language, wording) }]);
+}
+
+/** Sends one fixed text, and writes it on the ticket's thread when there is a ticket. */
+async function say(turn: Turn, conversation: SupportConversation | null, reply: CoachReply): Promise<void> {
+  const tokens = {
+    customer: conversation?.coach.customerName ?? "",
+    firstName: turn.firstName,
+    ticket: conversation ? formatSupportTicket(conversation.ticketNumber) : "",
+    ...(reply.tokens ?? {}),
+  };
+  const text = renderSupportWording(reply.key, turn.language, turn.wording, tokens);
+  const sent = await turn.ports.send({ buttons: keyboard(reply.buttons, turn.language, turn.wording), chatId: turn.chatId, text });
+  if (!conversation) return;
+  await turn.ports.recordMessage({
+    author: "bot",
+    body: text,
+    conversationId: conversation.id,
+    direction: "out",
+    kind: "text",
+    sendError: sent.ok ? null : sent.error,
+    telegramMessageId: sent.ok ? sent.messageId : null,
+    wordingKey: reply.key,
+  });
+}
+
+async function hear(turn: Turn, conversation: SupportConversation, draft: Pick<SupportMessageDraft, "body" | "kind" | "pictureText"> & { fileId?: string | null }): Promise<void> {
+  await turn.ports.recordMessage({
+    author: "person",
+    body: draft.body,
+    conversationId: conversation.id,
+    direction: "in",
+    kind: draft.kind,
+    pictureText: draft.pictureText ?? null,
+    telegramFileId: draft.fileId ?? null,
+  });
+}
+
+/** A person's message as the thread keeps it: their own words, and beside a picture what the bot read in it. */
+function heardDraft(heard: Heard): Pick<SupportMessageDraft, "body" | "kind" | "pictureText"> & { fileId: string | null } {
+  return { body: heard.words, fileId: heard.fileId, kind: heard.kind, pictureText: heard.picture ? supportPictureNote(heard.picture) : null };
+}
+
+/** One line for the owner's list when the person sent no words of their own. */
+function wordlessLine(heard: Heard): string | null {
+  if (heard.kind === "voice") return "Sent a voice note";
+  return heard.kind === "photo" ? supportPictureLine(heard.picture ?? null) : null;
+}
+
+async function openTicket(turn: Turn, coach: CoachState): Promise<SupportConversation> {
+  return turn.ports.createConversation({
+    chatId: turn.chatId,
+    coach,
+    hrId: turn.person.hrId,
+    language: turn.language,
+    personName: turn.person.fullName || null,
+    topic: coach.topic,
+  });
+}
+
+async function closeTicket(turn: Turn, conversation: SupportConversation, by: "idle" | "person", solved: boolean | null): Promise<void> {
+  await turn.ports.updateConversation(conversation, { closedAt: turn.now.toISOString(), closedBy: by, solved, status: "closed" });
+}
+
+/** The ticket of this person that is with the owner and still taking what they write, or null. */
+async function ticketWithOwner(turn: Turn): Promise<SupportConversation | null> {
+  const waiting = await turn.ports.findHandedOver(turn.chatId);
+  if (!waiting || !hrIdsMatch(waiting.hrId, turn.person.hrId)) return null;
+  return olderThan(waiting.lastMessageAt, turn.now, SUPPORT_FOLLOW_UP_HOURS * HOUR_MS) ? null : waiting;
+}
+
+/** Runs one coach step on a ticket: saves where it now stands, sends the replies, tells the owner. */
+async function step(turn: Turn, conversation: SupportConversation, event: CoachEvent, heard: { preview: string | null; said: string | null }): Promise<SupportDeskOutcome> {
+  const outcome = coachStep(conversation.coach, event);
+  const at = turn.now.toISOString();
+  const said = heard.said ?? conversation.lastSaid;
+  const patch: SupportConversationPatch = {
+    coach: outcome.state,
+    language: turn.language,
+    lastMessageAt: at,
+    lastMessagePreview: preview(heard.preview) ?? conversation.lastMessagePreview,
+    lastSaid: said,
+    topic: outcome.state.topic,
+  };
+  let result: SupportDeskOutcome = "answered";
+  let notice: SupportOwnerNotice | null = null;
+
+  if (outcome.effect?.type === "handover") {
+    const summary = supportHandoverSummary({ customerName: outcome.state.customerName, reason: outcome.effect.reason, said });
+    Object.assign(patch, { handedOverAt: at, handoverReason: outcome.effect.reason, ownerNoticeAt: at, status: "handed_over", summary, unreadForOwner: 1 } satisfies SupportConversationPatch);
+    notice = { conversationId: conversation.id, hrId: conversation.hrId, kind: "handover", personName: conversation.personName, reason: outcome.effect.reason, summary, ticketNumber: conversation.ticketNumber };
+    result = "handed_over";
+  } else if (outcome.effect?.type === "close") {
+    Object.assign(patch, { closedAt: at, closedBy: "person", solved: true, status: "closed" } satisfies SupportConversationPatch);
+    result = "closed";
+  }
+
+  // Saved BEFORE anything is sent: a ticket the person was told is with the owner must already be his.
+  await turn.ports.updateConversation(conversation, patch);
+  const now = { ...conversation, coach: outcome.state };
+  for (const reply of outcome.replies) await say(turn, now, reply);
+  if (notice) await turn.ports.notifyOwner(notice);
+  return result;
+}
+
+/** Something written to a ticket that is already the owner's: added to it, acknowledged once, alerted once. */
+async function followUp(turn: Turn, waiting: SupportConversation, heard: Heard): Promise<SupportDeskOutcome> {
+  await hear(turn, waiting, heardDraft(heard));
+  const at = turn.now.toISOString();
+  const acknowledge = olderThan(waiting.followUpAckAt, turn.now, SUPPORT_FOLLOW_UP_ACK_MINUTES * MINUTE_MS);
+  const alert = olderThan(waiting.ownerNoticeAt, turn.now, SUPPORT_OWNER_NOTICE_MINUTES * MINUTE_MS);
+  const line = preview(heard.words) ?? wordlessLine(heard);
+  await turn.ports.updateConversation(waiting, {
+    language: turn.language,
+    lastMessageAt: at,
+    lastMessagePreview: line ?? waiting.lastMessagePreview,
+    lastSaid: heard.words ?? (heard.picture ? supportPictureLine(heard.picture) : null) ?? waiting.lastSaid,
+    unreadForOwner: waiting.unreadForOwner + 1,
+    ...(acknowledge ? { followUpAckAt: at } : {}),
+    ...(alert ? { ownerNoticeAt: at } : {}),
+  });
+  if (acknowledge) await say(turn, waiting, { key: "handover_follow_up" });
+  if (alert) {
+    await turn.ports.notifyOwner({
+      conversationId: waiting.id,
+      hrId: waiting.hrId,
+      kind: "follow_up",
+      personName: waiting.personName,
+      reason: null,
+      summary: line ?? "Added to the ticket",
+      ticketNumber: waiting.ticketNumber,
+    });
+  }
+  return "follow_up";
+}
+
+/** Words, a voice note or a photo from the person. */
+async function listen(turn: Turn, open: SupportConversation | null, heard: Heard): Promise<SupportDeskOutcome> {
+  let conversation = open;
+  if (!conversation) {
+    const waiting = await ticketWithOwner(turn);
+    if (waiting) return followUp(turn, waiting, heard);
+    conversation = await openTicket(turn, initialCoachState());
+  }
+  await hear(turn, conversation, heardDraft(heard));
+  const awaited = conversation.coach.stage === "await_details";
+  // What there is to label: the person's own words, and for a picture what it shows and says (picture.ts).
+  // What the picture says is never sent back to the person — every reply is still a fixed text.
+  const words = heard.kind === "photo" ? supportPictureWords(heard.picture ?? null, heard.words) : heard.words;
+  // What the owner's list and the hand-over line carry: the person's own words, else one line on the picture.
+  const said = heard.words ?? (heard.picture ? supportPictureLine(heard.picture) : null);
+
+  if (!words) {
+    // A photo with no words that states no problem by itself (a street photo, or one that could not be read).
+    if (heard.kind === "photo") return step(turn, conversation, { kind: "photo" }, { preview: wordlessLine(heard), said });
+    // A voice note nobody could write out. When the bot had asked for details it still goes to the owner,
+    // who can play it; otherwise the person is asked once more and nothing is counted against them.
+    if (awaited) return step(turn, conversation, { kind: "said", understanding: null }, { preview: "Sent a voice note", said: null });
+    await turn.ports.updateConversation(conversation, { language: turn.language, lastMessageAt: turn.now.toISOString(), lastMessagePreview: "Sent a voice note" });
+    await say(turn, conversation, { key: "voice_unreadable" });
+    return "answered";
+  }
+
+  // Details the bot asked for are the owner's to read: the label step is not consulted about them
+  // (coach.ts). A voice note is still written out and a picture still read, so the ticket shows both in words.
+  let understanding: SupportUnderstanding | null = null;
+  if (!awaited) {
+    await turn.ports.typing(turn.chatId);
+    understanding = await turn.ports.understand(words, conversation.coach.topic);
+  }
+  return step(turn, conversation, { kind: "said", understanding }, { preview: said, said });
+}
+
+async function startAfresh(turn: Turn, open: SupportConversation | null): Promise<SupportDeskOutcome> {
+  if (open) await closeTicket(turn, open, "person", null);
+  await say(turn, null, { buttons: [...SUPPORT_MAIN_MENU], key: "new_question" });
+  return "answered";
+}
+
+async function listTickets(turn: Turn, open: SupportConversation | null): Promise<SupportDeskOutcome> {
+  const tickets = (await turn.ports.listOfChat(turn.chatId, 5)).filter((ticket) => hrIdsMatch(ticket.hrId, turn.person.hrId));
+  if (tickets.length === 0) {
+    await say(turn, open, { key: "tickets_none" });
+    return "answered";
+  }
+  const lines = tickets.map((ticket) => {
+    const state = renderSupportWording(ticket.status === "open" ? "ticket_open" : ticket.status === "handed_over" ? "ticket_with_owner" : "ticket_closed", turn.language, turn.wording);
+    return `${formatSupportTicket(ticket.ticketNumber)} — ${state}${ticket.coach.customerName ? ` — ${ticket.coach.customerName}` : ""}`;
+  });
+  await say(turn, open, { key: "tickets_list", tokens: { tickets: lines.join("\n") } });
+  return "answered";
+}
+
+async function askForOwner(turn: Turn, open: SupportConversation | null): Promise<SupportDeskOutcome> {
+  if (open) {
+    await hear(turn, open, { body: "/omar", kind: "command" });
+    return step(turn, open, { kind: "ask_owner" }, { preview: null, said: null });
+  }
+  // Already with him: say so with the ticket's number, and open nothing new.
+  const waiting = await ticketWithOwner(turn);
+  if (waiting) {
+    await say(turn, waiting, { key: "handover_done" });
+    return "answered";
+  }
+  const conversation = await openTicket(turn, initialCoachState());
+  await hear(turn, conversation, { body: "/omar", kind: "command" });
+  return step(turn, conversation, { kind: "ask_owner" }, { preview: null, said: null });
+}
+
+async function pressed(turn: Turn, open: SupportConversation | null, data: string): Promise<SupportDeskOutcome> {
+  const tap = decodeSupportTap(data);
+  if (!tap) {
+    await say(turn, open, { buttons: [...SUPPORT_MAIN_MENU], key: "menu_unclear" });
+    return "answered";
+  }
+  if (tap.kind === "menu" && tap.item === "new") return startAfresh(turn, open);
+
+  const labelKey = supportTapLabelKey(tap);
+  const label = labelKey ? renderSupportWording(labelKey, turn.language, turn.wording) : data;
+  let conversation = open;
+
+  if (!conversation && tap.kind === "after") {
+    // A button on an old message, pressed after its ticket moved on.
+    const waiting = await ticketWithOwner(turn);
+    if (waiting) {
+      await hear(turn, waiting, { body: label, kind: "tap" });
+      const kept = customerStaysWithOwner(waiting.handoverReason);
+      if (tap.answer === "solved" && !kept) {
+        await closeTicket(turn, waiting, "person", true);
+        await say(turn, waiting, { key: "solved_thanks" });
+        return "closed";
+      }
+      await say(turn, waiting, { key: kept ? "handover_done_customer" : "handover_done" });
+      return "answered";
+    }
+    if (tap.answer === "solved") {
+      await say(turn, null, { buttons: [...SUPPORT_MAIN_MENU], key: "welcome" });
+      return "answered";
+    }
+  }
+
+  // Every button says what it means on its own, so one pressed with no ticket simply opens one.
+  conversation ??= await openTicket(turn, initialCoachState());
+  await hear(turn, conversation, { body: label, kind: "tap" });
+  return step(turn, conversation, { kind: "tap", tap }, { preview: label, said: null });
+}
+
+/** True when the ticket's customer is the owner's to validate another way: the rep's "Solved" must not drop it. */
+function customerStaysWithOwner(reason: string | null): boolean {
+  const known = SUPPORT_HANDOVER_REASONS.find((candidate) => candidate === reason);
+  return known ? handoverLeavesCustomerWithOwner(known) : false;
+}
+
+async function command(turn: Turn, open: SupportConversation | null, name: SupportBotCommand, context: SupportHelpContext | null, connectedNow: boolean): Promise<SupportDeskOutcome> {
+  switch (name) {
+    case "privacy":
+      await say(turn, open, { key: "privacy" });
+      return "answered";
+    case "tickets":
+      return listTickets(turn, open);
+    case "new":
+      return startAfresh(turn, open);
+    case "omar":
+      return askForOwner(turn, open);
+    case "start": {
+      if (!context) {
+        await say(turn, open, { buttons: [...SUPPORT_MAIN_MENU], key: connectedNow ? "connected" : "welcome" });
+        return "answered";
+      }
+      // Get help on a customer: that customer is a ticket of its own.
+      if (open) await closeTicket(turn, open, "person", null);
+      const conversation = await openTicket(turn, initialCoachState(context));
+      const about = context.customerName ? ` — ${context.customerName}` : "";
+      await hear(turn, conversation, { body: `Pressed Get help${about}`, kind: "command" });
+      return step(turn, conversation, { context, kind: "open" }, { preview: `Get help${about}`, said: null });
+    }
+  }
+}
+
+/** Somebody the bot cannot name yet: both languages, and one button that opens Phoenix. */
+async function askToConfirm(update: SupportBotUpdate, ports: SupportDeskPorts, wording: SupportWordingOverrides, key: "identity_shared" | "link_invalid" | "welcome_unknown"): Promise<void> {
+  const url = ports.connectUrl();
+  const english = renderSupportWording("btn_confirm_in_phoenix", "en", wording);
+  const arabic = renderSupportWording("btn_confirm_in_phoenix", "ar", wording);
+  const both = `${english} · ${arabic}`;
+  const label = both.length <= 60 ? both : update.languageHint === "ar" ? arabic : english;
+  await ports.send({
+    buttons: url ? [[{ kind: "link", label, url }]] : null,
+    chatId: update.chatId,
+    text: renderSupportWordingBilingual(key, wording),
+  });
+}
+
+/** What the person wrote in letters, when the update carries any — the only thing a language is judged by. */
+function writtenWords(update: SupportBotUpdate): string | null {
+  if (update.kind === "text") return update.text;
+  if (update.kind === "photo") return update.caption;
+  return null;
+}
+
+export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: SupportDeskPorts): Promise<SupportDeskOutcome> {
+  if (update.kind === "tap") await ports.answerTap(update.callbackQueryId);
+  if (!(await ports.claimThrottle(update.chatId))) return "throttled";
+  const wording = await ports.loadWording();
+
+  if (!update.isPrivate) {
+    // A group hears one line, and only when it spoke to the bot in words.
+    if (update.kind === "command" || update.kind === "text") await ports.send({ chatId: update.chatId, text: renderSupportWordingBilingual("not_private", wording) });
+    return "not_private";
+  }
+
+  // ── Who is it ──
+  const saved = await ports.findIdentity(update.chatId);
+  const linkToken = update.kind === "command" && update.command === "start" ? update.argument : null;
+  let identity = saved;
+  let context: SupportHelpContext | null = null;
+  let connectedNow = false;
+
+  if (linkToken) {
+    const link = await ports.consumeHelpLink(linkToken, update.chatId);
+    if (link) {
+      identity = { chatId: update.chatId, hrId: link.hrId, language: saved?.language ?? null, linkedVia: "help_link", loginId: link.loginId };
+      await ports.saveIdentity(identity);
+      context = link.context;
+      connectedNow = !saved || !hrIdsMatch(saved.hrId, link.hrId);
+    } else if (!saved) {
+      await askToConfirm(update, ports, wording, "link_invalid");
+      return "link_invalid";
+    }
+  }
+
+  if (!identity) {
+    const hrIds = await ports.findNotificationHrIds(update.chatId);
+    if (hrIds.length !== 1) {
+      await askToConfirm(update, ports, wording, hrIds.length > 1 ? "identity_shared" : "welcome_unknown");
+      return hrIds.length > 1 ? "shared_identity" : "unidentified";
+    }
+    identity = { chatId: update.chatId, hrId: hrIds[0]!, language: null, linkedVia: "notification_connection", loginId: null };
+    await ports.saveIdentity(identity);
+  }
+
+  const person = await ports.loadPerson(identity.hrId);
+  if (!person) {
+    await ports.send({ chatId: update.chatId, text: renderSupportWordingBilingual("account_inactive", wording) });
+    return "inactive";
+  }
+
+  // ── Which ticket ──
+  const now = ports.now();
+  let open = await ports.findOpen(update.chatId);
+  const base: Omit<Turn, "language"> = { chatId: update.chatId, firstName: person.firstName || update.firstName || "", now, person, ports, wording };
+  const fallback: SupportBotLanguage = open?.language ?? identity.language ?? update.languageHint ?? "en";
+
+  if (open && (!hrIdsMatch(open.hrId, person.hrId) || olderThan(open.lastMessageAt, now, SUPPORT_IDLE_HOURS * HOUR_MS))) {
+    // Left since yesterday, or another person's: closed quietly, and this message starts a fresh ticket.
+    await closeTicket({ ...base, language: fallback }, open, "idle", null);
+    open = null;
+  }
+
+  const written = detectSupportLanguage(writtenWords(update));
+  let turn: Turn = { ...base, language: written ?? fallback };
+  if (written) await ports.touchIdentity(update.chatId, written);
+
+  switch (update.kind) {
+    case "other":
+      // A sticker, a file, a location: nothing to read. The menu, and the ticket is left as it stands.
+      await say(turn, open, { buttons: [...SUPPORT_MAIN_MENU], key: "menu_unclear" });
+      return "answered";
+    case "command":
+      return command(turn, open, update.command, context, connectedNow);
+    case "tap":
+      return pressed(turn, open, update.data);
+    case "text":
+      return listen(turn, open, { fileId: null, kind: "text", words: update.text });
+    case "photo": {
+      await ports.typing(update.chatId);
+      // Read before anything is decided: a screenshot of a notice says what is wrong without a typed word.
+      const picture = await ports.readPicture(update.fileId);
+      return listen(turn, open, { fileId: update.fileId, kind: "photo", picture, words: update.caption });
+    }
+    case "voice": {
+      await ports.typing(update.chatId);
+      const words = (await ports.transcribe(update.fileId, update.mimeType))?.trim() || null;
+      const spoken = detectSupportLanguage(words);
+      if (spoken) {
+        turn = { ...turn, language: spoken };
+        await ports.touchIdentity(update.chatId, spoken);
+      }
+      return listen(turn, open, { fileId: update.fileId, kind: "voice", words });
+    }
+  }
+}
+
+/**
+ * The desk itself failed on a message. The person is told so ONLY when the sentence is true — the ticket
+ * exists and the owner has it ("Your message is saved and Omar Gawish has been told"). When even that
+ * cannot be done, nothing is sent: a false comfort is worse than a silence the error log already carries.
+ * Returns whether the person was told. It never throws.
+ */
+export async function handleSupportBotFailure(update: SupportBotUpdate, ports: SupportDeskPorts): Promise<boolean> {
+  if (!update.isPrivate) return false;
+  try {
+    const identity = await ports.findIdentity(update.chatId);
+    const person = identity ? await ports.loadPerson(identity.hrId) : null;
+    if (!identity || !person) return false;
+    const wording = await ports.loadWording();
+    const now = ports.now();
+    const found = await ports.findOpen(update.chatId);
+    const language: SupportBotLanguage = detectSupportLanguage(writtenWords(update)) ?? found?.language ?? identity.language ?? update.languageHint ?? "en";
+    const turn: Turn = { chatId: update.chatId, firstName: person.firstName || update.firstName || "", language, now, person, ports, wording };
+    const conversation = found && hrIdsMatch(found.hrId, person.hrId) ? found : found ? null : await openTicket(turn, initialCoachState());
+    if (!conversation) return false;
+
+    const said = writtenWords(update) ?? conversation.lastSaid;
+    const summary = supportHandoverSummary({ customerName: conversation.coach.customerName, reason: "bot_error", said });
+    const at = now.toISOString();
+    await ports.updateConversation(conversation, {
+      handedOverAt: at,
+      handoverReason: "bot_error",
+      lastMessageAt: at,
+      lastMessagePreview: preview(said) ?? conversation.lastMessagePreview,
+      lastSaid: said,
+      ownerNoticeAt: at,
+      status: "handed_over",
+      summary,
+      unreadForOwner: conversation.unreadForOwner + 1,
+    });
+    await ports.notifyOwner({ conversationId: conversation.id, hrId: conversation.hrId, kind: "handover", personName: conversation.personName, reason: "bot_error", summary, ticketNumber: conversation.ticketNumber });
+    await say(turn, conversation, { key: "bot_error" });
+    return true;
+  } catch {
+    return false;
+  }
+}

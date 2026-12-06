@@ -68,7 +68,11 @@ session that host must be on the environment's allowed hosts, or the download an
 proxy: no rule or network setting allows this host)`. First press, 6 Dec 2026: the host was
 `productionresultssa2.blob.core.windows.net`, added to this repository's cloud environment on the owner's
 approval. A refusal naming a different `productionresultssa<N>` host means GitHub moved the storage; add
-that exact host the same way.
+that exact host the same way. Second press, the same night (the Phoenix Support tables): the host was
+`productionresultssa1.blob.core.windows.net`, so the number changes from one run to the next. `gh run
+download` is refused in a cloud session; the same zip comes from
+`gh api repos/<owner>/<repo>/actions/artifacts/<artifact id>/zip`, with the id read from the run's
+`artifacts` list.
 
 ## The nightly check
 

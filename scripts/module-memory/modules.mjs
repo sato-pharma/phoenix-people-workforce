@@ -1759,6 +1759,27 @@ export const MODULES = [
     keywords: ["notification", "notifications", "outbox", "drain", "notification_events", "notification_deliveries", "event_key", "stored notice", "afterResponse", "internal messages", "push", "telegram home card"],
     tables: ["notification", "outbox", "internal_message"],
   },
+  // ── Phoenix Support is a SECOND Telegram bot, so it gets its own module (5 Dec 2026) ──
+  //
+  // The owner asked for "a separate Telegram channel rather than the notification channel". Its rules are
+  // the opposite of the notification bot's in the ways that matter — it answers people, it must work out
+  // who is writing, and it may never guess — so they load only with its own files, and with the one
+  // button in the rep's app that opens it.
+  {
+    id: "support-bot",
+    title: "Phoenix Support (the employees' Telegram help desk)",
+    scope: "The separate Telegram support bot: its webhook, who is writing, the step-by-step validation helper, hand-overs to the owner, the Phoenix Support desk screen, the texts it sends, and the Get help button in the rep's app.",
+    globs: [
+      "src/lib/support-bot/**",
+      "src/components/support-bot/**",
+      "src/components/phoenix-crm/get-help.tsx",
+      "app/**/{phoenix-support,support-bot,telegram-support}/**",
+      "tests/support-bot*",
+      "supabase/migrations/*phoenix_support_bot*",
+    ],
+    keywords: ["phoenix support", "support bot", "support-bot", "support_bot", "telegram support", "get help button", "help-link"],
+    tables: ["support_bot"],
+  },
   // ── The Turbify console is ONE console driven by TWO robots, so it gets its own module ──
   //
   // Found 2026-10-02: `src/lib/turbify/**` was claimed by NO module, so the four files holding the

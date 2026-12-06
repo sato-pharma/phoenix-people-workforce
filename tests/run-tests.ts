@@ -3395,6 +3395,12 @@ import {
   runOverviewSalesCardTests,
   runOverviewTrendsTests,
 } from "./admin-overview-numbers.test.ts";
+import { runSupportBotDeskTests } from "./support-bot-desk.test.ts";
+import { runSupportBotPictureTests } from "./support-bot-picture.test.ts";
+import { runSupportBotRoutesTests } from "./support-bot-routes.test.ts";
+import { runSupportBotRulesTests } from "./support-bot-rules.test.ts";
+import { runSupportBotStoreTests } from "./support-bot-store.test.ts";
+import { runSupportBotWebhookTests } from "./support-bot-webhook.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13330,6 +13336,12 @@ await runTest("System Administrator overview, coaching red zone (27 Nov 2026): a
 await runTest("System Administrator overview, double visits (27 Nov 2026): Last DV on a range running past today is measured to today, a closed range keeps its own end", runOverviewDoubleVisitAgeTests);
 await runTest("System Administrator overview, double visits (27 Nov 2026): a manager who has left is dropped from the CEO table as a leaderboard row and as an idle manager", runOverviewDoubleVisitLeaverTests);
 await runTest("System Administrator overview, labels (27 Nov 2026): Staffed areas, Reps double-visited and Spend by Area name what each figure counts", runOverviewLabelTests);
+await runTest("Phoenix Support (5 Dec 2026): the support bot's webhook refuses every update without its own key and secret, in every environment, and the notification bot's key and secret open nothing here", runSupportBotWebhookTests);
+await runTest("Phoenix Support (5 Dec 2026): the desk identifies nobody in a group, reads nothing before it knows who is writing, saves a hand-over before saying so, shows the awaited details to no model, and never tells a false comfort", runSupportBotDeskTests);
+await runTest("Phoenix Support (5 Dec 2026): a picture is read for what it shows and the words in it and never graded, a street photo with no question is never labelled, a file is what its own bytes say, the reader fails to no reading, and the model is sent the picture and nothing about the person", runSupportBotPictureTests);
+await runTest("Phoenix Support (5 Dec 2026): the bot is told only what the screen showed, every button and text exists in both languages and lets nobody feel checked, a link names only the person themself, and the Get help dial reads OFF", runSupportBotRulesTests);
+await runTest("Phoenix Support (5 Dec 2026): an update is taken in once, a link works once and only its hash is stored, the dial reads OFF when unreadable, and only an active person is served — against the in-memory database", runSupportBotStoreTests);
+await runTest("Phoenix Support (5 Dec 2026): every desk route refuses every role but the Super Admin and reads nothing, a write from another site is refused, the dial saves only a real team, and no link is made for a caller who is not themself", runSupportBotRoutesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
