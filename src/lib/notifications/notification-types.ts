@@ -93,6 +93,18 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "coaching", eventType: "report_submitted", label: "A new coaching report was submitted", sentFrom: ["app/api/coaching/reports/[id]/submit/route.ts"] },
   { module: "business_card_requests", eventType: "business_card_request_created", label: "A new business card request", sentFrom: ["src/lib/business-cards/request-service.ts"] },
   { module: "support_requests", eventType: "support_request_created", label: "A new support request", sentFrom: ["src/lib/support-requests/service.ts"] },
+  // Phoenix Support, the Telegram support bot (docs/phoenix-support.md): to the Super Admin alone, on the bell,
+  // Telegram and push — never email (operator-watch-channel-guard.ts).
+  { module: "support_requests", eventType: "support_bot_handover", label: "The support bot handed a chat to the HR Manager", sentFrom: ["src/lib/support-bot/handover.ts"] },
+  { module: "support_requests", eventType: "support_bot_follow_up", label: "An employee wrote again on a support ticket that is waiting", sentFrom: ["src/lib/support-bot/handover.ts"] },
+  { module: "support_requests", eventType: "support_bot_digest", label: "Support chats still waiting for an answer", sentFrom: ["src/lib/support-bot/digest.ts"] },
+  { module: "support_requests", eventType: "support_bot_outage", label: "A screen may be failing for several people", sentFrom: ["src/lib/support-bot/outage.ts"] },
+  { module: "support_requests", eventType: "support_bot_report", label: "Phoenix Support's weekly report", sentFrom: ["src/lib/support-bot/report.ts"] },
+  // The one email Phoenix Support sends (6 Dec 2026): the six-digit identity code, to the person's own work
+  // address and nobody else. It has a module of its own because `support_requests` is a subject-employee
+  // module (system.ts, employeeSubjectWorkflowModules): an email there must name a subject employee, and a
+  // named subject copies that person's direct manager — a credential must never be copied to anyone.
+  { module: "support_identity", eventType: "support_identity_code_created", label: "Your Phoenix Support code", sentFrom: ["src/lib/support-bot/identity-email.ts"] },
 
   // ── Contracts, probation, resignations ──────────────────────────────────────────────────────
   { module: "contract_renewal", eventType: "renewal_reminder", label: "An employee's contract is due for renewal", sentFrom: ["app/api/notifications/contract-renewals/route.ts"] },
@@ -502,6 +514,7 @@ const NOTIFICATION_MODULE_LABELS: Readonly<Record<string, string>> = {
   resignations: "Resignations",
   retention_risk: "Retention risk",
   sales: "Sales",
+  support_identity: "Phoenix Support identity check",
   support_requests: "Support requests",
   system: "System and operations",
   telegram: "Telegram",

@@ -342,7 +342,18 @@ export type WireRun = {
     openingQty: string;
     deliveredQty: string;
     closingQty: string;
+    /**
+     * What the production really used. On a line the factory's balance has reached this is opening +
+     * delivered − closing, LESS `disposedQty`: stock destroyed at the factory while the production
+     * waited is missing from the factory's balance without having been used (owner, 2026-12-06).
+     */
     consumedQty: string;
+    /**
+     * What was destroyed at the factory, of stock this production's opening figure counted, before
+     * its balance arrived — base units, "0" when nothing. Optional so a hand-built fixture need not
+     * carry it.
+     */
+    disposedQty?: string;
     /** The NET formula figure — what the waste is measured against. */
     theoreticalQty: string | null;
     note: string | null;
@@ -464,7 +475,91 @@ export type WireStockEntry = {
   recordedBy: string | null;
   createdAt: string;
   reversible: boolean;
-  refusal: "notFound" | "production" | "paired" | "notNewest" | "afterProduction" | null;
+  refusal: "notFound" | "production" | "paired" | "notNewest" | "afterProduction" | "disposalBalanced" | null;
+  /** On a disposal: what was destroyed, in the display unit. `qtyDisplay` is what the lot held after. */
+  disposedDisplay?: string | null;
+  /** On a disposal: expired, non_conforming or superseded. */
+  disposalReason?: string | null;
+  /** A later reversal took this entry back. On a disposal it means the stock was not destroyed. */
+  undone?: boolean;
+};
+
+/**
+ * The production history of one product, for the sheet she asked for (owner, 2026-12-06): "كان موجود
+ * علب قد إيه، أنتجنا قد إيه، واللي باقي قد إيه في شيت … يبين الhistory قبل وبعد الانتاج".
+ *
+ * Every quantity is decimal text in the material's DISPLAY unit, already divided, because this shape
+ * is read by a spreadsheet and by nothing that does arithmetic. `null` means "not known yet", never
+ * zero: a production still waiting for the factory's balance has no measured consumption.
+ */
+export type WireProductionHistory = {
+  product: { id: string; code: string; nameAr: string; nameEn: string };
+  /** The one production the sheet was asked for, or null for every production of the product. */
+  runId: string | null;
+  generatedOn: string;
+  runs: {
+    id: string;
+    runLabel: string;
+    producedOn: string;
+    stage: WireRun["stage"];
+    saleableBoxes: string | null;
+    goodUnits: string;
+    sampleUnits: string;
+    exactRuns: string | null;
+    balancedOn: string | null;
+    cancelledReason: string | null;
+    lines: {
+      materialId: string;
+      nameAr: string;
+      nameEn: string;
+      displayUnit: string;
+      before: string;
+      brought: string;
+      formula: string | null;
+      leftAfter: string;
+      factoryBalance: string | null;
+      disposed: string;
+      consumed: string | null;
+      waste: string | null;
+    }[];
+  }[];
+  entries: {
+    id: string;
+    asOfDate: string;
+    recordedOn: string;
+    materialId: string;
+    nameAr: string;
+    nameEn: string;
+    displayUnit: string;
+    storeNameAr: string;
+    storeNameEn: string;
+    expiryDate: string | null;
+    source: string;
+    balanceBefore: string;
+    change: string;
+    balanceAfter: string;
+    runLabel: string | null;
+    note: string | null;
+    recordedBy: string | null;
+  }[];
+  disposals: {
+    id: string;
+    asOfDate: string;
+    materialId: string;
+    nameAr: string;
+    nameEn: string;
+    displayUnit: string;
+    storeNameAr: string;
+    storeNameEn: string;
+    expiryDate: string | null;
+    disposed: string;
+    leftAfter: string;
+    reason: string | null;
+    undone: boolean;
+    runLabel: string | null;
+    note: string | null;
+    recordedBy: string | null;
+  }[];
 };
 
 export type WireWorkspace = {

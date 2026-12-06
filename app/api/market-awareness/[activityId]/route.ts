@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { resolveAccessContext } from "@/lib/auth/server";
 import { marketAwarenessErrorResponse } from "@/lib/market-awareness/api-response";
-import { getActivity, updateActivity } from "@/lib/market-awareness/service";
+import { getActivityForViewer, updateActivity } from "@/lib/market-awareness/service";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
 export const runtime = "nodejs";
@@ -12,8 +12,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ acti
   try {
     const { activityId } = await params;
     const access = await resolveAccessContext(request);
-    const activity = await getActivity(access, activityId);
-    return NextResponse.json({ activity, success: true }, { headers: { "Cache-Control": "no-store" } });
+    // canDecide / canRelease ride with the activity so the workspace detail panel draws the same
+    // decision controls the inbox does, from the same server predicate (owner, 6 Dec 2026).
+    const { activity, canDecide, canRelease } = await getActivityForViewer(access, activityId);
+    return NextResponse.json(
+      { activity, canDecide, canRelease, success: true },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     return marketAwarenessErrorResponse(error, "Could not load that awareness activity.");
   }

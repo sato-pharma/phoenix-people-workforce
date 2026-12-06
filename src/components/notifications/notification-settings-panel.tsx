@@ -7,7 +7,7 @@ import { useHydrated } from "@/hooks/use-hydrated";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { onesignalAppId, pushUnsupportedMessage, requestOneSignalPermission } from "@/lib/notifications/onesignal-client";
 // The one connect path — Phoenix CRM's "Get Phoenix CRM messages on Telegram" card goes through it too.
-import { requestTelegramConnectLink, telegramActionErrorMessage } from "@/components/notifications/telegram-connect";
+import { openTelegramConnectInsidePress, telegramActionErrorMessage } from "@/components/notifications/telegram-connect";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 
 type NotificationSettings = {
@@ -131,10 +131,10 @@ export function NotificationSettingsPanel() {
     setError(null);
     setMessage(null);
     try {
-      const { expiresAt, link } = await requestTelegramConnectLink();
+      // The tab opens inside this press: one opened after the network wait is a pop-up a phone blocks.
+      const { expiresAt, link } = await openTelegramConnectInsidePress();
       setConnectLink(link);
       setConnectExpiresAt(expiresAt);
-      if (link) window.open(link, "_blank", "noopener,noreferrer");
       await loadSettings();
     } catch (connectError) {
       setError(connectError instanceof Error ? connectError.message : "Unable to create Telegram link.");

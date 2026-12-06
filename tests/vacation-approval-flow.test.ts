@@ -277,8 +277,10 @@ export function runVacationApprovalFlowTests() {
   const assignRoute = readFileSync(new URL("../app/api/vacations/requests/[id]/assign/route.ts", import.meta.url), "utf8");
   assert.match(assignRoute, /assignVacationManagementApprover/, "assign route resumes a needs-assignment request");
   const reportSource = readFileSync(new URL("../src/components/vacation/vacation-report.tsx", import.meta.url), "utf8");
-  assert.match(reportSource, /dynamicStatusLabel/, "employee tracking uses dynamic role-aware stage labels");
-  assert.match(reportSource, /Recorded by HR/, "approved sequential leave shows 'Recorded by HR'");
+  assert.match(reportSource, /vacationReportStatusLabel/, "employee tracking uses dynamic role-aware stage labels");
+  // The words moved to the vacation domain with the function (6 Dec 2026); the page keeps none of its own.
+  const reportDisplaySource = readFileSync(new URL("../src/lib/vacation/report-display.ts", import.meta.url), "utf8");
+  assert.match(reportDisplaySource, /Recorded by HR/, "approved sequential leave shows 'Recorded by HR'");
 
   // ---- Audit findings M4 + M5 ----
 

@@ -42,12 +42,14 @@ import { enforceOpsSuccessTelegramBlock } from "@/lib/notifications/ops-success-
 import { enforceRecruitmentCvEmailBlock } from "@/lib/notifications/recruitment-cv-channel-guard";
 import { enforceCandidateAssignedEmailBlock } from "@/lib/notifications/recruitment-candidate-assigned-channel-guard";
 import { enforceOutstationRejectionEmailBlock } from "@/lib/notifications/outstation-rejection-channel-guard";
+import { stoppedByEmailSwitch } from "@/lib/notifications/email-switch";
 import { resolveTelegramGovernance } from "@/lib/notifications/telegram-governance";
 import { GENERIC_NOTIFICATION_TITLE, GENERIC_PAYSLIP_MESSAGE, TelegramTemplateError } from "@/lib/notifications/telegram-template-types";
 import { currentCairoMinutesOfDay } from "@/lib/i18n/format";
 import { pickDeliverableEmail } from "@/lib/email/email-safety";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
 import { noticeAlreadyReached, REACHED_DELIVERY_STATUSES } from "@/lib/notifications/stored-notice";
+import { waitsForQuietHours } from "@/lib/notifications/quiet-hours-hold";
 import { defaultNotificationCategory } from "@/lib/notifications/notification-bell-categories";
 import { logError, logWarning } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -2114,7 +2116,9 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
       continue;
     }
 
-    if (quietHoursActive && !policy.bypassQuietHours && channel !== "in_app") {
+    // waitsForQuietHours also answers no for a credential email, whatever the policy row says: the
+    // branch below keeps a held email whole on its delivery row, and a credential is never kept there.
+    if (waitsForQuietHours({ bypassQuietHours: policy.bypassQuietHours, channel, credentialEmail: input.email?.credentialEmail, quietHoursActive })) {
       // Persist the channel payload so the deferred-delivery drain (email) and the
       // telegram retry worker (telegram) can re-dispatch this row after quiet hours.
       // Previously a deferred row was written `pending` with no payload and NEVER
@@ -2234,7 +2238,9 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
 
     if (channel === "email") {
       emailAttempted = true;
-      if (!preferences.email_enabled) {
+      // The person's own email switch stops every email but an account email (a reset code, a
+      // set-your-password link, a temporary password, the Phoenix Support code): stoppedByEmailSwitch.
+      if (stoppedByEmailSwitch({ credentialEmail: input.email?.credentialEmail, emailEnabled: preferences.email_enabled })) {
         await upsertDelivery({ channel, eventId, idempotencyKey, lastError: "Email disabled by preference.", recipient, status: "skipped" });
         deliveries.push({ channel, idempotencyKey, reason: "Email notifications are disabled for this user.", status: "skipped" });
         continue;

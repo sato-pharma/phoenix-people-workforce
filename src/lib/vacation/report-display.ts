@@ -1,6 +1,34 @@
 // Words the Vacation Report prints around its numbers — display only. Nothing here decides a
 // balance, a payment or an approval; the figures come from the vacation service unchanged.
 
+import { vacationRequestStatusLabel } from "@/lib/vacation/calculations";
+import type { VacationRequestRecord } from "@/lib/vacation/types";
+
+/**
+ * The stage a request's badge shows on the Vacation Report, built from fields already on the row
+ * (no extra fetch). For the sequential workflow (Annual/Other/Compensatory/Emergency) HR "records"
+ * the leave; Sick keeps its plain labels. Every status with no stage wording of its own — returned
+ * to the employee, closed — is named by the one status list, never by a fallback written here.
+ */
+export function vacationReportStatusLabel(row: Pick<
+  VacationRequestRecord,
+  "status" | "vacationType" | "managerName" | "managerDecision" | "hrDecision"
+>): string {
+  const sequential = ["annual", "other", "compensatory", "emergency"].includes(row.vacationType);
+  if (row.status === "pending_manager") {
+    return row.managerName ? `Waiting for ${row.managerName} approval` : "Waiting for management approval";
+  }
+  if (row.status === "pending_hr") {
+    return sequential ? "Approved by Management - Pending HR Acknowledgement" : "Pending HR";
+  }
+  if (row.status === "approved") return sequential ? "Recorded by HR" : "Approved";
+  if (row.status === "rejected") {
+    if (row.hrDecision === "rejected") return "Rejected by HR";
+    if (row.managerDecision === "rejected") return row.managerName ? `Rejected by ${row.managerName}` : "Rejected by Management";
+  }
+  return vacationRequestStatusLabel(row.status);
+}
+
 function formatCount(value: number): string {
   return `${Number(value.toFixed(2))}`;
 }

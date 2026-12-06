@@ -57,6 +57,7 @@ import {
   currentStep,
   findTransition,
   statusAfterResubmit,
+  viewerDecisionRights,
 } from "@/lib/market-awareness/workflow";
 import { assertMarketAwarenessRegistryTransition } from "@/lib/market-awareness/workflow-registry";
 import { isWorkflowRegistryTransitionError } from "@/lib/workflow-registry/service";
@@ -631,24 +632,42 @@ export async function listInbox(
 
   const activities = await hydrate(selectedRows, lines);
 
-  return activities.map((activity) => {
-    const step = currentStep(activity.status);
-    return {
-      activity,
-      canDecide: step
-        ? canDecideStep({
-            access,
-            actorLineId,
-            approvers: activity.approvers,
-            managerHrId: activity.managerHrId,
-            step,
-          })
-        : false,
-      canRelease:
-        activity.status === "on_hold" &&
-        canReleaseHold({ access, heldByHrId: activity.heldByHrId }),
-    };
-  });
+  return activities.map((activity) => viewerRightsRow(access, actorLineId, activity));
+}
+
+/**
+ * One activity plus what THIS caller may do with it — the inbox row, written once.
+ *
+ * The inbox and the workspace's detail panel both draw the decision buttons from this, so the two
+ * screens cannot disagree about whose decision it is: both ask `canDecideStep`, the predicate the
+ * decision route enforces.
+ */
+function viewerRightsRow(
+  access: Pick<AccessContext, "role" | "hrId">,
+  actorLineId: number | null,
+  activity: MarketAwarenessActivity,
+): MarketAwarenessInboxRow {
+  return { activity, ...viewerDecisionRights({ access, actorLineId, activity }) };
+}
+
+/**
+ * One activity for the workspace's detail panel, with the caller's decision rights.
+ *
+ * WHY THE WORKSPACE NEEDS THIS (owner, 6 Dec 2026). The CEO opened Market Awareness, clicked the
+ * request marked "With the CEO", and found its facts, its decision trail and its conversation — and
+ * no Approve, Return or Reject. Those lived only on the separate Awareness Inbox page, so the screen
+ * that names him as the one it is waiting on gave him no way to answer. The detail panel now draws
+ * the same decision controls whenever this says the decision is the viewer's.
+ */
+export async function getActivityForViewer(
+  access: AccessContext,
+  activityId: string,
+): Promise<MarketAwarenessInboxRow> {
+  const [activity, actorLineId] = await Promise.all([
+    getActivity(access, activityId),
+    loadActorLineIdIfNeeded(access),
+  ]);
+  return viewerRightsRow(access, actorLineId, activity);
 }
 
 /**

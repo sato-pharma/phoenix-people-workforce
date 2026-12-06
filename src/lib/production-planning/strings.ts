@@ -249,9 +249,31 @@ export const PP = {
   stockSoonestExpiry: "أقرب انتهاء",
   stockNothingHere: "لا يوجد رصيد مسجل هنا",
   stockLotsCount: "عدد الأرصدة",
-  stockExpired: "منتهي (معدوم)",
-  expiredTitle: "المخزون المنتهي (المعدوم)",
-  expiredSubtitle: "عند حلول تاريخ الانتهاء تخرج الكمية تلقائيًا من المخزون ومن الاحتياج، وتبقى مسجلة هنا للحسابات",
+  // 🔴 "Expired" and "destroyed" are two different things since 2026-12-06. These three used to say
+  // "منتهي (معدوم)" while nothing in the module could record a disposal; now إعدام is a real entry,
+  // and an expired lot stays listed here until somebody records that it was destroyed.
+  stockExpired: "منتهي الصلاحية",
+  expiredTitle: "المخزون المنتهي الصلاحية",
+  expiredSubtitle:
+    "عند حلول تاريخ الانتهاء تخرج الكمية تلقائيًا من المخزون ومن الاحتياج، وتبقى مسجلة هنا للحسابات إلى أن يُسجَّل إعدامها",
+  // ── Disposal — إعدام (owner, 2026-12-06) ──
+  // Her words: "هعدمها خلاص، مش عايزاها … عايزاك تعملي الخانة دي", for an expired active ingredient,
+  // for packaging delivered non-conforming, and for the old version after an update.
+  stockDispose: "إعدام مخزون",
+  stockDisposeSubtitle:
+    "تخرج الكمية من المخزون نهائيًا وتبقى مسجلة كإعدام بسببه وتاريخه — لا يُحذف شيء من السجل",
+  stockDisposeQty: "الكمية المُعدَمة",
+  stockDisposeQtyHint: "الفراغ يعني إعدام الرصيد كله",
+  stockDisposeReason: "سبب الإعدام",
+  stockDisposeDate: "تاريخ الإعدام",
+  stockDisposeConfirm: "تأكيد الإعدام",
+  stockSourceDisposal: "إعدام",
+  stockDisposedAmount: "المُعدَم",
+  stockDisposalUndone: "أُلغي هذا الإعدام",
+  disposalReasonExpired: "انتهاء الصلاحية",
+  disposalReasonNonConforming: "غير مطابق",
+  disposalReasonSuperseded: "نسخة قديمة بعد تحديث",
+  execDisposedSince: "أُعدم بعد الإنتاج",
   stockChangeExpiry: "تعديل تاريخ انتهاء رصيد",
   stockChangeExpirySubtitle: "تنتقل الكمية كما هي إلى التاريخ الجديد، ولو يوجد رصيد بنفس التاريخ تُضاف عليه",
   stockLot: "الرصيد",
@@ -385,6 +407,7 @@ export const PP = {
   stockRefusalPaired: "جزء من نقل أو تعديل تاريخ — التصحيح بنقل عكسي",
   stockRefusalNotNewest: "سُجِّل بعده رصيد أحدث",
   stockRefusalAfterProduction: "بعد إنتاج — التصحيح بجرد جديد",
+  stockRefusalDisposalBalanced: "محسوب على إنتاج وصل رصيد مصنعه — التصحيح بجرد جديد",
   planProgressTitle: "تقدم الخطة المعتمدة",
   planProgressCommitted: "اعتُمدت في",
   planProgressTarget: "المطلوب في الخطة",
@@ -544,6 +567,42 @@ export const PP = {
   sheetGeneratedOn: "تاريخ التصدير",
   sheetGeneratedBy: "جهة التصدير",
 
+  // ── The production history sheet (owner, 2026-12-06) ───────────────────────────────────────────
+  // Her words: "كان موجود علب قد إيه، أنتجنا قد إيه، واللي باقي قد إيه في شيت … شيت بتقفلة
+  // البرودكشن … يبين الhistory قبل وبعد الانتاج". Figures only, no formulas: this one is a record
+  // of what happened, not a model to retype.
+  historyDownload: "تنزيل سجل الإنتاج (Excel)",
+  historyDownloadRun: "تنزيل تقفيلة هذا الإنتاج (Excel)",
+  historyDownloadHint: "لكل إنتاج: الموجود قبله، المستخدم فيه، والمتبقي بعده — مع حركة المخزون وما أُعدم",
+  historyTitle: "سجل الإنتاج قبل وبعد",
+  historySheetRuns: "تقفيلة الإنتاج",
+  historySheetEntries: "حركة المخزون",
+  historySheetDisposals: "الإعدام",
+  historyColUnit: "الوحدة",
+  historyColBefore: "قبل الإنتاج في المصنع",
+  historyColBrought: "الوارد من مخزن ساتو",
+  historyColFormula: "المستخدم حسب التركيبة",
+  historyColLeftAfter: "المتبقي بعد الإنتاج",
+  historyColFactoryBalance: "رصيد المصنع الفعلي",
+  historyColDisposed: "المُعدَم بعد الإنتاج",
+  historyColConsumed: "المستهلك الفعلي",
+  historyColWaste: "الفاقد",
+  historyColStore: "المخزن",
+  historyColType: "نوع الحركة",
+  historyColBalanceBefore: "الرصيد قبل",
+  historyColChange: "التغيير",
+  historyColBalanceAfter: "الرصيد بعد",
+  historyColProduction: "الإنتاج",
+  historyColStatus: "الحالة",
+  historyColRecordedOn: "تاريخ التسجيل",
+  historyStatusStanding: "قائم",
+  historyStatusUndone: "أُلغي",
+  historyRunsNone: "لا يوجد إنتاج مسجل لهذا المنتج",
+  historyEntriesNone: "لا توجد حركة مخزون مسجلة",
+  historyDisposalsNone: "لم يُسجَّل إعدام",
+  historyNote:
+    "الكميات بوحدة كل مادة كما في الشاشة. المتبقي بعد الإنتاج محسوب من التركيبة، والمستهلك الفعلي والفاقد يظهران بعد وصول رصيد المصنع.",
+
   // ── The reorder email ─────────────────────────────────────────────────────────────────────────
   alarmEmailSubject: "تنبيه إعادة طلب مواد خام",
   alarmSeverityOutOfStock: "لا يوجد رصيد",
@@ -702,9 +761,25 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   stockSoonestExpiry: "Soonest expiry",
   stockNothingHere: "Nothing recorded here",
   stockLotsCount: "Lots",
-  stockExpired: "Expired (written off)",
-  expiredTitle: "Expired stock (written off)",
-  expiredSubtitle: "When the expiry date comes the quantity leaves stock and the buy list by itself, and stays recorded here for the accounts",
+  stockExpired: "Expired",
+  expiredTitle: "Expired stock",
+  expiredSubtitle:
+    "When the expiry date comes the quantity leaves stock and the buy list by itself, and stays recorded here for the accounts until its disposal is recorded",
+  stockDispose: "Dispose of stock",
+  stockDisposeSubtitle:
+    "The quantity leaves stock for good and stays on record as a disposal, with its reason and date — nothing is deleted from the history",
+  stockDisposeQty: "Quantity disposed of",
+  stockDisposeQtyHint: "Left blank to dispose of the whole lot",
+  stockDisposeReason: "Reason for disposal",
+  stockDisposeDate: "Disposal date",
+  stockDisposeConfirm: "Confirm disposal",
+  stockSourceDisposal: "Disposal",
+  stockDisposedAmount: "Disposed of",
+  stockDisposalUndone: "This disposal was reversed",
+  disposalReasonExpired: "Expired",
+  disposalReasonNonConforming: "Non-conforming",
+  disposalReasonSuperseded: "Old version after an update",
+  execDisposedSince: "Disposed of since production",
   stockChangeExpiry: "Change a lot's expiry date",
   stockChangeExpirySubtitle: "The quantity moves as it stands to the new date, and joins any lot already on that date",
   stockLot: "Lot",
@@ -841,6 +916,7 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   stockRefusalPaired: "Part of a move or an expiry change — corrected by moving it back",
   stockRefusalNotNewest: "A newer balance has been recorded since",
   stockRefusalAfterProduction: "After a production — corrected by a new count",
+  stockRefusalDisposalBalanced: "Counted against a production whose factory balance is in — corrected by a new count",
   planProgressTitle: "Progress of the committed plan",
   planProgressCommitted: "Committed on",
   planProgressTarget: "Planned",
@@ -999,6 +1075,37 @@ export const PP_EN: Record<ProductionPlanningStringKey, string> = {
   sheetUnpricedNote: "The total leaves out every material with no price entered",
   sheetGeneratedOn: "Exported on",
   sheetGeneratedBy: "Exported by",
+  historyDownload: "Download the production history (Excel)",
+  historyDownloadRun: "Download this production's closing sheet (Excel)",
+  historyDownloadHint: "For each production: what was there before, what it used and what was left — with the stock movements and what was disposed of",
+  historyTitle: "Production history, before and after",
+  historySheetRuns: "Production closing",
+  historySheetEntries: "Stock movements",
+  historySheetDisposals: "Disposals",
+  historyColUnit: "Unit",
+  historyColBefore: "At the factory before production",
+  historyColBrought: "Brought from Sato's store",
+  historyColFormula: "Used by the formula",
+  historyColLeftAfter: "Left after production",
+  historyColFactoryBalance: "Factory's own balance",
+  historyColDisposed: "Disposed of since production",
+  historyColConsumed: "Actually used",
+  historyColWaste: "Waste",
+  historyColStore: "Store",
+  historyColType: "Movement",
+  historyColBalanceBefore: "Balance before",
+  historyColChange: "Change",
+  historyColBalanceAfter: "Balance after",
+  historyColProduction: "Production",
+  historyColStatus: "Status",
+  historyColRecordedOn: "Recorded on",
+  historyStatusStanding: "Standing",
+  historyStatusUndone: "Reversed",
+  historyRunsNone: "No production is recorded for this product",
+  historyEntriesNone: "No stock movement is recorded",
+  historyDisposalsNone: "No disposal is recorded",
+  historyNote:
+    "Quantities are in each material's own unit, as on the screen. Left after production is the formula's figure; what was actually used and the waste appear once the factory's balance is in.",
 
   // ── The reorder email ─────────────────────────────────────────────────────────────────────────
   // What the EMAIL itself sends (owner, 2026-10-09), and what the screen's severity chips read in
@@ -1776,6 +1883,20 @@ export function unitLabelEn(unit: string | null | undefined): string {
   return UNIT_LABELS_EN[unit.trim().toLowerCase()] ?? unit;
 }
 
+/**
+ * A field label with its unit in brackets, and with NO brackets while there is no unit to show.
+ *
+ * A form that asks for the material first has no unit until one is chosen. Splicing the unit in by
+ * hand printed "Quantity to move ()" on the Move and Fix forms until a material was picked (owner,
+ * 2026-12-06: "fix the empty brackets on the Move stock quantity label"), so a quantity label that
+ * waits for a material is built here. `unit` is the label already in the reader's language, from
+ * `S.unitLabel`.
+ */
+export function labelWithUnit(label: string, unit: string | null | undefined): string {
+  const shown = (unit ?? "").trim();
+  return shown === "" ? label : `${label} (${shown})`;
+}
+
 /** The sentence under the four tiles, in English. Same inputs, same order, same three branches. */
 export function buildPlannerSentenceEn(parts: {
   readonly runs: string;
@@ -1891,7 +2012,11 @@ export type ProductionPlanningErrorKey =
   | "stockReversePaired"
   | "stockReverseNotNewest"
   | "stockReverseAfterProduction"
-  | "stockReverseNote";
+  | "stockReverseDisposalBalanced"
+  | "stockReverseNote"
+  | "disposeReasonRequired"
+  | "disposeLotNotFound"
+  | "disposeQtyTooLarge";
 
 export const PRODUCTION_PLANNING_ERRORS: Record<ProductionPlanningErrorKey, string> = {
   unknownBasis: "أساس الحساب غير معروف.",
@@ -1940,7 +2065,12 @@ export const PRODUCTION_PLANNING_ERRORS: Record<ProductionPlanningErrorKey, stri
   stockReversePaired: "هذا الإدخال جزء من نقل بين مخزنين أو تعديل تاريخ انتهاء — التصحيح بنقل عكسي حتى لا يبقى نصفه.",
   stockReverseNotNewest: "سُجِّل بعد هذا الإدخال رصيد أحدث لنفس الخامة في نفس المخزن — التصحيح بتسجيل الرصيد الصحيح الآن.",
   stockReverseAfterProduction: "هذا الجرد سُجِّل بعد إنتاج — التصحيح بتسجيل جرد جديد، مع تحديد هل هو قبل الإنتاج أم بعده.",
+  stockReverseDisposalBalanced:
+    "هذا الإعدام محسوب على إنتاج وصل رصيد مصنعه بعده — التصحيح بتسجيل الرصيد الصحيح الآن.",
   stockReverseNote: "إلغاء إدخال خاطئ",
+  disposeReasonRequired: "سبب الإعدام مطلوب: انتهاء الصلاحية، أو غير مطابق، أو نسخة قديمة بعد تحديث.",
+  disposeLotNotFound: "لا توجد كمية في هذا الرصيد لإعدامها.",
+  disposeQtyTooLarge: "الكمية المطلوب إعدامها أكبر من الموجود في هذا الرصيد — يُسجَّل الرصيد الصحيح أولًا.",
 };
 
 export const PRODUCTION_PLANNING_ERRORS_EN: Record<ProductionPlanningErrorKey, string> = {
@@ -1991,7 +2121,12 @@ export const PRODUCTION_PLANNING_ERRORS_EN: Record<ProductionPlanningErrorKey, s
   stockReversePaired: "This entry is half of a move between stores or an expiry change — move it back instead, so no half is left standing.",
   stockReverseNotNewest: "A newer balance for the same material in the same store has been recorded since — record the right balance now instead.",
   stockReverseAfterProduction: "This count was recorded after a production — record a new count instead, saying whether it is from before the production or after it.",
+  stockReverseDisposalBalanced:
+    "This disposal is counted against a production whose factory balance arrived after it — record the correct balance now instead.",
   stockReverseNote: "Reversal of a wrong entry",
+  disposeReasonRequired: "A reason for the disposal is required: expired, non-conforming, or an old version after an update.",
+  disposeLotNotFound: "This lot holds nothing to dispose of.",
+  disposeQtyTooLarge: "That is more than this lot holds — record the correct balance first.",
 };
 
 /**

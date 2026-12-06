@@ -170,6 +170,9 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `notifications` — Email, notifications and messaging | `src/lib/{email,email-templates,notifications,communication,internal-messages,distribution-lists,sato-email,ceo-email,personal-mailbox,mailbox-offboarding,conversations,whatsapp-videos}/**` and 5 more |
 | `email-composers` — The two email composers — Sato and CEO | `src/lib/{sato-email,ceo-email}/**` and 5 more |
 | `notifications-delivery` — Email, notifications and messaging — queues, stored notices and deliveries | `src/lib/{email,email-templates,notifications,communication,internal-messages,distribution-lists,sato-email,ceo-email,personal-mailbox,mailbox-offboarding,conversations,whatsapp-videos}/**` and 5 more |
+| `support-bot` — Phoenix Support (the employees' Telegram help desk) | `src/lib/support-bot/**` and 5 more |
+| `support-bot-owner-desk` — Phoenix Support — the owner's desk (screen, Telegram console, alerts, reminders, stand-in) | `src/lib/support-bot/{admin,all-chats,owner-admin,owner-store,console,digest,draft,handover}.ts` and 4 more |
+| `support-bot-reaching-out` — Phoenix Support — what the bot starts itself (outage notice, reminders, new-joiner pages, weekly report, AI cost) | `src/lib/support-bot/{outage,outreach,outreach-store,report,report-admin,cost,watch,guides-joiner}.ts` and 5 more |
 | `turbify` — Turbify mailbox console — the shared browser driver | `src/lib/turbify/**` and 3 more |
 | `turbify-provisioning` — Turbify provisioning — creating a mailbox, its invitation and its app password | `src/lib/new-hire-mailbox/**` and 5 more |
 | `coaching` — Coaching, training and visual aids | `src/lib/{coaching,visual-aids}/**` and 4 more |

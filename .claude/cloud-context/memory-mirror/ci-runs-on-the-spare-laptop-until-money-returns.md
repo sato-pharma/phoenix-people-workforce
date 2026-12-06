@@ -1,22 +1,28 @@
 ---
 name: ci-runs-on-the-spare-laptop-until-money-returns
-description: "From 2026-11-05 CI runs on his spare laptop (WSL2 self-hosted runner) as a TEMPORARY bridge while he has no money; when money returns, delete CI_RUNNER_LABEL and CI goes back to GitHub-hosted"
+description: "The Enterprise trial ENDED 2026-12-06 02:12 Cairo — sato-pharma is on GitHub FREE; this repo is PUBLIC so it keeps unlimited GitHub-hosted CI and its merge protection (PR 941). History: the Nov 2026 spare-laptop runner bridge and the trial."
 metadata:
   node_type: memory
   type: project
   originSessionId: 1187a57d-e12b-4357-8e3e-efdb550cf2b8
-  modified: 2026-11-06T01:27:13.493Z
+  modified: 2026-12-06T05:36:53.578Z
 ---
 
-On 2026-11-05 (~23:00 Cairo) GitHub Actions stopped starting jobs on `Omar-3-xx/phoenix-people-workforce`: free plan, 2,000 included minutes used by 5 Nov (2,018), spending limit $0. He has no money for now ("temporarily have no money… after that I'll have money"). He chose, as a TEMPORARY bridge, his spare ASUS Vivobook TP470E (8 GB, Windows, WSL2 Ubuntu 24.04, 5 GB cap) as a self-hosted runner — PR 40, switch = repo variable `CI_RUNNER_LABEL=phoenix-ci`.
+🔴 **CURRENT STATE (2026-12-06): the Enterprise trial ENDED on 6 Dec 2026 at 02:12 Cairo and was not bought — `sato-pharma` is on GitHub FREE.** Read live the same morning: `gh api orgs/sato-pharma` → `plan: free, seats 0`; `sato-pharma/phoenix-people-workforce` → `visibility: public`; no `CI_RUNNER_LABEL` variable set. GitHub's email "sato-pharma has been removed from the sato-pharma-phoenix enterprise" marks the switch.
+- **What holds on Free:** a PUBLIC repository (this one, `phoenix-field-camera`) keeps **unlimited GitHub-hosted Actions minutes** and its **branch protection** (`validate`, `checks`). The first `main` runs after the switch (`ee6c101b0`, `82ba948fb`) passed CI and deployed (production success 02:31 and 03:00 Cairo).
+- **What Free loses:** a PRIVATE repository has no branch protection (`phoenix-engineering-hub` answers 403 "Upgrade to GitHub Pro or make this repository public") and shares 2,000 minutes a month; the enterprise's own policies (2FA requirement and the rest) no longer apply — the organization's own settings count. Going private again needs GitHub Team, not Enterprise.
+- **Details:** PR 941 (`docs/environment.md`, one bullet after the move-to-the-organization line).
+- **The spare-laptop runner bridge is NOT needed while the repo stays public** — minutes are free. Never make this repo private, start another trial or buy a plan without his word.
 
-He refused: an Oracle VM (needs a card), the Enterprise trial (3,000 minutes total ≈ 7 days, repo must move), making the repo public, this laptop.
+---
 
-PR 40 merged 2026-11-06 01:25 Cairo (squash 33510373e). **Two runners** since 2026-11-06 (`phoenix-ci-Gawish-1`, `-2`; his "the fastest way"): ~12–15 min a PR, pull requests never build. He declined CircleCI (free minutes run out mid-month at ~12,000/month). The two Docker image workflows stay GitHub-hosted and show red (billing) — he approved merging over exactly those two for PR 40; ask again per PR.
+**History (kept for the account):**
 
-🔴 **2026-11-06 ~02:00 Cairo: the repo MOVED to the organization `sato-pharma`** (`sato-pharma/phoenix-people-workforce`) on his "migrate the project to the trail enterprise" — he chose the Enterprise trial over my free-org recommendation. All 81 secrets, 5 variables, 3 environments and both runners came across. `CI_RUNNER_LABEL` was DELETED there, so CI runs on GitHub-hosted runners on the org's own minutes (free org: 2,000/month; trial adds 3,000 total). Why: two laptop runners OOM'd on main's production build (validate cut off, unit (2) lost its runner). The trial must hold the EXISTING org (personal-accounts type) — an org CREATED in a trial cannot leave it unpaid, and trial enterprises are deleted 90 days after an unpaid end. When the org's minutes run low, set `CI_RUNNER_LABEL=phoenix-ci` again (ONE runner for main's build).
+On 2026-11-05 (~23:00 Cairo) GitHub Actions stopped starting jobs on `Omar-3-xx/phoenix-people-workforce`: free plan, 2,000 included minutes used by 5 Nov (2,018), spending limit $0. He had no money for now ("temporarily have no money… after that I'll have money"). He chose, as a TEMPORARY bridge, his spare ASUS Vivobook TP470E (8 GB, Windows, WSL2 Ubuntu 24.04, 5 GB cap) as a self-hosted runner — PR 40, switch = repo variable `CI_RUNNER_LABEL=phoenix-ci`. He refused then: an Oracle VM (needs a card), making the repo public, this laptop.
 
-2026-11-06 ~03:40 Cairo: the trial invitation was accepted — `gh api orgs/sato-pharma` reads `plan: enterprise, seats 50` (enterprise `sato-pharma-phoenix`, 31 days from 6 Nov → ends about 7 Dec 2026; unpaid, the org drops back to free). Railway's app is installed on sato-pharma and all 5 sources/triggers re-pointed (PR 44, live 03:08 Cairo); `delete_branch_on_merge` had been reset to false by the move and was turned back on. The fallback image exists at `ghcr.io/sato-pharma/phoenix-people-workforce:a3f9736fe`.
+PR 40 merged 2026-11-06 01:25 Cairo (squash 33510373e). Two runners (`phoenix-ci-Gawish-1`, `-2`), ~12–15 min a PR. He declined CircleCI.
 
-**Why:** no money, no card; own-machine minutes are not billed.
-**How to apply:** when he says money is back (or the GitHub budget is raised), the switch back is `gh variable delete CI_RUNNER_LABEL --repo Omar-3-xx/phoenix-people-workforce` — nothing else to rebuild. Never move the repo into an organization or start the Enterprise trial for minutes. A one-off cloud routine (RemoteTrigger) ran PR 39's full checks and passed (2,875 tests) — usable as a stand-in only with his explicit word to merge and record the release-gate row.
+2026-11-06 ~02:00 Cairo: the repo MOVED to the organization `sato-pharma` on his "migrate the project to the trail enterprise". All 81 secrets, 5 variables, 3 environments and both runners came across. `CI_RUNNER_LABEL` was DELETED there (two laptop runners OOM'd on main's production build), so CI ran GitHub-hosted on the org's minutes. 03:40 Cairo the trial invitation was accepted (enterprise `sato-pharma-phoenix`, `plan: enterprise, seats 50`). Railway's app installed on sato-pharma and all 5 sources/triggers re-pointed (PR 44); `delete_branch_on_merge` turned back on. Fallback image `ghcr.io/sato-pharma/phoenix-people-workforce:a3f9736fe`. The repository has since become PUBLIC, which is why the trial's end cost no CI.
+
+**Why:** no money, no card; public-repo minutes and own-machine minutes are not billed.
+**How to apply:** CI needs nothing today. If the repo ever goes private on Free, CI drops to 2,000 shared minutes and loses merge protection — then the bridge is `gh variable set CI_RUNNER_LABEL --body phoenix-ci --repo sato-pharma/phoenix-people-workforce` (ONE runner for main's build), and the fix is his decision (GitHub Team, or public again).

@@ -221,8 +221,17 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // isSensitivePayroll() notification and now only strip email/telegram respectively.
   "payroll.payslip_available": { channels: ["in_app", "telegram", "push"], recipientStrategy: ["employee"], sensitive: "payroll", telegramAllowed: true, telegramGenericOnly: true },
   "payroll.*": { bypassQuietHours: true, channels: ["in_app", "email", "push"], permissionResource: "payroll", priority: "critical", recipientStrategy: ["permission_based"], sensitive: "payroll" },
-  "password_reset.*": { channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
-  "password_setup.*": { channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
+  // The reset code, the set-your-password link and the temporary password bypass quiet hours, for the
+  // two reasons written on the support row below (6 Dec 2026). A reset code lives 15 minutes and the
+  // person is waiting on the reset page for it; held until the morning it arrived dead, and it sat
+  // readable in notification_deliveries while it waited. Pinned by tests/credential-email-quiet-hours.test.ts.
+  "password_reset.*": { bypassQuietHours: true, channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
+  "password_setup.*": { bypassQuietHours: true, channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
+  // The Phoenix Support identity code (6 Dec 2026 — src/lib/support-bot/identity-email.ts): email and
+  // nothing else, to the person's own work address. It bypasses quiet hours for two reasons: the code
+  // lives for minutes, so an email held for an hour arrives dead; and a held email is kept whole in
+  // notification_deliveries.metadata.emailInput, which would leave the six digits readable there.
+  "support_identity.*": { bypassQuietHours: true, channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
   // Phoenix CRM's first emailed notice (owner, 2026-10-01): each step of a rep's request to edit a week
   // he already sent — district manager, then SFE, then HR — goes by email, in-app and Telegram to the
   // next person to act, the rep, the district manager and SFE. phoenix-crm-channel-guard.ts lets these
@@ -456,7 +465,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "holiday_confirmation": { eventTypes: ["holiday_confirmation_reminder"], why: "today's behaviour: the default row" },
   "coaching": { eventTypes: ["report_submitted"], why: "today's behaviour: the default row" },
   "business_card_requests": { eventTypes: ["business_card_request_created"], why: "today's behaviour: the default row; the sender names the seat it addresses" },
-  "support_requests": { eventTypes: ["support_request_created"], why: "today's behaviour: the default row" },
+  "support_requests": { eventTypes: ["support_request_created", "support_bot_handover", "support_bot_follow_up", "support_bot_digest", "support_bot_outage", "support_bot_report"], why: "today's behaviour: the default row; the support-bot notices name their own recipients (each Super Admin, and for a chat the named stand-in while the away switch is on; the outage proposal and the weekly report go to the Super Admin alone) and their own channels (bell, Telegram, push — never email)" },
   "mailbox_offboarding": { eventTypes: ["mailbox_offboarding_overdue"], why: "today's behaviour: the default row" },
   "deductions": {
     eventTypes: [

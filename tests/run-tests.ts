@@ -2011,6 +2011,7 @@ import { runCityListNewAreaGuardTests } from "./city-list-new-area-guard.test.ts
 import { runClosingSourceMaskTests } from "./closing-source-mask.test.ts";
 import { runClosingDetailsDistributorNamesTests } from "./closing-details-distributor-names.test.ts";
 import { runQemaWarehouseSplitTests } from "./qema-warehouse-split.test.ts";
+import { runQemaNoTownFlatTests } from "./qema-no-town-flat.test.ts";
 import { runMergedAreaAttributionTests } from "./merged-area-attribution.test.ts";
 import { runPediaUpperEgyptSplitTests } from "./pedia-upper-egypt-split.test.ts";
 import { runAntiInfectiveKafrElSheikh2Delta1Tests } from "./anti-infective-kafr-el-sheikh-2-delta-1.test.ts";
@@ -2049,6 +2050,7 @@ import { runClosingRefreshKeepsTheFilterTests } from "./closing-refresh-keeps-th
 import { runClosingConsolidatedExportTests } from "./closing-consolidated-export.test.ts";
 import { runCeoMarketingApprovalInboxTests } from "./ceo-marketing-approval-inbox.test.ts";
 import { runCeoMarketAwarenessApprovalInboxTests } from "./ceo-market-awareness-approval-inbox.test.ts";
+import { runMarketAwarenessWorkspaceDecisionTests } from "./market-awareness-workspace-decision.test.ts";
 import { runMarketAwarenessApprovalInboxNavBadgeTests } from "./market-awareness-approval-inbox-nav-badge.test.ts";
 import { runMarketingApprovalInboxNavBadgeTests } from "./marketing-approval-inbox-nav-badge.test.ts";
 
@@ -2750,6 +2752,8 @@ import { runMarketingCustomerMergeTombstoneTests } from "./marketing-customer-me
 import { runMarketingCustomerEditTests } from "./marketing-customer-edit.test.ts";
 import { runPushOptInNudgeTests } from "./push-opt-in-nudge.test.ts";
 import { runTelegramHomeCardTests } from "./telegram-home-card.test.ts";
+import { runTelegramConnectInsidePressTests } from "./telegram-connect-inside-press.test.ts";
+import { runTelegramConnectKeepsLiveConnectionTests } from "./telegram-connect-keeps-live-connection.test.ts";
 import { runPlansAwaitingApprovalAvailabilityTests } from "./plans-awaiting-approval-availability.test.ts";
 import { runHiringPackDepartmentNameTests } from "./hiring-pack-department-name.test.ts";
 import { runDirectOrderDecidedAtStampTests } from "./direct-order-decided-at-stamp.test.ts";
@@ -3230,6 +3234,7 @@ import { runMemoryRateBucketsTests } from "./memory-rate-buckets.test.ts";
 import { runCvTextIsolationTests } from "./cv-text-isolation.test.ts";
 import { runCredentialEmailMirrorTests } from "./credential-email-mirror.test.ts";
 import { runCredentialOutboxSealTests } from "./credential-outbox-seal.test.ts";
+import { runCredentialEmailIgnoresEmailSwitchTests } from "./credential-email-ignores-email-switch.test.ts";
 import { runPermissionMatrixColdStartTests } from "./permission-matrix-cold-start.test.ts";
 import { runCredentialRedactionTests } from "./credential-redaction.test.ts";
 import {
@@ -3396,6 +3401,23 @@ import {
   runOverviewSalesCardTests,
   runOverviewTrendsTests,
 } from "./admin-overview-numbers.test.ts";
+import { runSupportBotAllChatsTests } from "./support-bot-all-chats.test.ts";
+import { runSupportBotDeskTests } from "./support-bot-desk.test.ts";
+import { runSupportBotGuidesTests } from "./support-bot-guides.test.ts";
+import { runSupportBotIdentityCodeTests } from "./support-bot-identity-code.test.ts";
+import { runSupportBotIdentityEmailTests } from "./support-bot-identity-email.test.ts";
+import { runSupportBotLoggableTests } from "./support-bot-loggable.test.ts";
+import { runSupportBotOutreachTests } from "./support-bot-outreach.test.ts";
+import { runSupportBotOwnerDeskTests } from "./support-bot-owner-desk.test.ts";
+import { runSupportBotPictureTests } from "./support-bot-picture.test.ts";
+import { runSupportBotRoutesTests } from "./support-bot-routes.test.ts";
+import { runSupportBotRulesTests } from "./support-bot-rules.test.ts";
+import { runSupportBotSelfServiceTests } from "./support-bot-self-service.test.ts";
+import { runSupportBotStoreTests } from "./support-bot-store.test.ts";
+import { runSupportBotWebhookTests } from "./support-bot-webhook.test.ts";
+import { runProductionPlanningDisposalTests } from "./production-planning-disposal.test.ts";
+import { runVacationReturnedStatusLabelTests } from "./vacation-returned-status-label.test.ts";
+import { runCredentialEmailQuietHoursTests } from "./credential-email-quiet-hours.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -7357,6 +7379,10 @@ await runTest(
   "CEO market awareness approval inbox (the CEO and Super Admin reach the inbox buttons from the admin shell: page, sidebar row, portal forwarding, Needs You card, twin rule)",
   runCeoMarketAwarenessApprovalInboxTests,
 );
+await runTest(
+  "Market awareness workspace decision (the detail panel draws the same Approve / Return / Reject the inbox does, from the server's own rights, so the CEO can answer a request marked With the CEO where he finds it)",
+  runMarketAwarenessWorkspaceDecisionTests,
+);
 
 await runTest(
   "import split preview (validation shows the city and how the units will be distributed; a customer that stays whole says WHY, and one customer in two areas is two placements)",
@@ -7369,6 +7395,10 @@ await runTest(
 await runTest(
   "El Qema three bands and the صعيد redistribution (200 / 201-699 / 700+ per warehouse and product, Qalubeya meaning Qalubeya + Cairo evenly, then half of Upper Egypt's credited sales back across Upper Egypt and half over the republic — every share checked against an independent reading of the owner's words)",
   runQemaWarehouseSplitTests,
+);
+await runTest(
+  "El Qema no-town customers spread flat (the nine names that carry no town take band 3, nationwide equal shares, at any quantity — owner, 6 Dec 2026, checked against the independent reading of the El Qema rule, with a town-named control that stays local)",
+  runQemaNoTownFlatTests,
 );
 await runTest(
   "merged areas and the attribution net (the Fayoum - Beni Suef display fold rewrites the area the split charges money OUT of, and au.monthly_attribution_rollup does not fold — so exactly the attribution-net builders keep the two apart, and Fayoum stops going negative)",
@@ -10654,6 +10684,14 @@ await runTest(
   runTelegramHomeCardTests,
 );
 await runTest(
+  "the Connect Telegram press opens the bot inside the press (6 Dec 2026: a phone blocks a tab opened after the network wait, and 22 of 28 connected reps had needed 2 to 13 presses) — the tab opens before the request, goes to the bot once the link arrives cut from its opener, closes on a refusal, a failure or no link, hands the link back when no tab could open, and all three buttons call it first in the press",
+  runTelegramConnectInsidePressTests,
+);
+await runTest(
+  "pressing Connect Telegram never takes a working connection away (6 Dec 2026: 14 people who had been connected sat at pending with no chat after pressing it again) — a connected row with a chat keeps its status, chat and username and only gains the new link, every other row starts again from pending, and an expired link fails only a row that was waiting on it",
+  runTelegramConnectKeepsLiveConnectionTests,
+);
+await runTest(
   "a failed plans-awaiting-approval lookup reports itself as unavailable, never as a bare 0",
   runPlansAwaitingApprovalAvailabilityTests,
 );
@@ -12989,6 +13027,10 @@ await runTest(
   runCredentialOutboxSealTests,
 );
 await runTest(
+  "an account email is sent whatever the person's email switch says: a reset code, a set-your-password link, a temporary password and the Phoenix Support code are never stopped by it, the real reset-code request from a person who switched email off is emailed, inside their own quiet hours too, the stamp decides and never the module, and every other email to that person is still skipped for the switch (6 Dec 2026)",
+  runCredentialEmailIgnoresEmailSwitchTests,
+);
+await runTest(
   "the permission matrix fails closed on a cold start with the override table unreadable — every role holds nothing but the Super Admin, who keeps the defaults to repair it, and the next readable load serves the real matrix; and a chosen password is never a well-known one, a straight run, a word dressed with numbers or the person's own login id",
   runPermissionMatrixColdStartTests,
 );
@@ -13332,6 +13374,26 @@ await runTest("System Administrator overview, coaching red zone (27 Nov 2026): a
 await runTest("System Administrator overview, double visits (27 Nov 2026): Last DV on a range running past today is measured to today, a closed range keeps its own end", runOverviewDoubleVisitAgeTests);
 await runTest("System Administrator overview, double visits (27 Nov 2026): a manager who has left is dropped from the CEO table as a leaderboard row and as an idle manager", runOverviewDoubleVisitLeaverTests);
 await runTest("System Administrator overview, labels (27 Nov 2026): Staffed areas, Reps double-visited and Spend by Area name what each figure counts", runOverviewLabelTests);
+await runTest("Phoenix Support (5 Dec 2026): the support bot's webhook refuses every update without its own key and secret, in every environment, and the notification bot's key and secret open nothing here", runSupportBotWebhookTests);
+await runTest("Phoenix Support (5 Dec 2026): the desk identifies nobody in a group, reads nothing before it knows who is writing, saves a hand-over before saying so, shows the awaited details to no model, and never tells a false comfort", runSupportBotDeskTests);
+await runTest("Phoenix Support (5 Dec 2026): a picture is read for what it shows and the words in it and never graded, a street photo with no question is never labelled, a file is what its own bytes say, the reader fails to no reading, and the model is sent the picture and nothing about the person", runSupportBotPictureTests);
+await runTest("Phoenix Support (5 Dec 2026): the bot is told only what the screen showed, every button and text exists in both languages and lets nobody feel checked, a link names only the person themself, and the Get help dial reads OFF", runSupportBotRulesTests);
+await runTest("Phoenix Support (5 Dec 2026): an update is taken in once, a link works once and only its hash is stored, the dial reads OFF when unreadable, and only an active person is served — against the in-memory database", runSupportBotStoreTests);
+await runTest("Phoenix Support (5 Dec 2026): every desk route refuses every role but the Super Admin and reads nothing, a write from another site is refused, the dial saves only a real team, and no link is made for a caller who is not themself", runSupportBotRoutesTests);
+await runTest("Phoenix Support (6 Dec 2026): the identity code reaches the rendered email, goes by email alone to the person's own work address with nobody copied, is a sealed credential no stored row keeps and no Telegram mirrors, and is registered under its own module and template", runSupportBotIdentityEmailTests);
+await runTest("Phoenix Support (self-service): a lock that has ended is no lock and a temporary password is expired exactly when sign-in would refuse it, a leave balance is never said below zero, a request line never carries money, an HR ID, a customer or another person's name, only a request of the person's own counts as stuck and the detector is asked about that one person, and the Training Manager is never named as a Product Manager", runSupportBotSelfServiceTests);
+await runTest("Phoenix Support (6 Dec 2026): a guide page reaches nobody until the owner approved that exact text, every label a page quotes is printed by the screen it names, every number and address a page states is Phoenix's own today, and an edit of his that would send a blank, a lone bracket or a checked word is never sent", runSupportBotGuidesTests);
+await runTest("Phoenix Support (6 Dec 2026): the emailed six-digit code is kept only as a keyed hash bound to the chat and the person, works once and for fifteen minutes, dies when the chat names anybody again, is never sent to somebody who is not served, binds a real login and never a test account's, and fails closed on every limit and database failure — against the in-memory database", runSupportBotIdentityCodeTests);
+await runTest("Phoenix Support (6 Dec 2026): the owner's Telegram console answers only the Super Admin and the stand-in while he is away, a drafted reply is sent only by a person pressing Send and under that person's own name, a delivered reply is never reported as not sent, the digests repeat only what still waits and nothing is sent at night, and the drafting model is shown the employee's words and nothing about who they are", runSupportBotOwnerDeskTests);
+await runTest("Phoenix Support (6 Dec 2026): a failure is logged as the database's own code and never the row it quotes, an Error loses every address, HR ID and long number, and every log call of the module and its routes hands a caught error over through that one reader", runSupportBotLoggableTests);
+await runTest(
+  "the Production Planner destroys stock as its own entry and hands out the history of every production (owner, 2026-12-06, the planner asked for a way to take an expired active ingredient or non-conforming packaging off the books for good, and for a sheet of what was there before each production, what it used and what was left): a disposal is one appended row that leaves the lot at what remains and says how much went and why, a lot destroyed to zero is in neither the stock nor the expired list, stock destroyed at the factory while a production waits for its balance is read out of that production's consumption and back in again if the disposal is reversed, and the sheet leaves a figure that does not exist yet empty rather than zero",
+  runProductionPlanningDisposalTests,
+);
+await runTest("Phoenix Support (reaching out, 6 Dec 2026): a failing screen is three different people inside half an hour and never one person three times, the watch only proposes and nobody is told without the owner's own tap, a notice reaches exactly the people who met the failure and each of them once, a returned request is reminded once after a full day, nothing is sent outside 09:00 to 17:00 Cairo or on a Friday, a new joiner gets only pages the owner approved, the weekly report counts solved against handed over, the off-switch is asked before every paid reading, the usage table holds no person and no text, and the watch is declared the same in every list", runSupportBotOutreachTests);
+await runTest("Phoenix Support (6 Dec 2026): All chats is one chat a person with every message of every ticket in the order it was said, hands the browser no HR id or Telegram number, marks only that person's tickets read and only after reading them, and a failed read is an error, never an empty list", runSupportBotAllChatsTests);
+await runTest("a leave request sent back to the employee is named Returned to Employee on the Vacation Report's badge and in its export, never Rejected: both labels are vacation-domain functions reading the one status list, every status is named by its own row, only a rejected request reads Rejected, the stage wording is unchanged word for word, and the page keeps no status list of its own (6 Dec 2026)", runVacationReturnedStatusLabelTests);
+await runTest("a credential email is never held for quiet hours: the five account emails' policy rows bypass them, an email stamped as a credential never waits under any module, the real reset-code request made inside a person's quiet hours is emailed at once, and no delivery row keeps the email or the credential (6 Dec 2026)", runCredentialEmailQuietHoursTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

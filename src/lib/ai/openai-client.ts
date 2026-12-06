@@ -6,7 +6,7 @@ import {
   hasAnthropicApiKey,
   resolveAnthropicModel,
 } from "@/lib/ai/anthropic-fallback";
-import { aiProviderLabel, recordAiCall, type AiCallComponent, type AiCallRecord } from "@/lib/observability/ai-metrics";
+import { aiProviderLabel, recordAiCall, type AiCallComponent, type AiCallProvider, type AiCallRecord } from "@/lib/observability/ai-metrics";
 import { logError } from "@/lib/observability/log";
 
 type OpenAiEnv = Record<string, string | undefined>;
@@ -393,7 +393,8 @@ export type CreateResponseTextParams = {
  * `preferProvider`, when it gives one and both keys are set) and — only when that
  * provider's ACCOUNT is dead (out of credit, key rejected) — by the next. The name predates Anthropic and
  * is kept: renaming it would touch every AI feature and a dozen source-pinning tests for no behaviour.
- * What comes back is the same `{ model, outputText, requestId }` whichever provider answered.
+ * What comes back is the same `{ model, outputText, requestId, usage }` whichever provider answered; `usage`
+ * is the token count that provider reported for this one call (`AiCallUsage`).
  */
 export async function createOpenAiResponseText(params: CreateResponseTextParams) {
   const requestedModel = params.model?.trim() || resolveOpenAiEmailModel();
@@ -433,6 +434,18 @@ export async function createOpenAiResponseText(params: CreateResponseTextParams)
 
   // Unreachable: `plan` is never empty and its last entry always throws above. Present for the compiler.
   throw new PhoenixOpenAiError("failed", "No AI provider was attempted.");
+}
+
+/**
+ * What one answered call used, as the provider itself counted it. A caller that keeps its own cost meter
+ * (Phoenix Support, `src/lib/support-bot/cost.ts`) reads it from the answer; nothing here stores it. A count
+ * the provider did not report is null — never a zero that would read as "free".
+ */
+export type AiCallUsage = { inputTokens: number | null; outputTokens: number | null; provider: AiCallProvider };
+
+function aiCallUsage(provider: AiCallProvider, inputTokens: unknown, outputTokens: unknown): AiCallUsage {
+  const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : null);
+  return { inputTokens: count(inputTokens), outputTokens: count(outputTokens), provider };
 }
 
 // Under a second is not a call, it is a timeout with a model call attached to it.
@@ -499,7 +512,12 @@ async function runAnthropicResponse(
       status: "success",
     });
 
-    return { model: reply.model, outputText: reply.outputText, requestId: reply.requestId };
+    return {
+      model: reply.model,
+      outputText: reply.outputText,
+      requestId: reply.requestId,
+      usage: aiCallUsage(reply.account, reply.inputTokens, reply.outputTokens),
+    };
   } catch (error) {
     if (params.signal?.aborted) throw cancelledByCaller();
     const normalized = normalizeAnthropicError(error, params.purpose, failoverTo);
@@ -572,6 +590,7 @@ async function runOpenAiResponse(params: CreateResponseTextParams, model: string
       model,
       outputText: data.output_text ?? "",
       requestId: requestId || (data as { _request_id?: string })._request_id,
+      usage: aiCallUsage("openai", data.usage?.input_tokens, data.usage?.output_tokens),
     };
   } catch (error) {
     if (params.signal?.aborted) throw cancelledByCaller();

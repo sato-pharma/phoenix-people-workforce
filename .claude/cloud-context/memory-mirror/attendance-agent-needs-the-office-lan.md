@@ -5,8 +5,12 @@ metadata:
   node_type: memory
   type: project
   originSessionId: d0007173-7b15-4def-a4c3-f0d0670c67f0
-  modified: 2026-11-15T15:20:34.870Z
+  modified: 2026-12-06T05:54:50.281Z
 ---
+
+🔴 **6 Dec 2026 — the same office PC is ALSO the office spare** (dev server + tests, below-normal priority, root
+`C:\PhoenixSpare`): [[the-office-pc-is-also-the-office-spare]]. Its setup and follow scripts never stop, restart or
+rebuild this agent; they only read its `/health`.
 
 🔴 **15 Nov 2026 — THE OFFICE PC OWNS THE FINGERPRINT SYNC; THE LAPTOP NO LONGER SYNCS** (owner:
 "remove the fingerprint sync from this laptop"). The always-on office PC runs the agent from

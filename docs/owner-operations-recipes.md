@@ -623,6 +623,30 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ## Phoenix CRM
 
+### Validate a waiting doctor from another line's place ("Same customer", "approve the 3")
+
+- **Run:** `owner-ops.ts crm-same-customer --waiting <waiting customer id> --source <validated customer id>`.
+  Dry run first, then the same line with `--apply`. One pair per run. No note is sent to the rep.
+- **What it calls:** `answerLineLookalike(viewer, { answer: "same", waitingCustomerId, sourceCustomerId })` in
+  `src/lib/phoenix-crm/server/line-lookalikes.ts`, the "Same customer" button of the "Same customer, other line" card
+  (`POST /api/phoenix-crm/validation-reviews/line-lookalikes`). Every guard of the card is asked again on the area as
+  it stands, and a pair once answered "Not the same" is refused. The waiting row gets a copy of the source's places
+  (`point_source line_twin`, no photo of its own) and is validated in the source validator's name.
+- **Finding the pairs:** the rep's waiting rows (`status pending`, no active place) against the other two lines'
+  active, validated rows in the same area code with `similarity(name, name)` (pg_trgm) and the same speciality.
+  Read `phoenix_crm_line_lookalike_answers` first: a pair he answered `not_same` stays out.
+- First run 5 Dec 2026 23:14 Cairo, on the owner's "Approve the 3": Ibrahim Hawas (Pedia, Port Said - Domiat,
+  `SEAT-PED-REP-D26`). سلوى أبو النجا and هشام أبو العطا from Ahmed Helal's CNS places, سلام السيد رمضان from Mirna
+  Al-Nazmi's Anti Infective place.
+- **The trap behind the trusted point:** his 44 waiting rows carried only a Phoenix-made `own_contact_crm_id`
+  (1000038872 and up) and no `reference_contact_crm_id`, so `previewTrustedPointFor` read 0 old-CRM check-ins for all
+  of them. The same doctors had months of check-ins by the previous rep under their own old contact ids (83299 and so
+  on), found only by name in `crm_checkins_unified`. A "no readings" answer for a list loaded on 11 Oct 2026 is a
+  missing link, not an unvisited doctor. Since 5 Dec 2026 `buildPreview` also reads the old contact of the
+  customer's own `imported_history` archived copy on the seat (`archivedCopyContactIds`), and 17 of the 44 were
+  validated on the owner's "Validate the 18" with `scripts/phoenix-crm-trusted-point.ts --apply --actor B-10`;
+  مستشفى الصفا بدمياط fell short (4 agreeing check-ins on its own contact).
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.
@@ -663,6 +687,30 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   two. The stored file stays in storage, and its path stays in `removed_photo_path`. Only after that comes
   the take-back above, so the line copies are made without the photo. The point stays the photo's own reading.
 
+## Attendance
+
+### Switch off a leaver's fingerprint ID ("turn off the fingerprint IDs of the leavers")
+
+- **Not a runner job yet.** Call `saveAttendanceDeviceUserMapping` (`src/lib/attendance/device-user-mapping.ts`) with
+  `isActive: false` and the same `employeeHrId`, from a short script run with the runner's own command line above.
+  That is the whole of the mapping screen's save: `POST /api/attendance/device-user-mappings` checks the
+  attendance-setup permission and calls this function, nothing else. Keeping the employee on the row means its history
+  still says whose ID it was. Re-read each row (id, device user, employee, still active) and the employee (resigned or
+  terminated) just before its save.
+- 🔴 **Not while the leaver's last payroll is open.** `getFingerprintAttendanceReport` counts a leaver in a month only
+  while the ID is on (`isAttendanceTracked`: `hasDeviceMapping`). The deductions connector
+  (`collectFingerprintCandidates`) builds that month's fingerprint deductions from the same report. So a leaver whose
+  last working day falls in a payroll window that is not published yet (one-part 22nd to 21st, two-part the calendar
+  month), or who still holds an unlocked `deductions_candidates` fingerprint row, keeps the ID on until that run is
+  published. Read `automated_payroll_runs.phase` for the month first.
+- A resignation does not switch the ID off, and the punch upload never switches it on or off: it only moves
+  `last_seen_punch_at` (`app/api/attendance/raw-punches/route.ts`). The cache refresh inside the save only works in
+  the web server; outside it, it warns and the portal's ten-minute memory runs out by itself.
+- Proof read: `attendance_device_user_map.is_active` for each row.
+- First done 6 Dec 2026: five IDs of four people whose last day was 31 Aug went off. The three whose last days were
+  31 Oct, 8 Nov and 18 Nov were held: November's payroll was in Part 2, not confirmed, and they held unlocked fingerprint
+  deduction rows.
+
 ## Sales imports
 
 ### Load a distributor's month through the Source Normalizer ("load EPDA's November file")
@@ -689,3 +737,35 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   - Auto-map saved 35 pharmacy codes (3 Bulk, 32 Pharmacies) and parked 12 below its 95 gate.
   - Bulk: 58 rows, 58,543 units, EGP 11,925,705. Pharmacies: 834 rows, 2,945 units, EGP 617,983.
   - 17 Pharmacies rows were left out under the 12 parked codes.
+
+### Load El Qema's month from his lists ("this is the qema sales for november")
+
+- **When:** he sends El Qema's month as printed lists or photos (one list per product per warehouse),
+  not as their Excel export.
+- **What it calls:**
+  1. Type every line into JSON as `[invoice, date, name, qty, discount]`, one list per sheet. Check that each
+     list adds up to the total printed at its foot before going on.
+  2. Build a workbook in El Qema's own layout: `رقم الفاتورة, التاريخ, ACCOUNT_ID, الاسم, رقم الصنف, الصنف,
+     الكمية, السعر, خصم 1, الاجمالى, المخزن`. Fill ACCOUNT_ID only where his own customer sheet already ties
+     a name to one; with no ACCOUNT_ID the profile keys the customer on the name (`customerKeyNameFallback`).
+     `الصنف` must be the product text El Qema prints, for example `لاكتو لبن 1 ادفانس*** باكو 12 س330ج`.
+  3. Run `recognizeWorkbookFiles("QM", [file], {})` read-only. Every row left in exceptions should be a
+     customer without a brick.
+  4. Map each customer from the town in its name, and use the brick other distributors already file that
+     customer under. Save them with `saveMappings([{type: "customer", raw, code: brick, distributorCode: "QM",
+     confidence: 95, name}], {source, mappedBy: "B-10", onExistingCustomer: "learn", backfill: true})`.
+  5. If a name carries no town, ask him. His answer on 6 Dec 2026 was "distrbute them flat": add the name to
+     `QEMA_NO_TOWN_FLAT_CUSTOMER_NAMES` in `src/lib/sales/store-sales-city-split.ts` and map it to the
+     placeholder brick B205-4 (Nasr City). The flat band then takes it out of Nasr City.
+  6. Import from a checkout that already holds the code change: recognize again, then call
+     `persistNormalizedBatch({distributorCode: "QM", distributorName: "El Qema", fileName, period, result,
+     uploadedBy: "B-10", fileSha256})`, as `app/api/sales/normalizer/import/route.ts` does.
+- **Before:** read `source_of_sales_import_batches` for QM and that month (a second batch is refused), and
+  `monthly_sales_period_lock` (a locked month refuses the import).
+- **Proof:** the new batch's row count, `total_qty` and `total_value`. `total_value` is packs × 270, because
+  El Qema's value is recomputed from the product price and the sheet's own value is never read.
+- First done 6 Dec 2026, for November 2026:
+  - His four lists were the wholesale warehouse (two PDFs) and, for the first time, the main warehouse
+    (two photos).
+  - 99 rows, 1,391 packs (Lacto Advanced 1: 913, Lacto Advanced 2: 478).
+  - 36 town-named customers were mapped from their names. 9 no-town customers went flat.

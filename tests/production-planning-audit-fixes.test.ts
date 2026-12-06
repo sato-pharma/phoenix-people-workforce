@@ -132,12 +132,12 @@ export function runProductionPlanningAuditFixesTests() {
   const service = readFileSync("src/lib/production-planning/service.ts", "utf8");
   assert.equal(
     (service.match(/refuseFutureDate\(/g) ?? []).length,
-    5,
-    "the stock report, the move, the production and the factory balance all refuse a date after today (plus the helper itself)",
+    6,
+    "the stock report, the move, the disposal, the production and the factory balance all refuse a date after today (plus the helper itself)",
   );
   const reverse = service.slice(service.indexOf("export async function reverseStockEntry"), service.indexOf("export async function updateProductPackaging"));
   assert.ok(reverse.indexOf("await assertWrite(access)") < reverse.indexOf("body.entryId"), "write access is asserted before the body is read");
-  assert.match(reverse, /stockReversal\(rows, entryId\)/, "the writer decides through the pure rule, never inline");
+  assert.match(reverse, /stockReversal\(rows, entryId, balancedRunIds\)/, "the writer decides through the pure rule, never inline");
   assert.match(reverse, /source: "adjustment"/, "a reversal is a new row — nothing is deleted or updated");
   assert.doesNotMatch(reverse, /\.delete\(|\.update\(/, "a reversal never deletes or rewrites a stock row");
   assert.match(reverse, /writeRequiredAuditLog/, "every reversal is in the history log");
