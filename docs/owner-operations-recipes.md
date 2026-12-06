@@ -164,6 +164,30 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   printed pin row.
 - **Proof:** the pin row, then the linked employees' workspaces.
 
+## Direct Orders
+
+### Change a venue's distributor code ("exchange the EGD code with 1559824")
+
+- **Run:** `owner-ops.ts replace-venue-codes --pharmacy <direct_order_pharmacies id> --codes "PS:0001559824[,EG:142410]"`
+  — a dry run first, then the same line with `--apply`. "My venues" in Direct Orders are
+  `direct_order_pharmacies` (by `created_by_hr_id`), not the marketing venues.
+- **What it calls:** `replaceDirectOrderPharmacyCodes` in `src/lib/direct-orders/service.ts`, the
+  pharmacy registry's code edit (`PUT /api/direct-orders/pharmacies/registry`). The list is the venue's
+  WHOLE set after the run: a code left out comes off. Verification is not touched. One audit row.
+- **Write the code as the distributor's list holds it** — read `source_of_sales_customer_map`
+  (`distributor_code`, `customer_code`). POS (`PS`) codes carry leading zeros: 1559824 is `0001559824`.
+  The dry run prints the brick and area each code resolves to; "not on the distributor's customer list"
+  means the code is wrong or not padded.
+- 🔴 **One venue may hold a code** (unique `distributor_code, customer_code`), and the app deletes the
+  old codes BEFORE it inserts the new ones. The runner refuses a code another venue holds before anything
+  is written. When the holder is a dead copy (switched off, rejected), free it there first with
+  `--codes none` (refused on an active venue), then run the swap.
+- **Why it matters:** a rep who picks a code from the distributor list lands her order on whichever venue
+  holds that code. Dina Fadel's orders for حمزة السيد اللبودي kept landing on its rejected copy and
+  being held, five months running, because the copy still held the POS code.
+- **Done this way first, 6 Dec 2026:** PS 0001559824 freed from the rejected copy `9b7de695-…`, then
+  set on the live حمزة السيد اللبودي الجديدة -بدون سموم `8be9d2b6-…` in place of EGD 142410.
+
 ## Expenses
 
 ### Reject an expense claim ("reject it", "ارفضها")
