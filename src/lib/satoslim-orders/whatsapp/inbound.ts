@@ -73,7 +73,7 @@ async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
       status: conversation.status,
     },
     inbound,
-    { buttons: settings.buttons, questions, replies: effectiveAutoReplies(overrides), vars: replyVars(order) },
+    { buttons: settings.buttons, questions, replies: effectiveAutoReplies(overrides, "ar"), repliesEn: effectiveAutoReplies(overrides, "en"), vars: replyVars(order) },
   );
 
   // The answer lands first: a send that fails, or a crash after it, must never cost the buyer what they said.

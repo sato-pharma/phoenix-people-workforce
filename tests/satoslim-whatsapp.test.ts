@@ -11,13 +11,20 @@ import {
   mergeQuestions,
   nextQuestion,
   orderSkipReason,
+  outgoingMessage,
   parseBuyerDecision,
+  parseBuyerLanguage,
+  parseFaqTopic,
   pickConversation,
   questionMessage,
   questionOptionReplyId,
+  readStoredReplyKey,
   replyVars,
   SATOSLIM_DECISION_PAYLOADS,
   SATOSLIM_DEFAULT_BUTTONS,
+  SATOSLIM_FAQ_BUTTONS,
+  SATOSLIM_LANGUAGE_REPLY_IDS,
+  SATOSLIM_LANGUAGE_STEP,
   SATOSLIM_DEFAULT_TEMPLATE_BODY,
   satoslimCandidateSenders,
   satoslimTemplateMessage,
@@ -30,6 +37,7 @@ import {
   templateViolations,
   waIdFromPhone,
   type SatoslimConversationState,
+  type SatoslimOutgoing,
   type SatoslimStepContext,
 } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
 
@@ -160,15 +168,48 @@ export async function runSatoslimWhatsAppTests() {
 
   // ── The next step of the chat ──
   const ctx = context();
-  const confirmed = decideInboundStep(state({}), { replyId: "SATOSLIM_CONFIRM", text: "تأكيد الطلب" }, ctx);
-  assert.equal(confirmed.outcome, "confirmed");
-  assert.equal(confirmed.patch.buyer_decision, "confirmed");
-  assert.equal(confirmed.patch.current_question_key, "delivery_time", "confirm asks the first question");
-  assert.equal(confirmed.send[0]!.kind, "question");
+  type Sent = { kind: string; text?: string; body?: string; menu?: string; language?: string };
+  const sent = (step: { send: unknown[] }, index = 0) => step.send[index] as Sent;
+  type Wire = { interactive: { body: { text: string }; action: { buttons: Array<{ reply: { id: string; title: string } }> } } };
+  const wire = (step: { send: SatoslimOutgoing[] }, index = 0) => outgoingMessage(step.send[index]!, SATOSLIM_DEFAULT_BUTTONS) as unknown as Wire;
 
-  const timeAnswered = decideInboundStep(state({ currentQuestionKey: "delivery_time", status: "open" }), { replyId: questionOptionReplyId("delivery_time", "evening"), text: "بالليل" }, ctx);
-  assert.deepEqual(timeAnswered.patch.answers, { delivery_time: "بالليل" }, "the tapped answer is saved");
+  // Every first tap is followed by the language question (owner, 6 Dec 2026: "ask the customer, does he want the reply
+  // with Arabic or with English"), the decision kept until the buyer answers it.
+  const confirmed = decideInboundStep(state({}), { replyId: "SATOSLIM_CONFIRM", text: "تأكيد الطلب" }, ctx);
+  assert.equal(confirmed.outcome, "language_asked");
+  assert.equal(confirmed.patch.buyer_decision, "confirmed");
+  assert.equal(confirmed.patch.current_question_key, SATOSLIM_LANGUAGE_STEP, "confirm asks the language first");
+  assert.equal(sent(confirmed).kind, "language_buttons");
+  assert.match(sent(confirmed).body ?? "", /Arabic or English/, "the language question is written in both languages");
+  assert.deepEqual(wire(confirmed).interactive.action.buttons.map((button) => button.reply), [
+    { id: SATOSLIM_LANGUAGE_REPLY_IDS.ar, title: "عربي" },
+    { id: SATOSLIM_LANGUAGE_REPLY_IDS.en, title: "English" },
+  ]);
+
+  const atLanguage = (decision: "confirmed" | "change" | "cancel") => state({ buyerDecision: decision, currentQuestionKey: SATOSLIM_LANGUAGE_STEP, status: "open" });
+  const arabicChosen = decideInboundStep(atLanguage("confirmed"), { replyId: SATOSLIM_LANGUAGE_REPLY_IDS.ar, text: "عربي" }, ctx);
+  assert.equal(arabicChosen.outcome, "confirmed");
+  assert.deepEqual(arabicChosen.patch.answers, { language: "ar" }, "the language is kept on the chat");
+  assert.equal(arabicChosen.patch.current_question_key, "delivery_time", "then the first question");
+  assert.match(wire(arabicChosen).interactive.body.text, /إمتى/);
+
+  const englishChosen = decideInboundStep(atLanguage("confirmed"), { replyId: null, text: "English please" }, ctx);
+  assert.deepEqual(englishChosen.patch.answers, { language: "en" }, "a typed English is understood");
+  assert.match(wire(englishChosen).interactive.body.text, /When would you like it delivered/, "an English buyer is asked in English");
+  assert.deepEqual(wire(englishChosen).interactive.action.buttons.map((button) => button.reply.title), ["Morning", "Afternoon", "Evening"], "and answers in English");
+  assert.equal(parseBuyerLanguage({ replyId: null, text: "بالإنجليزي" }), "en");
+  assert.equal(parseBuyerLanguage({ replyId: null, text: "١" }), "ar");
+  assert.equal(parseBuyerLanguage({ replyId: null, text: "ماشي" }), null);
+  const languageUnclear = decideInboundStep(atLanguage("confirmed"), { replyId: null, text: "ماشي" }, ctx);
+  assert.equal(languageUnclear.outcome, "unrecognised");
+  assert.equal(sent(languageUnclear).kind, "language_buttons", "the language is asked again");
+  assert.equal(languageUnclear.patch.answers, undefined);
+
+  const timeAnswered = decideInboundStep(state({ answers: { language: "ar" }, currentQuestionKey: "delivery_time", status: "open" }), { replyId: questionOptionReplyId("delivery_time", "evening"), text: "بالليل" }, ctx);
+  assert.deepEqual(timeAnswered.patch.answers, { delivery_time: "بالليل", language: "ar" }, "the tapped answer is saved");
   assert.equal(timeAnswered.patch.current_question_key, "address_check");
+  const englishTap = decideInboundStep(state({ answers: { language: "en" }, currentQuestionKey: "delivery_time", status: "open" }), { replyId: null, text: "evening" }, ctx);
+  assert.deepEqual(englishTap.patch.answers, { delivery_time: "بالليل", language: "en" }, "an English answer is matched, and kept in the Arabic the agency reads");
 
   const typedNumber = decideInboundStep(state({ currentQuestionKey: "delivery_time", status: "open" }), { replyId: null, text: "٢" }, ctx);
   assert.deepEqual(typedNumber.patch.answers, { delivery_time: "بعد الضهر" }, "a typed Arabic number picks that answer");
@@ -182,30 +223,80 @@ export async function runSatoslimWhatsAppTests() {
   assert.equal(last.outcome, "completed");
   assert.equal(last.patch.status, "done");
   assert.deepEqual(last.patch.answers, { address_check: "صحيح", delivery_time: "بالليل" });
-  assert.equal(last.send[0]!.kind, "text");
-  assert.match((last.send[0] as { text: string }).text, /منى/, "the closing reply names the buyer");
+  assert.equal(sent(last).kind, "text");
+  assert.match(sent(last).text ?? "", /منى/, "the closing reply names the buyer");
+  assert.equal(sent(last, 1).kind, "faq_menu", "the questions menu follows the closing reply");
+  assert.deepEqual(wire(last, 1).interactive.action.buttons.map((button) => button.reply.id), ["FAQ|delivery", "FAQ|offers", "FAQ|medical"]);
+  const lastEnglish = decideInboundStep(state({ answers: { delivery_time: "بالليل", language: "en" }, currentQuestionKey: "address_check", status: "open" }), { replyId: null, text: "correct" }, ctx);
+  assert.match(sent(lastEnglish).text ?? "", /^Thank you منى/, "the closing reply goes in English");
+  assert.equal(sent(lastEnglish, 1).language, "en");
 
   const changed = decideInboundStep(state({}), { replyId: "SATOSLIM_CHANGE", text: null }, ctx);
   assert.equal(changed.patch.buyer_decision, "change");
-  const changeText = decideInboundStep(state({ buyerDecision: "change", currentQuestionKey: changed.patch.current_question_key ?? null, status: "open" }), { replyId: null, text: "عايزها 3 علب" }, ctx);
-  assert.deepEqual(changeText.patch.answers, { change_request: "عايزها 3 علب" });
+  const changeAsk = decideInboundStep(atLanguage("change"), { replyId: SATOSLIM_LANGUAGE_REPLY_IDS.en, text: "English" }, ctx);
+  assert.equal(changeAsk.outcome, "change_requested");
+  assert.match(sent(changeAsk).text ?? "", /write the change/, "change is asked in the chosen language");
+  const changeText = decideInboundStep(state({ answers: { language: "ar" }, buyerDecision: "change", currentQuestionKey: changeAsk.patch.current_question_key ?? null, status: "open" }), { replyId: null, text: "عايزها 3 علب" }, ctx);
+  assert.deepEqual(changeText.patch.answers, { change_request: "عايزها 3 علب", language: "ar" });
   assert.equal(changeText.patch.status, "done");
 
-  const cancelled = decideInboundStep(state({}), { replyId: "SATOSLIM_CANCEL", text: null }, ctx);
+  const cancelTap = decideInboundStep(state({}), { replyId: "SATOSLIM_CANCEL", text: null }, ctx);
+  assert.equal(cancelTap.patch.buyer_decision, "cancel");
+  const cancelled = decideInboundStep(atLanguage("cancel"), { replyId: SATOSLIM_LANGUAGE_REPLY_IDS.ar, text: "عربي" }, ctx);
+  assert.equal(cancelled.outcome, "cancelled");
   assert.equal(cancelled.patch.status, "done");
-  assert.equal(cancelled.patch.buyer_decision, "cancel");
-  assert.match((cancelled.send[0] as { text: string }).text, /25412/, "the cancellation names the order");
+  assert.match(sent(cancelled).text ?? "", /25412/, "the cancellation names the order");
 
   const mumble = decideInboundStep(state({}), { replyId: null, text: "مين معايا" }, ctx);
   assert.equal(mumble.outcome, "unrecognised");
-  assert.equal(mumble.send[0]!.kind, "decision_buttons", "the three choices are offered again");
+  assert.equal(sent(mumble).kind, "decision_buttons", "the three choices are offered again");
 
-  const afterDone = decideInboundStep(state({ status: "done" }), { replyId: null, text: "شكرا" }, ctx);
+  // ── After the chat: the questions menu (owner, 6 Dec 2026, from the agency's answers) ──
+  const done = (partial: Partial<SatoslimConversationState> = {}) => state({ status: "done", ...partial });
+  const deliveryAnswer = decideInboundStep(done(), { replyId: "FAQ|delivery", text: "مواعيد التوصيل" }, ctx);
+  assert.equal(deliveryAnswer.outcome, "faq_answered");
+  assert.match(sent(deliveryAnswer).body ?? "", /48 ساعة/);
+  assert.match(sent(deliveryAnswer).body ?? "", /3 إلى 5 أيام عمل/);
+  assert.equal(sent(deliveryAnswer).menu, "main", "the menu comes back under the answer");
+  assert.equal(deliveryAnswer.patch.done_reply_sent, undefined, "a menu question never uses up the after-chat reply");
+  const offers = decideInboundStep(done({ answers: { language: "en" } }), { replyId: "FAQ|offers", text: "Offers & prices" }, ctx);
+  for (const price of ["330", "495", "660", "990", "1650", "25%", "33%", "40%"]) assert.ok((sent(offers).body ?? "").includes(price), `the offers carry ${price}`);
+  assert.match(sent(offers).body ?? "", /boxes/, "in English for an English buyer");
+  const medical = decideInboundStep(done(), { replyId: "FAQ|medical", text: "سؤال طبي" }, ctx);
+  assert.equal(sent(medical).menu, "medical");
+  assert.deepEqual(wire(medical).interactive.action.buttons.map((button) => button.reply.id), ["FAQ|med_pregnancy", "FAQ|med_chronic", "FAQ|med_other"]);
+  assert.match(sent(decideInboundStep(done(), { replyId: "FAQ|med_pregnancy", text: null }, ctx)).body ?? "", /لا يُستخدم أثناء الحمل أو الرضاعة/, "pregnancy or breastfeeding: not to be taken");
+  assert.match(sent(decideInboundStep(done(), { replyId: "FAQ|med_chronic", text: null }, ctx)).body ?? "", /متظبط/, "diabetes or pressure: safe when controlled");
+  assert.match(sent(decideInboundStep(done(), { replyId: "FAQ|med_other", text: null }, ctx)).body ?? "", /فيسبوك/, "anything else goes to the doctor");
+  // A typed question is answered too; a medical worry wins over a price word.
+  assert.equal(parseFaqTopic({ replyId: null, text: "الشحن بياخد قد ايه؟" }), "delivery");
+  assert.equal(parseFaqTopic({ replyId: null, text: "العلبتين بكام" }), "offers");
+  assert.equal(parseFaqTopic({ replyId: null, text: "انا حامل ينفع اخده؟ وبكام" }), "med_pregnancy");
+  assert.equal(parseFaqTopic({ replyId: null, text: "I have diabetes" }), "med_chronic");
+  assert.equal(parseFaqTopic({ replyId: null, text: "شكرا" }), null);
+  const typedAfter = decideInboundStep(done({ doneReplySent: true }), { replyId: null, text: "عندي ضغط ينفع؟" }, ctx);
+  assert.equal(typedAfter.outcome, "faq_answered", "a typed question is answered even after the after-chat reply");
+  assert.deepEqual(typedAfter.patch.answers, { later_messages: ["عندي ضغط ينفع؟"] }, "and still kept");
+
+  const afterDone = decideInboundStep(done(), { replyId: null, text: "شكرا" }, ctx);
   assert.equal(afterDone.outcome, "after_done");
   assert.equal(afterDone.patch.done_reply_sent, true);
-  const afterDoneAgain = decideInboundStep(state({ doneReplySent: true, status: "done" }), { replyId: null, text: "تمام" }, ctx);
+  assert.equal(sent(afterDone).kind, "faq_menu", "the after-chat reply carries the menu");
+  const afterDoneAgain = decideInboundStep(done({ doneReplySent: true }), { replyId: null, text: "تمام" }, ctx);
   assert.equal(afterDoneAgain.send.length, 0, "the after-the-end reply goes once per order");
   assert.deepEqual(afterDoneAgain.patch.answers, { later_messages: ["تمام"] }, "later messages are still kept");
+
+  // English wording: saved under "<key>.en"; with none saved, the English default; the shared language question has none.
+  const overrides = new Map([["closing", "خلاص"], ["closing.en", "All set"], ["faq_doctor", "الدكتور هنا"]]);
+  assert.equal(effectiveAutoReplies(overrides, "en").closing, "All set");
+  assert.equal(effectiveAutoReplies(overrides, "ar").closing, "خلاص");
+  assert.match(effectiveAutoReplies(overrides, "en").faq_offers, /boxes/);
+  assert.equal(effectiveAutoReplies(overrides, "en").language_ask, effectiveAutoReplies(overrides, "ar").language_ask);
+  assert.deepEqual(readStoredReplyKey("faq_offers.en"), { key: "faq_offers", language: "en" });
+  assert.equal(readStoredReplyKey("language_ask.en"), null, "the shared language question has no English copy");
+  assert.equal(readStoredReplyKey("nonsense"), null);
+  // Every button the bot draws fits Meta's 20 characters.
+  for (const language of ["ar", "en"] as const) for (const title of Object.values(SATOSLIM_FAQ_BUTTONS[language])) assert.ok(title.length <= 20, `${title} fits a button`);
 
   // A switched-off question is skipped; a reordered list follows his order.
   const reordered = mergeQuestions([{ key: "delivery_time", is_active: false }, { key: "address_check", position: 1 }]);

@@ -10,7 +10,7 @@ import { SatoslimWhatsAppSettingsPanel } from "@/components/admin/satoslim/satos
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logError } from "@/lib/observability/log";
 import { canManageSatoslimWhatsApp } from "@/lib/satoslim-orders/access";
-import { SATOSLIM_AUTO_REPLIES } from "@/lib/satoslim-orders/whatsapp/rules";
+import { SATOSLIM_AUTO_REPLIES, storedReplyKey } from "@/lib/satoslim-orders/whatsapp/rules";
 import {
   listRecentSatoslimConversations,
   loadSatoslimQuestions,
@@ -67,7 +67,7 @@ export default async function SatoslimWhatsAppPage() {
 
       <SatoslimWhatsAppSettingsPanel initialSettings={settings} />
       <SatoslimWhatsAppQuestionsEditor initialQuestions={questions} />
-      <SatoslimWhatsAppRepliesEditor initialReplies={SATOSLIM_AUTO_REPLIES.map((reply) => ({ ...reply, savedBody: overrides.get(reply.key) ?? null }))} />
+      <SatoslimWhatsAppRepliesEditor initialReplies={SATOSLIM_AUTO_REPLIES.map((reply) => ({ ...reply, savedBody: overrides.get(reply.key) ?? null, savedBodyEn: overrides.get(storedReplyKey(reply.key, "en")) ?? null }))} />
       <SatoslimWhatsAppConversations error={rowsError} questions={questions} rows={rows} />
     </div>
   );

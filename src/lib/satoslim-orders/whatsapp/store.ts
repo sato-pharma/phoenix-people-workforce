@@ -5,6 +5,8 @@ import {
   autoReplyViolations,
   isSatoslimAutoReplyKey,
   mergeQuestions,
+  readStoredReplyKey,
+  storedReplyKey,
   questionViolations,
   SATOSLIM_DEFAULT_BUTTONS,
   SATOSLIM_DEFAULT_QUESTIONS,
@@ -15,6 +17,7 @@ import {
   type SatoslimButtonLabels,
   type SatoslimConversationStatus,
   type SatoslimDecision,
+  type SatoslimLanguage,
   type SatoslimOrderForMessage,
   type SatoslimQuestion,
   type SatoslimQuestionOption,
@@ -104,7 +107,7 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
 
 export async function loadSatoslimQuestions(): Promise<SatoslimQuestion[]> {
   try {
-    const { data, error } = await getSupabaseAdmin().from(QUESTIONS).select("key, position, prompt, kind, options, is_active");
+    const { data, error } = await getSupabaseAdmin().from(QUESTIONS).select("key, position, prompt, prompt_en, kind, options, is_active");
     if (error) throw error;
     return mergeQuestions((data ?? []) as SatoslimQuestionRow[]);
   } catch (error) {
@@ -116,6 +119,8 @@ export async function loadSatoslimQuestions(): Promise<SatoslimQuestion[]> {
 export async function saveSatoslimQuestion(input: {
   key: string;
   prompt: string;
+  /** The English question; blank = the Arabic one is sent to a buyer who chose English. */
+  promptEn?: string;
   kind: "list" | "free_text";
   options: SatoslimQuestionOption[];
   isActive: boolean;
@@ -127,7 +132,7 @@ export async function saveSatoslimQuestion(input: {
   const existing = questions.find((question) => question.key === input.key);
   const position = input.position ?? existing?.position ?? Math.max(0, ...questions.map((question) => question.position)) + 10;
   const fallback = SATOSLIM_DEFAULT_QUESTIONS.find((question) => question.key === input.key) ?? null;
-  const options = input.kind === "list" ? input.options.map((option) => ({ id: option.id, title: option.title.trim() })) : [];
+  const options = input.kind === "list" ? input.options.map((option) => (option.titleEn?.trim() ? { id: option.id, title: option.title.trim(), titleEn: option.titleEn.trim() } : { id: option.id, title: option.title.trim() })) : [];
   const { error } = await getSupabaseAdmin()
     .from(QUESTIONS)
     .upsert(
@@ -139,6 +144,7 @@ export async function saveSatoslimQuestion(input: {
         options: fallback && JSON.stringify(options) === JSON.stringify(fallback.options) ? null : options,
         position: fallback && position === fallback.position ? null : position,
         prompt: fallback && input.prompt.trim() === fallback.prompt ? null : input.prompt.trim(),
+        prompt_en: !input.promptEn?.trim() || (fallback && input.promptEn.trim() === fallback.promptEn) ? null : input.promptEn.trim(),
         updated_at: new Date().toISOString(),
       },
       { onConflict: "key" },
@@ -176,7 +182,8 @@ export async function loadSatoslimReplyOverrides(): Promise<Map<string, string>>
     const map = new Map<string, string>();
     for (const row of (data ?? []) as Array<{ key: string; body: string | null }>) {
       const body = typeof row.body === "string" ? row.body.trim() : "";
-      if (isSatoslimAutoReplyKey(row.key) && body && autoReplyViolations(body).length === 0) map.set(row.key, body);
+      // "<key>" is the Arabic wording, "<key>.en" the English one.
+      if (readStoredReplyKey(row.key) && body && autoReplyViolations(body).length === 0) map.set(row.key, body);
     }
     return map;
   } catch (error) {
@@ -186,8 +193,10 @@ export async function loadSatoslimReplyOverrides(): Promise<Map<string, string>>
 }
 
 /** Blank, or the default typed back word for word, drops the row — no copy of a default is ever stored. */
-export async function saveSatoslimReply(key: string, body: string, defaultBody: string): Promise<void> {
-  if (!isSatoslimAutoReplyKey(key)) throw new Error(`"${key}" is not one of the automatic replies.`);
+export async function saveSatoslimReply(replyKey: string, body: string, defaultBody: string, language: SatoslimLanguage = "ar"): Promise<void> {
+  if (!isSatoslimAutoReplyKey(replyKey)) throw new Error(`"${replyKey}" is not one of the automatic replies.`);
+  const key = storedReplyKey(replyKey, language);
+  if (!readStoredReplyKey(key)) throw new Error("That reply has one wording for every buyer; it has no English version.");
   const text = body.trim();
   const supabase = getSupabaseAdmin();
   if (!text || text === defaultBody.trim()) {
