@@ -15,6 +15,7 @@ import {
   assertSeatViewMayRun,
   isReadOnlyViewer,
   isSeatViewableRole,
+  SEAT_VIEW_READ_POSTS,
   SEAT_VIEW_REFUSED_READS,
   seatViewableRoles,
   seatViewMayRun,
@@ -273,6 +274,18 @@ export function runSeatViewTests(): void {
     assert.equal(seatViewMayRun("GET", "/api/reports/organogram/contact-numbers"), false, "a logged contact list is refused");
     assert.equal(seatViewMayRun("GET", "/api/recruitment/cv-lookup/x/application"), false, "a logged CV search is refused");
 
+    // Owner, 2026-12-05: "let View as Seat open the ROI Tracker". Its figures arrive by a POST that only
+    // reads, so that one path — exact, POST only — runs during a view; nothing beside it does.
+    const roiTracker = "/api/marketing-requests/roi-tracker";
+    assert.equal(seatViewMayRun("POST", roiTracker), true, "the ROI Tracker's figures load during a view");
+    for (const method of ["PUT", "PATCH", "DELETE"]) {
+      assert.equal(seatViewMayRun(method, roiTracker), false, `${method} to the tracker is still refused`);
+    }
+    assert.equal(seatViewMayRun("POST", `${roiTracker}/x`), false, "the read is matched by exact path, never by prefix");
+    assert.equal(seatViewMayRun("POST", "/api/marketing-requests/roi-tracking/presets"), false, "saving a filter preset stays refused");
+    assert.equal(seatViewMayRun("POST", "/api/marketing-requests"), false, "raising a request stays refused");
+    assert.deepEqual([...SEAT_VIEW_READ_POSTS], [roiTracker], "a new read-POST is added on purpose, with its trace, never by drift");
+
     const viewer = applySeatView(owner, sessionToken, officeToken) as AccessContext;
     refusedWith(
       () => assertSeatViewMayRun(viewer, { method: "POST", url: "https://phoenix-hr.satopharma.com/api/leave-requests" }),
@@ -297,11 +310,27 @@ export function runSeatViewTests(): void {
       for (const method of WRITE_METHODS) {
         if (!handlerBody(text, method)) continue;
         writeHandlers += 1;
-        const allowed = method === "POST" && path === SEAT_VIEW_EXIT_PATH;
+        const readPost = method === "POST" && SEAT_VIEW_READ_POSTS.has(path);
+        const allowed = (method === "POST" && path === SEAT_VIEW_EXIT_PATH) || readPost;
         assert.equal(seatViewMayRun(method, path), allowed, `${method} ${path} during a seat view`);
+        if (readPost) {
+          assert.ok(
+            !WRITE_MARKER.test(handlerBody(text, method) ?? ""),
+            `POST ${path} is let through a seat view as a read, but its handler now writes — drop it from SEAT_VIEW_READ_POSTS (src/lib/auth/seat-view.ts)`,
+          );
+        }
       }
     }
     assert.ok(writeHandlers > 500, `the sweep must see the real route tree (saw ${writeHandlers} write handlers)`);
+    for (const path of SEAT_VIEW_READ_POSTS) {
+      const file = routeFiles().find((candidate) => routePathOf(candidate) === path);
+      assert.ok(file && handlerBody(stripComments(readFileSync(file, "utf8")), "POST"), `${path} is listed as a read-POST but no such POST handler exists`);
+    }
+    // The tracker's service is where its reads live: a write added there would ride the view's exception.
+    assert.ok(
+      !WRITE_MARKER.test(source("src/lib/marketing-requests/roi-tracker-service.ts")),
+      "the ROI Tracker's service gained a write — a seat view may send its POST, so take /api/marketing-requests/roi-tracker out of SEAT_VIEW_READ_POSTS first",
+    );
 
     // Every GET handler that writes as it reads: refused, or named above with its reason.
     const writingReads: string[] = [];

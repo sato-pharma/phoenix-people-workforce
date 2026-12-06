@@ -284,6 +284,11 @@ was already happening before the merge never reads as this merge's doing. It rea
 came from, so it always answers. The browser's own network-failure wording and a locked module's refusal are left
 out by the repo's own rules (`browser-noise.ts`, `expected-refusal.ts`).
 
+**From a Claude Code cloud session it runs as it is** (6 Dec 2026). It reads the PR over REST, because `gh pr view`
+is GraphQL and the session is refused it. The session has no service key and its Supabase URL is STAGING's, so the
+script reads production's table through the Supabase Management API's read-only query, and it says so in a note. A
+service key is used only beside a URL naming production: a staging read finds no production rows and would read CLEAN.
+
 `--wait` re-reads every 90 seconds until the merge has served for the whole window (15 minutes; change it with
 `--window <minutes>`) or a new error shows, whichever comes first. 30 minutes past the window it gives up and
 says the last reading is NOT a pass.
