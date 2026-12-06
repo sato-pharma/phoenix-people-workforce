@@ -453,7 +453,8 @@
     "Visits": 26,
     "Weekly": 35,
     "vs Target": 30,
-    "Far visits": 26
+    "Far visits": 26,
+    "Report": 32
   },
   "fallback": {
     "admin": {
@@ -910,7 +911,8 @@
       "Visits": 27,
       "Weekly": 35,
       "vs Target": 30,
-      "Far visits": 27
+      "Far visits": 27,
+      "Report": 33
     }
   }
 }

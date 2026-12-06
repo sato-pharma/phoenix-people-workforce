@@ -97,6 +97,7 @@
     {"pattern":"/api/admin/test-accounts","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/admin/users/**","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/admin/users/bulk","file":"app/api/admin/users/bulk/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
+    {"pattern":"/api/admin/visits-list/export","file":"app/api/admin/visits-list/export/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export","writes:audit-write"]},
     {"pattern":"/api/admin/whatsapp-auto-replies","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/attendance/device-user-mappings/template","file":"app/api/attendance/device-user-mappings/template/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
     {"pattern":"/api/attendance/employee-day-report/all-summary","file":null,"reasons":["registry:access-read"]},
