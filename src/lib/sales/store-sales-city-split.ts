@@ -21,7 +21,7 @@
 
 import { isBulkAllocatedRow } from "@/lib/sales/bulk-allocation-channel";
 import { closingAreaOf } from "@/lib/sales/closing-row-area";
-import { isStoreCustomerForPeriod } from "@/lib/sales/customer-channel";
+import { isStoreCustomerForPeriod, normalizeCustomerName } from "@/lib/sales/customer-channel";
 
 /**
  * OWNER RULING 2026-09-04: the wholesaler city split is ON, on EVERY city. His words, in Arabic:
@@ -432,6 +432,45 @@ export const LOCAL_BLOCK_OVERRIDES: ReadonlyMap<string, LocalBlockOverride> = ne
   }],
 ]);
 
+/**
+ * 🔒 EL QEMA CUSTOMERS WHOSE NAME CARRIES NO TOWN — spread FLAT over the republic, at any quantity.
+ * Owner, 6 Dec 2026, loading November 2026 from his own lists: shown the eight names below that name
+ * no town, he answered "distrbute them flat"; shown فريندس فارم دار السلام (Dar El Salam is both a
+ * Cairo district and a Sohag town), he answered "all".
+ *
+ * El Qema's file has no territory column, so a customer's town is read from its NAME. These nine
+ * give none, so no governorate can claim the sale: each takes band 3 ("nationwide, equal shares")
+ * whatever its own quantity, and the صعيد pass still runs on the result, as it does on every band.
+ * Their mappings point at a placeholder origin (Nasr City, B205-4) purely so the row has an area to
+ * start from — the flat band leaves that origin one equal share like every other area.
+ *
+ * Matched on the folded NAME, against both the name and the code: with no ACCOUNT_ID the name IS the
+ * customer key (`customerKeyNameFallback` in El Qema's profile). None of the nine appears in any El
+ * Qema month before November 2026 (read 6 Dec 2026), so no published closing moves.
+ */
+export const QEMA_NO_TOWN_FLAT_CUSTOMER_NAMES: readonly string[] = [
+  "سانوس فارم",
+  "ايه ثري ام عصر",
+  "محمد صالح صالح رضوان",
+  "شركه الدواء المصريه",
+  "ابشر AZ لتوريد الادوية",
+  "مخزن روكان فارما",
+  "بيكس للادويه",
+  "الفا فارم جمله",
+  "فريندس فارم دار السلام",
+];
+
+const QEMA_NO_TOWN_FLAT_KEYS: ReadonlySet<string> = new Set(
+  QEMA_NO_TOWN_FLAT_CUSTOMER_NAMES.map((name) => normalizeCustomerName(name)),
+);
+
+/** True when this row is one of El Qema's no-town customers — see QEMA_NO_TOWN_FLAT_CUSTOMER_NAMES. */
+export function isQemaNoTownFlatCustomer(row: Pick<StoreSplitRow, "clientCode" | "clientName" | "distributorCode">): boolean {
+  if (normalizeDistributor(row.distributorCode) !== "QM") return false;
+  return QEMA_NO_TOWN_FLAT_KEYS.has(normalizeCustomerName(row.clientName))
+    || QEMA_NO_TOWN_FLAT_KEYS.has(normalizeCustomerName(row.clientCode));
+}
+
 /** Every area the split can reach, in a stable order. AREA_CITY's keys ARE the universe. */
 export const ALL_SPLIT_AREAS: readonly string[] = [...AREA_CITY.keys()].sort();
 
@@ -578,7 +617,12 @@ export function splitTargetsFor(
 
   // The quantity decides the band, and from 2026-09-09 it also decides the local BLOCK, so it has to
   // be resolved before the block rather than after it.
-  const qty = Number.isFinite(thresholdQty) ? Number(thresholdQty) : Number(row.qty) || 0;
+  const monthQty = Number.isFinite(thresholdQty) ? Number(thresholdQty) : Number(row.qty) || 0;
+  // A no-town customer has no governorate to keep a share for, so it is band 3 at any quantity —
+  // owner, 6 Dec 2026, see QEMA_NO_TOWN_FLAT_CUSTOMER_NAMES.
+  const qty = ruleApplies && isQemaNoTownFlatCustomer(row)
+    ? Math.max(monthQty, WAREHOUSE_NATIONAL_SPLIT_FLAT_QTY)
+    : monthQty;
   const overThreshold = qty > WAREHOUSE_NATIONAL_SPLIT_THRESHOLD_QTY;
 
   // What counts as LOCAL for this warehouse: its governorate, unless an owner override widens it.

@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 46e50b73-bf81-4739-abe4-4ab96673af4a
-  modified: 2026-12-06T06:53:21.533Z
+  modified: 2026-12-06T07:14:05.932Z
 ---
 
 The Phoenix Support bot (@PhoenixSupportSatoBot, its own key `TELEGRAM_SUPPORT_BOT_TOKEN` on Railway service
@@ -27,6 +27,12 @@ The Phoenix Support bot (@PhoenixSupportSatoBot, its own key `TELEGRAM_SUPPORT_B
   `--experimental-strip-types --experimental-specifier-resolution=node --import ./tests/register-alias-loader.mjs`.
   `railway run` must itself start from the primary (worktrees are not Railway-linked) and it passes the command
   through cmd.exe, so keep its arguments free of spaces and `|` — put the logic in a script in the scratchpad.
+- **Who sees Get help (the dial: off / one team / everyone — never several teams):** read with
+  `loadSupportAudienceView()` and save with `saveSupportAudienceByOwner({ actor: { hrId: "B-10", loginId: null }, mode, teamSeatId })`
+  from `src/lib/support-bot/audience.ts`, same launcher. The owner chose **"Every rep"** on 6 Dec 2026 at 09:13 Cairo
+  (asked for one team, answered "all", then picked Every rep: 21 teams, 88 reps). The live server caches the dial
+  for one minute. The button never shows to a dev-auth, test-persona or seat-view session, so only a real rep's
+  own sign-in can show it — it cannot be screenshotted through dev-auth.
 - **The bot's photo** is the Phoenix mark on a warm ground with an orange SUPPORT band (the notification bot is
   the same mark on black). Only BotFather sets a photo (`/setuserpic`); no API does.
 
