@@ -446,8 +446,13 @@ function theRequestVisitsJobListsAndEntersOnlyTheTicked() {
 // holds is refused BEFORE the app is called, and "none" frees a code only on a switched-off copy.
 function theVenueCodesJobIsTheRegistrysOwnEdit() {
   assert.deepEqual(plan(["replace-venue-codes", "--pharmacy", PHARMACY.toUpperCase(), "--codes", "PS:0001559824"]), { apply: false, codes: [{ customerCode: "0001559824", distributorCode: "PS" }], job: "replace-venue-codes", pharmacyId: PHARMACY }, "the leading zeros are part of the code");
-  assert.deepEqual(plan(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", " EG:142410 , IS-S:88 "]).codes, [{ customerCode: "142410", distributorCode: "EG" }, { customerCode: "88", distributorCode: "IS-S" }], "the whole set, in order");
-  assert.deepEqual(plan(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", "none"]).codes, [], "none is an empty set");
+  const codesOf = (list: string) => {
+    const parsed = plan(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", list]);
+    assert.equal(parsed.job, "replace-venue-codes");
+    return parsed.job === "replace-venue-codes" ? parsed.codes : null;
+  };
+  assert.deepEqual(codesOf(" EG:142410 , IS-S:88 "), [{ customerCode: "142410", distributorCode: "EG" }, { customerCode: "88", distributorCode: "IS-S" }], "the whole set, in order");
+  assert.deepEqual(codesOf("none"), [], "none is an empty set");
   refused(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", "PS:1,PS:2"], "one code per distributor");
   refused(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", "1559824"], "a code names its distributor");
   refused(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", "PS:829575 \\ 1533576"], "two codes in one field");
