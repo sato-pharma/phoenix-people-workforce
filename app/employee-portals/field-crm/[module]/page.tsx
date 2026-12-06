@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
 import { CrmFirstReadProvider } from "@/components/phoenix-crm/first-read";
+import { CrmSupportHelpProvider } from "@/components/phoenix-crm/get-help";
 import { PhoenixCrmNewNotices } from "@/components/phoenix-crm/new-badge";
 import { PhoenixCrmNoticesSeen } from "@/components/phoenix-crm/notices-seen";
 import { PhoenixCrmApp } from "@/components/phoenix-crm/phoenix-crm-app";
@@ -16,6 +17,7 @@ import { loadPhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/server/unread-no
 import type { PhoenixCrmUnreadByModule } from "@/lib/phoenix-crm/notice-badge-rules";
 import type { PhoenixCrmModuleKey } from "@/lib/phoenix-crm/modules";
 import { phoenixCrmModuleForSlug } from "@/lib/phoenix-crm/modules";
+import { supportHelpButtonFor } from "@/lib/support-bot/audience";
 import {
   loadPhoenixCrmPage,
   PHOENIX_CRM_ADMIN_PATH,
@@ -34,13 +36,7 @@ export const dynamic = "force-dynamic";
 // resolver say the right thing, because it names a page from its own segments.
 
 /** The module's new notices, once the unread read is in — streamed, so the page never waits for them. */
-async function ModuleNotices({
-  moduleKey,
-  unreadRead,
-}: {
-  moduleKey: PhoenixCrmModuleKey;
-  unreadRead: Promise<PhoenixCrmUnreadByModule | null>;
-}) {
+async function ModuleNotices({ moduleKey, unreadRead }: { moduleKey: PhoenixCrmModuleKey; unreadRead: Promise<PhoenixCrmUnreadByModule | null> }) {
   const unread = await unreadRead;
   return (
     <>
@@ -81,6 +77,11 @@ export default async function PhoenixCrmModulePage({
   // the page load, are never awaited by it, and fill in under their own Suspense. The read never rejects (a failed read is
   // null, a card without a pulse), so it is safe to leave running when the page answers without it.
   const unreadRead = loadPhoenixCrmUnreadByModule(access, { photos: true });
+  // "Get help" (owner, 5 Dec 2026) lives on the List's validation screens alone, and whether THIS person is
+  // shown it is the server's answer: the support bot is set up, they are signed in as themself, and the
+  // owner's dial on the Phoenix Support screen reaches them. Started beside the page load, never throws,
+  // and answers "no" by itself after a second and a half, so it cannot hold the page.
+  const helpRead = moduleKey === "list" ? supportHelpButtonFor(access) : Promise.resolve(false);
   const load = await loadPhoenixCrmPage(access);
   // `?add=visit` / `?add=week` still arrive here from the portal's "+", and the shell reads them.
   void (await searchParams);
@@ -97,6 +98,7 @@ export default async function PhoenixCrmModulePage({
     }
     // The tab's first read, started now and never awaited: it rides in this page's stream (first-read.ts).
     const firstRead = await startPhoenixCrmFirstRead(access, load.overview, moduleKey, "portal");
+    const help = await helpRead;
     return (
       <EmployeePortalPageShell badge="CRM" description={`Phoenix CRM · ${label}`} title={label}>
         <div className="grid min-w-0 gap-3">
@@ -106,13 +108,16 @@ export default async function PhoenixCrmModulePage({
               ← All of Phoenix CRM
             </Link>
           </p>
-          {/* What is new for him here (owner, 2026-10-08), cleared once this page is really on his screen. */}
-          <Suspense fallback={null}>
-            <ModuleNotices moduleKey={moduleKey} unreadRead={unreadRead} />
-          </Suspense>
-          <CrmFirstReadProvider firstRead={firstRead}>
-            <PhoenixCrmApp initialDetails={load.details} initialOverview={load.overview} initialTab={moduleKey} single surface="portal" />
-          </CrmFirstReadProvider>
+          {/* The page's one answer to "is this person shown Get help", around the notices and the screens alike. */}
+          <CrmSupportHelpProvider available={help}>
+            {/* What is new for him here (owner, 2026-10-08), cleared once this page is really on his screen. */}
+            <Suspense fallback={null}>
+              <ModuleNotices moduleKey={moduleKey} unreadRead={unreadRead} />
+            </Suspense>
+            <CrmFirstReadProvider firstRead={firstRead}>
+              <PhoenixCrmApp initialDetails={load.details} initialOverview={load.overview} initialTab={moduleKey} single surface="portal" />
+            </CrmFirstReadProvider>
+          </CrmSupportHelpProvider>
         </div>
       </EmployeePortalPageShell>
     );

@@ -243,6 +243,9 @@ export const accessRegistry = [
   // — a forged cross-site POST reaches nothing without a valid Meta code.
   tokenApi({ authMode: "public-token", methods: ["POST"], pattern: "/api/whatsapp/embedded-signup/exchange", reason: "WhatsApp coexistence onboarding callback with no Phoenix session; it requires a one-time connect link a Super Admin made (signed, 30 minutes, spent on use) and Meta's one-time Embedded Signup code (issued only to a role-holder on our Meta app), exchanged server-side for a business token. No Phoenix session, no DB write, no sensitive response." }),
   tokenApi({ authMode: "webhook-secret", methods: ["POST"], pattern: "/api/integrations/telegram/webhook", reason: "Telegram bot webhook is protected by the Telegram secret-token header." }),
+  // The Phoenix Support bot (docs/phoenix-support.md): a SEPARATE bot from the notification bot above, with its
+  // own key, its own address and its own secret, so neither can be reached with the other's credentials.
+  tokenApi({ authMode: "webhook-secret", methods: ["POST"], pattern: "/api/integrations/telegram-support/webhook", reason: "The Phoenix Support bot's Telegram webhook. Refused without the support bot's own secret-token header, compared in constant time; with no key or no secret set it answers 500 and reads nothing, development included." }),
   tokenApi({ authMode: "machine-token", methods: ["GET", "POST"], pattern: "/api/integrations/ftp-videos", reason: "FTP portal lists WhatsApp closing videos waiting to be filed (short-lived signed links, sender submission IDs) and claims them once filed; bearer-guarded by its own FTP_VIDEO_HANDOFF_SECRET, never CRON_SECRET. No session, so CSRF-exempt." }),
   tokenApi({ authMode: "machine-token", methods: ["GET"], pattern: "/api/integrations/cns-line/members", reason: "The CNS Line detailing app's server checks whether an email belongs to someone it admits: an active CNS-line employee, an active manager anywhere up their manager_hr_id chain, or an active Head Office employee. Answers HMAC-SHA256 hashes (key CNS_LINE_MEMBERS_HASH_KEY, kept apart from the token) of the active members' work and personal addresses ONLY — never an address, name or HR id. Bearer-guarded by its own CNS_LINE_MEMBERS_TOKEN (constant-time), no development bypass: token or key unset answers 503, missing or wrong bearer 401. GET only and mutates nothing, so no CSRF exemption is needed." }),
   tokenApi({ authMode: "machine-token", methods: ["POST"], pattern: "/api/attendance/raw-punches", reason: "Local attendance agent bearer-token ingestion route." }),
@@ -666,6 +669,20 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/approvals-whatsapp/broadcasts", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/approvals-whatsapp/broadcasts/*", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/approvals-whatsapp/broadcasts/*/resume", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // The Phoenix Support screen (docs/phoenix-support.md): the tickets the support bot handed over, the bot's
+  // wording and its connection. Super Admin only — employees' own chats with the support desk, and the bot tells
+  // each person that only the HR Manager can open them. Every route asks `supportDeskForbidden(access)`: a role
+  // test, not a permission-matrix grant, so no other role can be widened into it. `permission: null` + `domain-helper`.
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/tickets", permission: null, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/reply", permission: null, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/close", permission: null, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/wording", permission: null, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/wording", permission: null, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/connection", permission: null, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/connection", permission: null, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/file", permission: null, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/audience", permission: null, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/audience", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: allMethods, pattern: "/api/admin/**", permission: { resource: "admin", action: "read" } }),
 
   sessionApi({ methods: allMethods, pattern: "/api/attendance/agent/**", permission: { resource: "employees", action: "read" } }),
@@ -1719,6 +1736,12 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["PUT", "DELETE"], pattern: "/api/navigation/company-layout", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: allMethods, pattern: "/api/notifications/in-app", permission: { resource: "employee_profile", action: "read" }, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: ["GET"], pattern: "/api/notifications/settings", permission: { resource: "employee_profile", action: "read" } }),
+  // Phoenix Support, the employee's side (docs/phoenix-support.md). "Get help" asks for a one-time link that
+  // opens the support bot knowing who the person is; "Confirm in Phoenix" is the same link reached from Telegram.
+  // Both name the caller THEMSELF and are refused for a test account, a seat view and any caller that is not a
+  // person's own signed-in session (supportLinkCaller), before anything is written.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/support-bot/help-link", permission: { resource: "internal_messages", action: "read" }, csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: readOnly, pattern: "/api/support-bot/connect", permission: { resource: "internal_messages", action: "read" }, csrfExemptReason: "A GET opened from Telegram in the person's own browser; it can only make a one-time link naming the signed-in caller themself, which is useless without the Telegram that opens it." }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["PATCH"], pattern: "/api/notifications/settings", permission: { resource: "employee_profile", action: "update" } }),
   // These five declared `employee_profile:update` until 2026-09-03; every handler asserts
   // `employee_profile:read`. They are self-service routes that act only on the caller's own row, so
@@ -2528,11 +2551,13 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/hr-ops-reports/rebuild", permission: { resource: "hr_ops_reports", action: "approve" }, csrfRequired: true }),
   // Monthly Marketing Functions and the Marketing Field Visit Feedback (owner, 2026-11-10): Dr. Rasha's two
   // sheets. The Product Manager fills, his Group Product Manager or the Marketing Manager reviews; the
-  // service narrows rows (marketing-functions/scope.ts). Bell only, never an email.
+  // service narrows rows (marketing-functions/scope.ts). Bell and email since 2026-12-05 (notify.ts).
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["PUT"], pattern: "/api/marketing-functions/items", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/submit", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/review", permission: { resource: "marketing_functions", action: "approve" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/carry-forward", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/withdraw", permission: { resource: "marketing_functions", action: "update" }, csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-functions/item-note", permission: { resource: "marketing_functions", action: "approve" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/marketing-functions/export", permission: { resource: "marketing_functions", action: "export" } }),
   sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/marketing-field-feedback", permission: { resource: "marketing_field_feedback", action: "create" }, csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/weekly-plans", permission: { resource: "weekly_plans", action: "read" }, guard: "domain-helper" }),
@@ -2596,6 +2621,13 @@ export const accessRegistry = [
   // The case briefing. SUPER ADMIN ONLY (assertAssistActor — the owner's own answer, "only me"),
   // which is a named-role test the matrix cannot express, so it lives in the domain helper.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/dispute-center/cases/:kind/:ref/assist", permission: { resource: "attendance", action: "read" }, guard: "domain-helper", csrfRequired: true }),
+  // The visits a calendar review request names (owner, 5 Dec 2026: "there must be confirmation first"). GET
+  // offers what the words find on the person's own list; POST enters only the ticked ones. SUPER ADMIN ONLY
+  // (assertDisputeDecisionActor), a named-role test the matrix cannot express, so it lives in the domain helper.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/dispute-center/cases/:kind/:ref/named-visits", permission: { resource: "attendance", action: "read" }, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ methods: ["GET"], pattern: "/api/dispute-center/cases/:kind/:ref/visit-claims", permission: { resource: "attendance", action: "read" }, guard: "domain-helper" }),
+  sessionApi({ methods: ["GET"], pattern: "/api/private-calendar/unlogged-visits", permission: { resource: "attendance", action: "read" }, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/private-calendar/visit-claims", permission: { resource: "attendance", action: "approve" }, guard: "domain-helper", csrfRequired: true }),
   // One picture from a dispute. Not audited: it is an image behind a conversation the reader already
   // has open, fetched once per thumbnail, and the participant check runs before a byte is read.
   sessionApi({ methods: ["GET"], pattern: "/api/dispute-center/attachments/:id", permission: { resource: "attendance", action: "read" }, guard: "domain-helper" }),

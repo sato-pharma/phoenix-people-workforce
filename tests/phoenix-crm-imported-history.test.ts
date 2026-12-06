@@ -223,6 +223,9 @@ export function runPhoenixCrmImportedHistoryTests() {
     "src/lib/phoenix-crm/server/visit-report.ts": 5,
     "src/lib/phoenix-crm/server/visits.ts": 2,
     "src/lib/phoenix-crm/server/week-progress.ts": 1,
+    // "Visits I did not log on Phoenix" (owner, 2026-12-05) greys out a customer already logged that day: a copied
+    // old-app visit is a visit the rep did log, so it is counted on purpose and that customer cannot be claimed again.
+    "src/lib/private-calendar/visit-claims.ts": 1,
     // The Rep visits export (owner, 2026-11-24) is one rep's history as the reviewed sheet: a copied visit is work the
     // rep did, so it is listed on purpose, and the row says it was copied (the select names the mark).
     "src/lib/rep-visits-export/server.ts": 1,

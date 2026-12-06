@@ -325,6 +325,11 @@ export const adminNavigationSectionSeeds = [
       // Admin only"): the page and every route under /api/admin/approvals-whatsapp test the role itself, so this row
       // names that one role and carries no `permissions` (that list is OR-ed and would widen past the gate).
       { href: "/admin/approvals-whatsapp", icon: MessageCircle, label: "Approvals WhatsApp", roles: ["Super Admin"] },
+      // Phoenix Support — the Telegram support bot's desk: the chats the bot handed over, the bot's wording and its
+      // connection (app/(admin)/admin/phoenix-support/page.tsx; docs/phoenix-support.md). SUPER ADMIN ONLY, owner
+      // 2026-12-05 (what the bot cannot solve, "loop it to me"): the page and every route under
+      // /api/admin/support-bot test the role itself, so this row names that one role and carries no `permissions`.
+      { href: "/admin/phoenix-support", icon: LifeBuoy, label: "Phoenix Support", roles: ["Super Admin"] },
       { href: "/admin/ceo-command-center", icon: LayoutDashboard, label: "CEO Command Center", permissions: [{ resource: "admin" }, { resource: "overview" }], roles: ["CEO"] },
       // `roles` alone already keeps this off the CEO's sidebar, but NOT off Super Admin's — the
       // system-administrator workspace bypasses role gating. excludedRoles is now honoured through

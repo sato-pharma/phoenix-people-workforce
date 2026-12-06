@@ -15,7 +15,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // "At the end of each month, please complete the sheet": he submits it, and his manager is told it
-// waits for her review. Once submitted he can no longer change it unless it is reopened.
+// waits for her review — in-app and by email (owner, 2026-12-05). Once submitted he can no longer change
+// it unless he withdraws it before review or a reviewer reopens it.
 export async function POST(request: NextRequest) {
   try {
     const csrf = assertSameOriginMutation(request);
@@ -31,7 +32,10 @@ export async function POST(request: NextRequest) {
     });
 
     const body = await readJsonBody(request);
-    const month = await submitMonth(access, resolveMonthKey(body.month, todayInCairo()));
+    // "13 of 15 items have no status yet" is asked once on the screen; a second press confirms it.
+    const month = await submitMonth(access, resolveMonthKey(body.month, todayInCairo()), {
+      confirmMissingStatus: body.confirmMissingStatus === true,
+    });
     await afterResponse("marketing-functions:notify-submitted", () => notifyMonthSubmitted(month));
     return NextResponse.json({ ok: true });
   } catch (error) {

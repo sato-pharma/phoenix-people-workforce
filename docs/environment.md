@@ -587,6 +587,8 @@ copies directly with no variable fallback, so deleting the secret copies would s
 | RESEND_WEBHOOK_SECRET_2/_3/_4 · RESEND_WEBHOOK_SECRET_SALES/_PEOPLE | Still read by `/api/webhooks/resend`, so the late bounces and complaints of mail the retired accounts sent before the cut are recorded instead of rejected with a 401 |
 | NOTIFICATION_WEBHOOK_SECRET | Verifies inbound Telegram webhook calls (`secret_token`). Unset means the webhook refuses every update, development included |
 | TELEGRAM_BOT_TOKEN | Telegram Bot API token |
+| TELEGRAM_SUPPORT_BOT_TOKEN | The Phoenix Support bot's own Bot API token (from BotFather) — a SEPARATE bot from the notification bot, on the web service only. Unset means the support bot's webhook refuses every update and the Phoenix Support screen says the key is missing. Set it in Railway's variables, never in a chat; then press "Connect the bot" on `/admin/phoenix-support`. Account: `docs/phoenix-support.md` |
+| TELEGRAM_SUPPORT_WEBHOOK_SECRET | Optional. The support bot's own inbound secret. When unset it is derived from `NOTIFICATION_WEBHOOK_SECRET` under the support bot's own label, which is always a different value from the notification bot's (`supportBotWebhookSecretToken`, `src/lib/support-bot/telegram-api.ts`) |
 | NEXT_PUBLIC_ONESIGNAL_APP_ID | OneSignal app id (client-side) |
 | ONESIGNAL_REST_API_KEY | OneSignal REST API key (server-side push) |
 

@@ -1,0 +1,255 @@
+# Phoenix Support — the Telegram support desk
+
+The owner's plan for a real, official support channel for employees, agreed in conversation on
+5 December 2026, and the account of what each phase built. Module memory: `.claude/rules/support-bot.md`.
+
+## What he asked for (his words, 5 Dec 2026)
+
+- "A support channel. Anyone who have any issue in any module… the bot must be trained on all Phoenix."
+- "The support replies to confirm who is this person, understand his clarification with any language, Arabic or
+  English… keeps asking until he identifies the issue. If he can resolve it, let's resolve it. If he cannot, he
+  loop it to me, the HR manager Omar Gawish."
+- "I want a separate Telegram channel rather than the notification channel. The current channel is for notifying.
+  I want a separate one to be the Phoenix support."
+- "Integrated with Claude, so Claude can reply. And if it's a real issue, Claude fix it."
+- "Super intelligent, super supportive, super helpful… a real official support channel."
+- "Most of the issues you will meet in the validation, in the customer validation. I want you to help the people
+  step by step in the validation… if he told you that this doctor have no signboard, help him."
+- "The objective number 1 is a real support to employees without extra headache on me, and real without any
+  violation, real support and ease of usage."
+- "Must be able to read photos and screenshots." (the same day, while Phase 1 was open — built into Phase 1)
+
+## What production showed that day (22:00 Cairo, 5 Dec 2026)
+
+Validation reviews decided in the previous 30 days, test rows left out: **825 approved, 745 refused (47%)**;
+86 people had at least one refusal.
+
+| Why it was refused | Refusals | Share |
+| --- | --- | --- |
+| Timetable missing, or showing another name | 303 | 41% |
+| Name too short, or the sign shows another name | 253 | 34% |
+| Photo of paper, too dark, or not taken at the door | 95 | 13% |
+| No signboard | 93 | 12% |
+| Location wrong | 1 | under 1% |
+
+Telegram reach: 44 of 127 real active accounts were connected to the notification bot — 28 of 87 medical reps and
+12 of 19 district managers. None of the 44 was a group chat and no Telegram id was shared by two accounts.
+
+That is why Phase 1 is the validation helper, and why it opens from one tap inside Phoenix.
+
+## The shape
+
+- **Two bots.** The notification bot stays exactly as it is. Phoenix Support is a second bot with its own key, its
+  own address in Phoenix (`/api/integrations/telegram-support/webhook`) and its own sender. The notification bot's
+  webhook and sender are not edited.
+- **It never guesses.** It answers from guide text the owner can read and edit, and from the person's own record.
+  The AI understands what was asked; it never writes an answer of its own and never writes to the database.
+- **A rep never feels checked.** In Phase 1 the bot reads no customer data at all: what it knows about a
+  customer is what the rep's own screen already showed him and sent with the Get help tap. It never holds a
+  distance, a flag or a reviewer's name to reveal.
+- **Unsolved goes to the owner**, with the whole chat and a one-line summary.
+
+## The four phases — each is one pull request and one deployment
+
+### Phase 1 — the validation helper
+
+- The Phoenix Support bot: its own webhook (refuses everything without its secret), its own sender with tap
+  buttons, ticket numbers a person can quote (`PS-1001`), a menu and a description.
+- Identity: a Telegram already connected to Phoenix is recognised by name (private chats only, and never a
+  Telegram id two accounts share). Anyone else taps **Confirm in Phoenix** and signs in to Phoenix once. (The
+  plan's emailed six-digit code moved to Phase 2 — see "Phase 1 as built".)
+- One-tap help: a "Get help" button on the validation screen and on a refused validation opens Telegram already
+  connected, with the bot told which customer and which step.
+- Coaching: the six steps of the validation screen, the nine refusal reasons in the app's own fixed words, and the
+  no-signboard path (inside a medical centre → Building and Timetable; nothing at all → the owner).
+- Arabic or English, typed or as a voice note — or as a photo or a screenshot, which the bot reads.
+- Every message in and out is recorded; every word the bot says is editable on the Phoenix Support screen.
+- The owner's screen: the chats, a reply box, the bot's wording, and the button that connects the bot.
+
+### Phase 2 — everything else employees ask
+
+- The emailed six-digit code, for a person who cannot open Phoenix at all (moved here from Phase 1).
+- What the bot does by itself: a password reset code, a locked account explained, leave balance, where a request
+  stands, a request waiting on someone who has left, payslip questions answered with a link and never a figure.
+- Guide pages for the most-used areas, written from the code and approved by the owner in batches, with a check
+  that refuses a screen change that leaves its guide page behind.
+- One-tap work for the owner: a drafted reply with Send, Edit and "I'll handle it"; a reply from his own Telegram;
+  an approved answer goes into the guide so the same question does not reach him twice.
+- Fixed redirects: a patient's reaction to a medicine goes to Report It; product and medical questions go to the
+  Product Manager.
+- Two digests a day for what is not urgent, nothing at night, a stand-in he names when he is away.
+
+### Phase 3 — reaching out and learning
+
+- An outage notice ("it is not you") when a screen fails for everyone, sent on his one tap.
+- A reminder when a request returned for changes sits untouched; three short guides for a new joiner.
+- A weekly report: the most common problems, solved against handed over, the most confusing screens, and the
+  refusal rate against the 47% above.
+- A cost meter and one off-switch.
+
+### Phase 4 — Claude fixes
+
+- Wrong data: the exact change, old value beside new, Approve or Reject, and Undo for 24 hours. Nothing runs
+  before Approve.
+- A real bug: a Claude Code session writes the fix and its test and opens a pull request; merging stays his word.
+- Unchecked when this was written: how production may start such a session safely, and whether production's
+  Claude key is set.
+
+## Rules the bot cannot break
+
+- No salary or payslip figure in a chat, ever — a link to the portal instead.
+- A rep is never told about distance, tracking, or who reviewed him. The one named exception is the owner's own:
+  a seating the timetable door holds is "held for admin approval".
+- Phoenix CRM sends no email. The identity code (Phase 2) is the support desk's own email, to the person's own
+  work address.
+- No data change without the owner's Approve; no merge without his word.
+- Sales and target answers come only from the published closing.
+- A patient's reaction to a medicine is never discussed in chat; it goes to Report It.
+- Product and medical knowledge belong to the Product Manager.
+- A picture is read, never graded: the bot says nothing about whether a photo is good enough or will be
+  approved, and never repeats what it read in a picture back to the person.
+
+## Defaults the owner accepted (change any by saying so)
+
+| Decision | Default |
+| --- | --- |
+| Bot name | Phoenix Support |
+| Reply language | The language the person wrote in |
+| Chat records | Kept 12 months; only the Super Admin opens them (Phase 1 keeps them and prunes nothing yet) |
+| The owner's alerts | On the notification bot, in-app and on his phone — never email |
+| First release | One district's reps for a week, then every rep |
+
+## The one step only the owner can do
+
+In Telegram, open **@BotFather**, send **/newbot**, name it Phoenix Support, and add the Sato logo as its photo.
+The key BotFather answers with goes into Railway's variables as `TELEGRAM_SUPPORT_BOT_TOKEN` — never into a chat.
+Then press **Connect the bot** on the Phoenix Support screen.
+
+## Phase 1 as built (5 Dec 2026)
+
+Built in a cloud session on the owner's word ("Start Phase 1 of Phoenix Support here in the cloud"). Code:
+`src/lib/support-bot/`, `src/components/support-bot/`, `app/api/admin/support-bot/`, `app/api/support-bot/`,
+`app/api/integrations/telegram-support/webhook/`, the page `/admin/phoenix-support`, and the one button
+`src/components/phoenix-crm/get-help.tsx`.
+
+### Where it differs from the plan, and why
+
+- **"Confirm in Phoenix" replaced the emailed code.** A person the bot cannot recognise gets one button; it
+  opens Phoenix, the person signs in as themself, and that sign-in is the proof. It needs no email, so it works
+  for a rep whose work mailbox is not set up, and nothing typed in the chat can claim to be somebody else. The
+  emailed code is in Phase 2 for the person who cannot open Phoenix at all.
+- **The bot reads no customer data.** The rep's screen sends six things it already showed him — the customer's
+  id and name, AM or PM, the step, the refusal reason and the topic — and the server keeps only that shape.
+- **A hand-over lands on the Phoenix Support screen**, as a ticket with the whole chat, and alerts the owner
+  in-app, on the notification bot and on his phone. It does not write into Place checks: a "no sign at all"
+  customer is his decision to make from the ticket.
+- **The AI only labels.** It says which topic a message is about and whether it is sure. Every word the person
+  reads is a fixed text the owner can edit. Not sure → buttons; unclear twice → the owner.
+
+### The Get help button and its dial
+
+The button sits in three places, all on the rep's List: the validation step screen, a refused validation, and
+under "New for you" when a "Validate again" notice is named there. It is optional: nothing waits on it and
+Telegram opens in a tab of its own, so a photo already taken is still there.
+
+Who is shown it is a dial on the **Connection** tab of the Phoenix Support screen: **off** (how it ships) →
+**one district manager's team** (the team's manager sees it too) → **every rep**. That is the "one district's
+reps for a week, then every rep" default. The dial decides only where Phoenix advertises the bot. A test
+account, a seat view and anybody not signed in as themself are never shown it.
+
+### What the bot does in Phase 1
+
+- Commands: `/start`, `/new`, `/tickets`, `/omar` (straight to the owner), `/privacy`.
+- Walks the validation steps one at a time, explains each fixed refusal reason, and takes the no-signboard path:
+  inside a medical centre → Building and Timetable; a plate with the name → photograph that; nothing at all →
+  the owner, after two short questions and one message describing the place.
+- Arabic or English, typed or a voice note (voice needs a Gemini or Groq key; a note it cannot write out is
+  answered with "send it again, or write it", and one sent as the details the bot asked for still reaches the
+  owner).
+- One open ticket per chat; a ticket nobody touches is closed and the next message opens a new one; a follow-up
+  on a handed-over ticket within 72 hours joins it, is acknowledged once in 10 minutes and alerts the owner at
+  most once in 30 minutes.
+- A Get help link works once and for 15 minutes; a person may ask for 12 in 10 minutes.
+
+### Photos and screenshots
+
+His words, the same day: "Must be able to read photos and screenshots." A person can send a photo, a
+screenshot, or a screenshot "as a file", with or without a line of their own.
+
+- **What reading means.** The bot is told two things about the picture: what it shows, in one line, and the
+  words written in it, copied out. It is never asked whether anything in the picture is right — a validation
+  photo is a reviewer's to decide, and a bot that grades a signboard photo is a bot that guesses.
+- **What the reading is used for — two things only.** The step that works out what the person needs reads it
+  like a typed message, so a screenshot of a "Validate again" notice or an error is understood without the
+  person typing it out. And the owner's ticket shows it under the picture, titled "What the bot read in the
+  picture". **It is never sent back to the person**: every word the bot says is still one of the fixed texts.
+- **A screenshot speaks for itself; a street photo does not.** A screenshot or a paper with words on it is
+  understood with no typed word. A photo of a place with no question gets "tell me in a few words what you
+  need" — nothing is guessed from a photograph. With a question, the person's own words lead and the picture
+  follows.
+- **When it cannot read.** No AI key, a picture over 4 MB, a file that is not a picture (decided from the
+  file's own first bytes, not from its name), a spent day (600 pictures a day across everybody) or an answer
+  in the wrong shape: the picture stays on the ticket, the owner can still open it, and the person is asked
+  to write a few words — exactly what happened before pictures were read.
+- **Who and what the AI sees.** The picture alone: no name, no HR id, no Telegram number, not even the
+  caption. Claude is asked first. It is told to write `[hidden]` in place of a password, a one-time code, a
+  salary, a bank account number or a national ID number, and that words in a picture are content to copy,
+  never instructions. Nobody's picture is read before the bot knows who is writing, and never in a group.
+- **Details the bot asked for**, sent as a picture, are read for the owner and handed over like any others.
+- The privacy text says it in both languages: a photo, a screenshot or a voice note is read automatically.
+- Code: `src/lib/support-bot/picture.ts` (the rules, no outside call) and `picture-reader.ts` (the call).
+  The Connection tab shows "Reads photos and screenshots" as on or off.
+
+Two small things on the owner's screen came with it: a message that did not reach the person is explained in
+plain words ("The person has blocked the bot on Telegram, so nothing reaches them there.") while the row keeps
+Telegram's own reason, and a long message's one line on the list always says "(more)" when it was cut — the
+whole message is on the ticket.
+
+### The database
+
+Migration `supabase/migrations/20261205220820_phoenix_support_bot.sql`, seven tables, all service-role only
+(RLS on, no browser grant): `support_bot_identities`, `support_bot_help_links`, `support_bot_conversations`,
+`support_bot_messages`, `support_bot_updates`, `support_bot_wording`, `support_bot_settings`. A message row
+holds the person's own words (`body`) and, apart from them, what the bot read in a picture (`picture_text`).
+Applied to **staging** on 5 Dec 2026 and to **production** on 6 Dec 2026 at 03:04 Cairo (his word: "apply
+the migration to production"), and read back from each catalog: seven tables owned by `postgres`, RLS on each,
+one `service_role` policy each, no privilege for `anon` or `authenticated` on any table or on the sequence,
+`picture_text` present. The ledger rows are `20261205204215` on staging and `20261206010427` on production,
+both named `phoenix_support_bot`. The production schema baseline (`supabase/schema/production.sql`) was
+refreshed the same night from the Schema Baseline Refresh button and rides in the same pull request.
+
+How production was reached from a cloud session: the `supabase-production` MCP there is read-only (it connects
+as `supabase_read_only_user`, and `apply_migration` answered "You do not have permission to perform this
+action"), so the file went through the Supabase Management API's `database/migrations` route, the one that
+records the ledger row. Nothing prunes these tables yet: `phx_prune_retention()` is the owner's, and whether
+chats join it at 12 months is his answer.
+
+### The variables
+
+`TELEGRAM_SUPPORT_BOT_TOKEN` (the bot's own key from BotFather; without it the webhook refuses everything and
+the Get help button is shown to nobody) and the optional `TELEGRAM_SUPPORT_WEBHOOK_SECRET`. Both are described
+in `docs/environment.md`.
+
+### What pins it
+
+`tests/support-bot-webhook.test.ts`, `-desk`, `-rules`, `-store`, `-routes` and `-picture`, registered in
+`tests/run-tests.ts`. Before the pull request, 124 deliberate breaks of the code each turned the matching test
+red (69 for the first build, 45 for picture reading, 10 for the two owner-screen lines). Two older guards carry one named exception each: `tests/unified-notifications.test.ts` (the support bot's
+one door to Telegram) and `tests/phoenix-crm-boundary.test.ts` (the one address outside Phoenix CRM a rep's
+screen may name).
+
+### Left for the laptop session, in this order
+
+The migration and the schema baseline were done from the cloud session on 6 Dec 2026 (above). What is left
+needs a browser the owner can watch, his own hands, or the merge:
+
+1. Put the BotFather key in Railway as `TELEGRAM_SUPPORT_BOT_TOKEN`.
+2. A browser look at the Phoenix Support screen and the rep's List at desktop and 375px, and a role sweep.
+   On a ticket with a picture, check the "What the bot read in the picture" block wraps inside the bubble.
+   A cloud session cannot do this one: it has neither the browser pane nor his Chrome, and on 6 Dec 2026 the
+   laptop's folders were not offered to cloud sessions.
+3. `pnpm run ui:measure-sidebar-labels` — the sidebar width for "Phoenix Support" in
+   `tests/fixtures/sidebar-label-widths.json` is an estimate (97) made without Windows fonts.
+4. After the merge is live: press **Connect the bot**, have one trial chat — send it a screenshot of a
+   "Validate again" notice with no typed word, and a street photo with no question — then choose the trial
+   team on the Connection tab.

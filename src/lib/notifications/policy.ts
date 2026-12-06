@@ -139,7 +139,7 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // in-app). Never email; the call site passes the channels, which is what binds.
   // Marketing Functions (owner, 2026-11-10): a Product Manager's month submitted to his manager, and
   // the reviewer's stamp or reopen back to him. The bell only — no email, no Telegram.
-  "marketing_functions.*": { actionUrlRequired: true, channels: ["in_app"], permissionResource: null, priority: "normal", recipientStrategy: ["direct_manager", "request_owner"] },
+  "marketing_functions.*": { actionUrlRequired: true, channels: ["in_app", "email"], permissionResource: null, priority: "normal", recipientStrategy: ["direct_manager", "request_owner"] },
   "hr_ops_reports.*": { actionUrlRequired: true, channels: ["in_app", "telegram"], permissionResource: null, priority: "normal", recipientStrategy: ["role_based"], telegramAllowed: true },
   "employee_import.*": { channels: ["in_app", "email", "push"], permissionAction: "import", permissionResource: "imports", recipientStrategy: ["permission_based"] },
   "expenses.*": { channels: ["in_app", "email", "push"], recipientStrategy: ["direct_manager"] },
@@ -456,7 +456,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "holiday_confirmation": { eventTypes: ["holiday_confirmation_reminder"], why: "today's behaviour: the default row" },
   "coaching": { eventTypes: ["report_submitted"], why: "today's behaviour: the default row" },
   "business_card_requests": { eventTypes: ["business_card_request_created"], why: "today's behaviour: the default row; the sender names the seat it addresses" },
-  "support_requests": { eventTypes: ["support_request_created"], why: "today's behaviour: the default row" },
+  "support_requests": { eventTypes: ["support_request_created", "support_bot_handover", "support_bot_follow_up"], why: "today's behaviour: the default row; the two support-bot notices name the Super Admin and their own three channels (bell, Telegram, push)" },
   "mailbox_offboarding": { eventTypes: ["mailbox_offboarding_overdue"], why: "today's behaviour: the default row" },
   "deductions": {
     eventTypes: [

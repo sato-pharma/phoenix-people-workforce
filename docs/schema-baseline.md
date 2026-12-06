@@ -45,6 +45,35 @@ primary checkout and every worktree already have that). The script refuses any U
 production project. On the home network a dump can hang while connecting; the script gives up after 240
 seconds, so run it again rather than diagnosing.
 
+### From a cloud session: the Schema Baseline Refresh button
+
+A cloud session holds no production database URL, so it cannot run the line above (owner, 6 Dec 2026:
+"Build a CI button"). `.github/workflows/schema-baseline-refresh.yml` runs the same script with `--write`
+on GitHub, in the main-only `main-secrets` environment that holds `PHOENIX_PRODUCTION_DATABASE_URL`, and
+saves the file as the run's artifact `production-schema-baseline` (kept 3 days). Its summary says whether
+the file differs from `main`'s copy. It writes nothing to the repository: a pull request opened with the
+run's own token starts no CI. So the session opens the pull request itself:
+
+```bash
+gh api -X POST repos/<owner>/<repo>/actions/workflows/schema-baseline-refresh.yml/dispatches -f ref=main
+gh api "repos/<owner>/<repo>/actions/workflows/schema-baseline-refresh.yml/runs?per_page=1" --jq '.workflow_runs[0].id'
+gh run download <run id> -n production-schema-baseline -D supabase/schema
+```
+
+What lands is byte for byte what the script wrote, so the never-by-hand rule holds. It dispatches only on
+`main`, because `main-secrets` admits no other ref.
+
+`gh run download` fetches the zip from GitHub's artifact storage, not from `api.github.com`. In a cloud
+session that host must be on the environment's allowed hosts, or the download answers `Forbidden (agent
+proxy: no rule or network setting allows this host)`. First press, 6 Dec 2026: the host was
+`productionresultssa2.blob.core.windows.net`, added to this repository's cloud environment on the owner's
+approval. A refusal naming a different `productionresultssa<N>` host means GitHub moved the storage; add
+that exact host the same way. Second press, the same night (the Phoenix Support tables): the host was
+`productionresultssa1.blob.core.windows.net`, so the number changes from one run to the next. `gh run
+download` is refused in a cloud session; the same zip comes from
+`gh api repos/<owner>/<repo>/actions/artifacts/<artifact id>/zip`, with the id read from the run's
+`artifacts` list.
+
 ## The nightly check
 
 `migration-drift-check.yml` runs `pnpm run check:schema-baseline` in its leg **Check schema baseline

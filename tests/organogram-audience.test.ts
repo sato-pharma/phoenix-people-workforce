@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   EMPTY_ORGANOGRAM_AUDIENCE_FILTERS,
+  ORGANOGRAM_AUDIENCE_FACETS,
   ORGANOGRAM_EXPORT_COLUMNS,
   buildOrganogramAudienceOptions,
   buildOrganogramExportRows,
@@ -9,10 +11,12 @@ import {
   isOrganogramCompanyEmail,
   filterOrganogramAudience,
   formatOrganogramEmailList,
+  organogramAudienceFacetOrder,
   organogramAudienceKey,
   resolveOrganogramAudienceSelection,
 } from "../src/lib/reports/organogram-audience.ts";
 import type { OrganogramRow } from "../src/lib/reports/organogram-view-model.ts";
+import { stripComments } from "./support/comment-strip.ts";
 
 /**
  * The organogram "Select & email" picker: who a viewer's filters and ticks resolve to,
@@ -211,6 +215,75 @@ export function runOrganogramAudienceTests() {
     strandedOptions.areaNames.includes("Assiut"),
     "an already-picked value must stay in its own list even when it now matches nobody",
   );
+
+  /* ---------------- across every line (owner, 2026-12-05) ---------------- */
+
+  // "Before I filter by line, copy all medical reps, all district managers." One Role pick over
+  // the whole report reaches the reps of EVERY line — Anti infective and Pedia here — and never the
+  // acting DM (her chart title is the DM tier's), the line-less CEO or an open seat.
+  const everyRep = filterOrganogramAudience(ROWS, {
+    ...EMPTY_ORGANOGRAM_AUDIENCE_FILTERS,
+    roles: ["Medical Representative"],
+  });
+  assert.deepEqual(
+    everyRep.map((entry) => entry.hrId).sort(),
+    ["AI-0100", "AI-0200", "AI-0400", "PD-0300"],
+    "one Role pick across all lines must reach every line's reps, and nobody else",
+  );
+  const everyRepEmails = collectOrganogramAudienceEmails(
+    resolveOrganogramAudienceSelection(everyRep, new Set()),
+  );
+  assert.deepEqual(
+    everyRepEmails.emails,
+    ["assiut.rep@satopharma.com", "giza.rep@satopharma.com", "pedia.rep@satopharma.com"],
+    "the copy across all lines carries both lines' addresses in one list",
+  );
+  assert.deepEqual(everyRepEmails.missing.map((person) => person.hrId), ["AI-0400"]);
+
+  // Two roles together: reps AND district managers, still no open seat unless asked for.
+  const repsAndDms = filterOrganogramAudience(ROWS, {
+    ...EMPTY_ORGANOGRAM_AUDIENCE_FILTERS,
+    roles: ["Medical Representative", "District Sales Manager"],
+  });
+  assert.deepEqual(
+    repsAndDms.map((entry) => entry.hrId).sort(),
+    ["AI-0100", "AI-0200", "AI-0400", "B-1", "PD-0300"],
+    "two Role picks are a union, and the vacant DM seat stays out by default",
+  );
+
+  // Across every line Role LEADS, so it is not buried under the long Area list; inside one line
+  // the structure leads as it always has. Both orders hold exactly the four facets.
+  const allLinesOrder = organogramAudienceFacetOrder("allLines");
+  assert.equal(allLinesOrder[0], "roles", "across all lines the Role row must come first");
+  assert.deepEqual([...allLinesOrder].sort(), [...ORGANOGRAM_AUDIENCE_FACETS].sort());
+  assert.deepEqual(organogramAudienceFacetOrder("line"), ORGANOGRAM_AUDIENCE_FACETS);
+
+  // The button is on BOTH pages' line pickers, hands the dialog the whole scoped report (`rows`,
+  // never the line-filtered `filteredRows`), and stays off a past "View as of" picture.
+  const allLinesButton = stripComments(
+    readFileSync("src/components/organogram/organogram-all-lines-audience.tsx", "utf8"),
+  );
+  assert.match(allLinesButton, /<OrganogramAudienceDialog[\s\S]*?scope="allLines"/);
+  for (const page of [
+    "src/components/reports/organogram-report.tsx",
+    "src/components/employee-portal/employee-organogram-dashboard.tsx",
+  ]) {
+    const source = stripComments(readFileSync(page, "utf8"));
+    assert.match(
+      source,
+      /<OrganogramAllLinesAudience rows=\{rows\} \/>/,
+      `${page} must offer the all-lines picker with the whole scoped report`,
+    );
+    assert.ok(
+      !/<OrganogramAllLinesAudience rows=\{filteredRows\}/.test(source),
+      `${page} must not hand the all-lines picker the line-filtered rows`,
+    );
+    assert.match(
+      source,
+      /reportAsOf[^\n]*OrganogramAllLinesAudience|reportAsOf \? null : \(\s*<div[^>]*>\s*<OrganogramAllLinesAudience/,
+      `${page} must leave the all-lines picker off a past View-as-of picture`,
+    );
+  }
 
   /* ---------------- selection ---------------- */
 

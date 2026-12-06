@@ -51,7 +51,7 @@ export const WRAPPERS: ReadonlyArray<{ callee: string; field: string; file: stri
   { callee: "moveHeldDirectOrdersIntoChain", field: "eventType", file: "src/lib/direct-orders/service.ts", module: "direct_orders" },
   { callee: "notifyHrVisibilityRecipients", field: "eventType", file: "src/lib/excuses/service.ts", module: "excuse" },
   { callee: "send", field: "eventType", file: "src/lib/hr-ops-reports/notify.ts", module: "hr_ops_reports" },
-  { callee: "send", field: "eventType", file: "src/lib/marketing-functions/notify.ts", module: "marketing_functions" },
+  { callee: "sendNotice", field: "eventType", file: "src/lib/marketing-functions/notify.ts", module: "marketing_functions" },
   { callee: "notifyMarketingWorkflow", field: "eventType", file: "src/lib/marketing-requests/service.ts", module: "marketing_requests" },
   // The vacation module's own helper names the event `type`, and passes it on as `eventType`.
   { callee: "notifyRecipients", field: "type", file: "src/lib/vacation/service.ts", module: "vacation" },

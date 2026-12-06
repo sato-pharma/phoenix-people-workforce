@@ -1,0 +1,88 @@
+name: Schema Baseline Refresh
+
+# THE CLOUD SESSION'S WAY TO REFRESH supabase/schema/production.sql (owner, 6 Dec 2026: "Build a CI
+# button"). After a migration is applied to production the baseline is refreshed with
+# `node scripts/schema-baseline.mjs --write` (docs/schema-baseline.md). That needs production's database
+# URL with its password, which only the laptop's .env.local and the main-only `main-secrets` environment
+# hold, so a cloud session could apply a migration but never write the file it changes.
+#
+# WHAT IT DOES. On a press (workflow_dispatch, on main), runs the SAME script with --write against
+# production, from the pinned pg_dump image, and saves the file as this run's artifact
+# `production-schema-baseline`. It writes nothing to the repository and opens no pull request: a pull
+# request opened with this run's own token starts no CI, so its required checks would never report. The
+# session that pressed it downloads the file and opens the pull request itself, as a normal push:
+#
+#   gh api -X POST repos/<owner>/<repo>/actions/workflows/schema-baseline-refresh.yml/dispatches -f ref=main
+#   gh run download <run id> -n production-schema-baseline -D supabase/schema
+#
+# The file is never edited by hand: what lands is byte for byte what the script wrote. The run summary
+# says whether it differs from main's copy, so an unchanged baseline needs no pull request at all.
+#
+# READ-ONLY ON PRODUCTION. pg_dump --schema-only reads the catalog and no table rows. The artifact holds
+# the same schema text the repository already publishes, and is kept 3 days.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, never cancelled: two presses would only write the same file twice.
+concurrency:
+  group: schema-baseline-refresh
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  CI_NODE_VERSION: "24"
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest # hosted-only: runs the pinned pg_dump image with Docker
+    environment: main-secrets # its secrets live only in this main-only environment (credentials audit, 18 Nov 2026; docs/security/secret-rotation.md)
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # Node only — the script imports nothing outside node: and scripts/lib/, so no install.
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        with:
+          node-version: ${{ env.CI_NODE_VERSION }}
+          package-manager-cache: false
+
+      # The URL reaches the container by environment, never argv (scripts/schema-baseline.mjs).
+      - name: Dump production and write the baseline
+        timeout-minutes: 5
+        env:
+          SCHEMA_BASELINE_DOCKER: "1"
+          PHOENIX_PRODUCTION_DATABASE_URL: ${{ secrets.PHOENIX_PRODUCTION_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PHOENIX_PRODUCTION_DATABASE_URL" ]; then
+            echo "::error::PHOENIX_PRODUCTION_DATABASE_URL is empty — the job must run on main, in main-secrets."
+            exit 1
+          fi
+          node scripts/schema-baseline.mjs --write
+
+      - name: Say whether it differs from main's copy
+        run: |
+          set -uo pipefail
+          if git diff --quiet -- supabase/schema/production.sql; then
+            LINE="The baseline already matches production. Nothing to commit."
+          else
+            STAT=$(git diff --shortstat -- supabase/schema/production.sql)
+            LINE="The baseline differs from main's copy (${STAT# }). Download the artifact production-schema-baseline into supabase/schema and open a pull request."
+          fi
+          echo "$LINE"
+          echo "$LINE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the file as this run's artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: production-schema-baseline
+          path: supabase/schema/production.sql
+          retention-days: 3
+          if-no-files-found: error

@@ -31,6 +31,7 @@ import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
 import { cairoOffsetMinutes } from "@/lib/format/cairo-zone";
 import { singleVisitHalfOfHour, vacantVisitPlaceError } from "@/lib/phoenix-crm/manager-plan-rules";
 import { isMissedRecordDay, missedVisitInstant, parseMissedActivity, parseMissedManagerVisit } from "@/lib/phoenix-crm/missed-records";
+import { isPharmacyListType } from "@/lib/phoenix-crm/pharmacy-call-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { customerKindText } from "@/lib/phoenix-crm/speciality-list";
 import { canEnterMissedRecords, recordsOwnDayOn, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
@@ -383,4 +384,116 @@ export async function enterManagerMissedActivity(viewer: PhoenixCrmViewer, raw: 
   });
   const activity = mapDayActivityRow({ ...saved, entered_by_hr_id: viewer.hrId, rep_hr_id: subject.hrId });
   return { cleared: false, activity: activity ?? (await loadDayActivityOn(daySeat.seatId, false, entry.activityDate)) };
+}
+
+// ── The lists a calendar review request is matched against (owner, 5 Dec 2026) ──────────────────
+
+export type ManagerNamedVisitCustomer = {
+  /** `c:<id>` for a rep customer of a territory he reaches, `m:<id>` for one of Manager's own list. */
+  key: string;
+  customerId: string | null;
+  managerCustomerId: string | null;
+  name: string;
+  speciality: string | null;
+  isPharmacy: boolean;
+  /** 0 is Manager's own list, 1 the territories he reaches — searched in that order. */
+  tier: 0 | 1;
+  /** He already has a visit to this customer that day — one a customer a day. */
+  visited: boolean;
+  /** On a single-visit half-day of HIS plan for that day — what the Super Admin reads before he ticks him. */
+  planned: boolean;
+  /** The customer's territory has no rep: the visit needs the doctor's address. */
+  vacant: boolean;
+  /** The address already on file for a customer of his own list. */
+  knownAddress: string | null;
+};
+
+export type ManagerNamedVisitList = {
+  managerKey: string;
+  managerHrId: string;
+  customers: ManagerNamedVisitCustomer[];
+  /** The visits the Super Admin entered for him that day: the row's id, the id his door was given, and whose customer. */
+  adminEntered: Array<{ rowId: string; enteredId: string; key: string }>;
+};
+
+/**
+ * Every customer a manager could have visited on one day, for the calendar's review requests
+ * (`private-calendar/named-visit-entry.ts`): Manager's own list, then the rep customers of every territory he
+ * reaches — the two lists `loadManagerMissedRecordForm` offers one at a time, read together behind the same gate
+ * (`missedManager`), so a request can name a customer the Super Admin could not have entered by hand.
+ */
+export async function loadManagerNamedVisitList(viewer: PhoenixCrmViewer, managerKey: string, date: string): Promise<ManagerNamedVisitList> {
+  const { subject, writer } = await missedManager(viewer, managerKey);
+  if (!isMissedRecordDay(date, viewer.visitDay)) throw validationError("Choose today or an earlier day.");
+  const reach = await managerWriterReach(viewer, writer);
+  const seatIds = reach.map((seat) => seat.seatId);
+  const [slots, visits, own, reached, entered] = await Promise.all([
+    plannedSlotsOn(subject.hrId, date),
+    loadManagerVisits([subject.hrId], { from: date, to: date }, false),
+    loadManagerCustomers(subject.hrId, false),
+    seatIds.length === 0
+      ? Promise.resolve([] as Row[])
+      : fetchAllRowsKeyset<Row>(
+          () =>
+            getSupabaseAdmin()
+              .from("phoenix_crm_customers")
+              .select("id, name, speciality, list_type, seat_id, status")
+              .in("seat_id", seatIds)
+              .eq("is_test", false)
+              .in("status", ["active", "pending"]),
+          { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+        ),
+    fetchAllRowsKeyset<Row>(
+      () =>
+        getSupabaseAdmin()
+          .from("phoenix_crm_manager_visits")
+          .select("id, client_ref, customer_id, manager_customer_id")
+          .eq("manager_hr_id", subject.hrId)
+          .eq("visit_date", date)
+          .eq("is_test", false)
+          .like("client_ref", "admin:%"),
+      { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+    ),
+  ]);
+  const visited = new Set(visits.map((visit) => (visit.customerId ? `c:${visit.customerId}` : `m:${visit.managerCustomerId}`)));
+
+  const customers: ManagerNamedVisitCustomer[] = [
+    ...own
+      .filter((customer) => customer.status === "active")
+      .map((customer) => ({
+        key: `m:${customer.id}`,
+        customerId: null,
+        managerCustomerId: customer.id,
+        name: customer.name,
+        speciality: customer.speciality,
+        isPharmacy: false,
+        tier: 0 as const,
+        visited: visited.has(`m:${customer.id}`),
+        planned: slots.has(`m:${customer.id}`),
+        vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")),
+        knownAddress: customer.address,
+      })),
+    ...reached.map((row) => {
+      const id = String(row.id);
+      return {
+        key: `c:${id}`,
+        customerId: id,
+        managerCustomerId: null,
+        name: textOrNull(row.name) ?? "Customer",
+        speciality: textOrNull(row.speciality),
+        isPharmacy: isPharmacyListType(row.list_type),
+        tier: 1 as const,
+        visited: visited.has(`c:${id}`),
+        planned: slots.has(`c:${id}`),
+        vacant: isVacantTerritory(viewer.org.seats.get(String(row.seat_id ?? ""))),
+        knownAddress: null,
+      };
+    }),
+  ];
+  const adminEntered = entered.map((row) => ({
+    rowId: String(row.id),
+    enteredId: String(row.client_ref ?? "").slice("admin:".length).toLowerCase(),
+    key: row.customer_id ? `c:${String(row.customer_id).toLowerCase()}` : `m:${String(row.manager_customer_id ?? "").toLowerCase()}`,
+  }));
+  return { managerKey: subject.seatId, managerHrId: subject.hrId, customers, adminEntered };
 }
