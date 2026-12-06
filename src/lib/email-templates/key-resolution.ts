@@ -43,6 +43,7 @@ export const emailTemplateKeys = [
   "weekly_plans",
   "outstation",
   "marketing_request",
+  "marketing_functions",
   "excuse_request",
   "excuse_decision",
   "offer_status",

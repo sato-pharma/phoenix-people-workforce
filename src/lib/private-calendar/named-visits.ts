@@ -27,14 +27,21 @@
 
 import { createHash } from "node:crypto";
 
-import { explainDayLabel, type ExplainReasonCode } from "@/lib/dispute-center/explain-reasons.ts";
+import { explainDayLabel } from "@/lib/dispute-center/explain-reasons.ts";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold.ts";
 
-/**
- * The reasons whose words can name visits. Training and Meeting name the trainer or the colleague in the
- * room ("Dr. Hossam and Dr. Salma can also confirm the Learning Journey training"), never a visit.
- */
-export const NAMED_VISIT_REASONS: ReadonlySet<ExplainReasonCode> = new Set<ExplainReasonCode>(["other", "double_visit"]);
+// The request rules and the shapes the Super Admin's box reads live in the browser-safe half (this file needs
+// node:crypto for the visit id); re-exported so every server caller keeps one import.
+export {
+  NAMED_VISIT_REASONS,
+  NAMED_VISIT_SKIP_TEXT,
+  namedVisitRequestSkip,
+  type NamedVisitItemState,
+  type NamedVisitOutcome,
+  type NamedVisitProposal,
+  type NamedVisitProposalItem,
+  type NamedVisitSkip,
+} from "@/lib/private-calendar/named-visit-rules";
 
 /** A longer line is a sentence, and a sentence is never mined for names. */
 export const NAMED_VISIT_MAX_WORDS = 6;
@@ -258,38 +265,4 @@ export function namedVisitId(disputeId: string, customerKey: string): string {
 /** The comment the visit carries, so whoever opens it sees where it came from. */
 export function namedVisitComment(disputeDate: string): string {
   return `Entered from the calendar review request for ${explainDayLabel(disputeDate)}.`;
-}
-
-/** Why a request names no visit to enter, in words for the record; null when its words are read. */
-export type NamedVisitSkip =
-  | "not_accepted"
-  | "names_an_item"
-  | "no_explanation"
-  | "reason_names_no_visit"
-  | "several_days";
-
-export const NAMED_VISIT_SKIP_TEXT: Readonly<Record<NamedVisitSkip, string>> = {
-  not_accepted: "The request is not accepted.",
-  names_an_item: "The request is about one entry of the calendar, not an empty day.",
-  no_explanation: "The request was filed before the reason list, so it names no visits.",
-  reason_names_no_visit: "Training and Meeting name who was in the room, never a visit.",
-  several_days: "The explanation covers several days, so which day each visit was on cannot be told.",
-};
-
-/**
- * Whether a request's words are read for visits at all: an ACCEPTED request about a whole empty day (no item),
- * explained from the reason list with a reason that can name visits, for ONE day. Pure, so the accept button
- * and the backfill job ask the same question.
- */
-export function namedVisitRequestSkip(input: {
-  status: string;
-  itemSource: string | null;
-  explanation: { reasonCode: ExplainReasonCode; dates: readonly string[] } | null | undefined;
-}): NamedVisitSkip | null {
-  if (input.status !== "accepted") return "not_accepted";
-  if (input.itemSource) return "names_an_item";
-  if (!input.explanation) return "no_explanation";
-  if (!NAMED_VISIT_REASONS.has(input.explanation.reasonCode)) return "reason_names_no_visit";
-  if (new Set(input.explanation.dates).size !== 1) return "several_days";
-  return null;
 }

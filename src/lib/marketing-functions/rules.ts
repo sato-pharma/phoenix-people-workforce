@@ -47,6 +47,11 @@ export function normalizeItem(raw: unknown): MarketingFunctionItem | null {
     noteMid: cleanText(value.noteMid, MAX_TEXT),
     statusEnd: isMarketingFunctionStatus(value.statusEnd) ? value.statusEnd : null,
     noteEnd: cleanText(value.noteEnd, MAX_TEXT),
+    // The reviewer's note is never taken from the browser: the service carries the stored one across
+    // a save by the item's id (preserveReviewerNotes).
+    reviewerNote: null,
+    reviewerNoteByHrId: null,
+    reviewerNoteAt: null,
   };
 }
 
@@ -74,6 +79,56 @@ export function monthFigures(items: readonly MarketingFunctionItem[]): MonthFigu
   const done = items.filter(itemIsDone).length;
   const total = items.length;
   return { planned, actual, done, donePercent: total === 0 ? null : Math.round((done / total) * 100) };
+}
+
+/** The item's latest status: the end-of-month one once set, else the mid-month one. */
+function lastStatus(item: Pick<MarketingFunctionItem, "statusMid" | "statusEnd">) {
+  return item.statusEnd ?? item.statusMid;
+}
+
+/** Neither "Status/ mid month" nor "Status/ end of month" is set yet. */
+export function itemHasNoStatus(item: Pick<MarketingFunctionItem, "statusMid" | "statusEnd">): boolean {
+  return lastStatus(item) === null;
+}
+
+/**
+ * Overdue (owner, 2026-12-05): its due date has passed (before today, Cairo) and it is neither Done nor
+ * Cancelled. An item with no due date is never overdue. Pure: the caller passes today.
+ */
+export function isItemOverdue(
+  item: Pick<MarketingFunctionItem, "dueDate" | "statusMid" | "statusEnd">,
+  todayIso: string,
+): boolean {
+  if (!item.dueDate || item.dueDate >= todayIso) return false;
+  const last = lastStatus(item);
+  return last !== "done" && last !== "cancelled";
+}
+
+export type SubmitReadiness = {
+  total: number;
+  /** Items with neither status set. */
+  withoutStatus: number;
+  overdue: number;
+  /** True when nothing needs a second look before the month is submitted. */
+  ready: boolean;
+};
+
+/**
+ * What the Product Manager is shown before Submit (owner, 2026-12-05, after Dr. Ahmed submitted
+ * December with 13 of 15 items still "Not set"): how many items carry no status at all and how many are
+ * overdue. The server refuses a submit with any item lacking a status unless he confirms it.
+ */
+export function submitReadiness(items: readonly MarketingFunctionItem[], todayIso: string): SubmitReadiness {
+  const withoutStatus = items.filter(itemHasNoStatus).length;
+  const overdue = items.filter((item) => isItemOverdue(item, todayIso)).length;
+  return { total: items.length, withoutStatus, overdue, ready: withoutStatus === 0 };
+}
+
+/** "13 of 15 items have no status yet." — the one sentence the screen, the refusal and the email share. */
+export function withoutStatusSentence(readiness: Pick<SubmitReadiness, "total" | "withoutStatus">): string {
+  const { total, withoutStatus } = readiness;
+  if (withoutStatus === 0) return "Every item has a status.";
+  return `${withoutStatus} of ${total} ${total === 1 ? "item has" : "items have"} no status yet.`;
 }
 
 export function categoryFigures(
@@ -108,7 +163,18 @@ export function carryForwardItems(items: readonly MarketingFunctionItem[], nextM
       noteMid: null,
       statusEnd: null,
       noteEnd: null,
+      reviewerNote: null,
+      reviewerNoteByHrId: null,
+      reviewerNoteAt: null,
     }));
+}
+
+/** Longest reviewer note on one item. */
+export const MAX_REVIEWER_NOTE = MAX_TEXT;
+
+/** A reviewer's note on one item as typed: trimmed, capped, null when empty (which clears it). */
+export function cleanReviewerNote(value: unknown): string | null {
+  return cleanText(value, MAX_REVIEWER_NOTE);
 }
 
 function cleanCount(value: unknown): number | null {
@@ -160,4 +226,26 @@ export function missingForSignature(input: Pick<FieldFeedbackInput, "ratings" | 
   if (unrated > 0) missing.push(`${unrated} of the ${CALL_REMARK_KEYS.length} call remarks ${unrated === 1 ? "is" : "are"} not rated yet.`);
   if (!input.objectives) missing.push("The objectives of the field visit are empty.");
   return missing;
+}
+
+export type StoredReviewerNote = Pick<MarketingFunctionItem, "reviewerNote" | "reviewerNoteByHrId" | "reviewerNoteAt">;
+
+/**
+ * A save writes every row afresh (new ids), so the reviewer's note on an item is carried across by the
+ * id the browser sent back — and only ever from the database, never from the browser. An item the
+ * author removed takes its note with it.
+ */
+export function preserveReviewerNotes(
+  items: readonly MarketingFunctionItem[],
+  stored: ReadonlyMap<string, StoredReviewerNote>,
+): MarketingFunctionItem[] {
+  return items.map((item) => {
+    const note = item.id ? stored.get(item.id) : undefined;
+    return {
+      ...item,
+      reviewerNote: note?.reviewerNote ?? null,
+      reviewerNoteByHrId: note?.reviewerNoteByHrId ?? null,
+      reviewerNoteAt: note?.reviewerNoteAt ?? null,
+    };
+  });
 }

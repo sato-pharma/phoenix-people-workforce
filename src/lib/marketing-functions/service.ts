@@ -19,14 +19,27 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { isProductManagerTitle } from "@/lib/employees/job-function";
 import { monthEndDate, monthKeyOf, monthStartDate, shiftMonthKey } from "./months";
-import { carryForwardItems, missingForSignature, normalizeFieldFeedbackInput, normalizeItems } from "./rules";
+import {
+  carryForwardItems,
+  cleanReviewerNote,
+  missingForSignature,
+  normalizeFieldFeedbackInput,
+  normalizeItems,
+  preserveReviewerNotes,
+  submitReadiness,
+  withoutStatusSentence,
+  type StoredReviewerNote,
+  type SubmitReadiness,
+} from "./rules";
 import {
   canEditFieldFeedback,
   canEditMonth,
+  canNoteMonthItems,
   canReopenMonth,
   canStampMonth,
   canSubmitMonth,
   canViewFieldFeedback,
+  canWithdrawMonth,
   isMarketingFunctionsAuthor,
   isSamePerson,
   resolveFieldFeedbackVisibility,
@@ -63,7 +76,7 @@ export const FEEDBACK_TABLE = "marketing_field_feedback";
 const MONTH_COLUMNS =
   "id, author_hr_id, month, status, submitted_at, submitted_by_hr_id, reviewed_at, reviewed_by_hr_id, review_note, updated_at";
 const ITEM_COLUMNS =
-  "id, month_id, category_key, product, description, due_date, origin, status_mid, note_mid, status_end, note_end, sort";
+  "id, month_id, category_key, product, description, due_date, origin, status_mid, note_mid, status_end, note_end, sort, reviewer_note, reviewer_note_by_hr_id, reviewer_note_at";
 const FEEDBACK_COLUMNS =
   "id, author_hr_id, visit_type, rep_hr_id, rep_job_title, rep_area, rep_line, visit_date, am_clinics, pm_clinics, pharmacies, objectives, ratings, comments, doctors_comments, recommendations, action_owners, from_crm_day, signed_at, signed_by_hr_id, updated_at";
 
@@ -94,6 +107,9 @@ type ItemRow = {
   status_end: string | null;
   note_end: string | null;
   sort: number;
+  reviewer_note: string | null;
+  reviewer_note_by_hr_id: string | null;
+  reviewer_note_at: string | null;
 };
 
 type FeedbackRow = {
@@ -177,6 +193,9 @@ function toItem(row: ItemRow): MarketingFunctionItem | null {
     noteMid: row.note_mid,
     statusEnd: isMarketingFunctionStatus(row.status_end) ? row.status_end : null,
     noteEnd: row.note_end,
+    reviewerNote: row.reviewer_note ?? null,
+    reviewerNoteByHrId: row.reviewer_note_by_hr_id ?? null,
+    reviewerNoteAt: row.reviewer_note_at ?? null,
   };
 }
 
@@ -256,11 +275,12 @@ export async function loadMonthSheet(
   if (!authorHrId) return null;
 
   const row = await findMonthRow(authorHrId, input.monthKey);
-  const [items, fieldActivity, names] = await Promise.all([
+  const [items, fieldActivity] = await Promise.all([
     row ? readItems(row.id) : Promise.resolve([]),
     readFieldActivity(authorHrId, input.monthKey),
-    namesByHrId([authorHrId, row?.reviewed_by_hr_id ?? null]),
   ]);
+  const itemReviewers = items.map((item) => item.reviewerNoteByHrId).filter((hrId): hrId is string => Boolean(hrId));
+  const names = await namesByHrId([authorHrId, row?.reviewed_by_hr_id ?? null, ...itemReviewers]);
   const status = row?.status ?? null;
   const subject = { authorHrId, status };
   const nextMonthStart = monthStartDate(shiftMonthKey(input.monthKey, 1));
@@ -276,6 +296,9 @@ export async function loadMonthSheet(
     canSubmit: canSubmitMonth(access, { ...subject, itemCount: items.length }),
     canReview: canStampMonth(access, subject),
     canReopen: canReopenMonth(access, subject),
+    canWithdraw: canWithdrawMonth(access, subject),
+    canNoteItems: canNoteMonthItems(access, subject),
+    reviewerNames: Object.fromEntries(itemReviewers.map((hrId) => [hrId, names.get(hrId) ?? hrId])),
     canCarryForward:
       isMarketingFunctionsAuthor(access) &&
       isSamePerson(access.hrId, authorHrId) &&
@@ -309,6 +332,20 @@ async function ensureOwnDraftMonth(access: AccessContext, monthKey: string): Pro
   return data as MonthRow;
 }
 
+async function storedReviewerNotes(monthId: string): Promise<Map<string, StoredReviewerNote>> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(ITEMS_TABLE)
+    .select("id, reviewer_note, reviewer_note_by_hr_id, reviewer_note_at")
+    .eq("month_id", monthId)
+    .not("reviewer_note", "is", null);
+  if (error) throw storeError(error, "read the reviewer's notes");
+  const notes = new Map<string, StoredReviewerNote>();
+  for (const row of (data ?? []) as Array<Pick<ItemRow, "id" | "reviewer_note" | "reviewer_note_by_hr_id" | "reviewer_note_at">>) {
+    notes.set(row.id, { reviewerNote: row.reviewer_note, reviewerNoteByHrId: row.reviewer_note_by_hr_id, reviewerNoteAt: row.reviewer_note_at });
+  }
+  return notes;
+}
+
 /**
  * Replaces a month's items. PostgREST has no transaction across two calls, so the NEW rows are written
  * first and only then are the rest removed: a failed insert leaves the month exactly as it was (a delete
@@ -317,7 +354,8 @@ async function ensureOwnDraftMonth(access: AccessContext, monthKey: string): Pro
  */
 async function replaceItems(monthId: string, items: readonly MarketingFunctionItem[]): Promise<void> {
   const db = getSupabaseAdmin();
-  const rows = items.map((item, index) => ({
+  const notes = await storedReviewerNotes(monthId);
+  const rows = preserveReviewerNotes(items, notes).map((item, index) => ({
     month_id: monthId,
     category_key: item.categoryKey,
     product: item.product,
@@ -328,6 +366,9 @@ async function replaceItems(monthId: string, items: readonly MarketingFunctionIt
     note_mid: item.noteMid,
     status_end: item.statusEnd,
     note_end: item.noteEnd,
+    reviewer_note: item.reviewerNote,
+    reviewer_note_by_hr_id: item.reviewerNoteByHrId,
+    reviewer_note_at: item.reviewerNoteAt,
     sort: index,
   }));
   let keep: string[] = [];
@@ -359,12 +400,30 @@ export async function saveMonthItems(access: AccessContext, input: { monthKey: s
   await touchMonth(month.id);
 }
 
-export async function submitMonth(access: AccessContext, monthKey: string): Promise<MonthRow> {
+/** A submit refused because items still carry no status; the screen shows the counts and asks again. */
+export class MarketingSubmitNeedsConfirmation extends MarketingFunctionsError {
+  readonly readiness: SubmitReadiness;
+  constructor(readiness: SubmitReadiness) {
+    super(`${withoutStatusSentence(readiness)} Set them first, or confirm that you want to submit anyway.`, 409);
+    this.name = "MarketingSubmitNeedsConfirmation";
+    this.readiness = readiness;
+  }
+}
+
+export async function submitMonth(
+  access: AccessContext,
+  monthKey: string,
+  options: { confirmMissingStatus?: boolean } = {},
+): Promise<MonthRow> {
   await assertTestAccountWriteIsDryRun(access);
   const month = await ensureOwnDraftMonth(access, monthKey);
   const items = await readItems(month.id);
   if (!canSubmitMonth(access, { authorHrId: month.author_hr_id, status: month.status, itemCount: items.length })) {
     throw new MarketingFunctionsError("Add at least one item before you submit the month.", 409);
+  }
+  const readiness = submitReadiness(items, todayInCairo());
+  if (!readiness.ready && options.confirmMissingStatus !== true) {
+    throw new MarketingSubmitNeedsConfirmation(readiness);
   }
   const now = new Date().toISOString();
   await touchMonth(month.id, { status: "submitted", submitted_at: now, submitted_by_hr_id: actorOf(access) });
@@ -409,6 +468,96 @@ export async function reviewMonth(
     review_note: note,
   });
   return { ...month, status: "draft", review_note: note };
+}
+
+/** The author takes his own submitted month back to Draft, before anyone has reviewed it. */
+export async function withdrawMonth(access: AccessContext, monthKey: string): Promise<MonthRow> {
+  await assertTestAccountWriteIsDryRun(access);
+  if (!isMarketingFunctionsAuthor(access)) {
+    throw new MarketingFunctionsError("Only a Product Manager fills the Monthly Marketing Functions sheet.", 403);
+  }
+  const month = await findMonthRow(actorOf(access), monthKey);
+  if (!month) throw new MarketingFunctionsError("That month does not exist.", 404);
+  if (!canWithdrawMonth(access, { authorHrId: month.author_hr_id, status: month.status })) {
+    throw new MarketingFunctionsError(
+      month.status === "reviewed"
+        ? "This month has been reviewed and is locked. Ask for it to be reopened to change it."
+        : "This month is not waiting for review, so there is nothing to withdraw.",
+      409,
+    );
+  }
+  await touchMonth(month.id, { status: "draft", submitted_at: null, submitted_by_hr_id: null });
+  return { ...month, status: "draft", submitted_at: null, submitted_by_hr_id: null };
+}
+
+/** A reviewer's note on one item of a submitted month. An empty note clears it. */
+export async function saveItemReviewerNote(
+  access: AccessContext,
+  input: { itemId: string; note: unknown },
+): Promise<{ month: MonthRow; itemId: string; note: string | null }> {
+  await assertTestAccountWriteIsDryRun(access);
+  const { data, error } = await getSupabaseAdmin().from(ITEMS_TABLE).select("id, month_id").eq("id", input.itemId).maybeSingle();
+  if (error) throw storeError(error, "read the item");
+  const item = data as { id: string; month_id: string } | null;
+  if (!item) throw new MarketingFunctionsError("That item does not exist. Refresh the page.", 404);
+  const month = await getMonthById(item.month_id);
+  if (!month) throw new MarketingFunctionsError("That month does not exist.", 404);
+  if (!canNoteMonthItems(access, { authorHrId: month.author_hr_id, status: month.status })) {
+    throw new MarketingFunctionsError("A note on an item can be written only while the month waits for review.", 409);
+  }
+  const note = cleanReviewerNote(input.note);
+  const { error: updateError } = await getSupabaseAdmin()
+    .from(ITEMS_TABLE)
+    .update({
+      reviewer_note: note,
+      reviewer_note_by_hr_id: note ? actorOf(access) : null,
+      reviewer_note_at: note ? new Date().toISOString() : null,
+    })
+    .eq("id", item.id);
+  if (updateError) throw storeError(updateError, "save the note");
+  return { month, itemId: item.id, note };
+}
+
+/** A month's items for its notices (server only, after the caller's own access check). */
+export async function readMonthItemsForNotice(monthId: string): Promise<MarketingFunctionItem[]> {
+  return readItems(monthId);
+}
+
+/** One Product Manager's month, for the reviewers' summary on the 1st. */
+export type MonthSummaryRow = {
+  authorHrId: string;
+  authorName: string;
+  status: MarketingMonthStatus | null;
+  items: MarketingFunctionItem[];
+};
+
+/**
+ * Every active Product Manager's sheet for one month — and any other author who kept a sheet that
+ * month — for the summary email. Service role, no viewer: the caller is the morning job.
+ */
+export async function loadMonthSummaryRows(monthKey: string): Promise<MonthSummaryRow[]> {
+  const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+  const { data, error } = await getSupabaseAdmin().from(MONTHS_TABLE).select(MONTH_COLUMNS).eq("month", monthStartDate(monthKey));
+  if (error) throw storeError(error, "read the month's sheets");
+  const months = (data ?? []) as MonthRow[];
+  const byAuthor = new Map(months.map((row) => [canonicalHrIdKey(row.author_hr_id), row]));
+  const authors = directory.filter(
+    (employee) =>
+      byAuthor.has(canonicalHrIdKey(employee.hrId)) ||
+      (isProductManagerTitle(employee.jobTitle) && isActiveLifecycleStatus(employee.employmentStatus)),
+  );
+  const rows = await Promise.all(
+    authors.map(async (employee) => {
+      const month = byAuthor.get(canonicalHrIdKey(employee.hrId)) ?? null;
+      return {
+        authorHrId: employee.hrId,
+        authorName: employee.displayName,
+        status: month?.status ?? null,
+        items: month ? await readItems(month.id) : [],
+      };
+    }),
+  );
+  return rows.sort((left, right) => left.authorName.localeCompare(right.authorName));
 }
 
 /** Copies every unfinished item of this month into next month's draft, after anything already there. */

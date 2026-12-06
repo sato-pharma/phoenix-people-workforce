@@ -585,27 +585,32 @@ without irritating the usage."*
 
 ### Enter the visits an accepted review request names ("add those visits in her visit record")
 
-- **Since 5 Dec 2026 the accept button does this by itself** (owner: "whenever anyone submit doctors in calendar
-  disputes … find them in their list, add them, count them as visits"). This job is for requests accepted before
-  that, or to re-run one that failed. Account: `docs/dispute-center.md`, "Visits named in a request".
-- **Run:** `owner-ops.ts enter-request-visits` (every accepted whole-day request), `--request <review request id>`
-  (one), or `--employee <HR id>` (one person's). Dry run first, then the same line with `--apply`.
-- **What it calls:** `listAcceptedWholeDayDisputes` (the review desk's own Super Admin read, case-blind by HR id),
-  then `enterNamedVisitsForRequests` in `src/lib/private-calendar/named-visit-entry.ts`, which the accept button
-  runs. That enters each name found once on the person's OWN list that day through `enterMissedVisit` (a rep) or
-  `enterManagerMissedVisit` (a manager), planned, with no location. The route gate
-  (`assertPermission(…, "phoenix_crm", "update")`) runs first.
-- **What it prints, per request:** the visits entered (or that would be), the ones entered from that request
-  before, a customer already visited that day (kept as it is), a name that fits two people, a name that is nobody
-  on the list. Requests about Training, a Meeting, several days or filed before the reason list are counted in one
-  line, not read.
-- **Proof:** after `--apply` it reads the same requests again: every visit it entered must now read "entered from
-  this request before". Exit 3 when one does not.
+- **Nothing is entered without the owner's tick** (5 Dec 2026: "there must be confirmation first"; he chose "You
+  tick each one"). Accepting a request enters no visit; he ticks them in the Dispute Center box "Visits named in
+  this request". This job is the same two steps from a checkout on `origin/main`. Account: `docs/dispute-center.md`,
+  "Visits named in a request".
+- **Step 1, list:** `owner-ops.ts enter-request-visits` (every accepted whole-day request), `--request <review
+  request id>` (one), or `--employee <HR id>` (one person's). It enters NOTHING. Per request it prints the
+  person's words and each customer found with its **key**, on that day's plan or not, not validated yet, and
+  whether it can be entered (already visited that day, entered from this request, vacant with no address), then
+  a name that fits two people and a name that is nobody on the list. Requests about Training, a Meeting, several
+  days or filed before the reason list are counted in one line.
+- **Step 2, only what the owner ticked:** `owner-ops.ts enter-request-visits --request <id> --customers
+  <key,key,...>` — a dry run — then the same line with `--apply`. `--apply` without `--customers` is refused, and
+  `--customers` needs `--request`. Put the keys he names, never every key the list printed.
+- **What it calls:** `listAcceptedWholeDayDisputes` (the review desk's own Super Admin read), then
+  `previewNamedVisits` (step 1) or `enterTickedNamedVisits` (step 2) in
+  `src/lib/private-calendar/named-visit-entry.ts`, the box's own functions. Step 2 re-reads the list and refuses
+  a key the request no longer finds, then enters through `enterMissedVisit` (a rep) or `enterManagerMissedVisit`
+  (a manager), planned, with no location. The route gate (`assertPermission(…, "phoenix_crm", "update")`) runs
+  first.
+- **Proof:** after `--apply` it reads the list again: every visit it entered must now read "entered from this
+  request". Exit 3 when one does not.
 - A name left out is never forced in. If the owner says who it was, enter it with `enter-missed-visits` above.
-- What a read-only pass over production found on 5 Dec 2026, before the job's first `--apply`: Yara Youssef (PD-0043),
+- What a read-only pass over production found on 5 Dec 2026, before anything was entered: Yara Youssef (PD-0043),
   1 Dec, 3 names on her list (each carried over and waiting for validation, so they count once validated); Samaa
   (AI-0014, a manager), 21 Nov, 3 names on her own list. Rowaida's named customers were already visited, and the
-  other requests named nobody on the list. Write the `--apply` run's own result here once it has run.
+  other requests named nobody on the list. Nothing is entered until the owner ticks.
 
 ### How these were run before the runner
 

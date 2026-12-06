@@ -10,6 +10,7 @@ import {
   explainDayLabel,
   explainDetailProgress,
   explainReasonPhrase,
+  explainReasonsFor,
   explanationFacts,
   explanationSummary,
   explanationVerifySource,
@@ -27,8 +28,10 @@ import { currentVerificationSourceText } from "@/lib/private-calendar/verificati
  * An employee no longer says the calendar or a deduction is WRONG in free text; he EXPLAINS the day from a
  * short list and names who can confirm it. Pinned here, for different reasons each:
  *
- *   1. The list itself — Training, Meeting, Double visit, Something else. No device problem (the owner
- *      removed it), no leave (leave is requested, never explained), no unlogged visit.
+ *   1. The list itself — Training, Meeting, Double visit, Something else, and on the calendar alone
+ *      "Visits I did not log on Phoenix" (owner, 5 Dec 2026; its own rules are pinned in
+ *      tests/private-calendar-unlogged-visits.test.ts). No device problem (the owner removed it), no leave
+ *      (leave is requested, never explained).
  *   2. The check — a reason is required, "Something else" needs real words, a named reason needs a
  *      confirmer, a calendar explanation covers 14 days at most and never a future day. A deduction's
  *      days are its own, so only the reason part is checked there.
@@ -81,7 +84,17 @@ function explanation(overrides: Partial<DisputeExplanation>): DisputeExplanation
 
 export function runDisputeExplanationsTests() {
   // ── 1 · The list ──────────────────────────────────────────────────────────────────────────────
-  assert.deepEqual([...EXPLAIN_REASON_CODES], ["training", "meeting", "double_visit", "other"], "the four reasons, in this order");
+  assert.deepEqual(
+    [...EXPLAIN_REASON_CODES],
+    ["training", "meeting", "double_visit", "other", "unlogged_visits"],
+    "the five reasons, in this order",
+  );
+  assert.deepEqual(
+    explainReasonsFor("deduction").map((reason) => reason.code),
+    ["training", "meeting", "double_visit", "other"],
+    "a deduction box offers the four — unlogged visits explain a calendar day only",
+  );
+  assert.deepEqual(explainReasonsFor("calendar").map((reason) => reason.code), [...EXPLAIN_REASON_CODES], "the calendar offers all five");
   assert.deepEqual(EXPLAIN_REASONS.map((reason) => reason.code), [...EXPLAIN_REASON_CODES], "the radio list is the code list");
   const labels = EXPLAIN_REASONS.map((reason) => `${reason.label} ${reason.hint}`.toLowerCase()).join(" | ");
   assert.doesNotMatch(labels, /device|fingerprint/, "the owner removed the device-problem choice");
@@ -297,7 +310,8 @@ export function runDisputeExplanationsTests() {
   // days the person could no longer see (ticked 3 and 5 Nov, moved to October: "Send for 3 days").
   const screen = readFileSync("src/components/employee-portal/private-calendar.tsx", "utf8").replace(/\r\n/g, "\n");
   assert.ok(
-    screen.includes("const explainExtraDatesToSend = explainExtraDates.filter((date) => date !== selectedDate && explainableDays.includes(date));"),
+    screen.includes("const explainExtraDatesOffered = explainExtraDates.filter((date) => date !== selectedDate && explainableDays.includes(date));") &&
+      screen.includes("const explainExtraDatesToSend = explainingUnlogged ? [] : explainExtraDatesOffered;"),
     "the extras sent are only days still offered, never the selected day and never a day from a month no longer on screen",
   );
   assert.ok(screen.includes("explainExtraDatesToSend.length + 1"), "and the button counts exactly those");

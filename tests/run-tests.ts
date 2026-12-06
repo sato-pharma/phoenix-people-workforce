@@ -2759,6 +2759,7 @@ import { runImportDiagnosticsVerdictTests } from "./import-diagnostics-verdict.t
 import { runMarketAwarenessTests } from "./market-awareness.test.ts";
 import {
   runMarketingFunctionsAccessTests,
+  runMarketingFunctionsEmailAndSubmitTests,
   runMarketingFunctionsLifecycleTests,
   runMarketingFunctionsTrackingTests,
   runMarketingFunctionsVocabularyTests,
@@ -3129,6 +3130,7 @@ import { runManagerOwnVisitsEverywhereTests } from "./manager-own-visits-everywh
 import { runPrivateCalendarDayTileTests } from "./private-calendar-day-tile.test.ts";
 import { runPrivateCalendarPlanActualTests } from "./private-calendar-plan-actual.test.ts";
 import { runPrivateCalendarNamedVisitsTests } from "./private-calendar-named-visits.test.ts";
+import { runPrivateCalendarUnloggedVisitsTests } from "./private-calendar-unlogged-visits.test.ts";
 import { runPrivateCalendarNoticePeriodTests } from "./private-calendar-notice-period.test.ts";
 import { runPrivateCalendarReadsStartTogetherTests } from "./private-calendar-reads-start-together.test.ts";
 import { runPhoenixCrmOffplanDayTests } from "./phoenix-crm-offplan-day.test.ts";
@@ -10713,6 +10715,7 @@ await runTest("marketing functions: her words and colours, word for word and fil
 await runTest("marketing functions: product managers fill, the NSM reads only his line's signed feedback, every route asserts", runMarketingFunctionsAccessTests);
 await runTest("marketing functions: strengths and recurring gaps from signed forms only", runMarketingFunctionsTrackingTests);
 await runTest("marketing functions: a reviewed month and a signed form lock; carry-forward leaves done behind", runMarketingFunctionsLifecycleTests);
+await runTest("marketing functions: who each email reaches, the check before submit, withdraw, overdue and the per-item note", runMarketingFunctionsEmailAndSubmitTests);
 await runTest(
   "notification channel wiring (both telegram gates, the workflow cc, one subject per email)",
   runNotificationChannelWiringTests,
@@ -12542,6 +12545,10 @@ await runTest(
 await runTest(
   "A calendar review request that names doctors enters them on the person's own Phoenix CRM list (owner, 5 Dec 2026: \"find them in their list, add them, count them as visits\"): a short line matches a customer only when the first and last words agree and the shorter name sits inside the longer, two words at least, or word for word; two candidates is nobody; a speciality hint can say no; a pharmacy line answers only a pharmacy; a manager's own list answers before the territories he reaches; a sentence, a Training or a Meeting names nobody; the visit id is the same on every run; accepting enters them through the Super Admin's own missed-record doors as planned visits after the reply, and a rejection after a reopen takes back exactly what that request entered",
   runPrivateCalendarNamedVisitsTests,
+);
+await runTest(
+  "A calendar day explained as \"Visits I did not log on Phoenix\" (owner, 5 Dec 2026: \"he must clarify why ... make him choose ready-made answers, and this is a must ... the approval is per visit\"): each visit is picked from the person's own list for ONE day and answered from four ready-made reasons, none saying a logged visit did not show; No network asks why the offline save was not used; Something else needs the comment, which is otherwise optional; a deduction box refuses the reason; nobody confirms it; the Super Admin decides each visit, many with one press, and the day closes itself — accepted if any visit was approved, rejected if none — while the day-level decision is refused as long as a visit waits",
+  runPrivateCalendarUnloggedVisitsTests,
 );
 await runTest(
   "Phoenix CRM off-plan day and moved day (owner, 2026-10-02): the off-plan visits waiting at the viewer's step are one card per rep per visit day, oldest first, and a person still decides each visit — Approve all is the per-visit decision once per visit through the one decide route, behind a confirm, naming any that fail; an out-of-plan visit to a customer on the SENT plan for another day of the same field week (Saturday to Thursday, Friday with the week before) fills the reason with that day for the rep to change, and the approver reads that day from the plan as it stood at the visit's captured_at, never a returned day, a plan sent after, or a passed day he was seen on, and never from the rep's text",
