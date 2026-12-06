@@ -1883,6 +1883,20 @@ export function unitLabelEn(unit: string | null | undefined): string {
   return UNIT_LABELS_EN[unit.trim().toLowerCase()] ?? unit;
 }
 
+/**
+ * A field label with its unit in brackets, and with NO brackets while there is no unit to show.
+ *
+ * A form that asks for the material first has no unit until one is chosen. Splicing the unit in by
+ * hand printed "Quantity to move ()" on the Move and Fix forms until a material was picked (owner,
+ * 2026-12-06: "fix the empty brackets on the Move stock quantity label"), so a quantity label that
+ * waits for a material is built here. `unit` is the label already in the reader's language, from
+ * `S.unitLabel`.
+ */
+export function labelWithUnit(label: string, unit: string | null | undefined): string {
+  const shown = (unit ?? "").trim();
+  return shown === "" ? label : `${label} (${shown})`;
+}
+
 /** The sentence under the four tiles, in English. Same inputs, same order, same three branches. */
 export function buildPlannerSentenceEn(parts: {
   readonly runs: string;
