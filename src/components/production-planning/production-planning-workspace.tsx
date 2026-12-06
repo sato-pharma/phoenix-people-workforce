@@ -2607,7 +2607,7 @@ function StockDisposeEditor({
             ))}
           </select>
         </Field>
-        <Field hint={t.stockDisposeQtyHint} label={`${t.stockDisposeQty} (${S.unitLabel(material?.displayUnit)})`}>
+        <Field hint={t.stockDisposeQtyHint} label={material ? `${t.stockDisposeQty} (${S.unitLabel(material.displayUnit)})` : t.stockDisposeQty}>
           <input
             className={INPUT}
             dir="ltr"
