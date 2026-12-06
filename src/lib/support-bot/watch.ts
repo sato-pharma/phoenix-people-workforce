@@ -8,6 +8,8 @@
 //   2. ONCE in each Cairo hour — looks at the people whose own hour this is for a returned request to
 //      remind them of, or a new joiner's guide page to send (outreach.ts).
 //   3. ONCE a week — the weekly report, on its day and hour (report.ts).
+//   4. EVERY fire — wipes the values kept on a correction no undo can need any more (Phase 4, fix-store.ts):
+//      a refused or undone one, and an approved one whose 24 hours have passed.
 // The hour is claimed in `watch_state` BEFORE its work starts, so a second fire in the same hour, or two
 // fires that overlap, do the hourly work once. Each part fails on its own: an outage look that throws does
 // not cost the hour its reminders, and the route reports which part failed.
@@ -17,6 +19,7 @@
 import { cairoHourMinute } from "@/lib/crm/dates";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { logError } from "@/lib/observability/log";
+import { wipeDueSupportFixValues } from "@/lib/support-bot/fix-store";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 import { liveSupportOutagePorts, runSupportOutageWatch, type SupportOutageWatchResult } from "@/lib/support-bot/outage";
 import { runSupportOutreach, type SupportOutreachResult } from "@/lib/support-bot/outreach";
@@ -31,6 +34,8 @@ export type SupportWatchResult = {
   dryRun: boolean;
   /** The parts that failed this fire, by name. Empty when all of them ran. */
   failed: string[];
+  /** How many corrections had their kept values wiped this fire. Null when that part failed; 0 on a dry run. */
+  fixesWiped: number | null;
   /** Null when this fire was not the first of its hour. */
   hourly: { outreach: SupportOutreachResult | null; report: SupportReportResult | null } | null;
   outages: SupportOutageWatchResult | null;
@@ -54,9 +59,10 @@ async function part<T>(name: string, failed: string[], run: () => Promise<T>): P
 export async function runSupportWatch(options: { dryRun?: boolean; now?: Date } = {}): Promise<SupportWatchResult> {
   const dryRun = options.dryRun === true;
   const now = options.now ?? new Date();
-  const result: SupportWatchResult = { dryRun, failed: [], hourly: null, outages: null };
+  const result: SupportWatchResult = { dryRun, failed: [], fixesWiped: null, hourly: null, outages: null };
 
   result.outages = await part("outage", result.failed, () => runSupportOutageWatch({ dryRun, now }, liveSupportOutagePorts()));
+  result.fixesWiped = await part("fixes", result.failed, async () => (dryRun ? 0 : wipeDueSupportFixValues(now)));
 
   const stamp = supportWatchHourStamp(now);
   const firstOfHour = await part("hour", result.failed, async () => {

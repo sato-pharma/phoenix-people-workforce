@@ -25,6 +25,7 @@
 // THE OWNER ALONE DECIDES. By his answer of 6 Dec 2026 the stand-in does employees' chats and nothing else,
 // so the proposal goes to the Super Admin, and only his tap or his click is obeyed.
 
+import { claudeCodeRoutineConfig } from "@/lib/ai/claude-code-routine";
 import { cairoHourMinute } from "@/lib/crm/dates";
 import { canonicalHrIdKey } from "@/lib/hr-id";
 import { createSystemNotification } from "@/lib/notifications/system";
@@ -61,6 +62,7 @@ import {
   SUPPORT_OUTAGE_PROPOSAL_HOURS,
   SUPPORT_OUTAGE_QUIET_HOURS,
   SUPPORT_OUTAGE_WINDOW_MINUTES,
+  encodeSupportClaudeTap,
   encodeSupportOutageTap,
   supportIsNight,
   type SupportBotLanguage,
@@ -450,7 +452,9 @@ async function proposeToOwner(outage: SupportOutage, now: Date): Promise<void> {
     for (const recipientHrId of recipients) {
       try {
         const chatId = night ? null : await findSupportChatOfPerson(recipientHrId);
-        const buttons: SupportBotButton[][] = [...supportOutageButtons(outage), ...(screen ? [[{ kind: "link" as const, label: "Open Phoenix Support", url: screen }]] : [])];
+        // "Ask Claude to look into it" only when the task is set up; the Super Admin is the only recipient here.
+        const claude: SupportBotButton[][] = claudeCodeRoutineConfig() ? [[{ data: encodeSupportClaudeTap({ id: outage.id, source: "outage" }), kind: "tap", label: "Ask Claude to look into it" }]] : [];
+        const buttons: SupportBotButton[][] = [...supportOutageButtons(outage), ...claude, ...(screen ? [[{ kind: "link" as const, label: "Open Phoenix Support", url: screen }]] : [])];
         const sent = chatId ? await sendSupportBotMessage({ buttons, chatId, text: `${title}\n\n${message}` }) : null;
         await createSystemNotification({
           actionUrl: SUPPORT_BOT_ADMIN_PATH,

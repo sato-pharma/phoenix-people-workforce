@@ -9,6 +9,8 @@ import { handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskOutcom
 import { notifySupportOwner, supportNowIsNight } from "@/lib/support-bot/handover";
 import { liveSupportIdentityCodes } from "@/lib/support-bot/identity-code";
 import { sendSupportIdentityCodeEmail } from "@/lib/support-bot/identity-email";
+import { startSupportClaudeSession } from "@/lib/support-bot/fix-session";
+import { pressSupportFixButton, proposeSupportFix } from "@/lib/support-bot/fixes";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 import { pressSupportOutageButton, tellSupportWriterOfOutages } from "@/lib/support-bot/outage";
 import { countSupportAnswerSent, loadActiveSupportAnswers, loadSupportGuideApprovals, loadSupportOwnerDesk } from "@/lib/support-bot/owner-store";
@@ -57,9 +59,14 @@ async function claimThrottle(chatId: string): Promise<boolean> {
 }
 
 export function liveSupportDeskPorts(): SupportDeskPorts {
-  // The outage buttons are plugged in here, so console.ts never imports outage.ts (which reads the alert
-  // rules of handover.ts, which in turn reads console.ts).
-  const consolePorts = { ...liveSupportConsolePorts(), outageTap: pressSupportOutageButton };
+  // The outage, correction and Claude buttons are plugged in here, so console.ts never imports outage.ts or
+  // fixes.ts (which read the alert rules of handover.ts, which in turn reads console.ts).
+  const consolePorts = {
+    ...liveSupportConsolePorts(),
+    claudeTap: startSupportClaudeSession,
+    fixTap: pressSupportFixButton,
+    outageTap: pressSupportOutageButton,
+  };
   return {
     answerTap: (callbackQueryId) => answerSupportBotTap(callbackQueryId),
     claimThrottle,
@@ -82,6 +89,7 @@ export function liveSupportDeskPorts(): SupportDeskPorts {
     now: () => new Date(),
     ownerConsole: (input) => handleSupportOwnerUpdate(input, consolePorts),
     phoenixUrl: (path) => supportBotPhoenixUrl(path),
+    proposeFix: (proposal) => proposeSupportFix(proposal),
     tellOfOutages: (input) => tellSupportWriterOfOutages(input),
     readPicture: (fileId) => readSupportPicture(fileId),
     recordMessage: recordSupportMessage,

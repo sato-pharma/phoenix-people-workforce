@@ -8,7 +8,9 @@
 // for the bot to give again), Bot wording (every fixed text the bot sends), Report (a screen that may be
 // failing, the week in numbers, what the bot sent on its own, the AI cost and its off-switch), Your desk
 // (away and the stand-in, the reminders, the night hours) and Connection (whether the bot is connected, the
-// one button that connects it, and who is shown the Get help button).
+// one button that connects it, and who is shown the Get help button). Phase 4 adds Fixes: the corrections
+// people asked for on their own mobile number or home address, and the Claude sessions started from a ticket
+// or a failing screen.
 //
 // For the stand-in named on Your desk, while away is on: the Chats tab and nothing else (owner, 6 Dec
 // 2026: "EVERYTHING" with employees' chats; the desk itself, All chats included, stays the Super Admin's).
@@ -32,12 +34,14 @@ import { SupportBotAudience } from "./support-bot-audience";
 import { SupportBotChats } from "./support-bot-chats";
 import { SupportBotConnection } from "./support-bot-connection";
 import { SupportBotDesk } from "./support-bot-desk";
+import { SupportBotFixes } from "./support-bot-fixes";
 import { SupportBotGuides } from "./support-bot-guides";
 import { SupportNotice } from "./support-bot-parts";
 import { SupportBotReport } from "./support-bot-report";
 import { SupportBotWording } from "./support-bot-wording";
 
-type Tab = "chats" | "all" | "guides" | "answers" | "wording" | "report" | "desk" | "connection";
+export type SupportScreenTab = "chats" | "all" | "guides" | "answers" | "wording" | "report" | "fixes" | "desk" | "connection";
+type Tab = SupportScreenTab;
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "chats", label: "Chats" },
@@ -46,13 +50,29 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "answers", label: "Saved answers" },
   { id: "wording", label: "Bot wording" },
   { id: "report", label: "Report" },
+  { id: "fixes", label: "Fixes" },
   { id: "desk", label: "Your desk" },
   { id: "connection", label: "Connection" },
 ];
 
-export function SupportBotScreen({ guidesWaiting = 0, initialBoard, keySet, role = "owner" }: { guidesWaiting?: number; initialBoard: SupportDeskBoard; keySet: boolean; role?: SupportDeskRole }) {
+export function SupportBotScreen({
+  claudeReady = false,
+  guidesWaiting = 0,
+  initialBoard,
+  initialTab = null,
+  keySet,
+  role = "owner",
+}: {
+  claudeReady?: boolean;
+  guidesWaiting?: number;
+  initialBoard: SupportDeskBoard;
+  /** The tab an alert's link asked for (`?tab=fixes`). Only the Super Admin's tabs can be asked for, and only by him. */
+  initialTab?: SupportScreenTab | null;
+  keySet: boolean;
+  role?: SupportDeskRole;
+}) {
   const owner = role === "owner";
-  const [tab, setTab] = useState<Tab>(!owner || keySet || initialBoard.thread ? "chats" : "connection");
+  const [tab, setTab] = useState<Tab>(owner && initialTab ? initialTab : !owner || keySet || initialBoard.thread ? "chats" : "connection");
   const [waiting, setWaiting] = useState(initialBoard.counts.handed_over);
   const [unreadGuides, setUnreadGuides] = useState(guidesWaiting);
   const tabs = owner ? TABS : TABS.filter((item) => item.id === "chats");
@@ -97,12 +117,13 @@ export function SupportBotScreen({ guidesWaiting = 0, initialBoard, keySet, role
         </SupportNotice>
       ) : null}
 
-      {tab === "chats" ? <SupportBotChats initial={initialBoard} onWaitingChange={setWaiting} role={role} /> : null}
+      {tab === "chats" ? <SupportBotChats claudeReady={claudeReady} initial={initialBoard} onWaitingChange={setWaiting} role={role} /> : null}
       {owner && tab === "all" ? <SupportBotAllChats /> : null}
       {owner && tab === "guides" ? <SupportBotGuides onWaitingChange={setUnreadGuides} /> : null}
       {owner && tab === "answers" ? <SupportBotAnswers /> : null}
       {owner && tab === "wording" ? <SupportBotWording /> : null}
       {owner && tab === "report" ? <SupportBotReport /> : null}
+      {owner && tab === "fixes" ? <SupportBotFixes /> : null}
       {owner && tab === "desk" ? <SupportBotDesk /> : null}
       {owner && tab === "connection" ? (
         <div className="flex flex-col gap-4">

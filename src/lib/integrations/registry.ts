@@ -328,6 +328,19 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     health: { kind: "none", why: "AI failures are recorded by feature, not by this provider. They are on the System Audit board." },
   },
   {
+    id: "claude-code-fix-sessions",
+    name: "Claude fix sessions",
+    provider: "Anthropic (Claude Code)",
+    category: "AI",
+    usedFor: "Starts a Claude Code session that looks for the cause of a support ticket or a failing screen and opens a draft pull request, when the Super Admin asks.",
+    credential: { kind: "env", anyOf: [["PHOENIX_SUPPORT_FIX_FIRE_URL", "PHOENIX_SUPPORT_FIX_TOKEN"]] },
+    health: { kind: "none", why: "Each start and how it ended is on the Fixes tab of the Phoenix Support screen." },
+    notes: [
+      "Runs on the owner's own Claude subscription, under a token that can start that one task and nothing else. It is not a model call and never uses the Anthropic key above.",
+      "The employee's name, numbers and addresses are removed before anything is sent. Nothing is merged, applied or deployed without the owner's word.",
+    ],
+  },
+  {
     id: "groq",
     name: "Groq voice transcription",
     provider: "Groq",

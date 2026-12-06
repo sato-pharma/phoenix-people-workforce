@@ -9,6 +9,7 @@ import { POST as closePost } from "../app/api/admin/support-bot/close/route.ts";
 import { GET as connectionGet, POST as connectionPost } from "../app/api/admin/support-bot/connection/route.ts";
 import { GET as deskGet, POST as deskPost } from "../app/api/admin/support-bot/desk/route.ts";
 import { GET as fileGet } from "../app/api/admin/support-bot/file/route.ts";
+import { GET as fixesGet, POST as fixesPost } from "../app/api/admin/support-bot/fixes/route.ts";
 import { GET as guidesGet, POST as guidesPost } from "../app/api/admin/support-bot/guides/route.ts";
 import { POST as replyPost } from "../app/api/admin/support-bot/reply/route.ts";
 import { GET as reportGet, POST as reportPost } from "../app/api/admin/support-bot/report/route.ts";
@@ -62,6 +63,12 @@ import { DEV_AUTH_ENV, RATE_LIMIT_ALLOWS, devAuthRequest, outboundCalls, withPos
 //   9. what the tab hands a browser carries no HR ID and no Telegram number, and a part that could not
 //      be read arrives as null, never as a zero; the off-switch saves exactly on or off; "Tell them"
 //      moves a proposal once, and a second press does nothing.
+//
+// Phase 4 (the Fixes tab — the Super Admin's alone, the stand-in included in the refusals above):
+//  10. Approve writes the person's own mobile number on the record, naming him; a second press does
+//      nothing; Undo puts back exactly what was there and wipes the two values; "Do not approve" changes
+//      nothing on the record and wipes them at once. The tab hands a browser no HR ID and no Telegram
+//      number, and "Ask Claude" with no task set up starts nothing and says so.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TICKET = "11111111-1111-4111-8111-111111111111";
@@ -69,6 +76,8 @@ const MESSAGE = "22222222-2222-4222-8222-222222222222";
 const PICTURE = "33333333-3333-4333-8333-333333333333";
 const BLOCKED = "44444444-4444-4444-8444-444444444444";
 const OUTAGE = "55555555-5555-4555-8555-555555555555";
+const FIX_MOBILE = "88888888-8888-4888-8888-888888888888";
+const FIX_ADDRESS = "99999999-9999-4999-8999-999999999999";
 const RESETS = {
   env: DEV_AUTH_ENV,
   resets: [
@@ -105,6 +114,9 @@ const DESK: Array<{ body?: unknown; handler: Handler; method: "GET" | "POST"; pa
   { handler: reportGet, method: "GET", path: `${SUPPORT_ADMIN_API}/report` },
   { body: { aiOff: true }, handler: reportPost, method: "POST", path: `${SUPPORT_ADMIN_API}/report` },
   { body: { outage: { action: "tell", id: OUTAGE } }, handler: reportPost, method: "POST", path: `${SUPPORT_ADMIN_API}/report` },
+  { handler: fixesGet, method: "GET", path: `${SUPPORT_ADMIN_API}/fixes` },
+  { body: { fix: { action: "approve", id: FIX_MOBILE } }, handler: fixesPost, method: "POST", path: `${SUPPORT_ADMIN_API}/fixes` },
+  { body: { claude: { id: TICKET, source: "ticket" } }, handler: fixesPost, method: "POST", path: `${SUPPORT_ADMIN_API}/fixes` },
 ];
 
 function request(method: string, path: string, who: { hrId: string; role: string } | null, body?: unknown, origin = "http://localhost:3000"): Request {
@@ -710,7 +722,7 @@ async function testTheOwnersGuidesDeskAndSavedAnswers() {
 function testEveryDeskRouteAsksOneGateFirst() {
   const root = "app/api/admin/support-bot";
   const folders = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith("_")).map((entry) => entry.name).sort();
-  assert.deepEqual(folders, ["answers", "audience", "chats", "close", "connection", "desk", "file", "guides", "reply", "report", "take", "tickets", "wording"], "every route of the desk is known to this test: a new one is added here, with its gate, on purpose");
+  assert.deepEqual(folders, ["answers", "audience", "chats", "close", "connection", "desk", "file", "fixes", "guides", "reply", "report", "take", "tickets", "wording"], "every route of the desk is known to this test: a new one is added here, with its gate, on purpose");
   assert.equal(new Set(DESK.map((route) => route.path.split("?")[0])).size, folders.length, "and every one of them is in the role sweep");
 
   const chats = new Set<string>();
@@ -896,6 +908,127 @@ async function testTheReportTab() {
   );
 }
 
+async function testTheFixesTab() {
+  const owner = { hrId: "B-10", role: "Super Admin" };
+  const PERSON_HR = "ZZ-9401";
+  const PERSON_CHAT = "987650401";
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const fixRow = (id: string, field: string, oldValue: unknown, newValue: unknown) => ({
+    chat_id: PERSON_CHAT,
+    conversation_id: TICKET,
+    created_at: minutesAgo(30),
+    decided_at: null,
+    decided_by_hr_id: null,
+    field,
+    hr_id: PERSON_HR,
+    id,
+    language: "en",
+    new_value: newValue,
+    old_value: oldValue,
+    person_name: "Test Person One",
+    status: "proposed",
+    undo_until: null,
+    undone_at: null,
+    undone_by_hr_id: null,
+    updated_at: minutesAgo(30),
+    values_wiped_at: null,
+  });
+  const standIn = world();
+  standIn.tables.employees = [{ hr_id: PERSON_HR, mobile_number: "01000000001", residence_address: "1 Test Street", residence_area: "Test Area", residence_city: "Test City", updated_at: minutesAgo(900) }];
+  standIn.tables.employee_locations = [];
+  standIn.tables.support_bot_fixes = [
+    fixRow(FIX_MOBILE, "mobile_number", { mobile: "01000000001" }, { mobile: "01000000002" }),
+    fixRow(FIX_ADDRESS, "home_address", { address: "1 Test Street", area: "Test Area", city: "Test City" }, { address: "2 Test Road", area: "Test Area", city: "Test City" }),
+  ];
+  standIn.tables.support_bot_fix_sessions = [];
+
+  type Fixes = { claudeReady: boolean; fixes: Array<{ actions: string[]; id: string; newLine: string | null; oldLine: string | null; status: string }> | null };
+  const read = async (response: Response) => {
+    const raw = await response.text();
+    return { body: JSON.parse(raw) as { fixes?: Fixes; message?: string; url?: string | null }, raw, status: response.status };
+  };
+  const post = async (body: unknown) => read(await fixesPost(request("POST", `${SUPPORT_ADMIN_API}/fixes`, owner, body)));
+  const row = (id: string) => standIn.tables.support_bot_fixes!.find((candidate) => candidate.id === id)!;
+
+  await withPostgrestStandIn(
+    standIn,
+    async (seen) => {
+      const first = await read(await fixesGet(request("GET", `${SUPPORT_ADMIN_API}/fixes`, owner)));
+      assert.equal(first.status, 200, `the Super Admin opens the Fixes tab (got ${first.status} ${first.raw})`);
+      assert.deepEqual(
+        first.body.fixes?.fixes?.map((fix) => ({ actions: fix.actions, id: fix.id, newLine: fix.newLine, oldLine: fix.oldLine })),
+        [
+          { actions: ["approve", "reject"], id: FIX_MOBILE, newLine: "01000000002", oldLine: "01000000001" },
+          { actions: ["approve", "reject"], id: FIX_ADDRESS, newLine: "2 Test Road, Test Area, Test City", oldLine: "1 Test Street, Test Area, Test City" },
+        ].filter((expected) => first.body.fixes?.fixes?.some((fix) => fix.id === expected.id)),
+        "a waiting request shows what the record holds beside what the person sent",
+      );
+      assert.equal(first.body.fixes?.fixes?.length, 2);
+      assert.equal(first.body.fixes?.claudeReady, false, "with no Claude task set up the screen is told so");
+      assert.ok(!first.raw.includes(PERSON_HR) && !first.raw.includes(PERSON_HR.toLowerCase()) && !first.raw.includes(PERSON_CHAT), "🔴 the tab hands a browser no HR ID and no Telegram number");
+
+      for (const [bad, said] of [
+        [{}, "Nothing was asked for."],
+        [{ fix: { action: "approve", id: "not-a-request" } }, "That is not a request this screen has."],
+        [{ fix: { action: "delete", id: FIX_MOBILE } }, "That is not a request this screen has."],
+      ] as const) {
+        const mark = seen.length;
+        const answer = await post(bad);
+        assert.equal(answer.status, 400, `${JSON.stringify(bad)} is refused (got ${answer.status})`);
+        assert.equal(answer.body.message ?? (JSON.parse(answer.raw) as { error?: string }).error, said);
+        assert.equal(anyWrite(seen.slice(mark)).length, 0, `${JSON.stringify(bad)} writes nothing`);
+      }
+
+      // Approve: the record changes, naming who decided it, and the request remembers what was there.
+      const approved = await post({ fix: { action: "approve", id: FIX_MOBILE } });
+      assert.equal(approved.status, 200, `Approve is done (got ${approved.status} ${approved.raw})`);
+      assert.equal(standIn.tables.employees![0]!.mobile_number, "01000000002", "🔴 HEADLINE 10: the approved number is on the record");
+      assert.equal(row(FIX_MOBILE).status, "approved");
+      assert.equal(row(FIX_MOBILE).decided_by_hr_id, "B-10", "the decision carries who made it");
+      assert.ok(typeof row(FIX_MOBILE).undo_until === "string", "and the time it can be undone until");
+      assert.match(approved.body.message ?? "", /is now: 01000000002/);
+      const audits = (standIn.tables.audit_logs ?? []).filter((entry) => entry.entity_type === "support_bot_fix");
+      assert.equal(audits.length, 1, "the decision is in the audit log");
+      assert.ok(!JSON.stringify(audits).includes("01000000002"), "🔴 the audit row names the detail and who decided, never the value");
+
+      const again = await post({ fix: { action: "approve", id: FIX_MOBILE } });
+      assert.match(again.body.message ?? "", /^Nothing was done/, "a second press does nothing");
+      assert.equal(standIn.tables.audit_logs!.filter((entry) => entry.entity_type === "support_bot_fix").length, 1);
+
+      // Undo: exactly what was there comes back, and the two values are no longer kept.
+      const undone = await post({ fix: { action: "undo", id: FIX_MOBILE } });
+      assert.equal(undone.status, 200, `Undo is done (got ${undone.status} ${undone.raw})`);
+      assert.equal(standIn.tables.employees![0]!.mobile_number, "01000000001", "🔴 HEADLINE 10: Undo puts back exactly the number that was there");
+      assert.deepEqual([row(FIX_MOBILE).status, row(FIX_MOBILE).old_value, row(FIX_MOBILE).new_value, row(FIX_MOBILE).undone_by_hr_id], ["undone", null, null, "B-10"]);
+      assert.ok(row(FIX_MOBILE).values_wiped_at, "and says when they were wiped");
+
+      // Do not approve: nothing on the record changes, and the values go at once.
+      const refused = await post({ fix: { action: "reject", id: FIX_ADDRESS } });
+      assert.equal(refused.status, 200, `Do not approve is done (got ${refused.status} ${refused.raw})`);
+      assert.deepEqual([row(FIX_ADDRESS).status, row(FIX_ADDRESS).old_value, row(FIX_ADDRESS).new_value], ["rejected", null, null]);
+      assert.equal(standIn.tables.employees![0]!.residence_address, "1 Test Street", "🔴 a refused address never reaches the record");
+      assert.equal((standIn.tables.employee_locations ?? []).length, 0);
+
+      // The list now shows no value for either, in words.
+      const after = await read(await fixesGet(request("GET", `${SUPPORT_ADMIN_API}/fixes`, owner)));
+      assert.deepEqual(after.body.fixes?.fixes?.map((fix) => [fix.oldLine, fix.newLine, fix.actions.length]), [
+        [null, null, 0],
+        [null, null, 0],
+      ]);
+
+      // Ask Claude, with no task set up: nothing is claimed, nothing is fired.
+      const mark = seen.length;
+      const claude = await post({ claude: { id: TICKET, source: "ticket" } });
+      assert.equal(claude.status, 200);
+      assert.equal(claude.body.message, "The Claude task is not set up in Phoenix yet, so nothing was started.");
+      assert.equal(claude.body.url, null);
+      assert.equal(writesTo(seen.slice(mark), "support_bot_fix_sessions").length, 0, "no session is claimed");
+      assert.equal(outboundCalls(seen).length, 0, "with no bot key and no Claude task nothing here leaves Phoenix");
+    },
+    RESETS,
+  );
+}
+
 export async function runSupportBotRoutesTests(): Promise<void> {
   await testEveryRoleButTheSuperAdminIsRefused();
   await testTheSuperAdminIsServedAndCrossSiteIsNot();
@@ -904,6 +1037,7 @@ export async function runSupportBotRoutesTests(): Promise<void> {
   await testTheStandInOpensTheChatsOnlyWhileTheOwnerIsAway();
   await testTheOwnersGuidesDeskAndSavedAnswers();
   await testTheReportTab();
+  await testTheFixesTab();
   testEveryDeskRouteAsksOneGateFirst();
   testTheScreenAndItsSidebarRow();
 }

@@ -28,12 +28,22 @@
 // Manager). An answer that needs a fact is a LOOKUP: the coach names what to read, the desk reads it
 // (self-service-live.ts), and `coachResolve` turns the fact into a fixed text. The coach still never reads
 // anything itself, so every branch below is testable with a made-up fact.
+//
+// PHASE 4 — A DETAIL ON THE PERSON'S OWN RECORD. "My mobile number or address" asks which of the two, then
+// for the detail itself: one answer for a number, three short ones for an address. While `stage` is
+// `await_fix` the desk reads what is typed by its own shape (fix-rules.ts) and hands the coach the result —
+// no model sees it, and the coach still never reads a word. A complete answer is an effect (`fix`): the desk
+// saves it for the owner and asks `coachFixResolve` what to say. Nothing is changed here, or by the bot.
 
 import { LOCATION_NOT_CONFIRMED_TEXT } from "@/lib/phoenix-crm/google-place-rules";
 import { VALIDATION_REFUSAL_REASON_KEYS, validationRefusalRepText, type ValidationRefusalReason } from "@/lib/phoenix-crm/validation-feedback";
+import { SUPPORT_FIX_STEPS, type SupportFixStep, type SupportFixValue } from "@/lib/support-bot/fix-rules";
 import {
+  SUPPORT_FIX_FIELDS,
+  SUPPORT_FIX_TRIES,
   SUPPORT_UNCLEAR_LIMIT,
   handoverLeavesCustomerWithOwner,
+  type SupportFixField,
   type SupportHandoverReason,
   type SupportHelpContext,
   type SupportHelpItem,
@@ -74,6 +84,7 @@ export const SUPPORT_INTENTS = [
   "payslip",
   "adverse_reaction",
   "product_question",
+  "record_detail",
   "how_to",
   "other",
 ] as const;
@@ -123,9 +134,14 @@ export type SupportFacts =
 
 // ── Where a chat stands ──
 
+/** Where a correction to the person's own record stands: which detail, what is asked next, what was answered. */
+export type CoachFix = { area: string | null; city: string | null; field: SupportFixField; step: SupportFixStep; tries: number };
+
 export type CoachState = {
   customerId: string | null;
   customerName: string | null;
+  /** Only while `stage` is `await_fix`; null at every other moment (`settle`). */
+  fix: CoachFix | null;
   /** True once the person has said something in their own words (typed, spoken or a photo). */
   heard: boolean;
   /** The last guide sent, for the owner's thread. */
@@ -134,8 +150,11 @@ export type CoachState = {
   /** What the awaited details are for. Only meaningful while `stage` is `await_details`. */
   pendingReason: SupportHandoverReason | null;
   reason: ValidationRefusalReason | null;
-  /** `await_details`: the next thing the person says goes to the owner, unread by any model. */
-  stage: "chatting" | "await_details";
+  /**
+   * `await_details`: the next thing the person says goes to the owner, unread by any model.
+   * `await_fix`: the next thing they type is the detail the bot asked for, read by its shape alone.
+   */
+  stage: "chatting" | "await_details" | "await_fix";
   /** The last thing the bot answered by itself, so "Still not working" says what did not work. */
   service: SupportService | null;
   step: ValidationStepKey | null;
@@ -147,6 +166,7 @@ export function initialCoachState(context: SupportHelpContext | null = null): Co
   return {
     customerId: context?.customerId ?? null,
     customerName: context?.customerName ?? null,
+    fix: null,
     heard: false,
     lastGuide: null,
     listType: context?.listType ?? null,
@@ -165,20 +185,34 @@ export function parseCoachState(raw: unknown): CoachState {
   const base = initialCoachState();
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   const record = raw as Partial<Record<keyof CoachState, unknown>>;
+  const fix = parseCoachFix(record.fix);
   return {
     customerId: typeof record.customerId === "string" ? record.customerId : null,
     customerName: typeof record.customerName === "string" ? record.customerName : null,
+    fix: record.stage === "await_fix" ? fix : null,
     heard: record.heard === true,
     lastGuide: typeof record.lastGuide === "string" ? (record.lastGuide as SupportWordingKey) : null,
     listType: record.listType === "AM" || record.listType === "PM" ? record.listType : null,
     pendingReason: typeof record.pendingReason === "string" ? (record.pendingReason as SupportHandoverReason) : null,
     reason: VALIDATION_REFUSAL_REASON_KEYS.find((key) => key === record.reason) ?? null,
     service: SUPPORT_SERVICES.find((service) => service === record.service) ?? null,
-    stage: record.stage === "await_details" ? "await_details" : "chatting",
+    // A chat said to be waiting for a detail with nothing saying which is just a chat.
+    stage: record.stage === "await_details" ? "await_details" : record.stage === "await_fix" && fix ? "await_fix" : "chatting",
     step: typeof record.step === "string" ? (record.step as ValidationStepKey) : null,
     topic: record.topic === "validation" || record.topic === "other" ? record.topic : null,
     unclearCount: typeof record.unclearCount === "number" && record.unclearCount > 0 ? Math.trunc(record.unclearCount) : 0,
   };
+}
+
+function parseCoachFix(raw: unknown): CoachFix | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  const field = SUPPORT_FIX_FIELDS.find((candidate) => candidate === record.field);
+  const step = SUPPORT_FIX_STEPS.find((candidate) => candidate === record.step);
+  // A number is one step and an address three: a pair that does not belong together is no state at all.
+  if (!field || !step || (field === "mobile_number") !== (step === "mobile")) return null;
+  const part = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim().slice(0, 200) : null);
+  return { area: part(record.area), city: part(record.city), field, step, tries: typeof record.tries === "number" && record.tries > 0 ? Math.trunc(record.tries) : 0 };
 }
 
 // ── What happened, and what the coach decides ──
@@ -191,6 +225,11 @@ export type CoachEvent =
   | { kind: "said"; understanding: SupportUnderstanding | null }
   /** A photo with no words that states no problem by itself: a street photo, or one that could not be read. */
   | { kind: "photo" }
+  /**
+   * Something sent while the bot waits for a detail. `typed` is false for a voice note or a picture;
+   * `value` is what was typed, read as the detail asked for, or null when it is not one (fix-rules.ts).
+   */
+  | { kind: "fix_answer"; typed: boolean; value: string | null }
   | { kind: "ask_owner" };
 
 /** A button says a catalogue text, or — for a guide page — that page's own title in both languages. */
@@ -206,7 +245,12 @@ export type CoachEffect =
   | { solved: true; type: "close" }
   /** Nothing is sent yet: the desk reads this, then asks `coachResolve` what to say. */
   | { lookup: SupportLookup; type: "lookup" }
+  /** Nothing is sent yet: the desk saves the change for the owner, then asks `coachFixResolve` what to say. */
+  | { field: SupportFixField; type: "fix"; value: SupportFixValue }
   | null;
+
+/** How saving a change for the owner went. `same` = the record already holds it; `waiting` = one is already with him. */
+export type SupportFixResult = "failed" | "same" | "sent" | "waiting";
 export type CoachOutcome = { effect: CoachEffect; replies: CoachReply[]; state: CoachState };
 
 const button = (label: SupportWordingKey, tap: SupportTap): CoachButton => ({ label, tap });
@@ -255,7 +299,7 @@ const STEP_MENU: CoachButton[] = (["customer", "where", "signboard", "location",
 );
 
 /** What "Something else" opens, in the order people need it. The last line is the way to the owner. */
-const HELP_ITEM_ORDER: readonly SupportHelpItem[] = ["signin", "leave", "requests", "payslip", "guides", "reaction", "product", "else"];
+const HELP_ITEM_ORDER: readonly SupportHelpItem[] = ["signin", "leave", "requests", "payslip", "details", "guides", "reaction", "product", "else"];
 const HELP_MENU: CoachButton[] = HELP_ITEM_ORDER.map((item) => button(`btn_help_${item}`, { item, kind: "help" }));
 
 const SOLVED = button("btn_solved", { answer: "solved", kind: "after" });
@@ -315,6 +359,8 @@ function helpItem(state: CoachState, item: SupportHelpItem): CoachOutcome {
     case "payslip":
       // A link and nothing else: no figure of anybody's pay is ever sent in a chat.
       return answer(state, "payslip", { key: "payslip_link", linkPath: SUPPORT_SELF_SERVICE_PATHS.payslips });
+    case "details":
+      return fixMenu(state);
     case "guides":
       return lookUp(state, { service: "guides" });
     case "reaction":
@@ -324,6 +370,67 @@ function helpItem(state: CoachState, item: SupportHelpItem): CoachOutcome {
       return lookUp(state, { service: "product" });
     case "else":
       return askForDetails(state, "other_ask", "other_topic", "other");
+  }
+}
+
+// ── A detail on the person's own record ──
+
+const FIX_MENU: CoachButton[] = SUPPORT_FIX_FIELDS.map((field) => button(`btn_fix_${field}`, { field, kind: "fix" }));
+
+const FIX_ASK: Record<SupportFixStep, SupportWordingKey> = { area: "fix_address_area_ask", city: "fix_address_city_ask", mobile: "fix_mobile_ask", street: "fix_address_street_ask" };
+
+function fixMenu(state: CoachState): CoachOutcome {
+  return { effect: null, replies: [{ buttons: [...FIX_MENU, OWNER], key: "fix_menu" }], state: { ...state, pendingReason: null, service: null, stage: "chatting", topic: "other", unclearCount: 0 } };
+}
+
+function fixAsk(state: CoachState, fix: CoachFix, key: SupportWordingKey = FIX_ASK[fix.step]): CoachOutcome {
+  return { effect: null, replies: [{ key }], state: { ...state, fix, pendingReason: null, service: null, stage: "await_fix", topic: "other", unclearCount: 0 } };
+}
+
+function fixStart(state: CoachState, field: SupportFixField): CoachOutcome {
+  return fixAsk(state, { area: null, city: null, field, step: field === "mobile_number" ? "mobile" : "city", tries: 0 });
+}
+
+function fixAnswer(state: CoachState, event: Extract<CoachEvent, { kind: "fix_answer" }>): CoachOutcome {
+  const fix = state.stage === "await_fix" ? state.fix : null;
+  // Not waiting for a detail after all (a state saved before this build, a button pressed in between).
+  if (!fix) return helpMenu(state, "menu_unclear");
+  // A voice note or a picture: asked to type it, and not counted against them.
+  if (!event.typed) return fixAsk(state, fix, "fix_type_it");
+  if (event.value === null) {
+    const tries = fix.tries + 1;
+    // Twice not what was asked: the owner reads what they wrote, which the desk kept on the ticket.
+    if (tries >= SUPPORT_FIX_TRIES) return handover({ ...state, heard: true, topic: "other" }, "record_detail");
+    return fixAsk(state, { ...fix, tries }, fix.field === "mobile_number" ? "fix_mobile_invalid" : "fix_address_invalid");
+  }
+  const done = (value: SupportFixValue): CoachOutcome => ({ effect: { field: fix.field, type: "fix", value }, replies: [], state: { ...state, pendingReason: null, stage: "chatting", topic: "other" } });
+  switch (fix.step) {
+    case "mobile":
+      return done({ mobile: event.value });
+    case "city":
+      return fixAsk(state, { ...fix, city: event.value, step: "area", tries: 0 });
+    case "area":
+      return fixAsk(state, { ...fix, area: event.value, step: "street", tries: 0 });
+    case "street":
+      return done({ address: event.value, area: fix.area, city: fix.city });
+  }
+}
+
+/**
+ * What to say once the desk tried to save the change for the owner. "Passed for approval" is said only when
+ * it was saved; a save that failed becomes his ticket, so nothing the person asked for is lost.
+ */
+export function coachFixResolve(state: CoachState, result: SupportFixResult): CoachOutcome {
+  const next: CoachState = { ...state, fix: null, pendingReason: null, service: null, stage: "chatting", topic: "other", unclearCount: 0 };
+  switch (result) {
+    case "sent":
+      return { effect: null, replies: [{ buttons: [OWNER], key: "fix_sent" }], state: next };
+    case "same":
+      return { effect: null, replies: [{ buttons: [...FIX_MENU, OWNER], key: "fix_same" }], state: next };
+    case "waiting":
+      return { effect: null, replies: [{ buttons: [OWNER], key: "fix_waiting" }], state: next };
+    case "failed":
+      return handover({ ...next, heard: true }, "record_detail");
   }
 }
 
@@ -483,6 +590,8 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
       return helpItem(heard, "reaction");
     case "product_question":
       return helpItem(heard, "product");
+    case "record_detail":
+      return fixMenu(heard);
     case "how_to":
       // The one page the label step was sure of; with none, the pages there are, as buttons.
       return understanding.page ? pageLookup(heard, understanding.page) : helpItem(heard, "guides");
@@ -502,6 +611,10 @@ function pageLookup(state: CoachState, page: SupportPageRef): CoachOutcome {
  * a guess — and the two facts nobody but the owner can act on become his ticket, with the fact on it.
  */
 export function coachResolve(state: CoachState, facts: SupportFacts, now: Date): CoachOutcome {
+  return settle(resolveFacts(state, facts, now));
+}
+
+function resolveFacts(state: CoachState, facts: SupportFacts, now: Date): CoachOutcome {
   switch (facts.service) {
     case "signin": {
       const signIn = facts.signIn;
@@ -553,7 +666,16 @@ export function coachResolve(state: CoachState, facts: SupportFacts, now: Date):
   }
 }
 
+/** The answers typed so far for a detail are kept only while the bot is still asking for it. */
+function settle(outcome: CoachOutcome): CoachOutcome {
+  return outcome.state.stage === "await_fix" || outcome.state.fix === null ? outcome : { ...outcome, state: { ...outcome.state, fix: null } };
+}
+
 export function coachStep(state: CoachState, event: CoachEvent): CoachOutcome {
+  return settle(stepEvent(state, event));
+}
+
+function stepEvent(state: CoachState, event: CoachEvent): CoachOutcome {
   switch (event.kind) {
     case "open":
       return open(event.context);
@@ -566,6 +688,8 @@ export function coachStep(state: CoachState, event: CoachEvent): CoachOutcome {
     }
     case "said":
       return said(state, event.understanding);
+    case "fix_answer":
+      return fixAnswer(state, event);
     case "tap": {
       const tap = event.tap;
       switch (tap.kind) {
@@ -586,6 +710,8 @@ export function coachStep(state: CoachState, event: CoachEvent): CoachOutcome {
           return helpItem(state, tap.item);
         case "guide":
           return lookUp(state, { key: tap.key, service: "guide" });
+        case "fix":
+          return fixStart(state, tap.field);
         case "after":
           if (tap.answer === "solved") return { effect: { solved: true, type: "close" }, replies: [{ key: "solved_thanks" }], state: { ...state, pendingReason: null, stage: "chatting" } };
           if (tap.answer === "stuck") return askForDetails(state, "ask_details", stuckReason(state));

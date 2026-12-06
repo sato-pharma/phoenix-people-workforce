@@ -20,6 +20,7 @@
 import { hrIdsMatch } from "@/lib/hr-id";
 import {
   SUPPORT_MAIN_MENU,
+  coachFixResolve,
   coachResolve,
   coachStep,
   initialCoachState,
@@ -28,9 +29,11 @@ import {
   type CoachReply,
   type CoachState,
   type SupportFacts,
+  type SupportFixResult,
   type SupportLookup,
   type SupportUnderstanding,
 } from "@/lib/support-bot/coach";
+import { parseSupportFixAnswer, type SupportFixValue } from "@/lib/support-bot/fix-rules";
 import { findSupportGuide, liveSupportGuides, renderSupportGuide, type SupportGuideApprovals } from "@/lib/support-bot/guides";
 import type { SupportIdentityCodes } from "@/lib/support-bot/identity-code";
 import {
@@ -50,6 +53,7 @@ import {
   supportHandoverSummary,
   supportPreviewLine,
   type SupportBotLanguage,
+  type SupportFixField,
   type SupportHandoverReason,
   type SupportHelpContext,
   type SupportTap,
@@ -84,6 +88,16 @@ export type SupportOwnerNotice = {
   reason: SupportHandoverReason | null;
   summary: string;
   ticketNumber: number;
+};
+
+/** A correction somebody asked for on their own record, as the desk hands it on to be saved for the owner. */
+export type SupportFixProposal = {
+  chatId: string;
+  conversationId: string;
+  field: SupportFixField;
+  language: SupportBotLanguage;
+  person: SupportPerson;
+  value: SupportFixValue;
 };
 
 /** An answer the owner saved, as the desk needs it: what it answers, and what he said. */
@@ -129,6 +143,12 @@ export type SupportDeskPorts = {
    * answer back. Optional so that a desk with no outreach behind it (a test) simply tells nobody.
    */
   tellOfOutages?(input: { chatId: string; language: SupportBotLanguage | null; person: SupportPerson }): Promise<number>;
+  /**
+   * Phase 4: saves a correction the person asked for on their OWN record, for the owner to approve, and tells
+   * him. It changes nothing on the record. Never throws: whatever went wrong is "failed", and the chat is
+   * then handed to him instead. Optional so that a desk with nothing behind it hands every such ask over.
+   */
+  proposeFix?(input: SupportFixProposal): Promise<SupportFixResult>;
   /** What a picture shows and the words in it, or null when it could not be read. Never throws. */
   readPicture(fileId: string): Promise<SupportPictureReading | null>;
   recordMessage(draft: SupportMessageDraft): Promise<void>;
@@ -206,7 +226,9 @@ export function supportTapLabelKey(tap: SupportTap): SupportWordingKey | null {
               ? `btn_help_${tap.item}`
               : tap.kind === "guide"
                 ? ""
-                : `btn_${tap.answer}`;
+                : tap.kind === "fix"
+                  ? `btn_fix_${tap.field}`
+                  : `btn_${tap.answer}`;
   return isSupportWordingKey(key) ? key : null;
 }
 
@@ -342,6 +364,12 @@ async function step(turn: Turn, conversation: SupportConversation, event: CoachE
   let outcome = coachStep(conversation.coach, event);
   // An answer that needs a fact: read it, then ask the coach what to say (it may hand the chat over).
   if (outcome.effect?.type === "lookup") outcome = coachResolve(outcome.state, await lookUpFacts(turn, outcome.effect.lookup), turn.now);
+  // A correction to their own record: saved for the owner FIRST, and only then is the person told it was
+  // passed on. A save that failed comes back as a hand-over, so what they asked for still reaches him.
+  if (outcome.effect?.type === "fix") {
+    const proposal: SupportFixProposal = { chatId: turn.chatId, conversationId: conversation.id, field: outcome.effect.field, language: turn.language, person: turn.person, value: outcome.effect.value };
+    outcome = coachFixResolve(outcome.state, turn.ports.proposeFix ? await turn.ports.proposeFix(proposal) : "failed");
+  }
   const at = turn.now.toISOString();
   const said = heard.said ?? conversation.lastSaid;
   const patch: SupportConversationPatch = {
@@ -410,6 +438,26 @@ async function followUp(turn: Turn, waiting: SupportConversation, heard: Heard):
   return "follow_up";
 }
 
+/** What the thread keeps in place of a detail the bot read: the detail itself lives on the change, and is wiped with it. */
+export const SUPPORT_FIX_ANSWERED_LINE = "Answered the bot's question about their record (the detail is kept on the change, not in the chat)";
+
+/**
+ * Something sent while the bot waits for a detail of the person's own record. It is read by its shape alone
+ * (fix-rules.ts) — no model sees it. A detail that WAS read is not copied into the chat: the thread keeps
+ * one line saying so. Anything that was not the detail is kept as written, for the owner to read.
+ */
+async function answerFix(turn: Turn, conversation: SupportConversation, heard: Heard): Promise<SupportDeskOutcome> {
+  const typed = heard.kind === "text";
+  const value = typed ? parseSupportFixAnswer(conversation.coach.fix?.step ?? null, heard.words) : null;
+  if (value === null) {
+    await hear(turn, conversation, heardDraft(heard));
+    const said = heard.words ?? (heard.picture ? supportPictureLine(heard.picture) : null);
+    return step(turn, conversation, { kind: "fix_answer", typed, value: null }, { preview: said ?? wordlessLine(heard), said });
+  }
+  await hear(turn, conversation, { body: SUPPORT_FIX_ANSWERED_LINE, kind: "text" });
+  return step(turn, conversation, { kind: "fix_answer", typed: true, value }, { preview: SUPPORT_FIX_ANSWERED_LINE, said: null });
+}
+
 /** Words, a voice note or a photo from the person. */
 async function listen(turn: Turn, open: SupportConversation | null, heard: Heard): Promise<SupportDeskOutcome> {
   let conversation = open;
@@ -418,6 +466,7 @@ async function listen(turn: Turn, open: SupportConversation | null, heard: Heard
     if (waiting) return followUp(turn, waiting, heard);
     conversation = await openTicket(turn, initialCoachState());
   }
+  if (conversation.coach.stage === "await_fix") return answerFix(turn, conversation, heard);
   await hear(turn, conversation, heardDraft(heard));
   const awaited = conversation.coach.stage === "await_details";
   // What there is to label: the person's own words, and for a picture what it shows and says (picture.ts).

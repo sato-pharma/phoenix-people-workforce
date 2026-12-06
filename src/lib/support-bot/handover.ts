@@ -23,6 +23,7 @@
 // What it carries is the summary the desk wrote: the reason in his words, the customer's name when the
 // rep's own screen named one, and the person's own words. Never a Telegram number, never an HR id.
 
+import { claudeCodeRoutineConfig } from "@/lib/ai/claude-code-routine";
 import { cairoHourMinute } from "@/lib/crm/dates";
 import { hrIdsMatch } from "@/lib/hr-id";
 import { afterResponse } from "@/lib/http/after-response";
@@ -125,12 +126,13 @@ async function draftFor(notice: SupportOwnerNotice): Promise<string | null> {
 }
 
 /** The ticket in the recipient's own chat with Phoenix Support. True when it was delivered there. */
-export async function sendSupportTicketToOwnChat(recipientHrId: string, notice: SupportOwnerNotice, draft: string | null): Promise<boolean> {
+export async function sendSupportTicketToOwnChat(recipientHrId: string, notice: SupportOwnerNotice, draft: string | null, options: { claude?: boolean } = {}): Promise<boolean> {
   const chatId = await findSupportChatOfPerson(recipientHrId);
   if (!chatId) return false;
   const message = supportConsoleTicketMessage(
     { conversationId: notice.conversationId, draft, kind: notice.kind, personName: notice.personName, summary: notice.summary, ticketNumber: notice.ticketNumber },
     (path) => supportBotPhoenixUrl(path),
+    { claude: options.claude === true && notice.kind === "handover" },
   );
   const sent = await sendSupportBotMessage({ buttons: message.buttons, chatId, text: message.text });
   if (!sent.ok) return false;
@@ -166,11 +168,15 @@ export async function notifySupportOwner(notice: SupportOwnerNotice): Promise<vo
         : null;
     // A hand-over happens once a ticket; a follow-up alert is already spaced by the desk, so its key is the minute.
     const stamp = notice.kind === "handover" ? "once" : new Date().toISOString().slice(0, 16);
+    // "Ask Claude to look into it" is offered when the task is set up, and to the Super Admin alone — never to
+    // the stand-in, who does employees' chats and nothing else (his answer of 6 Dec 2026).
+    const claudeReady = claudeCodeRoutineConfig() !== null;
+    const isStandIn = (hrId: string) => Boolean(desk.away && desk.standInHrId && hrIdsMatch(hrId, desk.standInHrId));
     await Promise.allSettled(
       recipients.map(async (recipientHrId) => {
         const inOwnChat = night
           ? false
-          : await sendSupportTicketToOwnChat(recipientHrId, notice, draft).catch((error) => {
+          : await sendSupportTicketToOwnChat(recipientHrId, notice, draft, { claude: claudeReady && !isStandIn(recipientHrId) }).catch((error) => {
               logError("Phoenix Support could not reach the owner's own chat; the notification bot carries the alert.", { error: supportLoggable(error), labels: { event: "support_bot_console_send_failed" } });
               return false;
             });

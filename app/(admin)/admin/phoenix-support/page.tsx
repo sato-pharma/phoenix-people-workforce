@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 
-import { SupportBotScreen } from "@/components/support-bot/support-bot-screen";
+import { SupportBotScreen, type SupportScreenTab } from "@/components/support-bot/support-bot-screen";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logError } from "@/lib/observability/log";
 import { loadSupportDeskBoard, type SupportDeskBoard } from "@/lib/support-bot/admin";
+import { supportClaudeConfigured } from "@/lib/support-bot/fix-session";
 import { loadSupportGuidesView } from "@/lib/support-bot/owner-admin";
 import { loadSupportOwnerDesk } from "@/lib/support-bot/owner-store";
 import { canManageSupportBot, supportDeskRole } from "@/lib/support-bot/rules";
@@ -21,7 +22,11 @@ export const dynamic = "force-dynamic";
 // employees' chats) and nothing else. The gate is a role and a named person, not a permission — no grant in
 // the matrix is that narrow — and every route under /api/admin/support-bot repeats it (`supportDeskForbidden`
 // for the desk, `supportChatDesk` for the chats). This redirect is not the boundary.
-export default async function PhoenixSupportPage({ searchParams }: { searchParams: Promise<{ ticket?: string | string[] }> }) {
+// Phase 4: a correction request's alert opens the Fixes tab (`?tab=fixes`). Only the tabs below can be asked
+// for, and the screen gives the stand-in none of them.
+const ASKABLE_TABS: readonly SupportScreenTab[] = ["fixes", "report", "guides"];
+
+export default async function PhoenixSupportPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[]; ticket?: string | string[] }> }) {
   const access = await resolveAccessContextFromPage();
   if (resolveNavigationMode(access) === "employee-portal") redirect("/employee-portals");
   // The Super Admin costs no read. Anybody else is asked against the away switch as it stands this second.
@@ -29,8 +34,10 @@ export default async function PhoenixSupportPage({ searchParams }: { searchParam
   if (!role) redirect("/admin");
 
   // An alert on the bell or Telegram opens the screen on its own ticket: /admin/phoenix-support?ticket=<id>.
-  const asked = (await searchParams).ticket;
+  const params = await searchParams;
+  const asked = params.ticket;
   const ticketId = typeof asked === "string" ? asked : null;
+  const askedTab = typeof params.tab === "string" ? ASKABLE_TABS.find((tab) => tab === params.tab) ?? null : null;
 
   let board: SupportDeskBoard;
   try {
@@ -57,5 +64,14 @@ export default async function PhoenixSupportPage({ searchParams }: { searchParam
           .catch(() => 0)
       : 0;
 
-  return <SupportBotScreen guidesWaiting={guidesWaiting} initialBoard={board} keySet={Boolean(supportBotToken())} role={role} />;
+  return (
+    <SupportBotScreen
+      claudeReady={role === "owner" && supportClaudeConfigured()}
+      guidesWaiting={guidesWaiting}
+      initialBoard={board}
+      initialTab={role === "owner" ? askedTab : null}
+      keySet={Boolean(supportBotToken())}
+      role={role}
+    />
+  );
 }

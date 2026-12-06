@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 
 import type { SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
-import { handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
+import { SUPPORT_FIX_ANSWERED_LINE, handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportFixProposal, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
 import { SUPPORT_GUIDES, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
 import type { SupportPictureReading } from "../src/lib/support-bot/picture.ts";
 import {
   SUPPORT_IDENTITY_CODE_MINUTES,
   SUPPORT_IDENTITY_CODE_TAP,
+  encodeSupportTap,
   formatSupportTicket,
   supportHandoverLabel,
   type SupportBotLanguage,
@@ -107,7 +108,7 @@ function ticket(world: World, values: { chatId: string; hrId: string; language?:
     answeredAt: null,
     chatId: values.chatId,
     closedAt: null,
-    coach: { customerId: null, customerName: null, heard: false, lastGuide: null, listType: null, pendingReason: null, reason: null, service: null, stage: "chatting", step: null, topic: null, unclearCount: 0 },
+    coach: { customerId: null, customerName: null, fix: null, heard: false, lastGuide: null, listType: null, pendingReason: null, reason: null, service: null, stage: "chatting", step: null, topic: null, unclearCount: 0 },
     createdAt: at,
     draft: null,
     followUpAckAt: null,
@@ -1113,6 +1114,123 @@ async function testFailureIsNeverAFalseComfort() {
   assert.equal(lastSent(honest).text, english("bot_error", { firstName: "Mona", ticket: formatSupportTicket(saved.ticketNumber) }));
 }
 
+/**
+ * Phase 4 (owner, 6 Dec 2026: "Mobile and home address"). A person corrects THEIR OWN mobile number or home
+ * address: the bot asks for it, reads it by its shape alone (no model sees it), saves it for the owner FIRST
+ * and only then says it was passed on. The detail itself is never copied into the chat. Nothing on the record
+ * changes here — that is the owner's Approve (tests/support-bot-fixes.test.ts).
+ */
+async function testAPersonCorrectsTheirOwnRecord() {
+  const withFixes = (results: Array<"failed" | "same" | "sent" | "waiting">) => {
+    const world = makeWorld();
+    const proposals: SupportFixProposal[] = [];
+    world.ports.proposeFix = async (proposal) => {
+      world.log.push(`proposeFix:${proposal.field}`);
+      proposals.push(proposal);
+      return results.shift() ?? "sent";
+    };
+    return { proposals, world };
+  };
+  const coachOf = (world: World) => world.conversations[world.conversations.length - 1]!.coach;
+  const details = encodeSupportTap({ item: "details", kind: "help" });
+  const mobile = encodeSupportTap({ field: "mobile_number", kind: "fix" });
+  const address = encodeSupportTap({ field: "home_address", kind: "fix" });
+
+  // A number: asked, a sentence refused once, the number read and passed on.
+  {
+    const { proposals, world } = withFixes(["sent"]);
+    await handleSupportBotUpdate(tapped(details), world.ports);
+    assert.equal(botKeys(world).at(-1), "fix_menu", "“My mobile number or address is wrong” asks which of the two");
+    await handleSupportBotUpdate(tapped(mobile), world.ports);
+    assert.equal(botKeys(world).at(-1), "fix_mobile_ask");
+    assert.equal(coachOf(world).stage, "await_fix");
+
+    await handleSupportBotUpdate(said("my new number is 01012345678 please"), world.ports);
+    assert.equal(botKeys(world).at(-1), "fix_mobile_invalid", "a sentence with a number in it is not the number: asked again");
+    assert.equal(proposals.length, 0);
+
+    await handleSupportBotUpdate(said("01012345678"), world.ports);
+    assert.equal(proposals.length, 1, "the number is saved for the owner");
+    assert.deepEqual({ field: proposals[0]!.field, hrId: proposals[0]!.person.hrId, value: proposals[0]!.value }, { field: "mobile_number", hrId: "E-1", value: { mobile: "01012345678" } });
+    assert.equal(botKeys(world).at(-1), "fix_sent");
+    assert.ok(world.log.indexOf("proposeFix:mobile_number") < world.log.lastIndexOf("send"), "🔴 “passed on for approval” is said only after it was saved");
+    assert.equal(world.understood.length, 0, "🔴 no model reads a detail of the person's record");
+    const kept = personWords(world, world.conversations[0]!.id);
+    assert.ok(kept.includes(SUPPORT_FIX_ANSWERED_LINE), "the chat keeps one line in place of the detail");
+    assert.ok(!kept.some((line) => line === "01012345678"), "🔴 the detail itself is never copied into the chat");
+    assert.equal(world.conversations[0]!.lastSaid, "my new number is 01012345678 please", "🔴 the detail that WAS read never becomes the last thing they said, which a later hand-over's summary quotes; what the bot refused stays as written, for the owner, exactly as the chat keeps it");
+    assert.equal(coachOf(world).stage, "chatting");
+    assert.equal(coachOf(world).fix, null, "nothing typed for the detail is kept on the ticket once it is passed on");
+  }
+
+  // An address: three short answers, read in order, then one change.
+  {
+    const { proposals, world } = withFixes(["sent"]);
+    await handleSupportBotUpdate(tapped(address), world.ports);
+    assert.equal(botKeys(world).at(-1), "fix_address_city_ask");
+    await handleSupportBotUpdate(said("Test City"), world.ports);
+    assert.equal(botKeys(world).at(-1), "fix_address_area_ask");
+    await handleSupportBotUpdate(said("12"), world.ports);
+    assert.equal(botKeys(world).at(-1), "fix_address_invalid", "a lone number is not an area");
+    await handleSupportBotUpdate(said("Test Area"), world.ports);
+    assert.equal(botKeys(world).at(-1), "fix_address_street_ask");
+    await handleSupportBotUpdate(said("12 Test Street, third floor"), world.ports);
+    assert.deepEqual(proposals.map((proposal) => proposal.value), [{ address: "12 Test Street, third floor", area: "Test Area", city: "Test City" }]);
+    assert.equal(botKeys(world).at(-1), "fix_sent");
+    assert.equal(world.understood.length, 0);
+  }
+
+  // What the save answered decides what the person reads.
+  for (const [result, key] of [
+    ["same", "fix_same"],
+    ["waiting", "fix_waiting"],
+  ] as const) {
+    const { world } = withFixes([result]);
+    await handleSupportBotUpdate(tapped(mobile), world.ports);
+    await handleSupportBotUpdate(said("01012345678"), world.ports);
+    assert.equal(botKeys(world).at(-1), key, `a save that answered “${result}” says so`);
+    assert.equal(world.notices.length, 0, `${result} reaches the owner as nothing new`);
+  }
+
+  // A save that failed, or a desk with nothing to save to, becomes his ticket — never a false “passed on”.
+  {
+    const { world } = withFixes(["failed"]);
+    await handleSupportBotUpdate(tapped(mobile), world.ports);
+    await handleSupportBotUpdate(said("01012345678"), world.ports);
+    assert.ok(!botKeys(world).includes("fix_sent"), "🔴 a save that failed is never told as passed on");
+    assert.deepEqual({ reason: world.conversations[0]!.handoverReason, status: world.conversations[0]!.status }, { reason: "record_detail", status: "handed_over" });
+    assert.equal(world.notices.length, 1);
+    assert.ok(!`${world.conversations[0]!.summary ?? ""} ${world.conversations[0]!.lastSaid ?? ""}`.includes("01012345678"), "🔴 the hand-over's summary never quotes the detail");
+  }
+  {
+    const world = makeWorld();
+    await handleSupportBotUpdate(tapped(mobile), world.ports);
+    await handleSupportBotUpdate(said("01012345678"), world.ports);
+    assert.equal(world.conversations[0]!.status, "handed_over", "with no way to save a change, the owner gets the chat");
+  }
+
+  // Twice not what was asked: the owner reads what they wrote.
+  {
+    const { proposals, world } = withFixes([]);
+    await handleSupportBotUpdate(tapped(mobile), world.ports);
+    await handleSupportBotUpdate(said("I do not remember it"), world.ports);
+    await handleSupportBotUpdate(said("call me instead"), world.ports);
+    assert.equal(proposals.length, 0);
+    assert.deepEqual({ reason: world.conversations[0]!.handoverReason, status: world.conversations[0]!.status }, { reason: "record_detail", status: "handed_over" });
+    assert.ok(personWords(world, world.conversations[0]!.id).includes("call me instead"), "what was not the detail is kept as written, for the owner");
+  }
+
+  // A voice note while the bot waits for the number: asked to type it, and not counted against them.
+  {
+    const { world } = withFixes([]);
+    world.transcript = "zero one zero one two";
+    await handleSupportBotUpdate(tapped(mobile), world.ports);
+    await handleSupportBotUpdate(voiced(), world.ports);
+    assert.equal(botKeys(world).at(-1), "fix_type_it");
+    assert.equal(coachOf(world).fix?.tries, 0, "a voice note is not a wrong answer");
+  }
+}
+
 export async function runSupportBotDeskTests(): Promise<void> {
   await testGroupsAndThrottle();
   await testWhoIsWriting();
@@ -1128,4 +1246,5 @@ export async function runSupportBotDeskTests(): Promise<void> {
   await testVoiceAndLanguage();
   await testPicturesAreReadAndNeverRepeated();
   await testFailureIsNeverAFalseComfort();
+  await testAPersonCorrectsTheirOwnRecord();
 }

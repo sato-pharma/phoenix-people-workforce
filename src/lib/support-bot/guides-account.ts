@@ -1,7 +1,8 @@
 // Phoenix Support — the guide pages for the employee portal's everyday account tasks. Pure: no I/O.
 //
-// Five pages: signing in and resetting a password, asking for leave, reading your own leave, a manager
-// answering a leave request, and a medical rep claiming an outstation expense.
+// Six pages: signing in and resetting a password, asking for leave, reading your own leave, a manager
+// answering a leave request, a medical rep claiming an outstation expense, and (Phase 4, 6 Dec 2026)
+// everybody else claiming one on Submit Expense.
 //
 // Each page was written from the screen's own code, and quotes its buttons, tabs and fields exactly as
 // that code prints them (`labels`), from the files in `screens`:
@@ -13,7 +14,10 @@
 //   - leave approvals: `src/components/approvals-hub/` (the list, the request page, the response panel);
 //   - expenses: `src/components/employee-portal/medical-rep-expenses.tsx`. A Medical Rep claims on
 //     `/employee-portals/expenses`; every other claimant is sent to `/employee-portals/submit-expense`,
-//     a different form that this page does not describe;
+//     a different form, described by the sixth page from `src/components/outstation/mobile-outstation-wizard.tsx`,
+//     its steps in `src/lib/outstation/submit-expense-steps.ts` and the list under it in
+//     `src/components/outstation/submit-expense-my-claims.tsx`. That page names no figure the form works out
+//     and nothing about how a trip is measured: each step's own top line says what it needs for the role;
 //   - the menu rows: `src/components/employee-portal/employee-portal-layout.tsx`.
 //
 // A page never names a figure of anybody's pay, never asks for a secret in the chat, and never says who
@@ -434,6 +438,87 @@ export const SUPPORT_GUIDES_ACCOUNT: readonly SupportGuide[] = [
         "• تبويب «History» يعرض كل طلب أرسلته وحالته: «Submitted» أو «Approved» أو «Declined».",
         "• إذا ظهر في خانة «From» النص «Residence not configured» فلن يُرسل الطلب. اطلب من الموارد البشرية تسجيل عنوان سكنك.",
         "• إذا لم تكن مندوباً طبياً، فصفحتك هي «Submit Expense» في القائمة، وخطواتها مختلفة.",
+        "",
+        "افتحها من هنا: {link}",
+      ),
+    },
+  },
+  {
+    key: "expense_submit_staff",
+    audience: "Everybody who claims an expense and is not a medical rep",
+    path: "/employee-portals/submit-expense",
+    questions:
+      "How do I submit an outstation, travel, meeting or other expense if I am not a medical rep; how do I claim a trip or a meeting; how does the Submit Expense form work step by step; where are the claims I sent.",
+    screens: [
+      PORTAL_MENU,
+      "src/components/outstation/mobile-outstation-wizard.tsx",
+      "src/lib/outstation/submit-expense-steps.ts",
+      "src/components/outstation/submit-expense-my-claims.tsx",
+    ],
+    labels: [
+      "Submit Expense",
+      "Expense type",
+      "Traveling",
+      "Meeting",
+      "Other",
+      "From date",
+      "To date",
+      "How you travelled",
+      "Fuel",
+      "Ticket",
+      "No ticket",
+      "Next",
+      "Capture my location",
+      "Invoice or picture",
+      "Notes",
+      "Review & submit",
+      "Submit",
+      "Back",
+      "My claims",
+      "Submit another expense",
+    ],
+    title: {
+      en: "Submit an expense (not a medical rep)",
+      ar: "تقديم مصروف (لغير المندوب الطبي)",
+    },
+    body: {
+      en: page(
+        "This page is for everybody who claims an expense and is not a medical rep.",
+        "",
+        "1. In the menu, open “Submit Expense”. Anything still owed on a claim you already sent is shown at the top of the page: do it there first.",
+        "2. Under “Expense type”, choose “Traveling” for a trip, or “Meeting” or “Other” for a cost you paid.",
+        "3. Choose “From date” and “To date”. For one day, choose the same date twice.",
+        "4. For a trip, choose “How you travelled”: “Fuel”, “Ticket” or “No ticket”. Then press “Next”.",
+        "5. For a trip, stand at the place you travelled to and press “Capture my location”. Then press “Next”.",
+        "6. Do what the line at the top of the step asks. It is written for your trip and your role: a photo, a ticket, or nothing. For a meeting or another cost, the step is “Invoice or picture”: add the invoice or a picture of the expense.",
+        "7. Type what you paid in the boxes the step shows: each ticket for a ticket trip, or the meeting or other cost. Write the reason in “Notes”.",
+        "8. On “Review & submit”, check the claim, then press “Submit”. Nothing is sent before you press it.",
+        "",
+        "Good to know:",
+        "• “Back” takes you to the step before, and nothing you typed is lost.",
+        "• The line at the top of every step always says what to do in it.",
+        "• Every claim you sent is under “My claims”, below the form, with where it stands. A ticket you did not have when you sent the claim can be attached there.",
+        "• After you submit, Phoenix says what is still needed. “Submit another expense” starts a new one.",
+        "",
+        "Open it here: {link}",
+      ),
+      ar: page(
+        "هذه الصفحة لكل من يقدم مصروفاً وليس مندوباً طبياً.",
+        "",
+        "١. من القائمة افتح «Submit Expense». أي شيء ما زال مطلوباً على طلب أرسلته من قبل يظهر أعلى الصفحة: أنجزه هناك أولاً.",
+        "٢. تحت «Expense type» اختر «Traveling» للرحلة، أو «Meeting» أو «Other» لمصروف دفعته.",
+        "٣. اختر «From date» و«To date». ليوم واحد اختر التاريخ نفسه مرتين.",
+        "٤. في الرحلة اختر «How you travelled»: «Fuel» أو «Ticket» أو «No ticket». ثم اضغط «Next».",
+        "٥. في الرحلة، وأنت في المكان الذي سافرت إليه، اضغط «Capture my location». ثم اضغط «Next».",
+        "٦. افعل ما يطلبه السطر أعلى الخطوة. هو مكتوب لرحلتك ولوظيفتك: صورة، أو تذكرة، أو لا شيء. في الاجتماع أو المصروف الآخر تكون الخطوة «Invoice or picture»: أضف الفاتورة أو صورة للمصروف.",
+        "٧. اكتب ما دفعته في الخانات التي تظهرها الخطوة: كل تذكرة في رحلة التذاكر، أو تكلفة الاجتماع أو المصروف الآخر. واكتب السبب في «Notes».",
+        "٨. في «Review & submit» راجع الطلب، ثم اضغط «Submit». لا يُرسل شيء قبل أن تضغطه.",
+        "",
+        "معلومات تهمك:",
+        "• «Back» يعيدك إلى الخطوة السابقة، ولا يضيع شيء مما كتبته.",
+        "• السطر أعلى كل خطوة يقول دائماً ما المطلوب فيها.",
+        "• كل طلب أرسلته موجود في «My claims» تحت النموذج، ومعه أين وصل. التذكرة التي لم تكن معك وقت الإرسال يمكن إرفاقها هناك.",
+        "• بعد الإرسال يخبرك فينيكس بما بقي مطلوباً. و«Submit another expense» يبدأ طلباً جديداً.",
         "",
         "افتحها من هنا: {link}",
       ),

@@ -14,6 +14,10 @@
 // (`role`): the same list and the same buttons, their words sent under their own name — and no saving of
 // answers, which stays the Super Admin's.
 //
+// Phase 4 (owner, 6 Dec 2026). A ticket with him can be handed to Claude ("Ask Claude to look into it"),
+// which opens a session that looks for a real fault and opens a DRAFT pull request; merging stays his word.
+// Offered to the Super Admin alone, and only once the Claude task is set up on the server (`claudeReady`).
+//
 // It refreshes every ten seconds while the tab is visible, and never while it is hidden.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -44,7 +48,17 @@ function boardFrom(data: Record<string, unknown>): SupportDeskBoard | null {
   return { counts, thread: (data.thread as SupportThreadView | null | undefined) ?? null, tickets: data.tickets as SupportTicketView[] };
 }
 
-export function SupportBotChats({ initial, onWaitingChange, role = "owner" }: { initial: SupportDeskBoard; onWaitingChange?: (waiting: number) => void; role?: SupportDeskRole }) {
+export function SupportBotChats({
+  claudeReady = false,
+  initial,
+  onWaitingChange,
+  role = "owner",
+}: {
+  claudeReady?: boolean;
+  initial: SupportDeskBoard;
+  onWaitingChange?: (waiting: number) => void;
+  role?: SupportDeskRole;
+}) {
   const [board, setBoard] = useState(initial);
   const [status, setStatus] = useState<Status>(initial.thread?.ticket.status ?? "handed_over");
   const [selectedId, setSelectedId] = useState<string | null>(initial.thread?.ticket.id ?? null);
@@ -153,6 +167,7 @@ export function SupportBotChats({ initial, onWaitingChange, role = "owner" }: { 
           <div className="flex min-h-0 flex-1 flex-col">
             {thread ? (
               <SupportThread
+                claudeReady={claudeReady && role === "owner"}
                 key={thread.ticket.id}
                 onBack={() => show({ selectedId: null, status })}
                 onClosed={() => show({ selectedId: null, status })}
@@ -247,10 +262,25 @@ export function SupportMessageRow({ message, personName, role = "owner" }: { mes
   );
 }
 
-function SupportThread({ onBack, onClosed, onSent, role, thread }: { onBack: () => void; onClosed: () => void; onSent: () => void; role: SupportDeskRole; thread: SupportThreadView }) {
+function SupportThread({
+  claudeReady,
+  onBack,
+  onClosed,
+  onSent,
+  role,
+  thread,
+}: {
+  claudeReady: boolean;
+  onBack: () => void;
+  onClosed: () => void;
+  onSent: () => void;
+  role: SupportDeskRole;
+  thread: SupportThreadView;
+}) {
   const { messages, ticket } = thread;
   const [reply, setReply] = useState("");
-  const [busy, setBusy] = useState<"reply" | "close" | "take" | "keep" | null>(null);
+  const [busy, setBusy] = useState<"reply" | "close" | "take" | "keep" | "claude" | null>(null);
+  const [claudeUrl, setClaudeUrl] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const foot = useRef<HTMLLIElement | null>(null);
@@ -316,6 +346,26 @@ function SupportThread({ onBack, onClosed, onSent, role, thread }: { onBack: () 
       else setSaid(data.already === true ? "This answer was already saved." : "Saved. The bot can give this answer the next time somebody asks the same thing. You can change or switch it off on the Saved answers tab.");
     } catch (caught) {
       setProblem(caught instanceof Error ? caught.message : "The answer was not saved.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // "Ask Claude to look into it": one Claude session for this ticket; a second press gives the first one's link.
+  async function askClaude() {
+    if (busy) return;
+    setBusy("claude");
+    setProblem(null);
+    setSaid(null);
+    try {
+      const data = await postJson(`${SUPPORT_ADMIN_API}/fixes`, { claude: { id: ticket.id, source: "ticket" } });
+      const url = typeof data.url === "string" ? data.url : null;
+      setClaudeUrl(url);
+      const message = typeof data.message === "string" ? data.message : null;
+      if (url) setSaid(message);
+      else setProblem(message ?? "Claude was not started.");
+    } catch (caught) {
+      setProblem(caught instanceof Error ? caught.message : "Claude was not started.");
     } finally {
       setBusy(null);
     }
@@ -387,6 +437,11 @@ function SupportThread({ onBack, onClosed, onSent, role, thread }: { onBack: () 
       <footer className="flex max-h-[70%] shrink-0 flex-col gap-2 overflow-y-auto overflow-x-hidden border-t border-phx-line p-3 sm:p-4">
         {problem ? <SupportNotice tone="warn">{problem}</SupportNotice> : null}
         {said ? <SupportNotice tone="good">{said}</SupportNotice> : null}
+        {claudeUrl ? (
+          <ActionLink className="self-start" href={claudeUrl} rel="noreferrer" target="_blank" tone="quiet">
+            Open the Claude session
+          </ActionLink>
+        ) : null}
         {ticket.status === "handed_over" ? (
           <>
             {ticket.handlingBy ? (
@@ -445,6 +500,12 @@ function SupportThread({ onBack, onClosed, onSent, role, thread }: { onBack: () 
                 <Action disabled={busy !== null} onClick={() => void keep()} size="md" tone="ghost">
                   {busy === "keep" ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : null}
                   Save my last reply for next time
+                </Action>
+              ) : null}
+              {claudeReady ? (
+                <Action disabled={busy !== null} onClick={() => void askClaude()} size="md" tone="ghost">
+                  {busy === "claude" ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Ask Claude to look into it
                 </Action>
               ) : null}
             </div>

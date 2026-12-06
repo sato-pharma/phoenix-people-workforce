@@ -327,7 +327,7 @@ function conversation(values: Partial<SupportConversation> & Pick<SupportConvers
     answeredAt: null,
     chatId: "880011",
     closedAt: null,
-    coach: { customerId: null, customerName: null, heard: false, lastGuide: null, listType: null, pendingReason: null, reason: null, service: null, stage: "chatting", step: null, topic: null, unclearCount: 0 },
+    coach: { customerId: null, customerName: null, fix: null, heard: false, lastGuide: null, listType: null, pendingReason: null, reason: null, service: null, stage: "chatting", step: null, topic: null, unclearCount: 0 },
     createdAt: "2026-12-01T08:00:00.000Z",
     draft: null,
     followUpAckAt: null,
