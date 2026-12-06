@@ -253,6 +253,7 @@ rotation must also be updated in the Resend dashboard (§8).
 | Supabase (DB/Storage/GoTrue bridge) | both | anon + service-role keys | `NEXT_PUBLIC_SUPABASE_URL` | — |
 | Telegram | both | bot token + `NOTIFICATION_WEBHOOK_SECRET` | `api.telegram.org`; inbound `…/api/integrations/telegram/webhook` | secret-token header |
 | Telegram — the Phoenix Support bot | both | `TELEGRAM_SUPPORT_BOT_TOKEN` (its own bot) + its own secret, derived from `NOTIFICATION_WEBHOOK_SECRET` unless `TELEGRAM_SUPPORT_WEBHOOK_SECRET` is set | `api.telegram.org`; inbound `…/api/integrations/telegram-support/webhook` | secret-token header; after a restore press "Connect the bot" on `/admin/phoenix-support` |
+| Claude Code — Phoenix Support fix sessions | outbound | `PHOENIX_SUPPORT_FIX_FIRE_URL` + `PHOENIX_SUPPORT_FIX_TOKEN` (one task's own token, the owner's Claude subscription) | `api.anthropic.com/v1/claude_code/routines/<task>/fire` | each start claimed in `support_bot_fix_sessions` before it is sent; after a restore nothing to re-register |
 | iReports360 CRM | — | **retired 6 November 2026** — nothing calls it, and its `IREPORTS360_*` secrets are no longer required | — | — |
 | Google Maps / Calendar | outbound | server + browser keys | Google APIs | — |
 | OpenAI (+ fallbacks) | outbound | `OPENAI_API_KEY` | api.openai.com | — |

@@ -36,6 +36,8 @@ import {
   SUPPORT_OWNER_DESK_SETTING,
   SUPPORT_REPLY_PROMPT_MINUTES,
   decodeSupportOwnerTap,
+  encodeSupportClaudeTap,
+  encodeSupportFixTap,
   encodeSupportOutageTap,
   encodeSupportOwnerTap,
   supportDeskRoleOfAccount,
@@ -896,6 +898,72 @@ async function testAnOutageButtonIsTheOwnersAlone() {
   assert.deepEqual(away.pressed, []);
 }
 
+// ── A correction's buttons and "Ask Claude" are the Super Admin's alone (Phase 4) ──
+
+async function testACorrectionAndClaudeAreTheOwnersAlone() {
+  const FIX = "7c1d0000-0000-4000-8000-0000000000bb";
+  const approve = encodeSupportFixTap({ action: "approve", fixId: FIX });
+  const claude = encodeSupportClaudeTap({ id: TICKET_A, source: "ticket" });
+  const FIX_REFUSED = "Only the Super Admin decides a change to a person's record. Nothing was changed.";
+  const CLAUDE_REFUSED = "Only the Super Admin can ask Claude to look into something. Nothing was started.";
+  const wired = (desk: Pick<SupportOwnerDesk, "away" | "standInHrId">) => {
+    const world = makeWorld(desk);
+    const pressed: string[] = [];
+    const ports: SupportConsolePorts = {
+      ...world.ports,
+      async claudeTap(input) {
+        pressed.push(`claude:${input.tap.source}:${input.tap.id}:${input.actorHrId}`);
+        return { buttons: [[{ kind: "link", label: "Open the Claude session", url: "https://claude.ai/code/session_test" }]], text: "Claude is looking into ticket PS-1001." };
+      },
+      async fixTap(input) {
+        pressed.push(`fix:${input.action}:${input.fixId}:${input.actorHrId}`);
+        return { buttons: [[{ data: encodeSupportFixTap({ action: "undo", fixId: input.fixId }), kind: "tap", label: "Undo this change" }]], text: "Changed. Test Person Three's mobile number is now: 01000000002" };
+      },
+    };
+    const run = (seat: Seat, update: SupportBotUpdate, with_ = ports) => handleSupportOwnerUpdate({ person: seat.person, update }, with_);
+    return { pressed, run, world };
+  };
+
+  // The stand-in, on a day they hold the desk: refused in words, and nothing is decided or started.
+  const away = wired(AWAY);
+  assert.equal(await away.run(STAND_IN, tapped(STAND_IN, approve)), true);
+  assert.equal(lastSaid(away.world).text, FIX_REFUSED, "🔴 a change to a person's record is refused to the stand-in, in words");
+  assert.equal(await away.run(STAND_IN, tapped(STAND_IN, claude)), true);
+  assert.equal(lastSaid(away.world).text, CLAUDE_REFUSED, "🔴 and so is starting Claude");
+  assert.deepEqual(away.pressed, [], "🔴 nothing is changed and nothing is started for the stand-in");
+  assert.equal(reachedAnEmployee(away.world), 0);
+
+  // An employee holding the button is not the desk at all.
+  assert.equal(await away.run(EMPLOYEE, tapped(EMPLOYEE, approve)), false);
+  assert.equal(await away.run(EMPLOYEE, tapped(EMPLOYEE, claude)), false);
+  assert.deepEqual(away.pressed, []);
+
+  // The Super Admin, away or not: obeyed in his own name, answered in his own chat with the next button.
+  for (const desk of [HERE, AWAY]) {
+    const his = wired(desk);
+    assert.equal(await his.run(OWNER, tapped(OWNER, approve)), true);
+    assert.equal(lastSaid(his.world).text, "Changed. Test Person Three's mobile number is now: 01000000002");
+    assert.deepEqual(labelsOf(lastSaid(his.world).buttons), [["Undo this change"]]);
+    assert.equal(await his.run(OWNER, tapped(OWNER, claude)), true);
+    assert.deepEqual(his.pressed, [`fix:approve:${FIX}:${OWNER.person.hrId}`, `claude:ticket:${TICKET_A}:${OWNER.person.hrId}`]);
+    assert.equal(lastSaid(his.world).chatId, OWNER.chat);
+    assert.equal(his.world.answeredTaps.length, 2, "each tap is answered, so his button stops spinning");
+  }
+
+  // A console that was never given the two ports decides nothing, and says so.
+  const bare = wired(HERE);
+  assert.equal(await bare.run(OWNER, tapped(OWNER, approve), bare.world.ports), true);
+  assert.equal(lastSaid(bare.world).text, FIX_REFUSED);
+  assert.equal(await bare.run(OWNER, tapped(OWNER, claude), bare.world.ports), true);
+  assert.equal(lastSaid(bare.world).text, CLAUDE_REFUSED);
+  assert.deepEqual(bare.pressed, []);
+
+  // "Ask Claude" sits under a hand-over only when the caller offers it (handover.ts: set up, a hand-over, and not the stand-in).
+  const handover: SupportConsoleTicket = { conversationId: TICKET_A, draft: null, kind: "handover", personName: "Test Person Three", summary: "Something the bot has no answer for.", ticketNumber: 1001 };
+  assert.ok(!labelsOf(supportConsoleTicketMessage(handover, phoenixUrl).buttons).flat().includes("Ask Claude to look into it"), "not offered unless asked for");
+  assert.ok(labelsOf(supportConsoleTicketMessage(handover, phoenixUrl, { claude: true }).buttons).flat().includes("Ask Claude to look into it"));
+}
+
 // ── 2. The message a hand-over arrives as ──
 
 function testTheTicketMessage() {
@@ -1615,6 +1683,7 @@ export async function runSupportBotOwnerDeskTests(): Promise<void> {
   await testAFailureIsSaidPlainly();
   await testTheStandIn();
   await testAnOutageButtonIsTheOwnersAlone();
+  await testACorrectionAndClaudeAreTheOwnersAlone();
   testTheTicketMessage();
   testTheDigestText();
   testWhereAnAlertGoes();

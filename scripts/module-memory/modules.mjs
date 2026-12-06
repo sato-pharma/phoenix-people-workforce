@@ -1821,6 +1821,24 @@ export const MODULES = [
     keywords: ["outage notice", "support outage", "support watch", "phoenix-support-watch", "weekly support report", "support cost meter", "ai off-switch", "new joiner guide", "returned request reminder"],
     tables: [],
   },
+  // PHASE 4 IS A FOURTH MODULE (6 Dec 2026), for the same reason: `support-bot` sits at its pointer margin, and
+  // a correction to a person's own record and a Claude session started from a ticket are read while editing
+  // these files, not the employee's conversation. `support-bot` keeps every glob it had.
+  {
+    id: "support-bot-fixes",
+    title: "Phoenix Support — Claude fixes (a person's own mobile number and home address, and Claude sessions from a ticket)",
+    scope: "Phase 4 of Phoenix Support: a correction a person asks the bot for on their OWN mobile number or home address, shown to the Super Admin old beside new with Approve, Do not approve and Undo for 24 hours; and \"Ask Claude to look into it\", which starts a Claude Code session that may open a draft pull request.",
+    globs: [
+      "src/lib/support-bot/{fix-rules,fix-store,fixes,fix-session,fixes-admin}.ts",
+      "src/lib/ai/claude-code-routine.ts",
+      "src/components/support-bot/support-bot-fixes.tsx",
+      "app/api/admin/support-bot/fixes/**",
+      "tests/support-bot-fixes*",
+      "supabase/migrations/*phoenix_support_bot_phase_4*",
+    ],
+    keywords: ["support correction", "correct my mobile number", "home address correction", "support fix", "ask claude to look", "claude session", "claude code routine", "fix sessions"],
+    tables: [],
+  },
   // ── The Turbify console is ONE console driven by TWO robots, so it gets its own module ──
   //
   // Found 2026-10-02: `src/lib/turbify/**` was claimed by NO module, so the four files holding the
