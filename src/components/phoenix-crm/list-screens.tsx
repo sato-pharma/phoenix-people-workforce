@@ -46,6 +46,7 @@ import {
   territoryLine,
 } from "@/components/phoenix-crm/labels";
 import { releaseCapturedPhoto } from "@/components/phoenix-crm/captured-photo";
+import { CrmGetHelp } from "@/components/phoenix-crm/get-help";
 import { capturedLocationText, type CapturedPhoto } from "@/components/phoenix-crm/live-photo-capture";
 import { useLocationWarmUp } from "@/components/phoenix-crm/location-receiver";
 import { CrmPhotoThumb } from "@/components/phoenix-crm/photo";
@@ -1272,7 +1273,25 @@ export function ValidateScreen({
           aside={`Nothing is saved until you press ${finishLabel}.`}
           canJump={(at) => !venueAdding && !saving && at <= reach}
           chip={isNew ? "New customer" : "Validation"}
-          footer={footer}
+          footer={
+            <>
+              {footer}
+              {/* Optional, and never a step (owner, 5 Dec 2026: help the people step by step in the
+                  validation). It tells the bot only what this screen already shows: who, and which step. */}
+              <CrmGetHelp
+                className="mt-4 border-t border-slate-100 pt-4"
+                context={{
+                  topic: "validation",
+                  customerId: carried?.customerId ?? null,
+                  customerName: customerName || null,
+                  listType: subjectFacts?.listType ?? listType,
+                  reason: carried?.validateAgainReason ?? null,
+                  step: steps[step - 1]?.label ?? null,
+                }}
+                lead="Stuck on this step? Phoenix Support on Telegram walks you through it."
+              />
+            </>
+          }
           onJump={goStep}
           step={step}
           steps={steps}
