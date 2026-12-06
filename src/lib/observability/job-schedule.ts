@@ -196,6 +196,13 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // scripts/cronjob-sync.mjs exactly, and lands in the SAME sitting as its cron job. NO watchingSince:
   // a new declaration, never a restored one.
   { slug: "phoenix-support-digest", kind: "cron", schedule: "51 * * * *", graceSeconds: 30 * MINUTE },
+  // Five times an hour (owner, 6 Dec 2026 — Phoenix Support Phase 3): the watch behind everything the
+  // support bot starts itself. Every fire looks for a screen failing for several people and proposes an
+  // outage notice to the Super Admin; the first fire of each Cairo hour also does the reminders, the new
+  // joiner's guide pages and, on its day, the weekly report. A fire with nothing to do still reports.
+  // Must match scripts/cronjob-sync.mjs exactly, and lands in the SAME sitting as its cron job. NO
+  // watchingSince: a new declaration, never a restored one.
+  { slug: "phoenix-support-watch", kind: "cron", schedule: "7,17,29,47 * * * *", graceSeconds: 1 * HOUR },
   // 06:55 Cairo, every day — before the field day starts, and on :55 so a red execution names one
   // job. Daily rather than field-days-only: the job runs on a Friday too and simply finds the
   // Thursday before, which is what keeps its heartbeat a straight daily one. Must match

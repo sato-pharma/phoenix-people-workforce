@@ -11,6 +11,7 @@ import { GET as deskGet, POST as deskPost } from "../app/api/admin/support-bot/d
 import { GET as fileGet } from "../app/api/admin/support-bot/file/route.ts";
 import { GET as guidesGet, POST as guidesPost } from "../app/api/admin/support-bot/guides/route.ts";
 import { POST as replyPost } from "../app/api/admin/support-bot/reply/route.ts";
+import { GET as reportGet, POST as reportPost } from "../app/api/admin/support-bot/report/route.ts";
 import { POST as takePost } from "../app/api/admin/support-bot/take/route.ts";
 import { GET as ticketsGet } from "../app/api/admin/support-bot/tickets/route.ts";
 import { GET as wordingGet, POST as wordingPost } from "../app/api/admin/support-bot/wording/route.ts";
@@ -19,7 +20,9 @@ import { POST as helpLinkPost } from "../app/api/support-bot/help-link/route.ts"
 import { getNavigationSections } from "../src/config/system-navigation.ts";
 import { createAccessContext, phoenixRoles, type AccessContext } from "../src/lib/auth/permissions.ts";
 import { closeSupportTicket, replyToSupportTicket, saveSupportAnswerFromTicket, takeSupportTicket } from "../src/lib/support-bot/admin.ts";
+import { invalidateSupportAiSwitchCache } from "../src/lib/support-bot/cost.ts";
 import { SUPPORT_GUIDES, supportGuideFingerprint } from "../src/lib/support-bot/guides.ts";
+import { invalidateSupportOutageCache } from "../src/lib/support-bot/outage.ts";
 import { supportStandInKey } from "../src/lib/support-bot/owner-admin.ts";
 import { invalidateSupportAnswersCache, invalidateSupportGuideApprovalsCache, invalidateSupportOwnerDeskCache } from "../src/lib/support-bot/owner-store.ts";
 import { SUPPORT_ADMIN_API, SUPPORT_BOT_ADMIN_PATH, SUPPORT_BOT_CONNECT_PATH, SUPPORT_BOT_HELP_LINK_PATH } from "../src/lib/support-bot/rules.ts";
@@ -54,15 +57,29 @@ import { DEV_AUTH_ENV, RATE_LIMIT_ALLOWS, devAuthRequest, outboundCalls, withPos
 //      the page's text as it stands that day.
 //   8. the away switch needs a stand-in from the list he was shown, and saving it is what opens the
 //      chats — and closes them again.
+//
+// Phase 3 (the Report tab — the Super Admin's alone, the stand-in included in the refusals above):
+//   9. what the tab hands a browser carries no HR ID and no Telegram number, and a part that could not
+//      be read arrives as null, never as a zero; the off-switch saves exactly on or off; "Tell them"
+//      moves a proposal once, and a second press does nothing.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TICKET = "11111111-1111-4111-8111-111111111111";
 const MESSAGE = "22222222-2222-4222-8222-222222222222";
 const PICTURE = "33333333-3333-4333-8333-333333333333";
 const BLOCKED = "44444444-4444-4444-8444-444444444444";
+const OUTAGE = "55555555-5555-4555-8555-555555555555";
 const RESETS = {
   env: DEV_AUTH_ENV,
-  resets: [invalidateSupportHelpAudienceCache, invalidateSupportWordingCache, invalidateSupportAnswersCache, invalidateSupportGuideApprovalsCache, invalidateSupportOwnerDeskCache],
+  resets: [
+    invalidateSupportHelpAudienceCache,
+    invalidateSupportWordingCache,
+    invalidateSupportAnswersCache,
+    invalidateSupportGuideApprovalsCache,
+    invalidateSupportOwnerDeskCache,
+    invalidateSupportAiSwitchCache,
+    invalidateSupportOutageCache,
+  ],
 };
 
 type Handler = (request: Request) => Promise<Response>;
@@ -85,6 +102,9 @@ const DESK: Array<{ body?: unknown; handler: Handler; method: "GET" | "POST"; pa
   { body: { action: "approve", keys: [SUPPORT_GUIDES[0]!.key] }, handler: guidesPost, method: "POST", path: `${SUPPORT_ADMIN_API}/guides` },
   { handler: deskGet, method: "GET", path: `${SUPPORT_ADMIN_API}/desk` },
   { body: { away: false, digestHours: [10, 16], nightFromHour: 22, nightToHour: 8, standInKey: "" }, handler: deskPost, method: "POST", path: `${SUPPORT_ADMIN_API}/desk` },
+  { handler: reportGet, method: "GET", path: `${SUPPORT_ADMIN_API}/report` },
+  { body: { aiOff: true }, handler: reportPost, method: "POST", path: `${SUPPORT_ADMIN_API}/report` },
+  { body: { outage: { action: "tell", id: OUTAGE } }, handler: reportPost, method: "POST", path: `${SUPPORT_ADMIN_API}/report` },
 ];
 
 function request(method: string, path: string, who: { hrId: string; role: string } | null, body?: unknown, origin = "http://localhost:3000"): Request {
@@ -690,7 +710,7 @@ async function testTheOwnersGuidesDeskAndSavedAnswers() {
 function testEveryDeskRouteAsksOneGateFirst() {
   const root = "app/api/admin/support-bot";
   const folders = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith("_")).map((entry) => entry.name).sort();
-  assert.deepEqual(folders, ["answers", "audience", "chats", "close", "connection", "desk", "file", "guides", "reply", "take", "tickets", "wording"], "every route of the desk is known to this test: a new one is added here, with its gate, on purpose");
+  assert.deepEqual(folders, ["answers", "audience", "chats", "close", "connection", "desk", "file", "guides", "reply", "report", "take", "tickets", "wording"], "every route of the desk is known to this test: a new one is added here, with its gate, on purpose");
   assert.equal(new Set(DESK.map((route) => route.path.split("?")[0])).size, folders.length, "and every one of them is in the role sweep");
 
   const chats = new Set<string>();
@@ -772,6 +792,110 @@ function testTheScreenAndItsSidebarRow() {
   }
 }
 
+async function testTheReportTab() {
+  const owner = { hrId: "B-10", role: "Super Admin" };
+  const recently = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const TOLD_HR = "ZZ-9301";
+  const TOLD_CHAT = "987650321";
+  const standIn = world();
+  standIn.tables.support_bot_conversations![0]!.created_at = recently(90);
+  standIn.tables.support_bot_conversations![0]!.handed_over_at = recently(80);
+  standIn.tables.support_bot_outages = [
+    { announced_at: null, created_at: recently(12), decided_at: null, ended_at: null, ended_by: null, error_count: 5, first_seen_at: recently(20), id: OUTAGE, last_seen_at: recently(11), people_count: 3, screen_key: "phoenix_crm", screen_label: "Phoenix CRM", status: "proposed", told_count: 0 },
+  ];
+  standIn.tables.support_bot_outreach = [
+    { chat_id: TOLD_CHAT, created_at: recently(300), dedupe_key: `returned_reminder:${TOLD_HR.toLowerCase()}:vacation:1:2026-12-05`, detail: "Annual leave · 3 days", hr_id: TOLD_HR, id: "66666666-6666-4666-8666-666666666666", kind: "returned_reminder", outage_id: null, person_name: "Test Person One", send_error: null, sent_at: recently(300), status: "sent" },
+    { chat_id: TOLD_CHAT, created_at: recently(400), dedupe_key: `returned_seen:${TOLD_HR.toLowerCase()}:vacation:1`, detail: "Annual leave · 3 days", hr_id: TOLD_HR, id: "77777777-7777-4777-8777-777777777777", kind: "returned_seen", outage_id: null, person_name: "Test Person One", send_error: null, sent_at: null, status: "noted" },
+  ];
+  standIn.tables.phoenix_crm_validation_reviews = [
+    { decided_at: recently(600), id: "v1", is_test: false, status: "approved" },
+    { decided_at: recently(600), id: "v2", is_test: null, status: "rejected" },
+    { decided_at: recently(600), id: "v3", is_test: true, status: "rejected" },
+  ];
+  standIn.tables.app_error_events = [1, 2, 3].map((n) => ({ created_at: recently(15), environment: "production", hr_id: `ZZ-930${n + 4}`, id: `e${n}`, login_id: null, message: "The page could not be loaded.", module_key: "phoenix_crm", module_label: "Phoenix CRM", role: "Medical Rep", route: "/phoenix-crm/list", source: "server", stack: null }));
+
+  type Report = {
+    ai: { off: boolean | null; periods: Array<{ calls: number; costText: string | null; label: string }> | null; priced: unknown[] };
+    outages: Array<{ actions: string[]; id: string; peopleCount: number; screenLabel: string; statusText: string }> | null;
+    outreach: Array<{ detail: string | null; kindLabel: string; personName: string | null; statusText: string }> | null;
+    week: { numbers: { handedOver: number; opened: number }; refusalRate: number | null; refusals: { approved: number; rejected: number } | null } | null;
+  };
+  const read = async (response: Response) => ({ body: (await response.json()) as { error?: string; message?: string; report?: Report; success?: boolean }, raw: "", status: response.status });
+  const post = async (body: unknown) => read(await reportPost(request("POST", `${SUPPORT_ADMIN_API}/report`, owner, body)));
+
+  await withPostgrestStandIn(
+    standIn,
+    async (seen) => {
+      // With no meter function in the database the readings cannot be read: null, and everything else still arrives.
+      const first = await reportGet(request("GET", `${SUPPORT_ADMIN_API}/report`, owner));
+      const text = await first.clone().text();
+      const { body } = await read(first);
+      assert.equal(first.status, 200, `the Super Admin opens the Report tab (got ${first.status} ${text})`);
+      assert.equal(body.report?.ai.periods, null, "🔴 HEADLINE 9: AI readings that could not be read arrive as null — the screen says so, and never shows a zero");
+      assert.equal(body.report?.ai.off, false, "until he switches it, the AI is on");
+      assert.deepEqual(body.report?.week?.numbers.opened, 1);
+      assert.deepEqual(body.report?.week?.numbers.handedOver, 1);
+      assert.deepEqual(body.report?.week?.refusals, { approved: 1, rejected: 1 }, "a test account's validation is not in the refusal rate");
+      assert.equal(body.report?.week?.refusalRate, 50);
+      assert.deepEqual(
+        body.report?.outages?.map((outage) => ({ actions: outage.actions, id: outage.id, people: outage.peopleCount, screen: outage.screenLabel, status: outage.statusText })),
+        [{ actions: ["tell", "skip"], id: OUTAGE, people: 3, screen: "Phoenix CRM", status: "Waiting for you. Nothing has been sent." }],
+      );
+      assert.deepEqual(
+        body.report?.outreach?.map((row) => ({ detail: row.detail, kind: row.kindLabel, name: row.personName, status: row.statusText })),
+        [{ detail: "Annual leave · 3 days", kind: "Reminder — a returned request", name: "Test Person One", status: "Sent" }],
+        "what the bot sent on its own is listed by name; the first-sight note is not a message and is not listed",
+      );
+      assert.ok(!text.includes(TOLD_HR) && !text.toLowerCase().includes(TOLD_HR.toLowerCase()) && !text.includes(TOLD_CHAT), "🔴 HEADLINE 9: no HR ID and no Telegram number reaches the browser");
+      assert.equal(anyWrite(seen).length, 0, "opening the tab writes nothing");
+
+      // The meter, once the database can add it up.
+      standIn.rpc!.phx_support_bot_ai_usage_summary = () => [{ calls: 4, input_tokens: 2_000_000, model: "claude-haiku-5-5", output_tokens: 0, provider: "anthropic", purpose: "understanding" }];
+      const metered = (await read(await reportGet(request("GET", `${SUPPORT_ADMIN_API}/report`, owner)))).body.report?.ai.periods;
+      assert.deepEqual(metered?.map((period) => [period.label, period.calls, period.costText]), [["Last 24 hours", 4, "$0.20"], ["Last 7 days", 4, "$0.20"], ["Last 30 days", 4, "$0.20"]]);
+
+      // The off-switch: exactly on or off.
+      for (const bad of [{ aiOff: "yes" }, { aiOff: 1 }, { aiOff: null }]) {
+        const mark = seen.length;
+        assert.equal((await post(bad)).status, 400, `${JSON.stringify(bad)} is not on or off`);
+        assert.equal(anyWrite(seen.slice(mark)).length, 0, "and saves nothing");
+      }
+      const nothing = await post({});
+      assert.deepEqual([nothing.status, nothing.body.error], [400, "Nothing was asked for."]);
+      const off = await post({ aiOff: true });
+      assert.equal(off.status, 200, JSON.stringify(off.body));
+      assert.match(off.body.message ?? "", /^The AI is off\. The bot still answers with its buttons/);
+      assert.equal(off.body.report?.ai.off, true);
+      assert.deepEqual(standIn.tables.support_bot_settings?.filter((row) => row.setting_key === "ai_switch").map((row) => row.value), [{ off: true }]);
+      assert.ok((standIn.tables.audit_logs ?? []).some((row) => String(row.summary ?? row.action_summary ?? JSON.stringify(row)).includes("Switched the Phoenix Support AI off")), "switching the AI off is written to the audit log");
+      const on = await post({ aiOff: false });
+      assert.equal(on.body.report?.ai.off, false);
+
+      // "Tell them": refused for anything that is not one of the three buttons on a real notice.
+      for (const bad of [{ outage: { action: "erase", id: OUTAGE } }, { outage: { action: "tell", id: "not-an-id" } }, { outage: { action: "tell" } }]) {
+        assert.equal((await post(bad)).status, 400, `${JSON.stringify(bad)} is refused`);
+      }
+      assert.equal(standIn.tables.support_bot_outages![0]!.status, "proposed", "and the proposal has not moved");
+      assert.match((await post({ outage: { action: "tell", id: "55555555-5555-4555-8555-55555555ffff" } })).body.message ?? "", /^That notice could not be found\./);
+
+      const mark = seen.length;
+      const told = await post({ outage: { action: "tell", id: OUTAGE } });
+      assert.equal(told.status, 200, JSON.stringify(told.body));
+      assert.match(told.body.message ?? "", /^The notice for “Phoenix CRM” is on\. None of the people who met the error has a chat with Phoenix Support, so nobody was written to yet\./);
+      assert.equal(standIn.tables.support_bot_outages![0]!.status, "announced");
+      assert.equal(standIn.tables.support_bot_outages![0]!.decided_by_hr_id, "B-10", "the decision carries who made it");
+      assert.deepEqual(told.body.report?.outages?.[0]?.actions, ["fixed"]);
+      assert.equal(outboundCalls(seen.slice(mark)).length, 0, "with nobody connected, nothing went to Telegram");
+      const again = await post({ outage: { action: "tell", id: OUTAGE } });
+      assert.match(again.body.message ?? "", /^Nothing was done: for “Phoenix CRM”, the notice was already sent\./, "🔴 HEADLINE 9: a second press does nothing");
+      const fixed = await post({ outage: { action: "fixed", id: OUTAGE } });
+      assert.match(fixed.body.message ?? "", /^“Phoenix CRM” is marked as fixed\. Nobody had been told, so nobody was written to\./);
+      assert.deepEqual([standIn.tables.support_bot_outages![0]!.status, standIn.tables.support_bot_outages![0]!.ended_by], ["ended", "owner"]);
+    },
+    RESETS,
+  );
+}
+
 export async function runSupportBotRoutesTests(): Promise<void> {
   await testEveryRoleButTheSuperAdminIsRefused();
   await testTheSuperAdminIsServedAndCrossSiteIsNot();
@@ -779,6 +903,7 @@ export async function runSupportBotRoutesTests(): Promise<void> {
   await testALinkIsNeverMadeForSomebodyWhoIsNotThemself();
   await testTheStandInOpensTheChatsOnlyWhileTheOwnerIsAway();
   await testTheOwnersGuidesDeskAndSavedAnswers();
+  await testTheReportTab();
   testEveryDeskRouteAsksOneGateFirst();
   testTheScreenAndItsSidebarRow();
 }

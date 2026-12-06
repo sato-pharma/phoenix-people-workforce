@@ -37,12 +37,14 @@ import {
 import {
   SUPPORT_BOT_ADMIN_PATH,
   SUPPORT_REPLY_PROMPT_MINUTES,
+  decodeSupportOutageTap,
   decodeSupportOwnerTap,
   encodeSupportOwnerTap,
   formatSupportTicket,
   supportDeskRoleOfAccount,
   supportPreviewLine,
   type SupportDeskRole,
+  type SupportOutageAction,
   type SupportOwnerAction,
 } from "@/lib/support-bot/rules";
 import { getSupportConversation, type SupportConversation, type SupportPerson } from "@/lib/support-bot/store";
@@ -146,6 +148,11 @@ export type SupportConsolePorts = {
   /** A cheap first answer, allowed to be a minute old: false means "certainly not the desk". Never throws. */
   maybeDesk(person: SupportPerson): Promise<boolean>;
   now(): Date;
+  /**
+   * One of the three buttons under an outage proposal (outage.ts), answered with the sentence to say back.
+   * Plugged in by live.ts — this file does not import outage.ts — and called for the Super Admin only.
+   */
+  outageTap?(input: { action: SupportOutageAction; actorHrId: string; outageId: string }): Promise<{ buttons: SupportBotButton[][]; text: string }>;
   recordConsoleMessage(input: { chatId: string; conversationId: string; kind: SupportConsoleMessage["kind"]; telegramMessageId: string }): Promise<void>;
   reply(input: { actor: SupportDeskActor; conversationId: string; text: string }): Promise<{ delivered: boolean; error: string | null; unrecorded?: boolean }>;
   send(input: SupportBotSendInput): Promise<SupportBotSendResult>;
@@ -298,9 +305,10 @@ export async function handleSupportOwnerUpdate(input: { person: SupportPerson; u
   const { person, update } = input;
   if (!update.isPrivate) return false;
   const tap = update.kind === "tap" ? decodeSupportOwnerTap(update.data) : null;
+  const outageTap = update.kind === "tap" ? decodeSupportOutageTap(update.data) : null;
   const typed = update.kind === "text" || update.kind === "voice" || update.kind === "photo";
   // Everything that is not one of the desk's buttons, a typed message or a file is nobody's console action.
-  if (!tap && !typed) return false;
+  if (!tap && !outageTap && !typed) return false;
   if (!(await ports.maybeDesk(person))) return false;
 
   let role: SupportDeskRole | null;
@@ -312,7 +320,7 @@ export async function handleSupportOwnerUpdate(input: { person: SupportPerson; u
     // nothing leaves him believing a reply went; a typed reply handed on as "anybody's message" would be
     // read by the bot as his own question. The sentence names no ticket and nobody: this chat was the
     // desk's a minute ago (`maybeDesk`), and it may not be now.
-    if (tap && update.kind === "tap") await ports.answerTap(update.callbackQueryId);
+    if ((tap || outageTap) && update.kind === "tap") await ports.answerTap(update.callbackQueryId);
     await ports.send({ chatId: update.chatId, text: NOT_CHECKED }).catch(() => undefined);
     return true;
   }
@@ -323,6 +331,18 @@ export async function handleSupportOwnerUpdate(input: { person: SupportPerson; u
     if (tap && update.kind === "tap") {
       await ports.answerTap(update.callbackQueryId);
       await pressed(turn, tap.action, tap.conversationId);
+      return true;
+    }
+    if (outageTap && update.kind === "tap") {
+      await ports.answerTap(update.callbackQueryId);
+      // 🔒 The Super Admin alone decides an outage notice: by his answer of 6 Dec 2026 the stand-in does
+      // employees' chats and nothing else. A stand-in who presses a forwarded button is told so, in words.
+      if (role !== "owner" || !ports.outageTap) {
+        await say(turn, "Only the Super Admin decides an outage notice. Nothing was done and nothing was sent.");
+        return true;
+      }
+      const answer = await ports.outageTap({ action: outageTap.action, actorHrId: person.hrId, outageId: outageTap.outageId });
+      await say(turn, answer.text, { buttons: answer.buttons.length > 0 ? answer.buttons : undefined });
       return true;
     }
 

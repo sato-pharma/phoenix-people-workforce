@@ -98,6 +98,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "support_requests", eventType: "support_bot_handover", label: "The support bot handed a chat to the HR Manager", sentFrom: ["src/lib/support-bot/handover.ts"] },
   { module: "support_requests", eventType: "support_bot_follow_up", label: "An employee wrote again on a support ticket that is waiting", sentFrom: ["src/lib/support-bot/handover.ts"] },
   { module: "support_requests", eventType: "support_bot_digest", label: "Support chats still waiting for an answer", sentFrom: ["src/lib/support-bot/digest.ts"] },
+  { module: "support_requests", eventType: "support_bot_outage", label: "A screen may be failing for several people", sentFrom: ["src/lib/support-bot/outage.ts"] },
+  { module: "support_requests", eventType: "support_bot_report", label: "Phoenix Support's weekly report", sentFrom: ["src/lib/support-bot/report.ts"] },
   // The one email Phoenix Support sends (6 Dec 2026): the six-digit identity code, to the person's own work
   // address and nobody else. It has a module of its own because `support_requests` is a subject-employee
   // module (system.ts, employeeSubjectWorkflowModules): an email there must name a subject employee, and a

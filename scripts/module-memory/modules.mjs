@@ -1773,7 +1773,7 @@ export const MODULES = [
       "src/lib/support-bot/**",
       "src/components/support-bot/**",
       "src/components/phoenix-crm/get-help.tsx",
-      "app/**/{phoenix-support,phoenix-support-digest,support-bot,telegram-support}/**",
+      "app/**/{phoenix-support,phoenix-support-digest,phoenix-support-watch,support-bot,telegram-support}/**",
       "tests/support-bot*",
       "supabase/migrations/*phoenix_support_bot*",
     ],
@@ -1800,6 +1800,25 @@ export const MODULES = [
       "tests/support-bot-{routes,owner-desk,all-chats}*",
     ],
     keywords: ["phoenix support screen", "phoenix support desk", "support desk", "owner console", "support stand-in", "saved answers", "all chats tab", "support digest", "hand-over alert"],
+    tables: [],
+  },
+  // PHASE 3 IS A THIRD MODULE (6 Dec 2026), for the reason the desk's split records: `support-bot` sits at
+  // its pointer margin, and what the bot STARTS ITSELF (an outage notice, a reminder, a new joiner's page,
+  // the weekly report, the cost meter) is read while editing those files, not a conversation or the desk.
+  // `support-bot` keeps every glob it had, so one of these files loads both.
+  {
+    id: "support-bot-reaching-out",
+    title: "Phoenix Support — what the bot starts itself (outage notice, reminders, new-joiner pages, weekly report, AI cost)",
+    scope: "Phase 3 of Phoenix Support: the outage notice the owner sends on one tap, the reminder for a returned request, the three pages for a new joiner, the weekly report, the AI cost meter and its off-switch, the Report tab and the watch job behind all of it.",
+    globs: [
+      "src/lib/support-bot/{outage,outreach,outreach-store,report,report-admin,cost,watch,guides-joiner}.ts",
+      "src/components/support-bot/support-bot-report.tsx",
+      "app/api/cron/phoenix-support-watch/**",
+      "app/api/admin/support-bot/report/**",
+      "tests/support-bot-outreach*",
+      "supabase/migrations/*phoenix_support_bot_phase_3*",
+    ],
+    keywords: ["outage notice", "support outage", "support watch", "phoenix-support-watch", "weekly support report", "support cost meter", "ai off-switch", "new joiner guide", "returned request reminder"],
     tables: [],
   },
   // ── The Turbify console is ONE console driven by TWO robots, so it gets its own module ──

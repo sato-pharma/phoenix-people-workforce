@@ -229,6 +229,17 @@ export function supportLatestRequestLines(items: ReadonlyArray<SupportRequestSou
   return items.slice(0, SUPPORT_REQUESTS_KEPT).map((item) => supportRequestLineFrom(item));
 }
 
+/** A request that was returned to the person for changes: the key it is remembered by, and its chat line. */
+export type SupportReturnedRequest = { key: string; line: SupportRequestLine };
+
+/**
+ * The person's own requests that are waiting for THEM: returned for changes. Pure. The key is the action
+ * center's own (`<module>:<the request's id>`), so one request is one key for as long as it exists.
+ */
+export function supportReturnedRequests(items: ReadonlyArray<SupportRequestSource>): SupportReturnedRequest[] {
+  return items.filter((item) => item.statusTone === "returned" && item.id.trim()).map((item) => ({ key: item.id.trim(), line: supportRequestLineFrom(item) }));
+}
+
 // ── A request that cannot move ──────────────────────────────────────────────────────────────────
 
 /** The little of a stranded request (approvals `OrphanedRequest`) the match below reads. */
@@ -401,6 +412,24 @@ async function loadEmployeeRows(hrIds: ReadonlyArray<string>): Promise<Row[]> {
     rows.push(...((data ?? []) as Row[]));
   }
   return rows;
+}
+
+/**
+ * The requests returned to one person, read exactly as their own "My requests" tab reads them (the same
+ * function, their own role and sign-in, marked as a system read). Null when the person has no account to
+ * read as, or the list could not be read — the caller then reminds nobody rather than guess.
+ */
+export async function loadSupportReturnedRequests(hrId: string): Promise<SupportReturnedRequest[] | null> {
+  try {
+    const account = await loadSupportAccount(hrId);
+    if (!account) return null;
+    const access = createAccessContext({ hrId, loginId: account.loginId, role: account.role, source: "system" });
+    const { getMyRequestItems } = await import("@/lib/action-center/service");
+    const items: SupportRequestSource[] = await getMyRequestItems(access);
+    return supportReturnedRequests(items);
+  } catch (error) {
+    return unreadable("support_bot_returned_requests_failed", "Phoenix Support could not read a person's returned requests — reminding nobody about them this time.", error);
+  }
 }
 
 // ── The ports ───────────────────────────────────────────────────────────────────────────────────
