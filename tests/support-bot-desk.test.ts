@@ -420,6 +420,25 @@ async function testValidatedButStillNotValidatedReachesTheOwner() {
   assert.equal(botKeys(world).at(-1), "handover_done");
 }
 
+// Her list of 18 customers, Thursday night: one guide, and when she asks for the owner the list is already his.
+async function testAListOfStuckCustomersReachesTheOwnerWhole() {
+  const world = makeWorld();
+  world.understanding = { confident: true, intent: "validation_many", reason: null };
+  const list = ["Good evening", "I need the validation request for", "Dr Nancy El Nemr", "Walaa El Amir", "Ireny Botros", "Gaida Centre", "all of this is stuck"].join(" / ");
+
+  assert.equal(await handleSupportBotUpdate(said(list), world.ports), "answered");
+  assert.deepEqual(botKeys(world), ["guide_many_waiting"], "one guide for the whole list");
+  assert.equal(lastSent(world).text, english("guide_many_waiting"));
+  assert.equal(world.notices.length, 0, "the owner is not alerted while the guide may be enough");
+
+  assert.equal(await handleSupportBotUpdate(tapped("a:owner"), world.ports), "handed_over");
+  const saved = world.conversations[0]!;
+  assert.equal(saved.handoverReason, "asked_for_owner");
+  assert.ok(saved.summary?.includes("Gaida Centre") && saved.summary.includes("Dr Nancy El Nemr"), "🔴 the owner reads her whole list — she is never asked to type it again");
+  assert.equal(world.understood.length, 1, "the list was placed once");
+  assert.equal(world.notices.length, 1, "the owner is told once");
+}
+
 async function testOtherRoutesToTheOwner() {
   // Not placed twice: handed over with everything said, never a third guess.
   const unclear = makeWorld();
@@ -678,6 +697,7 @@ export async function runSupportBotDeskTests(): Promise<void> {
   await testWhoIsWriting();
   await testNoSignboardReachesTheOwner();
   await testValidatedButStillNotValidatedReachesTheOwner();
+  await testAListOfStuckCustomersReachesTheOwnerWhole();
   await testOtherRoutesToTheOwner();
   await testTicketsDoNotLeakOrLinger();
   await testVoiceAndLanguage();

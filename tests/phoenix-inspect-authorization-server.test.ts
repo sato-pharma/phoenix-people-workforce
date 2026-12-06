@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { request } from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import sharp from "sharp";
 
@@ -331,7 +332,7 @@ export async function runPhoenixInspectAuthorizationServerTests() {
     const afterCap = await raw(cap.url, "POST", "/mcp", { ...MCP_HEADERS, authorization: `Bearer ${lastAccess}` }, JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }));
     assert.equal(afterCap.status, 200, `the sign-in that went over the cap of ${GRANT_CAP} still works: ${afterCap.body}`);
     assert.equal(revokeAllGrants(capStateDir), GRANT_CAP, "and the oldest was the one dropped: exactly the cap is left");
-    assert.ok(readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), "..", "scripts/phoenix-inspect/lib/authorization-server.mjs"), "utf8").includes("item !== grant &&"), "the eviction never counts the grant just created as expired");
+    assert.ok(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts/phoenix-inspect/lib/authorization-server.mjs"), "utf8").includes("item !== grant &&"), "the eviction never counts the grant just created as expired");
 
     // ── 5. The hard time limit and the result-size cap ──────────────────────────────────────────
     let sawAbort = false;

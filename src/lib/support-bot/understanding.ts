@@ -57,6 +57,7 @@ export const SUPPORT_UNDERSTANDING_INSTRUCTIONS = [
   "- validation_location: the location: cannot capture it, wrong place, location not allowed, precise location.",
   "- validation_google_place: the Phoenix notice that the location is not at the customer on Google Maps, or the customer's place on Google Maps is not where the employee stands.",
   "- validation_not_showing: says they validated the customer (or tried to) but it still shows Not validated yet or Validate first, the validation did not save or go through, or a visit cannot be logged until the customer is validated.",
+  "- validation_many: lists several customers (names one per line or one after another) that are stuck, waiting or not validated, or asks for the validation request or approval for several customers.",
   "- validation_steps: asks how to validate, what the steps are, or where to start.",
   "- validation_other: clearly about validating a customer but none of the above.",
   "- other: any other problem or question (leave, attendance, salary, password, visits, plans, anything else).",
