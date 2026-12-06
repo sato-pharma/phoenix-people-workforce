@@ -7,6 +7,13 @@
 // be closed), and a closed one is finished — the person writes to the bot again and gets a new ticket.
 // Every time on this screen is written by the server in Cairo's clock, so nothing here formats a date.
 //
+// Phase 2 (owner, 6 Dec 2026). A ticket that reached the desk carries a SUGGESTED reply: it is shown, it
+// can be put in the box and changed, and it is sent to nobody until Send is pressed. "I'll handle it"
+// tells the person somebody has seen it and stops the digests repeating it. A reply that worked can be
+// saved for the bot to give again. While the away switch is on the named stand-in works this tab too
+// (`role`): the same list and the same buttons, their words sent under their own name — and no saving of
+// answers, which stays the Super Admin's.
+//
 // It refreshes every ten seconds while the tab is visible, and never while it is hidden.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,7 +23,7 @@ import { getJson, postJson } from "@/components/recruitment/recruitment-fetch";
 import { Action, ActionLink } from "@/components/recruitment/workstation/workstation-look";
 import { phxLabelClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import type { SupportDeskBoard, SupportDeskCounts, SupportMessageView, SupportThreadView, SupportTicketView } from "@/lib/support-bot/admin";
-import { SUPPORT_ADMIN_API, SUPPORT_OWNER_REPLY_MAX } from "@/lib/support-bot/rules";
+import { SUPPORT_ADMIN_API, SUPPORT_OWNER_REPLY_MAX, type SupportDeskRole } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
 
 import { SupportEmpty, SupportNotice, supportTicketStateLine } from "./support-bot-parts";
@@ -37,7 +44,7 @@ function boardFrom(data: Record<string, unknown>): SupportDeskBoard | null {
   return { counts, thread: (data.thread as SupportThreadView | null | undefined) ?? null, tickets: data.tickets as SupportTicketView[] };
 }
 
-export function SupportBotChats({ initial, onWaitingChange }: { initial: SupportDeskBoard; onWaitingChange?: (waiting: number) => void }) {
+export function SupportBotChats({ initial, onWaitingChange, role = "owner" }: { initial: SupportDeskBoard; onWaitingChange?: (waiting: number) => void; role?: SupportDeskRole }) {
   const [board, setBoard] = useState(initial);
   const [status, setStatus] = useState<Status>(initial.thread?.ticket.status ?? "handed_over");
   const [selectedId, setSelectedId] = useState<string | null>(initial.thread?.ticket.id ?? null);
@@ -150,6 +157,7 @@ export function SupportBotChats({ initial, onWaitingChange }: { initial: Support
                 onBack={() => show({ selectedId: null, status })}
                 onClosed={() => show({ selectedId: null, status })}
                 onSent={() => void refresh()}
+                role={role}
                 thread={thread}
               />
             ) : null}
@@ -177,10 +185,22 @@ export function SupportBotChats({ initial, onWaitingChange }: { initial: Support
   );
 }
 
-const AUTHOR_LABEL: Record<SupportMessageView["author"], string> = { bot: "Phoenix Support bot", owner: "You", person: "" };
+/**
+ * Who a line on the thread is from, for whoever is reading it. A reply is "You" only for the one who could
+ * have sent it: the stand-in's replies are never shown as the Super Admin's own, nor the other way round.
+ */
+function authorLabel(message: SupportMessageView, personName: string, role: SupportDeskRole): string {
+  if (message.author === "person") return personName;
+  if (message.author === "bot") return "Phoenix Support bot";
+  if (message.byStandIn) return role === "stand_in" ? "You" : "The stand-in";
+  return role === "owner" ? "You" : "The HR Manager";
+}
 
-/** One message as the desk draws it. The All chats tab draws a person's whole chat with the same row. */
-export function SupportMessageRow({ message, personName }: { message: SupportMessageView; personName: string }) {
+/**
+ * One message as the desk draws it. The All chats tab draws a person's whole chat with the same row; it is
+ * the owner's alone, so it names no role and a stand-in's reply reads "The stand-in" there.
+ */
+export function SupportMessageRow({ message, personName, role = "owner" }: { message: SupportMessageView; personName: string; role?: SupportDeskRole }) {
   const mine = message.author !== "person";
   return (
     <li className={cn("flex", mine ? "justify-end" : "justify-start")}>
@@ -191,7 +211,7 @@ export function SupportMessageRow({ message, personName }: { message: SupportMes
         )}
       >
         <span className="break-words text-[11px] font-black uppercase tracking-[0.1em] text-phx-ink-faint" dir="auto">
-          {message.author === "person" ? personName : AUTHOR_LABEL[message.author]}
+          {authorLabel(message, personName, role)}
           {message.kind === "voice" ? " · voice note" : message.kind === "photo" ? " · photo" : message.kind === "tap" ? " · pressed a button" : ""}
         </span>
         {message.fileUrl && message.kind === "voice" ? (
@@ -227,11 +247,12 @@ export function SupportMessageRow({ message, personName }: { message: SupportMes
   );
 }
 
-function SupportThread({ onBack, onClosed, onSent, thread }: { onBack: () => void; onClosed: () => void; onSent: () => void; thread: SupportThreadView }) {
+function SupportThread({ onBack, onClosed, onSent, role, thread }: { onBack: () => void; onClosed: () => void; onSent: () => void; role: SupportDeskRole; thread: SupportThreadView }) {
   const { messages, ticket } = thread;
   const [reply, setReply] = useState("");
-  const [busy, setBusy] = useState<"reply" | "close" | null>(null);
+  const [busy, setBusy] = useState<"reply" | "close" | "take" | "keep" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
   const foot = useRef<HTMLLIElement | null>(null);
   const count = messages.length;
 
@@ -251,10 +272,50 @@ function SupportThread({ onBack, onClosed, onSent, thread }: { onBack: () => voi
         setProblem(["This reply was not delivered.", why, "It is kept on the ticket, marked not delivered."].filter(Boolean).join(" "));
       } else {
         setReply("");
+        // It reached the person but could not be kept on the ticket: said in words, so it is not sent twice.
+        if (data.unrecorded === true) setProblem("This reply reached the person, but Phoenix could not keep it on the ticket. Do not send it again.");
       }
       onSent();
     } catch (caught) {
       setProblem(caught instanceof Error ? caught.message : "The reply was not sent.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // "I'll handle it": the person is told somebody has seen it, and the digests stop repeating it.
+  async function take() {
+    if (busy) return;
+    setBusy("take");
+    setProblem(null);
+    setSaid(null);
+    try {
+      const data = await postJson(`${SUPPORT_ADMIN_API}/take`, { ticket: ticket.id });
+      if (data.delivered === false) {
+        const why = typeof data.error === "string" && data.error ? data.error : null;
+        setProblem(["The ticket is marked as yours, but the note to the person was not delivered.", why].filter(Boolean).join(" "));
+      }
+      onSent();
+    } catch (caught) {
+      setProblem(caught instanceof Error ? caught.message : "The ticket was not marked as yours.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // Keeps the last reply of the Super Admin's own that reached the person, for the bot to give again.
+  async function keep() {
+    if (busy) return;
+    setBusy("keep");
+    setProblem(null);
+    setSaid(null);
+    try {
+      const data = await postJson(`${SUPPORT_ADMIN_API}/answers`, { action: "keep", ticket: ticket.id });
+      // No typed question on the ticket to file it under: kept switched off until he writes one.
+      if (data.pending === true) setSaid("Saved, but switched off: this ticket has no typed question to file it under. Write the question on the Saved answers tab, then switch it on.");
+      else setSaid(data.already === true ? "This answer was already saved." : "Saved. The bot can give this answer the next time somebody asks the same thing. You can change or switch it off on the Saved answers tab.");
+    } catch (caught) {
+      setProblem(caught instanceof Error ? caught.message : "The answer was not saved.");
     } finally {
       setBusy(null);
     }
@@ -275,6 +336,9 @@ function SupportThread({ onBack, onClosed, onSent, thread }: { onBack: () => voi
   }
 
   const tooLong = reply.trim().length > SUPPORT_OWNER_REPLY_MAX;
+  // Offered while the box is empty or still holds something else: once it is in the box it is the reply.
+  const suggestion = ticket.status === "handed_over" && ticket.draft && ticket.draft.trim() !== reply.trim() ? ticket.draft : null;
+  const ownReplyReached = role === "owner" && messages.some((message) => message.author === "owner" && !message.byStandIn && !message.sendError);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -314,17 +378,37 @@ function SupportThread({ onBack, onClosed, onSent, thread }: { onBack: () => voi
           </li>
         ) : null}
         {messages.map((message) => (
-          <SupportMessageRow key={message.id} message={message} personName={ticket.personName} />
+          <SupportMessageRow key={message.id} message={message} personName={ticket.personName} role={role} />
         ))}
         <li aria-hidden ref={foot} />
       </ul>
 
-      <footer className="flex shrink-0 flex-col gap-2 border-t border-phx-line p-3 sm:p-4">
+      {/* The suggested reply can make this taller than a phone has room for: it scrolls by itself and always leaves the thread a share. */}
+      <footer className="flex max-h-[70%] shrink-0 flex-col gap-2 overflow-y-auto overflow-x-hidden border-t border-phx-line p-3 sm:p-4">
         {problem ? <SupportNotice tone="warn">{problem}</SupportNotice> : null}
+        {said ? <SupportNotice tone="good">{said}</SupportNotice> : null}
         {ticket.status === "handed_over" ? (
           <>
+            {ticket.handlingBy ? (
+              <SupportNotice>
+                <span dir="auto">{ticket.handlingBy}</span> is handling this ticket{ticket.handlingAtText ? `, since ${ticket.handlingAtText}` : ""}. The person was told. It can still be answered and closed here.
+              </SupportNotice>
+            ) : null}
+            {suggestion ? (
+              <div className="flex min-w-0 flex-col gap-1.5 border border-phx-line border-l-[3px] border-l-phx-accent bg-phx-surface-2 px-3 py-2">
+                <span className="text-[11px] font-black uppercase tracking-[0.1em] text-phx-ink-faint">Suggested reply. Nothing is sent until you press Send</span>
+                <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-phx-ink" dir="auto">
+                  {suggestion}
+                </p>
+                <Action className="self-start" disabled={busy !== null} onClick={() => setReply(suggestion)} tone="quiet">
+                  Put it in the reply box
+                </Action>
+              </div>
+            ) : null}
             <label className="flex flex-col">
-              <span className={phxLabelClassName}>Your reply — it reaches the person on Telegram under your name</span>
+              <span className={phxLabelClassName}>
+                {role === "stand_in" ? "Your reply — it reaches the person on Telegram under your own name, on behalf of the HR Manager" : "Your reply — it reaches the person on Telegram under your name"}
+              </span>
               <textarea
                 className={phxTextareaClassName}
                 dir="auto"
@@ -345,12 +429,24 @@ function SupportThread({ onBack, onClosed, onSent, thread }: { onBack: () => voi
                 {busy === "reply" ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : null}
                 Send reply
               </Action>
+              {ticket.handlingBy ? null : (
+                <Action disabled={busy !== null} onClick={() => void take()} size="md" tone="quiet">
+                  {busy === "take" ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : null}
+                  I&apos;ll handle it
+                </Action>
+              )}
               <Action disabled={busy !== null} onClick={() => void close(true)} size="md" tone="quiet">
                 Close as solved
               </Action>
               <Action disabled={busy !== null} onClick={() => void close(false)} size="md" tone="ghost">
                 Close as not solved
               </Action>
+              {ownReplyReached ? (
+                <Action disabled={busy !== null} onClick={() => void keep()} size="md" tone="ghost">
+                  {busy === "keep" ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Save my last reply for next time
+                </Action>
+              ) : null}
             </div>
           </>
         ) : null}

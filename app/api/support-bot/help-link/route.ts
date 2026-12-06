@@ -3,8 +3,10 @@ import { NextResponse } from "next/server";
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { logError } from "@/lib/observability/log";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { assertApiRateLimit, isApiRateLimitError, rateLimitIdentity } from "@/lib/security/api-rate-limit";
+import { supportLoggable } from "@/lib/support-bot/loggable";
 import { parseSupportHelpContext, supportLinkCaller } from "@/lib/support-bot/rules";
 import { mintSupportHelpLink } from "@/lib/support-bot/store";
 import { buildSupportBotDeepLink } from "@/lib/support-bot/telegram-api";
@@ -46,6 +48,8 @@ export async function POST(request: Request) {
   } catch (error) {
     if (isApiRateLimitError(error)) return problem("You have asked for help several times in a few minutes. Please wait a little and try again.", 429);
     if (isForbiddenError(error)) return problem("Sign in to Phoenix to ask for help.", 403);
-    return problem(clientSafeErrorMessage(error, "Phoenix Support is not available just now. Please try again in a moment."), 500);
+    // Logged once, as `supportLoggable` allows; the house filter is asked for the words only.
+    logError("Phoenix Support could not make a Get help link.", { error: supportLoggable(error), labels: { event: "support_bot_help_link_failed" } });
+    return problem(clientSafeErrorMessage(error, "Phoenix Support is not available just now. Please try again in a moment.", { report: false }), 500);
   }
 }

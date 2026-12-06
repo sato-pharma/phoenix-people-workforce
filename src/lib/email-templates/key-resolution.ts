@@ -39,6 +39,11 @@ export const emailTemplateKeys = [
   "password_reset_code",
   // The account email: username, temporary password, sign-in link (owner, 12 Nov 2026).
   "account_temporary_password",
+  // The Phoenix Support identity code: six digits the support bot emails to a person's own work address
+  // so they can prove who they are on Telegram (6 Dec 2026, src/lib/support-bot/identity-email.ts). Its
+  // own key for the reason the reset code has one: the digits arrive through {{detailsTable}} alone, and
+  // its words are about Phoenix Support, not about a password.
+  "support_identity_code",
   "user_created",
   "weekly_plans",
   "outstation",

@@ -5,6 +5,7 @@
 // resolve it, let's resolve it. If he cannot, he loop it to me." The account: docs/phoenix-support.md.
 
 import type { AccessContext } from "@/lib/auth/permissions";
+import { hrIdsMatch } from "@/lib/hr-id";
 import { isUuid } from "@/lib/http/uuid";
 import { parseValidationRefusalReason, type ValidationRefusalReason } from "@/lib/phoenix-crm/validation-feedback";
 
@@ -88,6 +89,94 @@ export function canManageSupportBot(access: Pick<AccessContext, "role" | "source
   if (!access || access.source === "guest") return false;
   return access.role === "Super Admin";
 }
+
+// ── The owner's desk: when he is away, and when nothing is sent ──
+
+/**
+ * THE DESK'S OWN HOURS AND THE STAND-IN (owner, 6 Dec 2026). Plan: "Two digests a day for what is not
+ * urgent, nothing at night, a stand-in he names when he is away." His answers that day:
+ *   - every hand-over alerts him AT ONCE ("Everything at once"); the two digests only repeat what is still
+ *     waiting for an answer;
+ *   - at night nothing is sent: a hand-over made then is on his bell only, and reaches Telegram in one
+ *     message when the night ends;
+ *   - while he is away the stand-in may do "EVERYTHING" with employees' chats — the alerts, the whole
+ *     Chats desk, every reply. What stays his alone is the desk itself: naming the stand-in, the away
+ *     switch, connecting the bot, the Get help dial, the wording and approving guide pages.
+ * Stored as one row of `support_bot_settings`; anything unreadable is the default below, which has no
+ * stand-in and is never away.
+ */
+export type SupportOwnerDesk = {
+  away: boolean;
+  /** Cairo hours (0-23) at which what is still waiting is repeated. */
+  digestHours: number[];
+  /** Cairo hour the night starts (inclusive) and ends (exclusive). Equal hours = no night. */
+  nightFromHour: number;
+  nightToHour: number;
+  standInHrId: string | null;
+};
+
+export const SUPPORT_OWNER_DESK_SETTING = "owner_desk";
+export const SUPPORT_OWNER_DESK_DEFAULT: SupportOwnerDesk = { away: false, digestHours: [10, 16], nightFromHour: 22, nightToHour: 8, standInHrId: null };
+
+function hourOf(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 23 ? value : null;
+}
+
+/** A stored or posted desk, trusted for nothing but its shape; each field falls back to its own default. */
+export function parseSupportOwnerDesk(raw: unknown): SupportOwnerDesk {
+  const base = SUPPORT_OWNER_DESK_DEFAULT;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...base, digestHours: [...base.digestHours] };
+  const record = raw as Record<string, unknown>;
+  const hours = Array.isArray(record.digestHours) ? [...new Set(record.digestHours.map(hourOf).filter((hour): hour is number => hour !== null))].sort((a, b) => a - b) : null;
+  const standIn = typeof record.standInHrId === "string" ? record.standInHrId.trim() : "";
+  const standInHrId = standIn && standIn.length <= 40 ? standIn : null;
+  return {
+    // Away with nobody named would send his alerts to no one: it reads as not away.
+    away: record.away === true && standInHrId !== null,
+    digestHours: hours && hours.length > 0 && hours.length <= 4 ? hours : [...base.digestHours],
+    nightFromHour: hourOf(record.nightFromHour) ?? base.nightFromHour,
+    nightToHour: hourOf(record.nightToHour) ?? base.nightToHour,
+    standInHrId,
+  };
+}
+
+/** True inside the night: 22 → 8 wraps midnight, 1 → 6 does not, and equal hours mean there is no night. */
+export function supportIsNight(desk: Pick<SupportOwnerDesk, "nightFromHour" | "nightToHour">, hourCairo: number): boolean {
+  const { nightFromHour: from, nightToHour: to } = desk;
+  if (from === to) return false;
+  return from < to ? hourCairo >= from && hourCairo < to : hourCairo >= from || hourCairo < to;
+}
+
+export type SupportDeskRole = "owner" | "stand_in";
+
+/**
+ * WHO MAY OPEN EMPLOYEES' CHATS. The Super Admin, always; and the ONE person he named, only while his own
+ * away switch is on, signed in as themself. Asked on every request and every tap, so the day he is back
+ * the stand-in's access ends with the switch — nothing has to be taken away from anybody.
+ */
+export function supportDeskRole(
+  access: Pick<AccessContext, "hrId" | "role" | "seatView" | "source" | "testPersona"> | null | undefined,
+  desk: Pick<SupportOwnerDesk, "away" | "standInHrId">,
+): SupportDeskRole | null {
+  if (canManageSupportBot(access)) return "owner";
+  if (!access || access.source !== "session" || access.testPersona || access.seatView || !access.hrId) return null;
+  if (!desk.away || !desk.standInHrId) return null;
+  return hrIdsMatch(access.hrId, desk.standInHrId) ? "stand_in" : null;
+}
+
+/**
+ * The same question for somebody writing from TELEGRAM, where there is no session: the account behind the
+ * chat, as it stands at that moment. The desk has already refused a switched-off login, a test account and
+ * somebody who has left (`loadSupportPerson`), so a role and an HR ID are all that is left to ask.
+ */
+export function supportDeskRoleOfAccount(account: { hrId: string; role: string | null }, desk: Pick<SupportOwnerDesk, "away" | "standInHrId">): SupportDeskRole | null {
+  if (account.role === "Super Admin") return "owner";
+  if (!desk.away || !desk.standInHrId) return null;
+  return hrIdsMatch(account.hrId, desk.standInHrId) ? "stand_in" : null;
+}
+
+/** How long after "Edit the reply" the next message typed in the owner's chat is taken as that reply. */
+export const SUPPORT_REPLY_PROMPT_MINUTES = 10;
 
 /**
  * WHO A LINK FROM PHOENIX MAY NAME. A help link or a confirm link ties a Telegram to a person, so it is
@@ -186,6 +275,12 @@ export const SUPPORT_MENU_ITEMS = ["validation", "other", "owner", "new"] as con
 export const SUPPORT_VALIDATION_ITEMS = ["again", "timetable", "name", "nosign", "photo", "location", "google", "pending", "steps", "else"] as const;
 export const SUPPORT_NOSIGN_ANSWERS = ["shared_yes", "shared_no", "plate_yes", "plate_no", "no_timetable", "name_not_on_board", "building_no_sign"] as const;
 export const SUPPORT_AFTER_ANSWERS = ["solved", "stuck", "owner", "still_pending"] as const;
+/**
+ * Phase 2 — what "Something else" opens: the everyday things the bot answers by itself, in the order
+ * people need them. `else` is the way out to the owner; nothing is hidden behind this menu.
+ */
+export const SUPPORT_HELP_ITEMS = ["signin", "leave", "requests", "payslip", "guides", "reaction", "product", "else"] as const;
+export type SupportHelpItem = (typeof SUPPORT_HELP_ITEMS)[number];
 
 export type SupportTap =
   | { item: (typeof SUPPORT_MENU_ITEMS)[number]; kind: "menu" }
@@ -193,7 +288,10 @@ export type SupportTap =
   | { kind: "reason"; reason: ValidationRefusalReason | "unknown" }
   | { kind: "step"; step: ValidationStepKey }
   | { answer: (typeof SUPPORT_NOSIGN_ANSWERS)[number]; kind: "nosign" }
-  | { answer: (typeof SUPPORT_AFTER_ANSWERS)[number]; kind: "after" };
+  | { answer: (typeof SUPPORT_AFTER_ANSWERS)[number]; kind: "after" }
+  | { item: SupportHelpItem; kind: "help" }
+  /** A guide page, by its key (guides.ts). Whether that page may be sent is decided when it is pressed. */
+  | { key: string; kind: "guide" };
 
 export function encodeSupportTap(tap: SupportTap): string {
   switch (tap.kind) {
@@ -209,6 +307,10 @@ export function encodeSupportTap(tap: SupportTap): string {
       return `n:${tap.answer}`;
     case "after":
       return `a:${tap.answer}`;
+    case "help":
+      return `h:${tap.item}`;
+    case "guide":
+      return `g:${tap.key}`;
   }
 }
 
@@ -218,7 +320,7 @@ function oneOf<T extends string>(list: readonly T[], value: string): T | null {
 
 /** A tap off the wire. Anything this desk did not mint is null, and is answered with the menu. */
 export function decodeSupportTap(data: string): SupportTap | null {
-  const match = /^([mvrsna]):([a-z_]{1,40})$/.exec(String(data ?? "").trim());
+  const match = /^([mvrsnahg]):([a-z][a-z0-9_]{0,39})$/.exec(String(data ?? "").trim());
   if (!match) return null;
   const value = match[2]!;
   switch (match[1]) {
@@ -247,9 +349,77 @@ export function decodeSupportTap(data: string): SupportTap | null {
       const answer = oneOf(SUPPORT_AFTER_ANSWERS, value);
       return answer ? { answer, kind: "after" } : null;
     }
+    case "h": {
+      const item = oneOf(SUPPORT_HELP_ITEMS, value);
+      return item ? { item, kind: "help" } : null;
+    }
+    case "g":
+      // Whether a page with this key exists, and is approved, is asked when the tap is acted on.
+      return value.length >= 2 && value.length <= 31 ? { key: value, kind: "guide" } : null;
     default:
       return null;
   }
+}
+
+// ── The owner's own buttons ──
+//
+// Phase 2: a hand-over reaches the owner in HIS OWN chat with this bot, with buttons under it. They carry
+// the ticket's id, and they are obeyed only for a chat whose person is, at that moment, the owner or the
+// stand-in he named (desk.ts asks on every tap). An employee who copies one gets the menu.
+
+export const SUPPORT_OWNER_ACTIONS = ["send", "edit", "mine", "keep", "cancel"] as const;
+/**
+ * send = send the suggested reply · edit = I will type my own · mine = I'll handle it ·
+ * keep = save my answer for next time · cancel = I am not typing a reply after all.
+ */
+export type SupportOwnerAction = (typeof SUPPORT_OWNER_ACTIONS)[number];
+export type SupportOwnerTap = { action: SupportOwnerAction; conversationId: string };
+
+export function encodeSupportOwnerTap(tap: SupportOwnerTap): string {
+  return `o:${tap.action}:${tap.conversationId}`;
+}
+
+export function decodeSupportOwnerTap(data: string): SupportOwnerTap | null {
+  const match = /^o:([a-z]{1,8}):([0-9a-f-]{36})$/.exec(String(data ?? "").trim());
+  if (!match || !isUuid(match[2]!)) return null;
+  const action = oneOf(SUPPORT_OWNER_ACTIONS, match[1]!);
+  return action ? { action, conversationId: match[2]! } : null;
+}
+
+// ── Somebody who cannot open Phoenix at all ──
+
+/** The button under "I need to confirm who you are": it asks for the HR ID or the work email. */
+export const SUPPORT_IDENTITY_CODE_TAP = "i:code";
+/** The emailed code works once, for this long, and dies after this many wrong tries. */
+export const SUPPORT_IDENTITY_CODE_MINUTES = 15;
+export const SUPPORT_IDENTITY_CODE_MAX_ATTEMPTS = 5;
+/** One chat may ask for this many codes an hour; one account may be sent this many a day, whoever asks. */
+export const SUPPORT_IDENTITY_CODES_PER_CHAT_HOUR = 3;
+export const SUPPORT_IDENTITY_CODES_PER_ACCOUNT_DAY = 5;
+
+export type SupportIdentityClaim = { code: string; kind: "code" } | { identifier: string; kind: "identifier" };
+
+/** ٠-٩ and ۰-۹ as 0-9: a phone set to Arabic types the code in its own digits. */
+function westernDigits(value: string): string {
+  return value.replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0));
+}
+
+/**
+ * What somebody the bot cannot name yet typed, when it is one of the two things the bot asked for: the
+ * six-digit code, or the HR ID / work email the code should be sent for. Anything else is null and is
+ * answered with the same two buttons — the bot never reads a sentence from a stranger.
+ *
+ * An HR ID is a letter or two, a dash and digits on 261 of the 264 records (measured on production,
+ * 6 Dec 2026: AA-9999 104, A-999 86, A-99 53, A-9 14, AA-999 3); typed without its dash it is given one.
+ */
+export function parseSupportIdentityClaim(text: string | null | undefined): SupportIdentityClaim | null {
+  const value = westernDigits(String(text ?? "")).trim();
+  if (!value || value.length > 120) return null;
+  const digits = value.replace(/[\s-]/g, "");
+  if (/^\d{6}$/.test(digits)) return { code: digits, kind: "code" };
+  if (/^[^\s@]{1,64}@[^\s@]{1,80}\.[A-Za-z]{2,}$/.test(value)) return { identifier: value.toLowerCase(), kind: "identifier" };
+  const hrId = /^([A-Za-z]{1,3})\s?-?\s?(\d{1,5})$/.exec(value);
+  return hrId ? { identifier: `${hrId[1]!.toUpperCase()}-${hrId[2]}`, kind: "identifier" } : null;
 }
 
 // ── Why a chat reached the owner ──
@@ -266,6 +436,10 @@ export const SUPPORT_HANDOVER_REASONS = [
   "asked_for_owner",
   "unclear",
   "bot_error",
+  // Phase 2
+  "cannot_sign_in",
+  "request_stuck_on_leaver",
+  "saved_answer_not_enough",
 ] as const;
 export type SupportHandoverReason = (typeof SUPPORT_HANDOVER_REASONS)[number];
 
@@ -274,10 +448,13 @@ const HANDOVER_LABELS: Record<SupportHandoverReason, string> = {
   asked_for_owner: "Asked to talk to you",
   bot_error: "The bot failed while answering",
   building_no_sign: "The building has no sign",
+  cannot_sign_in: "Cannot sign in, and the bot's steps did not solve it",
   name_not_on_timetable: "The customer's name is not on the timetable",
   no_sign_no_name: "No signboard, and nothing at the entrance with the customer's name",
   no_timetable: "The building has no timetable",
-  other_topic: "Not about validation",
+  other_topic: "Something the bot has no answer for",
+  request_stuck_on_leaver: "A request is waiting on someone who has left",
+  saved_answer_not_enough: "Your saved answer did not solve it",
   still_stuck: "Still stuck after the guide",
   unclear: "The bot could not tell what the problem is",
   validation_not_showing: "Says the validation was done, but the customer still shows Not validated yet",
@@ -323,8 +500,10 @@ export function supportSendProblem(error: string | null | undefined): string | n
 }
 
 /** The one line the owner reads: why, about whom, and the person's own words. */
-export function supportHandoverSummary(input: { customerName: string | null; reason: SupportHandoverReason; said: string | null }): string {
-  const about = input.customerName ? ` — ${input.customerName}` : "";
+export function supportHandoverSummary(input: { customerName: string | null; detail?: string | null; reason: SupportHandoverReason; said: string | null }): string {
+  // `detail` is a fact the bot read from the person's own record (which request, waiting on whom).
+  const detail = String(input.detail ?? "").replace(/\s+/g, " ").trim();
+  const about = `${input.customerName ? ` — ${input.customerName}` : ""}${detail ? ` — ${detail}` : ""}`;
   const said = String(input.said ?? "").replace(/\s+/g, " ").trim();
   const words = said ? `: ${said.length > 220 ? `${said.slice(0, 220).trimEnd()} (more in the chat)` : said}` : "";
   return `${supportHandoverLabel(input.reason)}${about}${words}`;

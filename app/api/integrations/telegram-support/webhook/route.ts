@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { logError, logInfo } from "@/lib/observability/log";
 import { receiveSupportBotUpdate } from "@/lib/support-bot/live";
+import { supportLoggable } from "@/lib/support-bot/loggable";
 import { SUPPORT_WEBHOOK_SECRET_HEADER, supportWebhookVerdict } from "@/lib/support-bot/webhook-auth";
 
 export const runtime = "nodejs";
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
     logInfo("Phoenix Support update handled.", { labels: { event: "support_bot_update", outcome } });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    logError("Phoenix Support could not take an update in.", { error, labels: { event: "support_bot_update_not_claimed" } });
+    logError("Phoenix Support could not take an update in.", { error: supportLoggable(error), labels: { event: "support_bot_update_not_claimed" } });
     return NextResponse.json({ error: "support_bot_update_not_claimed" }, { status: 500 });
   }
 }

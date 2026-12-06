@@ -1768,17 +1768,39 @@ export const MODULES = [
   {
     id: "support-bot",
     title: "Phoenix Support (the employees' Telegram help desk)",
-    scope: "The separate Telegram support bot: its webhook, who is writing, the step-by-step validation helper, hand-overs to the owner, the Phoenix Support desk screen, the texts it sends, and the Get help button in the rep's app.",
+    scope: "The separate Telegram support bot: its webhook, who is writing (and the emailed code), the step-by-step validation helper, what it answers by itself, its guide pages and saved answers, hand-overs to the owner, his Telegram console, the digests and the stand-in, the Phoenix Support desk screen, the texts it sends, and the Get help button in the rep's app.",
     globs: [
       "src/lib/support-bot/**",
       "src/components/support-bot/**",
       "src/components/phoenix-crm/get-help.tsx",
-      "app/**/{phoenix-support,support-bot,telegram-support}/**",
+      "app/**/{phoenix-support,phoenix-support-digest,support-bot,telegram-support}/**",
       "tests/support-bot*",
       "supabase/migrations/*phoenix_support_bot*",
     ],
     keywords: ["phoenix support", "support bot", "support-bot", "support_bot", "telegram support", "get help button", "help-link"],
     tables: ["support_bot"],
+  },
+  // 🔴 SPLIT 2026-12-06, FOR THE REASON `phoenix-crm-approvals` RECORDS: once Phase 2's rules joined the
+  // three that landed on `main` the same day (All chats, the label call's room, the stuck-customers guide),
+  // `support-bot` had 22 rules and its injected pointer measured 4,258 bytes against the 4,000-byte margin
+  // `tests/module-memory.test.ts` holds. The OWNER'S DESK is the clean cut: the desk screen and its routes,
+  // his Telegram console, the alerts, the reminders and the stand-in are read while editing the desk, not
+  // the conversation with an employee. `support-bot` KEEPS EVERY GLOB IT HAD, so a desk file loads the PAIR
+  // and nothing that used to arrive stops arriving. 🔴 `src/lib/support-bot/desk.ts` is NOT in this module:
+  // despite its name it is the conversation with the EMPLOYEE, and its rules stay in `support-bot`.
+  {
+    id: "support-bot-owner-desk",
+    title: "Phoenix Support — the owner's desk (screen, Telegram console, alerts, reminders, stand-in)",
+    scope: "The owner's side of Phoenix Support: the Phoenix Support screen and every route behind it, who may open it (the Super Admin, and the stand-in while he is away), All chats, replying and saved answers, his own Telegram chat with the bot, hand-over alerts, the two reminders a day and the night hours.",
+    globs: [
+      "src/lib/support-bot/{admin,all-chats,owner-admin,owner-store,console,digest,draft,handover}.ts",
+      "src/components/support-bot/**",
+      "app/**/{phoenix-support,phoenix-support-digest}/**",
+      "app/api/admin/support-bot/**",
+      "tests/support-bot-{routes,owner-desk,all-chats}*",
+    ],
+    keywords: ["phoenix support screen", "phoenix support desk", "support desk", "owner console", "support stand-in", "saved answers", "all chats tab", "support digest", "hand-over alert"],
+    tables: [],
   },
   // ── The Turbify console is ONE console driven by TWO robots, so it gets its own module ──
   //

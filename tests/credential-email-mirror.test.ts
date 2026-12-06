@@ -23,7 +23,13 @@ import { classifyOutboxSkip } from "../src/lib/notifications/email.ts";
 export async function runCredentialEmailMirrorTests() {
   // ── 1. the mirror decision ──────────────────────────────────────────────────────────────────────
   // The third is the account email with a temporary password (owner, 12 Nov 2026): it carries a live password too.
-  assert.deepEqual([...CREDENTIAL_EMAIL_KINDS], ["password_reset_code", "password_setup_link", "temporary_password"], "exactly the credential kinds he named");
+  // The fourth is the Phoenix Support identity code (6 Dec 2026, src/lib/support-bot/identity-email.ts): six
+  // digits that let their reader stand in for that person with the support bot.
+  assert.deepEqual(
+    [...CREDENTIAL_EMAIL_KINDS],
+    ["password_reset_code", "password_setup_link", "temporary_password", "support_identity_code"],
+    "exactly the credential kinds he named, and the Phoenix Support identity code",
+  );
   for (const kind of CREDENTIAL_EMAIL_KINDS) {
     assert.equal(shouldMirrorEmailToAdminTelegram({ credentialEmail: kind, testingRedirectActive: false }), false, `${kind} is not mirrored`);
   }
