@@ -309,6 +309,44 @@ export async function recordTelegramHomeCardAnswered(access: Pick<AccessContext,
   await mergeIntoModulePreferences(access, (current, now) => withTelegramHomeCardAnswered(current, now));
 }
 
+/**
+ * A row that delivers today: connected, with the chat Telegram messages go to. Pressing Connect again
+ * must never take that away (6 Dec 2026: 14 people who had been connected pressed Connect again, by
+ * the audit log, and every one sat at "pending" with no chat, so nothing reached them; 12 of those
+ * links had already expired, and the newest press was that afternoon).
+ */
+export function isLiveTelegramConnection(row: { status?: unknown; telegram_chat_id?: unknown } | null | undefined): boolean {
+  return row?.status === "connected" && String(row.telegram_chat_id ?? "").trim().length > 0;
+}
+
+/**
+ * What a Connect press writes to the person's telegram_connections row. A row that is not delivering
+ * starts again from "pending". A LIVE row keeps its status, its chat and its username, and only gains
+ * the new one-time link: messages keep arriving while the link is open, and if he presses START the
+ * link moves the row to whichever Telegram account pressed it (linkTelegramConnection).
+ */
+export function telegramConnectTokenWrite(
+  existing: { status?: unknown; telegram_chat_id?: unknown } | null | undefined,
+  input: { expiresAt: string; hrId: string | null; now: string; tokenHash: string; userId: string },
+): Record<string, unknown> {
+  const link = {
+    connect_token_expires_at: input.expiresAt,
+    connect_token_hash: input.tokenHash,
+    connect_token_used_at: null,
+    updated_at: input.now,
+  };
+  if (isLiveTelegramConnection(existing)) return link;
+  return {
+    ...link,
+    disabled_at: null,
+    failure_reason: null,
+    hr_id: input.hrId,
+    status: "pending",
+    telegram_chat_id: null,
+    user_id: input.userId,
+  };
+}
+
 export async function createTelegramConnectionToken(access: Pick<AccessContext, "hrId" | "loginId">) {
   const userId = userIdFromAccess(access);
   if (!userId) throw new Error("Authentication is required.");
@@ -333,25 +371,20 @@ export async function createTelegramConnectionToken(access: Pick<AccessContext, 
   const supabase = getSupabaseAdmin();
   const existing = await supabase
     .from("telegram_connections")
-    .select("id")
+    .select("id,status,telegram_chat_id")
     .eq("user_id", userId)
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (existing.error) throw existing.error;
 
-  const payload = {
-    connect_token_expires_at: expires.toISOString(),
-    connect_token_hash: hashTelegramToken(token),
-    connect_token_used_at: null,
-    disabled_at: null,
-    failure_reason: null,
-    hr_id: access.hrId ?? null,
-    status: "pending",
-    telegram_chat_id: null,
-    updated_at: now.toISOString(),
-    user_id: userId,
-  };
+  const payload = telegramConnectTokenWrite(existing.data as { status?: unknown; telegram_chat_id?: unknown } | null, {
+    expiresAt: expires.toISOString(),
+    hrId: access.hrId ?? null,
+    now: now.toISOString(),
+    tokenHash: hashTelegramToken(token),
+    userId,
+  });
 
   const result = existing.data?.id
     ? await supabase.from("telegram_connections").update(payload).eq("id", existing.data.id)
@@ -390,10 +423,14 @@ export async function linkTelegramConnection(input: {
   const row = data as Record<string, unknown>;
   if (row.connect_token_used_at) throw new Error("Telegram connection token was already used.");
   if (row.connect_token_expires_at && new Date(String(row.connect_token_expires_at)).getTime() < now.getTime()) {
-    await supabase
-      .from("telegram_connections")
-      .update({ failure_reason: "Token expired.", status: "failed", updated_at: now.toISOString() })
-      .eq("id", row.id);
+    // An expired link fails a row that was waiting on it, never one that still delivers: a connected
+    // person who pressed Connect and let the link lapse keeps his connection.
+    if (!isLiveTelegramConnection(row)) {
+      await supabase
+        .from("telegram_connections")
+        .update({ failure_reason: "Token expired.", status: "failed", updated_at: now.toISOString() })
+        .eq("id", row.id);
+    }
     throw new Error("Telegram connection token expired.");
   }
 
