@@ -53,6 +53,14 @@ export function whatsAppInboxLines(): WhatsAppInboxLine[] {
   ];
 }
 
+/**
+ * The Recruitment line (+20 10 98500699). Since 6 Dec 2026 it also carries the Satoslim order-confirmation bot
+ * (src/lib/satoslim-orders/whatsapp/), which the owner moved there because recruitment no longer uses the number.
+ */
+export function recruitmentInboxLine(): WhatsAppInboxLine {
+  return fromEnv(RECRUITMENT_LINE, "WHATSAPP_INBOX_RECRUITMENT");
+}
+
 /** The handset's line, the one whose app must be opened every 14 days. */
 export function hrHandsetInboxLine(): WhatsAppInboxLine {
   return fromEnv(HR_HANDSET_LINE, "WHATSAPP_INBOX_HANDSET");

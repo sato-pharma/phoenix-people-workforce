@@ -840,6 +840,8 @@ policy):
    | `phoenix-marketing-requests-rotate-sheet-token` | `43 3 * * 5` | 2h | cron-job.org job `8313171` · **in-house only** |
    | `phoenix-cv-lifecycle-rotate-sheet-token` | `3 4 * * 5` | 2h | cron-job.org job `8387636` · **in-house only** |
    | `phoenix-brevo-keepalive` | `9 4 1 * *` | 12h | cron-job.org job `8313297` · **in-house only** |
+   | `phoenix-satoslim-orders-sync` | `* * * * *` | 30m | cron-job.org (armed by the auto-arm workflow on merge) |
+   | `phoenix-satoslim-daily-report` | `0 9 * * *` | 2h | cron-job.org (armed by the auto-arm workflow on merge) |
    | `phoenix-direct-orders-expire-held` | `17 2 * * *` | 2h | cron-job.org job `8313165` |
    | `phoenix-direct-orders-probation` | `27 2 * * *` | 2h | cron-job.org job `8313177` |
    | `phoenix-db-health-snapshot` | `17 */6 * * *` | 2h | cron-job.org job `8242721` |
@@ -982,6 +984,8 @@ policy):
    | `phoenix-marketing-requests-rotate-sheet-token` | `marketing in-house-only` | Rotates the Marketing Requests live-sheet share token every Friday 03:43, twenty minutes behind its direct-orders counterpart so the two never overlap. A red means that feed's bearer token was not rotated. |
    | `phoenix-cv-lifecycle-rotate-sheet-token` | `recruitment in-house-only` | Rotates the CV-lifecycle live-sheet share token every Friday 04:03. It also refuses rather than rotates when a second feed link is live, and that token sat unrotated for 3 days 22 hours in October 2026. |
    | `phoenix-brevo-keepalive` | `platform in-house-only` | Resets Brevo's 90-day inactivity expiry on the email failover key, on the 1st of each month, and doubles as a liveness check on that failover. A red means the backup sender may be dying quietly. |
+   | `phoenix-satoslim-orders-sync` | `sales` | Copies the Satoslim online orders from the agency's Easy Orders store every minute (at most 30 reads a run: new orders, then the history backwards) and starts the buyer's WhatsApp confirmation when that bot is switched on. A red means new orders are not reaching the Satoslim dashboard or the daily email. |
+   | `phoenix-satoslim-daily-report` | `sales` | Sends the 09:00 email of yesterday's Satoslim online orders and returns to the CEO, copied to the Finance and Admin Manager and the Marketing Manager. A red means the read failed and no email went (a failed read is never mailed as "no orders"). |
    | `phoenix-direct-orders-expire-held` | `direct-orders` | The held-order 14-day clock: it expires any direct order still held 14 days after it was parked and tells the requester. A red means the held lane is filling with orders nothing will drain. |
    | `phoenix-direct-orders-probation` | `direct-orders` | The 90-day probation sweep: it promotes every provisional pharmacy that has earned a footprint and reports the ones whose window closed in silence, to the owner and the CEO. A red means neither happened. |
    | `phoenix-db-health-snapshot` | `platform` | Takes the query-statistics snapshot every six hours. A red means there is no recent baseline to compare a slow page against. |

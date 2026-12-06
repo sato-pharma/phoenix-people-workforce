@@ -143,6 +143,22 @@ const JOBS = {
     // what the rest of the account sets; the platform still cuts at 30 regardless (see header).
     requestTimeout: 300,
   },
+  "satoslim-orders-sync": {
+    title: "Phoenix — Satoslim online orders sync",
+    path: "/api/cron/satoslim-orders-sync",
+    // Every minute, around the clock, matching JOB_SCHEDULES (owner, 6 Dec 2026). Easy Orders has no
+    // "list orders" call and allows 40 requests a minute, so each run reads at most 30 order numbers.
+    // A run answers in under 30 s (30 reads at ~0.3 s), inside the platform cut.
+    schedule: { hours: [-1], minutes: [-1], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
+  "satoslim-daily-report": {
+    title: "Phoenix — Satoslim daily email",
+    path: "/api/cron/satoslim-daily-report",
+    // 09:00 Cairo, yesterday's orders and returns (owner, 6 Dec 2026), matching JOB_SCHEDULES.
+    schedule: { hours: [9], minutes: [0], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "brick-move-drain": {
     title: "Phoenix — brick move rollup drain",
     path: "/api/cron/brick-move-drain",

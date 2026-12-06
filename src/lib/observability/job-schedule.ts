@@ -303,6 +303,13 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // well to be late. NO watchingSince: this is a NEW declaration, never a restored one, so there is
   // no stand-down window to exempt — only a restored job carries that date.
   { slug: "phoenix-brick-move-drain", kind: "cron", schedule: "19,39,59 * * * *", graceSeconds: 1 * HOUR },
+  // Satoslim online orders (owner, 6 Dec 2026): every minute, because Easy Orders has no "list orders" call and
+  // allows 40 requests a minute — each run reads at most 30 order numbers (new orders, then the history
+  // backwards), and the buyer's WhatsApp confirmation rides the same run. Grace 30 minutes: a few missed
+  // minutes only delay; half an hour of silence means new orders are not arriving. NEW declaration.
+  { slug: "phoenix-satoslim-orders-sync", kind: "cron", schedule: "* * * * *", graceSeconds: 30 * 60 },
+  // The Satoslim daily email (owner, 6 Dec 2026: "09:00, yesterday's orders"). NEW declaration.
+  { slug: "phoenix-satoslim-daily-report", kind: "cron", schedule: "0 9 * * *", graceSeconds: 2 * HOUR },
   { slug: "phoenix-reconciliation-check", kind: "cron", schedule: "40 4 * * *", graceSeconds: 2 * HOUR },
   // The weekly attendance review's clock (REC-049, 19 Nov 2026), scheduled by GitHub Actions
   // (.github/workflows/attendance-weekly-digest.yml) at 03:23 and 10:23 UTC — 05:23 and 12:23 Cairo in

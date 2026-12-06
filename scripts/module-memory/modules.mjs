@@ -330,6 +330,20 @@ export const MODULES = [
     keywords: ["direct order", "direct orders", "direct-order"],
     tables: ["direct_order"],
   },
+  {
+    id: "satoslim-orders",
+    title: "Satoslim online orders",
+    scope: "Satoslim's online orders from the agency's Easy Orders store: the minute sync, the dashboard, the returns sheet, the 09:00 email and the buyer's WhatsApp confirmation.",
+    globs: [
+      "src/lib/satoslim-orders/**",
+      "src/components/admin/satoslim/**",
+      "app/**/satoslim/**",
+      "tests/satoslim-*",
+      "supabase/migrations/*satoslim*",
+    ],
+    keywords: ["satoslim", "easy orders", "easy-orders"],
+    tables: ["satoslim_"],
+  },
   // 🔴 SPLIT 2026-11-27, FOR THE REASON `phoenix-crm-approvals` RECORDS: `direct-orders` measured a 4,012-byte
   // pointer against the 4,000 margin the moment the CEO-approves-an-order-without-a-receipt rule landed. The
   // DELIVERY-RECEIPT BOOKS are the clean cut: their own files, tables and desk, and their rules are read while
