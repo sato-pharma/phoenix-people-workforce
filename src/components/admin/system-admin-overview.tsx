@@ -1,4 +1,4 @@
-import { BookUser, ChartColumnBig, Clock, Database, FileSpreadsheet, Network, Radar, Repeat2, ShieldCheck, Users, Wrench } from "lucide-react";
+import { BookUser, ChartColumnBig, Clock, Database, FileSpreadsheet, ListChecks, Network, Radar, Repeat2, ShieldCheck, Users, Wrench } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 
 import { CeoCommandCenter, QuickLinkCard, SectionShell } from "@/components/admin/ceo-command-center";
@@ -8,7 +8,7 @@ import { PhoenixIdentityStrip } from "@/components/phoenix-signature-card/Phoeni
 import type { SystemAdminOverviewData } from "@/lib/admin/system-overview";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { cairoTodayIso } from "@/lib/crm/dates";
-import { adminTeamReportLinks, type RegionalTeamReportKey } from "@/lib/employee-portal/regional-team-reports";
+import { adminTeamReportLinks, type AdminTeamReportKey } from "@/lib/employee-portal/regional-team-reports";
 
 /**
  * What the identity strip needs. A narrowed shape rather than `ViewerIdentity` itself, matching
@@ -132,7 +132,7 @@ export function SystemAdminOverview({
   );
 }
 
-const TEAM_REPORT_ICONS: Record<RegionalTeamReportKey, ReactNode> = {
+const TEAM_REPORT_ICONS: Record<AdminTeamReportKey, ReactNode> = {
   "reps-plans": <BookUser className="h-3.5 w-3.5" />,
   "team-visits": <Clock className="h-3.5 w-3.5" />,
   coverage: <Radar className="h-3.5 w-3.5" />,
@@ -142,6 +142,7 @@ const TEAM_REPORT_ICONS: Record<RegionalTeamReportKey, ReactNode> = {
   "region-plans": <Users className="h-3.5 w-3.5" />,
   "weekly-sheet": <FileSpreadsheet className="h-3.5 w-3.5" />,
   "roi-tracking": <ChartColumnBig className="h-3.5 w-3.5" />,
+  "visits-list": <ListChecks className="h-3.5 w-3.5" />,
 };
 
 /**
@@ -151,7 +152,7 @@ const TEAM_REPORT_ICONS: Record<RegionalTeamReportKey, ReactNode> = {
  */
 function TeamReportsBand() {
   return (
-    <SectionShell description="The reports built for the Regional Sales Manager, across the whole company." title="Team Reports">
+    <SectionShell description="The reports built for the Regional Sales Manager, and the Visits Report, across the whole company." title="Team Reports">
       <div className="grid gap-2 p-5 sm:grid-cols-2 lg:grid-cols-4">
         {adminTeamReportLinks(cairoTodayIso()).map((link) => (
           <QuickLinkCard headline={link.headline} href={link.href} icon={TEAM_REPORT_ICONS[link.key]} key={link.key} sub={`Open ${link.label}`} title={link.label} />
