@@ -925,3 +925,32 @@ Ten breaks were made, one at a time, each failing on its own assertion, and the 
 reading the awaited message; awaits never answered; the same answer sent again; "other" handed over at once; "I want
 Omar Gawish" read; a customer's details read; an unsure reading acted on; the page sent not remembered; a stored page of
 any shape trusted; and the desk's end-to-end "Something else" path.
+
+### Help pages for every module
+
+The owner, 6 Dec 2026: "train it on all modules, not only what you're mentioning". 26 pages were added, so there are 38
+in all. Each was written from the screens a person really sees, and its quoted names are checked against those files by
+`tests/support-bot-guides.test.ts`. Like every page, none of them reaches anybody until he approves its exact text.
+
+| File | Pages |
+| --- | --- |
+| `guides-everyday.ts` | Request a two-hour excuse · Your own record (Employee 360) · Your business card · Your email signature · Ask HR for help (Request Support) · Your fingerprint attendance |
+| `guides-performance.ts` | Sales vs Target · Monthly Closing · KPIs · Phoenix Ranks · My Milestones · Weekly Sales · Team Performance |
+| `guides-fieldwork.ts` | My map · Daily Forecast · Weekly / Monthly Plan (read only, plans are made in Phoenix CRM) · Marketing Requests · Direct Orders · Double visit requests |
+| `guides-manager.ts` | Excuse Approvals · Plan Approvals · Other Approvals · Probation feedback · Vacancies · My Candidates · Interview Calendar |
+
+The label step is offered every page, so `SUPPORT_PAGES_OFFERED_MAX` went from 48 to 80 (`understanding.ts`). A test
+keeps room for 20 saved answers beside the pages.
+
+**Left out on purpose:**
+
+- **Far-visit week, My Visits and the team calendar.** None of them can be explained without saying how a rep's visits
+  and location are checked, which a rep must never be told.
+- **The incentive.** Its figures are money, which the bot never puts in a chat.
+- **Team Expenses.** It is not in the portal menu (`showTeamExpensesTab` is off).
+
+**Worded around the forbidden words:** a screen name that holds one is described, never quoted. Examples: Marketing
+Requests' third tab, "Probation Tracker", "Approval tracker" and the plan's return box. The Arabic says تخفيض for a
+direct order's discount, because the usual word is on the list. The Marketing Requests page says plainly that "Save
+Draft" sends the request to its first approver at once, because it does (`createMarketingRequestDraft` writes
+`pending_approval`).
