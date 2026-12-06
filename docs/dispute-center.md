@@ -150,6 +150,25 @@ month it gives back and confirms the step, exactly like the standing additions r
 HR saved always wins. Deciding the case the other way a second time **cancels** the recommendation
 rather than clawing back a payment.
 
+**The rule in one sentence (owner, 2026-12-06):** a dispute approved for a deduction whose month is
+already paid — "now we are in November, I approve a dispute from October or September" — is given
+back in the **second part of the upcoming payroll**: the first month after the deduction's own whose
+Part 2 is not yet confirmed, on **Part 2 → Additions → Other additions**. One-part employees are
+included: Part 2 pays whatever the month owes beyond Part 1, so an addition made there is paid there.
+
+**Accepted disputes on a released daily line follow the same rule** (owner, 2026-12-06, asked as
+multiple choice: "Refund in next Part 2"). A daily line is never itself on a payslip — payroll charges
+the MONTH deduction holding the same days — so on accept `planDailyDisputeRefund`
+(`src/lib/dispute-center/daily-refund.ts`) prices what that month deduction's **decision** charged
+for the disputed days (`payrollCharge`, then `scaleDeductionAmountToKeptDates` for a part of the row,
+so a CRM Thursday comes back as the half day it was charged as) and, where that month is final,
+records a `dispute_refunds` row of kind `daily`. It is planned before the first write, so a failed
+read stops the decision. A share it cannot price honestly (an amount-unit row partly disputed, or
+charges spread over two paid months) is never guessed: the reviewer is told the figure to add by
+hand. A later reject cancels the refund while its month is still open. Migration
+`20261206050831_dispute_refunds_learn_daily.sql` lets the table hold a `daily` case. Pinned by
+`tests/daily-dispute-refund.test.ts`.
+
 The opposite direction has no automatic answer and must not be invented: a weekly-review day upheld,
 then revised to rejected after that month was paid, raises a NOTICE on the decision —
 "that month is already paid, so this day cannot be charged in it; decide where it is taken in
