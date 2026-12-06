@@ -3231,6 +3231,7 @@ import { runMemoryRateBucketsTests } from "./memory-rate-buckets.test.ts";
 import { runCvTextIsolationTests } from "./cv-text-isolation.test.ts";
 import { runCredentialEmailMirrorTests } from "./credential-email-mirror.test.ts";
 import { runCredentialOutboxSealTests } from "./credential-outbox-seal.test.ts";
+import { runCredentialEmailIgnoresEmailSwitchTests } from "./credential-email-ignores-email-switch.test.ts";
 import { runPermissionMatrixColdStartTests } from "./permission-matrix-cold-start.test.ts";
 import { runCredentialRedactionTests } from "./credential-redaction.test.ts";
 import {
@@ -13011,6 +13012,10 @@ await runTest(
 await runTest(
   "a reset code or a set-your-password link never sits readable in the email outbox: both are sealed before the row is written, opened only in memory to send, deleted once the row is sent, skipped or out of retries, and keyed out of the dedupe hash; every other email is stored as before",
   runCredentialOutboxSealTests,
+);
+await runTest(
+  "an account email is sent whatever the person's email switch says: a reset code, a set-your-password link, a temporary password and the Phoenix Support code are never stopped by it, the real reset-code request from a person who switched email off is emailed, inside their own quiet hours too, the stamp decides and never the module, and every other email to that person is still skipped for the switch (6 Dec 2026)",
+  runCredentialEmailIgnoresEmailSwitchTests,
 );
 await runTest(
   "the permission matrix fails closed on a cold start with the override table unreadable — every role holds nothing but the Super Admin, who keeps the defaults to repair it, and the next readable load serves the real matrix; and a chosen password is never a well-known one, a straight run, a word dressed with numbers or the person's own login id",
