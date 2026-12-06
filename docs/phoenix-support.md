@@ -602,16 +602,17 @@ conversation with the employee and every glob it had, so a desk file loads both.
 Opened on his answer "Start Phase 3" (multiple choice, 6 Dec 2026) and built in a cloud session, in one pull
 request. Phase 4 is not opened.
 
-### What it was built with — his four choices come before the merge
+### His four Phase 3 answers (multiple choice, 6 Dec 2026)
 
-Each of these is one constant or one fixed text, so his answer changes a line, not a design.
+Each was built as the recommended choice first and then put to him. He chose the recommended one each time,
+so nothing changed after his answers. Each is one constant or one fixed text.
 
-| Decision | Built as |
-| --- | --- |
-| Who gets an outage notice on his tap | The people who met the failure and have a chat with the bot. After that, anybody who writes in while the notice is on is told once, before their own message is answered. |
-| When a returned request is reminded | Once, when it has been seen waiting a full day. |
-| What the one off-switch turns off | The AI readings only. The bot keeps working (below). |
-| The weekly report | Sunday at 10:00 Cairo, for the seven days before it. |
+| Question | His answer | What the code does |
+| --- | --- | --- |
+| When a screen is failing and he taps "Tell them", who is written to? | "Those who hit it" | The people who met the failure and have a chat with the bot. After that, anybody who writes in while the notice is on is told once, before their own message is answered. |
+| When is a returned request reminded? | "After 1 day, once" | Once, when it has been seen waiting a full day (`SUPPORT_RETURNED_REMINDER_HOURS`). Never a second time for the same return. |
+| What does the one off-switch turn off? | "The AI only" | Every paid AI reading stops. The bot keeps working (below). |
+| When does the weekly report reach him? | "Sunday 10:00" | Sunday at 10:00 Cairo, for the seven days before it (`SUPPORT_REPORT_WEEKDAY`, `SUPPORT_REPORT_HOUR`). |
 
 Fixed without asking, because the plan's own rules decide them: the bot writes first only between 09:00 and
 17:00 Cairo and never on a Friday; alerts to him are never email; the stand-in decides neither an outage

@@ -140,7 +140,7 @@ export function supportOutageScreenName(outage: Pick<SupportOutage, "screenKey" 
 export function supportOutageText(kind: "notice" | "over", outage: Pick<SupportOutage, "screenKey" | "screenLabel">, language: SupportBotLanguage | null, wording: SupportWordingOverrides): { key: SupportWordingKey; text: string } {
   const screen = supportOutageScreenName(outage);
   const key: SupportWordingKey = kind === "notice" ? (screen ? "outage_notice" : "outage_notice_general") : screen ? "outage_over" : "outage_over_general";
-  const tokens = screen ? { screen } : {};
+  const tokens: Readonly<Record<string, string>> = screen ? { screen } : {};
   return { key, text: language ? renderSupportWording(key, language, wording, tokens) : renderSupportWordingBilingual(key, wording, tokens) };
 }
 
