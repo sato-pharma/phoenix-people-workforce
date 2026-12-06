@@ -48,6 +48,7 @@ export const HOSTED_ONLY: Record<string, Record<string, string>> = {
   "backup-image.yml": { rehearse: "builds the backup image and starts a throwaway database with Docker" },
   "codeql-weekly.yml": { analyze: "runs GitHub's CodeQL bundle, free on hosted runners for this public repository" },
   "schema-restore-check.yml": { restore: "starts a supabase/postgres service container and the pinned pg_dump image with Docker" },
+  "schema-baseline-refresh.yml": { refresh: "runs the pinned pg_dump image with Docker" },
 };
 
 function workflowFiles(): string[] {
