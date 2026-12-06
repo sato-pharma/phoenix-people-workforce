@@ -215,7 +215,7 @@ export async function runSatoslimWhatsAppTests() {
   assert.equal(mergeQuestions([{ key: "q_broken", kind: "list", options: [{ id: "a", title: "x" }], prompt: "?" }]).length, 2, "an added list with one answer is never asked");
 
   // Three short answers become buttons, more become a list.
-  assert.equal((questionMessage(mergeQuestions([])[0]!) as { interactive: { type: string } }).interactive.type, "button");
+  assert.equal((questionMessage(mergeQuestions([])[0]!) as unknown as { interactive: { type: string } }).interactive.type, "button");
   const many = { ...mergeQuestions([])[0]!, options: [1, 2, 3, 4].map((n) => ({ id: `o${n}`, title: `خيار ${n}` })) };
-  assert.equal((questionMessage(many) as { interactive: { type: string } }).interactive.type, "list");
+  assert.equal((questionMessage(many) as unknown as { interactive: { type: string } }).interactive.type, "list");
 }

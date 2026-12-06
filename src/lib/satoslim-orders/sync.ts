@@ -6,6 +6,8 @@ import { easyOrdersApiKey, fetchOrderByNumber, type FetchOrderResult } from "./e
 import { normalizeEasyOrder, type SatoslimOrderRow } from "./normalize";
 import { backfillNumbers, SYNC_READS_PER_RUN } from "./sync-plan";
 
+type SyncStopReason = "caught-up" | "budget" | "rate-limited" | "failed";
+
 /**
  * One run of the Satoslim orders sync (cron every minute, /api/cron/satoslim-orders-sync).
  *
@@ -109,7 +111,7 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
   const budget = { left: readsPerRun };
   let newest = state.newest_number;
   let floor = state.backfill_floor;
-  let stoppedBy: "caught-up" | "budget" | "rate-limited" | "failed" = "caught-up";
+  let stoppedBy: SyncStopReason = "caught-up";
   let error: string | undefined;
   const rows: SatoslimOrderRow[] = [];
   const forwardIds = new Set<string>();
@@ -185,7 +187,8 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
       newest_number: newest,
       backfill_floor: floor,
       last_run_at: now,
-      ...(stoppedBy === "failed" ? {} : { last_success_at: now }),
+      // stopOn() sets stoppedBy inside a closure, which TypeScript's narrowing cannot see — widen it back.
+      ...((stoppedBy as SyncStopReason) === "failed" ? {} : { last_success_at: now }),
       last_error: error ?? null,
       reads_last_run: readsPerRun - budget.left,
     })
