@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 /**
  * The questions the Satoslim bot asks after a buyer confirms. Super Admin only.
  *   GET                                   the questions in force (defaults merged with his saved changes)
- *   POST { key?, prompt, kind, options, isActive, position? }   reword / add / deactivate one question
+ *   POST { key?, prompt, promptEn?, kind, options, isActive, position? }   reword / add / deactivate one question
  *   POST { action: "reorder", keys }      a new order
  *   DELETE ?key=                          reset: a default question returns to its code wording, an added one is removed
  */
@@ -34,7 +34,8 @@ function optionsFrom(value: unknown): SatoslimQuestionOption[] {
     const record = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
     const title = typeof record?.title === "string" ? record.title : "";
     const id = typeof record?.id === "string" && record.id.trim() ? record.id.trim() : `option_${index + 1}`;
-    return [{ id, title }];
+    const titleEn = typeof record?.titleEn === "string" ? record.titleEn.trim() : "";
+    return [titleEn ? { id, title, titleEn } : { id, title }];
   });
 }
 
@@ -65,6 +66,7 @@ export async function POST(request: Request) {
       options: optionsFrom(body.options),
       position: typeof body.position === "number" && Number.isFinite(body.position) ? Math.trunc(body.position) : null,
       prompt: typeof body.prompt === "string" ? body.prompt : "",
+      promptEn: typeof body.promptEn === "string" ? body.promptEn : "",
     });
     await writeAuditLog({ actorLoginId: satoslimActor(access), entityId: key, entityType: "satoslim_whatsapp_bot", newValues: { isActive: body.isActive !== false, kind }, summary: `Saved the Satoslim WhatsApp question ${key}.` });
     return NextResponse.json({ questions });
