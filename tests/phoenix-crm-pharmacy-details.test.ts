@@ -5,8 +5,10 @@ import { parsePharmacyPin, ROUGH_PIN_AT_THE_PHARMACY, ROUGH_PIN_AT_THE_PHARMACY_
 import {
   ONE_PHARMACY_PER_BOX,
   PHARMACY_CODE_FIELDS,
+  PHARMACY_CODE_HINT,
   PHARMACY_CODE_LINK_FAMILY,
   PHARMACY_CODE_NEEDED,
+  PHARMACY_CODE_SAVED,
   PHARMACY_CODE_SHAPE,
   PHARMACY_LOCATION_NEEDED,
   PHARMACY_NAME_NEEDED,
@@ -14,7 +16,9 @@ import {
   addedPharmacyDetailsProblem,
   cleanPharmacyCode,
   parsePharmacyCodes,
+  pharmacyCodeAsk,
   pharmacyCodeKey,
+  pharmacyCodesOnScreen,
   pharmacyDataEntered,
   pharmacyDetailsHolder,
   pharmacyDetailsNeeded,
@@ -129,9 +133,23 @@ export async function runPhoenixCrmPharmacyDetailsTests() {
     assert.equal(pharmacyDetailsProblem(entry({ name: "El Shifa", codes: { ibnSina: "204" } }), []), PHARMACY_LOCATION_NEEDED);
     assert.equal(pharmacyDetailsProblem(entry({ name: "El Shifa" }), []), PHARMACY_CODE_NEEDED, "the code is asked before the location");
 
-    // Either code alone is enough — "in POS or Ibn Sina".
-    assert.equal(pharmacyDetailsProblem(entry({ name: "El Shifa", codes: { pharmaOverseas: "1513103" }, pinCaptured: true }), []), null);
-    assert.equal(pharmacyDetailsProblem(entry({ name: "El Shifa", codes: { ibnSina: "204" }, pinCaptured: true }), []), null);
+    // Either code alone is enough — "in POS or Ibn Sina" — and both may be given (owner, 6 Dec 2026:
+    // "make me able to add either only POS or Ibn Sina, or make me able to add both").
+    for (const [label, codes] of [
+      ["Pharma Overseas alone", { pharmaOverseas: "1513103" }],
+      ["Ibn Sina alone", { ibnSina: "204" }],
+      ["both", { pharmaOverseas: "1513103", ibnSina: "204" }],
+    ] as Array<[string, { pharmaOverseas?: string; ibnSina?: string }]>) {
+      assert.equal(pharmacyDetailsProblem(entry({ name: "El Shifa", codes, pinCaptured: true }), []), null, `${label} is a pharmacy's code on a visit`);
+      assert.equal(addedPharmacyDetailsProblem({ codes, pinCaptured: true }, null), null, `${label} is a pharmacy's code on Add a pharmacy`);
+    }
+    assert.equal(
+      addedPharmacyDetailsProblem({ codes: { pharmaOverseas: " ", ibnSina: "" }, pinCaptured: true }, null),
+      PHARMACY_CODE_NEEDED,
+      "neither one is still refused",
+    );
+    assert.equal(PHARMACY_CODE_NEEDED, "Write the pharmacy's Pharma Overseas code, its Ibn Sina code, or both.", "the refusal says either, or both");
+    assert.equal(PHARMACY_CODE_HINT, "Write its Pharma Overseas code, its Ibn Sina code, or both. One is enough.", "and so does the line over the boxes");
 
     assert.equal(
       pharmacyDetailsProblem(entry({ name: "El Shifa", codes: { ibnSina: "x" }, pinCaptured: true }), []),
@@ -156,19 +174,24 @@ export async function runPhoenixCrmPharmacyDetailsTests() {
       onFile({ customerId: "p-twin-2", name: "Noor Beta" }),
     ];
 
-    assert.deepEqual(pharmacyDetailsNeeded("El Shifa", listed), { needsCode: false, needsPin: false });
+    const both = ["pharma_overseas", "ibn_sina"];
+    assert.deepEqual(pharmacyDetailsNeeded("El Shifa", listed), { needsCode: false, needsPin: false, openCodes: [] });
     assert.equal(pharmacyDetailsProblem(entry({ name: "El Shifa", stockAnswers: 3 }), listed), null, "a pharmacy holding both is named and nothing more is asked");
 
-    assert.deepEqual(pharmacyDetailsNeeded("El Rahma", listed), { needsCode: false, needsPin: true });
+    assert.deepEqual(
+      pharmacyDetailsNeeded("El Rahma", listed),
+      { needsCode: false, needsPin: true, openCodes: [] },
+      "a pharmacy read without its distributors is taken to hold both: nothing more is offered",
+    );
     assert.equal(pharmacyDetailsProblem(entry({ name: "El Rahma" }), listed), PHARMACY_LOCATION_NEEDED, "one with a code is asked only for its location");
     assert.equal(pharmacyDetailsProblem(entry({ name: "El Rahma", pinCaptured: true }), listed), null);
 
-    assert.deepEqual(pharmacyDetailsNeeded("El Amal", listed), { needsCode: true, needsPin: false });
+    assert.deepEqual(pharmacyDetailsNeeded("El Amal", listed), { needsCode: true, needsPin: false, openCodes: both });
     assert.equal(pharmacyDetailsProblem(entry({ name: "El Amal" }), listed), PHARMACY_CODE_NEEDED, "one already pinned is asked only for its code");
     assert.equal(pharmacyDetailsProblem(entry({ name: "El Amal", codes: { pharmaOverseas: "1513103" } }), listed), null);
 
-    assert.deepEqual(pharmacyDetailsNeeded("Brand New", listed), { needsCode: true, needsPin: true }, "a pharmacy he is adding holds nothing");
-    assert.deepEqual(pharmacyDetailsNeeded("", listed), { needsCode: true, needsPin: true }, "and before a name is typed both boxes show");
+    assert.deepEqual(pharmacyDetailsNeeded("Brand New", listed), { needsCode: true, needsPin: true, openCodes: both }, "a pharmacy he is adding holds nothing");
+    assert.deepEqual(pharmacyDetailsNeeded("", listed), { needsCode: true, needsPin: true, openCodes: both }, "and before a name is typed both boxes show");
 
     // A pharmacy in his Archive is the same shop: what it holds is not asked again.
     assert.deepEqual(pharmacyDetailsHolder("El Nasr", listed), { kind: "listed", pharmacy: listed[3] });
@@ -186,6 +209,60 @@ export async function runPhoenixCrmPharmacyDetailsTests() {
     assert.equal(addedPharmacyDetailsProblem({ codes: { ibnSina: "204" }, pinCaptured: true }, null), null);
     assert.equal(addedPharmacyDetailsProblem({ codes: {}, pinCaptured: false }, { hasCode: true, hasPin: true }), null, "one that holds both is handed back as before");
     assert.equal(addedPharmacyDetailsProblem({ codes: {}, pinCaptured: false }, { hasCode: true, hasPin: false }), PHARMACY_LOCATION_NEEDED);
+  }
+
+  // ── 3b. Either code, or both: the one a pharmacy does not hold yet can still be added ─────────
+  {
+    const listed = [
+      onFile({ customerId: "p-pos", name: "El Hoda", hasCode: true, codesOnFile: ["pharma_overseas"], hasPin: true }),
+      onFile({ customerId: "p-is", name: "El Salam", hasCode: true, codesOnFile: ["ibn_sina"] }),
+      onFile({ customerId: "p-both", name: "El Fath", hasCode: true, codesOnFile: ["ibn_sina", "pharma_overseas"], hasPin: true }),
+    ];
+    assert.deepEqual(
+      pharmacyDetailsNeeded("El Hoda", listed),
+      { needsCode: false, needsPin: false, openCodes: ["ibn_sina"] },
+      "one holding a Pharma Overseas code keeps the Ibn Sina box — hiding both would mean the second could never be added",
+    );
+    assert.deepEqual(pharmacyDetailsNeeded("El Salam", listed), { needsCode: false, needsPin: true, openCodes: ["pharma_overseas"] });
+    assert.deepEqual(pharmacyDetailsNeeded("El Fath", listed), { needsCode: false, needsPin: false, openCodes: [] }, "one holding both has no box left");
+
+    assert.equal(pharmacyDetailsProblem(entry({ name: "El Hoda" }), listed), null, "the second code is offered, never needed");
+    assert.equal(pharmacyDetailsProblem(entry({ name: "El Hoda", codes: { ibnSina: "204" } }), listed), null, "and giving it is taken");
+    assert.equal(
+      pharmacyDetailsProblem(entry({ name: "El Hoda", codes: { ibnSina: "x" } }), listed),
+      PHARMACY_CODE_SHAPE,
+      "something in the offered box that is not a code is still said",
+    );
+
+    // The words of the three states — one place, read by Add visit and by the write-up.
+    assert.deepEqual(
+      pharmacyCodeAsk({ needsCode: true, openCodes: ["pharma_overseas", "ibn_sina"] }),
+      { saved: null, boxes: ["pharma_overseas", "ibn_sina"], hint: PHARMACY_CODE_HINT },
+      "no code on file: both boxes, and one is enough",
+    );
+    assert.deepEqual(pharmacyCodeAsk(pharmacyDetailsNeeded("El Hoda", listed)), {
+      saved: "Its Pharma Overseas code is already saved.",
+      boxes: ["ibn_sina"],
+      hint: "Add its Ibn Sina code too if you have it. You can leave this empty.",
+    });
+    assert.deepEqual(pharmacyCodeAsk(pharmacyDetailsNeeded("El Salam", listed)), {
+      saved: "Its Ibn Sina code is already saved.",
+      boxes: ["pharma_overseas"],
+      hint: "Add its Pharma Overseas code too if you have it. You can leave this empty.",
+    });
+    assert.deepEqual(pharmacyCodeAsk(pharmacyDetailsNeeded("El Fath", listed)), { saved: PHARMACY_CODE_SAVED, boxes: [], hint: null });
+    for (const state of ["El Hoda", "El Salam", "El Fath", "Brand New"]) {
+      const ask = pharmacyCodeAsk(pharmacyDetailsNeeded(state, listed));
+      for (const sentence of [ask.saved, ask.hint]) {
+        for (const word of JUDGING_WORDS) if (sentence) assert.doesNotMatch(sentence, word, `"${sentence}" must not carry ${word} to the rep (golden rule #1)`);
+      }
+    }
+
+    // A box that is not on the screen sends nothing: a code typed for one pharmacy is never filed on the next.
+    const typed = { pharma_overseas: "1513103", ibn_sina: "204" };
+    assert.deepEqual(pharmacyCodesOnScreen(typed, ["pharma_overseas", "ibn_sina"]), typed, "both boxes on screen, both travel");
+    assert.deepEqual(pharmacyCodesOnScreen(typed, ["ibn_sina"]), { pharma_overseas: "", ibn_sina: "204" });
+    assert.deepEqual(pharmacyCodesOnScreen(typed, []), { pharma_overseas: "", ibn_sina: "" });
   }
 
   // ── 4. What he reads: his own entries, never a judgement ──────────────────────────────────────
@@ -252,6 +329,8 @@ export async function runPhoenixCrmPharmacyDetailsTests() {
         phoenix_crm_pharmacy_codes: [
           { id: 1, crm_customer_id: "p-1", distributor: "ibn_sina", code: "204", code_key: "204" },
           { id: 2, crm_customer_id: "p-9", distributor: "ibn_sina", code: "999", code_key: "999" },
+          // The pharmacy linked to Pharma Overseas was also given its Ibn Sina code: it holds both.
+          { id: 3, crm_customer_id: "p-2", distributor: "ibn_sina", code: "77", code_key: "77" },
         ],
         phoenix_crm_pharmacy_distributor_links: [
           { id: 1, crm_customer_id: "p-2", distributor_code: "PS", active: true },
@@ -264,15 +343,15 @@ export async function runPhoenixCrmPharmacyDetailsTests() {
     await withPostgrestStandIn(standIn, async () => {
       const read = await loadPharmaciesOnFile(SEAT, false);
       assert.deepEqual(
-        read.map((row) => [row.customerId, row.hasCode, row.hasPin]),
+        read.map((row) => [row.customerId, row.hasCode, row.hasPin, row.codesOnFile]),
         [
-          ["p-1", true, false],
-          ["p-2", true, false],
-          ["p-3", true, false],
-          ["p-4", false, false],
-          ["p-5", false, false],
-          ["p-6", false, true],
-          ["p-7", false, true],
+          ["p-1", true, false, ["ibn_sina"]],
+          ["p-2", true, false, ["pharma_overseas", "ibn_sina"]],
+          ["p-3", true, false, ["ibn_sina"]],
+          ["p-4", false, false, []],
+          ["p-5", false, false, []],
+          ["p-6", false, true, []],
+          ["p-7", false, true, []],
         ],
         "a code he gave or an ACTIVE Pharma Overseas / Ibn Sina link is a code on file; another distributor's link and a switched-off one are not",
       );
@@ -403,8 +482,18 @@ export async function runPhoenixCrmPharmacyDetailsTests() {
     const fields = source("src/components/phoenix-crm/pharmacy-code-location.tsx");
     assert.ok(form.includes("<PharmacyCodeAndLocation"), "step 5 asks through the shared boxes");
     assert.ok(fields.includes('where="pharmacy"'), "the button is the pharmacy's Capture location");
-    assert.ok(fields.includes("{needsCode ? (") && fields.includes("{needsPin ? ("), "each is drawn only while it is still needed");
-    assert.ok(fields.includes("Its code is already saved.") && fields.includes("Its location is already saved."), "and what is on file reads one quiet line instead");
+    assert.ok(
+      fields.includes("const ask = pharmacyCodeAsk({ needsCode, openCodes });") && fields.includes("show={ask.boxes}") && fields.includes("{needsPin ? ("),
+      "each is drawn only while it can still be given",
+    );
+    assert.ok(fields.includes("{ask.saved}") && fields.includes("Its location is already saved."), "and what is on file reads one quiet line instead");
+    assert.ok(fields.includes("hint = PHARMACY_CODE_HINT,"), "the two boxes say either, or both, wherever they stand");
+    assert.ok(
+      form.includes("const pharmacyCodesShown = pharmacyCodesOnScreen(pharmacyCodes, pharmacyNeeds.openCodes);") &&
+        form.includes("pharmacyCodesPayload(pharmacyCodesShown)") &&
+        form.includes("openCodes={pharmacyNeeds.openCodes}"),
+      "step 5 reads and sends exactly the boxes on the screen",
+    );
     assert.ok(form.includes("Remove the pharmacy from this visit"), "and one press is the way back out of an optional step");
     const jump = /const openStep = ([\s\S]*?);\n/.exec(form)?.[1]?.replace(/\s+/g, " ") ?? "";
     assert.ok(jump.includes("!commentDone ? STEP_COMMENT : !pharmacyDone ? STEP_PHARMACY :"), "the bar reaches the pharmacy after the comment");
@@ -414,6 +503,12 @@ export async function runPhoenixCrmPharmacyDetailsTests() {
     assert.ok(panel.includes("pharmacyDetailsProblem(pharmacyEntry, form.pharmaciesOnFile ?? [])"), "the write-up runs the same check");
     assert.ok(panel.includes("pharmacyDetails: {"), "and sends the key");
     assert.ok(panel.includes("<PharmacyCodeAndLocation"), "through the same boxes");
+    assert.ok(
+      panel.includes("pharmacyCodesOnScreen(pharmacyCodes, namingPharmacy ? pharmacyNeeds.openCodes : [])") &&
+        panel.includes("...pharmacyCodesPayload(pharmacyCodesShown),") &&
+        panel.includes("openCodes={pharmacyNeeds.openCodes}"),
+      "and it too reads and sends exactly the boxes on the screen",
+    );
     assert.equal(panel.includes("can name several"), false, "one pharmacy per box once its details are asked");
 
     const addScreen = source("src/components/phoenix-crm/add-pharmacy.tsx");

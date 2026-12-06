@@ -18,7 +18,7 @@ import {
   crmTextareaClassName,
 } from "@/components/phoenix-crm/ui";
 import { PHARMACY_NAME_MAX, type ProductAvailability } from "@/lib/phoenix-crm/entry-rules";
-import { pharmacyDetailsNeeded, pharmacyDetailsProblem } from "@/lib/phoenix-crm/pharmacy-details-rules";
+import { pharmacyCodesOnScreen, pharmacyDetailsNeeded, pharmacyDetailsProblem } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { SAMPLE_MATERIALS, type SamplesGiven } from "@/lib/phoenix-crm/samples";
 import {
   VISIT_DETAIL_COMMENT_MAX,
@@ -150,10 +150,12 @@ function DetailForm({
   // not on screen sends nothing, so a code typed for one name is never filed on the next.
   const namingPharmacy = form.pharmacyAddable && pharmacyName.trim().length > 0;
   const pharmacyNeeds = pharmacyDetailsNeeded(pharmacyName, form.pharmaciesOnFile ?? []);
+  // The boxes on screen: both while the pharmacy holds no code, the one it does not hold yet after.
+  const pharmacyCodesShown = pharmacyCodesOnScreen(pharmacyCodes, namingPharmacy ? pharmacyNeeds.openCodes : []);
   const pharmacyEntry = {
     name: namingPharmacy ? pharmacyName : null,
     stockAnswers: 0,
-    codes: namingPharmacy && pharmacyNeeds.needsCode ? { pharmaOverseas: pharmacyCodes.pharma_overseas, ibnSina: pharmacyCodes.ibn_sina } : {},
+    codes: { pharmaOverseas: pharmacyCodesShown.pharma_overseas, ibnSina: pharmacyCodesShown.ibn_sina },
     pinCaptured: namingPharmacy && pharmacyNeeds.needsPin && pharmacyPin !== null,
   };
   const busy = action.busy !== null;
@@ -203,7 +205,7 @@ function DetailForm({
             pharmacyName: form.pharmacyAddable ? pharmacyName.trim() || null : null,
             // The KEY tells the server this screen has the boxes; it is empty when he named nobody.
             pharmacyDetails: {
-              ...pharmacyCodesPayload(namingPharmacy && pharmacyNeeds.needsCode ? pharmacyCodes : NO_PHARMACY_CODES),
+              ...pharmacyCodesPayload(pharmacyCodesShown),
               pin: namingPharmacy && pharmacyNeeds.needsPin ? pharmacyPin : null,
             },
           },
@@ -386,6 +388,7 @@ function DetailForm({
               setPharmacyProblemShown(null);
               setPharmacyPin(next);
             }}
+            openCodes={pharmacyNeeds.openCodes}
             pin={pharmacyPin}
           />
         ) : null}

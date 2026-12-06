@@ -34,7 +34,10 @@ import { linkNamedPharmacy, splitNamedPharmacies, type ListedPharmacy } from "@/
 /** The two distributors whose code a rep may give. Stored as written here, never as a label. */
 export type PharmacyCodeDistributor = "pharma_overseas" | "ibn_sina";
 
-/** The two boxes, in the order every screen shows them. Either one alone is enough. */
+/**
+ * The two boxes, in the order every screen shows them. Either one alone is enough, and both may be given
+ * (owner, 6 Dec 2026: "make me able to add either only POS or Ibn Sina, or make me able to add both").
+ */
 export const PHARMACY_CODE_FIELDS: ReadonlyArray<{ distributor: PharmacyCodeDistributor; label: string }> = [
   { distributor: "pharma_overseas", label: "Pharma Overseas code" },
   { distributor: "ibn_sina", label: "Ibn Sina code" },
@@ -59,7 +62,14 @@ export const PHARMACY_CODE_SHAPE = `A pharmacy code is ${PHARMACY_CODE_MIN} to $
 export const PHARMACY_NAME_NEEDED = "Write the pharmacy's name, or remove what you added about the pharmacy.";
 export const ONE_PHARMACY_PER_BOX = "Write one pharmacy here, with its own code and location.";
 export const PHARMACY_UNCLEAR = "Phoenix cannot tell which of your pharmacies this is. Write its full name, as on its sign.";
-export const PHARMACY_CODE_NEEDED = "Write the pharmacy's Pharma Overseas code or its Ibn Sina code.";
+export const PHARMACY_CODE_NEEDED = "Write the pharmacy's Pharma Overseas code, its Ibn Sina code, or both.";
+/** Over the two boxes while the pharmacy holds no code yet. */
+export const PHARMACY_CODE_HINT = "Write its Pharma Overseas code, its Ibn Sina code, or both. One is enough.";
+/** In place of the boxes once there is nothing more to add. */
+export const PHARMACY_CODE_SAVED = "Its code is already saved.";
+
+const BOTH_CODES: readonly PharmacyCodeDistributor[] = PHARMACY_CODE_FIELDS.map((field) => field.distributor);
+const CODE_NAME: Readonly<Record<PharmacyCodeDistributor, string>> = { pharma_overseas: "Pharma Overseas", ibn_sina: "Ibn Sina" };
 export const PHARMACY_LOCATION_NEEDED = "Press Capture location to save where the pharmacy is.";
 
 const ARABIC_INDIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
@@ -129,6 +139,11 @@ export function parsePharmacyCodes(raw: PharmacyCodesInput): PharmacyCodesResult
 export type PharmacyOnFile = ListedPharmacy & {
   /** It already holds a Pharma Overseas or an Ibn Sina code — one he gave, or a saved distributor link. */
   hasCode: boolean;
+  /**
+   * WHICH of the two it holds, so the other can still be added. A row read without it (an older caller)
+   * is taken to hold both when `hasCode` is true: nothing more is offered, and nothing is asked.
+   */
+  codesOnFile?: readonly PharmacyCodeDistributor[];
   /** Its location has been captured before. */
   hasPin: boolean;
 };
@@ -187,19 +202,71 @@ export function pharmacyDataEntered(entry: PharmacyDetailsEntry): boolean {
   );
 }
 
+/** What is still to be asked, or may still be added, for the pharmacy he named. */
+export type PharmacyDetailsNeeded = {
+  /** It holds no code: ONE of the two is needed (either, or both). */
+  needsCode: boolean;
+  /** It has no location yet. */
+  needsPin: boolean;
+  /**
+   * The code boxes the screen draws. Both while it holds no code; once it holds one distributor's, the
+   * OTHER distributor's box stays — offered, never needed (owner, 6 Dec 2026: "make me able to add
+   * either only POS or Ibn Sina, or make me able to add both"). Empty once it holds both.
+   */
+  openCodes: readonly PharmacyCodeDistributor[];
+};
+
 /**
- * What is still to be asked for the pharmacy he named: a code, its location, both or neither. A screen
- * shows a box only when its answer here is true, so a pharmacy with everything on file shows none.
+ * What is still to be asked for the pharmacy he named: a code, its location, both or neither — and which
+ * code boxes are on the screen. A box that is not in `openCodes` is not drawn and sends nothing.
  */
-export function pharmacyDetailsNeeded(
-  name: string | null | undefined,
-  listed: readonly PharmacyOnFile[],
-): { needsCode: boolean; needsPin: boolean } {
+export function pharmacyDetailsNeeded(name: string | null | undefined, listed: readonly PharmacyOnFile[]): PharmacyDetailsNeeded {
+  const nothingOnFile: PharmacyDetailsNeeded = { needsCode: true, needsPin: true, openCodes: BOTH_CODES };
   const names = splitNamedPharmacies(name);
-  if (names.length !== 1) return { needsCode: true, needsPin: true };
+  if (names.length !== 1) return nothingOnFile;
   const holder = pharmacyDetailsHolder(names[0], listed);
-  if (holder.kind !== "listed") return { needsCode: true, needsPin: true };
-  return { needsCode: !holder.pharmacy.hasCode, needsPin: !holder.pharmacy.hasPin };
+  if (holder.kind !== "listed") return nothingOnFile;
+  const { hasCode, hasPin, codesOnFile } = holder.pharmacy;
+  const held: readonly PharmacyCodeDistributor[] = !hasCode ? [] : codesOnFile && codesOnFile.length > 0 ? codesOnFile : BOTH_CODES;
+  return { needsCode: !hasCode, needsPin: !hasPin, openCodes: BOTH_CODES.filter((distributor) => !held.includes(distributor)) };
+}
+
+/**
+ * How a screen words the code part: the line about what is already saved, the boxes to draw and the
+ * hint over them. One place, so Add visit and the visit's write-up can never word it two ways.
+ *
+ *   no code on file → both boxes, "…or both. One is enough."
+ *   one on file     → "Its <that one> code is already saved." and the OTHER box, plainly optional
+ *   both on file    → "Its code is already saved." and no box
+ */
+export function pharmacyCodeAsk(needed: Pick<PharmacyDetailsNeeded, "needsCode" | "openCodes">): {
+  saved: string | null;
+  boxes: readonly PharmacyCodeDistributor[];
+  hint: string | null;
+} {
+  if (needed.needsCode) return { saved: null, boxes: BOTH_CODES, hint: PHARMACY_CODE_HINT };
+  const open = BOTH_CODES.filter((distributor) => needed.openCodes.includes(distributor));
+  const held = BOTH_CODES.filter((distributor) => !needed.openCodes.includes(distributor));
+  if (open.length !== 1 || held.length !== 1) return { saved: PHARMACY_CODE_SAVED, boxes: [], hint: null };
+  return {
+    saved: `Its ${CODE_NAME[held[0]]} code is already saved.`,
+    boxes: open,
+    hint: `Add its ${CODE_NAME[open[0]]} code too if you have it. You can leave this empty.`,
+  };
+}
+
+/**
+ * The two boxes as a save may read them: a box that is NOT on the screen counts as empty, so a code
+ * typed for one pharmacy is never filed on the next one he names.
+ */
+export function pharmacyCodesOnScreen(
+  codes: Readonly<Record<PharmacyCodeDistributor, string>>,
+  shown: readonly PharmacyCodeDistributor[],
+): Record<PharmacyCodeDistributor, string> {
+  return {
+    pharma_overseas: shown.includes("pharma_overseas") ? codes.pharma_overseas : "",
+    ibn_sina: shown.includes("ibn_sina") ? codes.ibn_sina : "",
+  };
 }
 
 /**
@@ -238,7 +305,7 @@ export function addedPharmacyDetailsProblem(entry: { codes: PharmacyCodesInput; 
 export function pharmacyDetailsReadBack(entry: { codes: PharmacyCodesInput; pinCaptured: boolean }): string[] {
   const codes = parsePharmacyCodes(entry.codes);
   const lines = codes.ok
-    ? codes.value.map(({ distributor, code }) => `${distributor === "pharma_overseas" ? "Pharma Overseas" : "Ibn Sina"} code ${code}`)
+    ? codes.value.map(({ distributor, code }) => `${CODE_NAME[distributor]} code ${code}`)
     : [];
   if (entry.pinCaptured) lines.push("Location captured");
   return lines;

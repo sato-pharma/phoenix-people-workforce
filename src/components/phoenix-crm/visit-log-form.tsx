@@ -90,7 +90,13 @@ import {
   type ProductAvailability,
 } from "@/lib/phoenix-crm/entry-rules";
 import { MANAGER_OWN_VISIT_ON_VACANT_LINE, MANAGER_OWN_VISIT_ON_VACANT_NOTE } from "@/lib/phoenix-crm/manager-plan-rules";
-import { pharmacyDataEntered, pharmacyDetailsNeeded, pharmacyDetailsProblem, pharmacyDetailsReadBack } from "@/lib/phoenix-crm/pharmacy-details-rules";
+import {
+  pharmacyCodesOnScreen,
+  pharmacyDataEntered,
+  pharmacyDetailsNeeded,
+  pharmacyDetailsProblem,
+  pharmacyDetailsReadBack,
+} from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { SAMPLE_MATERIALS, SAMPLE_QUANTITY_MAX, type SamplesGiven } from "@/lib/phoenix-crm/samples";
 import type { PhoenixCrmVisitKind } from "@/lib/phoenix-crm/types";
 import { OUT_OF_LIST_REP_NOTE, UNPLANNED_REASON_MAX } from "@/lib/phoenix-crm/unplanned-rules";
@@ -563,11 +569,13 @@ export function VisitLogForm({
   const pharmaciesOnFile = form.pharmaciesOnFile ?? [];
   const pharmacyNeeds = pharmacyDetailsNeeded(pharmacyName, pharmaciesOnFile);
   // A box that is not on screen sends nothing: a code typed for one pharmacy must never be filed on the
-  // next one he names, which may need none.
+  // next one he names, which may need none. The boxes on screen are `openCodes` — both while it holds
+  // no code, and the distributor it does not hold yet once it holds one (either, or both).
+  const pharmacyCodesShown = pharmacyCodesOnScreen(pharmacyCodes, pharmacyNeeds.openCodes);
   const pharmacyEntry = {
     name: pharmacyName,
     stockAnswers: Object.keys(availability).length,
-    codes: pharmacyNeeds.needsCode ? { pharmaOverseas: pharmacyCodes.pharma_overseas, ibnSina: pharmacyCodes.ibn_sina } : {},
+    codes: { pharmaOverseas: pharmacyCodesShown.pharma_overseas, ibnSina: pharmacyCodesShown.ibn_sina },
     pinCaptured: pharmacyNeeds.needsPin && pharmacyPin !== null,
   };
   const pharmacyAsked = !atPharmacy && pharmacyDataEntered(pharmacyEntry);
@@ -768,7 +776,7 @@ export function VisitLogForm({
         // travels on every doctor's visit, empty when he entered nothing about a pharmacy.
         pharmacyDetails: atPharmacy
           ? null
-          : { ...pharmacyCodesPayload(pharmacyNeeds.needsCode ? pharmacyCodes : NO_PHARMACY_CODES), pin: pharmacyNeeds.needsPin ? pharmacyPin : null },
+          : { ...pharmacyCodesPayload(pharmacyCodesShown), pin: pharmacyNeeds.needsPin ? pharmacyPin : null },
         productAvailability: availability,
         samplesGiven: samples,
         // 🔴 SILENT: what the phone counted, read in the event handler and passed in — never taken
@@ -1322,6 +1330,7 @@ export function VisitLogForm({
                 setProblem(null);
                 setPharmacyPin(next);
               }}
+              openCodes={pharmacyNeeds.openCodes}
               pin={pharmacyPin}
             />
           </div>
@@ -1383,7 +1392,6 @@ export function VisitLogForm({
                 setPharmacyPin(null);
                 setAvailability({});
               }}
-              size="sm"
             >
               Remove the pharmacy from this visit
             </CrmButton>

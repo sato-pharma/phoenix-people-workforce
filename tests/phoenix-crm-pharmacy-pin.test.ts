@@ -337,7 +337,13 @@ export function runPhoenixCrmPharmacyPinTests() {
       visitsTab.includes('onPharmacyDetails={loaded.enteredAs === "rep" ? (customerId) => onStep({ name: "pharmacy_details", customerId }) : undefined}'),
       "and only the rep himself, standing in the shop, is handed it",
     );
+    // 🔴 Since 6 Dec 2026 the pharmacy he names on a DOCTOR's visit is asked for its location too
+    // (owner: "add a button to capture the pharmacy location") — inside step 5, through the boxes the
+    // three screens share, and only once he enters something about a pharmacy. It is still not a step
+    // of its own, and the form still never opens the pharmacy's own details screen.
     const form = source("src/components/phoenix-crm/visit-log-form.tsx");
-    assert.doesNotMatch(form, /pharmacyPin|pharmacy_details/, "the visit form itself never grew a pin step");
+    assert.doesNotMatch(form, /pharmacy_details/, "the visit form never opens the pharmacy's own details screen");
+    assert.doesNotMatch(form, /title="8 · /, "and it never grew an eighth step");
+    assert.ok(form.includes("<PharmacyCodeAndLocation"), "the named pharmacy's location is asked inside step 5, with its code");
   }
 }

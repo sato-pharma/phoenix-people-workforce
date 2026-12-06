@@ -5303,12 +5303,21 @@ WHAT I SAID"*.
 
 **The reading it was built on.** "POS" is Pharma Overseas (`src/lib/marketing-requests/bulk-import.ts`
 labels distributor code PS "Pharma Overseas (POS)"). The pharmacy stays OPTIONAL; once anything about
-one is entered — a name, a stock answer, a code or a captured location — its NAME, ONE code (Pharma
-Overseas or Ibn Sina, either is enough) and its captured LOCATION are all needed. It holds on every rep
+one is entered — a name, a stock answer, a code or a captured location — its NAME, a code (Pharma
+Overseas, Ibn Sina, or both — one is enough) and its captured LOCATION are all needed. It holds on every rep
 screen that takes a pharmacy's data: Add visit step 5, the visit's write-up when a pharmacy name is
 ADDED there, and Add a pharmacy. It amends two earlier rulings — "by its name alone" (2026-10-03) and
 "optional to add its location" (2026-10-09). What survives of them: no photo, no approval, no
 validation, and the pin is still a record nothing is measured against.
+
+**Amended the same evening (~18:40 Cairo)**, after he saw the screens: *"make me able to add either
+only POS or Ibn Sina, or make me able to add both."* Entry already took either code or both; two things
+stood in the way and both were changed. The line over the boxes read "Write the one the pharmacy gave
+you. One of the two is enough.", which reads as if only one may be written — it now reads "Write its
+Pharma Overseas code, its Ibn Sina code, or both. One is enough." And a pharmacy that already held ONE
+distributor's code showed "Its code is already saved." with no box at all, so its second code could
+never be added: it now reads "Its Pharma Overseas code is already saved." and keeps the Ibn Sina box
+(or the other way round), plainly optional. Only a pharmacy holding both shows no box.
 
 **Measured on production that day** (last 30 days): 15,382 doctor visits, of which 1,048 named a
 pharmacy, 10 answered stock with no name, 195 named one with no stock answer and 6 named two in one
@@ -5326,8 +5335,13 @@ box. 2,772 live pharmacies had no pin and 384 had one. Active saved distributor 
   one (`phoenix_crm_pharmacy_codes`) or the pharmacy has an ACTIVE saved link to Pharma Overseas or
   Ibn Sina (`phoenix_crm_pharmacy_distributor_links`, codes PS, PS-T, IS, IS-S, IS-L — his 13 Nov
   word, "save the exact and strong matches as links"). A pharmacy already pinned is not asked to be
-  pinned again. The screen then shows "Its code is already saved." or "Its location is already saved."
-  in place of the box.
+  pinned again. The screen then shows "Its location is already saved." in place of the button, and
+  for the code one of three things (`pharmacyCodeAsk`): both boxes while it holds none; the line "Its
+  <distributor> code is already saved." over the OTHER distributor's box, offered and never needed,
+  while it holds one; "Its code is already saved." and no box once it holds both.
+  `loadPharmaciesOnFile` returns which distributor each pharmacy holds (`codesOnFile`), and
+  `pharmacyDetailsNeeded` turns that into `openCodes` — the boxes on the screen. A box that is not on
+  the screen sends nothing (`pharmacyCodesOnScreen`).
 - **The code is taken as he types it.** Its shape is all that is read (3 to 30 letters or digits, a
   digit somewhere; an Arabic keyboard's digits are digits; spaces are dropped; the key it is compared
   by drops case and leading zeros). It is NEVER looked up in the distributor's master in front of the
@@ -5360,7 +5374,8 @@ box. 2,772 live pharmacies had no pin and 384 had one. Active saved distributor 
   without a pharmacy.
 
 **What must NOT be "fixed".** Never make the pharmacy step itself required. Never drop one of the
-three once something is entered, and never ask for both codes. Never validate the code against the
+three once something is entered. Never REQUIRE both codes, never refuse both, and never hide the
+second code's box from a pharmacy that holds only one. Never validate the code against the
 distributor master on a rep's screen, and never show him how good his location reading was. Never let
 the filing run before the visit is saved or inside its function. Never refuse a save that carries no
 `pharmacyDetails` key. Never overwrite a saved pin from a visit.

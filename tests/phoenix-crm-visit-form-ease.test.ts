@@ -139,9 +139,16 @@ export function runPhoenixCrmVisitFormEaseTests(): void {
     const optionalLine = form.indexOf(">Optional</p>");
     assert.ok(optionalLine > form.indexOf('title="4 · Comment"'), "one Optional line comes after the comment");
     assert.ok(optionalLine < form.indexOf('title="5 · Pharmacy you took feedback from"'), "and before the first optional step");
-    for (const title of ["5 · Pharmacy you took feedback from", "6 · What you left", "7 · What you took away"]) {
+    for (const title of ["6 · What you left", "7 · What you took away"]) {
       assert.match(form, new RegExp(`<CrmBlock actions=\\{stepMark\\("optional"\\)\\}[^>]*title="${title}"`), `${title} is marked Optional in its header`);
     }
+    // Step 5 is Optional until he enters something about a pharmacy; from then it needs all of it — its
+    // name, a code and its location (owner, 6 Dec 2026: "the pharmacy is optional but if will enter its
+    // data must enter all what I said") — so its mark follows what he entered.
+    assert.ok(
+      form.includes('<CrmBlock actions={stepMark(!pharmacyAsked ? "optional" : pharmacyDone ? "done" : "required")} title="5 · Pharmacy you took feedback from">'),
+      "5 · Pharmacy you took feedback from is marked Optional until something is entered about a pharmacy, then Required, then Done",
+    );
     for (const [title, done] of [
       ["2 · Who was on the visit", "whoDone"],
       ["3 · Products discussed", "productsDone"],

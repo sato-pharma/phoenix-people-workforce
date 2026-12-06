@@ -15,8 +15,10 @@
  */
 
 import {
+  PHARMACY_CODE_FIELDS,
   PHARMACY_CODE_LINK_FAMILY,
   pharmacyDetailsHolder,
+  type PharmacyCodeDistributor,
   type PharmacyCodeEntry,
   type PharmacyCodesInput,
   type PharmacyOnFile,
@@ -38,6 +40,10 @@ const LINKED_CODE_FAMILY = [...PHARMACY_CODE_LINK_FAMILY.pharma_overseas, ...PHA
  * `hasCode` is a code a rep gave (`phoenix_crm_pharmacy_codes`) OR an active saved link to Pharma
  * Overseas or Ibn Sina (`phoenix_crm_pharmacy_distributor_links`, owner 13 Nov 2026). Both are read by
  * id in chunks and paged: a `.in()` of hundreds of ids fails, and an un-paged read stops at 1,000 rows.
+ *
+ * `codesOnFile` says WHICH of the two it holds, so a pharmacy with one distributor's code can still be
+ * given the other's (owner, 6 Dec 2026: "either only POS or Ibn Sina, or … both"). A link's own
+ * distributor code is read through `PHARMACY_CODE_LINK_FAMILY` — "IS-S" is Ibn Sina.
  */
 export async function loadPharmaciesOnFile(seatId: string, isTest: boolean): Promise<PharmacyOnFile[]> {
   const rows = await fetchAllRowsKeyset<Row>(
@@ -54,19 +60,33 @@ export async function loadPharmaciesOnFile(seatId: string, isTest: boolean): Pro
   );
   const ids = rows.map((row) => String(row.id));
   const [given, linked] = await Promise.all([
-    selectByIds<Row>("phoenix_crm_pharmacy_codes", "id, crm_customer_id", "crm_customer_id", ids),
-    selectByIds<Row>("phoenix_crm_pharmacy_distributor_links", "id, crm_customer_id", "crm_customer_id", ids, (query) =>
+    selectByIds<Row>("phoenix_crm_pharmacy_codes", "id, crm_customer_id, distributor", "crm_customer_id", ids),
+    selectByIds<Row>("phoenix_crm_pharmacy_distributor_links", "id, crm_customer_id, distributor_code", "crm_customer_id", ids, (query) =>
       query.eq("active", true).in("distributor_code", LINKED_CODE_FAMILY),
     ),
   ]);
-  const coded = new Set([...given, ...linked].map((row) => String(row.crm_customer_id)));
-  return rows.map((row) => ({
-    customerId: String(row.id),
-    name: String(row.name ?? ""),
-    status: String(row.status ?? ""),
-    hasCode: coded.has(String(row.id)),
-    hasPin: row.pharmacy_pin_lat !== null && row.pharmacy_pin_lat !== undefined,
-  }));
+  const distributors = PHARMACY_CODE_FIELDS.map((field) => field.distributor);
+  const held = new Map<string, Set<PharmacyCodeDistributor>>();
+  const hold = (customerId: unknown, distributor: PharmacyCodeDistributor | undefined) => {
+    if (!distributor) return;
+    const id = String(customerId);
+    held.set(id, (held.get(id) ?? new Set<PharmacyCodeDistributor>()).add(distributor));
+  };
+  for (const row of given) hold(row.crm_customer_id, distributors.find((distributor) => distributor === row.distributor));
+  for (const row of linked) {
+    hold(row.crm_customer_id, distributors.find((distributor) => PHARMACY_CODE_LINK_FAMILY[distributor].includes(String(row.distributor_code))));
+  }
+  return rows.map((row) => {
+    const codesOnFile = distributors.filter((distributor) => held.get(String(row.id))?.has(distributor));
+    return {
+      customerId: String(row.id),
+      name: String(row.name ?? ""),
+      status: String(row.status ?? ""),
+      hasCode: codesOnFile.length > 0,
+      codesOnFile,
+      hasPin: row.pharmacy_pin_lat !== null && row.pharmacy_pin_lat !== undefined,
+    };
+  });
 }
 
 /**

@@ -24,6 +24,7 @@
 -- Nothing here is destructive or bulk: one empty table and one function are added.
 
 begin;
+set local lock_timeout = '5s';
 
 create table if not exists public.phoenix_crm_pharmacy_codes (
   id bigint generated always as identity primary key,
@@ -55,14 +56,14 @@ drop policy if exists phoenix_crm_pharmacy_codes_service_role on public.phoenix_
 create policy phoenix_crm_pharmacy_codes_service_role
   on public.phoenix_crm_pharmacy_codes for all to service_role using (true) with check (true);
 revoke all on table public.phoenix_crm_pharmacy_codes from public, anon, authenticated;
-grant select, insert on table public.phoenix_crm_pharmacy_codes to service_role;
+grant all on table public.phoenix_crm_pharmacy_codes to service_role;
 
 create or replace function public.phoenix_crm_file_pharmacy_details(p jsonb)
 returns jsonb
 language plpgsql
 security definer
 set search_path to 'public'
-as $function$
+as $$
 declare
   v_seat text := nullif(trim(coalesce(p ->> 'seat_id', '')), '');
   v_actor text := upper(nullif(trim(coalesce(p ->> 'actor_hr_id', '')), ''));
@@ -140,9 +141,11 @@ begin
 
   return jsonb_build_object('customer_id', v_pharmacy.id, 'codes_added', v_codes_added, 'pinned', v_pinned);
 end;
-$function$;
+$$;
 revoke execute on function public.phoenix_crm_file_pharmacy_details(jsonb) from public, anon, authenticated;
 grant execute on function public.phoenix_crm_file_pharmacy_details(jsonb) to service_role;
+
+notify pgrst, 'reload schema';
 
 commit;
 
