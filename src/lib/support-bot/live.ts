@@ -10,6 +10,7 @@ import { notifySupportOwner, supportNowIsNight } from "@/lib/support-bot/handove
 import { liveSupportIdentityCodes } from "@/lib/support-bot/identity-code";
 import { sendSupportIdentityCodeEmail } from "@/lib/support-bot/identity-email";
 import { supportLoggable } from "@/lib/support-bot/loggable";
+import { pressSupportOutageButton, tellSupportWriterOfOutages } from "@/lib/support-bot/outage";
 import { countSupportAnswerSent, loadActiveSupportAnswers, loadSupportGuideApprovals, loadSupportOwnerDesk } from "@/lib/support-bot/owner-store";
 import { readSupportPicture } from "@/lib/support-bot/picture-reader";
 import { SUPPORT_BOT_CONNECT_PATH } from "@/lib/support-bot/rules";
@@ -56,7 +57,9 @@ async function claimThrottle(chatId: string): Promise<boolean> {
 }
 
 export function liveSupportDeskPorts(): SupportDeskPorts {
-  const consolePorts = liveSupportConsolePorts();
+  // The outage buttons are plugged in here, so console.ts never imports outage.ts (which reads the alert
+  // rules of handover.ts, which in turn reads console.ts).
+  const consolePorts = { ...liveSupportConsolePorts(), outageTap: pressSupportOutageButton };
   return {
     answerTap: (callbackQueryId) => answerSupportBotTap(callbackQueryId),
     claimThrottle,
@@ -79,6 +82,7 @@ export function liveSupportDeskPorts(): SupportDeskPorts {
     now: () => new Date(),
     ownerConsole: (input) => handleSupportOwnerUpdate(input, consolePorts),
     phoenixUrl: (path) => supportBotPhoenixUrl(path),
+    tellOfOutages: (input) => tellSupportWriterOfOutages(input),
     readPicture: (fileId) => readSupportPicture(fileId),
     recordMessage: recordSupportMessage,
     saveIdentity: saveSupportIdentity,

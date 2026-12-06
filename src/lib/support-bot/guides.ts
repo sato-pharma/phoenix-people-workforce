@@ -20,7 +20,9 @@ import { createHash } from "node:crypto";
 
 import { SUPPORT_GUIDES_ACCOUNT } from "@/lib/support-bot/guides-account";
 import { SUPPORT_GUIDES_FIELD } from "@/lib/support-bot/guides-field";
+import { SUPPORT_GUIDES_JOINER } from "@/lib/support-bot/guides-joiner";
 import type { SupportBotLanguage } from "@/lib/support-bot/rules";
+import { supportForbiddenTextProblems } from "@/lib/support-bot/wording";
 
 export type SupportGuide = {
   /** Who the page is for, in the owner's words, shown on his Guides tab ("Medical reps", "Every employee"). */
@@ -51,7 +53,7 @@ export const SUPPORT_GUIDE_BODY_MAX = 2800;
 /** A button is one line on a phone (the same ceiling as every other button the bot shows). */
 export const SUPPORT_GUIDE_TITLE_MAX = 48;
 
-export const SUPPORT_GUIDES: readonly SupportGuide[] = [...SUPPORT_GUIDES_FIELD, ...SUPPORT_GUIDES_ACCOUNT];
+export const SUPPORT_GUIDES: readonly SupportGuide[] = [...SUPPORT_GUIDES_FIELD, ...SUPPORT_GUIDES_ACCOUNT, ...SUPPORT_GUIDES_JOINER];
 
 const BY_KEY = new Map<string, SupportGuide>(SUPPORT_GUIDES.map((guide) => [guide.key, guide]));
 
@@ -106,6 +108,9 @@ export function supportGuideEditProblems(guide: SupportGuide, language: SupportB
   const blanks = [...new Set(rest.match(SUPPORT_GUIDE_BLANK) ?? [])];
   for (const blank of blanks) problems.push(`${blank} is not something the bot can fill in here.`);
   if (/[{}]/.test(rest.replace(SUPPORT_GUIDE_BLANK, ""))) problems.push("A curly bracket is left without its pair. The bot would send it as it is.");
+  // The same two rules every other text of the bot is held to (wording.ts): his own words over a page are
+  // read by every employee who is sent it.
+  problems.push(...supportForbiddenTextProblems(body, { codeToo: true }));
   return problems;
 }
 

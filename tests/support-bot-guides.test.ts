@@ -23,7 +23,7 @@ import {
 import { decodeSupportTap, encodeSupportTap } from "../src/lib/support-bot/rules.ts";
 import { SUPPORT_SELF_SERVICE_PATHS } from "../src/lib/support-bot/self-service.ts";
 import { TELEGRAM_CALLBACK_DATA_LIMIT, TELEGRAM_TEXT_LIMIT } from "../src/lib/support-bot/telegram-api.ts";
-import { isSupportWordingKey, supportWordingDefault } from "../src/lib/support-bot/wording.ts";
+import { SUPPORT_ARABIC_METRES, SUPPORT_CHECKED_ARABIC, SUPPORT_CHECKED_ENGLISH, isSupportWordingKey, supportWordingDefault } from "../src/lib/support-bot/wording.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -359,16 +359,11 @@ function testTheTextsOfEveryPage() {
 
 // ── What a page never says ───────────────────────────────────────────────────
 
-// The two expressions tests/support-bot-rules.test.ts holds every other text of the bot to, copied as they
-// are (golden rule #1: the rep's app never lets a rep feel checked).
-const CHECKED_ENGLISH = /\b(gps|distance|metres?|meters?|accuracy|track(?:er|ed|ing|s)?|flag(?:ged|s)?|reviewer|monitor(?:ed|ing)?|fraud|suspicious|violations?|caught|penalt(?:y|ies)|deduct(?:ion|ions|ed)?|audit(?:ed|ing)?)\b/i;
-const CHECKED_ARABIC = /(مسافة|متر\b|تتبع|مراقب|مخالف|خصم|احتيال|جزاء)/;
-/**
- * The Arabic word for a metre, as a whole word. `متر\b` above can never fire on Arabic: `\b` knows only
- * Latin letters, so it sees no word end between an Arabic letter and a space. This one reads the letters
- * either side instead, so "١٠٠ متر" and "بالمتر" are caught and "مترو" and "مترجم" are not.
- */
-const ARABIC_METRES = /(?<![؀-ۿ])(?:و|ب|ل)?(?:ال)?(?:متر(?:اً|ًا|ا|ين)?|[أا]متار)(?![؀-ۿ])/;
+// The expressions every text of the bot is held to (golden rule #1: the rep's app never lets a rep feel
+// checked). They live in wording.ts since Phase 3, where an edit the owner types is held to them too.
+const CHECKED_ENGLISH = SUPPORT_CHECKED_ENGLISH;
+const CHECKED_ARABIC = SUPPORT_CHECKED_ARABIC;
+const ARABIC_METRES = SUPPORT_ARABIC_METRES;
 
 // No figure of anybody's pay. A guide page says how to do a thing; it never needs a currency or an amount.
 // The shapes are the ones src/lib/support-bot/self-service-live.ts holds a request line to.

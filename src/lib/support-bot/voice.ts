@@ -13,6 +13,7 @@ import { hasGroqApiKey, transcribeWithGroq } from "@/lib/ai/groq-transcription";
 import { logError } from "@/lib/observability/log";
 import { writeOutRecording } from "@/lib/phoenix-crm/server/voice-transcribe";
 import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-limit";
+import { recordSupportAiUse, supportAiIsOff } from "@/lib/support-bot/cost";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 import { downloadSupportBotFile, type SupportBotApiDeps } from "@/lib/support-bot/telegram-api";
 
@@ -52,6 +53,8 @@ export function supportVoiceContainer(mimeType: string | null): { contentType: s
 }
 
 async function underDailyCeiling(): Promise<boolean> {
+  // The owner's one switch stops voice notes being written out with every other AI reading (cost.ts).
+  if (await supportAiIsOff()) return false;
   try {
     await assertApiRateLimit({ identifier: "support-bot-voice-reads", limit: SUPPORT_VOICE_READS_PER_DAY, scope: "ai_spend_support_bot_voice", windowMs: 24 * 60 * 60 * 1000 });
     return true;
@@ -73,6 +76,8 @@ export async function writeOutSupportVoice(fileId: string, mimeType: string | nu
   if (!file.ok || file.bytes.byteLength === 0) return null;
   try {
     const spoken = await writeOutRecording({ audio: file.bytes, ...supportVoiceContainer(mimeType) }, ENGINES);
+    // A speech engine reports no tokens: the note is counted as one reading, with none.
+    await recordSupportAiUse({ purpose: "voice" });
     return spoken.trim() || null;
   } catch {
     // The engines already wrote their own failure line (and "nobody spoke" is not a failure at all).

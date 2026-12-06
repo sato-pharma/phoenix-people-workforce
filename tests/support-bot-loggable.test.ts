@@ -92,7 +92,7 @@ function testAnythingElse() {
 
 // ── D. Every log call of the module, read from its source ───────────────────────────────────────
 
-const ROOTS = ["src/lib/support-bot", "app/api/admin/support-bot", "app/api/support-bot", "app/api/integrations/telegram-support", "app/api/cron/phoenix-support-digest"];
+const ROOTS = ["src/lib/support-bot", "app/api/admin/support-bot", "app/api/support-bot", "app/api/integrations/telegram-support", "app/api/cron/phoenix-support-digest", "app/api/cron/phoenix-support-watch"];
 
 function sourceFilesUnder(root: string): string[] {
   const found: string[] = [];

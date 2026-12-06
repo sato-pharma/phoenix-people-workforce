@@ -1,0 +1,77 @@
+// Phoenix Support — the watch: the one job behind everything the bot starts itself (Phase 3).
+//
+// It fires four times an hour (:07, :17, :29 and :47 — minutes no other around-the-clock job
+// holds) and does three things, each of which decides for itself whether there is anything to do:
+//   1. EVERY fire — looks at the app's error table for a screen that is failing for several people, and
+//      runs out the outage proposals and notices that are overdue (outage.ts). It only ever PROPOSES to the
+//      owner; nothing reaches an employee without his tap.
+//   2. ONCE in each Cairo hour — looks at the people whose own hour this is for a returned request to
+//      remind them of, or a new joiner's guide page to send (outreach.ts).
+//   3. ONCE a week — the weekly report, on its day and hour (report.ts).
+// The hour is claimed in `watch_state` BEFORE its work starts, so a second fire in the same hour, or two
+// fires that overlap, do the hourly work once. Each part fails on its own: an outage look that throws does
+// not cost the hour its reminders, and the route reports which part failed.
+//
+// The hourly digest (`phoenix-support-digest`) is a different job and is not touched by this one.
+
+import { cairoHourMinute } from "@/lib/crm/dates";
+import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
+import { logError } from "@/lib/observability/log";
+import { supportLoggable } from "@/lib/support-bot/loggable";
+import { liveSupportOutagePorts, runSupportOutageWatch, type SupportOutageWatchResult } from "@/lib/support-bot/outage";
+import { runSupportOutreach, type SupportOutreachResult } from "@/lib/support-bot/outreach";
+import { readSupportSetting, writeSupportSetting } from "@/lib/support-bot/owner-store";
+import { runSupportWeeklyReport, type SupportReportResult } from "@/lib/support-bot/report";
+
+export const SUPPORT_WATCH_JOB_SLUG = "phoenix-support-watch";
+/** The row of `support_bot_settings` that remembers the last Cairo hour the hourly work was done for. */
+export const SUPPORT_WATCH_STATE_SETTING = "watch_state";
+
+export type SupportWatchResult = {
+  dryRun: boolean;
+  /** The parts that failed this fire, by name. Empty when all of them ran. */
+  failed: string[];
+  /** Null when this fire was not the first of its hour. */
+  hourly: { outreach: SupportOutreachResult | null; report: SupportReportResult | null } | null;
+  outages: SupportOutageWatchResult | null;
+};
+
+/** "2026-12-06T14": one Cairo hour. Pure. */
+export function supportWatchHourStamp(now: Date): string {
+  return `${currentCairoDateOnlyIso(now)}T${String(cairoHourMinute(now).hour).padStart(2, "0")}`;
+}
+
+async function part<T>(name: string, failed: string[], run: () => Promise<T>): Promise<T | null> {
+  try {
+    return await run();
+  } catch (error) {
+    failed.push(name);
+    logError(`The Phoenix Support watch could not finish its ${name} part.`, { error: supportLoggable(error), labels: { event: "support_bot_watch_part_failed", part: name } });
+    return null;
+  }
+}
+
+export async function runSupportWatch(options: { dryRun?: boolean; now?: Date } = {}): Promise<SupportWatchResult> {
+  const dryRun = options.dryRun === true;
+  const now = options.now ?? new Date();
+  const result: SupportWatchResult = { dryRun, failed: [], hourly: null, outages: null };
+
+  result.outages = await part("outage", result.failed, () => runSupportOutageWatch({ dryRun, now }, liveSupportOutagePorts()));
+
+  const stamp = supportWatchHourStamp(now);
+  const firstOfHour = await part("hour", result.failed, async () => {
+    const state = await readSupportSetting(SUPPORT_WATCH_STATE_SETTING);
+    const lastHour = state && typeof state === "object" && !Array.isArray(state) ? (state as Record<string, unknown>).lastHour : null;
+    if (lastHour === stamp) return false;
+    // Claimed BEFORE the work: a fire that overlaps this one must find the hour taken.
+    if (!dryRun) await writeSupportSetting(SUPPORT_WATCH_STATE_SETTING, { lastHour: stamp });
+    return true;
+  });
+  if (firstOfHour !== true) return result;
+
+  result.hourly = {
+    outreach: await part("outreach", result.failed, () => runSupportOutreach({ dryRun, now })),
+    report: await part("report", result.failed, () => runSupportWeeklyReport({ dryRun, now })),
+  };
+  return result;
+}

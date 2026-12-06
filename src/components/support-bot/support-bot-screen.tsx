@@ -2,12 +2,13 @@
 
 // Phoenix Support — the screen for the Telegram support bot.
 //
-// For the Super Admin, seven tabs: Chats (the tickets the bot handed over, the ones it is still helping
+// For the Super Admin, eight tabs: Chats (the tickets the bot handed over, the ones it is still helping
 // with, the closed ones), All chats (everybody who ever wrote, one chat a person, every message in it — for
 // reading), Guides (the how-to pages the bot sends, each waiting for approval), Saved answers (replies kept
-// for the bot to give again), Bot wording (every fixed text the bot sends), Your desk (away and the
-// stand-in, the reminders, the night hours) and Connection (whether the bot is connected, the one button
-// that connects it, and who is shown the Get help button).
+// for the bot to give again), Bot wording (every fixed text the bot sends), Report (a screen that may be
+// failing, the week in numbers, what the bot sent on its own, the AI cost and its off-switch), Your desk
+// (away and the stand-in, the reminders, the night hours) and Connection (whether the bot is connected, the
+// one button that connects it, and who is shown the Get help button).
 //
 // For the stand-in named on Your desk, while away is on: the Chats tab and nothing else (owner, 6 Dec
 // 2026: "EVERYTHING" with employees' chats; the desk itself, All chats included, stays the Super Admin's).
@@ -33,9 +34,10 @@ import { SupportBotConnection } from "./support-bot-connection";
 import { SupportBotDesk } from "./support-bot-desk";
 import { SupportBotGuides } from "./support-bot-guides";
 import { SupportNotice } from "./support-bot-parts";
+import { SupportBotReport } from "./support-bot-report";
 import { SupportBotWording } from "./support-bot-wording";
 
-type Tab = "chats" | "all" | "guides" | "answers" | "wording" | "desk" | "connection";
+type Tab = "chats" | "all" | "guides" | "answers" | "wording" | "report" | "desk" | "connection";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "chats", label: "Chats" },
@@ -43,6 +45,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: "guides", label: "Guides" },
   { id: "answers", label: "Saved answers" },
   { id: "wording", label: "Bot wording" },
+  { id: "report", label: "Report" },
   { id: "desk", label: "Your desk" },
   { id: "connection", label: "Connection" },
 ];
@@ -99,6 +102,7 @@ export function SupportBotScreen({ guidesWaiting = 0, initialBoard, keySet, role
       {owner && tab === "guides" ? <SupportBotGuides onWaitingChange={setUnreadGuides} /> : null}
       {owner && tab === "answers" ? <SupportBotAnswers /> : null}
       {owner && tab === "wording" ? <SupportBotWording /> : null}
+      {owner && tab === "report" ? <SupportBotReport /> : null}
       {owner && tab === "desk" ? <SupportBotDesk /> : null}
       {owner && tab === "connection" ? (
         <div className="flex flex-col gap-4">

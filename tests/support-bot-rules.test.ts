@@ -70,7 +70,10 @@ import {
 } from "../src/lib/support-bot/understanding.ts";
 import { supportVoiceContainer } from "../src/lib/support-bot/voice.ts";
 import {
+  SUPPORT_ARABIC_METRES,
   SUPPORT_BUTTON_MAX_LENGTH,
+  SUPPORT_CHECKED_ARABIC,
+  SUPPORT_CHECKED_ENGLISH,
   SUPPORT_WORDING,
   SUPPORT_WORDING_KEYS,
   isSupportWordingKey,
@@ -564,11 +567,10 @@ function testWording() {
 
   // What a rep must never read (golden rule #1: the rep's app never lets a rep feel checked). The one
   // named exception is the app's own phrase "held for admin approval", so "approval" is not on this list.
-  const CHECKED_ENGLISH = /\b(gps|distance|metres?|meters?|accuracy|track(?:er|ed|ing|s)?|flag(?:ged|s)?|reviewer|monitor(?:ed|ing)?|fraud|suspicious|violations?|caught|penalt(?:y|ies)|deduct(?:ion|ions|ed)?|audit(?:ed|ing)?)\b/i;
-  const CHECKED_ARABIC = /(مسافة|متر\b|تتبع|مراقب|مخالف|خصم|احتيال|جزاء)/;
-  // `متر\b` above can never be found in Arabic: `\b` knows only Latin letters. This asks for the word
-  // with no Arabic letter on either side, so "١٠٠ متر" and "بالمتر" are caught and "مترو" is not.
-  const ARABIC_METRES = /(?<![؀-ۿ])(?:و|ب|ل)?(?:ال)?(?:متر(?:اً|ًا|ا|ين)?|[أا]متار)(?![؀-ۿ])/;
+  // The lists live in wording.ts since Phase 3, where an edit the owner types is held to them too.
+  const CHECKED_ENGLISH = SUPPORT_CHECKED_ENGLISH;
+  const CHECKED_ARABIC = SUPPORT_CHECKED_ARABIC;
+  const ARABIC_METRES = SUPPORT_ARABIC_METRES;
   assert.ok(ARABIC_METRES.test("على بعد ١٠٠ متر من العيادة") && ARABIC_METRES.test("بالمتر") && !ARABIC_METRES.test("محطة المترو") && !ARABIC_METRES.test("مترجم"), "a metre is caught in Arabic, and a word that only starts like it is not");
   // The bot never asks for a secret in the chat: who somebody is comes from Phoenix, never from typing.
   const ASKS_FOR_A_SECRET = /\b(password|passcode|pin code|national id|id number|otp)\b/i;

@@ -45322,6 +45322,33 @@ ALTER FUNCTION public.phx_supersede_daily_deductions(p_publication_id uuid, p_ac
 COMMENT ON FUNCTION public.phx_supersede_daily_deductions(p_publication_id uuid, p_actor text) IS 'Daily Deductions module: mark a snapshot superseded (withdraw it) without publishing a replacement. SECURITY DEFINER, service_role only.';
 
 --
+-- Name: phx_support_bot_ai_usage_summary(timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_support_bot_ai_usage_summary(p_from timestamp with time zone, p_to timestamp with time zone) RETURNS TABLE(purpose text, provider text, model text, calls bigint, input_tokens bigint, output_tokens bigint)
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  select u.purpose,
+         u.provider,
+         u.model,
+         count(*)::bigint as calls,
+         coalesce(sum(u.input_tokens), 0)::bigint as input_tokens,
+         coalesce(sum(u.output_tokens), 0)::bigint as output_tokens
+  from public.support_bot_ai_usage u
+  where u.created_at >= p_from and u.created_at < p_to
+  group by u.purpose, u.provider, u.model
+$$;
+
+ALTER FUNCTION public.phx_support_bot_ai_usage_summary(p_from timestamp with time zone, p_to timestamp with time zone) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_support_bot_ai_usage_summary(p_from timestamp with time zone, p_to timestamp with time zone); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_support_bot_ai_usage_summary(p_from timestamp with time zone, p_to timestamp with time zone) IS 'Phoenix Support: AI readings between two moments, added up by purpose and model. Service role only.';
+
+--
 -- Name: phx_sync_open_vacancy_managers(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -74788,6 +74815,46 @@ ALTER TABLE public.source_of_sales_territory_aliases ALTER COLUMN id ADD GENERAT
 );
 
 --
+-- Name: support_bot_ai_usage; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.support_bot_ai_usage (
+    id bigint NOT NULL,
+    purpose text NOT NULL,
+    provider text,
+    model text,
+    input_tokens integer,
+    output_tokens integer,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_bot_ai_usage_input_tokens_check CHECK (((input_tokens IS NULL) OR (input_tokens >= 0))),
+    CONSTRAINT support_bot_ai_usage_model_check CHECK (((model IS NULL) OR (length(model) <= 80))),
+    CONSTRAINT support_bot_ai_usage_output_tokens_check CHECK (((output_tokens IS NULL) OR (output_tokens >= 0))),
+    CONSTRAINT support_bot_ai_usage_provider_check CHECK (((provider IS NULL) OR (length(provider) <= 40))),
+    CONSTRAINT support_bot_ai_usage_purpose_check CHECK ((purpose = ANY (ARRAY['understanding'::text, 'draft'::text, 'picture'::text, 'voice'::text])))
+);
+
+ALTER TABLE public.support_bot_ai_usage OWNER TO postgres;
+
+--
+-- Name: TABLE support_bot_ai_usage; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.support_bot_ai_usage IS 'Phoenix Support: one row per AI reading the desk paid for — purpose, model and token counts. No person, no chat, no text. Service role only.';
+
+--
+-- Name: support_bot_ai_usage_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_ai_usage ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.support_bot_ai_usage_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: support_bot_answers; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -75022,6 +75089,78 @@ ALTER TABLE public.support_bot_messages OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.support_bot_messages IS 'Phoenix Support: every message of a ticket — the person''s, the bot''s (with the wording key it sent) and the owner''s. Service role only.';
+
+--
+-- Name: support_bot_outages; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.support_bot_outages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    screen_key text NOT NULL,
+    screen_label text NOT NULL,
+    status text DEFAULT 'proposed'::text NOT NULL,
+    people_count integer NOT NULL,
+    error_count integer NOT NULL,
+    first_seen_at timestamp with time zone NOT NULL,
+    last_seen_at timestamp with time zone NOT NULL,
+    decided_by_hr_id text,
+    decided_at timestamp with time zone,
+    announced_at timestamp with time zone,
+    ended_at timestamp with time zone,
+    ended_by text,
+    told_count integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_bot_outages_ended_by_check CHECK (((ended_by IS NULL) OR (ended_by = ANY (ARRAY['owner'::text, 'expired'::text, 'quiet'::text])))),
+    CONSTRAINT support_bot_outages_error_count_check CHECK ((error_count >= 0)),
+    CONSTRAINT support_bot_outages_people_count_check CHECK ((people_count >= 0)),
+    CONSTRAINT support_bot_outages_screen_key_check CHECK (((length(btrim(screen_key)) >= 1) AND (length(btrim(screen_key)) <= 120))),
+    CONSTRAINT support_bot_outages_screen_label_check CHECK (((length(btrim(screen_label)) >= 1) AND (length(btrim(screen_label)) <= 120))),
+    CONSTRAINT support_bot_outages_status_check CHECK ((status = ANY (ARRAY['proposed'::text, 'announced'::text, 'dismissed'::text, 'ended'::text]))),
+    CONSTRAINT support_bot_outages_told_count_check CHECK ((told_count >= 0))
+);
+
+ALTER TABLE public.support_bot_outages OWNER TO postgres;
+
+--
+-- Name: TABLE support_bot_outages; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.support_bot_outages IS 'Phoenix Support: a screen that failed for several different people in a short window. Proposed to the owner; announced only on his tap. Counts only, never a person. Service role only.';
+
+--
+-- Name: support_bot_outreach; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.support_bot_outreach (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    dedupe_key text NOT NULL,
+    kind text NOT NULL,
+    hr_id text,
+    chat_id text,
+    person_name text,
+    detail text,
+    status text NOT NULL,
+    send_error text,
+    outage_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    sent_at timestamp with time zone,
+    CONSTRAINT support_bot_outreach_chat_id_check CHECK (((chat_id IS NULL) OR (chat_id ~ '^[0-9]{1,20}$'::text))),
+    CONSTRAINT support_bot_outreach_dedupe_key_check CHECK (((length(dedupe_key) >= 3) AND (length(dedupe_key) <= 240))),
+    CONSTRAINT support_bot_outreach_detail_check CHECK (((detail IS NULL) OR (length(detail) <= 400))),
+    CONSTRAINT support_bot_outreach_hr_id_check CHECK (((hr_id IS NULL) OR ((length(btrim(hr_id)) >= 1) AND (length(btrim(hr_id)) <= 40)))),
+    CONSTRAINT support_bot_outreach_kind_check CHECK ((kind = ANY (ARRAY['outage'::text, 'outage_over'::text, 'returned_seen'::text, 'returned_reminder'::text, 'joiner_guide'::text]))),
+    CONSTRAINT support_bot_outreach_person_name_check CHECK (((person_name IS NULL) OR (length(person_name) <= 200))),
+    CONSTRAINT support_bot_outreach_send_error_check CHECK (((send_error IS NULL) OR (length(send_error) <= 400))),
+    CONSTRAINT support_bot_outreach_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'failed'::text, 'noted'::text])))
+);
+
+ALTER TABLE public.support_bot_outreach OWNER TO postgres;
+
+--
+-- Name: TABLE support_bot_outreach; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.support_bot_outreach IS 'Phoenix Support: every message the bot started itself (outage notice, returned-request reminder, new-joiner guide), claimed by key before sending so nobody is told twice. Service role only.';
 
 --
 -- Name: support_bot_settings; Type: TABLE; Schema: public; Owner: postgres
@@ -82592,6 +82731,13 @@ ALTER TABLE ONLY public.source_of_sales_territory_aliases
     ADD CONSTRAINT source_of_sales_territory_aliases_pkey PRIMARY KEY (id);
 
 --
+-- Name: support_bot_ai_usage support_bot_ai_usage_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_ai_usage
+    ADD CONSTRAINT support_bot_ai_usage_pkey PRIMARY KEY (id);
+
+--
 -- Name: support_bot_answers support_bot_answers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -82667,6 +82813,27 @@ ALTER TABLE ONLY public.support_bot_identity_codes
 
 ALTER TABLE ONLY public.support_bot_messages
     ADD CONSTRAINT support_bot_messages_pkey PRIMARY KEY (id);
+
+--
+-- Name: support_bot_outages support_bot_outages_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_outages
+    ADD CONSTRAINT support_bot_outages_pkey PRIMARY KEY (id);
+
+--
+-- Name: support_bot_outreach support_bot_outreach_dedupe_key_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_outreach
+    ADD CONSTRAINT support_bot_outreach_dedupe_key_key UNIQUE (dedupe_key);
+
+--
+-- Name: support_bot_outreach support_bot_outreach_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_outreach
+    ADD CONSTRAINT support_bot_outreach_pkey PRIMARY KEY (id);
 
 --
 -- Name: support_bot_settings support_bot_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -91057,6 +91224,12 @@ COMMENT ON INDEX public.source_of_sales_territory_aliases_one_active_target IS '
 CREATE INDEX source_of_sales_territory_aliases_target_idx ON public.source_of_sales_territory_aliases USING btree (target_type, target_code);
 
 --
+-- Name: support_bot_ai_usage_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_ai_usage_recent_idx ON public.support_bot_ai_usage USING btree (created_at DESC);
+
+--
 -- Name: support_bot_answers_active_recent_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -91127,6 +91300,36 @@ CREATE INDEX support_bot_identity_codes_hr_recent_idx ON public.support_bot_iden
 --
 
 CREATE INDEX support_bot_messages_thread_idx ON public.support_bot_messages USING btree (conversation_id, created_at);
+
+--
+-- Name: support_bot_outages_one_open_per_screen_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX support_bot_outages_one_open_per_screen_key ON public.support_bot_outages USING btree (screen_key) WHERE (status = ANY (ARRAY['proposed'::text, 'announced'::text]));
+
+--
+-- Name: support_bot_outages_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_outages_recent_idx ON public.support_bot_outages USING btree (created_at DESC);
+
+--
+-- Name: support_bot_outreach_outage_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_outreach_outage_id_fk_idx ON public.support_bot_outreach USING btree (outage_id);
+
+--
+-- Name: support_bot_outreach_person_kind_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_outreach_person_kind_idx ON public.support_bot_outreach USING btree (hr_id, kind);
+
+--
+-- Name: support_bot_outreach_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_outreach_recent_idx ON public.support_bot_outreach USING btree (created_at DESC);
 
 --
 -- Name: support_bot_updates_received_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -96755,6 +96958,13 @@ ALTER TABLE ONLY public.support_bot_messages
     ADD CONSTRAINT support_bot_messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.support_bot_conversations(id) ON DELETE CASCADE;
 
 --
+-- Name: support_bot_outreach support_bot_outreach_outage_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_outreach
+    ADD CONSTRAINT support_bot_outreach_outage_id_fkey FOREIGN KEY (outage_id) REFERENCES public.support_bot_outages(id) ON DELETE SET NULL;
+
+--
 -- Name: synthetic_journey_results synthetic_journey_results_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -102378,6 +102588,12 @@ CREATE POLICY phx_sato_email_sends_service_role ON public.sato_email_sends TO se
 CREATE POLICY phx_sato_email_templates_service_role ON public.sato_email_templates TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: support_bot_ai_usage phx_support_bot_ai_usage_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_support_bot_ai_usage_service_role ON public.support_bot_ai_usage TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: support_bot_answers phx_support_bot_answers_service_role; Type: POLICY; Schema: public; Owner: postgres
 --
 
@@ -102424,6 +102640,18 @@ CREATE POLICY phx_support_bot_identity_codes_service_role ON public.support_bot_
 --
 
 CREATE POLICY phx_support_bot_messages_service_role ON public.support_bot_messages TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: support_bot_outages phx_support_bot_outages_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_support_bot_outages_service_role ON public.support_bot_outages TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: support_bot_outreach phx_support_bot_outreach_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_support_bot_outreach_service_role ON public.support_bot_outreach TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: support_bot_settings phx_support_bot_settings_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -103466,6 +103694,12 @@ CREATE POLICY source_of_sales_territory_aliases_authenticated_read ON public.sou
 CREATE POLICY source_of_sales_territory_aliases_service_role_all ON public.source_of_sales_territory_aliases TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: support_bot_ai_usage; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_ai_usage ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: support_bot_answers; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -103512,6 +103746,18 @@ ALTER TABLE public.support_bot_identity_codes ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.support_bot_messages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: support_bot_outages; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_outages ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: support_bot_outreach; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_outreach ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: support_bot_settings; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -108329,6 +108575,13 @@ GRANT ALL ON FUNCTION public.phx_suggest_direct_order_pharmacies(p_name text, p_
 
 REVOKE ALL ON FUNCTION public.phx_supersede_daily_deductions(p_publication_id uuid, p_actor text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_supersede_daily_deductions(p_publication_id uuid, p_actor text) TO service_role;
+
+--
+-- Name: FUNCTION phx_support_bot_ai_usage_summary(p_from timestamp with time zone, p_to timestamp with time zone); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_support_bot_ai_usage_summary(p_from timestamp with time zone, p_to timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_support_bot_ai_usage_summary(p_from timestamp with time zone, p_to timestamp with time zone) TO service_role;
 
 --
 -- Name: FUNCTION phx_sync_open_vacancy_managers(); Type: ACL; Schema: public; Owner: postgres
@@ -113383,6 +113636,18 @@ GRANT ALL ON SEQUENCE public.source_of_sales_territory_aliases_id_seq TO authent
 GRANT ALL ON SEQUENCE public.source_of_sales_territory_aliases_id_seq TO service_role;
 
 --
+-- Name: TABLE support_bot_ai_usage; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.support_bot_ai_usage TO service_role;
+
+--
+-- Name: SEQUENCE support_bot_ai_usage_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.support_bot_ai_usage_id_seq TO service_role;
+
+--
 -- Name: TABLE support_bot_answers; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113429,6 +113694,18 @@ GRANT ALL ON TABLE public.support_bot_identity_codes TO service_role;
 --
 
 GRANT ALL ON TABLE public.support_bot_messages TO service_role;
+
+--
+-- Name: TABLE support_bot_outages; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.support_bot_outages TO service_role;
+
+--
+-- Name: TABLE support_bot_outreach; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.support_bot_outreach TO service_role;
 
 --
 -- Name: TABLE support_bot_settings; Type: ACL; Schema: public; Owner: postgres
