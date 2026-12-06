@@ -2010,6 +2010,7 @@ import { runCityListNewAreaGuardTests } from "./city-list-new-area-guard.test.ts
 import { runClosingSourceMaskTests } from "./closing-source-mask.test.ts";
 import { runClosingDetailsDistributorNamesTests } from "./closing-details-distributor-names.test.ts";
 import { runQemaWarehouseSplitTests } from "./qema-warehouse-split.test.ts";
+import { runQemaNoTownFlatTests } from "./qema-no-town-flat.test.ts";
 import { runMergedAreaAttributionTests } from "./merged-area-attribution.test.ts";
 import { runPediaUpperEgyptSplitTests } from "./pedia-upper-egypt-split.test.ts";
 import { runAntiInfectiveKafrElSheikh2Delta1Tests } from "./anti-infective-kafr-el-sheikh-2-delta-1.test.ts";
@@ -7381,6 +7382,10 @@ await runTest(
 await runTest(
   "El Qema three bands and the صعيد redistribution (200 / 201-699 / 700+ per warehouse and product, Qalubeya meaning Qalubeya + Cairo evenly, then half of Upper Egypt's credited sales back across Upper Egypt and half over the republic — every share checked against an independent reading of the owner's words)",
   runQemaWarehouseSplitTests,
+);
+await runTest(
+  "El Qema no-town customers spread flat (the nine names that carry no town take band 3, nationwide equal shares, at any quantity — owner, 6 Dec 2026, checked against the independent reading of the El Qema rule, with a town-named control that stays local)",
+  runQemaNoTownFlatTests,
 );
 await runTest(
   "merged areas and the attribution net (the Fayoum - Beni Suef display fold rewrites the area the split charges money OUT of, and au.monthly_attribution_rollup does not fold — so exactly the attribution-net builders keep the two apart, and Fayoum stops going negative)",

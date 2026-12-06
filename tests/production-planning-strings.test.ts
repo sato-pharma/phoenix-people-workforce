@@ -17,6 +17,7 @@ import {
   buildSampleUnitsHintEn,
   coerceProductionPlanningLanguage,
   formatNumberLatin,
+  labelWithUnit,
   packagingBoxName,
   pluralEn,
   PP,
@@ -830,6 +831,49 @@ export function runProductionPlanningStringsTests() {
       stripComments(readFileSync("src/components/production-planning/production-planning-workspace.tsx", "utf8")),
     ),
     "the workspace component holds an Arabic literal - route it through the string catalogue",
+  );
+
+  // ── A QUANTITY LABEL NEVER SHOWS EMPTY BRACKETS ──────────────────────────────────────────────
+  //
+  // The owner, 2026-12-06, reading the Move form before a material was chosen: "fix the empty
+  // brackets on the Move stock quantity label". The label spliced the unit in by hand, and a form
+  // that asks for the material first has no unit yet, so it read "Quantity to move ()". The Move and
+  // the Fix forms are ONE field, so both read that way.
+  for (const S of [productionPlanningStrings("en"), productionPlanningStrings("ar")]) {
+    for (const noUnit of [undefined, null, "", "   "]) {
+      const label = labelWithUnit(S.t.stockMoveQty, S.unitLabel(noUnit));
+      assert.equal(label, S.t.stockMoveQty, `with no material chosen the label is the bare words, not "${label}"`);
+      assert.ok(!/[()]/.test(label), `with no material chosen the label holds no bracket at all: "${label}"`);
+    }
+    assert.equal(
+      labelWithUnit(S.t.stockMoveQty, S.unitLabel("kg")),
+      `${S.t.stockMoveQty} (${S.unitLabel("kg")})`,
+      "once a material is chosen the unit follows in brackets",
+    );
+    assert.equal(
+      labelWithUnit(S.t.stockDisposeQty, S.unitLabel("piece")),
+      `${S.t.stockDisposeQty} (${S.unitLabel("piece")})`,
+      "the disposal quantity reads the same way",
+    );
+  }
+  assert.equal(labelWithUnit("Quantity to move", "  kg "), "Quantity to move (kg)", "the unit is trimmed inside the brackets");
+  // The screen: both quantity fields go through the builder, and no label brackets the unit of a
+  // material that may not be chosen yet (`material?.`). A label for a material that IS there, like
+  // the composition editor's, is not this defect and is left alone.
+  const workspaceCode = stripComments(
+    readFileSync("src/components/production-planning/production-planning-workspace.tsx", "utf8"),
+  );
+  for (const key of ["stockMoveQty", "stockDisposeQty"]) {
+    assert.ok(
+      workspaceCode.includes(`label={labelWithUnit(t.${key}, S.unitLabel(material?.displayUnit))}`),
+      `the ${key} field builds its label with labelWithUnit, so it shows no brackets before a material is chosen`,
+    );
+  }
+  const handSpliced = workspaceCode.match(/\(\$\{S\.unitLabel\(\w+\?\.[^)]*\)\}\)/g) ?? [];
+  assert.deepEqual(
+    handSpliced,
+    [],
+    "a label brackets the unit of a material that may not be chosen yet - it prints \"()\"; build it with labelWithUnit",
   );
 
   // ── BOTH ALARM EMAILS ARE ENGLISH, WHICHEVER WAY THE TOGGLE IS SET ───────────────────────────
