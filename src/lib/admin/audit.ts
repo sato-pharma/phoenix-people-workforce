@@ -561,6 +561,10 @@ export type AuditEntityType =
   // to what the bot says, or connecting the bot to Phoenix.
   | "support_bot_settings"
   | "support_bot_ticket"
+  // Added 6 Dec 2026 with the Visits Report (/admin/visits-list, /employee-portals/visits-list): a manager
+  // downloading one person's visits as Excel. The entity id is the person's HR id; the summary names the
+  // range and the brick and list filters, so "who pulled whose visits, for when" stays answerable.
+  | "visits_list_export"
   | "workflow_registry";
 
 export type AuditLogInput = {

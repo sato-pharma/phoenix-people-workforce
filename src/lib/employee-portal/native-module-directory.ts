@@ -147,6 +147,8 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   // Field Activity arrived on main (#4700) after the owner filled in his placement sheet, so the
   // sheet has no answer for it and it keeps the seat main gave it — under the DV rows, here.
   "/employee-portals/field-activity": { icon: "map-outline", section: "Field Work" },
+  // Visits Report (owner, 6 Dec 2026) — under Field Activity, the same audience.
+  "/employee-portals/visits-list": { icon: "list-outline", section: "Field Work" },
   "/employee-portals/team-calendar": { icon: "people-circle-outline", section: "Field Work" },
   "/employee-portals/field-absence": { icon: "calendar-clear-outline", section: "Field Work" },
   // ── KPIs ──────────────────────────────────────────────────────────────────────────────────────

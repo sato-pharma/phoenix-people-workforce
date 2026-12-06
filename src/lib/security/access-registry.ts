@@ -546,6 +546,8 @@ export const accessRegistry = [
   // Medical Rep above all — CRM golden rule #1 keeps the rep blind to what measures him) and then
   // narrows to the viewer's org-tree scope. GET only: this module reads and never writes.
   sessionApi({ methods: ["GET"], pattern: "/api/admin/field-activity/**", permission: { resource: "double_visit_analytics", action: "read" } }),
+  // Visits Report (owner, 6 Dec 2026): Field Activity's audience and scope, the export only — the page reads server-side.
+  sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/visits-list/export", permission: { resource: "double_visit_analytics", action: "read" } }),
   // Unified Deductions module — the sole deductions pipeline as of the C6 cutover (2026-08-30); the
   // legacy deductions-governance routes it replaced were removed in the same change. Every route
   // self-gates with assertPermission + the Super-Admin-only assertDeductionsDecisionActor for

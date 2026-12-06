@@ -499,6 +499,7 @@ import { runDeductionsModuleCrmGuardsTests } from "./deductions-module-crm-guard
 import { runDailyDeductionsReleaseNoticeTests } from "./daily-deductions-release-notice.test.ts";
 import { runDailyDeductionsPortalAndReadersTests } from "./daily-deductions-portal-and-readers.test.ts";
 import { runDailyDeductionsDisputesTests } from "./daily-deductions-disputes.test.ts";
+import { runDailyDisputeRefundTests } from "./daily-dispute-refund.test.ts";
 import { runDeductionsOutstationTripDaysTests } from "./deductions-outstation-trip-days.test.ts";
 import { runDeductionsAcceptedReviewDaysTests } from "./deductions-accepted-review-days.test.ts";
 import { runDeductionsCurrentSourceWordingTests } from "./deductions-current-source-wording.test.ts";
@@ -694,6 +695,7 @@ import { runRepsWeeklyPlansTests } from "./reps-weekly-plans.test.ts";
 import { runLocationIqGeocodeConfidenceTests } from "./locationiq-geocode-confidence.test.ts";
 import { runPrivateCalendarTests } from "./private-calendar.test.ts";
 import { runFieldActivityReportTests } from "./field-activity-report.test.ts";
+import { runVisitsListTests } from "./visits-list.test.ts";
 import { runFieldActivityPhoenixLagTests } from "./field-activity-phoenix-lag.test.ts";
 import { runFieldAbsenceCalendarTests } from "./field-absence-calendar.test.ts";
 import { runRepProductAchievementTests } from "./rep-product-achievement.test.ts";
@@ -4626,6 +4628,7 @@ await runTest("deductions current source wording (CRM deductions and calendar di
 await runTest("daily deductions release notice (the employee is told when a line is released, in-app and Telegram)", runDailyDeductionsReleaseNoticeTests);
 await runTest("daily deductions on the employee portal and for readers (released lines show on his Deductions page and a failed read says so; the Finance Manager reads the page and only the Super Admin computes)", runDailyDeductionsPortalAndReadersTests);
 await runTest("daily deduction disputes (every released daily line can be disputed; an accepted dispute withdraws it and month-end collection never charges those days again; the Super Admin decides, the module readers read)", runDailyDeductionsDisputesTests);
+await runTest("daily dispute refund (an accepted daily-line dispute whose month is already paid is given back in the next open payroll's Part 2 → Other additions, priced from what the decision charged)", runDailyDisputeRefundTests);
 await runTest("deductions module portal read path (single-source publications: line mapping + sort order)", runDeductionsModulePortalTests);
 await runTest("deductions module safety guards (the 9 PR-1 defects — including that each guard is WIRED IN)", runDeductionsModuleSafetyTests);
 await runTest("deductions read gate (company-wide reads are admin-only; portal deductions are self-only for every role)", runDeductionsReadGateTests);
@@ -4993,6 +4996,11 @@ await runTest(
   + "fixes and only for the calls he is tagged on; a next-morning log is a positive lag; leave, the weekend "
   + "and an office day are named rather than read as idleness; and the Medical Rep never reaches the module)",
   runFieldActivityReportTests,
+);
+await runTest(
+  "visits report (one person's visits over a range: the cap is named, the time is Cairo's, AM · PM · Pharmacy "
+  + "stay three counts apart, the brick filter narrows to one brick, and the Medical Rep never reaches it)",
+  runVisitsListTests,
 );
 await runTest(
   "field activity Phoenix lag (a Phoenix CRM stop's check-in is its log, so its lag is not measured and the day "

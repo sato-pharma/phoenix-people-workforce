@@ -36,6 +36,10 @@
 - [receipt-guides-finance rides in the next direct-orders PR](receipt-guides-finance-rides-in-the-next-direct-orders-pr.md) - owner 5 Dec: merge origin/codex/receipt-guides-finance (0ffa79ede) into the NEXT direct-orders PR, then delete the note.
 - [connect the Phoenix Support bot from the code](connect-the-phoenix-support-bot-from-the-code.md) - recipe: read state via railway run, wait for the webhook to answer 403, then connectSupportBot; connected 6 Dec.
 - [showing a screen when localhost:3000 is down](showing-a-screen-when-localhost-3000-is-down.md) - laptop off the home Wi-Fi: production in his Chrome (desktop only, viewport pinned) + View as Seat for an office seat's refusal; 375px needs his pane sign-in, a rep's List needs dev-auth; an UNMERGED screen = a fixture page of the real component served for the pane.
+- [Desk Buddy — his taskbar pixel pet](desk-buddy-taskbar-pet.md) - 6 Dec: personal app in F:\Desk Buddy (not Phoenix); his face = 4 ChatGPT pictures into look\.
+- [remind people in the app from the code](remind-people-in-the-app-from-the-code.md) - createSystemNotification via railway run (in_app + push, idempotencyKey, dry run first); 6 Dec: the 12 Telegram-cut-off people, 12 in-app / 5 push.
+- [Satoslim online orders via Easy Orders](satoslim-easy-orders-online-orders.md) - 6 Dec: he chose a Satoslim orders page; first key REJECTED ("not valid"); no list endpoint — backfill by short id + webhook.
+- [loading El Ezaby's month from his sheet](loading-el-ezaby-month-from-his-sheet.md) - his monthly picture split over the 12 El Ezaby branches by the October ruling (Cairo half first, Others areas skipped per line); a published+locked line stays out unless he unlocks (Nov 2026: Anti Infective left out).
 
 
 

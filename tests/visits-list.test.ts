@@ -1,0 +1,143 @@
+import { strict as assert } from "node:assert";
+
+import { getNavigationSections } from "../src/config/system-navigation.ts";
+import { isPortalShellRole } from "../src/lib/auth/portal-shell-roles.ts";
+import { FIELD_ACTIVITY_ROLES } from "../src/lib/field-activity/access.ts";
+import {
+  brickOptions,
+  countByList,
+  countsSentence,
+  filterVisitsReportRows,
+  NO_BRICK_KEY,
+  resolveVisitsReportQuery,
+  shapeVisitsReportRow,
+  sortVisitsReportRows,
+  VISITS_REPORT_MAX_DAYS,
+  visitsReportExportRows,
+  visitsReportSearch,
+  type VisitsReportSource,
+} from "../src/lib/visits-list/rules.ts";
+
+// The Visits Report (owner, 6 Dec 2026: "New simple module") — one person's visits over a range, an
+// optional brick and list, a table and the same rows as Excel.
+
+function source(overrides: Partial<VisitsReportSource>): VisitsReportSource {
+  return {
+    address: "Beban, Kom Hamada",
+    areaName: "Behira 1",
+    brickName: "كوم حماده",
+    capturedAt: "2026-10-26T15:26:00Z",
+    comment: "قال هيجرب",
+    companions: [],
+    copiedFromOldCrm: false,
+    customerName: "Dr Ahmed",
+    detailComment: null,
+    grade: "A",
+    id: "v1",
+    isUnplanned: false,
+    kind: "single",
+    listType: "PM",
+    nextStep: "follow_up",
+    nextStepOn: null,
+    objection: "none",
+    objectionNote: null,
+    pharmacyName: null,
+    products: ["Lacto Advanced", "Ivyronc"],
+    repName: null,
+    speciality: "Pediatrics",
+    visitDate: "2026-10-26",
+    ...overrides,
+  };
+}
+
+export async function runVisitsListTests() {
+  // ── The query: a person, two real dates in order, at most the cap ────────────────────────────────
+  assert.deepEqual(resolveVisitsReportQuery({ from: "2026-10-01", to: "2026-12-06" }), { ok: false, reason: "Choose a person." });
+  assert.equal(resolveVisitsReportQuery({ from: "2026-10-01", person: "PD-0026", to: "" }).ok, false);
+  assert.equal(resolveVisitsReportQuery({ from: "2026-12-06", person: "PD-0026", to: "2026-10-01" }).ok, false, "a reversed range is refused");
+
+  const october = resolveVisitsReportQuery({ brick: "كوم حماده", from: "2026-10-01", list: "PM", person: "PD-0026", to: "2026-12-06" });
+  assert.ok(october.ok, "October to today — the owner's own question — fits");
+  if (october.ok) {
+    assert.equal(october.days, 67);
+    assert.equal(october.query.brick, "كوم حماده");
+    assert.equal(october.query.list, "PM");
+  }
+  const atCap = resolveVisitsReportQuery({ from: "2026-01-01", person: "PD-0026", to: "2026-07-05" });
+  assert.ok(atCap.ok && atCap.days === VISITS_REPORT_MAX_DAYS, "exactly the cap is allowed");
+  const pastCap = resolveVisitsReportQuery({ from: "2026-01-01", person: "PD-0026", to: "2026-07-06" });
+  assert.equal(pastCap.ok, false, "one day past the cap is refused, with the cap named");
+  if (!pastCap.ok) assert.match(pastCap.reason, new RegExp(String(VISITS_REPORT_MAX_DAYS)));
+  const unknownList = resolveVisitsReportQuery({ from: "2026-10-01", list: "AMPM", person: "PD-0026", to: "2026-10-02" });
+  assert.ok(unknownList.ok && unknownList.query.list === null, "an unknown list means every list, never a filter that matches nothing");
+
+  // ── A row: Cairo time, the app's own words, never a blank customer ───────────────────────────────
+  const row = shapeVisitsReportRow(source({}));
+  // 26 Oct 2026 is still Egyptian summer time (UTC+3): 15:26Z is 18:26 in Cairo.
+  assert.equal(row.time, "18:26");
+  assert.equal(shapeVisitsReportRow(source({ capturedAt: "2026-12-01T10:05:00Z" })).time, "12:05", "winter time is UTC+2");
+  assert.equal(row.weekday, "Monday");
+  assert.equal(row.objection, "No objection", "'none' is the rep's answer, printed as the app words it");
+  assert.equal(row.nextStep, "Follow up next visit");
+  assert.equal(row.visit, "Single visit");
+  assert.equal(row.products, "Lacto Advanced, Ivyronc");
+  assert.equal(shapeVisitsReportRow(source({ nextStepOn: "2026-11-02" })).nextStep, "Follow up next visit (2 Nov 2026)");
+  assert.equal(shapeVisitsReportRow(source({ customerName: null, pharmacyName: "El Ezaby" })).customer, "El Ezaby");
+  assert.equal(shapeVisitsReportRow(source({ customerName: null })).customer, "Customer not recorded");
+  const noBrick = shapeVisitsReportRow(source({ brickName: null }));
+  assert.equal(noBrick.brickKey, NO_BRICK_KEY);
+  assert.equal(noBrick.brick, "No brick recorded");
+  assert.equal(
+    shapeVisitsReportRow(source({ companions: ["Mohamed Fathy"], kind: "double", repName: "Shahd Mohamed" })).withWhom,
+    "Shahd Mohamed, Mohamed Fathy",
+  );
+  assert.equal(shapeVisitsReportRow(source({ isUnplanned: true })).visit, "Single visit · off plan");
+
+  // ── AM · PM · Pharmacy stay three counts apart; the brick filter's options come busiest first ────
+  const rows = sortVisitsReportRows([
+    shapeVisitsReportRow(source({ id: "a", listType: "AM", visitDate: "2026-11-02" })),
+    shapeVisitsReportRow(source({ id: "b", visitDate: "2026-10-27" })),
+    shapeVisitsReportRow(source({ brickName: "الرحمانيه", id: "c", visitDate: "2026-10-28" })),
+    shapeVisitsReportRow(source({ brickName: "الرحمانيه", id: "d", listType: "Pharmacy", visitDate: "2026-10-28", capturedAt: "2026-10-28T06:00:00Z" })),
+    shapeVisitsReportRow(source({ brickName: "الرحمانيه", id: "e", visitDate: "2026-10-29" })),
+    shapeVisitsReportRow(source({ brickName: null, id: "f", visitDate: "2026-10-30" })),
+  ]);
+  assert.deepEqual(rows.map((entry) => entry.id), ["b", "d", "c", "e", "f", "a"], "the days in the order they happened, then the clock");
+  assert.deepEqual(countByList(rows), { AM: 1, PM: 4, Pharmacy: 1 });
+  assert.equal(countsSentence(countByList(rows)), "AM 1 · PM 4 · Pharmacy 1");
+  const options = brickOptions(rows);
+  assert.deepEqual(options.map((option) => option.label), ["الرحمانيه", "كوم حماده", "No brick recorded"]);
+  assert.deepEqual(options[1].counts, { AM: 1, PM: 1, Pharmacy: 0 });
+
+  const komHamada = filterVisitsReportRows(rows, { brick: "كوم حماده", list: null });
+  assert.deepEqual(komHamada.map((entry) => entry.id), ["b", "a"]);
+  assert.deepEqual(filterVisitsReportRows(rows, { brick: "الرحمانيه", list: "PM" }).map((entry) => entry.id), ["c", "e"]);
+  assert.deepEqual(filterVisitsReportRows(rows, { brick: NO_BRICK_KEY, list: null }).map((entry) => entry.id), ["f"]);
+
+  // The sheet carries the same rows, one column each, with a readable date.
+  const sheet = visitsReportExportRows(komHamada);
+  assert.equal(sheet.length, 2);
+  assert.equal(sheet[0].date, "27 Oct 2026");
+  assert.equal(sheet[0].brick, "كوم حماده");
+
+  if (october.ok) {
+    const search = new URLSearchParams(visitsReportSearch(october.query));
+    assert.equal(search.get("person"), "PD-0026");
+    assert.equal(search.get("brick"), "كوم حماده");
+    assert.equal(search.get("list"), "PM");
+  }
+
+  // ── Reach: every Field Activity role gets a row in its own shell; the Medical Rep gets none ───────
+  const offeredTo = (role: string, mode: "admin" | "employee-portal") =>
+    getNavigationSections(mode)
+      .flatMap((section) => section.items)
+      .filter((item) => item.href.endsWith("/visits-list"))
+      .filter((item) => (!item.roles || item.roles.includes(role as never)) && !(item.excludedRoles ?? []).includes(role as never));
+  for (const role of FIELD_ACTIVITY_ROLES) {
+    const mode = isPortalShellRole(role) ? "employee-portal" : "admin";
+    const rows = offeredTo(role, mode);
+    assert.ok(rows.length >= 1, `${role} has a Visits Report row in the ${mode} shell`);
+    assert.ok(rows.every((item) => item.href === (mode === "admin" ? "/admin/visits-list" : "/employee-portals/visits-list")), `${role}'s row points into its own shell`);
+  }
+  assert.equal(offeredTo("Medical Representative", "employee-portal").length, 0, "the Medical Rep never gets the row");
+}

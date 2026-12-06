@@ -238,6 +238,7 @@ const AUDIT_ENTITY_TYPE_PRESENT: Record<AuditEntityType, true> = {
   satoslim_whatsapp_bot: true,
   support_bot_settings: true,
   support_bot_ticket: true,
+  visits_list_export: true,
   workflow_registry: true,
 };
 

@@ -267,7 +267,8 @@
     "Day Records": 79,
     "Far-Visit Week": 84,
     "DM Assessment": 93,
-    "Satoslim Online Sales": 124
+    "Satoslim Online Sales": 124,
+    "Visits Report": 73
   },
   "portal": {
     "All Marketing Requests": 131,
@@ -359,7 +360,8 @@
     "Weekly Sales": 73,
     "Weekly Stock": 76,
     "Far-visit week": 79,
-    "Satoslim Online Sales": 121
+    "Satoslim Online Sales": 121,
+    "Visits Report": 72
   },
   "bottom-bar": {
     "360": 18,
@@ -453,7 +455,8 @@
     "Visits": 26,
     "Weekly": 35,
     "vs Target": 30,
-    "Far visits": 26
+    "Far visits": 26,
+    "Report": 32
   },
   "fallback": {
     "admin": {
@@ -724,7 +727,8 @@
       "Day Records": 79,
       "Far-Visit Week": 88,
       "DM Assessment": 100,
-      "Satoslim Online Sales": 134
+      "Satoslim Online Sales": 134,
+      "Visits Report": 79
     },
     "portal": {
       "All Marketing Requests": 133,
@@ -816,7 +820,8 @@
       "Weekly Sales": 76,
       "Weekly Stock": 78,
       "Far-visit week": 80,
-      "Satoslim Online Sales": 126
+      "Satoslim Online Sales": 126,
+      "Visits Report": 74
     },
     "bottom-bar": {
       "360": 17,
@@ -910,7 +915,8 @@
       "Visits": 27,
       "Weekly": 35,
       "vs Target": 30,
-      "Far visits": 27
+      "Far visits": 27,
+      "Report": 33
     }
   }
 }
