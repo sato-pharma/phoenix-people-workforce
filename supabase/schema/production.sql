@@ -61673,10 +61673,10 @@ CREATE TABLE public.dispute_explanations (
     CONSTRAINT dispute_explanations_answered_check CHECK (((confirmation_status = ANY (ARRAY['confirmed'::text, 'declined'::text])) = (confirmed_at IS NOT NULL))),
     CONSTRAINT dispute_explanations_case_kind_check CHECK ((case_kind = ANY (ARRAY['calendar'::text, 'deduction'::text, 'daily'::text]))),
     CONSTRAINT dispute_explanations_confirmation_check CHECK ((confirmation_status = ANY (ARRAY['not_needed'::text, 'awaiting'::text, 'confirmed'::text, 'declined'::text]))),
-    CONSTRAINT dispute_explanations_confirmer_shape_check CHECK ((((reason_code = 'other'::text) AND (confirmer_hr_id IS NULL) AND (confirmation_status = 'not_needed'::text) AND (day_part = 'whole'::text)) OR ((reason_code <> 'other'::text) AND (confirmer_hr_id IS NOT NULL) AND (confirmation_status <> 'not_needed'::text)))),
+    CONSTRAINT dispute_explanations_confirmer_shape_check CHECK ((((reason_code = ANY (ARRAY['other'::text, 'unlogged_visits'::text])) AND (confirmer_hr_id IS NULL) AND (confirmation_status = 'not_needed'::text) AND (day_part = 'whole'::text)) OR ((reason_code <> ALL (ARRAY['other'::text, 'unlogged_visits'::text])) AND (confirmer_hr_id IS NOT NULL) AND (confirmation_status <> 'not_needed'::text)))),
     CONSTRAINT dispute_explanations_day_part_check CHECK ((day_part = ANY (ARRAY['whole'::text, 'am'::text, 'pm'::text]))),
     CONSTRAINT dispute_explanations_detail_length_check CHECK ((length(detail_text) <= 1000)),
-    CONSTRAINT dispute_explanations_reason_check CHECK ((reason_code = ANY (ARRAY['training'::text, 'meeting'::text, 'double_visit'::text, 'other'::text])))
+    CONSTRAINT dispute_explanations_reason_check CHECK ((reason_code = ANY (ARRAY['training'::text, 'meeting'::text, 'double_visit'::text, 'other'::text, 'unlogged_visits'::text])))
 );
 
 ALTER TABLE public.dispute_explanations OWNER TO postgres;
@@ -65822,9 +65822,13 @@ CREATE TABLE public.marketing_function_items (
     sort integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    reviewer_note text,
+    reviewer_note_by_hr_id text,
+    reviewer_note_at timestamp with time zone,
     CONSTRAINT marketing_function_items_category_check CHECK ((category_key = ANY (ARRAY['planning'::text, 'promotional'::text, 'trainings'::text, 'events'::text, 'field'::text, 'clinical'::text, 'digital'::text, 'admin'::text]))),
     CONSTRAINT marketing_function_items_description_check CHECK ((length(btrim(description)) > 0)),
     CONSTRAINT marketing_function_items_origin_check CHECK ((origin = ANY (ARRAY['planned'::text, 'actual'::text]))),
+    CONSTRAINT marketing_function_items_reviewer_note_length CHECK (((reviewer_note IS NULL) OR (char_length(reviewer_note) <= 2000))),
     CONSTRAINT marketing_function_items_status_end_check CHECK (((status_end IS NULL) OR (status_end = ANY (ARRAY['not_started'::text, 'in_progress'::text, 'done'::text, 'postponed'::text, 'cancelled'::text])))),
     CONSTRAINT marketing_function_items_status_mid_check CHECK (((status_mid IS NULL) OR (status_mid = ANY (ARRAY['not_started'::text, 'in_progress'::text, 'done'::text, 'postponed'::text, 'cancelled'::text]))))
 );
@@ -65836,6 +65840,12 @@ ALTER TABLE public.marketing_function_items OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.marketing_function_items IS 'One item on a Monthly Marketing Functions sheet, in one of the Group Product Manager''s eight categories, with its mid-month and end-of-month status.';
+
+--
+-- Name: COLUMN marketing_function_items.reviewer_note; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.marketing_function_items.reviewer_note IS 'A reviewer''s note on this one item (owner, 2026-12-05). Written by the service role only; carried across the author''s saves by item id (src/lib/marketing-functions/service.ts preserveReviewerNotes).';
 
 --
 -- Name: marketing_function_months; Type: TABLE; Schema: public; Owner: postgres
@@ -71975,6 +71985,44 @@ COMMENT ON COLUMN public.private_calendar_no_activity_clarifications.deduction_c
 --
 
 COMMENT ON COLUMN public.private_calendar_no_activity_clarifications.first_notified_at IS 'When the day-after "please clarify" email was sent to the employee (CC HR). Set by the daily cron, not the employee.';
+
+--
+-- Name: private_calendar_visit_claims; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.private_calendar_visit_claims (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    dispute_id uuid NOT NULL,
+    customer_key text NOT NULL,
+    customer_name text NOT NULL,
+    customer_speciality text,
+    on_plan boolean DEFAULT false NOT NULL,
+    why_code text NOT NULL,
+    offline_code text,
+    comment text DEFAULT ''::text NOT NULL,
+    status text DEFAULT 'pending'::text NOT NULL,
+    decision_note text,
+    decided_by_hr_id text,
+    decided_at timestamp with time zone,
+    entry_note text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT private_calendar_visit_claims_comment_check CHECK (((length(comment) <= 1000) AND (((why_code <> 'other'::text) AND (COALESCE(offline_code, ''::text) <> 'other'::text)) OR (length(btrim(comment)) > 0)))),
+    CONSTRAINT private_calendar_visit_claims_decided_check CHECK (((status = 'pending'::text) = (decided_at IS NULL))),
+    CONSTRAINT private_calendar_visit_claims_note_length_check CHECK (((decision_note IS NULL) OR (length(decision_note) <= 1000))),
+    CONSTRAINT private_calendar_visit_claims_offline_check CHECK (((offline_code IS NULL) OR (offline_code = ANY (ARRAY['did_not_know'::text, 'tried_not_saved'::text, 'not_installed'::text, 'other'::text])))),
+    CONSTRAINT private_calendar_visit_claims_offline_shape_check CHECK (((why_code = 'no_network'::text) = (offline_code IS NOT NULL))),
+    CONSTRAINT private_calendar_visit_claims_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text]))),
+    CONSTRAINT private_calendar_visit_claims_why_check CHECK ((why_code = ANY (ARRAY['no_network'::text, 'not_saved'::text, 'forgot'::text, 'other'::text])))
+);
+
+ALTER TABLE public.private_calendar_visit_claims OWNER TO postgres;
+
+--
+-- Name: TABLE private_calendar_visit_claims; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.private_calendar_visit_claims IS 'A visit a person says he made on a calendar day and did not log on Phoenix CRM: the customer from his own list, why it was not logged (ready-made, required), the offline follow-up for "No network", his optional comment, and the Super Admin''s decision on that one visit. An approved visit is entered as the Super Admin''s own entry; the request closes when its last visit is decided.';
 
 --
 -- Name: probation_assessments; Type: TABLE; Schema: public; Owner: postgres
@@ -81310,6 +81358,20 @@ ALTER TABLE ONLY public.private_calendar_no_activity_clarifications
     ADD CONSTRAINT private_calendar_no_activity_clarifications_pkey PRIMARY KEY (id);
 
 --
+-- Name: private_calendar_visit_claims private_calendar_visit_claims_dispute_customer_uidx; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.private_calendar_visit_claims
+    ADD CONSTRAINT private_calendar_visit_claims_dispute_customer_uidx UNIQUE (dispute_id, customer_key);
+
+--
+-- Name: private_calendar_visit_claims private_calendar_visit_claims_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.private_calendar_visit_claims
+    ADD CONSTRAINT private_calendar_visit_claims_pkey PRIMARY KEY (id);
+
+--
 -- Name: probation_assessments probation_assessments_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -89563,6 +89625,12 @@ CREATE UNIQUE INDEX private_calendar_no_activity_clarifications_day_uidx ON publ
 CREATE INDEX private_calendar_no_activity_clarifications_status_idx ON public.private_calendar_no_activity_clarifications USING btree (status) WHERE (status = 'pending_review'::text);
 
 --
+-- Name: private_calendar_visit_claims_pending_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX private_calendar_visit_claims_pending_idx ON public.private_calendar_visit_claims USING btree (created_at) WHERE (status = 'pending'::text);
+
+--
 -- Name: probation_evaluations_employee_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -95598,6 +95666,13 @@ ALTER TABLE ONLY public.positions
 
 ALTER TABLE ONLY public.private_calendar_dispute_messages
     ADD CONSTRAINT private_calendar_dispute_messages_dispute_id_fkey FOREIGN KEY (dispute_id) REFERENCES public.private_calendar_data_disputes(id) ON DELETE CASCADE;
+
+--
+-- Name: private_calendar_visit_claims private_calendar_visit_claims_dispute_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.private_calendar_visit_claims
+    ADD CONSTRAINT private_calendar_visit_claims_dispute_id_fkey FOREIGN KEY (dispute_id) REFERENCES public.private_calendar_data_disputes(id) ON DELETE CASCADE;
 
 --
 -- Name: probation_assessments probation_assessments_case_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -101861,6 +101936,12 @@ ALTER TABLE public.private_calendar_dispute_messages ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.private_calendar_no_activity_clarifications ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: private_calendar_visit_claims; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.private_calendar_visit_claims ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: probation_assessments; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -112001,6 +112082,12 @@ GRANT ALL ON TABLE public.private_calendar_dispute_messages TO service_role;
 --
 
 GRANT ALL ON TABLE public.private_calendar_no_activity_clarifications TO service_role;
+
+--
+-- Name: TABLE private_calendar_visit_claims; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.private_calendar_visit_claims TO service_role;
 
 --
 -- Name: TABLE probation_assessments; Type: ACL; Schema: public; Owner: postgres
