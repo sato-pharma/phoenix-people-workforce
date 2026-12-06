@@ -163,6 +163,11 @@ account, a seat view and anybody not signed in as themself are never shown it.
 - Walks the validation steps one at a time, explains each fixed refusal reason, and takes the no-signboard path:
   inside a medical centre → Building and Timetable; a plate with the name → photograph that; nothing at all →
   the owner, after two short questions and one message describing the place.
+- Two guides came from a rep's own messages (6 Dec 2026): what the Google Maps notice on the location step
+  means, and "I validated and it still says Not validated yet" — her List's To validate row tells the three
+  cases apart (still offers Validate, "Place being checked", "Validate again"), and "I pressed it" hands the
+  chat to the owner at once. The same day the label call's room went from 200 to 2,000 tokens: her
+  screenshot-plus-caption had run out of room 3 times of 3, because Claude's thinking counts inside it.
 - Arabic or English, typed or a voice note (voice needs a Gemini or Groq key; a note it cannot write out is
   answered with "send it again, or write it", and one sent as the details the bot asked for still reaches the
   owner).
