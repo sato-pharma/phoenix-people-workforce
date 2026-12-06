@@ -115,8 +115,8 @@ That is why Phase 1 is the validation helper, and why it opens from one tap insi
 | --- | --- |
 | Bot name | Phoenix Support |
 | Reply language | The language the person wrote in |
-| Chat records | Kept 12 months; only the Super Admin opens them (Phase 1 keeps them and prunes nothing yet) |
-| The owner's alerts | On the notification bot, in-app and on his phone — never email |
+| Chat records | Kept 12 months; only the Super Admin opens them — and, while his away switch is on, the stand-in he named (his answer of 6 Dec 2026). Nothing prunes them yet |
+| The owner's alerts | The bell in Phoenix, his phone, and his own chat with the Phoenix Support bot — never email. The notification bot carries one only for somebody who never opened Phoenix Support on Telegram (his answer of 6 Dec 2026) |
 | First release | One district's reps for a week, then every rep |
 
 ## The one step only the owner can do
@@ -124,6 +124,10 @@ That is why Phase 1 is the validation helper, and why it opens from one tap insi
 In Telegram, open **@BotFather**, send **/newbot**, name it Phoenix Support, and add the Sato logo as its photo.
 The key BotFather answers with goes into Railway's variables as `TELEGRAM_SUPPORT_BOT_TOKEN` — never into a chat.
 Then press **Connect the bot** on the Phoenix Support screen.
+
+Done on 6 Dec 2026: the bot is connected and employees are writing to it. Read on production that morning at
+10:08 Cairo — one confirmed Telegram, two conversations (both handed over and waiting for him), seventeen
+messages, the latest at 09:20, and the Get help dial on "everyone".
 
 ## Phase 1 as built (5 Dec 2026)
 
@@ -336,3 +340,162 @@ needs a browser the owner can watch, his own hands, or the merge:
 4. After the merge is live: press **Connect the bot**, have one trial chat — send it a screenshot of a
    "Validate again" notice with no typed word, and a street photo with no question — then choose the trial
    team on the Connection tab.
+
+## Phase 2 as built (6 Dec 2026)
+
+Opened on his words "I want you to continue our plan. We didn't finish yet." and built in a cloud session, in
+one pull request. Phases 3 and 4 are not opened.
+
+### His four answers (multiple choice, 6 Dec 2026)
+
+| Question | His answer | What the code does |
+| --- | --- | --- |
+| Which hand-overs alert him at once, and which wait for a digest? | "Everything at once" | Every hand-over alerts the moment it happens. The two digests carry no news: they repeat what is still unanswered. |
+| What may the stand-in do while he is away? | "EVERYTHING" (typed by him) | While the away switch is on, the one person he named gets the alerts and may open every chat, reply, close and press "I'll handle it", from the screen or from Telegram. The desk itself stays his (below). |
+| A product or medical question | "Name the Product Manager" | The bot names the Product Manager of the person's own line. Nothing is forwarded to anybody. |
+| Where a hand-over reaches him on Telegram | "Phoenix Support only" | One message in his own chat with the Phoenix Support bot, with the buttons under it. The notification bot no longer repeats it. The bell in Phoenix and the phone alert stay. |
+
+### Where it differs from the plan, and why
+
+- **The bot does not send the password reset code itself** — it sends the reset page's address and steps
+  (reason below, under "Cannot sign in").
+- **"An approved answer goes into the guide" is a tab of its own, Saved answers**, beside the guide pages. A
+  guide page is written from a screen and checked against it; a saved answer is his own reply to one question.
+  Both reach an employee the same way: only when the label step is sure.
+- **The digests carry no news.** His answer was "Everything at once", so nothing waits for a digest.
+
+### What the bot now does by itself
+
+Each answer is the person's own fact, read at that moment through the same domain code their own Phoenix page
+uses (`self-service-live.ts`). A fact that cannot be read is said to be unreadable, with the link to the page —
+never "0 days", never "you have no requests".
+
+- **Cannot sign in.** The reset page's address and its four steps. A locked account is told the time it opens
+  again, and that a new password does not open it sooner. A temporary password that ran out is answered by the
+  bot too: the reset page asks only for an active login with a work address, and choosing a password there
+  clears the run-out one (`requestPasswordResetCode`, `completePasswordSetup` in `src/lib/auth/password-setup.ts`),
+  so nobody waits for HR to send a new one.
+- **Why the bot does not send the reset code itself.** The code is typed on Phoenix's own reset page, so the
+  person has to open that page whatever the bot does; one press of "Email me a code" there costs them nothing
+  extra. Keeping the page as the only place a reset code is made keeps its limits and its audit in one place,
+  and the bot never handles a secret.
+- **Leave balance** in days, with the link to the leave report.
+- **Where a request stands**: the latest five, each with its status in the page's own words.
+- **A request waiting on someone who has left**: nothing the person can do moves it, so it goes to the owner
+  with the request and the name on the ticket. The employee is not shown the name.
+- **Payslip**: the link to the payslips page and nothing else. Nothing about pay is read at all.
+- **A patient's reaction to a medicine**: the Report It link. It is never discussed and never handed over.
+- **A product or medical question**: the Product Manager of the person's line, by name.
+
+### Somebody who cannot open Phoenix (the emailed code)
+
+Under the "Confirm in Phoenix" button there is now "I cannot open Phoenix". The person types their HR ID or
+work address; the bot answers "a code is on its way" **before** it looks anything up, in the same words whoever
+was named, so neither the words nor the wait say whether that ID belongs to anybody. A six-digit code goes to
+the work address on that person's own record — never to an address taken from the message. Typing the code
+back is the proof; it lasts fifteen minutes and works once.
+
+- Limits: three codes an hour from one Telegram, five a day to one account, ten tries an hour from one
+  Telegram, five tries on one code. A limit that cannot be checked counts as reached.
+- Only a keyed hash of the code is stored (`support_bot_identity_codes`), bound to the chat that asked and the
+  account it was sent for, under the app's own session secret. A copy of the table cannot be searched for codes.
+- The email is the desk's one email. It has its own notification module (`support_identity`) so that it is
+  never copied to a manager, its own template (`support_identity_code`), it is sealed in the outbox like a
+  password reset code, it is never mirrored to Telegram, and it is not held back by quiet hours.
+- **A change to existing behaviour that came with it:** `sendTemplatedEmail` now passes the notification's type
+  on to the sender. The unsubscribe list was already written to let account emails through, but the type never
+  reached it from a templated email, so somebody who pressed Unsubscribe on any other email was also refused
+  their password reset code and their account email. They now receive them. A hard bounce still withholds
+  everything. Pinned by `tests/support-bot-identity-email.test.ts`.
+
+### Guide pages
+
+Eight pages, each in English and Arabic, written from the screens' own code: logging a visit, the weekly plan,
+the customer list, signing in, requesting leave, the leave report, approving leave, and submitting an expense
+(`guides-field.ts`, `guides-account.ts`).
+
+- **Nothing is sent until he approves it.** The Guides tab lists every page as waiting, approved, or changed
+  since it was approved. He approves one or many at once and may reword either language. What an approval keeps
+  is a fingerprint of the text of that day, so a page rewritten later waits for him again — and an edit he made
+  over the older text is not sent either.
+- **What an edit may hold.** `{link}` once, where the page's address goes, and no other curly bracket: a blank
+  the bot cannot fill, or a bracket left open, is refused in plain words when he saves, and an edit that fails
+  is never sent — the page as written is.
+- **A screen change cannot leave its page behind.** Each page names the files it was written from and the exact
+  on-screen labels it quotes. `tests/support-bot-guides.test.ts` reads those files; a label the screen no
+  longer prints turns the required checks red and names the page. The same test holds the numbers the sign-in
+  page states (how long a code lasts, how many tries, when signing in locks) to the sign-in code's own, and
+  every address the bot hands out to a page Phoenix serves.
+- The label step is shown only the approved pages, each as a number and one line of the questions it answers.
+  A page it is sure of is sent; otherwise the pages are offered as buttons.
+
+### One-tap work for the owner
+
+- **In his own chat with the Phoenix Support bot** a hand-over arrives with the ticket, the person's words and a
+  drafted reply, and three buttons: Send this reply, Write my own reply, I'll handle it. A text he sends as a reply (a
+  swipe) to that message, or the next text after "Write my own reply" (for ten minutes), goes to the employee.
+  Anything else he types is read like anybody's message. After a reply, "Save this answer for next time".
+- **The draft is never sent by the bot.** It is written for him, shown only the employee's words, why the chat
+  reached him and his saved answers — no name, no HR ID, no customer — and told to state no fact about the
+  person's record. Nothing reaches the employee until a person presses Send, and it goes out under that
+  person's name. No AI key, or the day's ceiling spent: no draft, and he types his own.
+- **Saved answers** (the plan's "an approved answer goes into the guide"). Saving is the approval: the text is
+  his own reply, already delivered under his name. The bot gives it again only when the label step is sure a
+  new message asks that question, and the person can still say it did not help, which reaches him. Only his own
+  replies can be saved — never a stand-in's — because the bot sends it as the HR Manager's answer. The Saved
+  answers tab shows how often each was sent and lets him reword it, switch it off or delete it.
+- **"I'll handle it"** tells the employee somebody has seen the ticket, marks who took it, and stops the digests
+  repeating it. The ticket stays open to answer and close.
+
+### Digests, the night, and the stand-in (the "Your desk" tab)
+
+- **Digests** at 10:00 and 16:00 Cairo until he changes them (one to four hours). One hourly job,
+  `phoenix-support-digest`, reads Cairo's clock and the hours on his desk, so changing the hours changes no
+  schedule; an hour is answered once.
+- **Night**, 22:00 to 08:00 until he changes it: nothing is sent to Telegram or the phone. The bell holds what
+  arrives, the employee is told it will be seen in the morning, and one message at the hour the night ends
+  lists it. A digest hour inside the night is refused when he saves, since it would never be sent.
+- **The stand-in.** He picks one person from a list of active accounts (no test account, nobody who left, no
+  Super Admin) and switches "away" on. From then until he switches it off, that person receives the alerts
+  beside him and can do everything with employees' chats. What a stand-in sends reaches the employee as
+  "<their name>, on behalf of Omar Gawish". The stand-in must be signed in as themself; the switch is read from
+  the database on every request and every button, so their access ends the moment it is off.
+- **What stays his alone:** naming the stand-in and the away switch, the bot's wording, the guide pages, saved
+  answers, the Get help dial and the connection. Two gates enforce it on every route: `supportDeskForbidden`
+  (the desk) and `supportChatDesk` (the chats).
+- **Two limits to know.** The sidebar row is still shown to the Super Admin only, so a stand-in opens the
+  Chats from the alert's own link (the bell or Telegram). And a stand-in whose login opens the employee portal
+  rather than the admin screens cannot open the screen at all: they work from their own chat with the
+  Phoenix Support bot, which carries every button. The desk tab says which of the two applies to the person
+  he picked, and whether they have opened the bot on Telegram.
+
+### The database
+
+Migration `supabase/migrations/20261206085605_phoenix_support_bot_phase_2.sql`. It widens the check on
+`support_bot_identities.linked_via` to allow `email_code`, and creates four tables, all service-role only (RLS
+on, no browser grant): `support_bot_identity_codes`, `support_bot_guide_approvals`, `support_bot_answers`,
+`support_bot_console_messages`. Nothing destructive runs. Nothing prunes these tables: `phx_prune_retention()`
+is the owner's.
+
+### The variables, the job and the notices
+
+No new variable. The identity code is hashed under the existing `PHOENIX_AUTH_SECRET`. The job
+`phoenix-support-digest` (`51 * * * *`) is in `scripts/cronjob-sync.mjs`, so it arms itself on merge. New
+notice types: `support_bot_digest` (bell, Telegram, phone — never email) and `support_identity_code_created`
+(email only, to the person alone).
+
+### Decisions left with the owner
+
+- The visit guide tells a rep to turn on location when the phone asks. It is how the screen works, but it is
+  the one line near the "never feel checked" rule; it is his to keep or drop when he reads the page.
+- There is no guide page yet for the "Submit Expense" wizard that people who are not reps use.
+- The expense guide names the box “Invoice amount (EGP)” exactly as the form prints it. It is the name of a
+  box, not a figure of anybody's pay, so it is allowed — on that one page, for that one label, by name in the
+  test. No page carries an amount.
+- All chats stays his alone. While a stand-in is in, the stand-in sees the Chats tab (the tickets) and not
+  All chats, whose own rule is "for reading, the Super Admin's". One line changes that if he wants it.
+- On the CNS line the Marketing Manager is returned as a Product Manager (`PRODUCT_SIDE_ROLES`), so that is
+  the name a CNS rep is given for a product question.
+- Names are shown by the company display rule (a nickname where there is one).
+- The sign-in page still tells a person whose temporary password ran out to "Ask HR to send you a new one",
+  although the reset page solves it. The bot now says so; the page's own line is a separate change.

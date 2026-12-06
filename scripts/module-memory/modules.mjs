@@ -1768,12 +1768,12 @@ export const MODULES = [
   {
     id: "support-bot",
     title: "Phoenix Support (the employees' Telegram help desk)",
-    scope: "The separate Telegram support bot: its webhook, who is writing, the step-by-step validation helper, hand-overs to the owner, the Phoenix Support desk screen, the texts it sends, and the Get help button in the rep's app.",
+    scope: "The separate Telegram support bot: its webhook, who is writing (and the emailed code), the step-by-step validation helper, what it answers by itself, its guide pages and saved answers, hand-overs to the owner, his Telegram console, the digests and the stand-in, the Phoenix Support desk screen, the texts it sends, and the Get help button in the rep's app.",
     globs: [
       "src/lib/support-bot/**",
       "src/components/support-bot/**",
       "src/components/phoenix-crm/get-help.tsx",
-      "app/**/{phoenix-support,support-bot,telegram-support}/**",
+      "app/**/{phoenix-support,phoenix-support-digest,support-bot,telegram-support}/**",
       "tests/support-bot*",
       "supabase/migrations/*phoenix_support_bot*",
     ],

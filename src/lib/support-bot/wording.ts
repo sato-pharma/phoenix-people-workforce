@@ -19,11 +19,12 @@
 
 import type { SupportBotLanguage } from "@/lib/support-bot/rules";
 
-export type SupportWordingGroup = "start" | "menu" | "validation" | "steps" | "reasons" | "no_sign" | "handover" | "buttons";
+export type SupportWordingGroup = "start" | "menu" | "help" | "validation" | "steps" | "reasons" | "no_sign" | "handover" | "buttons";
 
 export const SUPPORT_WORDING_GROUPS: ReadonlyArray<{ id: SupportWordingGroup; title: string }> = [
   { id: "start", title: "Starting a chat and confirming who it is" },
   { id: "menu", title: "The menu and everyday replies" },
+  { id: "help", title: "Everyday help — signing in, leave, requests, payslips, and where other questions go" },
   { id: "validation", title: "Validation — the guides" },
   { id: "steps", title: "Validation — the six steps" },
   { id: "reasons", title: "Validation — what a “Validate again” notice said" },
@@ -52,10 +53,12 @@ const ENTRIES = [
     en: text(
       "This is Phoenix Support, for Sato Pharma employees.",
       "First I need to confirm who you are. Press the button below: it opens Phoenix, and brings you back here connected.",
+      "If you cannot open Phoenix at all, press “I cannot open Phoenix”.",
     ),
     ar: text(
       "هذا دعم فينيكس لموظفي ساتو فارما.",
       "أولاً أحتاج أن أتأكد من هويتك. اضغط الزر بالأسفل: سيفتح فينيكس ثم يعيدك إلى هنا وأنت متصل.",
+      "إذا كنت لا تستطيع فتح فينيكس إطلاقاً، اضغط «لا أستطيع فتح فينيكس».",
     ),
   },
   {
@@ -87,6 +90,48 @@ const ENTRIES = [
     ar: "شكراً يا {firstName}. أنت الآن متصل بدعم فينيكس.",
   },
   {
+    key: "identity_ask",
+    group: "start",
+    when: "Somebody the bot does not know presses “I cannot open Phoenix”",
+    en: text(
+      "If you cannot open Phoenix, I can confirm who you are by email.",
+      "Send me your HR ID (it looks like AB-1234) or your work email address. I will email a six-digit code to your work address, and you send that code to me here.",
+      "Never send a password here.",
+    ),
+    ar: text(
+      "إذا كنت لا تستطيع فتح فينيكس، يمكنني التأكد من هويتك عن طريق البريد الإلكتروني.",
+      "أرسل لي رقمك الوظيفي (HR ID، وشكله مثل AB-1234) أو بريد العمل الإلكتروني. سأرسل رمزاً من ستة أرقام إلى بريد العمل الخاص بك، ثم ترسل لي هذا الرمز هنا.",
+      "برجاء عدم إرسال أي كلمة سر هنا أبداً.",
+    ),
+  },
+  {
+    key: "identity_code_sent",
+    group: "start",
+    when: "After an HR ID or a work email is sent — the same words whether or not an account matched",
+    en: text(
+      "If that matches a Phoenix account, a six-digit code is on its way to that account's work email.",
+      "Send me the code here. It works once, for {minutes} minutes.",
+    ),
+    ar: text(
+      "إذا كان هذا يطابق حساباً على فينيكس، فقد أُرسل رمز من ستة أرقام إلى بريد العمل الخاص بهذا الحساب.",
+      "أرسل لي الرمز هنا. الرمز يعمل مرة واحدة ولمدة {minutes} دقيقة.",
+    ),
+  },
+  {
+    key: "identity_code_wrong",
+    group: "start",
+    when: "A six-digit code that is wrong, used or too old",
+    en: "That code is not right, or its time has run out. Send it again, or send your HR ID or work email to get a new one.",
+    ar: "هذا الرمز غير صحيح أو انتهت مدته. أرسله مرة أخرى، أو أرسل رقمك الوظيفي أو بريد العمل للحصول على رمز جديد.",
+  },
+  {
+    key: "identity_code_limited",
+    group: "start",
+    when: "Too many codes were asked for from one Telegram",
+    en: "I have sent as many codes as I can for now. Please try again in an hour, or press the button below to confirm in Phoenix.",
+    ar: "أرسلت أقصى عدد ممكن من الرموز الآن. برجاء المحاولة بعد ساعة، أو اضغط الزر بالأسفل للتأكيد من داخل فينيكس.",
+  },
+  {
     key: "welcome",
     group: "start",
     when: "A known person starts a chat",
@@ -106,13 +151,13 @@ const ENTRIES = [
     when: "The person sends /privacy",
     en: text(
       "Phoenix Support keeps a record of this chat so your problem can be followed up.",
-      "Only the HR Manager can open it, and it is kept for 12 months.",
+      "Only the HR Manager can open it — or the one person named to cover while the HR Manager is away — and it is kept for 12 months.",
       "A photo, a screenshot or a voice note you send is read automatically, so you do not have to type it out.",
       "Please never send a password here.",
     ),
     ar: text(
       "دعم فينيكس يحتفظ بسجل لهذه المحادثة حتى يمكن متابعة مشكلتك.",
-      "مدير الموارد البشرية فقط هو من يستطيع فتحه، ويُحفظ لمدة ١٢ شهراً.",
+      "مدير الموارد البشرية فقط هو من يستطيع فتحه — أو الشخص الوحيد المكلف بالنيابة عنه أثناء غيابه — ويُحفظ لمدة ١٢ شهراً.",
       "أي صورة أو لقطة شاشة أو رسالة صوتية ترسلها تُقرأ آلياً، فلا تحتاج إلى كتابتها.",
       "برجاء عدم إرسال أي كلمة سر هنا أبداً.",
     ),
@@ -209,6 +254,207 @@ const ENTRIES = [
     when: "The person presses Solved",
     en: "Good. Ticket {ticket} is closed. Write to me any time.",
     ar: "ممتاز. تم إغلاق التذكرة {ticket}. اكتب لي في أي وقت.",
+  },
+
+  // ── Everyday help (Phase 2) ──
+  //
+  // Every figure below is read from the person's OWN record at the moment it is sent, by the same function
+  // their own Phoenix page uses. No salary figure is ever one of them: a payslip question gets a link.
+  {
+    key: "help_menu",
+    group: "help",
+    when: "The person chose Something else",
+    en: "Here is what I can help with myself. Choose one, or tell me in your own words.",
+    ar: "هذه الأشياء أستطيع المساعدة فيها بنفسي. اختر واحدة، أو اشرح لي بكلامك.",
+  },
+  {
+    key: "signin_help",
+    group: "help",
+    when: "The person cannot sign in, and nothing is wrong with the account",
+    en: text(
+      "Let us get you back into Phoenix. Nothing is wrong with your account.",
+      "1. Open this page: {link}",
+      "2. Type your HR ID or your Sato email and press “Email me a code”.",
+      "3. A six-digit code arrives at your work email. It works for 15 minutes.",
+      "4. Type the code on that same page, then choose a new password.",
+      "Never send a password or that code here in the chat.",
+    ),
+    ar: text(
+      "سنعيدك إلى فينيكس. لا توجد أي مشكلة في حسابك.",
+      "١. افتح هذه الصفحة: {link}",
+      "٢. اكتب رقمك الوظيفي (HR ID) أو بريد ساتو الخاص بك واضغط «Email me a code».",
+      "٣. سيصلك رمز من ستة أرقام على بريد العمل. الرمز يعمل لمدة ١٥ دقيقة.",
+      "٤. اكتب الرمز في نفس الصفحة، ثم اختر كلمة سر جديدة.",
+      "برجاء عدم إرسال كلمة السر أو هذا الرمز هنا في المحادثة أبداً.",
+    ),
+  },
+  {
+    key: "signin_locked",
+    group: "help",
+    when: "The account is locked after several wrong passwords",
+    en: text(
+      "Your account is locked for now, because the password was typed wrongly several times.",
+      "It opens again by itself at {time}, Cairo time. You do not need to do anything.",
+      "If you no longer remember the password, you can choose a new one on this page: {link}",
+      "A new password does not open the account sooner: it still opens at {time}.",
+      "Never send a password here.",
+    ),
+    ar: text(
+      "حسابك مغلق مؤقتاً لأن كلمة السر كُتبت خطأ عدة مرات.",
+      "سيُفتح تلقائياً الساعة {time} بتوقيت القاهرة. لا تحتاج أن تفعل شيئاً.",
+      "إذا كنت لا تتذكر كلمة السر، يمكنك اختيار كلمة سر جديدة من هذه الصفحة: {link}",
+      "كلمة السر الجديدة لا تفتح الحساب قبل موعده: سيُفتح الساعة {time}.",
+      "برجاء عدم إرسال أي كلمة سر هنا أبداً.",
+    ),
+  },
+  {
+    key: "signin_must_choose",
+    group: "help",
+    when: "Phoenix is waiting for the person to choose their own password",
+    en: text(
+      "Phoenix is waiting for you to choose your own password.",
+      "Sign in with the temporary password from your work email; Phoenix then asks you for a new one.",
+      "Never send a password here.",
+    ),
+    ar: text(
+      "فينيكس ينتظر منك اختيار كلمة سر خاصة بك.",
+      "سجّل الدخول بكلمة السر المؤقتة التي وصلتك على بريد العمل، وبعدها سيطلب منك فينيكس كلمة سر جديدة.",
+      "برجاء عدم إرسال أي كلمة سر هنا أبداً.",
+    ),
+  },
+  {
+    key: "signin_temp_expired",
+    group: "help",
+    when: "The temporary password the person was sent has run out",
+    en: text(
+      "The temporary password you were sent has run out. You do not need a new one: choose a password of your own instead.",
+      "1. Open this page: {link}",
+      "2. Type your HR ID or your Sato email and press “Email me a code”.",
+      "3. A six-digit code arrives at your work email. It works for 15 minutes.",
+      "4. Type the code on that same page, then choose a new password.",
+      "Never send a password or that code here in the chat.",
+    ),
+    ar: text(
+      "كلمة السر المؤقتة التي أُرسلت لك انتهت مدتها. لا تحتاج إلى واحدة جديدة: اختر كلمة سر خاصة بك بدلاً منها.",
+      "١. افتح هذه الصفحة: {link}",
+      "٢. اكتب رقمك الوظيفي (HR ID) أو بريد ساتو الخاص بك واضغط «Email me a code».",
+      "٣. سيصلك رمز من ستة أرقام على بريد العمل. الرمز يعمل لمدة ١٥ دقيقة.",
+      "٤. اكتب الرمز في نفس الصفحة، ثم اختر كلمة سر جديدة.",
+      "برجاء عدم إرسال كلمة السر أو هذا الرمز هنا في المحادثة أبداً.",
+    ),
+  },
+  {
+    key: "leave_balance",
+    group: "help",
+    when: "The person asks for their leave balance",
+    en: text(
+      "Annual leave you can ask for today: {days} days.",
+      "During the first six months at the company this is 0.",
+      "Your full leave report, with every type: {link}",
+    ),
+    ar: text(
+      "رصيد الإجازة السنوية الذي يمكنك طلبه اليوم: {days} يوم.",
+      "خلال أول ستة أشهر في الشركة يكون الرصيد صفراً.",
+      "تقرير إجازاتك الكامل بكل الأنواع: {link}",
+    ),
+  },
+  {
+    key: "leave_unreadable",
+    group: "help",
+    when: "The leave balance could not be read",
+    en: "I could not read your leave balance just now. It is on your leave report: {link}",
+    ar: "لم أستطع قراءة رصيد إجازاتك الآن. ستجده في تقرير الإجازات: {link}",
+  },
+  {
+    key: "requests_list",
+    group: "help",
+    when: "The person asks where a request stands",
+    en: text("Your latest requests in Phoenix:", "{requests}", "", "All of them, with their details: {link}"),
+    ar: text("آخر طلباتك على فينيكس:", "{requests}", "", "كل الطلبات بتفاصيلها: {link}"),
+  },
+  {
+    key: "requests_none",
+    group: "help",
+    when: "The person asks where a request stands and has none",
+    en: "I found no request of yours in Phoenix. If you sent one, you will see it here: {link}",
+    ar: "لم أجد أي طلب لك على فينيكس. إذا كنت أرسلت طلباً فستجده هنا: {link}",
+  },
+  {
+    key: "requests_unreadable",
+    group: "help",
+    when: "The person's requests could not be read",
+    en: "I could not read your requests just now. You will find them here: {link}",
+    ar: "لم أستطع قراءة طلباتك الآن. ستجدها هنا: {link}",
+  },
+  {
+    key: "requests_stuck_handed",
+    group: "help",
+    when: "One of the person's requests waits on someone who has left — it is passed to you",
+    en: text(
+      "One of your requests is waiting on someone who is no longer with the company, so it cannot move by itself.",
+      "I have passed it to Omar Gawish to move it on. Your ticket is {ticket}. The answer will reach you here.",
+    ),
+    ar: text(
+      "أحد طلباتك ينتظر موافقة شخص لم يعد يعمل في الشركة، فلن يتحرك من تلقاء نفسه.",
+      "حوّلته إلى عمر جاويش لتحريكه. رقم تذكرتك {ticket}. سيرد عليك هنا.",
+    ),
+  },
+  {
+    key: "payslip_link",
+    group: "help",
+    when: "Any question about a payslip or a salary",
+    en: text("Your payslips are on your own Payslips page in Phoenix: {link}", "For your privacy, I never show a salary figure in this chat."),
+    ar: text("قسائم راتبك موجودة في صفحة Payslips الخاصة بك على فينيكس: {link}", "حفاظاً على خصوصيتك، لا أعرض أي رقم خاص بالراتب في هذه المحادثة أبداً."),
+  },
+  {
+    key: "redirect_report_it",
+    group: "help",
+    when: "A patient's reaction to a medicine is mentioned",
+    en: text(
+      "A patient's reaction to a medicine has to be reported, and it is not discussed in this chat.",
+      "Please report it now on Report It: {link}",
+      "It goes straight to the people responsible for patient safety.",
+    ),
+    ar: text(
+      "أي أثر جانبي لدواء على مريض يجب الإبلاغ عنه، ولا يُناقش في هذه المحادثة.",
+      "برجاء الإبلاغ عنه الآن من صفحة Report It: {link}",
+      "يصل البلاغ مباشرة إلى المسؤولين عن سلامة المرضى.",
+    ),
+  },
+  {
+    key: "redirect_product_manager",
+    group: "help",
+    when: "A product or medical question, when the person's Product Manager is known",
+    en: text("Product and medical questions are answered by the Product Manager of your line, not by this desk:", "{managers}", "Please ask them directly."),
+    ar: text("الأسئلة الخاصة بالمنتجات والمعلومات الطبية يجيب عنها مدير المنتج المسؤول عن خطك، وليس هذا المكتب:", "{managers}", "برجاء سؤاله مباشرة."),
+  },
+  {
+    key: "redirect_product_manager_unnamed",
+    group: "help",
+    when: "A product or medical question, when no Product Manager could be named",
+    en: "Product and medical questions are answered by the Product Manager of your line, not by this desk. Please ask them directly.",
+    ar: "الأسئلة الخاصة بالمنتجات والمعلومات الطبية يجيب عنها مدير المنتج المسؤول عن خطك، وليس هذا المكتب. برجاء سؤاله مباشرة.",
+  },
+  {
+    key: "guides_menu",
+    group: "help",
+    when: "The person asks how to do something — the guide pages you approved",
+    en: "Which of these are you trying to do? Press one and I will send the steps.",
+    ar: "أي من هذه تحاول أن تفعل؟ اضغط واحدة وسأرسل لك الخطوات.",
+  },
+  {
+    key: "guides_none",
+    group: "help",
+    when: "The person asks how to do something and no guide page fits",
+    en: "I have no step-by-step page for that yet. Tell me in a message or a voice note what you are trying to do, and I will pass it to Omar Gawish in your own words.",
+    ar: "ليس لدي صفحة خطوات لهذا حتى الآن. اشرح لي في رسالة أو رسالة صوتية ما تحاول أن تفعله، وسأنقله إلى عمر جاويش بكلامك أنت.",
+  },
+  {
+    key: "saved_answer",
+    group: "help",
+    when: "A question you answered before and saved",
+    en: text("Omar Gawish answered this question before:", "{text}"),
+    ar: text("سبق أن أجاب عمر جاويش عن هذا السؤال:", "{text}"),
   },
 
   // ── Validation: the guides ──
@@ -975,6 +1221,42 @@ const ENTRIES = [
     ar: "حدث خطأ من جانبي. رسالتك محفوظة وتم إبلاغ عمر جاويش.",
   },
 
+  {
+    key: "handover_done_night",
+    group: "handover",
+    when: "A chat is passed to you during the night hours you set",
+    en: "I have passed this to Omar Gawish with everything you told me. Your ticket is {ticket}. It is night now, so it will be seen in the morning; the answer will reach you here.",
+    ar: "حوّلت الموضوع إلى عمر جاويش بكل ما قلته لي. رقم تذكرتك {ticket}. الوقت الآن ليل، فسيُقرأ في الصباح، وسيصلك الرد هنا.",
+  },
+  {
+    key: "owner_handling",
+    group: "handover",
+    when: "You press “I'll handle it”",
+    en: "Omar Gawish has seen ticket {ticket} and is handling it personally. The answer will reach you here.",
+    ar: "رأى عمر جاويش التذكرة {ticket} ويتولاها بنفسه. سيصلك الرد هنا.",
+  },
+  {
+    key: "standin_reply",
+    group: "handover",
+    when: "A reply from the stand-in you named, while you are away",
+    en: text("{name}, on behalf of Omar Gawish:", "{text}"),
+    ar: text("{name}، نيابةً عن عمر جاويش:", "{text}"),
+  },
+  {
+    key: "standin_handling",
+    group: "handover",
+    when: "Your stand-in presses “I'll handle it”",
+    en: "{name} has seen ticket {ticket} on behalf of Omar Gawish and is handling it. The answer will reach you here.",
+    ar: "رأى {name} التذكرة {ticket} نيابةً عن عمر جاويش ويتولاها. سيصلك الرد هنا.",
+  },
+  {
+    key: "closed_by_standin",
+    group: "handover",
+    when: "Your stand-in closes a ticket",
+    en: "{name} has closed ticket {ticket} on behalf of Omar Gawish. If it is not solved, write to me again.",
+    ar: "أغلق {name} التذكرة {ticket} نيابةً عن عمر جاويش. إذا لم تُحل المشكلة، اكتب لي مرة أخرى.",
+  },
+
   // ── Buttons ──
   { key: "btn_confirm_in_phoenix", group: "buttons", when: "Opens Phoenix to confirm who the person is", en: "Confirm in Phoenix", ar: "التأكيد من فينيكس" },
   { key: "btn_validation", group: "buttons", when: "Menu", en: "Validating a customer", ar: "توثيق عميل" },
@@ -1019,6 +1301,15 @@ const ENTRIES = [
   { key: "btn_no_timetable", group: "buttons", when: "Timetable guides", en: "There is no timetable", ar: "لا يوجد جدول مواعيد" },
   { key: "btn_name_not_on_board", group: "buttons", when: "Timetable guides", en: "The name is not on the timetable", ar: "الاسم غير موجود في الجدول" },
   { key: "btn_building_no_sign", group: "buttons", when: "Polyclinic guide", en: "The building has no sign", ar: "المبنى ليس له لافتة" },
+  { key: "btn_cannot_open_phoenix", group: "buttons", when: "Under “I need to confirm who you are”", en: "I cannot open Phoenix", ar: "لا أستطيع فتح فينيكس" },
+  { key: "btn_help_signin", group: "buttons", when: "Something else", en: "I cannot sign in", ar: "لا أستطيع تسجيل الدخول" },
+  { key: "btn_help_leave", group: "buttons", when: "Something else", en: "My leave balance", ar: "رصيد إجازاتي" },
+  { key: "btn_help_requests", group: "buttons", when: "Something else", en: "Where is my request?", ar: "أين وصل طلبي؟" },
+  { key: "btn_help_payslip", group: "buttons", when: "Something else", en: "My payslip", ar: "قسيمة راتبي" },
+  { key: "btn_help_guides", group: "buttons", when: "Something else", en: "How do I do something in Phoenix?", ar: "كيف أفعل شيئاً على فينيكس؟" },
+  { key: "btn_help_reaction", group: "buttons", when: "Something else", en: "A patient's reaction to a medicine", ar: "أثر جانبي لدواء على مريض" },
+  { key: "btn_help_product", group: "buttons", when: "Something else", en: "A product or medical question", ar: "سؤال عن منتج أو معلومة طبية" },
+  { key: "btn_help_else", group: "buttons", when: "Something else", en: "None of these", ar: "ليس أياً من هذه" },
 ] as const satisfies readonly Entry[];
 
 export type SupportWordingKey = (typeof ENTRIES)[number]["key"];

@@ -4,10 +4,16 @@
 import { logError } from "@/lib/observability/log";
 import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-limit";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { handleSupportOwnerUpdate, liveSupportConsolePorts } from "@/lib/support-bot/console";
 import { handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskOutcome, type SupportDeskPorts } from "@/lib/support-bot/desk";
-import { notifySupportOwner } from "@/lib/support-bot/handover";
+import { notifySupportOwner, supportNowIsNight } from "@/lib/support-bot/handover";
+import { liveSupportIdentityCodes } from "@/lib/support-bot/identity-code";
+import { sendSupportIdentityCodeEmail } from "@/lib/support-bot/identity-email";
+import { supportLoggable } from "@/lib/support-bot/loggable";
+import { countSupportAnswerSent, loadActiveSupportAnswers, loadSupportGuideApprovals, loadSupportOwnerDesk } from "@/lib/support-bot/owner-store";
 import { readSupportPicture } from "@/lib/support-bot/picture-reader";
 import { SUPPORT_BOT_CONNECT_PATH } from "@/lib/support-bot/rules";
+import { liveSupportSelfService } from "@/lib/support-bot/self-service-live";
 import {
   claimSupportUpdate,
   consumeSupportHelpLink,
@@ -50,24 +56,34 @@ async function claimThrottle(chatId: string): Promise<boolean> {
 }
 
 export function liveSupportDeskPorts(): SupportDeskPorts {
+  const consolePorts = liveSupportConsolePorts();
   return {
     answerTap: (callbackQueryId) => answerSupportBotTap(callbackQueryId),
     claimThrottle,
     connectUrl: () => supportBotPhoenixUrl(SUPPORT_BOT_CONNECT_PATH),
     consumeHelpLink: consumeSupportHelpLink,
+    countAnswerSent: countSupportAnswerSent,
     createConversation: createSupportConversation,
     findHandedOver: findHandedOverSupportConversation,
     findIdentity: findSupportIdentity,
     findNotificationHrIds,
     findOpen: findOpenSupportConversation,
+    guideApprovals: loadSupportGuideApprovals,
+    identityCodes: liveSupportIdentityCodes({ sendEmail: sendSupportIdentityCodeEmail }),
+    // The desk's hours never throw: unreadable settings are the defaults (owner-store.ts).
+    isNight: async (now) => supportNowIsNight(await loadSupportOwnerDesk(), now),
     listOfChat: listSupportConversationsOfChat,
     loadPerson: loadSupportPerson,
     loadWording: loadSupportWordingOverrides,
     notifyOwner: notifySupportOwner,
     now: () => new Date(),
+    ownerConsole: (input) => handleSupportOwnerUpdate(input, consolePorts),
+    phoenixUrl: (path) => supportBotPhoenixUrl(path),
     readPicture: (fileId) => readSupportPicture(fileId),
     recordMessage: recordSupportMessage,
     saveIdentity: saveSupportIdentity,
+    savedAnswers: async () => (await loadActiveSupportAnswers()).map(({ answerText, id, question, timesSent }) => ({ answerText, id, question, timesSent })),
+    selfService: liveSupportSelfService(),
     send: (input) => sendSupportBotMessage(input),
     touchIdentity: touchSupportIdentity,
     transcribe: (fileId, mimeType) => writeOutSupportVoice(fileId, mimeType),
@@ -86,7 +102,7 @@ async function forgetOldUpdateNumbers(updateId: number): Promise<void> {
   if (updateId % 200 !== 0) return;
   const before = new Date(Date.now() - UPDATE_KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const { error } = await getSupabaseAdmin().from("support_bot_updates").delete().lt("received_at", before);
-  if (error) logError("Phoenix Support could not clear old update numbers.", { error, labels: { event: "support_bot_update_cleanup_failed" } });
+  if (error) logError("Phoenix Support could not clear old update numbers.", { error: supportLoggable(error), labels: { event: "support_bot_update_cleanup_failed" } });
 }
 
 export type SupportReceiveOutcome = SupportDeskOutcome | "duplicate" | "failed" | "failed_told" | "unreadable";
@@ -107,7 +123,7 @@ export async function receiveSupportBotUpdate(body: unknown): Promise<SupportRec
     await forgetOldUpdateNumbers(update.updateId);
     return outcome;
   } catch (error) {
-    logError("Phoenix Support failed while answering a message.", { error, labels: { event: "support_bot_update_failed", kind: update.kind } });
+    logError("Phoenix Support failed while answering a message.", { error: supportLoggable(error), labels: { event: "support_bot_update_failed", kind: update.kind } });
     return (await handleSupportBotFailure(update, ports)) ? "failed_told" : "failed";
   }
 }

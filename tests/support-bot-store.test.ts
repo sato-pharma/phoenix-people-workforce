@@ -320,7 +320,15 @@ async function testTicketsAndWording() {
 
       await updateSupportConversation(second, { lastSaid: "The clinic has no sign", unreadForOwner: -4 });
       const row = standIn.tables.support_bot_conversations![0]!;
-      assert.deepEqual(row.context, { coach: initialCoachState(), followUpAckAt: null, lastSaid: "The clinic has no sign", ownerNoticeAt: null }, "a ticket's notes are always written whole, so one change never drops the coach's place");
+      const notes = { answeredAt: null, coach: initialCoachState(), draft: null, followUpAckAt: null, handlingAt: null, handlingBy: null, lastSaid: "The clinic has no sign", ownerNoticeAt: null };
+      assert.deepEqual(row.context, notes, "a ticket's notes are always written whole, so one change never drops the coach's place");
+      // Phase 2: a drafted reply, "I'll handle it" and "answered" are notes of the same ticket. Writing one
+      // keeps every other, and a draft that was sent is cleared rather than left to be sent twice.
+      const withNotes = { ...second, lastSaid: "The clinic has no sign" };
+      const taken = supportConversationContext(withNotes, { draft: "Test suggested reply", handlingAt: "2026-12-06T08:00:00.000Z", handlingBy: "Test Person Two" });
+      assert.deepEqual(taken, { ...notes, draft: "Test suggested reply", handlingAt: "2026-12-06T08:00:00.000Z", handlingBy: "Test Person Two" });
+      const answered = supportConversationContext({ ...withNotes, draft: "Test suggested reply", handlingBy: "Test Person Two" }, { answeredAt: "2026-12-06T08:05:00.000Z", draft: null });
+      assert.deepEqual(answered, { ...notes, answeredAt: "2026-12-06T08:05:00.000Z", handlingBy: "Test Person Two" }, "🔴 a reply that was sent clears the draft and keeps who is handling the ticket");
       assert.equal(row.unread_for_owner, 0, "an unread count is never negative");
       assert.equal(row.status, "open", "a change that names no status leaves it");
 
@@ -347,7 +355,7 @@ async function testTicketsAndWording() {
   const current = first as SupportConversation;
   assert.deepEqual(
     supportConversationContext({ ...current, followUpAckAt: "2026-12-05T10:00:00.000Z", lastSaid: "before", ownerNoticeAt: "2026-12-05T09:00:00.000Z" }, { followUpAckAt: null }),
-    { coach: current.coach, followUpAckAt: null, lastSaid: "before", ownerNoticeAt: "2026-12-05T09:00:00.000Z" },
+    { answeredAt: null, coach: current.coach, draft: null, followUpAckAt: null, handlingAt: null, handlingBy: null, lastSaid: "before", ownerNoticeAt: "2026-12-05T09:00:00.000Z" },
     "null clears a note, leaving a note out keeps it",
   );
 }

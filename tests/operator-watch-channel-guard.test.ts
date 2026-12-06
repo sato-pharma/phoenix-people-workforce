@@ -50,6 +50,7 @@ const ALARMS: Alarm[] = [
   { event: "retention_risk_pre_payroll", file: "src/lib/retention-risk/messages.ts" },
   { event: "support_bot_handover", file: "src/lib/support-bot/handover.ts" },
   { event: "support_bot_follow_up", file: "src/lib/support-bot/handover.ts" },
+  { event: "support_bot_digest", file: "src/lib/support-bot/digest.ts" },
 ];
 
 // Senders on the system module that ask for Telegram without email and are NOT guarded, each with its reason.

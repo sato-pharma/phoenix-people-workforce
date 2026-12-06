@@ -20,6 +20,8 @@ type Base = {
   languageHint: "ar" | "en" | null;
   /** Telegram's message number in that chat, when the update carries one. */
   messageId: string | null;
+  /** The number of the message this one was written as a reply to (a swipe), when it was. */
+  replyToMessageId: string | null;
   /** Telegram's own number for the update — the key a retried delivery is recognised by. */
   updateId: number;
   username: string | null;
@@ -86,6 +88,8 @@ export function parseSupportBotUpdate(body: unknown): SupportBotUpdate | null {
     isPrivate: chat?.type === "private" && chatId === fromId,
     languageHint: languageHint(from?.language_code),
     messageId: idText(message?.message_id),
+    // A pressed button belongs to the message it sits under; that is not a reply the person wrote.
+    replyToMessageId: callback ? null : idText(record(message?.reply_to_message)?.message_id),
     updateId,
     username: nameText(from?.username),
   };

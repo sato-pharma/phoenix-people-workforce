@@ -67,6 +67,7 @@ export const EMAIL_TEMPLATE_KEYS = {
   PASSWORD_RESET: "password_reset",
   PASSWORD_RESET_CODE: "password_reset_code",
   ACCOUNT_TEMPORARY_PASSWORD: "account_temporary_password",
+  SUPPORT_IDENTITY_CODE: "support_identity_code",
   PROBATION_REMINDER: "probation_reminder",
   PROBATION_WORKFLOW: "probation_workflow",
   PROBATION_DV_SNAPSHOT: "probation_dv_snapshot",
@@ -546,6 +547,7 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   password_reset: emptyRules(["candidate"]),
   password_reset_code: emptyRules(["candidate"]),
   account_temporary_password: emptyRules(["candidate"]),
+  support_identity_code: emptyRules(["candidate"]),
   probation_reminder: emptyRules(["direct_manager"], ["manager_of_manager", "hr"]),
   probation_workflow: emptyRules(["direct_manager"], ["hr"]),
   // Owner-confirmed recipients. The role vocabulary covers CEO/HR/DM/NSM here; SFE Manager,
@@ -1078,6 +1080,23 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     templateKey: "account_temporary_password",
     templateName: "Account Setup — Username and Temporary Password",
   },
+  // {{detailsTable}} IS THE CODE. sendSupportIdentityCodeEmail (src/lib/support-bot/identity-email.ts)
+  // passes the six digits as the "Your code" metric, and detailsTable is the only token that renders a
+  // metric, so a body edited to drop it sends an identity email with no code in it. Keep the token in
+  // any edit of this body. No button and no link: the code is typed to the Phoenix Support bot.
+  support_identity_code: {
+    bodyHtml: "<p>{{summary}}</p>{{detailsTable}}",
+    bodyText: "{{summary}}\n\n{{detailsTable}}",
+    closingText: "If you did not ask for this code, ignore this email. Nobody can use it without your Telegram.",
+    description:
+      "Phoenix Support identity check: the one-time 6-digit code the support bot emails to the person's own work address, to be sent back to the bot on Telegram. The code itself arrives through {{detailsTable}}.",
+    greeting: "Dear {{honorific}}{{recipientName}},",
+    isActive: true,
+    previewText: "Your Phoenix Support code.",
+    subject: "{{subject}}",
+    templateKey: "support_identity_code",
+    templateName: "Phoenix Support Identity Code",
+  },
   password_setup: {
     bodyHtml: "<p>{{summary}}</p><p>This secure link expires: {{expiryText}}.</p><p>Use the action button below to continue.</p>",
     bodyText: "{{summary}}\n\nThis secure link expires: {{expiryText}}.\nUse the action link to continue.",
@@ -1280,6 +1299,7 @@ const templateCategories: Record<EmailTemplateKey, EmailTemplateCategory> = {
   password_reset: "Account Access",
   password_reset_code: "Account Access",
   account_temporary_password: "Account Access",
+  support_identity_code: "Account Access",
   password_setup: "Account Access",
   payroll_update: "Payroll",
   probation_day30: "Probation",
@@ -2842,6 +2862,7 @@ export async function sendTemplatedEmail(input: SendTemplatedEmailInput): Promis
     EMAIL_TEMPLATE_KEYS.PASSWORD_RESET,
     EMAIL_TEMPLATE_KEYS.PASSWORD_RESET_CODE,
     EMAIL_TEMPLATE_KEYS.ACCOUNT_TEMPORARY_PASSWORD,
+    EMAIL_TEMPLATE_KEYS.SUPPORT_IDENTITY_CODE,
     EMAIL_TEMPLATE_KEYS.USER_CREATED,
   ]);
   const unsubscribeHeaders = ((): Record<string, string> | undefined => {
@@ -2891,6 +2912,11 @@ export async function sendTemplatedEmail(input: SendTemplatedEmailInput): Promis
     fanoutToBcc: true,
     // The Telegram mirror is withheld only on an explicit credential stamp from the send site.
     credentialEmail: input.credentialEmail ?? null,
+    // The suppression filter exempts a transactional email (a reset code, an account email, the
+    // Phoenix Support identity code) from an UNSUBSCRIBE by reading this type. The notification layer
+    // hands it over in `origin`; until 6 Dec 2026 nothing passed it on from here, so every templated
+    // account email was still withheld by an unsubscribe from something else.
+    notificationType: input.origin?.notificationType ?? null,
     from: input.from ?? undefined,
     replyTo: input.replyTo ?? undefined,
     headers: unsubscribeHeaders,
