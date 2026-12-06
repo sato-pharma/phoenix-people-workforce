@@ -596,3 +596,183 @@ conversation with the employee and every glob it had, so a desk file loads both.
   somebody who cannot open their Sato mailbox;
   that person still needs HR. Read on production that day: every real active account had a Sato address
   on record, and nobody was holding a temporary password.
+
+## Phase 3 as built (6 Dec 2026)
+
+Opened on his answer "Start Phase 3" (multiple choice, 6 Dec 2026) and built in a cloud session, in one pull
+request. Phase 4 is not opened.
+
+### His four Phase 3 answers (multiple choice, 6 Dec 2026)
+
+Each was built as the recommended choice first and then put to him. He chose the recommended one each time,
+so nothing changed after his answers. Each is one constant or one fixed text.
+
+| Question | His answer | What the code does |
+| --- | --- | --- |
+| When a screen is failing and he taps "Tell them", who is written to? | "Those who hit it" | The people who met the failure and have a chat with the bot. After that, anybody who writes in while the notice is on is told once, before their own message is answered. |
+| When is a returned request reminded? | "After 1 day, once" | Once, when it has been seen waiting a full day (`SUPPORT_RETURNED_REMINDER_HOURS`). Never a second time for the same return. |
+| What does the one off-switch turn off? | "The AI only" | Every paid AI reading stops. The bot keeps working (below). |
+| When does the weekly report reach him? | "Sunday 10:00" | Sunday at 10:00 Cairo, for the seven days before it (`SUPPORT_REPORT_WEEKDAY`, `SUPPORT_REPORT_HOUR`). |
+
+Fixed without asking, because the plan's own rules decide them: the bot writes first only between 09:00 and
+17:00 Cairo and never on a Friday; alerts to him are never email; the stand-in decides neither an outage
+notice nor the switch (his answer of 6 Dec 2026: the stand-in does employees' chats and nothing else).
+
+### Where it differs from the plan, and why
+
+- **"A screen fails for everyone" is built as "for several different people at once".** Nobody can measure
+  "everyone" in time to be useful. A screen is proposed when three different people met an error on it
+  inside 30 minutes. Measured on production before the number was chosen (30 days to 6 Dec 2026): 312
+  screen-and-half-hour windows had an error, 275 of them for one person only, and four reached three people
+  or more. So three is rare enough to be worth one glance.
+- **The reminder is counted from the first time the bot sees the request returned.** The app keeps no
+  "returned at" time. A reminder therefore arrives between one and two days after the request came back.
+- **The dollar figure on the cost meter is an estimate and says so.** The token counts are the provider's
+  own. A price is multiplied in only for a model whose published price is written in the code with where it
+  was read. Any other model is shown in tokens alone, never as zero dollars. His invoice is the authority.
+- **The watch fires four times an hour, not on an even interval.** Every evenly spaced set of minutes lands on
+  a minute another around-the-clock job already holds (below).
+
+### The outage notice — "it is not you"
+
+- **The job only notices.** `runSupportOutageWatch` (`src/lib/support-bot/outage.ts`) reads the app's own
+  error table through the System Audit's noise filter (a development row, the browser's own network wording,
+  an injected script and a test account are not a failure). One person failing ten times is one person.
+- **It proposes to the Super Admin alone**, in his own chat with the bot (else the bell, the notification bot
+  and the phone, never email), with three buttons: **Tell them**, **It is nothing**, **It is fixed**. The same
+  three are on the Report tab. Nothing reaches an employee before his tap.
+- **Tell them** sends a fixed text (`outage_notice` in `wording.ts`) naming the screen as the app names it.
+  A screen whose name is a catch-all, or is not fit to send to a rep, gets the general text.
+- **It is fixed** tells exactly the people who were told, once, that it works again.
+- **It runs out by itself.** A proposal nobody answers ends after 2 hours. A notice ends after 6 hours. A
+  screen he set aside is left alone for 6 hours.
+- **The stand-in is refused in words**, on Telegram and on the screen. An employee's tap on such a button is
+  not an action at all.
+
+### The reminder and the new joiner's pages
+
+Both are in `src/lib/support-bot/outreach.ts`.
+
+- **Who:** only somebody who confirmed who they are with the bot and may still be served at that moment
+  (an active login, an employment that has not ended).
+- **When:** each person is looked at once a day, in one fixed Cairo hour of their own between 09:00 and
+  17:00 (`supportOutreachHourOf`), so the day's work is spread and nobody is written to twice in a day.
+- **The reminder** is for a request of the person's own that stands "returned", read exactly as their own
+  "My requests" tab reads it. The text is fixed (`returned_reminder`). It never says who returned the
+  request or why, and never an amount. When the request moves on its note is forgotten, so the same request
+  returned again later is reminded again.
+- **The three pages** (`src/lib/support-bot/guides-joiner.ts`: where to start, leave, getting help) go to
+  somebody whose hire date is within 30 days, one a day, each once. They are guide pages like any other:
+  **a page he has not approved is sent to nobody.** The pass sends the next page he did approve and comes
+  back for the other once it is approved.
+
+**Nobody is told the same thing twice.** Every message the bot starts is claimed by its key in
+`support_bot_outreach` before it is sent (`claimSupportOutreach`); the key is unique in the database. A job
+that fires twice, two jobs that overlap, and a person who writes in while a notice is going out all meet the
+same refusal. A send Telegram refused stays on record as failed and is not tried again.
+
+### The weekly report
+
+One message a week to him (`src/lib/support-bot/report.ts`), and the same numbers on the Report tab at any
+moment: chats opened; solved by the bot (closed with the person saying it was solved, never passed to him);
+passed to him and how many still wait; what reached him most, by reason; what people asked about most, by
+which fixed answer or guide page the bot sent; validation refusals against approvals for the week, beside the
+measure from before the bot started (745 refused of 1,570 decided in the 30 days to 5 Dec 2026, the plan's
+47%); what the bot sent on its own; and the AI readings with their estimated cost.
+
+**A part that could not be read says so in words. It is never shown as a zero.**
+
+### The cost meter and the off-switch
+
+`src/lib/support-bot/cost.ts`.
+
+- **What is metered:** every reading the desk pays an AI for, and nothing else — the label step, the reply
+  drafted for him, a picture read, a voice note written out. One row each in `support_bot_ai_usage`: what
+  it was for, which model answered, and the token counts the provider reported. **No person, no chat and no
+  text is written there.**
+- **What the switch does:** off means no AI reading of any kind. The bot keeps working: its buttons, its
+  fixed texts, the guide pages, a person's own leave and requests, and the hand-over to him need no AI. A
+  typed message it can no longer label gets the menu; a picture or a voice note is kept on the ticket and
+  the person is asked to say it in words. That is what already happens past a daily ceiling.
+- **Where it is asked:** inside the same gate as each ceiling (`consumeSupportAiRead` begins with
+  `supportAiIsOff`), so there is no reading it does not stop.
+- **A switch that cannot be read keeps its last known position**, and with none known it reads as on. The
+  daily ceilings still bound the spend, and a bot that stopped understanding people because one read failed
+  would be the worse fault.
+
+### The Report tab
+
+A new tab on the Phoenix Support screen (`src/components/support-bot/support-bot-report.tsx`), the Super
+Admin's alone. One route behind it, `/api/admin/support-bot/report` (the plan's three separate needs share
+one read): it asks `supportDeskForbidden` first, by role. What it hands the browser carries no HR ID and no
+Telegram number: somebody the bot wrote to is a name. Four panels: a screen that may be failing, with the
+three buttons; the last seven days; what the bot sent on its own in the last two weeks; the AI cost over
+24 hours, 7 days and 30 days, with the switch.
+
+### The database
+
+Migration `supabase/migrations/20261206143451_phoenix_support_bot_phase_3.sql`. Three new tables and one
+read-only function, all service-role only (row-level security on, no browser grant): `support_bot_outages`,
+`support_bot_outreach`, `support_bot_ai_usage`, and `phx_support_bot_ai_usage_summary(from, to)`, which adds
+the meter up inside the database. No existing table is altered and no row is changed. Nothing prunes these
+tables: `phx_prune_retention()` is the owner's.
+
+Staging (`cifwmndunmlxjhyjugxa`), read from the catalog on 6 Dec 2026: fourteen `support_bot_*` tables;
+row-level security on and one service-role policy on each of the three new ones; no privilege for `anon`,
+`authenticated` or `PUBLIC` on any of the three; ten indexes on them; the function is not security-definer,
+is `STABLE`, and only `service_role` may run it; ledger row `20261206123543 phoenix_support_bot_phase_3`.
+
+Production (`ozucdzovmcqvepbozvqf`) got it on 6 Dec 2026 at 15:33 Cairo, on his word ("Merge 962 now"),
+before the merge, because a deploy applies no migration. Read from production's catalog straight after:
+fourteen `support_bot_*` tables; row-level security on and one service-role policy on each of the three new
+ones; no privilege for `anon`, `authenticated` or `PUBLIC` on any of the three; ten indexes on them; the
+function not security-definer, `STABLE`, runnable by `service_role` alone (the read-only reader used for this
+check was refused it, 42501); ledger row `20261206133353 phoenix_support_bot_phase_3`. Nothing existing was
+touched: 1 identity, 2 chats and 17 messages before and after, and the three new tables empty. The merge
+gate's own functions, over production's ledger (1,674 rows), answered "every migration is on production".
+The schema baseline (`supabase/schema/production.sql`) was refreshed from production in the same pull
+request.
+
+### The job and the notices
+
+No new variable. The job `phoenix-support-watch` (`7,17,29,47 * * * *`, route
+`/api/cron/phoenix-support-watch`) is in `scripts/cronjob-sync.mjs`, so it arms itself on merge.
+
+- Every fire looks for a failing screen and runs out what is overdue.
+- The first fire of each Cairo hour does the reminders and the joiner's pages. The hour is claimed in
+  `watch_state` before its work starts, so two fires do it once.
+- On its day and hour it sends the weekly report, once (`report_state`).
+- Each part fails on its own, and a part that failed makes the fire fail, so a blind watch is seen.
+
+**Why those four minutes.** They are minutes no around-the-clock job in the scheduler holds, and the longest
+gap is 20 minutes, inside the 30-minute window the outage rule reads. `:57` was dropped: 09:57 belongs to the
+Phoenix CRM approval nudge, whose own test refuses a second job on it.
+
+New notice types, both bell, Telegram and phone, never email: `support_bot_outage` and `support_bot_report`.
+
+### What pins it
+
+One new test file, `tests/support-bot-outreach.test.ts`, registered in `tests/run-tests.ts`, and additions to
+`support-bot-owner-desk` (the outage buttons are the owner's alone), `support-bot-routes` (the Report route
+in the every-role sweep and its own test), `support-bot-rules`, `support-bot-guides`, `support-bot-loggable`
+and `operator-watch-channel-guard`.
+
+**Each fix was proven by breaking it.** 34 named breaks were run: the fix is undone in the source, the suite
+must go red on that fix's own assertion, the source is restored. Among them: two people counted as a failing
+screen; one person counted twice under two spellings of their ID; a notice sent without the claim; a second
+"Tell them" sending again; a reminder before the full day; a send outside the allowed hours; an unapproved
+joiner page sent; the stand-in obeyed on an outage button; the Report route answering without its gate;
+unreadable AI readings shown as an empty list; each of the four paid readings made without asking the switch.
+One break found a real gap (a dry run that ran proposals out), which was fixed and is now pinned.
+
+The 100 test files that read anything this change touches ran green on 6 Dec 2026, after two were made
+green: the job's description was longer than a notification allows, and the watch had been given `:57`.
+
+**What was NOT looked at:** the Report tab in a browser. A cloud session cannot open the app where he can
+watch it, so its desktop and 375px look waits for a laptop session. Typecheck and lint are CI's.
+
+### The module's rules are in three files
+
+Phase 3's rules are in `.claude/rules/support-bot-reaching-out.md`, a module of its own, because
+`support-bot` was already at its limit after Phase 2. `support-bot` keeps every glob it had, so a Phase 3 file
+loads both.

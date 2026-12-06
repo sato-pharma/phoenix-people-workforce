@@ -20,6 +20,7 @@ import { logError } from "@/lib/observability/log";
 import { VALIDATION_REFUSAL_REASON_KEYS, parseValidationRefusalReason } from "@/lib/phoenix-crm/validation-feedback";
 import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-limit";
 import { SUPPORT_INTENTS, type SupportIntent, type SupportPageRef, type SupportUnderstanding } from "@/lib/support-bot/coach";
+import { recordSupportAiUse, supportAiIsOff } from "@/lib/support-bot/cost";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 
 /** A page offered to the label step: what it is, and one line of the questions it answers. */
@@ -46,7 +47,8 @@ export const SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS = 2_000;
 
 /**
  * The most readings in a day, across everybody. Past it the bot keeps working with buttons alone. Sized for
- * the whole field force writing several times a day; the cost meter and its switch are Phase 3 of the plan.
+ * the whole field force writing several times a day. What the readings cost, and the one switch that stops
+ * them all, are cost.ts.
  */
 export const SUPPORT_AI_READS_PER_DAY = 1500;
 
@@ -156,8 +158,13 @@ export function parseSupportUnderstanding(answer: unknown, pages: readonly Suppo
   return { confident: record.confident, intent, page: index >= 0 ? offered[index]!.ref : null, reason: parseValidationRefusalReason(record.reason) };
 }
 
-/** True while today's readings are under the ceiling. A counter that cannot be read answers "no reading". Drafts for the owner count against the same ceiling. */
+/**
+ * True while a reading may be made: the owner has not switched the AI off (cost.ts), and today's readings
+ * are under the ceiling. A counter that cannot be read answers "no reading". Drafts for the owner count
+ * against the same ceiling and stop with the same switch.
+ */
 export async function consumeSupportAiRead(): Promise<boolean> {
+  if (await supportAiIsOff()) return false;
   try {
     await assertApiRateLimit({ identifier: "support-bot-ai-reads", limit: SUPPORT_AI_READS_PER_DAY, scope: "ai_spend_support_bot", windowMs: 24 * 60 * 60 * 1000 });
     return true;
@@ -195,6 +202,7 @@ export async function understandSupportMessage(message: string, topic: "validati
   if (!(await consumeSupportAiRead())) return null;
   try {
     const response = await createOpenAiResponseText(supportUnderstandingRequest(message, topic, pages));
+    await recordSupportAiUse({ model: response.model, purpose: "understanding", usage: response.usage });
     return parseSupportUnderstanding(tryParseAiJson(response.outputText), pages);
   } catch (error) {
     logError("Phoenix Support could not read a message — answering with buttons.", { error: supportLoggable(error), labels: { event: "support_bot_understanding_failed" } });

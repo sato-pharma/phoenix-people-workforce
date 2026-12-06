@@ -36,6 +36,7 @@ import {
   SUPPORT_OWNER_DESK_SETTING,
   SUPPORT_REPLY_PROMPT_MINUTES,
   decodeSupportOwnerTap,
+  encodeSupportOutageTap,
   encodeSupportOwnerTap,
   supportDeskRoleOfAccount,
   supportHandoverSummary,
@@ -842,6 +843,59 @@ async function testTheStandIn() {
   assert.equal(himself.replies[0]?.actor.role, "owner");
 }
 
+// ── An outage button is the Super Admin's alone (Phase 3) ──
+
+async function testAnOutageButtonIsTheOwnersAlone() {
+  const OUTAGE = "7c1d0000-0000-4000-8000-0000000000aa";
+  const tell = encodeSupportOutageTap({ action: "tell", outageId: OUTAGE });
+  const REFUSED = "Only the Super Admin decides an outage notice. Nothing was done and nothing was sent.";
+  type Pressed = { action: string; actorHrId: string; outageId: string };
+  const wired = (desk: Pick<SupportOwnerDesk, "away" | "standInHrId">) => {
+    const world = makeWorld(desk);
+    const pressed: Pressed[] = [];
+    const ports: SupportConsolePorts = {
+      ...world.ports,
+      async outageTap(input) {
+        pressed.push(input);
+        return { buttons: [[{ data: encodeSupportOutageTap({ action: "fixed", outageId: input.outageId }), kind: "tap", label: "It is fixed" }]], text: "The notice for “Phoenix CRM” is on. 2 people were told." };
+      },
+    };
+    const run = (seat: Seat, update: SupportBotUpdate, with_ = ports) => handleSupportOwnerUpdate({ person: seat.person, update }, with_);
+    return { ports, pressed, run, world };
+  };
+
+  // The stand-in, on a day they hold the desk, presses a button somebody forwarded to them.
+  const away = wired(AWAY);
+  assert.equal(await away.run(STAND_IN, tapped(STAND_IN, tell)), true);
+  assert.equal(lastSaid(away.world).text, REFUSED, "🔴 an outage notice is refused to the stand-in, in words");
+  assert.deepEqual(away.pressed, [], "🔴 and nothing is decided or sent: a notice writes to people who did not ask, so it stays with the one person who answers for it");
+  assert.equal(reachedAnEmployee(away.world), 0);
+
+  // An employee who got hold of the button is not the desk at all: the console leaves it alone.
+  assert.equal(await away.run(EMPLOYEE, tapped(EMPLOYEE, tell)), false);
+  assert.deepEqual(away.pressed, []);
+
+  // The Super Admin: obeyed whether or not he is away, in his own name, and told what happened with the next button.
+  for (const desk of [HERE, AWAY]) {
+    const his = wired(desk);
+    assert.equal(await his.run(OWNER, tapped(OWNER, tell)), true);
+    assert.deepEqual(his.pressed, [{ action: "tell", actorHrId: OWNER.person.hrId, outageId: OUTAGE }]);
+    assert.equal(lastSaid(his.world).text, "The notice for “Phoenix CRM” is on. 2 people were told.");
+    assert.deepEqual(labelsOf(lastSaid(his.world).buttons), [["It is fixed"]]);
+    assert.equal(lastSaid(his.world).chatId, OWNER.chat, "said in his own chat and nowhere else");
+    assert.equal(his.world.answeredTaps.length, 1, "the tap is answered, so his button stops spinning");
+  }
+
+  // A console that was never given the outage port decides nothing, and says so.
+  const bare = wired(HERE);
+  assert.equal(await bare.run(OWNER, tapped(OWNER, tell), bare.world.ports), true);
+  assert.equal(lastSaid(bare.world).text, REFUSED);
+
+  // Something shaped like the button but not one of the three is nobody's console action.
+  assert.equal(await away.run(OWNER, tapped(OWNER, `x:erase:${OUTAGE}`)), false);
+  assert.deepEqual(away.pressed, []);
+}
+
 // ── 2. The message a hand-over arrives as ──
 
 function testTheTicketMessage() {
@@ -1560,6 +1614,7 @@ export async function runSupportBotOwnerDeskTests(): Promise<void> {
   await testAClosedOrMissingTicketSaysSo();
   await testAFailureIsSaidPlainly();
   await testTheStandIn();
+  await testAnOutageButtonIsTheOwnersAlone();
   testTheTicketMessage();
   testTheDigestText();
   testWhereAnAlertGoes();

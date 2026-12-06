@@ -386,6 +386,65 @@ export function decodeSupportOwnerTap(data: string): SupportOwnerTap | null {
   return action ? { action, conversationId: match[2]! } : null;
 }
 
+// ── Phase 3: the bot reaches out ──
+//
+// Three things the bot starts itself, each bounded here so that no schedule and no screen holds a number of
+// its own: an outage notice (proposed to the owner, sent ONLY on his tap), a reminder for a request returned
+// for changes, and three short guide pages for a new joiner.
+
+/** A screen is proposed as failing when this many DIFFERENT people hit an error on it inside the window. */
+export const SUPPORT_OUTAGE_MIN_PEOPLE = 3;
+export const SUPPORT_OUTAGE_WINDOW_MINUTES = 30;
+/** A proposal nobody decided runs out; an announced outage ends by itself; a decided screen is left alone for a while. */
+export const SUPPORT_OUTAGE_PROPOSAL_HOURS = 2;
+export const SUPPORT_OUTAGE_ANNOUNCED_HOURS = 6;
+export const SUPPORT_OUTAGE_QUIET_HOURS = 6;
+
+/** tell = send the notice · skip = it is nothing, say nothing · fixed = it works again. */
+export const SUPPORT_OUTAGE_ACTIONS = ["tell", "skip", "fixed"] as const;
+export type SupportOutageAction = (typeof SUPPORT_OUTAGE_ACTIONS)[number];
+export type SupportOutageTap = { action: SupportOutageAction; outageId: string };
+
+/** The owner's buttons under an outage proposal. Obeyed for the Super Admin alone (console.ts asks on every tap). */
+export function encodeSupportOutageTap(tap: SupportOutageTap): string {
+  return `x:${tap.action}:${tap.outageId}`;
+}
+
+export function decodeSupportOutageTap(data: string): SupportOutageTap | null {
+  const match = /^x:([a-z]{1,8}):([0-9a-f-]{36})$/.exec(String(data ?? "").trim());
+  if (!match || !isUuid(match[2]!)) return null;
+  const action = oneOf(SUPPORT_OUTAGE_ACTIONS, match[1]!);
+  return action ? { action, outageId: match[2]! } : null;
+}
+
+/** A returned request is reminded ONCE, after it has been seen waiting this long. */
+export const SUPPORT_RETURNED_REMINDER_HOURS = 24;
+/** Somebody is a new joiner for this many days after their hire date; the guide pages go one a day. */
+export const SUPPORT_JOINER_DAYS = 30;
+/** The Cairo hours in which the bot may write first: from 09:00, and not from 17:00 on. Never on a Friday. */
+export const SUPPORT_OUTREACH_FROM_HOUR = 9;
+export const SUPPORT_OUTREACH_TO_HOUR = 17;
+/** The weekly report: Sunday 10:00 Cairo, for the seven days before it. `0` is Sunday, as `Date.getDay` counts. */
+export const SUPPORT_REPORT_WEEKDAY = 0;
+export const SUPPORT_REPORT_HOUR = 10;
+
+/**
+ * The one Cairo hour of the day in which a person is looked at for a reminder or a guide. Pure and stable:
+ * the same person always lands on the same hour, so each is looked at once a day and the day's work is
+ * spread over the working hours instead of arriving in one burst.
+ */
+export function supportOutreachHourOf(hrId: string): number {
+  const key = String(hrId ?? "").trim().toLowerCase();
+  let sum = 0;
+  for (let index = 0; index < key.length; index += 1) sum = (sum * 31 + key.charCodeAt(index)) % 100_003;
+  return SUPPORT_OUTREACH_FROM_HOUR + (sum % (SUPPORT_OUTREACH_TO_HOUR - SUPPORT_OUTREACH_FROM_HOUR));
+}
+
+/** May the bot write first at this Cairo hour and weekday? Never at night by the desk's own hours either (the caller asks). */
+export function supportOutreachAllowedAt(hourCairo: number, weekdayCairo: number): boolean {
+  return weekdayCairo !== 5 && hourCairo >= SUPPORT_OUTREACH_FROM_HOUR && hourCairo < SUPPORT_OUTREACH_TO_HOUR;
+}
+
 // ── Somebody who cannot open Phoenix at all ──
 
 /** The button under "I need to confirm who you are": it asks for the HR ID or the work email. */

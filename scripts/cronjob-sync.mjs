@@ -314,6 +314,21 @@ const JOBS = {
     // One read of the waiting tickets and at most a handful of messages.
     requestTimeout: 300,
   },
+  "phoenix-support-watch": {
+    title: "Phoenix — Phoenix Support watch",
+    path: "/api/cron/phoenix-support-watch",
+    // Four times an hour (owner, 6 Dec 2026 — Phoenix Support Phase 3). Every fire looks for a screen
+    // that is failing for several different people and PROPOSES an outage notice to the Super Admin;
+    // nothing reaches an employee without his tap. The first fire of each Cairo hour (:07) also sends the
+    // reminder of a returned request and a new joiner's next guide page, and on its day the weekly
+    // report. On :07, :17, :29 and :47 — minutes no around-the-clock job in this account holds. Not :57:
+    // the approval nudge's 09:57 is its alone (tests/phoenix-crm-approval-nudge.test.ts), so a red
+    // execution names one job. The longest gap is 20 minutes, inside the 30-minute window the outage
+    // rule reads. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [-1], minutes: [7, 17, 29, 47], mdays: [-1], months: [-1], wdays: [-1] },
+    // One read of the last half hour's errors on most fires; the hourly part is held to 200 seconds.
+    requestTimeout: 300,
+  },
   "phoenix-crm-daily-digest": {
     title: "Phoenix — CRM daily digest",
     path: "/api/cron/phoenix-crm-daily-digest",

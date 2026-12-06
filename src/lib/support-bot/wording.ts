@@ -19,7 +19,66 @@
 
 import type { SupportBotLanguage } from "@/lib/support-bot/rules";
 
-export type SupportWordingGroup = "start" | "menu" | "help" | "validation" | "steps" | "reasons" | "no_sign" | "handover" | "buttons";
+// ── What no text an employee reads may say ──
+//
+// The lists were held by the tests alone until Phase 3, so the texts WRITTEN HERE were checked and a text
+// the owner typed over one on the screen was not: he could save "your GPS" into a reply by accident and
+// every rep would read it. They now live here, the tests read them from here, and an edit is refused by
+// the same rule a default is (`supportWordingViolations`, and `supportGuideEditProblems` for a guide page).
+
+/** Golden rule #1 — the rep's app never lets a rep feel checked. "approval" is not here: “held for admin approval” is the app's own phrase. */
+export const SUPPORT_CHECKED_ENGLISH = /\b(gps|distance|metres?|meters?|accuracy|track(?:er|ed|ing|s)?|flag(?:ged|s)?|reviewer|monitor(?:ed|ing)?|fraud|suspicious|violations?|caught|penalt(?:y|ies)|deduct(?:ion|ions|ed)?|audit(?:ed|ing)?)\b/i;
+export const SUPPORT_CHECKED_ARABIC = /(مسافة|متر\b|تتبع|مراقب|مخالف|خصم|احتيال|جزاء)/;
+/**
+ * The Arabic word for a metre, as a whole word. `متر\b` above can never fire on Arabic: `\b` knows only
+ * Latin letters. This one reads the letters either side instead, so "١٠٠ متر" and "بالمتر" are caught and
+ * "مترو" and "مترجم" are not.
+ */
+export const SUPPORT_ARABIC_METRES = /(?<![\u0600-\u06FF])(?:و|ب|ل)?(?:ال)?(?:متر(?:اً|ًا|ا|ين)?|[أا]متار)(?![\u0600-\u06FF])/;
+
+const NAMES_A_SECRET = /\b(password|passcode|pin code|national id|id number|otp)\b/i;
+const NAMES_A_SECRET_ARABIC = /كلمة\s+(?:ال)?(?:مرور|سر)|(?:ال)?رقم\s+(?:ال)?سري/;
+/** A guide page is where the six-digit code is explained, so on a page a "code" is a secret too. */
+const NAMES_A_CODE = /\bcode\b/i;
+const NAMES_A_CODE_ARABIC = /رمز|كود/;
+const ASKS_FOR_IT_HERE = /\b(send|tell|give|write|type)\b[^.]*\b(here|me|chat)\b/i;
+const ASKS_FOR_IT_HERE_ARABIC = /(?:[أإا]رسل|[إا]بعث|[أا]كتب|[أا]عط|قل)[^.]*(?:هنا|المحادثة|الشات)/;
+const SAYS_NEVER_HERE_ARABIC = /لا\s+ت(?:رسل|كتب|عط|شارك|بعث)\S*\s+أبد\S*[^.]*(?:المحادثة|هنا|الشات)/;
+/** A line without the screen's own names: “Email me a code” is a button, not the bot asking for anything. */
+const withoutQuotedNames = (line: string): string => line.replace(/“[^“”]*”|«[^«»]*»/g, " ");
+
+/** The first word in a text that would let a rep feel checked, or null. Both languages are read: an Arabic text quotes English names. */
+export function supportCheckedWord(value: string): string | null {
+  for (const rule of [SUPPORT_CHECKED_ENGLISH, SUPPORT_CHECKED_ARABIC, SUPPORT_ARABIC_METRES]) {
+    const found = rule.exec(value)?.[0];
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The first line that asks for a password in the chat, or null. A line that says NEVER to send one is the opposite and passes. */
+export function supportLineAskingForASecret(value: string, options: { codeToo?: boolean } = {}): string | null {
+  for (const line of value.split("\n")) {
+    const said = withoutQuotedNames(line);
+    const named = NAMES_A_SECRET.test(said) || (options.codeToo === true && NAMES_A_CODE.test(said));
+    if (named && ASKS_FOR_IT_HERE.test(said) && !/\bnever\b/i.test(said)) return line.trim();
+    const namedArabic = NAMES_A_SECRET_ARABIC.test(said) || (options.codeToo === true && NAMES_A_CODE_ARABIC.test(said));
+    if (namedArabic && ASKS_FOR_IT_HERE_ARABIC.test(said) && !SAYS_NEVER_HERE_ARABIC.test(said)) return line.trim();
+  }
+  return null;
+}
+
+/** What a text an employee reads may not say, in the owner's words; empty when it says none of it. */
+export function supportForbiddenTextProblems(value: string, options: { codeToo?: boolean } = {}): string[] {
+  const problems: string[] = [];
+  const checked = supportCheckedWord(value);
+  if (checked) problems.push(`Take “${checked}” out. Nothing the bot says may let somebody feel checked.`);
+  const asks = supportLineAskingForASecret(value, options);
+  if (asks) problems.push(`This line asks for a password or a code in the chat, and the bot never does: “${asks}”`);
+  return problems;
+}
+
+export type SupportWordingGroup = "start" | "menu" | "help" | "validation" | "steps" | "reasons" | "no_sign" | "handover" | "outreach" | "buttons";
 
 export const SUPPORT_WORDING_GROUPS: ReadonlyArray<{ id: SupportWordingGroup; title: string }> = [
   { id: "start", title: "Starting a chat and confirming who it is" },
@@ -30,6 +89,7 @@ export const SUPPORT_WORDING_GROUPS: ReadonlyArray<{ id: SupportWordingGroup; ti
   { id: "reasons", title: "Validation — what a “Validate again” notice said" },
   { id: "no_sign", title: "Validation — no signboard, no timetable" },
   { id: "handover", title: "Passing a chat to you" },
+  { id: "outreach", title: "Messages the bot starts itself — a screen that is failing, a returned request" },
   { id: "buttons", title: "Buttons" },
 ];
 
@@ -1257,6 +1317,78 @@ const ENTRIES = [
     ar: "أغلق {name} التذكرة {ticket} نيابةً عن عمر جاويش. إذا لم تُحل المشكلة، اكتب لي مرة أخرى.",
   },
 
+  // ── Messages the bot starts itself (Phase 3) ──
+  // Nobody asked for these, so each is short, says who it is from, and asks for nothing. An outage notice
+  // goes out only on the owner's own tap; `{screen}` is the screen's name as the app's own error table
+  // names it, and the "general" text is sent instead when that name is a catch-all or is not fit to send.
+  {
+    key: "outage_notice",
+    group: "outreach",
+    when: "You press “Tell them” on a screen that is failing for several people",
+    en: text(
+      "A note from Phoenix Support.",
+      "“{screen}” is not working properly for several people right now. It is not you, and it is not your phone.",
+      "It is known and it is being worked on. Please try again a little later; you do not need to do anything else.",
+    ),
+    ar: text(
+      "رسالة من دعم فينيكس.",
+      "«{screen}» لا يعمل بشكل سليم الآن عند عدة أشخاص. المشكلة ليست منك وليست من هاتفك.",
+      "المشكلة معروفة ويجري العمل على حلها. حاول مرة أخرى بعد قليل، ولا يلزمك فعل أي شيء آخر.",
+    ),
+  },
+  {
+    key: "outage_notice_general",
+    group: "outreach",
+    when: "You press “Tell them” and the failing screen has no name of its own",
+    en: text(
+      "A note from Phoenix Support.",
+      "Part of Phoenix is not working properly for several people right now. It is not you, and it is not your phone.",
+      "It is known and it is being worked on. Please try again a little later; you do not need to do anything else.",
+    ),
+    ar: text(
+      "رسالة من دعم فينيكس.",
+      "جزء من فينيكس لا يعمل بشكل سليم الآن عند عدة أشخاص. المشكلة ليست منك وليست من هاتفك.",
+      "المشكلة معروفة ويجري العمل على حلها. حاول مرة أخرى بعد قليل، ولا يلزمك فعل أي شيء آخر.",
+    ),
+  },
+  {
+    key: "outage_over",
+    group: "outreach",
+    when: "You press “It is fixed” — sent to the people who were told",
+    en: "“{screen}” is working again. Thank you for your patience. If it still does not work for you, write to me here.",
+    ar: "عاد «{screen}» للعمل. شكراً لصبرك. إذا لم يعمل معك بعد، اكتب لي هنا.",
+  },
+  {
+    key: "outage_over_general",
+    group: "outreach",
+    when: "You press “It is fixed” and the screen has no name of its own",
+    en: "Phoenix is working properly again. Thank you for your patience. If something still does not work for you, write to me here.",
+    ar: "عاد فينيكس للعمل بشكل سليم. شكراً لصبرك. إذا كان هناك شيء لا يعمل معك بعد، اكتب لي هنا.",
+  },
+  {
+    key: "returned_reminder",
+    group: "outreach",
+    when: "A request returned to somebody for changes has waited a full day untouched — once",
+    en: text(
+      "A reminder from Phoenix Support.",
+      "A request of yours was returned to you for changes, and it is still waiting for you:",
+      "",
+      "{requests}",
+      "",
+      "Open it in Phoenix, make the change and send it again: {link}",
+      "If something about it is not clear, write to me here.",
+    ),
+    ar: text(
+      "تذكير من دعم فينيكس.",
+      "أُعيد إليك طلب لتعديله، ومازال في انتظارك:",
+      "",
+      "{requests}",
+      "",
+      "افتحه على فينيكس، أجرِ التعديل ثم أرسله مرة أخرى: {link}",
+      "إذا كان هناك شيء غير واضح، اكتب لي هنا.",
+    ),
+  },
+
   // ── Buttons ──
   { key: "btn_confirm_in_phoenix", group: "buttons", when: "Opens Phoenix to confirm who the person is", en: "Confirm in Phoenix", ar: "التأكيد من فينيكس" },
   { key: "btn_validation", group: "buttons", when: "Menu", en: "Validating a customer", ar: "توثيق عميل" },
@@ -1370,6 +1502,7 @@ export function supportWordingViolations(input: { bodyText: string; key: string;
   for (const token of present) {
     if (!allowed.includes(token)) problems.push(`{${token}} is not something the bot can fill in here.`);
   }
+  problems.push(...supportForbiddenTextProblems(body));
   return problems;
 }
 

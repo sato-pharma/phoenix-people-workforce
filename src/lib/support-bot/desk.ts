@@ -123,6 +123,12 @@ export type SupportDeskPorts = {
   ownerConsole(input: { person: SupportPerson; update: SupportBotUpdate }): Promise<boolean>;
   /** An absolute Phoenix address for one of the portal's own paths, or null when the app's address is unknown. */
   phoenixUrl(path: string): string | null;
+  /**
+   * Phase 3: tells somebody who has just written in about an outage notice that is on — once per notice,
+   * claimed by its key — and answers how many they were told. Never throws, and never holds their own
+   * answer back. Optional so that a desk with no outreach behind it (a test) simply tells nobody.
+   */
+  tellOfOutages?(input: { chatId: string; language: SupportBotLanguage | null; person: SupportPerson }): Promise<number>;
   /** What a picture shows and the words in it, or null when it could not be read. Never throws. */
   readPicture(fileId: string): Promise<SupportPictureReading | null>;
   recordMessage(draft: SupportMessageDraft): Promise<void>;
@@ -684,6 +690,9 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
   const written = detectSupportLanguage(writtenWords(update));
   let turn: Turn = { ...base, language: written ?? fallback };
   if (written) await ports.touchIdentity(update.chatId, written);
+
+  // ── A screen the owner said is failing: told once, before their own message is answered ──
+  if (ports.tellOfOutages) await ports.tellOfOutages({ chatId: update.chatId, language: turn.language, person });
 
   if (provedByCode) {
     // The six digits were the proof, not a question: greet them by name and show what the bot can do.

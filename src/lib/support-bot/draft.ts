@@ -17,6 +17,7 @@
 
 import { createOpenAiResponseText, hasAiApiKey, type CreateResponseTextParams } from "@/lib/ai/openai-client";
 import { logError } from "@/lib/observability/log";
+import { recordSupportAiUse } from "@/lib/support-bot/cost";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 import { SUPPORT_OWNER_REPLY_MAX, type SupportBotLanguage } from "@/lib/support-bot/rules";
 import { consumeSupportAiRead } from "@/lib/support-bot/understanding";
@@ -108,6 +109,7 @@ export async function draftSupportReply(input: SupportDraftInput): Promise<strin
   if (!(await consumeSupportAiRead())) return null;
   try {
     const response = await createOpenAiResponseText(supportDraftRequest(input));
+    await recordSupportAiUse({ model: response.model, purpose: "draft", usage: response.usage });
     return cleanSupportDraft(response.outputText);
   } catch (error) {
     logError("Phoenix Support could not draft a reply for the owner; the reply is typed by hand.", { error: supportLoggable(error), labels: { event: "support_bot_draft_failed" } });

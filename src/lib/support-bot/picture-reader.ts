@@ -7,10 +7,11 @@
 // A picture that cannot be read is `null`, never an error: it stays on the ticket, the owner can open it,
 // and the person is asked to say in a few words what the problem is.
 
-import { createOpenAiResponseText, hasAiApiKey, type CreateResponseTextParams } from "@/lib/ai/openai-client";
+import { createOpenAiResponseText, hasAiApiKey, type AiCallUsage, type CreateResponseTextParams } from "@/lib/ai/openai-client";
 import { tryParseAiJson } from "@/lib/ai/parse-ai-json";
 import { logError } from "@/lib/observability/log";
 import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-limit";
+import { recordSupportAiUse, supportAiIsOff } from "@/lib/support-bot/cost";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 import {
   SUPPORT_PICTURE_INSTRUCTIONS,
@@ -34,6 +35,8 @@ export function isSupportPictureReadingConfigured(): boolean {
 }
 
 async function underDailyCeiling(): Promise<boolean> {
+  // The owner's one switch stops picture reading with every other AI reading (cost.ts).
+  if (await supportAiIsOff()) return false;
   try {
     await assertApiRateLimit({ identifier: "support-bot-picture-reads", limit: SUPPORT_PICTURE_READS_PER_DAY, scope: "ai_spend_support_bot_picture", windowMs: 24 * 60 * 60 * 1000 });
     return true;
@@ -49,7 +52,7 @@ async function underDailyCeiling(): Promise<boolean> {
 
 /** For tests: each outside step can be stood in for. Production passes none of them. */
 export type SupportPictureDeps = {
-  ask?: (params: CreateResponseTextParams) => Promise<{ outputText: string }>;
+  ask?: (params: CreateResponseTextParams) => Promise<{ model?: string; outputText: string; usage?: AiCallUsage }>;
   configured?: () => boolean;
   download?: (fileId: string) => Promise<SupportBotFile>;
   underCeiling?: () => Promise<boolean>;
@@ -94,6 +97,8 @@ export async function readSupportPicture(fileId: string, deps: SupportPictureDep
     const type = supportPictureType(file.bytes);
     if (!type) return null;
     const response = await (deps.ask ?? createOpenAiResponseText)(supportPictureRequest(file.bytes, type));
+    // Written down only when the provider said what it used: a stand-in for the door in a test reports nothing.
+    if (response.usage) await recordSupportAiUse({ model: response.model, purpose: "picture", usage: response.usage });
     return parseSupportPictureReading(tryParseAiJson(response.outputText));
   } catch (error) {
     logError("Phoenix Support could not read a picture — the person is asked to say what it is.", { error: supportLoggable(error), labels: { event: "support_bot_picture_read_failed" } });
