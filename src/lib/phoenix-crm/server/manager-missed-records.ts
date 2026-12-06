@@ -400,6 +400,8 @@ export type ManagerNamedVisitCustomer = {
   tier: 0 | 1;
   /** He already has a visit to this customer that day — one a customer a day. */
   visited: boolean;
+  /** On a single-visit half-day of HIS plan for that day — what the Super Admin reads before he ticks him. */
+  planned: boolean;
   /** The customer's territory has no rep: the visit needs the doctor's address. */
   vacant: boolean;
   /** The address already on file for a customer of his own list. */
@@ -425,7 +427,8 @@ export async function loadManagerNamedVisitList(viewer: PhoenixCrmViewer, manage
   if (!isMissedRecordDay(date, viewer.visitDay)) throw validationError("Choose today or an earlier day.");
   const reach = await managerWriterReach(viewer, writer);
   const seatIds = reach.map((seat) => seat.seatId);
-  const [visits, own, reached, entered] = await Promise.all([
+  const [slots, visits, own, reached, entered] = await Promise.all([
+    plannedSlotsOn(subject.hrId, date),
     loadManagerVisits([subject.hrId], { from: date, to: date }, false),
     loadManagerCustomers(subject.hrId, false),
     seatIds.length === 0
@@ -466,6 +469,7 @@ export async function loadManagerNamedVisitList(viewer: PhoenixCrmViewer, manage
         isPharmacy: false,
         tier: 0 as const,
         visited: visited.has(`m:${customer.id}`),
+        planned: slots.has(`m:${customer.id}`),
         vacant: isVacantTerritory(viewer.org.seats.get(customer.areaSeatId ?? "")),
         knownAddress: customer.address,
       })),
@@ -480,6 +484,7 @@ export async function loadManagerNamedVisitList(viewer: PhoenixCrmViewer, manage
         isPharmacy: isPharmacyListType(row.list_type),
         tier: 1 as const,
         visited: visited.has(`c:${id}`),
+        planned: slots.has(`c:${id}`),
         vacant: isVacantTerritory(viewer.org.seats.get(String(row.seat_id ?? ""))),
         knownAddress: null,
       };

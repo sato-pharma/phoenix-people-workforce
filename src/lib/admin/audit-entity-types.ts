@@ -166,6 +166,7 @@ const AUDIT_ENTITY_TYPE_PRESENT: Record<AuditEntityType, true> = {
   planning_calendar_export: true,
   private_calendar_data_dispute: true,
   private_calendar_named_visits: true,
+  private_calendar_visit_claims: true,
   probation_assessment: true,
   probation_case: true,
   probation_config: true,

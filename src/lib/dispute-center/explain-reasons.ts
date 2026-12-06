@@ -13,8 +13,13 @@
 //
 // "Fingerprint or device problem" was REMOVED by the owner (same day) — a device fault is not the
 // employee's to declare. A day that was really LEAVE is not explained at all: the form sends him to the
-// leave request instead, which HR approves and which charges his balance. An unlogged visit is not a
-// reason either (owner): Phoenix CRM stays the only proof of a visit; "Something else" is still open.
+// leave request instead, which HR approves and which charges his balance.
+//
+//   - Visits I did not log on Phoenix — CALENDAR ONLY, one day (owner, 5 Dec 2026, replacing his 16 Nov
+//     "an unlogged visit is not a reason"). He picks each customer from his OWN Phoenix CRM list for that
+//     day and answers why it was not logged from ready-made answers; the Super Admin decides each visit,
+//     and an approved one is entered on Phoenix CRM, so Phoenix CRM stays the only record of a visit. No
+//     confirmer. The answers and their rules: `private-calendar/unlogged-visit-rules.ts`.
 //
 // An explanation covers the missing part of the day, whole: on a half-day charge that is the missing
 // half, exactly as an accepted request has spared a half-day charge since 13 Nov 2026. There is no
@@ -29,9 +34,9 @@
 
 import { CAIRO_MONTHS } from "@/lib/format/cairo-datetime";
 
-export type ExplainReasonCode = "training" | "meeting" | "double_visit" | "other";
+export type ExplainReasonCode = "training" | "meeting" | "double_visit" | "other" | "unlogged_visits";
 
-export const EXPLAIN_REASON_CODES: readonly ExplainReasonCode[] = ["training", "meeting", "double_visit", "other"];
+export const EXPLAIN_REASON_CODES: readonly ExplainReasonCode[] = ["training", "meeting", "double_visit", "other", "unlogged_visits"];
 
 /** Which module the explained case lives in (a subset of the Dispute Center's case kinds). */
 export type ExplainCaseKind = "calendar" | "deduction" | "daily";
@@ -75,6 +80,8 @@ export type ExplainReason = {
   hint: string;
   /** Who may confirm it. Empty: nobody confirms ("Something else"). */
   confirmerKinds: readonly ExplainConfirmerKind[];
+  /** The only case kinds it may explain; absent: every kind. */
+  caseKinds?: readonly ExplainCaseKind[];
 };
 
 export const EXPLAIN_REASONS: readonly ExplainReason[] = [
@@ -102,7 +109,30 @@ export const EXPLAIN_REASONS: readonly ExplainReason[] = [
     hint: "Anything else. Explain it in your own words; the Super Admin reads it directly.",
     label: "Something else",
   },
+  {
+    caseKinds: ["calendar"],
+    code: "unlogged_visits",
+    confirmerKinds: [],
+    hint: "You visited customers that day and did not log them on Phoenix. Pick each one from your list and say why.",
+    label: "Visits I did not log on Phoenix",
+  },
 ];
+
+/** The words that refuse a reason on a case it does not explain. */
+export const EXPLAIN_UNLOGGED_CALENDAR_ONLY = "\u201cVisits I did not log on Phoenix\u201d explains a day on your calendar only. Choose another reason.";
+/** The words that refuse an unlogged-visits claim over several days. */
+export const EXPLAIN_UNLOGGED_ONE_DAY = "Visits you did not log are explained one day at a time. Pick one day.";
+
+/** The reasons a case kind offers, in list order. */
+export function explainReasonsFor(caseKind: ExplainCaseKind): ExplainReason[] {
+  return EXPLAIN_REASONS.filter((reason) => !reason.caseKinds || reason.caseKinds.includes(caseKind));
+}
+
+/** Whether a reason may explain this kind of case. */
+export function reasonFitsCase(code: ExplainReasonCode, caseKind: ExplainCaseKind): boolean {
+  const kinds = explainReason(code).caseKinds;
+  return !kinds || kinds.includes(caseKind);
+}
 
 export const EXPLAIN_CONFIRMATION_LABELS: Record<ExplainConfirmationStatus, string> = {
   awaiting: "Waiting for confirmation",
@@ -200,6 +230,8 @@ export function validateExplanation(input: ExplanationInput, todayIso: string): 
   if (!Array.isArray(input.dates) || input.dates.length === 0) throw new Error("Choose at least one day.");
   const unique = [...new Set(input.dates.map((value) => String(value ?? "").trim()))].sort();
   if (unique.length > EXPLAIN_MAX_DAYS) throw new Error(`One explanation covers ${EXPLAIN_MAX_DAYS} days at most.`);
+  // Each visit is picked from that ONE day's list, and an approved one is entered on that day.
+  if (reason.reasonCode === "unlogged_visits" && unique.length !== 1) throw new Error(EXPLAIN_UNLOGGED_ONE_DAY);
   for (const date of unique) {
     if (!isRealIsoDate(date)) throw new Error("Pick a real date.");
     if (date > todayIso) throw new Error("A day that has not happened yet cannot be explained.");
@@ -258,7 +290,7 @@ export function explanationSummary(input: {
 }): string {
   const head = explainReason(input.reasonCode).label;
   const detail = (input.detailText ?? "").trim();
-  if (input.reasonCode === "other") return detail ? `${head}: ${detail}` : head;
+  if (!reasonNeedsConfirmer(input.reasonCode)) return detail ? `${head}: ${detail}` : head;
   const confirmer = input.confirmerName?.trim() ? ` · confirmer: ${input.confirmerName.trim()}` : "";
   return detail ? `${head}${confirmer} — ${detail}` : `${head}${confirmer}`;
 }
@@ -266,6 +298,7 @@ export function explanationSummary(input: {
 /** The "where to verify" text kept in the legacy `claim_source_text` column. */
 export function explanationVerifySource(input: { reasonCode: ExplainReasonCode; confirmerName?: string | null }): string {
   if (input.reasonCode === "other") return "The employee's own explanation";
+  if (input.reasonCode === "unlogged_visits") return "The visits picked from the employee's own Phoenix CRM list, each decided on its own";
   const name = input.confirmerName?.trim();
   // Saved at submission, before anyone has answered, and printed later as the day's proof: it names who was ASKED,
   // never says who confirmed.
@@ -284,6 +317,10 @@ export function explanationFacts(
   const facts: Array<{ label: string; value: string; tone?: "danger" | "info" | "success" | "warning" }> = [
     { label: "Their reason", value: detail ? `${reason} — ${detail}` : reason },
   ];
+  if (explanation.reasonCode === "unlogged_visits") {
+    facts.push({ label: "How it is decided", value: "Each visit is approved or not on its own; the day closes when its last visit is decided" });
+    return facts;
+  }
   if (!explanation.confirmerHrId) {
     facts.push({ label: "Confirmation", value: "Nobody to confirm it — their own words" });
     return facts;
@@ -368,6 +405,7 @@ const REASON_PHRASES: Record<ExplainReasonCode, string> = {
   meeting: "in a meeting",
   other: "away for another reason",
   training: "in training",
+  unlogged_visits: "visiting customers they did not log on Phoenix",
 };
 
 /** The reason as it reads in a sentence: "they were in a meeting on Thu 12 Nov". */

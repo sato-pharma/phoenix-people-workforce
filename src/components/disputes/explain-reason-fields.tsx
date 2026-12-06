@@ -20,7 +20,9 @@ import {
   EXPLAIN_REASONS,
   explainDayLabel,
   explainDetailProgress,
+  explainReasonsFor,
   validateExplanationReason,
+  type ExplainCaseKind,
   type ExplainConfirmerKind,
   type ExplainReasonCode,
 } from "@/lib/dispute-center/explain-reasons";
@@ -32,6 +34,10 @@ import { cn } from "@/lib/utils";
 // Something else — and the person who can confirm it. Leave is never a reason: it is requested on
 // the leave page. It wears the one form design (form-tokens.ts): micro-caps labels, the orange
 // check tile, the square field — so the three boxes look and behave as one.
+//
+// "Visits I did not log on Phoenix" (owner, 5 Dec 2026) is offered by the calendar only (`caseKind`), names no
+// confirmer and covers one day: its visits, each with its own ready-made answers and comment, are picked in
+// `UnloggedVisitsPicker` under this box, so this box shows neither the free-text field nor the other days.
 
 export type ExplainReasonDraft = {
   reasonCode: ExplainReasonCode | "";
@@ -92,12 +98,15 @@ export type ExplainExtraDays = {
 };
 
 export function ExplainReasonFields({
+  caseKind = "deduction",
   extraDays,
   name,
   onChange,
   subject = "these days have no record",
   value,
 }: {
+  /** Which kind of case this box explains — the calendar alone offers "Visits I did not log on Phoenix". */
+  caseKind?: ExplainCaseKind;
   extraDays?: ExplainExtraDays;
   /** Unique per box, so two boxes on one page keep their own radio group. */
   name: string;
@@ -107,6 +116,7 @@ export function ExplainReasonFields({
   value: ExplainReasonDraft;
 }) {
   const confirmers = useExplainConfirmers();
+  const reasons = useMemo(() => explainReasonsFor(caseKind), [caseKind]);
   const reason = value.reasonCode ? EXPLAIN_REASONS.find((entry) => entry.code === value.reasonCode) ?? null : null;
   const options = useMemo(
     () => (confirmers ?? []).filter((option) => reason?.confirmerKinds.includes(option.kind) ?? false),
@@ -114,6 +124,8 @@ export function ExplainReasonFields({
   );
   const needsConfirmer = Boolean(reason && reason.confirmerKinds.length > 0);
   const isOther = value.reasonCode === "other";
+  // Its visits carry their own answers and comments, and it covers one day only.
+  const isUnlogged = value.reasonCode === "unlogged_visits";
   const progress = explainDetailProgress(value.detailText);
   const confirmerId = `${name}-confirmer`;
   const detailId = `${name}-detail`;
@@ -125,7 +137,7 @@ export function ExplainReasonFields({
           Why {subject}?<span aria-hidden className={phxRequiredMarkClassName}>*</span>
         </legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          {EXPLAIN_REASONS.map((entry) => {
+          {reasons.map((entry) => {
             const checked = value.reasonCode === entry.code;
             return (
               <label className={cn(phxCheckTileClassName(checked), "items-start py-3")} key={entry.code}>
@@ -182,7 +194,7 @@ export function ExplainReasonFields({
         </div>
       ) : null}
 
-      {reason ? (
+      {reason && !isUnlogged ? (
         <div>
           <label className={phxLabelClassName} htmlFor={detailId}>
             {isOther ? (
@@ -219,7 +231,7 @@ export function ExplainReasonFields({
         </div>
       ) : null}
 
-      {reason && extraDays && extraDays.options.length > 0 ? (
+      {reason && !isUnlogged && extraDays && extraDays.options.length > 0 ? (
         <fieldset>
           <legend className={phxLabelClassName}>The same reason on other days</legend>
           <div className="flex flex-wrap gap-2">

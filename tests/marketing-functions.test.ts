@@ -4,25 +4,45 @@ import { readFileSync } from "node:fs";
 import { permissionMatrix, type PhoenixRole } from "../src/lib/auth/permissions.ts";
 import { canonicalHrIdKey } from "../src/lib/hr-id.ts";
 import {
+  decisionAudience,
+  decisionEmailContent,
+  midMonthReminderContent,
+  monthlySummaryContent,
+  needsMidMonthReminder,
+  submittedAudience,
+  submittedEmailContent,
+  summaryLine,
+  summaryRecipients,
+  type EmailPerson,
+} from "../src/lib/marketing-functions/email-content.ts";
+import {
   carryForwardItems,
+  isItemOverdue,
   missingForSignature,
   monthFigures,
   normalizeFieldFeedbackInput,
+  normalizeItem,
+  preserveReviewerNotes,
+  submitReadiness,
+  withoutStatusSentence,
 } from "../src/lib/marketing-functions/rules.ts";
 import {
   canEditFieldFeedback,
   canEditMonth,
+  canNoteMonthItems,
   canReopenMonth,
   canStampMonth,
   canSubmitMonth,
   canViewFieldFeedback,
+  canWithdrawMonth,
   FIELD_FEEDBACK_PORTAL_ROLES,
   MARKETING_FUNCTIONS_PORTAL_ROLES,
   resolveFieldFeedbackVisibility,
   resolveMonthAuthor,
 } from "../src/lib/marketing-functions/scope.ts";
+import { bandRows, reviewerNoteLine } from "../src/lib/marketing-functions/export.ts";
 import { buildRepTracks, buildTeamGaps, type TrackedForm } from "../src/lib/marketing-functions/tracking.ts";
-import type { MarketingFunctionItem } from "../src/lib/marketing-functions/types.ts";
+import type { MarketingFunctionItem, MarketingMonthSheet } from "../src/lib/marketing-functions/types.ts";
 import {
   CALL_RATING_LABELS,
   CALL_REMARKS,
@@ -58,6 +78,9 @@ function item(overrides: Partial<MarketingFunctionItem> = {}): MarketingFunction
     noteMid: null,
     statusEnd: null,
     noteEnd: null,
+    reviewerNote: null,
+    reviewerNoteByHrId: null,
+    reviewerNoteAt: null,
     ...overrides,
   };
 }
@@ -170,9 +193,23 @@ export function runMarketingFunctionsAccessTests() {
       `${pattern} is registered with ${resource}:${action}`,
     );
   }
+  // Since 2026-12-05 the module emails, but only through the durable outbox (createSystemNotification):
+  // never a provider call, never sendPhoenixEmail around the policy and the outbox.
   for (const file of ["src/lib/marketing-functions/notify.ts", "src/lib/marketing-functions/service.ts"]) {
     const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-    assert.doesNotMatch(source, /sendEmail|sendTransactionalEmail|resend/i, `${file} sends no email: bell only`);
+    assert.doesNotMatch(source, /sendPhoenixEmail|sendTransactionalEmail|sendTemplatedEmail|resend\./i, `${file} sends no email around the outbox`);
+  }
+  for (const [file, resource, action] of [
+    ["app/api/marketing-functions/withdraw/route.ts", "marketing_functions", "update"],
+    ["app/api/marketing-functions/item-note/route.ts", "marketing_functions", "approve"],
+  ] as const) {
+    const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    assert.ok(source.includes(`assertPermission(access, "${resource}", "${action}")`), `${file} asserts ${resource}:${action}`);
+    const pattern = "/" + file.replace(/^app\//, "").replace(/\/route\.ts$/, "");
+    assert.ok(
+      registry.includes(`pattern: "${pattern}", permission: { resource: "${resource}", action: "${action}" }`),
+      `${pattern} is registered with ${resource}:${action}`,
+    );
   }
 }
 
@@ -277,4 +314,211 @@ export function runMarketingFunctionsLifecycleTests() {
   assert.ok(replace.indexOf(".insert(rows)") < replace.indexOf(".delete()"), "a month's new items go in before its old ones leave");
   // A form signed between the check and the write is refused, never answered "saved".
   assert.ok(service.includes(`.is("signed_at", null).select("id")`), "the unsigned-only update reads back what it changed");
+}
+
+/**
+ * The owner's 2026-12-05 round: the emails (who gets them, what they carry), the check before submit,
+ * the author's own withdraw, the overdue tag and the reviewer's note on one item.
+ */
+export function runMarketingFunctionsEmailAndSubmitTests() {
+  // ── the check before submit: Dr. Ahmed's December, 15 items, 2 with a status ──────────────────────
+  const december = [
+    item({ statusMid: "in_progress", dueDate: "2026-12-20" }),
+    item({ statusEnd: "done", dueDate: "2026-12-01" }),
+    ...Array.from({ length: 13 }, (_, index) => item({ description: `Item ${index}`, dueDate: index < 2 ? "2026-12-02" : "2026-12-24" })),
+  ];
+  const readiness = submitReadiness(december, "2026-12-03");
+  assert.equal(readiness.total, 15);
+  assert.equal(readiness.withoutStatus, 13, "13 of his 15 items carried no status");
+  assert.equal(readiness.ready, false, "so the submit asks first");
+  assert.equal(readiness.overdue, 2, "two were due on 2 December and are not done");
+  assert.equal(withoutStatusSentence(readiness), "13 of 15 items have no status yet.");
+  assert.equal(submitReadiness([item({ statusMid: "not_started" })], "2026-12-03").ready, true, "any status counts as set");
+  assert.equal(withoutStatusSentence({ total: 1, withoutStatus: 1 }), "1 of 1 item has no status yet.");
+
+  // ── overdue ────────────────────────────────────────────────────────────────────────────────────
+  assert.equal(isItemOverdue(item({ dueDate: "2026-12-02" }), "2026-12-03"), true);
+  assert.equal(isItemOverdue(item({ dueDate: "2026-12-03" }), "2026-12-03"), false, "due today is not overdue yet");
+  assert.equal(isItemOverdue(item({ dueDate: "2026-12-02", statusMid: "done" }), "2026-12-03"), false, "done is never overdue");
+  assert.equal(isItemOverdue(item({ dueDate: "2026-12-02", statusEnd: "cancelled" }), "2026-12-03"), false, "cancelled is never overdue");
+  assert.equal(isItemOverdue(item({ dueDate: "2026-12-02", statusMid: "done", statusEnd: "postponed" }), "2026-12-03"), true, "the end-of-month status wins");
+  assert.equal(isItemOverdue(item({ dueDate: null }), "2026-12-03"), false, "no due date, never overdue");
+
+  // ── withdraw: his own, only while it waits ─────────────────────────────────────────────────────
+  assert.equal(canWithdrawMonth(AHMED, { authorHrId: "B-155", status: "submitted" }), true);
+  assert.equal(canWithdrawMonth(AHMED, { authorHrId: "B-155", status: "reviewed" }), false, "a reviewed month is the record");
+  assert.equal(canWithdrawMonth(AHMED, { authorHrId: "B-155", status: "draft" }), false);
+  assert.equal(canWithdrawMonth(AHMED, { authorHrId: "B-200", status: "submitted" }), false, "never another author's");
+  assert.equal(canWithdrawMonth(RASHA, { authorHrId: "B-155", status: "submitted" }), false, "the reviewer reopens; she does not withdraw");
+
+  // ── the reviewer's note on one item ────────────────────────────────────────────────────────────
+  assert.equal(canNoteMonthItems(RASHA, { authorHrId: "B-155", status: "submitted" }), true);
+  assert.equal(canNoteMonthItems(RASHA, { authorHrId: "B-155", status: "draft" }), false, "only while it waits for review");
+  assert.equal(canNoteMonthItems(RASHA, { authorHrId: "B-155", status: "reviewed" }), false, "the record does not change");
+  assert.equal(canNoteMonthItems(AHMED, { authorHrId: "B-155", status: "submitted" }), false, "the author never writes it");
+  assert.equal(canNoteMonthItems(CEO, { authorHrId: "B-155", status: "submitted" }), false, "the CEO reads");
+  const fromBrowser = normalizeItem({ ...item({ id: "a" }), reviewerNote: "forged", reviewerNoteByHrId: "B-155" });
+  assert.equal(fromBrowser?.reviewerNote, null, "the browser can never write a reviewer's note through a save");
+  const stored = new Map([["a", { reviewerNote: "Add the IMS figures.", reviewerNoteByHrId: "A-8", reviewerNoteAt: "2026-12-04T09:00:00Z" }]]);
+  const carried = preserveReviewerNotes([item({ id: "a" }), item({ id: "b" }), item({ id: null })], stored);
+  assert.equal(carried[0].reviewerNote, "Add the IMS figures.", "a save keeps the note on the same item");
+  assert.equal(carried[0].reviewerNoteByHrId, "A-8");
+  assert.equal(carried[1].reviewerNote, null);
+  assert.equal(carried[2].reviewerNote, null, "a new item carries none");
+
+  // ── who each email goes to ─────────────────────────────────────────────────────────────────────
+  const person = (hrId: string, name: string, jobTitle: string, managerHrId: string | null, email: string | null = `${hrId.toLowerCase()}@satopharma.com`): EmailPerson => ({
+    hrId,
+    name,
+    email,
+    jobTitle,
+    managerHrId,
+    active: true,
+  });
+  const ahmed = person("B-155", "Ahmed SharafEldeen", "Product Manager", "A-8");
+  const nahed = person("A-10", "Nahed Tarek", "Product Manager", "A-9");
+  const rasha = person("A-8", "Rasha Sabry", "Group Product Manager", "A-9");
+  const hossam = person("A-9", "Hossam AboElftouh", "Marketing Manager", "AA");
+  const owner = "omar.anwar@satopharma.com";
+  assert.deepEqual(
+    submittedAudience({ author: ahmed, manager: rasha, marketingManager: hossam, ownerBcc: owner }),
+    { to: ["a-8@satopharma.com"], cc: ["a-9@satopharma.com"], bcc: [owner] },
+    "submitted: To his manager, CC the Marketing Manager, BCC Omar Gawish",
+  );
+  assert.deepEqual(
+    submittedAudience({ author: nahed, manager: hossam, marketingManager: hossam, ownerBcc: owner }),
+    { to: ["a-9@satopharma.com"], cc: [], bcc: [owner] },
+    "the Marketing Manager is never copied on his own To",
+  );
+  assert.deepEqual(
+    submittedAudience({ author: ahmed, manager: { ...rasha, email: null }, marketingManager: hossam, ownerBcc: owner }),
+    { to: [], cc: [], bcc: [] },
+    "no manager address, no email: the copies never stand in for a missing To",
+  );
+  assert.deepEqual(
+    submittedAudience({ author: ahmed, manager: person("X-1", "Omar", "CEO", null, owner), marketingManager: hossam, ownerBcc: owner }).bcc,
+    [],
+    "the owner is not blind-copied where he is already the To",
+  );
+  assert.deepEqual(decisionAudience(ahmed), { to: ["b-155@satopharma.com"], cc: [], bcc: [] }, "reviewed / reopened: To him alone");
+  assert.deepEqual(decisionAudience({ ...ahmed, email: null }).to, []);
+  assert.deepEqual(
+    summaryRecipients([ahmed, rasha, hossam, { ...person("A-99", "Old GPM", "Group Product Manager", null), active: false }]).map((p) => p.hrId),
+    ["A-8", "A-9"],
+    "the summary goes to the Group Product Manager and the Marketing Manager, active seats only",
+  );
+
+  // ── what they say ──────────────────────────────────────────────────────────────────────────────
+  const submitted = submittedEmailContent({
+    authorName: "Ahmed SharafEldeen",
+    items: december,
+    monthTitle: "December 2026",
+    submittedAtLabel: "3 Dec 2026, 11:53",
+    todayIso: "2026-12-03",
+  });
+  assert.match(submitted.subject, /Monthly Marketing Functions · December 2026 · Ahmed SharafEldeen submitted for your review/);
+  const metric = (content: { metrics: Array<{ label: string; value: string }> }, label: string) =>
+    content.metrics.find((entry) => entry.label === label)?.value;
+  assert.equal(metric(submitted, "Without a status"), "13 of 15 items have no status yet.", "the manager sees what was left unset");
+  assert.equal(metric(submitted, "Overdue"), "2");
+  assert.equal(metric(submitted, "Planning"), "15 items, 1 done", "her category title, with its figures");
+
+  const reopened = decisionEmailContent({
+    decision: "reopen",
+    items: [item({ description: "Guamusin Tools.", product: "Guamusin", reviewerNote: "Add the printing quote." }), item()],
+    monthTitle: "December 2026",
+    note: "Please set the statuses.",
+    reviewerName: "Rasha Sabry",
+  });
+  assert.match(reopened.subject, /reopened by Rasha Sabry for changes/);
+  assert.equal(metric(reopened, "Note"), "Please set the statuses.");
+  assert.equal(metric(reopened, "Guamusin: Guamusin Tools."), "Add the printing quote.", "every per-item note travels in the email");
+  assert.match(reopened.status, /Read the note on your items/);
+
+  // ── the summary on the 1st ─────────────────────────────────────────────────────────────────────
+  assert.equal(summaryLine({ authorName: "Nahed Tarek", status: null, items: [] }, "2026-12-01"), "No sheet for this month");
+  assert.equal(
+    summaryLine({ authorName: "Ahmed", status: "reviewed", items: [item({ statusEnd: "done" }), item({ dueDate: "2026-11-20" })] }, "2026-12-01"),
+    "Reviewed · 2 items · 1 done (50%) · 1 overdue · 1 without a status",
+  );
+  const summary = monthlySummaryContent({
+    asOfIso: "2026-12-01",
+    authors: [
+      { authorName: "Ahmed SharafEldeen", status: "submitted", items: [item()] },
+      { authorName: "Nahed Tarek", status: null, items: [] },
+    ],
+    monthTitle: "November 2026",
+  });
+  assert.match(summary.subject, /November 2026 summary · 1 of 2 submitted/);
+  assert.equal(summary.status, "Not submitted yet: Nahed Tarek.", "who has not submitted is named");
+
+  // ── wiring: the BCC is the owner's address, the summary runs on the 1st only ───────────────────
+  const notify = readFileSync(new URL("../src/lib/marketing-functions/notify.ts", import.meta.url), "utf8");
+  assert.match(notify, /MARKETING_FUNCTIONS_SUBMITTED_OWNER_BCC = ADMIN_STANDING_EMAIL/, "the submitted email's BCC is Omar Gawish");
+  assert.match(notify, /createSystemNotification\(/, "every email goes through the durable outbox");
+
+  // ── the reminder on the 15th (owner, 2026-12-05, "Mid-month reminder") ────────────────────────
+  const midItems = [
+    item({ statusMid: "in_progress" }),
+    item({ product: "Guamusin", description: "Guamusin Tools.", dueDate: "2026-12-10" }),
+    item({ product: null, description: "Round table", dueDate: "2026-12-20", categoryKey: "events" }),
+  ];
+  assert.equal(needsMidMonthReminder({ status: "draft", items: midItems }), true, "a draft with items lacking a status is reminded");
+  assert.equal(needsMidMonthReminder({ status: "submitted", items: midItems }), false, "a submitted month is no longer his to change");
+  assert.equal(needsMidMonthReminder({ status: "reviewed", items: midItems }), false);
+  assert.equal(needsMidMonthReminder({ status: "draft", items: [item({ statusMid: "done" })] }), false, "every item has a status: nothing to say");
+  assert.equal(needsMidMonthReminder({ status: null, items: [] }), false, "no sheet is left to the summary on the 1st");
+  const reminder = midMonthReminderContent({ authorName: "Ahmed SharafEldeen", items: midItems, monthTitle: "December 2026", todayIso: "2026-12-15" });
+  assert.equal(reminder.subject, "Monthly Marketing Functions · December 2026 · 2 items need a mid-month status");
+  assert.equal(metric(reminder, "Without a status"), "2 of 3 items have no status yet.");
+  assert.equal(metric(reminder, "Overdue"), "1");
+  assert.match(metric(reminder, "Guamusin: Guamusin Tools.") ?? "", /Overdue$/, "an item past its due date says so");
+  assert.ok(metric(reminder, "Round table"), "every item without a status is listed by name");
+  assert.equal(metric(reminder, "Xerovent: IMS analysis"), undefined, "an item with a status is not listed");
+  const many = midMonthReminderContent({
+    authorName: "Ahmed",
+    items: Array.from({ length: 33 }, (_, index) => item({ description: `Item ${index}` })),
+    monthTitle: "December 2026",
+    todayIso: "2026-12-15",
+  });
+  assert.equal(metric(many, "And"), "3 more on the sheet", "a long list is capped and the rest counted");
+  assert.match(notify, /isMidMonthReminderDay[\s\S]*?slice\(8, 10\) === "15"/, "the reminder goes on the 15th only");
+  assert.match(notify, /mid_month_reminder:\$\{monthKey\}:/, "keyed per month and person: a re-run sends nothing twice");
+  const runners = readFileSync(new URL("../app/api/cron/daily/_lib/daily-job-runners.ts", import.meta.url), "utf8");
+  assert.match(runners, /runMarketingFunctionsMorning\(\)/, "the morning job runs both the summary and the reminders");
+
+  // ── the Excel export carries the reviewer's notes and the Overdue flag, in her five columns ─────
+  const sheet = {
+    monthKey: "2026-12",
+    authorHrId: "B-155",
+    authorName: "Ahmed SharafEldeen",
+    month: null,
+    items: [
+      item({ dueDate: "2026-12-02", reviewerNote: "Add the printing quote.", reviewerNoteByHrId: "A-8" }),
+      item({ description: "Done early", dueDate: "2026-12-02", statusEnd: "done" }),
+    ],
+    fieldActivity: [],
+    canEdit: false,
+    canSubmit: false,
+    canReview: false,
+    canReopen: false,
+    canCarryForward: false,
+    canWithdraw: false,
+    canNoteItems: false,
+    reviewerNames: { "A-8": "Rasha Sabry" },
+  } as MarketingMonthSheet;
+  const planning = MARKETING_FUNCTION_CATEGORIES.find((category) => category.key === "planning");
+  assert.ok(planning);
+  const exported = bandRows(sheet, planning, "2026-12-15");
+  assert.equal(exported[0].reviewerNote, "Note from Rasha Sabry: Add the printing quote.", "the note prints with the reviewer's name");
+  assert.equal(exported[0].overdue, true, "past its due date and not done: Overdue");
+  assert.equal(exported[1].overdue, false, "a done item is never overdue");
+  assert.equal(exported[1].reviewerNote, null);
+  assert.equal(
+    reviewerNoteLine(item({ reviewerNote: "Check.", reviewerNoteByHrId: "Z-1" }), {}),
+    "Note from the reviewer: Check.",
+    "an unknown reviewer is never printed as a raw HR id",
+  );
+  const exportSource = readFileSync(new URL("../src/lib/marketing-functions/export.ts", import.meta.url), "utf8");
+  assert.match(exportSource, /worksheet\.columns = \[\{ width: 30 \}, \{ width: 62 \}, \{ width: 18 \}, \{ width: 24 \}, \{ width: 24 \}\]/, "still her five columns");
 }
