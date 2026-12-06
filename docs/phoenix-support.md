@@ -397,6 +397,15 @@ back is the proof; it lasts fifteen minutes and works once.
 
 - Limits: three codes an hour from one Telegram, five a day to one account, ten tries an hour from one
   Telegram, five tries on one code. A limit that cannot be checked counts as reached.
+- **Asking again retires the chat's earlier code, whoever was named.** The retiring happens before anybody is
+  looked up, so a second ask behaves the same for a real ID and a made-up one; it cannot be used to learn
+  which IDs belong to somebody.
+- The typed work address must equal the address on record letter for letter (an underscore is a wildcard to
+  the database's own matching, so the match is made again in code). The login a code binds is never a test
+  account, and a login that cannot be read stops the code being made.
+- **A limit to know:** the five-a-day allowance belongs to the ACCOUNT, not to the Telegram that asked. Somebody
+  who knows a colleague's HR ID can use up that colleague's five codes for the day (three an hour from one
+  Telegram). The colleague still has the Confirm in Phoenix button and Get help; nothing is disclosed.
 - Only a keyed hash of the code is stored (`support_bot_identity_codes`), bound to the chat that asked and the
   account it was sent for, under the app's own session secret. A copy of the table cannot be searched for codes.
 - The email is the desk's one email. It has its own notification module (`support_identity`) so that it is
@@ -444,6 +453,20 @@ the customer list, signing in, requesting leave, the leave report, approving lea
   new message asks that question, and the person can still say it did not help, which reaches him. Only his own
   replies can be saved — never a stand-in's — because the bot sends it as the HR Manager's answer. The Saved
   answers tab shows how often each was sent and lets him reword it, switch it off or delete it.
+- **The question an answer is saved under is the person's own typed words, and he is shown it.** The ticket's
+  summary is never used in its place: it is written for him and can name a customer or a colleague, and a saved
+  question is shown to the label step for every employee who writes afterwards. When the person typed no
+  question (they pressed buttons, or sent a picture with no words) the answer is kept **switched off** under
+  "The question is not written yet"; he writes the question on the Saved answers tab and switches it on. It
+  cannot be switched on before that, and the bot is never offered it.
+- **A reply that reached the person is never said to have failed.** If Telegram took the reply and Phoenix then
+  could not keep it on the ticket, both the screen and his Telegram say so in words — "it reached them, do
+  not send it again" — and the lost record is in the error log. Told "it failed", he would send it again and
+  the employee would be answered twice. The same holds for an alert that arrived in his chat, and for the
+  console's own housekeeping (a reply box it could not close is said, with a Cancel button). A button the bot
+  could not obey, because it could not check who pressed it, says that nothing was done.
+- **A suggested reply is withdrawn once the person writes more.** It was written for what they had said then;
+  "Send this reply" on the earlier alert then answers that the suggestion is gone, and he writes his own.
 - **"I'll handle it"** tells the employee somebody has seen the ticket, marks who took it, and stops the digests
   repeating it. The ticket stays open to answer and close.
 
@@ -451,7 +474,13 @@ the customer list, signing in, requesting leave, the leave report, approving lea
 
 - **Digests** at 10:00 and 16:00 Cairo until he changes them (one to four hours). One hourly job,
   `phoenix-support-digest`, reads Cairo's clock and the hours on his desk, so changing the hours changes no
-  schedule; an hour is answered once.
+  schedule; an hour is answered once. A digest is always ONE Telegram message: each ticket is one short line,
+  and what does not fit is counted in "And N more, on the Phoenix Support screen".
+- **Who is alerted:** each active Super Admin who may be served themself — not a test account, not somebody
+  who has left — once each, however many logins they have; plus the stand-in while he is away.
+- **A limit to know:** the morning message is sent at the hour the night ends and has no catch-up. If the
+  hourly job misses that one hour, the list is not sent later; the bell still holds everything, and the next
+  digest hour repeats what is unanswered.
 - **Night**, 22:00 to 08:00 until he changes it: nothing is sent to Telegram or the phone. The bell holds what
   arrives, the employee is told it will be seen in the morning, and one message at the hour the night ends
   lists it. A digest hour inside the night is refused when he saves, since it would never be sent.
@@ -483,6 +512,54 @@ No new variable. The identity code is hashed under the existing `PHOENIX_AUTH_SE
 `phoenix-support-digest` (`51 * * * *`) is in `scripts/cronjob-sync.mjs`, so it arms itself on merge. New
 notice types: `support_bot_digest` (bell, Telegram, phone — never email) and `support_identity_code_created`
 (email only, to the person alone).
+
+### What is never written to the log
+
+A database that refuses a row quotes it in its answer: the failing row, a value that did not fit, a
+suggestion. In this module that row is an employee's Telegram number, their HR ID and the words they wrote
+to the desk, and the error log keeps whatever it is handed. So nothing caught in Phoenix Support is logged
+as it stands. Every log call hands the caught error through `supportLoggable` (`src/lib/support-bot/loggable.ts`):
+a database answer is logged as its code and the first clause of its message; an Error keeps its name and
+where it was thrown and loses every address, HR ID and long number; anything else is a fixed sentence. A
+route logs the failure itself that way and asks the house filter (`clientSafeErrorMessage`) for the words
+only (`{ report: false }`), because that filter otherwise logs the error whole.
+`tests/support-bot-loggable.test.ts` reads every file of the module and of its routes, so a new log call
+that forgets turns the required checks red.
+
+### What pins it
+
+Six new test files, each registered in `tests/run-tests.ts`: `support-bot-self-service`,
+`support-bot-identity-email`, `support-bot-identity-code`, `support-bot-guides`, `support-bot-owner-desk`,
+`support-bot-loggable`; and Phase 2 additions to `support-bot-rules`, `support-bot-desk`,
+`support-bot-routes` and `support-bot-store`. On 6 Dec 2026, after the branch was brought onto `main` (which
+had gained All chats and three guides the same day), all thirteen Phoenix Support suites ran green.
+
+**Each fix was proven by breaking it.** 67 named breaks were run during the build: the fix is undone in the
+source, the suite is run and must go red on that fix's own assertion, the source is restored and the suite
+must go green again. Among them: the stand-in gate trusting a dev header or a test account; a stand-in's
+words going out as the owner's; an unapproved or withdrawn guide page being sent; an unreadable leave balance
+said as "0"; a second ask for a code telling a real ID from a made-up one; a delivered reply reported as
+failed; a saved answer filed under the ticket's summary; a digest longer than one Telegram message; a log
+call handing a database answer over whole.
+
+**What was NOT looked at:** the screens in a browser. A cloud session cannot open the app where he can watch
+it, so the desktop and 375px look of the new tabs (Guides, Saved answers, Your desk) waits for a laptop
+session, as Phase 1's did.
+
+### Applied to staging, not yet to production
+
+Staging (`cifwmndunmlxjhyjugxa`), read from the catalog on 6 Dec 2026: eleven `support_bot_*` tables, row-level
+security on each, no grant to a browser role, `linked_via` allowing `email_code`, ledger row
+`20261206080916 phoenix_support_bot_phase_2` (the apply tool stamps its own version, as it did for Phase 1).
+Production gets the migration and a refreshed schema baseline right before the merge, on his word.
+
+### The module's rules are in two files
+
+After Phase 2's rules joined the three that landed on `main` the same day, the module's injected pointer
+measured 4,258 bytes against the 4,000 limit. The owner's desk moved to
+`.claude/rules/support-bot-owner-desk.md` (the screen and its two gates, All chats, replying and saved
+answers, the Telegram console, alerts, reminders, the stand-in); `.claude/rules/support-bot.md` keeps the
+conversation with the employee and every glob it had, so a desk file loads both.
 
 ### Decisions left with the owner
 
