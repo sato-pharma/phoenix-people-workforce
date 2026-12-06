@@ -9,15 +9,19 @@ import { isModuleLockRefusal } from "@/lib/error-monitor/expected-refusal";
 
 import {
   EXIT,
+  ROW_FIELDS,
   classifyErrors,
   errorRowFilters,
+  errorRowSql,
   errorSignature,
+  errorTableSource,
   goLiveFrom,
   hasProductionSuccess,
   noiseReason,
   normalizeMessage,
   postDeployVerdict,
   readErrorRows,
+  readErrorRowsViaManagementApi,
 } from "../scripts/lib/post-deploy-errors.mjs";
 
 /**
@@ -36,6 +40,13 @@ import {
  *      the first short page would judge 600 rows of 1,500 and say so to nobody. Swap the stop condition back
  *      to `page.length < pageSize` and the 1,500-row case reads 600.
  *   5. THE VERDICT: too early is NOT a pass, and an unreadable error table is CANNOT TELL, never CLEAN.
+ *   6. 🔴 IT RUNS FROM A CLAUDE CODE CLOUD SESSION (6 Dec 2026; on 5 Dec every reading of PR #933 said CANNOT TELL).
+ *      The PR is read over REST, because `gh pr view` is GraphQL and the session is refused it. The table is read
+ *      through the Supabase Management API's read-only query when there is no service key. The service key is
+ *      used only when its URL names PRODUCTION: the session's own URL is STAGING's, and a staging read finds no
+ *      production rows, so it reads CLEAN. Let errorTableSource accept any URL with a key, and the staging case
+ *      fires. The SQL takes only full shas and an ISO instant, so a short sha (which matches no release) and a
+ *      quote are refused. The Management API reader refuses a cut-short answer by the answer's own total.
  */
 
 const REPO_ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -175,6 +186,80 @@ async function rowReaderTests() {
   );
 }
 
+function errorTableSourceTests() {
+  const production = "https://ozucdzovmcqvepbozvqf.supabase.co";
+  const staging = "https://cifwmndunmlxjhyjugxa.supabase.co";
+  assert.deepEqual(errorTableSource({ supabaseUrl: production, serviceKey: "service-key" }), { kind: "rest", note: null });
+  const fromStaging = errorTableSource({ supabaseUrl: staging, serviceKey: "staging-key" });
+  assert.equal(
+    fromStaging.kind,
+    "management",
+    "a staging URL with a staging key is never read as production: staging's table holds no production rows, so the verdict would read CLEAN",
+  );
+  assert.match(fromStaging.note ?? "", /names STAGING, not production/);
+  const noKey = errorTableSource({ supabaseUrl: production, serviceKey: "" });
+  assert.equal(noKey.kind, "management", "no service key, the cloud session's case, still reads production");
+  assert.match(noKey.note ?? "", /SUPABASE_SERVICE_ROLE_KEY is not set/);
+  assert.match(errorTableSource({ supabaseUrl: undefined, serviceKey: "k" }).note ?? "", /NEXT_PUBLIC_SUPABASE_URL is not set/);
+  assert.equal(errorTableSource({ supabaseUrl: "https://db.example.com", serviceKey: "k" }).kind, "management", "a URL naming no project is not production's");
+}
+
+function errorRowSqlTests() {
+  const a = "a".repeat(40);
+  const b = "0123456789abcdef0123456789abcdef01234567";
+  const since = "2026-11-28T21:13:05.000Z";
+  const sql = errorRowSql({ releases: [a, b], baselineSince: since });
+  assert.match(sql.examined, new RegExp(`where e\\.environment = 'production' and e\\.release in \\('${a}', '${b}'\\)`));
+  assert.match(sql.baseline, /where e\.environment = 'production' and e\.created_at >= '2026-11-28T21:13:05\.000Z'/);
+  assert.match(
+    sql.baseline,
+    new RegExp(`\\(e\\.release is null or e\\.release not in \\('${a}', '${b}'\\)\\)`),
+    "the baseline is every OTHER release plus rows with none, exactly as errorRowFilters reads it",
+  );
+  for (const field of ROW_FIELDS.split(",")) assert.match(sql.examined, new RegExp(`\\b${field}\\b`), `${field} is read`);
+  assert.match(sql.examined, /to_json\(e\.created_at\) #>> '\{\}' as created_at/, "created_at reads exactly as PostgREST gives it");
+  assert.match(sql.examined, /count\(\*\) over \(\) as total_rows/, "every row carries the matched total, so a cut-short answer is caught");
+  assert.match(sql.examined, /order by e\.created_at asc$/);
+  assert.throws(() => errorRowSql({ releases: ["3b630ad18"], baselineSince: since }), /not a full commit sha/, "a short sha matches no release, so the merge's own errors would sit in the baseline");
+  assert.throws(() => errorRowSql({ releases: [`${a}') or ('1'='1`], baselineSince: since }), /not a full commit sha/);
+  assert.throws(() => errorRowSql({ releases: [a], baselineSince: "2026-11-28' or true --" }), /not an ISO instant/);
+  assert.throws(() => errorRowSql({ releases: [], baselineSince: since }), /no release/);
+}
+
+async function managementReaderTests() {
+  type Init = { method?: string; headers?: Record<string, string>; body?: string };
+  const seen: { url: string; init: Init }[] = [];
+  const answer = (body: unknown, status = 201) =>
+    (async (url: string, init: Init) => {
+      seen.push({ url, init });
+      return jsonResponse(body, { status });
+    }) as unknown as typeof fetch;
+
+  const rows = await readErrorRowsViaManagementApi({
+    sql: "select 1",
+    fetchImpl: answer([{ ...row({}), total_rows: 2 }, { ...row({ message: "two" }), total_rows: 2 }]),
+  });
+  assert.equal(rows.length, 2);
+  assert.equal("total_rows" in rows[0], false, "the total is the reader's own check, never a field of the row");
+  assert.equal(seen[0].url, "https://api.supabase.com/v1/projects/ozucdzovmcqvepbozvqf/database/query", "PRODUCTION's project and no other");
+  assert.equal(seen[0].init.method, "POST");
+  const body = JSON.parse(seen[0].init.body ?? "{}");
+  assert.equal(body.read_only, true, "the query runs read-only");
+  assert.equal(body.query, "select 1 limit 20000");
+  assert.equal(seen[0].init.headers?.Authorization, undefined, "with no token named, the cloud session's proxy adds the credential");
+  await readErrorRowsViaManagementApi({ sql: "select 1", accessToken: "personal-token", fetchImpl: answer([]) });
+  assert.equal(seen[1].init.headers?.Authorization, "Bearer personal-token");
+
+  assert.deepEqual(await readErrorRowsViaManagementApi({ sql: "x", fetchImpl: answer([]) }), [], "no match is an empty read, not a failure");
+  await assert.rejects(
+    readErrorRowsViaManagementApi({ sql: "x", fetchImpl: answer([{ ...row({}), total_rows: 3 }, { ...row({}), total_rows: 3 }]) }),
+    /stopped at 2 of 3 rows/,
+    "an answer short of its own total is refused, never judged",
+  );
+  await assert.rejects(readErrorRowsViaManagementApi({ sql: "x", fetchImpl: answer({ message: "Unauthorized" }, 401) }), /HTTP 401/);
+  await assert.rejects(readErrorRowsViaManagementApi({ sql: "x", fetchImpl: answer({ rows: [] }) }), /did not return a list/);
+}
+
 function goLiveAndVerdictTests() {
   assert.equal(
     goLiveFrom([
@@ -246,6 +331,14 @@ function entryPointTests() {
     "--sha is resolved to the full commit before it is compared with any release",
   );
   assert.doesNotMatch(entrySource, /out\.mergeSha = shaArg;/, "--sha is never used as typed");
+
+  // A cloud session (5 Dec 2026, PR #933): `gh pr view` is GraphQL and was refused, so every reading said CANNOT TELL.
+  assert.doesNotMatch(entrySource, /\["pr",\s*"(view|list|checks)"/, "the PR is read over REST, never through gh's GraphQL commands");
+  assert.match(entrySource, /gh\(\["api", `repos\/\$\{REPO\}\/pulls\/\$\{prArg\}`\]\)/);
+  assert.match(entrySource, /view\.merged_at \? \(view\.merge_commit_sha \?\? null\) : null/, "only a merged PR's merge_commit_sha is the merge");
+  assert.match(entrySource, /NODE_USE_ENV_PROXY: "1"/, "behind the cloud proxy the script restarts itself with Node's fetch proxy switched on");
+  assert.match(entrySource, /errorTableSource\(\{ supabaseUrl, serviceKey \}\)/, "the service key is used only beside a production URL");
+  assert.match(entrySource, /readErrorRowsViaManagementApi\(\{ sql: sql\.examined/, "without it the table is read through the Management API");
 }
 
 export async function runPostDeployErrorsTests() {
@@ -253,6 +346,9 @@ export async function runPostDeployErrorsTests() {
   noiseTests();
   classifyTests();
   await rowReaderTests();
+  errorTableSourceTests();
+  errorRowSqlTests();
+  await managementReaderTests();
   goLiveAndVerdictTests();
   entryPointTests();
 }

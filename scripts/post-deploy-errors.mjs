@@ -10,11 +10,15 @@
 //
 // Exit: 0 clean · 1 new errors · 2 too early (NOT a pass) · 3 not live · 4 not merged · 5 cannot tell.
 //
-// READ-ONLY EVERYWHERE: GitHub (the PR, the compare, the production deployments), the production health probe,
-// the production app_error_events table (service role, from .env.local). It writes nothing anywhere. The ship skill runs it after verify-shipped.mjs answers SHIPPED
-// (.claude/skills/ship/SKILL.md, phase 7b). The decisions live in scripts/lib/post-deploy-errors.mjs.
+// READ-ONLY EVERYWHERE: GitHub over REST (the PR, the compare, the production deployments), the production health
+// probe, and the production app_error_events table. That table is read with the service role from .env.local when its
+// URL names production. Without that key, or with a URL naming another project, it goes through the Supabase
+// Management API's read-only query. That is how a Claude Code cloud session reads it: no service key, the network
+// proxy adds the credential, and GraphQL is refused there, so `gh pr view` is never used. It writes nothing anywhere.
+// The ship skill runs it after verify-shipped.mjs answers SHIPPED (.claude/skills/ship/SKILL.md, phase 7b). The
+// decisions live in scripts/lib/post-deploy-errors.mjs.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
@@ -28,10 +32,13 @@ import {
   EXIT,
   classifyErrors,
   errorRowFilters,
+  errorRowSql,
+  errorTableSource,
   goLiveFrom,
   hasProductionSuccess,
   postDeployVerdict,
   readErrorRows,
+  readErrorRowsViaManagementApi,
 } from "./lib/post-deploy-errors.mjs";
 
 refuseUnknownFlags({
@@ -68,6 +75,18 @@ const prArg = argv.find((a, i) => /^\d+$/.test(a) && argv[i - 1] !== "--window")
 if (!Number.isFinite(windowMinutes) || windowMinutes <= 0 || (!prArg && !shaArg)) {
   console.error("usage: node scripts/post-deploy-errors.mjs <pr> [--wait] [--window <minutes>] [--json]   (or --sha <merge sha>)");
   process.exit(EXIT.CANNOT_TELL);
+}
+
+// A cloud session reaches the internet only through the proxy named in HTTPS_PROXY, and Node's fetch ignores that
+// variable unless NODE_USE_ENV_PROXY is set when Node starts (Node 22.21+, 24.5+). So the script starts itself once
+// more with it set. Without it the Management API host does not even resolve (ENOTFOUND, measured 6 Dec 2026).
+if ((process.env.HTTPS_PROXY || process.env.https_proxy) && !process.env.NODE_USE_ENV_PROXY) {
+  const child = spawnSync(
+    process.execPath,
+    ["--disable-warning=UNDICI-EHPA", ...process.execArgv, fileURLToPath(import.meta.url), ...argv],
+    { stdio: "inherit", env: { ...process.env, NODE_USE_ENV_PROXY: "1" } },
+  );
+  process.exit(child.status ?? EXIT.CANNOT_TELL);
 }
 
 // Loaded by hand rather than via a dependency, as backfill-cvs-to-drive.mjs does: this runs from a bare worktree,
@@ -156,12 +175,15 @@ async function readOnce(classifierLoad) {
     if (!commit?.sha) return { ...out, verdict: { code: EXIT.CANNOT_TELL, label: "CANNOT TELL", note: `GitHub could not resolve --sha ${shaArg} to a commit` } };
     out.mergeSha = commit.sha;
   } else {
-    const view = gh(["pr", "view", prArg, "--repo", REPO, "--json", "number,title,state,mergedAt,mergeCommit"]);
-    if (!view) return { ...out, verdict: { code: EXIT.CANNOT_TELL, label: "CANNOT TELL", note: "gh could not read the PR" } };
+    // REST, never `gh pr view`: that is GraphQL, which a cloud session is refused (HTTP 403), so every reading there
+    // said CANNOT TELL (5 Dec 2026, PR #933). A merged PR is `closed` with `merged_at`, and only then is
+    // `merge_commit_sha` the merge, the same read as verify-shipped.mjs.
+    const view = gh(["api", `repos/${REPO}/pulls/${prArg}`]);
+    if (!view?.number) return { ...out, verdict: { code: EXIT.CANNOT_TELL, label: "CANNOT TELL", note: "GitHub could not read the PR" } };
     out.title = view.title;
-    out.mergedAt = view.mergedAt;
-    out.mergeSha = view.mergeCommit?.oid ?? null;
-    if (view.state !== "MERGED" || !out.mergeSha) return { ...out, verdict: postDeployVerdict({ merged: false }) };
+    out.mergedAt = view.merged_at ?? null;
+    out.mergeSha = view.merged_at ? (view.merge_commit_sha ?? null) : null;
+    if (!out.mergedAt || !out.mergeSha) return { ...out, verdict: postDeployVerdict({ merged: false }) };
   }
 
   // 2 · what production serves, and whether it carries the merge
@@ -193,23 +215,31 @@ async function readOnce(classifierLoad) {
   }
   out.liveMinutes = out.liveSince ? Math.max(0, Math.floor((Date.now() - Date.parse(out.liveSince)) / 60_000)) : null;
 
-  // 4 · the app's own error table
+  // 4 · the app's own error table, on PRODUCTION: the service role only beside a production URL, else the
+  // Management API's read-only query (errorTableSource says why)
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const source = errorTableSource({ supabaseUrl, serviceKey });
+  if (source.note) out.notes.push(source.note);
   let appRead = false;
-  if (!supabaseUrl || !serviceKey) {
-    out.notes.push("NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set, so the error table was not read");
-  } else {
-    try {
-      const baselineSince = new Date(Date.now() - BASELINE_DAYS * 86_400_000).toISOString();
+  try {
+    const baselineSince = new Date(Date.now() - BASELINE_DAYS * 86_400_000).toISOString();
+    let examined;
+    let baseline;
+    if (source.kind === "rest") {
       const filters = errorRowFilters({ releases: out.releases, baselineSince });
-      const examined = await readErrorRows({ supabaseUrl, serviceKey, filters: filters.examined });
-      const baseline = await readErrorRows({ supabaseUrl, serviceKey, filters: filters.baseline });
-      out.app = { rows: examined.length, baselineRows: baseline.length, ...classifyErrors({ examined, baseline, classifiers: classifierLoad.classifiers }) };
-      appRead = true;
-    } catch (error) {
-      out.notes.push(`the error table read failed: ${error instanceof Error ? error.message : String(error)}`);
+      examined = await readErrorRows({ supabaseUrl, serviceKey, filters: filters.examined });
+      baseline = await readErrorRows({ supabaseUrl, serviceKey, filters: filters.baseline });
+    } else {
+      const sql = errorRowSql({ releases: out.releases, baselineSince });
+      const accessToken = process.env.SUPABASE_ACCESS_TOKEN || null;
+      examined = await readErrorRowsViaManagementApi({ sql: sql.examined, accessToken });
+      baseline = await readErrorRowsViaManagementApi({ sql: sql.baseline, accessToken });
     }
+    out.app = { rows: examined.length, baselineRows: baseline.length, ...classifyErrors({ examined, baseline, classifiers: classifierLoad.classifiers }) };
+    appRead = true;
+  } catch (error) {
+    out.notes.push(`the error table read failed: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   out.verdict = postDeployVerdict({ appRead, fresh: out.app?.fresh ?? [], liveMinutes: out.liveMinutes, windowMinutes });
