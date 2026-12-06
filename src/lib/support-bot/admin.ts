@@ -27,6 +27,7 @@ import {
   listSupportConversations,
   listSupportMessages,
   loadSupportWordingOverrides,
+  markSupportConversationsRead,
   recordSupportMessage,
   resetSupportWording,
   saveSupportWording,
@@ -166,11 +167,17 @@ export async function loadSupportTickets(status: SupportConversationStatus): Pro
 /**
  * One ticket with everything said in it. Opening it is reading it: the unread count is cleared here, so
  * the list's number and the bell agree with what the owner has actually seen.
+ *
+ * The clearing is the NARROW write, the one All chats uses: the count and nothing else, and only while
+ * nothing has been said on the ticket since it was read here. Never `updateSupportConversation` for this:
+ * that writes the ticket's whole saved state back from the copy read above, so a follow-up that arrived in
+ * between was marked as read unseen, and the bot's record of when it last acknowledged the person and
+ * alerted the owner went back to the older one (6 Dec 2026).
  */
 export async function loadSupportThread(conversationId: string): Promise<SupportThreadView> {
   const conversation = await requireTicket(conversationId);
   const messages = await listSupportMessages(conversation.id);
-  if (conversation.unreadForOwner > 0) await updateSupportConversation(conversation, { unreadForOwner: 0 });
+  if (conversation.unreadForOwner > 0) await markSupportConversationsRead([conversation]);
   return { messages: messages.map((message) => supportMessageView(conversation.id, message)), ticket: supportTicketView({ ...conversation, unreadForOwner: 0 }) };
 }
 

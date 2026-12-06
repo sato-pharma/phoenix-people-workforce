@@ -687,6 +687,30 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   two. The stored file stays in storage, and its path stays in `removed_photo_path`. Only after that comes
   the take-back above, so the line copies are made without the photo. The point stays the photo's own reading.
 
+## Attendance
+
+### Switch off a leaver's fingerprint ID ("turn off the fingerprint IDs of the leavers")
+
+- **Not a runner job yet.** Call `saveAttendanceDeviceUserMapping` (`src/lib/attendance/device-user-mapping.ts`) with
+  `isActive: false` and the same `employeeHrId`, from a short script run with the runner's own command line above.
+  That is the whole of the mapping screen's save: `POST /api/attendance/device-user-mappings` checks the
+  attendance-setup permission and calls this function, nothing else. Keeping the employee on the row means its history
+  still says whose ID it was. Re-read each row (id, device user, employee, still active) and the employee (resigned or
+  terminated) just before its save.
+- 🔴 **Not while the leaver's last payroll is open.** `getFingerprintAttendanceReport` counts a leaver in a month only
+  while the ID is on (`isAttendanceTracked`: `hasDeviceMapping`). The deductions connector
+  (`collectFingerprintCandidates`) builds that month's fingerprint deductions from the same report. So a leaver whose
+  last working day falls in a payroll window that is not published yet (one-part 22nd to 21st, two-part the calendar
+  month), or who still holds an unlocked `deductions_candidates` fingerprint row, keeps the ID on until that run is
+  published. Read `automated_payroll_runs.phase` for the month first.
+- A resignation does not switch the ID off, and the punch upload never switches it on or off: it only moves
+  `last_seen_punch_at` (`app/api/attendance/raw-punches/route.ts`). The cache refresh inside the save only works in
+  the web server; outside it, it warns and the portal's ten-minute memory runs out by itself.
+- Proof read: `attendance_device_user_map.is_active` for each row.
+- First done 6 Dec 2026: five IDs of four people whose last day was 31 Aug went off. The three whose last days were
+  31 Oct, 8 Nov and 18 Nov were held: November's payroll was in Part 2, not confirmed, and they held unlocked fingerprint
+  deduction rows.
+
 ## Sales imports
 
 ### Load a distributor's month through the Source Normalizer ("load EPDA's November file")

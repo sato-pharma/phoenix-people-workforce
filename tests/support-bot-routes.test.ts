@@ -31,6 +31,10 @@ import { DEV_AUTH_ENV, RATE_LIMIT_ALLOWS, devAuthRequest, outboundCalls, withPos
 //      that is really on the list.
 //   4. A link that ties a Telegram to a person is never made for a caller who is not that person
 //      signed in as themself.
+//   5. Opening a ticket on the Chats tab marks it read with ONE narrow write: the unread count and
+//      nothing else, and only while nothing was said on it meanwhile. It never puts back an older
+//      copy of what the bot saved on the ticket (owner, 6 Dec 2026: "fix the Chats tab so opening a
+//      ticket cannot rewind the bot").
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TICKET = "11111111-1111-4111-8111-111111111111";
@@ -212,6 +216,91 @@ async function testTheSuperAdminIsServedAndCrossSiteIsNot() {
   );
 }
 
+/** What the bot has saved on a ticket that waits for the owner: its place, the person's latest words, when it last acknowledged them and alerted him. */
+const SAVED_BY_THE_BOT = { coach: { stage: "awaiting_details", step: 2 }, followUpAckAt: "2026-12-05T08:50:00.000Z", lastSaid: "The clinic has no sign", ownerNoticeAt: "2026-12-05T08:45:00.000Z" };
+/** The same, a moment later: the person wrote again and the bot saved that. */
+const SAVED_AFTER_A_FOLLOW_UP = { ...SAVED_BY_THE_BOT, followUpAckAt: "2026-12-05T09:30:00.000Z", lastSaid: "And the doctor has moved", ownerNoticeAt: "2026-12-05T09:30:00.000Z" };
+
+async function testOpeningATicketMarksItReadAndNothingElse() {
+  const owner = { hrId: "B-10", role: "Super Admin" };
+  type Opened = { thread?: { messages?: unknown[]; ticket?: { unread?: number } } | null; tickets?: Array<{ unread?: number }> };
+  const open = async () => {
+    const response = await ticketsGet(request("GET", `${SUPPORT_ADMIN_API}/tickets?ticket=${TICKET}`, owner));
+    return { body: (await response.json()) as Opened, status: response.status };
+  };
+  const waiting = (standIn: StandIn) => standIn.tables.support_bot_conversations![0]!;
+  const waitingWorld = () => {
+    const standIn = world();
+    waiting(standIn).context = structuredClone(SAVED_BY_THE_BOT);
+    return standIn;
+  };
+
+  // Opening a ticket with two unread messages.
+  const standIn = waitingWorld();
+  await withPostgrestStandIn(
+    standIn,
+    async (seen) => {
+      const opened = await open();
+      assert.equal(opened.status, 200, `the Super Admin opens the ticket (got ${opened.status})`);
+      assert.equal(opened.body.thread?.messages?.length, 3, "with everything said on it");
+
+      const writes = writesTo(seen, "support_bot_conversations");
+      assert.equal(anyWrite(seen).length, 1, "opening a ticket makes ONE write");
+      assert.equal(writes.length, 1, "and it is to the ticket");
+      assert.deepEqual(Object.keys(writes[0]!.body as Row).sort(), ["unread_for_owner", "updated_at"], "🔴 HEADLINE 5: the write is the unread count and nothing else — never the ticket's saved state");
+      assert.deepEqual(
+        { id: writes[0]!.params.get("id"), lastMessageAt: writes[0]!.params.get("last_message_at") },
+        { id: `eq.${TICKET}`, lastMessageAt: "eq.2026-12-05T09:00:00.000Z" },
+        "🔴 HEADLINE 5: it names this ticket, and only as the ticket stood when it was read",
+      );
+      assert.equal(waiting(standIn).unread_for_owner, 0, "the ticket reads as read");
+      assert.deepEqual(waiting(standIn).context, SAVED_BY_THE_BOT, "🔴 HEADLINE 5: what the bot saved on the ticket is exactly as it was");
+      assert.equal(waiting(standIn).status, "handed_over", "reading a ticket does not move it");
+      const lastMessageRead = seen.map((entry) => entry.kind === "read" && entry.table === "support_bot_messages").lastIndexOf(true);
+      assert.ok(lastMessageRead >= 0 && lastMessageRead < seen.indexOf(writes[0]!), "a ticket is marked read only AFTER its messages were read");
+      assert.deepEqual({ list: opened.body.tickets?.[0]?.unread, thread: opened.body.thread?.ticket?.unread }, { list: 0, thread: 0 }, "and the same answer already shows it as read, on the ticket and on the list beside it");
+
+      // A second look writes nothing: there is nothing left to mark.
+      const mark = seen.length;
+      await open();
+      assert.equal(anyWrite(seen.slice(mark)).length, 0, "a ticket with nothing unread is opened without a write");
+    },
+    RESETS,
+  );
+
+  // The person writes again while the ticket is being opened: after the ticket was read, before it is marked.
+  // The bot saves that follow-up — one more unread, its own state moved on. Opening the ticket must undo none of it.
+  const racing = waitingWorld();
+  let arriving = true;
+  racing.failReads = {
+    support_bot_messages: () => {
+      if (arriving) {
+        arriving = false;
+        const row = waiting(racing);
+        row.context = structuredClone(SAVED_AFTER_A_FOLLOW_UP);
+        row.last_message_at = "2026-12-05T09:30:00.000Z";
+        row.unread_for_owner = Number(row.unread_for_owner) + 1;
+      }
+      return null;
+    },
+  };
+  await withPostgrestStandIn(
+    racing,
+    async () => {
+      const first = await open();
+      assert.equal(first.status, 200);
+      assert.equal(waiting(racing).unread_for_owner, 3, "🔴 HEADLINE 5: a follow-up that arrived while the ticket was being opened stays unread — it is not on the page yet");
+      assert.deepEqual(waiting(racing).context, SAVED_AFTER_A_FOLLOW_UP, "🔴 HEADLINE 5: and what the bot saved with that follow-up is never put back to the older copy");
+      assert.equal(first.body.tickets?.[0]?.unread, 3, "the list beside the ticket still counts it");
+      // The next read (ten seconds later on the screen) shows the message and clears the count.
+      await open();
+      assert.equal(waiting(racing).unread_for_owner, 0, "the next read of the ticket marks it read");
+      assert.deepEqual(waiting(racing).context, SAVED_AFTER_A_FOLLOW_UP, "still without touching what the bot saved");
+    },
+    RESETS,
+  );
+}
+
 async function testALinkIsNeverMadeForSomebodyWhoIsNotThemself() {
   const rep = { hrId: "E-1", role: "Medical Rep" };
   const standIn: StandIn = { rpc: { ...RATE_LIMIT_ALLOWS }, tables: { support_bot_help_links: [] } };
@@ -296,6 +385,7 @@ function testTheScreenAndItsSidebarRow() {
 export async function runSupportBotRoutesTests(): Promise<void> {
   await testEveryRoleButTheSuperAdminIsRefused();
   await testTheSuperAdminIsServedAndCrossSiteIsNot();
+  await testOpeningATicketMarksItReadAndNothingElse();
   await testALinkIsNeverMadeForSomebodyWhoIsNotThemself();
   testTheScreenAndItsSidebarRow();
 }
