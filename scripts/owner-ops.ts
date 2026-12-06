@@ -84,6 +84,10 @@
 //                 location (capture_source 'admin', "Entered by the Super Admin"). Every row is first checked
 //                 against the panel's own form (loadMissedRecordForm): the customer on the list, not visited
 //                 that day. The visit id is derived from seat, day and customer, so a re-run enters nothing twice.
+//   replace-venue-codes replaceDirectOrderPharmacyCodes   (PUT /api/direct-orders/pharmacies/registry, the
+//                 registry's code edit; owner, 6 Dec 2026: "exchange the EGD code with 1559824" on Dina Fadel's
+//                 حمزة السيد اللبودي). The list given becomes the venue's whole code set; a venue merged away
+//                 is refused (its codes live on the survivor). The proof reads the code rows back.
 //
 // WHO IT ACTS AS. B-10, the owner, built the way a real signed-in request is: his live
 // app_auth_users row (active, not a test account, role read strictly), his employee lifecycle gate,
@@ -451,6 +455,88 @@ async function runRemoveCustomerPharmacy(plan: Extract<OwnerOpsPlan, { job: "rem
   if (plan.apply && after.links.some((link) => link.pharmacy_id === plan.pharmacyId)) {
     // Exit 3, never a refusal: the write has already happened, and "refused" would read as "nothing changed".
     console.error("\nPROOF FAILED — the app reported the pharmacy removed but a live link to it is still on the customer.");
+    process.exitCode = 3;
+  }
+  return { employees: [], focus: {}, proofDone: true };
+}
+
+async function readVenueCodes(pharmacyId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const venue = await supabase
+    .from("direct_order_pharmacies")
+    .select("id, pharmacy_name, active, verification_status, area_code, created_by_hr_id, merged_into_pharmacy_id")
+    .eq("id", pharmacyId)
+    .maybeSingle();
+  if (venue.error) throw venue.error;
+  const codes = await supabase
+    .from("direct_order_pharmacy_distributor_codes")
+    .select("distributor_code, customer_code, mapped_brick_id, mapped_area_code")
+    .eq("pharmacy_id", pharmacyId)
+    .order("distributor_code");
+  if (codes.error) throw codes.error;
+  return {
+    venue: venue.data as {
+      active: boolean; area_code: string | null; created_by_hr_id: string | null; merged_into_pharmacy_id: string | null;
+      pharmacy_name: string; verification_status: string | null;
+    } | null,
+    codes: (codes.data ?? []) as Array<{ customer_code: string; distributor_code: string; mapped_area_code: string | null; mapped_brick_id: string | null }>,
+  };
+}
+
+function describeVenueCodes(read: Awaited<ReturnType<typeof readVenueCodes>>): string {
+  if (read.codes.length === 0) return "    (no codes)";
+  return read.codes
+    .map((code) => `    ${code.distributor_code}:${code.customer_code} · ${code.mapped_brick_id ? `brick ${code.mapped_brick_id}, area ${code.mapped_area_code ?? "?"}` : "not on the distributor's customer list"}`)
+    .join("\n");
+}
+
+async function runReplaceVenueCodes(plan: Extract<OwnerOpsPlan, { job: "replace-venue-codes" }>, owner: AccessContext) {
+  const { replaceDirectOrderPharmacyCodes } = await import("@/lib/direct-orders/service");
+  const before = await readVenueCodes(plan.pharmacyId);
+  if (!before.venue) throw new Error("that direct-order venue does not exist");
+  if (before.venue.merged_into_pharmacy_id) {
+    throw new Error(`"${before.venue.pharmacy_name}" was merged into ${before.venue.merged_into_pharmacy_id} — its codes live there`);
+  }
+  const { venue } = before;
+  if (plan.codes.length === 0 && venue.active) {
+    throw new Error(`"${venue.pharmacy_name}" is active — --codes none only frees the codes of a switched-off copy`);
+  }
+  // The app deletes the old codes BEFORE it inserts the new ones, in two calls, and the database lets one
+  // venue hold a code (unique distributor + customer code). A code another venue holds would fail the
+  // insert after the delete and leave this venue with no code at all — so it is refused here, first.
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  for (const code of plan.codes) {
+    const held = await getSupabaseAdmin()
+      .from("direct_order_pharmacy_distributor_codes")
+      .select("pharmacy_id")
+      .eq("distributor_code", code.distributorCode)
+      .eq("customer_code", code.customerCode)
+      .neq("pharmacy_id", plan.pharmacyId)
+      .limit(1);
+    if (held.error) throw held.error;
+    const holder = (held.data ?? [])[0] as { pharmacy_id: string } | undefined;
+    if (holder) {
+      throw new Error(`${code.distributorCode}:${code.customerCode} is held by venue ${holder.pharmacy_id} — free it there first (--codes none on a switched-off copy)`);
+    }
+  }
+  console.log(`Venue: ${venue.pharmacy_name} · ${venue.active ? "active" : "switched off"} · ${venue.verification_status ?? "no status"} · area ${venue.area_code ?? "?"} · added by ${venue.created_by_hr_id ?? "?"}`);
+  console.log("Codes now:");
+  console.log(describeVenueCodes(before));
+  console.log(`Codes after: ${plan.codes.map((code) => `${code.distributorCode}:${code.customerCode}`).join(", ") || "none"}`);
+
+  await replaceDirectOrderPharmacyCodes(owner, { pharmacyId: plan.pharmacyId, distributorCodes: plan.codes });
+  console.log("\nThe app accepted it.");
+
+  // PROOF — read back, not the function's own report.
+  const after = await readVenueCodes(plan.pharmacyId);
+  console.log("\nPROOF — the venue's codes now:");
+  console.log(describeVenueCodes(after));
+  const wanted = plan.codes.map((code) => `${code.distributorCode}:${code.customerCode}`).sort().join(",");
+  const held = after.codes.map((code) => `${code.distributor_code}:${code.customer_code}`).sort().join(",");
+  if (plan.apply && wanted !== held) {
+    // Exit 3, never a refusal: the write has already happened, and "refused" would read as "nothing changed".
+    console.error(`\nPROOF FAILED — the venue holds ${held || "no codes"}, not ${wanted}.`);
     process.exitCode = 3;
   }
   return { employees: [], focus: {}, proofDone: true };
@@ -1698,6 +1784,7 @@ async function main() {
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
     else if (plan.job === "enter-request-visits") outcome = await runEnterRequestVisits(plan, owner.access);
     else if (plan.job === "crm-same-customer") outcome = await runCrmSameCustomer(plan, owner.access);
+    else if (plan.job === "replace-venue-codes") outcome = await runReplaceVenueCodes(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {
     refused = errorText(error);

@@ -440,8 +440,36 @@ function theRequestVisitsJobListsAndEntersOnlyTheTicked() {
   assert.match(source, /plan\.job === "enter-request-visits"\) outcome = await runEnterRequestVisits\(plan, owner\.access\)/, "dispatched");
 }
 
+// A Direct Orders venue's codes (owner, 6 Dec 2026: "exchange the EGD code with 1559824" on Dina Fadel's
+// حمزة السيد اللبودي): the registry's own replaceDirectOrderPharmacyCodes, the WHOLE set, codes kept as
+// written. 🔴 The app deletes before it inserts, and one venue may hold a code — so a code another venue
+// holds is refused BEFORE the app is called, and "none" frees a code only on a switched-off copy.
+function theVenueCodesJobIsTheRegistrysOwnEdit() {
+  assert.deepEqual(plan(["replace-venue-codes", "--pharmacy", PHARMACY.toUpperCase(), "--codes", "PS:0001559824"]), { apply: false, codes: [{ customerCode: "0001559824", distributorCode: "PS" }], job: "replace-venue-codes", pharmacyId: PHARMACY }, "the leading zeros are part of the code");
+  assert.deepEqual(plan(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", " EG:142410 , IS-S:88 "]).codes, [{ customerCode: "142410", distributorCode: "EG" }, { customerCode: "88", distributorCode: "IS-S" }], "the whole set, in order");
+  assert.deepEqual(plan(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", "none"]).codes, [], "none is an empty set");
+  refused(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", "PS:1,PS:2"], "one code per distributor");
+  refused(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", "1559824"], "a code names its distributor");
+  refused(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", "PS:829575 \\ 1533576"], "two codes in one field");
+  refused(["replace-venue-codes", "--pharmacy", PHARMACY, "--codes", ","], "an empty list is not none");
+  refused(["replace-venue-codes", "--pharmacy", "8be9d2b6", "--codes", "PS:1"], "a venue id is a whole uuid");
+  refused(["replace-venue-codes", "--codes", "PS:1"], "the venue is named");
+
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runReplaceVenueCodes(");
+  assert.ok(jobAt > 0, "the replace-venue-codes job is found");
+  const job = source.slice(jobAt, source.indexOf("async function ", jobAt + 1));
+  const call = job.indexOf("await replaceDirectOrderPharmacyCodes(owner, { pharmacyId: plan.pharmacyId, distributorCodes: plan.codes })");
+  assert.ok(call > 0, "the registry's own function");
+  assert.ok(job.indexOf(".neq(\"pharmacy_id\", plan.pharmacyId)") > 0 && job.indexOf(".neq(\"pharmacy_id\", plan.pharmacyId)") < call, "a code another venue holds is refused before the app deletes anything");
+  assert.ok(job.indexOf("plan.codes.length === 0 && venue.active") < call, "none never strips an active venue");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.match(source, /plan\.job === "replace-venue-codes"\) outcome = await runReplaceVenueCodes\(plan, owner\.access\)/, "dispatched");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
+  theVenueCodesJobIsTheRegistrysOwnEdit();
   theRequestVisitsJobListsAndEntersOnlyTheTicked();
   theHiringJobsAreNarrow();
   theMissedVisitsJobIsTheOwnersPanel();
