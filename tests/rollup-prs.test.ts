@@ -8,6 +8,17 @@ import { MIN_MEMBERS } from "../scripts/rollup-build-verdict.mjs";
 import { pathDeltaLanded, registryAddedLinesLanded } from "../scripts/rollup-carried.mjs";
 import { latestRunPerName, membersReadyToBuild, requiredCheckState, requiredGateUsable, waitForRequiredChecks } from "../scripts/rollup-check-state.mjs";
 import { isRollupBranch, overlappingRollup, rollupMembers } from "../scripts/rollup-duplicate-guard.mjs";
+import {
+  checkRunEntry,
+  closePr,
+  createPr,
+  prsWithHead,
+  readOpenPrs,
+  readPr,
+  readPrPathsAndHeadDate,
+  readStatusCheckRollup,
+  statusEntry,
+} from "../scripts/lib/rollup-github.mjs";
 
 /**
  * `scripts/rollup-prs.mjs` groups the open PRs into the fewest SAFE merges. The bill here is driven by
@@ -778,9 +789,9 @@ export function runRollupPrsTests(): void {
     const source = readFileSync("scripts/rollup-prs.mjs", "utf8");
     assert.match(
       source,
-      /'--json', 'state,headRefOid,statusCheckRollup'/,
-      "the poll must read the PR's state and head sha alongside its checks, or it cannot tell a green "
-        + "reading about THIS commit from a green reading about a commit that replaced it",
+      /const fresh = readPr\(number\);[\s\S]{0,200}?fresh\.state !== 'OPEN'[\s\S]{0,400}?readStatusCheckRollup\(fresh\.headRefOid/,
+      "the poll must read the PR's state and head sha, then the checks OF THAT HEAD, or it cannot tell a "
+        + "green reading about THIS commit from a green reading about a commit that replaced it",
     );
     const mergeAt = source.indexOf("'merge', '--no-edit'");
     const guardAt = source.indexOf("it was pushed since it was measured");
@@ -1415,7 +1426,7 @@ export function runRollupPrsTests(): void {
       /const carriedPrs = open\.filter\(\(p\) => p\.verdict\.kind === 'carried'\)/,
       "the settle pass must select on the carried verdict — every file byte-identical on main — and nothing looser",
     );
-    assert.match(source, /'pr', 'close', String\(pr\.number\)/, "and it closes through gh pr close");
+    assert.match(source, /closePr\(pr\.number, SETTLE_COMMENT\)/, "and it closes the PR (comment, then close, over REST)");
     // The roll-up body must stop asking a human to close the originals, or the tool still leaves the
     // work behind that this change exists to pick up.
     assert.doesNotMatch(source, /Close the originals once this merges\./, "the hand-off note is retired");
@@ -1443,7 +1454,7 @@ export function runRollupPrsTests(): void {
     // failure, so a restore written after the PR call is skipped exactly when the build half-worked —
     // pushed, no PR, folder moved. Nothing from the push onwards needs the branch checked out: the PR
     // is created with `--head`, and a superseded PR is closed by number.
-    const create = source.indexOf("'pr', 'create', '--repo'");
+    const create = source.indexOf("createPr({");
     assert.ok(create > push, "the PR is still created after the push");
     const between = source.slice(push, create);
     assert.match(
@@ -1632,5 +1643,155 @@ export function runRollupPrsTests(): void {
       );
     }
     assert.equal(isRollupBranch(undefined), false, "a missing branch name must not throw");
+  }
+
+  // ── 12. GitHub over REST, so a cloud session can run this (6 Dec 2026) ───────────────────────────
+  //
+  // `gh pr list`, `gh pr view`, `gh pr create` and `gh pr close` are GraphQL, and a Claude Code cloud
+  // session is refused GraphQL (HTTP 403): on 5 and 6 Dec 2026 the roll-up could not list the open PRs
+  // there, so no roll-up could be built or checked from one. lib/rollup-github.mjs reads REST and hands
+  // back the shapes the GraphQL reads gave. These drive it with recorded answers: the check-run mapping
+  // through the REAL requiredCheckState (a running check stays pending, never green), paging past a full
+  // page, a merged PR reading MERGED, a failed head lookup counting as TAKEN, and the two writes.
+  {
+    type Call = { argv: string[]; allowFail: boolean };
+    const calls: Call[] = [];
+    const answers = new Map<string, unknown>();
+    const run = (argv: string[], options?: { allowFail?: boolean }): string => {
+      calls.push({ argv, allowFail: options?.allowFail === true });
+      const key = argv.includes("-X") ? `${argv[argv.indexOf("-X") + 1]} ${argv[argv.indexOf("-X") + 2]}` : argv[1];
+      if (!answers.has(key)) return "";
+      const answer = answers.get(key);
+      return typeof answer === "string" ? answer : JSON.stringify(answer);
+    };
+    const repo = "repos/sato-pharma/phoenix-people-workforce";
+    const sha = "a".repeat(40);
+    const required = new Set(["validate", "checks"]);
+    const pull = (number: number, over: Record<string, unknown> = {}) => ({
+      number,
+      title: `pr ${number}`,
+      head: { ref: `claude/pr-${number}`, sha },
+      changed_files: 3,
+      additions: 10,
+      deletions: 2,
+      mergeable_state: "clean",
+      draft: false,
+      user: { login: "Omar-3-xx" },
+      state: "open",
+      merged_at: null,
+      body: null,
+      ...over,
+    });
+    const checkRun = (name: string, status: string, conclusion: string | null) => ({
+      name,
+      status,
+      conclusion,
+      started_at: "2026-12-06T03:24:00Z",
+      completed_at: conclusion ? "2026-12-06T03:27:00Z" : null,
+      details_url: "https://github.com/sato-pharma/phoenix-people-workforce/actions/runs/47603061955/job/1",
+    });
+
+    // The check-run shape, through the real check-state reader.
+    const green = [checkRun("validate", "completed", "success"), checkRun("checks", "completed", "success")].map(checkRunEntry);
+    assert.deepEqual(green[0], {
+      __typename: "CheckRun",
+      name: "validate",
+      status: "COMPLETED",
+      conclusion: "SUCCESS",
+      startedAt: "2026-12-06T03:24:00Z",
+      completedAt: "2026-12-06T03:27:00Z",
+      detailsUrl: "https://github.com/sato-pharma/phoenix-people-workforce/actions/runs/47603061955/job/1",
+    });
+    const greenState = requiredCheckState(green, required, "2026-12-06T03:23:34Z");
+    assert.deepEqual([greenState.red, greenState.pending], [[], []], "two finished green required checks read green");
+    const running = [checkRun("validate", "completed", "success"), checkRun("checks", "in_progress", null)].map(checkRunEntry);
+    assert.equal(running[1].conclusion, "", "REST's null conclusion becomes the empty string the rollup gives a running check");
+    assert.deepEqual(
+      requiredCheckState(running, required, "2026-12-06T03:23:34Z").pending,
+      ["checks (in_progress)"],
+      "a running required check stays PENDING, never green",
+    );
+    assert.deepEqual(
+      requiredCheckState([checkRun("validate", "completed", "failure"), checkRun("checks", "completed", "success")].map(checkRunEntry), required, null).red,
+      ["validate (failure)"],
+    );
+    const status = statusEntry({ context: "validate", state: "success", target_url: "https://ci.example/1", created_at: "2026-12-06T03:25:00Z" });
+    assert.equal("name" in status, false, "a commit status carries `context` and no `name`, which is how requiredCheckState tells the two apart");
+    assert.equal(status.state, "SUCCESS");
+
+    // The head's checks: every check run, paged by hand past a FULL page, plus the latest status per context.
+    answers.set(`${repo}/commits/${sha}/check-runs?per_page=100&page=1`, {
+      total_count: 101,
+      check_runs: Array.from({ length: 100 }, (_, i) => checkRun(`job ${i}`, "completed", "success")),
+    });
+    answers.set(`${repo}/commits/${sha}/check-runs?per_page=100&page=2`, { total_count: 101, check_runs: [checkRun("checks", "completed", "success")] });
+    answers.set(`${repo}/commits/${sha}/statuses?per_page=100&page=1`, [
+      { context: "validate", state: "success", created_at: "2026-12-06T03:26:00Z" },
+      { context: "validate", state: "pending", created_at: "2026-12-06T03:20:00Z" },
+    ]);
+    const rollup = readStatusCheckRollup(sha, { run });
+    assert.equal(rollup?.length, 102, "a full first page is followed by the next one, never taken as the end");
+    assert.deepEqual(
+      rollup?.filter((e) => "context" in e).map((e) => (e as { state: string }).state),
+      ["SUCCESS"],
+      "one status per context, the newest (GitHub lists them newest first)",
+    );
+    assert.ok(!calls.some((c) => c.argv.includes("--paginate")), "paged by hand: `gh api --paginate` can stop after one page and say nothing");
+    assert.equal(readStatusCheckRollup("b".repeat(40), { run, allowFail: true }), null, "a failed read is no news (null), never an empty, green list");
+
+    // The open list: counts come from each PR's own read; a merged PR reads MERGED; a bot is still a bot.
+    answers.set(`${repo}/pulls?state=open&per_page=100&page=1`, [{ number: 7 }, { number: 8 }]);
+    answers.set(`${repo}/pulls/7`, pull(7));
+    answers.set(`${repo}/pulls/8`, pull(8, { draft: true, mergeable_state: "dirty", user: { login: "dependabot[bot]" }, changed_files: 1 }));
+    const [seven, eight] = readOpenPrs({ run });
+    assert.equal(seven.headRefName, "claude/pr-7");
+    assert.equal(seven.headRefOid, sha);
+    assert.equal(seven.changedFiles, 3, "the file count comes from the PR's own read, which the list read lacks");
+    assert.equal(seven.mergeStateStatus, "CLEAN");
+    assert.equal(seven.state, "OPEN");
+    assert.equal(seven.statusCheckRollup?.length, 102);
+    assert.equal("body" in seven, false, "the open list carries no body: one dependabot body is tens of kilobytes in --json");
+    assert.equal(eight.isDraft, true);
+    assert.equal(eight.mergeStateStatus, "DIRTY");
+    assert.equal(eight.author.login, "dependabot[bot]");
+
+    answers.set(`${repo}/pulls/7/files?per_page=100&page=1`, [{ filename: "scripts/a.mjs" }, { filename: "docs/b.md" }]);
+    answers.set(`${repo}/commits/${sha}`, { sha, commit: { committer: { date: "2026-12-06T03:23:34Z" } } });
+    assert.deepEqual(readPrPathsAndHeadDate(7, sha, { run }), { paths: ["scripts/a.mjs", "docs/b.md"], headCommittedAt: "2026-12-06T03:23:34Z" });
+
+    answers.set(`${repo}/pulls/9`, pull(9, { state: "closed", merged_at: "2026-12-06T04:00:00Z", body: null }));
+    const nine = readPr(9, { run });
+    assert.equal(nine?.state, "MERGED", "a merged PR is `closed` with `merged_at` on REST, and MERGED here");
+    assert.equal(nine?.body, "", "REST's null body is an empty body, never an unreadable one");
+    assert.equal(readPr(10, { run }), null, "an unreadable PR is null, which every caller keeps as UNKNOWN");
+
+    // The branch-name check: a failed lookup must count as TAKEN.
+    const branch = "codex/rollup-20261206-0734";
+    assert.equal(prsWithHead(branch, { run }), null, "a failed lookup is null, which isTaken() counts as TAKEN");
+    answers.set(`${repo}/pulls?state=all&head=sato-pharma:${branch}&per_page=100`, []);
+    assert.deepEqual(prsWithHead(branch, { run }), [], "any state, and the owner-qualified head");
+
+    // The two writes.
+    answers.set(`POST ${repo}/pulls`, { number: 950 });
+    assert.equal(createPr({ head: branch, base: "main", title: "chore: roll up 2 open PRs into one merge", body: "- #7\n- #8" }, { run }).number, 950);
+    const create = calls.find((c) => c.argv.includes(`${repo}/pulls`) && c.argv.includes("POST"));
+    for (const field of [`head=${branch}`, "base=main", "title=chore: roll up 2 open PRs into one merge", "body=- #7\n- #8"]) {
+      assert.ok(create?.argv.includes(field), `the PR is opened with ${field}, sent as a plain -f string`);
+    }
+    assert.ok(!create?.argv.includes("-F"), "never -F, which reads a value starting with @ as a file");
+    answers.set(`POST ${repo}/issues/7/comments`, { id: 1 });
+    answers.set(`PATCH ${repo}/pulls/7`, { number: 7, state: "closed" });
+    const before = calls.length;
+    assert.equal(closePr(7, "Superseded", { run }), true);
+    const [comment, close] = calls.slice(before);
+    assert.deepEqual([comment.argv[2], comment.argv[3]], ["POST", `${repo}/issues/7/comments`], "the comment goes first");
+    assert.deepEqual([close.argv[2], close.argv[3], close.argv[5]], ["PATCH", `${repo}/pulls/7`, "state=closed"], "then the close");
+    assert.ok(comment.allowFail && close.allowFail, "both may fail without ending the run, as gh pr close was called");
+    assert.equal(closePr(8, "Superseded", { run }), false, "a close nobody answered is reported, never as closed");
+
+    // And no `gh pr …` (GraphQL) is left in the script.
+    const source = readFileSync("scripts/rollup-prs.mjs", "utf8");
+    assert.doesNotMatch(source, /\['pr', '(list|view|create|close|checks|edit)'/, "the roll-up reads and writes GitHub over REST only");
+    assert.match(source, /open = readOpenPrs\(\);/, "the open PRs are read through lib/rollup-github.mjs");
   }
 }
