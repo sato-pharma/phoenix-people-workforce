@@ -209,7 +209,8 @@ function GuideRow({
             <span className="sr-only">Tick {guide.title.en} to approve it with the others</span>
           </label>
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {/* The 12rem floor sends the buttons to their own row on a phone, so the title is never squeezed into a sliver beside them. */}
+        <div className="flex min-w-[12rem] flex-1 flex-col gap-0.5">
           <p className="break-words text-[13px] font-black leading-snug text-phx-ink">{guide.title.en}</p>
           <p className="break-words text-[12px] leading-snug text-phx-ink-soft">
             For: {guide.audience}
