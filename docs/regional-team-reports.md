@@ -38,6 +38,7 @@ words (`adminTeamReportLinks`), every one over the whole company and in the admi
 | District Managers' Plans | `/admin/field-crm/district-manager-plans` (new admin twin) |
 | Weekly Sheet | `/admin/field-crm/weekly-sheet` (new admin twin) |
 | ROI Tracking | `/admin/marketing-requests/roi-tracking` |
+| Visits Report | `/admin/visits-list` — added 2026-12-06 (owner: "make this module accessible for the system administrator"), the last tile and the only one Hany does not have (its own key, `AdminTeamReportKey`) |
 
 - "Plan your week in Phoenix CRM" is left out: it is the Regional Sales Manager's own planning board, and the Super
   Admin plans no week.
