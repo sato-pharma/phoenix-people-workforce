@@ -389,6 +389,34 @@ const ENTRIES = [
       "يقبل فينيكس زيارتين للعميل قبل توثيقه. الزيارة التالية تُسجَّل بعد توثيق العميل.",
     ),
   },
+  // A list of stuck customers and "I need their validation request" (6 Dec 2026). In her real list most had come
+  // back with "Validate again", nearly all for the timetable photo; none waited on anybody, and there is no
+  // request a rep sends: validating is the request. Each row under To validate says what it needs.
+  {
+    key: "guide_many_waiting",
+    group: "validation",
+    when: "Several customers are stuck waiting to be validated",
+    en: text(
+      "Validating a customer is the request itself: there is nothing else to send for them. On your List, under To validate, each customer's own row says what it needs:",
+      "",
+      "• It offers Validate: it is not validated yet. Validate it and press “Validate the customer” at the end.",
+      "• It says “Validate again”: open it. Its card says what to change, most often the timetable photo. Change that and validate again.",
+      "• It says “Place being checked”: your part is done.",
+      "• It is no longer under To validate: it is already validated.",
+      "",
+      "Choose below what a card says, for help with it.",
+    ),
+    ar: text(
+      "توثيق العميل هو الطلب نفسه: لا يوجد شيء آخر تُرسله لهم. في قائمتك (List)، تحت To validate، صف كل عميل يوضح ما يحتاجه:",
+      "",
+      "• بجانبه زر Validate: لم يُوثَّق بعد. وثّقه واضغط «Validate the customer» في النهاية.",
+      "• مكتوب عليه «Validate again»: افتحه. بطاقته توضح ما يجب تغييره، وغالباً صورة جدول المواعيد. غيّره ثم وثّق مرة أخرى.",
+      "• مكتوب عليه «Place being checked»: أنهيت ما عليك.",
+      "• لم يعد تحت To validate: تم توثيقه بالفعل.",
+      "",
+      "اختر من الأسفل ما تقوله البطاقة، للمساعدة فيه.",
+    ),
+  },
   {
     key: "val_steps",
     group: "validation",

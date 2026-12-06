@@ -443,7 +443,7 @@ function testTheGapsARepsOwnMessagesFound() {
   assert.equal(request.maxOutputTokens, SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS, "the reading sends the limit the module names");
   assert.ok(SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS >= 1000, "🔴 a reading has room to think AND to answer — 200 cut a real rep's answer off 3 times of 3");
   assert.equal(request.input, supportUnderstandingPrompt(words, null), "the request carries the prompt the privacy test above pins, nothing else");
-  for (const intent of ["validation_google_place", "validation_not_showing"] as const) {
+  for (const intent of ["validation_google_place", "validation_not_showing", "validation_many"] as const) {
     assert.ok(SUPPORT_INTENTS.includes(intent), `${intent} is a label the model may hand back`);
     assert.ok(SUPPORT_UNDERSTANDING_INSTRUCTIONS.includes(`- ${intent}: `), `the model is told what ${intent} means`);
   }
@@ -476,7 +476,24 @@ function testTheGapsARepsOwnMessagesFound() {
       assert.ok(notShowing.includes(label), `guide_not_showing (${language}) quotes "${label}" as her screen shows it`);
     }
     assert.ok(supportWordingDefault("guide_google_place", language).includes(LOCATION_CHECKING_PILL), `guide_google_place (${language}) quotes "${LOCATION_CHECKING_PILL}"`);
+    const many = supportWordingDefault("guide_many_waiting", language);
+    for (const label of [LOCATION_CHECKING_PILL, LOCATION_NOT_CONFIRMED_PILL, "To validate", "Validate the customer"]) {
+      assert.ok(many.includes(label), `guide_many_waiting (${language}) quotes "${label}" as her screen shows it`);
+    }
   }
+
+  // Her third message — a list of 18 customers, "I need the validation request for … all of this is stuck". In her
+  // real list most had come back with "Validate again", nearly all for the timetable photo. One guide, then the
+  // timetable, every other reason, or the owner.
+  const many = coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "validation_many", reason: null } });
+  assert.deepEqual(many.replies.map((reply) => reply.key), ["guide_many_waiting"], "🔴 a list of stuck customers gets its own guide, never the unsure menu");
+  assert.deepEqual(many.replies[0]?.buttons?.map((button) => button.label), ["btn_reason_schedule_missing", "btn_val_again", "btn_owner"]);
+  const timetable = coachStep(many.state, { kind: "tap", tap: { kind: "reason", reason: "schedule_missing" } });
+  assert.deepEqual(timetable.replies.map((reply) => reply.key), ["reason_schedule_missing"], "the timetable button opens the timetable reason's own guide");
+  assert.ok(timetable.replies[0]?.buttons?.some((button) => button.label === "btn_no_timetable"), "and from there a place with no timetable reaches the owner");
+  const reasons = coachStep(many.state, { kind: "tap", tap: { item: "again", kind: "validation" } });
+  assert.deepEqual(reasons.replies.map((reply) => reply.key), ["val_again_menu"], "the other button lists every reason a card can give");
+  assert.deepEqual(coachStep(many.state, { kind: "tap", tap: { answer: "owner", kind: "after" } }).effect, { reason: "asked_for_owner", type: "handover" }, "🔴 she reaches the owner without being asked to type the list again");
 }
 
 function testReadingATelegramUpdate() {

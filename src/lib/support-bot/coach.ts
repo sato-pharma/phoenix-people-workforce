@@ -12,6 +12,11 @@
 // says Not validated yet" had no guide at all. Both now have their own, right after "The location". The
 // second hands the chat to the owner in one tap, because only a look at the customer can say which of the
 // three things the label means (not saved, being checked, refused) when the rep says she finished.
+// Her third message, a list of 18 customers ("I need the validation request for … all of this is stuck"), was
+// read as unsure and shown a menu. In her own list most of them had come back with "Validate again", nearly
+// all for the timetable photo, and none waited on anybody. So a list of stuck customers gets one guide: there
+// is no request to send, each row under To validate says what it needs, then the timetable, the other
+// reasons, or the owner — whom she reaches without retyping the list.
 //
 // IT NEVER LOOPS. A person's own words are placed once by the understanding; twice unplaced, or once after
 // "Still not working", and the chat is the owner's with everything said (owner: "keeps asking until he
@@ -42,6 +47,7 @@ export const SUPPORT_INTENTS = [
   "validation_location",
   "validation_google_place",
   "validation_not_showing",
+  "validation_many",
   "validation_steps",
   "validation_other",
   "other",
@@ -180,6 +186,12 @@ const OWNER = button("btn_owner", { answer: "owner", kind: "after" });
 const AFTER: CoachButton[] = [SOLVED, STUCK, OWNER];
 /** Under the Not validated yet guide: she says she finished, so the owner looks — one tap, no second question. */
 const STILL_PENDING = button("btn_still_pending", { answer: "still_pending", kind: "after" });
+/** Under the several-customers guide: the reason most of hers came back with, every other reason, or the owner. */
+const MANY_WAITING: CoachButton[] = [
+  button("btn_reason_schedule_missing", { kind: "reason", reason: "schedule_missing" }),
+  button("btn_val_again", { item: "again", kind: "validation" }),
+  OWNER,
+];
 
 const NO_TIMETABLE = button("btn_no_timetable", { answer: "no_timetable", kind: "nosign" });
 const NAME_NOT_ON_BOARD = button("btn_name_not_on_board", { answer: "name_not_on_board", kind: "nosign" });
@@ -328,6 +340,8 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
       return validationItem(heard, "google");
     case "validation_not_showing":
       return validationItem(heard, "pending");
+    case "validation_many":
+      return guide(heard, "guide_many_waiting", MANY_WAITING);
     case "validation_steps":
       return validationItem(heard, "steps");
     case "validation_other":

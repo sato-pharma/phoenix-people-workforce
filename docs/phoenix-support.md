@@ -166,7 +166,11 @@ account, a seat view and anybody not signed in as themself are never shown it.
 - Two guides came from a rep's own messages (6 Dec 2026): what the Google Maps notice on the location step
   means, and "I validated and it still says Not validated yet" — her List's To validate row tells the three
   cases apart (still offers Validate, "Place being checked", "Validate again"), and "I pressed it" hands the
-  chat to the owner at once. The same day the label call's room went from 200 to 2,000 tokens: her
+  chat to the owner at once. A third came from her list of 18 customers, "I need the validation request for … all
+  of this is stuck": in her real list most had come back with "Validate again", nearly all for the timetable photo,
+  and none waited on anybody. The bot now says validating is the request itself, that each row under To validate
+  says what it needs, and offers the timetable reason, every reason, or the owner, who receives her list as she
+  wrote it. The same day the label call's room went from 200 to 2,000 tokens: her
   screenshot-plus-caption had run out of room 3 times of 3, because Claude's thinking counts inside it.
 - Arabic or English, typed or a voice note (voice needs a Gemini or Groq key; a note it cannot write out is
   answered with "send it again, or write it", and one sent as the details the bot asked for still reaches the
