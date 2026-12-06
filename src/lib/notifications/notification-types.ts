@@ -400,6 +400,10 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "sales", eventType: "targets_uploaded", label: "New sales targets were uploaded", sentFrom: ["src/lib/sales/targets-uploaded-notification.ts"], delivery: "direct_email" },
   { module: "sales", eventType: "sos_monthly_closing_report", label: "The monthly closing report", sentFrom: ["src/lib/sales/sos-report-delivery.ts"], delivery: "direct_email" },
 
+  // ── Satoslim online orders ──────────────────────────────────────────────────────────────────
+  // The 09:00 daily email to the CEO, copied to the Finance and Admin Manager and the Marketing Manager (owner, 6 Dec 2026).
+  { module: "satoslim", eventType: "satoslim_daily_report", label: "Yesterday's Satoslim online orders and returns", sentFrom: ["src/lib/satoslim-orders/daily-report.ts"], delivery: "direct_email" },
+
   // ── System and operations ───────────────────────────────────────────────────────────────────
   { module: "system", eventType: "daily_hr_digest", label: "The daily HR digest", sentFrom: ["src/lib/notifications/telegram-operations.ts"] },
   { module: "system", eventType: "system_audit_daily", label: "The day's system health findings", sentFrom: ["src/lib/system-audit/daily-message.ts"] },

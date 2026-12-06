@@ -121,6 +121,17 @@ it, and delete it when the interview is cancelled: `meeting:write:meeting:admin`
 needs only `meeting:write:admin`). Activate the app in the Zoom Marketplace, or every token request
 is refused.
 
+## Satoslim online orders — Easy Orders (Optional)
+
+Read by `src/lib/satoslim-orders/easy-orders-client.ts` (owner, 6 Dec 2026). The agency sells Satoslim online
+through an Easy Orders store; Phoenix copies its orders every two minutes (`/api/cron/satoslim-orders-sync`) for the
+Satoslim dashboard and the 09:00 email. Easy Orders has no "list orders" call and allows 40 requests a minute, so
+each run reads at most 30 order numbers. Set it in Railway only — never in a committed file.
+
+| Variable | Description |
+|---|---|
+| EASY_ORDERS_API_KEY | The store's Public API key: the **ID** column of the key with `orders:read` in Easy Orders → Settings → Public API (the `ek_…` text shown elsewhere is refused as "Api-Key not valid") |
+
 ## Attendance Agent (Optional)
 
 | Variable | Description | Default |
