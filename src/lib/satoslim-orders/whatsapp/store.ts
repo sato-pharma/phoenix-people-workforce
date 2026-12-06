@@ -1,5 +1,3 @@
-import "server-only";
-
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 

@@ -1,5 +1,3 @@
-import "server-only";
-
 import { logError, logInfo } from "@/lib/observability/log";
 import { sendWhatsAppPayload } from "@/lib/recruitment/inbound/whatsapp-interactive";
 import { recruitmentInboxLine } from "@/lib/whatsapp-inbox/lines";

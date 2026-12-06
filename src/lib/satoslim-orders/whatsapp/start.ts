@@ -1,5 +1,3 @@
-import "server-only";
-
 import { isProductionRuntime } from "@/config/system-settings";
 import { logInfo, logWarning } from "@/lib/observability/log";
 import { sendWhatsAppPayload, type WhatsAppSendResult } from "@/lib/recruitment/inbound/whatsapp-interactive";
