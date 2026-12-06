@@ -70,7 +70,14 @@ import {
   type CountTiming,
   type DeductionPlan,
 } from "./execution";
-import type { WireExecutionPreview, WireRetiredMaterial, WireRun, WireStockEntry, WireWorkspace } from "./wire";
+import type {
+  WireExecutionPreview,
+  WireProductionHistory,
+  WireRetiredMaterial,
+  WireRun,
+  WireStockEntry,
+  WireWorkspace,
+} from "./wire";
 import {
   resolveMaterialRequirement,
   sortRequirements,
@@ -114,14 +121,22 @@ import {
 } from "./strings";
 import { isAfterToday } from "./dates";
 import {
+  coerceDisposalReason,
+  consumedNetOfDisposals,
+  disposalRunFor,
+  disposalRunKey,
+  disposedAgainstRuns,
+  disposeStockRow,
   expiryChangeRows,
   isStockMovement,
   isStockSource,
   moveStockRows,
+  STOCK_DISPOSAL_SOURCE,
   type StockHistoryRow,
   stockReversal,
   storedStockQty,
   type StockSource,
+  undoneEntryIds,
 } from "./stock";
 
 const T = {
@@ -165,8 +180,10 @@ const COMPOSITION_COLUMNS =
 const LOCATION_COLUMNS = "id, code, name_ar, name_en, is_factory, is_active, sort_order";
 // `expiry_date` makes a stock row a LOT: the same material at the same location can be held in two
 // batches that die on different dates, which is the whole reason the owner asked for this column.
+// `run_id`, `moved_qty`, `disposal_reason` and `reverses_entry_id` are what a disposal is read from:
+// which production it is counted against, how much was destroyed, why, and whether it was taken back.
 const STOCK_COLUMNS =
-  "id, material_id, unit_kind, location_id, expiry_date, qty::text, as_of_date, source, note, created_at, recorded_by_login";
+  "id, material_id, unit_kind, location_id, expiry_date, qty::text, as_of_date, source, note, created_at, recorded_by_login, run_id, moved_qty::text, disposal_reason, reverses_entry_id";
 const PRICE_COLUMNS =
   "id, material_id, unit_kind, currency, price_per_display_unit::text, effective_from, supplier_name, note, created_at";
 const FX_COLUMNS =
@@ -214,6 +231,35 @@ function actor(access: AccessContext) {
   return {
     hrId: hrIdForStorage(access.hrId),
     login: access.loginId ?? hrIdForStorage(access.hrId) ?? "unknown",
+  };
+}
+
+/** The Cairo calendar day an instant fell on — the day a production's opening figure was read. */
+function cairoDayOf(instant: string): string {
+  const at = new Date(instant);
+  if (Number.isNaN(at.getTime())) return instant.slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(at);
+}
+
+/**
+ * One `STOCK_COLUMNS` row as the stock rules read it. ONE mapping, because the load, the reversal
+ * and the disposal reads must agree on what a row says — the reversal rule and the netting of a
+ * production's consumption both turn on `runId`, `movedQty` and `reversesEntryId`.
+ */
+function stockHistoryRowOf(row: { readonly [column: string]: unknown }): StockHistoryRow {
+  return {
+    id: String(row.id),
+    materialId: String(row.material_id),
+    locationId: String(row.location_id),
+    expiryDate: asText(row.expiry_date),
+    qty: parseNonNegativeQty(String(row.qty), "qty"),
+    asOfDate: String(row.as_of_date),
+    source: String(row.source),
+    createdAt: String(row.created_at),
+    runId: asText(row.run_id),
+    movedQty: optionalQty(row.moved_qty, "moved_qty"),
+    disposalReason: asText(row.disposal_reason),
+    reversesEntryId: asText(row.reverses_entry_id),
   };
 }
 
@@ -590,14 +636,7 @@ async function loadProductionPlanningDataAtLevel(level: ProductionPlanningLevel)
   for (const row of stockRes.data ?? []) {
     const expiryDate = asText(row.expiry_date);
     stockHistory.push({
-      id: String(row.id),
-      materialId: String(row.material_id),
-      locationId: String(row.location_id),
-      expiryDate,
-      qty: parseNonNegativeQty(String(row.qty), "qty"),
-      asOfDate: String(row.as_of_date),
-      source: String(row.source),
-      createdAt: String(row.created_at),
+      ...stockHistoryRowOf(row),
       note: asText(row.note),
       recordedByLogin: asText(row.recorded_by_login),
     });
@@ -690,7 +729,7 @@ async function loadProductionPlanningDataAtLevel(level: ProductionPlanningLevel)
     prices,
     settings,
     fx,
-    ...(await loadRunActuals()),
+    ...(await loadRunActuals(disposedAgainstRuns(stockHistory))),
   };
 }
 
@@ -698,8 +737,13 @@ async function loadProductionPlanningDataAtLevel(level: ProductionPlanningLevel)
  * Every recorded run's actuals, read once and folded two ways: one measured overage per material
  * (`learning`), and what one batch of each PRODUCT consumed of each material
  * (`measuredConsumption`) — the amount for a Sato material that has no formula line.
+ *
+ * 🔴 Consumption is read NET of what was destroyed at the factory while the production waited for
+ * its balance (`disposed`, from `disposedAgainstRuns`). The factory's balance is lower by exactly
+ * that amount, so without this an expired batch destroyed after a production would be learned as
+ * that production's waste and raise every buy list after it.
  */
-async function loadRunActuals(): Promise<{
+async function loadRunActuals(disposed: ReadonlyMap<string, bigint>): Promise<{
   learning: Map<string, MaterialLearning>;
   measuredConsumption: Map<string, MeasuredConsumption>;
 }> {
@@ -735,7 +779,10 @@ async function loadRunActuals(): Promise<{
       runId: String(row.run_id),
       productId: run.productId,
       materialId: String(row.material_id),
-      consumedQty: parseQty(String(row.consumed_qty ?? "0"), "consumed_qty"),
+      consumedQty: consumedNetOfDisposals(
+        parseQty(String(row.consumed_qty ?? "0"), "consumed_qty"),
+        disposed.get(disposalRunKey(String(row.run_id), String(row.material_id))) ?? BigInt(0),
+      ),
       theoreticalQty: optionalQty(row.theoretical_qty, "theoretical_qty"),
       runsCount: run.runsCount,
       exactRunsMicro: run.exactRunsMicro,
@@ -1299,10 +1346,16 @@ export function computePlan(data: ProductionPlanningData, body: PlanRequestInput
  * and a run of Ivyronc listed under Guamusin would be read as Guamusin's own history — which is also
  * what the consumption learner would then be measuring.
  */
-export async function listRuns(access: AccessContext, productId?: string | null) {
+export async function listRuns(
+  access: AccessContext,
+  productId?: string | null,
+  /** `disposedAgainstRuns` when the caller has the stock loaded; read here otherwise. */
+  disposed?: ReadonlyMap<string, bigint>,
+) {
   const level = await resolveProductionPlanningLevel(access);
   assertProductionPlanningRead(access, level);
   const db = getSupabaseAdmin();
+  const disposedByRun = disposed ?? (await loadDisposedAgainstRuns());
   const runsQuery = db.from(T.runs).select(RUN_COLUMNS).order("produced_on", { ascending: false }).limit(60);
   const [runsRes, linesRes] = await Promise.all([
     productId ? runsQuery.eq("product_id", productId) : runsQuery,
@@ -1315,18 +1368,26 @@ export async function listRuns(access: AccessContext, productId?: string | null)
   for (const row of linesRes.data ?? []) {
     const runId = String(row.run_id);
     const list = linesByRunId.get(runId) ?? [];
+    const closingSource = row.closing_source === "provisional" ? "provisional" : "factory";
+    const disposedQty = disposedByRun.get(disposalRunKey(runId, String(row.material_id))) ?? BigInt(0);
     list.push({
       materialId: String(row.material_id),
       openingQty: String(row.opening_qty ?? "0"),
       deliveredQty: String(row.delivered_qty ?? "0"),
       closingQty: String(row.closing_qty ?? "0"),
-      // The generated column, so this is the database's own subtraction and not a repeat of it here.
-      consumedQty: String(row.consumed_qty ?? "0"),
+      // The generated column, so this is the database's own subtraction and not a repeat of it here
+      // — less what was destroyed at the factory meanwhile, once the factory's balance is in. A
+      // provisional line still holds the formula's own figure, which the disposal never touched.
+      consumedQty:
+        closingSource === "factory" && disposedQty > BigInt(0)
+          ? formatQty(consumedNetOfDisposals(parseQty(String(row.consumed_qty ?? "0"), "consumed_qty"), disposedQty))
+          : String(row.consumed_qty ?? "0"),
+      disposedQty: formatQty(disposedQty),
       theoreticalQty: asText(row.theoretical_qty),
       note: asText(row.note),
       deductedQty: asText(row.deducted_qty),
       unrecordedQty: String(row.unrecorded_qty ?? "0"),
-      closingSource: row.closing_source === "provisional" ? "provisional" : "factory",
+      closingSource,
     });
     linesByRunId.set(runId, list);
   }
@@ -1351,6 +1412,29 @@ export async function listRuns(access: AccessContext, productId?: string | null)
     cancelledReason: asText(row.cancelled_reason),
     materials: linesByRunId.get(String(row.id)) ?? [],
   }));
+}
+
+/**
+ * `disposedAgainstRuns` for a caller that has not loaded the stock: only the disposals and the
+ * reversals, which are all that rule reads.
+ */
+async function loadDisposedAgainstRuns(): Promise<Map<string, bigint>> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(T.stock)
+    .select(STOCK_COLUMNS)
+    .or(`source.eq.${STOCK_DISPOSAL_SOURCE},reverses_entry_id.not.is.null`);
+  if (error) failure(error, "load what was destroyed against the productions");
+  return disposedAgainstRuns((data ?? []).map(stockHistoryRowOf));
+}
+
+/** Which of these productions already have the factory's balance — the disposal reversal rule asks. */
+async function balancedRunIdsAmong(runIds: readonly string[]): Promise<Set<string>> {
+  if (runIds.length === 0) return new Set();
+  const { data, error } = await getSupabaseAdmin().from(T.runs).select("id, stage").in("id", [...new Set(runIds)]);
+  if (error) failure(error, "read the productions these disposals are counted against");
+  return new Set(
+    (data ?? []).filter((row) => coerceRunStage(row.stage) === "balanced").map((row) => String(row.id)),
+  );
 }
 
 /** Saved plans, newest first. A draft carries no lines; a committed one carries its whole snapshot. */
@@ -1484,7 +1568,7 @@ export async function getProductionPlanningWorkspace(
     lotsByMaterialAndLocation.set(key, list);
   }
   const [runs, plans, retiredMaterials] = await Promise.all([
-    listRuns(access, productId),
+    listRuns(access, productId, disposedAgainstRuns(data.stockHistory ?? [])),
     listPlans(access, productId),
     listRetiredMaterials(),
   ]);
@@ -1712,10 +1796,17 @@ async function stockEntriesFor(
   const shown = history
     .filter((row) => byId.has(row.materialId) && !otherFactories.has(row.locationId))
     .slice(0, STOCK_ENTRIES_SHOWN);
-  const names = await namesByHrId(shown.map((row) => row.recordedByLogin));
+  const [names, balancedRunIds] = await Promise.all([
+    namesByHrId(shown.map((row) => row.recordedByLogin)),
+    balancedRunIdsAmong(
+      shown.flatMap((row) => (row.source === STOCK_DISPOSAL_SOURCE && row.runId ? [row.runId] : [])),
+    ),
+  ]);
+  const undone = undoneEntryIds(history);
   return shown.map((row) => {
     const material = byId.get(row.materialId);
-    const verdict = stockReversal(history, row.id);
+    const verdict = stockReversal(history, row.id, balancedRunIds);
+    const disposed = row.source === STOCK_DISPOSAL_SOURCE ? row.movedQty ?? null : null;
     return {
       id: row.id,
       materialId: row.materialId,
@@ -1729,8 +1820,203 @@ async function stockEntriesFor(
       createdAt: row.createdAt,
       reversible: verdict.ok,
       refusal: verdict.ok ? null : verdict.reason,
+      disposedDisplay:
+        disposed === null ? null : material ? display(disposed, material.basePerDisplay) : formatQty(disposed),
+      disposalReason: row.disposalReason ?? null,
+      undone: undone.has(row.id),
     };
   });
+}
+
+// ── The production history (owner, 2026-12-06) ─────────────────────────────────────────────────────
+
+/** A signed micro quantity in the material's display unit. `display` rounds each sign the same way. */
+function displaySigned(micro: bigint, basePerDisplay: bigint): string {
+  return micro < BigInt(0) ? `-${display(-micro, basePerDisplay)}` : display(micro, basePerDisplay);
+}
+
+/**
+ * What each production found, used and left, with the stock movements and the disposals around it —
+ * the sheet the planner asked for: "كان موجود علب قد إيه، أنتجنا قد إيه، واللي باقي قد إيه في شيت …
+ * يبين الhistory قبل وبعد الانتاج".
+ *
+ * Read-level, like the plan workbook: following the figures is the whole use a reader has for this
+ * module. Only what Sato supplies, like every tab (owner, 2026-11-11, "Every tab, every product"),
+ * and only the product's own factory and Sato's stores, like the Stock tab.
+ *
+ * One production when `runId` is given — its closing sheet — and then the movements and disposals
+ * are that production's own. Otherwise every production of the product, oldest first.
+ *
+ * 🔴 "Left after production" is the FORMULA's figure and "factory balance" is the factory's own
+ * count; they are two columns because they are two different facts, and the second is empty until
+ * the factory reports. A production still waiting has no measured consumption and no waste — those
+ * cells are `null`, never zero.
+ */
+export async function getProductionHistory(
+  access: AccessContext,
+  body: { readonly productId?: unknown; readonly runId?: unknown; readonly lang?: unknown },
+): Promise<WireProductionHistory> {
+  const data = await loadProductionPlanningData(access);
+  const productId = asText(body.productId) ?? data.products[0]?.id ?? null;
+  const product = data.products.find((candidate) => candidate.id === productId);
+  if (!product) throw new ProductionPlanningInputError(errorsFor(body).productNotFound, "productId");
+  const onlyRunId = asText(body.runId);
+
+  const compositionByMaterialId = new Map(
+    (data.compositionsByProductId.get(product.id) ?? []).map((row) => [row.materialId, row]),
+  );
+  const materials = materialsForProduct(data, product.id).filter((material) =>
+    isBoughtBySato(effectiveSupplier(data, product.id, material.id, compositionByMaterialId.get(material.id))),
+  );
+  const materialById = new Map(materials.map((material) => [material.id, material]));
+  const locationById = new Map(data.locations.map((location) => [location.id, location]));
+  const ownFactoryId = factoryLocationIdFor(data, product);
+  const otherFactories = new Set(
+    data.locations.filter((location) => location.isFactory && location.id !== ownFactoryId).map((location) => location.id),
+  );
+
+  const db = getSupabaseAdmin();
+  const [runsRes, linesRes] = await Promise.all([
+    db.from(T.runs).select(RUN_COLUMNS).order("produced_on", { ascending: true }).order("created_at", { ascending: true }),
+    db.from(T.runMaterials).select(RUN_MATERIAL_COLUMNS),
+  ]);
+  if (runsRes.error) failure(runsRes.error, "load the productions");
+  if (linesRes.error) failure(linesRes.error, "load the productions' materials");
+  const runLabelById = new Map((runsRes.data ?? []).map((row) => [String(row.id), String(row.run_label)]));
+  const runRows = (runsRes.data ?? []).filter(
+    (row) => String(row.product_id) === product.id && (onlyRunId === null || String(row.id) === onlyRunId),
+  );
+  if (onlyRunId !== null && runRows.length === 0) {
+    throw new ProductionPlanningInputError(errorsFor(body).runNotFound, "runId");
+  }
+
+  const history = data.stockHistory ?? [];
+  const disposedByRun = disposedAgainstRuns(history);
+  const undone = undoneEntryIds(history);
+  const linesByRunId = new Map<string, typeof linesRes.data>();
+  for (const line of linesRes.data ?? []) {
+    const list = linesByRunId.get(String(line.run_id)) ?? [];
+    list.push(line);
+    linesByRunId.set(String(line.run_id), list);
+  }
+
+  const runs: WireProductionHistory["runs"] = runRows.map((row) => {
+    const runId = String(row.id);
+    const lines = (linesByRunId.get(runId) ?? []).flatMap((line) => {
+      const material = materialById.get(String(line.material_id));
+      if (!material) return [];
+      const show = (micro: bigint) => display(micro, material.basePerDisplay);
+      const opening = parseNonNegativeQty(String(line.opening_qty ?? "0"), "opening_qty");
+      const delivered = parseNonNegativeQty(String(line.delivered_qty ?? "0"), "delivered_qty");
+      const closing = parseNonNegativeQty(String(line.closing_qty ?? "0"), "closing_qty");
+      const formula = optionalQty(line.theoretical_qty, "theoretical_qty");
+      const deducted = optionalQty(line.deducted_qty, "deducted_qty");
+      const fromFactory = line.closing_source !== "provisional";
+      const disposed = disposedByRun.get(disposalRunKey(runId, material.id)) ?? BigInt(0);
+      // What the formula left. While the run waits, that IS the closing column; once the factory's
+      // count has replaced it, it is rebuilt from what the production took off stock.
+      const leftByFormula = opening + delivered - (deducted ?? BigInt(0));
+      const leftAfter = !fromFactory || deducted === null ? closing : leftByFormula > BigInt(0) ? leftByFormula : BigInt(0);
+      const consumed = fromFactory ? consumedNetOfDisposals(opening + delivered - closing, disposed) : null;
+      const waste = consumed !== null && formula !== null && formula > BigInt(0) ? consumed - formula : null;
+      return [
+        {
+          materialId: material.id,
+          nameAr: material.nameAr,
+          nameEn: material.nameEn,
+          displayUnit: material.displayUnit,
+          before: show(opening),
+          brought: show(delivered),
+          formula: formula === null ? null : show(formula),
+          leftAfter: show(leftAfter),
+          factoryBalance: fromFactory ? show(closing) : null,
+          disposed: show(disposed),
+          consumed: consumed === null ? null : show(consumed),
+          waste: waste === null ? null : displaySigned(waste, material.basePerDisplay),
+        },
+      ];
+    });
+    return {
+      id: runId,
+      runLabel: String(row.run_label),
+      producedOn: String(row.produced_on),
+      stage: coerceRunStage(row.stage),
+      saleableBoxes: row.saleable_boxes == null ? null : String(row.saleable_boxes),
+      goodUnits: String(row.actual_good_units ?? "0"),
+      sampleUnits: String(row.actual_sample_units ?? "0"),
+      exactRuns: asText(row.exact_runs),
+      balancedOn: asText(row.balanced_on),
+      cancelledReason: asText(row.cancelled_reason),
+      lines,
+    };
+  });
+
+  // Every movement of the product's stock, oldest first, each with the balance its lot held before
+  // it. The order inside a lot is the load's own — the balance date, then the moment it was typed —
+  // so "before" is exactly the figure the screen showed until this row replaced it.
+  const scoped = history
+    .filter((row) => materialById.has(row.materialId) && !otherFactories.has(row.locationId))
+    .slice()
+    .sort((a, b) =>
+      a.asOfDate !== b.asOfDate ? (a.asOfDate < b.asOfDate ? -1 : 1) : Date.parse(a.createdAt) - Date.parse(b.createdAt),
+    );
+  const standingByLot = new Map<string, bigint>();
+  const moved = scoped.map((row) => {
+    const lotKey = `${row.materialId}/${row.locationId}/${row.expiryDate ?? ""}`;
+    const before = standingByLot.get(lotKey) ?? BigInt(0);
+    standingByLot.set(lotKey, row.qty);
+    return { before, row };
+  });
+  const shown = moved.filter(({ row }) => onlyRunId === null || row.runId === onlyRunId);
+  const names = await namesByHrId(shown.map(({ row }) => row.recordedByLogin));
+  const who = (login: string | null) => (login ? names.get(login) ?? login : null);
+  const described = shown.map(({ before, row }) => {
+    const material = materialById.get(row.materialId) as LoadedMaterial;
+    const store = locationById.get(row.locationId);
+    return {
+      before,
+      material,
+      row,
+      shared: {
+        id: row.id,
+        asOfDate: row.asOfDate,
+        materialId: material.id,
+        nameAr: material.nameAr,
+        nameEn: material.nameEn,
+        displayUnit: material.displayUnit,
+        storeNameAr: store?.nameAr ?? row.locationId,
+        storeNameEn: store?.nameEn ?? row.locationId,
+        expiryDate: row.expiryDate,
+        runLabel: row.runId ? runLabelById.get(row.runId) ?? null : null,
+        note: row.note,
+        recordedBy: who(row.recordedByLogin),
+      },
+    };
+  });
+
+  return {
+    product: { id: product.id, code: product.code, nameAr: product.nameAr, nameEn: product.nameEn },
+    runId: onlyRunId,
+    generatedOn: todayCairo(),
+    runs,
+    entries: described.map(({ before, material, row, shared }) => ({
+      ...shared,
+      recordedOn: cairoDayOf(row.createdAt),
+      source: row.source,
+      balanceBefore: display(before, material.basePerDisplay),
+      change: displaySigned(row.qty - before, material.basePerDisplay),
+      balanceAfter: display(row.qty, material.basePerDisplay),
+    })),
+    disposals: described
+      .filter(({ row }) => row.source === STOCK_DISPOSAL_SOURCE)
+      .map(({ material, row, shared }) => ({
+        ...shared,
+        disposed: display(row.movedQty ?? BigInt(0), material.basePerDisplay),
+        leftAfter: display(row.qty, material.basePerDisplay),
+        reason: row.disposalReason ?? null,
+        undone: undone.has(row.id),
+      })),
+  };
 }
 
 // ── Writes ─────────────────────────────────────────────────────────────────────────────────────────
@@ -2185,6 +2471,157 @@ export async function moveStock(access: AccessContext, body: Record<string, unkn
 }
 
 /**
+ * Destroy stock — إعدام (owner, 2026-12-06, passing on the planner's request: an expired active
+ * ingredient, packaging delivered non-conforming, the old version after an update — "هعدمها خلاص …
+ * مش موجودة عندي في الستوكات خالص").
+ *
+ * One lot, one appended row: `source = 'disposal'`, `qty` what the lot holds after, `moved_qty`
+ * what was destroyed, `disposal_reason` why. A blank quantity destroys the whole lot; more than the
+ * lot holds is refused. An EXPIRED lot can be destroyed too — it has already left stock as a reading,
+ * and this is the record that it physically went. Nothing is deleted; the arithmetic is
+ * `disposeStockRow`.
+ *
+ * At the factory, while a production of one of its products waits for the factory's balance, the row
+ * also names that production (`disposalRunFor`), so its consumption is read net of what was destroyed
+ * and not as waste. Recorded with `writeRequiredAuditLog`: stock that leaves the books for ever must
+ * be traceable to the person who said so.
+ */
+export async function disposeStock(access: AccessContext, body: Record<string, unknown>) {
+  await assertWrite(access);
+  const who = actor(access);
+  const materialId = asText(body.materialId);
+  const locationId = asText(body.locationId);
+  if (!materialId || !locationId) {
+    throw new ProductionPlanningInputError(errorsFor(body).materialAndLocationRequired, "materialId");
+  }
+  const expiryDate = asText(body.expiryDate);
+  if (expiryDate !== null && !isIsoDate(expiryDate)) {
+    throw new ProductionPlanningInputError(errorsFor(body).expiryDateInvalid, "expiryDate");
+  }
+  const reason = coerceDisposalReason(body.reason);
+  if (!reason) throw new ProductionPlanningInputError(errorsFor(body).disposeReasonRequired, "reason");
+  const typedQty = asScalar(body.qty);
+  const asOfDate = asText(body.asOfDate) ?? todayCairo();
+  if (!isIsoDate(asOfDate)) throw new ProductionPlanningInputError(errorsFor(body).expiryDateInvalid, "asOfDate");
+  refuseFutureDate(asOfDate, "asOfDate", body);
+
+  const db = getSupabaseAdmin();
+  const lotQuery = db
+    .from(T.stock)
+    .select("qty::text, as_of_date, unit_kind, created_at")
+    .eq("material_id", materialId)
+    .eq("location_id", locationId);
+  const lotRes = await (expiryDate === null ? lotQuery.is("expiry_date", null) : lotQuery.eq("expiry_date", expiryDate))
+    .order("as_of_date", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (lotRes.error) failure(lotRes.error, "read the lot being destroyed");
+  const lotRows = lotRes.data ?? [];
+  const standing = lotRows[0];
+  const fromQty = standing?.qty ? parseNonNegativeQty(String(standing.qty), "qty") : BigInt(0);
+  if (!standing || fromQty <= BigInt(0)) {
+    throw new ProductionPlanningInputError(errorsFor(body).disposeLotNotFound, "expiryDate");
+  }
+  const qty = typedQty === null || String(typedQty).trim() === "" ? null : parseNonNegativeQty(typedQty, "qty");
+  if (qty !== null && qty <= BigInt(0)) {
+    throw new ProductionPlanningInputError(errorsFor(body).qtyMustBePositive, "qty");
+  }
+  const row = disposeStockRow({ asOfDate, from: { asOfDate: String(standing.as_of_date), qty: fromQty }, qty });
+  if (!row) throw new ProductionPlanningInputError(errorsFor(body).disposeQtyTooLarge, "qty");
+
+  // Which production, if any, this is counted against. Only a factory has one: a production's
+  // opening figure is its factory's stock, and what Sato's store held came over as "delivered".
+  const data = await loadProductionPlanningData(access);
+  const factoryProductIds = data.products
+    .filter((product) => factoryLocationIdFor(data, product) === locationId)
+    .map((product) => product.id);
+  let runId: string | null = null;
+  if (factoryProductIds.length > 0) {
+    const waiting = await db
+      .from(T.runs)
+      .select("id, created_at")
+      .eq("stage", "awaiting_balance")
+      .in("product_id", factoryProductIds);
+    if (waiting.error) failure(waiting.error, "read the productions waiting for the factory's balance");
+    const waitingRuns = waiting.data ?? [];
+    if (waitingRuns.length > 0) {
+      const lines = await db
+        .from(T.runMaterials)
+        .select("run_id")
+        .eq("material_id", materialId)
+        .in(
+          "run_id",
+          waitingRuns.map((run) => String(run.id)),
+        );
+      if (lines.error) failure(lines.error, "read which productions used this material");
+      const usedBy = new Set((lines.data ?? []).map((line) => String(line.run_id)));
+      const firstRecordedAt = lotRows
+        .map((lotRow) => String(lotRow.created_at))
+        .reduce<string | null>(
+          (earliest, at) => (earliest === null || Date.parse(at) < Date.parse(earliest) ? at : earliest),
+          null,
+        );
+      runId = disposalRunFor({
+        lotExpiryDate: expiryDate,
+        lotFirstRecordedAt: firstRecordedAt,
+        runs: waitingRuns.map((run) => ({
+          createdAt: String(run.created_at),
+          id: String(run.id),
+          recordedOn: cairoDayOf(String(run.created_at)),
+          usesMaterial: usedBy.has(String(run.id)),
+        })),
+      });
+    }
+  }
+
+  const { data: inserted, error } = await db
+    .from(T.stock)
+    .insert({
+      material_id: materialId,
+      unit_kind: String(standing.unit_kind),
+      location_id: locationId,
+      expiry_date: expiryDate,
+      qty: formatQty(row.left.qty),
+      as_of_date: row.left.asOfDate,
+      source: STOCK_DISPOSAL_SOURCE,
+      moved_qty: formatQty(row.destroyed),
+      disposal_reason: reason,
+      run_id: runId,
+      note: asText(body.note),
+      recorded_by_hr_id: who.hrId,
+      recorded_by_login: who.login,
+    })
+    .select("id")
+    .maybeSingle();
+  if (error) failure(error, "record the disposal");
+
+  await writeRequiredAuditLog({
+    actorLoginId: who.login,
+    entityType: "production_stock_entry",
+    entityId: inserted?.id ? String(inserted.id) : null,
+    newValues: {
+      materialId,
+      locationId,
+      expiryDate,
+      disposedQty: formatQty(row.destroyed),
+      heldBefore: formatQty(fromQty),
+      leftAfter: formatQty(row.left.qty),
+      reason,
+      asOfDate: row.left.asOfDate,
+      countedAgainstRunId: runId,
+      note: asText(body.note),
+    },
+    summary: `Production planner: disposal of ${formatQty(row.destroyed)} of material ${materialId} at ${locationId}${expiryDate ? ` (lot expiring ${expiryDate})` : ""} — reason ${reason}; ${formatQty(fromQty)} → ${formatQty(row.left.qty)} as of ${row.left.asOfDate}${runId ? `; counted against production ${runId}` : ""}`,
+  });
+
+  return {
+    id: inserted?.id ? String(inserted.id) : null,
+    disposedQty: formatQty(row.destroyed),
+    leftQty: formatQty(row.left.qty),
+    countedAgainstRunId: runId,
+  };
+}
+
+/**
  * How many units and strips one box of a product holds — the two figures a per-box, per-strip or
  * per-packaging-set formula line divides by.
  *
@@ -2227,18 +2664,16 @@ export async function reverseStockEntry(access: AccessContext, body: Record<stri
   for (const row of [...(lot.data ?? []), ...(sameInsert.data ?? [])]) {
     if (seen.has(String(row.id))) continue;
     seen.add(String(row.id));
-    rows.push({
-      id: String(row.id),
-      materialId: String(row.material_id),
-      locationId: String(row.location_id),
-      expiryDate: asText(row.expiry_date),
-      qty: parseNonNegativeQty(String(row.qty), "qty"),
-      asOfDate: String(row.as_of_date),
-      source: String(row.source),
-      createdAt: String(row.created_at),
-    });
+    rows.push(stockHistoryRowOf(row));
   }
-  const verdict = stockReversal(rows, entryId);
+  // A disposal counted against a production stays reversible only while that production still
+  // waits for the factory's balance — see `stockReversal`.
+  const entryRunId = asText(entry.data.run_id);
+  const balancedRunIds =
+    String(entry.data.source) === STOCK_DISPOSAL_SOURCE && entryRunId
+      ? await balancedRunIdsAmong([entryRunId])
+      : new Set<string>();
+  const verdict = stockReversal(rows, entryId, balancedRunIds);
   if (!verdict.ok) {
     const refusals = {
       notFound: errorsFor(body).stockEntryNotFound,
@@ -2246,6 +2681,7 @@ export async function reverseStockEntry(access: AccessContext, body: Record<stri
       paired: errorsFor(body).stockReversePaired,
       notNewest: errorsFor(body).stockReverseNotNewest,
       afterProduction: errorsFor(body).stockReverseAfterProduction,
+      disposalBalanced: errorsFor(body).stockReverseDisposalBalanced,
     } as const;
     throw new ProductionPlanningInputError(refusals[verdict.reason], "entryId");
   }
@@ -2259,6 +2695,8 @@ export async function reverseStockEntry(access: AccessContext, body: Record<stri
     qty: formatQty(verdict.restoreQty),
     as_of_date: String(reversed.as_of_date),
     source: "adjustment",
+    // What this row takes back. Without it a reversed disposal would go on counting as destroyed.
+    reverses_entry_id: entryId,
     note: reason ?? errorsFor(body).stockReverseNote,
     recorded_by_hr_id: who.hrId,
     recorded_by_login: who.login,

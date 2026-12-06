@@ -657,6 +657,15 @@ function stockSourceLabels(t: Record<ProductionPlanningStringKey, string>): Reco
   };
 }
 
+/** Why stock was destroyed, in the order the form lists the three. Keys are the service's own. */
+function disposalReasonLabels(t: Record<ProductionPlanningStringKey, string>): Record<string, string> {
+  return {
+    expired: t.disposalReasonExpired,
+    non_conforming: t.disposalReasonNonConforming,
+    superseded: t.disposalReasonSuperseded,
+  };
+}
+
 /**
  * The planner opens on the owner's own headline shape — a TOTAL of 100,000 boxes with 10,000 of them
  * samples. Named constants rather than two string literals because the FIRST READ sends them too: a
@@ -1584,7 +1593,7 @@ export function StockTab({
   const [source, setSource] = useState("factory_report");
   const [note, setNote] = useState("");
   const [countTiming, setCountTiming] = useState("");
-  const [openForm, setOpenForm] = useState<"add" | "expiry" | "move" | "material" | null>(null);
+  const [openForm, setOpenForm] = useState<"add" | "expiry" | "move" | "material" | "dispose" | null>(null);
 
   if (!data) return <p className={`${PANEL} text-[13px] text-slate-500`}>{t.notLoaded}</p>;
   const locationName = (id: string) => {
@@ -1784,6 +1793,7 @@ export function StockTab({
                 ["expiry", t.stockChangeExpiry],
                 ["move", t.stockMove],
                 ["material", t.stockFixMaterial],
+                ["dispose", t.stockDispose],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -1966,6 +1976,10 @@ export function StockTab({
         />
       ) : null}
 
+      {canWrite && openForm === "dispose" ? (
+        <StockDisposeEditor busy={busy} locationName={locationName} materials={data.materials} onSave={onSave} />
+      ) : null}
+
       <StockHistory
         busy={busy}
         canWrite={canWrite}
@@ -2009,16 +2023,34 @@ function StockHistory({
   const [reason, setReason] = useState("");
   const byId = new Map(materials.map((material) => [material.id, material]));
   const sources = stockSourceLabels(t);
+  const reasons = disposalReasonLabels(t);
   const shown = showAll ? entries : entries.slice(0, STOCK_HISTORY_FIRST);
   const refusalText = (entry: WireStockEntry): string | null => {
     if (entry.reversible || !entry.refusal) return null;
     if (entry.refusal === "production") return t.stockRefusalProduction;
     if (entry.refusal === "paired") return t.stockRefusalPaired;
     if (entry.refusal === "afterProduction") return t.stockRefusalAfterProduction;
+    if (entry.refusal === "disposalBalanced") return t.stockRefusalDisposalBalanced;
     return t.stockRefusalNotNewest;
   };
+  // Not in `stockSourceLabels`: that list is what the add form offers, and neither a production nor
+  // a disposal is something a person types there.
   const sourceText = (source: string) =>
-    source === "production" ? t.stockHistoryProduction : sources[source] ?? source;
+    source === "production"
+      ? t.stockHistoryProduction
+      : source === "disposal"
+        ? t.stockSourceDisposal
+        : sources[source] ?? source;
+  // A disposal's own line: how much was destroyed and why. The figure beside it is what the lot
+  // held AFTER, like every other entry, so the two are never read as one number.
+  const disposalLine = (entry: WireStockEntry, unit: string | null | undefined) =>
+    entry.source === "disposal" && entry.disposedDisplay ? (
+      <p className="break-words text-[11px] font-semibold text-rose-800">
+        {t.stockDisposedAmount}: <Qty unit={unit} value={entry.disposedDisplay} />
+        {entry.disposalReason ? ` · ${reasons[entry.disposalReason] ?? entry.disposalReason}` : ""}
+        {entry.undone ? ` · ${t.stockDisposalUndone}` : ""}
+      </p>
+    ) : null;
 
   const action = (entry: WireStockEntry) => {
     if (!canWrite) return null;
@@ -2115,6 +2147,7 @@ function StockHistory({
                     </td>
                     <td className={TD}>
                       <Qty unit={material?.displayUnit} value={entry.qtyDisplay} />
+                      {disposalLine(entry, material?.displayUnit)}
                     </td>
                     <td className={TD}>
                       <p className="break-words text-[11px] text-slate-600">{entry.recordedBy ?? "—"}</p>
@@ -2140,6 +2173,7 @@ function StockHistory({
                     {spellDate(entry.asOfDate, S.lang)} · {sourceText(entry.source)} · {locationName(entry.locationId)}
                     {entry.recordedBy ? ` · ${entry.recordedBy}` : ""}
                   </p>
+                  {disposalLine(entry, material?.displayUnit)}
                   {entry.note ? <p className="break-words text-[11px] text-slate-500">{entry.note}</p> : null}
                   <div className="mt-2">{action(entry)}</div>
                 </article>
@@ -2485,6 +2519,151 @@ function StockMoveEditor({
           type="button"
         >
           {t.save}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Destroy stock — إعدام (owner, 2026-12-06, passing on the planner's request for an expired active
+ * ingredient, packaging delivered non-conforming, and the old version after an update).
+ *
+ * The same pick as its two siblings — material, lot — then how much, why and when. The quantity is
+ * typed in the display unit and left blank to destroy the whole lot, which is the usual case. Expired
+ * lots are offered: they have already left stock as a reading, and this is the record that they
+ * physically went. A reason is required, because "why" is the whole difference between this and a
+ * count of zero. The form empties after a save so a second click cannot destroy the same amount twice.
+ */
+function StockDisposeEditor({
+  materials,
+  locationName,
+  busy,
+  onSave,
+}: {
+  materials: WireMaterial[];
+  locationName: (id: string) => string;
+  busy: boolean;
+  onSave: SaveFn;
+}) {
+  const S = useProductionPlanningStrings();
+  const t = S.t;
+  const [materialId, setMaterialId] = useState("");
+  const [lotKey, setLotKey] = useState("");
+  const [qty, setQty] = useState("");
+  const [reason, setReason] = useState("");
+  const [asOfDate, setAsOfDate] = useState("");
+  const [note, setNote] = useState("");
+
+  const keyOf = (lot: WireStockRow) => `${lot.locationId}/${lot.expiryDate ?? ""}`;
+  const lotsOf = (material: WireMaterial) =>
+    [...material.stock, ...(material.expiredStock ?? [])].filter((lot) => /[1-9]/.test(lot.qty));
+  const material = materials.find((candidate) => candidate.id === materialId) ?? null;
+  const lots = material ? lotsOf(material) : [];
+  const lot = lots.find((candidate) => keyOf(candidate) === lotKey) ?? null;
+  const reasons = disposalReasonLabels(t);
+
+  return (
+    <section className={PANEL}>
+      <SectionTitle subtitle={t.stockDisposeSubtitle} title={t.stockDispose} />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label={t.colMaterial}>
+          <select
+            className={INPUT}
+            onChange={(event) => {
+              setMaterialId(event.target.value);
+              setLotKey("");
+            }}
+            value={materialId}
+          >
+            <option value="">{t.colMaterial}</option>
+            {materials
+              .filter((candidate) => lotsOf(candidate).length > 0)
+              .map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {S.name(candidate)}
+                </option>
+              ))}
+          </select>
+        </Field>
+        <Field label={t.stockLot}>
+          <select
+            className={INPUT}
+            onChange={(event) => {
+              setLotKey(event.target.value);
+              // An expired lot is destroyed because it expired; the reason is offered, not forced.
+              const picked = lots.find((candidate) => keyOf(candidate) === event.target.value);
+              const isExpired = (material?.expiredStock ?? []).some((expired) => picked && keyOf(expired) === keyOf(picked));
+              if (isExpired && reason === "") setReason("expired");
+            }}
+            value={lot ? lotKey : ""}
+          >
+            <option value="">{t.stockLot}</option>
+            {lots.map((candidate) => (
+              <option key={keyOf(candidate)} value={keyOf(candidate)}>
+                {locationName(candidate.locationId)} · {candidate.expiryDate ?? t.stockNoExpiry} ·{" "}
+                {formatNumberLatin(candidate.qtyDisplay)} {S.unitLabel(material?.displayUnit)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field hint={t.stockDisposeQtyHint} label={`${t.stockDisposeQty} (${S.unitLabel(material?.displayUnit)})`}>
+          <input
+            className={INPUT}
+            dir="ltr"
+            inputMode="decimal"
+            onChange={(event) => setQty(event.target.value)}
+            value={qty}
+          />
+        </Field>
+        <Field label={t.stockDisposeReason}>
+          <select className={INPUT} onChange={(event) => setReason(event.target.value)} value={reason}>
+            <option value="">{t.stockDisposeReason}</option>
+            {Object.entries(reasons).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field hint={asOfDate ? spellDate(asOfDate, S.lang) : t.stockDateDefaultToday} label={t.stockDisposeDate}>
+          <input
+            className={INPUT}
+            dir="ltr"
+            max={cairoDate()}
+            onChange={(event) => setAsOfDate(event.target.value)}
+            type="date"
+            value={asOfDate}
+          />
+        </Field>
+        <Field label={t.stockNote}>
+          <input className={INPUT} onChange={(event) => setNote(event.target.value)} value={note} />
+        </Field>
+      </div>
+      <div className="mt-3">
+        <button
+          className={BUTTON}
+          disabled={busy || !lot || reason === ""}
+          onClick={async () => {
+            if (!lot || !material || reason === "") return;
+            await onSave("/stock", {
+              action: "dispose",
+              materialId,
+              locationId: lot.locationId,
+              expiryDate: lot.expiryDate,
+              qty: qty.trim() === "" ? null : toBaseUnits(qty, material),
+              reason,
+              asOfDate: asOfDate.trim() === "" ? null : asOfDate.trim(),
+              note: note.trim() === "" ? null : note.trim(),
+            });
+            setLotKey("");
+            setQty("");
+            setReason("");
+            setNote("");
+          }}
+          type="button"
+        >
+          {t.stockDisposeConfirm}
         </button>
       </div>
     </section>
@@ -2915,6 +3094,9 @@ export function RunTab({
   const [boxes, setBoxes] = useState("");
   const [samples, setSamples] = useState("");
   const [preview, setPreview] = useState<WireExecutionPreview | null>(null);
+  // Which history file is being built — "all" or one production's id — and whether the last one failed.
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [downloadFailed, setDownloadFailed] = useState(false);
   // Only what Sato supplies, like every other tab (owner, 2026-11-11, "Every tab, every product").
   const { data, factoryHidden } = satoBoughtView(workspace);
 
@@ -2940,10 +3122,58 @@ export function RunTab({
   const awaiting = data.runs.filter((run) => run.stage === "awaiting_balance");
   const history = data.runs.filter((run) => run.stage !== "awaiting_balance");
   const progress = planProgress(data.plans, data.runs, cairoDate);
+  // The production history as an Excel file (owner, 2026-12-06): every production of the product, or
+  // one production's closing sheet. Offered to a read-only viewer too, like the plan's own file —
+  // following the figures is the whole use a reader has for this module.
+  const downloadHistory = async (runId: string | null) => {
+    setDownloading(runId ?? "all");
+    setDownloadFailed(false);
+    try {
+      const params = new URLSearchParams({ kind: "history", lang: S.lang, productId: selectedProductId });
+      if (runId) params.set("runId", runId);
+      await downloadXlsxFrom(`/api/production-planning/workbook?${params.toString()}`, "production-history.xlsx");
+    } catch {
+      setDownloadFailed(true);
+    } finally {
+      setDownloading(null);
+    }
+  };
+  const runDownload = (run: WireRun) => (
+    <button
+      className={`${BUTTON_QUIET} mt-2`}
+      disabled={downloading !== null}
+      onClick={() => void downloadHistory(run.id)}
+      type="button"
+    >
+      {t.historyDownloadRun}
+    </button>
+  );
+  const disposedSince = (line: WireRun["materials"][number]) => {
+    if (!(Number(line.disposedQty ?? "0") > 0)) return null;
+    const material = materialsById.get(line.materialId);
+    return (
+      <>
+        {" "}
+        · {t.execDisposedSince}: <Qty unit={material?.displayUnit} value={fromBaseUnits(line.disposedQty ?? "0", material)} />
+      </>
+    );
+  };
 
   return (
     <>
       <PlanProgressPanel progress={progress} />
+      <section className={PANEL}>
+        <SectionTitle subtitle={t.historyDownloadHint} title={t.historyTitle} />
+        <button
+          className={BUTTON_QUIET}
+          disabled={downloading !== null}
+          onClick={() => void downloadHistory(null)}
+          type="button"
+        >
+          {t.historyDownload}
+        </button>
+        {downloadFailed ? <p className="mt-1 text-[12px] text-rose-700">{t.exportFailed}</p> : null}
+      </section>
       {canWrite ? (
         <section className={PANEL}>
           <SectionTitle subtitle={t.execSubtitle} title={t.execTitle} />
@@ -3028,6 +3258,7 @@ export function RunTab({
               <FactoryBalanceForm
                 busy={busy}
                 canWrite={canWrite}
+                download={runDownload(run)}
                 key={run.id}
                 materialsById={materialsById}
                 onSave={onSave}
@@ -3087,11 +3318,13 @@ export function RunTab({
                                 · {t.execWastePct}: <Num>{waste}%</Num>
                               </>
                             ) : null}
+                            {disposedSince(line)}
                           </li>
                         );
                       })}
                   </ul>
                 )}
+                {runDownload(run)}
               </li>
             ))}
           </ul>
@@ -3302,6 +3535,7 @@ function FactoryBalanceForm({
   onSave,
   materialsById,
   saleableWord,
+  download,
 }: {
   run: WireRun;
   canWrite: boolean;
@@ -3309,6 +3543,8 @@ function FactoryBalanceForm({
   onSave: SaveFn;
   materialsById: Map<string, WireMaterial>;
   saleableWord: string;
+  /** This production's closing-sheet download, built by the tab that owns the request. */
+  download?: ReactNode;
 }) {
   const S = useProductionPlanningStrings();
   const t = S.t;
@@ -3358,6 +3594,14 @@ function FactoryBalanceForm({
             · {t.execColUnrecorded}: <Qty unit={material?.displayUnit} value={fromBaseUnits(line.unrecordedQty, material)} />
           </span>
         ) : null}
+        {/* Destroyed at the factory since this production: the factory's balance will be lower by
+            exactly this much, and it is not waste. */}
+        {Number(line.disposedQty ?? "0") > 0 ? (
+          <span className="text-rose-800">
+            {" "}
+            · {t.execDisposedSince}: <Qty unit={material?.displayUnit} value={fromBaseUnits(line.disposedQty ?? "0", material)} />
+          </span>
+        ) : null}
       </p>
     );
   };
@@ -3369,6 +3613,7 @@ function FactoryBalanceForm({
         <Chip tone="amber">{t.execStageAwaiting}</Chip>
       </div>
       <RunHeadline run={run} saleableWord={saleableWord} />
+      {download}
       {canWrite ? <p className="mt-2 break-words text-[11px] text-slate-500">{t.execBalanceHint}</p> : null}
 
       {/* 28/24/24/24, as the run form always was: three editable figures each need a real input. */}

@@ -73142,11 +73142,14 @@ CREATE TABLE public.prodplan_stock_entries (
     expiry_date date,
     run_id uuid,
     moved_qty numeric(24,6),
+    disposal_reason text,
+    reverses_entry_id uuid,
     CONSTRAINT prodplan_stock_entries_count_whole_check CHECK (((unit_kind <> 'count'::text) OR (qty = trunc(qty)))),
+    CONSTRAINT prodplan_stock_entries_disposal_check CHECK ((((source = 'disposal'::text) AND (disposal_reason = ANY (ARRAY['expired'::text, 'non_conforming'::text, 'superseded'::text])) AND (moved_qty IS NOT NULL) AND (moved_qty > (0)::numeric)) OR ((source <> 'disposal'::text) AND (disposal_reason IS NULL)))),
     CONSTRAINT prodplan_stock_entries_moved_check CHECK (((moved_qty IS NULL) OR (moved_qty >= (0)::numeric))),
     CONSTRAINT prodplan_stock_entries_production_run_check CHECK (((source <> 'production'::text) OR ((run_id IS NOT NULL) AND (moved_qty IS NOT NULL)))),
     CONSTRAINT prodplan_stock_entries_qty_check CHECK ((qty >= (0)::numeric)),
-    CONSTRAINT prodplan_stock_entries_source_check CHECK ((source = ANY (ARRAY['factory_report'::text, 'own_count'::text, 'delivery'::text, 'adjustment'::text, 'production'::text])))
+    CONSTRAINT prodplan_stock_entries_source_check CHECK ((source = ANY (ARRAY['factory_report'::text, 'own_count'::text, 'delivery'::text, 'adjustment'::text, 'production'::text, 'disposal'::text])))
 );
 
 ALTER TABLE public.prodplan_stock_entries OWNER TO postgres;
@@ -73180,6 +73183,18 @@ COMMENT ON COLUMN public.prodplan_stock_entries.run_id IS 'The recorded run this
 --
 
 COMMENT ON COLUMN public.prodplan_stock_entries.moved_qty IS 'For a run''s own rows: the amount this row took off the lot (production) or gave back to it (a cancelled run). The stored qty is the balance after it, so this is what makes a deduction reversible lot by lot.';
+
+--
+-- Name: COLUMN prodplan_stock_entries.disposal_reason; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.prodplan_stock_entries.disposal_reason IS 'Why a disposal row destroyed stock: expired, non_conforming or superseded. NULL on every other row. The destroyed amount is moved_qty; qty is what the lot holds after.';
+
+--
+-- Name: COLUMN prodplan_stock_entries.reverses_entry_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.prodplan_stock_entries.reverses_entry_id IS 'The entry this reversal row undoes. A disposal named here no longer counts as destroyed — unless the reversal was itself reversed.';
 
 --
 -- Name: push_subscriptions; Type: TABLE; Schema: public; Owner: postgres
@@ -90075,6 +90090,12 @@ CREATE INDEX prodplan_stock_entries_lot_idx ON public.prodplan_stock_entries USI
 CREATE INDEX prodplan_stock_entries_material_id_fk_idx ON public.prodplan_stock_entries USING btree (material_id, unit_kind);
 
 --
+-- Name: prodplan_stock_entries_reverses_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX prodplan_stock_entries_reverses_idx ON public.prodplan_stock_entries USING btree (reverses_entry_id) WHERE (reverses_entry_id IS NOT NULL);
+
+--
 -- Name: prodplan_stock_entries_run_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96235,6 +96256,13 @@ ALTER TABLE ONLY public.prodplan_stock_entries
 
 ALTER TABLE ONLY public.prodplan_stock_entries
     ADD CONSTRAINT prodplan_stock_entries_material_fk FOREIGN KEY (material_id, unit_kind) REFERENCES public.prodplan_materials(id, unit_kind) ON DELETE RESTRICT;
+
+--
+-- Name: prodplan_stock_entries prodplan_stock_entries_reverses_entry_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.prodplan_stock_entries
+    ADD CONSTRAINT prodplan_stock_entries_reverses_entry_id_fkey FOREIGN KEY (reverses_entry_id) REFERENCES public.prodplan_stock_entries(id) ON DELETE RESTRICT;
 
 --
 -- Name: prodplan_stock_entries prodplan_stock_entries_run_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
