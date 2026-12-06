@@ -32,6 +32,7 @@
 
 
 ## Inbox — new notes land here
+- [receipt-guides-finance rides in the next direct-orders PR](receipt-guides-finance-rides-in-the-next-direct-orders-pr.md) - owner 5 Dec: merge origin/codex/receipt-guides-finance (0ffa79ede) into the NEXT direct-orders PR, then delete the note.
 
 
 
