@@ -885,7 +885,8 @@ const branch = rollupBranchName({
     // would turn "GitHub was unreachable" into "the name is free", which is the one direction that
     // matters here.
     const prs = prsWithHead(name);
-    return prs === null || prs.length > 0;
+    if (!prs) return true;
+    return prs.length > 0;
   },
 });
 

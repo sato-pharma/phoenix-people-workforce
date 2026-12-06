@@ -76,7 +76,14 @@ export function runRollupBranchNameTests(): void {
       /`codex\/rollup-\$\{stamp\}`/,
       "the retired one-per-day name must be gone from the script, not merely unused",
     );
-    assert.match(source, /'--state', 'all'/, "it asks about pull requests in ANY state — a closed roll-up makes the lookup ambiguous too");
+    // The lookup moved to REST in scripts/lib/rollup-github.mjs (6 Dec 2026): `gh pr list` is GraphQL,
+    // which a cloud session is refused. The script asks through prsWithHead(), which asks for ANY state.
+    assert.match(source, /const prs = prsWithHead\(name\);/, "the script asks history through prsWithHead()");
+    assert.match(
+      readFileSync("scripts/lib/rollup-github.mjs", "utf8"),
+      /pulls\?state=all&head=/,
+      "it asks about pull requests in ANY state — a closed roll-up makes the lookup ambiguous too",
+    );
     assert.match(source, /if \(!prs\) return true;/, "and an unreachable GitHub counts as TAKEN, never as free");
     assert.match(
       source,
