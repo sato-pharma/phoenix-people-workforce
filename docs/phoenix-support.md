@@ -887,3 +887,41 @@ inside the statement is a second layer behind a check that is pinned, and is not
 **What was NOT looked at:** the Fixes tab and the new buttons in a browser at desktop and 375px (a cloud session
 cannot open the app where he can watch it), and a real Claude start, which needs the token in Railway first.
 Typecheck and lint are CI's.
+
+## After the four phases: answering more, handing over less (6 Dec 2026)
+
+His words, after testing the bot that morning: "train it on all modules, not only what you're mentioning… when I
+was testing every question, it was looping it to Omar Gawish. No, I want at the narrowest scale that it loops it to
+me." Both of his test tickets that morning went to him for two reasons, read from production: "Something else" and
+"Still not working" handed the next message over without reading it, and at 09:20 no guide page was approved yet.
+
+### Handing over less
+
+- **What a person writes after "Something else" or "Still not working" is read.** It is their own question in their
+  own words, the same kind of message as the first one, so the label step reads it (`SUPPORT_LABELLED_DETAILS` in
+  `coach.ts`: `other_topic`, `validation_other`, `still_stuck`, `saved_answer_not_enough`, `cannot_sign_in`; the desk
+  asks `supportDetailsAreLabelled` before it calls the label step). The bot answers it only when the reading is sure
+  and leads to an answer (a guide, a page, an everyday answer, the record-correction menu).
+- **Never the answer that did not work.** After "Still not working", a reading that leads to the same answer (the same
+  guide, the same page or saved answer, the same everyday answer) is handed over with what they wrote. The coach keeps
+  the last page or saved answer it sent (`lastPage`, `guide:<key>` or `answer:<id>`) for this one comparison.
+- **No second menu.** After "Something else" or "Still not working" the person has just come from a menu, so a reading
+  that is unsure, wants the owner, is a greeting, or names no page is handed over at once.
+- **A question with no page shows the menu once.** In an ordinary chat, a sure reading of "other" with no page used to
+  be handed over at once; it now shows what the bot can answer, with "Talk to Omar Gawish" last (`other_no_page`). The
+  same thing asked again with no page, or a press of that button, reaches him. It counts with an unsure reading:
+  twice and the chat is his, as before.
+- **What stays unread is what was asked FOR him:** a customer's details for a place the bot cannot place (no sign and
+  no name plate, no timetable, a name not on the board, a building with no sign) and "I want Omar Gawish". Those go to
+  him exactly as written, and no model is shown them.
+- Two texts changed to match: "Something else" (`other_ask`) and "no page for that yet" (`guides_none`) now say the bot
+  answers if it can and passes it on if not. Where he has edited either text himself, his edit is still what is sent.
+
+What pins it: `tests/support-bot-rules.test.ts` (the coach: a different answer is sent, the same one is not, an unsure
+reading is his, a customer's details and "I want Omar Gawish" stay unread, the labelled set itself) and
+`tests/support-bot-desk.test.ts` (the label step is called after "Still not working" and after "Something else", a sure
+leave question there is answered with no alert to him, and a question with no page reaches him on the second message).
+Ten breaks were made, one at a time, each failing on its own assertion, and the source restored after each: the desk not
+reading the awaited message; awaits never answered; the same answer sent again; "other" handed over at once; "I want
+Omar Gawish" read; a customer's details read; an unsure reading acted on; the page sent not remembered; a stored page of
+any shape trusted; and the desk's end-to-end "Something else" path.

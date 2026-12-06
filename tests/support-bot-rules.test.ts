@@ -8,6 +8,7 @@ import { VALIDATION_REFUSAL_REASON_KEYS } from "../src/lib/phoenix-crm/validatio
 import { supportTeamSeatIdsOf } from "../src/lib/support-bot/audience.ts";
 import {
   SUPPORT_INTENTS,
+  SUPPORT_LABELLED_DETAILS,
   coachResolve,
   coachStep,
   initialCoachState,
@@ -16,7 +17,9 @@ import {
   type CoachReply,
   type CoachState,
   type SupportFacts,
+  type SupportIntent,
   type SupportLookup,
+  type SupportPageRef,
 } from "../src/lib/support-bot/coach.ts";
 import { supportTapLabelKey } from "../src/lib/support-bot/desk.ts";
 import { SUPPORT_GUIDES, findSupportGuide } from "../src/lib/support-bot/guides.ts";
@@ -314,13 +317,52 @@ function testButtonsAndTheCoach() {
   assert.deepEqual(keysOf(coachStep(initialCoachState(), { context, kind: "open" })), ["hello_customer", "val_menu"]);
   assert.deepEqual(keysOf(coachStep(initialCoachState(), { context: { ...context, customerName: null }, kind: "open" })), ["welcome", "val_menu"]);
 
-  // "Still not working" never loops back into the same guide: one question, then the owner.
-  const stuck = coachStep({ ...initialCoachState(), topic: "validation" }, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
-  assert.equal(stuck.state.stage, "await_details");
-  const after = coachStep(stuck.state, { kind: "said", understanding: { confident: true, intent: "validation_name", reason: null } });
-  assert.deepEqual(after.effect, { reason: "still_stuck", type: "handover" }, "whatever the model reads into the details, they go to the owner");
+  // "Still not working" never loops back into the guide that did not work. The words that follow are read like
+  // any other message (owner, 6 Dec 2026: "at the narrowest scale that it loops it to me"): a DIFFERENT answer
+  // the reading is sure of is sent; the same answer, or anything unsure, is the owner's — never a second menu.
+  const sure = (intent: SupportIntent, page: SupportPageRef | null = null) => ({ kind: "said" as const, understanding: { confident: true, intent, page, reason: null } });
+  const named = coachStep({ ...initialCoachState(), topic: "validation" }, { kind: "tap", tap: { item: "name", kind: "validation" } });
+  assert.deepEqual(keysOf(named), ["guide_name"]);
+  const stuck = coachStep(named.state, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
+  assert.deepEqual({ pending: stuck.state.pendingReason, stage: stuck.state.stage }, { pending: "still_stuck", stage: "await_details" });
+  assert.deepEqual(coachStep(stuck.state, sure("validation_name")).effect, { reason: "still_stuck", type: "handover" }, "🔴 the guide that did not work is never sent again: the owner, with what they wrote");
+  const different = coachStep(stuck.state, sure("validation_photo"));
+  assert.deepEqual(
+    { effect: different.effect, keys: keysOf(different), stage: different.state.stage },
+    { effect: null, keys: ["guide_photo"], stage: "chatting" },
+    "🔴 a different problem, read with certainty after Still not working, is answered by the bot — not passed to the owner",
+  );
+  assert.deepEqual(
+    coachStep(stuck.state, { kind: "said", understanding: { confident: false, intent: "validation_photo", reason: null } }).effect,
+    { reason: "still_stuck", type: "handover" },
+    "a reading it is not sure of is the owner's — the person has just come from a menu, and is not shown another",
+  );
+  assert.deepEqual(coachStep(stuck.state, { kind: "said", understanding: null }).effect, { reason: "still_stuck", type: "handover" }, "nothing read: the owner");
+  for (const intent of ["talk_to_owner", "greeting", "validation_other", "other", "how_to"] as const) {
+    assert.deepEqual(coachStep(stuck.state, sure(intent)).effect, { reason: "still_stuck", type: "handover" }, `${intent} with no page is no answer to send: the owner`);
+  }
   // A photo sent as the details goes to him too.
   assert.deepEqual(coachStep(stuck.state, { kind: "photo" }).effect, { reason: "still_stuck", type: "handover" });
+
+  // "Something else" asks for the problem in the person's own words, and those words are read the same way.
+  const elseAsked = coachStep(coachStep(initialCoachState(), { kind: "tap", tap: { item: "other", kind: "menu" } }).state, { kind: "tap", tap: { item: "else", kind: "help" } });
+  assert.deepEqual({ keys: keysOf(elseAsked), pending: elseAsked.state.pendingReason }, { keys: ["other_ask"], pending: "other_topic" });
+  assert.deepEqual(coachStep(elseAsked.state, sure("leave_balance")).effect, { lookup: { service: "leave" }, type: "lookup" }, "🔴 after Something else, a question the bot can answer is answered — not passed to the owner");
+  assert.deepEqual(coachStep(elseAsked.state, sure("how_to", { key: A_GUIDE.key, kind: "guide" })).effect, { lookup: { key: A_GUIDE.key, service: "guide" }, type: "lookup" }, "and a page it is sure of is looked up");
+  assert.deepEqual(coachStep(elseAsked.state, sure("other")).effect, { reason: "other_topic", type: "handover" }, "a question with no page after Something else is the owner's at once: the menu was just shown");
+  assert.deepEqual(coachStep(elseAsked.state, { kind: "said", understanding: null }).effect, { reason: "other_topic", type: "handover" });
+  const validationElse = coachStep(initialCoachState(), { kind: "tap", tap: { item: "else", kind: "validation" } });
+  assert.deepEqual(keysOf(coachStep(validationElse.state, sure("validation_timetable"))), ["guide_timetable"], "the validation menu's Something else is read the same way");
+  // What was asked FOR the owner stays unread and his: a customer's details, and "I want Omar Gawish".
+  const plateNo = coachStep(initialCoachState(), { kind: "tap", tap: { answer: "plate_no", kind: "nosign" } });
+  assert.deepEqual(coachStep(plateNo.state, sure("validation_photo")).effect, { reason: "no_sign_no_name", type: "handover" }, "🔴 a customer's details the bot asked for go to the owner, whatever is read into them");
+  const ownerAsked = coachStep(initialCoachState(), { kind: "tap", tap: { item: "owner", kind: "menu" } });
+  assert.deepEqual(coachStep(ownerAsked.state, sure("leave_balance")).effect, { reason: "asked_for_owner", type: "handover" }, "🔴 somebody who asked for Omar Gawish reaches him, whatever they write next");
+  assert.deepEqual(
+    [...SUPPORT_LABELLED_DETAILS].sort(),
+    ["cannot_sign_in", "other_topic", "saved_answer_not_enough", "still_stuck", "validation_other"],
+    "🔴 only the person's own question after Something else or Still not working is read — a new ask that is read is the owner's decision",
+  );
 
   // A state out of the database is repaired, never trusted.
   assert.deepEqual(parseCoachState({ listType: "Pharmacy", reason: "made_up", stage: "paused", topic: "payroll", unclearCount: -3 }), initialCoachState());
@@ -399,6 +441,16 @@ function testWhatTheBotAnswersByItself() {
   // "Still not working" after the sign-in steps tells the owner what did not work.
   const stuckSignIn = coachStep(resolve("signin", { service: "signin", signIn: OPEN_ACCOUNT }).state, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
   assert.deepEqual(coachStep(stuckSignIn.state, { kind: "said", understanding: null }).effect, { reason: "cannot_sign_in", type: "handover" });
+  assert.deepEqual(
+    coachStep(stuckSignIn.state, { kind: "said", understanding: { confident: true, intent: "sign_in", reason: null } }).effect,
+    { reason: "cannot_sign_in", type: "handover" },
+    "🔴 the sign-in steps that did not work are not sent again",
+  );
+  assert.deepEqual(
+    coachStep(stuckSignIn.state, { kind: "said", understanding: { confident: true, intent: "leave_balance", reason: null } }).effect,
+    { lookup: { service: "leave" }, type: "lookup" },
+    "another question, read with certainty, is answered",
+  );
 
   // ── Leave: read, or said to be unreadable — never a made-up zero ──
   const leave = (days: number | null) => {
@@ -457,9 +509,32 @@ function testWhatTheBotAnswersByItself() {
   assert.deepEqual(buttonsOf(sent), AFTER);
   const notEnough = coachStep(sent.state, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
   assert.deepEqual(coachStep(notEnough.state, { kind: "said", understanding: null }).effect, { reason: "saved_answer_not_enough", type: "handover" }, "the owner is told his saved answer did not solve it");
+  assert.deepEqual(
+    coachStep(notEnough.state, { kind: "said", understanding: { confident: true, intent: "other", page, reason: null } }).effect,
+    { reason: "saved_answer_not_enough", type: "handover" },
+    "🔴 the saved answer that did not solve it is not sent again",
+  );
+  assert.deepEqual(
+    coachStep(notEnough.state, { kind: "said", understanding: { confident: true, intent: "how_to", page: { key: A_GUIDE.key, kind: "guide" }, reason: null } }).effect,
+    { lookup: { key: A_GUIDE.key, service: "guide" }, type: "lookup" },
+    "a page about something else is sent",
+  );
+  // The same holds for a guide page: the page that did not work is not sent again.
+  const pageStuck = coachStep(live.state, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
+  assert.deepEqual(
+    coachStep(pageStuck.state, { kind: "said", understanding: { confident: true, intent: "how_to", page: { key: A_GUIDE.key, kind: "guide" }, reason: null } }).effect,
+    { reason: "still_stuck", type: "handover" },
+    "🔴 the guide page that did not work is not sent again",
+  );
+  assert.deepEqual(parseCoachState(live.state).lastPage, `guide:${A_GUIDE.key}`, "which page was sent survives the database");
+  assert.equal(parseCoachState({ ...live.state, lastPage: "guide:<script>" }).lastPage, null, "and a stored value of any other shape is dropped");
   assert.deepEqual(coachResolve(asked.state, { id: AN_ANSWER_ID, service: "answer", text: null }, NOW).effect, { reason: "other_topic", type: "handover" }, "an answer switched off since it was offered is not sent: the question goes to the owner");
-  // Anything else, in the person's own words, is still his.
-  assert.deepEqual(coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "other", reason: null } }).effect, { reason: "other_topic", type: "handover" });
+  // A question with no page shows what the bot can answer, once, with the way to the owner; asked again
+  // with no page it is his, in the person's own words.
+  const noPage = coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "other", reason: null } });
+  assert.deepEqual({ effect: noPage.effect, keys: keysOf(noPage), last: buttonsOf(noPage).at(-1) }, { effect: null, keys: ["other_no_page"], last: "btn_owner" }, "🔴 a question the bot has no page for is not handed over at once: the menu, with the owner's button last");
+  assert.deepEqual(coachStep(noPage.state, { kind: "said", understanding: { confident: true, intent: "other", reason: null } }).effect, { reason: "other_topic", type: "handover" }, "asked again with no page, it is the owner's");
+  assert.deepEqual(coachStep(noPage.state, { kind: "tap", tap: { answer: "owner", kind: "after" } }).effect, { reason: "asked_for_owner", type: "handover" }, "and the owner's button reaches him in one tap, with what they already wrote");
   // A not-confident reading never looks anything up: buttons.
   const unsure = coachStep(initialCoachState(), { kind: "said", understanding: { confident: false, intent: "leave_balance", page, reason: null } });
   assert.deepEqual({ effect: unsure.effect, keys: keysOf(unsure) }, { effect: null, keys: ["menu_unclear"] }, "🔴 a reading the model was not sure of reads nothing and sends nothing but buttons");
@@ -814,6 +889,7 @@ function testUnderstandingAndVoice() {
   assert.equal(parseSupportUnderstanding({ confident: true, intent: "how_to", page: first, reason: "none" })?.page, null, "with no page on offer, no page comes back");
   const many = Array.from({ length: SUPPORT_PAGES_OFFERED_MAX + 5 }, (_unused, index) => ({ questions: `question ${index}`, ref: { id: AN_ANSWER_ID, kind: "answer" as const } }));
   assert.equal((JSON.parse(supportUnderstandingPrompt("x", null, many)) as { pages: unknown[] }).pages.length, SUPPORT_PAGES_OFFERED_MAX, "the list shown to the model has a ceiling");
+  assert.ok(SUPPORT_GUIDES.length + 20 <= SUPPORT_PAGES_OFFERED_MAX, `🔴 every guide page is offered to the label step, with room for twenty saved answers (${SUPPORT_GUIDES.length} pages, ceiling ${SUPPORT_PAGES_OFFERED_MAX}) — a page past the ceiling is a page the bot can never send`);
 
   assert.deepEqual(supportVoiceContainer("audio/ogg"), { contentType: "audio/ogg", filename: "voice.ogg" });
   assert.deepEqual(supportVoiceContainer(" Audio/MPEG "), { contentType: "audio/mpeg", filename: "voice.mp3" });
