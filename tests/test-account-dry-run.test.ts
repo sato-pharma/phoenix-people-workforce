@@ -176,6 +176,15 @@ async function filesAndMessagesNeverLeave() {
   await testDryRunFetch("https://api.openai.com/v1/responses", { method: "POST", body: "{}" }, real, dryRun);
   await testDryRunFetch("https://routes.googleapis.com/directions/v2:computeRoutes", { method: "POST", body: "{}" }, real, dryRun);
   assert.equal(calls.length, sent + 2, "asking an AI or pricing a route is a read, and goes out");
+
+  // Phoenix Support, Phase 4 (6 Dec 2026): starting a Claude Code session is WORK, not a question — the task
+  // it fires can push a branch and open a pull request — so a test account's start is answered, never sent.
+  const asked = calls.length;
+  const started = await testDryRunFetch("https://api.anthropic.com/v1/claude_code/routines/trig_test01/fire", { method: "POST", body: "{}" }, real, dryRun);
+  assert.equal(started.ok, true, "a Claude Code start is answered done");
+  assert.equal(calls.length, asked, "HEADLINE: a test account never starts a Claude Code session");
+  await testDryRunFetch("https://api.anthropic.com/v1/messages", { method: "POST", body: "{}" }, real, dryRun);
+  assert.equal(calls.length, asked + 1, "asking Anthropic's model a question is still a read, and goes out");
 }
 
 async function theGuardNeedsTheLiveFence() {

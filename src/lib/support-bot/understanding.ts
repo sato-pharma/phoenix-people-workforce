@@ -80,6 +80,7 @@ export const SUPPORT_UNDERSTANDING_INSTRUCTIONS = [
   "- payslip: asks about the payslip, the salary, a payment, an amount taken from pay, or an incentive amount.",
   "- adverse_reaction: mentions a patient who had a side effect, an adverse reaction or a problem after taking a medicine.",
   "- product_question: a question about a product or medicine itself: indication, dose, composition, a medical or scientific point, a comparison with a competitor.",
+  "- record_detail: says their own mobile number or home address in Phoenix is wrong, old or changed, or asks to update it.",
   "- how_to: asks how to do something in Phoenix other than validating a customer: record a visit, plan the week, find a customer, request leave, approve leave, submit an expense, and the like.",
   "- other: any other problem or question.",
   "",

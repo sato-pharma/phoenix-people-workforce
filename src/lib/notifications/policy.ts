@@ -466,7 +466,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "holiday_confirmation": { eventTypes: ["holiday_confirmation_reminder"], why: "today's behaviour: the default row" },
   "coaching": { eventTypes: ["report_submitted"], why: "today's behaviour: the default row" },
   "business_card_requests": { eventTypes: ["business_card_request_created"], why: "today's behaviour: the default row; the sender names the seat it addresses" },
-  "support_requests": { eventTypes: ["support_request_created", "support_bot_handover", "support_bot_follow_up", "support_bot_digest", "support_bot_outage", "support_bot_report"], why: "today's behaviour: the default row; the support-bot notices name their own recipients (each Super Admin, and for a chat the named stand-in while the away switch is on; the outage proposal and the weekly report go to the Super Admin alone) and their own channels (bell, Telegram, push — never email)" },
+  "support_requests": { eventTypes: ["support_request_created", "support_bot_handover", "support_bot_follow_up", "support_bot_digest", "support_bot_outage", "support_bot_report", "support_bot_fix"], why: "today's behaviour: the default row; the support-bot notices name their own recipients (each Super Admin, and for a chat the named stand-in while the away switch is on; the outage proposal, the weekly report and a correction request go to the Super Admin alone) and their own channels (bell, Telegram, push — never email)" },
   "mailbox_offboarding": { eventTypes: ["mailbox_offboarding_overdue"], why: "today's behaviour: the default row" },
   "deductions": {
     eventTypes: [
