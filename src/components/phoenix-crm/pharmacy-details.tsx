@@ -11,8 +11,10 @@
  *
  * Two things live here:
  *
- *   - `PharmacyExtras` — the pin button and the phone box, used by Add a pharmacy (where both are
- *     optional extras under the name) and by this screen (where they are the whole point);
+ *   - `PharmacyExtras` — the pin button and the phone box of this screen, where both stay optional.
+ *     Add a pharmacy stopped using it on 6 Dec 2026, when a pharmacy being ADDED came to need its code
+ *     and its location (owner: "if will enter its data must enter all what I said";
+ *     pharmacy-details-rules.ts) — correcting one already on his list is still as free as it was;
  *   - `PharmacyDetailsScreen` — setting, correcting or clearing them on a pharmacy already on his
  *     list, opened from the pharmacy's own page and from the Pharmacy visit picker.
  *

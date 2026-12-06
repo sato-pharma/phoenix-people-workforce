@@ -416,14 +416,18 @@ export function runPhoenixCrmPharmacyVisitLoggedTests(): void {
     const picker = code("src/components/phoenix-crm/visit-customer-picker.tsx");
     assert.match(picker, /\{mode === "pharmacy" && onAddPharmacy \? \(/, "Add a pharmacy sits on Pharmacy visit and nowhere else in the picker");
     const screen = code("src/components/phoenix-crm/add-pharmacy.tsx");
-    // The NAME is all the route needs, and that is the half this rule owns: the body carries seatId,
-    // test, name and from, and the two extras the owner added on 2026-10-09 — an optional pin and an
-    // optional phone — are SPREAD IN ONLY WHEN HE FILLED THEM, so an add with neither is byte for byte
-    // the body this route has always received. (That the extras exist at all is
-    // tests/phoenix-crm-pharmacy-pin.test.ts's rule; what is pinned here is that they are optional.)
-    assert.match(screen, /crmPost<AddedPharmacy>\(\s*"\/api\/phoenix-crm\/list\/pharmacy",\s*\{ seatId, test, name, from, \.\.\.\(phone\.trim\(\) \? \{ phone \} : \{\}\), \.\.\.\(pin \? \{ pin \} : \{\}\) \},\s*"result",\s*\)/);
+    // The body carries seatId, test, name and from; the phone is still SPREAD IN ONLY WHEN HE FILLED IT.
+    // 🔴 Since 6 Dec 2026 (owner: "if will enter its data must enter all what I said") a pharmacy being
+    // ADDED needs a code and its location, so `pharmacyDetails` ALWAYS travels — the key is what tells the
+    // server this screen has the code boxes — and the pin, now needed, is still spread from the capture.
+    // Until that day the name was all the route needed and both extras were optional
+    // (tests/phoenix-crm-pharmacy-details.test.ts owns the new rule).
+    assert.match(
+      screen,
+      /crmPost<AddedPharmacy>\(\s*"\/api\/phoenix-crm\/list\/pharmacy",\s*\{\s*seatId,\s*test,\s*name,\s*from,\s*\.\.\.\(phone\.trim\(\) \? \{ phone \} : \{\}\),\s*\.\.\.\(pin \? \{ pin \} : \{\}\),\s*pharmacyDetails: pharmacyCodesPayload\(codes\),\s*\},\s*"result",\s*\)/,
+    );
     // Still no evidence and no hours: a pharmacy is never validated, so there is no photo to take and
-    // no opening time to agree. The pin is a record the rep may leave empty, not a reading anyone checks.
+    // no opening time to agree. The pin is a record, not a reading anyone checks.
     assert.doesNotMatch(screen, /LivePhotoCapture|PlaceEditor|TimingsEditor/, "no photo, no hours");
 
     // Pharmacy visit lists every pharmacy on his list — validated or not: the form reads pending ones too.

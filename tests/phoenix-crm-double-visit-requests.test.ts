@@ -275,7 +275,9 @@ export function runPhoenixCrmDoubleVisitRequestsTests(): void {
     "asked of the rep's own visit to an AM or PM customer only",
   );
   const jump = /const openStep = ([\s\S]*?);\n/.exec(form)?.[1]?.replace(/\s+/g, " ") ?? "";
-  assert.ok(jump.endsWith("!commentDone ? STEP_COMMENT : !doubleVisitDone ? STEP_DOUBLE : null"), "the bar reaches the question after the comment and not before");
+  // The pharmacy's own stop (6 Dec 2026) stands between the two; the question is still the LAST stop.
+  assert.ok(jump.endsWith("!doubleVisitDone ? STEP_DOUBLE : null"), "the question is the bar's last stop");
+  assert.ok(jump.indexOf("!commentDone ? STEP_COMMENT") < jump.indexOf("!doubleVisitDone ? STEP_DOUBLE"), "the bar reaches the question after the comment and not before");
   assert.match(form, /doubleVisit: asksDoubleVisit && doubleVisit\.wanted \? \{ wanted: true, hrIds: doubleVisit\.hrIds, days: doubleVisit\.days \} : null/, "No sends nothing");
   assert.ok(form.indexOf("<DoubleVisitQuestion") > form.indexOf('title="7 · What you took away"'), "the question comes after the last numbered block");
   assert.doesNotMatch(form.slice(form.indexOf("<DoubleVisitQuestion") - 400, form.indexOf("<DoubleVisitQuestion")), /title="\d ·/, "and it is an unnumbered block, so no step number moved");

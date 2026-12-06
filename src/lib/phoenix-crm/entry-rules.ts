@@ -905,37 +905,51 @@ export function parseCustomerPhone(value: unknown): EntryRuleResult<string | nul
 // ── A pharmacy's own location (owner, 2026-10-09) ───────────────────────────────────────────────
 
 /**
- * The pin a rep may put on a pharmacy — adding one, or visiting one (owner, 2026-10-09: "make it
- * optional to add its location by a pin button … optional, if you want to save its location do this,
- * if you want also don't do this").
+ * The pin a rep puts on a pharmacy — adding one, naming one on a visit, or correcting one on its own
+ * screen (owner, 2026-10-09: "add its location by a pin button").
  *
- * OPTIONAL MEANS OPTIONAL: no pin at all is `null` and never a refusal, and nothing about a pharmacy
- * — adding it, visiting it, its feedback — is ever held up by the absence of one. There is no photo,
- * no second reading and no shutter fix: a pharmacy is not validated at its door the way a doctor is,
- * so this is one position, recorded because the rep chose to record it.
+ * 🔴 WHETHER IT IS NEEDED IS NOT DECIDED HERE. Since 6 Dec 2026 a rep who enters a pharmacy's details
+ * must capture its location ("if will enter its data must enter all what I said"), and that rule is
+ * `pharmacy-details-rules.ts`, which knows whether THIS pharmacy is already pinned. This parser only
+ * reads a reading: no pin at all is `null` and never a refusal here. There is no photo, no second
+ * reading and no shutter fix: a pharmacy is not validated at its door the way a doctor is, so this is
+ * one position, and nothing is measured against it.
  *
  * 🔴 BUT A REFUSED READING IS NOT SAVED SILENTLY. The whole point of the pin is that the server reads
  * the governorate, the area and the brick off it; a phone left on APPROXIMATE location reports a flat
  * 2,000 m, which lands in a different brick from the one the rep is standing in and would be read
  * later as fact. So a reading wider than the VISIT line — the module's existing, wider line, not the
- * validation one — is refused in plain words about his own phone, and he can still save the pharmacy
- * with no location at all. An UNKNOWN accuracy is taken, exactly as everywhere else in this file.
+ * validation one — is refused in plain words about his own phone. An UNKNOWN accuracy is taken,
+ * exactly as everywhere else in this file.
+ *
+ * `required` only changes the last words of that refusal: where the location is needed (Add a
+ * pharmacy, a pharmacy named on a visit) the sentence must not offer "save the pharmacy without it",
+ * because that save would be refused next. The pharmacy's own screen, where the phone alone can still be
+ * saved, keeps the offer.
  */
-export const ROUGH_PIN_AT_THE_PHARMACY = `Your phone gave only a rough location, so the pharmacy's place was not saved. Turn on precise location for ${BROWSER_PLACEHOLDER}; if it is already on, step outside and wait a few seconds, then press Capture location again — or save the pharmacy without it.`;
-const NO_FIX_AT_THE_PHARMACY = `Your location was not captured. Allow location for ${BROWSER_PLACEHOLDER} and capture it again at the pharmacy — or save the pharmacy without it.`;
+const OR_SAVE_WITHOUT_THE_PIN = " — or save the pharmacy without it";
+const ROUGH_PIN_ADVICE = `Turn on precise location for ${BROWSER_PLACEHOLDER}; if it is already on, step outside and wait a few seconds, then press Capture location again`;
+const roughPinSentence = (required: boolean) =>
+  `Your phone gave only a rough location, so the pharmacy's place was not saved. ${ROUGH_PIN_ADVICE}${required ? "" : OR_SAVE_WITHOUT_THE_PIN}.`;
+const noFixSentence = (required: boolean) =>
+  `Your location was not captured. Allow location for ${BROWSER_PLACEHOLDER} and capture it again at the pharmacy${required ? "" : OR_SAVE_WITHOUT_THE_PIN}.`;
+export const ROUGH_PIN_AT_THE_PHARMACY = roughPinSentence(false);
+/** The same refusal where the location is needed: it never offers a save that would be refused next. */
+export const ROUGH_PIN_AT_THE_PHARMACY_REQUIRED = roughPinSentence(true);
 
 export type PharmacyPinDraft = { lat: number; lon: number; accuracyMeters: number | null; capturedAt: string | null };
 
-export function parsePharmacyPin(raw: unknown): EntryRuleResult<PharmacyPinDraft | null> {
-  // Absent, null, or an empty object: he chose not to pin it. Not an error.
+export function parsePharmacyPin(raw: unknown, options: { required?: boolean } = {}): EntryRuleResult<PharmacyPinDraft | null> {
+  const required = options.required === true;
+  // Absent, null, or an empty object: no pin was captured. Not an error HERE (see above).
   if (raw === undefined || raw === null) return { ok: true, value: null };
-  if (typeof raw !== "object") return { ok: false, error: NO_FIX_AT_THE_PHARMACY };
+  if (typeof raw !== "object") return { ok: false, error: noFixSentence(required) };
   const body = raw as Record<string, unknown>;
   if (body.lat === undefined && body.lon === undefined) return { ok: true, value: null };
-  const fix = parseCapturedFix(body, NO_FIX_AT_THE_PHARMACY);
+  const fix = parseCapturedFix(body, noFixSentence(required));
   if (!fix.ok) return fix;
   if (!withinAccuracy(fix.value.accuracyMeters, VISIT_MAX_ACCURACY_METERS)) {
-    return { ok: false, error: roughPinAtThePharmacy(fix.value.accuracyMeters) };
+    return { ok: false, error: roughPinAtThePharmacy(fix.value.accuracyMeters, required) };
   }
   return {
     ok: true,
@@ -951,9 +965,9 @@ export function parsePharmacyPin(raw: unknown): EntryRuleResult<PharmacyPinDraft
 }
 
 /** His reading, never the line he is being measured against (Golden Rule #1, as for a visit). */
-function roughPinAtThePharmacy(accuracyMeters: number | null): string {
-  if (accuracyMeters === null) return ROUGH_PIN_AT_THE_PHARMACY;
-  return `Your phone gave ${metresSaid(accuracyMeters)}, which is too rough to save the pharmacy's place. Turn on precise location for ${BROWSER_PLACEHOLDER}; if it is already on, step outside and wait a few seconds, then press Capture location again — or save the pharmacy without it.`;
+function roughPinAtThePharmacy(accuracyMeters: number | null, required: boolean): string {
+  if (accuracyMeters === null) return roughPinSentence(required);
+  return `Your phone gave ${metresSaid(accuracyMeters)}, which is too rough to save the pharmacy's place. ${ROUGH_PIN_ADVICE}${required ? "" : OR_SAVE_WITHOUT_THE_PIN}.`;
 }
 
 export type DropDraft = { reason: DropReason; note: string | null };
@@ -1005,7 +1019,9 @@ export type VisitDraft = CapturedFix & {
   products: string[];
   /**
    * The pharmacy the rep took feedback from before the customer; he types it, so it is free text.
-   * OPTIONAL since 2026-09-29 (owner): the box stays, but a visit is never blocked on it.
+   * OPTIONAL since 2026-09-29 (owner): a visit with nothing about a pharmacy is never blocked on it.
+   * Once he enters anything about one, its name, code and location are all needed (owner, 6 Dec 2026)
+   * — that rule is `pharmacy-details-rules.ts`, asked by `saveVisit`, never by this parser.
    */
   pharmacyName: string | null;
   /** His answer, per line product, of whether that pharmacy stocks it. Products left blank are absent. */
@@ -1211,7 +1227,8 @@ export function parseVisitDraft(raw: unknown): EntryRuleResult<VisitDraft> {
     return { ok: false, error: "Choose the product manager who was on the visit." };
   }
 
-  // Optional (owner, 2026-09-29): the box stays on the form, and a visit is never blocked on it.
+  // Optional (owner, 2026-09-29). Whether a name is NEEDED — because he entered something else about
+  // a pharmacy — is `pharmacyDetailsProblem`, asked by the save with his list in hand.
   const pharmacyName = cleanText(body.pharmacyName, PHARMACY_NAME_MAX);
 
   const productsRaw = Array.isArray(body.products) ? body.products : [];

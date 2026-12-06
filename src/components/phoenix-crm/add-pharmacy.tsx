@@ -1,7 +1,14 @@
 "use client";
 
 /**
- * Phoenix CRM — Add a pharmacy, by its name and nothing else.
+ * Phoenix CRM — Add a pharmacy: its name, one of its two codes and its location.
+ *
+ * 🔴 AMENDED 6 Dec 2026 (owner: "to submit the pharmacy details … must add pharmacy name, pharmacy code
+ * in POS or Ibn Sina, add a button to capture the pharmacy location … if will enter the pharmacy data
+ * must enter all what I said"). A pharmacy he adds now needs its name, its Pharma Overseas or Ibn Sina
+ * code and its captured location; only the responsible person's phone stays optional. Still no photo,
+ * no approval and no validation, and the pin is still a record nothing is measured against. The rule is
+ * `pharmacy-details-rules.ts`; what follows is the account of the two rulings it amends.
  *
  * Owner, 2026-10-03: "he can add to his list pharmacies without approval normally … in pharmacy visit
  * … all his pharmacies to be listed and he can also add a pharmacy without any validation or without
@@ -21,12 +28,14 @@
 import { useState } from "react";
 
 import { crmPost, messageOf } from "@/components/phoenix-crm/api";
-import type { CapturedPin } from "@/components/phoenix-crm/capture-location";
-import { PharmacyExtras } from "@/components/phoenix-crm/pharmacy-details";
+import { CaptureLocation, type CapturedPin } from "@/components/phoenix-crm/capture-location";
+import { CustomerPhoneField } from "@/components/phoenix-crm/customer-phone";
+import { NO_PHARMACY_CODES, PharmacyCodeBoxes, pharmacyCodesPayload, type PharmacyCodesTyped } from "@/components/phoenix-crm/pharmacy-code-location";
 import { CrmBackBar, CrmBlock, CrmButton, CrmField, CrmNote, CrmPanel, crmInputClassName } from "@/components/phoenix-crm/ui";
 import { useInsideCrmStepForm } from "@/components/phoenix-crm/step-form";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { ADDED_PHARMACY_NAME_MAX, addedPharmacyNameProblem } from "@/lib/phoenix-crm/pharmacy-call-rules";
+import { addedPharmacyDetailsProblem } from "@/lib/phoenix-crm/pharmacy-details-rules";
 
 /** What the server answered: the pharmacy on his list, and whether it was added just now. */
 export type AddedPharmacy = { customerId: string; customerName: string; created: boolean };
@@ -51,6 +60,8 @@ export function AddPharmacyScreen({
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState<CapturedPin | null>(null);
+  // Its code, as he types it — Pharma Overseas or Ibn Sina, either one is enough. Never looked up here.
+  const [codes, setCodes] = useState<PharmacyCodesTyped>(NO_PHARMACY_CODES);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Inside Add visit's step form the form's own foot carries Back: one Back, never two.
@@ -58,7 +69,11 @@ export function AddPharmacyScreen({
 
   async function save() {
     if (saving) return;
-    const refusal = addedPharmacyNameProblem(name);
+    // The name first, then its code and its location — the order the boxes stand in, and the server's own
+    // two checks. A pharmacy that turns out to be on his list already is settled there, with what it holds.
+    const refusal =
+      addedPharmacyNameProblem(name) ??
+      addedPharmacyDetailsProblem({ codes: { pharmaOverseas: codes.pharma_overseas, ibnSina: codes.ibn_sina }, pinCaptured: pin !== null }, null);
     if (refusal) {
       setProblem(refusal);
       return;
@@ -68,9 +83,17 @@ export function AddPharmacyScreen({
     try {
       const added = await crmPost<AddedPharmacy>(
         "/api/phoenix-crm/list/pharmacy",
-        // Both keys are sent only when he filled them in, so an add with neither is the body the
-        // route has always received and takes the path it has always taken.
-        { seatId, test, name, from, ...(phone.trim() ? { phone } : {}), ...(pin ? { pin } : {}) },
+        // The phone is sent only when he filled it in. `pharmacyDetails` is the key that tells the
+        // server this screen has the code boxes, so it always travels.
+        {
+          seatId,
+          test,
+          name,
+          from,
+          ...(phone.trim() ? { phone } : {}),
+          ...(pin ? { pin } : {}),
+          pharmacyDetails: pharmacyCodesPayload(codes),
+        },
         "result",
       );
       onAdded(added);
@@ -85,7 +108,8 @@ export function AddPharmacyScreen({
       <CrmBackBar backLabel={backLabel} onBack={onBack} title="Add a pharmacy" />
       <CrmBlock>
         <CrmNote className="mb-3" title="No photo and no approval" tone="info">
-          Write the pharmacy&apos;s name. It is on your list the moment you save it, and its visits count in Pharmacies, never in AM or PM.
+          Write the pharmacy&apos;s name, one of its two codes and capture its location. It is on your list the moment you save it, and its visits
+          count in Pharmacies, never in AM or PM.
         </CrmNote>
         {/* The refusal reads in the save block below, where every refusal on this screen reads — the
             name is no longer the only thing that can be refused here. */}
@@ -108,21 +132,39 @@ export function AddPharmacyScreen({
           />
         </CrmField>
       </CrmBlock>
-      <CrmBlock className="border-t border-slate-100" title="Its location and phone — if you want to">
-        <PharmacyExtras
+      <CrmBlock className="border-t border-slate-100" title="Its code">
+        <PharmacyCodeBoxes
+          codes={codes}
           disabled={saving}
           idPrefix="phoenix-crm-add-pharmacy"
-          onPhone={(next) => {
-            setPhone(next);
+          onChange={(next) => {
+            setCodes(next);
             setProblem(null);
           }}
-          onPin={(next) => {
+        />
+      </CrmBlock>
+      <CrmBlock className="border-t border-slate-100" title="Its location">
+        <CaptureLocation
+          disabled={saving}
+          onChange={(next) => {
             setPin(next);
             setProblem(null);
           }}
-          phone={phone}
-          pin={pin}
-          saved={null}
+          value={pin}
+          where="pharmacy"
+        />
+      </CrmBlock>
+      <CrmBlock className="border-t border-slate-100" title="Its phone — if you want to">
+        <CustomerPhoneField
+          disabled={saving}
+          hint="Optional."
+          id="phoenix-crm-add-pharmacy-phone"
+          label="Responsible person's phone"
+          onChange={(next) => {
+            setPhone(next);
+            setProblem(null);
+          }}
+          value={phone}
         />
       </CrmBlock>
       <CrmBlock className="border-t border-slate-100">

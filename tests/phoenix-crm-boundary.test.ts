@@ -1260,6 +1260,9 @@ const LATER_MIGRATIONS = [
   // The Super Admin's AM ⇄ PM move (owner, 5 Dec 2026): one NEW write function, phoenix_crm_change_list_type, that
   // moves the customer, the plan items, the visits and the list requests together. It replaces nothing.
   "supabase/migrations/20261205114451_phoenix_crm_change_list_type.sql",
+  // A pharmacy's code and its location (owner, 6 Dec 2026: "if will enter its data must enter all what I said"): one NEW
+  // table, phoenix_crm_pharmacy_codes, and one NEW write function, phoenix_crm_file_pharmacy_details. It replaces nothing.
+  "supabase/migrations/20261206172432_phoenix_crm_pharmacy_codes_and_details.sql",
 ];
 
 /**

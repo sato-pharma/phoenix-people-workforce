@@ -52,6 +52,7 @@ import {
   deviceClockSkewMinutes,
   farVisitRefusalApplies,
   parseGrade,
+  parsePharmacyPin,
   parseProductAvailability,
   parseVisitDraft,
   UNVALIDATED_CUSTOMER_VISIT_REFUSED,
@@ -80,6 +81,7 @@ import {
   splitNamedPharmacies,
   type ListedPharmacy,
 } from "@/lib/phoenix-crm/pharmacy-call-rules";
+import { parsePharmacyCodes, pharmacyDataEntered, pharmacyDetailsProblem, type PharmacyOnFile } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { describeSamples, narrowSamplesToLine, parseSamplesGiven } from "@/lib/phoenix-crm/samples";
 import {
   pickLastNextStep,
@@ -117,6 +119,7 @@ import { loadDayActivityOn, type DayActivityRow } from "@/lib/phoenix-crm/server
 import { callPhoenixCrm, numberOrNull, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { departedBy } from "@/lib/phoenix-crm/server/departures";
 import { judgeCapture } from "@/lib/phoenix-crm/server/location-integrity";
+import { filePharmacyDetails, loadPharmaciesOnFile, pharmacyDetailsSent, pharmacyHoldingDetails } from "@/lib/phoenix-crm/server/pharmacy-details";
 import {
   emptyTerritoryCustomers,
   ensureReferenceCustomersRecently,
@@ -124,6 +127,7 @@ import {
   loadListedPharmacies,
   loadMonthVisitCounts,
   loadTerritoryCustomers,
+  resolvePharmacyPinPayload,
   territoryBundleOf,
   type TerritoryBundle,
   type TerritoryCustomers,
@@ -902,6 +906,12 @@ export type VisitFormView = {
   /** Pharmacies this seat has typed on earlier visits, most recent first, for the name suggestions. */
   pharmacies: string[];
   /**
+   * His pharmacies (the Archive included) with what each already has on file — a code, a location —
+   * so the form asks for a pharmacy's code and location only where they are missing (owner, 6 Dec 2026;
+   * pharmacy-details-rules.ts). Facts about the pharmacy, never a reading of his own work.
+   */
+  pharmaciesOnFile: PharmacyOnFile[];
+  /**
    * How far is far, and how rough a reading may be — the thresholds a visit is JUDGED by, so the
    * territory's own rep never receives them (`blindVisitForm`, audit 2026-10-02). Nothing on the form
    * draws either; a manager entering his own visit still gets them.
@@ -949,7 +959,13 @@ export type VisitFormView = {
  * per pharmacy, keyed by `pharmacyNameKey`; he can always type a new one. A box he once filled with
  * two pharmacies is offered as the two it named (`splitNamedPharmacies`), never as one name.
  */
-export async function loadSeatPharmacies(seatId: string, isTest: boolean): Promise<string[]> {
+export async function loadSeatPharmacies(
+  seatId: string,
+  isTest: boolean,
+  // His list's pharmacies, when the caller has already started reading them (the visit form reads them
+  // once, with what each has on file) — otherwise read here, as before.
+  listedRead: Promise<readonly ListedPharmacy[]> = loadListedPharmacies(seatId, isTest),
+): Promise<string[]> {
   const [typed, listed] = await Promise.all([
     getSupabaseAdmin()
       .from("phoenix_crm_visits")
@@ -962,7 +978,7 @@ export async function loadSeatPharmacies(seatId: string, isTest: boolean): Promi
       .is("imported_from_ireports360_at", null)
       .order("captured_at", { ascending: false })
       .limit(500),
-    loadListedPharmacies(seatId, isTest),
+    listedRead,
   ]);
   throwIfError(typed.error);
   const seen = new Set<string>();
@@ -1260,6 +1276,8 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
     enteredAs === "rep"
       ? customersRead.then(({ customers }) => loadUnvalidatedVisitCounts(seat.seatId, isTest, customers))
       : Promise.resolve(new Map<string, number>());
+  // His pharmacies with what each has on file, read ONCE: the name suggestions read the same rows.
+  const pharmaciesOnFileRead = loadPharmaciesOnFile(seat.seatId, isTest);
   const wave = Promise.all([
     customersRead,
     loadMonthVisitCounts(seat.seatId, isTest, monthStartOf(today), today),
@@ -1268,7 +1286,8 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
     plannedCustomersOn(seat.seatId, isTest, today),
     visitRowsRead,
     productFamiliesRead,
-    loadSeatPharmacies(seat.seatId, isTest),
+    loadSeatPharmacies(seat.seatId, isTest, pharmaciesOnFileRead),
+    pharmaciesOnFileRead,
     // Narrowed to what the line still sells, which is why its pick waits for the families.
     loadLastVisits(seat.seatId, isTest, today, lineProductsRead),
     visitRowsRead.then((rows) =>
@@ -1307,6 +1326,7 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
     visitRows,
     productFamilies,
     pharmacies,
+    pharmaciesOnFile,
     lastVisits,
     names,
     plannedOtherDays,
@@ -1431,6 +1451,7 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
     products,
     productFamilies,
     pharmacies,
+    pharmaciesOnFile,
     rules: { visitFarMeters: settings.visitFarMeters, weakGpsMeters: settings.weakGpsMeters },
     customers: options,
     todayVisits: visitRows.map((row) => mapVisitRow(row, names, { sight, org: viewer.org, productManagerRoles })),
@@ -1603,6 +1624,22 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
     throw validationError(draft.error);
   }
   const visit = draft.value;
+  // 🔴 THE PHARMACY IS OPTIONAL, AND ALL OR NOTHING (owner, 6 Dec 2026: "if will enter its data must
+  // enter all what I said" — its name, its Pharma Overseas or Ibn Sina code, its captured location).
+  // Read here and refused below, BEFORE anything is written; filed after the save, never costing it.
+  // Null from a screen with no such boxes, which is then saved as before (`pharmacyDetailsSent`).
+  const pharmacyDetails = pharmacyDetailsSent(body);
+  const pharmacyPin = parsePharmacyPin(pharmacyDetails?.pin, { required: true });
+  if (!pharmacyPin.ok) throw validationError(pharmacyPin.error);
+  const pharmacyEntry = pharmacyDetails
+    ? {
+        name: visit.pharmacyName,
+        stockAnswers: Object.keys(visit.productAvailability).length,
+        codes: pharmacyDetails.codes,
+        pinCaptured: pharmacyPin.value !== null,
+      }
+    : null;
+  const pharmacyAsked = pharmacyEntry !== null && pharmacyDataEntered(pharmacyEntry);
   // How long the phone held this save (visit-resend-rules.ts). Only a browser has that queue, and a presenting
   // client that is not one simply has no such claim to make. 🔴 It reaches the evidence below and never
   // `phoenix_crm_save_visit`: the visit stays dated at arrival.
@@ -1712,7 +1749,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
       offlineAnchorId = offlineClaim.anchorId;
     }
   }
-  const [placesResult, issuedAt, listedPharmacies, unvalidatedCustomer, earlierVisits, nameReview] = await Promise.all([
+  const [placesResult, issuedAt, pharmaciesRead, unvalidatedCustomer, earlierVisits, nameReview] = await Promise.all([
     supabase
       .from("phoenix_crm_places")
       // Both readings travel: the photograph's and the pin, the two a rep's visit is measured against below,
@@ -1725,8 +1762,13 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
     // Only a caller that still sends a photo has a slot to read; the one-tap visit has none.
     visit.photoPath ? photoSlotIssuedAt(visit.photoPath) : Promise.resolve(null),
     // The pharmacy he named is a visit to that pharmacy too (owner, 2026-10-03): his list's pharmacies,
-    // to find which one. No name, no read.
-    visit.pharmacyName ? loadListedPharmacies(seat.seatId, isTest) : Promise.resolve([] as ListedPharmacy[]),
+    // to find which one. No name, no read. With its details asked, the same pharmacies come with what
+    // each already has on file, so nothing is asked of him twice.
+    pharmacyAsked
+      ? loadPharmaciesOnFile(seat.seatId, isTest)
+      : visit.pharmacyName
+        ? loadListedPharmacies(seat.seatId, isTest)
+        : Promise.resolve([] as ListedPharmacy[]),
     // The third-visit rule below is the rep's alone, so only his save reads the customer and his count.
     enteredAs === "rep"
       ? supabase
@@ -1765,6 +1807,14 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // his and files its visit. It is ignored when the customer he visited is himself a pharmacy. ONE BOX
   // CAN NAME TWO PHARMACIES ("صيدليه التهامي، صيدليه الرحمه", owner 2026-10-03): each name is matched
   // on its own and sent in `linked_pharmacies`.
+  const listedPharmacies: ListedPharmacy[] = pharmaciesRead;
+  // The same check the form's bar runs, with the same list — so the save refuses only what the bar
+  // already named. Here, before the far rule files a reading and before the recording is claimed.
+  const pharmaciesOnFile = pharmacyAsked ? (pharmaciesRead as PharmacyOnFile[]) : [];
+  if (pharmacyAsked && pharmacyEntry) {
+    const pharmacyProblem = pharmacyDetailsProblem(pharmacyEntry, pharmaciesOnFile);
+    if (pharmacyProblem) throw validationError(pharmacyProblem);
+  }
   const pharmacyLinks = linkNamedPharmacies(visit.pharmacyName, listedPharmacies);
   throwIfError(placesResult.error);
   const placeRows = (placesResult.data ?? []) as Row[];
@@ -2025,6 +2075,38 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
         isTest,
       });
     });
+  }
+
+  // The pharmacy's code and location, filed on the pharmacy the name is — after the save and after the
+  // reply, so the visit never waits on a map lookup and is never lost to a code. A save sent again files
+  // them again on purpose: the database keeps the code it has and fills a location only where there is
+  // none, so a first attempt that died here is finished by the retry.
+  if (pharmacyAsked && pharmacyDetails && visit.pharmacyName) {
+    const codes = parsePharmacyCodes(pharmacyDetails.codes);
+    const pin = pharmacyPin.value;
+    const pharmacyName = visit.pharmacyName;
+    if (codes.ok && (codes.value.length > 0 || pin)) {
+      await afterResponse("phoenix-crm save visit: pharmacy details", async () => {
+        const customerId = await pharmacyHoldingDetails({
+          seatId: seat.seatId,
+          isTest,
+          name: pharmacyName,
+          listed: pharmaciesOnFile,
+          linkedPharmacies: result.linked_pharmacies,
+        });
+        if (!customerId) return;
+        await filePharmacyDetails({
+          seatId: seat.seatId,
+          actorHrId: viewer.hrId,
+          isTest,
+          customerId,
+          source: "visit",
+          visitId,
+          codes: codes.value,
+          pin: pin ? await resolvePharmacyPinPayload(pin, seat) : null,
+        });
+      });
+    }
   }
 
   // A held visit's hold carries the day the save just gave the visit — the day every reader finds it by.

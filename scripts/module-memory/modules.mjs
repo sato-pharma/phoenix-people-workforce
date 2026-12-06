@@ -976,18 +976,45 @@ export const MODULES = [
     title: "Phoenix CRM — the visit a rep records: the form, the day, the pharmacy call",
     scope: "What a rep records on a visit and when: the Add-visit form and its folded steps, the start-work confirmation, the 02:00 visit-day boundary and the no-past-day rule, the objection and next step, the pharmacy visit and the pharmacy he adds himself, who was on a double visit, the Super Admin's correction, and the call prep that reads it all back.",
     globs: [
-      "src/lib/phoenix-crm/{call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts",
-      "src/lib/phoenix-crm/server/{call-prep,double-visit-requests,visit-asks,visit-detail-edit,visit-edit,visit-locations,visit-resend-log,visit-rollup,visits}.ts",
-      "src/components/phoenix-crm/{add-pharmacy,call-prep-panel,double-visit-question,double-visit-requests,pharmacy-details,unplanned-visit-card,visit-asks,visit-company-picker,visit-customer-picker,visit-detail-panel,visit-edit-panel,visit-log-form,visit-outbox-note,visit-outbox-runner,visit-start,visits-tab}.tsx",
+      "src/lib/phoenix-crm/{call-prep,day-activities,day-detail,day-start-rules,double-visit-request-rules,last-visit-products,pharmacy-call-rules,pharmacy-details-rules,today-rules,visit-ask-rules,visit-company,visit-detail-edit-rules,visit-edit-rules,visit-kind-labels,visit-location-words,visit-outbox,visit-outcome,visit-resend-rules,visit-rollup-rules}.ts",
+      "src/lib/phoenix-crm/server/{call-prep,double-visit-requests,pharmacy-details,visit-asks,visit-detail-edit,visit-edit,visit-locations,visit-resend-log,visit-rollup,visits}.ts",
+      "src/components/phoenix-crm/{add-pharmacy,call-prep-panel,double-visit-question,double-visit-requests,pharmacy-code-location,pharmacy-details,unplanned-visit-card,visit-asks,visit-company-picker,visit-customer-picker,visit-detail-panel,visit-edit-panel,visit-log-form,visit-outbox-note,visit-outbox-runner,visit-start,visits-tab}.tsx",
       "src/components/phoenix-crm/{visit-outbox-client,visit-outbox-engine}.ts",
       "app/api/phoenix-crm/{call-prep,double-visit-requests,visit-asks,visit-detail,visit-edit,visit-resend-report,visits}/**",
       "app/**/double-visit-requests/**",
       "supabase/migrations/*phoenix_crm_double_visit_requests*",
       "supabase/migrations/*phoenix_crm_visit_resend*",
-      "tests/phoenix-crm-{call-prep,countable-visits,double-visit-requests,first-visit,last-visit-products,one-tap-visit,pharmacy-calls,pharmacy-pin,pharmacy-visit-logged,queued-evidence,visit-asks,visit-company,visit-dating,visit-detail-edit,visit-dwell,visit-form-ease,visit-organogram-titles,visit-outbox,visit-outcome,visit-product-manager,visit-resend-rules,visit-rollup,visits-everywhere}*",
+      "supabase/migrations/*phoenix_crm_pharmacy_codes*",
+      "tests/phoenix-crm-{call-prep,countable-visits,double-visit-requests,first-visit,last-visit-products,one-tap-visit,pharmacy-calls,pharmacy-details,pharmacy-pin,pharmacy-visit-logged,queued-evidence,visit-asks,visit-company,visit-dating,visit-detail-edit,visit-dwell,visit-form-ease,visit-organogram-titles,visit-outbox,visit-outcome,visit-product-manager,visit-resend-rules,visit-rollup,visits-everywhere}*",
     ],
-    keywords: ["add visit", "visit form", "visit day", "pharmacy visit", "add a pharmacy", "call prep", "next step", "objection", "double visitor", "correct a visit", "started working", "visit retry", "waiting to send", "log it again"],
-    tables: ["phoenix_crm_visits", "phoenix_crm_pharmacies", "phoenix_crm_visit_resend_log"],
+    keywords: ["add visit", "visit form", "visit day", "call prep", "next step", "objection", "double visitor", "correct a visit", "started working", "visit retry", "waiting to send", "log it again"],
+    tables: ["phoenix_crm_visits", "phoenix_crm_visit_resend_log"],
+  },
+  // 🔴 SPLIT, 6 Dec 2026, FOR THE SAME REASON AS THE ONES ABOVE: the owner's ruling that a pharmacy's details
+  // are all or nothing (its name, one Pharma Overseas or Ibn Sina code, its captured location) was this
+  // module's 33rd rule and measured its injected pointer at 4,167 bytes against the 4,000 margin
+  // `tests/module-memory.test.ts` holds — and the module was already 114 bytes from it with 32. What a rep
+  // records ABOUT A PHARMACY is one family — the pharmacy visit that needs no validation, the pharmacy he adds
+  // himself, and what must be entered once anything about one is — and none of it touches the form's other
+  // steps, the 02:00 day or the doubles, so it is the safe half to move. `phoenix-crm` and
+  // `phoenix-crm-visits` keep every glob they had, so a pharmacy file loads all three and nothing that used
+  // to arrive stops arriving. Account: `docs/module-memory.md`, "Limits".
+  {
+    id: "phoenix-crm-visit-pharmacy",
+    title: "Phoenix CRM — the pharmacy on a visit: its visit, adding one, its details",
+    scope: "What a rep records about a pharmacy: the pharmacy visit that is logged normally with no validation, the pharmacy a doctor's visit names, the pharmacy he adds himself, and the all-or-nothing details — its name, one Pharma Overseas or Ibn Sina code and its captured location — on Add visit, the visit's write-up and Add a pharmacy.",
+    globs: [
+      "src/lib/phoenix-crm/{pharmacy-call-rules,pharmacy-details-rules}.ts",
+      "src/lib/phoenix-crm/server/pharmacy-details.ts",
+      "src/components/phoenix-crm/{add-pharmacy,pharmacy-code-location,pharmacy-details,visit-detail-panel,visit-log-form}.tsx",
+      "supabase/migrations/*phoenix_crm_pharmacy_codes*",
+      "supabase/migrations/*phoenix_crm_add_pharmacy*",
+      "supabase/migrations/*phoenix_crm_pharmacy_visit_logged_normally*",
+      "tests/phoenix-crm-{pharmacy-calls,pharmacy-details,pharmacy-pin,pharmacy-visit-logged}.test.ts",
+      "tests/phoenix-crm-add-pharmacy*",
+    ],
+    keywords: ["pharmacy visit", "add a pharmacy", "pharmacy code", "pharma overseas code", "ibn sina code", "pharmacy details", "pharmacy location", "pharmacy you took feedback from"],
+    tables: ["phoenix_crm_pharmacies", "phoenix_crm_pharmacy_codes"],
   },
   {
     id: "crm",

@@ -87,8 +87,10 @@ import { foldCustomerName } from "@/lib/customer-master/name-key";
  * ── 3d. HE ADDS A PHARMACY HIMSELF, BY ITS NAME ───────────────────────────────────────────────────
  * Owner, 2026-10-03: *"he can add to his list pharmacies without approval normally … in pharmacy visit
  * … all his pharmacies to be listed and he can also add a pharmacy without any validation or without
- * any approval"*. Add a pharmacy — on the List, and on Add visit → Pharmacy visit — takes the NAME and
- * nothing else: no signboard photo, no location, no hours, no request. It is on his list the moment it
+ * any approval"*. Add a pharmacy — on the List, and on Add visit → Pharmacy visit — takes no signboard
+ * photo, no hours and no request. 🔴 Since 6 Dec 2026 it takes the NAME, ONE CODE (Pharma Overseas or
+ * Ibn Sina) and its captured LOCATION — his ruling that day, "if will enter its data must enter all
+ * what I said" (pharmacy-details-rules.ts); until then it was the name and nothing else. It is on his list the moment it
  * is saved (`phoenix_crm_add_pharmacy`), Pharmacy visit offers it at once, and its visits count in the
  * Pharmacies figure only — never inside AM or PM (rule 1). The name is matched EXACTLY
  * ({@link matchAddedPharmacy}), never by the half-match a doctor's box uses.
