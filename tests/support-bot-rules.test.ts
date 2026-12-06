@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 
+import { PENDING_PILL } from "../src/components/phoenix-crm/labels.ts";
 import { createAccessContext, phoenixRoles } from "../src/lib/auth/permissions.ts";
+import { LOCATION_CHECKING_PILL, LOCATION_NOT_CONFIRMED_PILL } from "../src/lib/phoenix-crm/google-place-rules.ts";
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import { VALIDATION_REFUSAL_REASON_KEYS } from "../src/lib/phoenix-crm/validation-feedback.ts";
 import { supportTeamSeatIdsOf } from "../src/lib/support-bot/audience.ts";
@@ -33,7 +35,14 @@ import {
 } from "../src/lib/support-bot/rules.ts";
 import { TELEGRAM_CALLBACK_DATA_LIMIT, TELEGRAM_TEXT_LIMIT } from "../src/lib/support-bot/telegram-api.ts";
 import { parseSupportBotCommand, parseSupportBotUpdate } from "../src/lib/support-bot/telegram-update.ts";
-import { SUPPORT_UNDERSTANDING_MAX_CHARS, parseSupportUnderstanding, supportUnderstandingPrompt } from "../src/lib/support-bot/understanding.ts";
+import {
+  SUPPORT_UNDERSTANDING_INSTRUCTIONS,
+  SUPPORT_UNDERSTANDING_MAX_CHARS,
+  SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS,
+  parseSupportUnderstanding,
+  supportUnderstandingPrompt,
+  supportUnderstandingRequest,
+} from "../src/lib/support-bot/understanding.ts";
 import { supportVoiceContainer } from "../src/lib/support-bot/voice.ts";
 import {
   SUPPORT_BUTTON_MAX_LENGTH,
@@ -424,6 +433,52 @@ function testUnderstandingAndVoice() {
   assert.equal(detectSupportLanguage(null), null);
 }
 
+// A rep's own three messages, 6 Dec 2026 (owner: "fix the support bot's three gaps from the rep's messages"): a
+// screenshot of the Google Maps notice, "I validated and it still says Not validated yet", and a list of names.
+function testTheGapsARepsOwnMessagesFound() {
+  // Gap 1 — Claude thinks before it answers, inside the same limit. At 200 her second message ran out of room
+  // three times out of three, and the bot answered her with buttons instead of a guide.
+  const words = "وحاطة فى البلان د ايرينى وعملت validation لكن مسمعش انها فى الفلاد ومدخلتش الزيارة";
+  const request = supportUnderstandingRequest(words, null);
+  assert.equal(request.maxOutputTokens, SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS, "the reading sends the limit the module names");
+  assert.ok(SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS >= 1000, "🔴 a reading has room to think AND to answer — 200 cut a real rep's answer off 3 times of 3");
+  assert.equal(request.input, supportUnderstandingPrompt(words, null), "the request carries the prompt the privacy test above pins, nothing else");
+  for (const intent of ["validation_google_place", "validation_not_showing"] as const) {
+    assert.ok(SUPPORT_INTENTS.includes(intent), `${intent} is a label the model may hand back`);
+    assert.ok(SUPPORT_UNDERSTANDING_INSTRUCTIONS.includes(`- ${intent}: `), `the model is told what ${intent} means`);
+  }
+
+  // Gap 2 — the Google Maps notice has its own guide, not the general location one.
+  const google = coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "validation_google_place", reason: null } });
+  assert.deepEqual(google.replies.map((reply) => reply.key), ["guide_google_place"]);
+  assert.deepEqual(google.replies[0]?.buttons?.map((button) => button.label), ["btn_solved", "btn_stuck", "btn_owner"]);
+
+  // Gap 3 — "validated, still Not validated yet" has its own guide, and her "I pressed it" hands the chat to the
+  // owner in one tap: only a look at the customer can say which of the three things the label means.
+  const pending = coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "validation_not_showing", reason: null } });
+  assert.deepEqual(pending.replies.map((reply) => reply.key), ["guide_not_showing"]);
+  assert.deepEqual(pending.replies[0]?.buttons?.map((button) => button.label), ["btn_still_pending", "btn_solved", "btn_owner"]);
+  const pressed = coachStep(pending.state, { kind: "tap", tap: { answer: "still_pending", kind: "after" } });
+  assert.deepEqual(pressed.effect, { reason: "validation_not_showing", type: "handover" }, "🔴 one tap and the chat is the owner's — never a second question");
+  assert.deepEqual(pressed.replies.map((reply) => reply.key), ["handover_done"]);
+  assert.equal(handoverLeavesCustomerWithOwner("validation_not_showing"), false, "she is not told the customer itself is now his to settle");
+  assert.equal(supportHandoverLabel("validation_not_showing"), "Says the validation was done, but the customer still shows Not validated yet");
+
+  // Both sit on the validation menu, right after the location.
+  const menu = coachStep(initialCoachState(), { kind: "tap", tap: { item: "validation", kind: "menu" } });
+  const labels = menu.replies[0]?.buttons?.map((button) => button.label) ?? [];
+  assert.deepEqual(labels.slice(labels.indexOf("btn_val_location"), labels.indexOf("btn_val_location") + 3), ["btn_val_location", "btn_val_google", "btn_val_pending"]);
+
+  // What the guides quote is what her screen says — the app's own constants, in both languages.
+  for (const language of ["en", "ar"] as const) {
+    const notShowing = supportWordingDefault("guide_not_showing", language);
+    for (const label of [PENDING_PILL, LOCATION_CHECKING_PILL, LOCATION_NOT_CONFIRMED_PILL, "To validate", "Validate the customer"]) {
+      assert.ok(notShowing.includes(label), `guide_not_showing (${language}) quotes "${label}" as her screen shows it`);
+    }
+    assert.ok(supportWordingDefault("guide_google_place", language).includes(LOCATION_CHECKING_PILL), `guide_google_place (${language}) quotes "${LOCATION_CHECKING_PILL}"`);
+  }
+}
+
 function testReadingATelegramUpdate() {
   const from = { first_name: "Mona", id: 501, language_code: "ar-EG", username: "mona" };
   const privateChat = { id: 501, type: "private" };
@@ -466,5 +521,6 @@ export async function runSupportBotRulesTests(): Promise<void> {
   testTheGetHelpDial();
   testWhatTheOwnerReads();
   testUnderstandingAndVoice();
+  testTheGapsARepsOwnMessagesFound();
   testReadingATelegramUpdate();
 }

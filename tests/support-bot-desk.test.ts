@@ -396,6 +396,30 @@ async function testNoSignboardReachesTheOwner() {
   assert.equal(botKeys(world).at(-1), "guide_name");
 }
 
+// A rep's own words, 6 Dec 2026: she validated the customer, her plan still says Not validated yet, and the visit
+// would not go in. The bot gives her that label's own guide; "I pressed it" makes the chat the owner's at once.
+async function testValidatedButStillNotValidatedReachesTheOwner() {
+  const world = makeWorld();
+  world.understanding = { confident: true, intent: "validation_not_showing", reason: null };
+  const words = "I put Dr Ireny in my plan and validated her, but it did not go through and I could not log the visit";
+
+  assert.equal(await handleSupportBotUpdate(said(words), world.ports), "answered");
+  assert.deepEqual(botKeys(world), ["guide_not_showing"], "her own guide, not a menu of buttons");
+  assert.equal(lastSent(world).text, english("guide_not_showing"));
+  assert.equal(world.notices.length, 0, "the owner is not alerted while the guide may be enough");
+
+  assert.equal(await handleSupportBotUpdate(tapped("a:still_pending"), world.ports), "handed_over");
+  const saved = world.conversations[0]!;
+  assert.equal(world.conversations.length, 1, "all on one ticket");
+  assert.equal(saved.status, "handed_over");
+  assert.equal(saved.handoverReason, "validation_not_showing");
+  assert.ok(saved.summary?.startsWith(supportHandoverLabel("validation_not_showing")), "the summary opens with the reason in the owner's words");
+  assert.ok(saved.summary?.includes(words), "🔴 and carries what she already wrote: she is never asked to say it again");
+  assert.equal(world.understood.length, 1, "her words were placed once");
+  assert.equal(world.notices.length, 1, "the owner is told once");
+  assert.equal(botKeys(world).at(-1), "handover_done");
+}
+
 async function testOtherRoutesToTheOwner() {
   // Not placed twice: handed over with everything said, never a third guess.
   const unclear = makeWorld();
@@ -653,6 +677,7 @@ export async function runSupportBotDeskTests(): Promise<void> {
   await testGroupsAndThrottle();
   await testWhoIsWriting();
   await testNoSignboardReachesTheOwner();
+  await testValidatedButStillNotValidatedReachesTheOwner();
   await testOtherRoutesToTheOwner();
   await testTicketsDoNotLeakOrLinger();
   await testVoiceAndLanguage();

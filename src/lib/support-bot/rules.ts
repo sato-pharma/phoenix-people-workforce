@@ -183,9 +183,9 @@ export function parseSupportHelpContext(raw: unknown): SupportHelpContext | null
 // the right thing whatever the chat has moved on to. Telegram allows 64 bytes; the longest here is 21.
 
 export const SUPPORT_MENU_ITEMS = ["validation", "other", "owner", "new"] as const;
-export const SUPPORT_VALIDATION_ITEMS = ["again", "timetable", "name", "nosign", "photo", "location", "steps", "else"] as const;
+export const SUPPORT_VALIDATION_ITEMS = ["again", "timetable", "name", "nosign", "photo", "location", "google", "pending", "steps", "else"] as const;
 export const SUPPORT_NOSIGN_ANSWERS = ["shared_yes", "shared_no", "plate_yes", "plate_no", "no_timetable", "name_not_on_board", "building_no_sign"] as const;
-export const SUPPORT_AFTER_ANSWERS = ["solved", "stuck", "owner"] as const;
+export const SUPPORT_AFTER_ANSWERS = ["solved", "stuck", "owner", "still_pending"] as const;
 
 export type SupportTap =
   | { item: (typeof SUPPORT_MENU_ITEMS)[number]; kind: "menu" }
@@ -260,6 +260,7 @@ export const SUPPORT_HANDOVER_REASONS = [
   "name_not_on_timetable",
   "building_no_sign",
   "validation_other",
+  "validation_not_showing",
   "still_stuck",
   "other_topic",
   "asked_for_owner",
@@ -279,6 +280,7 @@ const HANDOVER_LABELS: Record<SupportHandoverReason, string> = {
   other_topic: "Not about validation",
   still_stuck: "Still stuck after the guide",
   unclear: "The bot could not tell what the problem is",
+  validation_not_showing: "Says the validation was done, but the customer still shows Not validated yet",
   validation_other: "A validation problem the guides do not cover",
 };
 
