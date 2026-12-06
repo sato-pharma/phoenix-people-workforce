@@ -73,7 +73,7 @@ export function testImportsBySrcLibFolder(): { importsRead: number; importers: M
       const folder = libFolderOf(specifier, file);
       if (!folder) continue;
       if (!importers.has(folder)) importers.set(folder, new Set());
-      importers.get(folder)!.add(path.relative(REPO, file));
+      importers.get(folder)!.add(path.relative(REPO, file).split(path.sep).join("/"));
     }
   }
   return { importers, importsRead };
