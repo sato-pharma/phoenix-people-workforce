@@ -587,5 +587,12 @@ conversation with the employee and every glob it had, so a desk file loads both.
 - On the CNS line the Marketing Manager is returned as a Product Manager (`PRODUCT_SIDE_ROLES`), so that is
   the name a CNS rep is given for a product question.
 - Names are shown by the company display rule (a nickname where there is one).
-- The sign-in page still tells a person whose temporary password ran out to "Ask HR to send you a new one",
-  although the reset page solves it. The bot now says so; the page's own line is a separate change.
+- **Decided, 6 Dec 2026:** the sign-in page no longer tells a person whose temporary password ran out to
+  "Ask HR to send you a new one". He chose "Point to the button": “Your temporary password has expired.
+  Choose a new one with “Set or reset my password” above.” (`TEMPORARY_PASSWORD_EXPIRED_MESSAGE`,
+  `src/lib/auth/temporary-password.ts`). "Above", his second answer the same day: a look at the page
+  showed the message is drawn under the link, so the first wording's "below" pointed the wrong way, and
+  the older "Set your password first" line had the same word; both now say "above". It does not help
+  somebody who cannot open their Sato mailbox;
+  that person still needs HR. Read on production that day: every real active account had a Sato address
+  on record, and nobody was holding a temporary password.

@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth/password-setup-whatsapp.ts";
 import {
   createReadableTemporaryPassword,
+  TEMPORARY_PASSWORD_EXPIRED_MESSAGE,
   TEMPORARY_PASSWORD_METRIC_LABEL,
   TEMPORARY_PASSWORD_PATTERN,
   TEMPORARY_PASSWORD_SIGN_IN_LABEL,
@@ -187,4 +188,60 @@ export function runTemporaryPasswordSignInTests() {
 
   const page = stripComments(readFileSync("src/components/auth/premium-login-page.tsx", "utf8"));
   assert.match(page, /redirectTo\?\.startsWith\("\/password-setup\/"\)/, "the sign-in page follows only the server's own /password-setup path");
+
+  // --- 7. a run-out temporary password points to the reset link, never to HR (owner, 6 Dec 2026) ---
+  // The page said "Ask HR to send you a new one". The reset page already solves it: a code to the
+  // person's Sato email, and the password they choose there clears the run-out temporary one. He chose
+  // the sentence below ("Point to the button"); a change to it is his to make, so it is pinned word for word.
+  assert.equal(
+    TEMPORARY_PASSWORD_EXPIRED_MESSAGE,
+    "Your temporary password has expired. Choose a new one with “Set or reset my password” above.",
+    "HEADLINE: a run-out temporary password is answered with the owner's sentence, which points to the reset link",
+  );
+  assert.doesNotMatch(TEMPORARY_PASSWORD_EXPIRED_MESSAGE, /\bHR\b/, "HEADLINE: the sentence never sends the person to HR for what the reset page solves");
+  assert.ok(!TEMPORARY_PASSWORD_EXPIRED_MESSAGE.includes("…") && !TEMPORARY_PASSWORD_EXPIRED_MESSAGE.includes("..."), "no ellipsis");
+
+  // The route answers with the constant, on the run-out branch and nowhere reworded.
+  const expiredBranch = login.slice(login.indexOf('pendingPassword === "temporary_password_expired"'));
+  assert.match(
+    expiredBranch.slice(0, expiredBranch.indexOf("403,") + 4),
+    /loginFailureResponse\(\s*request,\s*payload,\s*"temporary_password_expired",\s*TEMPORARY_PASSWORD_EXPIRED_MESSAGE,\s*403,/,
+    "HEADLINE: the sign-in route answers a run-out temporary password with TEMPORARY_PASSWORD_EXPIRED_MESSAGE",
+  );
+  assert.doesNotMatch(login, /Ask HR to send you a new one/, "the sign-in route keeps no copy of the old sentence");
+
+  // The page prints the same sentence for a no-script sign-in (it cannot import the constant).
+  const pageLine = /temporary_password_expired: "([^"]*)",/.exec(page);
+  assert.ok(pageLine, "the sign-in page has its own line for a run-out temporary password");
+  assert.equal(
+    pageLine[1],
+    TEMPORARY_PASSWORD_EXPIRED_MESSAGE,
+    "HEADLINE: the sign-in page and the sign-in route say the same sentence for a run-out temporary password",
+  );
+  assert.doesNotMatch(page, /Ask HR to send you a new one/, "the sign-in page keeps no copy of the old sentence");
+
+  // The sentence names a link, so that link is on the page, with those words, opening the reset page.
+  const named = /“([^”]+)”/.exec(TEMPORARY_PASSWORD_EXPIRED_MESSAGE)?.[1] ?? "";
+  assert.equal(named, "Set or reset my password", "the sentence names the reset link by the words printed on it");
+  const link = new RegExp(`<a\\b[^>]*href="/password-reset"[^>]*>\\s*${named}\\s*</a>`).exec(page);
+  assert.ok(link, "HEADLINE: the link the sentence names is on the sign-in page, with those exact words, and opens /password-reset");
+  // "above" is a claim about the page: the message box (role="alert", id login-error) is drawn AFTER
+  // the link, so the link sits above it. Measured in a browser on 6 Dec 2026, desktop and 375px; the
+  // first wording said "below" and pointed at the Sign in button. Both sentences that name the link
+  // carry the same word, and neither says "below".
+  const resetLinkAt = page.indexOf(link[0]);
+  const alertAt = page.indexOf('id="login-error"');
+  assert.ok(alertAt > 0, "the sign-in page draws its message in the login-error box");
+  assert.ok(resetLinkAt > 0 && resetLinkAt < alertAt, "HEADLINE: the message box is drawn after the reset link, so the sentence says the link is above");
+  assert.match(TEMPORARY_PASSWORD_EXPIRED_MESSAGE, /” above\.$/, "HEADLINE: the run-out sentence says the link is above, where it is");
+  const naming = [...page.matchAll(/: "([^"]*“Set or reset my password”[^"]*)",/g)].map((m) => m[1]);
+  assert.equal(naming.length, 2, "two sentences on the sign-in page name the reset link: no password yet, and a run-out temporary one");
+  for (const sentence of naming) {
+    assert.match(sentence, /” above\b/, `HEADLINE: a sentence that names the reset link says it is above (${JSON.stringify(sentence)})`);
+    assert.doesNotMatch(sentence, /\bbelow\b/, `no sentence sends the person below the message, where there is only the Sign in button (${JSON.stringify(sentence)})`);
+  }
+  assert.ok(
+    naming.includes("Set your password first using “Set or reset my password” above, then sign in."),
+    "the no-password-yet sentence keeps its words, with the one corrected to above",
+  );
 }
