@@ -31,7 +31,7 @@ import {
 } from "@/lib/auth/session";
 import { getCookieValue } from "@/lib/auth/session-token";
 import { shouldRepairSupabaseAuthBridge } from "@/lib/auth/supabase-bridge-repair";
-import { temporaryPasswordSetupPath, temporaryPasswordSignInGate } from "@/lib/auth/temporary-password";
+import { TEMPORARY_PASSWORD_EXPIRED_MESSAGE, temporaryPasswordSetupPath, temporaryPasswordSignInGate } from "@/lib/auth/temporary-password";
 import {
   createSupabaseAuthSession,
   createSupabaseAuthSessionWithoutPassword,
@@ -437,7 +437,7 @@ export async function POST(request: Request) {
         request,
         payload,
         "temporary_password_expired",
-        "Your temporary password has expired. Ask HR to send you a new one.",
+        TEMPORARY_PASSWORD_EXPIRED_MESSAGE,
         403,
       );
     }

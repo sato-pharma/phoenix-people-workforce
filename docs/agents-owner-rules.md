@@ -7568,6 +7568,47 @@ resolves `work_email` and sends to `null` either throws for the user or, worse, 
 against an empty recipient. Treat "no address on record" as an explicit branch with its own message
 pointing the employee at an admin reset — not as an error state to discover in production.
 
+### A reset code never waits for quiet hours — 6 December 2026
+
+Not an owner ruling: a defect found by reading, fixed before it reached anybody, and written here
+because it sits on the same email.
+
+**What was wrong.** A person can set quiet hours on their notifications. A notice that arrives inside
+them is held and sent when they end, and a held EMAIL is kept whole on its delivery row
+(`notification_deliveries.metadata.emailInput`) so the retry run can send it later. The two account
+policy rows, `password_reset.*` and `password_setup.*`, did not carry `bypassQuietHours`, so a reset
+code asked for at night by somebody with quiet hours would have been held until the morning: it
+would have arrived hours after its 15 minutes ran out, and it would have sat readable in that row
+all night. The credential rule of 9 Nov 2026 says no record keeps one. Phoenix Support's identity
+code (`support_identity.*`) already carried the bypass; the two older rows were never given it.
+
+**What production held, read-only, before any change** (6 Dec 2026):
+
+| | |
+| --- | --- |
+| People with a notification-preferences row | 198 |
+| Of those, with quiet hours set | **2** (00:00 to 07:00 with email switched off; 22:00 to 08:00 with email on) |
+| Deliveries ever held for quiet hours | 237, every one Telegram or push |
+| Delivery rows that keep an email (`metadata.emailInput`) | **0** of 249,775 |
+| Account-email deliveries ever held | **0** of 214 |
+
+Those two people's four account emails all went out in the daytime (10 Aug 11:19; 29 Oct 11:09 to
+11:13, Cairo). So no code was ever held, no row holds one, and there was nothing to delete.
+
+**What changed.** Two halves, so the next credential email is covered whichever module sends it:
+
+- the two policy rows carry `bypassQuietHours: true` (`src/lib/notifications/policy.ts`);
+- `waitsForQuietHours` (`src/lib/notifications/quiet-hours-hold.ts`) is the one place that decides a
+  hold, and it never holds an email stamped `credentialEmail`, whatever its policy row says.
+
+Every other notice is held exactly as before. Pinned by `tests/credential-email-quiet-hours.test.ts`,
+which asks for a real reset code inside live quiet hours and reads the delivery rows; breaking either
+half fires its own assertion.
+
+**Left alone, and worth knowing.** A person who has switched email OFF in their preferences is sent
+no email from any module, the reset code included (`system.ts`, the `email_enabled` branch). One
+production row was in that state on 6 Dec 2026. That is a separate decision and was not changed here.
+
 ## A merge approval names a PR that exists — 2026-10-07
 
 Not an owner ruling: a session defect, recorded here because it is the `Next step:` box turning his

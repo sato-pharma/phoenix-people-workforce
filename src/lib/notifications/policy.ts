@@ -221,8 +221,12 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // isSensitivePayroll() notification and now only strip email/telegram respectively.
   "payroll.payslip_available": { channels: ["in_app", "telegram", "push"], recipientStrategy: ["employee"], sensitive: "payroll", telegramAllowed: true, telegramGenericOnly: true },
   "payroll.*": { bypassQuietHours: true, channels: ["in_app", "email", "push"], permissionResource: "payroll", priority: "critical", recipientStrategy: ["permission_based"], sensitive: "payroll" },
-  "password_reset.*": { channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
-  "password_setup.*": { channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
+  // The reset code, the set-your-password link and the temporary password bypass quiet hours, for the
+  // two reasons written on the support row below (6 Dec 2026). A reset code lives 15 minutes and the
+  // person is waiting on the reset page for it; held until the morning it arrived dead, and it sat
+  // readable in notification_deliveries while it waited. Pinned by tests/credential-email-quiet-hours.test.ts.
+  "password_reset.*": { bypassQuietHours: true, channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
+  "password_setup.*": { bypassQuietHours: true, channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
   // The Phoenix Support identity code (6 Dec 2026 — src/lib/support-bot/identity-email.ts): email and
   // nothing else, to the person's own work address. It bypasses quiet hours for two reasons: the code
   // lives for minutes, so an email held for an hour arrives dead; and a held email is kept whole in

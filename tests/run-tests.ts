@@ -3411,6 +3411,8 @@ import { runSupportBotSelfServiceTests } from "./support-bot-self-service.test.t
 import { runSupportBotStoreTests } from "./support-bot-store.test.ts";
 import { runSupportBotWebhookTests } from "./support-bot-webhook.test.ts";
 import { runProductionPlanningDisposalTests } from "./production-planning-disposal.test.ts";
+import { runVacationReturnedStatusLabelTests } from "./vacation-returned-status-label.test.ts";
+import { runCredentialEmailQuietHoursTests } from "./credential-email-quiet-hours.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13371,6 +13373,8 @@ await runTest(
   runProductionPlanningDisposalTests,
 );
 await runTest("Phoenix Support (6 Dec 2026): All chats is one chat a person with every message of every ticket in the order it was said, hands the browser no HR id or Telegram number, marks only that person's tickets read and only after reading them, and a failed read is an error, never an empty list", runSupportBotAllChatsTests);
+await runTest("a leave request sent back to the employee is named Returned to Employee on the Vacation Report's badge and in its export, never Rejected: both labels are vacation-domain functions reading the one status list, every status is named by its own row, only a rejected request reads Rejected, the stage wording is unchanged word for word, and the page keeps no status list of its own (6 Dec 2026)", runVacationReturnedStatusLabelTests);
+await runTest("a credential email is never held for quiet hours: the five account emails' policy rows bypass them, an email stamped as a credential never waits under any module, the real reset-code request made inside a person's quiet hours is emailed at once, and no delivery row keeps the email or the credential (6 Dec 2026)", runCredentialEmailQuietHoursTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
