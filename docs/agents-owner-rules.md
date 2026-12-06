@@ -9607,3 +9607,63 @@ filed from the build on (`dm_work_allowance` stamped at submit); the claims alre
 Later the same day, for everyone: "the weekly meetings are only accepted on Thursday. No any other meeting will
 be accepted not on Thursday" — asked whether that is everyone or District Managers only, he picked everyone. A
 new claim is refused at submit; the desk's flag stays for claims already stored.
+
+## An account email is sent whatever the email switch says — owner, 6 Dec 2026
+
+It belongs with "A reset code never waits for quiet hours" (the same four emails, found the same day).
+Asked by multiple choice what Phoenix should do with account emails for people who switched email off,
+he picked **"Always send them"**: the four account emails are always sent, whatever the email switch
+says, and every other email keeps obeying the switch exactly as before. The option he did not pick was
+to leave it and say so on the reset page, which would also tell a stranger that the account exists and
+how it is set up.
+
+**What was wrong.** Anybody may switch email off in their notification settings
+(`notification_preferences.email_enabled`). The email branch of `createSystemNotificationForRecipient`
+(`src/lib/notifications/system.ts`) skipped EVERY module on that switch and read nothing else, so a reset
+code, a set-your-password link, a temporary password and the Phoenix Support identity code were skipped
+too, recorded "Email disabled by preference." The reset page answers "If that account exists, a 6-digit
+code has been sent to its Sato email" for every account, so the person would have waited for a code that
+was never sent, with no way to reset their own password.
+
+**What production held, read-only, before any change** (6 Dec 2026):
+
+| | |
+| --- | --- |
+| People with a notification-preferences row | 198 |
+| Of those, with email switched off | **2**, both active: a National Sales Manager (row last changed 5 Dec 2026, 21:40 Cairo) and a District Manager (19 Nov 2026, 16:13 Cairo) |
+| Account-email deliveries ever recorded | 214: password reset 111 sent and 1 skipped; account setup 97 sent and 5 skipped |
+| Of those, skipped for the person's email switch | **0** (the 6 skips: mail switched off for the whole system once on 8 Oct 2026, and 5 suppressed addresses) |
+| Reset codes ever asked for | 45, none by either of the two people |
+| Phoenix Support identity codes ever emailed | 0 (the bot's code shipped that day) |
+| Other emails skipped for the switch, all time | 298, across 15 modules |
+
+The two people's three account emails (1 Aug, 1 Aug and 10 Aug 2026) were all sent, months before their
+rows last changed. So nobody was locked out and there was nothing to repair; this closes the door.
+
+**What changed.** One pure rule, `stoppedByEmailSwitch` (`src/lib/notifications/email-switch.ts`): the
+switch stops an email unless it is stamped `credentialEmail`. It reads only the stamp the send site
+sets, never the module, the subject or the template, so no other email slips past the switch and an
+account email added later is covered from its first send by carrying the stamp. The email branch calls
+it in place of its own read of the switch.
+
+**What did not change.**
+
+- Every other email obeys the switch exactly as before; the 298 skips above were all ordinary emails.
+- The email Phoenix sends when a Telegram message cannot be delivered still reads the switch. A
+  credential is never sent on Telegram, so that path never carries one.
+- Nobody can switch the account emails off module by module: the settings screen writes one email
+  switch and no per-module one (0 of the 198 rows hold a per-module entry for the account modules).
+- The reset page's sentence is unchanged.
+- Inside a person's own quiet hours the hold branch reads the switch itself and was left alone, on
+  purpose: an email let through there is kept whole on its delivery row, which a credential must never
+  be. That an account email does not wait for quiet hours at all is the other rule ("A reset code
+  never waits for quiet hours"). Until that rule is on `main`, an account email asked for INSIDE the
+  quiet hours of somebody who also has email off is still skipped, as before; one person was in both
+  states on 6 Dec 2026 (quiet hours 00:00 to 07:00).
+
+**Pinned by** `tests/credential-email-ignores-email-switch.test.ts`, which asks for a real reset code
+for a person whose switch is off and reads the delivery row. Broken three ways before it shipped, one
+process each: the call site back to the bare switch (the reset code and each of the four stamps
+failed, recorded "Email disabled by preference."), the rule stopping an account email (the rule's own
+headline failed), and the rule letting every email through (the "every other email obeys the switch"
+check and the control failed).

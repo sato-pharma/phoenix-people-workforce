@@ -42,6 +42,7 @@ import { enforceOpsSuccessTelegramBlock } from "@/lib/notifications/ops-success-
 import { enforceRecruitmentCvEmailBlock } from "@/lib/notifications/recruitment-cv-channel-guard";
 import { enforceCandidateAssignedEmailBlock } from "@/lib/notifications/recruitment-candidate-assigned-channel-guard";
 import { enforceOutstationRejectionEmailBlock } from "@/lib/notifications/outstation-rejection-channel-guard";
+import { stoppedByEmailSwitch } from "@/lib/notifications/email-switch";
 import { resolveTelegramGovernance } from "@/lib/notifications/telegram-governance";
 import { GENERIC_NOTIFICATION_TITLE, GENERIC_PAYSLIP_MESSAGE, TelegramTemplateError } from "@/lib/notifications/telegram-template-types";
 import { currentCairoMinutesOfDay } from "@/lib/i18n/format";
@@ -2234,7 +2235,9 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
 
     if (channel === "email") {
       emailAttempted = true;
-      if (!preferences.email_enabled) {
+      // The person's own email switch stops every email but an account email (a reset code, a
+      // set-your-password link, a temporary password, the Phoenix Support code): stoppedByEmailSwitch.
+      if (stoppedByEmailSwitch({ credentialEmail: input.email?.credentialEmail, emailEnabled: preferences.email_enabled })) {
         await upsertDelivery({ channel, eventId, idempotencyKey, lastError: "Email disabled by preference.", recipient, status: "skipped" });
         deliveries.push({ channel, idempotencyKey, reason: "Email notifications are disabled for this user.", status: "skipped" });
         continue;
