@@ -93,7 +93,8 @@ function CountTiles({ counts }: { counts: ListCounts }) {
 
 function ReportBody({ report }: { report: VisitsReport }) {
   const { person, query } = report;
-  const filters = [report.brickLabel ? `Brick ${report.brickLabel}` : "Every brick", query.list ? `${query.list} only` : null].filter(Boolean).join(" · ");
+  // An Arabic brick name sits in its own <bdi>: left bare, the browser's bidi rules pulled the visit count into it
+  // ("Brick 52 · كوم حماده visits"), seen on the PR 966 preview.
   return (
     <section className={adminPanelClassName}>
       <header className="space-y-4 border-b border-slate-200 px-5 py-5 sm:px-6">
@@ -103,7 +104,15 @@ function ReportBody({ report }: { report: VisitsReport }) {
             {[person.jobTitle, person.lineName, person.areaName].filter(Boolean).join(" · ")}
           </p>
           <p className="mt-1 text-sm text-slate-600">
-            {shortDate(query.fromIso)} to {shortDate(query.toIso)} · {filters} · {report.rows.length} visits
+            {shortDate(query.fromIso)} to {shortDate(query.toIso)} ·{" "}
+            {report.brickLabel ? (
+              <>
+                Brick <bdi>{report.brickLabel}</bdi>
+              </>
+            ) : (
+              "Every brick"
+            )}
+            {query.list ? ` · ${query.list} only` : ""} · {report.rows.length} visits
           </p>
         </div>
         <CountTiles counts={report.counts} />
@@ -175,7 +184,7 @@ function ReportBody({ report }: { report: VisitsReport }) {
                 <p className="break-words font-semibold text-slate-900">{row.customer}</p>
                 <p className="break-words text-xs text-slate-500">{customerFacts(row)}</p>
                 <p className="break-words text-sm text-slate-700">
-                  {row.brick}
+                  <bdi>{row.brick}</bdi>
                   {row.place ? ` · ${row.place}` : ""}
                 </p>
                 <p className="break-words text-sm text-slate-700">
