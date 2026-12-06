@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "replace-venue-codes"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -22,6 +22,7 @@ export const OWNER_OPS_FLAGS = [
   "--body",
   "--building",
   "--claim",
+  "--codes",
   "--customer",
   "--customers",
   "--employee",
@@ -68,6 +69,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "restore-crm-validation": ["--review", "--name"],
   "enter-request-visits": ["--request", "--employee", "--customers"],
   "crm-same-customer": ["--waiting", "--source"],
+  "replace-venue-codes": ["--pharmacy", "--codes"],
 };
 
 /** A tablet's number as Headwind holds it — PHX-TAB-0008. Never a database row id. */
@@ -112,7 +114,13 @@ export type OwnerOpsPlan =
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
   | { job: "enter-request-visits"; apply: boolean; requestId: string | null; employeeHrId: string | null; customerKeys: string[] | null }
-  | { job: "crm-same-customer"; apply: boolean; waitingCustomerId: string; sourceCustomerId: string };
+  | { job: "crm-same-customer"; apply: boolean; waitingCustomerId: string; sourceCustomerId: string }
+  | { job: "replace-venue-codes"; apply: boolean; pharmacyId: string; codes: Array<{ distributorCode: string; customerCode: string }> };
+
+/** A distributor's short code as Source of Sales keys it (EG, PS, IS-S). */
+const DISTRIBUTOR_CODE = /^[A-Za-z][A-Za-z0-9_-]{0,19}$/;
+/** One distributor customer code, kept EXACTLY as the distributor writes it — leading zeros are part of it. */
+const CUSTOMER_CODE = /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/;
 
 /** The most visits one run enters — a week of a rep's paper sheets, never a bulk history load. */
 export const MISSED_VISITS_MAX_PER_RUN = 60;
@@ -316,6 +324,13 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       the waiting row on one line is validated from the photographed place another line's rep already
       validated for the same doctor. Every guard of the card is asked again on the area as it stands; a
       pair he once answered "Not the same" is refused. One pair a run. No note is sent.
+  replace-venue-codes --pharmacy <direct-order venue id> --codes "<DIST>:<customer code>[,<DIST>:<customer code>...]"
+      Replace a Direct Orders venue's WHOLE set of distributor codes, exactly as the pharmacy registry's
+      code edit does (replaceDirectOrderPharmacyCodes): the list given is what the venue holds after, so a
+      code left out comes off. The distributor is its short code (EG, PS, IS-S); the customer code is kept
+      as written, leading zeros included. Verification is not touched. One venue a run.
+      The database lets ONE venue hold a code: a code a dead copy still holds is refused before anything
+      is written; free it first with --codes none on that copy (allowed on a switched-off venue only).
   enter-request-visits [--request <review request id>] [--employee <HR id>]
       LISTS what an ACCEPTED calendar review request's words find on the person's own Phoenix CRM list
       that day (previewNamedVisits), each customer with his key, whether he was on that day's plan and
@@ -395,6 +410,31 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const name = values.get("--name") ?? null;
     if (name !== null && (name.length < 3 || name.length > 120)) return { ok: false, error: "--name must be 3 to 120 characters: the customer's whole name" };
     return { ok: true, plan: { job, apply, reviewId: reviewId.toLowerCase(), name } };
+  }
+
+  if (job === "replace-venue-codes") {
+    const pharmacyId = need("--pharmacy");
+    if (typeof pharmacyId !== "string") return { ok: false, ...pharmacyId };
+    if (!UUID.test(pharmacyId)) return { ok: false, error: `--pharmacy must be a direct-order venue id (a uuid), got "${pharmacyId}"` };
+    const list = need("--codes");
+    if (typeof list !== "string") return { ok: false, ...list };
+    // "none" strips every code. The runner allows it on a switched-off venue only: it frees a code a dead
+    // copy still holds, which the database lets ONE venue hold (unique distributor + customer code).
+    if (list.toLowerCase() === "none") return { ok: true, plan: { job, apply, pharmacyId: pharmacyId.toLowerCase(), codes: [] } };
+    const codes: Array<{ distributorCode: string; customerCode: string }> = [];
+    for (const raw of list.split(",").map((piece) => piece.trim()).filter(Boolean)) {
+      const [distributorCode = "", customerCode = "", ...extra] = raw.split(":").map((piece) => piece.trim());
+      if (extra.length > 0 || !DISTRIBUTOR_CODE.test(distributorCode) || !CUSTOMER_CODE.test(customerCode)) {
+        return { ok: false, error: `--codes takes DIST:CODE pairs like PS:0001559824, got "${raw}"` };
+      }
+      if (codes.some((code) => code.distributorCode.toUpperCase() === distributorCode.toUpperCase())) {
+        return { ok: false, error: `${distributorCode} is given twice — a venue holds one code per distributor` };
+      }
+      codes.push({ distributorCode, customerCode });
+    }
+    // An empty set would strip the venue of every code; that is never what a swap means.
+    if (codes.length === 0) return { ok: false, error: "--codes names no code — give the venue's whole intended set, or none" };
+    return { ok: true, plan: { job, apply, pharmacyId: pharmacyId.toLowerCase(), codes } };
   }
 
   if (job === "crm-same-customer") {
