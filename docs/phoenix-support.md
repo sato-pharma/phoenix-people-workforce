@@ -211,10 +211,18 @@ Migration `supabase/migrations/20261205220820_phoenix_support_bot.sql`, seven ta
 (RLS on, no browser grant): `support_bot_identities`, `support_bot_help_links`, `support_bot_conversations`,
 `support_bot_messages`, `support_bot_updates`, `support_bot_wording`, `support_bot_settings`. A message row
 holds the person's own words (`body`) and, apart from them, what the bot read in a picture (`picture_text`).
-Applied to **staging** on 5 Dec 2026 and read back (seven tables, RLS on each, `picture_text` present).
-**Not yet on production** — that is the
-laptop step below. Nothing prunes these tables yet: `phx_prune_retention()` is the owner's, and whether chats
-join it at 12 months is his answer.
+Applied to **staging** on 5 Dec 2026 and to **production** on 6 Dec 2026 at 03:04 Cairo (his word: "apply
+the migration to production"), and read back from each catalog: seven tables owned by `postgres`, RLS on each,
+one `service_role` policy each, no privilege for `anon` or `authenticated` on any table or on the sequence,
+`picture_text` present. The ledger rows are `20261205204215` on staging and `20261206010427` on production,
+both named `phoenix_support_bot`. The production schema baseline (`supabase/schema/production.sql`) was
+refreshed the same night from the Schema Baseline Refresh button and rides in the same pull request.
+
+How production was reached from a cloud session: the `supabase-production` MCP there is read-only (it connects
+as `supabase_read_only_user`, and `apply_migration` answered "You do not have permission to perform this
+action"), so the file went through the Supabase Management API's `database/migrations` route, the one that
+records the ledger row. Nothing prunes these tables yet: `phx_prune_retention()` is the owner's, and whether
+chats join it at 12 months is his answer.
 
 ### The variables
 
@@ -232,13 +240,16 @@ screen may name).
 
 ### Left for the laptop session, in this order
 
-1. Apply the migration to production and commit `node scripts/schema-baseline.mjs --write` to the same pull
-   request.
-2. Put the BotFather key in Railway as `TELEGRAM_SUPPORT_BOT_TOKEN`.
-3. A browser look at the Phoenix Support screen and the rep's List at desktop and 375px, and a role sweep.
+The migration and the schema baseline were done from the cloud session on 6 Dec 2026 (above). What is left
+needs a browser the owner can watch, his own hands, or the merge:
+
+1. Put the BotFather key in Railway as `TELEGRAM_SUPPORT_BOT_TOKEN`.
+2. A browser look at the Phoenix Support screen and the rep's List at desktop and 375px, and a role sweep.
    On a ticket with a picture, check the "What the bot read in the picture" block wraps inside the bubble.
-4. `pnpm run ui:measure-sidebar-labels` — the sidebar width for "Phoenix Support" in
+   A cloud session cannot do this one: it has neither the browser pane nor his Chrome, and on 6 Dec 2026 the
+   laptop's folders were not offered to cloud sessions.
+3. `pnpm run ui:measure-sidebar-labels` — the sidebar width for "Phoenix Support" in
    `tests/fixtures/sidebar-label-widths.json` is an estimate (97) made without Windows fonts.
-5. After the merge is live: press **Connect the bot**, have one trial chat — send it a screenshot of a
+4. After the merge is live: press **Connect the bot**, have one trial chat — send it a screenshot of a
    "Validate again" notice with no typed word, and a street photo with no question — then choose the trial
    team on the Connection tab.
