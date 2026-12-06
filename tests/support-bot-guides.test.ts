@@ -749,6 +749,20 @@ function testTheNumbersAPageStatesAndEveryAddress() {
   }
 }
 
+// A phone is 375 px wide, and the title of a guide page shares its row with "Hide the page" and "Approve this
+// page". With no floor under it the title gave all its room to the buttons and was left about 57 px, so
+// "Recording a visit to a customer" broke in the middle of its words (seen on 6 Dec 2026). The floor sends
+// the buttons to their own row instead.
+function testAGuideTitleKeepsRoomOnAPhone() {
+  const code = codeOf("src/components/support-bot/support-bot-guides.tsx");
+  const titleBlock = /<div className="([^"]*)">\s*<p className="[^"]*">\{guide\.title\.en\}<\/p>/.exec(code);
+  assert.ok(titleBlock, "the Guides tab still prints each page's title inside its own block");
+  const classes = titleBlock[1].split(/\s+/);
+  assert.ok(classes.includes("flex-1"), "the title block takes the room the buttons leave on a wide screen");
+  assert.ok(!classes.includes("min-w-0"), "🔴 the title block of a guide page may shrink to nothing again (min-w-0): at 375 px the buttons squeeze it and the title breaks inside its words");
+  assert.ok(classes.some((name) => /^min-w-\[\d+rem\]$/.test(name)), "🔴 the title block of a guide page has no width floor: at 375 px the buttons squeeze it and the title breaks inside its words");
+}
+
 export async function runSupportBotGuidesTests(): Promise<void> {
   testEveryQuotedNameIsStillOnItsScreen();
   testKeysAndTheButtonsThatCarryThem();
@@ -758,4 +772,5 @@ export async function runSupportBotGuidesTests(): Promise<void> {
   testTheOwnersOwnEdit();
   testTheSignInTextsQuoteTheResetPagesOwnButton();
   testTheNumbersAPageStatesAndEveryAddress();
+  testAGuideTitleKeepsRoomOnAPhone();
 }
