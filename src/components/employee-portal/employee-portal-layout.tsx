@@ -647,6 +647,8 @@ function buildEmployeePortalSections({
         // It arrived on main (#4700) AFTER the owner filled in his sidebar-placement sheet, so the
         // sheet has no answer for it — it keeps the place main gave it, here under Field Work.
         ...(showFieldActivityTab ? [{ href: "/employee-portals/field-activity", label: "Field Activity", icon: MapPinned }] : []),
+        // Visits Report (owner, 6 Dec 2026) — the same audience as Field Activity, so the same flag.
+        ...(showFieldActivityTab ? [{ href: "/employee-portals/visits-list", label: "Visits Report", icon: ListChecks }] : []),
         // Coaching Analytics is NOT restored here: this branch took it off the sidebar on the
         // owner's own sheet, and main's ruling the same day set its flag to false anyway.
         ...(showTeamCalendarTab ? [{ href: "/employee-portals/team-calendar", label: "Team Calendar", icon: CalendarRange }] : []),

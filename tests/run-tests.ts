@@ -695,6 +695,7 @@ import { runRepsWeeklyPlansTests } from "./reps-weekly-plans.test.ts";
 import { runLocationIqGeocodeConfidenceTests } from "./locationiq-geocode-confidence.test.ts";
 import { runPrivateCalendarTests } from "./private-calendar.test.ts";
 import { runFieldActivityReportTests } from "./field-activity-report.test.ts";
+import { runVisitsListTests } from "./visits-list.test.ts";
 import { runFieldActivityPhoenixLagTests } from "./field-activity-phoenix-lag.test.ts";
 import { runFieldAbsenceCalendarTests } from "./field-absence-calendar.test.ts";
 import { runRepProductAchievementTests } from "./rep-product-achievement.test.ts";
@@ -4993,6 +4994,11 @@ await runTest(
   + "fixes and only for the calls he is tagged on; a next-morning log is a positive lag; leave, the weekend "
   + "and an office day are named rather than read as idleness; and the Medical Rep never reaches the module)",
   runFieldActivityReportTests,
+);
+await runTest(
+  "visits report (one person's visits over a range: the cap is named, the time is Cairo's, AM · PM · Pharmacy "
+  + "stay three counts apart, the brick filter narrows to one brick, and the Medical Rep never reaches it)",
+  runVisitsListTests,
 );
 await runTest(
   "field activity Phoenix lag (a Phoenix CRM stop's check-in is its log, so its lag is not measured and the day "

@@ -231,6 +231,9 @@ export function runPhoenixCrmImportedHistoryTests() {
     "src/lib/rep-visits-export/server.ts": 1,
     // The visits-by-id read (2026-11-17) now fetches the mark itself, so a fact beside a copied or archived visit opens no door.
     "src/lib/system-audit/detectors/visit-lifecycle.ts": 14,
+    // The Visits Report (owner, 2026-12-06) lists one person's visits over a range as a manager reads them: a copied
+    // visit is work the rep did, so it is listed on purpose, and the row says it was copied (the select names the mark).
+    "src/lib/visits-list/server.ts": 2,
   };
   const sources = (dir: string): string[] =>
     readdirSync(new URL(`../${dir}/`, import.meta.url), { withFileTypes: true }).flatMap((entry) => {
