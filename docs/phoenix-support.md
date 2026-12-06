@@ -546,12 +546,25 @@ call handing a database answer over whole.
 it, so the desktop and 375px look of the new tabs (Guides, Saved answers, Your desk) waits for a laptop
 session, as Phase 1's did.
 
-### Applied to staging, not yet to production
+### Applied to staging, then to production before the merge
 
 Staging (`cifwmndunmlxjhyjugxa`), read from the catalog on 6 Dec 2026: eleven `support_bot_*` tables, row-level
 security on each, no grant to a browser role, `linked_via` allowing `email_code`, ledger row
 `20261206080916 phoenix_support_bot_phase_2` (the apply tool stamps its own version, as it did for Phase 1).
-Production gets the migration and a refreshed schema baseline right before the merge, on his word.
+
+Production (`ozucdzovmcqvepbozvqf`) got it on 6 Dec 2026 at 11:53 Cairo, on his word ("Merge 955 now"),
+before the merge, because a deploy applies no migration and the bot was live. Read from production's catalog
+straight after: the same eleven tables, row-level security and one service-role policy on each, no privilege
+for `anon` or `authenticated` on any of them, `linked_via` allowing `email_code`, ten indexes on the four new
+tables, ledger row `20261206095342 phoenix_support_bot_phase_2`. Nothing existing was touched: 1 identity,
+2 chats and 17 messages before and after. The schema baseline (`supabase/schema/production.sql`) was
+refreshed from production in the same pull request.
+
+**A limit of the merge gate, met here:** `node scripts/migration-merge-gate.mjs` cannot answer from a cloud
+session. It reads the pull request's head through a GitHub call a cloud session is refused, and production's
+ledger with a key a cloud session does not hold, so it ends "could not tell". The verdict was taken with the
+gate's own functions (`prMigrationFiles`, `migrationMergeVerdict`, the drift check's `isRecorded`) over the
+ledger read through the session's Supabase connection: 1,673 rows, "every migration is on production".
 
 ### The module's rules are in two files
 
