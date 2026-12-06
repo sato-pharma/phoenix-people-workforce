@@ -3126,6 +3126,8 @@ export function RunTab({
   // one production's closing sheet. Offered to a read-only viewer too, like the plan's own file —
   // following the figures is the whole use a reader has for this module.
   const downloadHistory = async (runId: string | null) => {
+    // No product, nothing to ask for: the server would answer with the first product's sheet.
+    if (!selectedProductId) return;
     setDownloading(runId ?? "all");
     setDownloadFailed(false);
     try {
@@ -3166,7 +3168,7 @@ export function RunTab({
         <SectionTitle subtitle={t.historyDownloadHint} title={t.historyTitle} />
         <button
           className={BUTTON_QUIET}
-          disabled={downloading !== null}
+          disabled={downloading !== null || !selectedProductId}
           onClick={() => void downloadHistory(null)}
           type="button"
         >

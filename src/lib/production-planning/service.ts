@@ -19,6 +19,7 @@ import { writeAuditLog, writeRequiredAuditLog } from "@/lib/admin/audit";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { hrIdForStorage } from "@/lib/hr-id";
+import { quotedOrClause } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
@@ -1422,7 +1423,7 @@ async function loadDisposedAgainstRuns(): Promise<Map<string, bigint>> {
   const { data, error } = await getSupabaseAdmin()
     .from(T.stock)
     .select(STOCK_COLUMNS)
-    .or(`source.eq.${STOCK_DISPOSAL_SOURCE},reverses_entry_id.not.is.null`);
+    .or(`${quotedOrClause("source", "eq", STOCK_DISPOSAL_SOURCE)},reverses_entry_id.not.is.null`);
   if (error) failure(error, "load what was destroyed against the productions");
   return disposedAgainstRuns((data ?? []).map(stockHistoryRowOf));
 }
