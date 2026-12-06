@@ -21,6 +21,11 @@ import {
 } from "lucide-react";
 
 import { Conversation } from "@/components/market-awareness/market-awareness-conversation";
+import {
+  MarketAwarenessDecisionControls,
+  postMarketAwarenessDecision,
+  type MarketAwarenessDecisionAction,
+} from "@/components/market-awareness/market-awareness-decision";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
@@ -764,6 +769,7 @@ export function MarketAwarenessWorkspace({ canCreate, seesAll = false }: { canCr
       ) : (
         <TrackingTab
           activities={rows}
+          onChanged={loadActivities}
           onSelect={setSelectedId}
           selected={selected}
           tracking={tracking}
@@ -970,11 +976,14 @@ function RequestTab({
 
 function TrackingTab({
   activities,
+  onChanged,
   onSelect,
   selected,
   tracking,
 }: {
   activities: Activity[];
+  /** Reloads the activity list after a decision taken on the detail panel. */
+  onChanged: () => Promise<void>;
   onSelect: (id: string) => void;
   selected: Activity | null;
   tracking: Tracking | null;
@@ -1012,7 +1021,7 @@ function TrackingTab({
         )}
       </Panel>
 
-      {selected ? <ActivitySummary activity={selected} /> : null}
+      {selected ? <ActivitySummary activity={selected} onChanged={onChanged} /> : null}
 
       {selected && !tracking ? (
         <Panel kicker="Reading the closing" title="Sales">
@@ -1130,7 +1139,82 @@ function TrackingTab({
   );
 }
 
-function ActivitySummary({ activity }: { activity: Activity }) {
+/** The statuses that still wait on somebody's answer — the only ones the detail panel asks about. */
+const DECISION_OPEN_STATUSES = ["pending_group", "pending_ceo", "on_hold"];
+
+function ActivitySummary({
+  activity,
+  onChanged,
+}: {
+  activity: Activity;
+  onChanged: () => Promise<void>;
+}) {
+  // Whether THIS viewer may decide or release, asked of the server — the same canDecideStep the
+  // decision route enforces (owner, 6 Dec 2026: the CEO opened the request marked "With the CEO"
+  // here and found no Approve, Return or Reject). Keyed on the activity, its status and a counter
+  // bumped after every decision, so an answer for one request is never shown on another and a
+  // group member who has just answered stops being offered the buttons.
+  const [rights, setRights] = useState<{ key: string; canDecide: boolean; canRelease: boolean } | null>(
+    null,
+  );
+  const [decisionTick, setDecisionTick] = useState(0);
+  const [deciding, setDeciding] = useState(false);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+  const decisionOpen = DECISION_OPEN_STATUSES.includes(activity.status);
+  const rightsKey = `${activity.id}:${activity.status}:${decisionTick}`;
+
+  useEffect(() => {
+    if (!decisionOpen) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch(`/api/market-awareness/${activity.id}`, { cache: "no-store" });
+        const payload = await response.json().catch(() => null);
+        if (cancelled) return;
+        if (!response.ok || !payload?.success) {
+          throw new Error(
+            payload?.message ??
+              `Could not check whether this decision is yours (HTTP ${response.status}).`,
+          );
+        }
+        setRights({
+          canDecide: payload.canDecide === true,
+          canRelease: payload.canRelease === true,
+          key: rightsKey,
+        });
+      } catch (caught) {
+        if (!cancelled) {
+          setDecisionError(
+            caught instanceof Error ? caught.message : "Could not check whether this decision is yours.",
+          );
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activity.id, decisionOpen, rightsKey]);
+
+  const currentRights = decisionOpen && rights?.key === rightsKey ? rights : null;
+
+  const decide = async (
+    action: MarketAwarenessDecisionAction,
+    comment: string,
+    amendedCost: number | null,
+  ) => {
+    setDeciding(true);
+    setDecisionError(null);
+    try {
+      await postMarketAwarenessDecision(activity.id, action, comment, amendedCost);
+      setDecisionTick((tick) => tick + 1);
+      await onChanged();
+    } catch (caught) {
+      setDecisionError(caught instanceof Error ? caught.message : "Could not record that decision.");
+    } finally {
+      setDeciding(false);
+    }
+  };
+
   const facts: Array<[string, string]> = [
     ["Type", activity.activityType.name],
     ["Primary line", activity.primaryLine.name],
@@ -1229,6 +1313,21 @@ function ActivitySummary({ activity }: { activity: Activity }) {
 
           A draft has no thread — nobody has been told about it yet, so there is nobody to talk to.
         */}
+        {/* The decision, on the same panel that says who it is waiting on. Drawn only where the
+            server says it is this viewer's — the inbox card draws the very same controls. */}
+        {decisionError ? <Notice tone="warn">{decisionError}</Notice> : null}
+        {currentRights && (currentRights.canDecide || currentRights.canRelease) ? (
+          <MarketAwarenessDecisionControls
+            activity={activity}
+            busy={deciding}
+            canAmend={currentRights.canDecide && activity.status === "pending_ceo"}
+            canDecide={currentRights.canDecide}
+            canRelease={currentRights.canRelease}
+            key={activity.id}
+            onDecide={(action, comment, amended) => void decide(action, comment, amended)}
+          />
+        ) : null}
+
         {activity.status === "draft" ? null : <Conversation activityId={activity.id} />}
       </div>
     </Panel>

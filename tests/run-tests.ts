@@ -2049,6 +2049,7 @@ import { runClosingRefreshKeepsTheFilterTests } from "./closing-refresh-keeps-th
 import { runClosingConsolidatedExportTests } from "./closing-consolidated-export.test.ts";
 import { runCeoMarketingApprovalInboxTests } from "./ceo-marketing-approval-inbox.test.ts";
 import { runCeoMarketAwarenessApprovalInboxTests } from "./ceo-market-awareness-approval-inbox.test.ts";
+import { runMarketAwarenessWorkspaceDecisionTests } from "./market-awareness-workspace-decision.test.ts";
 import { runMarketAwarenessApprovalInboxNavBadgeTests } from "./market-awareness-approval-inbox-nav-badge.test.ts";
 import { runMarketingApprovalInboxNavBadgeTests } from "./marketing-approval-inbox-nav-badge.test.ts";
 
@@ -7375,6 +7376,10 @@ await runTest(
 await runTest(
   "CEO market awareness approval inbox (the CEO and Super Admin reach the inbox buttons from the admin shell: page, sidebar row, portal forwarding, Needs You card, twin rule)",
   runCeoMarketAwarenessApprovalInboxTests,
+);
+await runTest(
+  "Market awareness workspace decision (the detail panel draws the same Approve / Return / Reject the inbox does, from the server's own rights, so the CEO can answer a request marked With the CEO where he finds it)",
+  runMarketAwarenessWorkspaceDecisionTests,
 );
 
 await runTest(

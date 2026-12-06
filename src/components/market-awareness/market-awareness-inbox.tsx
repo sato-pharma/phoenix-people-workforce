@@ -8,26 +8,22 @@ import {
   History,
   Inbox,
   MapPin,
-  MessageSquare,
   PauseCircle,
-  PlayCircle,
   RefreshCcw,
-  RotateCcw,
   TriangleAlert,
   UserRound,
-  XCircle,
 } from "lucide-react";
 
 import { Conversation } from "@/components/market-awareness/market-awareness-conversation";
+import {
+  MarketAwarenessDecisionControls,
+  postMarketAwarenessDecision,
+  type MarketAwarenessDecisionAction as DecisionAction,
+} from "@/components/market-awareness/market-awareness-decision";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 // Pure, and client-safe: workflow.ts imports permissions only as a TYPE, so nothing server-side
 // follows it into this bundle.
 import { describeInboxStep, describeInboxWait } from "@/lib/market-awareness/workflow";
-import {
-  phxFieldClassName,
-  phxTextareaClassName,
-} from "@/components/ui/form-tokens";
-import { cn } from "@/lib/utils";
 
 /**
  * Market Awareness — the approvals inbox.
@@ -44,11 +40,9 @@ import { cn } from "@/lib/utils";
  * `rounded-*` class in this file), no ellipsis, human names never codes, Cairo time.
  */
 
-/**
- * The five answers. `hold` and `release` are the owner's 2026-09-09 addition: any member of the
- * group may freeze the request, and only whoever froze it, the CEO or Super Admin may lift it.
- */
-type DecisionAction = "approve" | "reject" | "return" | "hold" | "release";
+// The five answers (`MarketAwarenessDecisionAction`, in market-awareness-decision.tsx). `hold` and
+// `release` are the owner's 2026-09-09 addition: any member of the group may freeze the request,
+// and only whoever froze it, the CEO or Super Admin may lift it.
 
 type Line = { id: number; lineCode: string; name: string };
 
@@ -152,16 +146,8 @@ function MicroLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-const BTN_APPROVE =
-  "inline-flex items-center justify-center gap-2 border border-phx-ok bg-phx-ok px-4 py-2.5 text-phx-xs font-black uppercase tracking-[0.10em] text-phx-paper transition disabled:cursor-not-allowed disabled:opacity-60";
-const BTN_RETURN =
-  "inline-flex items-center justify-center gap-2 border border-phx-warn-line bg-phx-warn-bg px-4 py-2.5 text-phx-xs font-black uppercase tracking-[0.10em] text-phx-warn transition disabled:cursor-not-allowed disabled:opacity-60";
-const BTN_REJECT =
-  "inline-flex items-center justify-center gap-2 border border-phx-danger-line bg-phx-danger-bg px-4 py-2.5 text-phx-xs font-black uppercase tracking-[0.10em] text-phx-danger transition disabled:cursor-not-allowed disabled:opacity-60";
 const BTN_QUIET =
   "inline-flex items-center justify-center gap-2 border border-phx-line bg-phx-paper px-3 py-2 text-phx-2xs font-black uppercase tracking-[0.10em] text-phx-ink-soft transition hover:border-phx-line-strong hover:text-phx-ink";
-const INPUT = cn(phxFieldClassName, "w-full px-3 text-phx-sm");
-const TEXTAREA = cn(phxTextareaClassName, "min-h-20 w-full px-3 py-2 text-phx-sm");
 
 type InboxScope = "open" | "history";
 
@@ -234,17 +220,7 @@ export function MarketAwarenessInbox({ isCeoStepHolder }: { isCeoStepHolder: boo
     setBusyId(activityId);
     setError(null);
     try {
-      const response = await fetch(`/api/market-awareness/${activityId}/decision`, {
-        body: JSON.stringify({ action, amendedCost, comment: comment.trim() || null }),
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok || !payload?.success) {
-        throw new Error(
-          payload?.message ?? `Could not record that decision (HTTP ${response.status}).`,
-        );
-      }
+      await postMarketAwarenessDecision(activityId, action, comment, amendedCost);
       // A decision moves the row from one tab to the other, so every tab already loaded is now
       // stale — refresh them all rather than only the one being looked at.
       const loaded = Object.keys(rowsByScope) as InboxScope[];
@@ -471,16 +447,7 @@ function InboxCard({
   canDecide: boolean;
   onDecide: (action: DecisionAction, comment: string, amendedCost: number | null) => void;
 }) {
-  const [comment, setComment] = useState("");
-  const [amend, setAmend] = useState("");
-  const [confirming, setConfirming] = useState<"reject" | null>(null);
-  // Hold belongs to the group, never to the CEO — his answers are approve, reject and return, as
-  // they have always been. The server refuses it either way; this stops the button appearing.
-  const canHold = canDecide && activity.status === "pending_group";
-
   const asked = activity.estimatedCost;
-  const amendedValue = amend.trim() === "" ? null : Number(amend);
-  const amendInvalid = amendedValue !== null && !(amendedValue > 0);
 
   const facts: Array<[string, string]> = [
     ["Type", activity.activityType.name],
@@ -593,138 +560,18 @@ function InboxCard({
           <Conversation activityId={activity.id} />
         </div>
 
-        {/* The decision — rendered only where it is actually this viewer's to make. */}
-        {canDecide ? (
-          <div className="mt-4 flex min-w-0 flex-col gap-3 border-t border-phx-line pt-4">
-            <label className="block min-w-0">
-              <span className="mb-1.5 flex flex-wrap items-center gap-2">
-                <MicroLabel>Comment</MicroLabel>
-                <span className="inline-flex items-center gap-1 text-phx-3xs font-bold uppercase tracking-[0.10em] text-phx-ink-faint">
-                  <MessageSquare aria-hidden="true" className="h-3 w-3 shrink-0" />
-                  Required to return it
-                </span>
-              </span>
-              <textarea
-                className={TEXTAREA}
-                onChange={(event) => setComment(event.target.value)}
-                placeholder="Say what needs changing, or leave a note with your approval."
-                value={comment}
-              />
-            </label>
-
-            {/* The CEO may approve at a different figure — the common real case, "yes but 50,000".
-                Only his step offers it, because an amended amount is HIS decision and nobody else's. */}
-            {canAmend ? (
-              <label className="block min-w-0 sm:max-w-xs">
-                <span className="mb-1.5 block">
-                  <MicroLabel>Approve at a different amount (EGP)</MicroLabel>
-                </span>
-                <input
-                  className={INPUT}
-                  inputMode="decimal"
-                  onChange={(event) => setAmend(event.target.value)}
-                  placeholder={String(Math.round(asked))}
-                  value={amend}
-                />
-                <span className="mt-1.5 block break-words text-phx-3xs font-medium text-phx-ink-faint">
-                  {amendInvalid
-                    ? "An amended amount has to be greater than zero."
-                    : amendedValue === null
-                      ? `Leave blank to approve the ${money(asked, activity.currency)} asked for.`
-                      : `Approves at ${money(amendedValue, activity.currency)} instead of ${money(asked, activity.currency)}.`}
-                </span>
-              </label>
-            ) : null}
-
-            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-              <button
-                className={BTN_APPROVE}
-                disabled={busy || amendInvalid}
-                onClick={() => onDecide("approve", comment, canAmend ? amendedValue : null)}
-                type="button"
-              >
-                <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span>{busy ? "Saving" : "Approve"}</span>
-              </button>
-
-              <button
-                className={BTN_RETURN}
-                disabled={busy || comment.trim() === ""}
-                onClick={() => onDecide("return", comment, null)}
-                type="button"
-              >
-                <RotateCcw aria-hidden="true" className="h-4 w-4 shrink-0" />
-                <span>Return for changes</span>
-              </button>
-
-              {/* A rejection is the one action with no way back, so it asks twice. */}
-              {confirming === "reject" ? (
-                <span className="flex min-w-0 flex-wrap items-center gap-2">
-                  <button
-                    className={BTN_REJECT}
-                    disabled={busy}
-                    onClick={() => {
-                      setConfirming(null);
-                      onDecide("reject", comment, null);
-                    }}
-                    type="button"
-                  >
-                    <XCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
-                    <span>Confirm reject</span>
-                  </button>
-                  <button className={BTN_QUIET} onClick={() => setConfirming(null)} type="button">
-                    Cancel
-                  </button>
-                </span>
-              ) : (
-                <button
-                  className={BTN_REJECT}
-                  disabled={busy}
-                  onClick={() => setConfirming("reject")}
-                  type="button"
-                >
-                  <XCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
-                  <span>Reject</span>
-                </button>
-              )}
-
-              {/* Hold freezes it for EVERYONE, so it says why — the requester is told, and the
-                  reason is the only thing that tells him what it is waiting on. */}
-              {canHold ? (
-                <button
-                  className={BTN_RETURN}
-                  disabled={busy || comment.trim() === ""}
-                  onClick={() => onDecide("hold", comment, null)}
-                  type="button"
-                >
-                  <PauseCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
-                  <span>Put on hold</span>
-                </button>
-              ) : null}
-            </div>
-
-            <p className="break-words text-phx-3xs font-medium text-phx-ink-faint">
-              {activity.status === "pending_ceo"
-                ? "Approving releases it: every district manager in the region for this line, the national sales manager, the SFE manager, the area's rep and Finance are told."
-                : "It goes to the CEO once everyone here has approved. Returning it sends it back to the requester to edit and resubmit, and the whole group is asked again. Putting it on hold freezes it for everyone until you release it."}
-            </p>
-          </div>
-        ) : canRelease ? (
-          <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2.5 border-t border-phx-line pt-4">
-            <button
-              className={BTN_APPROVE}
-              disabled={busy}
-              onClick={() => onDecide("release", "", null)}
-              type="button"
-            >
-              <PlayCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
-              <span>{busy ? "Saving" : "Release the hold"}</span>
-            </button>
-            <span className="min-w-0 break-words text-phx-3xs font-medium text-phx-ink-faint">
-              Puts it back in front of everyone who has not answered. The days it spent on hold do
-              not count against them.
-            </span>
-          </div>
+        {/* The decision — rendered only where it is actually this viewer's to make. The same
+            controls the workspace detail panel draws, so the two screens never offer different
+            buttons for one decision. */}
+        {canDecide || canRelease ? (
+          <MarketAwarenessDecisionControls
+            activity={activity}
+            busy={busy}
+            canAmend={canAmend}
+            canDecide={canDecide}
+            canRelease={canRelease}
+            onDecide={onDecide}
+          />
         ) : (
           <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2 border-t border-phx-line pt-4">
             <Eye aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-phx-ink-faint" />
