@@ -5,7 +5,7 @@
  * order with the quantity he ordered, exactly like the screening WhatsApp. It confirms the order and keeps asking him
  * questions. I want to be in control of what it can reply on a separate page."
  *
- *   1. A buyer orders on the agency's Easy Orders store; the minute sync copies the order into Phoenix.
+ *   1. A buyer orders on the agency's Easy Orders store; the order sync copies the order into Phoenix.
  *   2. If the switch on /admin/satoslim/whatsapp is ON (it starts OFF: the agency may already confirm through
  *      EasyConfirm), Phoenix sends the approved Meta template from the Recruitment line: first name, units, total,
  *      and three quick-reply buttons — confirm, change, cancel.

@@ -1,5 +1,3 @@
-import "server-only";
-
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { parseSummary, type SatoslimSummary } from "./summary-shape";

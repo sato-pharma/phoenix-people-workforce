@@ -25,7 +25,7 @@ export default async function SatoslimPortalPage({
     <EmployeePortalPageShell
       badge="Sales"
       title="Satoslim online sales"
-      description="Orders placed on the agency's Easy Orders store, copied into Phoenix every minute, with the returns from the agency's daily sheet. Value is the products' value, without shipping. Confidential: open to the CEO, the Finance Manager, the Marketing Manager and the Super Admin only."
+      description="Orders placed on the agency's Easy Orders store, copied into Phoenix every two minutes, with the returns from the agency's daily sheet. Value is the products' value, without shipping. Confidential: open to the CEO, the Finance Manager, the Marketing Manager and the Super Admin only."
       errorBoundaryTitle="Satoslim online sales unavailable"
     >
       <SatoslimDashboard role={access.role} range={satoslimRangeOf(params.range)} basePath="/employee-portals/satoslim" showHero={false} />

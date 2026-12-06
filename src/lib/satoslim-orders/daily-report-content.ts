@@ -47,7 +47,7 @@ function returnsLine(r: { orders: number; units: number; value: number }): strin
 
 /**
  * The hours since the order copy last refreshed, when that is long enough to make the figures incomplete.
- * The copy refreshes every minute; three hours of silence means yesterday may be missing orders.
+ * The copy refreshes every two minutes; three hours of silence means yesterday may be missing orders.
  */
 export function staleHours(lastSuccessAt: string | null, now: Date): number | null {
   if (!lastSuccessAt) return null;

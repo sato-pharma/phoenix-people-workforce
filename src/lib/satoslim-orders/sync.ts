@@ -1,5 +1,3 @@
-import "server-only";
-
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { easyOrdersApiKey, fetchOrderByNumber, type FetchOrderResult } from "./easy-orders-client";
@@ -9,10 +7,10 @@ import { backfillNumbers, SYNC_READS_PER_RUN } from "./sync-plan";
 type SyncStopReason = "caught-up" | "budget" | "rate-limited" | "failed";
 
 /**
- * One run of the Satoslim orders sync (cron every minute, /api/cron/satoslim-orders-sync).
+ * One run of the Satoslim orders sync (cron every two minutes, /api/cron/satoslim-orders-sync).
  *
  *   1. FORWARD: read the order numbers after the newest held, until Easy Orders answers "not found" twice in a
- *      row (a deleted order can leave one gap) or the budget runs out. New orders reach Phoenix within a minute.
+ *      row (a deleted order can leave one gap) or the budget runs out. New orders reach Phoenix within two minutes.
  *   2. BACKFILL: spend what is left of the budget on the numbers below the backfill floor, down to order 1.
  *   3. Every order read is upserted by its Easy Orders id, so a re-read only refreshes the row.
  *

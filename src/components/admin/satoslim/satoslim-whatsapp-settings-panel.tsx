@@ -98,7 +98,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
     try {
       const json = await satoslimWhatsAppCall<{ settings: SatoslimSettings }>("settings", { body: { enabled: next } });
       adopt(json.settings);
-      setNotice(next ? "The confirmation is ON. New orders are greeted within a minute." : "The confirmation is OFF. Nobody new is messaged; open chats still get their replies.");
+      setNotice(next ? "The confirmation is ON. New orders are greeted within two minutes." : "The confirmation is OFF. Nobody new is messaged; open chats still get their replies.");
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -144,7 +144,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
   return (
     <SatoslimPanel
       title="The switch and the first message"
-      description="Off by default. When it is on, each new online order gets ONE WhatsApp message from the Recruitment line (+20 10 98500699) within a minute: the buyer's first name, the boxes ordered and the total, with three buttons. Production only; an order more than two hours old is never greeted, and one number gets at most three a day."
+      description="Off by default. When it is on, each new online order gets ONE WhatsApp message from the Recruitment line (+20 10 98500699) within two minutes: the buyer's first name, the boxes ordered and the total, with three buttons. Production only; an order more than two hours old is never greeted, and one number gets at most three a day."
     >
       <div className="space-y-5 p-4 sm:p-5">
         {error ? (

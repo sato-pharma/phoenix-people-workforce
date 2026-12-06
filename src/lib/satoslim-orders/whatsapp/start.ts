@@ -18,7 +18,7 @@ import {
 import { claimSatoslimConversation, loadSatoslimSettings, recentClaimsToNumber, updateSatoslimConversation } from "./store";
 
 /**
- * Greeting the buyers of the orders the minute sync just found. Called by /api/cron/satoslim-orders-sync after the sync.
+ * Greeting the buyers of the orders the order sync just found. Called by /api/cron/satoslim-orders-sync after the sync.
  *
  * 🔴 OFF UNTIL HE SAYS, BY FOUR LOCKS THAT NEED NO MERGE: the switch on /admin/satoslim/whatsapp (default OFF),
  * production only (`isProductionRuntime`), a WhatsApp token and the Recruitment line's number id, and Meta having

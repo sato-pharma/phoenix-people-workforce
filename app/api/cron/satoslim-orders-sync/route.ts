@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Satoslim online orders — the minute sync from the agency's Easy Orders store (owner, 6 Dec 2026).
+ * Satoslim online orders — the two-minute sync from the agency's Easy Orders store (owner, 6 Dec 2026).
  *
  * Easy Orders' public API has no "list orders" call and allows 40 requests a minute, so each run reads at most
  * 30 order numbers: the new orders first, then the history backwards until it reaches order 1 (about 14 hours

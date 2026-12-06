@@ -303,11 +303,12 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // well to be late. NO watchingSince: this is a NEW declaration, never a restored one, so there is
   // no stand-down window to exempt — only a restored job carries that date.
   { slug: "phoenix-brick-move-drain", kind: "cron", schedule: "19,39,59 * * * *", graceSeconds: 1 * HOUR },
-  // Satoslim online orders (owner, 6 Dec 2026): every minute, because Easy Orders has no "list orders" call and
+  // Satoslim online orders (owner, 6 Dec 2026): every two minutes (an even minute, so never 09:57, the
+  // approval nudge's minute), because Easy Orders has no "list orders" call and
   // allows 40 requests a minute — each run reads at most 30 order numbers (new orders, then the history
   // backwards), and the buyer's WhatsApp confirmation rides the same run. Grace 30 minutes: a few missed
   // minutes only delay; half an hour of silence means new orders are not arriving. NEW declaration.
-  { slug: "phoenix-satoslim-orders-sync", kind: "cron", schedule: "* * * * *", graceSeconds: 30 * 60 },
+  { slug: "phoenix-satoslim-orders-sync", kind: "cron", schedule: "*/2 * * * *", graceSeconds: 30 * 60 },
   // The Satoslim daily email (owner, 6 Dec 2026: "09:00, yesterday's orders"). NEW declaration.
   { slug: "phoenix-satoslim-daily-report", kind: "cron", schedule: "0 9 * * *", graceSeconds: 2 * HOUR },
   { slug: "phoenix-reconciliation-check", kind: "cron", schedule: "40 4 * * *", graceSeconds: 2 * HOUR },

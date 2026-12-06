@@ -459,9 +459,9 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     name: "Easy Orders",
     provider: "Easy Orders",
     category: "Online orders",
-    usedFor: "Copies the Satoslim online orders from the agency's store every minute, for the Satoslim dashboard and the 09:00 email.",
+    usedFor: "Copies the Satoslim online orders from the agency's store every two minutes, for the Satoslim dashboard and the 09:00 email.",
     credential: { kind: "env", anyOf: [["EASY_ORDERS_API_KEY"]] },
-    health: { kind: "none", why: "The minute sync records its last success and last error on the Satoslim dashboard, not per call." },
+    health: { kind: "none", why: "The order sync records its last success and last error on the Satoslim dashboard, not per call." },
   },
   // ── Hiring ─────────────────────────────────────────────────────────────────────────────────────────────
   {

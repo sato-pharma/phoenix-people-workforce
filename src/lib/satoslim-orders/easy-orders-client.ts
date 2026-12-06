@@ -1,5 +1,3 @@
-import "server-only";
-
 import type { EasyOrdersOrder } from "./normalize";
 
 /**

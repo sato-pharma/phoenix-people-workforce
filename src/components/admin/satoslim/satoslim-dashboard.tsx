@@ -129,7 +129,7 @@ export async function SatoslimDashboard({ role, range, basePath, showHero = true
       {showHero ? <AdminPageHero
         eyebrow="Sales"
         title="Satoslim online sales"
-        description="Orders placed on the agency's Easy Orders store, copied into Phoenix every minute, with the returns from the agency's daily sheet. Value is the products' value, without the shipping the buyer pays. Satoslim is confidential: this page is open to the CEO, the Finance Manager, the Marketing Manager and the Super Admin only."
+        description="Orders placed on the agency's Easy Orders store, copied into Phoenix every two minutes, with the returns from the agency's daily sheet. Value is the products' value, without the shipping the buyer pays. Satoslim is confidential: this page is open to the CEO, the Finance Manager, the Marketing Manager and the Super Admin only."
         icon={<ShoppingBag className="h-3.5 w-3.5" />}
         actions={
           canManageSatoslimWhatsApp(role) ? (
@@ -165,7 +165,7 @@ export async function SatoslimDashboard({ role, range, basePath, showHero = true
       ) : !historyComplete ? (
         <AdminCallout tone="warning">
           <span>
-            The order history is still loading from Easy Orders (it can only be read one order at a time, 30 a minute).
+            The order history is still loading from Easy Orders (it can only be read one order at a time, 30 every two minutes).
             {sync.ordersHeld !== null ? ` ${formatCount(sync.ordersHeld)} orders are in Phoenix so far` : ""}
             {sync.oldestHeldAt ? `, back to ${CAIRO_DATE.format(new Date(sync.oldestHeldAt))}` : ""}
             {sync.newestNumber ? `, of about ${formatCount(sync.newestNumber)} in the store` : ""}. Figures for older days are not complete

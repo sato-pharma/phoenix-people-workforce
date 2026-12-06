@@ -1,5 +1,3 @@
-import "server-only";
-
 import ExcelJS from "exceljs";
 
 import { getSupabaseAdmin } from "@/lib/supabase/server";

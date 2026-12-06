@@ -1,5 +1,3 @@
-import "server-only";
-
 import { systemDeployment } from "@/config/system-settings";
 import { renderPhoenixMetadataTable, renderPhoenixMetadataTableText } from "@/emails/phoenix-email-layout";
 import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";

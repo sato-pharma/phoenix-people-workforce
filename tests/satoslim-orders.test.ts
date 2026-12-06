@@ -16,7 +16,7 @@ import { parseSummary, rangeDates } from "../src/lib/satoslim-orders/summary-sha
 import { backfillComplete, backfillNumbers } from "../src/lib/satoslim-orders/sync-plan.ts";
 
 /**
- * SATOSLIM ONLINE ORDERS (owner, 6 Dec 2026): the agency's Easy Orders store copied into Phoenix every minute,
+ * SATOSLIM ONLINE ORDERS (owner, 6 Dec 2026): the agency's Easy Orders store copied into Phoenix every two minutes,
  * a dashboard for the CEO, the Finance Manager and the Marketing Manager, the agency's returns sheet, and a
  * 09:00 email to the CEO copied to the Finance and Admin Manager and the Marketing Manager.
  *

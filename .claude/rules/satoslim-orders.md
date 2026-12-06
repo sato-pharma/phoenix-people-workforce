@@ -9,7 +9,7 @@ paths:
 
 # Module memory — Satoslim online orders
 
-**Scope:** Satoslim's online orders from the agency's Easy Orders store: the minute sync, the dashboard, the returns sheet, the 09:00 email and the buyer's WhatsApp confirmation.
+**Scope:** Satoslim's online orders from the agency's Easy Orders store: the two-minute sync, the dashboard, the returns sheet, the 09:00 email and the buyer's WhatsApp confirmation.
 
 This file is loaded because this session opened a file of this module (or the module-memory hook matched the work to it). **It binds exactly like AGENTS.md.** First the module's rules, then every memory note filed under it: each note line is the cue, and the whole note is `.claude/cloud-context/memory-mirror/<name>.md` (identical to the laptop memory folder). **Before acting on a line that bears on your change, open its note.**
 
@@ -24,7 +24,7 @@ This file is loaded because this session opened a file of this module (or the mo
 
 - 🔴 **Only four seats see Satoslim's online figures: Super Admin, CEO, Finance Manager, Marketing Manager** (owner, 6 Dec 2026). `canViewSatoslimDashboard` in `src/lib/satoslim-orders/access.ts`. Satoslim stays confidential everywhere else (`canViewRestrictedProducts`: CEO and Super Admin) — this dashboard never widens Sales Intelligence, Monthly Closing or an export.
 - 🔴 **The Easy Orders key is the ID column of the store's Public API key, never the `ek_…` text** — both `ek_` values the owner pasted were refused "Api-Key not valid"; the working key is the UUID in Settings → Public API ("Orders", orders:read). Railway only (`EASY_ORDERS_API_KEY`), never committed.
-- **Easy Orders has no "list orders" call; one order per call by its number, 40 calls a minute** — `GET https://api.easy-orders.net/api/v1/external-apps/orders/short/:n` with header `Api-Key`; a missing number answers 400 "record not found". The minute sync reads at most 30: new orders first, then the history backwards to order 1 (25,411 orders on 6 Dec 2026, about 14 hours).
+- **Easy Orders has no "list orders" call; one order per call by its number, 40 calls a minute** — `GET https://api.easy-orders.net/api/v1/external-apps/orders/short/:n` with header `Api-Key`; a missing number answers 400 "record not found". Every two minutes (even minutes, never 09:57) the sync reads at most 30: new orders first, then the history backwards to order 1 (25,411 orders on 6 Dec 2026, about 28 hours).
 - **Easy Orders records no returns, and ~93% of its orders stay "pending" for ever** — returns come ONLY from the agency's daily returns sheet uploaded on the dashboard (owner's pick, 6 Dec 2026). A day with no sheet is never shown or mailed as a bare zero.
 - **The buyer's first name and phone are kept ONLY for the WhatsApp confirmation** — never on the dashboard or in the email; no address, e-mail or IP is copied.
 - **The 09:00 email goes To the CEO (AA), CC the Finance and Admin Manager (B-185) and the Marketing Manager (A-9)** (owner, 6 Dec 2026), work emails read live by HR ID, `replaceRecipients: true`, once a day by `satoslim-daily-report:<date>`. A failed read throws (no email) rather than mailing "no orders".
