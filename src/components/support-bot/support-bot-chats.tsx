@@ -195,7 +195,10 @@ function SupportMessageRow({ message, personName }: { message: SupportMessageVie
         </span>
         {message.fileUrl && message.kind === "voice" ? (
           // preload="none": the note is fetched from Telegram only when the owner presses play.
-          <audio className="w-full max-w-full" controls preload="none" src={message.fileUrl} />
+          // The three rounded-none classes are the square edge: the browser draws the player as a pill from its
+          // own shadow tree, the admin shell has no rule to square it (globals.css RULE 1b is the portal's), and
+          // the element's own computed radius reads 0px while the pill is on screen.
+          <audio className="w-full max-w-full rounded-none [&::-webkit-media-controls-enclosure]:rounded-none [&::-webkit-media-controls-panel]:rounded-none" controls preload="none" src={message.fileUrl} />
         ) : null}
         {message.body ? (
           <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-phx-ink" dir="auto">

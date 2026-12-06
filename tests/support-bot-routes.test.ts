@@ -277,6 +277,18 @@ function testTheScreenAndItsSidebarRow() {
   const button = stripComments(readFileSync("src/components/phoenix-crm/get-help.tsx", "utf8"));
   assert.ok(button.includes("createContext(false)"), "🔴 with no answer from the server the button is NOT shown");
   assert.ok(button.includes('url.startsWith("https://t.me/")'), "the one link the screen opens is a Telegram address, whatever the server sent");
+
+  // The voice-note player is the browser's own control, drawn as a rounded pill from a shadow tree no class on
+  // the page reaches. The admin shell has no rule that squares it (globals.css RULE 1b is the portal's), so the
+  // element carries the square edge itself, as the CRM's players do (tests/phoenix-crm-card-table-parity.test.ts).
+  // Measured 6 Dec 2026 on a local test file: without the classes the player's corner pixel is the page behind it.
+  const chats = stripComments(readFileSync("src/components/support-bot/support-bot-chats.tsx", "utf8"));
+  const audio = chats.slice(chats.indexOf("<audio"), chats.indexOf("/>", chats.indexOf("<audio")));
+  assert.ok(audio.length > 0, "the desk still plays a voice note");
+  assert.ok(/[\s"]rounded-none[\s"]/.test(audio), "the desk's voice-note player is square on its own box");
+  for (const part of ["[&::-webkit-media-controls-enclosure]:rounded-none", "[&::-webkit-media-controls-panel]:rounded-none"]) {
+    assert.ok(audio.includes(part), `the desk's voice-note player carries ${part}, or it is a rounded pill on a square screen`);
+  }
 }
 
 export async function runSupportBotRoutesTests(): Promise<void> {
