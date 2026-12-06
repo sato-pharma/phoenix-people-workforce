@@ -74,6 +74,15 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/mem-watchdog.ps1` | 170302 | `c15f70c06a460207` |
 | `scripts/memory-fold-run.mjs` | 7031 | `66984146a7f0247f` |
 | `scripts/mesh-failover/mesh-dns-reconciler.mjs` | 10966 | `aa80b2720aa450d4` |
+| `scripts/office-spare-dev-server-run.ps1` | 6221 | `55c32f491fc153db` |
+| `scripts/office-spare-finish.ps1` | 22899 | `cb736fb0b3e11e05` |
+| `scripts/office-spare-follow-production.ps1` | 11939 | `85b5ebd80b64078f` |
+| `scripts/office-spare-offline-fetch.ps1` | 5368 | `8f77fd268c2d77eb` |
+| `scripts/office-spare-setup.cmd` | 531 | `ba2e4059d9a740db` |
+| `scripts/office-spare-setup.ps1` | 15975 | `7204754d00cf2eaf` |
+| `scripts/office-spare-test.ps1` | 12288 | `c1654df9c16d6bfe` |
+| `scripts/office-spare-usb-writer.ps1` | 4460 | `f6e6a8bfa8792f46` |
+| `scripts/office-spare.ps1` | 3025 | `198d721366b56c9a` |
 | `scripts/phoenix-dev-speed.ps1` | 6500 | `65f4b74bb9051427` |
 | `scripts/phoenix-heavy-work-tuneup.ps1` | 9609 | `85e6646d2c665b38` |
 | `scripts/phx-job-cap.ps1` | 9390 | `268658bee927ed3e` |
@@ -115,7 +124,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/scrub-staging-passwords.mjs` | 7200 | `a3bb820a598b2381` |
 | `scripts/slowness-sentinel-watch.ps1` | 2519 | `4523c5301ee076e8` |
 | `scripts/slowness-sentinel.mjs` | 17031 | `65ae4c4297738ba7` |
-| `scripts/spare-address.ps1` | 10188 | `2fa961685047c485` |
+| `scripts/spare-address.ps1` | 10707 | `0c0b562758984815` |
 | `scripts/spare-archive-copy.ps1` | 4480 | `f44198a868d10bc9` |
 | `scripts/spare-bootstrap.ps1` | 10556 | `76a97228f186bf4e` |
 | `scripts/spare-browser-guard.ps1` | 5993 | `71c76fcb5205ef6c` |
@@ -147,8 +156,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-status.ps1` | 4829 | `42ac74eb7778bb9e` |
 | `scripts/spare-telegram.ps1` | 2762 | `6f08e84e95cf8f22` |
 | `scripts/spare-test-one.ps1` | 5526 | `ca5f2ffe5c9bcd54` |
-| `scripts/spare-test.ps1` | 10493 | `909990d33d58f9a5` |
-| `scripts/spare-tunnel.ps1` | 7328 | `bb49d92f87fc74f9` |
+| `scripts/spare-test.ps1` | 11389 | `63b5d9447dbc217e` |
+| `scripts/spare-tunnel.ps1` | 9589 | `2b9d319e214e0ca9` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
 | `scripts/spare.ps1` | 2341 | `87027b073fc6b6c2` |

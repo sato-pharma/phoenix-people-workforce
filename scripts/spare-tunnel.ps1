@@ -7,6 +7,11 @@
 
   If a dev server is already listening on 3000 HERE, the tunnel waits instead of fighting it.
   It checks itself once a minute and restarts a dead forward on its own (2026-11-22).
+
+  THE OFFICE SPARE (owner, 2026-12-06: the office PC that runs the fingerprint sync, kept on Windows, "used as a spare
+  in the office"). When the home spare is out of reach and the office PC has run its setup (office-spare-user.txt
+  exists), localhost:3000 opens the OFFICE PC's dev server instead. Same port, same checks; the office PC's own check is
+  asked through office-spare.ps1 (PowerShell there, not curl). The home spare always comes first.
 #>
 $ErrorActionPreference = 'Continue'
 $key = Join-Path $env:USERPROFILE '.ssh\phoenix_spare_ed25519'
@@ -19,6 +24,13 @@ function SpareAddress {
   # spare still costs one look a minute and one log line - 2026-11-13: 500+ lines overnight), and when that
   # is silent it looks for the spare on the home network and lets its host key decide.
   $a = "$(& "$PSScriptRoot\spare-address.ps1" | Select-Object -Last 1)".Trim()
+  if ($LASTEXITCODE -eq 0 -and $a) { return $a }
+}
+function OfficeAddress {
+  # The office spare, only once its setup is finished (office-spare-finish.ps1 writes office-spare-user.txt), and only
+  # where it answers to ITS host key (alias phoenix-office-spare).
+  if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'office-spare-user.txt'))) { return }
+  $a = "$(& "$PSScriptRoot\spare-address.ps1" -HostAlias phoenix-office-spare -AddressFile office-spare-address.txt -UserFile office-spare-user.txt | Select-Object -Last 1)".Trim()
   if ($LASTEXITCODE -eq 0 -and $a) { return $a }
 }
 $spareUser = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'spare-user.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)".Trim(); if (-not $spareUser) { $spareUser = 'TransferUser' }   # the spare's user, written by spare-rebuild.ps1 (2026-11-20)
@@ -41,12 +53,19 @@ $one = New-Object System.Threading.Mutex($false, 'LocalPhoenixSpareTunnelLoop')
 $mine = $false; try { $mine = $one.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
 if (-not $mine) { Log 'another tunnel loop is already running; this copy exits'; exit 0 }
 Log 'tunnel loop started'
-$down = $false; $downSince = $null; $alerted = $false
+$down = $false; $downSince = $null; $alerted = $false; $lastWhich = ''
 while ($true) {
   $held = Get-NetTCPConnection -LocalPort 3000 -State Listen -ErrorAction SilentlyContinue |
     Where-Object { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName -ne 'ssh' }
   if ($held) { Start-Sleep 60; continue }
-  $addr = if ($env:PHX_SPARE_FAKE_DOWN -and (Test-Path -LiteralPath $env:PHX_SPARE_FAKE_DOWN)) { $null } else { SpareAddress }
+  $fake = $env:PHX_SPARE_FAKE_DOWN -and (Test-Path -LiteralPath $env:PHX_SPARE_FAKE_DOWN)
+  $which = 'home'
+  $addr = if ($fake) { $null } else { SpareAddress }
+  if (-not $addr -and -not $fake) { $o = OfficeAddress; if ($o) { $addr = $o; $which = 'office' } }
+  if ($addr -and $which -ne $lastWhich) {
+    Log $(if ($which -eq 'office') { "the home spare is out of reach; localhost:3000 now opens the OFFICE spare at $addr" } else { "localhost:3000 opens the home spare at $addr" })
+    $lastWhich = $which
+  }
   if (-not $addr) {
     if (-not $down) { Log 'spare not answering at its last address and not found on the home network (asleep, off or off the Wi-Fi); checking once a minute'; $down = $true; $downSince = Get-Date }
     if (-not $alerted -and ((Get-Date) - $downSince).TotalMinutes -ge $alertMin) {
@@ -69,17 +88,28 @@ while ($true) {
   # localhost:3001 = a pull request preview beside the live version (owner, 2026-11-23: side by side), forwarded only
   # when nothing on this laptop already listens there, so a local dev server on 3001 is never fought.
   $fwd = @('-L', '127.0.0.1:3000:127.0.0.1:3000')
-  if (-not (Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue)) { $fwd += @('-L', '127.0.0.1:3001:127.0.0.1:3001') }
+  # The preview port belongs to the home spare only (spare-preview.ps1); the office spare runs no preview.
+  if ($which -eq 'home' -and -not (Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue)) { $fwd += @('-L', '127.0.0.1:3001:127.0.0.1:3001') }
+  $target = "$spareUser@$addr"; $hostKey = @()
+  if ($which -eq 'office') {
+    $officeUser = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'office-spare-user.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)".Trim()
+    $target = "$officeUser@$addr"; $hostKey = @('-o', 'HostKeyAlias=phoenix-office-spare', '-o', 'StrictHostKeyChecking=yes')
+  }
   $p = Start-Process -FilePath 'ssh' -NoNewWindow -PassThru -ArgumentList (@('-N', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=20',
     '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3', '-o', 'ExitOnForwardFailure=yes', '-o', 'LogLevel=ERROR',
-    '-i', "`"$key`"") + $fwd + @("$spareUser@$addr"))
+    '-i', "`"$key`"") + $hostKey + $fwd + @($target))
   $null = $p.Handle   # keep the handle, so ExitCode is readable once ssh ends
   $miss = 0; $healed = $false
   while (-not $p.WaitForExit(60000)) {
     try { Invoke-WebRequest 'http://127.0.0.1:3000/api/healthz' -UseBasicParsing -TimeoutSec 20 | Out-Null; $miss = 0; continue } catch { $miss++ }
     if ($miss -lt 3) { continue }
     # Keep-alives so this check can never hang (28 Nov 2026: one hung 6 h from 14:48 and held the whole loop, so localhost:3000 stayed dead).
-    $self = & ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o LogLevel=ERROR -i $key "$spareUser@$addr" 'curl -s -o /dev/null -m 20 -w "%{http_code}" http://127.0.0.1:3000/api/healthz' 2>$null
+    $self = if ($which -eq 'office') {
+      # Windows there: PowerShell, not curl. office-spare.ps1 carries its own keep-alives.
+      & "$PSScriptRoot\office-spare.ps1" -Address $addr -ConnectTimeout 15 'try { (Invoke-WebRequest http://127.0.0.1:3000/api/healthz -UseBasicParsing -TimeoutSec 20).StatusCode } catch { 0 }' 2>$null | Select-Object -Last 1
+    } else {
+      & ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o LogLevel=ERROR -i $key "$spareUser@$addr" 'curl -s -o /dev/null -m 20 -w "%{http_code}" http://127.0.0.1:3000/api/healthz' 2>$null
+    }
     if ("$self".Trim() -eq '200') {
       Log 'localhost:3000 missed 3 checks while the spare itself answers - the tunnel was broken; restarting it'
       Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $healed = $true; break

@@ -23,6 +23,20 @@
   & ~/.claude/scripts/spare-test.ps1 -Path 'F:\Phoenix Workforce\phoenix-workforce\_wt-foo'
 #>
 param([Parameter(Position = 0)][string]$Command, [string]$Path = (Get-Location).Path, [string]$Rev, [int]$MinFreeMb = 2048)
+# IN THE OFFICE (owner, 2026-12-06: the office PC that runs the fingerprint sync, "used as a spare in the office"): when
+# the home spare does not answer and the office spare does, the run goes there (office-spare-test.ps1, Windows) with the
+# same arguments. A custom command must then work in PowerShell; spare-test-one.ps1's bash shape is translated there.
+if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'office-spare-user.txt')) {
+  & "$PSScriptRoot\spare-address.ps1" *> $null
+  if ($LASTEXITCODE -ne 0) {
+    & "$PSScriptRoot\spare-address.ps1" -HostAlias phoenix-office-spare -AddressFile office-spare-address.txt -UserFile office-spare-user.txt *> $null
+    if ($LASTEXITCODE -eq 0) {
+      Write-Output 'spare laptop: the home spare is out of reach - running on the OFFICE spare'
+      & "$PSScriptRoot\office-spare-test.ps1" @PSBoundParameters
+      exit $LASTEXITCODE
+    }
+  }
+}
 # The default is CI's own split: the suite as 4 shards (tests/shard-deal.ts), one at a time, then refused unless the
 # shards' ran counts add up to the seen count. CI never runs the suite as one process.
 if (-not $Command) {

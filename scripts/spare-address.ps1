@@ -29,12 +29,16 @@
 
 .EXAMPLE
   $addr = "$(& ~/.claude/scripts/spare-address.ps1 | Select-Object -Last 1)".Trim()
+  # the OFFICE spare (owner, 2026-12-06: the office PC that runs the fingerprint sync, kept on Windows):
+  $addr = "$(& ~/.claude/scripts/spare-address.ps1 -HostAlias phoenix-office-spare -AddressFile office-spare-address.txt -UserFile office-spare-user.txt | Select-Object -Last 1)".Trim()
 #>
+# The three switches name WHICH spare (2026-12-06). Their defaults are the home spare, so every caller that passes none is unchanged.
+param([string]$HostAlias = 'phoenix-spare', [string]$AddressFile = 'spare-address.txt', [string]$UserFile = 'spare-user.txt')
 $ErrorActionPreference = 'Continue'
-$alias = 'phoenix-spare'
-$spareUser = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'spare-user.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)".Trim(); if (-not $spareUser) { $spareUser = 'TransferUser' }   # the spare's user, written by spare-rebuild.ps1 (2026-11-20)
+$alias = $HostAlias
+$spareUser = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot $UserFile) -ErrorAction SilentlyContinue | Select-Object -First 1)".Trim(); if (-not $spareUser) { $spareUser = 'TransferUser' }   # the spare's user, written by spare-rebuild.ps1 (2026-11-20)
 $user = $spareUser
-$cacheFile = Join-Path $PSScriptRoot 'spare-address.txt'
+$cacheFile = Join-Path $PSScriptRoot $AddressFile
 $log = Join-Path $env:USERPROFILE '.claude\logs\spare-address.log'
 $key = Join-Path $env:USERPROFILE '.ssh\phoenix_spare_ed25519'
 $knownHosts = Join-Path $env:USERPROFILE '.ssh\known_hosts'
@@ -162,7 +166,7 @@ foreach ($ip in @(Find-OpenSshHosts $own)) {
   Set-TrustedAddress $ip
   Set-ConfigHostName $ip
   [IO.File]::WriteAllText($cacheFile, "$ip`n", (New-Object Text.ASCIIEncoding))
-  if ($ip -ne $last) { Log "spare laptop found at $ip (was $(if ($last) { $last } else { 'unknown' })); address recorded, known_hosts and the phoenix-spare shortcut updated" }
+  if ($ip -ne $last) { Log "$alias found at $ip (was $(if ($last) { $last } else { 'unknown' })); address recorded, known_hosts and the $alias shortcut updated" }
   Write-Output $ip
   exit 0
 }
