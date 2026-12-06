@@ -2750,6 +2750,7 @@ import { runMarketingCustomerMergeTombstoneTests } from "./marketing-customer-me
 import { runMarketingCustomerEditTests } from "./marketing-customer-edit.test.ts";
 import { runPushOptInNudgeTests } from "./push-opt-in-nudge.test.ts";
 import { runTelegramHomeCardTests } from "./telegram-home-card.test.ts";
+import { runTelegramConnectInsidePressTests } from "./telegram-connect-inside-press.test.ts";
 import { runPlansAwaitingApprovalAvailabilityTests } from "./plans-awaiting-approval-availability.test.ts";
 import { runHiringPackDepartmentNameTests } from "./hiring-pack-department-name.test.ts";
 import { runDirectOrderDecidedAtStampTests } from "./direct-order-decided-at-stamp.test.ts";
@@ -3411,6 +3412,8 @@ import { runSupportBotSelfServiceTests } from "./support-bot-self-service.test.t
 import { runSupportBotStoreTests } from "./support-bot-store.test.ts";
 import { runSupportBotWebhookTests } from "./support-bot-webhook.test.ts";
 import { runProductionPlanningDisposalTests } from "./production-planning-disposal.test.ts";
+import { runVacationReturnedStatusLabelTests } from "./vacation-returned-status-label.test.ts";
+import { runCredentialEmailQuietHoursTests } from "./credential-email-quiet-hours.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -10672,6 +10675,10 @@ await runTest(
   runTelegramHomeCardTests,
 );
 await runTest(
+  "the Connect Telegram press opens the bot inside the press (6 Dec 2026: a phone blocks a tab opened after the network wait, and 22 of 28 connected reps had needed 2 to 13 presses) — the tab opens before the request, goes to the bot once the link arrives cut from its opener, closes on a refusal, a failure or no link, hands the link back when no tab could open, and all three buttons call it first in the press",
+  runTelegramConnectInsidePressTests,
+);
+await runTest(
   "a failed plans-awaiting-approval lookup reports itself as unavailable, never as a bare 0",
   runPlansAwaitingApprovalAvailabilityTests,
 );
@@ -13007,7 +13014,7 @@ await runTest(
   runCredentialOutboxSealTests,
 );
 await runTest(
-  "an account email is sent whatever the person's email switch says: a reset code, a set-your-password link, a temporary password and the Phoenix Support code are never stopped by it, the real reset-code request from a person who switched email off is emailed, the stamp decides and never the module, and every other email to that person is still skipped for the switch (6 Dec 2026)",
+  "an account email is sent whatever the person's email switch says: a reset code, a set-your-password link, a temporary password and the Phoenix Support code are never stopped by it, the real reset-code request from a person who switched email off is emailed, inside their own quiet hours too, the stamp decides and never the module, and every other email to that person is still skipped for the switch (6 Dec 2026)",
   runCredentialEmailIgnoresEmailSwitchTests,
 );
 await runTest(
@@ -13371,6 +13378,8 @@ await runTest(
   runProductionPlanningDisposalTests,
 );
 await runTest("Phoenix Support (6 Dec 2026): All chats is one chat a person with every message of every ticket in the order it was said, hands the browser no HR id or Telegram number, marks only that person's tickets read and only after reading them, and a failed read is an error, never an empty list", runSupportBotAllChatsTests);
+await runTest("a leave request sent back to the employee is named Returned to Employee on the Vacation Report's badge and in its export, never Rejected: both labels are vacation-domain functions reading the one status list, every status is named by its own row, only a rejected request reads Rejected, the stage wording is unchanged word for word, and the page keeps no status list of its own (6 Dec 2026)", runVacationReturnedStatusLabelTests);
+await runTest("a credential email is never held for quiet hours: the five account emails' policy rows bypass them, an email stamped as a credential never waits under any module, the real reset-code request made inside a person's quiet hours is emailed at once, and no delivery row keeps the email or the credential (6 Dec 2026)", runCredentialEmailQuietHoursTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

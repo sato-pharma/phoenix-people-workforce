@@ -49,6 +49,7 @@ import { currentCairoMinutesOfDay } from "@/lib/i18n/format";
 import { pickDeliverableEmail } from "@/lib/email/email-safety";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
 import { noticeAlreadyReached, REACHED_DELIVERY_STATUSES } from "@/lib/notifications/stored-notice";
+import { waitsForQuietHours } from "@/lib/notifications/quiet-hours-hold";
 import { defaultNotificationCategory } from "@/lib/notifications/notification-bell-categories";
 import { logError, logWarning } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -2115,7 +2116,9 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
       continue;
     }
 
-    if (quietHoursActive && !policy.bypassQuietHours && channel !== "in_app") {
+    // waitsForQuietHours also answers no for a credential email, whatever the policy row says: the
+    // branch below keeps a held email whole on its delivery row, and a credential is never kept there.
+    if (waitsForQuietHours({ bypassQuietHours: policy.bypassQuietHours, channel, credentialEmail: input.email?.credentialEmail, quietHoursActive })) {
       // Persist the channel payload so the deferred-delivery drain (email) and the
       // telegram retry worker (telegram) can re-dispatch this row after quiet hours.
       // Previously a deferred row was written `pending` with no payload and NEVER

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 import { outboundCalls, withPostgrestStandIn, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
+import { quietHoursAroundNow } from "./support/quiet-hours-window.ts";
 
 import { requestPasswordResetCode } from "../src/lib/auth/password-setup.ts";
 import { CREDENTIAL_EMAIL_KINDS } from "../src/lib/email/transactional-types.ts";
@@ -27,7 +28,11 @@ import { createSystemNotification } from "../src/lib/notifications/system.ts";
  * (a missing or unreadable preference row falls back to email ON, which would pass sections 3 and 4
  * for the wrong reason) and that every other email still obeys it.
  *
- * Nobody here has quiet hours: whether an account email waits for them is a separate rule.
+ * Sections 2 to 4 give the person no quiet hours. Section 5 puts them inside their own quiet hours as
+ * well: an account email never waits for those (waitsForQuietHours, pinned by
+ * credential-email-quiet-hours.test.ts), so it must reach the email branch and this rule. Held
+ * instead, the hold skips it on the switch and the person is sent nothing — the one state neither
+ * rule's own test builds, and one real person was in it on 6 Dec 2026.
  */
 
 const REP = { email: "rep.seventy.eight@stand-in.invalid", hrId: "MR-78", login: "mr.seventy.eight", name: "Stand-in Rep" };
@@ -43,14 +48,16 @@ const MAIL_ON: Record<string, string> = {
   RESEND_API_KEY: "re_stand_in_never_sent",
 };
 
-function world(emailEnabled: boolean): Record<string, Row[]> {
+type QuietHours = { end: string; start: string } | null;
+
+function world(emailEnabled: boolean, quiet: QuietHours): Record<string, Row[]> {
   return {
     app_auth_users: [
       { auth_email: "phx-rep@auth.phoenix.local", email: null, force_password_reset: false, hr_id: REP.hrId, is_active: true, is_test_persona: false, login_id: REP.login, name: REP.name, role: "Medical Rep", session_version: 1 },
     ],
     employees: [{ employment_status: "active", full_name: REP.name, hr_id: REP.hrId, manager_hr_id: null, work_email: REP.email }],
     notification_preferences: [
-      { email_enabled: emailEnabled, hr_id: REP.hrId, in_app_enabled: true, module_preferences: {}, preferred_channel: "email", push_enabled: true, quiet_hours_end: null, quiet_hours_start: null, telegram_enabled: false, user_id: REP.login },
+      { email_enabled: emailEnabled, hr_id: REP.hrId, in_app_enabled: true, module_preferences: {}, preferred_channel: "email", push_enabled: true, quiet_hours_end: quiet?.end ?? null, quiet_hours_start: quiet?.start ?? null, telegram_enabled: false, user_id: REP.login },
     ],
   };
 }
@@ -58,12 +65,13 @@ function world(emailEnabled: boolean): Record<string, Row[]> {
 type Run<T> = { result: T | null; seen: Seen[]; standIn: StandIn; thrown: unknown };
 
 /**
- * One call of a real function against the stand-in, for a person whose email switch is as given.
+ * One call of a real function against the stand-in, for a person whose email switch is as given and
+ * who has no quiet hours unless a window is passed.
  * Nothing leaves the machine: the stand-in records every outbound call, and the mail provider's
  * answer alone is replaced by a 200 with a message id after the call has been recorded.
  */
-async function withEmailSwitch<T>(emailEnabled: boolean, body: () => Promise<T>): Promise<Run<T>> {
-  const standIn: StandIn = { tables: world(emailEnabled) };
+async function withEmailSwitch<T>(emailEnabled: boolean, body: () => Promise<T>, quiet: QuietHours = null): Promise<Run<T>> {
+  const standIn: StandIn = { tables: world(emailEnabled, quiet) };
   let result: T | null = null;
   let thrown: unknown = null;
   const quietLog = console.log;
@@ -107,6 +115,8 @@ async function withEmailSwitch<T>(emailEnabled: boolean, body: () => Promise<T>)
 const providerCalls = (seen: Seen[]) => outboundCalls(seen).filter((call) => call.target === PROVIDER_HOST);
 const rows = (standIn: StandIn, table: string) => standIn.tables[table] ?? [];
 const emailDeliveries = (standIn: StandIn) => rows(standIn, "notification_deliveries").filter((row) => row.channel === "email");
+/** Email deliveries that keep the whole email on their row, which is how a held email waits. */
+const heldWhole = (standIn: StandIn) => emailDeliveries(standIn).filter((row) => Boolean((row.metadata as Record<string, unknown> | null)?.emailInput));
 
 /** An ordinary notice by email: no credential stamp, under a module that is not an account module. */
 function ordinaryEmail(key: string) {
@@ -229,6 +239,40 @@ export async function runCredentialEmailIgnoresEmailSwitchTests(): Promise<void>
       );
     });
   }
+
+  // ── 5. Email switched off AND inside the person's own quiet hours ─────────────────────────────────
+  const quiet = quietHoursAroundNow();
+  await check("quiet hours: the window is live for this person (the control)", async () => {
+    const { result, seen, standIn } = await withEmailSwitch(true, () => ordinaryEmail("quiet-on"), quiet);
+    assert.deepEqual(
+      { deliveries: result?.deliveries.map((delivery) => [delivery.channel, delivery.status]), heldWhole: heldWhole(standIn).length, sent: providerCalls(seen).length },
+      { deliveries: [["email", "pending"]], heldWhole: 1, sent: 0 },
+      "control: with email on, an ordinary email to this person is held right now — the quiet-hours window is read, so the two checks below really run inside it",
+    );
+  });
+  await check("switch off, inside quiet hours: an ordinary email is skipped", async () => {
+    const { result, seen, standIn } = await withEmailSwitch(false, () => ordinaryEmail("quiet-off"), quiet);
+    assert.deepEqual(
+      {
+        deliveries: result?.deliveries.map((delivery) => [delivery.channel, delivery.status]),
+        heldWhole: heldWhole(standIn).length,
+        sent: providerCalls(seen).length,
+        stored: emailDeliveries(standIn).map((row) => [row.status, row.last_error]),
+      },
+      { deliveries: [["email", "skipped"]], heldWhole: 0, sent: 0, stored: [["skipped", "Email disabled by preference."]] },
+      "inside quiet hours every other email still obeys the switch: skipped, not held, and nothing reaches the mail provider",
+    );
+  });
+  await check("switch off, inside quiet hours: the reset code is still emailed", async () => {
+    const { seen, standIn, thrown } = await withEmailSwitch(false, () => requestPasswordResetCode({ identifier: REP.login }), quiet);
+    assert.equal(thrown, null, `the reset-code request ran to its end on the stand-in (${thrown instanceof Error ? thrown.message : String(thrown)})`);
+    assert.equal(rows(standIn, "password_reset_codes").length, 1, "the request reached the send: one code was minted for this person");
+    assert.deepEqual(
+      { heldWhole: heldWhole(standIn).length, sent: providerCalls(seen).length, stored: emailDeliveries(standIn).map((row) => [row.status, row.last_error ?? null]) },
+      { heldWhole: 0, sent: 1, stored: [["sent", null]] },
+      "HEADLINE: a reset code asked for inside the quiet hours of a person who also switched email off is emailed at once and kept on no delivery row — held instead, the hold skips it on the switch and they are sent nothing",
+    );
+  });
 
   assert.equal(failures.length, 0, `${failures.length} check(s) failed:\n- ${failures.join("\n- ")}`);
 }
