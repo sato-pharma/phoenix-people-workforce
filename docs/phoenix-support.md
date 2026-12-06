@@ -296,9 +296,21 @@ proves the layout. It does not prove the tab against real chats on the live site
 after the merge, at desktop in his Chrome, and at 375px once he has signed in to production in the browser
 pane.
 
-One thing seen on the way and left alone: the Chats tab clears a ticket's unread count by saving the ticket
-back whole from a copy read a moment earlier. A message arriving in that moment could be overwritten in the
-ticket's saved state. It is not part of this request and was not changed.
+One thing seen on the way was left alone in that pull request and fixed the same morning, on his word ("fix
+the Chats tab so opening a ticket cannot rewind the bot"). Opening a ticket on the Chats tab cleared its
+unread count by saving the ticket back whole from the copy read a moment earlier.
+
+- **What that could undo.** A ticket counts as unread only once it is with him, so the step-by-step helper
+  was never at risk. A follow-up that arrived in that moment was: its unread count was cleared before he had
+  seen it, and the bot's record of when it last acknowledged the person and last alerted him went back to
+  the older one, so the person could be sent a second "added to your ticket" line and he a second alert.
+- **What it does now.** Opening a ticket makes the same narrow write as opening a chat on All chats
+  (`markSupportConversationsRead`): the unread count alone, after the messages were read, and only on a
+  ticket nothing was said on meanwhile. A follow-up that lands in between stays unread and is cleared by the
+  next read, ten seconds later on the screen.
+- **What pins it.** Headline 5 of `tests/support-bot-routes.test.ts`: the one write names two columns, and a
+  follow-up saved while the ticket was being opened keeps both its unread count and what the bot saved.
+- **Not changed.** His reply and Close still save the ticket whole. They were not part of the request.
 
 ### Left for the laptop session, in this order
 
