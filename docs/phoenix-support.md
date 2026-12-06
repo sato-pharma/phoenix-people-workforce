@@ -233,10 +233,72 @@ in `docs/environment.md`.
 ### What pins it
 
 `tests/support-bot-webhook.test.ts`, `-desk`, `-rules`, `-store`, `-routes` and `-picture`, registered in
-`tests/run-tests.ts`. Before the pull request, 124 deliberate breaks of the code each turned the matching test
+`tests/run-tests.ts` (and `-all-chats`, added with the All chats tab below). Before the pull request, 124 deliberate breaks of the code each turned the matching test
 red (69 for the first build, 45 for picture reading, 10 for the two owner-screen lines). Two older guards carry one named exception each: `tests/unified-notifications.test.ts` (the support bot's
 one door to Telegram) and `tests/phoenix-crm-boundary.test.ts` (the one address outside Phoenix CRM a rep's
 screen may name).
+
+### All chats — every chat, one person at a time (6 Dec 2026)
+
+His words, the morning after Phase 1 merged: "I want in the admin account a page that have every chat and every
+reply to be separated chat by chat." He was asked two things and chose: one chat is **one person**, and the
+page is **a list with one chat opened beside it**. It is a fourth tab on the Phoenix Support screen, called
+**All chats**, and like the rest of the screen it is the Super Admin's alone.
+
+- **What the Chats tab does not show.** Chats is a work queue: tickets, sorted into "Needs you", "With the
+  bot" and "Closed". All chats is the record: everybody who ever wrote to the bot, one line each, whatever
+  state their tickets are in, the person who wrote most recently first. Each line carries the name, how many
+  tickets, how many of them are waiting for him, the last line said, when, and the unread count.
+- **One person is one chat**, whichever Telegram they wrote from and however their HR id was typed
+  (`CN-0013`, `cn-0013` and ` CN-0013 ` are one person). Opening it shows every message the person, the bot
+  and he wrote, oldest first, with a line each time the ticket changes: the ticket's number, when it was
+  opened, where it stands, the customer it was about and why it was handed over.
+- **Two tickets alive at once.** When their messages crossed in time, the earlier ticket's line comes back
+  marked "Continues", so a message is never shown under a ticket it was not said on. A ticket nothing was
+  said on still gets its line, and says so.
+- **It is for reading.** The tab has no box to write in and its code names no send. A ticket is answered on
+  the Chats tab, where the rules about which ticket may be answered live; the foot of every chat says so.
+- **Opening a chat is reading it**, as on the Chats tab: that person's unread counts are cleared. Three
+  things keep that honest. It happens only after everything was read, so a read that failed marks nothing as
+  read. It writes the unread count and nothing else, never the ticket's saved state. And it writes only to a
+  ticket nothing was said on since it was read, so a message that arrived in the same second stays counted
+  until the next read shows it.
+- **Nothing is cut.** A person with 1,203 messages gets 1,203, and a list of 1,005 people shows 1,005: both
+  reads page through the table by id with no ceiling (`fetchAllRowsKeyset`). The Chats tab's own reads are
+  as they were.
+- **A read that failed is an error**, never an empty list that would look like "nobody has written". A chat
+  that does not exist is "Chat not found" beside a list that is still whole.
+- **What the browser is given.** No HR id and no Telegram number, like the rest of the screen. A person is
+  opened by the id of one of their own tickets; the server finds whose it is, and anything that is not an id
+  is refused before the database is asked.
+- It refreshes every ten seconds while the tab is visible. On a phone the list and the chat take turns, with
+  an "All chats" button to go back.
+- Code: `src/lib/support-bot/all-chats.ts` (the rules), `app/api/admin/support-bot/chats/route.ts` (one GET),
+  `src/components/support-bot/support-bot-all-chats.tsx` (the tab). The sentence that says where a ticket
+  stands is one function, `supportTicketStateLine`, used by both tabs. No migration: it reads the two tables
+  Phase 1 made.
+
+**What pins it.** `tests/support-bot-all-chats.test.ts`, registered in `tests/run-tests.ts`, and one more
+route in the role sweep of `tests/support-bot-routes.test.ts`. Before the pull request, 23 deliberate breaks
+of the code each turned its own assertion red and every file was put back byte for byte. The first run of
+those breaks found one hole: a list that failed to load with no chat asked for was not pinned, so a quiet
+failure there could have shown "No chats yet". It is pinned now.
+
+**How it was looked at, and what that look is not.** On 6 Dec 2026 no dev server could be reached (the
+laptop was away from the home spare, the office one was still being set up, and memory was too thin for a
+local one), so the tab was drawn with no server behind it: `SupportBotAllChatsView` rendered by
+`react-dom/server` under `scripts/register-needs-you-fit-loader.mjs`, with invented people, inside the
+shell's own container chain and styled by `app/globals.css` through the repository's own Tailwind, then
+opened in the app's browser pane. Sixteen readings at 375, 768, 1024, 1280 and 1920 wide (the list, an open
+chat, the empty list, a chat that is not there) found nothing off the screen, nothing clipped, no pane over
+another and no rounded corner, and at every reading three controls that must be flagged were flagged. That
+proves the layout. It does not prove the tab against real chats on the live site: that look is still owed
+after the merge, at desktop in his Chrome, and at 375px once he has signed in to production in the browser
+pane.
+
+One thing seen on the way and left alone: the Chats tab clears a ticket's unread count by saving the ticket
+back whole from a copy read a moment earlier. A message arriving in that moment could be overwritten in the
+ticket's saved state. It is not part of this request and was not changed.
 
 ### Left for the laptop session, in this order
 

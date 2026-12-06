@@ -13,6 +13,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";
 import { canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } from "@/lib/hr-id";
 import { logError } from "@/lib/observability/log";
+import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { parseCoachState, type CoachState } from "@/lib/support-bot/coach";
 import {
@@ -435,6 +436,8 @@ export async function recordSupportMessage(draft: SupportMessageDraft): Promise<
 export type SupportMessage = {
   author: "person" | "bot" | "owner";
   body: string | null;
+  /** The ticket it was said on. A person's whole chat is read across tickets, and each message still knows its own. */
+  conversationId: string;
   createdAt: string;
   direction: "in" | "out";
   hasFile: boolean;
@@ -445,12 +448,11 @@ export type SupportMessage = {
   wordingKey: string | null;
 };
 
-export async function listSupportMessages(conversationId: string): Promise<SupportMessage[]> {
-  const { data, error } = await getSupabaseAdmin().from(MESSAGES).select(MESSAGE_COLUMNS).eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(500);
-  throwIfError(error);
-  return ((data ?? []) as Row[]).map((row) => ({
+function messageFrom(row: Row): SupportMessage {
+  return {
     author: row.author === "bot" || row.author === "owner" ? row.author : "person",
     body: text(row.body),
+    conversationId: String(row.conversation_id ?? ""),
     createdAt: String(row.created_at ?? ""),
     direction: row.direction === "out" ? "out" : "in",
     hasFile: Boolean(text(row.telegram_file_id)),
@@ -459,7 +461,13 @@ export async function listSupportMessages(conversationId: string): Promise<Suppo
     pictureText: text(row.picture_text),
     sendError: text(row.send_error),
     wordingKey: text(row.wording_key),
-  }));
+  };
+}
+
+export async function listSupportMessages(conversationId: string): Promise<SupportMessage[]> {
+  const { data, error } = await getSupabaseAdmin().from(MESSAGES).select(MESSAGE_COLUMNS).eq("conversation_id", conversationId).order("created_at", { ascending: true }).limit(500);
+  throwIfError(error);
+  return ((data ?? []) as Row[]).map(messageFrom);
 }
 
 /** The Telegram file behind one message of one ticket, or null. The ticket is part of the key on purpose. */
@@ -484,6 +492,72 @@ export async function countSupportConversations(status: SupportConversationStatu
   const { count, error } = await getSupabaseAdmin().from(CONVERSATIONS).select("id", { count: "exact", head: true }).eq("status", status);
   throwIfError(error);
   return count ?? 0;
+}
+
+// ── Every chat, and one person's whole chat (the owner's All chats tab) ──
+//
+// "Every chat and every reply" is the owner's own wording (6 Dec 2026), so these reads take NO ceiling: a
+// limit here would quietly drop somebody's tickets or the oldest part of a long chat. They are read a page
+// at a time by seeking on the row's id (src/lib/supabase/paginated.ts), which neither skips nor repeats a
+// row while the bot is writing. The rows come back in no promised order; all-chats.ts puts them in order.
+
+const SEEK_BY_ID = { cursorColumn: "id", cursorOf: (row: Row) => text(row.id) };
+/** How many ids one `in (…)` carries: a longer list outgrows the address PostgREST will take. */
+const IDS_PER_READ = 100;
+
+function idChunks(ids: readonly string[]): string[][] {
+  // An empty or null id never reaches `in (…)`: one null fails the whole read, and an empty list matches nothing without saying so.
+  const wanted = [...new Set(ids.filter((id) => typeof id === "string" && id.length > 0))];
+  const chunks: string[][] = [];
+  for (let start = 0; start < wanted.length; start += IDS_PER_READ) chunks.push(wanted.slice(start, start + IDS_PER_READ));
+  return chunks;
+}
+
+/** Every ticket there is. */
+export async function listEverySupportConversation(): Promise<SupportConversation[]> {
+  const rows = await fetchAllRowsKeyset<Row>(() => getSupabaseAdmin().from(CONVERSATIONS).select(CONVERSATION_COLUMNS), SEEK_BY_ID);
+  return rows.map(conversationFrom);
+}
+
+/** Every ticket one person ever opened, on whichever Telegram they wrote from. */
+export async function listSupportConversationsOfPerson(hrId: string): Promise<SupportConversation[]> {
+  const keys = hrIdLookupKeys(hrId);
+  if (keys.length === 0) return [];
+  const rows = await fetchAllRowsKeyset<Row>(() => getSupabaseAdmin().from(CONVERSATIONS).select(CONVERSATION_COLUMNS).in("hr_id", keys), SEEK_BY_ID);
+  return rows.map(conversationFrom);
+}
+
+/** Everything said on these tickets. */
+export async function listSupportMessagesOfTickets(conversationIds: readonly string[]): Promise<SupportMessage[]> {
+  const messages: SupportMessage[] = [];
+  for (const chunk of idChunks(conversationIds)) {
+    const rows = await fetchAllRowsKeyset<Row>(() => getSupabaseAdmin().from(MESSAGES).select(MESSAGE_COLUMNS).in("conversation_id", chunk), SEEK_BY_ID);
+    messages.push(...rows.map(messageFrom));
+  }
+  return messages;
+}
+
+/**
+ * Marks tickets as read by the owner — each one ONLY IF nothing has been said on it since the copy the
+ * caller is holding was read (its last-message time is still the same). A whole chat takes several reads
+ * to gather; a message that arrives while they run is not on the page yet, so its ticket is left unread and
+ * the next read of the chat clears it.
+ *
+ * NARROW ON PURPOSE: it writes the count and nothing else. `updateSupportConversation` writes the ticket's
+ * whole `context` back from the copy it was handed, which here could put back an older copy of what the bot
+ * is in the middle of. This cannot.
+ */
+export async function markSupportConversationsRead(tickets: ReadonlyArray<Pick<SupportConversation, "id" | "lastMessageAt">>): Promise<void> {
+  for (const ticket of tickets) {
+    if (!ticket.id || !ticket.lastMessageAt) continue;
+    const { error } = await getSupabaseAdmin()
+      .from(CONVERSATIONS)
+      .update({ unread_for_owner: 0, updated_at: new Date().toISOString() })
+      .eq("id", ticket.id)
+      .eq("last_message_at", ticket.lastMessageAt)
+      .gt("unread_for_owner", 0);
+    throwIfError(error);
+  }
 }
 
 // ── The owner's edits to the wording ──
