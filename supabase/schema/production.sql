@@ -61710,7 +61710,7 @@ CREATE TABLE public.dispute_refunds (
     cancel_reason text,
     CONSTRAINT dispute_refunds_amount_check CHECK ((amount > (0)::numeric)),
     CONSTRAINT dispute_refunds_cancel_shape_check CHECK ((((status = 'recommended'::text) AND (cancelled_at IS NULL)) OR ((status = 'cancelled'::text) AND (cancelled_at IS NOT NULL)))),
-    CONSTRAINT dispute_refunds_kind_check CHECK ((case_kind = ANY (ARRAY['deduction'::text, 'digest'::text]))),
+    CONSTRAINT dispute_refunds_kind_check CHECK ((case_kind = ANY (ARRAY['deduction'::text, 'digest'::text, 'daily'::text]))),
     CONSTRAINT dispute_refunds_month_check CHECK (((source_month_key ~ '^\d{4}-(0[1-9]|1[0-2])$'::text) AND (target_month_key ~ '^\d{4}-(0[1-9]|1[0-2])$'::text) AND (target_month_key > source_month_key))),
     CONSTRAINT dispute_refunds_status_check CHECK ((status = ANY (ARRAY['recommended'::text, 'cancelled'::text])))
 );
@@ -74788,6 +74788,60 @@ ALTER TABLE public.source_of_sales_territory_aliases ALTER COLUMN id ADD GENERAT
 );
 
 --
+-- Name: support_bot_answers; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.support_bot_answers (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    question text NOT NULL,
+    answer_text text NOT NULL,
+    language text NOT NULL,
+    source_conversation_id uuid,
+    is_active boolean DEFAULT true NOT NULL,
+    times_sent integer DEFAULT 0 NOT NULL,
+    created_by_hr_id text,
+    updated_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_bot_answers_answer_text_check CHECK (((length(btrim(answer_text)) >= 1) AND (length(btrim(answer_text)) <= 3000))),
+    CONSTRAINT support_bot_answers_language_check CHECK ((language = ANY (ARRAY['en'::text, 'ar'::text]))),
+    CONSTRAINT support_bot_answers_question_check CHECK (((length(btrim(question)) >= 3) AND (length(btrim(question)) <= 500))),
+    CONSTRAINT support_bot_answers_times_sent_check CHECK ((times_sent >= 0))
+);
+
+ALTER TABLE public.support_bot_answers OWNER TO postgres;
+
+--
+-- Name: TABLE support_bot_answers; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.support_bot_answers IS 'Phoenix Support: answers the owner saved from his own replies. The bot sends one only when the label step is sure a new message asks that question. Service role only.';
+
+--
+-- Name: support_bot_console_messages; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.support_bot_console_messages (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    conversation_id uuid NOT NULL,
+    chat_id text NOT NULL,
+    telegram_message_id text NOT NULL,
+    kind text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_bot_console_messages_chat_id_check CHECK ((chat_id ~ '^[0-9]{1,20}$'::text)),
+    CONSTRAINT support_bot_console_messages_kind_check CHECK ((kind = ANY (ARRAY['ticket'::text, 'reply_prompt'::text]))),
+    CONSTRAINT support_bot_console_messages_telegram_message_id_check CHECK ((telegram_message_id ~ '^[0-9]{1,20}$'::text))
+);
+
+ALTER TABLE public.support_bot_console_messages OWNER TO postgres;
+
+--
+-- Name: TABLE support_bot_console_messages; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.support_bot_console_messages IS 'Phoenix Support: which of the bot''s messages in the owner''s (or stand-in''s) own chat stand for which ticket, so a tap or a typed reply lands on the right one. Service role only.';
+
+--
 -- Name: support_bot_conversations; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -74828,6 +74882,32 @@ ALTER TABLE public.support_bot_conversations OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.support_bot_conversations IS 'Phoenix Support: one row per ticket. open = the bot is helping, handed_over = it is the owner''s, closed. Service role only; the Super Admin alone reads it, through the app.';
+
+--
+-- Name: support_bot_guide_approvals; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.support_bot_guide_approvals (
+    guide_key text NOT NULL,
+    approved_fingerprint text NOT NULL,
+    body_en text,
+    body_ar text,
+    approved_by_hr_id text,
+    approved_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_bot_guide_approvals_approved_fingerprint_check CHECK ((approved_fingerprint ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT support_bot_guide_approvals_body_ar_check CHECK (((body_ar IS NULL) OR ((length(body_ar) >= 1) AND (length(body_ar) <= 2800)))),
+    CONSTRAINT support_bot_guide_approvals_body_en_check CHECK (((body_en IS NULL) OR ((length(body_en) >= 1) AND (length(body_en) <= 2800)))),
+    CONSTRAINT support_bot_guide_approvals_guide_key_check CHECK ((guide_key ~ '^[a-z][a-z0-9_]{1,30}$'::text))
+);
+
+ALTER TABLE public.support_bot_guide_approvals OWNER TO postgres;
+
+--
+-- Name: TABLE support_bot_guide_approvals; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.support_bot_guide_approvals IS 'Phoenix Support: guide pages the owner approved, by the digest of the text he approved, with his own edit when he made one. No row, or a changed digest, means the page is sent to nobody.';
 
 --
 -- Name: support_bot_help_links; Type: TABLE; Schema: public; Owner: postgres
@@ -74871,7 +74951,7 @@ CREATE TABLE public.support_bot_identities (
     CONSTRAINT support_bot_identities_chat_id_check CHECK ((chat_id ~ '^[0-9]{1,20}$'::text)),
     CONSTRAINT support_bot_identities_hr_id_check CHECK (((length(btrim(hr_id)) >= 1) AND (length(btrim(hr_id)) <= 40))),
     CONSTRAINT support_bot_identities_language_check CHECK ((language = ANY (ARRAY['en'::text, 'ar'::text]))),
-    CONSTRAINT support_bot_identities_linked_via_check CHECK ((linked_via = ANY (ARRAY['help_link'::text, 'notification_connection'::text])))
+    CONSTRAINT support_bot_identities_linked_via_check CHECK ((linked_via = ANY (ARRAY['help_link'::text, 'notification_connection'::text, 'email_code'::text])))
 );
 
 ALTER TABLE public.support_bot_identities OWNER TO postgres;
@@ -74881,6 +74961,36 @@ ALTER TABLE public.support_bot_identities OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.support_bot_identities IS 'Phoenix Support: which Phoenix person a private Telegram chat belongs to. Service role only. The account is re-checked as active on every message.';
+
+--
+-- Name: support_bot_identity_codes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.support_bot_identity_codes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    chat_id text NOT NULL,
+    hr_id text NOT NULL,
+    login_id text,
+    code_hash text NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    max_attempts integer DEFAULT 5 NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    used_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT support_bot_identity_codes_attempts_check CHECK ((attempts >= 0)),
+    CONSTRAINT support_bot_identity_codes_chat_id_check CHECK ((chat_id ~ '^[0-9]{1,20}$'::text)),
+    CONSTRAINT support_bot_identity_codes_code_hash_check CHECK ((code_hash ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT support_bot_identity_codes_hr_id_check CHECK (((length(btrim(hr_id)) >= 1) AND (length(btrim(hr_id)) <= 40))),
+    CONSTRAINT support_bot_identity_codes_max_attempts_check CHECK (((max_attempts >= 1) AND (max_attempts <= 10)))
+);
+
+ALTER TABLE public.support_bot_identity_codes OWNER TO postgres;
+
+--
+-- Name: TABLE support_bot_identity_codes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.support_bot_identity_codes IS 'Phoenix Support: six-digit identity codes emailed to a person''s own work address. Only a keyed hash is stored; one use, fifteen minutes, five tries. Service role only.';
 
 --
 -- Name: support_bot_messages; Type: TABLE; Schema: public; Owner: postgres
@@ -82482,6 +82592,27 @@ ALTER TABLE ONLY public.source_of_sales_territory_aliases
     ADD CONSTRAINT source_of_sales_territory_aliases_pkey PRIMARY KEY (id);
 
 --
+-- Name: support_bot_answers support_bot_answers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_answers
+    ADD CONSTRAINT support_bot_answers_pkey PRIMARY KEY (id);
+
+--
+-- Name: support_bot_console_messages support_bot_console_messages_chat_message_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_console_messages
+    ADD CONSTRAINT support_bot_console_messages_chat_message_key UNIQUE (chat_id, telegram_message_id);
+
+--
+-- Name: support_bot_console_messages support_bot_console_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_console_messages
+    ADD CONSTRAINT support_bot_console_messages_pkey PRIMARY KEY (id);
+
+--
 -- Name: support_bot_conversations support_bot_conversations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -82494,6 +82625,13 @@ ALTER TABLE ONLY public.support_bot_conversations
 
 ALTER TABLE ONLY public.support_bot_conversations
     ADD CONSTRAINT support_bot_conversations_ticket_number_key UNIQUE (ticket_number);
+
+--
+-- Name: support_bot_guide_approvals support_bot_guide_approvals_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_guide_approvals
+    ADD CONSTRAINT support_bot_guide_approvals_pkey PRIMARY KEY (guide_key);
 
 --
 -- Name: support_bot_help_links support_bot_help_links_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -82515,6 +82653,13 @@ ALTER TABLE ONLY public.support_bot_help_links
 
 ALTER TABLE ONLY public.support_bot_identities
     ADD CONSTRAINT support_bot_identities_pkey PRIMARY KEY (chat_id);
+
+--
+-- Name: support_bot_identity_codes support_bot_identity_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_identity_codes
+    ADD CONSTRAINT support_bot_identity_codes_pkey PRIMARY KEY (id);
 
 --
 -- Name: support_bot_messages support_bot_messages_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -90912,6 +91057,24 @@ COMMENT ON INDEX public.source_of_sales_territory_aliases_one_active_target IS '
 CREATE INDEX source_of_sales_territory_aliases_target_idx ON public.source_of_sales_territory_aliases USING btree (target_type, target_code);
 
 --
+-- Name: support_bot_answers_active_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_answers_active_recent_idx ON public.support_bot_answers USING btree (is_active, updated_at DESC);
+
+--
+-- Name: support_bot_answers_source_conversation_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_answers_source_conversation_id_fk_idx ON public.support_bot_answers USING btree (source_conversation_id);
+
+--
+-- Name: support_bot_console_messages_conversation_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_console_messages_conversation_id_fk_idx ON public.support_bot_console_messages USING btree (conversation_id);
+
+--
 -- Name: support_bot_conversations_chat_recent_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -90946,6 +91109,18 @@ CREATE INDEX support_bot_help_links_expires_idx ON public.support_bot_help_links
 --
 
 CREATE INDEX support_bot_identities_hr_id_idx ON public.support_bot_identities USING btree (hr_id);
+
+--
+-- Name: support_bot_identity_codes_chat_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_identity_codes_chat_recent_idx ON public.support_bot_identity_codes USING btree (chat_id, created_at DESC);
+
+--
+-- Name: support_bot_identity_codes_hr_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_identity_codes_hr_recent_idx ON public.support_bot_identity_codes USING btree (hr_id, created_at DESC);
 
 --
 -- Name: support_bot_messages_thread_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -96557,6 +96732,20 @@ ALTER TABLE ONLY public.source_of_sales_product_price_history
 
 ALTER TABLE ONLY public.source_of_sales_region_aliases
     ADD CONSTRAINT source_of_sales_region_aliases_region_code_fkey FOREIGN KEY (region_code) REFERENCES public.source_of_sales_regions(region_code) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+--
+-- Name: support_bot_answers support_bot_answers_source_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_answers
+    ADD CONSTRAINT support_bot_answers_source_conversation_id_fkey FOREIGN KEY (source_conversation_id) REFERENCES public.support_bot_conversations(id) ON DELETE SET NULL;
+
+--
+-- Name: support_bot_console_messages support_bot_console_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.support_bot_console_messages
+    ADD CONSTRAINT support_bot_console_messages_conversation_id_fkey FOREIGN KEY (conversation_id) REFERENCES public.support_bot_conversations(id) ON DELETE CASCADE;
 
 --
 -- Name: support_bot_messages support_bot_messages_conversation_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -102189,10 +102378,28 @@ CREATE POLICY phx_sato_email_sends_service_role ON public.sato_email_sends TO se
 CREATE POLICY phx_sato_email_templates_service_role ON public.sato_email_templates TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: support_bot_answers phx_support_bot_answers_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_support_bot_answers_service_role ON public.support_bot_answers TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: support_bot_console_messages phx_support_bot_console_messages_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_support_bot_console_messages_service_role ON public.support_bot_console_messages TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: support_bot_conversations phx_support_bot_conversations_service_role; Type: POLICY; Schema: public; Owner: postgres
 --
 
 CREATE POLICY phx_support_bot_conversations_service_role ON public.support_bot_conversations TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: support_bot_guide_approvals phx_support_bot_guide_approvals_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_support_bot_guide_approvals_service_role ON public.support_bot_guide_approvals TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: support_bot_help_links phx_support_bot_help_links_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -102205,6 +102412,12 @@ CREATE POLICY phx_support_bot_help_links_service_role ON public.support_bot_help
 --
 
 CREATE POLICY phx_support_bot_identities_service_role ON public.support_bot_identities TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: support_bot_identity_codes phx_support_bot_identity_codes_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phx_support_bot_identity_codes_service_role ON public.support_bot_identity_codes TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: support_bot_messages phx_support_bot_messages_service_role; Type: POLICY; Schema: public; Owner: postgres
@@ -103253,10 +103466,28 @@ CREATE POLICY source_of_sales_territory_aliases_authenticated_read ON public.sou
 CREATE POLICY source_of_sales_territory_aliases_service_role_all ON public.source_of_sales_territory_aliases TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: support_bot_answers; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_answers ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: support_bot_console_messages; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_console_messages ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: support_bot_conversations; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
 ALTER TABLE public.support_bot_conversations ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: support_bot_guide_approvals; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_guide_approvals ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: support_bot_help_links; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -103269,6 +103500,12 @@ ALTER TABLE public.support_bot_help_links ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.support_bot_identities ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: support_bot_identity_codes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.support_bot_identity_codes ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: support_bot_messages; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -113146,10 +113383,28 @@ GRANT ALL ON SEQUENCE public.source_of_sales_territory_aliases_id_seq TO authent
 GRANT ALL ON SEQUENCE public.source_of_sales_territory_aliases_id_seq TO service_role;
 
 --
+-- Name: TABLE support_bot_answers; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.support_bot_answers TO service_role;
+
+--
+-- Name: TABLE support_bot_console_messages; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.support_bot_console_messages TO service_role;
+
+--
 -- Name: TABLE support_bot_conversations; Type: ACL; Schema: public; Owner: postgres
 --
 
 GRANT ALL ON TABLE public.support_bot_conversations TO service_role;
+
+--
+-- Name: TABLE support_bot_guide_approvals; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.support_bot_guide_approvals TO service_role;
 
 --
 -- Name: TABLE support_bot_help_links; Type: ACL; Schema: public; Owner: postgres
@@ -113162,6 +113417,12 @@ GRANT ALL ON TABLE public.support_bot_help_links TO service_role;
 --
 
 GRANT ALL ON TABLE public.support_bot_identities TO service_role;
+
+--
+-- Name: TABLE support_bot_identity_codes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.support_bot_identity_codes TO service_role;
 
 --
 -- Name: TABLE support_bot_messages; Type: ACL; Schema: public; Owner: postgres
