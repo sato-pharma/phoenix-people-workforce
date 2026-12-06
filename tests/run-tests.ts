@@ -2750,6 +2750,7 @@ import { runMarketingCustomerMergeTombstoneTests } from "./marketing-customer-me
 import { runMarketingCustomerEditTests } from "./marketing-customer-edit.test.ts";
 import { runPushOptInNudgeTests } from "./push-opt-in-nudge.test.ts";
 import { runTelegramHomeCardTests } from "./telegram-home-card.test.ts";
+import { runTelegramConnectInsidePressTests } from "./telegram-connect-inside-press.test.ts";
 import { runPlansAwaitingApprovalAvailabilityTests } from "./plans-awaiting-approval-availability.test.ts";
 import { runHiringPackDepartmentNameTests } from "./hiring-pack-department-name.test.ts";
 import { runDirectOrderDecidedAtStampTests } from "./direct-order-decided-at-stamp.test.ts";
@@ -10669,6 +10670,10 @@ await runTest(
 await runTest(
   "the home page Telegram card (everybody not connected, never a test account, once, decided by the server)",
   runTelegramHomeCardTests,
+);
+await runTest(
+  "the Connect Telegram press opens the bot inside the press (6 Dec 2026: a phone blocks a tab opened after the network wait, and 22 of 28 connected reps had needed 2 to 13 presses) — the tab opens before the request, goes to the bot once the link arrives cut from its opener, closes on a refusal, a failure or no link, hands the link back when no tab could open, and all three buttons call it first in the press",
+  runTelegramConnectInsidePressTests,
 );
 await runTest(
   "a failed plans-awaiting-approval lookup reports itself as unavailable, never as a bare 0",
