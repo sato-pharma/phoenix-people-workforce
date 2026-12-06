@@ -6,6 +6,13 @@
 // (95), no signboard 12% (93), the location under 1% (1). "Validate again" is first because a rep holding a
 // notice wants its own reason explained; the rest follow those shares.
 //
+// TWO GUIDES CAME FROM A REP'S OWN MESSAGES (owner, 6 Dec 2026: "how the support will answer on this
+// question", then "fix the support bot's three gaps"). Her screenshot of the Google Maps notice was answered
+// with the general location guide, which never says what that notice means; her "I validated and it still
+// says Not validated yet" had no guide at all. Both now have their own, right after "The location". The
+// second hands the chat to the owner in one tap, because only a look at the customer can say which of the
+// three things the label means (not saved, being checked, refused) when the rep says she finished.
+//
 // IT NEVER LOOPS. A person's own words are placed once by the understanding; twice unplaced, or once after
 // "Still not working", and the chat is the owner's with everything said (owner: "keeps asking until he
 // identifies the issue… if he cannot, he loop it to me").
@@ -33,6 +40,8 @@ export const SUPPORT_INTENTS = [
   "validation_nosign",
   "validation_photo",
   "validation_location",
+  "validation_google_place",
+  "validation_not_showing",
   "validation_steps",
   "validation_other",
   "other",
@@ -137,6 +146,8 @@ const VALIDATION_MENU: CoachButton[] = [
   button("btn_val_nosign", { item: "nosign", kind: "validation" }),
   button("btn_val_photo", { item: "photo", kind: "validation" }),
   button("btn_val_location", { item: "location", kind: "validation" }),
+  button("btn_val_google", { item: "google", kind: "validation" }),
+  button("btn_val_pending", { item: "pending", kind: "validation" }),
   button("btn_val_steps", { item: "steps", kind: "validation" }),
   button("btn_val_else", { item: "else", kind: "validation" }),
 ];
@@ -167,6 +178,8 @@ const SOLVED = button("btn_solved", { answer: "solved", kind: "after" });
 const STUCK = button("btn_stuck", { answer: "stuck", kind: "after" });
 const OWNER = button("btn_owner", { answer: "owner", kind: "after" });
 const AFTER: CoachButton[] = [SOLVED, STUCK, OWNER];
+/** Under the Not validated yet guide: she says she finished, so the owner looks — one tap, no second question. */
+const STILL_PENDING = button("btn_still_pending", { answer: "still_pending", kind: "after" });
 
 const NO_TIMETABLE = button("btn_no_timetable", { answer: "no_timetable", kind: "nosign" });
 const NAME_NOT_ON_BOARD = button("btn_name_not_on_board", { answer: "name_not_on_board", kind: "nosign" });
@@ -230,6 +243,10 @@ function validationItem(state: CoachState, item: Extract<SupportTap, { kind: "va
       return guide(state, "guide_photo", AFTER);
     case "location":
       return guide(state, "guide_location", AFTER);
+    case "google":
+      return guide(state, "guide_google_place", AFTER);
+    case "pending":
+      return guide(state, "guide_not_showing", [STILL_PENDING, SOLVED, OWNER]);
     case "steps":
       return guide(state, "val_steps", [...STEP_MENU, OWNER]);
     case "else":
@@ -307,6 +324,10 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
       return validationItem(heard, "photo");
     case "validation_location":
       return validationItem(heard, "location");
+    case "validation_google_place":
+      return validationItem(heard, "google");
+    case "validation_not_showing":
+      return validationItem(heard, "pending");
     case "validation_steps":
       return validationItem(heard, "steps");
     case "validation_other":
@@ -349,6 +370,8 @@ export function coachStep(state: CoachState, event: CoachEvent): CoachOutcome {
         case "after":
           if (tap.answer === "solved") return { effect: { solved: true, type: "close" }, replies: [{ key: "solved_thanks" }], state: { ...state, pendingReason: null, stage: "chatting" } };
           if (tap.answer === "stuck") return askForDetails(state, "ask_details", "still_stuck");
+          // She says she pressed "Validate the customer": what she already said goes to the owner as it is.
+          if (tap.answer === "still_pending") return handover({ ...state, heard: true, topic: "validation" }, "validation_not_showing");
           return askOwner(state);
       }
     }

@@ -9,7 +9,7 @@
 // `hasAiApiKey()`, Claude asked first (owner, 5 Dec 2026: "integrated with Claude, so Claude can reply").
 // What is sent is the message itself and the topic so far — never a name, an HR id or a Telegram number.
 
-import { createOpenAiResponseText, hasAiApiKey } from "@/lib/ai/openai-client";
+import { createOpenAiResponseText, hasAiApiKey, type CreateResponseTextParams } from "@/lib/ai/openai-client";
 import { tryParseAiJson } from "@/lib/ai/parse-ai-json";
 import { logError } from "@/lib/observability/log";
 import { VALIDATION_REFUSAL_REASON_KEYS, parseValidationRefusalReason } from "@/lib/phoenix-crm/validation-feedback";
@@ -22,6 +22,15 @@ const SUPPORT_OPENAI_MODEL = "gpt-5.4-nano";
 const SUPPORT_UNDERSTANDING_TIMEOUT_MS = 20_000;
 /** A message longer than this is read by its first part: the label does not need the rest, the owner does. */
 export const SUPPORT_UNDERSTANDING_MAX_CHARS = 1200;
+
+/**
+ * 🔴 ROOM FOR THE ANSWER, AND FOR THE THINKING BEFORE IT. The label itself is about thirty tokens, but Claude
+ * thinks before it answers even at low effort, and that thinking is counted inside this limit. At 200 a real
+ * rep's message — a screenshot of her plan and "I validated but it did not go through" — ran out of room 3
+ * times out of 3 (6 Dec 2026: "Claude ran out of room before it finished the JSON answer (max_tokens)"), so
+ * the bot answered her with buttons instead of a guide. Only what is used is paid for.
+ */
+export const SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS = 2_000;
 
 /**
  * The most readings in a day, across everybody. Past it the bot keeps working with buttons alone. Sized for
@@ -46,6 +55,8 @@ export const SUPPORT_UNDERSTANDING_INSTRUCTIONS = [
   "- validation_nosign: the clinic or the doctor has no signboard, no sign, no banner, no plate.",
   "- validation_photo: the camera or the photo: will not open, dark, blurred, wrong lens, photo not accepted, cannot upload.",
   "- validation_location: the location: cannot capture it, wrong place, location not allowed, precise location.",
+  "- validation_google_place: the Phoenix notice that the location is not at the customer on Google Maps, or the customer's place on Google Maps is not where the employee stands.",
+  "- validation_not_showing: says they validated the customer (or tried to) but it still shows Not validated yet or Validate first, the validation did not save or go through, or a visit cannot be logged until the customer is validated.",
   "- validation_steps: asks how to validate, what the steps are, or where to start.",
   "- validation_other: clearly about validating a customer but none of the above.",
   "- other: any other problem or question (leave, attendance, salary, password, visits, plans, anything else).",
@@ -119,25 +130,30 @@ async function consumeSupportAiRead(): Promise<boolean> {
   }
 }
 
+/** The one request a reading makes. Pure, so the test reads the very object that is sent. */
+export function supportUnderstandingRequest(message: string, topic: "validation" | "other" | null): CreateResponseTextParams {
+  return {
+    anthropicModel: SUPPORT_CLAUDE_MODEL,
+    component: "support_bot",
+    input: supportUnderstandingPrompt(message, topic),
+    instructions: SUPPORT_UNDERSTANDING_INSTRUCTIONS,
+    maxOutputTokens: SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS,
+    maxRetries: 1,
+    model: SUPPORT_OPENAI_MODEL,
+    preferProvider: "anthropic",
+    purpose: "support-bot-understanding",
+    reasoning: { effort: "low" },
+    text: SUPPORT_UNDERSTANDING_TEXT_FORMAT,
+    timeoutMs: SUPPORT_UNDERSTANDING_TIMEOUT_MS,
+  };
+}
+
 /** Reads one message. Null whenever a reading cannot be trusted or made; it never throws. */
 export async function understandSupportMessage(message: string, topic: "validation" | "other" | null): Promise<SupportUnderstanding | null> {
   if (!message.trim() || !hasAiApiKey()) return null;
   if (!(await consumeSupportAiRead())) return null;
   try {
-    const response = await createOpenAiResponseText({
-      anthropicModel: SUPPORT_CLAUDE_MODEL,
-      component: "support_bot",
-      input: supportUnderstandingPrompt(message, topic),
-      instructions: SUPPORT_UNDERSTANDING_INSTRUCTIONS,
-      maxOutputTokens: 200,
-      maxRetries: 1,
-      model: SUPPORT_OPENAI_MODEL,
-      preferProvider: "anthropic",
-      purpose: "support-bot-understanding",
-      reasoning: { effort: "low" },
-      text: SUPPORT_UNDERSTANDING_TEXT_FORMAT,
-      timeoutMs: SUPPORT_UNDERSTANDING_TIMEOUT_MS,
-    });
+    const response = await createOpenAiResponseText(supportUnderstandingRequest(message, topic));
     return parseSupportUnderstanding(tryParseAiJson(response.outputText));
   } catch (error) {
     logError("Phoenix Support could not read a message — answering with buttons.", { error, labels: { event: "support_bot_understanding_failed" } });

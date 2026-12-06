@@ -341,6 +341,54 @@ const ENTRIES = [
       "• التقط الصورة وحدد الموقع دون أن تبتعد عن المكان بينهما.",
     ),
   },
+  // What the app's own Google Maps notice means (googleMismatchMessage). A second capture at the same customer
+  // is saved and checked by the system, never refused again, and the rep then reads "Place being checked".
+  {
+    key: "guide_google_place",
+    group: "validation",
+    when: "The app says the location is not at the customer on Google Maps",
+    en: text(
+      "This notice means the place where you stood is not where Google Maps shows this customer.",
+      "",
+      "• Go to the entrance of the customer named in the notice: that hospital or clinic itself, not a branch or a building next to it.",
+      "• Take the photo there, then press Capture location again.",
+      "• If you are already at its entrance, capture once more. Phoenix then saves the customer, and your list shows it as “Place being checked” until the system confirms it. Nothing more is needed from you.",
+    ),
+    ar: text(
+      "هذه الرسالة تعني أن المكان الذي وقفت فيه ليس هو المكان الذي تُظهر فيه خرائط جوجل هذا العميل.",
+      "",
+      "• اذهب إلى مدخل العميل المكتوب اسمه في الرسالة: المستشفى أو العيادة نفسها، وليس فرعاً أو مبنى بجوارها.",
+      "• التقط الصورة هناك، ثم اضغط Capture location مرة أخرى.",
+      "• إذا كنت عند مدخله بالفعل، حدد الموقع مرة أخرى. سيحفظ فينيكس العميل، ويظهر في قائمتك «Place being checked» حتى يؤكده النظام. لا شيء مطلوب منك بعد ذلك.",
+    ),
+  },
+  // "I validated and it still says Not validated yet". In her plan and on the visit form that label covers three
+  // cases, so the guide sends her to her List's To validate row, which tells them apart: the row still offers
+  // Validate (nothing was saved; customer-list-board.tsx shows no pill for it, owner 2026-09-30), or it carries
+  // "Place being checked" or "Validate again" (LOCATION_CHECKING_PILL / LOCATION_NOT_CONFIRMED_PILL).
+  {
+    key: "guide_not_showing",
+    group: "validation",
+    when: "Validated, but the customer still says Not validated yet",
+    en: text(
+      "A customer shows “Not validated yet” in your plan and when you log a visit until its validation is confirmed. Open your List, go to To validate and find the customer:",
+      "",
+      "• It still offers Validate: the validation was not saved. Press Validate, go through every step, and press “Validate the customer” at the end. Nothing is saved before that.",
+      "• It says “Place being checked”: your part is done. The system confirms it automatically, then the customer leaves To validate.",
+      "• It says “Validate again”: open it. Its card says what to change. Change it and validate again.",
+      "",
+      "Phoenix takes two visits to a customer before it is validated. The next visit can be logged once the customer is validated.",
+    ),
+    ar: text(
+      "يظهر العميل «Not validated yet» في خطتك وعند تسجيل الزيارة حتى يتم تأكيد توثيقه. افتح قائمتك (List)، واذهب إلى To validate وابحث عن العميل:",
+      "",
+      "• ما زال بجانبه زر Validate: التوثيق لم يُحفظ. اضغط Validate، وأكمل كل الخطوات، واضغط «Validate the customer» في النهاية. لا يُحفظ أي شيء قبل ذلك.",
+      "• مكتوب عليه «Place being checked»: أنهيت ما عليك. النظام يؤكده تلقائياً، ثم يخرج العميل من To validate.",
+      "• مكتوب عليه «Validate again»: افتحه. بطاقته توضح ما يجب تغييره. غيّره ثم وثّق مرة أخرى.",
+      "",
+      "يقبل فينيكس زيارتين للعميل قبل توثيقه. الزيارة التالية تُسجَّل بعد توثيق العميل.",
+    ),
+  },
   {
     key: "val_steps",
     group: "validation",
@@ -907,12 +955,15 @@ const ENTRIES = [
   { key: "btn_new", group: "buttons", when: "Under a ticket that is with you", en: "A new question", ar: "سؤال جديد" },
   { key: "btn_solved", group: "buttons", when: "Under every guide", en: "Solved, thank you", ar: "تم الحل، شكراً" },
   { key: "btn_stuck", group: "buttons", when: "Under every guide", en: "Still not working", ar: "مازالت لا تعمل" },
+  { key: "btn_still_pending", group: "buttons", when: "Under the Not validated yet guide", en: "I pressed it, still Not validated yet", ar: "ضغطت عليه ومازال Not validated yet" },
   { key: "btn_val_again", group: "buttons", when: "Validation menu", en: "It says “Validate again”", ar: "ظهر لي «Validate again»" },
   { key: "btn_val_timetable", group: "buttons", when: "Validation menu", en: "The timetable", ar: "جدول المواعيد" },
   { key: "btn_val_name", group: "buttons", when: "Validation menu", en: "The customer's name", ar: "اسم العميل" },
   { key: "btn_val_nosign", group: "buttons", when: "Validation menu", en: "There is no signboard", ar: "لا توجد لافتة" },
   { key: "btn_val_photo", group: "buttons", when: "Validation menu", en: "The photo or the camera", ar: "الصورة أو الكاميرا" },
   { key: "btn_val_location", group: "buttons", when: "Validation menu", en: "The location", ar: "الموقع" },
+  { key: "btn_val_google", group: "buttons", when: "Validation menu", en: "The Google Maps notice", ar: "رسالة خرائط جوجل" },
+  { key: "btn_val_pending", group: "buttons", when: "Validation menu", en: "I validated, it still says Not validated", ar: "وثّقته ومازال Not validated yet" },
   { key: "btn_val_steps", group: "buttons", when: "Validation menu", en: "Show me the steps", ar: "اعرض لي الخطوات" },
   { key: "btn_val_else", group: "buttons", when: "Validation menu", en: "Something else in validation", ar: "شيء آخر في التوثيق" },
   { key: "btn_reason_schedule_missing", group: "buttons", when: "What the notice said", en: "No timetable in the photo", ar: "لا يوجد جدول مواعيد في الصورة" },
