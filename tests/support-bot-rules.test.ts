@@ -178,6 +178,8 @@ function factsFor(lookup: SupportLookup): SupportFacts[] {
 
 const keyOf = (reply: CoachReply | undefined): string | null => (reply && "key" in reply ? reply.key : null);
 const keysOf = (outcome: CoachOutcome): (string | null)[] => outcome.replies.map(keyOf);
+/** The wording keys of a reply's buttons, in order. A button that carries its own title (a guide page, a saved answer) reads as null. */
+const labelsOf = (reply: CoachReply | undefined): (string | null)[] => (reply?.buttons ?? []).map((button) => ("label" in button ? button.label : null));
 const buttonsOf = (outcome: CoachOutcome): (string | null)[] => (outcome.replies.at(-1)?.buttons ?? []).map((button) => ("label" in button ? button.label : null));
 
 function testHelpContextCarriesOnlyWhatTheScreenShowed() {
@@ -841,23 +843,23 @@ function testTheGapsARepsOwnMessagesFound() {
 
   // Gap 2 — the Google Maps notice has its own guide, not the general location one.
   const google = coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "validation_google_place", reason: null } });
-  assert.deepEqual(google.replies.map((reply) => reply.key), ["guide_google_place"]);
-  assert.deepEqual(google.replies[0]?.buttons?.map((button) => button.label), ["btn_solved", "btn_stuck", "btn_owner"]);
+  assert.deepEqual(keysOf(google), ["guide_google_place"]);
+  assert.deepEqual(labelsOf(google.replies[0]), ["btn_solved", "btn_stuck", "btn_owner"]);
 
   // Gap 3 — "validated, still Not validated yet" has its own guide, and her "I pressed it" hands the chat to the
   // owner in one tap: only a look at the customer can say which of the three things the label means.
   const pending = coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "validation_not_showing", reason: null } });
-  assert.deepEqual(pending.replies.map((reply) => reply.key), ["guide_not_showing"]);
-  assert.deepEqual(pending.replies[0]?.buttons?.map((button) => button.label), ["btn_still_pending", "btn_solved", "btn_owner"]);
+  assert.deepEqual(keysOf(pending), ["guide_not_showing"]);
+  assert.deepEqual(labelsOf(pending.replies[0]), ["btn_still_pending", "btn_solved", "btn_owner"]);
   const pressed = coachStep(pending.state, { kind: "tap", tap: { answer: "still_pending", kind: "after" } });
   assert.deepEqual(pressed.effect, { reason: "validation_not_showing", type: "handover" }, "🔴 one tap and the chat is the owner's — never a second question");
-  assert.deepEqual(pressed.replies.map((reply) => reply.key), ["handover_done"]);
+  assert.deepEqual(keysOf(pressed), ["handover_done"]);
   assert.equal(handoverLeavesCustomerWithOwner("validation_not_showing"), false, "she is not told the customer itself is now his to settle");
   assert.equal(supportHandoverLabel("validation_not_showing"), "Says the validation was done, but the customer still shows Not validated yet");
 
   // Both sit on the validation menu, right after the location.
   const menu = coachStep(initialCoachState(), { kind: "tap", tap: { item: "validation", kind: "menu" } });
-  const labels = menu.replies[0]?.buttons?.map((button) => button.label) ?? [];
+  const labels = labelsOf(menu.replies[0]);
   assert.deepEqual(labels.slice(labels.indexOf("btn_val_location"), labels.indexOf("btn_val_location") + 3), ["btn_val_location", "btn_val_google", "btn_val_pending"]);
 
   // What the guides quote is what her screen says — the app's own constants, in both languages.
@@ -877,13 +879,13 @@ function testTheGapsARepsOwnMessagesFound() {
   // real list most had come back with "Validate again", nearly all for the timetable photo. One guide, then the
   // timetable, every other reason, or the owner.
   const many = coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "validation_many", reason: null } });
-  assert.deepEqual(many.replies.map((reply) => reply.key), ["guide_many_waiting"], "🔴 a list of stuck customers gets its own guide, never the unsure menu");
-  assert.deepEqual(many.replies[0]?.buttons?.map((button) => button.label), ["btn_reason_schedule_missing", "btn_val_again", "btn_owner"]);
+  assert.deepEqual(keysOf(many), ["guide_many_waiting"], "🔴 a list of stuck customers gets its own guide, never the unsure menu");
+  assert.deepEqual(labelsOf(many.replies[0]), ["btn_reason_schedule_missing", "btn_val_again", "btn_owner"]);
   const timetable = coachStep(many.state, { kind: "tap", tap: { kind: "reason", reason: "schedule_missing" } });
-  assert.deepEqual(timetable.replies.map((reply) => reply.key), ["reason_schedule_missing"], "the timetable button opens the timetable reason's own guide");
-  assert.ok(timetable.replies[0]?.buttons?.some((button) => button.label === "btn_no_timetable"), "and from there a place with no timetable reaches the owner");
+  assert.deepEqual(keysOf(timetable), ["reason_schedule_missing"], "the timetable button opens the timetable reason's own guide");
+  assert.ok(labelsOf(timetable.replies[0]).includes("btn_no_timetable"), "and from there a place with no timetable reaches the owner");
   const reasons = coachStep(many.state, { kind: "tap", tap: { item: "again", kind: "validation" } });
-  assert.deepEqual(reasons.replies.map((reply) => reply.key), ["val_again_menu"], "the other button lists every reason a card can give");
+  assert.deepEqual(keysOf(reasons), ["val_again_menu"], "the other button lists every reason a card can give");
   assert.deepEqual(coachStep(many.state, { kind: "tap", tap: { answer: "owner", kind: "after" } }).effect, { reason: "asked_for_owner", type: "handover" }, "🔴 she reaches the owner without being asked to type the list again");
 }
 
