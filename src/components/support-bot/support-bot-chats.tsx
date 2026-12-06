@@ -19,7 +19,7 @@ import type { SupportDeskBoard, SupportDeskCounts, SupportMessageView, SupportTh
 import { SUPPORT_ADMIN_API, SUPPORT_OWNER_REPLY_MAX } from "@/lib/support-bot/rules";
 import { cn } from "@/lib/utils";
 
-import { SupportEmpty, SupportNotice } from "./support-bot-parts";
+import { SupportEmpty, SupportNotice, supportTicketStateLine } from "./support-bot-parts";
 
 const POLL_MS = 10_000;
 
@@ -179,7 +179,8 @@ export function SupportBotChats({ initial, onWaitingChange }: { initial: Support
 
 const AUTHOR_LABEL: Record<SupportMessageView["author"], string> = { bot: "Phoenix Support bot", owner: "You", person: "" };
 
-function SupportMessageRow({ message, personName }: { message: SupportMessageView; personName: string }) {
+/** One message as the desk draws it. The All chats tab draws a person's whole chat with the same row. */
+export function SupportMessageRow({ message, personName }: { message: SupportMessageView; personName: string }) {
   const mine = message.author !== "person";
   return (
     <li className={cn("flex", mine ? "justify-end" : "justify-start")}>
@@ -289,11 +290,7 @@ function SupportThread({ onBack, onClosed, onSent, thread }: { onBack: () => voi
           <span className="shrink-0 text-[12px] font-black tabular-nums text-phx-ink-2">{ticket.ticket}</span>
         </div>
         <p className="break-words text-[12px] leading-snug text-phx-ink-soft">
-          {ticket.status === "handed_over"
-            ? `With you since ${ticket.handedOverAtText ?? "the bot passed it on"}.`
-            : ticket.status === "open"
-              ? "The bot is still helping with this one."
-              : `Closed ${ticket.closedAtText ?? ""}${ticket.solved === true ? " as solved" : ticket.solved === false ? " as not solved" : ""}.`}
+          {supportTicketStateLine(ticket)}
           {ticket.customerName ? (
             <>
               {" "}

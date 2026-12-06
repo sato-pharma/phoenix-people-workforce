@@ -3395,6 +3395,7 @@ import {
   runOverviewSalesCardTests,
   runOverviewTrendsTests,
 } from "./admin-overview-numbers.test.ts";
+import { runSupportBotAllChatsTests } from "./support-bot-all-chats.test.ts";
 import { runSupportBotDeskTests } from "./support-bot-desk.test.ts";
 import { runSupportBotPictureTests } from "./support-bot-picture.test.ts";
 import { runSupportBotRoutesTests } from "./support-bot-routes.test.ts";
@@ -13342,6 +13343,7 @@ await runTest("Phoenix Support (5 Dec 2026): a picture is read for what it shows
 await runTest("Phoenix Support (5 Dec 2026): the bot is told only what the screen showed, every button and text exists in both languages and lets nobody feel checked, a link names only the person themself, and the Get help dial reads OFF", runSupportBotRulesTests);
 await runTest("Phoenix Support (5 Dec 2026): an update is taken in once, a link works once and only its hash is stored, the dial reads OFF when unreadable, and only an active person is served — against the in-memory database", runSupportBotStoreTests);
 await runTest("Phoenix Support (5 Dec 2026): every desk route refuses every role but the Super Admin and reads nothing, a write from another site is refused, the dial saves only a real team, and no link is made for a caller who is not themself", runSupportBotRoutesTests);
+await runTest("Phoenix Support (6 Dec 2026): All chats is one chat a person with every message of every ticket in the order it was said, hands the browser no HR id or Telegram number, marks only that person's tickets read and only after reading them, and a failed read is an error, never an empty list", runSupportBotAllChatsTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

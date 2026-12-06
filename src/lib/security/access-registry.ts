@@ -674,6 +674,7 @@ export const accessRegistry = [
   // each person that only the HR Manager can open them. Every route asks `supportDeskForbidden(access)`: a role
   // test, not a permission-matrix grant, so no other role can be widened into it. `permission: null` + `domain-helper`.
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/tickets", permission: null, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/chats", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/reply", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/close", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/wording", permission: null, guard: "domain-helper" }),

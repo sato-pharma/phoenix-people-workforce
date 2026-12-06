@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { GET as audienceGet, POST as audiencePost } from "../app/api/admin/support-bot/audience/route.ts";
+import { GET as chatsGet } from "../app/api/admin/support-bot/chats/route.ts";
 import { POST as closePost } from "../app/api/admin/support-bot/close/route.ts";
 import { GET as connectionGet, POST as connectionPost } from "../app/api/admin/support-bot/connection/route.ts";
 import { GET as fileGet } from "../app/api/admin/support-bot/file/route.ts";
@@ -41,6 +42,7 @@ const RESETS = { env: DEV_AUTH_ENV, resets: [invalidateSupportHelpAudienceCache,
 type Handler = (request: Request) => Promise<Response>;
 const DESK: Array<{ body?: unknown; handler: Handler; method: "GET" | "POST"; path: string }> = [
   { handler: ticketsGet, method: "GET", path: `${SUPPORT_ADMIN_API}/tickets?ticket=${TICKET}` },
+  { handler: chatsGet, method: "GET", path: `${SUPPORT_ADMIN_API}/chats?chat=${TICKET}` },
   { body: { text: "On my way", ticket: TICKET }, handler: replyPost, method: "POST", path: `${SUPPORT_ADMIN_API}/reply` },
   { body: { solved: true, ticket: TICKET }, handler: closePost, method: "POST", path: `${SUPPORT_ADMIN_API}/close` },
   { handler: wordingGet, method: "GET", path: `${SUPPORT_ADMIN_API}/wording` },

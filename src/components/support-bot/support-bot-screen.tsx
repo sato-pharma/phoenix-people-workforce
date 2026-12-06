@@ -2,7 +2,8 @@
 
 // Phoenix Support — the Super Admin's screen for the Telegram support bot.
 //
-// Three tabs: Chats (the tickets the bot handed over, the ones it is still helping with, the closed ones),
+// Four tabs: Chats (the tickets the bot handed over, the ones it is still helping with, the closed ones),
+// All chats (everybody who ever wrote, one chat a person, every message in it — for reading),
 // Bot wording (every text the bot sends, his to change) and Connection (whether the bot is connected, the
 // one button that connects it, and who is shown the Get help button). The page and every route behind it check the role; hiding a tab is not
 // the gate. Owner, 5 Dec 2026: "If he cannot, he loop it to me" — there is no desk in between.
@@ -16,16 +17,18 @@ import { pageHeaderKickerClassName, pageHeaderTitleClassName } from "@/component
 import type { SupportDeskBoard } from "@/lib/support-bot/admin";
 import { cn } from "@/lib/utils";
 
+import { SupportBotAllChats } from "./support-bot-all-chats";
 import { SupportBotAudience } from "./support-bot-audience";
 import { SupportBotChats } from "./support-bot-chats";
 import { SupportBotConnection } from "./support-bot-connection";
 import { SupportNotice } from "./support-bot-parts";
 import { SupportBotWording } from "./support-bot-wording";
 
-type Tab = "chats" | "wording" | "connection";
+type Tab = "chats" | "all" | "wording" | "connection";
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "chats", label: "Chats" },
+  { id: "all", label: "All chats" },
   { id: "wording", label: "Bot wording" },
   { id: "connection", label: "Connection" },
 ];
@@ -66,6 +69,7 @@ export function SupportBotScreen({ initialBoard, keySet }: { initialBoard: Suppo
       {!keySet && tab !== "connection" ? <SupportNotice tone="warn">The bot is not set up on this server yet, so no new chats can arrive. Open the Connection tab to see what is missing.</SupportNotice> : null}
 
       {tab === "chats" ? <SupportBotChats initial={initialBoard} onWaitingChange={setWaiting} /> : null}
+      {tab === "all" ? <SupportBotAllChats /> : null}
       {tab === "wording" ? <SupportBotWording /> : null}
       {tab === "connection" ? (
         <div className="flex flex-col gap-4">

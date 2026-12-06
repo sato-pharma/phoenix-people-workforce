@@ -1,11 +1,19 @@
 "use client";
 
-// Phoenix Support — the small flat pieces the three tabs draw with.
+// Phoenix Support — the small flat pieces the four tabs draw with.
 //
 // The look is the house's flat one, the same as the Approvals WhatsApp screen beside it: hairlines, square
 // corners, no shadows or gradients, nothing that scrolls sideways, and text that wraps instead of being cut.
 
+import type { SupportTicketView } from "@/lib/support-bot/admin";
 import { cn } from "@/lib/utils";
+
+/** Where a ticket stands, in one sentence. One wording, so the Chats tab and All chats can never say two things about one ticket. */
+export function supportTicketStateLine(ticket: Pick<SupportTicketView, "closedAtText" | "handedOverAtText" | "solved" | "status">): string {
+  if (ticket.status === "handed_over") return `With you since ${ticket.handedOverAtText ?? "the bot passed it on"}.`;
+  if (ticket.status === "open") return "The bot is still helping with this one.";
+  return `Closed ${ticket.closedAtText ?? ""}${ticket.solved === true ? " as solved" : ticket.solved === false ? " as not solved" : ""}.`;
+}
 
 /** A flat section on the page: a hairline box, a title line and its body. */
 export function SupportPanel({ aside, children, className, title }: { aside?: React.ReactNode; children: React.ReactNode; className?: string; title?: string }) {
