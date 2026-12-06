@@ -105,6 +105,7 @@ import { basisFitsProduct, COMPOSITION_BASES, isBoughtBySato, MATERIAL_SUPPLIERS
 import {
   coerceProductionPlanningLanguage,
   formatNumberLatin,
+  labelWithUnit,
   PRODUCTION_PLANNING_DEFAULT_LANGUAGE,
   productionPlanningStrings,
   type ProductionPlanningLanguage,
@@ -2482,7 +2483,7 @@ function StockMoveEditor({
             ))}
           </select>
         </Field>
-        <Field hint={t.stockMoveQtyHint} label={`${t.stockMoveQty} (${S.unitLabel(material?.displayUnit)})`}>
+        <Field hint={t.stockMoveQtyHint} label={labelWithUnit(t.stockMoveQty, S.unitLabel(material?.displayUnit))}>
           <input
             className={INPUT}
             dir="ltr"
@@ -2607,7 +2608,7 @@ function StockDisposeEditor({
             ))}
           </select>
         </Field>
-        <Field hint={t.stockDisposeQtyHint} label={material ? `${t.stockDisposeQty} (${S.unitLabel(material.displayUnit)})` : t.stockDisposeQty}>
+        <Field hint={t.stockDisposeQtyHint} label={labelWithUnit(t.stockDisposeQty, S.unitLabel(material?.displayUnit))}>
           <input
             className={INPUT}
             dir="ltr"

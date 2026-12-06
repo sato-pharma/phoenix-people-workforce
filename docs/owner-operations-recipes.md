@@ -737,3 +737,35 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   - Auto-map saved 35 pharmacy codes (3 Bulk, 32 Pharmacies) and parked 12 below its 95 gate.
   - Bulk: 58 rows, 58,543 units, EGP 11,925,705. Pharmacies: 834 rows, 2,945 units, EGP 617,983.
   - 17 Pharmacies rows were left out under the 12 parked codes.
+
+### Load El Qema's month from his lists ("this is the qema sales for november")
+
+- **When:** he sends El Qema's month as printed lists or photos (one list per product per warehouse),
+  not as their Excel export.
+- **What it calls:**
+  1. Type every line into JSON as `[invoice, date, name, qty, discount]`, one list per sheet. Check that each
+     list adds up to the total printed at its foot before going on.
+  2. Build a workbook in El Qema's own layout: `رقم الفاتورة, التاريخ, ACCOUNT_ID, الاسم, رقم الصنف, الصنف,
+     الكمية, السعر, خصم 1, الاجمالى, المخزن`. Fill ACCOUNT_ID only where his own customer sheet already ties
+     a name to one; with no ACCOUNT_ID the profile keys the customer on the name (`customerKeyNameFallback`).
+     `الصنف` must be the product text El Qema prints, for example `لاكتو لبن 1 ادفانس*** باكو 12 س330ج`.
+  3. Run `recognizeWorkbookFiles("QM", [file], {})` read-only. Every row left in exceptions should be a
+     customer without a brick.
+  4. Map each customer from the town in its name, and use the brick other distributors already file that
+     customer under. Save them with `saveMappings([{type: "customer", raw, code: brick, distributorCode: "QM",
+     confidence: 95, name}], {source, mappedBy: "B-10", onExistingCustomer: "learn", backfill: true})`.
+  5. If a name carries no town, ask him. His answer on 6 Dec 2026 was "distrbute them flat": add the name to
+     `QEMA_NO_TOWN_FLAT_CUSTOMER_NAMES` in `src/lib/sales/store-sales-city-split.ts` and map it to the
+     placeholder brick B205-4 (Nasr City). The flat band then takes it out of Nasr City.
+  6. Import from a checkout that already holds the code change: recognize again, then call
+     `persistNormalizedBatch({distributorCode: "QM", distributorName: "El Qema", fileName, period, result,
+     uploadedBy: "B-10", fileSha256})`, as `app/api/sales/normalizer/import/route.ts` does.
+- **Before:** read `source_of_sales_import_batches` for QM and that month (a second batch is refused), and
+  `monthly_sales_period_lock` (a locked month refuses the import).
+- **Proof:** the new batch's row count, `total_qty` and `total_value`. `total_value` is packs × 270, because
+  El Qema's value is recomputed from the product price and the sheet's own value is never read.
+- First done 6 Dec 2026, for November 2026:
+  - His four lists were the wholesale warehouse (two PDFs) and, for the first time, the main warehouse
+    (two photos).
+  - 99 rows, 1,391 packs (Lacto Advanced 1: 913, Lacto Advanced 2: 478).
+  - 36 town-named customers were mapped from their names. 9 no-town customers went flat.
