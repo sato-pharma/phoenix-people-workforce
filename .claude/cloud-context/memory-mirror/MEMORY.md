@@ -32,7 +32,10 @@
 
 
 ## Inbox — new notes land here
+- [the office PC is also the office spare](the-office-pc-is-also-the-office-spare.md) - 6 Dec: set up from the ESD-USB stick (one double-click + Yes); tunnel and spare-test fall over to it in the office; never touch its fingerprint agent.
 - [receipt-guides-finance rides in the next direct-orders PR](receipt-guides-finance-rides-in-the-next-direct-orders-pr.md) - owner 5 Dec: merge origin/codex/receipt-guides-finance (0ffa79ede) into the NEXT direct-orders PR, then delete the note.
+- [connect the Phoenix Support bot from the code](connect-the-phoenix-support-bot-from-the-code.md) - recipe: read state via railway run, wait for the webhook to answer 403, then connectSupportBot; connected 6 Dec.
+- [showing a screen when localhost:3000 is down](showing-a-screen-when-localhost-3000-is-down.md) - laptop off the home Wi-Fi: production in his Chrome (desktop only, viewport pinned) + View as Seat for an office seat's refusal; 375px needs his pane sign-in, a rep's List needs dev-auth; an UNMERGED screen = a fixture page of the real component served for the pane.
 
 
 

@@ -3402,6 +3402,7 @@ import { runSupportBotRoutesTests } from "./support-bot-routes.test.ts";
 import { runSupportBotRulesTests } from "./support-bot-rules.test.ts";
 import { runSupportBotStoreTests } from "./support-bot-store.test.ts";
 import { runSupportBotWebhookTests } from "./support-bot-webhook.test.ts";
+import { runProductionPlanningDisposalTests } from "./production-planning-disposal.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13343,6 +13344,10 @@ await runTest("Phoenix Support (5 Dec 2026): a picture is read for what it shows
 await runTest("Phoenix Support (5 Dec 2026): the bot is told only what the screen showed, every button and text exists in both languages and lets nobody feel checked, a link names only the person themself, and the Get help dial reads OFF", runSupportBotRulesTests);
 await runTest("Phoenix Support (5 Dec 2026): an update is taken in once, a link works once and only its hash is stored, the dial reads OFF when unreadable, and only an active person is served — against the in-memory database", runSupportBotStoreTests);
 await runTest("Phoenix Support (5 Dec 2026): every desk route refuses every role but the Super Admin and reads nothing, a write from another site is refused, the dial saves only a real team, and no link is made for a caller who is not themself", runSupportBotRoutesTests);
+await runTest(
+  "the Production Planner destroys stock as its own entry and hands out the history of every production (owner, 2026-12-06, the planner asked for a way to take an expired active ingredient or non-conforming packaging off the books for good, and for a sheet of what was there before each production, what it used and what was left): a disposal is one appended row that leaves the lot at what remains and says how much went and why, a lot destroyed to zero is in neither the stock nor the expired list, stock destroyed at the factory while a production waits for its balance is read out of that production's consumption and back in again if the disposal is reversed, and the sheet leaves a figure that does not exist yet empty rather than zero",
+  runProductionPlanningDisposalTests,
+);
 await runTest("Phoenix Support (6 Dec 2026): All chats is one chat a person with every message of every ticket in the order it was said, hands the browser no HR id or Telegram number, marks only that person's tickets read and only after reading them, and a failed read is an error, never an empty list", runSupportBotAllChatsTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
