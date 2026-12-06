@@ -2910,7 +2910,7 @@ export async function writeEmployeeResidenceLocation(
     residenceArea: string | null;
     residenceCity: string | null;
   },
-) {
+): Promise<{ placed: boolean }> {
   const residenceAddress = compact(parts.residenceAddress);
   const residenceArea = compact(parts.residenceArea);
   const residenceCity = compact(parts.residenceCity);
@@ -2943,6 +2943,9 @@ export async function writeEmployeeResidenceLocation(
       method: "POST",
     },
   );
+  // Whether the map pin now stands at this address. A failed lookup kept the OLD pin (above), so the
+  // caller can say so instead of implying the pin moved.
+  return { placed: Boolean(geocoded) };
 }
 
 function shouldIgnoreOptionalCascadeError(error: unknown) {
@@ -3438,6 +3441,115 @@ export async function setEmployeeWorkEmail(input: { hrId: string; workEmail: str
   invalidateEmployeeDirectoryCache();
 
   return rows[0] ?? null;
+}
+
+/** One employee's mobile number and home address, as the directory shows them, with the map pin under it. */
+export type EmployeeContactDetails = {
+  hrId: string;
+  mobileNumber: string | null;
+  residence: {
+    address: string | null;
+    area: string | null;
+    city: string | null;
+    geocodeStatus: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  };
+};
+
+/**
+ * The two contact details Phoenix Support may be asked to correct, read now. Null when no employee has
+ * that HR ID. The address is read the way the directory reads it — the employee's own columns first,
+ * then `employee_locations` — so "old" on the owner's card is exactly what Phoenix was showing.
+ */
+export async function readEmployeeContactDetails(hrIdInput: string): Promise<EmployeeContactDetails | null> {
+  const hrId = normalizeHrId(hrIdInput);
+  if (!hrId) return null;
+  const rows = await supabaseRest<Array<{ hr_id: string; mobile_number: string | null; residence_address?: string | null; residence_area?: string | null; residence_city?: string | null }>>(
+    `employees?hr_id=eq.${encodeURIComponent(hrId)}&select=hr_id,mobile_number,residence_address,residence_area,residence_city`,
+  );
+  const row = rows[0];
+  if (!row) return null;
+  const locations = await supabaseRest<EmployeeResidenceDbRow[]>(
+    `employee_locations?employee_hr_id=eq.${encodeURIComponent(row.hr_id)}&select=employee_hr_id,residence_address,residence_city,residence_area,residence_latitude,residence_longitude,geocode_status`,
+  );
+  const location = locations[0] ?? null;
+  const coordinate = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  return {
+    hrId: row.hr_id,
+    mobileNumber: compact(row.mobile_number),
+    residence: {
+      address: compact(row.residence_address) ?? compact(location?.residence_address),
+      area: compact(row.residence_area) ?? compact(location?.residence_area),
+      city: compact(row.residence_city) ?? compact(location?.residence_city),
+      geocodeStatus: compact(location?.geocode_status),
+      latitude: coordinate(location?.residence_latitude),
+      longitude: coordinate(location?.residence_longitude),
+    },
+  };
+}
+
+/** A PATCH of named `employees` columns for one person, naming who decided it. Throws when no row matched. */
+async function patchEmployeeColumns(hrIdInput: string, columns: Record<string, string | null>, actor?: EmployeeMutationActor): Promise<string> {
+  const hrId = normalizeHrId(hrIdInput);
+  if (!hrId) throw new Error("HR_ID is required.");
+  const rows = await supabaseRest<Array<{ hr_id: string }>>(`employees?hr_id=eq.${encodeURIComponent(hrId)}&select=hr_id`, {
+    body: JSON.stringify({ ...columns, updated_at: new Date().toISOString() }),
+    // The change history names the person who approved it: the Telegram tap has no signed-in session.
+    headers: { Prefer: "return=representation", ...salaryAuditActorHeaders(actor) },
+    method: "PATCH",
+  });
+  if (rows.length === 0) throw new Error(`Employee ${hrId} was not found.`);
+  invalidateEmployeeDirectoryCache();
+  return rows[0]!.hr_id;
+}
+
+/**
+ * Write ONLY an employee's mobile number — for a correction the Super Admin approved in Phoenix Support. A
+ * PATCH of one column: upsertEmployee would rewrite the whole row, and writes every field it was not sent
+ * as empty.
+ */
+export async function setEmployeeMobileNumber(input: { hrId: string; mobileNumber: string | null }, actor?: EmployeeMutationActor): Promise<void> {
+  await patchEmployeeColumns(input.hrId, { mobile_number: compact(input.mobileNumber) }, actor);
+}
+
+/**
+ * Write ONLY an employee's home address — the three columns on the employee and the residence record the
+ * outstation and travel rules read, with a new map pin when the address can be found. Answers whether the
+ * pin moved: a lookup that found nothing keeps the old pin (writeEmployeeResidenceLocation).
+ */
+export async function setEmployeeResidence(
+  input: { address: string | null; area: string | null; city: string | null; hrId: string },
+  actor?: EmployeeMutationActor,
+): Promise<{ placed: boolean }> {
+  const residence = { residence_address: compact(input.address), residence_area: compact(input.area), residence_city: compact(input.city) };
+  const hrId = await patchEmployeeColumns(input.hrId, residence, actor);
+  return writeEmployeeResidenceLocation(hrId, { residenceAddress: residence.residence_address, residenceArea: residence.residence_area, residenceCity: residence.residence_city });
+}
+
+/**
+ * Put an employee's home address back EXACTLY as it was before a correction — the three parts, the map pin
+ * and its status — with no new lookup. The undo of Phoenix Support's correction, inside its day.
+ */
+export async function restoreEmployeeResidence(
+  input: { address: string | null; area: string | null; city: string | null; geocodeStatus: string | null; hrId: string; latitude: number | null; longitude: number | null },
+  actor?: EmployeeMutationActor,
+): Promise<void> {
+  const residence = { residence_address: compact(input.address), residence_area: compact(input.area), residence_city: compact(input.city) };
+  const hrId = await patchEmployeeColumns(input.hrId, residence, actor);
+  await supabaseRest<EmployeeResidenceDbRow[]>("employee_locations?on_conflict=employee_hr_id", {
+    body: JSON.stringify({
+      employee_hr_id: hrId,
+      ...residence,
+      geocode_status: compact(input.geocodeStatus),
+      // Exactly as it was, nulls included: the pin the correction placed must not outlive its undo.
+      residence_latitude: input.latitude,
+      residence_longitude: input.longitude,
+      updated_at: new Date().toISOString(),
+    }),
+    headers: { Prefer: "resolution=merge-duplicates" },
+    method: "POST",
+  });
 }
 
 export async function bulkUpdateEmployees(

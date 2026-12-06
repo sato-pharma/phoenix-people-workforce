@@ -26,6 +26,7 @@
 
 import { randomUUID } from "node:crypto";
 
+import { isClaudeCodeWorkAddress } from "../ai/claude-code-routine.ts";
 import { AI_PROVIDER_HOSTS } from "../ai/provider-hosts.ts";
 import { noteTestDryRunSeen, requestIsTestDryRun, testDryRunRecentlySeen } from "./test-dry-run-rules.ts";
 
@@ -242,7 +243,9 @@ export async function testDryRunFetch(
     return json({});
   }
 
-  if (hostIsReadOnlyPost(url.hostname)) return real(input, init);
+  // A POST to an AI provider is a question, except one that starts a Claude Code session (a branch, a pull
+  // request): a test account's is answered and never sent, like every other outgoing act.
+  if (hostIsReadOnlyPost(url.hostname) && !isClaudeCodeWorkAddress(url)) return real(input, init);
   // An email, a Telegram, a push, a WhatsApp, a calendar write, a call back into Phoenix itself:
   // answered as a sender expects and never sent.
   return json({ ok: true, result: {}, id: "test-dry-run", messageId: "test-dry-run", success: true });

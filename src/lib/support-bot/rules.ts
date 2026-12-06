@@ -279,8 +279,16 @@ export const SUPPORT_AFTER_ANSWERS = ["solved", "stuck", "owner", "still_pending
  * Phase 2 — what "Something else" opens: the everyday things the bot answers by itself, in the order
  * people need them. `else` is the way out to the owner; nothing is hidden behind this menu.
  */
-export const SUPPORT_HELP_ITEMS = ["signin", "leave", "requests", "payslip", "guides", "reaction", "product", "else"] as const;
+export const SUPPORT_HELP_ITEMS = ["signin", "leave", "requests", "payslip", "details", "guides", "reaction", "product", "else"] as const;
 export type SupportHelpItem = (typeof SUPPORT_HELP_ITEMS)[number];
+
+/**
+ * Phase 4 — the details on a person's OWN record the bot may ask the owner to change (his answer of
+ * 6 Dec 2026: "Mobile and home address"). A third detail is his decision, then a new value here and in the
+ * table's own check (`support_bot_fixes.field`).
+ */
+export const SUPPORT_FIX_FIELDS = ["mobile_number", "home_address"] as const;
+export type SupportFixField = (typeof SUPPORT_FIX_FIELDS)[number];
 
 export type SupportTap =
   | { item: (typeof SUPPORT_MENU_ITEMS)[number]; kind: "menu" }
@@ -291,7 +299,9 @@ export type SupportTap =
   | { answer: (typeof SUPPORT_AFTER_ANSWERS)[number]; kind: "after" }
   | { item: SupportHelpItem; kind: "help" }
   /** A guide page, by its key (guides.ts). Whether that page may be sent is decided when it is pressed. */
-  | { key: string; kind: "guide" };
+  | { key: string; kind: "guide" }
+  /** Phase 4: which detail on their own record the person asks to correct. */
+  | { field: SupportFixField; kind: "fix" };
 
 export function encodeSupportTap(tap: SupportTap): string {
   switch (tap.kind) {
@@ -311,6 +321,8 @@ export function encodeSupportTap(tap: SupportTap): string {
       return `h:${tap.item}`;
     case "guide":
       return `g:${tap.key}`;
+    case "fix":
+      return `f:${tap.field}`;
   }
 }
 
@@ -320,7 +332,7 @@ function oneOf<T extends string>(list: readonly T[], value: string): T | null {
 
 /** A tap off the wire. Anything this desk did not mint is null, and is answered with the menu. */
 export function decodeSupportTap(data: string): SupportTap | null {
-  const match = /^([mvrsnahg]):([a-z][a-z0-9_]{0,39})$/.exec(String(data ?? "").trim());
+  const match = /^([mvrsnahgf]):([a-z][a-z0-9_]{0,39})$/.exec(String(data ?? "").trim());
   if (!match) return null;
   const value = match[2]!;
   switch (match[1]) {
@@ -356,6 +368,10 @@ export function decodeSupportTap(data: string): SupportTap | null {
     case "g":
       // Whether a page with this key exists, and is approved, is asked when the tap is acted on.
       return value.length >= 2 && value.length <= 31 ? { key: value, kind: "guide" } : null;
+    case "f": {
+      const field = oneOf(SUPPORT_FIX_FIELDS, value);
+      return field ? { field, kind: "fix" } : null;
+    }
     default:
       return null;
   }
@@ -415,6 +431,52 @@ export function decodeSupportOutageTap(data: string): SupportOutageTap | null {
   if (!match || !isUuid(match[2]!)) return null;
   const action = oneOf(SUPPORT_OUTAGE_ACTIONS, match[1]!);
   return action ? { action, outageId: match[2]! } : null;
+}
+
+// ── Phase 4: Claude fixes ──
+//
+// Two things, and neither happens without the Super Admin's own tap. A correction to a detail on a person's
+// own record is shown to him old beside new; his Approve changes the record, and for a day he can undo it.
+// A real fault is handed to a Claude session that opens a pull request — merging stays his word.
+
+/** An approved change can be reversed for this long. After it, the values kept for the undo are wiped. */
+export const SUPPORT_FIX_UNDO_HOURS = 24;
+/** What the person typed could not be read as the detail asked for this many times → the owner reads it. */
+export const SUPPORT_FIX_TRIES = 2;
+
+export const SUPPORT_FIX_ACTIONS = ["approve", "reject", "undo"] as const;
+export type SupportFixAction = (typeof SUPPORT_FIX_ACTIONS)[number];
+export type SupportFixTap = { action: SupportFixAction; fixId: string };
+
+/** The owner's buttons under a change waiting for him. Obeyed for the Super Admin alone (console.ts asks on every tap). */
+export function encodeSupportFixTap(tap: SupportFixTap): string {
+  return `c:${tap.action}:${tap.fixId}`;
+}
+
+export function decodeSupportFixTap(data: string): SupportFixTap | null {
+  const match = /^c:([a-z]{1,8}):([0-9a-f-]{36})$/.exec(String(data ?? "").trim());
+  if (!match || !isUuid(match[2]!)) return null;
+  const action = oneOf(SUPPORT_FIX_ACTIONS, match[1]!);
+  return action ? { action, fixId: match[2]! } : null;
+}
+
+/** What a Claude session is started from: a ticket that reached the owner, or a screen proposed as failing. */
+export const SUPPORT_CLAUDE_SOURCES = ["ticket", "outage"] as const;
+export type SupportClaudeSource = (typeof SUPPORT_CLAUDE_SOURCES)[number];
+export type SupportClaudeTap = { id: string; source: SupportClaudeSource };
+/** Each session draws on the owner's own Claude usage, so any 24 hours start at most this many. */
+export const SUPPORT_CLAUDE_SESSIONS_PER_DAY = 5;
+
+/** "Ask Claude to look into it". Obeyed for the Super Admin alone. */
+export function encodeSupportClaudeTap(tap: SupportClaudeTap): string {
+  return `k:${tap.source}:${tap.id}`;
+}
+
+export function decodeSupportClaudeTap(data: string): SupportClaudeTap | null {
+  const match = /^k:([a-z]{1,8}):([0-9a-f-]{36})$/.exec(String(data ?? "").trim());
+  if (!match || !isUuid(match[2]!)) return null;
+  const source = oneOf(SUPPORT_CLAUDE_SOURCES, match[1]!);
+  return source ? { id: match[2]!, source } : null;
 }
 
 /** A returned request is reminded ONCE, after it has been seen waiting this long. */
@@ -499,6 +561,8 @@ export const SUPPORT_HANDOVER_REASONS = [
   "cannot_sign_in",
   "request_stuck_on_leaver",
   "saved_answer_not_enough",
+  // Phase 4
+  "record_detail",
 ] as const;
 export type SupportHandoverReason = (typeof SUPPORT_HANDOVER_REASONS)[number];
 
@@ -512,6 +576,7 @@ const HANDOVER_LABELS: Record<SupportHandoverReason, string> = {
   no_sign_no_name: "No signboard, and nothing at the entrance with the customer's name",
   no_timetable: "The building has no timetable",
   other_topic: "Something the bot has no answer for",
+  record_detail: "Asked to correct a detail on their record, and the bot could not take it",
   request_stuck_on_leaver: "A request is waiting on someone who has left",
   saved_answer_not_enough: "Your saved answer did not solve it",
   still_stuck: "Still stuck after the guide",

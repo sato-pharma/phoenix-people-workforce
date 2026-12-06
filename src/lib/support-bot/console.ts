@@ -37,13 +37,18 @@ import {
 import {
   SUPPORT_BOT_ADMIN_PATH,
   SUPPORT_REPLY_PROMPT_MINUTES,
+  decodeSupportClaudeTap,
+  decodeSupportFixTap,
   decodeSupportOutageTap,
   decodeSupportOwnerTap,
+  encodeSupportClaudeTap,
   encodeSupportOwnerTap,
   formatSupportTicket,
   supportDeskRoleOfAccount,
   supportPreviewLine,
+  type SupportClaudeTap,
   type SupportDeskRole,
+  type SupportFixAction,
   type SupportOutageAction,
   type SupportOwnerAction,
 } from "@/lib/support-bot/rules";
@@ -80,8 +85,12 @@ export type SupportConsoleTicket = {
   ticketNumber: number;
 };
 
-/** The message a hand-over (or a follow-up on one) arrives as, in the owner's own chat. */
-export function supportConsoleTicketMessage(ticket: SupportConsoleTicket, url: (path: string) => string | null): { buttons: SupportBotButton[][]; text: string } {
+/**
+ * The message a hand-over (or a follow-up on one) arrives as, in the owner's own chat. `claude` adds "Ask Claude
+ * to look into it" under a hand-over: the caller offers it only when the task is set up, and only to the Super
+ * Admin — a stand-in never sees it.
+ */
+export function supportConsoleTicketMessage(ticket: SupportConsoleTicket, url: (path: string) => string | null, options: { claude?: boolean } = {}): { buttons: SupportBotButton[][]; text: string } {
   const number = formatSupportTicket(ticket.ticketNumber);
   const who = whoOf(ticket.personName);
   const id = ticket.conversationId;
@@ -98,7 +107,8 @@ export function supportConsoleTicketMessage(ticket: SupportConsoleTicket, url: (
   const buttons: SupportBotButton[][] = draft
     ? [[ownerButton("send", id, "Send this reply")], [ownerButton("edit", id, "Write my own reply")], [ownerButton("mine", id, "I'll handle it")]]
     : [[ownerButton("edit", id, "Write a reply")], [ownerButton("mine", id, "I'll handle it")]];
-  return { buttons: [...buttons, ...openInPhoenix(id, url)], text: lines.join("\n") };
+  const claude: SupportBotButton[][] = options.claude ? [[{ data: encodeSupportClaudeTap({ id, source: "ticket" }), kind: "tap", label: "Ask Claude to look into it" }]] : [];
+  return { buttons: [...buttons, ...claude, ...openInPhoenix(id, url)], text: lines.join("\n") };
 }
 
 export type SupportConsoleDigestLine = { personName: string | null; summary: string | null; ticketNumber: number; waitingSinceText: string | null };
@@ -153,6 +163,10 @@ export type SupportConsolePorts = {
    * Plugged in by live.ts — this file does not import outage.ts — and called for the Super Admin only.
    */
   outageTap?(input: { action: SupportOutageAction; actorHrId: string; outageId: string }): Promise<{ buttons: SupportBotButton[][]; text: string }>;
+  /** Approve, Do not approve or Undo under a correction a person asked for (fixes.ts). Plugged in by live.ts; the Super Admin only. */
+  fixTap?(input: { action: SupportFixAction; actorHrId: string; fixId: string }): Promise<{ buttons: SupportBotButton[][]; text: string }>;
+  /** "Ask Claude to look into it" (fix-session.ts). Plugged in by live.ts; the Super Admin only. */
+  claudeTap?(input: { actorHrId: string; tap: SupportClaudeTap }): Promise<{ buttons: SupportBotButton[][]; text: string }>;
   recordConsoleMessage(input: { chatId: string; conversationId: string; kind: SupportConsoleMessage["kind"]; telegramMessageId: string }): Promise<void>;
   reply(input: { actor: SupportDeskActor; conversationId: string; text: string }): Promise<{ delivered: boolean; error: string | null; unrecorded?: boolean }>;
   send(input: SupportBotSendInput): Promise<SupportBotSendResult>;
@@ -306,9 +320,12 @@ export async function handleSupportOwnerUpdate(input: { person: SupportPerson; u
   if (!update.isPrivate) return false;
   const tap = update.kind === "tap" ? decodeSupportOwnerTap(update.data) : null;
   const outageTap = update.kind === "tap" ? decodeSupportOutageTap(update.data) : null;
+  const fixTap = update.kind === "tap" ? decodeSupportFixTap(update.data) : null;
+  const claudeTap = update.kind === "tap" ? decodeSupportClaudeTap(update.data) : null;
+  const anyTap = Boolean(tap || outageTap || fixTap || claudeTap);
   const typed = update.kind === "text" || update.kind === "voice" || update.kind === "photo";
   // Everything that is not one of the desk's buttons, a typed message or a file is nobody's console action.
-  if (!tap && !outageTap && !typed) return false;
+  if (!anyTap && !typed) return false;
   if (!(await ports.maybeDesk(person))) return false;
 
   let role: SupportDeskRole | null;
@@ -320,7 +337,7 @@ export async function handleSupportOwnerUpdate(input: { person: SupportPerson; u
     // nothing leaves him believing a reply went; a typed reply handed on as "anybody's message" would be
     // read by the bot as his own question. The sentence names no ticket and nobody: this chat was the
     // desk's a minute ago (`maybeDesk`), and it may not be now.
-    if ((tap || outageTap) && update.kind === "tap") await ports.answerTap(update.callbackQueryId);
+    if (anyTap && update.kind === "tap") await ports.answerTap(update.callbackQueryId);
     await ports.send({ chatId: update.chatId, text: NOT_CHECKED }).catch(() => undefined);
     return true;
   }
@@ -342,6 +359,27 @@ export async function handleSupportOwnerUpdate(input: { person: SupportPerson; u
         return true;
       }
       const answer = await ports.outageTap({ action: outageTap.action, actorHrId: person.hrId, outageId: outageTap.outageId });
+      await say(turn, answer.text, { buttons: answer.buttons.length > 0 ? answer.buttons : undefined });
+      return true;
+    }
+    if (fixTap && update.kind === "tap") {
+      await ports.answerTap(update.callbackQueryId);
+      // 🔒 A change to a person's record is the Super Admin's alone, like an outage notice (his answer of 6 Dec 2026).
+      if (role !== "owner" || !ports.fixTap) {
+        await say(turn, "Only the Super Admin decides a change to a person's record. Nothing was changed.");
+        return true;
+      }
+      const answer = await ports.fixTap({ action: fixTap.action, actorHrId: person.hrId, fixId: fixTap.fixId });
+      await say(turn, answer.text, { buttons: answer.buttons.length > 0 ? answer.buttons : undefined });
+      return true;
+    }
+    if (claudeTap && update.kind === "tap") {
+      await ports.answerTap(update.callbackQueryId);
+      if (role !== "owner" || !ports.claudeTap) {
+        await say(turn, "Only the Super Admin can ask Claude to look into something. Nothing was started.");
+        return true;
+      }
+      const answer = await ports.claudeTap({ actorHrId: person.hrId, tap: claudeTap });
       await say(turn, answer.text, { buttons: answer.buttons.length > 0 ? answer.buttons : undefined });
       return true;
     }

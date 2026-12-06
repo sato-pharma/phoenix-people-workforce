@@ -101,6 +101,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `sales-attribution` — Attribution, achievement, targets and sales territory | `src/lib/sales/territory/**` and 9 more |
 | `weekly-sales` — Weekly sales and stock | `src/lib/sales/weekly/**` and 3 more |
 | `direct-orders` — Direct orders | `src/lib/direct-orders/**` and 5 more |
+| `satoslim-orders` — Satoslim online orders | `src/lib/satoslim-orders/**` and 4 more |
 | `direct-order-receipts` — Direct orders — the delivery-receipt books | `src/lib/direct-orders/{receipt-books,receipt-rules}.ts` and 5 more |
 | `incentives` — Incentives and targets payout | `src/lib/incentives/**` and 2 more |
 | `medical-insurance` — Medical Insurance (Libano-Suisse group policy, who is in and out, bill against plan) | `src/lib/medical-insurance/**` and 4 more |
@@ -174,6 +175,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `support-bot` — Phoenix Support (the employees' Telegram help desk) | `src/lib/support-bot/**` and 5 more |
 | `support-bot-owner-desk` — Phoenix Support — the owner's desk (screen, Telegram console, alerts, reminders, stand-in) | `src/lib/support-bot/{admin,all-chats,owner-admin,owner-store,console,digest,draft,handover}.ts` and 4 more |
 | `support-bot-reaching-out` — Phoenix Support — what the bot starts itself (outage notice, reminders, new-joiner pages, weekly report, AI cost) | `src/lib/support-bot/{outage,outreach,outreach-store,report,report-admin,cost,watch,guides-joiner}.ts` and 5 more |
+| `support-bot-fixes` — Phoenix Support — Claude fixes (a person's own mobile number and home address, and Claude sessions from a ticket) | `src/lib/support-bot/{fix-rules,fix-store,fixes,fix-session,fixes-admin}.ts` and 5 more |
 | `turbify` — Turbify mailbox console — the shared browser driver | `src/lib/turbify/**` and 3 more |
 | `turbify-provisioning` — Turbify provisioning — creating a mailbox, its invitation and its app password | `src/lib/new-hire-mailbox/**` and 5 more |
 | `coaching` — Coaching, training and visual aids | `src/lib/{coaching,visual-aids}/**` and 4 more |

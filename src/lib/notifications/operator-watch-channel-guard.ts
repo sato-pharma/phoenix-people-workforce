@@ -70,6 +70,9 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   // Phase 3 (6 Dec 2026): the outage proposal and the weekly report, to the Super Admin alone.
   "support_bot_outage",
   "support_bot_report",
+  // Phase 4 (6 Dec 2026): a person's request to correct their own mobile number or home address, to the
+  // Super Admin alone — the bell names no value, his own chat shows both.
+  "support_bot_fix",
 
   // Daily lateness jobs: a failed Telegram round would otherwise become bulk email.
   "distributor_upload_overdue",

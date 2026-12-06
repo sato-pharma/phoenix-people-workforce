@@ -114,6 +114,7 @@ import {
   UsersRound,
   Waypoints,
   Wrench,
+  ShoppingBag,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -1494,6 +1495,10 @@ export const adminNavigationSectionSeeds = [
       // Make It Happen — the forecast planner (owner 2026-09-13). Of the admin-shell roles only SFE
       // Manager and Super Admin were named; the CEO was not. Enforced by canUseMakeItHappen in
       // src/lib/sales/make-it-happen/scope.ts; portal roles are redirected to their own twin.
+      // Satoslim online sales (owner, 6 Dec 2026) — the agency's Easy Orders store. CONFIDENTIAL product: the page
+      // gates on canViewSatoslimDashboard (CEO, Finance Manager, Marketing Manager, Super Admin); the Marketing
+      // Manager, a portal seat, has the portal twin below. UX only — the page is the gate.
+      { href: "/admin/satoslim", icon: ShoppingBag, label: "Satoslim Online Sales", roles: ["Super Admin", "CEO", "Finance Manager"] },
       { href: "/sales/make-it-happen", icon: Sparkles, label: "Make It Happen", permissions: [{ action: "read", resource: "sales" }], roles: ["Super Admin", "SFE Manager"] },
       // Daily Forecast — the CNS reps' boxes for today, pre-filled from the target: the Phoenix CRM tab
       // of that name, given a row under Make It Happen (owner, 2026-10-01: "put it under forecast in
@@ -1992,6 +1997,9 @@ const employeePortalNavigationSectionSeeds = [
       // here alone is exactly how Early Birds became URL-only; both halves move together or the
       // module is invisible again.
       { href: "/employee-portals/field-activity", icon: MapPinned, label: "Field Activity", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
+      // Visits Report (owner, 6 Dec 2026: "New simple module") — one person's visits over a range, a brick and a list,
+      // as a table and as Excel. Field Activity's audience and scope, and its rail flag (showFieldActivityTab).
+      { href: "/employee-portals/visits-list", icon: ListChecks, label: "Visits Report", permissions: [{ resource: "double_visit_analytics", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Product Manager", "Group Product Manager"] },
       // Field Absence Calendar — the portal half, the National Sales Manager's own line. The portal
       // rail row is drawn by showFieldAbsenceTab; this row feeds the command palette and Modules Control.
       { href: "/employee-portals/field-absence", icon: CalendarX2, label: "Field Absence Calendar", permissions: [{ resource: "field_absence", action: "read" }], roles: ["National Sales Manager"] },
@@ -2063,6 +2071,8 @@ const employeePortalNavigationSectionSeeds = [
     // FIELD_FEEDBACK_PORTAL_ROLES, which draw the portal links; UX only, the routes gate.
     id: "employee-marketing-functions",
     items: [
+      // Satoslim online sales — the Marketing Manager's portal twin of /admin/satoslim (owner, 6 Dec 2026).
+      { href: "/employee-portals/satoslim", icon: ShoppingBag, label: "Satoslim Online Sales", roles: ["Marketing Manager"] },
       {
         href: "/employee-portals/marketing-functions",
         icon: ClipboardList,
@@ -4676,6 +4686,15 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     description: "One person's field days end to end: every stop, its GPS, the door clock against the log clock, and the outstation claim behind them.",
     permissions: [{ resource: "double_visit_analytics", action: "read" }],
   },
+  {
+    // Visits Report, the ADMIN half (owner, 6 Dec 2026: "New simple module") — a card on this hub beside
+    // Field Activity, for the same reason that row gives. The field managers reach the portal half.
+    href: "/admin/visits-list",
+    icon: ListChecks,
+    label: "Visits Report",
+    description: "One person's visits over the dates you choose, optionally one brick or one list, on screen and as Excel.",
+    permissions: [{ resource: "double_visit_analytics", action: "read" }],
+  },
   // ── CRM INTEGRITY RETIRED 2026-11-07, WITH iREPORTS360 ──────────────────────────────────────
   // "CRM Integrity" (/admin/crm-integrity) matched each iReports360 visit against the vendor's own
   // GPS check-ins and flagged save-lag and impossible travel. iReports360 was retired on 6 Nov 2026
@@ -5745,6 +5764,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/brick-coverage",
           "/admin/field-workforce-compliance",
           "/admin/field-activity",
+          // The plain list of one person's visits, beside the day-by-day route report.
+          "/admin/visits-list",
           "/admin/phoenix-crm/integrity",
           // Beside the board rather than inside it, and in this band because a duplicate on a
           // rep's list IS a CRM data-quality question — the same kind the two rows above ask.

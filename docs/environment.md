@@ -121,6 +121,17 @@ it, and delete it when the interview is cancelled: `meeting:write:meeting:admin`
 needs only `meeting:write:admin`). Activate the app in the Zoom Marketplace, or every token request
 is refused.
 
+## Satoslim online orders — Easy Orders (Optional)
+
+Read by `src/lib/satoslim-orders/easy-orders-client.ts` (owner, 6 Dec 2026). The agency sells Satoslim online
+through an Easy Orders store; Phoenix copies its orders every two minutes (`/api/cron/satoslim-orders-sync`) for the
+Satoslim dashboard and the 09:00 email. Easy Orders has no "list orders" call and allows 40 requests a minute, so
+each run reads at most 30 order numbers. Set it in Railway only — never in a committed file.
+
+| Variable | Description |
+|---|---|
+| EASY_ORDERS_API_KEY | The store's Public API key: the **ID** column of the key with `orders:read` in Easy Orders → Settings → Public API (the `ek_…` text shown elsewhere is refused as "Api-Key not valid") |
+
 ## Attendance Agent (Optional)
 
 | Variable | Description | Default |
@@ -589,6 +600,8 @@ copies directly with no variable fallback, so deleting the secret copies would s
 | NOTIFICATION_WEBHOOK_SECRET | Verifies inbound Telegram webhook calls (`secret_token`). Unset means the webhook refuses every update, development included |
 | TELEGRAM_BOT_TOKEN | Telegram Bot API token |
 | TELEGRAM_SUPPORT_BOT_TOKEN | The Phoenix Support bot's own Bot API token (from BotFather) — a SEPARATE bot from the notification bot, on the web service only. Unset means the support bot's webhook refuses every update and the Phoenix Support screen says the key is missing. Set it in Railway's variables, never in a chat; then press "Connect the bot" on `/admin/phoenix-support`. Account: `docs/phoenix-support.md` |
+| PHOENIX_SUPPORT_FIX_FIRE_URL | **Optional (Phoenix Support Phase 4, 6 Dec 2026).** The address of the Claude Code scheduled task that "Ask Claude to look into it" starts — exactly `https://api.anthropic.com/v1/claude_code/routines/<task>/fire`, as claude.ai/code shows it; any other shape counts as unset and nothing is sent (`claudeCodeRoutineConfig`, `src/lib/ai/claude-code-routine.ts`). Web service only. With it or the token unset the button is never offered and the Fixes tab says why. Not a model call and not `ANTHROPIC_API_KEY`: the session runs on the owner's own Claude subscription. Account: `docs/phoenix-support.md`, "Phase 4 as built" |
+| PHOENIX_SUPPORT_FIX_TOKEN | **Optional, a secret.** The token claude.ai/code generates for that one task (shown once); it can start that task and nothing else. Set it in Railway's variables by hand, never in a chat or in Git; it is NOT in the GitHub-to-Railway sync list. Never logged: a failed start is stored as a short code (`http_401`, `timeout`, …) |
 | TELEGRAM_SUPPORT_WEBHOOK_SECRET | Optional. The support bot's own inbound secret. When unset it is derived from `NOTIFICATION_WEBHOOK_SECRET` under the support bot's own label, which is always a different value from the notification bot's (`supportBotWebhookSecretToken`, `src/lib/support-bot/telegram-api.ts`) |
 | NEXT_PUBLIC_ONESIGNAL_APP_ID | OneSignal app id (client-side) |
 | ONESIGNAL_REST_API_KEY | OneSignal REST API key (server-side push) |

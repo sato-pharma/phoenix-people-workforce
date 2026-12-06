@@ -459,13 +459,14 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "telegram": { eventTypes: ["telegram_onboarding_link"], why: "a direct email; the engine's policy is never read" },
   "production_planning": { eventTypes: ["production_expiry_alarm", "production_reorder_alarm"], why: "direct emails to the recipients named on the production planning screen; no policy is read" },
   "recruitment.website-apply": { eventTypes: ["careers_application_confirmation"], why: "a direct email to the applicant; no policy is read" },
+  "satoslim": { eventTypes: ["satoslim_daily_report"], why: "a direct email to the three people the owner named (6 Dec 2026), addressed by the sender; no policy is read" },
   "sales": { eventTypes: ["weekly_sales_uploaded", "targets_uploaded", "sos_monthly_closing_report"], why: "direct emails built and addressed by the sales module; no policy is read" },
   // ── Engine notices that name their own recipients and channels and take the default row for the rest ──
   "report_it": { eventTypes: ["report_it_new_report"], why: "in-app to the report's owners, who are named by the sender; its email is a durable direct email" },
   "holiday_confirmation": { eventTypes: ["holiday_confirmation_reminder"], why: "today's behaviour: the default row" },
   "coaching": { eventTypes: ["report_submitted"], why: "today's behaviour: the default row" },
   "business_card_requests": { eventTypes: ["business_card_request_created"], why: "today's behaviour: the default row; the sender names the seat it addresses" },
-  "support_requests": { eventTypes: ["support_request_created", "support_bot_handover", "support_bot_follow_up", "support_bot_digest", "support_bot_outage", "support_bot_report"], why: "today's behaviour: the default row; the support-bot notices name their own recipients (each Super Admin, and for a chat the named stand-in while the away switch is on; the outage proposal and the weekly report go to the Super Admin alone) and their own channels (bell, Telegram, push — never email)" },
+  "support_requests": { eventTypes: ["support_request_created", "support_bot_handover", "support_bot_follow_up", "support_bot_digest", "support_bot_outage", "support_bot_report", "support_bot_fix"], why: "today's behaviour: the default row; the support-bot notices name their own recipients (each Super Admin, and for a chat the named stand-in while the away switch is on; the outage proposal, the weekly report and a correction request go to the Super Admin alone) and their own channels (bell, Telegram, push — never email)" },
   "mailbox_offboarding": { eventTypes: ["mailbox_offboarding_overdue"], why: "today's behaviour: the default row" },
   "deductions": {
     eventTypes: [

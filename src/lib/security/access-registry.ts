@@ -285,6 +285,8 @@ export const accessRegistry = [
   tokenApi({ authMode: "cron-secret", methods: ["POST"], pattern: "/api/internal/mailbox-robot/app-password-controls", reason: "Robot service side of the App Passwords page capture; called only by the website after its own session, CSRF, role and rate-limit checks; guarded by CRON_SECRET and the robot process role." }),
   tokenApi({ authMode: "cron-secret", methods: ["POST"], pattern: "/api/internal/mailbox-robot/app-password-rehearsal", reason: "Robot service side of the app-password mint-and-remove rehearsal; called only by the website after its own session, CSRF, role and rate-limit checks; guarded by CRON_SECRET and the robot process role." }),
   tokenApi({ authMode: "cron-secret", methods: ["POST"], pattern: "/api/internal/mailbox-robot/edit-form-controls", reason: "Robot service side of the read-only look at one leaver's mailbox Edit form; called only by the website after its own session, CSRF, role, register and rate-limit checks; re-checks the register; guarded by CRON_SECRET and the robot process role." }),
+  tokenApi({ authMode: "cron-secret", methods: ["GET", "POST"], pattern: "/api/cron/satoslim-orders-sync", reason: "Every-minute copy of the Satoslim online orders from the agency's Easy Orders store (read-only key, at most 30 reads a run), guarded by CRON_SECRET." }),
+  tokenApi({ authMode: "cron-secret", methods: ["GET", "POST"], pattern: "/api/cron/satoslim-daily-report", reason: "09:00 Cairo daily email of yesterday's Satoslim online orders and returns to the CEO, the Finance and Admin Manager and the Marketing Manager; one send a day by idempotency key; guarded by CRON_SECRET." }),
   tokenApi({ authMode: "cron-secret", methods: ["GET", "POST"], pattern: "/api/cron/direct-orders-expire-held", reason: "Daily 14-day expiry sweep for held direct orders (spec B6), guarded by CRON_SECRET." }),
   tokenApi({ authMode: "cron-secret", methods: ["GET", "POST"], pattern: "/api/cron/direct-orders-probation", reason: "Daily 90-day probation sweep: promotes pharmacies with a footprint, reports phantoms (spec A3), guarded by CRON_SECRET." }),
   tokenApi({ authMode: "cron-secret", methods: ["GET"], pattern: "/api/cron/direct-orders-rotate-sheet-token", reason: "Rotates the live Google Sheet's feed token so the bootstrap token committed in docs/direct-orders-live-sheet.gs is revoked and worthless; revokes the old link only after the sheet confirms the new one; guarded by CRON_SECRET." }),
@@ -544,6 +546,8 @@ export const accessRegistry = [
   // Medical Rep above all — CRM golden rule #1 keeps the rep blind to what measures him) and then
   // narrows to the viewer's org-tree scope. GET only: this module reads and never writes.
   sessionApi({ methods: ["GET"], pattern: "/api/admin/field-activity/**", permission: { resource: "double_visit_analytics", action: "read" } }),
+  // Visits Report (owner, 6 Dec 2026): Field Activity's audience and scope, the export only — the page reads server-side.
+  sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/visits-list/export", permission: { resource: "double_visit_analytics", action: "read" } }),
   // Unified Deductions module — the sole deductions pipeline as of the C6 cutover (2026-08-30); the
   // legacy deductions-governance routes it replaced were removed in the same change. Every route
   // self-gates with assertPermission + the Super-Admin-only assertDeductionsDecisionActor for
@@ -654,6 +658,12 @@ export const accessRegistry = [
   // The Approvals WhatsApp screen (the third number, +20 10 40631155): Super Admin only, by the owner's word
   // ("Super Admin only", 19 Nov 2026). Every route asks `approvalsWhatsAppForbidden(access)` — a role test, not a
   // permission-matrix grant, so no other role can be widened into it. `permission: null` + `domain-helper` says so.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/returns", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // The Satoslim WhatsApp bot (6 Dec 2026): Super Admin only, by canManageSatoslimWhatsApp — a role test, so no grant widens it.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/settings", permission: null, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/template", permission: null, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST", "DELETE"], pattern: "/api/admin/satoslim/whatsapp/questions", permission: null, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/replies", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/approvals-whatsapp/conversations", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/approvals-whatsapp/conversations", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/approvals-whatsapp/conversations/*", permission: null, guard: "domain-helper" }),
@@ -698,6 +708,9 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/desk", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/report", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/report", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // Phase 4: the corrections people asked for on their own record, and the Claude sessions. Super Admin only.
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/support-bot/fixes", permission: null, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/support-bot/fixes", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ methods: allMethods, pattern: "/api/admin/**", permission: { resource: "admin", action: "read" } }),
 
   sessionApi({ methods: allMethods, pattern: "/api/attendance/agent/**", permission: { resource: "employees", action: "read" } }),

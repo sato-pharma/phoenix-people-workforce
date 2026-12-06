@@ -695,6 +695,7 @@ import { runRepsWeeklyPlansTests } from "./reps-weekly-plans.test.ts";
 import { runLocationIqGeocodeConfidenceTests } from "./locationiq-geocode-confidence.test.ts";
 import { runPrivateCalendarTests } from "./private-calendar.test.ts";
 import { runFieldActivityReportTests } from "./field-activity-report.test.ts";
+import { runVisitsListTests } from "./visits-list.test.ts";
 import { runFieldActivityPhoenixLagTests } from "./field-activity-phoenix-lag.test.ts";
 import { runFieldAbsenceCalendarTests } from "./field-absence-calendar.test.ts";
 import { runRepProductAchievementTests } from "./rep-product-achievement.test.ts";
@@ -2855,6 +2856,8 @@ import { runDbLoadSweepSkipscanTests } from "./db-load-sweep-skipscan.test.ts";
 import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.test.ts";
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
+import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
+import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
 import { runSalesNotificationExclusionsTests } from "./sales-notification-exclusions.test.ts";
 import { runVacationAdminOverrideTests } from "./vacation-admin-override.test.ts";
 
@@ -3408,6 +3411,7 @@ import { runSupportBotIdentityCodeTests } from "./support-bot-identity-code.test
 import { runSupportBotIdentityEmailTests } from "./support-bot-identity-email.test.ts";
 import { runSupportBotLoggableTests } from "./support-bot-loggable.test.ts";
 import { runSupportBotOutreachTests } from "./support-bot-outreach.test.ts";
+import { runSupportBotFixesTests } from "./support-bot-fixes.test.ts";
 import { runSupportBotOwnerDeskTests } from "./support-bot-owner-desk.test.ts";
 import { runSupportBotPictureTests } from "./support-bot-picture.test.ts";
 import { runSupportBotRoutesTests } from "./support-bot-routes.test.ts";
@@ -4994,6 +4998,11 @@ await runTest(
   + "fixes and only for the calls he is tagged on; a next-morning log is a positive lag; leave, the weekend "
   + "and an office day are named rather than read as idleness; and the Medical Rep never reaches the module)",
   runFieldActivityReportTests,
+);
+await runTest(
+  "visits report (one person's visits over a range: the cap is named, the time is Cairo's, AM · PM · Pharmacy "
+  + "stay three counts apart, the brick filter narrows to one brick, and the Medical Rep never reaches it)",
+  runVisitsListTests,
 );
 await runTest(
   "field activity Phoenix lag (a Phoenix CRM stop's check-in is its log, so its lag is not measured and the day "
@@ -11114,6 +11123,16 @@ await runTest(
 );
 
 await runTest(
+  "Satoslim online orders: every Egyptian phone form is read, units of another product are never added, the Arabic returns sheet is read and a bad row reported, the backfill stops at order 1, four seats only, and the 09:00 email goes to the three named people once with no bare zero",
+  runSatoslimOrdersTests,
+);
+
+await runTest(
+  "the Satoslim WhatsApp bot sends nothing behind any lock (switch, production, phone, two hours, three a day), routes only its own buyers' messages out of recruitment, fills the template's three blanks with fixed button payloads, and moves each chat one saved answer at a time",
+  runSatoslimWhatsAppTests,
+);
+
+await runTest(
   "one shared list decides who is left out of a sales announcement, read by both senders, matched case-insensitively",
   runSalesNotificationExclusionsTests,
 );
@@ -13392,6 +13411,7 @@ await runTest(
   runProductionPlanningDisposalTests,
 );
 await runTest("Phoenix Support (reaching out, 6 Dec 2026): a failing screen is three different people inside half an hour and never one person three times, the watch only proposes and nobody is told without the owner's own tap, a notice reaches exactly the people who met the failure and each of them once, a returned request is reminded once after a full day, nothing is sent outside 09:00 to 17:00 Cairo or on a Friday, a new joiner gets only pages the owner approved, the weekly report counts solved against handed over, the off-switch is asked before every paid reading, the usage table holds no person and no text, and the watch is declared the same in every list", runSupportBotOutreachTests);
+await runTest("Phoenix Support (Claude fixes, 6 Dec 2026): a correction to a person's own mobile number or home address is saved before the owner is told and never twice, nothing on the record changes until he approves, the decision is taken before the write and a write that fails puts the record and the decision back telling nobody, Undo puts back exactly what was there only inside its day and wipes both values, the bell names no value, Ask Claude starts one session per ticket and at most five a day with a brief that names nobody, and the Claude client posts only to a task's own address, never throws and never sends for a test account", runSupportBotFixesTests);
 await runTest("Phoenix Support (6 Dec 2026): All chats is one chat a person with every message of every ticket in the order it was said, hands the browser no HR id or Telegram number, marks only that person's tickets read and only after reading them, and a failed read is an error, never an empty list", runSupportBotAllChatsTests);
 await runTest("a leave request sent back to the employee is named Returned to Employee on the Vacation Report's badge and in its export, never Rejected: both labels are vacation-domain functions reading the one status list, every status is named by its own row, only a rejected request reads Rejected, the stage wording is unchanged word for word, and the page keeps no status list of its own (6 Dec 2026)", runVacationReturnedStatusLabelTests);
 await runTest("a credential email is never held for quiet hours: the five account emails' policy rows bypass them, an email stamped as a credential never waits under any module, the real reset-code request made inside a person's quiet hours is emailed at once, and no delivery row keeps the email or the credential (6 Dec 2026)", runCredentialEmailQuietHoursTests);

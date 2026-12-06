@@ -551,12 +551,24 @@ export type AuditEntityType =
   | "approvals_whatsapp_broadcast"
   | "approvals_whatsapp_list"
   | "approvals_whatsapp_template"
+  // Added 2026-12-06 with the Satoslim dashboard: the agency's daily returns sheet loaded on /admin/satoslim.
+  | "satoslim_returns_upload"
+  // The Satoslim WhatsApp bot's settings, template, questions and replies (/admin/satoslim/whatsapp, Super Admin only).
+  | "satoslim_whatsapp_bot"
   // Added 5 Dec 2026 with Phoenix Support (the separate Telegram support bot; /admin/phoenix-support, Super Admin
   // only). `support_bot_ticket` is the owner answering or closing one employee's ticket — whether it was delivered
   // and how long it was, never the words, which stay on the ticket's own thread. `support_bot_settings` is a change
   // to what the bot says, or connecting the bot to Phoenix.
   | "support_bot_settings"
   | "support_bot_ticket"
+  // Added 6 Dec 2026 with the Visits Report (/admin/visits-list, /employee-portals/visits-list): a manager
+  // downloading one person's visits as Excel. The entity id is the person's HR id; the summary names the
+  // range and the brick and list filters, so "who pulled whose visits, for when" stays answerable.
+  | "visits_list_export"
+  // Added 6 Dec 2026 with Phase 4 of Phoenix Support: a correction to a person's own mobile number or home address
+  // that they asked the bot for, approved, refused or undone by the Super Admin. Which detail and who decided, never
+  // the detail itself; the employee's own change history keeps the record's before and after.
+  | "support_bot_fix"
   | "workflow_registry";
 
 export type AuditLogInput = {

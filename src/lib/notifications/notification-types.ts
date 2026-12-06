@@ -100,6 +100,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "support_requests", eventType: "support_bot_digest", label: "Support chats still waiting for an answer", sentFrom: ["src/lib/support-bot/digest.ts"] },
   { module: "support_requests", eventType: "support_bot_outage", label: "A screen may be failing for several people", sentFrom: ["src/lib/support-bot/outage.ts"] },
   { module: "support_requests", eventType: "support_bot_report", label: "Phoenix Support's weekly report", sentFrom: ["src/lib/support-bot/report.ts"] },
+  { module: "support_requests", eventType: "support_bot_fix", label: "A person asks to correct their own mobile number or home address", sentFrom: ["src/lib/support-bot/fixes.ts"] },
   // The one email Phoenix Support sends (6 Dec 2026): the six-digit identity code, to the person's own work
   // address and nobody else. It has a module of its own because `support_requests` is a subject-employee
   // module (system.ts, employeeSubjectWorkflowModules): an email there must name a subject employee, and a
@@ -398,6 +399,10 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "sales", eventType: "weekly_sales_uploaded", label: "This week's sales were uploaded", sentFrom: ["src/lib/sales/weekly/upload-notification.ts"], delivery: "direct_email" },
   { module: "sales", eventType: "targets_uploaded", label: "New sales targets were uploaded", sentFrom: ["src/lib/sales/targets-uploaded-notification.ts"], delivery: "direct_email" },
   { module: "sales", eventType: "sos_monthly_closing_report", label: "The monthly closing report", sentFrom: ["src/lib/sales/sos-report-delivery.ts"], delivery: "direct_email" },
+
+  // ── Satoslim online orders ──────────────────────────────────────────────────────────────────
+  // The 09:00 daily email to the CEO, copied to the Finance and Admin Manager and the Marketing Manager (owner, 6 Dec 2026).
+  { module: "satoslim", eventType: "satoslim_daily_report", label: "Yesterday's Satoslim online orders and returns", sentFrom: ["src/lib/satoslim-orders/daily-report.ts"], delivery: "direct_email" },
 
   // ── System and operations ───────────────────────────────────────────────────────────────────
   { module: "system", eventType: "daily_hr_digest", label: "The daily HR digest", sentFrom: ["src/lib/notifications/telegram-operations.ts"] },
