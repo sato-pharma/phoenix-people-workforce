@@ -236,6 +236,7 @@ const AUDIT_ENTITY_TYPE_PRESENT: Record<AuditEntityType, true> = {
   approvals_whatsapp_template: true,
   support_bot_settings: true,
   support_bot_ticket: true,
+  visits_list_export: true,
   workflow_registry: true,
 };
 
