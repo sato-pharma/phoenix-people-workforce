@@ -24,6 +24,7 @@ import {
   coachResolve,
   coachStep,
   initialCoachState,
+  supportDetailsAreLabelled,
   type CoachButton,
   type CoachEvent,
   type CoachReply,
@@ -486,10 +487,12 @@ async function listen(turn: Turn, open: SupportConversation | null, heard: Heard
     return "answered";
   }
 
-  // Details the bot asked for are the owner's to read: the label step is not consulted about them
-  // (coach.ts). A voice note is still written out and a picture still read, so the ticket shows both in words.
+  // Details asked FOR the owner are his to read: the label step is not consulted about them (coach.ts). The
+  // person's own question after "Something else" or "Still not working" is read like their first message, so
+  // the bot can still answer it (`supportDetailsAreLabelled`). A voice note is still written out and a picture
+  // still read, so the ticket shows both in words.
   let understanding: SupportUnderstanding | null = null;
-  if (!awaited) {
+  if (!awaited || supportDetailsAreLabelled(conversation.coach)) {
     await turn.ports.typing(turn.chatId);
     understanding = await turn.ports.understand(words, conversation.coach.topic, await offeredPages(turn));
   }

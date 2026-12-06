@@ -232,6 +232,13 @@ const ENTRIES = [
     ar: "أريد أن أتأكد أنني فهمت. أي واحدة من هذه؟",
   },
   {
+    key: "other_no_page",
+    group: "menu",
+    when: "The bot understood the question and has no ready answer for it (shown once; asked again, it is passed to you)",
+    en: "I have no ready answer for that myself yet. If it is one of these, choose it. If not, write it again in other words, or press the last button and Omar Gawish will answer you.",
+    ar: "ليس لدي إجابة جاهزة لهذا حتى الآن. إذا كان واحداً من هذه فاختره. وإن لم يكن، اكتبه مرة أخرى بكلمات أخرى، أو اضغط آخر زر وسيرد عليك عمر جاويش.",
+  },
+  {
     key: "new_question",
     group: "menu",
     when: "The person asks to start a new question",
@@ -242,8 +249,8 @@ const ENTRIES = [
     key: "other_ask",
     group: "menu",
     when: "The person chose Something else",
-    en: "Tell me the problem in a message or a voice note — which screen, and what happens. I will pass it to Omar Gawish in your own words.",
-    ar: "اشرح لي المشكلة في رسالة أو رسالة صوتية — في أي شاشة، وماذا يحدث. سأنقلها إلى عمر جاويش بكلامك أنت.",
+    en: "Tell me the problem in a message or a voice note — which screen, and what happens. If I have the answer I will send it; if not, I will pass it to Omar Gawish in your own words.",
+    ar: "اشرح لي المشكلة في رسالة أو رسالة صوتية — في أي شاشة، وماذا يحدث. إذا كانت لدي الإجابة سأرسلها لك، وإن لم تكن سأنقلها إلى عمر جاويش بكلامك أنت.",
   },
   {
     key: "owner_ask",
@@ -506,8 +513,8 @@ const ENTRIES = [
     key: "guides_none",
     group: "help",
     when: "The person asks how to do something and no guide page fits",
-    en: "I have no step-by-step page for that yet. Tell me in a message or a voice note what you are trying to do, and I will pass it to Omar Gawish in your own words.",
-    ar: "ليس لدي صفحة خطوات لهذا حتى الآن. اشرح لي في رسالة أو رسالة صوتية ما تحاول أن تفعله، وسأنقله إلى عمر جاويش بكلامك أنت.",
+    en: "I have no step-by-step page for that yet. Tell me in a message or a voice note what you are trying to do. If I have the answer I will send it; if not, I will pass it to Omar Gawish in your own words.",
+    ar: "ليس لدي صفحة خطوات لهذا حتى الآن. اشرح لي في رسالة أو رسالة صوتية ما تحاول أن تفعله. إذا كانت لدي الإجابة سأرسلها لك، وإن لم تكن سأنقله إلى عمر جاويش بكلامك أنت.",
   },
   {
     key: "saved_answer",

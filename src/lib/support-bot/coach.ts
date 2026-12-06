@@ -22,6 +22,14 @@
 // "Still not working", and the chat is the owner's with everything said (owner: "keeps asking until he
 // identifies the issue… if he cannot, he loop it to me").
 //
+// AND IT HANDS OVER AS LITTLE AS IT CAN (owner, 6 Dec 2026: "when I was testing every question, it was looping
+// it to Omar Gawish… I want at the narrowest scale that it loops it to me"). What a person writes after
+// "Something else" or after "Still not working" is their question in their own words, the same kind of message
+// as the first one, so it is labelled like the first one (`SUPPORT_LABELLED_DETAILS`) and answered when the
+// label is sure and leads to an answer — never the answer that was just sent and did not work. A question the
+// bot has no page for shows the menu once before it is handed over. What stays unread is what was asked FOR
+// the owner: a customer's details for a place the bot cannot place, and "I want Omar Gawish".
+//
 // PHASE 2 — EVERYTHING ELSE EMPLOYEES ASK. "Something else" opens a menu of what the bot answers by itself
 // (signing in, leave, a request's status, the payslip page, a guide page) and of the two questions that are
 // not this desk's (a patient's reaction → Report It; a product or medical question → the line's Product
@@ -146,12 +154,18 @@ export type CoachState = {
   heard: boolean;
   /** The last guide sent, for the owner's thread. */
   lastGuide: SupportWordingKey | null;
+  /**
+   * The last guide page or saved answer sent (`guide:<key>`, `answer:<id>`), so the words written after
+   * "Still not working" are never answered with the very page that did not work.
+   */
+  lastPage: string | null;
   listType: "AM" | "PM" | null;
   /** What the awaited details are for. Only meaningful while `stage` is `await_details`. */
   pendingReason: SupportHandoverReason | null;
   reason: ValidationRefusalReason | null;
   /**
-   * `await_details`: the next thing the person says goes to the owner, unread by any model.
+   * `await_details`: the next thing the person says goes to the owner — read by the label step first only when
+   * `pendingReason` is one of `SUPPORT_LABELLED_DETAILS`, and answered only when that reading is sure.
    * `await_fix`: the next thing they type is the detail the bot asked for, read by its shape alone.
    */
   stage: "chatting" | "await_details" | "await_fix";
@@ -169,6 +183,7 @@ export function initialCoachState(context: SupportHelpContext | null = null): Co
     fix: null,
     heard: false,
     lastGuide: null,
+    lastPage: null,
     listType: context?.listType ?? null,
     pendingReason: null,
     reason: context?.reason ?? null,
@@ -192,6 +207,7 @@ export function parseCoachState(raw: unknown): CoachState {
     fix: record.stage === "await_fix" ? fix : null,
     heard: record.heard === true,
     lastGuide: typeof record.lastGuide === "string" ? (record.lastGuide as SupportWordingKey) : null,
+    lastPage: typeof record.lastPage === "string" && /^(?:guide|answer):[A-Za-z0-9_-]{1,64}$/.test(record.lastPage) ? record.lastPage : null,
     listType: record.listType === "AM" || record.listType === "PM" ? record.listType : null,
     pendingReason: typeof record.pendingReason === "string" ? (record.pendingReason as SupportHandoverReason) : null,
     reason: VALIDATION_REFUSAL_REASON_KEYS.find((key) => key === record.reason) ?? null,
@@ -332,11 +348,11 @@ function guide(state: CoachState, key: SupportWordingKey, buttons: CoachButton[]
 }
 
 /** A fixed answer to an everyday question, with "That solved it / Still not working / Talk to Omar Gawish". */
-function answer(state: CoachState, service: SupportService, reply: CoachReply, buttons: CoachButton[] = AFTER): CoachOutcome {
+function answer(state: CoachState, service: SupportService, reply: CoachReply, buttons: CoachButton[] = AFTER, lastPage: string | null = null): CoachOutcome {
   return {
     effect: null,
     replies: [{ ...reply, buttons }],
-    state: { ...state, pendingReason: null, service, stage: "chatting", topic: "other", unclearCount: 0 },
+    state: { ...state, lastPage, pendingReason: null, service, stage: "chatting", topic: "other", unclearCount: 0 },
   };
 }
 
@@ -441,6 +457,54 @@ function stuckReason(state: CoachState): SupportHandoverReason {
   return "still_stuck";
 }
 
+/**
+ * The asks whose answer is READ like any other message: "Something else" (`other_topic`, and
+ * `validation_other` under the validation menu) and "Still not working" after a guide, a sign-in answer or a
+ * saved answer. Each is the person's own question in their own words, so the label step reads it and the bot
+ * answers it when it can (owner, 6 Dec 2026). Every other ask stays the owner's, unread: the customer's details
+ * for a place the bot cannot place (the no-sign, no-timetable, name-not-on-board and no-sign-building asks),
+ * and "I want Omar Gawish" — which says who, not what.
+ */
+export const SUPPORT_LABELLED_DETAILS: readonly SupportHandoverReason[] = ["other_topic", "validation_other", "still_stuck", "saved_answer_not_enough", "cannot_sign_in"];
+
+/** True while the chat waits for details the label step may read (`SUPPORT_LABELLED_DETAILS`). */
+export function supportDetailsAreLabelled(state: Pick<CoachState, "pendingReason" | "stage">): boolean {
+  return state.stage === "await_details" && state.pendingReason !== null && SUPPORT_LABELLED_DETAILS.includes(state.pendingReason);
+}
+
+/** The labels whose answer is something the bot sends. Wanting the owner, a hello and a menu are not answers. */
+const ANSWERED_INTENTS: ReadonlySet<SupportIntent> = new Set(SUPPORT_INTENTS.filter((intent) => intent !== "greeting" && intent !== "talk_to_owner" && intent !== "validation_other"));
+
+/** Whether `outcome` would send again what the bot last answered — the answer "Still not working" was about. */
+function repeatsTheLastAnswer(before: CoachState, outcome: CoachOutcome): boolean {
+  const effect = outcome.effect;
+  if (effect?.type === "lookup") {
+    const lookup = effect.lookup;
+    if (lookup.service === "guide") return before.service === "guide" && before.lastPage === `guide:${lookup.key}`;
+    if (lookup.service === "answer") return before.service === "answer" && before.lastPage === `answer:${lookup.id}`;
+    return lookup.service !== "guides" && before.service === lookup.service;
+  }
+  if (effect !== null) return false;
+  // A fixed answer that needs no lookup (the payslip page, Report It), or a validation guide.
+  if (outcome.state.service !== null && outcome.state.service === before.service) return true;
+  const first = outcome.replies[0];
+  const key = first && "key" in first ? first.key : null;
+  return outcome.state.topic === "validation" && key !== null && key === before.lastGuide;
+}
+
+/**
+ * Details the label step was allowed to read (`SUPPORT_LABELLED_DETAILS`). Answered only when the reading is
+ * sure, leads to an answer, and is not the answer that was just sent; anything else is the owner's, with what
+ * they wrote — never a second menu, because they have just come from one.
+ */
+function readDetails(state: CoachState, reason: SupportHandoverReason, understanding: SupportUnderstanding | null): CoachOutcome {
+  if (!understanding || !understanding.confident || !ANSWERED_INTENTS.has(understanding.intent)) return handover(state, reason);
+  if ((understanding.intent === "other" || understanding.intent === "how_to") && !understanding.page) return handover(state, reason);
+  const answered = said({ ...state, pendingReason: null, stage: "chatting", unclearCount: 0 }, understanding);
+  if (answered.effect?.type === "handover" || repeatsTheLastAnswer(state, answered)) return handover(state, reason);
+  return answered;
+}
+
 function askForDetails(state: CoachState, key: SupportWordingKey, reason: SupportHandoverReason, topic: CoachState["topic"] = state.topic): CoachOutcome {
   return { effect: null, replies: [{ key }], state: { ...state, pendingReason: reason, stage: "await_details", topic } };
 }
@@ -540,8 +604,12 @@ function open(context: SupportHelpContext | null): CoachOutcome {
 
 function said(state: CoachState, understanding: SupportUnderstanding | null): CoachOutcome {
   const heard = { ...state, heard: true };
-  // Details the bot asked for are the owner's to read. No model is consulted about them.
-  if (heard.stage === "await_details") return handover(heard, heard.pendingReason ?? "unclear");
+  // Details asked FOR the owner are his to read, and no model was consulted about them. The person's own
+  // question after "Something else" or "Still not working" was read, and is answered when it can be.
+  if (heard.stage === "await_details") {
+    const reason = heard.pendingReason ?? "unclear";
+    return supportDetailsAreLabelled(heard) ? readDetails(heard, reason, understanding) : handover(heard, reason);
+  }
 
   if (!understanding || !understanding.confident) {
     const unclearCount = heard.unclearCount + 1;
@@ -595,9 +663,14 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
     case "how_to":
       // The one page the label step was sure of; with none, the pages there are, as buttons.
       return understanding.page ? pageLookup(heard, understanding.page) : helpItem(heard, "guides");
-    // A question the owner answered before is sent again; anything else, in the person's own words, is his.
-    case "other":
-      return understanding.page ? pageLookup(heard, understanding.page) : handover({ ...heard, topic: "other" }, "other_topic");
+    // A question the owner answered before is sent again. Anything else shows what the bot can answer, once,
+    // with the way to the owner; asked again with no page, it is his, in the person's own words.
+    case "other": {
+      if (understanding.page) return pageLookup(heard, understanding.page);
+      const unclearCount = heard.unclearCount + 1;
+      if (unclearCount >= SUPPORT_UNCLEAR_LIMIT) return handover({ ...heard, topic: "other", unclearCount }, "other_topic");
+      return { effect: null, replies: [{ buttons: [...HELP_MENU, OWNER], key: "other_no_page" }], state: { ...heard, service: null, topic: "other", unclearCount } };
+    }
   }
 }
 
@@ -659,10 +732,10 @@ function resolveFacts(state: CoachState, facts: SupportFacts, now: Date): CoachO
     case "guide":
       // A page pressed on an old message after the owner withdrew or changed it is not sent: ask instead.
       if (!facts.live) return askForDetails({ ...state, service: null }, "guides_none", "other_topic", "other");
-      return answer(state, "guide", { guide: facts.key });
+      return answer(state, "guide", { guide: facts.key }, AFTER, `guide:${facts.key}`);
     case "answer":
       if (facts.text === null) return handover({ ...state, topic: "other" }, "other_topic");
-      return answer(state, "answer", { key: "saved_answer", tokens: { text: facts.text } });
+      return answer(state, "answer", { key: "saved_answer", tokens: { text: facts.text } }, AFTER, `answer:${facts.id}`);
   }
 }
 

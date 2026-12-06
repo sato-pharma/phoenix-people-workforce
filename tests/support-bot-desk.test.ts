@@ -108,7 +108,7 @@ function ticket(world: World, values: { chatId: string; hrId: string; language?:
     answeredAt: null,
     chatId: values.chatId,
     closedAt: null,
-    coach: { customerId: null, customerName: null, fix: null, heard: false, lastGuide: null, listType: null, pendingReason: null, reason: null, service: null, stage: "chatting", step: null, topic: null, unclearCount: 0 },
+    coach: { customerId: null, customerName: null, fix: null, heard: false, lastGuide: null, lastPage: null, listType: null, pendingReason: null, reason: null, service: null, stage: "chatting", step: null, topic: null, unclearCount: 0 },
     createdAt: at,
     draft: null,
     followUpAckAt: null,
@@ -534,10 +534,30 @@ async function testWhatTheBotAnswersByItself() {
   assert.equal(botKeys(world).at(-1), "leave_unreadable");
   assert.ok(!/[0-9]/.test(lastSent(world).text), "🔴 HEADLINE 7: an unreadable balance is never sent as a number");
 
-  // "Still not working" after an answer of the bot's own: one question, then the owner.
+  // "Still not working" after an answer of the bot's own: one question, read like any other message. It reads
+  // as the same leave question, so the answer that did not work is not sent again: the owner.
   assert.equal(await handleSupportBotUpdate(tapped("a:stuck"), world.ports), "answered");
+  const readBefore = world.understood.length;
+  const balanceReads = (): number => world.log.filter((entry) => entry === "read:leave:E-1").length;
+  const balanceReadsBefore = balanceReads();
   assert.equal(await handleSupportBotUpdate(said("My report shows a different number"), world.ports), "handed_over");
+  assert.deepEqual(world.understood.slice(readBefore), ["My report shows a different number"], "🔴 the person's own words after Still not working are read, so a different question can still be answered");
   assert.equal(world.conversations[0]!.handoverReason, "still_stuck");
+  assert.equal(balanceReads(), balanceReadsBefore, "🔴 the balance was not read and sent a second time: the answer that did not work is never repeated");
+
+  // After "Something else", a question the bot can answer is answered by the bot — never handed over unread
+  // (owner, 6 Dec 2026: "when I was testing every question, it was looping it to Omar Gawish").
+  const elseWorld = makeWorld();
+  elseWorld.facts.days = 9;
+  assert.equal(await handleSupportBotUpdate(tapped("m:other"), elseWorld.ports), "answered");
+  assert.equal(await handleSupportBotUpdate(tapped("h:else"), elseWorld.ports), "answered");
+  assert.equal(botKeys(elseWorld).at(-1), "other_ask");
+  elseWorld.understanding = { confident: true, intent: "leave_balance", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("كام يوم إجازة باقي ليا"), elseWorld.ports), "answered", "🔴 after Something else, a question the bot can answer is not handed over");
+  assert.deepEqual(elseWorld.understood, ["كام يوم إجازة باقي ليا"], "🔴 what is written after Something else is read");
+  assert.equal(botKeys(elseWorld).at(-1), "leave_balance", "🔴 and answered by the bot");
+  assert.equal(elseWorld.notices.length, 0, "🔴 the owner is not reached for a question the bot answers");
+  assert.equal(elseWorld.conversations[0]!.status, "open");
 
   // A payslip: the address of the person's own page. Nothing about anybody's pay is read.
   const pay = makeWorld();
@@ -616,12 +636,14 @@ async function testWhatTheBotAnswersByItself() {
   const night = makeWorld();
   night.night = true;
   night.understanding = { confident: true, intent: "other", reason: null };
-  assert.equal(await handleSupportBotUpdate(said("My laptop will not start"), night.ports), "handed_over");
+  assert.equal(await handleSupportBotUpdate(said("My laptop will not start"), night.ports), "answered", "a question with no page shows the menu once");
+  assert.equal(await handleSupportBotUpdate(said("It is the company laptop"), night.ports), "handed_over");
   assert.equal(lastSent(night).text, english("handover_done_night", { ticket: formatSupportTicket(night.conversations[0]!.ticketNumber) }), "at night the person is told it will be seen in the morning");
   assert.equal(night.notices.length, 1, "the ticket still reaches his desk: what is held back at night is decided where alerts are sent");
   const day = makeWorld();
   day.understanding = { confident: true, intent: "other", reason: null };
   await handleSupportBotUpdate(said("My laptop will not start"), day.ports);
+  await handleSupportBotUpdate(said("It is the company laptop"), day.ports);
   assert.equal(botKeys(day).at(-1), "handover_done");
 }
 
@@ -636,7 +658,7 @@ async function testGuidePagesAndSavedAnswers() {
   assert.equal(await handleSupportBotUpdate(tapped("h:guides"), none.ports), "answered");
   assert.equal(botKeys(none).at(-1), "guides_none", "🔴 HEADLINE 8: a page the owner has not approved is offered to nobody");
   assert.equal(await handleSupportBotUpdate(said("How do I plan my week?"), none.ports), "handed_over");
-  assert.equal(none.understood.length, 0, "details the bot asked for are the owner's to read");
+  assert.deepEqual(none.understood, ["How do I plan my week?"], "the person's own question is read like the first one — and with no page live to send, it is the owner's");
 
   // Approved: offered by its own title, and sent as the text he approved.
   const world = makeWorld();
@@ -871,12 +893,16 @@ async function testOtherRoutesToTheOwner() {
   assert.equal(unclear.conversations[0]!.handoverReason, "unclear");
   assert.equal(unclear.notices.length, 1);
 
-  // Something the bot has no fact, no page and no saved answer for is, in the person's own words, the owner's.
+  // Something the bot has no fact, no page and no saved answer for shows what the bot can answer, once, with
+  // the owner's button last; written again with no page, it is the owner's in the person's own words.
   const other = makeWorld();
   other.understanding = { confident: true, intent: "other", reason: null };
-  assert.equal(await handleSupportBotUpdate(said("My leave balance looks wrong"), other.ports), "handed_over");
+  assert.equal(await handleSupportBotUpdate(said("My leave balance looks wrong"), other.ports), "answered");
+  assert.equal(botKeys(other).at(-1), "other_no_page");
+  assert.equal(other.notices.length, 0, "🔴 not handed over at the first message the bot has no page for");
+  assert.equal(await handleSupportBotUpdate(said("It says 3 days but I had 10"), other.ports), "handed_over");
   assert.equal(other.conversations[0]!.handoverReason, "other_topic");
-  assert.ok(other.conversations[0]!.summary?.includes("My leave balance looks wrong"));
+  assert.ok(other.conversations[0]!.summary?.includes("It says 3 days but I had 10"));
   assert.equal(botKeys(other).at(-1), "handover_done");
 
   // /omar with nothing said yet: asked once what it is about, and the answer goes to him unread.
