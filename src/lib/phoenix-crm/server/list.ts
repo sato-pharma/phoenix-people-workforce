@@ -113,6 +113,8 @@ import {
 import { blindTerritoryList } from "@/lib/phoenix-crm/server/blind-payloads";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { callPhoenixCrm, chunk, numberOrNull, phoenixCrmRefusal, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { filePharmacyDetails, loadPharmaciesOnFile, pharmacyDetailsSent } from "@/lib/phoenix-crm/server/pharmacy-details";
+import { addedPharmacyDetailsProblem, parsePharmacyCodes } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { assertListStandingIsNotSuperAdmins, assertSuperAdminDecisionStands } from "@/lib/phoenix-crm/server/super-admin-approval";
 import { googleMismatchMessage, mismatchIsHeld, type LocationCheckState } from "@/lib/phoenix-crm/google-place-rules";
 import { checkPlaceOnGoogle, googleCheckRecord, type GooglePlaceCheck } from "@/lib/phoenix-crm/server/google-place-check";
@@ -2099,7 +2101,7 @@ async function placePayload(place: PlaceDraft, seat: OrgSeat): Promise<Row> {
  * approved or scored against it (a pharmacy needs no validation), and a reading that resolves to no
  * brick is still saved, with `brick_lookup` saying which kind of nothing it was.
  */
-async function resolvePharmacyPinPayload(pin: PharmacyPinDraft, seat: OrgSeat): Promise<Row> {
+export async function resolvePharmacyPinPayload(pin: PharmacyPinDraft, seat: OrgSeat): Promise<Row> {
   const geo = await resolvePinGeography(pin, territoryOfSeat(seat));
   return {
     lat: pin.lat,
@@ -3171,15 +3173,22 @@ export async function setPrimaryPharmacy(
 }
 
 /**
- * Add a pharmacy to his own list by its name (owner, 2026-10-03 — pharmacy-call-rules.ts rule 3d): no
- * photo, no hours, no request and no approval. The territory's rep only (the Super Admin in test mode),
- * from the List or from Add visit → Pharmacy visit (`from`).
+ * Add a pharmacy to his own list (owner, 2026-10-03 — pharmacy-call-rules.ts rule 3d): no photo, no
+ * hours, no request and no approval. The territory's rep only (the Super Admin in test mode), from the
+ * List or from Add visit → Pharmacy visit (`from`).
  *
- * 🔴 ITS LOCATION AND ITS RESPONSIBLE PERSON'S PHONE ARE OPTIONAL EXTRAS, NOT A STEP (owner,
- * 2026-10-09). Both are saved in the SAME call as the name — never a second write that could fail
- * after the first one landed and leave a pharmacy whose pin went nowhere — and both are simply absent
- * for a rep who taps Add without touching them. The pin's geography is resolved here, on the server,
- * through the same resolver a doctor's place uses.
+ * 🔴 ITS NAME, ITS CODE AND ITS LOCATION ARE ALL NEEDED (owner, 6 Dec 2026: "if will enter its data must
+ * enter all what I said" — amending "by its name alone", 2026-10-03, and "optional to add its location",
+ * 2026-10-09). The code is Pharma Overseas or Ibn Sina, either one, taken as typed
+ * (pharmacy-details-rules.ts). One already on his list is asked only for what it does not hold yet. The
+ * rule is asked of a screen that shows the boxes (`pharmacyDetailsSent`); the responsible person's
+ * phone stays optional.
+ *
+ * The pin is saved in the SAME call as the name — never a second write that could fail after the first
+ * landed and leave a pharmacy whose pin went nowhere — and its geography is resolved here, on the
+ * server, through the same resolver a doctor's place uses. The code is filed right after, by its own
+ * function; if that fails he reads a refusal and presses again, and the second press files it on the
+ * pharmacy the first one added.
  *
  * The name is matched against his list FIRST, by its key and exactly (`matchAddedPharmacy`): one already
  * on it is handed back rather than added twice, and one in his Archive is refused with the way back. The
@@ -3197,16 +3206,28 @@ export async function addPharmacy(
   const name = collapsePharmacyName(String(body.name));
   const phone = parseCustomerPhone(body.phone);
   if (!phone.ok) throw validationError(phone.error);
-  const pin = parsePharmacyPin(body.pin);
+  const details = pharmacyDetailsSent(body);
+  const pin = parsePharmacyPin(body.pin, { required: details !== null });
   if (!pin.ok) throw validationError(pin.error);
+  const codes = parsePharmacyCodes(details?.codes);
+  if (!codes.ok) throw validationError(codes.error);
   const match = matchAddedPharmacy(name, await loadListedPharmacies(seat.seatId, isTest));
   if (match.kind === "archived") {
     throw validationError(`${match.name} is in your Archive. Open it there to ask to bring it back to your list.`);
   }
+  if (details) {
+    // One already on his list is asked only for what it does not hold yet; a new one holds nothing.
+    const onFile =
+      match.kind === "existing"
+        ? ((await loadPharmaciesOnFile(seat.seatId, isTest)).find((pharmacy) => pharmacy.customerId === match.customerId) ?? null)
+        : null;
+    const problem = addedPharmacyDetailsProblem({ codes: details.codes, pinCaptured: pin.value !== null }, onFile);
+    if (problem) throw validationError(problem);
+  }
   // Already his, and he captured nothing to go with it: hand it back without a write, exactly as before.
-  // 🔴 WITH A PHONE OR A PIN IN HAND IT STILL GOES THROUGH, because dropping what the rep just captured
-  // is the defect — the function fills ONLY the fields that are empty on it and overwrites neither.
-  if (match.kind === "existing" && phone.value === null && pin.value === null) {
+  // 🔴 WITH A PHONE, A PIN OR A CODE IN HAND IT STILL GOES THROUGH, because dropping what the rep just
+  // gave is the defect — the function fills ONLY the fields that are empty on it and overwrites neither.
+  if (match.kind === "existing" && phone.value === null && pin.value === null && codes.value.length === 0) {
     return { customerId: match.customerId, customerName: match.name, created: false };
   }
   const result = await callPhoenixCrm<Row>("phoenix_crm_add_pharmacy", {
@@ -3228,6 +3249,16 @@ export async function addPharmacy(
       ...(phone.value === null ? {} : { phone: phone.value }),
       ...(pin.value === null ? {} : { pin: await resolvePharmacyPinPayload(pin.value, seat) }),
     },
+  });
+  await filePharmacyDetails({
+    seatId: seat.seatId,
+    actorHrId: viewer.hrId,
+    isTest,
+    customerId: String(result.customer_id),
+    source: "add_pharmacy",
+    codes: codes.value,
+    // The pin went in with the name, above.
+    pin: null,
   });
   return { customerId: String(result.customer_id), customerName: String(result.customer_name), created: result.created === true };
 }

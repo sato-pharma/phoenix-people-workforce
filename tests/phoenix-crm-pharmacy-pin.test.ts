@@ -18,9 +18,14 @@ import {
  * make optional to add the responsible person's phone number. And of course, when he captured the
  * location, the location is then cleaned and separated into area, brick, governorate").
  *
+ * 🔴 AMENDED 6 Dec 2026 (owner: "the pharmacy is optional, but if will enter its data must enter all
+ * what I said"): where a pharmacy's data is ENTERED — Add a pharmacy, and the pharmacy a doctor's visit
+ * names — its code and its location are now needed (tests/phoenix-crm-pharmacy-details.test.ts). What
+ * this file still pins is the pin itself and the pharmacy's OWN details screen, where both stay optional.
+ *
  * What this pins:
  *
- *   1. BOTH ARE OPTIONAL, AND OPTIONAL MEANS NEVER A REFUSAL. A pharmacy saved by its name alone takes
+ *   1. ON THE PHARMACY'S OWN SCREEN BOTH ARE OPTIONAL, AND OPTIONAL MEANS NEVER A REFUSAL. A pharmacy saved by its name alone takes
  *      exactly the taps it took before: an absent pin, an empty pin object and an empty phone are all
  *      `null` and never an error. The ONE thing that refuses is a reading too rough to be a place.
  *   2. THE GEOGRAPHY IS RESOLVED, NEVER TYPED. The pin goes through the SAME resolver a doctor's
@@ -287,11 +292,14 @@ export function runPhoenixCrmPharmacyPinTests() {
 
   // ── 6. The three screens, and what they send ──────────────────────────────────────────────────
   {
-    // Add a pharmacy: the name alone still saves. Neither extra is sent unless he actually gave it.
+    // Add a pharmacy: the phone is still an extra, sent only when he gave it. Its location is NEEDED
+    // there since 6 Dec 2026 and stands in a block of its own — that rule, and the old "<PharmacyExtras"
+    // pin this replaced, are tests/phoenix-crm-pharmacy-details.test.ts.
     const add = source("src/components/phoenix-crm/add-pharmacy.tsx");
     assert.ok(add.includes("...(phone.trim() ? { phone } : {})"), "an untouched phone box is not even sent");
-    assert.ok(add.includes("...(pin ? { pin } : {})"), "and neither is a pin he never captured");
-    assert.ok(add.includes("<PharmacyExtras"), "both sit under one heading below the name");
+    assert.ok(add.includes("...(pin ? { pin } : {})"), "and the pin travels as the top-level key the route has always read");
+    assert.ok(add.includes('<CaptureLocation') && add.includes('where="pharmacy"'), "the same Capture location button, worded for a pharmacy");
+    assert.ok(add.includes('title="Its phone — if you want to"'), "and only the phone still reads as optional");
 
     // Correcting them: the phone is ALWAYS named, so emptying the box clears it; the pin is named
     // only when he changed it — a screen that sent `pin: null` on every save would wipe last week's.
@@ -329,7 +337,13 @@ export function runPhoenixCrmPharmacyPinTests() {
       visitsTab.includes('onPharmacyDetails={loaded.enteredAs === "rep" ? (customerId) => onStep({ name: "pharmacy_details", customerId }) : undefined}'),
       "and only the rep himself, standing in the shop, is handed it",
     );
+    // 🔴 Since 6 Dec 2026 the pharmacy he names on a DOCTOR's visit is asked for its location too
+    // (owner: "add a button to capture the pharmacy location") — inside step 5, through the boxes the
+    // three screens share, and only once he enters something about a pharmacy. It is still not a step
+    // of its own, and the form still never opens the pharmacy's own details screen.
     const form = source("src/components/phoenix-crm/visit-log-form.tsx");
-    assert.doesNotMatch(form, /pharmacyPin|pharmacy_details/, "the visit form itself never grew a pin step");
+    assert.doesNotMatch(form, /pharmacy_details/, "the visit form never opens the pharmacy's own details screen");
+    assert.doesNotMatch(form, /title="8 · /, "and it never grew an eighth step");
+    assert.ok(form.includes("<PharmacyCodeAndLocation"), "the named pharmacy's location is asked inside step 5, with its code");
   }
 }

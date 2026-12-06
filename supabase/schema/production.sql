@@ -12414,6 +12414,95 @@ $$;
 ALTER FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_file_pharmacy_details(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_seat text := nullif(trim(coalesce(p ->> 'seat_id', '')), '');
+  v_actor text := upper(nullif(trim(coalesce(p ->> 'actor_hr_id', '')), ''));
+  v_is_test boolean := coalesce((p ->> 'is_test')::boolean, false);
+  v_source text := coalesce(p ->> 'source', '');
+  v_codes jsonb := case when jsonb_typeof(p -> 'codes') = 'array' then p -> 'codes' else '[]'::jsonb end;
+  v_pin jsonb := case when jsonb_typeof(p -> 'pin') = 'object' then p -> 'pin' else null end;
+  v_customer_id uuid;
+  v_visit_id uuid;
+  v_pharmacy public.phoenix_crm_customers;
+  v_codes_added integer := 0;
+  v_pinned boolean := false;
+begin
+  begin
+    v_customer_id := nullif(trim(coalesce(p ->> 'customer_id', '')), '')::uuid;
+    v_visit_id := nullif(trim(coalesce(p ->> 'visit_id', '')), '')::uuid;
+  exception when invalid_text_representation then
+    raise exception 'phoenix_crm:bad_input';
+  end;
+  if v_seat is null or v_actor is null or v_customer_id is null
+    or v_source not in ('visit', 'visit_detail', 'add_pharmacy')
+    or jsonb_array_length(v_codes) > 4 then
+    raise exception 'phoenix_crm:bad_input';
+  end if;
+  if v_pin is not null and ((v_pin -> 'lat') is null or (v_pin -> 'lon') is null) then
+    raise exception 'phoenix_crm:bad_input';
+  end if;
+
+  -- The pharmacy must be a pharmacy of THIS territory in THIS world. Its status is not read: one in the
+  -- Archive is the same shop, and recording its code never brings it back to the list.
+  select c.* into v_pharmacy
+  from public.phoenix_crm_customers c
+  where c.id = v_customer_id
+    and c.seat_id = v_seat
+    and c.is_test = v_is_test
+    and c.list_type = 'Pharmacy'
+  for update;
+  if v_pharmacy.id is null then
+    raise exception 'phoenix_crm:customer_not_found';
+  end if;
+
+  -- A code already on this pharmacy is left as it stands: the first person to give it keeps the row.
+  with filed as (
+    insert into public.phoenix_crm_pharmacy_codes (crm_customer_id, distributor, code, code_key, reported_by_hr_id, source, visit_id)
+    select v_pharmacy.id, entry ->> 'distributor', entry ->> 'code', entry ->> 'code_key', v_actor, v_source, v_visit_id
+    from jsonb_array_elements(v_codes) as entry
+    on conflict (crm_customer_id, distributor, code_key) do nothing
+    returning 1
+  )
+  select count(*)::integer into v_codes_added from filed;
+
+  -- 🔴 THE LOCATION IS FILLED ONLY WHERE THERE IS NONE. A pharmacy already pinned keeps its pin: this
+  -- is the reading taken while a DOCTOR's visit was being logged, and it must never move a location a rep
+  -- captured standing in the pharmacy itself. Correcting one stays on the pharmacy's own screen.
+  if v_pin is not null and v_pharmacy.pharmacy_pin_lat is null then
+    update public.phoenix_crm_customers c
+    set pharmacy_pin_lat = (v_pin ->> 'lat')::double precision,
+        pharmacy_pin_lon = (v_pin ->> 'lon')::double precision,
+        pharmacy_pin_accuracy_meters = (v_pin ->> 'accuracy_meters')::numeric,
+        pharmacy_pin_captured_at = coalesce((v_pin ->> 'captured_at')::timestamptz, now()),
+        pharmacy_pin_captured_by_hr_id = v_actor,
+        pharmacy_pin_address = left(v_pin ->> 'address', 400),
+        pharmacy_pin_governorate = left(v_pin ->> 'governorate', 120),
+        pharmacy_pin_area_code = left(v_pin ->> 'area_code', 40),
+        pharmacy_pin_area_name = left(v_pin ->> 'area_name', 120),
+        pharmacy_pin_brick_id = left(v_pin ->> 'brick_id', 40),
+        pharmacy_pin_brick_name = left(v_pin ->> 'brick_name', 120),
+        pharmacy_pin_brick_distance_km = (v_pin ->> 'brick_distance_km')::numeric,
+        pharmacy_pin_brick_lookup = v_pin ->> 'brick_lookup',
+        updated_at = now()
+    where c.id = v_pharmacy.id
+      and c.pharmacy_pin_lat is null;
+    v_pinned := found;
+  end if;
+
+  return jsonb_build_object('customer_id', v_pharmacy.id, 'codes_added', v_codes_added, 'pinned', v_pinned);
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_focus_visits(uuid[], boolean, date, date); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -70344,6 +70433,47 @@ COMMENT ON COLUMN public.phoenix_crm_offplan_exemptions.shared_place_id IS 'Owne
 COMMENT ON COLUMN public.phoenix_crm_offplan_exemptions.ended_by_hr_id IS 'Who ended the row from the Polyclinic Caps page. Null on a row ended by a migration or by hand.';
 
 --
+-- Name: phoenix_crm_pharmacy_codes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_pharmacy_codes (
+    id bigint NOT NULL,
+    crm_customer_id uuid NOT NULL,
+    distributor text NOT NULL,
+    code text NOT NULL,
+    code_key text NOT NULL,
+    reported_by_hr_id text NOT NULL,
+    source text NOT NULL,
+    visit_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT phoenix_crm_pharmacy_codes_code_check CHECK (((char_length(code) >= 3) AND (char_length(code) <= 30))),
+    CONSTRAINT phoenix_crm_pharmacy_codes_code_key_check CHECK (((char_length(code_key) >= 1) AND (char_length(code_key) <= 30))),
+    CONSTRAINT phoenix_crm_pharmacy_codes_distributor_check CHECK ((distributor = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text]))),
+    CONSTRAINT phoenix_crm_pharmacy_codes_source_check CHECK ((source = ANY (ARRAY['visit'::text, 'visit_detail'::text, 'add_pharmacy'::text])))
+);
+
+ALTER TABLE public.phoenix_crm_pharmacy_codes OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_pharmacy_codes; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_pharmacy_codes IS 'The Pharma Overseas or Ibn Sina code a rep gave for a pharmacy on his Phoenix CRM list (owner, 6 Dec 2026). Taken as typed, never checked against the distributor master. Written only by phoenix_crm_file_pharmacy_details().';
+
+--
+-- Name: phoenix_crm_pharmacy_codes_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_pharmacy_codes ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.phoenix_crm_pharmacy_codes_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -81704,6 +81834,20 @@ ALTER TABLE ONLY public.phoenix_crm_offplan_exemptions
     ADD CONSTRAINT phoenix_crm_offplan_exemptions_pkey PRIMARY KEY (id);
 
 --
+-- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_one_per_code; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_pharmacy_codes
+    ADD CONSTRAINT phoenix_crm_pharmacy_codes_one_per_code UNIQUE (crm_customer_id, distributor, code_key);
+
+--
+-- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_pharmacy_codes
+    ADD CONSTRAINT phoenix_crm_pharmacy_codes_pkey PRIMARY KEY (id);
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links phoenix_crm_pharmacy_distributor_links_pair_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -89887,6 +90031,12 @@ CREATE UNIQUE INDEX phoenix_crm_offplan_exemptions_one_per_venue ON public.phoen
 CREATE INDEX phoenix_crm_offplan_exemptions_seat_idx ON public.phoenix_crm_offplan_exemptions USING btree (seat_id) WHERE (ended_at IS NULL);
 
 --
+-- Name: phoenix_crm_pharmacy_codes_code_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_pharmacy_codes_code_idx ON public.phoenix_crm_pharmacy_codes USING btree (distributor, code_key);
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links_customer_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -96512,6 +96662,13 @@ ALTER TABLE ONLY public.phoenix_crm_monthly_plan_events
     ADD CONSTRAINT phoenix_crm_monthly_plan_events_monthly_plan_id_fkey FOREIGN KEY (monthly_plan_id) REFERENCES public.phoenix_crm_monthly_plans(id);
 
 --
+-- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_crm_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_pharmacy_codes
+    ADD CONSTRAINT phoenix_crm_pharmacy_codes_crm_customer_id_fkey FOREIGN KEY (crm_customer_id) REFERENCES public.phoenix_crm_customers(id) ON DELETE CASCADE;
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links phoenix_crm_pharmacy_distributor_links_crm_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -101987,6 +102144,18 @@ ALTER TABLE public.phoenix_crm_offplan_exemptions ENABLE ROW LEVEL SECURITY;
 CREATE POLICY phoenix_crm_offplan_exemptions_service_role ON public.phoenix_crm_offplan_exemptions TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: phoenix_crm_pharmacy_codes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_pharmacy_codes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_pharmacy_codes phoenix_crm_pharmacy_codes_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_pharmacy_codes_service_role ON public.phoenix_crm_pharmacy_codes TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: phoenix_crm_pharmacy_distributor_links; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -106272,6 +106441,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_expire_manager_single_visit_days(p json
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_expire_plan_edit_requests(p jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_file_pharmacy_details(p jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_file_pharmacy_details(p jsonb) TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_focus_visits(p_customer_ids uuid[], p_is_test boolean, p_from date, p_to date); Type: ACL; Schema: public; Owner: postgres
@@ -113261,6 +113437,18 @@ GRANT ALL ON TABLE public.phoenix_crm_monthly_plans TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_offplan_exemptions TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_pharmacy_codes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_pharmacy_codes TO service_role;
+
+--
+-- Name: SEQUENCE phoenix_crm_pharmacy_codes_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.phoenix_crm_pharmacy_codes_id_seq TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_pharmacy_distributor_links; Type: ACL; Schema: public; Owner: postgres

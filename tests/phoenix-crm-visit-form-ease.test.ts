@@ -102,11 +102,13 @@ export function runPhoenixCrmVisitFormEaseTests(): void {
     assert.equal(/setProblem\(next\.problem\)/.test(refused), false, "and never freezes a copy of the sentence that goes stale as he fills it in");
 
     // The jump order is the draft's order: a customer already visited first (no step answers that),
-    // then the reason, who, the products and the comment.
+    // then the reason, who, the products and the comment. The pharmacy stands between the comment and
+    // the double visit question since 6 Dec 2026 — it is a stop only once he entered something about
+    // one and something else about it is still missing (tests/phoenix-crm-pharmacy-details.test.ts).
     const jump = /const openStep = ([\s\S]*?);\n/.exec(form)?.[1]?.replace(/\s+/g, " ") ?? "";
     assert.equal(
       jump,
-      "customer.visitedToday ? null : !reasonDone ? STEP_REASON : !whoDone ? STEP_WHO : !productsDone ? STEP_PRODUCTS : !commentDone ? STEP_COMMENT : !doubleVisitDone ? STEP_DOUBLE : null",
+      "customer.visitedToday ? null : !reasonDone ? STEP_REASON : !whoDone ? STEP_WHO : !productsDone ? STEP_PRODUCTS : !commentDone ? STEP_COMMENT : !pharmacyDone ? STEP_PHARMACY : !doubleVisitDone ? STEP_DOUBLE : null",
       "the step the bar points at follows the draft's own order, and the double visit question is the LAST stop",
     );
     for (const [step, anchor] of [
@@ -137,9 +139,16 @@ export function runPhoenixCrmVisitFormEaseTests(): void {
     const optionalLine = form.indexOf(">Optional</p>");
     assert.ok(optionalLine > form.indexOf('title="4 · Comment"'), "one Optional line comes after the comment");
     assert.ok(optionalLine < form.indexOf('title="5 · Pharmacy you took feedback from"'), "and before the first optional step");
-    for (const title of ["5 · Pharmacy you took feedback from", "6 · What you left", "7 · What you took away"]) {
+    for (const title of ["6 · What you left", "7 · What you took away"]) {
       assert.match(form, new RegExp(`<CrmBlock actions=\\{stepMark\\("optional"\\)\\}[^>]*title="${title}"`), `${title} is marked Optional in its header`);
     }
+    // Step 5 is Optional until he enters something about a pharmacy; from then it needs all of it — its
+    // name, a code and its location (owner, 6 Dec 2026: "the pharmacy is optional but if will enter its
+    // data must enter all what I said") — so its mark follows what he entered.
+    assert.ok(
+      form.includes('<CrmBlock actions={stepMark(!pharmacyAsked ? "optional" : pharmacyDone ? "done" : "required")} title="5 · Pharmacy you took feedback from">'),
+      "5 · Pharmacy you took feedback from is marked Optional until something is entered about a pharmacy, then Required, then Done",
+    );
     for (const [title, done] of [
       ["2 · Who was on the visit", "whoDone"],
       ["3 · Products discussed", "productsDone"],

@@ -52,7 +52,9 @@ import { ArrowDown, Check, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, 
 
 import { crmPost, crmPostWithin, errorCodeOf, isRetryableFailure, messageOf, newClientId } from "@/components/phoenix-crm/api";
 import { forgetHeldVisit, holdVisitPress, leaveVisitWaiting, preloadVisitOutboxEngine, reportVisitResend, restoreHeldVisit } from "@/components/phoenix-crm/visit-outbox-client";
+import type { CapturedPin } from "@/components/phoenix-crm/capture-location";
 import { dayLabel } from "@/components/phoenix-crm/format";
+import { NO_PHARMACY_CODES, PharmacyCodeAndLocation, pharmacyCodesPayload, type PharmacyCodesTyped } from "@/components/phoenix-crm/pharmacy-code-location";
 import { customerMetaText, monthVisitsText, PENDING_COUNTS_NOTE, PENDING_PILL, pendingVisitsText } from "@/components/phoenix-crm/labels";
 import { CrmSpeak, type VoiceNoteValue } from "@/components/phoenix-crm/speak";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
@@ -88,6 +90,13 @@ import {
   type ProductAvailability,
 } from "@/lib/phoenix-crm/entry-rules";
 import { MANAGER_OWN_VISIT_ON_VACANT_LINE, MANAGER_OWN_VISIT_ON_VACANT_NOTE } from "@/lib/phoenix-crm/manager-plan-rules";
+import {
+  pharmacyCodesOnScreen,
+  pharmacyDataEntered,
+  pharmacyDetailsNeeded,
+  pharmacyDetailsProblem,
+  pharmacyDetailsReadBack,
+} from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { SAMPLE_MATERIALS, SAMPLE_QUANTITY_MAX, type SamplesGiven } from "@/lib/phoenix-crm/samples";
 import type { PhoenixCrmVisitKind } from "@/lib/phoenix-crm/types";
 import { OUT_OF_LIST_REP_NOTE, UNPLANNED_REASON_MAX } from "@/lib/phoenix-crm/unplanned-rules";
@@ -151,6 +160,9 @@ const STEP_WHO = "phoenix-crm-visit-who";
 const STEP_PRODUCTS = "phoenix-crm-visit-products";
 const STEP_COMMENT = "phoenix-crm-visit-comment";
 const STEP_DOUBLE = "phoenix-crm-visit-double";
+// Optional, and all or nothing (owner, 6 Dec 2026): it is a step the bar can send him to only once he
+// has entered something about a pharmacy and something else about it is still missing.
+const STEP_PHARMACY = "phoenix-crm-visit-pharmacy-step";
 
 type StepMark = "required" | "done" | "optional";
 
@@ -440,6 +452,10 @@ export function VisitLogForm({
   // pharmacy to name — only its stock. Every road to a pharmacy opens this form as a pharmacy visit
   // (`routeFor` sends one there first), so the visit type is the one answer, read once.
   const atPharmacy = initialVisitType === "pharmacy";
+  // The pharmacy's code, as he types it — Pharma Overseas or Ibn Sina, either one is enough — and its
+  // location, captured by the button (owner, 6 Dec 2026). Never looked up in front of him.
+  const [pharmacyCodes, setPharmacyCodes] = useState<PharmacyCodesTyped>(NO_PHARMACY_CODES);
+  const [pharmacyPin, setPharmacyPin] = useState<CapturedPin | null>(null);
   const [availability, setAvailability] = useState<Record<string, ProductAvailability>>({});
   // Which families in the pharmacy-stock check are expanded to show their concentrations. A family
   // with a single product is never a group, so it is never in here; the rest start collapsed.
@@ -545,6 +561,26 @@ export function VisitLogForm({
   // thing in it the save refuses.
   const asksDoubleVisit = form.enteredAs === "rep" && !atPharmacy && isDoubleVisitCustomer(customer) && who.offers.length > 0 && form.doubleVisitDays.length > 0;
   const doubleVisitDone = !asksDoubleVisit || !doubleVisit.wanted || (doubleVisit.hrIds.length > 0 && doubleVisit.days.length > 0);
+  // 🔴 THE PHARMACY IS OPTIONAL, AND ALL OR NOTHING (owner, 6 Dec 2026: "the pharmacy is optional, but if
+  // will enter its data must enter all what I said"). Nothing entered asks nothing. Anything entered
+  // needs its name, one of its two codes and its location — less whatever that pharmacy already has on
+  // file, which is never asked twice. The check is the save's own (pharmacy-details-rules.ts).
+  // A pharmacy's own visit has no pharmacy to name, so none of this applies there.
+  const pharmaciesOnFile = form.pharmaciesOnFile ?? [];
+  const pharmacyNeeds = pharmacyDetailsNeeded(pharmacyName, pharmaciesOnFile);
+  // A box that is not on screen sends nothing: a code typed for one pharmacy must never be filed on the
+  // next one he names, which may need none. The boxes on screen are `openCodes` — both while it holds
+  // no code, and the distributor it does not hold yet once it holds one (either, or both).
+  const pharmacyCodesShown = pharmacyCodesOnScreen(pharmacyCodes, pharmacyNeeds.openCodes);
+  const pharmacyEntry = {
+    name: pharmacyName,
+    stockAnswers: Object.keys(availability).length,
+    codes: { pharmaOverseas: pharmacyCodesShown.pharma_overseas, ibnSina: pharmacyCodesShown.ibn_sina },
+    pinCaptured: pharmacyNeeds.needsPin && pharmacyPin !== null,
+  };
+  const pharmacyAsked = !atPharmacy && pharmacyDataEntered(pharmacyEntry);
+  const pharmacyProblem = atPharmacy ? null : pharmacyDetailsProblem(pharmacyEntry, pharmaciesOnFile);
+  const pharmacyDone = pharmacyProblem === null;
   // A customer already visited today is refused before any step, and there is no box that answers it.
   const openStep = customer.visitedToday
     ? null
@@ -556,9 +592,11 @@ export function VisitLogForm({
           ? STEP_PRODUCTS
           : !commentDone
             ? STEP_COMMENT
-            : !doubleVisitDone
-              ? STEP_DOUBLE
-              : null;
+            : !pharmacyDone
+              ? STEP_PHARMACY
+              : !doubleVisitDone
+                ? STEP_DOUBLE
+                : null;
   const lastProducts = customer.lastVisit?.products ?? [];
 
   /** Bring a step into view — mid-screen, clear of the bar held at the bottom. */
@@ -566,6 +604,8 @@ export function VisitLogForm({
     if (!step) return;
     // The reason box may be closed behind "Change the reason"; open it, then scroll once it is drawn.
     if (step === STEP_REASON) setReasonOpen(true);
+    // The pharmacy step may still be folded; its boxes have to be drawn before they can be scrolled to.
+    if (step === STEP_PHARMACY) openExtra("pharmacy");
     // Every box lives on step 3: from the read-back on step 4, go back there first.
     if (part === "log") onPart("details");
     window.requestAnimationFrame(() =>
@@ -703,6 +743,8 @@ export function VisitLogForm({
     if (products.length === 0) return { ok: false, problem: "Choose the products you discussed." };
     // Required (owner, 2026-09-30): typed, or spoken — the spoken words land in the same box.
     if (!comment.trim()) return { ok: false, problem: VISIT_COMMENT_REQUIRED };
+    // The pharmacy, once he entered anything about one: its name, a code and its location.
+    if (pharmacyProblem) return { ok: false, problem: pharmacyProblem };
     // The last question: a Yes names at least one person and at least one day, or it is not a request.
     if (asksDoubleVisit && doubleVisit.wanted) {
       if (doubleVisit.hrIds.length === 0) return { ok: false, problem: CHOOSE_A_PERSON };
@@ -730,6 +772,11 @@ export function VisitLogForm({
         // Optional since 2026-09-29: the box stays, a visit is never blocked on it. A pharmacy's own
         // visit has no box — the database names it after the pharmacy itself.
         pharmacyName: atPharmacy ? null : pharmacyName.trim() || null,
+        // Its code and its location. The KEY is what tells the server this screen has the boxes, so it
+        // travels on every doctor's visit, empty when he entered nothing about a pharmacy.
+        pharmacyDetails: atPharmacy
+          ? null
+          : { ...pharmacyCodesPayload(pharmacyCodesShown), pin: pharmacyNeeds.needsPin ? pharmacyPin : null },
         productAvailability: availability,
         samplesGiven: samples,
         // 🔴 SILENT: what the phone counted, read in the event handler and passed in — never taken
@@ -937,10 +984,14 @@ export function VisitLogForm({
               label="Comment"
               value={`${comment.trim() || "Not written yet"}${voiceNote ? "\nYour voice note is kept with the visit." : ""}`}
             />
-            {pharmacyName.trim() || stockAnswered > 0 ? (
+            {pharmacyName.trim() || stockAnswered > 0 || pharmacyAsked ? (
               <SummaryLine
                 label="Pharmacy"
-                value={[pharmacyName.trim() || null, stockAnswered > 0 ? `${stockAnswered} ${stockAnswered === 1 ? "product" : "products"} answered` : null]
+                value={[
+                  pharmacyName.trim() || null,
+                  ...(atPharmacy ? [] : pharmacyDetailsReadBack(pharmacyEntry)),
+                  stockAnswered > 0 ? `${stockAnswered} ${stockAnswered === 1 ? "product" : "products"} answered` : null,
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               />
@@ -1222,9 +1273,15 @@ export function VisitLogForm({
         <p className="min-w-0 break-words text-xs font-semibold text-slate-500">The visit logs without these. Add what helps.</p>
       </div>
 
-      <CrmBlock actions={stepMark("optional")} title="5 · Pharmacy you took feedback from">
+      <CrmBlock actions={stepMark(!pharmacyAsked ? "optional" : pharmacyDone ? "done" : "required")} title="5 · Pharmacy you took feedback from">
+        <div id={STEP_PHARMACY} />
         {openExtras.has("pharmacy") ? (
           <>
+        {atPharmacy ? null : (
+          <p className="mb-3 break-words text-xs font-semibold leading-5 text-slate-500">
+            Leave this step empty if you took no feedback. If you add a pharmacy, it needs its name, one of its two codes and its location.
+          </p>
+        )}
         {atPharmacy ? null : (
           <CrmField
             hint="Your pharmacies and the ones you named before appear as you type. It is logged as a visit to that pharmacy too."
@@ -1253,6 +1310,30 @@ export function VisitLogForm({
               </datalist>
             ) : null}
           </CrmField>
+        )}
+
+        {/* Its code and its location (owner, 6 Dec 2026), each asked only while THIS pharmacy does not
+            hold it yet (pharmacy-code-location.tsx). */}
+        {atPharmacy ? null : (
+          <div className="mt-3 min-w-0">
+            <PharmacyCodeAndLocation
+              codes={pharmacyCodes}
+              disabled={saving}
+              idPrefix="phoenix-crm-visit-pharmacy"
+              needsCode={pharmacyNeeds.needsCode}
+              needsPin={pharmacyNeeds.needsPin}
+              onCodes={(next) => {
+                setProblem(null);
+                setPharmacyCodes(next);
+              }}
+              onPin={(next) => {
+                setProblem(null);
+                setPharmacyPin(next);
+              }}
+              openCodes={pharmacyNeeds.openCodes}
+              pin={pharmacyPin}
+            />
+          </div>
         )}
 
         <div className="mt-3 min-w-0">
@@ -1298,12 +1379,30 @@ export function VisitLogForm({
             })}
           </div>
         </div>
+        {/* The way out of an optional step he started: one press empties everything about the pharmacy,
+            and the visit logs without it. */}
+        {pharmacyAsked ? (
+          <div className="mt-3 min-w-0">
+            <CrmButton
+              disabled={saving}
+              onClick={() => {
+                setProblem(null);
+                setPharmacyName("");
+                setPharmacyCodes(NO_PHARMACY_CODES);
+                setPharmacyPin(null);
+                setAvailability({});
+              }}
+            >
+              Remove the pharmacy from this visit
+            </CrmButton>
+          </div>
+        ) : null}
           </>
         ) : (
           <FoldedStep
             disabled={saving}
             label={atPharmacy ? "Add the stock" : "Add the pharmacy"}
-            note={atPharmacy ? "Which of your products it has." : "Its name, and which of your products it has."}
+            note={atPharmacy ? "Which of your products it has." : "Its name, its code, its location, and which of your products it has."}
             onOpen={() => openExtra("pharmacy")}
           />
         )}
