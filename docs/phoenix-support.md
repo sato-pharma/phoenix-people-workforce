@@ -722,8 +722,16 @@ row-level security on and one service-role policy on each of the three new ones;
 `authenticated` or `PUBLIC` on any of the three; ten indexes on them; the function is not security-definer,
 is `STABLE`, and only `service_role` may run it; ledger row `20261206123543 phoenix_support_bot_phase_3`.
 
-**Production does not have it yet.** A deploy applies no migration, so it is applied to production on his
-word to merge, before the merge, and read back from production's catalog.
+Production (`ozucdzovmcqvepbozvqf`) got it on 6 Dec 2026 at 15:33 Cairo, on his word ("Merge 962 now"),
+before the merge, because a deploy applies no migration. Read from production's catalog straight after:
+fourteen `support_bot_*` tables; row-level security on and one service-role policy on each of the three new
+ones; no privilege for `anon`, `authenticated` or `PUBLIC` on any of the three; ten indexes on them; the
+function not security-definer, `STABLE`, runnable by `service_role` alone (the read-only reader used for this
+check was refused it, 42501); ledger row `20261206133353 phoenix_support_bot_phase_3`. Nothing existing was
+touched: 1 identity, 2 chats and 17 messages before and after, and the three new tables empty. The merge
+gate's own functions, over production's ledger (1,674 rows), answered "every migration is on production".
+The schema baseline (`supabase/schema/production.sql`) was refreshed from production in the same pull
+request.
 
 ### The job and the notices
 
