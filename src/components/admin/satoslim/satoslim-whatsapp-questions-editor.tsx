@@ -24,12 +24,19 @@ import {
 
 import { errorText, satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
 
-type Draft = { key: string; prompt: string; kind: "list" | "free_text"; options: SatoslimQuestionOption[]; isActive: boolean };
+type Draft = { key: string; prompt: string; promptEn: string; kind: "list" | "free_text"; options: SatoslimQuestionOption[]; isActive: boolean };
 
 const NEW_KEY = "";
 
 function draftOf(question: SatoslimQuestion): Draft {
-  return { isActive: question.isActive, key: question.key, kind: question.kind, options: question.options.map((option) => ({ ...option })), prompt: question.prompt };
+  return {
+    isActive: question.isActive,
+    key: question.key,
+    kind: question.kind,
+    options: question.options.map((option) => ({ id: option.id, title: option.title, titleEn: option.titleEn ?? "" })),
+    prompt: question.prompt,
+    promptEn: question.promptEn,
+  };
 }
 
 function sameDraft(a: Draft, b: Draft): boolean {
@@ -89,16 +96,21 @@ export function SatoslimWhatsAppQuestionsEditor({ initialQuestions }: { initialQ
     const id = draft.key || "new";
     return (
       <div className="space-y-3">
-        <FormField htmlFor={`satoslim-q-${id}`} label="What the buyer reads">
-          <textarea className={phxTextareaClassName} dir="auto" id={`satoslim-q-${id}`} onChange={(event) => setDraft({ ...draft, prompt: event.target.value })} rows={3} value={draft.prompt} />
-        </FormField>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <FormField htmlFor={`satoslim-q-${id}`} label="Arabic — what an Arabic buyer reads">
+            <textarea className={phxTextareaClassName} dir="rtl" id={`satoslim-q-${id}`} onChange={(event) => setDraft({ ...draft, prompt: event.target.value })} rows={3} value={draft.prompt} />
+          </FormField>
+          <FormField hint="Empty means a buyer who chose English reads the Arabic." htmlFor={`satoslim-q-en-${id}`} label="English — what an English buyer reads">
+            <textarea className={phxTextareaClassName} dir="ltr" id={`satoslim-q-en-${id}`} onChange={(event) => setDraft({ ...draft, promptEn: event.target.value })} rows={3} value={draft.promptEn} />
+          </FormField>
+        </div>
         <FormField htmlFor={`satoslim-q-kind-${id}`} label="How the buyer answers">
           <select
             className={phxSelectClassName}
             id={`satoslim-q-kind-${id}`}
             onChange={(event) => {
               const kind = event.target.value === "list" ? "list" : "free_text";
-              setDraft({ ...draft, kind, options: kind === "list" && draft.options.length === 0 ? [{ id: "option_1", title: "" }, { id: "option_2", title: "" }] : draft.options });
+              setDraft({ ...draft, kind, options: kind === "list" && draft.options.length === 0 ? [{ id: "option_1", title: "", titleEn: "" }, { id: "option_2", title: "", titleEn: "" }] : draft.options });
             }}
             value={draft.kind}
           >
@@ -110,13 +122,24 @@ export function SatoslimWhatsAppQuestionsEditor({ initialQuestions }: { initialQ
           <div className="space-y-2">
             {draft.options.map((option, optionIndex) => (
               <div className="flex items-center gap-2" key={option.id}>
-                <input
-                  aria-label={`Answer ${optionIndex + 1}`}
-                  className={phxFieldClassName}
-                  dir="auto"
-                  onChange={(event) => setDraft({ ...draft, options: draft.options.map((candidate) => (candidate.id === option.id ? { ...candidate, title: event.target.value } : candidate)) })}
-                  value={option.title}
-                />
+                <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    aria-label={`Answer ${optionIndex + 1} in Arabic`}
+                    className={phxFieldClassName}
+                    dir="rtl"
+                    onChange={(event) => setDraft({ ...draft, options: draft.options.map((candidate) => (candidate.id === option.id ? { ...candidate, title: event.target.value } : candidate)) })}
+                    placeholder="عربي"
+                    value={option.title}
+                  />
+                  <input
+                    aria-label={`Answer ${optionIndex + 1} in English`}
+                    className={phxFieldClassName}
+                    dir="ltr"
+                    onChange={(event) => setDraft({ ...draft, options: draft.options.map((candidate) => (candidate.id === option.id ? { ...candidate, titleEn: event.target.value } : candidate)) })}
+                    placeholder="English"
+                    value={option.titleEn ?? ""}
+                  />
+                </div>
                 <button
                   aria-label={`Remove answer ${optionIndex + 1}`}
                   className={phxButtonGhostClassName}
@@ -129,7 +152,7 @@ export function SatoslimWhatsAppQuestionsEditor({ initialQuestions }: { initialQ
               </div>
             ))}
             {draft.options.length < SATOSLIM_LIST_ROWS_MAX ? (
-              <button className={phxButtonAddBlockClassName} onClick={() => setDraft({ ...draft, options: [...draft.options, { id: nextOptionId(draft.options), title: "" }] })} type="button">
+              <button className={phxButtonAddBlockClassName} onClick={() => setDraft({ ...draft, options: [...draft.options, { id: nextOptionId(draft.options), title: "", titleEn: "" }] })} type="button">
                 <Plus className="h-3.5 w-3.5" />
                 Add an answer
               </button>
@@ -159,10 +182,10 @@ export function SatoslimWhatsAppQuestionsEditor({ initialQuestions }: { initialQ
   return (
     <SatoslimPanel
       title="The questions after Confirm"
-      description="Asked one at a time, in this order, once the buyer presses Confirm; each answer is saved the moment it arrives. When the last one is answered the closing message goes. A buyer who presses Change or Cancel is not asked these."
+      description="Asked one at a time, in this order, once the buyer presses Confirm and picks a language; each answer is saved the moment it arrives. When the last one is answered the closing message goes. A buyer who presses Change or Cancel is not asked these."
       action={
         adding ? null : (
-          <button className={phxButtonGhostClassName} onClick={() => setAdding({ isActive: true, key: NEW_KEY, kind: "free_text", options: [], prompt: "" })} type="button">
+          <button className={phxButtonGhostClassName} onClick={() => setAdding({ isActive: true, key: NEW_KEY, kind: "free_text", options: [], prompt: "", promptEn: "" })} type="button">
             <Plus className="h-3.5 w-3.5" />
             Add a question
           </button>
