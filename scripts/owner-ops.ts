@@ -99,12 +99,12 @@
 //                 The "Same customer, other line" card's "Same customer": a waiting row validated from the
 //                 place another line's rep photographed for the same doctor. First used 5 Dec 2026 for three
 //                 of Ibrahim Hawas's Pedia doctors in Port Said - Domiat, on the owner's "Approve the 3".
-//   enter-request-visits enterNamedVisitsForRequests   (the calendar review desk's accept button, which runs it
-//                 after the reply since 5 Dec 2026; owner: "whenever anyone submit doctors in calendar disputes
-//                 ... find them in their list, add them, count them as visits"). For requests accepted before
-//                 that: each name found once on the person's own list that day is entered as a planned visit
-//                 through the missed-record doors. The visit id comes from the request and the customer, so a
-//                 re-run, or a later accept of the same request, enters nothing twice.
+//   enter-request-visits previewNamedVisits / enterTickedNamedVisits   (the Dispute Center's "Visits named in
+//                 this request" box; owner, 5 Dec 2026: "find them in their list, add them, count them as
+//                 visits", then "there must be confirmation first"). Without --customers it LISTS what each
+//                 accepted request's words find on the person's own list and enters nothing; with --request and
+//                 --customers it enters ONLY those keys, the ones he ticked, through the missed-record doors.
+//                 The visit id comes from the request and the customer, so a re-run enters nothing twice.
 //
 // 🔴 A DRY RUN UNLESS `--apply` IS ON THE COMMAND LINE. The dry run is the app's own test-account fence
 // (scripts/lib/owner-ops-fence.ts): the job runs fully, every write it tries is listed and answered
@@ -1319,12 +1319,30 @@ function calendarDayText(iso: string): string {
   return `${WEEKDAYS[day.getUTCDay()]} ${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]} ${day.getUTCFullYear()}`;
 }
 
-function describeNamedVisitOutcome(outcome: import("@/lib/private-calendar/named-visit-entry").NamedVisitOutcome, apply: boolean): string {
-  const lines = [`${calendarDayText(outcome.date)} · ${outcome.employeeName ?? outcome.employeeHrId} (${outcome.employeeHrId}) · request ${outcome.disputeId}`];
-  if (outcome.status === "skipped") {
-    lines.push(`  not read: ${outcome.why ?? "no reason given"}`);
+function describeNamedVisitProposal(proposal: import("@/lib/private-calendar/named-visits").NamedVisitProposal): string {
+  const lines = [`${calendarDayText(proposal.date)} · ${proposal.employeeName ?? proposal.employeeHrId} (${proposal.employeeHrId}) · request ${proposal.disputeId}`];
+  if (proposal.status === "skipped") {
+    lines.push(`  not read: ${proposal.why ?? "no reason given"}`);
     return lines.join("\n");
   }
+  if (proposal.status === "failed") {
+    lines.push(`  FAILED to read the list: ${proposal.why ?? "no reason given"}`);
+    return lines.join("\n");
+  }
+  if (proposal.detailText) lines.push(`  their words: ${proposal.detailText.replace(/\s+/g, " ").trim()}`);
+  const stateText = { already_visited: "already visited that day", can_enter: "CAN ENTER", entered: "entered from this request", needs_address: "vacant, no address on file" } as const;
+  for (const item of proposal.items) {
+    const facts = [item.onPlan ? "on that day's plan" : "NOT on that day's plan", ...(item.pending ? ["not validated yet — counts once validated"] : [])];
+    lines.push(`  [${stateText[item.state]}] ${item.key} · ${item.name}${item.speciality ? ` · ${item.speciality}` : ""} · ${facts.join(" · ")} · from "${item.phrase}"`);
+  }
+  for (const item of proposal.ambiguous) lines.push(`  "${item.phrase}" fits more than one on the list, not offered: ${item.names.join(" / ")}`);
+  if (proposal.notOnList.length > 0) lines.push(`  not on the list: ${proposal.notOnList.join(" · ")}`);
+  if (lines.length === (proposal.detailText ? 2 : 1)) lines.push("  names nobody on the list");
+  return lines.join("\n");
+}
+
+function describeTickedOutcome(outcome: import("@/lib/private-calendar/named-visits").NamedVisitOutcome, apply: boolean): string {
+  const lines = [`${calendarDayText(outcome.date)} · ${outcome.employeeName ?? outcome.employeeHrId} (${outcome.employeeHrId}) · request ${outcome.disputeId}`];
   if (outcome.entered.length > 0) {
     const names = outcome.entered.map((visit) => `${visit.name}${visit.pending ? " (not validated yet — counts once validated)" : ""}`);
     lines.push(`  ${apply ? "ENTERED" : "would enter"} ${outcome.entered.length}: ${names.join(" · ")}`);
@@ -1332,19 +1350,15 @@ function describeNamedVisitOutcome(outcome: import("@/lib/private-calendar/named
   if (outcome.enteredEarlier.length > 0) lines.push(`  entered from this request before: ${outcome.enteredEarlier.join(" · ")}`);
   if (outcome.alreadyVisited.length > 0) lines.push(`  already visited that day, kept as it is: ${outcome.alreadyVisited.join(" · ")}`);
   if (outcome.needsAddress.length > 0) lines.push(`  vacant territory with no address on file, left out: ${outcome.needsAddress.join(" · ")}`);
-  for (const item of outcome.ambiguous) lines.push(`  "${item.phrase}" fits more than one on the list, left out: ${item.names.join(" / ")}`);
-  if (outcome.notOnList.length > 0) lines.push(`  not on the list: ${outcome.notOnList.join(" · ")}`);
   for (const item of outcome.failed) lines.push(`  FAILED ${item.name}: ${item.error}`);
-  if (outcome.status === "failed" && outcome.failed.length === 0) lines.push(`  FAILED: ${outcome.why ?? "no reason given"}`);
-  if (outcome.status === "nothing_to_enter" && lines.length === 1) lines.push("  names nobody on the list");
   return lines.join("\n");
 }
 
 /**
- * The accept button's own entry (enterNamedVisitsForRequests), run over the requests already accepted
- * before it existed. The dry run reads every list and enters nothing; --apply enters through the
- * Super Admin's missed-record doors. The proof is the same reading again, after the write: each visit
- * this run entered must now read "entered from this request before".
+ * The Dispute Center box, from the runner. Without --customers it LISTS what each accepted request's words find
+ * on the person's own list and enters nothing (owner, 5 Dec 2026: "there must be confirmation first"). With
+ * --request and --customers it enters only those keys — the ones he ticked — and --apply is what writes. The
+ * proof is the list again, after the write: each visit entered must now read "entered from this request".
  */
 async function runEnterRequestVisits(plan: Extract<OwnerOpsPlan, { job: "enter-request-visits" }>, owner: AccessContext) {
   // The missed-record doors' own gate (app/api/phoenix-crm/missed-records), narrowed to the Super Admin
@@ -1352,42 +1366,47 @@ async function runEnterRequestVisits(plan: Extract<OwnerOpsPlan, { job: "enter-r
   const { assertPermission } = await import("@/lib/auth/permissions");
   await assertPermission(owner, "phoenix_crm", "update");
   const { listAcceptedWholeDayDisputes } = await import("@/lib/private-calendar/disputes");
-  const { enterNamedVisitsForRequests } = await import("@/lib/private-calendar/named-visit-entry");
+  const { enterTickedNamedVisits, previewNamedVisits } = await import("@/lib/private-calendar/named-visit-entry");
 
   const requests = await listAcceptedWholeDayDisputes(owner, { requestId: plan.requestId, employeeHrId: plan.employeeHrId });
   if (plan.requestId && requests.length === 0) fail(`--request ${plan.requestId}: not an accepted review request about a whole day`, 1);
-  const scope = plan.requestId ? "this request" : plan.employeeHrId ? `${plan.employeeHrId}'s accepted requests` : "every accepted request";
-  console.log(`Accepted whole-day review requests (${scope}): ${requests.length}`);
 
-  const outcomes = await enterNamedVisitsForRequests(owner, requests, { apply: plan.apply });
-  const worth = outcomes.filter((outcome) => outcome.status !== "skipped" || plan.requestId);
-  const skipped = outcomes.length - worth.length;
-  for (const outcome of worth) console.log(`\n${describeNamedVisitOutcome(outcome, plan.apply)}`);
-  if (skipped > 0) console.log(`\n${skipped} request(s) name no visit to read (training, meeting, several days, or filed before the reason list).`);
-
-  const entered = outcomes.reduce((sum, outcome) => sum + outcome.entered.length, 0);
-  const failed = outcomes.filter((outcome) => outcome.status === "failed");
-  console.log(`\nThe app ${plan.apply ? "entered" : "would enter"} ${entered} visit(s) across ${outcomes.filter((outcome) => outcome.entered.length > 0).length} request(s).`);
-  if (failed.length > 0) {
-    console.error(`${failed.length} request(s) FAILED — read the FAILED lines above; what was entered stays.`);
-    process.exitCode = 1;
+  if (!plan.customerKeys) {
+    const scope = plan.requestId ? "this request" : plan.employeeHrId ? `${plan.employeeHrId}'s accepted requests` : "every accepted request";
+    console.log(`Accepted whole-day review requests (${scope}): ${requests.length}`);
+    let skipped = 0;
+    let offered = 0;
+    for (const request of requests) {
+      const proposal = await previewNamedVisits(owner, request);
+      if (proposal.status === "skipped" && !plan.requestId) {
+        skipped += 1;
+        continue;
+      }
+      offered += proposal.items.filter((item) => item.state === "can_enter").length;
+      console.log(`\n${describeNamedVisitProposal(proposal)}`);
+      if (proposal.status === "failed") process.exitCode = 1;
+    }
+    if (skipped > 0) console.log(`\n${skipped} request(s) name no visit to read (training, meeting, several days, or filed before the reason list).`);
+    console.log(`\n${offered} visit(s) could be entered. NOTHING was entered: only the ones the owner ticks are, with --request <id> --customers <key,key> --apply.`);
+    return { employees: [] as string[], focus: {}, proofDone: true };
   }
 
-  if (plan.apply && entered > 0) {
+  const request = requests[0]!;
+  const outcome = await enterTickedNamedVisits(owner, request, plan.customerKeys);
+  console.log(`\n${describeTickedOutcome(outcome, plan.apply)}`);
+  if (outcome.failed.length > 0) {
+    console.error(`${outcome.failed.length} ticked visit(s) FAILED — read the FAILED lines above; what was entered stays.`);
+    process.exitCode = 1;
+  }
+  if (plan.apply && outcome.entered.length > 0) {
     try {
-      const enteredBy = new Map(outcomes.map((outcome) => [outcome.disputeId, outcome.entered.map((visit) => visit.name)]));
-      const again = await enterNamedVisitsForRequests(owner, requests.filter((request) => (enteredBy.get(request.id) ?? []).length > 0), { apply: false });
-      let onFile = 0;
-      console.log("\nPROOF — the same reading again, after the write:");
-      for (const outcome of again) {
-        const expected = enteredBy.get(outcome.disputeId) ?? [];
-        const found = expected.filter((name) => outcome.enteredEarlier.includes(name));
-        onFile += found.length;
-        const missing = expected.filter((name) => !found.includes(name));
-        console.log(`  ${calendarDayText(outcome.date)} · ${outcome.employeeName ?? outcome.employeeHrId}: ${found.length} of ${expected.length} on file${missing.length ? ` — NOT ON FILE: ${missing.join(" · ")}` : ""}`);
-      }
-      console.log(`  ${onFile} of ${entered} visit(s) on file.`);
-      if (onFile !== entered) process.exitCode = 3;
+      const again = await previewNamedVisits(owner, request);
+      const onFile = new Set(again.items.filter((item) => item.state === "entered").map((item) => item.name));
+      const expected = outcome.entered.map((visit) => visit.name);
+      const missing = expected.filter((name) => !onFile.has(name));
+      console.log("\nPROOF — the list again, after the write:");
+      console.log(`  ${expected.length - missing.length} of ${expected.length} visit(s) read "entered from this request"${missing.length ? ` — NOT ON FILE: ${missing.join(" · ")}` : ""}`);
+      if (missing.length > 0) process.exitCode = 3;
     } catch (error) {
       console.error(`\nPROOF NOT READ — ${errorText(error)}`);
       process.exitCode = 3;

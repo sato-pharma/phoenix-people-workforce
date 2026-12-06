@@ -203,35 +203,89 @@ function slice(text: string, from: string, to: string): string {
   return text.slice(start, end === -1 ? text.length : end);
 }
 
-function theAcceptButtonEntersAndARejectionTakesBack() {
+// Owner, 5 Dec 2026, a day after the accept button began entering them: "to avoid false visits and violation,
+// there must be confirmation first" — he chose "You tick each one". Accept enters NOTHING now; a rejection
+// still takes back what an earlier tick entered.
+function acceptEntersNothingAndARejectionTakesBack() {
   const disputes = source("src/lib/private-calendar/disputes.ts");
+  const code = stripComments(disputes);
+  assert.ok(!code.includes("enterNamedVisitsForRequests"), "no accept path enters a visit");
+  assert.ok(!code.includes("enterTickedNamedVisits"), "the decision never enters the ticked visits for him");
   const one = slice(disputes, "export async function decidePrivateCalendarDataDispute(", "export async function decidePrivateCalendarDataDisputes(");
   const many = slice(disputes, "export async function decidePrivateCalendarDataDisputes(", "\n}\n");
   for (const [name, body, list] of [
     ["one request", one, "[dispute]"],
     ["accept together", many, "decided"],
   ] as const) {
-    const hook = slice(body, 'await afterResponse("private_calendar_named_visits', "});");
-    assert.match(hook, /await import\("@\/lib\/private-calendar\/named-visit-entry"\)/, `${name}: the entry runs after the reply, loaded only then`);
-    assert.ok(hook.includes(`if (nextStatus === "accepted") await entry.enterNamedVisitsForRequests(access, ${list});`), `${name}: an accept enters`);
-    assert.ok(hook.includes(`else await entry.takeBackNamedVisits(access, ${list});`), `${name}: a rejection takes back`);
-    assert.ok(body.indexOf(".update({") < body.indexOf('afterResponse("private_calendar_named_visits'), `${name}: only after the decision is saved`);
+    const at = body.indexOf('afterResponse("private_calendar_named_visits');
+    assert.ok(at > 0, `${name}: the take-back hook is still there`);
+    const guard = body.slice(Math.max(0, at - 120), at);
+    assert.match(guard, /if \(nextStatus === "rejected"\) \{\s*await $/, `${name}: the hook runs on a rejection only`);
+    const hook = slice(body.slice(at), 'afterResponse("private_calendar_named_visits', "});");
+    assert.ok(hook.includes(`await takeBackAndMarkClaims(access, ${list}, adminHrId);`), `${name}: a rejection takes back`);
+    assert.ok(body.indexOf(".update({") < at, `${name}: only after the decision is saved`);
+  }
+  // Both paths share one take-back (5 Dec 2026: it also marks a picked visit's claim "Taken back"); the entry
+  // module is still loaded only then.
+  const takeBack = slice(disputes, "async function takeBackAndMarkClaims(", "\n}\n");
+  assert.match(takeBack, /await import\("@\/lib\/private-calendar\/named-visit-entry"\)/, "loaded only then");
+  assert.ok(takeBack.includes("await entry.takeBackNamedVisits(access, disputes);"), "a rejection takes back what the request entered");
+}
+
+// What he ticks is checked again on the server: only an accepted request, only the keys this request's words
+// still find, and only those that can still be entered. The list itself never writes.
+function onlyTheTickedVisitsAreEnteredAndTheTickIsCheckedAgain() {
+  const code = stripComments(source("src/lib/private-calendar/named-visit-entry.ts"));
+  const preview = slice(code, "export async function previewNamedVisits(", "\nexport async function ");
+  assert.ok(!/\.enter\(\)/.test(preview), "reading the list enters nothing");
+  assert.match(preview, /const proposal = emptyProposal\(request\);/, "the list starts from the request's own state");
+  assert.match(slice(code, "function emptyProposal(", "\n}\n"), /canEnter: request\.status === "accepted",/, "a waiting request is shown, never enterable");
+  const enter = slice(code, "export async function enterTickedNamedVisits(", "\nexport async function ");
+  assert.match(enter, /request\.status !== "accepted"/, "a request not accepted takes no tick");
+  assert.match(enter, /A ticked visit is no longer among the names this request finds on the list/, "an unknown key refuses the whole tick");
+  assert.ok(enter.indexOf("no longer among the names") < enter.indexOf(".enter()"), "every key is checked before the first visit is entered");
+  assert.match(enter, /if \(state !== "can_enter"\) continue;/, "only a visit that can still be entered is");
+
+  // The route is the Super Admin's alone, and only POST writes.
+  const route = source("app/api/dispute-center/cases/[kind]/[ref]/named-visits/route.ts");
+  assert.ok(route.indexOf("assertDisputeDecisionActor(access)") < route.indexOf("context.params"), "Super Admin asked before the path is read");
+  const get = slice(route, "export async function GET(", "export async function POST(");
+  assert.ok(!get.includes("enterTickedNamedVisits"), "GET never enters");
+  const post = slice(route, "export async function POST(", "\n}\n");
+  assert.ok(post.indexOf("assertSameOriginMutation(request)") < post.indexOf("enterTickedNamedVisits"), "POST checks the origin first");
+  assert.match(route, /keys: z\.array\(z\.string\(\)\.trim\(\)\.min\(1\)\.max\(80\)\)\.min\(1\)\.max\(60\)/, "a tick list, never an empty one");
+
+  // The box ticks nothing for him and sends only what he ticked.
+  const panel = stripComments(source("src/components/disputes/named-visits-panel.tsx"));
+  assert.match(panel, /useState<Set<string>>\(new Set\(\)\)/, "nothing starts ticked");
+  assert.match(panel, /JSON\.stringify\(\{ keys: \[\.\.\.ticked\] \}\)/, "only the ticked keys are sent");
+  assert.match(panel, /disabled=\{!tickable\}/, "a visit that cannot be entered cannot be ticked");
+}
+
+// The browser loads the box and the inbox, so their half of the rules imports nothing of the server's.
+function theBrowserHalfOfTheRulesIsPure() {
+  const rules = stripComments(source("src/lib/private-calendar/named-visit-rules.ts"));
+  assert.ok(!/from "(?:node:|server-only|@\/lib\/supabase)/.test(rules) && !/\bimport\s+[^t]/.test(rules.replace(/import type[^;]+;/g, "")), "named-visit-rules imports no module");
+  for (const client of ["src/components/disputes/named-visits-panel.tsx", "src/components/admin/private-calendar-disputes-workspace.tsx"]) {
+    const text = source(client);
+    assert.ok(!/from "@\/lib\/private-calendar\/named-visits"/.test(text), `${client}: never the server half`);
+    assert.ok(!/from "@\/lib\/private-calendar\/named-visit-entry"/.test(text), `${client}: never the entry`);
   }
 }
 
 function theVisitsGoThroughTheSuperAdminsOwnDoorsPlannedAndTellNobody() {
   const entry = source("src/lib/private-calendar/named-visit-entry.ts");
   const code = stripComments(entry);
-  assert.match(code, /await enterMissedVisit\(viewer, \{[\s\S]*?planned: true,/, "a rep's visit is entered planned, so it counts at once");
-  assert.match(code, /await enterManagerMissedVisit\(viewer, \{/, "a manager's through his own missed-record door");
+  assert.match(code, /enter: \(\) =>\s*enterMissedVisit\(viewer, \{[\s\S]*?planned: true,/, "a rep's visit is entered planned, so it counts at once");
+  assert.match(code, /enter: \(\) =>\s*enterManagerMissedVisit\(viewer, \{/, "a manager's through his own missed-record door");
   assert.match(code, /id = namedVisitId\(request\.id, customer\.key\)/, "the same id every run");
   assert.match(code, /comment: namedVisitComment\(date\)/, "the visit says where it came from");
   for (const sender of ["createSystemNotification", "notifyPhoenixCrm", "sendPhoenixEmail"]) {
     assert.ok(!code.includes(sender), `nobody is told: ${sender} is not called`);
   }
   assert.ok(!/\bphoenix_crm_(?:visits|manager_visits|customers)\b/.test(code), "it reads no Phoenix CRM table itself — the server files do");
-  assert.match(code, /if \(customer\.visited\) \{\s*\(ours\.has\(id\) \? outcome\.enteredEarlier : outcome\.alreadyVisited\)\.push/, "a customer visited that day keeps the visit he has");
-  assert.match(code, /reasonCode === "double_visit"\) \{\s*outcome\.status = "skipped";/, "a manager's double visit is the rep's to log");
+  assert.match(code, /if \(customer\.visited\) return customer\.enteredHere \? "entered" : "already_visited";/, "a customer visited that day keeps the visit he has");
+  assert.match(code, /if \(explanation\.reasonCode === "double_visit"\) return \{ skip: /, "a manager's double visit is the rep's to log");
   // Take back only what this request entered.
   assert.match(code, /if \(visit\.visitId !== namedVisitId\(request\.id, visit\.customerId\)\) continue;/);
   assert.match(code, /if \(visit\.enteredId !== namedVisitId\(request\.id, visit\.key\)\) continue;/);
@@ -247,7 +301,9 @@ function theVisitsGoThroughTheSuperAdminsOwnDoorsPlannedAndTellNobody() {
 
 export async function runPrivateCalendarNamedVisitsTests() {
   onlyAnAcceptedWholeDayExplainedForOneDayIsRead();
-  theAcceptButtonEntersAndARejectionTakesBack();
+  acceptEntersNothingAndARejectionTakesBack();
+  onlyTheTickedVisitsAreEnteredAndTheTickIsCheckedAgain();
+  theBrowserHalfOfTheRulesIsPure();
   theVisitsGoThroughTheSuperAdminsOwnDoorsPlannedAndTellNobody();
   yarasDoctorsAreFoundAndOnlyThem();
   aManagersOwnListComesFirstAndAPharmacyLineNamesOnlyPharmacies();
