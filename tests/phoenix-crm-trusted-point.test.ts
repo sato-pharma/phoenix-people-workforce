@@ -239,6 +239,23 @@ function runSourceTests(): void {
   assert.match(placesRead, /pin_lat, pin_lon/, "and the Capture-location pin");
   assert.match(server, /return mergeTrustedPointReadings\(\{/, "the rows are merged by the tested pure function, never a second loop");
 
+  // The customer's own archived copy on the territory lends its old-CRM contact (owner, 5 Dec 2026: Ibrahim Hawas's
+  // Pedia list read 0 readings for 44 doctors the previous rep had checked in on for months). Strict: same seat,
+  // same test flag, imported_history only, the same name once spaces are folded — any list, since the old import
+  // filed hospitals under PM.
+  const copyFrom = server.indexOf("async function archivedCopyContactIds(");
+  assert.ok(copyFrom >= 0, "the archived copy's contacts are read");
+  const copyRead = server.slice(copyFrom, server.indexOf("\n}\n", copyFrom));
+  for (const filter of ['.eq("seat_id", customer.seatId)', '.eq("is_test", customer.isTest)', '.eq("status", "dropped")', '.eq("dropped_reason", "imported_history")']) {
+    assert.ok(copyRead.includes(filter), `the archived copy is matched by ${filter}`);
+  }
+  assert.match(copyRead, /\.filter\(\(row\) => sameNameKey\(row\.name\) === key\)/, "and by the same name, never a look-alike");
+  assert.match(
+    server,
+    /contactIds: \[\.\.\.new Set\(\[\.\.\.loaded\.contactIds, \.\.\.\(await archivedCopyContactIds\(loaded\)\)\]\)\]/,
+    "the preview and the apply both gather the archived copy's contacts beside the row's own",
+  );
+
   // The Super Admin's alone, before anything is read.
   assert.match(server, /export function canPlaceOnTrustedPoint\(viewer: PhoenixCrmViewer\): boolean \{\n  return canDecideSharedPlaces\(viewer\);/);
   for (const name of ["previewTrustedPoint", "placeOnTrustedPoint"]) {
