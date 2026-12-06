@@ -128,8 +128,8 @@ export function runCeoMarketAwarenessApprovalInboxTests() {
   const portalWorkspace = source("app/employee-portals/market-awareness/page.tsx");
   assert.match(
     portalWorkspace,
-    /resolveNavigationMode\(access\) !== "employee-portal"\)\s*\{\s*redirect\("\/admin\/market-awareness"\);/,
-    "the portal workspace must forward an admin-shell viewer to the admin workspace",
+    /resolveNavigationMode\(access\) !== "employee-portal"\)\s*\{\s*redirect\(marketAwarenessActivityHref\("\/admin\/market-awareness", activityId\)\);/,
+    "the portal workspace must forward an admin-shell viewer to the admin workspace, carrying the request a notification link names",
   );
   assert.ok(
     !/redirect\("\/overview"\)/.test(portalWorkspace),

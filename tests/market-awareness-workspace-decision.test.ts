@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import { createAccessContext } from "../src/lib/auth/permissions.ts";
 import type { MarketAwarenessApproverSlot } from "../src/lib/market-awareness/approvers.ts";
+import {
+  MARKET_AWARENESS_ACTIVITY_QUERY,
+  marketAwarenessActivityHref,
+  readActivityLink,
+} from "../src/lib/market-awareness/links.ts";
 import type { MarketAwarenessStatus } from "../src/lib/market-awareness/types.ts";
 import { viewerDecisionRights } from "../src/lib/market-awareness/workflow.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -157,4 +162,107 @@ export function runMarketAwarenessWorkspaceDecisionTests() {
     "a decision posts to the one decision route, which re-checks it",
   );
   assert.ok(!/\brounded(-|\b)/.test(controls), "square edges: the shared controls carry no rounded class");
+
+  runEveryDoorOpensTheRequestTests(workspace);
+}
+
+/**
+ * THE ROOT, not the third symptom (owner, 6 Dec 2026: "this is not the first time … fix it from the
+ * root cause"). The buttons went missing for a decider on 9 Sep (the National Sales Managers), 4 Oct
+ * (the CEO) and 6 Dec (the CEO), each time because a DOOR showed a request without its decision, and
+ * each fix added a door to the one screen that had the buttons. The rule pinned here is the cure:
+ * every door into a request — a sidebar page, a notification link — lands on a screen that draws the
+ * one shared control, and a link that names a request opens THAT request.
+ */
+function runEveryDoorOpensTheRequestTests(workspace: string) {
+  const id = "a994fd8e-dfb1-40e3-af84-5121cf7e2a46";
+
+  // ── The link: one query name, one id shape ─────────────────────────────────────────────────────
+  assert.equal(MARKET_AWARENESS_ACTIVITY_QUERY, "activity");
+  assert.equal(readActivityLink(id), id);
+  assert.equal(readActivityLink(` ${id.toUpperCase()} `), id, "an id is read case- and space-blind");
+  assert.equal(readActivityLink([id, "other"]), id, "a repeated query reads its first value");
+  for (const junk of [undefined, null, "", "MAW-20261124-652974CC", "1; drop table", `${id}x`]) {
+    assert.equal(readActivityLink(junk), null, `"${String(junk)}" is not an activity id and opens the list`);
+  }
+  assert.equal(marketAwarenessActivityHref("/admin/market-awareness", id), `/admin/market-awareness?activity=${id}`);
+  assert.equal(marketAwarenessActivityHref("/admin/market-awareness", null), "/admin/market-awareness");
+
+  // ── Every notice links to a screen that draws the controls, and names its request through the helper
+  const awarenessLib = readdirSync("src/lib/market-awareness")
+    .filter((name) => name.endsWith(".ts"))
+    .map((name) => [name, source(`src/lib/market-awareness/${name}`)] as const);
+  let notices = 0;
+  for (const [name, text] of awarenessLib) {
+    for (const match of text.matchAll(/actionUrl:\s*([^,\n]+)/g)) {
+      const value = match[1].trim();
+      if (!/market-awareness/.test(value)) continue;
+      notices += 1;
+      assert.ok(
+        value === `"/employee-portals/market-awareness/inbox"` ||
+          value === `marketAwarenessActivityHref("/employee-portals/market-awareness"`,
+        `${name}: a Market Awareness notice must open the inbox or ONE request through marketAwarenessActivityHref — found ${value}`,
+      );
+    }
+    assert.ok(
+      !/market-awareness\?activity=/.test(text),
+      `${name}: never hand-write ?activity= — build it with marketAwarenessActivityHref so the pages can read it back`,
+    );
+  }
+  assert.ok(notices >= 6, `expected the six Market Awareness notices, found ${notices}`);
+
+  // ── Both pages read the link, carry it across the shell hop, and hand it to the workspace ─────────
+  for (const [path, otherShell] of [
+    ["app/(admin)/admin/market-awareness/page.tsx", "/employee-portals/market-awareness"],
+    ["app/employee-portals/market-awareness/page.tsx", "/admin/market-awareness"],
+  ] as const) {
+    const page = source(path);
+    assert.match(
+      page,
+      /const activityId = readActivityLink\(\(await searchParams\)\[MARKET_AWARENESS_ACTIVITY_QUERY\]\);/,
+      `${path} must read the request a notification link names`,
+    );
+    assert.ok(
+      page.includes(`redirect(marketAwarenessActivityHref("${otherShell}", activityId))`),
+      `${path} must carry the request across the hop to the other shell — dropping it lands the CEO on the bare list`,
+    );
+    assert.match(page, /initialActivityId=\{activityId\}/, `${path} must hand the request to the workspace`);
+  }
+
+  // ── The workspace opens that request on its detail panel, which draws the controls ────────────────
+  assert.match(
+    workspace,
+    /useState<string \| null>\(initialActivityId\)/,
+    "the workspace must select the linked request on arrival",
+  );
+  assert.match(
+    workspace,
+    /useState<"request" \| "tracking">\(initialActivityId \? "tracking" : "request"\)/,
+    "the workspace must open on the tab that shows the request's detail panel when a link names one",
+  );
+  assert.match(
+    workspace,
+    /\{selected \? <ActivitySummary activity=\{selected\} onChanged=\{onChanged\} \/> : null\}/,
+    "the selected request is drawn by ActivitySummary — the panel pinned above to carry the controls",
+  );
+
+  // ── No fourth door: every page that shows awareness requests draws one of the two screens with buttons
+  const pages = walk("app").filter((path) => /[\\/]page\.tsx$/.test(path));
+  const awarenessPages = pages.filter((path) => /@\/components\/market-awareness\//.test(source(path)));
+  assert.ok(awarenessPages.length >= 4, `expected the four Market Awareness pages, found ${awarenessPages.length}`);
+  for (const path of awarenessPages) {
+    const page = source(path);
+    assert.ok(
+      /<MarketAwarenessWorkspace\b/.test(page) || /<MarketAwarenessInbox\b/.test(page),
+      `${path} shows Market Awareness requests but draws neither the workspace nor the inbox — the only two screens that carry the decision controls. A request shown anywhere else is a door without buttons.`,
+    );
+  }
+}
+
+function walk(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return entry.name === "node_modules" ? [] : walk(path);
+    return [path];
+  });
 }
