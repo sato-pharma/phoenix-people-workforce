@@ -1,0 +1,325 @@
+import Link from "next/link";
+import { Boxes, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
+
+import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
+import { SatoslimReturnsUpload } from "./returns-upload";
+import type { PhoenixRole } from "@/lib/auth/permissions";
+import { canManageSatoslimWhatsApp } from "@/lib/satoslim-orders/access";
+import { statusLabel } from "@/lib/satoslim-orders/normalize";
+import { readSatoslimSummary } from "@/lib/satoslim-orders/summary";
+import {
+  cairoToday,
+  formatCount,
+  formatEgp,
+  rangeDates,
+  SATOSLIM_RANGE_LABELS,
+  SATOSLIM_RANGES,
+  type SatoslimRange,
+} from "@/lib/satoslim-orders/summary-shape";
+
+/**
+ * Satoslim online sales dashboard (owner, 6 Dec 2026): the orders placed on the agency's Easy Orders store, copied every
+ * minute, with the returns from the agency's daily sheet.
+ *
+ * 🔴 CONFIDENTIAL PRODUCT: the CEO, the Super Admin, the Finance Manager and the Marketing Manager only
+ * (src/lib/satoslim-orders/access.ts). Nothing here widens Satoslim anywhere else in Phoenix.
+ * The buyer's name and phone are never shown on this page.
+ */
+
+const CAIRO_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", day: "numeric", month: "short", year: "numeric" });
+const CAIRO_DATE_TIME = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Cairo",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function dayLabel(day: string): string {
+  return CAIRO_DATE.format(new Date(`${day}T12:00:00Z`));
+}
+
+function monthLabel(month: string): string {
+  return new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T12:00:00Z`));
+}
+
+export function firstParam(value: string | string[] | undefined): string {
+  return (Array.isArray(value) ? (value[0] ?? "") : (value ?? "")).trim();
+}
+
+/** The range a ?range= value names, "This month" when it names none. */
+export function satoslimRangeOf(value: string | string[] | undefined): SatoslimRange {
+  const asked = firstParam(value) as SatoslimRange;
+  return SATOSLIM_RANGES.includes(asked) ? asked : "month";
+}
+
+type Column = { label: string; width: string; align?: "right" };
+
+/** A table on desktop, stacked cards on a phone — never a sideways scroll. */
+function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Array<string>>; empty: string }) {
+  if (rows.length === 0) return <p className="p-4 text-sm text-slate-600">{empty}</p>;
+  return (
+    <>
+      <table className="hidden w-full table-fixed text-sm md:table">
+        <colgroup>
+          {columns.map((column) => (
+            <col key={column.label} style={{ width: column.width }} />
+          ))}
+        </colgroup>
+        <thead>
+          <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+            {columns.map((column) => (
+              <th key={column.label} className={`px-3 py-2 font-semibold ${column.align === "right" ? "text-right" : ""}`}>
+                {column.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={index} className={index % 2 ? "bg-slate-50/60" : ""}>
+              {row.map((cell, cellIndex) => (
+                <td
+                  key={cellIndex}
+                  className={`break-words px-3 py-2 text-slate-800 ${columns[cellIndex]?.align === "right" ? "text-right tabular-nums" : ""}`}
+                  dir="auto"
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <ul className="divide-y divide-slate-200 md:hidden">
+        {rows.map((row, index) => (
+          <li key={index} className="space-y-1 px-4 py-3">
+            <p className="break-words font-semibold text-slate-900" dir="auto">
+              {row[0]}
+            </p>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+              {row.slice(1).map((cell, cellIndex) => (
+                <div key={cellIndex} className="min-w-0">
+                  <dt className="text-xs text-slate-500">{columns[cellIndex + 1]?.label}</dt>
+                  <dd className="break-words tabular-nums text-slate-800">{cell}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/**
+ * The whole dashboard, shared by /admin/satoslim (CEO, Finance Manager, Super Admin — admin shell) and
+ * /employee-portals/satoslim (Marketing Manager — portal shell). The CALLER checks canViewSatoslimDashboard first.
+ */
+export async function SatoslimDashboard({ role, range, basePath, showHero = true }: { role: PhoenixRole; range: SatoslimRange; basePath: string; showHero?: boolean }) {
+  const today = cairoToday();
+  const { from, to } = rangeDates(range, today);
+  const read = await readSatoslimSummary(from, to);
+  const sync = read.sync;
+
+  const historyComplete = sync?.backfillFloor !== null && sync?.backfillFloor !== undefined && sync.backfillFloor <= 1;
+
+  return (
+    <div className="space-y-5">
+      {showHero ? <AdminPageHero
+        eyebrow="Sales"
+        title="Satoslim online sales"
+        description="Orders placed on the agency's Easy Orders store, copied into Phoenix every two minutes, with the returns from the agency's daily sheet. Value is the products' value, without the shipping the buyer pays. Satoslim is confidential: this page is open to the CEO, the Finance Manager, the Marketing Manager and the Super Admin only."
+        icon={<ShoppingBag className="h-3.5 w-3.5" />}
+        actions={
+          canManageSatoslimWhatsApp(role) ? (
+            <Link href="/admin/satoslim/whatsapp" className="text-sm font-semibold text-blue-700 underline underline-offset-2">
+              WhatsApp confirmations
+            </Link>
+          ) : null
+        }
+      /> : null}
+
+      <nav aria-label="Period" className="flex flex-wrap gap-2">
+        {SATOSLIM_RANGES.map((value) => (
+          <Link
+            key={value}
+            href={value === "month" ? basePath : `${basePath}?range=${value}`}
+            className={`border px-3 py-1.5 text-sm font-semibold ${
+              value === range ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+            }`}
+            aria-current={value === range ? "page" : undefined}
+          >
+            {SATOSLIM_RANGE_LABELS[value]}
+          </Link>
+        ))}
+      </nav>
+      <p className="text-sm text-slate-600">
+        {SATOSLIM_RANGE_LABELS[range]}: {dayLabel(from === "2025-01-01" ? "2025-08-01" : from)} to {dayLabel(to)} (Cairo days).
+      </p>
+
+      {sync === null ? (
+        <AdminCallout tone="danger">
+          <span>Phoenix could not read how far the Easy Orders copy has got, so these figures may be incomplete.</span>
+        </AdminCallout>
+      ) : !historyComplete ? (
+        <AdminCallout tone="warning">
+          <span>
+            The order history is still loading from Easy Orders (it can only be read one order at a time, 30 every two minutes).
+            {sync.ordersHeld !== null ? ` ${formatCount(sync.ordersHeld)} orders are in Phoenix so far` : ""}
+            {sync.oldestHeldAt ? `, back to ${CAIRO_DATE.format(new Date(sync.oldestHeldAt))}` : ""}
+            {sync.newestNumber ? `, of about ${formatCount(sync.newestNumber)} in the store` : ""}. Figures for older days are not complete
+            until this note disappears.
+          </span>
+        </AdminCallout>
+      ) : null}
+      {sync?.lastError ? (
+        <AdminCallout tone="danger">
+          <span>
+            The last copy from Easy Orders failed{sync.lastRunAt ? ` (${CAIRO_DATE_TIME.format(new Date(sync.lastRunAt))})` : ""}: {sync.lastError}
+          </span>
+        </AdminCallout>
+      ) : null}
+
+      {!read.ok ? (
+        <AdminCallout tone="danger">
+          <span>{read.message} Nothing below is a zero — it is unread.</span>
+        </AdminCallout>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <AdminStatCard icon={<ReceiptText className="h-5 w-5" />} label="Orders" value={formatCount(read.summary.totals.orders)} description="Placed on the store" tone="blue" size="compact" />
+            <AdminStatCard icon={<Boxes className="h-5 w-5" />} label="Units" value={formatCount(read.summary.totals.units)} description="Satoslim boxes ordered" tone="violet" size="compact" />
+            <AdminStatCard icon={<PackageCheck className="h-5 w-5" />} label="Sales value" value={formatEgp(read.summary.totals.value)} description="Products, without shipping" tone="emerald" size="compact" />
+            <AdminStatCard
+              icon={<ShoppingBag className="h-5 w-5" />}
+              label="Average order"
+              value={read.summary.totals.orders ? formatEgp(read.summary.totals.value / read.summary.totals.orders) : "No orders"}
+              description={read.summary.totals.orders ? `${(read.summary.totals.units / read.summary.totals.orders).toFixed(1)} boxes per order` : "In this period"}
+              tone="orange"
+              size="compact"
+            />
+            <AdminStatCard
+              icon={<RotateCcw className="h-5 w-5" />}
+              label="Returns"
+              value={formatCount(read.summary.returns.orders)}
+              description={`${formatCount(read.summary.returns.units)} boxes, from the agency's sheet`}
+              tone="rose"
+              size="compact"
+            />
+            <AdminStatCard
+              icon={<TriangleAlert className="h-5 w-5" />}
+              label="Flagged low quality"
+              value={formatCount(read.summary.totals.low_quality)}
+              description="Easy Orders' own doubtful-order flag"
+              tone="orange"
+              size="compact"
+            />
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-2">
+            <AdminTableShell title="By day" description="Newest first. Returns are counted on the day the agency's sheet says the order came back.">
+              <FitTable
+                columns={[
+                  { label: "Day", width: "34%" },
+                  { label: "Orders", width: "16%", align: "right" },
+                  { label: "Units", width: "16%", align: "right" },
+                  { label: "Value", width: "20%", align: "right" },
+                  { label: "Returns", width: "14%", align: "right" },
+                ]}
+                rows={[...new Set([...read.summary.days.map((d) => d.day), ...read.summary.returnDays.map((d) => d.day)])]
+                  .sort()
+                  .reverse()
+                  .slice(0, 62)
+                  .map((day) => {
+                    const d = read.summary.days.find((row) => row.day === day);
+                    const r = read.summary.returnDays.find((row) => row.day === day);
+                    return [dayLabel(day), formatCount(d?.orders ?? 0), formatCount(d?.units ?? 0), formatEgp(d?.value ?? 0), formatCount(r?.orders ?? 0)];
+                  })}
+                empty="No orders in this period."
+              />
+            </AdminTableShell>
+
+            <AdminTableShell title="By governorate" description="Where the buyers asked for delivery.">
+              <FitTable
+                columns={[
+                  { label: "Governorate", width: "40%" },
+                  { label: "Orders", width: "18%", align: "right" },
+                  { label: "Units", width: "18%", align: "right" },
+                  { label: "Value", width: "24%", align: "right" },
+                ]}
+                rows={read.summary.governorates.slice(0, 30).map((g) => [g.governorate, formatCount(g.orders), formatCount(g.units), formatEgp(g.value)])}
+                empty="No orders in this period."
+              />
+            </AdminTableShell>
+
+            <AdminTableShell title="By source" description="The ad or page that brought the buyer (Easy Orders' tracking).">
+              <FitTable
+                columns={[
+                  { label: "Source", width: "40%" },
+                  { label: "Orders", width: "18%", align: "right" },
+                  { label: "Units", width: "18%", align: "right" },
+                  { label: "Value", width: "24%", align: "right" },
+                ]}
+                rows={read.summary.sources.map((s) => [s.source, formatCount(s.orders), formatCount(s.units), formatEgp(s.value)])}
+                empty="No orders in this period."
+              />
+            </AdminTableShell>
+
+            <AdminTableShell title="Boxes per order" description="How many boxes buyers take at once — the bundle offers.">
+              <FitTable
+                columns={[
+                  { label: "Boxes in the order", width: "60%" },
+                  { label: "Orders", width: "40%", align: "right" },
+                ]}
+                rows={read.summary.bundles.map((b) => [b.units === 1 ? "1 box" : `${b.units} boxes`, formatCount(b.orders)])}
+                empty="No orders in this period."
+              />
+            </AdminTableShell>
+
+            <AdminTableShell title="By month" description="Calendar months in Cairo time.">
+              <FitTable
+                columns={[
+                  { label: "Month", width: "34%" },
+                  { label: "Orders", width: "20%", align: "right" },
+                  { label: "Units", width: "20%", align: "right" },
+                  { label: "Value", width: "26%", align: "right" },
+                ]}
+                rows={[...read.summary.months].reverse().map((m) => [monthLabel(m.month), formatCount(m.orders), formatCount(m.units), formatEgp(m.value)])}
+                empty="No orders in this period."
+              />
+            </AdminTableShell>
+
+            <AdminTableShell
+              title="Status in Easy Orders"
+              description="As the store holds it. The agency confirms and ships outside Easy Orders, so most orders stay Pending there — this is not a delivered or returned count."
+            >
+              <FitTable
+                columns={[
+                  { label: "Status", width: "50%" },
+                  { label: "Orders", width: "25%", align: "right" },
+                  { label: "Units", width: "25%", align: "right" },
+                ]}
+                rows={read.summary.statuses.map((s) => [statusLabel(s.status), formatCount(s.orders), formatCount(s.units)])}
+                empty="No orders in this period."
+              />
+            </AdminTableShell>
+          </div>
+
+          {read.summary.returns.unmatched > 0 ? (
+            <AdminCallout tone="warning">
+              <span>
+                {formatCount(read.summary.returns.unmatched)} returns in this period name an order number Phoenix does not hold yet, so their boxes
+                and value are not counted. They match once the order history finishes loading.
+              </span>
+            </AdminCallout>
+          ) : null}
+        </>
+      )}
+
+      <AdminTableShell title="Load the agency's returns sheet" description="The daily returns sheet (المرتجعات): one row per returned order, with its order number. Loading the same sheet twice changes nothing.">
+        <SatoslimReturnsUpload today={today} />
+      </AdminTableShell>
+    </div>
+  );
+}

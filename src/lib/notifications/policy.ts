@@ -459,6 +459,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "telegram": { eventTypes: ["telegram_onboarding_link"], why: "a direct email; the engine's policy is never read" },
   "production_planning": { eventTypes: ["production_expiry_alarm", "production_reorder_alarm"], why: "direct emails to the recipients named on the production planning screen; no policy is read" },
   "recruitment.website-apply": { eventTypes: ["careers_application_confirmation"], why: "a direct email to the applicant; no policy is read" },
+  "satoslim": { eventTypes: ["satoslim_daily_report"], why: "a direct email to the three people the owner named (6 Dec 2026), addressed by the sender; no policy is read" },
   "sales": { eventTypes: ["weekly_sales_uploaded", "targets_uploaded", "sos_monthly_closing_report"], why: "direct emails built and addressed by the sales module; no policy is read" },
   // ── Engine notices that name their own recipients and channels and take the default row for the rest ──
   "report_it": { eventTypes: ["report_it_new_report"], why: "in-app to the report's owners, who are named by the sender; its email is a durable direct email" },

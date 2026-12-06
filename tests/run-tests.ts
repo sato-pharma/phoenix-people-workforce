@@ -2856,6 +2856,8 @@ import { runDbLoadSweepSkipscanTests } from "./db-load-sweep-skipscan.test.ts";
 import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.test.ts";
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
+import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
+import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
 import { runSalesNotificationExclusionsTests } from "./sales-notification-exclusions.test.ts";
 import { runVacationAdminOverrideTests } from "./vacation-admin-override.test.ts";
 
@@ -11116,6 +11118,16 @@ await runTest(
 await runTest(
   "a committed targets upload emails each team its targets in one zebra table, copied to its DM, RSM and NSM, and a dry run or grid edit mails nobody",
   runTargetsUploadedNotificationTests,
+);
+
+await runTest(
+  "Satoslim online orders: every Egyptian phone form is read, units of another product are never added, the Arabic returns sheet is read and a bad row reported, the backfill stops at order 1, four seats only, and the 09:00 email goes to the three named people once with no bare zero",
+  runSatoslimOrdersTests,
+);
+
+await runTest(
+  "the Satoslim WhatsApp bot sends nothing behind any lock (switch, production, phone, two hours, three a day), routes only its own buyers' messages out of recruitment, fills the template's three blanks with fixed button payloads, and moves each chat one saved answer at a time",
+  runSatoslimWhatsAppTests,
 );
 
 await runTest(

@@ -88,6 +88,7 @@ export const EMAIL_TEMPLATE_KEYS = {
   TELEGRAM_CONNECT: "telegram_connect",
   WEEKLY_SALES_UPLOADED: "weekly_sales_uploaded",
   TARGETS_UPLOADED: "targets_uploaded",
+  SATOSLIM_DAILY_REPORT: "satoslim_daily_report",
   PRODUCTION_PLANNING_REORDER: "production_planning_reorder",
   PRODUCTION_PLANNING_EXPIRY: "production_planning_expiry",
 } as const satisfies Record<string, EmailTemplateKey>;
@@ -488,6 +489,9 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
   telegram_connect: emptyRules(["employee"], []),
   weekly_sales_uploaded: emptyRules(["district_manager"], ["regional_sales_manager"]),
   targets_uploaded: emptyRules(["employee"], ["direct_manager", "manager_of_manager"]),
+  // Addressed by the sender (src/lib/satoslim-orders/daily-report.ts): the CEO, copied to the Finance and Admin
+  // Manager and the Marketing Manager, read live by HR ID (owner, 6 Dec 2026). These rules are not read.
+  satoslim_daily_report: emptyRules(["ceo"], []),
   // The ONLY routing in this file written as explicit ADDRESSES rather than roles (owner,
   // 2026-10-05, naming each person): the Ivyronc reorder alarm goes to Dr. Sahar Khalil, who runs
   // the module, with the CEO and the Finance and Admin Manager copied and the owner blind-copied.
@@ -829,6 +833,18 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
   // `isActive: false` is one of the four independent switches that keep this silent until the owner
   // arms it himself (the others are the module's own alarm_enabled / alarm_dry_run settings and
   // EMAIL_NOTIFICATIONS_ENABLED).
+  satoslim_daily_report: {
+    bodyHtml: "<p>{{summary}}</p>{{detailsTable}}<p>Returns come from the agency's daily returns sheet, loaded on the Satoslim page in Phoenix; Easy Orders itself records none.</p>",
+    bodyText: "{{summary}}\n\n{{detailsTable}}\n\nReturns come from the agency's daily returns sheet, loaded on the Satoslim page in Phoenix; Easy Orders itself records none.",
+    closingText: "The full picture, by day, governorate and source, is on the Satoslim dashboard.",
+    description: "The 09:00 daily email of yesterday's Satoslim online orders and returns, with the month so far.",
+    greeting: "Dear Dr. Anwar,",
+    isActive: true,
+    previewText: "Satoslim online orders for {{periodLabel}}: {{amount}}.",
+    subject: "{{subject}}",
+    templateKey: "satoslim_daily_report",
+    templateName: "Satoslim Daily Report",
+  },
   production_planning_reorder: {
     bodyHtml: "<p>{{summary}}</p>{{detailsTable}}<p>{{status}}</p>",
     bodyText: "{{summary}}\n\n{{detailsTable}}\n\n{{status}}",
@@ -1322,6 +1338,7 @@ const templateCategories: Record<EmailTemplateKey, EmailTemplateCategory> = {
   telegram_connect: "Account Access",
   weekly_sales_uploaded: "Sales",
   targets_uploaded: "Sales",
+  satoslim_daily_report: "Sales",
   production_planning_reorder: "Production",
   production_planning_expiry: "Production",
 };
