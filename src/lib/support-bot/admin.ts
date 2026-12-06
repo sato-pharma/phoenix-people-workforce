@@ -57,6 +57,8 @@ import {
 } from "@/lib/support-bot/wording";
 
 const LIST_LIMIT = 200;
+/** What the desk writes where a ticket carries no name. */
+export const SUPPORT_NAME_NOT_ON_FILE = "Name not on file";
 
 export type SupportDeskActor = { hrId: string | null; loginId: string | null };
 
@@ -118,7 +120,7 @@ export function supportTicketView(conversation: SupportConversation): SupportTic
     language: conversation.language,
     lastMessageAtText: supportCairoTime(conversation.lastMessageAt),
     lastMessagePreview: conversation.lastMessagePreview,
-    personName: conversation.personName?.trim() || "Name not on file",
+    personName: conversation.personName?.trim() || SUPPORT_NAME_NOT_ON_FILE,
     reason: conversation.handoverReason ? supportHandoverLabel(conversation.handoverReason) : null,
     solved: conversation.solved,
     status: conversation.status,
@@ -133,7 +135,7 @@ export function supportFileUrl(conversationId: string, messageId: string): strin
   return `${SUPPORT_ADMIN_API}/file?ticket=${encodeURIComponent(conversationId)}&message=${encodeURIComponent(messageId)}`;
 }
 
-function messageView(conversationId: string, message: SupportMessage): SupportMessageView {
+export function supportMessageView(conversationId: string, message: SupportMessage): SupportMessageView {
   return {
     author: message.author,
     body: message.body,
@@ -169,7 +171,7 @@ export async function loadSupportThread(conversationId: string): Promise<Support
   const conversation = await requireTicket(conversationId);
   const messages = await listSupportMessages(conversation.id);
   if (conversation.unreadForOwner > 0) await updateSupportConversation(conversation, { unreadForOwner: 0 });
-  return { messages: messages.map((message) => messageView(conversation.id, message)), ticket: supportTicketView({ ...conversation, unreadForOwner: 0 }) };
+  return { messages: messages.map((message) => supportMessageView(conversation.id, message)), ticket: supportTicketView({ ...conversation, unreadForOwner: 0 }) };
 }
 
 export async function loadSupportDeskBoard(input: { status: SupportConversationStatus; ticketId: string | null }): Promise<SupportDeskBoard> {
