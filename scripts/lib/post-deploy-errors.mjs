@@ -11,6 +11,8 @@
 // drives it with no network. Nothing here reads process.argv (refuse-arguments.mjs: never from a library).
 // ---------------------------------------------------------------------------
 
+import { PRODUCTION_PROJECT_REF, STAGING_PROJECT_REF, projectRefFromUrl } from "./supabase-project-refs.mjs";
+
 export const DEFAULT_WINDOW_MINUTES = 15;
 export const BASELINE_DAYS = 7;
 export const ROW_FIELDS = "created_at,source,route,module_label,message,digest,release";
@@ -184,6 +186,85 @@ export async function readErrorRows({ supabaseUrl, serviceKey, filters, fetchImp
     throw new Error(`the app_error_events read stopped at ${rows.length} of ${total} rows, refusing to judge on a partial read`);
   }
   return rows;
+}
+
+/**
+ * Which way the PRODUCTION error table is read. The service-role key is used only when the Supabase URL beside it
+ * names production. Otherwise the read goes through the Supabase Management API's read-only query, which is how a
+ * Claude Code cloud session reads it (6 Dec 2026). That session holds no service-role key, and its start-up hook
+ * points NEXT_PUBLIC_SUPABASE_URL at STAGING. 🔴 A staging URL with a staging key would read STAGING's table, which
+ * holds no production rows, so the verdict would read CLEAN about errors it never looked at. That is why the URL
+ * is never trusted without its ref.
+ *
+ * @param {{ supabaseUrl?: string | null, serviceKey?: string | null }} env
+ * @returns {{ kind: "rest" | "management", note: string | null }}
+ */
+export function errorTableSource({ supabaseUrl, serviceKey }) {
+  const ref = projectRefFromUrl(supabaseUrl);
+  if (serviceKey && ref === PRODUCTION_PROJECT_REF) return { kind: "rest", note: null };
+  const named = ref === STAGING_PROJECT_REF ? "STAGING" : ref ? `project ${ref}` : "no Supabase project";
+  const why = !supabaseUrl
+    ? "NEXT_PUBLIC_SUPABASE_URL is not set"
+    : ref !== PRODUCTION_PROJECT_REF
+      ? `NEXT_PUBLIC_SUPABASE_URL names ${named}, not production`
+      : "SUPABASE_SERVICE_ROLE_KEY is not set";
+  return { kind: "management", note: `${why}, so the production error table was read through the Supabase Management API (read-only)` };
+}
+
+const FULL_SHA = /^[0-9a-f]{40}$/;
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+
+/**
+ * The same two reads as errorRowFilters, written as SQL for the Management API, field for field ROW_FIELDS.
+ * `created_at` goes out through to_json so it reads exactly as PostgREST gives it ("2026-12-05T19:03:56.945866+00:00").
+ * Values are written into the text, so only a full commit sha and an ISO instant are accepted, and anything else is
+ * refused before a query exists. Each row also carries the matched TOTAL (`total_rows`), so a cut-short answer can be
+ * caught (see readErrorRowsViaManagementApi).
+ *
+ * @param {{ releases: string[], baselineSince: string }} args
+ * @returns {{ examined: string, baseline: string }}
+ */
+export function errorRowSql({ releases, baselineSince }) {
+  if (!releases.length) throw new Error("no release to read");
+  for (const release of releases) {
+    if (!FULL_SHA.test(String(release))) throw new Error(`refusing to read a release that is not a full commit sha: ${release}`);
+  }
+  if (!ISO_INSTANT.test(String(baselineSince))) throw new Error(`refusing a baseline start that is not an ISO instant: ${baselineSince}`);
+  const list = releases.map((release) => `'${release}'`).join(", ");
+  const columns = ROW_FIELDS.split(",").map((field) => (field === "created_at" ? `to_json(e.created_at) #>> '{}' as created_at` : `e.${field}`));
+  const select = `select ${columns.join(", ")}, count(*) over () as total_rows from public.app_error_events e`;
+  return {
+    examined: `${select} where e.environment = 'production' and e.release in (${list}) order by e.created_at asc`,
+    baseline:
+      `${select} where e.environment = 'production' and e.created_at >= '${baselineSince}'` +
+      ` and (e.release is null or e.release not in (${list})) order by e.created_at asc`,
+  };
+}
+
+export const MANAGEMENT_API = "https://api.supabase.com";
+
+/**
+ * Every row one errorRowSql query matches, read through the Supabase Management API with `read_only: true`, from
+ * PRODUCTION and nowhere else. In a cloud session the network proxy adds the credential. Elsewhere `accessToken`
+ * (a personal access token) is sent. 🔴 It refuses to judge a partial read, the same as readErrorRows: the answer's
+ * own `total_rows` must equal the rows that came back, and a match over `maxRows` is refused rather than cut.
+ *
+ * @param {{ sql: string, accessToken?: string | null, fetchImpl?: typeof fetch, maxRows?: number }} args
+ */
+export async function readErrorRowsViaManagementApi({ sql, accessToken = null, fetchImpl = fetch, maxRows = 20000 }) {
+  const res = await fetchImpl(`${MANAGEMENT_API}/v1/projects/${PRODUCTION_PROJECT_REF}/database/query`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+    body: JSON.stringify({ query: `${sql} limit ${maxRows}`, read_only: true }),
+  });
+  if (!res.ok) throw new Error(`the Supabase Management API answered HTTP ${res.status} to the app_error_events read`);
+  const page = await res.json();
+  if (!Array.isArray(page)) throw new Error("the Management API's app_error_events read did not return a list");
+  const total = page.length ? Number(page[0].total_rows) : 0;
+  if (!Number.isFinite(total) || page.length < total) {
+    throw new Error(`the app_error_events read stopped at ${page.length} of ${total} rows, refusing to judge on a partial read`);
+  }
+  return page.map(({ total_rows: _total, ...row }) => row);
 }
 
 /**

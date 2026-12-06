@@ -49,6 +49,9 @@
 //   node scripts/rollup-prs.mjs --apply --no-wait     # do not wait: build only from members already green
 //   node scripts/rollup-prs.mjs --verify-heads        # read-only: has an open roll-up's member been pushed
 //                                                     # since it was carried? exit 3 when one has
+//
+// GitHub is read and written over REST (`lib/rollup-github.mjs`), never through `gh pr …`, which is GraphQL
+// and is refused in a Claude Code cloud session (6 Dec 2026), so this runs from one as it runs on the laptop.
 'use strict';
 
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -56,8 +59,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { gh, git } from './lib/rollup-exec.mjs';
-import { declaredRequiredChecks, GITHUB_OWNER, REPO, readProtectionContexts } from './required-check-names.mjs';
+import { git } from './lib/rollup-exec.mjs';
+import { closePr, createPr, prsWithHead, readOpenPrs, readPr, readPrPathsAndHeadDate, readStatusCheckRollup } from './lib/rollup-github.mjs';
+import { declaredRequiredChecks, GITHUB_OWNER, readProtectionContexts } from './required-check-names.mjs';
 import { rollupBranchName } from './rollup-branch-name.mjs';
 import { isRollupBranch, overlappingRollup, rollupMemberHeads, rollupMembers } from './rollup-duplicate-guard.mjs';
 import { staleRollupMembers } from './rollup-member-guard.mjs';
@@ -200,7 +204,8 @@ const waitMinutes = Number.isFinite(waitArg) && waitArg >= 0
   ? waitArg
   : Number(process.env.PHX_ROLLUP_WAIT_MINUTES ?? 25);
 
-// `gh()` and `git()` live in `lib/rollup-exec.mjs` with the 64 MiB output ceiling they share. Node's
+// `gh()` and `git()` live in `lib/rollup-exec.mjs` with the 64 MiB output ceiling they share (the REST
+// reads in `lib/rollup-github.mjs` go through that same `gh()`). Node's
 // default is 1 MiB, the suite registry passed it on 29 Oct 2026, and every `git show` of it then came
 // back `null` — so `--settle` silently stopped closing a carried PR that touched it (PR 6643).
 
@@ -257,21 +262,15 @@ if (fixturePath) {
     pendingFixture: p.checksPending === true,
   }));
 } else {
-  open = JSON.parse(
-    gh([
-      'pr', 'list', '--repo', REPO, '--state', 'open', '--limit', '100',
-      '--json', 'number,title,headRefName,headRefOid,changedFiles,additions,deletions,mergeStateStatus,isDraft,author,statusCheckRollup',
-    ]) || '[]',
-  );
+  // REST, in the shapes `gh pr list --json …` and `gh pr view --json files,commits` gave (lib/rollup-github.mjs).
+  open = readOpenPrs();
   for (const pr of open) {
-    const detail = JSON.parse(
-      gh(['pr', 'view', String(pr.number), '--repo', REPO, '--json', 'files,commits']) || '{"files":[],"commits":[]}',
-    );
-    pr.paths = detail.files.map((f) => f.path);
+    const detail = readPrPathsAndHeadDate(pr.number, pr.headRefOid);
+    pr.paths = detail.paths;
     // The head commit's own date, so a check that RAN BEFORE IT can be told from one that ran for it.
     // `statusCheckRollup` can still carry the previous commit's green runs for a while after a push, and
     // the stale-SHA guard cannot see that: the head has not moved, only the checks are old.
-    pr.headCommittedAt = detail.commits?.[detail.commits.length - 1]?.committedDate ?? null;
+    pr.headCommittedAt = detail.headCommittedAt;
     // 🔴 LIVE, A MISSING ROLLUP MEANS NOTHING HAS REPORTED — NEVER THAT NOTHING IS RED. GitHub returns
     // `statusCheckRollup: null` for a commit that has no check contexts yet, which is precisely a PR
     // opened seconds ago: the case a roll-up is most often built against. Left as null it falls through
@@ -638,8 +637,10 @@ if (settle) {
     console.log('[rollup] --settle: nothing is carried; no PR to close.');
   } else {
     for (const pr of carriedPrs) {
-      gh(['pr', 'close', String(pr.number), '--repo', REPO, '--comment', SETTLE_COMMENT], { allowFail: true });
-      console.log(`[rollup] closed #${pr.number} — every file it touches is already on main`);
+      const closed = closePr(pr.number, SETTLE_COMMENT);
+      console.log(closed
+        ? `[rollup] closed #${pr.number} — every file it touches is already on main`
+        : `[rollup] could not close #${pr.number} — GitHub did not answer the close; it is still open`);
     }
   }
 } else if (carriedPrs.length > 0 && !asJson) {
@@ -674,11 +675,9 @@ if (verifyHeads) {
   }
   let anyMoved = false;
   for (const pr of rollups) {
-    const raw = gh(['pr', 'view', String(pr.number), '--repo', REPO, '--json', 'body'], { allowFail: true });
-    let body = null;
-    if (raw) {
-      try { body = JSON.parse(raw).body ?? ''; } catch { body = null; }
-    }
+    // `null` when the PR could not be read: UNKNOWN, never an empty body.
+    const read = readPr(pr.number);
+    const body = read === null ? null : read.body;
     if (body === null) {
       console.log(`[rollup] #${pr.number} (${pr.headRefName}): body unreadable — UNKNOWN, check it by hand.`);
       continue;
@@ -688,11 +687,7 @@ if (verifyHeads) {
       console.log(`[rollup] #${pr.number} (${pr.headRefName}): lists no members this can parse — UNKNOWN.`);
       continue;
     }
-    const live = recorded.map((m) => {
-      const row = gh(['pr', 'view', String(m.number), '--repo', REPO, '--json', 'number,headRefOid'], { allowFail: true });
-      if (!row) return { number: m.number, headRefOid: null };
-      try { return { number: m.number, headRefOid: JSON.parse(row).headRefOid ?? null }; } catch { return { number: m.number, headRefOid: null }; }
-    });
+    const live = recorded.map((m) => ({ number: m.number, headRefOid: readPr(m.number)?.headRefOid || null }));
     const { moved, unrecorded, unread } = staleRollupMembers({ recorded, live });
     if (moved.length === 0) {
       console.log(`[rollup] #${pr.number}: ${recorded.length - unrecorded.length - unread.length} member head(s) `
@@ -740,13 +735,10 @@ if (!apply || group.length < 2) process.exit(0);
 const openRollupPrs = open.filter((pr) => isRollupBranch(pr.headRefName));
 if (openRollupPrs.length > 0) {
   const rollups = openRollupPrs.map((pr) => {
-    const raw = gh(['pr', 'view', String(pr.number), '--repo', REPO, '--json', 'body'], { allowFail: true });
+    const read = readPr(pr.number);
     // An unknown must never read as "carries nothing". Same rule as the branch-name check, for the
     // same reason: that is the single direction in which a second roll-up gets built over live work.
-    let body = null;
-    if (raw) {
-      try { body = JSON.parse(raw).body ?? ''; } catch { body = null; }
-    }
+    const body = read === null ? null : read.body;
     return { number: pr.number, headRefName: pr.headRefName, members: body === null ? [] : rollupMembers(body) };
   });
   const clash = overlappingRollup({ wanted: group.map((p) => p.number), rollups });
@@ -814,18 +806,17 @@ function sleepMs(ms) {
  */
 function rereadCheckState(number) {
   const expected = memberState.get(number)?.sha;
-  const raw = gh(['pr', 'view', String(number), '--repo', REPO, '--json', 'state,headRefOid,statusCheckRollup'], { allowFail: true });
-  if (!raw) return null;
-  try {
-    const fresh = JSON.parse(raw);
-    if (fresh.state !== 'OPEN') return { stale: `#${number} is ${String(fresh.state).toLowerCase()}, not open any more` };
-    if (expected && fresh.headRefOid && fresh.headRefOid !== expected) {
-      return { stale: `#${number} was pushed while we waited (${String(expected).slice(0, 9)} -> ${String(fresh.headRefOid).slice(0, 9)})` };
-    }
-    return requiredCheckState(fresh.statusCheckRollup, requiredContexts, memberState.get(number)?.headCommittedAt ?? null);
-  } catch {
-    return null;
+  // The PR's state and head sha first, then the checks OF THAT HEAD: a green reading about a commit that
+  // replaced the measured one must never pass for this one.
+  const fresh = readPr(number);
+  if (fresh === null) return null;
+  if (fresh.state !== 'OPEN') return { stale: `#${number} is ${String(fresh.state).toLowerCase()}, not open any more` };
+  if (expected && fresh.headRefOid && fresh.headRefOid !== expected) {
+    return { stale: `#${number} was pushed while we waited (${String(expected).slice(0, 9)} -> ${String(fresh.headRefOid).slice(0, 9)})` };
   }
+  const statusCheckRollup = readStatusCheckRollup(fresh.headRefOid, { allowFail: true });
+  if (statusCheckRollup === null) return null;
+  return requiredCheckState(statusCheckRollup, requiredContexts, memberState.get(number)?.headCommittedAt ?? null);
 }
 
 if (stillRunning().length === 0) {
@@ -890,17 +881,12 @@ const branch = rollupBranchName({
     const remote = git(['ls-remote', '--heads', 'origin', name], { cwd: root, allowFail: true });
     if (remote === null || remote.length > 0) return true;
     // ANY state, not just merged: a closed roll-up PR makes the same lookup ambiguous.
-    // gh() with allowFail returns '' on FAILURE, never null, while a successful --json call always
-    // returns at least '[]'. So an empty string is a failed call and counts as TAKEN — reading it as
-    // '[]' would turn "GitHub was unreachable" into "the name is free", which is the one direction
-    // that matters here.
-    const prs = gh(['pr', 'list', '--repo', REPO, '--head', name, '--state', 'all', '--json', 'number'], { allowFail: true });
+    // prsWithHead() answers null on a FAILED read, never []. So null counts as TAKEN: reading it as []
+    // would turn "GitHub was unreachable" into "the name is free", which is the one direction that
+    // matters here.
+    const prs = prsWithHead(name);
     if (!prs) return true;
-    try {
-      return JSON.parse(prs).length > 0;
-    } catch {
-      return true;
-    }
+    return prs.length > 0;
   },
 });
 
@@ -935,20 +921,13 @@ for (const pr of buildGroup) {
   // `--match-head-commit` guard a merge gets: carry the commit whose checks and file set were
   // measured, or carry nothing. A moved head is SKIPPED rather than followed — the new commit's checks are unread
   // and its files unmeasured, so following it would carry exactly what all of this exists to refuse.
-  const live = gh(['pr', 'view', String(pr.number), '--repo', REPO, '--json', 'headRefOid'], { allowFail: true });
-  if (live) {
-    let liveSha = null;
-    try {
-      liveSha = JSON.parse(live).headRefOid ?? null;
-    } catch {
-      liveSha = null; // An unreadable answer is not evidence of a move; the object check below decides.
-    }
-    if (liveSha && liveSha !== pr.headRefOid) {
-      skipped.push(pr.number);
-      console.log(`[rollup] #${pr.number} skipped — it was pushed since it was measured `
-        + `(${pr.headRefOid.slice(0, 9)} -> ${liveSha.slice(0, 9)}); its new commit has not been checked here.`);
-      continue;
-    }
+  // An unreadable answer is not evidence of a move; the object check below decides.
+  const liveSha = readPr(pr.number)?.headRefOid || null;
+  if (liveSha && liveSha !== pr.headRefOid) {
+    skipped.push(pr.number);
+    console.log(`[rollup] #${pr.number} skipped — it was pushed since it was measured `
+      + `(${pr.headRefOid.slice(0, 9)} -> ${liveSha.slice(0, 9)}); its new commit has not been checked here.`);
+    continue;
   }
   // A member can MERGE while this runs, and `delete_branch_on_merge` then deletes its branch, so this
   // fetch fails for a branch that existed seconds ago. That is not the question: the commit is usually
@@ -986,9 +965,9 @@ git(['push', '--quiet', '--set-upstream', 'origin', branch], { cwd: root });
 // were left behind the same way.
 //
 // It belongs HERE, immediately after the push, rather than at the end of the file: from this line on
-// nothing needs the branch checked out — `gh pr create` names it with `--head`, and `gh pr close`
-// names its PRs by number — while `gh()` exits the process on a GitHub failure, which would jump
-// straight past any restore written below it.
+// nothing needs the branch checked out — `createPr()` names it as the head, and `closePr()` names its
+// PRs by number — while `createPr()` exits the process on a GitHub failure, which would jump straight
+// past any restore written below it.
 //
 // Nothing is deleted, unlike `abandon()`: the branch is pushed and carries an open PR, so the local
 // copy is an ordinary branch to leave alone. A restore that cannot happen (the original branch was
@@ -1025,17 +1004,17 @@ const body = [
   `Built by \`node scripts/rollup-prs.mjs --apply\`. Once this merges the originals are CARRIED, not live: \`node scripts/rollup-prs.mjs --settle\` closes them, after proving every file it touches is already on \`main\`.`,
 ].join('\n');
 
-gh(['pr', 'create', '--repo', REPO, '--base', 'main', '--head', branch,
-    '--title', `chore: roll up ${carried.length} open PRs into one merge`, '--body', body]);
+const opened = createPr({ base: 'main', head: branch, title: `chore: roll up ${carried.length} open PRs into one merge`, body });
 
-console.log(`[rollup] pushed ${branch} and opened the roll-up PR.`);
+console.log(`[rollup] pushed ${branch} and opened the roll-up PR #${opened.number}.`);
 console.log('[rollup] It still needs the owner\'s approval to merge — that is the one approval replacing '
   + `${carried.length}.`);
 
 if (closeSuperseded) {
   for (const pr of open.filter((p) => p.verdict.kind === 'superseded' && p.isBot)) {
-    gh(['pr', 'close', String(pr.number), '--repo', REPO, '--comment',
-        `Superseded by #${pr.verdict.by}, which makes the same change across more files.`], { allowFail: true });
-    console.log(`[rollup] closed #${pr.number} (bot, superseded by #${pr.verdict.by})`);
+    const closed = closePr(pr.number, `Superseded by #${pr.verdict.by}, which makes the same change across more files.`);
+    console.log(closed
+      ? `[rollup] closed #${pr.number} (bot, superseded by #${pr.verdict.by})`
+      : `[rollup] could not close #${pr.number} — GitHub did not answer the close; it is still open`);
   }
 }
