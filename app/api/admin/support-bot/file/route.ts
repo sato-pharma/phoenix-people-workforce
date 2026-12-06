@@ -1,4 +1,4 @@
-import { supportApiError, supportDeskForbidden, supportProblem } from "@/app/api/admin/support-bot/_lib/http";
+import { supportApiError, supportChatDesk, supportProblem } from "@/app/api/admin/support-bot/_lib/http";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { isUuid } from "@/lib/http/uuid";
 import { supportPictureServedAs } from "@/lib/support-bot/picture";
@@ -16,14 +16,14 @@ const VOICE = { disposition: "inline", extension: "ogg", type: "audio/ogg" } as 
 
 /**
  * The voice note or photo a person sent on one ticket, fetched from Telegram with the support bot's key
- * and passed through. Super Admin only. `?ticket=` and `?message=` are both required and must belong
- * together, so a message id alone never opens a file. Nothing is stored on Phoenix.
+ * and passed through. The Super Admin, and the stand-in while the away switch is on. `?ticket=` and
+ * `?message=` are both required and must belong together, so a message id alone never opens a file. Nothing is stored on Phoenix.
  */
 export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
-    const forbidden = supportDeskForbidden(access);
-    if (forbidden) return forbidden;
+    const desk = await supportChatDesk(access);
+    if (desk.forbidden) return desk.forbidden;
     const url = new URL(request.url);
     const ticket = url.searchParams.get("ticket") ?? "";
     const message = url.searchParams.get("message") ?? "";

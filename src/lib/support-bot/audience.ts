@@ -14,6 +14,7 @@ import { logError } from "@/lib/observability/log";
 import { heldManagerSeats, ownTerritories, seatOccupants, type OrgIndex } from "@/lib/phoenix-crm/scope";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
+import { supportLoggable } from "@/lib/support-bot/loggable";
 import {
   parseSupportHelpAudience,
   supportHelpButtonShows,
@@ -63,7 +64,7 @@ export async function supportHelpButtonFor(access: AccessContext): Promise<boole
       }),
     ]);
   } catch (error) {
-    logError("The Phoenix Support Get help button could not be decided; it is not shown.", { error, labels: { event: "support_bot_help_button_failed" } });
+    logError("The Phoenix Support Get help button could not be decided; it is not shown.", { error: supportLoggable(error), labels: { event: "support_bot_help_button_failed" } });
     return false;
   } finally {
     if (timer) clearTimeout(timer);

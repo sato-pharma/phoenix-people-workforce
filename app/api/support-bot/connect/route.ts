@@ -5,6 +5,7 @@ import { resolveAccessContext } from "@/lib/auth/server";
 import { logError } from "@/lib/observability/log";
 import { assertApiRateLimit, isApiRateLimitError, rateLimitIdentity } from "@/lib/security/api-rate-limit";
 import { trustedOriginForRedirect } from "@/lib/security/origins";
+import { supportLoggable } from "@/lib/support-bot/loggable";
 import { SUPPORT_BOT_CONNECT_PATH, supportLinkCaller } from "@/lib/support-bot/rules";
 import { mintSupportHelpLink } from "@/lib/support-bot/store";
 import { buildSupportBotDeepLink } from "@/lib/support-bot/telegram-api";
@@ -45,7 +46,7 @@ export async function GET(request: Request) {
     return NextResponse.redirect(url);
   } catch (error) {
     if (isApiRateLimitError(error)) return plainPage("You have asked for this several times in a few minutes. Please wait a little and try again.", 429);
-    logError("Phoenix Support could not make a confirm link.", { error, labels: { event: "support_bot_connect_failed" } });
+    logError("Phoenix Support could not make a confirm link.", { error: supportLoggable(error), labels: { event: "support_bot_connect_failed" } });
     return plainPage("Phoenix Support is not available just now. Please try again in a moment.", 500);
   }
 }

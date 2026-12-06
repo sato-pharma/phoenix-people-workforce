@@ -1,18 +1,27 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
+import { supportChatDesk, supportDeskForbidden } from "../app/api/admin/support-bot/_lib/http.ts";
+import { GET as answersGet, POST as answersPost } from "../app/api/admin/support-bot/answers/route.ts";
 import { GET as audienceGet, POST as audiencePost } from "../app/api/admin/support-bot/audience/route.ts";
 import { GET as chatsGet } from "../app/api/admin/support-bot/chats/route.ts";
 import { POST as closePost } from "../app/api/admin/support-bot/close/route.ts";
 import { GET as connectionGet, POST as connectionPost } from "../app/api/admin/support-bot/connection/route.ts";
+import { GET as deskGet, POST as deskPost } from "../app/api/admin/support-bot/desk/route.ts";
 import { GET as fileGet } from "../app/api/admin/support-bot/file/route.ts";
+import { GET as guidesGet, POST as guidesPost } from "../app/api/admin/support-bot/guides/route.ts";
 import { POST as replyPost } from "../app/api/admin/support-bot/reply/route.ts";
+import { POST as takePost } from "../app/api/admin/support-bot/take/route.ts";
 import { GET as ticketsGet } from "../app/api/admin/support-bot/tickets/route.ts";
 import { GET as wordingGet, POST as wordingPost } from "../app/api/admin/support-bot/wording/route.ts";
 import { GET as connectGet } from "../app/api/support-bot/connect/route.ts";
 import { POST as helpLinkPost } from "../app/api/support-bot/help-link/route.ts";
 import { getNavigationSections } from "../src/config/system-navigation.ts";
-import { phoenixRoles } from "../src/lib/auth/permissions.ts";
+import { createAccessContext, phoenixRoles, type AccessContext } from "../src/lib/auth/permissions.ts";
+import { closeSupportTicket, replyToSupportTicket, saveSupportAnswerFromTicket, takeSupportTicket } from "../src/lib/support-bot/admin.ts";
+import { SUPPORT_GUIDES, supportGuideFingerprint } from "../src/lib/support-bot/guides.ts";
+import { supportStandInKey } from "../src/lib/support-bot/owner-admin.ts";
+import { invalidateSupportAnswersCache, invalidateSupportGuideApprovalsCache, invalidateSupportOwnerDeskCache } from "../src/lib/support-bot/owner-store.ts";
 import { SUPPORT_ADMIN_API, SUPPORT_BOT_ADMIN_PATH, SUPPORT_BOT_CONNECT_PATH, SUPPORT_BOT_HELP_LINK_PATH } from "../src/lib/support-bot/rules.ts";
 import { invalidateSupportHelpAudienceCache, invalidateSupportWordingCache } from "../src/lib/support-bot/store.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -35,13 +44,26 @@ import { DEV_AUTH_ENV, RATE_LIMIT_ALLOWS, devAuthRequest, outboundCalls, withPos
 //      nothing else, and only while nothing was said on it meanwhile. It never puts back an older
 //      copy of what the bot saved on the ticket (owner, 6 Dec 2026: "fix the Chats tab so opening a
 //      ticket cannot rewind the bot").
+//
+// Phase 2 (owner, 6 Dec 2026 — while he is away the stand-in he named may do "EVERYTHING" with
+// employees' chats):
+//   6. the stand-in opens the CHATS, only while the away switch is on, only signed in as themself, and
+//      never the desk itself; the switch is asked of the database on every request; and what a
+//      stand-in sends goes out under the stand-in's own name.
+//   7. a guide page is approved only by the owner, only a page the bot really has, and what is kept is
+//      the page's text as it stands that day.
+//   8. the away switch needs a stand-in from the list he was shown, and saving it is what opens the
+//      chats — and closes them again.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TICKET = "11111111-1111-4111-8111-111111111111";
 const MESSAGE = "22222222-2222-4222-8222-222222222222";
 const PICTURE = "33333333-3333-4333-8333-333333333333";
 const BLOCKED = "44444444-4444-4444-8444-444444444444";
-const RESETS = { env: DEV_AUTH_ENV, resets: [invalidateSupportHelpAudienceCache, invalidateSupportWordingCache] };
+const RESETS = {
+  env: DEV_AUTH_ENV,
+  resets: [invalidateSupportHelpAudienceCache, invalidateSupportWordingCache, invalidateSupportAnswersCache, invalidateSupportGuideApprovalsCache, invalidateSupportOwnerDeskCache],
+};
 
 type Handler = (request: Request) => Promise<Response>;
 const DESK: Array<{ body?: unknown; handler: Handler; method: "GET" | "POST"; path: string }> = [
@@ -56,6 +78,13 @@ const DESK: Array<{ body?: unknown; handler: Handler; method: "GET" | "POST"; pa
   { handler: fileGet, method: "GET", path: `${SUPPORT_ADMIN_API}/file?ticket=${TICKET}&message=${MESSAGE}` },
   { handler: audienceGet, method: "GET", path: `${SUPPORT_ADMIN_API}/audience` },
   { body: { mode: "everyone" }, handler: audiencePost, method: "POST", path: `${SUPPORT_ADMIN_API}/audience` },
+  { body: { ticket: TICKET }, handler: takePost, method: "POST", path: `${SUPPORT_ADMIN_API}/take` },
+  { handler: answersGet, method: "GET", path: `${SUPPORT_ADMIN_API}/answers` },
+  { body: { action: "keep", ticket: TICKET }, handler: answersPost, method: "POST", path: `${SUPPORT_ADMIN_API}/answers` },
+  { handler: guidesGet, method: "GET", path: `${SUPPORT_ADMIN_API}/guides` },
+  { body: { action: "approve", keys: [SUPPORT_GUIDES[0]!.key] }, handler: guidesPost, method: "POST", path: `${SUPPORT_ADMIN_API}/guides` },
+  { handler: deskGet, method: "GET", path: `${SUPPORT_ADMIN_API}/desk` },
+  { body: { away: false, digestHours: [10, 16], nightFromHour: 22, nightToHour: 8, standInKey: "" }, handler: deskPost, method: "POST", path: `${SUPPORT_ADMIN_API}/desk` },
 ];
 
 function request(method: string, path: string, who: { hrId: string; role: string } | null, body?: unknown, origin = "http://localhost:3000"): Request {
@@ -99,7 +128,11 @@ async function testEveryRoleButTheSuperAdminIsRefused() {
   const refusedRoles = phoenixRoles.filter((role) => role !== "Super Admin");
   assert.ok(refusedRoles.length >= 10 && refusedRoles.includes("CEO") && refusedRoles.includes("HR Operations"), "the sweep covers every other role, the CEO and HR included");
 
+  // The hardest world for a refusal: the owner is away, and the HR ID every caller below types into the
+  // header is the stand-in's own. A header is not a person signed in, so it still opens nothing.
   const standIn = world();
+  standIn.tables.app_auth_users = [{ hr_id: "X-1", is_active: true, is_test_persona: false, name: "Nour Stand-In", role: "HR Operations" }];
+  standIn.tables.support_bot_settings = [{ setting_key: "owner_desk", value: { away: true, digestHours: [10, 16], nightFromHour: 22, nightToHour: 8, standInHrId: "X-1" } }];
   const before = JSON.stringify(standIn.tables);
   await withPostgrestStandIn(
     standIn,
@@ -336,6 +369,350 @@ async function testALinkIsNeverMadeForSomebodyWhoIsNotThemself() {
   );
 }
 
+// ── Phase 2: the stand-in, and the owner's new tabs ──
+
+const STAND_IN = { hrId: "S-7", loginId: "test-only-stand-in-login", name: "Salma Nabil", role: "HR Operations" };
+const AWAY = { away: true, digestHours: [10, 16], nightFromHour: 22, nightToHour: 8, standInHrId: STAND_IN.hrId };
+const OWNER_REPLY = "55555555-5555-4555-8555-555555555555";
+const OWNER_REPLY_TEXT = "Open My Requests and press the request to see who has it.";
+const TEST_BOT_KEY = "test-only-support-bot-key";
+
+const deskRow = (value: Record<string, unknown>): Row => ({ setting_key: "owner_desk", value });
+
+/** The Phase 1 world plus the people the stand-in list and the chat gate read. */
+function staffedWorld(desk: Record<string, unknown> | null): StandIn {
+  const standIn = world();
+  standIn.tables.app_auth_users = [
+    { hr_id: "B-10", is_active: true, is_test_persona: false, name: "Omar Gawish", role: "Super Admin" },
+    { hr_id: STAND_IN.hrId, is_active: true, is_test_persona: false, name: STAND_IN.name, role: STAND_IN.role },
+    { hr_id: "E-1", is_active: true, is_test_persona: false, name: "Mona Adel", role: "Medical Rep" },
+    { hr_id: "T-1", is_active: true, is_test_persona: true, name: "Test Account One", role: "HR Operations" },
+    { hr_id: "L-1", is_active: true, is_test_persona: false, name: "Hala Gone", role: "HR Operations" },
+    { hr_id: "O-1", is_active: false, is_test_persona: false, name: "Sameh Off", role: "HR Operations" },
+  ];
+  standIn.tables.employees = [
+    { employment_status: "Active", full_name: STAND_IN.name, hr_id: STAND_IN.hrId },
+    { employment_status: "Active", full_name: "Mona Adel", hr_id: "E-1" },
+    { employment_status: "Resigned", full_name: "Hala Gone", hr_id: "L-1" },
+  ];
+  if (desk) standIn.tables.support_bot_settings = [deskRow(desk)];
+  return standIn;
+}
+
+/** Somebody signed in to Phoenix for real — what a route gets from a session cookie, which no header can make. */
+function session(who: { hrId: string; loginId?: string; role: string }, extra: Partial<Parameters<typeof createAccessContext>[0]> = {}): AccessContext {
+  return createAccessContext({ hrId: who.hrId, loginId: who.loginId ?? null, role: who.role, source: "session", ...extra });
+}
+
+/** Runs `body` with the support bot's key set to `key`, or with no key at all, and puts it back. */
+async function withBotKey(key: string | null, body: () => Promise<void>): Promise<void> {
+  const saved = process.env.TELEGRAM_SUPPORT_BOT_TOKEN;
+  if (key === null) delete process.env.TELEGRAM_SUPPORT_BOT_TOKEN;
+  else process.env.TELEGRAM_SUPPORT_BOT_TOKEN = key;
+  try {
+    await body();
+  } finally {
+    if (saved === undefined) delete process.env.TELEGRAM_SUPPORT_BOT_TOKEN;
+    else process.env.TELEGRAM_SUPPORT_BOT_TOKEN = saved;
+  }
+}
+
+const tablesOf = (seen: Seen[]) => [...new Set(seen.map((entry) => entry.table ?? entry.kind))].sort();
+
+async function testTheStandInOpensTheChatsOnlyWhileTheOwnerIsAway() {
+  const standIn = staffedWorld(AWAY);
+  const salma = session(STAND_IN);
+  await withPostgrestStandIn(
+    standIn,
+    async (seen) => {
+      // Admitted — on the away switch and their own account. No ticket is read to decide it.
+      let mark = seen.length;
+      const admitted = await supportChatDesk(salma);
+      assert.equal(admitted.forbidden, null, "🔴 HEADLINE 6: while the owner is away, the stand-in he named opens employees' chats");
+      assert.deepEqual({ name: admitted.actor?.name, role: admitted.actor?.role }, { name: STAND_IN.name, role: "stand_in" }, "as themself: what they send goes out under their own name");
+      assert.deepEqual(tablesOf(seen.slice(mark)), ["app_auth_users", "employees", "support_bot_settings"], "decided from the away switch and their own account, never from a ticket");
+      assert.equal(anyWrite(seen.slice(mark)).length, 0);
+
+      // The desk itself is not part of "everything with employees' chats".
+      assert.equal(supportDeskForbidden(salma)?.status, 403, "🔴 HEADLINE 6: the desk itself — wording, guides, saved answers, the away switch — stays closed to the stand-in");
+      assert.equal(supportDeskForbidden(session({ hrId: "B-10", role: "Super Admin" })), null);
+
+      // Nobody who is not that person, signed in as themself — and each is refused before anything is read.
+      const impostors: Array<[string, AccessContext | null]> = [
+        ["the stand-in's HR ID typed into a dev header", session(STAND_IN, { source: "dev-header" })],
+        ["a test account that mirrors the stand-in", session(STAND_IN, { testPersona: { loginId: "TEST-1", mirrorsHrId: STAND_IN.hrId } })],
+        ["a seat view of the stand-in", session(STAND_IN, { seatView: { expiresAt: 4_102_444_800, ownerLoginId: "test-only-owner-login", personName: STAND_IN.name } })],
+        ["a system caller carrying the stand-in's HR ID", session(STAND_IN, { source: "system" })],
+        ["a guest", createAccessContext({ source: "guest" })],
+        ["nobody signed in", null],
+      ];
+      for (const [who, access] of impostors) {
+        mark = seen.length;
+        const answer = await supportChatDesk(access);
+        assert.equal(answer.forbidden?.status, 403, `🔴 HEADLINE 6: ${who} is refused`);
+        assert.equal(answer.actor, null);
+        assert.equal(seen.length, mark, `${who} is refused before anything at all is read`);
+      }
+
+      mark = seen.length;
+      const somebodyElse = await supportChatDesk(session({ hrId: "E-1", role: "Medical Rep" }));
+      assert.equal(somebodyElse.forbidden?.status, 403, "🔴 HEADLINE 6: somebody else, signed in, is refused while the owner is away");
+      assert.deepEqual(seen.slice(mark).map((entry) => `${entry.kind}:${entry.table}`), ["read:support_bot_settings"], "at the cost of one setting row — no account and no ticket is read");
+
+      mark = seen.length;
+      const owner = await supportChatDesk(session({ hrId: "B-10", role: "Super Admin" }));
+      assert.equal(owner.actor?.role, "owner");
+      assert.equal(seen.length, mark, "the Super Admin costs no read");
+
+      // The same named person is not served once their own account says no.
+      for (const [why, hrId] of [["whose login was switched off", "O-1"], ["who has left the company", "L-1"], ["that is a test account", "T-1"]] as const) {
+        standIn.tables.support_bot_settings = [deskRow({ ...AWAY, standInHrId: hrId })];
+        assert.equal((await supportChatDesk(session({ hrId, role: "HR Operations" }))).forbidden?.status, 403, `a stand-in ${why} is not served`);
+      }
+
+      // The switch is read from the database on EVERY request. Changed here underneath, as another server
+      // saving it would: a copy remembered from the request before must not keep the door open.
+      standIn.tables.support_bot_settings = [deskRow(AWAY)];
+      assert.equal((await supportChatDesk(salma)).forbidden, null);
+      standIn.tables.support_bot_settings = [deskRow({ ...AWAY, away: false })];
+      assert.equal((await supportChatDesk(salma)).forbidden?.status, 403, "🔴 HEADLINE 6: the moment the away switch is off the stand-in is out — asked of the database, never of a remembered copy");
+      standIn.tables.support_bot_settings = [deskRow(AWAY)];
+      standIn.failReads = { support_bot_settings: { body: { code: "XX000", message: "stand-in: the settings cannot be read" }, status: 500 } };
+      assert.equal((await supportChatDesk(salma)).forbidden?.status, 403, "🔴 a switch that cannot be read admits nobody");
+      standIn.failReads = {};
+
+      // What the stand-in does reaches the employee under the stand-in's OWN name, and is kept as theirs.
+      const actor = (await supportChatDesk(salma)).actor!;
+      await withBotKey(TEST_BOT_KEY, async () => {
+        mark = seen.length;
+        await takeSupportTicket({ actor, conversationId: TICKET });
+        await replyToSupportTicket({ actor, conversationId: TICKET, text: "Press Validate again from the list." });
+        const sent = outboundCalls(seen.slice(mark)).map((entry) => String((entry.body as { text?: unknown } | null)?.text ?? ""));
+        assert.equal(sent.length, 2, "one message to the employee for I'll handle it, one for the reply");
+        for (const said of sent) {
+          assert.ok(said.includes(STAND_IN.name) && said.includes("on behalf of Omar Gawish"), `🔴 HEADLINE 6: a stand-in's words go out under the stand-in's name, never as the owner's own (${said})`);
+        }
+        assert.ok(sent[1]!.endsWith("Press Validate again from the list."), "the reply itself is sent whole");
+
+        // A saved answer is sent to other employees as the HR Manager's own: never made from a stand-in's reply.
+        await assert.rejects(
+          saveSupportAnswerFromTicket({ actor, conversationId: TICKET }),
+          (error: unknown) => (error as { status?: number }).status === 403,
+          "🔴 a stand-in can never save an answer for the bot to give again",
+        );
+        const kept = await answersPost(request("POST", `${SUPPORT_ADMIN_API}/answers`, { hrId: "B-10", role: "Super Admin" }, { action: "keep", ticket: TICKET }));
+        assert.equal(kept.status, 400, "and the owner is not offered the stand-in's reply as his own answer either");
+        assert.equal(((await kept.json()) as { message?: string }).message, "Send your reply on this ticket first. The answer that is saved is the last reply of yours that reached the person.");
+        assert.equal(standIn.tables.support_bot_answers?.length ?? 0, 0);
+
+        await closeSupportTicket({ actor, conversationId: TICKET, solved: true });
+      });
+
+      const theirs = (standIn.tables.support_bot_messages ?? []).filter((row) => row.sent_by_hr_id !== undefined && row.sent_by_hr_id !== null);
+      assert.deepEqual(
+        theirs.map((row) => ({ author: row.author, by: row.sent_by_hr_id, key: row.wording_key })),
+        [
+          { author: "bot", by: "S-7", key: "standin_handling" },
+          { author: "owner", by: "S-7", key: "standin_reply" },
+          { author: "bot", by: "S-7", key: "closed_by_standin" },
+        ],
+        "each row says who sent it, and that it was the stand-in",
+      );
+      const ticket = standIn.tables.support_bot_conversations?.[0];
+      assert.equal((ticket?.context as { handlingBy?: string } | undefined)?.handlingBy, STAND_IN.name, "the list shows who took the ticket");
+      assert.ok(String(ticket?.last_message_preview).startsWith(`${STAND_IN.name}: `), `and whose line the last one is (${String(ticket?.last_message_preview)})`);
+      assert.equal(ticket?.status, "closed");
+    },
+    RESETS,
+  );
+}
+
+async function testTheOwnersGuidesDeskAndSavedAnswers() {
+  const owner = { hrId: "B-10", role: "Super Admin" };
+  const standIn = staffedWorld(null);
+  standIn.tables.support_bot_messages!.push({ author: "owner", body: OWNER_REPLY_TEXT, conversation_id: TICKET, created_at: "2026-12-05T09:05:00.000Z", direction: "out", id: OWNER_REPLY, kind: "text", send_error: null, wording_key: "owner_reply" });
+
+  type Answer = { body: Record<string, unknown>; status: number };
+  const call = async (handler: Handler, method: "GET" | "POST", path: string, body?: unknown): Promise<Answer> => {
+    const response = await handler(request(method, `${SUPPORT_ADMIN_API}/${path}`, owner, body));
+    return { body: (await response.json()) as Record<string, unknown>, status: response.status };
+  };
+
+  await withPostgrestStandIn(
+    standIn,
+    async (seen) => {
+      await withBotKey(null, async () => {
+        // ── Guide pages: nothing is approved until he approves it, and what is approved is the text of today.
+        const first = SUPPORT_GUIDES[0]!;
+        const second = SUPPORT_GUIDES[1]!;
+        const withLink = SUPPORT_GUIDES.find((guide) => guide.body.en.includes("{link}"))!;
+        assert.ok(first && second && withLink, "the bot has guide pages, and at least one carries its page's address");
+
+        const before = await call(guidesGet, "GET", "guides");
+        assert.deepEqual(before.body.counts, { approved: 0, changed: 0, waiting: SUPPORT_GUIDES.length }, "🔴 HEADLINE 7: until the owner approves it, every guide page waits — none is approved by default");
+
+        const guideRefusals: Array<[Record<string, unknown>, string]> = [
+          [{}, "Choose what to do with the page."],
+          [{ action: "approve" }, "Choose at least one page to approve."],
+          [{ action: "approve", keys: ["page_that_does_not_exist"] }, "That is not a guide page the bot has."],
+          [{ action: "approve", keys: [first.key, "page_that_does_not_exist"] }, "That is not a guide page the bot has."],
+          [{ action: "save", bodyText: "Some words. {link}", key: withLink.key, language: "fr" }, "Choose English or Arabic."],
+          [{ action: "save", bodyText: "Words with no address.", key: withLink.key, language: "en" }, "Keep {link} in the text — the bot puts the page's address there."],
+          [{ action: "save", bodyText: "Your pay is {salary}. {link}", key: withLink.key, language: "en" }, "{salary} is not something the bot can fill in here."],
+          [{ action: "withdraw", key: "page_that_does_not_exist" }, "That is not a guide page the bot has."],
+        ];
+        for (const [body, message] of guideRefusals) {
+          const mark = seen.length;
+          const answer = await call(guidesPost, "POST", "guides", body);
+          assert.equal(answer.status, 400, `${JSON.stringify(body)} is refused (got ${answer.status})`);
+          assert.equal(answer.body.message, message);
+          assert.equal(writesTo(seen.slice(mark), "support_bot_guide_approvals").length, 0, `🔴 HEADLINE 7: ${JSON.stringify(body)} approves nothing — not even the real page beside a made-up one`);
+        }
+
+        const approved = await call(guidesPost, "POST", "guides", { action: "approve", keys: [first.key, second.key, first.key] });
+        assert.equal(approved.status, 200, `pages are approved in a batch (got ${approved.status} ${JSON.stringify(approved.body)})`);
+        assert.deepEqual(approved.body.counts, { approved: 2, changed: 0, waiting: SUPPORT_GUIDES.length - 2 });
+        assert.deepEqual(
+          standIn.tables.support_bot_guide_approvals?.map((row) => ({ by: row.approved_by_hr_id, key: row.guide_key, print: row.approved_fingerprint })),
+          [first, second].map((guide) => ({ by: "B-10", key: guide.key, print: supportGuideFingerprint(guide) })),
+          "🔴 HEADLINE 7: what is kept is the page's text as it stands today, and who approved it",
+        );
+        let mark = seen.length;
+        await call(guidesPost, "POST", "guides", { action: "approve", keys: [first.key] });
+        assert.equal(writesTo(seen.slice(mark), "support_bot_guide_approvals").length, 0, "approving an approved page again writes nothing");
+
+        const edited = await call(guidesPost, "POST", "guides", { action: "save", bodyText: "Open the page and follow it. {link}", key: withLink.key, language: "en" });
+        assert.equal(edited.status, 200);
+        const editedRow = standIn.tables.support_bot_guide_approvals?.find((row) => row.guide_key === withLink.key);
+        assert.deepEqual({ ar: editedRow?.body_ar, en: editedRow?.body_en, print: editedRow?.approved_fingerprint }, { ar: null, en: "Open the page and follow it. {link}", print: supportGuideFingerprint(withLink) }, "his own wording is kept in the language he wrote it in, and saving it approves the page");
+
+        const withdrawn = await call(guidesPost, "POST", "guides", { action: "withdraw", key: first.key });
+        assert.equal(withdrawn.status, 200);
+        assert.ok(!standIn.tables.support_bot_guide_approvals?.some((row) => row.guide_key === first.key), "a withdrawn page has no approval left, so the bot stops sending it");
+        assert.ok((standIn.tables.audit_logs ?? []).filter((row) => row.entity_type === "support_bot_settings").length >= 3, "approving, rewording and withdrawing a page are each written to the audit log");
+
+        // ── His desk: the away switch and the stand-in.
+        const desk = await call(deskGet, "GET", "desk");
+        const deskView = desk.body.desk as { away: boolean; candidates: Array<{ key: string; label: string }>; standIn: unknown };
+        assert.deepEqual({ away: deskView.away, standIn: deskView.standIn }, { away: false, standIn: null }, "🔴 HEADLINE 8: until he says so, he is not away and nobody stands in");
+        assert.deepEqual(deskView.candidates.map((candidate) => candidate.label), ["Mona Adel — Medical Rep", "Salma Nabil — HR Operations"], "the list offers active people only — no test account, no switched-off login, nobody who left, no Super Admin");
+        for (const hrId of ["S-7", "E-1", "s-7", "e-1"]) assert.ok(!JSON.stringify(desk.body).includes(hrId), `🔴 no HR ID reaches the browser from the desk (${hrId})`);
+
+        const hours = { digestHours: [16, 10], nightFromHour: 22, nightToHour: 8 };
+        const salmaKey = supportStandInKey(STAND_IN.hrId);
+        assert.equal(deskView.candidates.find((candidate) => candidate.label.startsWith(STAND_IN.name))?.key, salmaKey);
+        const deskRefusals: Array<[Record<string, unknown>, string]> = [
+          [{ ...hours, away: true }, "Name a stand-in before you switch away on. Without one, nobody would be alerted in your place."],
+          [{ ...hours, away: true, standInKey: STAND_IN.hrId }, "Choose the stand-in from the list."],
+          [{ ...hours, away: true, standInKey: supportStandInKey("L-1") }, "Choose the stand-in from the list."],
+          [{ ...hours, away: true, standInKey: supportStandInKey("T-1") }, "Choose the stand-in from the list."],
+          [{ ...hours, away: true, standInKey: supportStandInKey("B-10") }, "Choose the stand-in from the list."],
+          [{ ...hours, away: false, digestHours: [] }, "Choose between one and four hours for the digests."],
+          [{ ...hours, away: false, digestHours: [9, 10, 11, 12, 13] }, "Choose between one and four hours for the digests."],
+          [{ ...hours, away: false, nightFromHour: 24 }, "Choose the hour the night starts and the hour it ends."],
+          [{ ...hours, away: false, digestHours: [10, 23] }, "23:00 is inside the night hours, when nothing is sent. Move it or change the night hours."],
+        ];
+        for (const [body, message] of deskRefusals) {
+          mark = seen.length;
+          const answer = await call(deskPost, "POST", "desk", body);
+          assert.equal(answer.status, 400, `${JSON.stringify(body)} is refused (got ${answer.status})`);
+          assert.equal(answer.body.message, message);
+          assert.equal(writesTo(seen.slice(mark), "support_bot_settings").length, 0, `🔴 HEADLINE 8: ${JSON.stringify(body)} saves nothing`);
+        }
+
+        const salma = session(STAND_IN);
+        assert.equal((await supportChatDesk(salma)).forbidden?.status, 403, "before he switches away on, the person he will name is refused like anybody else");
+        const away = await call(deskPost, "POST", "desk", { ...hours, away: true, standInKey: salmaKey });
+        assert.equal(away.status, 200, `the desk is saved (got ${away.status} ${JSON.stringify(away.body)})`);
+        assert.deepEqual(
+          standIn.tables.support_bot_settings?.map((row) => ({ by: row.updated_by_hr_id, key: row.setting_key, value: row.value })),
+          [{ by: "B-10", key: "owner_desk", value: { away: true, digestHours: [10, 16], nightFromHour: 22, nightToHour: 8, standInHrId: "S-7" } }],
+        );
+        const awayView = away.body.desk as { says: string; standIn: Record<string, unknown> };
+        assert.deepEqual(awayView.standIn, { key: salmaKey, name: STAND_IN.name, screen: true, stillServed: true, telegram: false });
+        assert.ok(awayView.says.startsWith(`You are marked away: ${STAND_IN.name} is also alerted and can answer and close every chat until you switch it off.`), awayView.says);
+        assert.equal((await supportChatDesk(salma)).actor?.role, "stand_in", "🔴 HEADLINE 8: what he saved on the desk is what opens the chats to the stand-in");
+
+        const back = await call(deskPost, "POST", "desk", { ...hours, away: false, standInKey: salmaKey });
+        assert.equal(back.status, 200);
+        assert.equal((await supportChatDesk(salma)).forbidden?.status, 403, "🔴 HEADLINE 8: and switching away off closes them, with the stand-in still on file");
+        assert.equal((standIn.tables.support_bot_settings?.[0]?.value as { standInHrId?: string }).standInHrId, "S-7");
+
+        // ── "I'll handle it", from the screen.
+        assert.equal((await call(takePost, "POST", "take", {})).body.message, "Open a ticket first.");
+        const taken = await call(takePost, "POST", "take", { ticket: TICKET });
+        assert.equal(taken.status, 200, `the owner takes a ticket (got ${taken.status} ${JSON.stringify(taken.body)})`);
+        const takenTicket = standIn.tables.support_bot_conversations?.[0];
+        assert.equal((takenTicket?.context as { handlingBy?: string }).handlingBy, "Omar Gawish", "the ticket says who is handling it");
+        assert.equal(takenTicket?.status, "handed_over", "and stays open to answer and close");
+        assert.equal(standIn.tables.support_bot_messages?.at(-1)?.wording_key, "owner_handling", "the employee is told somebody has seen it");
+        const again = await call(takePost, "POST", "take", { ticket: TICKET });
+        assert.deepEqual({ message: again.body.message, status: again.status }, { message: "Omar Gawish is already handling this ticket.", status: 409 });
+
+        // ── An answer worth keeping: his own delivered reply, saved once.
+        assert.deepEqual((await call(answersGet, "GET", "answers")).body.answers, []);
+        assert.equal((await call(answersPost, "POST", "answers", {})).body.message, "Choose what to do with the answer.");
+        assert.equal((await call(answersPost, "POST", "answers", { action: "keep" })).body.message, "Open a ticket first.");
+        const kept = await call(answersPost, "POST", "answers", { action: "keep", ticket: TICKET });
+        assert.equal(kept.status, 200, `his reply is kept (got ${kept.status} ${JSON.stringify(kept.body)})`);
+        assert.equal(kept.body.already, false);
+        assert.deepEqual(
+          standIn.tables.support_bot_answers?.map((row) => ({ answer: row.answer_text, by: row.created_by_hr_id, from: row.source_conversation_id, language: row.language, question: row.question })),
+          [{ answer: OWNER_REPLY_TEXT, by: "B-10", from: TICKET, language: "en", question: "The clinic has no sign" }],
+          "the answer is his reply as it reached the person, under the question the person asked",
+        );
+        const twice = await call(answersPost, "POST", "answers", { action: "keep", ticket: TICKET });
+        assert.equal(twice.body.already, true);
+        assert.equal(standIn.tables.support_bot_answers?.length, 1, "pressing Save twice keeps one answer");
+
+        const id = String(standIn.tables.support_bot_answers?.[0]?.id);
+        assert.equal((await call(answersPost, "POST", "answers", { action: "save", id: "not-an-answer", isActive: false })).body.message, "That saved answer could not be found.");
+        assert.equal((await call(answersPost, "POST", "answers", { action: "save", id })).body.message, "Nothing was changed.");
+        assert.equal((await call(answersPost, "POST", "answers", { action: "save", answerText: "  ", id })).body.message, "Write the answer, or delete it instead.");
+        assert.equal((await call(answersPost, "POST", "answers", { action: "save", id, isActive: false })).status, 200);
+        assert.equal(standIn.tables.support_bot_answers?.[0]?.is_active, false, "an answer can be switched off without being lost");
+        assert.equal((await call(answersPost, "POST", "answers", { action: "delete", id })).status, 200);
+        assert.equal(standIn.tables.support_bot_answers?.length, 0);
+
+        assert.equal(outboundCalls(seen).length, 0, "with no bot key on the server nothing here reaches Telegram");
+      });
+    },
+    RESETS,
+  );
+}
+
+/**
+ * Which gate each route asks, read from the routes themselves. A session cookie cannot be made in a test,
+ * so the stand-in's way through a ROUTE is pinned in two halves: `supportChatDesk` is called for real above,
+ * and here every handler is shown to ask exactly one gate, before anything else is awaited — with the
+ * stand-in's gate on the five chat routes and nowhere else.
+ */
+function testEveryDeskRouteAsksOneGateFirst() {
+  const root = "app/api/admin/support-bot";
+  const folders = readdirSync(root, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith("_")).map((entry) => entry.name).sort();
+  assert.deepEqual(folders, ["answers", "audience", "chats", "close", "connection", "desk", "file", "guides", "reply", "take", "tickets", "wording"], "every route of the desk is known to this test: a new one is added here, with its gate, on purpose");
+  assert.equal(new Set(DESK.map((route) => route.path.split("?")[0])).size, folders.length, "and every one of them is in the role sweep");
+
+  const chats = new Set<string>();
+  const deskOnly = new Set<string>();
+  for (const folder of folders) {
+    const source = stripComments(readFileSync(`${root}/${folder}/route.ts`, "utf8"));
+    const handlers = source.split(/export async function (?:GET|POST|PUT|PATCH|DELETE)\(/).slice(1);
+    assert.ok(handlers.length > 0, `${folder} has a handler`);
+    for (const handler of handlers) {
+      const desk = handler.indexOf("supportDeskForbidden(access)");
+      const chat = handler.indexOf("supportChatDesk(access)");
+      assert.ok(desk >= 0 !== chat >= 0, `every handler of ${folder} asks exactly one of the two gates`);
+      // The chat gate is itself awaited (it reads the away switch), so its own `await` is not counted.
+      const beforeTheGate = handler.slice(0, Math.max(desk, chat)).replace("await resolveAccessContext(request)", "").replace(/await $/, "");
+      assert.ok(!beforeTheGate.includes("await "), `🔴 ${folder}: nothing is read or waited for before the gate has answered`);
+      (chat >= 0 ? chats : deskOnly).add(folder);
+    }
+  }
+  assert.deepEqual([...chats].sort(), ["close", "file", "reply", "take", "tickets"], "🔴 HEADLINE 6: the stand-in's gate is on the chats — the list, a ticket, a file in it, reply, close, I'll handle it — and on nothing else");
+  assert.deepEqual([...chats].filter((folder) => deskOnly.has(folder)), [], "no route asks one gate in one handler and the other in the next");
+}
+
 /** Every object under `value` that carries this `href`. */
 function navItems(value: unknown, href: string, found: Array<Record<string, unknown>> = []): Array<Record<string, unknown>> {
   if (Array.isArray(value)) for (const entry of value) navItems(entry, href, found);
@@ -355,12 +732,25 @@ function testTheScreenAndItsSidebarRow() {
   assert.equal(navItems(getNavigationSections("hr"), SUPPORT_BOT_ADMIN_PATH).length, 0);
   assert.equal(navItems(getNavigationSections("employee-portal"), SUPPORT_BOT_ADMIN_PATH).length, 0);
 
-  // The page is a server component a plain node run cannot render; its gate is one line, read as text.
-  // The behaviour behind it — who `canManageSupportBot` says yes to — is tests/support-bot-rules.test.ts.
+  // The page is a server component a plain node run cannot render; its gate is two lines, read as text.
+  // The behaviour behind them — who `canManageSupportBot` and `supportDeskRole` say yes to — is
+  // tests/support-bot-rules.test.ts, and the same question asked by the routes is headline 6 above.
   const page = stripComments(readFileSync("app/(admin)/admin/phoenix-support/page.tsx", "utf8"));
-  const gate = page.indexOf('if (!canManageSupportBot(access)) redirect("/admin");');
-  assert.ok(gate > 0, "the page turns away everyone but the Super Admin");
+  const who = page.indexOf('const role = canManageSupportBot(access) ? "owner" : supportDeskRole(access, await loadSupportOwnerDesk({ fresh: true }));');
+  const gate = page.indexOf('if (!role) redirect("/admin");');
+  assert.ok(who > 0, "the page asks who this is: the Super Admin, or the stand-in while the away switch — read fresh — is on");
+  assert.ok(gate > who, "and turns away everybody else");
   assert.ok(gate < page.indexOf("loadSupportDeskBoard("), "before a single ticket is read");
+  const guides = page.indexOf("loadSupportGuidesView()");
+  assert.ok(guides > gate && page.lastIndexOf('role === "owner"', guides) > gate, "the guide pages are read for the owner alone");
+  assert.ok(page.includes("role={role}"), "the screen is told which of the two it is drawn for");
+
+  // The stand-in is shown the Chats tab and nothing else; every other tab is drawn for the owner only.
+  const screen = stripComments(readFileSync("src/components/support-bot/support-bot-screen.tsx", "utf8"));
+  assert.ok(screen.includes('const tabs = owner ? TABS : TABS.filter((item) => item.id === "chats");'), "a stand-in's screen has one tab");
+  for (const tab of ["all", "guides", "answers", "wording", "desk", "connection"]) {
+    assert.ok(screen.includes(`{owner && tab === "${tab}" ?`), `the ${tab} tab is drawn for the owner only`);
+  }
 
   // The rep's button asks the server whether it is shown; it never decides that itself.
   const portalPage = stripComments(readFileSync("app/employee-portals/field-crm/[module]/page.tsx", "utf8"));
@@ -387,5 +777,8 @@ export async function runSupportBotRoutesTests(): Promise<void> {
   await testTheSuperAdminIsServedAndCrossSiteIsNot();
   await testOpeningATicketMarksItReadAndNothingElse();
   await testALinkIsNeverMadeForSomebodyWhoIsNotThemself();
+  await testTheStandInOpensTheChatsOnlyWhileTheOwnerIsAway();
+  await testTheOwnersGuidesDeskAndSavedAnswers();
+  testEveryDeskRouteAsksOneGateFirst();
   testTheScreenAndItsSidebarRow();
 }

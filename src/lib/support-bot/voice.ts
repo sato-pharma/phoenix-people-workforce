@@ -13,6 +13,7 @@ import { hasGroqApiKey, transcribeWithGroq } from "@/lib/ai/groq-transcription";
 import { logError } from "@/lib/observability/log";
 import { writeOutRecording } from "@/lib/phoenix-crm/server/voice-transcribe";
 import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-limit";
+import { supportLoggable } from "@/lib/support-bot/loggable";
 import { downloadSupportBotFile, type SupportBotApiDeps } from "@/lib/support-bot/telegram-api";
 
 const PURPOSE = "support_bot_voice";
@@ -57,7 +58,7 @@ async function underDailyCeiling(): Promise<boolean> {
   } catch (error) {
     const reached = error instanceof ApiRateLimitError;
     logError(reached ? "Phoenix Support voice ceiling reached — asking people to type." : "Phoenix Support voice ceiling could not be checked — asking people to type.", {
-      error: reached ? undefined : error,
+      error: reached ? undefined : supportLoggable(error),
       labels: { event: reached ? "support_bot_voice_ceiling_reached" : "support_bot_voice_ceiling_unreadable" },
     });
     return false;

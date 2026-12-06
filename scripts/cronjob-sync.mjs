@@ -302,6 +302,18 @@ const JOBS = {
     // One read of the device list and at most one message.
     requestTimeout: 300,
   },
+  "phoenix-support-digest": {
+    title: "Phoenix — Phoenix Support digest",
+    path: "/api/cron/phoenix-support-digest",
+    // Hourly on :51 (owner, 6 Dec 2026). Each fire asks Cairo's clock which hour it is: at the hours the
+    // Super Admin set on the Phoenix Support screen it repeats the chats still waiting for an answer, at
+    // the hour the night ends it lists what arrived overnight, and at every other hour it does nothing.
+    // Hourly so that changing those hours on the screen never needs a change here. On :51, a minute no
+    // other job in this account holds. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [-1], minutes: [51], mdays: [-1], months: [-1], wdays: [-1] },
+    // One read of the waiting tickets and at most a handful of messages.
+    requestTimeout: 300,
+  },
   "phoenix-crm-daily-digest": {
     title: "Phoenix — CRM daily digest",
     path: "/api/cron/phoenix-crm-daily-digest",

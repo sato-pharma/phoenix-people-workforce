@@ -9,17 +9,36 @@
 //   1. Not a private chat → one line, and nobody is identified (telegram-update.ts explains why).
 //   2. Who is it → a one-time link from Phoenix, else the identity already saved, else the SAME Telegram
 //      on the notification bot when it belongs to exactly one person. Anything else is asked to confirm in
-//      Phoenix; the bot never asks for an HR id or a password in the chat, so nobody can claim to be
-//      somebody else by typing.
+//      Phoenix — or, for somebody who cannot open Phoenix at all, by a six-digit code this desk emails to
+//      the work address on that person's record (identity-code.ts). An HR ID or an address typed here only
+//      chooses the mailbox; it never decides who somebody is, and the bot never asks for a password.
 //   3. Is their account still active → asked on every message (store.ts, `loadSupportPerson`).
-//   4. Only then is a word of theirs read, recorded or answered.
+//   4. Is it the owner (or the stand-in he named) pressing one of HIS buttons or typing a reply → his
+//      console deals with it (console.ts), and it is never read as an employee's message.
+//   5. Only then is a word of theirs read, recorded or answered.
 
 import { hrIdsMatch } from "@/lib/hr-id";
-import { SUPPORT_MAIN_MENU, coachStep, initialCoachState, type CoachButton, type CoachEvent, type CoachReply, type CoachState, type SupportUnderstanding } from "@/lib/support-bot/coach";
+import {
+  SUPPORT_MAIN_MENU,
+  coachResolve,
+  coachStep,
+  initialCoachState,
+  type CoachButton,
+  type CoachEvent,
+  type CoachReply,
+  type CoachState,
+  type SupportFacts,
+  type SupportLookup,
+  type SupportUnderstanding,
+} from "@/lib/support-bot/coach";
+import { findSupportGuide, liveSupportGuides, renderSupportGuide, type SupportGuideApprovals } from "@/lib/support-bot/guides";
+import type { SupportIdentityCodes } from "@/lib/support-bot/identity-code";
 import {
   SUPPORT_FOLLOW_UP_ACK_MINUTES,
   SUPPORT_FOLLOW_UP_HOURS,
   SUPPORT_HANDOVER_REASONS,
+  SUPPORT_IDENTITY_CODE_MINUTES,
+  SUPPORT_IDENTITY_CODE_TAP,
   SUPPORT_IDLE_HOURS,
   SUPPORT_OWNER_NOTICE_MINUTES,
   decodeSupportTap,
@@ -27,6 +46,7 @@ import {
   encodeSupportTap,
   formatSupportTicket,
   handoverLeavesCustomerWithOwner,
+  parseSupportIdentityClaim,
   supportHandoverSummary,
   supportPreviewLine,
   type SupportBotLanguage,
@@ -43,8 +63,10 @@ import type {
   SupportPerson,
 } from "@/lib/support-bot/store";
 import { supportPictureLine, supportPictureNote, supportPictureWords, type SupportPictureReading } from "@/lib/support-bot/picture";
+import type { SupportSelfServicePorts } from "@/lib/support-bot/self-service";
 import type { SupportBotSendInput, SupportBotSendResult } from "@/lib/support-bot/telegram-api";
 import type { SupportBotCommand, SupportBotUpdate } from "@/lib/support-bot/telegram-update";
+import type { SupportOfferedPage } from "@/lib/support-bot/understanding";
 import {
   isSupportWordingKey,
   renderSupportWording,
@@ -64,6 +86,9 @@ export type SupportOwnerNotice = {
   ticketNumber: number;
 };
 
+/** An answer the owner saved, as the desk needs it: what it answers, and what he said. */
+export type SupportDeskAnswer = { answerText: string; id: string; question: string; timesSent: number };
+
 export type SupportDeskPorts = {
   /** Stops the spinner on a pressed button. Never throws. */
   answerTap(callbackQueryId: string): Promise<void>;
@@ -72,34 +97,55 @@ export type SupportDeskPorts = {
   /** The signed-in Phoenix address that connects a person, or null when the app's own address is unknown. */
   connectUrl(): string | null;
   consumeHelpLink(token: string, chatId: string): Promise<{ context: SupportHelpContext | null; hrId: string; loginId: string | null } | null>;
+  /** Counts one more time a saved answer was sent. Best effort; never throws. */
+  countAnswerSent(answer: SupportDeskAnswer): Promise<void>;
   createConversation(draft: SupportConversationDraft): Promise<SupportConversation>;
   findHandedOver(chatId: string): Promise<SupportConversation | null>;
   findIdentity(chatId: string): Promise<SupportIdentity | null>;
   findNotificationHrIds(chatId: string): Promise<string[]>;
   findOpen(chatId: string): Promise<SupportConversation | null>;
+  /** The guide pages the owner approved. Never throws: approvals that cannot be read are none. */
+  guideApprovals(): Promise<SupportGuideApprovals>;
+  /** The emailed six-digit code, for somebody who cannot open Phoenix (identity-code.ts). */
+  identityCodes: SupportIdentityCodes;
+  /** True during the hours the owner set as night: a hand-over made then waits for the morning. Never throws. */
+  isNight(now: Date): Promise<boolean>;
   listOfChat(chatId: string, limit: number): Promise<SupportConversation[]>;
   loadPerson(hrId: string): Promise<SupportPerson | null>;
   loadWording(): Promise<SupportWordingOverrides>;
   notifyOwner(notice: SupportOwnerNotice): Promise<void>;
   now(): Date;
+  /**
+   * The owner's (or his stand-in's) own buttons and typed replies, in his own chat with this bot. True when
+   * the update was one of those and has been dealt with; false for everything else, which is then read as
+   * any person's message. Never throws.
+   */
+  ownerConsole(input: { person: SupportPerson; update: SupportBotUpdate }): Promise<boolean>;
+  /** An absolute Phoenix address for one of the portal's own paths, or null when the app's address is unknown. */
+  phoenixUrl(path: string): string | null;
   /** What a picture shows and the words in it, or null when it could not be read. Never throws. */
   readPicture(fileId: string): Promise<SupportPictureReading | null>;
   recordMessage(draft: SupportMessageDraft): Promise<void>;
   saveIdentity(identity: SupportIdentity): Promise<void>;
+  /** The answers the owner saved and left switched on, newest first. Never throws: unreadable is none. */
+  savedAnswers(): Promise<SupportDeskAnswer[]>;
+  /** The person's own facts, read live by the functions their own Phoenix pages use (self-service-live.ts). */
+  selfService: SupportSelfServicePorts;
   /** Never throws: a failed send comes back as `{ ok: false }` and is written on the thread. */
   send(input: SupportBotSendInput): Promise<SupportBotSendResult>;
   touchIdentity(chatId: string, language: SupportBotLanguage | null): Promise<void>;
   /** A voice note written out, or null when it could not be. Never throws. */
   transcribe(fileId: string, mimeType: string | null): Promise<string | null>;
   typing(chatId: string): Promise<void>;
-  /** Which of the coach's intents a message is, or null. Never throws. */
-  understand(message: string, topic: "validation" | "other" | null): Promise<SupportUnderstanding | null>;
+  /** Which of the coach's intents a message is, and which offered page answers it, or null. Never throws. */
+  understand(message: string, topic: "validation" | "other" | null, pages: readonly SupportOfferedPage[]): Promise<SupportUnderstanding | null>;
   updateConversation(current: SupportConversation, patch: SupportConversationPatch): Promise<void>;
 };
 
 export type SupportDeskOutcome =
   | "answered"
   | "closed"
+  | "console"
   | "follow_up"
   | "handed_over"
   | "inactive"
@@ -150,27 +196,49 @@ export function supportTapLabelKey(tap: SupportTap): SupportWordingKey | null {
           ? `btn_reason_${tap.reason}`
           : tap.kind === "step"
             ? `btn_step_${tap.step}`
-            : tap.kind === "nosign"
-              ? `btn_${tap.answer}`
-              : `btn_${tap.answer}`;
+            : tap.kind === "help"
+              ? `btn_help_${tap.item}`
+              : tap.kind === "guide"
+                ? ""
+                : `btn_${tap.answer}`;
   return isSupportWordingKey(key) ? key : null;
 }
 
 function keyboard(buttons: readonly CoachButton[] | undefined, language: SupportBotLanguage, wording: SupportWordingOverrides): SupportBotSendInput["buttons"] {
   if (!buttons || buttons.length === 0) return null;
   // One button a row: every label is a sentence, and two side by side are cut short on a phone.
-  return buttons.map((button) => [{ data: encodeSupportTap(button.tap), kind: "tap" as const, label: renderSupportWording(button.label, language, wording) }]);
+  return buttons.map((button) => [
+    { data: encodeSupportTap(button.tap), kind: "tap" as const, label: "title" in button ? (language === "ar" ? button.title.ar : button.title.en) : renderSupportWording(button.label, language, wording) },
+  ]);
 }
 
-/** Sends one fixed text, and writes it on the ticket's thread when there is a ticket. */
-async function say(turn: Turn, conversation: SupportConversation | null, reply: CoachReply): Promise<void> {
+/**
+ * The words of one reply and the name the thread keeps for them. A guide page is the owner's approved
+ * text (guides.ts), asked for again at the moment of sending: a page he withdrew a second ago is not sent.
+ */
+async function replyText(turn: Turn, conversation: SupportConversation | null, reply: CoachReply): Promise<{ key: string; text: string }> {
+  if ("guide" in reply) {
+    const guide = findSupportGuide(reply.guide);
+    const approvals = await turn.ports.guideApprovals();
+    if (guide && liveSupportGuides(approvals).some((page) => page.key === guide.key)) {
+      return { key: `guide_${guide.key}`, text: renderSupportGuide(guide, turn.language, approvals, guide.path ? turn.ports.phoenixUrl(guide.path) : null) };
+    }
+    return { key: "guides_none", text: renderSupportWording("guides_none", turn.language, turn.wording) };
+  }
   const tokens = {
     customer: conversation?.coach.customerName ?? "",
     firstName: turn.firstName,
     ticket: conversation ? formatSupportTicket(conversation.ticketNumber) : "",
+    // A Phoenix address the coach named by its path. With no app address known, the blank is left empty.
+    ...(reply.linkPath ? { link: turn.ports.phoenixUrl(reply.linkPath) ?? "" } : {}),
     ...(reply.tokens ?? {}),
   };
-  const text = renderSupportWording(reply.key, turn.language, turn.wording, tokens);
+  return { key: reply.key, text: renderSupportWording(reply.key, turn.language, turn.wording, tokens) };
+}
+
+/** Sends one fixed text, and writes it on the ticket's thread when there is a ticket. */
+async function say(turn: Turn, conversation: SupportConversation | null, reply: CoachReply): Promise<void> {
+  const { key, text } = await replyText(turn, conversation, reply);
   const sent = await turn.ports.send({ buttons: keyboard(reply.buttons, turn.language, turn.wording), chatId: turn.chatId, text });
   if (!conversation) return;
   await turn.ports.recordMessage({
@@ -181,8 +249,41 @@ async function say(turn: Turn, conversation: SupportConversation | null, reply: 
     kind: "text",
     sendError: sent.ok ? null : sent.error,
     telegramMessageId: sent.ok ? sent.messageId : null,
-    wordingKey: reply.key,
+    wordingKey: key,
   });
+}
+
+/** The pages the label step may name today: the guide pages he approved, then the answers he saved. */
+async function offeredPages(turn: Turn): Promise<SupportOfferedPage[]> {
+  const [approvals, answers] = await Promise.all([turn.ports.guideApprovals(), turn.ports.savedAnswers()]);
+  return [
+    ...liveSupportGuides(approvals).map((guide): SupportOfferedPage => ({ questions: guide.questions, ref: { key: guide.key, kind: "guide" } })),
+    ...answers.map((answer): SupportOfferedPage => ({ questions: answer.question, ref: { id: answer.id, kind: "answer" } })),
+  ];
+}
+
+/** Reads what the coach asked for. Every fact is the person's own, read now; unreadable stays `null`. */
+async function lookUpFacts(turn: Turn, lookup: SupportLookup): Promise<SupportFacts> {
+  const hrId = turn.person.hrId;
+  switch (lookup.service) {
+    case "signin":
+      return { service: "signin", signIn: await turn.ports.selfService.signInState(hrId) };
+    case "leave":
+      return { days: await turn.ports.selfService.leaveBalanceDays(hrId), service: "leave" };
+    case "requests":
+      return { reading: await turn.ports.selfService.requests(hrId), service: "requests" };
+    case "product":
+      return { managers: await turn.ports.selfService.productManagers(hrId), service: "product" };
+    case "guides":
+      return { guides: liveSupportGuides(await turn.ports.guideApprovals()).map((guide) => ({ key: guide.key, title: guide.title })), service: "guides" };
+    case "guide":
+      return { key: lookup.key, live: liveSupportGuides(await turn.ports.guideApprovals()).some((guide) => guide.key === lookup.key), service: "guide" };
+    case "answer": {
+      const found = (await turn.ports.savedAnswers()).find((answer) => answer.id === lookup.id) ?? null;
+      if (found) await turn.ports.countAnswerSent(found);
+      return { id: lookup.id, service: "answer", text: found?.answerText ?? null };
+    }
+  }
 }
 
 async function hear(turn: Turn, conversation: SupportConversation, draft: Pick<SupportMessageDraft, "body" | "kind" | "pictureText"> & { fileId?: string | null }): Promise<void> {
@@ -232,7 +333,9 @@ async function ticketWithOwner(turn: Turn): Promise<SupportConversation | null> 
 
 /** Runs one coach step on a ticket: saves where it now stands, sends the replies, tells the owner. */
 async function step(turn: Turn, conversation: SupportConversation, event: CoachEvent, heard: { preview: string | null; said: string | null }): Promise<SupportDeskOutcome> {
-  const outcome = coachStep(conversation.coach, event);
+  let outcome = coachStep(conversation.coach, event);
+  // An answer that needs a fact: read it, then ask the coach what to say (it may hand the chat over).
+  if (outcome.effect?.type === "lookup") outcome = coachResolve(outcome.state, await lookUpFacts(turn, outcome.effect.lookup), turn.now);
   const at = turn.now.toISOString();
   const said = heard.said ?? conversation.lastSaid;
   const patch: SupportConversationPatch = {
@@ -245,9 +348,12 @@ async function step(turn: Turn, conversation: SupportConversation, event: CoachE
   };
   let result: SupportDeskOutcome = "answered";
   let notice: SupportOwnerNotice | null = null;
+  let replies = outcome.replies;
 
   if (outcome.effect?.type === "handover") {
-    const summary = supportHandoverSummary({ customerName: outcome.state.customerName, reason: outcome.effect.reason, said });
+    const summary = supportHandoverSummary({ customerName: outcome.state.customerName, detail: outcome.effect.detail, reason: outcome.effect.reason, said });
+    // At night nothing is sent to the owner, so the person is told the truth: it will be read in the morning.
+    if (await turn.ports.isNight(turn.now)) replies = replies.map((reply) => ("key" in reply && reply.key === "handover_done" ? { ...reply, key: "handover_done_night" as const } : reply));
     Object.assign(patch, { handedOverAt: at, handoverReason: outcome.effect.reason, ownerNoticeAt: at, status: "handed_over", summary, unreadForOwner: 1 } satisfies SupportConversationPatch);
     notice = { conversationId: conversation.id, hrId: conversation.hrId, kind: "handover", personName: conversation.personName, reason: outcome.effect.reason, summary, ticketNumber: conversation.ticketNumber };
     result = "handed_over";
@@ -259,7 +365,7 @@ async function step(turn: Turn, conversation: SupportConversation, event: CoachE
   // Saved BEFORE anything is sent: a ticket the person was told is with the owner must already be his.
   await turn.ports.updateConversation(conversation, patch);
   const now = { ...conversation, coach: outcome.state };
-  for (const reply of outcome.replies) await say(turn, now, reply);
+  for (const reply of replies) await say(turn, now, reply);
   if (notice) await turn.ports.notifyOwner(notice);
   return result;
 }
@@ -272,6 +378,9 @@ async function followUp(turn: Turn, waiting: SupportConversation, heard: Heard):
   const alert = olderThan(waiting.ownerNoticeAt, turn.now, SUPPORT_OWNER_NOTICE_MINUTES * MINUTE_MS);
   const line = preview(heard.words) ?? wordlessLine(heard);
   await turn.ports.updateConversation(waiting, {
+    // 🔴 The suggested reply was written for what the person had said THEN. Once they write more it is
+    // withdrawn, so "Send this reply" on the earlier alert cannot answer words it never saw.
+    draft: null,
     language: turn.language,
     lastMessageAt: at,
     lastMessagePreview: line ?? waiting.lastMessagePreview,
@@ -327,7 +436,7 @@ async function listen(turn: Turn, open: SupportConversation | null, heard: Heard
   let understanding: SupportUnderstanding | null = null;
   if (!awaited) {
     await turn.ports.typing(turn.chatId);
-    understanding = await turn.ports.understand(words, conversation.coach.topic);
+    understanding = await turn.ports.understand(words, conversation.coach.topic, await offeredPages(turn));
   }
   return step(turn, conversation, { kind: "said", understanding }, { preview: said, said });
 }
@@ -377,7 +486,8 @@ async function pressed(turn: Turn, open: SupportConversation | null, data: strin
   if (tap.kind === "menu" && tap.item === "new") return startAfresh(turn, open);
 
   const labelKey = supportTapLabelKey(tap);
-  const label = labelKey ? renderSupportWording(labelKey, turn.language, turn.wording) : data;
+  const page = tap.kind === "guide" ? findSupportGuide(tap.key) : null;
+  const label = labelKey ? renderSupportWording(labelKey, turn.language, turn.wording) : page ? (turn.language === "ar" ? page.title.ar : page.title.en) : data;
   let conversation = open;
 
   if (!conversation && tap.kind === "after") {
@@ -438,18 +548,63 @@ async function command(turn: Turn, open: SupportConversation | null, name: Suppo
   }
 }
 
-/** Somebody the bot cannot name yet: both languages, and one button that opens Phoenix. */
-async function askToConfirm(update: SupportBotUpdate, ports: SupportDeskPorts, wording: SupportWordingOverrides, key: "identity_shared" | "link_invalid" | "welcome_unknown"): Promise<void> {
-  const url = ports.connectUrl();
-  const english = renderSupportWording("btn_confirm_in_phoenix", "en", wording);
-  const arabic = renderSupportWording("btn_confirm_in_phoenix", "ar", wording);
+type UnknownKey = "identity_code_limited" | "identity_code_wrong" | "identity_shared" | "link_invalid" | "welcome_unknown";
+
+/** A button's words for somebody whose language the bot does not know yet: both, when both fit one line. */
+function bothLanguages(key: SupportWordingKey, update: SupportBotUpdate, wording: SupportWordingOverrides): string {
+  const english = renderSupportWording(key, "en", wording);
+  const arabic = renderSupportWording(key, "ar", wording);
   const both = `${english} · ${arabic}`;
-  const label = both.length <= 60 ? both : update.languageHint === "ar" ? arabic : english;
+  return both.length <= 60 ? both : update.languageHint === "ar" ? arabic : english;
+}
+
+/**
+ * Somebody the bot cannot name yet: both languages, the button that opens Phoenix, and under it the way in
+ * for somebody who cannot open Phoenix at all.
+ */
+async function askToConfirm(update: SupportBotUpdate, ports: SupportDeskPorts, wording: SupportWordingOverrides, key: UnknownKey): Promise<void> {
+  const url = ports.connectUrl();
   await ports.send({
-    buttons: url ? [[{ kind: "link", label, url }]] : null,
+    buttons: [
+      ...(url ? [[{ kind: "link" as const, label: bothLanguages("btn_confirm_in_phoenix", update, wording), url }]] : []),
+      [{ data: SUPPORT_IDENTITY_CODE_TAP, kind: "tap" as const, label: bothLanguages("btn_cannot_open_phoenix", update, wording) }],
+    ],
     chatId: update.chatId,
     text: renderSupportWordingBilingual(key, wording),
   });
+}
+
+/**
+ * Somebody the bot cannot name. The only things read from them are the two it asked for: an HR ID or work
+ * address (which mailbox gets a code) and the six digits themselves. Returns the identity a correct code
+ * just proved, or how the message was answered.
+ *
+ * 🔒 "A code is on its way" is sent BEFORE the account is looked up, in the same words whoever was named —
+ * so neither the reply nor the time it takes says whether an HR ID or an address belongs to anybody.
+ */
+async function unidentified(update: SupportBotUpdate, ports: SupportDeskPorts, wording: SupportWordingOverrides, shared: boolean): Promise<SupportDeskOutcome | SupportIdentity> {
+  if (update.kind === "tap" && update.data === SUPPORT_IDENTITY_CODE_TAP) {
+    await ports.send({ chatId: update.chatId, text: renderSupportWordingBilingual("identity_ask", wording) });
+    return "unidentified";
+  }
+  const claim = update.kind === "text" ? parseSupportIdentityClaim(update.text) : null;
+  if (claim?.kind === "identifier") {
+    if (!(await ports.identityCodes.mayAsk(update.chatId))) {
+      await askToConfirm(update, ports, wording, "identity_code_limited");
+      return "unidentified";
+    }
+    await ports.send({ chatId: update.chatId, text: renderSupportWordingBilingual("identity_code_sent", wording, { minutes: String(SUPPORT_IDENTITY_CODE_MINUTES) }) });
+    await ports.identityCodes.request(update.chatId, claim.identifier);
+    return "unidentified";
+  }
+  if (claim?.kind === "code") {
+    const proved = await ports.identityCodes.verify(update.chatId, claim.code);
+    if (proved) return { chatId: update.chatId, hrId: proved.hrId, language: null, linkedVia: "email_code", loginId: proved.loginId };
+    await askToConfirm(update, ports, wording, "identity_code_wrong");
+    return "unidentified";
+  }
+  await askToConfirm(update, ports, wording, shared ? "identity_shared" : "welcome_unknown");
+  return shared ? "shared_identity" : "unidentified";
 }
 
 /** What the person wrote in letters, when the update carries any — the only thing a language is judged by. */
@@ -476,6 +631,8 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
   let identity = saved;
   let context: SupportHelpContext | null = null;
   let connectedNow = false;
+  /** True when this very message was the emailed code: it proved who they are and is not their question. */
+  let provedByCode = false;
 
   if (linkToken) {
     const link = await ports.consumeHelpLink(linkToken, update.chatId);
@@ -492,11 +649,14 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
 
   if (!identity) {
     const hrIds = await ports.findNotificationHrIds(update.chatId);
-    if (hrIds.length !== 1) {
-      await askToConfirm(update, ports, wording, hrIds.length > 1 ? "identity_shared" : "welcome_unknown");
-      return hrIds.length > 1 ? "shared_identity" : "unidentified";
+    if (hrIds.length === 1) {
+      identity = { chatId: update.chatId, hrId: hrIds[0]!, language: null, linkedVia: "notification_connection", loginId: null };
+    } else {
+      const answered = await unidentified(update, ports, wording, hrIds.length > 1);
+      if (typeof answered === "string") return answered;
+      identity = answered;
+      provedByCode = true;
     }
-    identity = { chatId: update.chatId, hrId: hrIds[0]!, language: null, linkedVia: "notification_connection", loginId: null };
     await ports.saveIdentity(identity);
   }
 
@@ -505,6 +665,9 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
     await ports.send({ chatId: update.chatId, text: renderSupportWordingBilingual("account_inactive", wording) });
     return "inactive";
   }
+
+  // ── The owner's own buttons and replies, in his own chat ──
+  if (!provedByCode && (await ports.ownerConsole({ person, update }))) return "console";
 
   // ── Which ticket ──
   const now = ports.now();
@@ -521,6 +684,12 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
   const written = detectSupportLanguage(writtenWords(update));
   let turn: Turn = { ...base, language: written ?? fallback };
   if (written) await ports.touchIdentity(update.chatId, written);
+
+  if (provedByCode) {
+    // The six digits were the proof, not a question: greet them by name and show what the bot can do.
+    await say(turn, open, { buttons: [...SUPPORT_MAIN_MENU], key: "connected" });
+    return "answered";
+  }
 
   switch (update.kind) {
     case "other":

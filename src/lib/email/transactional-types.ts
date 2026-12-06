@@ -49,8 +49,12 @@ export function isTransactionalEmailType(type: string | null | undefined): boole
  * its Telegram copy exactly as before. There is no standing BCC any more (owner, 2026-11-06).
  *  - `temporary_password` — the account email: username, a temporary password and the sign-in link
  *    (owner, 12 Nov 2026 — src/lib/auth/temporary-password.ts).
+ *  - `support_identity_code` — the six-digit code the Phoenix Support Telegram bot emails to a person's own
+ *    work address so they can prove who they are (6 Dec 2026 — src/lib/support-bot/identity-email.ts).
+ *    Whoever reads it can claim that person's identity with the bot, so it is sealed in the outbox and
+ *    never mirrored, exactly like the reset code.
  */
-export const CREDENTIAL_EMAIL_KINDS = ["password_reset_code", "password_setup_link", "temporary_password"] as const;
+export const CREDENTIAL_EMAIL_KINDS = ["password_reset_code", "password_setup_link", "temporary_password", "support_identity_code"] as const;
 export type CredentialEmailKind = (typeof CREDENTIAL_EMAIL_KINDS)[number];
 
 export function isCredentialEmailKind(value: unknown): value is CredentialEmailKind {

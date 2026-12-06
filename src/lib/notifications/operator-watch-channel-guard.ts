@@ -64,6 +64,7 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
 
   // Phoenix Support (owner, 5 Dec 2026): a chat the support bot handed to the HR Manager reaches the bell,
   // Telegram and the phone, never email — the alert carries an employee's own words about their own problem.
+  "support_bot_digest",
   "support_bot_follow_up",
   "support_bot_handover",
 

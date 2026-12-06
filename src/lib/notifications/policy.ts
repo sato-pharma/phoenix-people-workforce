@@ -223,6 +223,11 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   "payroll.*": { bypassQuietHours: true, channels: ["in_app", "email", "push"], permissionResource: "payroll", priority: "critical", recipientStrategy: ["permission_based"], sensitive: "payroll" },
   "password_reset.*": { channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
   "password_setup.*": { channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
+  // The Phoenix Support identity code (6 Dec 2026 — src/lib/support-bot/identity-email.ts): email and
+  // nothing else, to the person's own work address. It bypasses quiet hours for two reasons: the code
+  // lives for minutes, so an email held for an hour arrives dead; and a held email is kept whole in
+  // notification_deliveries.metadata.emailInput, which would leave the six digits readable there.
+  "support_identity.*": { bypassQuietHours: true, channels: ["email"], priority: "high", recipientStrategy: ["employee"] },
   // Phoenix CRM's first emailed notice (owner, 2026-10-01): each step of a rep's request to edit a week
   // he already sent — district manager, then SFE, then HR — goes by email, in-app and Telegram to the
   // next person to act, the rep, the district manager and SFE. phoenix-crm-channel-guard.ts lets these
@@ -456,7 +461,7 @@ export const DEFAULT_POLICY_ACKNOWLEDGED: Readonly<Record<string, { eventTypes: 
   "holiday_confirmation": { eventTypes: ["holiday_confirmation_reminder"], why: "today's behaviour: the default row" },
   "coaching": { eventTypes: ["report_submitted"], why: "today's behaviour: the default row" },
   "business_card_requests": { eventTypes: ["business_card_request_created"], why: "today's behaviour: the default row; the sender names the seat it addresses" },
-  "support_requests": { eventTypes: ["support_request_created", "support_bot_handover", "support_bot_follow_up"], why: "today's behaviour: the default row; the two support-bot notices name the Super Admin and their own three channels (bell, Telegram, push)" },
+  "support_requests": { eventTypes: ["support_request_created", "support_bot_handover", "support_bot_follow_up", "support_bot_digest"], why: "today's behaviour: the default row; the three support-bot notices name their own recipients (each Super Admin, and the named stand-in while the away switch is on) and their own channels (bell, Telegram, push — never email)" },
   "mailbox_offboarding": { eventTypes: ["mailbox_offboarding_overdue"], why: "today's behaviour: the default row" },
   "deductions": {
     eventTypes: [

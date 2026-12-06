@@ -21,6 +21,13 @@
 // IT NEVER LOOPS. A person's own words are placed once by the understanding; twice unplaced, or once after
 // "Still not working", and the chat is the owner's with everything said (owner: "keeps asking until he
 // identifies the issue… if he cannot, he loop it to me").
+//
+// PHASE 2 — EVERYTHING ELSE EMPLOYEES ASK. "Something else" opens a menu of what the bot answers by itself
+// (signing in, leave, a request's status, the payslip page, a guide page) and of the two questions that are
+// not this desk's (a patient's reaction → Report It; a product or medical question → the line's Product
+// Manager). An answer that needs a fact is a LOOKUP: the coach names what to read, the desk reads it
+// (self-service-live.ts), and `coachResolve` turns the fact into a fixed text. The coach still never reads
+// anything itself, so every branch below is testable with a made-up fact.
 
 import { LOCATION_NOT_CONFIRMED_TEXT } from "@/lib/phoenix-crm/google-place-rules";
 import { VALIDATION_REFUSAL_REASON_KEYS, validationRefusalRepText, type ValidationRefusalReason } from "@/lib/phoenix-crm/validation-feedback";
@@ -29,9 +36,20 @@ import {
   handoverLeavesCustomerWithOwner,
   type SupportHandoverReason,
   type SupportHelpContext,
+  type SupportHelpItem,
   type SupportTap,
   type ValidationStepKey,
 } from "@/lib/support-bot/rules";
+import {
+  SUPPORT_SELF_SERVICE_PATHS,
+  supportCairoClock,
+  supportLeaveDaysLabel,
+  supportManagerLines,
+  supportRequestLines,
+  supportSignInLocked,
+  type SupportRequestsReading,
+  type SupportSignInState,
+} from "@/lib/support-bot/self-service";
 import type { SupportWordingKey } from "@/lib/support-bot/wording";
 
 // ── What the understanding hands the coach ──
@@ -50,17 +68,58 @@ export const SUPPORT_INTENTS = [
   "validation_many",
   "validation_steps",
   "validation_other",
+  "sign_in",
+  "leave_balance",
+  "request_status",
+  "payslip",
+  "adverse_reaction",
+  "product_question",
+  "how_to",
   "other",
 ] as const;
 export type SupportIntent = (typeof SUPPORT_INTENTS)[number];
+
+/** A page the label step may name: a guide page the owner approved, or an answer the owner saved. */
+export type SupportPageRef = { key: string; kind: "guide" } | { id: string; kind: "answer" };
 
 export type SupportUnderstanding = {
   /** False when the model itself was not sure. The coach then asks with buttons instead of acting. */
   confident: boolean;
   intent: SupportIntent;
+  /** The one page, of those it was offered, that answers the message. Absent or null when none does. */
+  page?: SupportPageRef | null;
   /** Which of the nine notices the person described, when they described one. */
   reason: ValidationRefusalReason | null;
 };
+
+// ── What the bot answers by itself, and what it must look up to do so ──
+
+/** The last thing the bot answered by itself — what "Still not working" is then about. */
+export const SUPPORT_SERVICES = ["signin", "leave", "requests", "payslip", "guide", "answer", "reaction", "product"] as const;
+export type SupportService = (typeof SUPPORT_SERVICES)[number];
+
+/** What the desk is asked to read before the coach can answer. */
+export type SupportLookup =
+  | { service: "signin" }
+  | { service: "leave" }
+  | { service: "requests" }
+  | { service: "product" }
+  /** The guide pages that may be sent today, for the "How do I…" menu. */
+  | { service: "guides" }
+  | { key: string; service: "guide" }
+  | { id: string; service: "answer" };
+
+/** What the desk read. `null` inside a fact always means "could not be read", never "nothing". */
+export type SupportFacts =
+  | { service: "signin"; signIn: SupportSignInState | null }
+  | { days: number | null; service: "leave" }
+  | { reading: SupportRequestsReading | null; service: "requests" }
+  | { managers: string[] | null; service: "product" }
+  | { guides: { key: string; title: { ar: string; en: string } }[]; service: "guides" }
+  /** `live` is false when the page is not approved, was changed since, or does not exist. */
+  | { key: string; live: boolean; service: "guide" }
+  /** `text` is null when the answer was removed or switched off since it was offered. */
+  | { id: string; service: "answer"; text: string | null };
 
 // ── Where a chat stands ──
 
@@ -77,6 +136,8 @@ export type CoachState = {
   reason: ValidationRefusalReason | null;
   /** `await_details`: the next thing the person says goes to the owner, unread by any model. */
   stage: "chatting" | "await_details";
+  /** The last thing the bot answered by itself, so "Still not working" says what did not work. */
+  service: SupportService | null;
   step: ValidationStepKey | null;
   topic: "validation" | "other" | null;
   unclearCount: number;
@@ -91,6 +152,7 @@ export function initialCoachState(context: SupportHelpContext | null = null): Co
     listType: context?.listType ?? null,
     pendingReason: null,
     reason: context?.reason ?? null,
+    service: null,
     stage: "chatting",
     step: context?.step ?? null,
     topic: context ? "validation" : null,
@@ -111,6 +173,7 @@ export function parseCoachState(raw: unknown): CoachState {
     listType: record.listType === "AM" || record.listType === "PM" ? record.listType : null,
     pendingReason: typeof record.pendingReason === "string" ? (record.pendingReason as SupportHandoverReason) : null,
     reason: VALIDATION_REFUSAL_REASON_KEYS.find((key) => key === record.reason) ?? null,
+    service: SUPPORT_SERVICES.find((service) => service === record.service) ?? null,
     stage: record.stage === "await_details" ? "await_details" : "chatting",
     step: typeof record.step === "string" ? (record.step as ValidationStepKey) : null,
     topic: record.topic === "validation" || record.topic === "other" ? record.topic : null,
@@ -130,9 +193,20 @@ export type CoachEvent =
   | { kind: "photo" }
   | { kind: "ask_owner" };
 
-export type CoachButton = { label: SupportWordingKey; tap: SupportTap };
-export type CoachReply = { buttons?: CoachButton[]; key: SupportWordingKey; tokens?: Record<string, string> };
-export type CoachEffect = { reason: SupportHandoverReason; type: "handover" } | { solved: true; type: "close" } | null;
+/** A button says a catalogue text, or — for a guide page — that page's own title in both languages. */
+export type CoachButton = { label: SupportWordingKey; tap: SupportTap } | { tap: SupportTap; title: { ar: string; en: string } };
+export type CoachReply =
+  /** A fixed text. `linkPath` is a Phoenix address the desk turns into the `{link}` blank. */
+  | { buttons?: CoachButton[]; key: SupportWordingKey; linkPath?: string; tokens?: Record<string, string> }
+  /** A guide page the owner approved, by its key. The desk sends the approved text itself (guides.ts). */
+  | { buttons?: CoachButton[]; guide: string };
+export type CoachEffect =
+  /** `detail` is one line of fact for the owner's ticket only (which request is stuck, on whom). */
+  | { detail?: string; reason: SupportHandoverReason; type: "handover" }
+  | { solved: true; type: "close" }
+  /** Nothing is sent yet: the desk reads this, then asks `coachResolve` what to say. */
+  | { lookup: SupportLookup; type: "lookup" }
+  | null;
 export type CoachOutcome = { effect: CoachEffect; replies: CoachReply[]; state: CoachState };
 
 const button = (label: SupportWordingKey, tap: SupportTap): CoachButton => ({ label, tap });
@@ -180,6 +254,10 @@ const STEP_MENU: CoachButton[] = (["customer", "where", "signboard", "location",
   button(`btn_step_${step}`, { kind: "step", step }),
 );
 
+/** What "Something else" opens, in the order people need it. The last line is the way to the owner. */
+const HELP_ITEM_ORDER: readonly SupportHelpItem[] = ["signin", "leave", "requests", "payslip", "guides", "reaction", "product", "else"];
+const HELP_MENU: CoachButton[] = HELP_ITEM_ORDER.map((item) => button(`btn_help_${item}`, { item, kind: "help" }));
+
 const SOLVED = button("btn_solved", { answer: "solved", kind: "after" });
 const STUCK = button("btn_stuck", { answer: "stuck", kind: "after" });
 const OWNER = button("btn_owner", { answer: "owner", kind: "after" });
@@ -205,19 +283,66 @@ function guide(state: CoachState, key: SupportWordingKey, buttons: CoachButton[]
   return {
     effect: null,
     replies: [{ buttons, key, ...(tokens ? { tokens } : {}) }],
-    state: { ...state, lastGuide: key, pendingReason: null, stage: "chatting", topic: "validation", unclearCount: 0 },
+    state: { ...state, lastGuide: key, pendingReason: null, service: null, stage: "chatting", topic: "validation", unclearCount: 0 },
   };
+}
+
+/** A fixed answer to an everyday question, with "That solved it / Still not working / Talk to Omar Gawish". */
+function answer(state: CoachState, service: SupportService, reply: CoachReply, buttons: CoachButton[] = AFTER): CoachOutcome {
+  return {
+    effect: null,
+    replies: [{ ...reply, buttons }],
+    state: { ...state, pendingReason: null, service, stage: "chatting", topic: "other", unclearCount: 0 },
+  };
+}
+
+function lookUp(state: CoachState, lookup: SupportLookup): CoachOutcome {
+  return { effect: { lookup, type: "lookup" }, replies: [], state: { ...state, pendingReason: null, stage: "chatting", topic: "other" } };
+}
+
+function helpMenu(state: CoachState, key: SupportWordingKey = "help_menu"): CoachOutcome {
+  return { effect: null, replies: [{ buttons: [...HELP_MENU, OWNER], key }], state: { ...state, pendingReason: null, service: null, stage: "chatting", topic: "other" } };
+}
+
+function helpItem(state: CoachState, item: SupportHelpItem): CoachOutcome {
+  switch (item) {
+    case "signin":
+      return lookUp(state, { service: "signin" });
+    case "leave":
+      return lookUp(state, { service: "leave" });
+    case "requests":
+      return lookUp(state, { service: "requests" });
+    case "payslip":
+      // A link and nothing else: no figure of anybody's pay is ever sent in a chat.
+      return answer(state, "payslip", { key: "payslip_link", linkPath: SUPPORT_SELF_SERVICE_PATHS.payslips });
+    case "guides":
+      return lookUp(state, { service: "guides" });
+    case "reaction":
+      // Never discussed here and never handed over: Report It is where a reaction is recorded.
+      return answer(state, "reaction", { key: "redirect_report_it", linkPath: SUPPORT_SELF_SERVICE_PATHS.reportIt }, [SOLVED, OWNER]);
+    case "product":
+      return lookUp(state, { service: "product" });
+    case "else":
+      return askForDetails(state, "other_ask", "other_topic", "other");
+  }
+}
+
+/** What "Still not working" is about, by what the bot last answered. */
+function stuckReason(state: CoachState): SupportHandoverReason {
+  if (state.service === "signin") return "cannot_sign_in";
+  if (state.service === "answer") return "saved_answer_not_enough";
+  return "still_stuck";
 }
 
 function askForDetails(state: CoachState, key: SupportWordingKey, reason: SupportHandoverReason, topic: CoachState["topic"] = state.topic): CoachOutcome {
   return { effect: null, replies: [{ key }], state: { ...state, pendingReason: reason, stage: "await_details", topic } };
 }
 
-function handover(state: CoachState, reason: SupportHandoverReason): CoachOutcome {
+function handover(state: CoachState, reason: SupportHandoverReason, detail?: string, said: SupportWordingKey | null = null): CoachOutcome {
   return {
-    effect: { reason, type: "handover" },
+    effect: { reason, type: "handover", ...(detail ? { detail } : {}) },
     // `{ticket}` is filled by the desk, which is the one that knows the number.
-    replies: [{ key: handoverLeavesCustomerWithOwner(reason) ? "handover_done_customer" : "handover_done" }],
+    replies: [{ key: said ?? (handoverLeavesCustomerWithOwner(reason) ? "handover_done_customer" : "handover_done") }],
     state: { ...state, pendingReason: null, stage: "chatting" },
   };
 }
@@ -314,8 +439,8 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
   if (!understanding || !understanding.confident) {
     const unclearCount = heard.unclearCount + 1;
     if (unclearCount >= SUPPORT_UNCLEAR_LIMIT) return handover({ ...heard, unclearCount }, "unclear");
-    const menu = heard.topic === "validation" ? { buttons: [...VALIDATION_MENU, OWNER], key: "menu_unclear" as const } : { buttons: MAIN_MENU, key: "menu_unclear" as const };
-    return { effect: null, replies: [menu], state: { ...heard, unclearCount } };
+    const buttons = heard.topic === "validation" ? [...VALIDATION_MENU, OWNER] : heard.topic === "other" ? [...HELP_MENU, OWNER] : MAIN_MENU;
+    return { effect: null, replies: [{ buttons, key: "menu_unclear" }], state: { ...heard, unclearCount } };
   }
 
   switch (understanding.intent) {
@@ -346,9 +471,85 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
       return validationItem(heard, "steps");
     case "validation_other":
       return guide(heard, "val_menu", VALIDATION_MENU);
-    // Phase 1 guides validation only. Anything else, described in the person's own words, is the owner's.
+    case "sign_in":
+      return helpItem(heard, "signin");
+    case "leave_balance":
+      return helpItem(heard, "leave");
+    case "request_status":
+      return helpItem(heard, "requests");
+    case "payslip":
+      return helpItem(heard, "payslip");
+    case "adverse_reaction":
+      return helpItem(heard, "reaction");
+    case "product_question":
+      return helpItem(heard, "product");
+    case "how_to":
+      // The one page the label step was sure of; with none, the pages there are, as buttons.
+      return understanding.page ? pageLookup(heard, understanding.page) : helpItem(heard, "guides");
+    // A question the owner answered before is sent again; anything else, in the person's own words, is his.
     case "other":
-      return handover({ ...heard, topic: "other" }, "other_topic");
+      return understanding.page ? pageLookup(heard, understanding.page) : handover({ ...heard, topic: "other" }, "other_topic");
+  }
+}
+
+function pageLookup(state: CoachState, page: SupportPageRef): CoachOutcome {
+  return lookUp(state, page.kind === "guide" ? { key: page.key, service: "guide" } : { id: page.id, service: "answer" });
+}
+
+/**
+ * What to say once the desk has read what `lookup` asked for. `now` is only compared with a lock's end.
+ * A fact that could not be read is said to be unreadable with the page that shows it — never a zero, never
+ * a guess — and the two facts nobody but the owner can act on become his ticket, with the fact on it.
+ */
+export function coachResolve(state: CoachState, facts: SupportFacts, now: Date): CoachOutcome {
+  switch (facts.service) {
+    case "signin": {
+      const signIn = facts.signIn;
+      const link = SUPPORT_SELF_SERVICE_PATHS.passwordReset;
+      if (!signIn) return answer(state, "signin", { key: "signin_help", linkPath: link });
+      // Checked first, and answered by the bot itself: the reset page asks only that the login is active and
+      // has a work address, and choosing a password there clears the run-out temporary one
+      // (`requestPasswordResetCode`, `completePasswordSetup`). The sign-in page still says "Ask HR" for this
+      // case; this answer is what saves the person that wait, and the owner that message.
+      if (signIn.temporaryPasswordExpired) return answer(state, "signin", { key: "signin_temp_expired", linkPath: link });
+      if (supportSignInLocked(signIn, now)) return answer(state, "signin", { key: "signin_locked", linkPath: link, tokens: { time: supportCairoClock(signIn.lockedUntil) } });
+      if (signIn.mustChoosePassword) return answer(state, "signin", { key: "signin_must_choose" });
+      return answer(state, "signin", { key: "signin_help", linkPath: link });
+    }
+    case "leave": {
+      const link = SUPPORT_SELF_SERVICE_PATHS.leaveReport;
+      if (facts.days === null) return answer(state, "leave", { key: "leave_unreadable", linkPath: link });
+      return answer(state, "leave", { key: "leave_balance", linkPath: link, tokens: { days: supportLeaveDaysLabel(facts.days) } });
+    }
+    case "requests": {
+      const link = SUPPORT_SELF_SERVICE_PATHS.requests;
+      const reading = facts.reading;
+      if (!reading) return answer(state, "requests", { key: "requests_unreadable", linkPath: link });
+      if (reading.stuck) {
+        // Nothing the person can do moves it: the owner is told which request, and on whom it waits.
+        const detail = `Request waiting on someone who has left: ${reading.stuck.title}${reading.stuck.waitingOn ? ` — waiting on ${reading.stuck.waitingOn}` : ""}`;
+        return handover({ ...state, service: "requests", topic: "other" }, "request_stuck_on_leaver", detail, "requests_stuck_handed");
+      }
+      if (reading.requests.length === 0) return answer(state, "requests", { key: "requests_none", linkPath: link });
+      return answer(state, "requests", { key: "requests_list", linkPath: link, tokens: { requests: supportRequestLines(reading.requests) } });
+    }
+    case "product": {
+      const managers = facts.managers ? supportManagerLines(facts.managers) : "";
+      // Named, never forwarded (owner, 6 Dec 2026): the question is the Product Manager's to answer.
+      return answer(state, "product", managers ? { key: "redirect_product_manager", tokens: { managers } } : { key: "redirect_product_manager_unnamed" }, [SOLVED, OWNER]);
+    }
+    case "guides": {
+      if (facts.guides.length === 0) return askForDetails({ ...state, service: null }, "guides_none", "other_topic", "other");
+      const pages: CoachButton[] = facts.guides.map((page) => ({ tap: { key: page.key, kind: "guide" }, title: page.title }));
+      return { effect: null, replies: [{ buttons: [...pages, OWNER], key: "guides_menu" }], state: { ...state, pendingReason: null, service: null, stage: "chatting", topic: "other" } };
+    }
+    case "guide":
+      // A page pressed on an old message after the owner withdrew or changed it is not sent: ask instead.
+      if (!facts.live) return askForDetails({ ...state, service: null }, "guides_none", "other_topic", "other");
+      return answer(state, "guide", { guide: facts.key });
+    case "answer":
+      if (facts.text === null) return handover({ ...state, topic: "other" }, "other_topic");
+      return answer(state, "answer", { key: "saved_answer", tokens: { text: facts.text } });
   }
 }
 
@@ -361,7 +562,7 @@ export function coachStep(state: CoachState, event: CoachEvent): CoachOutcome {
     case "photo": {
       const heard = { ...state, heard: true };
       if (heard.stage === "await_details") return handover(heard, heard.pendingReason ?? "unclear");
-      return { effect: null, replies: [{ buttons: heard.topic === "validation" ? [...VALIDATION_MENU, OWNER] : MAIN_MENU, key: "photo_received" }], state: heard };
+      return { effect: null, replies: [{ buttons: heard.topic === "validation" ? [...VALIDATION_MENU, OWNER] : heard.topic === "other" ? [...HELP_MENU, OWNER] : MAIN_MENU, key: "photo_received" }], state: heard };
     }
     case "said":
       return said(state, event.understanding);
@@ -370,7 +571,7 @@ export function coachStep(state: CoachState, event: CoachEvent): CoachOutcome {
       switch (tap.kind) {
         case "menu":
           if (tap.item === "validation") return guide(state, "val_menu", VALIDATION_MENU);
-          if (tap.item === "other") return askForDetails(state, "other_ask", "other_topic", "other");
+          if (tap.item === "other") return helpMenu(state);
           if (tap.item === "owner") return askOwner(state);
           return mainMenu(initialCoachState(), "new_question");
         case "validation":
@@ -381,9 +582,13 @@ export function coachStep(state: CoachState, event: CoachEvent): CoachOutcome {
           return guide({ ...state, step: tap.step }, `step_${tap.step}`, AFTER);
         case "nosign":
           return noSign(state, tap.answer);
+        case "help":
+          return helpItem(state, tap.item);
+        case "guide":
+          return lookUp(state, { key: tap.key, service: "guide" });
         case "after":
           if (tap.answer === "solved") return { effect: { solved: true, type: "close" }, replies: [{ key: "solved_thanks" }], state: { ...state, pendingReason: null, stage: "chatting" } };
-          if (tap.answer === "stuck") return askForDetails(state, "ask_details", "still_stuck");
+          if (tap.answer === "stuck") return askForDetails(state, "ask_details", stuckReason(state));
           // She says she pressed "Validate the customer": what she already said goes to the owner as it is.
           if (tap.answer === "still_pending") return handover({ ...state, heard: true, topic: "validation" }, "validation_not_showing");
           return askOwner(state);

@@ -29,12 +29,16 @@ export function redactCredentialLinks(text: string): string {
 
 /**
  * A rendered credential email as it may be stored: the link's token removed, and for the reset-code
- * email the six digits too. Any other email is returned unchanged.
+ * and Phoenix Support identity-code emails the six digits too. Any other email is returned unchanged.
  */
 export function redactCredentialEmailBody(text: string, credentialEmail: unknown): string {
   if (!isCredentialEmailKind(credentialEmail)) return text;
   const withoutLinks = redactCredentialLinks(text);
-  if (credentialEmail === "password_reset_code") return withoutLinks.replace(RESET_CODE, CREDENTIAL_REMOVED);
+  // The Phoenix Support identity code (src/lib/support-bot/identity-email.ts) is the same shape: six
+  // digits, the only six-digit run in its email. Without this line the gate's stored copy kept it.
+  if (credentialEmail === "password_reset_code" || credentialEmail === "support_identity_code") {
+    return withoutLinks.replace(RESET_CODE, CREDENTIAL_REMOVED);
+  }
   if (credentialEmail === "temporary_password") return withoutLinks.replace(TEMPORARY_PASSWORD, CREDENTIAL_REMOVED);
   return withoutLinks;
 }

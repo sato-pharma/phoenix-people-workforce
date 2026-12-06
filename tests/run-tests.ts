@@ -3397,9 +3397,15 @@ import {
 } from "./admin-overview-numbers.test.ts";
 import { runSupportBotAllChatsTests } from "./support-bot-all-chats.test.ts";
 import { runSupportBotDeskTests } from "./support-bot-desk.test.ts";
+import { runSupportBotGuidesTests } from "./support-bot-guides.test.ts";
+import { runSupportBotIdentityCodeTests } from "./support-bot-identity-code.test.ts";
+import { runSupportBotIdentityEmailTests } from "./support-bot-identity-email.test.ts";
+import { runSupportBotLoggableTests } from "./support-bot-loggable.test.ts";
+import { runSupportBotOwnerDeskTests } from "./support-bot-owner-desk.test.ts";
 import { runSupportBotPictureTests } from "./support-bot-picture.test.ts";
 import { runSupportBotRoutesTests } from "./support-bot-routes.test.ts";
 import { runSupportBotRulesTests } from "./support-bot-rules.test.ts";
+import { runSupportBotSelfServiceTests } from "./support-bot-self-service.test.ts";
 import { runSupportBotStoreTests } from "./support-bot-store.test.ts";
 import { runSupportBotWebhookTests } from "./support-bot-webhook.test.ts";
 import { runProductionPlanningDisposalTests } from "./production-planning-disposal.test.ts";
@@ -13344,6 +13350,12 @@ await runTest("Phoenix Support (5 Dec 2026): a picture is read for what it shows
 await runTest("Phoenix Support (5 Dec 2026): the bot is told only what the screen showed, every button and text exists in both languages and lets nobody feel checked, a link names only the person themself, and the Get help dial reads OFF", runSupportBotRulesTests);
 await runTest("Phoenix Support (5 Dec 2026): an update is taken in once, a link works once and only its hash is stored, the dial reads OFF when unreadable, and only an active person is served — against the in-memory database", runSupportBotStoreTests);
 await runTest("Phoenix Support (5 Dec 2026): every desk route refuses every role but the Super Admin and reads nothing, a write from another site is refused, the dial saves only a real team, and no link is made for a caller who is not themself", runSupportBotRoutesTests);
+await runTest("Phoenix Support (6 Dec 2026): the identity code reaches the rendered email, goes by email alone to the person's own work address with nobody copied, is a sealed credential no stored row keeps and no Telegram mirrors, and is registered under its own module and template", runSupportBotIdentityEmailTests);
+await runTest("Phoenix Support (self-service): a lock that has ended is no lock and a temporary password is expired exactly when sign-in would refuse it, a leave balance is never said below zero, a request line never carries money, an HR ID, a customer or another person's name, only a request of the person's own counts as stuck and the detector is asked about that one person, and the Training Manager is never named as a Product Manager", runSupportBotSelfServiceTests);
+await runTest("Phoenix Support (6 Dec 2026): a guide page reaches nobody until the owner approved that exact text, every label a page quotes is printed by the screen it names, every number and address a page states is Phoenix's own today, and an edit of his that would send a blank, a lone bracket or a checked word is never sent", runSupportBotGuidesTests);
+await runTest("Phoenix Support (6 Dec 2026): the emailed six-digit code is kept only as a keyed hash bound to the chat and the person, works once and for fifteen minutes, dies when the chat names anybody again, is never sent to somebody who is not served, binds a real login and never a test account's, and fails closed on every limit and database failure — against the in-memory database", runSupportBotIdentityCodeTests);
+await runTest("Phoenix Support (6 Dec 2026): the owner's Telegram console answers only the Super Admin and the stand-in while he is away, a drafted reply is sent only by a person pressing Send and under that person's own name, a delivered reply is never reported as not sent, the digests repeat only what still waits and nothing is sent at night, and the drafting model is shown the employee's words and nothing about who they are", runSupportBotOwnerDeskTests);
+await runTest("Phoenix Support (6 Dec 2026): a failure is logged as the database's own code and never the row it quotes, an Error loses every address, HR ID and long number, and every log call of the module and its routes hands a caught error over through that one reader", runSupportBotLoggableTests);
 await runTest(
   "the Production Planner destroys stock as its own entry and hands out the history of every production (owner, 2026-12-06, the planner asked for a way to take an expired active ingredient or non-conforming packaging off the books for good, and for a sheet of what was there before each production, what it used and what was left): a disposal is one appended row that leaves the lot at what remains and says how much went and why, a lot destroyed to zero is in neither the stock nor the expired list, stock destroyed at the factory while a production waits for its balance is read out of that production's consumption and back in again if the disposal is reversed, and the sheet leaves a figure that does not exist yet empty rather than zero",
   runProductionPlanningDisposalTests,

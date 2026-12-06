@@ -11,6 +11,7 @@ import { createOpenAiResponseText, hasAiApiKey, type CreateResponseTextParams } 
 import { tryParseAiJson } from "@/lib/ai/parse-ai-json";
 import { logError } from "@/lib/observability/log";
 import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-limit";
+import { supportLoggable } from "@/lib/support-bot/loggable";
 import {
   SUPPORT_PICTURE_INSTRUCTIONS,
   SUPPORT_PICTURE_MAX_BYTES,
@@ -39,7 +40,7 @@ async function underDailyCeiling(): Promise<boolean> {
   } catch (error) {
     const reached = error instanceof ApiRateLimitError;
     logError(reached ? "Phoenix Support picture ceiling reached — keeping pictures unread." : "Phoenix Support picture ceiling could not be checked — keeping pictures unread.", {
-      error: reached ? undefined : error,
+      error: reached ? undefined : supportLoggable(error),
       labels: { event: reached ? "support_bot_picture_ceiling_reached" : "support_bot_picture_ceiling_unreadable" },
     });
     return false;
@@ -95,7 +96,7 @@ export async function readSupportPicture(fileId: string, deps: SupportPictureDep
     const response = await (deps.ask ?? createOpenAiResponseText)(supportPictureRequest(file.bytes, type));
     return parseSupportPictureReading(tryParseAiJson(response.outputText));
   } catch (error) {
-    logError("Phoenix Support could not read a picture — the person is asked to say what it is.", { error, labels: { event: "support_bot_picture_read_failed" } });
+    logError("Phoenix Support could not read a picture — the person is asked to say what it is.", { error: supportLoggable(error), labels: { event: "support_bot_picture_read_failed" } });
     return null;
   }
 }

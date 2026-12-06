@@ -1423,6 +1423,24 @@ function isPasswordResetCodeNotification(input: NotificationEmailInput) {
 }
 
 /**
+ * Is this the Phoenix Support IDENTITY code (6 Dec 2026 — src/lib/support-bot/identity-email.ts)?
+ *
+ * A shape test on the notification's own content, for the reason isPasswordResetCodeNotification
+ * gives: the sender pins SUPPORT_IDENTITY_CODE, and that pin is vetoed below with every other auth
+ * key. It is asked BEFORE the reset-code test, because this email carries its digits under the same
+ * "Your code" label: without it the send lands on the password_reset_code body, whose closing line
+ * promises "your password stays unchanged" to a person who asked nothing about a password. The
+ * credential stamp is the second signal because it stays readable in the outbox payload while the
+ * metrics are sealed, so a retried row routes exactly as the first attempt did.
+ */
+function isSupportIdentityCodeNotification(input: NotificationEmailInput) {
+  return input.notificationType === "password_reset" && (
+    String(input.templateKey ?? "").trim().toLowerCase() === EMAIL_TEMPLATE_KEYS.SUPPORT_IDENTITY_CODE ||
+    input.credentialEmail === "support_identity_code"
+  );
+}
+
+/**
  * Is this the account email carrying a username and a TEMPORARY PASSWORD (owner, 12 Nov 2026)?
  *
  * A shape test on the notification's own content, for the reason isPasswordResetCodeNotification
@@ -1504,6 +1522,7 @@ export function migratedTemplateKeyForNotification(input: NotificationEmailInput
     }
     return EMAIL_TEMPLATE_KEYS.GENERAL;
   }
+  if (isSupportIdentityCodeNotification(input)) return EMAIL_TEMPLATE_KEYS.SUPPORT_IDENTITY_CODE;
   if (isTemporaryPasswordNotification(input)) return EMAIL_TEMPLATE_KEYS.ACCOUNT_TEMPORARY_PASSWORD;
   if (input.notificationType === "password_reset") {
     return isPasswordResetCodeNotification(input)
@@ -1564,6 +1583,7 @@ function isAuthTemplateKey(templateKey: string) {
     templateKey === EMAIL_TEMPLATE_KEYS.PASSWORD_RESET ||
     templateKey === EMAIL_TEMPLATE_KEYS.PASSWORD_RESET_CODE ||
     templateKey === EMAIL_TEMPLATE_KEYS.ACCOUNT_TEMPORARY_PASSWORD ||
+    templateKey === EMAIL_TEMPLATE_KEYS.SUPPORT_IDENTITY_CODE ||
     templateKey === EMAIL_TEMPLATE_KEYS.USER_CREATED
   );
 }

@@ -1,12 +1,22 @@
 import assert from "node:assert/strict";
 
 import type { SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
-import { handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskPorts, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
+import { handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
+import { SUPPORT_GUIDES, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
 import type { SupportPictureReading } from "../src/lib/support-bot/picture.ts";
-import { formatSupportTicket, supportHandoverLabel, type SupportBotLanguage, type SupportHelpContext } from "../src/lib/support-bot/rules.ts";
+import {
+  SUPPORT_IDENTITY_CODE_MINUTES,
+  SUPPORT_IDENTITY_CODE_TAP,
+  formatSupportTicket,
+  supportHandoverLabel,
+  type SupportBotLanguage,
+  type SupportHelpContext,
+} from "../src/lib/support-bot/rules.ts";
+import type { SupportRequestsReading, SupportSignInState } from "../src/lib/support-bot/self-service.ts";
 import type { SupportConversation, SupportConversationPatch, SupportIdentity, SupportMessageDraft, SupportPerson } from "../src/lib/support-bot/store.ts";
 import type { SupportBotSendInput } from "../src/lib/support-bot/telegram-api.ts";
 import type { SupportBotCommand, SupportBotUpdate } from "../src/lib/support-bot/telegram-update.ts";
+import type { SupportOfferedPage } from "../src/lib/support-bot/understanding.ts";
 import { renderSupportWording, renderSupportWordingBilingual, type SupportWordingKey } from "../src/lib/support-bot/wording.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,10 +33,23 @@ import { renderSupportWording, renderSupportWordingBilingual, type SupportWordin
 //   3. a chat that goes to the owner is SAVED as his before the person is told so, and he is told once;
 //   4. details the bot asked for are his to read: no model sees them;
 //   5. when the desk itself fails, the person is told "Omar has it" only when that is true.
+//
+// Phase 2 (owner, 6 Dec 2026), pinned here in the same way:
+//   6. somebody who cannot open Phoenix is named ONLY by the six digits this desk emailed to their own
+//      work address — and "a code is on its way" is said before any account is looked up, in the same
+//      words whoever was named;
+//   7. what the bot answers by itself is the person's OWN fact, read at that moment; an unreadable one is
+//      said to be unreadable; nothing about pay is read at all;
+//   8. a guide page is sent only while the owner's approval of that exact text stands;
+//   9. what the owner (or his stand-in) types in his own chat is never read as an employee's question —
+//      and nobody reaches that door before the desk knows who they are.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CHAT = "501";
-const CONNECT_URL = "https://phoenix.example.test/api/support-bot/connect";
+const PHOENIX = "https://phoenix.example.test";
+const CONNECT_URL = `${PHOENIX}/api/support-bot/connect`;
+const AN_ANSWER_ID = "7c1d0000-0000-4000-8000-000000000001";
+const A_TICKET_ID = "7c1d0000-0000-4000-8000-00000000000a";
 const NO_OVERRIDES = new Map<string, string>();
 const START = Date.parse("2026-12-05T10:00:00.000Z");
 const MINUTE = 60_000;
@@ -35,8 +58,19 @@ const HOUR = 60 * MINUTE;
 type Link = { context: SupportHelpContext | null; hrId: string; loginId: string | null };
 
 type World = {
+  /** The answers the owner saved and left switched on. */
+  answers: SupportDeskAnswer[];
+  answersCounted: string[];
+  /** The guide pages the owner approved, by page key. */
+  approvals: Map<string, SupportGuideApproval>;
+  /** The emailed codes: who asked, whether this chat is past its limit, and the one live code per chat. */
+  codes: { asked: Array<{ chatId: string; identifier: string }>; limited: boolean; live: Map<string, { code: string; hrId: string; loginId: string | null }> };
   connectUrl: string | null;
+  /** What the owner's own console answers: true = "that was mine, and it is dealt with". */
+  console: boolean;
   conversations: SupportConversation[];
+  /** What the person's own Phoenix pages would show. `null` = could not be read. */
+  facts: { days: number | null; managers: string[] | null; requests: SupportRequestsReading | null; signIn: SupportSignInState | null };
   failNotify: boolean;
   failUpdate: boolean;
   identities: Map<string, SupportIdentity>;
@@ -44,11 +78,16 @@ type World = {
   /** Everything the desk did through its ports, in order. */
   log: string[];
   messages: SupportMessageDraft[];
+  night: boolean;
   notices: SupportOwnerNotice[];
   notificationHrIds: Map<string, string[]>;
   now: number;
+  /** The pages the label step was offered, one list per message it read. */
+  offered: SupportOfferedPage[][];
   patches: Array<{ id: string; patch: SupportConversationPatch }>;
   people: Map<string, SupportPerson>;
+  /** The app's own address, or null when it is not known. */
+  phoenix: string | null;
   /** What the bot reads in the next picture, or null when it cannot read it. */
   picture: SupportPictureReading | null;
   ports: SupportDeskPorts;
@@ -65,11 +104,15 @@ function ticket(world: World, values: { chatId: string; hrId: string; language?:
   const number = world.conversations.length + 1;
   const at = new Date(world.now).toISOString();
   return {
+    answeredAt: null,
     chatId: values.chatId,
     closedAt: null,
-    coach: { customerId: null, customerName: null, heard: false, lastGuide: null, listType: null, pendingReason: null, reason: null, stage: "chatting", step: null, topic: null, unclearCount: 0 },
+    coach: { customerId: null, customerName: null, heard: false, lastGuide: null, listType: null, pendingReason: null, reason: null, service: null, stage: "chatting", step: null, topic: null, unclearCount: 0 },
     createdAt: at,
+    draft: null,
     followUpAckAt: null,
+    handlingAt: null,
+    handlingBy: null,
     handedOverAt: null,
     handoverReason: null,
     hrId: values.hrId,
@@ -92,19 +135,28 @@ function ticket(world: World, values: { chatId: string; hrId: string; language?:
 /** A desk with one known person (Mona, on chat 501) unless `known` is false. */
 function makeWorld(options: { known?: boolean } = {}): World {
   const world = {
+    answers: [],
+    answersCounted: [],
+    approvals: new Map(),
+    codes: { asked: [], limited: false, live: new Map() },
     connectUrl: CONNECT_URL,
+    console: false,
     conversations: [],
+    facts: { days: null, managers: null, requests: null, signIn: null },
     failNotify: false,
     failUpdate: false,
     identities: new Map(),
     links: new Map(),
     log: [],
     messages: [],
+    night: false,
     notices: [],
     notificationHrIds: new Map(),
     now: START,
+    offered: [],
     patches: [],
     people: new Map([["E-1", MONA]]),
+    phoenix: PHOENIX,
     picture: null,
     sent: [],
     throttled: false,
@@ -130,6 +182,10 @@ function makeWorld(options: { known?: boolean } = {}): World {
       world.links.delete(token);
       return link;
     },
+    async countAnswerSent(answer) {
+      world.log.push("countAnswer");
+      world.answersCounted.push(answer.id);
+    },
     async createConversation(draft) {
       const created = { ...ticket(world, { chatId: draft.chatId, hrId: draft.hrId, language: draft.language }), coach: draft.coach, personName: draft.personName, topic: draft.topic };
       world.conversations.push(created);
@@ -152,6 +208,29 @@ function makeWorld(options: { known?: boolean } = {}): World {
       const open = world.conversations.find((candidate) => candidate.chatId === chatId && candidate.status === "open");
       return open ? structuredClone(open) : null;
     },
+    async guideApprovals() {
+      return world.approvals;
+    },
+    identityCodes: {
+      async mayAsk() {
+        world.log.push("code:mayAsk");
+        return !world.codes.limited;
+      },
+      async request(chatId, identifier) {
+        world.log.push("code:request");
+        world.codes.asked.push({ chatId, identifier });
+      },
+      async verify(chatId, code) {
+        world.log.push("code:verify");
+        const live = world.codes.live.get(chatId);
+        if (!live || live.code !== code) return null;
+        world.codes.live.delete(chatId);
+        return { hrId: live.hrId, loginId: live.loginId };
+      },
+    },
+    async isNight() {
+      return world.night;
+    },
     async listOfChat(chatId, limit) {
       return world.conversations.filter((candidate) => candidate.chatId === chatId).slice(-limit).reverse().map((candidate) => structuredClone(candidate));
     },
@@ -169,6 +248,11 @@ function makeWorld(options: { known?: boolean } = {}): World {
       world.notices.push(notice);
     },
     now: () => new Date(world.now),
+    async ownerConsole() {
+      world.log.push("console?");
+      return world.console;
+    },
+    phoenixUrl: (path) => (world.phoenix ? `${world.phoenix}${path}` : null),
     async readPicture() {
       world.log.push("readPicture");
       return world.picture;
@@ -181,6 +265,27 @@ function makeWorld(options: { known?: boolean } = {}): World {
       world.log.push(`saveIdentity:${identity.linkedVia}`);
       world.identities.set(identity.chatId, identity);
     },
+    async savedAnswers() {
+      return world.answers;
+    },
+    selfService: {
+      async leaveBalanceDays(hrId) {
+        world.log.push(`read:leave:${hrId}`);
+        return world.facts.days;
+      },
+      async productManagers(hrId) {
+        world.log.push(`read:product:${hrId}`);
+        return world.facts.managers;
+      },
+      async requests(hrId) {
+        world.log.push(`read:requests:${hrId}`);
+        return world.facts.requests;
+      },
+      async signInState(hrId) {
+        world.log.push(`read:signin:${hrId}`);
+        return world.facts.signIn;
+      },
+    },
     async send(input) {
       world.log.push("send");
       world.sent.push(input);
@@ -192,9 +297,10 @@ function makeWorld(options: { known?: boolean } = {}): World {
       return world.transcript;
     },
     async typing() {},
-    async understand(message) {
+    async understand(message, _topic, pages) {
       world.log.push("understand");
       world.understood.push(message);
+      world.offered.push([...pages]);
       return world.understanding;
     },
     async updateConversation(current, patch) {
@@ -213,7 +319,7 @@ function makeWorld(options: { known?: boolean } = {}): World {
 let nextUpdateId = 1;
 function base(chatId = CHAT, privateChat = true) {
   nextUpdateId += 1;
-  return { chatId, firstName: "Mona", fromId: privateChat ? chatId : "777", isPrivate: privateChat, languageHint: null, messageId: "1", updateId: nextUpdateId, username: null };
+  return { chatId, firstName: "Mona", fromId: privateChat ? chatId : "777", isPrivate: privateChat, languageHint: null, messageId: "1", replyToMessageId: null, updateId: nextUpdateId, username: null };
 }
 const said = (text: string, chatId?: string): SupportBotUpdate => ({ ...base(chatId), kind: "text", text });
 const tapped = (data: string, chatId?: string): SupportBotUpdate => ({ ...base(chatId), callbackQueryId: "cb-1", data, kind: "tap" });
@@ -263,15 +369,20 @@ async function testWhoIsWriting() {
   assert.equal(stranger.sent.length, 1);
   assert.equal(stranger.sent[0]!.text, bilingual("welcome_unknown"), "a stranger is asked, in both languages, to confirm in Phoenix");
   assert.deepEqual(
-    stranger.sent[0]!.buttons?.map((row) => row.map((button) => (button.kind === "link" ? button.url : "tap"))),
-    [[CONNECT_URL]],
-    "with one button, and it opens the signed-in Phoenix address",
+    stranger.sent[0]!.buttons?.map((row) => row.map((button) => (button.kind === "link" ? button.url : button.data))),
+    [[CONNECT_URL], [SUPPORT_IDENTITY_CODE_TAP]],
+    "with the button that opens the signed-in Phoenix address, and under it the way in for somebody who cannot open Phoenix",
   );
+  assert.ok(!stranger.log.some((entry) => entry.startsWith("code:")), "a sentence is not a claim: no code is asked for and none is checked");
 
   const noAddress = makeWorld({ known: false });
   noAddress.connectUrl = null;
   await handleSupportBotUpdate(said("hello"), noAddress.ports);
-  assert.equal(noAddress.sent[0]!.buttons, null, "with no app address there is no button — never a dead link");
+  assert.deepEqual(
+    noAddress.sent[0]!.buttons?.map((row) => row.map((button) => (button.kind === "link" ? button.url : button.data))),
+    [[SUPPORT_IDENTITY_CODE_TAP]],
+    "with no app address there is no link — never a dead one — and the emailed code is still offered",
+  );
 
   // The same Telegram connected to notifications by TWO people: nobody is recognised.
   const shared = makeWorld({ known: false });
@@ -324,6 +435,309 @@ async function testWhoIsWriting() {
   assert.equal(left.sent[0]!.text, bilingual("account_inactive"));
 }
 
+// Phase 2: "an emailed six-digit code to the person's own work address for someone who cannot open Phoenix".
+async function testTheEmailedCode() {
+  const codeSent = renderSupportWordingBilingual("identity_code_sent", NO_OVERRIDES, { minutes: String(SUPPORT_IDENTITY_CODE_MINUTES) });
+
+  // The button under "I need to confirm who you are": the bot says what to send, and reads nothing yet.
+  const world = makeWorld({ known: false });
+  assert.equal(await handleSupportBotUpdate(tapped(SUPPORT_IDENTITY_CODE_TAP), world.ports), "unidentified");
+  assert.equal(lastSent(world).text, bilingual("identity_ask"));
+  assert.ok(!world.log.some((entry) => entry.startsWith("code:")), "pressing the button asks for no code");
+  assertNothingRead(world, "asking how to get in");
+
+  // An HR ID, typed without its dash.
+  world.log.length = 0;
+  assert.equal(await handleSupportBotUpdate(said("e1"), world.ports), "unidentified");
+  assert.deepEqual(world.codes.asked, [{ chatId: CHAT, identifier: "E-1" }]);
+  assert.equal(lastSent(world).text, codeSent);
+  assert.ok(
+    world.log.indexOf("send") >= 0 && world.log.indexOf("send") < world.log.indexOf("code:request"),
+    `🔴 HEADLINE 6: “a code is on its way” is sent BEFORE the account is looked up, so the wait says nothing (${world.log.join(" → ")})`,
+  );
+  assert.ok(!world.log.includes("person?"), "🔴 HEADLINE 6: a typed HR ID still names nobody to the desk — no account is loaded for it");
+  assert.equal(world.identities.size, 0, "and it ties this Telegram to nobody");
+  assertNothingRead(world, "an HR ID from somebody the desk cannot name");
+
+  // An address that belongs to nobody is answered in exactly the same words.
+  const nobody = makeWorld({ known: false });
+  assert.equal(await handleSupportBotUpdate(said("no.such.person@example.test"), nobody.ports), "unidentified");
+  assert.equal(lastSent(nobody).text, codeSent, "🔴 HEADLINE 6: the reply never says whether an HR ID or an address belongs to anybody");
+  assert.deepEqual(nobody.codes.asked, [{ chatId: CHAT, identifier: "no.such.person@example.test" }]);
+
+  // A wrong code names nobody, and the two ways in are offered again.
+  world.codes.live.set(CHAT, { code: "123456", hrId: "E-1", loginId: "mona" });
+  assert.equal(await handleSupportBotUpdate(said("654321"), world.ports), "unidentified");
+  assert.equal(lastSent(world).text, bilingual("identity_code_wrong"));
+  assert.deepEqual(lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "link" ? button.url : button.data))), [[CONNECT_URL], [SUPPORT_IDENTITY_CODE_TAP]]);
+  assert.equal(world.identities.size, 0, "🔴 a wrong code ties this Telegram to nobody");
+
+  // The right code, typed on a phone set to Arabic digits.
+  world.log.length = 0;
+  assert.equal(await handleSupportBotUpdate(said("١٢٣ ٤٥٦"), world.ports), "answered");
+  assert.deepEqual(world.identities.get(CHAT), { chatId: CHAT, hrId: "E-1", language: null, linkedVia: "email_code", loginId: "mona" }, "🔴 HEADLINE 6: the emailed code is what names the person, and the tie says so");
+  assert.equal(lastSent(world).text, renderSupportWording("connected", "ar", NO_OVERRIDES, { firstName: "Mona" }), "they are greeted by name, in the language their phone types");
+  assert.deepEqual(lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "tap" ? button.data : "link"))), [["m:validation"], ["m:other"], ["m:owner"]], "and shown what the bot can do");
+  assert.equal(world.conversations.length + world.messages.length + world.understood.length, 0, "the six digits were the proof, not a question: no ticket, nothing recorded, no model");
+  assert.ok(!world.log.includes("console?"), "🔴 the code that proved who somebody is, is never taken as an owner's reply");
+  assert.ok(world.log.indexOf("saveIdentity:email_code") < world.log.indexOf("person?"), "and the account is still checked afterwards, like every message");
+
+  // Past the limit, no code is asked for at all.
+  const limited = makeWorld({ known: false });
+  limited.codes.limited = true;
+  assert.equal(await handleSupportBotUpdate(said("E-1"), limited.ports), "unidentified");
+  assert.equal(lastSent(limited).text, bilingual("identity_code_limited"));
+  assert.deepEqual(limited.codes.asked, [], "🔴 one Telegram cannot make the desk email code after code");
+
+  // A right code for an account that is no longer served: still nobody.
+  const left = makeWorld({ known: false });
+  left.people.clear();
+  left.codes.live.set(CHAT, { code: "123456", hrId: "E-1", loginId: "mona" });
+  assert.equal(await handleSupportBotUpdate(said("123456"), left.ports), "inactive");
+  assert.equal(lastSent(left).text, bilingual("account_inactive"));
+  assertNothingRead(left, "🔴 a code for an account that is switched off");
+
+  // Never in a group, and never from a picture or a voice note.
+  const group = makeWorld({ known: false });
+  assert.equal(await handleSupportBotUpdate({ ...base(CHAT, false), kind: "text", text: "E-1" }, group.ports), "not_private");
+  assert.equal(await handleSupportBotUpdate({ ...base(CHAT, false), callbackQueryId: "cb-2", data: SUPPORT_IDENTITY_CODE_TAP, kind: "tap" }, group.ports), "not_private");
+  assert.ok(!group.log.some((entry) => entry.startsWith("code:")), "🔴 no code is asked for or checked in a group");
+  const caption = makeWorld({ known: false });
+  caption.codes.live.set(CHAT, { code: "123456", hrId: "E-1", loginId: "mona" });
+  assert.equal(await handleSupportBotUpdate(pictured("123456"), caption.ports), "unidentified");
+  assert.ok(!caption.log.some((entry) => entry.startsWith("code:")), "a caption is not where a code is typed");
+
+  // Somebody the desk already knows who types six digits is asking a question, not proving anything.
+  const known = makeWorld();
+  known.codes.live.set(CHAT, { code: "123456", hrId: "E-2", loginId: "karim" });
+  await handleSupportBotUpdate(said("123456"), known.ports);
+  assert.ok(!known.log.some((entry) => entry.startsWith("code:")), "a known person's digits are never checked as a code");
+  assert.equal(known.identities.get(CHAT)?.hrId, "E-1", "🔴 and can never re-tie their Telegram to somebody else");
+}
+
+// Phase 2: leave balance, where a request stands, signing in, the payslip page, Report It, the Product Manager.
+async function testWhatTheBotAnswersByItself() {
+  const world = makeWorld();
+  world.facts.days = 12.5;
+  world.understanding = { confident: true, intent: "leave_balance", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("How many leave days do I have?"), world.ports), "answered");
+  assert.ok(world.log.includes("read:leave:E-1"), "🔴 HEADLINE 7: the fact that is read is this person's own");
+  assert.equal(lastSent(world).text, english("leave_balance", { days: "12.5", firstName: "Mona", link: `${PHOENIX}/employee-portals/vacation-report` }));
+  assert.deepEqual(lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "tap" ? button.data : "link"))), [["a:solved"], ["a:stuck"], ["a:owner"]]);
+  assert.equal(world.notices.length, 0, "what the bot answered by itself never reaches the owner");
+  assert.equal(world.conversations[0]!.coach.service, "leave");
+
+  // The same question when the balance cannot be read: said so, with the page — never a zero.
+  world.facts.days = null;
+  assert.equal(await handleSupportBotUpdate(tapped("h:leave"), world.ports), "answered");
+  assert.equal(botKeys(world).at(-1), "leave_unreadable");
+  assert.ok(!/[0-9]/.test(lastSent(world).text), "🔴 HEADLINE 7: an unreadable balance is never sent as a number");
+
+  // "Still not working" after an answer of the bot's own: one question, then the owner.
+  assert.equal(await handleSupportBotUpdate(tapped("a:stuck"), world.ports), "answered");
+  assert.equal(await handleSupportBotUpdate(said("My report shows a different number"), world.ports), "handed_over");
+  assert.equal(world.conversations[0]!.handoverReason, "still_stuck");
+
+  // A payslip: the address of the person's own page. Nothing about anybody's pay is read.
+  const pay = makeWorld();
+  pay.understanding = { confident: true, intent: "payslip", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("What is my net salary this month?"), pay.ports), "answered");
+  assert.equal(lastSent(pay).text, english("payslip_link", { link: `${PHOENIX}/employee-portals/payslips` }));
+  assert.ok(!pay.log.some((entry) => entry.startsWith("read:")), "🔴 HEADLINE 7: a payslip question reads nothing at all — there is no figure the bot could send");
+  assert.equal(pay.notices.length, 0);
+
+  // Signing in: the account's own state decides the text.
+  const locked = makeWorld();
+  locked.facts.signIn = { lockedUntil: new Date(START + 20 * MINUTE).toISOString(), mustChoosePassword: false, temporaryPasswordExpired: false };
+  assert.equal(await handleSupportBotUpdate(tapped("h:signin"), locked.ports), "answered");
+  assert.ok(locked.log.includes("read:signin:E-1"));
+  assert.equal(lastSent(locked).text, english("signin_locked", { link: `${PHOENIX}/password-reset`, time: "12:20" }), "a lock is explained with the Cairo time it ends");
+  locked.facts.signIn = { lockedUntil: null, mustChoosePassword: true, temporaryPasswordExpired: true };
+  assert.equal(await handleSupportBotUpdate(tapped("h:signin"), locked.ports), "answered");
+  assert.equal(lastSent(locked).text, english("signin_temp_expired", { link: `${PHOENIX}/password-reset` }), "a temporary password that ran out is solved by the bot's own steps");
+  assert.equal(locked.notices.length, 0, "and is no ticket for the owner");
+  assert.equal(await handleSupportBotUpdate(tapped("a:stuck"), locked.ports), "answered");
+  assert.equal(await handleSupportBotUpdate(said("No code arrives at my email"), locked.ports), "handed_over");
+  assert.equal(locked.conversations[0]!.handoverReason, "cannot_sign_in", "only when the steps did not work does it reach him, saying what did not work");
+
+  // Where a request stands.
+  const requests = makeWorld();
+  requests.facts.requests = { requests: [{ status: "Pending Manager", submittedOn: "2026-12-01", title: "Annual Vacation · 3 days" }], stuck: null };
+  assert.equal(await handleSupportBotUpdate(tapped("h:requests"), requests.ports), "answered");
+  assert.ok(requests.log.includes("read:requests:E-1"));
+  assert.equal(
+    lastSent(requests).text,
+    english("requests_list", { link: `${PHOENIX}/employee-portals/approvals-hub`, requests: "• Annual Vacation · 3 days — Pending Manager (2026-12-01)" }),
+  );
+  requests.facts.requests = null;
+  await handleSupportBotUpdate(tapped("h:requests"), requests.ports);
+  assert.equal(botKeys(requests).at(-1), "requests_unreadable", "requests that could not be read are never “you have none”");
+
+  // A request waiting on someone who has left: the owner's, with the fact on his ticket — and only there.
+  const stuck = makeWorld();
+  stuck.facts.requests = { requests: [{ status: "Pending Manager", submittedOn: null, title: "Annual Vacation · 3 days" }], stuck: { title: "Annual Vacation · 3 days", waitingOn: "Test Manager One" } };
+  stuck.log.length = 0;
+  assert.equal(await handleSupportBotUpdate(tapped("h:requests"), stuck.ports), "handed_over");
+  const saved = stuck.conversations[0]!;
+  assert.equal(saved.handoverReason, "request_stuck_on_leaver");
+  assert.ok(saved.summary?.includes("Annual Vacation · 3 days — waiting on Test Manager One"), "the owner's ticket says which request, and on whom it waits");
+  assert.equal(stuck.notices.length, 1);
+  assert.equal(lastSent(stuck).text, english("requests_stuck_handed", { ticket: formatSupportTicket(saved.ticketNumber) }));
+  for (const out of stuck.sent) assert.ok(!out.text.includes("Test Manager One"), "🔴 the employee is never sent the name of the person it waits on");
+  assert.ok(stuck.log.indexOf("update:handed_over") < stuck.log.indexOf("send"), "🔴 HEADLINE 3 holds: saved as the owner's before the person is told");
+
+  // A product or medical question: the Product Manager by name. Nothing is forwarded.
+  const product = makeWorld();
+  product.facts.managers = ["Test Manager One"];
+  product.understanding = { confident: true, intent: "product_question", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("What is the dose for a child?"), product.ports), "answered");
+  assert.equal(lastSent(product).text, english("redirect_product_manager", { managers: "• Test Manager One" }));
+  assert.equal(product.notices.length, 0, "🔴 a product question is never a ticket");
+  product.facts.managers = null;
+  await handleSupportBotUpdate(tapped("h:product"), product.ports);
+  assert.equal(botKeys(product).at(-1), "redirect_product_manager_unnamed");
+
+  // A patient's reaction: Report It. Never discussed, never handed over.
+  const reaction = makeWorld();
+  reaction.understanding = { confident: true, intent: "adverse_reaction", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("A patient got a rash after the syrup"), reaction.ports), "answered");
+  assert.equal(lastSent(reaction).text, english("redirect_report_it", { link: `${PHOENIX}/employee-portals/report-it` }));
+  assert.deepEqual(lastSent(reaction).buttons?.map((row) => row.map((button) => (button.kind === "tap" ? button.data : "link"))), [["a:solved"], ["a:owner"]]);
+  assert.equal(reaction.notices.length, 0, "🔴 a patient's reaction is never handed over as a chat");
+
+  // With no app address known, the blank is left empty — never "{link}", never a made-up address.
+  const noAddress = makeWorld();
+  noAddress.phoenix = null;
+  await handleSupportBotUpdate(tapped("h:payslip"), noAddress.ports);
+  assert.ok(!lastSent(noAddress).text.includes("{") && !lastSent(noAddress).text.includes("http"));
+
+  // At night a hand-over is still saved and the owner's desk still told; the person is told the truth.
+  const night = makeWorld();
+  night.night = true;
+  night.understanding = { confident: true, intent: "other", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("My laptop will not start"), night.ports), "handed_over");
+  assert.equal(lastSent(night).text, english("handover_done_night", { ticket: formatSupportTicket(night.conversations[0]!.ticketNumber) }), "at night the person is told it will be seen in the morning");
+  assert.equal(night.notices.length, 1, "the ticket still reaches his desk: what is held back at night is decided where alerts are sent");
+  const day = makeWorld();
+  day.understanding = { confident: true, intent: "other", reason: null };
+  await handleSupportBotUpdate(said("My laptop will not start"), day.ports);
+  assert.equal(botKeys(day).at(-1), "handover_done");
+}
+
+// Phase 2: guide pages the owner approved, and the answers he saved.
+async function testGuidePagesAndSavedAnswers() {
+  const page = SUPPORT_GUIDES[0]!;
+  const approved: SupportGuideApproval = { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(page) };
+  const data = (world: World) => lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "tap" ? button.data : "link")));
+
+  // Nothing approved yet: no page is offered, and the person's own words go to the owner instead.
+  const none = makeWorld();
+  assert.equal(await handleSupportBotUpdate(tapped("h:guides"), none.ports), "answered");
+  assert.equal(botKeys(none).at(-1), "guides_none", "🔴 HEADLINE 8: a page the owner has not approved is offered to nobody");
+  assert.equal(await handleSupportBotUpdate(said("How do I plan my week?"), none.ports), "handed_over");
+  assert.equal(none.understood.length, 0, "details the bot asked for are the owner's to read");
+
+  // Approved: offered by its own title, and sent as the text he approved.
+  const world = makeWorld();
+  world.approvals.set(page.key, approved);
+  assert.equal(await handleSupportBotUpdate(tapped("h:guides"), world.ports), "answered");
+  assert.equal(botKeys(world).at(-1), "guides_menu");
+  assert.deepEqual(lastSent(world).buttons?.map((row) => row.map((button) => button.label)), [[page.title.en], [english("btn_owner")]]);
+  assert.deepEqual(data(world), [[`g:${page.key}`], ["a:owner"]]);
+
+  assert.equal(await handleSupportBotUpdate(tapped(`g:${page.key}`), world.ports), "answered");
+  assert.equal(lastSent(world).text, renderSupportGuide(page, "en", world.approvals, page.path ? `${PHOENIX}${page.path}` : null));
+  assert.ok(lastSent(world).text.startsWith(page.title.en), "the page opens with its own title");
+  assert.equal(botKeys(world).at(-1), `guide_${page.key}`, "the owner's thread says which page was sent");
+  assert.equal(world.messages.filter((message) => message.author === "person").at(-1)?.body, page.title.en, "and shows the button the person pressed by its words");
+  assert.deepEqual(data(world), [["a:solved"], ["a:stuck"], ["a:owner"]]);
+  assert.equal(world.notices.length, 0);
+
+  // His own edit of the page is what is sent, in the language he edited.
+  const address = page.path ? `${PHOENIX}${page.path}` : "";
+  const edited = page.body.en.includes("{link}") ? "1. Test step one: {link}\n2. Test step two." : "1. Test step one.\n2. Test step two.";
+  world.approvals.set(page.key, { ...approved, bodyEn: edited });
+  await handleSupportBotUpdate(tapped(`g:${page.key}`), world.ports);
+  assert.equal(lastSent(world).text, `${page.title.en}\n\n${edited.replace("{link}", address)}`);
+  // An edit that asks the bot to fill in something it cannot is never sent: the page as written is.
+  world.approvals.set(page.key, { ...approved, bodyEn: `${edited} {salary}` });
+  await handleSupportBotUpdate(tapped(`g:${page.key}`), world.ports);
+  assert.equal(lastSent(world).text, renderSupportGuide(page, "en", new Map([[page.key, approved]]), address || null), "🔴 an edit that no longer passes its checks is ignored: the page as written is sent");
+
+  // The page was rewritten since he approved it (or he withdrew it): the same old button sends nothing of it.
+  world.approvals.set(page.key, { ...approved, fingerprint: "0".repeat(64) });
+  assert.equal(await handleSupportBotUpdate(tapped(`g:${page.key}`), world.ports), "answered");
+  assert.equal(botKeys(world).at(-1), "guides_none", "🔴 HEADLINE 8: a page changed since his approval is not sent — not even from a button on an old message");
+  assert.ok(!lastSent(world).text.includes(page.title.en));
+  world.approvals.delete(page.key);
+  await handleSupportBotUpdate(tapped("g:page_long_gone"), world.ports);
+  assert.equal(botKeys(world).at(-1), "guides_none", "a page that does not exist is not sent either");
+
+  // What the label step is offered: the pages approved today, then the answers he saved — never another page.
+  const answer: SupportDeskAnswer = { answerText: "Uniforms are handed out at the head office reception.", id: AN_ANSWER_ID, question: "Where do I get my uniform?", timesSent: 0 };
+  const asked = makeWorld();
+  asked.approvals.set(page.key, approved);
+  asked.answers = [answer];
+  asked.understanding = { confident: true, intent: "other", page: { id: AN_ANSWER_ID, kind: "answer" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Where can I collect the uniform?"), asked.ports), "answered");
+  assert.deepEqual(asked.offered, [[{ questions: page.questions, ref: { key: page.key, kind: "guide" } }, { questions: answer.question, ref: { id: AN_ANSWER_ID, kind: "answer" } }]]);
+  assert.equal(lastSent(asked).text, english("saved_answer", { text: answer.answerText }), "a question he answered before is answered with his own saved words");
+  assert.deepEqual(asked.answersCounted, [AN_ANSWER_ID], "and counted, so he sees which answers are used");
+  assert.equal(asked.notices.length, 0, "it is no new ticket for him");
+
+  // "Still not working" after a saved answer tells him his answer was not enough.
+  await handleSupportBotUpdate(tapped("a:stuck"), asked.ports);
+  assert.equal(await handleSupportBotUpdate(said("The reception says they have none"), asked.ports), "handed_over");
+  assert.equal(asked.conversations[0]!.handoverReason, "saved_answer_not_enough");
+
+  // An answer he switched off between the reading and the sending is not sent: the question is his.
+  const gone = makeWorld();
+  gone.understanding = { confident: true, intent: "other", page: { id: AN_ANSWER_ID, kind: "answer" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Where can I collect the uniform?"), gone.ports), "handed_over");
+  assert.deepEqual(gone.answersCounted, []);
+  assert.equal(gone.conversations[0]!.handoverReason, "other_topic");
+
+  // A guide the label step was sure of is sent straight away.
+  const sure = makeWorld();
+  sure.approvals.set(page.key, approved);
+  sure.understanding = { confident: true, intent: "how_to", page: { key: page.key, kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said(page.questions), sure.ports), "answered");
+  assert.equal(botKeys(sure).at(-1), `guide_${page.key}`);
+}
+
+// Phase 2: "a reply from his own Telegram" — his chat with this bot is also where he works.
+async function testTheOwnersOwnChat() {
+  const ownerTap = `o:send:${A_TICKET_ID}`;
+
+  const owner = makeWorld();
+  owner.console = true;
+  assert.equal(await handleSupportBotUpdate(said("Use the timetable photo instead"), owner.ports), "console");
+  assert.equal(await handleSupportBotUpdate(tapped(ownerTap), owner.ports), "console");
+  assert.equal(owner.conversations.length + owner.messages.length + owner.understood.length + owner.sent.length, 0, "🔴 HEADLINE 9: what the owner types or presses in his own chat is never read as an employee's question");
+  assert.ok(owner.log.indexOf("person?") >= 0 && owner.log.indexOf("person?") < owner.log.indexOf("console?"), "🔴 HEADLINE 9: that door is reached only after the desk knows whose chat it is, and that the account is still served");
+
+  // Nobody reaches it unnamed, switched off, or from a group.
+  const stranger = makeWorld({ known: false });
+  stranger.console = true;
+  assert.equal(await handleSupportBotUpdate(tapped(ownerTap), stranger.ports), "unidentified");
+  const left = makeWorld();
+  left.people.clear();
+  left.console = true;
+  assert.equal(await handleSupportBotUpdate(tapped(ownerTap), left.ports), "inactive");
+  const group = makeWorld();
+  group.console = true;
+  assert.equal(await handleSupportBotUpdate({ ...base(CHAT, false), callbackQueryId: "cb-3", data: ownerTap, kind: "tap" }, group.ports), "not_private");
+  for (const [who, world] of [["a stranger", stranger], ["somebody whose account is switched off", left], ["a group", group]] as const) {
+    assert.ok(!world.log.includes("console?"), `🔴 HEADLINE 9: ${who} never reaches the owner's buttons`);
+  }
+
+  // An employee who copies one of his buttons: the console says "not mine", and they get the menu.
+  const copied = makeWorld();
+  assert.equal(await handleSupportBotUpdate(tapped(ownerTap), copied.ports), "answered");
+  assert.equal(lastSent(copied).text, english("menu_unclear", { firstName: "Mona" }));
+  assert.equal(copied.conversations.length, 0, "and nothing is opened, sent to the owner or changed by it");
+}
+
 async function testNoSignboardReachesTheOwner() {
   const world = makeWorld();
   world.understanding = { confident: true, intent: "validation_nosign", reason: null };
@@ -366,8 +780,15 @@ async function testNoSignboardReachesTheOwner() {
   assert.equal(lastSent(world).text, english("handover_done_customer", { firstName: "Mona", ticket: formatSupportTicket(saved.ticketNumber) }), "and told to carry on: this customer is the owner's to settle");
 
   // ── What the person writes next is added to that ticket: acknowledged once, alerted once ──
+  // A reply was suggested to the owner for what the person had said up to the hand-over (handover.ts keeps it on the ticket).
+  saved.draft = "Please take a photo of the building entrance and send it here.";
   world.now += 5 * MINUTE;
   assert.equal(await handleSupportBotUpdate(said("Any news?"), world.ports), "follow_up");
+  assert.equal(
+    saved.draft,
+    null,
+    "🔴 a suggested reply is WITHDRAWN the moment the person writes more: it was written for what they had said then, and “Send this reply” on the earlier alert must not answer words it never saw",
+  );
   world.now += 2 * MINUTE;
   assert.equal(await handleSupportBotUpdate(said("I am still at the clinic"), world.ports), "follow_up");
   assert.equal(world.conversations.length, 1, "a follow-up opens no second ticket");
@@ -449,7 +870,7 @@ async function testOtherRoutesToTheOwner() {
   assert.equal(unclear.conversations[0]!.handoverReason, "unclear");
   assert.equal(unclear.notices.length, 1);
 
-  // Phase 1 guides validation only: anything else, in the person's own words, is the owner's.
+  // Something the bot has no fact, no page and no saved answer for is, in the person's own words, the owner's.
   const other = makeWorld();
   other.understanding = { confident: true, intent: "other", reason: null };
   assert.equal(await handleSupportBotUpdate(said("My leave balance looks wrong"), other.ports), "handed_over");
@@ -695,6 +1116,10 @@ async function testFailureIsNeverAFalseComfort() {
 export async function runSupportBotDeskTests(): Promise<void> {
   await testGroupsAndThrottle();
   await testWhoIsWriting();
+  await testTheEmailedCode();
+  await testWhatTheBotAnswersByItself();
+  await testGuidePagesAndSavedAnswers();
+  await testTheOwnersOwnChat();
   await testNoSignboardReachesTheOwner();
   await testValidatedButStillNotValidatedReachesTheOwner();
   await testAListOfStuckCustomersReachesTheOwnerWhole();

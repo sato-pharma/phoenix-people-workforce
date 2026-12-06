@@ -16,6 +16,7 @@ import { logError } from "@/lib/observability/log";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { parseCoachState, type CoachState } from "@/lib/support-bot/coach";
+import { supportLoggable } from "@/lib/support-bot/loggable";
 import {
   SUPPORT_HELP_AUDIENCE_OFF,
   SUPPORT_HELP_AUDIENCE_SETTING,
@@ -73,7 +74,8 @@ export type SupportIdentity = {
   chatId: string;
   hrId: string;
   language: SupportBotLanguage | null;
-  linkedVia: "help_link" | "notification_connection";
+  /** `email_code`: tied by a six-digit code this desk emailed to the person's own work address. */
+  linkedVia: "email_code" | "help_link" | "notification_connection";
   loginId: string | null;
 };
 
@@ -87,7 +89,7 @@ export async function findSupportIdentity(chatId: string): Promise<SupportIdenti
     chatId,
     hrId,
     language: row.language === "ar" || row.language === "en" ? row.language : null,
-    linkedVia: row.linked_via === "help_link" ? "help_link" : "notification_connection",
+    linkedVia: row.linked_via === "help_link" || row.linked_via === "email_code" ? row.linked_via : "notification_connection",
     loginId: text(row.login_id),
   };
 }
@@ -112,6 +114,19 @@ export async function saveSupportIdentity(identity: SupportIdentity): Promise<vo
   throwIfError(error);
 }
 
+/**
+ * The Telegram chat a person last confirmed with this bot, or null when they never opened it. This is how a
+ * hand-over reaches the owner in his own chat with Phoenix Support: he is a person the bot knows, like
+ * anybody else, and only that chat is ever written to.
+ */
+export async function findSupportChatOfPerson(hrId: string): Promise<string | null> {
+  const keys = hrIdLookupKeys(hrId);
+  if (keys.length === 0) return null;
+  const { data, error } = await getSupabaseAdmin().from(IDENTITIES).select("chat_id").in("hr_id", keys).order("last_seen_at", { ascending: false }).limit(1);
+  throwIfError(error);
+  return text(((data ?? []) as Row[])[0]?.chat_id);
+}
+
 /** The language the person last wrote in, and that they were here. Best effort: a failure is logged, not thrown. */
 export async function touchSupportIdentity(chatId: string, language: SupportBotLanguage | null): Promise<void> {
   const now = new Date().toISOString();
@@ -119,7 +134,7 @@ export async function touchSupportIdentity(chatId: string, language: SupportBotL
     .from(IDENTITIES)
     .update({ last_seen_at: now, updated_at: now, ...(language ? { language } : {}) })
     .eq("chat_id", chatId);
-  if (error) logError("Phoenix Support could not stamp an identity as seen.", { error, labels: { event: "support_bot_identity_touch_failed" } });
+  if (error) logError("Phoenix Support could not stamp an identity as seen.", { error: supportLoggable(error), labels: { event: "support_bot_identity_touch_failed" } });
 }
 
 /**
@@ -231,12 +246,25 @@ export async function loadSupportPerson(hrId: string): Promise<SupportPerson | n
 export type SupportConversationStatus = "open" | "handed_over" | "closed";
 
 export type SupportConversation = {
+  /**
+   * When the owner or his stand-in last sent a reply that reached the person. A ticket is "still waiting"
+   * while this is empty or older than the person's latest message — that is what the digests repeat.
+   */
+  answeredAt: string | null;
   chatId: string;
   closedAt: string | null;
   coach: CoachState;
   createdAt: string;
+  /**
+   * A reply the bot drafted FOR THE OWNER when the ticket reached him. It is sent to nobody until he (or
+   * his stand-in) presses Send, and it is his to change first. Null when none could be drafted.
+   */
+  draft: string | null;
   /** When the person was last told "added to your ticket", so three quick messages get one acknowledgement. */
   followUpAckAt: string | null;
+  /** When the owner or his stand-in pressed "I'll handle it", and who — a name, for the screen. */
+  handlingAt: string | null;
+  handlingBy: string | null;
   handedOverAt: string | null;
   handoverReason: string | null;
   hrId: string;
@@ -261,11 +289,15 @@ function conversationFrom(row: Row): SupportConversation {
   const context = row.context && typeof row.context === "object" && !Array.isArray(row.context) ? (row.context as Row) : {};
   const status = row.status === "handed_over" || row.status === "closed" ? row.status : "open";
   return {
+    answeredAt: text(context.answeredAt),
     chatId: String(row.chat_id ?? ""),
     closedAt: text(row.closed_at),
     coach: parseCoachState(context.coach),
     createdAt: String(row.created_at ?? ""),
+    draft: text(context.draft),
     followUpAckAt: text(context.followUpAckAt),
+    handlingAt: text(context.handlingAt),
+    handlingBy: text(context.handlingBy),
     handedOverAt: text(row.handed_over_at),
     handoverReason: text(row.handover_reason),
     hrId: String(row.hr_id ?? ""),
@@ -351,11 +383,15 @@ export async function createSupportConversation(draft: SupportConversationDraft)
 }
 
 export type SupportConversationPatch = {
+  answeredAt?: string | null;
   closedAt?: string | null;
   closedBy?: "person" | "owner" | "idle" | null;
   coach?: CoachState;
+  draft?: string | null;
   followUpAckAt?: string | null;
   handedOverAt?: string | null;
+  handlingAt?: string | null;
+  handlingBy?: string | null;
   handoverReason?: string | null;
   language?: SupportBotLanguage;
   lastMessageAt?: string;
@@ -372,8 +408,12 @@ export type SupportConversationPatch = {
 /** The JSON a ticket keeps beside its columns. One writer, so its keys are always written together. */
 export function supportConversationContext(current: SupportConversation, patch: SupportConversationPatch): Row {
   return {
+    answeredAt: patch.answeredAt === undefined ? current.answeredAt : patch.answeredAt,
     coach: patch.coach ?? current.coach,
+    draft: patch.draft === undefined ? current.draft : patch.draft,
     followUpAckAt: patch.followUpAckAt === undefined ? current.followUpAckAt : patch.followUpAckAt,
+    handlingAt: patch.handlingAt === undefined ? current.handlingAt : patch.handlingAt,
+    handlingBy: patch.handlingBy === undefined ? current.handlingBy : patch.handlingBy,
     lastSaid: patch.lastSaid === undefined ? current.lastSaid : patch.lastSaid,
     ownerNoticeAt: patch.ownerNoticeAt === undefined ? current.ownerNoticeAt : patch.ownerNoticeAt,
   };
@@ -592,7 +632,7 @@ export async function loadSupportWordingOverrides(): Promise<SupportWordingOverr
       overrides.set(supportWordingOverrideKey(key, language), body);
     }
   } catch (error) {
-    logError("Phoenix Support wording could not be loaded; the defaults are sent.", { error, labels: { event: "support_bot_wording_load_failed" } });
+    logError("Phoenix Support wording could not be loaded; the defaults are sent.", { error: supportLoggable(error), labels: { event: "support_bot_wording_load_failed" } });
     return new Map();
   }
   wordingCache = { at: Date.now(), overrides };
@@ -641,7 +681,7 @@ export async function loadSupportHelpAudience(): Promise<SupportHelpAudience> {
     audience = parseSupportHelpAudience(((data ?? []) as Row[])[0]?.value);
   } catch (error) {
     // Not cached: the next open asks again rather than holding a failure for a minute.
-    logError("The Phoenix Support Get help dial could not be read; the button is shown to nobody.", { error, labels: { event: "support_bot_audience_load_failed" } });
+    logError("The Phoenix Support Get help dial could not be read; the button is shown to nobody.", { error: supportLoggable(error), labels: { event: "support_bot_audience_load_failed" } });
     return SUPPORT_HELP_AUDIENCE_OFF;
   }
   audienceCache = { at: Date.now(), audience };
