@@ -13,7 +13,10 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { listDisputeCenterAttachments, storeDisputeCenterAttachments } from "./attachment-store.ts";
 import type { CheckedDisputeImage } from "./attachment-rules.ts";
 import { loadDayFacts, loadEmployeeProfileFacts } from "./day-evidence.ts";
-import { listCaseEvents, nameFor, recordCaseEvent, resolvePeopleNames } from "./events.ts";
+import { listCaseEvents, nameFor, recordCaseEvent, recordCaseEvents, resolvePeopleNames, type CaseEventInput } from "./events.ts";
+import { planDailyDisputeRefund, type DailyDisputeRefundPlan, type HeldMonthCandidate } from "./daily-refund.ts";
+import { monthKeyLabel, monthKeyLabelWithArticle, payrollMonthState, type PayrollMonthState } from "./payroll-month.ts";
+import { cancelLiveRefund, listRefundsForCases, recommendDisputeRefund } from "./refunds.ts";
 import { notifyDisputeCase, reviewerHrIdsFor } from "./notify.ts";
 import { resolveCaseParticipant, viewerHrIdOf } from "./participants.ts";
 import { compareCasesForReviewer, deriveDisputeCaseState, lastActivityAt, reopenedSince } from "./state.ts";
@@ -145,27 +148,61 @@ function decisionLabel(status: DisputeRow["status"]): string {
   return "";
 }
 
-/** The live MONTH deductions that already hold any of the disputed days — the reviewer decides those himself. */
-async function loadMonthLinesHoldingDays(row: DisputeRow): Promise<Array<{ monthKey: string; dates: string[]; status: string }>> {
+/** The live MONTH deductions that hold any of the disputed days, with what each one's decision charges. */
+async function loadHeldMonthCandidates(row: DisputeRow): Promise<HeldMonthCandidate[]> {
   const disputed = new Set(datesOf(row));
   if (disputed.size === 0) return [];
   const { data, error } = await getSupabaseAdmin()
     .from("deductions_candidates")
-    .select("id,month_key,dates,superseded_at,deductions_decisions(decision_status)")
+    .select(
+      "id,month_key,category,unit,dates,raw_value,estimated_amount,superseded_at,deductions_decisions(decision_status,applied_amount,applied_value,applied_dates)",
+    )
     .eq("employee_hr_id_compact", row.employee_hr_id_compact)
     .eq("category", row.category)
     .is("superseded_at", null);
   if (error) throw error;
-  const out: Array<{ monthKey: string; dates: string[]; status: string }> = [];
-  for (const candidate of (data ?? []) as Array<{ month_key: string; dates: unknown; deductions_decisions?: unknown }>) {
+  const out: HeldMonthCandidate[] = [];
+  for (const candidate of (data ?? []) as Array<Record<string, unknown>>) {
     const dates = Array.isArray(candidate.dates) ? (candidate.dates as unknown[]).map((value) => String(value).slice(0, 10)) : [];
-    const overlap = dates.filter((date) => disputed.has(date));
-    if (overlap.length === 0) continue;
-    const decision = Array.isArray(candidate.deductions_decisions) ? candidate.deductions_decisions[0] : candidate.deductions_decisions;
-    const status = String((decision as { decision_status?: string } | null | undefined)?.decision_status ?? "").trim() || "Pending";
-    out.push({ dates: overlap, monthKey: candidate.month_key, status });
+    if (!dates.some((date) => disputed.has(date))) continue;
+    const rawDecision = Array.isArray(candidate.deductions_decisions) ? candidate.deductions_decisions[0] : candidate.deductions_decisions;
+    const decision = (rawDecision ?? null) as HeldMonthCandidate["decision"];
+    out.push({
+      category: candidate.category == null ? null : String(candidate.category),
+      dates,
+      decision,
+      estimated_amount: candidate.estimated_amount as HeldMonthCandidate["estimated_amount"],
+      id: String(candidate.id),
+      month_key: String(candidate.month_key),
+      raw_value: candidate.raw_value as HeldMonthCandidate["raw_value"],
+      unit: String(candidate.unit ?? "days"),
+    });
   }
   return out;
+}
+
+/** The live MONTH deductions that already hold any of the disputed days — the reviewer decides those himself. */
+async function loadMonthLinesHoldingDays(row: DisputeRow): Promise<Array<{ monthKey: string; dates: string[]; status: string }>> {
+  const disputed = new Set(datesOf(row));
+  return (await loadHeldMonthCandidates(row)).map((candidate) => ({
+    dates: (candidate.dates as string[]).filter((date) => disputed.has(date)),
+    monthKey: candidate.month_key,
+    status: String(candidate.decision?.decision_status ?? "").trim() || "Pending",
+  }));
+}
+
+/**
+ * What accepting this dispute owes back from months already paid (daily-refund.ts). Read BEFORE the
+ * decision writes anything, so a failed read stops the decision rather than accepting it with the
+ * money silently left behind.
+ */
+async function planRefundForAccept(row: DisputeRow): Promise<DailyDisputeRefundPlan> {
+  const candidates = await loadHeldMonthCandidates(row);
+  const monthStates = new Map<string, PayrollMonthState>();
+  for (const monthKey of new Set(candidates.map((candidate) => candidate.month_key))) {
+    monthStates.set(monthKey, await payrollMonthState(monthKey));
+  }
+  return planDailyDisputeRefund({ candidates, disputedDates: datesOf(row), monthLabel: monthKeyLabel, monthStates });
 }
 
 async function lineStillReleased(lineId: string): Promise<boolean> {
@@ -183,6 +220,7 @@ function buildCase(input: {
   decidedByName: string | null;
   facts: DisputeCaseFact[];
   factsIncomplete: boolean;
+  refunds: DisputeCase["refunds"];
 }): DisputeCase {
   const { row } = input;
   const decided = row.status !== "open" && !reopenedSince(input.events, row.decided_at);
@@ -217,7 +255,7 @@ function buildCase(input: {
     opening,
     openedAt: row.created_at,
     ref: row.id,
-    refunds: [],
+    refunds: input.refunds,
     state: deriveDisputeCaseState({ decided, events: input.events, messages: input.messages, openedAt: row.created_at }),
     title: titleOf(row),
     viewer: input.viewer,
@@ -381,10 +419,11 @@ export async function listDailyCases(access: AccessContext): Promise<DisputeCase
   if (rows.length === 0) return [];
 
   const ids = rows.map((row) => row.id);
-  const [messagesByDispute, eventsByRef, pictures] = await Promise.all([
+  const [messagesByDispute, eventsByRef, pictures, refundsByRef] = await Promise.all([
     listMessages(ids),
     listCaseEvents("daily", ids),
     listDisputeCenterAttachments("daily", ids),
+    listRefundsForCases("daily", ids),
   ]);
   const names = await resolvePeopleNames([
     ...rows.map((row) => row.decided_by_hr_id),
@@ -401,6 +440,7 @@ export async function listDailyCases(access: AccessContext): Promise<DisputeCase
         factsIncomplete: false,
         messages: toMessages(messagesByDispute.get(row.id) ?? [], names, pictures.byMessage),
         openingAttachments: pictures.opening.get(row.id) ?? [],
+        refunds: refundsByRef.get(row.id) ?? [],
         row,
         viewer: { isOwner, isReviewer },
       });
@@ -412,7 +452,7 @@ export async function listDailyCases(access: AccessContext): Promise<DisputeCase
 export async function loadDailyCase(access: AccessContext, disputeId: string): Promise<DisputeCase> {
   const participant = await resolveCaseParticipant(access, "daily", disputeId);
   const row = await loadDisputeOrThrow(disputeId);
-  const [messagesByDispute, eventsByRef, pictures, profile, day, released, monthLines, explained] = await Promise.all([
+  const [messagesByDispute, eventsByRef, pictures, profile, day, released, monthLines, explained, refundsByRef] = await Promise.all([
     listMessages([disputeId]),
     listCaseEvents("daily", [disputeId]),
     listDisputeCenterAttachments("daily", [disputeId]),
@@ -421,6 +461,7 @@ export async function loadDailyCase(access: AccessContext, disputeId: string): P
     lineStillReleased(row.line_id).catch(() => null),
     loadMonthLinesHoldingDays(row).catch(() => null),
     explanationFactsFor("daily", disputeId),
+    listRefundsForCases("daily", [disputeId]),
   ]);
   const messages = messagesByDispute.get(disputeId) ?? [];
   const names = await resolvePeopleNames([row.decided_by_hr_id, ...messages.map((message) => message.author_hr_id)]);
@@ -449,6 +490,7 @@ export async function loadDailyCase(access: AccessContext, disputeId: string): P
     factsIncomplete: day.incomplete || released == null || monthLines == null,
     messages: toMessages(messages, names, pictures.byMessage),
     openingAttachments: pictures.opening.get(disputeId) ?? [],
+    refunds: refundsByRef.get(disputeId) ?? [],
     row,
     viewer: { isOwner: participant.isOwner, isReviewer: participant.isReviewer },
   });
@@ -533,6 +575,8 @@ export async function addDailyDisputeMessage(
 
 export type DailyDisputeDecisionResult = {
   moneySentence: string | null;
+  /** Where money already paid goes back — the next open payroll's Part 2 → Other additions. */
+  refundSentence: string | null;
   notices: string[];
 };
 
@@ -553,6 +597,11 @@ export async function decideDailyDispute(
   const note = tidyDisputeText(input.note) || null;
   const notices: string[] = [];
 
+  // MONEY ALREADY PAID (owner, 2026-12-06): an accepted day whose month deduction was paid in a payroll
+  // that is now final is given back in the next open payroll's Part 2 → Other additions. Planned here,
+  // before any write, so a read that fails stops the decision instead of accepting without the refund.
+  const refundPlan = input.outcome === "accept" ? await planRefundForAccept(row) : null;
+
   let withdrawn = false;
   if (input.outcome === "accept" && (await lineStillReleased(row.line_id))) {
     await withdrawDailyLine({ actor: access, lineId: row.line_id });
@@ -571,15 +620,69 @@ export async function decideDailyDispute(
   if (error) throw error;
   if (!data) throw conflictError("Somebody else decided this dispute while you were looking at it. Reload it.");
 
-  await recordCaseEvent({
-    actorHrId: participant.viewerHrId,
-    actorRole: access.role,
-    details: { category: row.category, dates: datesOf(row), lineWithdrawn: withdrawn, outcome: input.outcome },
-    eventType: "decided",
-    kind: "daily",
-    note,
-    ref: input.disputeId,
-  });
+  // The refund events go out WITH the "decided" event, in one insert.
+  const deferredEvents: CaseEventInput[] = [];
+  let refundSentence: string | null = null;
+  const refundActor = { actorHrId: participant.viewerHrId, actorRole: access.role };
+  try {
+    if (refundPlan && refundPlan.owed > 0 && refundPlan.sourceMonthKey) {
+      const recommended = await recommendDisputeRefund({
+        ...refundActor,
+        amount: refundPlan.owed,
+        candidateId: refundPlan.candidateId,
+        deferEvents: deferredEvents,
+        employeeHrId: row.employee_hr_id,
+        kind: "daily",
+        reason: `Refund of ${monthKeyLabelWithArticle(refundPlan.sourceMonthKey)} deduction${note ? `: ${note}` : ""}`,
+        ref: input.disputeId,
+        sourceMonthKey: refundPlan.sourceMonthKey,
+      });
+      if (recommended.refund) refundSentence = recommended.sentence;
+      else notices.push(recommended.sentence);
+    } else {
+      // A reject — or an accept that owes nothing now — never leaves an earlier accept's refund to pay out.
+      const cancelled = await cancelLiveRefund({
+        ...refundActor,
+        deferEvents: deferredEvents,
+        kind: "daily",
+        reason: `Replaced by a newer decision on the same dispute${note ? `: ${note}` : ""}`,
+        ref: input.disputeId,
+      });
+      if (cancelled.alreadyPaid) {
+        notices.push(
+          `${moneyLabel(cancelled.alreadyPaid.amount)} was already refunded in ${monthKeyLabel(cancelled.alreadyPaid.targetMonthKey)} payroll, which is now paid. Settle that by hand.`,
+        );
+      }
+    }
+  } catch (error) {
+    // The decision is recorded; the money must not vanish quietly behind it.
+    const owed = refundPlan?.owed ?? 0;
+    notices.push(
+      owed > 0
+        ? `The refund of ${moneyLabel(owed)} could NOT be recorded (${error instanceof Error ? error.message : String(error)}). Add it to the next payroll's Part 2 → Other additions by hand.`
+        : `An earlier refund on this dispute could not be cancelled (${error instanceof Error ? error.message : String(error)}). Check it before the next payroll is confirmed.`,
+    );
+  }
+  notices.push(...(refundPlan?.byHand ?? []));
+
+  await recordCaseEvents([
+    ...deferredEvents,
+    {
+      actorHrId: participant.viewerHrId,
+      actorRole: access.role,
+      details: {
+        category: row.category,
+        dates: datesOf(row),
+        lineWithdrawn: withdrawn,
+        outcome: input.outcome,
+        ...(refundPlan ? { refundOwed: refundPlan.owed, refundSourceMonthKey: refundPlan.sourceMonthKey } : {}),
+      },
+      eventType: "decided",
+      kind: "daily",
+      note,
+      ref: input.disputeId,
+    },
+  ]);
   await writeAuditLog({
     actorLoginId: access.loginId ?? participant.viewerHrId ?? "unknown",
     entityId: input.disputeId,
@@ -597,8 +700,11 @@ export async function decideDailyDispute(
     if (monthLines == null) {
       notices.push("Whether a month deduction already holds these days could not be read — check the Deductions module.");
     }
+    const paidMonths = new Set(refundPlan?.paidMonths ?? []);
     for (const line of monthLines ?? []) {
       if (line.status === "Do Not Take Action") continue;
+      // A paid month is answered by the refund above (or a by-hand notice), never by "clear it".
+      if (paidMonths.has(line.monthKey)) continue;
       notices.push(
         `The ${line.monthKey} month deduction already holds ${line.dates.map(dayLabel).join(", ")} (${line.status}). ` +
           "A collection that runs again drops these days; a line you already decided keeps your decision, so clear it in the Deductions module.",
@@ -633,7 +739,7 @@ export async function decideDailyDispute(
     title: input.outcome === "accept" ? "Dispute accepted — daily deduction" : "Dispute rejected — daily deduction",
   });
 
-  return { moneySentence, notices };
+  return { moneySentence, notices, refundSentence };
 }
 
 /** The employee asks for a decided dispute to be looked at again. It flags the case; only the reviewer reopens. */

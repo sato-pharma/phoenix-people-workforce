@@ -21,7 +21,7 @@ import type { DisputeRefund } from "./types.ts";
 
 type RefundRow = {
   amount: number | string;
-  case_kind: "deduction" | "digest";
+  case_kind: "deduction" | "digest" | "daily";
   case_ref: string;
   created_at: string;
   id: string;
@@ -52,7 +52,7 @@ function isMissingTable(error: unknown): boolean {
 }
 
 export async function listRefundsForCases(
-  kind: "deduction" | "digest",
+  kind: "deduction" | "digest" | "daily",
   refs: string[],
 ): Promise<Map<string, DisputeRefund[]>> {
   const byRef = new Map<string, DisputeRefund[]>();
@@ -92,7 +92,7 @@ export async function listRefundsForCases(
  * silently dropped.
  */
 export async function cancelLiveRefund(input: {
-  kind: "deduction" | "digest";
+  kind: "deduction" | "digest" | "daily";
   ref: string;
   actorHrId: string | null;
   actorRole: string | null;
@@ -151,7 +151,7 @@ export async function cancelLiveRefund(input: {
  * caller holding a database error. HR is told to settle the difference instead.
  */
 export async function recommendDisputeRefund(input: {
-  kind: "deduction" | "digest";
+  kind: "deduction" | "digest" | "daily";
   ref: string;
   candidateId: string | null;
   employeeHrId: string;
