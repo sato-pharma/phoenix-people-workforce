@@ -10,9 +10,10 @@
  *
  * Its button goes into the EXISTING connect flow through the one client helper the Notification
  * Settings panel uses too (src/components/notifications/telegram-connect.ts): a one-time link into the
- * Phoenix bot, opened in a new tab, where he presses START. The link is ALSO drawn as a plain link,
- * because a phone may refuse a tab opened after a network wait — a tap on the link is his own gesture
- * and is never refused. When the page comes back into view, the card asks the settings read once more,
+ * Phoenix bot, where he presses START. The new tab is opened INSIDE his press and sent to the bot once
+ * the link arrives (openTelegramConnectInsidePress), because a phone blocks a tab opened after a network
+ * wait as a pop-up. The link is ALSO drawn as a plain link, for a browser that opens no tab at all — a
+ * tap on the link is his own gesture and is never refused. When the page comes back into view, the card asks the settings read once more,
  * and says so the moment he is connected.
  */
 
@@ -21,7 +22,7 @@ import { Send } from "lucide-react";
 
 import { CrmButton } from "@/components/phoenix-crm/ui";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { readTelegramConnectionStatus, requestTelegramConnectLink } from "@/components/notifications/telegram-connect";
+import { openTelegramConnectInsidePress, readTelegramConnectionStatus } from "@/components/notifications/telegram-connect";
 import { TELEGRAM_CARD_LATER_KEY, telegramCardLaterToday } from "@/lib/phoenix-crm/telegram-card";
 
 /** Fired in this tab when Later is pressed, so every copy of the card on the page hides at once. */
@@ -92,10 +93,10 @@ export function TelegramConnectCard({ cairoToday }: { cairoToday: string }) {
     setState("opening");
     setProblem(null);
     try {
-      const next = await requestTelegramConnectLink();
+      // The tab opens inside this press: one opened after the network wait is a pop-up a phone blocks.
+      const next = await openTelegramConnectInsidePress();
       if (!next.link) throw new Error("Telegram did not give a link. Try again in a moment.");
       setLink(next.link);
-      window.open(next.link, "_blank", "noopener,noreferrer");
       setState("finishing");
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Unable to create Telegram link.");

@@ -36,6 +36,50 @@ export async function requestTelegramConnectLink(): Promise<TelegramConnectLink>
   return { link: payload?.data?.link ?? null, expiresAt: payload?.data?.expiresAt ?? null };
 }
 
+export type TelegramConnectOpened = TelegramConnectLink & {
+  /** True when the bot was opened in the tab made inside the press; false means the screen must offer the link. */
+  opened: boolean;
+};
+
+/**
+ * The Connect Telegram press: the tab is opened INSIDE the press, then sent to the bot once the link arrives.
+ *
+ * A phone treats a tab opened after a network wait as a pop-up and blocks it without a word, so the old
+ * order (ask the server, then window.open the link) left a rep pressing Connect again and again: on
+ * 6 Dec 2026, 22 of the 28 connected reps had needed 2 to 13 presses, each finishing within seconds of
+ * the press that finally opened, and 29 of the 40 still unfinished had pressed 2 to 6 times while the
+ * bot heard nothing. Get help (src/components/phoenix-crm/get-help.tsx) was built this way from the start.
+ *
+ * Call it straight from the click, before any await of your own: everything up to its own first await
+ * still counts as the press. The tab is opened with no "noopener" feature (that makes window.open answer
+ * null) and loses its opener before it leaves. A refused or failed request closes the blank tab.
+ */
+export async function openTelegramConnectInsidePress(): Promise<TelegramConnectOpened> {
+  let tab: Window | null = null;
+  try {
+    tab = window.open("", "_blank");
+  } catch {
+    tab = null;
+  }
+  try {
+    const next = await requestTelegramConnectLink();
+    if (!next.link) {
+      tab?.close();
+      return { ...next, opened: false };
+    }
+    if (tab && !tab.closed) {
+      tab.opener = null;
+      tab.location.replace(next.link);
+      return { ...next, opened: true };
+    }
+    // No tab could be opened (an installed app, a strict browser): the screen offers the link to tap.
+    return { ...next, opened: false };
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}
+
 /** The person's Telegram status as the settings read has it ("connected", "pending", …), or null when it cannot be read. */
 export async function readTelegramConnectionStatus(): Promise<string | null> {
   try {

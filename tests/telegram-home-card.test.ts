@@ -120,7 +120,7 @@ export function runTelegramHomeCardTests() {
   assert.match(shared, /\.finally\(\(\) => \{\s*if \(inFlight === read\) inFlight = null;/, "and forgotten when it answers, so the next page reads afresh");
 
   // 6. One connect flow.
-  assert.ok(card.includes("requestTelegramConnectLink()") && card.includes("readTelegramConnectionStatus()"), "the card connects through the one client helper");
+  assert.ok(card.includes("openTelegramConnectInsidePress()") && card.includes("readTelegramConnectionStatus()"), "the card connects through the one client helper");
   assert.ok(!card.includes("/api/integrations/telegram"), "and never calls a Telegram route of its own");
   assert.ok(!/rounded-(?!none)/.test(card), "square edges, like the push card beside it");
 }
