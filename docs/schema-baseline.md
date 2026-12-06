@@ -63,6 +63,13 @@ gh run download <run id> -n production-schema-baseline -D supabase/schema
 What lands is byte for byte what the script wrote, so the never-by-hand rule holds. It dispatches only on
 `main`, because `main-secrets` admits no other ref.
 
+`gh run download` fetches the zip from GitHub's artifact storage, not from `api.github.com`. In a cloud
+session that host must be on the environment's allowed hosts, or the download answers `Forbidden (agent
+proxy: no rule or network setting allows this host)`. First press, 6 Dec 2026: the host was
+`productionresultssa2.blob.core.windows.net`, added to this repository's cloud environment on the owner's
+approval. A refusal naming a different `productionresultssa<N>` host means GitHub moved the storage; add
+that exact host the same way.
+
 ## The nightly check
 
 `migration-drift-check.yml` runs `pnpm run check:schema-baseline` in its leg **Check schema baseline
