@@ -160,6 +160,41 @@ export function canDecideStep(input: {
 }
 
 /**
+ * What this viewer may do with one activity right now — the flags both screens draw buttons from.
+ *
+ * The approvals inbox AND the workspace detail panel read this, so the two cannot disagree about
+ * whose decision it is (owner, 6 Dec 2026: the CEO opened the request marked "With the CEO" on the
+ * Market Awareness page and found no Approve, Return or Reject — the buttons existed only on the
+ * inbox). Pure: `canDecideStep` and `canReleaseHold`, nothing restated.
+ */
+export function viewerDecisionRights(input: {
+  access: Pick<AccessContext, "role" | "hrId">;
+  actorLineId: number | null;
+  activity: {
+    status: MarketAwarenessStatus;
+    approvers: MarketAwarenessApproverSlot[];
+    managerHrId: string | null;
+    heldByHrId: string | null;
+  };
+}): { canDecide: boolean; canRelease: boolean } {
+  const { access, actorLineId, activity } = input;
+  const step = currentStep(activity.status);
+  return {
+    canDecide: step
+      ? canDecideStep({
+          access,
+          actorLineId,
+          approvers: activity.approvers,
+          managerHrId: activity.managerHrId,
+          step,
+        })
+      : false,
+    canRelease:
+      activity.status === "on_hold" && canReleaseHold({ access, heldByHrId: activity.heldByHrId }),
+  };
+}
+
+/**
  * May this person release a held request?
  *
  * Whoever held it, the CEO, and Super Admin. Deliberately NOT every approver — a hold any peer can
