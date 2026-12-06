@@ -3195,6 +3195,76 @@ export const ACKNOWLEDGED_LEDGER_ORPHANS = new Map<string, string>([
       + "production MCP on 19 Nov 2026 after the whole file was declined; that file's ACKNOWLEDGED_EXCEPTIONS "
       + "entry carries the md5 evidence.",
   ],
+  [
+    "20261119214949 direct_order_search_word_by_word_al_prefix",
+    "production. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 86d0f3cdaadd3707af3921a36d8a75a8). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261119215147 direct_order_search_word_by_word_guard",
+    "production. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 c4348da49c98b7dfcea3fe9147b18dd8). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261119215411 direct_order_search_word_by_word_split",
+    "production. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 221b78d4fc0688f5c89096790ffecbab). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261119215700 direct_order_search_word_by_word_final",
+    "production. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 5704d6f16ab37c84f8644115ddfa47df). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261119215853 direct_order_search_word_by_word_rank",
+    "production. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 55ad22f9cbe7c3f3dee14477328a5d07). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261119214926 direct_order_search_word_by_word_al_prefix",
+    "staging. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 86d0f3cdaadd3707af3921a36d8a75a8). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261119215128 direct_order_search_word_by_word_guard",
+    "staging. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 c4348da49c98b7dfcea3fe9147b18dd8). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261119215351 direct_order_search_word_by_word_split",
+    "staging. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 221b78d4fc0688f5c89096790ffecbab). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261119215640 direct_order_search_word_by_word_final",
+    "staging. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 5704d6f16ab37c84f8644115ddfa47df). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
+  [
+    "20261119215831 direct_order_search_word_by_word_rank",
+    "staging. A draft of public.phx_search_direct_order_customers(text,text,integer), one of five applied in ten "
+      + "minutes on 19 Nov 2026 while the word-by-word search was tuned (its body md5 55ad22f9cbe7c3f3dee14477328a5d07). Superseded by "
+      + "20261119234441_direct_order_search_word_by_word.sql: on 6 Dec 2026 md5(prosrc) was "
+      + "b7139bddc9ca8e51fab7b72a8f23a08b on both projects, equal to that file's body, and no draft body matches it.",
+  ],
 ]);
 
 /**
