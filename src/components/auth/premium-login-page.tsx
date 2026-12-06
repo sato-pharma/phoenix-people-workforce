@@ -34,12 +34,15 @@ const passwordRequiredMessage = "Enter your password.";
 
 const loginErrorMessages: Record<string, string> = {
   invalid_credentials: "Invalid login or password.",
-  password_setup_required: "Set your password first using “Set or reset my password” below, then sign in.",
+  // "above", never "below" (owner, 6 Dec 2026): the message box is drawn UNDER the link it names.
+  password_setup_required: "Set your password first using “Set or reset my password” above, then sign in.",
   rate_limited: "Too many failed login attempts. Please try again later.",
   // A no-script sign-in from a blocked address — the same sentence as BLOCKED_SIGN_IN_MESSAGE in
   // src/lib/auth/ip-blocklist.ts (pinned by tests/system-audit-routes-access.test.ts).
   network_blocked: "Sign-in from this network has been blocked. Ask HR to lift it.",
-  temporary_password_expired: "Your temporary password has expired. Ask HR to send you a new one.",
+  // The same sentence as TEMPORARY_PASSWORD_EXPIRED_MESSAGE in src/lib/auth/temporary-password.ts (owner,
+  // 6 Dec 2026; pinned equal by tests/temporary-password-sign-in.test.ts). It names the link above it.
+  temporary_password_expired: "Your temporary password has expired. Choose a new one with “Set or reset my password” above.",
   sign_in_unavailable: "Sign-in is temporarily unavailable. Please try again in a few minutes.",
   second_step_invalid: "That code is not right. Sign in again and enter the next code.",
   second_step_required: "This account also needs a code from your authenticator app. Sign in again to enter it.",

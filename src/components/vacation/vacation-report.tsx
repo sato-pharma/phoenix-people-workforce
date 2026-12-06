@@ -39,6 +39,7 @@ import { VacationAttachmentHistory } from "@/components/vacation/vacation-attach
 import { ReturnedRequestPanel, type ReturnedRequestEdits } from "@/components/vacation/returned-request-panel";
 import {
   vacationDayPartLabel,
+  vacationRequestStatusLabel,
   vacationTypeLabel,
   vacationUnpaidReasonLabel,
 } from "@/lib/vacation/calculations";
@@ -53,7 +54,7 @@ import type {
 import { VACATION_DAY_PARTS, VACATION_PAYMENT_STATUSES, VACATION_STATUSES, VACATION_TYPES } from "@/lib/vacation/types";
 import { cn } from "@/lib/utils";
 import { cairoDateTime12h, utcDate } from "@/lib/format/cairo-datetime";
-import { overlapWarningsLabel, showsDailySlaRunCard, vacationDaysLabel } from "@/lib/vacation/report-display";
+import { overlapWarningsLabel, showsDailySlaRunCard, vacationDaysLabel, vacationReportStatusLabel } from "@/lib/vacation/report-display";
 import { CSV_BOM, csvLine } from "@/lib/export/spreadsheet-safe";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
@@ -159,38 +160,9 @@ function statusBadgeVariant(status: VacationRequestStatus) {
   return "warning";
 }
 
-function statusLabel(status: VacationRequestStatus) {
-  if (status === "needs_assignment") return "Needs HR Assignment";
-  if (status === "pending_manager") return "Pending Manager";
-  if (status === "pending_hr") return "Pending HR";
-  if (status === "approved") return "Approved";
-  if (status === "cancelled") return "Closed";
-  return "Rejected";
-}
-
-// Dynamic, role-aware stage label for employee tracking. Built from fields already on the row
-// (no extra fetch). For the sequential workflow (Annual/Other/Compensatory/Emergency) HR
-// "records" the leave; Sick keeps its plain labels.
-function dynamicStatusLabel(row: Pick<
-  VacationRequestRecord,
-  "status" | "vacationType" | "managerName" | "managerDecision" | "hrDecision"
->): string {
-  const sequential = ["annual", "other", "compensatory", "emergency"].includes(row.vacationType);
-  if (row.status === "needs_assignment") return "Needs HR Assignment";
-  if (row.status === "pending_manager") {
-    return row.managerName ? `Waiting for ${row.managerName} approval` : "Waiting for management approval";
-  }
-  if (row.status === "pending_hr") {
-    return sequential ? "Approved by Management - Pending HR Acknowledgement" : "Pending HR";
-  }
-  if (row.status === "approved") return sequential ? "Recorded by HR" : "Approved";
-  if (row.status === "rejected") {
-    if (row.hrDecision === "rejected") return "Rejected by HR";
-    if (row.managerDecision === "rejected") return row.managerName ? `Rejected by ${row.managerName}` : "Rejected by Management";
-    return "Rejected";
-  }
-  return statusLabel(row.status);
-}
+// The words for a status live in the vacation domain: vacationReportStatusLabel (the badge's stage) and
+// vacationRequestStatusLabel (the plain name the export prints). This page keeps no list of its own —
+// its hand-written one left "returned" out, so a request sent back to the employee read "Rejected".
 
 function paymentBadgeVariant(status: VacationPaymentStatus) {
   return status === "paid" ? "success" : "warning";
@@ -332,7 +304,7 @@ function exportRequestsCSV(data: VacationRequestRecord[]) {
     r.departmentName, r.lineName, vacationTypeLabel(r.vacationType),
     vacationDayPartLabel(r.dayPart), r.startDate, r.endDate,
     r.durationDays, r.balanceBeforeDays, r.balanceAfterDays,
-    statusLabel(r.status), paymentStatusLabel(r.paymentStatus),
+    vacationRequestStatusLabel(r.status), paymentStatusLabel(r.paymentStatus),
     r.paidDurationDays, r.unpaidDurationDays,
     r.createdAt, r.managerName,
   ]));
@@ -1127,7 +1099,7 @@ function RequestCard({
           )}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
-          <Badge variant={statusBadgeVariant(row.status)}>{dynamicStatusLabel(row)}</Badge>
+          <Badge variant={statusBadgeVariant(row.status)}>{vacationReportStatusLabel(row)}</Badge>
           <Badge variant={paymentBadgeVariant(row.paymentStatus)}>{paymentStatusLabel(row.paymentStatus)}</Badge>
         </div>
       </div>
@@ -2308,7 +2280,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                           {row.unpaidReason ? <p className="mt-1 text-phx-2xs font-bold text-amber-700">{vacationUnpaidReasonLabel(row.unpaidReason)}</p> : null}
                         </td>
                         <td className="border-r border-slate-100 px-3 py-2.5">
-                          <Badge variant={statusBadgeVariant(row.status)}>{dynamicStatusLabel(row)}</Badge>
+                          <Badge variant={statusBadgeVariant(row.status)}>{vacationReportStatusLabel(row)}</Badge>
                           {row.slaStatus.isOverdue ? (
                             <p className="mt-1 text-phx-2xs font-bold text-rose-700">SLA overdue</p>
                           ) : null}
@@ -2398,7 +2370,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
               <div>
                 <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-orange-600">Request review</p>
                 <h3 className="mt-1 font-mono text-lg font-black text-slate-900">{selectedRequest.requestCode}</h3>
-                <p className="text-phx-sm font-semibold text-slate-500">{selectedRequest.employeeName} / {dynamicStatusLabel(selectedRequest)}</p>
+                <p className="text-phx-sm font-semibold text-slate-500">{selectedRequest.employeeName} / {vacationReportStatusLabel(selectedRequest)}</p>
               </div>
               <button className="rounded-sm p-2 text-slate-500 hover:bg-slate-100" onClick={() => setSelectedRequest(null)} type="button">
                 <XCircle className="h-4 w-4" />

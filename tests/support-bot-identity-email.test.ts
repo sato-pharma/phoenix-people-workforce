@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { stripComments } from "./support/comment-strip.ts";
 import { outboundCalls, withPostgrestStandIn, writesTo, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
+import { quietHoursAroundNow } from "./support/quiet-hours-window.ts";
 
 import { emailTemplateKeys } from "@/lib/email-templates/key-resolution.ts";
 import { contextVariables, htmlBlockTokens, interpolate } from "@/lib/email-templates/render-core.ts";
@@ -141,19 +142,6 @@ function templateDefaultBlock(source: string, key: string) {
   const end = source.indexOf("\n  },\n", start);
   assert.notEqual(end, -1, `templateDefaults entry for ${key} is not terminated`);
   return source.slice(start, end);
-}
-
-/** A quiet-hours window that holds the present moment in Cairo, two hours either side, so it never lapses mid-run. */
-function quietHoursAroundNow(): { end: string; start: string } {
-  const parts = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, minute: "2-digit", timeZone: "Africa/Cairo" }).formatToParts(new Date());
-  const hour = Number(parts.find((part) => part.type === "hour")?.value ?? "0") % 24;
-  const minute = Number(parts.find((part) => part.type === "minute")?.value ?? "0");
-  const now = hour * 60 + minute;
-  const clock = (minutes: number) => {
-    const wrapped = ((minutes % 1440) + 1440) % 1440;
-    return `${String(Math.floor(wrapped / 60)).padStart(2, "0")}:${String(wrapped % 60).padStart(2, "0")}`;
-  };
-  return { end: clock(now + 120), start: clock(now - 120) };
 }
 
 export async function runSupportBotIdentityEmailTests(): Promise<void> {
@@ -540,7 +528,9 @@ export async function runSupportBotIdentityEmailTests(): Promise<void> {
         { email_enabled: true, hr_id: REP.hrId, in_app_enabled: true, module_preferences: {}, preferred_channel: "email", push_enabled: true, quiet_hours_end: quiet.end, quiet_hours_start: quiet.start, telegram_enabled: false, user_id: REP.login },
       ],
     };
-    // Control: an email with no bypass IS held for this person right now, so the window is live.
+    // Control: an email with no bypass IS held for this person right now, so the window is live. An
+    // ordinary announcement, not an account email: since 6 Dec 2026 those bypass quiet hours too
+    // (tests/credential-email-quiet-hours.test.ts).
     const control: StandIn = { tables: world(preferences) };
     let held: Awaited<ReturnType<typeof createSystemNotification>> | null = null;
     const quietLog = console.log;
@@ -552,11 +542,11 @@ export async function runSupportBotIdentityEmailTests(): Promise<void> {
           held = await createSystemNotification({
             actorId: "system",
             channels: ["email"],
-            email: { notificationType: "password_reset", recipientMode: "candidate", recipients: [REP.email], subject: "Stand-in control", summary: "Stand-in control.", title: "Stand-in control" },
-            eventType: "password_reset_link_created",
+            email: { recipients: [REP.email], subject: "Stand-in control", summary: "Stand-in control.", title: "Stand-in control" },
+            eventType: "announcement",
             message: "Stand-in control.",
             metadata: { idempotencyKey: `stand-in-quiet-hours-control:${quiet.start}` },
-            module: "password_reset",
+            module: "system",
             recipientHrId: REP.hrId,
             title: "Stand-in control",
           });
@@ -566,7 +556,7 @@ export async function runSupportBotIdentityEmailTests(): Promise<void> {
     } finally {
       console.log = quietLog;
     }
-    assert.deepEqual(held!.deliveries.map((delivery) => [delivery.channel, delivery.status]), [["email", "pending"]], "control: inside this person's quiet hours an ordinary account email is held");
+    assert.deepEqual(held!.deliveries.map((delivery) => [delivery.channel, delivery.status]), [["email", "pending"]], "control: inside this person's quiet hours an ordinary email is held");
 
     const { answer, seen, standIn } = await send(input, { tables: preferences });
     assert.deepEqual(

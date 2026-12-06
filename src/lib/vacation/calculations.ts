@@ -123,6 +123,17 @@ export function normalizeVacationRequestStatus(value: unknown): VacationRequestS
     : "pending_manager";
 }
 
+/**
+ * The plain name of a request's status, read from VACATION_STATUSES — the one list. The Vacation
+ * Report wrote its own copy by hand and left "returned" out, the same slip as the reader above, so a
+ * request sent back to the employee read "Rejected" on the report and in its export (6 Dec 2026).
+ * A status added to the list is named here the day it is added.
+ */
+export function vacationRequestStatusLabel(value: unknown): string {
+  const status = normalizeVacationRequestStatus(value);
+  return VACATION_STATUSES.find((option) => option.value === status)?.label ?? status;
+}
+
 export function normalizeVacationDayPart(value: unknown): VacationDayPart | null {
   const normalized = String(value ?? "").trim().toLowerCase();
   return VACATION_DAY_PARTS.some((option) => option.value === normalized)

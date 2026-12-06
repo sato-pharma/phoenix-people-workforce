@@ -65,10 +65,25 @@ export type TemporaryPasswordSignInDecision =
   | "sign_in"
   /** A correct temporary password inside its window: open the choose-your-password screen. */
   | "choose_password"
-  /** A temporary password whose window has passed: refuse, and say to ask HR for a new one. */
+  /** A temporary password whose window has passed: refuse, and point to "Set or reset my password". */
   | "temporary_password_expired"
   /** Any other pending password (a reset link, a new account): refuse exactly as before. */
   | "setup_required";
+
+/**
+ * What the sign-in page tells a person whose temporary password ran out (owner, 6 Dec 2026, choosing
+ * "Point to the button", then "above" once the page was looked at: the message is drawn under the
+ * link). It used to say "Ask HR to send you a new one", which was no longer true and
+ * made work for HR: the reset page emails a code to the person's Sato address, and choosing a password
+ * there clears the run-out temporary one (`completePasswordSetup`), so they fix it themselves.
+ *
+ * The sign-in route answers with this constant. The sign-in page is a client component and cannot
+ * import this file (it reads node:crypto), so it prints the same sentence from its own list, under
+ * `temporary_password_expired`; tests/temporary-password-sign-in.test.ts pins the two equal and pins
+ * that the link the sentence names is on the page.
+ */
+export const TEMPORARY_PASSWORD_EXPIRED_MESSAGE =
+  "Your temporary password has expired. Choose a new one with “Set or reset my password” above.";
 
 /**
  * What a sign-in whose password was ALREADY VERIFIED does next. Reads only the two stored facts.

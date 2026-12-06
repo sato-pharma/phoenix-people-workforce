@@ -61,7 +61,7 @@ export async function runQuietHoursTelegramDeferralTests() {
   const source = read(SYSTEM);
   const quietHoursBranch = slice(
     source,
-    'if (quietHoursActive && !policy.bypassQuietHours && channel !== "in_app") {',
+    "if (waitsForQuietHours({ bypassQuietHours: policy.bypassQuietHours, channel, credentialEmail: input.email?.credentialEmail, quietHoursActive })) {",
     'if (channel === "in_app") {',
     "quiet-hours branch",
   );
