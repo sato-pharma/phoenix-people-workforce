@@ -10,13 +10,11 @@ import {
 } from "react";
 import {
   BarChart3,
-  CalendarDays,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   ClipboardList,
   FileCheck2,
-  ListChecks,
   Megaphone,
   MessageCircle,
   PackagePlus,
@@ -359,86 +357,6 @@ function TableSkeleton({ cols, rows }: { cols: number; rows: number }) {
           ))}
         </div>
       ))}
-    </div>
-  );
-}
-
-/* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
-/* --------- Pure SVG Sparkline (#5) ------------------------------------------------------------------------------------------------------------------------ */
-/* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
-
-function CostSparkline({ drafts }: { drafts: MarketingRequest[] }) {
-  // Take latest 12 drafts sorted oldest---newest for a chronological sparkline
-  const points = useMemo(() => {
-    const sorted = [...drafts]
-      .sort(
-        (a, b) =>
-          new Date(a.requestDate).getTime() -
-          new Date(b.requestDate).getTime(),
-      )
-      .slice(-12);
-
-    if (sorted.length < 2) return null;
-
-    const values = sorted.map((d) => d.estimatedCost);
-    const max = Math.max(...values);
-    const min = Math.min(...values);
-    const range = max - min || 1;
-
-    const w = 200;
-    const h = 36;
-    const padY = 4;
-
-    const coords = values.map((v, i) => ({
-      x: (i / (values.length - 1)) * w,
-      y: padY + ((max - v) / range) * (h - padY * 2),
-    }));
-
-    const pathD = coords
-      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-      .join(" ");
-
-    // Gradient fill area path
-    const areaD = `${pathD} L ${w} ${h} L 0 ${h} Z`;
-
-    return { areaD, coords, h, pathD, w };
-  }, [drafts]);
-
-  if (!points) return null;
-
-  return (
-    <div className="mt-2 border border-slate-100 bg-slate-50 p-2">
-      <p className="mb-1 text-phx-sm font-bold uppercase tracking-[0.10em] text-slate-400">
-        Cost Trend (last {Math.min(drafts.length, 12)} drafts)
-      </p>
-      <svg
-        viewBox={`0 0 ${points.w} ${points.h}`}
-        className="h-9 w-full"
-        preserveAspectRatio="none"
-      >
-        <defs>
-          <linearGradient id="spark-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#f97316" stopOpacity="0.25" />
-            <stop offset="100%" stopColor="#f97316" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-        <path d={points.areaD} fill="url(#spark-grad)" />
-        <path
-          d={points.pathD}
-          fill="none"
-          stroke="#f97316"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* Latest point dot */}
-        <circle
-          cx={points.coords[points.coords.length - 1].x}
-          cy={points.coords[points.coords.length - 1].y}
-          r="2.5"
-          fill="#f97316"
-        />
-      </svg>
     </div>
   );
 }
@@ -810,65 +728,6 @@ function ShareBar({ pct }: { pct: number }) {
       <span className="shrink-0 text-right font-bold text-orange-700">
         {pct}%
       </span>
-    </div>
-  );
-}
-
-/** Draft ROI status distribution bar */
-function DraftStatusBar({ drafts }: { drafts: MarketingRequest[] }) {
-  if (drafts.length === 0) return null;
-
-  const covers = drafts.filter(
-    (d) => d.roiStatus === "covers_required",
-  ).length;
-  const under = drafts.filter(
-    (d) => d.roiStatus === "under_target",
-  ).length;
-  const other = drafts.length - covers - under;
-
-  const total = drafts.length;
-  const pctCovers = Math.round((covers / total) * 100);
-  const pctUnder = Math.round((under / total) * 100);
-  const pctOther = 100 - pctCovers - pctUnder;
-
-  return (
-    <div className="space-y-1.5">
-      <div className="flex h-2 w-full overflow-hidden bg-slate-100">
-        {pctCovers > 0 && (
-          <div
-            className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500"
-            style={{ width: `${pctCovers}%` }}
-          />
-        )}
-        {pctUnder > 0 && (
-          <div
-            className="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-500"
-            style={{ width: `${pctUnder}%` }}
-          />
-        )}
-        {pctOther > 0 && (
-          <div
-            className="h-full bg-gradient-to-r from-slate-300 to-slate-200 transition-all duration-500"
-            style={{ width: `${pctOther}%` }}
-          />
-        )}
-      </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-phx-sm font-medium text-slate-500">
-        <span className="flex items-center gap-1">
-          <span className="inline-block h-1.5 w-1.5 bg-emerald-500" />
-          Covers ROI {covers}
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block h-1.5 w-1.5 bg-amber-500" />
-          Under Target {under}
-        </span>
-        {other > 0 && (
-          <span className="flex items-center gap-1">
-            <span className="inline-block h-1.5 w-1.5 bg-slate-300" />
-            Not Calculated {other}
-          </span>
-        )}
-      </div>
     </div>
   );
 }
@@ -1622,11 +1481,6 @@ function MarketingRequestDraftWorkspaceInner() {
     100,
   );
 
-  const totalDraftValue = useMemo(
-    () => workspace.drafts.reduce((sum, d) => sum + d.estimatedCost, 0),
-    [workspace.drafts],
-  );
-
   /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
   /* --------- Render --------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
   /* --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -1661,8 +1515,8 @@ function MarketingRequestDraftWorkspaceInner() {
               <MetricCard
                 accent="orange"
                 icon={ClipboardList}
-                label="Drafts"
-                value={workspace.drafts.length}
+                label="In approval"
+                value={workspace.inApproval.length}
               />
               <MetricCard
                 accent="emerald"
@@ -1704,25 +1558,6 @@ function MarketingRequestDraftWorkspaceInner() {
         </button>
       </div>
 
-      {/* ------ Draft ROI Health + Sparkline ------------------------------------------------------------------------------------------ */}
-      {!isLoading && workspace.drafts.length > 0 && (
-        <div className={`border border-slate-200 bg-white px-4 py-3 ${adminSoftDepthClassName}`}>
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-phx-sm font-bold uppercase tracking-[0.12em] text-slate-500">
-              Draft ROI Health
-            </span>
-            <span className="text-phx-xs font-bold text-slate-600">
-              Total: {egp(totalDraftValue)}
-            </span>
-          </div>
-          <DraftStatusBar drafts={workspace.drafts} />
-          {/* #5 --- Time-series sparkline */}
-          {workspace.drafts.length >= 2 && (
-            <CostSparkline drafts={workspace.drafts} />
-          )}
-        </div>
-      )}
-
       {/* ------ Alert Messages --------------------------------------------------------------------------------------------------------------------------------- */}
       {message ? (
         <div
@@ -1752,17 +1587,6 @@ function MarketingRequestDraftWorkspaceInner() {
         >
           <Megaphone className="h-3.5 w-3.5" />
           <span>Create</span>
-          {!isLoading && (
-            <span
-              className={`ml-0.5 px-1.5 py-0.5 text-phx-sm font-black ${
-                activeView === "create"
-                  ? "bg-white/20 text-white"
-                  : "bg-slate-200/60 text-slate-500"
-              }`}
-            >
-              {workspace.drafts.length}
-            </span>
-          )}
         </button>
         <button
           className={`flex min-w-0 flex-wrap items-center justify-center gap-1 px-1 py-2 text-phx-md font-bold transition sm:gap-1.5 sm:px-3 ${
@@ -2462,6 +2286,9 @@ function MarketingRequestDraftWorkspaceInner() {
             />
             <RoiMetric label={ROI_FORECAST_COVERAGE_LABEL} value={`${coveragePct}%`} />
           </div>
+          <p className="mt-2 text-phx-sm font-semibold text-slate-400">
+            Forecast coverage is a forecast only — {ROI_ACTUAL_IN_TRACKING_NOTE}.
+          </p>
 
           {/* Smart coverage bar --- green/amber/red */}
           <div className="mt-2 overflow-hidden bg-slate-100">
@@ -2628,88 +2455,6 @@ function MarketingRequestDraftWorkspaceInner() {
                   </div>
                 </div>
               ))
-            )}
-          </div>
-        </Card>
-
-        {/* ------ Draft Rows Card ------------------------------------------------------------------------------------------------------------------------ */}
-        <Card className="border border-slate-200 bg-white p-4 shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center bg-slate-100 text-slate-600 ring-1 ring-slate-200">
-              <ListChecks className="h-3.5 w-3.5" />
-            </div>
-            <div>
-              <p className="text-phx-md font-black text-slate-950">
-                Draft Rows
-              </p>
-              {workspace.drafts.length > 0 ? (
-                <p className="text-phx-sm font-medium text-slate-400">
-                  {`${Math.min(workspace.drafts.length, 6)} of ${workspace.drafts.length} shown`}
-                </p>
-              ) : null}
-            </div>
-          </div>
-          <div className="mt-3 space-y-1.5">
-            {isLoading ? (
-              Array.from({ length: 3 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="animate-pulse border border-slate-100 bg-slate-50 p-3"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="space-y-2">
-                      <div className="h-2.5 w-20 bg-slate-200" />
-                      <div className="h-4 w-16 bg-slate-200" />
-                    </div>
-                    <div className="h-5 w-20 bg-slate-200" />
-                  </div>
-                  <div className="mt-2 h-2.5 w-24 bg-slate-200" />
-                </div>
-              ))
-            ) : (
-              <>
-                {workspace.drafts.slice(0, 6).map((draft) => (
-                  <div
-                    className="border border-slate-100 bg-slate-50/60 p-2.5"
-                    key={draft.id}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-mono text-phx-sm font-bold text-slate-500">
-                          {draft.requestCode}
-                        </p>
-                        <p className="mt-0.5 text-phx-md font-black text-slate-950">
-                          {egp(draft.estimatedCost)}
-                        </p>
-                      </div>
-                      <Badge
-                        variant={roiBadgeVariant(draft.roiStatus)}
-                      >
-                        {forecastRoiStatusLabel(draft.roiStatus)}
-                      </Badge>
-                    </div>
-                    <div className="mt-1 flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1 text-phx-sm font-medium text-slate-400">
-                        <CalendarDays className="h-2.5 w-2.5" />
-                        {draft.requestDate}
-                      </span>
-                      <span className="text-phx-sm font-bold text-slate-500">
-                        {Math.round(draft.roiCoverageRatio * 100)}%
-                        {" "}forecast coverage
-                      </span>
-                    </div>
-                  </div>
-                ))}
-                {workspace.drafts.length === 0 ? (
-                  <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-sm font-medium text-slate-400">
-                    No draft rows yet.
-                  </p>
-                ) : (
-                  <p className="mt-1 text-center text-phx-sm font-semibold text-slate-400">
-                    Forecast only — {ROI_ACTUAL_IN_TRACKING_NOTE}.
-                  </p>
-                )}
-              </>
             )}
           </div>
         </Card>
@@ -3352,60 +3097,46 @@ function MarketingRequestDraftWorkspaceInner() {
           </div>
         </Card>
 
-        {/* ------ Drafts ------------------------------------------------------------------------------------------------------------------------------------- */}
-        <Card className="overflow-hidden border border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
-          <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">
-                  Not Submitted
-                </p>
-                <h2 className="mt-0.5 text-phx-lg font-black tracking-tight text-slate-950">
-                  Drafts
-                </h2>
+        {/* ------ Drafts — only rows the ROI sheet import left unsent; the form never saves one ------ */}
+        {!isLoading && workspace.drafts.length > 0 ? (
+          <Card className="overflow-hidden border border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.05)]">
+            <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-slate-500">
+                    Not Submitted
+                  </p>
+                  <h2 className="mt-0.5 text-phx-lg font-black tracking-tight text-slate-950">
+                    Drafts
+                  </h2>
+                  <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
+                    Imported rows that were never sent for approval.
+                  </p>
+                </div>
+                <Badge variant="neutral">{workspace.drafts.length} drafts</Badge>
               </div>
-              <Badge variant="neutral">{workspace.drafts.length} drafts</Badge>
             </div>
-          </div>
-          <div className="space-y-1.5 p-4">
-            {isLoading ? (
-              <TableSkeleton cols={3} rows={2} />
-            ) : workspace.drafts.length === 0 ? (
-              <p className="border border-dashed border-slate-200 bg-slate-50 px-3 py-4 text-center text-phx-sm font-medium text-slate-400">
-                No drafts yet.
-              </p>
-            ) : (
-              workspace.drafts.map((draft) => (
+            <div className="space-y-1.5 p-4">
+              {workspace.drafts.map((draft) => (
                 <div
-                  className="flex flex-wrap items-center justify-between gap-2 border border-slate-100 bg-slate-50/60 p-3"
+                  className="border border-slate-100 bg-slate-50/60 p-3"
                   key={draft.id}
                 >
-                  <div className="min-w-0">
-                    <p className="font-mono text-phx-sm font-bold text-slate-500">
-                      {draft.requestCode}
-                    </p>
-                    <p className="mt-0.5 text-phx-md font-black text-slate-950">
-                      {customerNameMap.get(draft.customerId) ?? "Customer"}
-                    </p>
-                    <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
-                      {requestTypeNameMap.get(draft.requestTypeId) ??
-                        "Request"}{" "}
-                      · {egp(draft.estimatedCost)}
-                    </p>
-                  </div>
-                  <button
-                    className={`flex shrink-0 items-center gap-1 border border-slate-200 bg-white px-2.5 py-1.5 text-phx-xs font-bold text-slate-700 transition hover:bg-slate-50 ${adminControlDepthClassName}`}
-                    onClick={() => setActiveView("create")}
-                    type="button"
-                  >
-                    <Pencil className="h-3 w-3" />
-                    Continue editing
-                  </button>
+                  <p className="font-mono text-phx-sm font-bold text-slate-500">
+                    {draft.requestCode}
+                  </p>
+                  <p className="mt-0.5 text-phx-md font-black text-slate-950">
+                    {customerNameMap.get(draft.customerId) ?? "Customer"}
+                  </p>
+                  <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
+                    {requestTypeNameMap.get(draft.requestTypeId) ?? "Request"}{" "}
+                    · {egp(draft.estimatedCost)}
+                  </p>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
+              ))}
+            </div>
+          </Card>
+        ) : null}
       </div>
 
       {/* ------ Empty-data hint ------------------------------------------------------------------------------------------------------------------------------ */}

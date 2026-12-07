@@ -4,9 +4,8 @@ import { test, expect } from "@playwright/test";
  * E2E tests for the Marketing Request Drafts workspace.
  *
  * Covers:
- * - Page load & metric card rendering (4 cards)
+ * - Page load & metric card rendering (4 cards: In approval, Approved, Customers, Products)
  * - Skeleton loaders for loading state
- * - Draft ROI health status bar
  * - Tab switching with count badges
  * - Draft form interactions (customer, type, dates, cost, products)
  * - Product line add/remove
@@ -21,7 +20,6 @@ import { test, expect } from "@playwright/test";
  * - Error boundary wrapping
  * - Approved requests search/filter (#7)
  * - Offline banner (#3)
- * - Cost sparkline chart (#5)
  * - Focus trap on tab panels (#1)
  * - Optimistic highlight on save (#2)
  * - Product name truncation (#6)
@@ -39,7 +37,9 @@ test.describe("Marketing Request Drafts Workspace", () => {
   // ─── Page Load ──────────────────────────────────────────────────────
 
   test("page loads and displays all four metric cards", async ({ page }) => {
-    await expect(page.getByText("Drafts")).toBeVisible();
+    await expect(page.getByText("In approval", { exact: true }).first()).toBeVisible();
+    // The form never saves a draft, so there is no Drafts tile and no Draft Rows card.
+    await expect(page.getByText("Draft Rows")).toHaveCount(0);
     await expect(page.getByText("Approved")).toBeVisible();
     await expect(page.getByText("Customers")).toBeVisible();
     await expect(page.getByText("Products")).toBeVisible();
@@ -56,10 +56,6 @@ test.describe("Marketing Request Drafts Workspace", () => {
     await expect(page.getByText("Required")).toBeVisible();
     await expect(page.getByText("Expected")).toBeVisible();
     await expect(page.getByText("Coverage")).toBeVisible();
-  });
-
-  test("displays draft rows section", async ({ page }) => {
-    await expect(page.getByText("Draft Rows")).toBeVisible();
   });
 
   // ─── RTL Support ──────────────────────────────────────────────────
@@ -143,19 +139,7 @@ test.describe("Marketing Request Drafts Workspace", () => {
     const refreshButton = page.getByTitle("Refresh data");
     await expect(refreshButton).toBeVisible();
     await refreshButton.click();
-    await expect(page.getByText("Drafts")).toBeVisible({ timeout: 10000 });
-  });
-
-  // ─── Cost Sparkline (#5) ──────────────────────────────────────────
-
-  test("cost sparkline SVG renders when drafts exist", async ({ page }) => {
-    // The sparkline is an inline SVG inside the metrics area
-    // It only renders when there are 2+ drafts. Verify no crash.
-    // At minimum the page loads without error
-    await expect(page.getByText("Drafts")).toBeVisible();
-    // If there are enough drafts, SVG elements should exist
-    const svgCount = await page.locator("svg").count();
-    expect(svgCount).toBeGreaterThanOrEqual(0); // No crash assertion
+    await expect(page.getByText("In approval", { exact: true }).first()).toBeVisible({ timeout: 10000 });
   });
 
   // ─── Approved Search/Filter (#7) ──────────────────────────────────
@@ -300,14 +284,6 @@ test.describe("Marketing Request Drafts Workspace", () => {
     await expect(page.getByText("ROI Preview")).toBeVisible();
   });
 
-  // ─── Draft ROI Health Bar ──────────────────────────────────────────
-
-  test("draft ROI health bar renders when drafts exist", async ({ page }) => {
-    // Either the health bar or the "No drafts" state should render
-    // Just verify no crash
-    await expect(page.getByText("Drafts")).toBeVisible();
-  });
-
   // ─── Focus Trap (#1) ──────────────────────────────────────────────
 
   test("focus trap keeps Tab key within create panel", async ({ page }) => {
@@ -337,7 +313,7 @@ test.describe("Marketing Request Drafts Workspace", () => {
     // The error boundary is a React class component that wraps the workspace.
     // We verify by checking the page loads correctly (boundary doesn't trigger
     // on normal render) and that no crash occurs.
-    await expect(page.getByText("Drafts")).toBeVisible();
+    await expect(page.getByText("In approval", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Activity request")).toBeVisible();
   });
 
@@ -345,14 +321,14 @@ test.describe("Marketing Request Drafts Workspace", () => {
 
   test("tablet viewport renders correctly", async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
-    await expect(page.getByText("Drafts")).toBeVisible();
+    await expect(page.getByText("In approval", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Activity request")).toBeVisible();
     await expect(page.getByText("ROI Preview")).toBeVisible();
   });
 
   test("wide desktop viewport renders correctly", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
-    await expect(page.getByText("Drafts")).toBeVisible();
+    await expect(page.getByText("In approval", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Activity request")).toBeVisible();
     await expect(page.getByText("ROI Preview")).toBeVisible();
   });
