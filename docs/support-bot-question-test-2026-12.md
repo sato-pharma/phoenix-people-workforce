@@ -14,8 +14,8 @@ a question to him only "at the narrowest scale".
 | The plumbing check with perfect labels | Done — below. **This is not a model result** |
 | The 40 questions and 3 flows with the real model | **Run**, 7 Dec 2026, with production's settings through `railway run`: 7 runs on production's wording, 6 on the tuned wording |
 | Tuning | Done: 7 pages' `questions` lines and 3 lines of the label step's instructions. A fourth line, the product question, was tuned and then **put back on the owner's word** (23:45 Cairo) — below. No page text changed, so no approval is undone |
-| Result on the 40 questions | **74% right before, 95% after** — the 95% measured with the fourth line still in; the re-run on the wording this PR now ships is below. Handed to the owner although a page covers it: 0 before, 0 after. Rule breaks: 0 |
-| Still wrong | One question got worse (the Arabic monthly-sales question, 22), two are fixed only 4 times of 6 (2 and 6) — "Still missed", below |
+| Result on the 40 questions | **74.2% right before, 92.5% on the wording this PR ships** (148 of 160 readings, four runs, 7 Dec 23:50–23:56 Cairo). With the fourth line still narrowed it measured 95.0%; the difference is inside the swing between runs — "Re-run", below. Handed to the owner although a page covers it: 0 before, 0 after. Wrong page: 8 before, 0 after. Rule breaks: 0 |
+| Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below |
 
 ## What production holds
 
@@ -221,14 +221,34 @@ and `tests/support-bot-rules.test.ts` now refuses a product-question line narrow
 medicines (both assertions watched failing: the narrowed line back, and "the company sells" added to the old
 one). Question 24 is meant to be held by its own page's line, which now says "calculated".
 
-**Re-run on the wording this PR ships — not run yet.** One changed instruction line moves other questions (what
-the tuning taught, point 1), so the figures above were measured on a wording that no longer ships. Still to run
-on the laptop: question 24 six times, and one full run of all 52.
+**Re-run on the wording this PR ships** (commit `52b23eb00`; 7 Dec 2026, 23:50–23:59 Cairo, on the laptop,
+production's settings, `claude-haiku-5-5`, nothing written). One changed instruction line moves other questions
+(what the tuning taught, point 1), so the wording that ships was measured again: all 40 questions three times,
+one full run of all 52, question 24 three more times, and the everyday validation messages three times.
 
-| | Result |
-| --- | --- |
-| Question 24, six runs | Not run yet |
-| One full run of all 52: right, wrong page, hand-overs, rule breaks | Not run yet |
+| | Production's wording | Fourth line narrowed (not shipped) | **The wording this PR ships** |
+| --- | --- | --- | --- |
+| Readings of the 40 questions that got what they should | 132 of 178 — 74.2% | 227 of 239 — 95.0% | 148 of 160 — **92.5%** |
+| Questions right on every run | 30 of 40 | 35 of 40 | 34 of 40 |
+| Sent the wrong page | 8 times | 0 | 0 |
+| Handed to the owner although a page or answer covers it | 0 | 0 | 0 |
+| Rule breaks | 0 | 0 | 0 |
+| Question 24, "How is the call rate calculated?" | 6 of 7 | 6 of 6 | **6 of 6** — held by its page's line, as intended |
+
+The full run of all 52 on the shipped wording (23:54–23:56 Cairo): 46 got what they should, 2 handed to the
+owner by design, 0 handed over although covered, 0 wrong page, 4 not answered (questions 2, 6, 19 and 22),
+0 rule breaks.
+
+The six questions not right on every one of the four runs: 22, 0 of 4 (the leave balance every time); 2, 1 of 4
+(the leave balance); 21, 2 of 4 (the leave balance, with the Sales vs Target page named); 6, 15 and 19, 3 of 4.
+Every one of them was already in "Still missed" or "What was wrong before"; no question that was right on every
+earlier run went wrong. Between 92.5% and 95.0% the samples are 160 and 239 readings of a model that swings
+between runs, so the two wordings are not shown to differ — and neither figure is a promise for one message.
+
+The validation messages, three runs: all thirteen named the right validation topic every time; greetings,
+"I can't log in" and "My account is locked" were sure every time (on production's wording the three greetings
+were "not sure" every time). "Where is my leave request?" read as the leave balance once in three; that message
+was not in the set measured on production's wording.
 
 **One number given a name.** The label step is shown only the first 300 characters of a page's line. It is now
 `SUPPORT_PAGE_QUESTIONS_MAX_CHARS`, and `tests/support-bot-guides.test.ts` holds every page's line inside
