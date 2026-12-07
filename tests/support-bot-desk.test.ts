@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { SUPPORT_LEAVE_BALANCE_GUIDE, type SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
+import type { SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
 import { SUPPORT_FIX_ANSWERED_LINE, handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportFixProposal, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
 import { SUPPORT_GUIDES, findSupportGuide, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
 import type { SupportPictureReading } from "../src/lib/support-bot/picture.ts";
@@ -738,7 +738,7 @@ async function testASurePageOutranksTheLeaveBalanceTopic() {
     return page;
   };
   const excuse = guide("excuse_request");
-  const balancePage = guide(SUPPORT_LEAVE_BALANCE_GUIDE);
+  const balancePage = guide("leave_report");
   assert.equal(balancePage.path, "/employee-portals/vacation-report", "🔴 the page that keeps the balance is the leave report's own page — the address the balance answer links to");
   const worldWith = (understanding: SupportUnderstanding): World => {
     const world = makeWorld();
@@ -764,12 +764,13 @@ async function testASurePageOutranksTheLeaveBalanceTopic() {
     assert.ok(balanceRead(own));
   }
 
-  // An answer the owner saved outranks it the same way: it is his own reply to that very question.
+  // A saved answer named with it does not outrank it: only a GUIDE page about something else does (the rule
+  // that shipped is PR 996's, guideNotAboutLeave; it was merged before this one).
   const saved = worldWith({ confident: true, intent: "leave_balance", page: { id: AN_ANSWER_ID, kind: "answer" }, reason: null });
   saved.answers = [{ answerText: "Leave carried over from last year must be used by the end of March.", id: AN_ANSWER_ID, question: "Until when can I use last year's leave?", timesSent: 0 }];
   assert.equal(await handleSupportBotUpdate(said("Until when can I use last year's leave?"), saved.ports), "answered");
-  assert.equal(botKeys(saved).at(-1), "saved_answer");
-  assert.ok(!balanceRead(saved));
+  assert.equal(botKeys(saved).at(-1), "leave_balance", "a saved answer named with a leave-balance reading still gets the balance");
+  assert.ok(balanceRead(saved));
 
   // Not sure is still not sure: buttons, whatever page was named.
   const unsure = worldWith({ confident: false, intent: "leave_balance", page: { key: excuse.key, kind: "guide" }, reason: null });
@@ -1386,6 +1387,21 @@ async function testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed() {
   assert.equal(unread.length, 40);
   assert.deepEqual(unread.filter((result) => result.kind === "handover").map((result) => result.id), [], "🔴 one unread first message never loops to the owner: the person is shown the menu");
   assert.ok(unread.every((result) => result.key === "menu_unclear"));
+
+  // The real model's mislabel of 7 Dec 2026 (PR 988): the sales questions read as the leave balance WITH the Sales
+  // vs Target page named. The desk now sends the page; a real leave question naming the leave page keeps its balance.
+  const misread: SupportTestUnderstand = async (message, topic, pages) => {
+    const key = message === SUPPORT_TEST_QUESTIONS[2] || message === SUPPORT_TEST_QUESTIONS[3] ? "leave_report" : "sales_vs_target";
+    const page = pages.some((offered) => offered.ref.kind === "guide" && offered.ref.key === key) ? { key, kind: "guide" as const } : null;
+    const understanding: SupportUnderstanding = { confident: true, intent: "leave_balance", page, reason: null };
+    return { label: label(message, topic, pages.length, understanding), understanding };
+  };
+  const sales = await runSupportQuestionTest({ answers: [], approvals, only: ["q3", "q4", "q21", "q22"], understand: misread });
+  assert.deepEqual(
+    Object.fromEntries(sales.map((result) => [result.id, result.key])),
+    { q21: "guide_sales_vs_target", q22: "guide_sales_vs_target", q3: "leave_balance", q4: "leave_balance" },
+    "🔴 a sales question the model reads as the leave balance, with the sales page named, is sent Read your Sales vs Target — and a real leave question naming the leave page still gets its balance",
+  );
 }
 
 /**

@@ -15,7 +15,7 @@ a question to him only "at the narrowest scale".
 | The 40 questions and 3 flows with the real model | **Run**, 7 Dec 2026, with production's settings through `railway run`: 7 runs on production's wording, 6 on the tuned wording |
 | Tuning | Done: 7 pages' `questions` lines and 3 lines of the label step's instructions. A fourth line, the product question, was tuned and then **put back on the owner's word** (23:45 Cairo) — below. No page text changed, so no approval is undone |
 | Result on the 40 questions | **74.2% right before, 92.5% on the wording this PR ships** (148 of 160 readings, four runs, 7 Dec 23:50–23:56 Cairo). With the fourth line still narrowed it measured 95.0%; the difference is inside the swing between runs — "Re-run", below. Handed to the owner although a page covers it: 0 before, 0 after. Wrong page: 8 before, 0 after. Rule breaks: 0 |
-| The desk rule of 8 Dec 2026 | **Added**, on the owner's word: a page the label step is sure of outranks the leave-balance topic, except the leave balance's own page. Over eight runs on the shipped wording: 91.6% without it, **94.4%** with it (302 of 320). Question 2 right 7 of 8 and question 21 right 8 of 8; question 22 is not fixed by it — "The desk rule of 8 Dec 2026", below |
+| The desk rule of 8 Dec 2026 | **Added**, on the owner's word: a guide page the label step is sure of outranks the leave-balance topic, except a leave page (shipped as PR 996's rule). Sales vs Target and the Monthly Closing now offer each other as a button. Over eight runs on the shipped wording: 91.6% without it, **94.4%** with it (302 of 320). Question 2 right 7 of 8 and question 21 right 8 of 8; question 22 is not fixed by it — "The desk rule of 8 Dec 2026", below |
 | Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below |
 
 ## What production holds
@@ -337,12 +337,19 @@ He decided it for one topic the next day: "The desk rule of 8 Dec 2026", below.
 
 ### The desk rule of 8 Dec 2026
 
+**The rule that ships is PR 996's** (`guideNotAboutLeave` in `coach.ts`, merged 8 Dec 2026 at 00:35 Cairo,
+before this one). It differs from the version measured below in two ways: four leave pages keep the balance,
+not one (the leave report, request leave, approve leave, a joiner's first leave), and a saved answer does not
+outrank the topic. Neither changes a reading below. Every reading the rule changed named the two-hour excuse
+page or Sales vs Target, and neither is a leave page. Every leave question named the leave report. Production
+has no saved answers. So on all eight runs the shipped rule gives the same answers as the one measured.
+
 The owner, 8 Dec 2026: "let a page Phoenix Support is sure of outrank the leave-balance topic". So when a
 message is read as "leave balance" and the label step is sure of a page or a saved answer, the desk now sends
 that page. One page is left out: "See your leave balance and requests", the leave balance's own page. With it
 named, or with no page named, the person still gets their own balance, read at that moment. Only this one
 topic gives way; every other topic still decides over a named page, and a reading that is "not sure" still
-shows buttons. The rule is `SUPPORT_LEAVE_BALANCE_GUIDE` in `src/lib/support-bot/coach.ts`, pinned in
+shows buttons. The measured version was `SUPPORT_LEAVE_BALANCE_GUIDE` in `src/lib/support-bot/coach.ts`, pinned in
 `tests/support-bot-desk.test.ts`; each of its three assertions was watched failing (the topic deciding again:
 "leave_balance" where the excuse page was expected; every page outranking: the leave page sent where the
 balance was expected; the constant naming another page: the wrong address).
@@ -377,7 +384,19 @@ Monthly Closing with a "Read your Sales vs Target" one, each only while that pag
 (the 40 questions, with no topic and with "other", against every page: 80 requests, the same sha256
 `70cd8602` with and without the button, 8 Dec 2026, 00:34 Cairo), so the eight runs stand for it. It does not
 fix question 22 either, for the reason above: on the shipped wording that question names no page. Two other
-fixes for the same question were closed for this one (PRs 993 and 995, the owner's choice of one PR).
+fixes for the same question were closed for this one (PRs 993 and 995, the owner's choice of one PR); PR 996's rule, merged first, is the leave rule that ships.
+
+**Decided for the leave balance, after PR 988 merged** (owner, 8 Dec 2026, 00:30 Cairo: "Fix the sales questions
+getting the leave balance"). A sure "leave balance" reading that names a guide page not about leave is now sent
+that page; a leave page, a saved answer or no page still gets the person's own balance (`guideNotAboutLeave` in
+`coach.ts`). In the full run above, every right leave-balance answer named "See your leave balance and
+requests", and the one wrong one, question 22, named "Read your Sales vs Target": the rule changes exactly that
+row. The re-run on the shipped wording says question 21 named the sales page when it got the leave balance, and
+question 22 named it 4 times of 6, so those readings now get the sales page; a reading that names no page still
+gets the balance. Question 2 (the Arabic two-hour excuse) is helped only where it named the excuse page; its
+labels were not kept in this report. **Not measured with the real model after the change** — the desk tests
+reproduce the recorded mislabel, and the next laptop run of `scripts/support-bot-question-test.ts` measures it.
+Other topics (the CVs question read as a request's status) are unchanged: they are his decision.
 
 ### Every message
 

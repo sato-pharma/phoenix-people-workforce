@@ -917,6 +917,14 @@ me." Both of his test tickets that morning went to him for two reasons, read fro
   be handed over at once; it now shows what the bot can answer, with "Talk to Omar Gawish" last (`other_no_page`). The
   same thing asked again with no page, or a press of that button, reaches him. It counts with an unsure reading:
   twice and the chat is his, as before.
+- **A page about something else beats the leave balance** (owner, 8 Dec 2026: "Fix the sales questions getting the
+  leave balance"). A sure "leave balance" reading that names a guide page NOT about leave is sent that page
+  (`SUPPORT_LEAVE_GUIDE_KEYS` and `guideNotAboutLeave` in `coach.ts`). In his 40-question test the AI named Read your
+  Sales vs Target for "where are my sales this month" and still chose the leave-balance topic, and the bot followed
+  the topic. A leave page (the leave report, request leave, approve leave, the first leave request), a saved answer or
+  no page still gets the person's own balance. It holds after "Something else" and "Still not working" too, because
+  those readings go through the same routing. Only the leave balance is covered; a page beating another topic is his
+  decision. Pinned in `tests/support-bot-rules.test.ts` and `tests/support-bot-desk.test.ts`.
 - **What stays unread is what was asked FOR him:** a customer's details for a place the bot cannot place (no sign and
   no name plate, no timetable, a name not on the board, a building with no sign) and "I want Omar Gawish". Those go to
   him exactly as written, and no model is shown them.
