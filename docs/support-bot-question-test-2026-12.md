@@ -16,7 +16,8 @@ a question to him only "at the narrowest scale".
 | Tuning | Done: 7 pages' `questions` lines and 3 lines of the label step's instructions. A fourth line, the product question, was tuned and then **put back on the owner's word** (23:45 Cairo) — below. No page text changed, so no approval is undone |
 | Result on the 40 questions | **74.2% right before, 92.5% on the wording this PR ships** (148 of 160 readings, four runs, 7 Dec 23:50–23:56 Cairo). With the fourth line still narrowed it measured 95.0%; the difference is inside the swing between runs — "Re-run", below. Handed to the owner although a page covers it: 0 before, 0 after. Wrong page: 8 before, 0 after. Rule breaks: 0 |
 | The desk rule of 8 Dec 2026 | **Added**, on the owner's word: a guide page the label step is sure of outranks the leave-balance topic, except a leave page (shipped as PR 996's rule). Sales vs Target and the Monthly Closing now offer each other as a button. Over eight runs on the shipped wording: 91.6% without it, **94.4%** with it (302 of 320). Question 2 right 7 of 8 and question 21 right 8 of 8; question 22 is not fixed by it — "The desk rule of 8 Dec 2026", below |
-| Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below |
+| Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below. That is the small model; on the larger one none of them missed in three runs (next row) |
+| The larger model, 8 Dec 2026 | **The label step reads on `claude-sonnet-5-5`**, on the owner's word ("use the larger Claude model for Phoenix Support's label step"), with three sentences added to its instructions. Three full runs: **120 of 120**, against 302 of 320 (94.4%) on the small model; question 22 right 3 of 3 (was 0 of 8). It costs 20 times as much a token: about 1.2 US cents a message, about 66 US cents a full run of this test. Drafts and pictures stay on the small model — "The larger model", below |
 
 ## What production holds
 
@@ -398,6 +399,78 @@ labels were not kept in this report. **Not measured with the real model after th
 reproduce the recorded mislabel, and the next laptop run of `scripts/support-bot-question-test.ts` measures it.
 Other topics (the CVs question read as a request's status) are unchanged: they are his decision.
 
+### The larger model
+
+The owner, 8 Dec 2026, 01:20 Cairo: "use the larger Claude model for Phoenix Support's label step". Nine
+wordings had been tried on question 22 with the small model and each one only moved the miss ("What wording
+cannot fix", above). So the label step now asks `claude-sonnet-5-5` in place of `claude-haiku-5-5`
+(`SUPPORT_CLAUDE_MODEL` in `src/lib/support-bot/understanding.ts`). Only the label step moved: the drafts of
+saved answers and the reading of pictures stay on the small model. The model is his choice, never changed
+unasked.
+
+**The switch alone**, the wording untouched, three full runs of all 52 (8 Dec 2026, 01:18 to 01:24 Cairo), every
+one of 162 readings by `claude-sonnet-5-5`, none failed:
+
+| | Small model, eight runs | Larger model, three runs |
+| --- | --- | --- |
+| The 40 questions right | 302 of 320 — 94.4% | 118 of 120 — 98.3% (39, 39 and 40) |
+| Question 22, مبيعاتي الشهر ده فين | 0 of 8 | 3 of 3 |
+| Question 6, مش عارف أدخل على فينكس | 5 of 8 | 3 of 3 |
+| Questions 15 and 19 | 6 of 8 each | 3 of 3 each |
+| Questions 2, 26 and 36 | 7 of 8 each | 3 of 3 each |
+| Question 35, "How do I submit an expense?" | 8 of 8 | **1 of 3** |
+| Wrong page, handed over although covered, rule breaks | 0, 0, 0 | 0, 0, 0 |
+| The 12 flows | as expected | as expected on every run |
+
+**What the larger model got wrong, and the three sentences that ship with it.** It is stricter about being
+sure. Two pages answer the expense question (submit one, and attach its receipt), so it named no page, which is
+right, and then called the message "not sure", which is wrong: the person got the unclear menu instead of the
+list of pages. On the 28 everyday messages, read three times, it scored 79 of 84 against the small model's 83 of
+84: "It wants the first and last name of the doctor" got the Validate again guide 2 times of 3, and "The app
+won't open on my phone" got the sign-in help 3 times of 3. One sentence was added for each, in one round:
+
+| Line | What was added | Measured |
+| --- | --- | --- |
+| The "confident" paragraph | "Which page answers it is a separate question: a clear message that two pages could answer is still confident true, with page none." | Twenty questions three times: 60 of 60, every label unchanged. The same idea written into the how-to line also scored 60 of 60 but changed question 10's topic, so this one was kept |
+| The customer's name | "Phoenix wants or asks for the first, middle and last name," | With all three in: the everyday messages 84 of 84 |
+| Any other problem | "for example the Phoenix app will not open, crashes or is slow." | With all three in: the everyday messages 84 of 84 |
+
+The expense sentence alone left the everyday messages at 79 of 84; all three together gave 84 of 84, and 27 of
+the 40 questions read three times were right on every one of 81 readings. The product question's line was not
+touched.
+
+**As it ships**, the model and the three sentences together, three full runs of all 52 (8 Dec 2026, 01:43 to
+01:48 Cairo), every one of 162 readings by `claude-sonnet-5-5`, none failed, nothing written:
+
+| | Run 1 | Run 2 | Run 3 |
+| --- | --- | --- | --- |
+| The 40 questions right | 40 | 40 | 40 |
+| Wrong page | 0 | 0 | 0 |
+| Handed to the owner (the two the flows are built to make) | 2 | 2 | 2 |
+| Handed over although a page or answer covers it | 0 | 0 | 0 |
+| Not answered | 0 | 0 | 0 |
+| Rule breaks | 0 | 0 | 0 |
+| The 12 flows as expected | 12 | 12 | 12 |
+
+**120 of 120.** No question was worse than on the small model; questions 2, 6, 15, 19, 22, 26 and 36 were
+better. Three runs are a sample, not a promise: the small model also had clean stretches, and the next change
+to what the label step reads is measured again, on the model that ships.
+
+**Speed.** Half the readings came back within 1.8 seconds, nine in ten within 2.7, and the slowest of the 162
+took 4.9 (the small model: half within 1.3). On the three runs of the switch alone the slowest was 12.1
+seconds. A reading is given up after 20.
+
+**What it costs.** The published rate, read on Anthropic's pricing page on 8 Dec 2026, is 2 US dollars a million
+tokens in and 10 out, against 0.10 and 0.50 for the small model: 20 times as much. A message is about 5,900
+tokens in and 30 out, so about 1.2 US cents against 0.06. The desk stops reading at 1,500 messages a day, which
+is about 18 US dollars a day at the very worst. Production's cost table (`support_bot_ai_usage`) held no rows
+on 8 Dec 2026 at 01:25 Cairo, so there is no real volume to price yet. The rate is on file in
+`src/lib/support-bot/cost.ts`, so the desk's cost meter shows these readings in dollars.
+
+**Pinned.** `tests/support-bot-rules.test.ts` holds the model and the three sentences, and
+`tests/support-bot-outreach.test.ts` the price; each of the five assertions was watched failing with its fix
+taken out (the small model put back, each sentence removed, the price row removed).
+
 ### Every message
 
 The full run on the final wording, 23:26 to 23:28 Cairo on 7 Dec 2026. One row per run: the message, what
@@ -465,8 +538,10 @@ the bot did, and the model's label and how sure it was.
 | One full run of all 52, before | 54 | 305,794 | 1,675 | about $0.031 |
 | One full run of all 52, after | 54 | 315,892 | 2,015 | about $0.033 |
 | The whole evening through the runner, every wording and repeat | about 1,700 | | | about $1.00 |
+| One full run of all 52 on the larger model, 8 Dec 2026 | 54 | 319,294 | 1,670 | about $0.66 |
 
-A reading costs about six hundredths of a US cent: nearly all of it is the 38 pages' question lines, sent with
+A reading costs about six hundredths of a US cent on the small model and about 1.2 US cents on the larger one
+the label step uses since 8 Dec 2026: nearly all of it is the 38 pages' question lines, sent with
 every message. The side check of validation messages made several hundred more calls that the runner does not meter.
 
 ### Hand-overs before and after the tuning
@@ -492,7 +567,8 @@ railway run --project dc218ad3-99b7-4aff-be38-953a57524a71 --service phoenix-peo
 ```
 
 It reads the approvals and saved answers live through the bot's own store, read-only. One run of all 52 takes
-about a minute and a half and costs about three US cents. **Run it one process at a time** — the laptop fell
+about two minutes and costs about 66 US cents (three before the label step moved to the larger model on 8 Dec
+2026). **Run it one process at a time** — the laptop fell
 under 1 GB of free memory during the December runs — **and never read one run as the answer** (see "What the
 tuning taught").
 

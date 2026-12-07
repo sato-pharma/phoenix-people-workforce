@@ -124,10 +124,13 @@ export type SupportAiPrice = { inputPerMillionUsd: number; modelPrefix: string; 
  * 🔴 Never add a guessed price: a model that is not here is shown in tokens alone.
  *   - claude-haiku-5-5: Anthropic's published first-party rate for prompts up to 100,000 tokens (this desk's
  *     prompts are a few thousand). Read on 6 Dec 2026; re-read it before trusting it after a price change.
+ *   - claude-sonnet-5-5: the same published page, one rate at every prompt size. Read on 8 Dec 2026, the day
+ *     the owner moved the label step to it (understanding.ts): 20 times the small model, a token for a token.
  *   - gpt-5.4-nano: the rate this repository already records in `src/lib/ai/openai-client.ts`.
  */
 export const SUPPORT_AI_PRICES: readonly SupportAiPrice[] = [
   { inputPerMillionUsd: 0.1, modelPrefix: "claude-haiku-5-5", outputPerMillionUsd: 0.5, source: "Anthropic published rate, read 6 Dec 2026" },
+  { inputPerMillionUsd: 2, modelPrefix: "claude-sonnet-5-5", outputPerMillionUsd: 10, source: "Anthropic published rate, read 8 Dec 2026" },
   { inputPerMillionUsd: 0.2, modelPrefix: "gpt-5.4-nano", outputPerMillionUsd: 1.25, source: "src/lib/ai/openai-client.ts" },
 ];
 
