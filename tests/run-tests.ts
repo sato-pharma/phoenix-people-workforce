@@ -3364,6 +3364,7 @@ import { runFinanceCommandCenterBehaviourTests } from "./finance-command-center-
 import { runOperationsActivityFeedBehaviourTests } from "./operations-activity-feed-behaviour.test.ts";
 import { runOverviewDashboardBehaviourTests } from "./overview-dashboard-behaviour.test.ts";
 import { runSupportRequestsBehaviourTests } from "./support-requests-behaviour.test.ts";
+import { runSupportRequestAttachmentsTests } from "./support-request-attachments.test.ts";
 import { runVisitsReportRowBehaviourTests } from "./visits-report-row-behaviour.test.ts";
 import { runSrcLibFolderTestCoverageTests } from "./src-lib-folder-test-coverage.test.ts";
 import { runPhoenixCrmVisitsAgentIndexTests } from "./phoenix-crm-visits-agent-index.test.ts";
@@ -13354,6 +13355,7 @@ await runTest("src/lib/finance, run (REC-079): a Finance Command Center source t
 await runTest("src/lib/operations, run (REC-079): the business activity feed names a source it cannot read instead of showing a quiet day, keeps test fixtures out of the feed and its counts, and reads only the sources the viewer's grants open", runOperationsActivityFeedBehaviourTests);
 await runTest("src/lib/overview, run (REC-079): a section the viewer's grants do not open is never fetched, and an activity source that cannot be read is named on the overview while the rest of the page still loads", runOverviewDashboardBehaviourTests);
 await runTest("src/lib/support-requests, run (REC-079): a ticket is opened in the signed-in employee's name whatever the form sends, saved before HR is alerted and the unaddressed alert reported, an employee lists only their own, the queue and the status are HR's, and a missing table answers empty", runSupportRequestsBehaviourTests);
+await runTest("src/lib/support-requests attachments (7 Dec 2026): a Request Support file is really stored on the private bucket, its upload slot is in the caller's own folder, a request accepts only the caller's own files that storage holds inside 10 MB and PDF/PNG/JPG and writes nothing otherwise, and only the requester and HR (support_requests:read) can open one — anyone else 403 with nothing signed", runSupportRequestAttachmentsTests);
 await runTest("src/lib/visits-report, run (REC-079): the report table and its download read one row mapper, a visit's type is the resolved word never the vendor's raw Unknown, and its time is the save time until a check-in is matched", runVisitsReportRowBehaviourTests);
 await runTest("every folder under src/lib/ is imported by at least one test (REC-079, F-ENG-011): type-only imports and paths in comments or file reads do not count, and a new untested folder fails by name", runSrcLibFolderTestCoverageTests);
 await runTest("Phoenix CRM visits: the agent-day index carries both doors' exact agent expression and predicate, nothing drops it, the landing's double-visit summary has a date floor and the typed-pharmacy report pages by keyset", runPhoenixCrmVisitsAgentIndexTests);

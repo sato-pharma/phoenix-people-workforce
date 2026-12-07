@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CalendarClock, CheckCircle2, Clock, Send, Upload, X } from "lucide-react";
 
+import { SupportRequestAttachmentList } from "@/components/admin/support-request-attachments";
 import { Button } from "@/components/ui/button";
 import {
   PortalEmptyState,
@@ -23,13 +24,19 @@ import type { EmployeePortalShellData } from "@/lib/employee-portal/service";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import {
+  SUPPORT_ATTACHMENT_MAX_FILES,
+  formatSupportAttachmentSize,
+  supportAttachmentProblem,
+} from "@/lib/support-requests/attachment-rules";
+import type { SupportRequestAttachment } from "@/lib/support-requests/types";
+import {
   phxFieldClassName,
   phxFieldInvalidClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
 
 type SupportRequestRow = {
-  attachments: { name: string; size: number; type: string }[];
+  attachments: SupportRequestAttachment[];
   category: string;
   createdAt: string;
   description: string;
@@ -73,6 +80,12 @@ export function ContactHRSupportPage({
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
+  // Why a chosen file was left out (wrong type, empty, over 10 MB, past the tenth). Until 7 Dec 2026
+  // a file over the limit simply never appeared in the list, with no word said.
+  const [attachmentNotice, setAttachmentNotice] = useState<string | null>(null);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  // Where each chosen file landed in storage, so a retry after a failed send does not upload it again.
+  const uploadedPathsRef = useRef(new WeakMap<File, string>());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -203,31 +216,70 @@ export function ContactHRSupportPage({
 
   const handleFilesAdded = (files: FileList | null) => {
     if (!files || files.length === 0) return;
-    const incoming = Array.from(files);
-    setAttachments((existing) => {
-      const seen = new Set(existing.map((f) => `${f.name}:${f.size}`));
-      const merged = [...existing];
-      for (const file of incoming) {
-        const key = `${file.name}:${file.size}`;
-        if (!seen.has(key) && file.size <= 10 * 1024 * 1024) {
-          merged.push(file);
-          seen.add(key);
-        }
+    // The same rules the server and the storage bucket apply (attachment-rules.ts), so a file the
+    // form accepts is never refused later for its type or size — and a file it refuses is named.
+    const seen = new Set(attachments.map((f) => `${f.name}:${f.size}`));
+    const merged = [...attachments];
+    const refused: string[] = [];
+    for (const file of Array.from(files)) {
+      const key = `${file.name}:${file.size}`;
+      if (seen.has(key)) continue;
+      const problem = supportAttachmentProblem({ name: file.name, size: file.size, type: file.type });
+      if (problem) {
+        refused.push(problem);
+        continue;
       }
-      return merged.slice(0, 10);
-    });
+      if (merged.length >= SUPPORT_ATTACHMENT_MAX_FILES) {
+        refused.push(`${file.name} was left out: up to ${SUPPORT_ATTACHMENT_MAX_FILES} files can be attached.`);
+        continue;
+      }
+      merged.push(file);
+      seen.add(key);
+    }
+    setAttachments(merged);
+    setAttachmentNotice(refused.length > 0 ? refused.join(" ") : null);
+    // Clear the picker so choosing the same file again (after removing it) still fires a change.
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const removeAttachment = (name: string, size: number) => {
     setAttachments((existing) =>
       existing.filter((f) => !(f.name === name && f.size === size)),
     );
+    setAttachmentNotice(null);
   };
 
-  const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  // One file: ask the server for an upload slot in the employee's own folder, then send the bytes
+  // straight to storage at that one-time address. Only the slot's path goes with the request.
+  const uploadAttachment = async (file: File): Promise<string> => {
+    const cached = uploadedPathsRef.current.get(file);
+    if (cached) return cached;
+    const slotResponse = await fetch("/api/support/requests/attachments/upload-url", {
+      body: JSON.stringify({ fileName: file.name, size: file.size, type: file.type }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+    });
+    const slot = (await slotResponse.json().catch(() => ({}))) as {
+      contentType?: string;
+      message?: string;
+      path?: string;
+      signedUrl?: string;
+    };
+    if (!slotResponse.ok || !slot.signedUrl || !slot.path) {
+      throw new Error(slot.message ?? `${file.name} could not be uploaded. Try again.`);
+    }
+    const upload = await fetch(slot.signedUrl, {
+      body: file,
+      // The type the slot was minted for: storage refuses anything but PDF, PNG and JPG, and a phone
+      // can report a JPG as image/jpg or a PDF with no type at all.
+      headers: { "content-type": slot.contentType ?? file.type ?? "application/octet-stream", "x-upsert": "false" },
+      method: "PUT",
+    });
+    if (!upload.ok) {
+      throw new Error(`${file.name} could not be uploaded. Check your connection and try again.`);
+    }
+    uploadedPathsRef.current.set(file, slot.path);
+    return slot.path;
   };
 
   const formatRequestDate = (iso: string) => {
@@ -252,13 +304,20 @@ export function ContactHRSupportPage({
     setAlertNotDelivered(false);
     setIsSubmitting(true);
     try {
+      // Every file is stored before the request is sent, so the request never names a file HR
+      // cannot open. A file already stored on an earlier try is not sent again.
+      const uploaded: { name: string; path: string }[] = [];
+      for (let index = 0; index < attachments.length; index += 1) {
+        const file = attachments[index];
+        setUploadStatus(
+          attachments.length === 1 ? "Uploading file..." : `Uploading file ${index + 1} of ${attachments.length}...`,
+        );
+        uploaded.push({ name: file.name, path: await uploadAttachment(file) });
+      }
+      setUploadStatus(null);
       const response = await fetch("/api/support/requests", {
         body: JSON.stringify({
-          attachments: attachments.map((f) => ({
-            name: f.name,
-            size: f.size,
-            type: f.type,
-          })),
+          attachments: uploaded,
           category,
           description,
           employeeName,
@@ -274,6 +333,8 @@ export function ContactHRSupportPage({
         notification?: { recipientCount?: number };
       };
       if (!response.ok) {
+        // A refused file (400) is uploaded afresh on the next try rather than reused.
+        if (response.status === 400) uploadedPathsRef.current = new WeakMap();
         throw new Error(
           payload.message ?? "We couldn't submit your request. Try again.",
         );
@@ -290,6 +351,7 @@ export function ContactHRSupportPage({
       setSubject("");
       setDescription("");
       setAttachments([]);
+      setAttachmentNotice(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       if (typeof window !== "undefined" && draftKey) {
         try {
@@ -306,6 +368,7 @@ export function ContactHRSupportPage({
           : "We couldn't submit your request. Try again.",
       );
     } finally {
+      setUploadStatus(null);
       setIsSubmitting(false);
     }
   };
@@ -517,11 +580,12 @@ export function ContactHRSupportPage({
                         {file.name}
                       </span>
                       <span className="shrink-0 text-phx-sm tabular-nums text-orange-600">
-                        {formatFileSize(file.size)}
+                        {formatSupportAttachmentSize(file.size)}
                       </span>
                       <button
                         aria-label={`Remove ${file.name}`}
                         className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-orange-500 transition hover:bg-orange-100 hover:text-orange-700"
+                        disabled={isSubmitting}
                         onClick={() => removeAttachment(file.name, file.size)}
                         type="button"
                       >
@@ -531,6 +595,15 @@ export function ContactHRSupportPage({
                   ))}
                 </ul>
               )}
+              {attachmentNotice ? (
+                <p
+                  aria-live="polite"
+                  className="mt-2 border border-amber-200 bg-amber-50 px-3 py-2 text-phx-sm font-semibold text-amber-800 [overflow-wrap:anywhere]"
+                  role="status"
+                >
+                  {attachmentNotice}
+                </p>
+              ) : null}
             </div>
 
             <Button
@@ -540,7 +613,7 @@ export function ContactHRSupportPage({
               type="submit"
             >
               {isSubmitting ? (
-                "Submitting..."
+                uploadStatus ?? "Submitting..."
               ) : (
                 <>
                   <Send className="mr-2 h-4 w-4" />
@@ -650,9 +723,9 @@ export function ContactHRSupportPage({
                           </p>
                         ) : null}
                         {request.attachments.length > 0 ? (
-                          <p className="mt-1 text-phx-sm font-bold uppercase tracking-wider text-slate-400">
-                            {request.attachments.length} attachment{request.attachments.length === 1 ? "" : "s"}
-                          </p>
+                          <div className="mt-1.5">
+                            <SupportRequestAttachmentList attachments={request.attachments} requestId={request.id} />
+                          </div>
                         ) : null}
                       </td>
                       <td className="break-words px-3 py-2.5 text-slate-600">
@@ -689,9 +762,9 @@ export function ContactHRSupportPage({
                     </p>
                   ) : null}
                   {request.attachments.length > 0 ? (
-                    <p className="mt-1.5 text-phx-sm font-bold uppercase tracking-wider text-slate-400">
-                      {request.attachments.length} attachment{request.attachments.length === 1 ? "" : "s"}
-                    </p>
+                    <div className="mt-1.5">
+                      <SupportRequestAttachmentList attachments={request.attachments} requestId={request.id} />
+                    </div>
                   ) : null}
                 </PortalRecordCard>
               ))}

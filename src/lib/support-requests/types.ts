@@ -9,10 +9,22 @@
 export const SUPPORT_REQUEST_STATUSES = ["Pending", "In Progress", "Resolved", "Closed"] as const;
 export type SupportRequestStatus = (typeof SUPPORT_REQUEST_STATUSES)[number];
 
+/**
+ * One file on a request, as a page sees it. `fileId` opens the stored file through
+ * /api/support/requests/<id>/attachments/<fileId>; it is null for an entry that holds a name only
+ * (the form sent names and no files until 7 Dec 2026), which a page shows as never uploaded.
+ */
 export type SupportRequestAttachment = {
+  fileId: string | null;
   name: string;
   size: number;
   type: string;
+};
+
+/** What the form sends for each file it already uploaded to its slot. */
+export type SupportRequestAttachmentUpload = {
+  name: string;
+  path: string;
 };
 
 export type SupportRequestRow = {
@@ -29,7 +41,7 @@ export type SupportRequestRow = {
 };
 
 export type CreateSupportRequestInput = {
-  attachments?: SupportRequestAttachment[];
+  attachments?: SupportRequestAttachmentUpload[];
   category: string;
   description: string;
   employeeName: string;
