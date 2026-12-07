@@ -218,7 +218,14 @@ function testKeysAndTheButtonsThatCarryThem() {
     // A page that was sent is recorded on the message as guide_<key>. A fixed text of the bot with that very
     // name (guide_google_place is one) would make the two indistinguishable in the chat's record.
     assert.ok(!isSupportWordingKey(`guide_${guide.key}`), `${named(guide)}: guide_${guide.key} is already the name of one of the bot's fixed texts — give the page another key`);
+    if (guide.alsoSee !== undefined) {
+      assert.ok(findSupportGuide(guide.alsoSee), `${named(guide)}: its alsoSee "${guide.alsoSee}" is a page that exists — a button to nowhere is never offered`);
+      assert.notEqual(guide.alsoSee, guide.key, `${named(guide)}: its alsoSee is another page, not itself`);
+    }
   }
+  // The owner, 8 Dec 2026, on "where are my sales this month": "MONTHLY CLOSING & SALES VS TARGET".
+  assert.equal(findSupportGuide("sales_vs_target")?.alsoSee, "monthly_closing", "Sales vs Target offers the Monthly Closing under it");
+  assert.equal(findSupportGuide("monthly_closing")?.alsoSee, "sales_vs_target", "and the Monthly Closing offers Sales vs Target");
 
   // The edges of the pattern: the longest key it allows still fits a button and still comes back.
   const longest = `a${"b".repeat(30)}`;
