@@ -955,3 +955,33 @@ direct order's discount, because the usual word is on the list. The Marketing Re
 goes to its first approver at once, because it does (`createMarketingRequestDraft` writes `pending_approval`). The
 form's button read "Save Draft" until 7 Dec 2026, when it was renamed "Submit Request" at the owner's choice. The page
 changed with it and needed his approval again.
+
+## A sure topic and a sure page that disagree: two buttons (8 Dec 2026)
+
+The label step names two things for a message: a topic (the leave balance, signing in, a request's status, "how to",
+"other" and so on) and, when it can, the page that fits. The desk follows the topic first and looks at the page only for
+"how to" and "other". On 7 Dec 2026 "مبيعاتي الشهر ده فين" (where are my sales this month) was read as the leave balance
+with "Read your Sales vs Target" named beside it, sure of both, on every run, so the person was sent their own leave
+balance (`docs/support-bot-question-test-2026-12.md`, "What wording cannot fix"). Asked to choose (multiple choice,
+8 Dec 2026), the owner picked **"Two buttons"**: when the two disagree the bot asks which one, and never picks.
+
+- **Which topics.** The five with an answer of their own, in `SUPPORT_TOPIC_ANSWERS` (`coach.ts`): the leave balance,
+  a request's status, signing in, the payslip page and a detail on the person's own record. Each lists the pages that
+  agree with it: "See your leave balance and requests", "Request leave" and "Your first leave request" for the leave
+  balance; the leave report, "What is in Other Approvals" and "Your first leave request" for a request's status;
+  "Sign in or reset your password" and "When something does not work" for signing in; "Your own record: Employee 360"
+  for a record detail; none for the payslip.
+- **What the person sees.** "I can help with either of these. Which one do you need?" (`topic_or_page`, both
+  languages), under two buttons: the topic's own button from the Something else menu ("My leave balance") and the page
+  by its title. Nothing is read or sent before a press, and each press is the very press the menus carry, so what
+  follows is what follows it there.
+- **What does not change.** A page that agrees with the topic, because the topic's answer is the person's own live
+  fact, which no page can give. A reading that is not sure, which is still a menu. Every other topic: the validation
+  helper, Report It for a patient's reaction, the Product Manager for a product or medical question, a hello and "I
+  want Omar". A saved answer named beside a topic, because no button can carry one; production holds none today.
+- **After "Still not working".** A choice that would offer again the answer that did not work is not offered: the
+  message reads exactly as it did before the choice existed.
+- **What pins it.** `tests/support-bot-rules.test.ts` (`testATopicAndAPageThatDisagree`, every assertion watched
+  failing with the choice switched off and with the "not offered again" check switched off) and
+  `tests/support-bot-desk.test.ts`, where the question runner counts a choice with the right answer among its buttons
+  as `choice_with_right_answer`: right in one tap, never "as expected" and never "not answered".

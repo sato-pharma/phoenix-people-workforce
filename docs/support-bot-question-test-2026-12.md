@@ -15,6 +15,7 @@ a question to him only "at the narrowest scale".
 | The 40 questions and 3 flows with the real model | **Run**, 7 Dec 2026, with production's settings through `railway run`: 7 runs on production's wording, 6 on the tuned wording |
 | Tuning | Done: 7 pages' `questions` lines and 3 lines of the label step's instructions. A fourth line, the product question, was tuned and then **put back on the owner's word** (23:45 Cairo) — below. No page text changed, so no approval is undone |
 | Result on the 40 questions | **74.2% right before, 92.5% on the wording this PR ships** (148 of 160 readings, four runs, 7 Dec 23:50–23:56 Cairo). With the fourth line still narrowed it measured 95.0%; the difference is inside the swing between runs — "Re-run", below. Handed to the owner although a page covers it: 0 before, 0 after. Wrong page: 8 before, 0 after. Rule breaks: 0 |
+| Question 22's desk rule | **Built, not measured yet** (8 Dec 2026): a sure topic and a sure page that disagree get two buttons, the owner's choice — "What wording cannot fix", below |
 | Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below |
 
 ## What production holds
@@ -322,6 +323,17 @@ CVs sent to me?" named the CVs page while the topic said "request status"; quest
 while the topic says "leave balance". The desk follows the topic first, so the right page is never sent. More
 wording moves the misses from one question to another; it does not remove them. Whether a page the model is
 sure of should outrank some topics is a rule of the desk, and the owner's to decide — it is not in this PR.
+
+**The owner's choice, 8 Dec 2026: "Two buttons".** Asked as multiple choice (two buttons, the page wins, the page
+wins for two topics, or keep it as it is), he chose two buttons. When a sure topic that has an answer of its own
+names a page of another subject, the bot now asks "I can help with either of these. Which one do you need?" with
+one button each, and never picks. A page that agrees with the topic changes nothing. The rule and its limits are in
+`docs/phoenix-support.md`, "A sure topic and a sure page that disagree". The runner counts such a reply as
+"asked which of two, the right answer one of them" when a right answer is among the buttons: right in one tap,
+never "as expected".
+
+**Not measured yet with the real model.** Built and tested with stand-in labels only. Still to run on the laptop:
+questions 22, 21 and 2 and flow a1 with question 21, six times each, and one full run of all 52.
 
 ### Every message
 

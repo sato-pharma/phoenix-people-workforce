@@ -1331,6 +1331,20 @@ async function testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed() {
   assert.equal(unread.length, 40);
   assert.deepEqual(unread.filter((result) => result.kind === "handover").map((result) => result.id), [], "🔴 one unread first message never loops to the owner: the person is shown the menu");
   assert.ok(unread.every((result) => result.key === "menu_unclear"));
+
+  // Question 22 as the real model read it on 7 Dec 2026: the leave balance, with Read your Sales vs Target named
+  // beside it. Since the owner's "Two buttons" (8 Dec) the bot asks which of the two, and the runner counts the
+  // right answer one tap away as exactly that — never as answered, never as not answered.
+  const misread = (pageKey: string): SupportTestUnderstand => async (message, topic, pages) => {
+    const understanding: SupportUnderstanding = { confident: true, intent: "leave_balance", page: { key: pageKey, kind: "guide" }, reason: null };
+    return { label: label(message, topic, pages.length, understanding), understanding };
+  };
+  const [q22] = await runSupportQuestionTest({ answers: [], approvals, only: ["q22"], understand: misread("sales_vs_target") });
+  assert.equal(q22?.key, "topic_or_page");
+  assert.equal(q22?.verdict, "choice_with_right_answer", "🔴 the right page one tap away is counted as such");
+  assert.deepEqual(q22?.steps.at(-1)?.sent.at(-1)?.taps, ["h:leave", "g:sales_vs_target"], "the two buttons the person would see, and nothing else");
+  const [q21] = await runSupportQuestionTest({ answers: [], approvals, only: ["q21"], understand: misread("my_map") });
+  assert.equal(q21?.verdict, "not_answered", "a choice without a right answer among its two buttons is not answered");
 }
 
 export async function runSupportBotDeskTests(): Promise<void> {

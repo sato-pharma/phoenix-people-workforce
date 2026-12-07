@@ -46,6 +46,7 @@
 import { LOCATION_NOT_CONFIRMED_TEXT } from "@/lib/phoenix-crm/google-place-rules";
 import { VALIDATION_REFUSAL_REASON_KEYS, validationRefusalRepText, type ValidationRefusalReason } from "@/lib/phoenix-crm/validation-feedback";
 import { SUPPORT_FIX_STEPS, type SupportFixStep, type SupportFixValue } from "@/lib/support-bot/fix-rules";
+import { findSupportGuide } from "@/lib/support-bot/guides";
 import {
   SUPPORT_FIX_FIELDS,
   SUPPORT_FIX_TRIES,
@@ -318,6 +319,26 @@ const STEP_MENU: CoachButton[] = (["customer", "where", "signboard", "location",
 const HELP_ITEM_ORDER: readonly SupportHelpItem[] = ["signin", "leave", "requests", "payslip", "details", "guides", "reaction", "product", "else"];
 const HELP_MENU: CoachButton[] = HELP_ITEM_ORDER.map((item) => button(`btn_help_${item}`, { item, kind: "help" }));
 
+/**
+ * THE TOPICS WITH AN ANSWER OF THEIR OWN, AND THE PAGES THAT AGREE WITH EACH (owner, 8 Dec 2026, on question 22:
+ * "Two buttons"). The label step names a topic and, beside it, the page it would send; the desk follows the
+ * topic. On 7 Dec "مبيعاتي الشهر ده فين" (where are my sales this month) was read as the leave balance with
+ * "Read your Sales vs Target" named beside it, sure of both, 0 runs of 4 right — the topic won, so the person was
+ * sent their leave balance. When a sure topic below names a page that is NOT one of its own, the bot now asks
+ * which of the two the person needs, with one button each (`topicOrPage`), and never picks one itself. A page
+ * that agrees with the topic changes nothing: the topic's own answer is the person's live fact, which no page
+ * can give. Every other topic — the validation helper, Report It, the Product Manager, a hello — is untouched,
+ * and so is a saved answer named beside a topic (no button can carry one).
+ */
+export const SUPPORT_TOPIC_ANSWERS = {
+  leave_balance: { item: "leave", ownPages: ["leave_report", "leave_request", "joiner_leave"] },
+  payslip: { item: "payslip", ownPages: [] },
+  record_detail: { item: "details", ownPages: ["my_record"] },
+  request_status: { item: "requests", ownPages: ["leave_report", "other_approvals", "joiner_leave"] },
+  sign_in: { item: "signin", ownPages: ["sign_in", "joiner_help"] },
+} as const satisfies Partial<Record<SupportIntent, { item: SupportHelpItem; ownPages: readonly string[] }>>;
+type SupportTopicWithAnswer = keyof typeof SUPPORT_TOPIC_ANSWERS;
+
 const SOLVED = button("btn_solved", { answer: "solved", kind: "after" });
 const STUCK = button("btn_stuck", { answer: "stuck", kind: "after" });
 const OWNER = button("btn_owner", { answer: "owner", kind: "after" });
@@ -500,7 +521,10 @@ function repeatsTheLastAnswer(before: CoachState, outcome: CoachOutcome): boolea
 function readDetails(state: CoachState, reason: SupportHandoverReason, understanding: SupportUnderstanding | null): CoachOutcome {
   if (!understanding || !understanding.confident || !ANSWERED_INTENTS.has(understanding.intent)) return handover(state, reason);
   if ((understanding.intent === "other" || understanding.intent === "how_to") && !understanding.page) return handover(state, reason);
-  const answered = said({ ...state, pendingReason: null, stage: "chatting", unclearCount: 0 }, understanding);
+  const asked = { ...state, pendingReason: null, stage: "chatting" as const, unclearCount: 0 };
+  // A choice that would offer again the answer that did not work is not offered: the message reads as it did before.
+  const offered = said(asked, understanding);
+  const answered = choiceRepeatsTheLastAnswer(state, offered) ? said(asked, understanding, false) : offered;
   if (answered.effect?.type === "handover" || repeatsTheLastAnswer(state, answered)) return handover(state, reason);
   return answered;
 }
@@ -602,7 +626,39 @@ function open(context: SupportHelpContext | null): CoachOutcome {
   return { ...next, replies: [hello, ...next.replies] };
 }
 
-function said(state: CoachState, understanding: SupportUnderstanding | null): CoachOutcome {
+/**
+ * A sure topic with an answer of its own, and a page beside it that is not one of the topic's own: one button
+ * for each, and the person chooses (`SUPPORT_TOPIC_ANSWERS`). Null in every other case, which then reads as it
+ * always did. Each button is the very tap the menus already carry — "My leave balance" is "Something else" →
+ * "My leave balance", the page is the page — so what follows a press is exactly what follows it there.
+ */
+function topicOrPage(state: CoachState, understanding: SupportUnderstanding): CoachOutcome | null {
+  if (!understanding.confident || !Object.hasOwn(SUPPORT_TOPIC_ANSWERS, understanding.intent)) return null;
+  const topic = SUPPORT_TOPIC_ANSWERS[understanding.intent as SupportTopicWithAnswer];
+  const page = understanding.page;
+  if (page?.kind !== "guide" || (topic.ownPages as readonly string[]).includes(page.key)) return null;
+  const guidePage = findSupportGuide(page.key);
+  if (!guidePage) return null;
+  const buttons: CoachButton[] = [button(`btn_help_${topic.item}`, { item: topic.item, kind: "help" }), { tap: { key: guidePage.key, kind: "guide" }, title: guidePage.title }];
+  return { effect: null, replies: [{ buttons, key: "topic_or_page" }], state: { ...state, pendingReason: null, service: null, stage: "chatting", topic: "other" } };
+}
+
+/**
+ * Whether one of a two-button choice's buttons is the answer that was just sent and did not work. Only after
+ * "Still not working" does that matter, and there the message reads exactly as it did before the choice existed.
+ */
+function choiceRepeatsTheLastAnswer(before: CoachState, outcome: CoachOutcome): boolean {
+  const reply = outcome.replies[0];
+  if (!reply || !("key" in reply) || reply.key !== "topic_or_page") return false;
+  return (reply.buttons ?? []).some(({ tap }) => {
+    if (tap.kind === "guide") return before.service === "guide" && before.lastPage === `guide:${tap.key}`;
+    if (tap.kind !== "help") return false;
+    const service: SupportService | null = tap.item === "signin" || tap.item === "leave" || tap.item === "requests" || tap.item === "payslip" ? tap.item : null;
+    return service !== null && before.service === service;
+  });
+}
+
+function said(state: CoachState, understanding: SupportUnderstanding | null, offerChoice = true): CoachOutcome {
   const heard = { ...state, heard: true };
   // Details asked FOR the owner are his to read, and no model was consulted about them. The person's own
   // question after "Something else" or "Still not working" was read, and is answered when it can be.
@@ -617,6 +673,9 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
     const buttons = heard.topic === "validation" ? [...VALIDATION_MENU, OWNER] : heard.topic === "other" ? [...HELP_MENU, OWNER] : MAIN_MENU;
     return { effect: null, replies: [{ buttons, key: "menu_unclear" }], state: { ...heard, unclearCount } };
   }
+
+  const choice = offerChoice ? topicOrPage(heard, understanding) : null;
+  if (choice) return choice;
 
   switch (understanding.intent) {
     case "greeting":
