@@ -110,6 +110,7 @@ export const MODULE_LABELS: Record<PermissionResource, string> = {
   sales: "Sales",
   support_requests: "Support Requests",
   synthetic_journeys: "Synthetic Journeys",
+  performance_record: "Performance Record",
   system_cleanup: "System Cleanup",
   team: "My Team",
   territory: "Territory Management",

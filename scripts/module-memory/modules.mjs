@@ -1513,8 +1513,13 @@ export const MODULES = [
       "src/components/employee-360/**",
       "app/**/employee-360/**",
       "tests/*employee-360*",
+      // The Performance Record (6 Dec 2026) is one manager's paper built from the same source screens.
+      "src/lib/performance-record/**",
+      "src/components/performance-record/**",
+      "app/**/performance-record/**",
+      "tests/*performance-record*",
     ],
-    keywords: ["employee 360", "e360", "360 report"],
+    keywords: ["employee 360", "e360", "360 report", "performance record"],
     tables: [],
   },
   {
