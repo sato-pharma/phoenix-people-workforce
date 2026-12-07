@@ -58,16 +58,7 @@ import {
   type SupportTap,
   type ValidationStepKey,
 } from "@/lib/support-bot/rules";
-import {
-  SUPPORT_SELF_SERVICE_PATHS,
-  supportCairoClock,
-  supportLeaveDaysLabel,
-  supportManagerLines,
-  supportRequestLines,
-  supportSignInLocked,
-  type SupportRequestsReading,
-  type SupportSignInState,
-} from "@/lib/support-bot/self-service";
+import { SUPPORT_SELF_SERVICE_PATHS, supportManagerLines, type SupportRequestsReading } from "@/lib/support-bot/self-service";
 import type { SupportWordingKey } from "@/lib/support-bot/wording";
 
 // ── What the understanding hands the coach ──
@@ -90,6 +81,7 @@ export const SUPPORT_INTENTS = [
   "leave_balance",
   "request_status",
   "payslip",
+  "private_matter",
   "adverse_reaction",
   "product_question",
   "record_detail",
@@ -119,8 +111,7 @@ export type SupportService = (typeof SUPPORT_SERVICES)[number];
 
 /** What the desk is asked to read before the coach can answer. */
 export type SupportLookup =
-  | { service: "signin" }
-  | { service: "leave" }
+  /** Read only to find a request that waits on someone who has left; nothing of it is sent to the person. */
   | { service: "requests" }
   | { service: "product" }
   /** The guide pages that may be sent today, for the "How do I…" menu. */
@@ -130,8 +121,6 @@ export type SupportLookup =
 
 /** What the desk read. `null` inside a fact always means "could not be read", never "nothing". */
 export type SupportFacts =
-  | { service: "signin"; signIn: SupportSignInState | null }
-  | { days: number | null; service: "leave" }
   | { reading: SupportRequestsReading | null; service: "requests" }
   | { managers: string[] | null; service: "product" }
   | { guides: { key: string; title: { ar: string; en: string } }[]; service: "guides" }
@@ -366,11 +355,15 @@ function helpMenu(state: CoachState, key: SupportWordingKey = "help_menu"): Coac
 
 function helpItem(state: CoachState, item: SupportHelpItem): CoachOutcome {
   switch (item) {
+    // 🔒 A PERSONAL QUESTION IS NEVER ANSWERED WITH THE PERSON'S OWN DATA (owner, 8 Dec 2026: "the support never
+    // answer personal questions — it leads the person to where to get this data from the system"). No leave
+    // balance, no list of requests, no lock time: the page that shows it, and nothing read for it.
     case "signin":
-      return lookUp(state, { service: "signin" });
+      return answer(state, "signin", { key: "signin_help", linkPath: SUPPORT_SELF_SERVICE_PATHS.passwordReset });
     case "leave":
-      return lookUp(state, { service: "leave" });
+      return answer(state, "leave", { key: "leave_link", linkPath: SUPPORT_SELF_SERVICE_PATHS.leaveReport });
     case "requests":
+      // Still read, for one thing only: a request that waits on someone who has left is the owner's to move.
       return lookUp(state, { service: "requests" });
     case "payslip":
       // A link and nothing else: no figure of anybody's pay is ever sent in a chat.
@@ -501,6 +494,8 @@ function readDetails(state: CoachState, reason: SupportHandoverReason, understan
   if (!understanding || !understanding.confident || !ANSWERED_INTENTS.has(understanding.intent)) return handover(state, reason);
   if ((understanding.intent === "other" || understanding.intent === "how_to") && !understanding.page) return handover(state, reason);
   const answered = said({ ...state, pendingReason: null, stage: "chatting", unclearCount: 0 }, understanding);
+  // A private matter keeps its own reason on the owner's ticket, whatever the bot had asked before.
+  if (understanding.intent === "private_matter") return answered;
   if (answered.effect?.type === "handover" || repeatsTheLastAnswer(state, answered)) return handover(state, reason);
   return answered;
 }
@@ -649,11 +644,18 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
     case "sign_in":
       return helpItem(heard, "signin");
     case "leave_balance":
-      return helpItem(heard, "leave");
+      // A page the label step is sure of outranks this topic (owner, 8 Dec 2026): "where are my sales this
+      // month" was read as a leave question with the Sales vs Target page named, and got the leave answer.
+      return understanding.page ? pageLookup(heard, understanding.page) : helpItem(heard, "leave");
     case "request_status":
       return helpItem(heard, "requests");
     case "payslip":
       return helpItem(heard, "payslip");
+    case "private_matter":
+      // 🔒 NEVER ANSWERED, NOT EVEN WITH A PAGE (owner, 8 Dec 2026: "never answer critical danger questions"):
+      // an amount of pay, money taken from pay, a deduction or a penalty, resigning or being dismissed. It is
+      // his, at once, in the person's own words — and the reply names none of those things.
+      return handover({ ...heard, topic: "other" }, "private_matter");
     case "adverse_reaction":
       return helpItem(heard, "reaction");
     case "product_question":
@@ -679,45 +681,25 @@ function pageLookup(state: CoachState, page: SupportPageRef): CoachOutcome {
 }
 
 /**
- * What to say once the desk has read what `lookup` asked for. `now` is only compared with a lock's end.
- * A fact that could not be read is said to be unreadable with the page that shows it — never a zero, never
- * a guess — and the two facts nobody but the owner can act on become his ticket, with the fact on it.
+ * What to say once the desk has read what `lookup` asked for. Nothing read about the person is ever sent to
+ * them: a request nobody but the owner can move becomes his ticket, with the fact on it, and every other
+ * reading ends in the page that shows it.
  */
-export function coachResolve(state: CoachState, facts: SupportFacts, now: Date): CoachOutcome {
-  return settle(resolveFacts(state, facts, now));
+export function coachResolve(state: CoachState, facts: SupportFacts): CoachOutcome {
+  return settle(resolveFacts(state, facts));
 }
 
-function resolveFacts(state: CoachState, facts: SupportFacts, now: Date): CoachOutcome {
+function resolveFacts(state: CoachState, facts: SupportFacts): CoachOutcome {
   switch (facts.service) {
-    case "signin": {
-      const signIn = facts.signIn;
-      const link = SUPPORT_SELF_SERVICE_PATHS.passwordReset;
-      if (!signIn) return answer(state, "signin", { key: "signin_help", linkPath: link });
-      // Checked first, and answered by the bot itself: the reset page asks only that the login is active and
-      // has a work address, and choosing a password there clears the run-out temporary one
-      // (`requestPasswordResetCode`, `completePasswordSetup`). The sign-in page still says "Ask HR" for this
-      // case; this answer is what saves the person that wait, and the owner that message.
-      if (signIn.temporaryPasswordExpired) return answer(state, "signin", { key: "signin_temp_expired", linkPath: link });
-      if (supportSignInLocked(signIn, now)) return answer(state, "signin", { key: "signin_locked", linkPath: link, tokens: { time: supportCairoClock(signIn.lockedUntil) } });
-      if (signIn.mustChoosePassword) return answer(state, "signin", { key: "signin_must_choose" });
-      return answer(state, "signin", { key: "signin_help", linkPath: link });
-    }
-    case "leave": {
-      const link = SUPPORT_SELF_SERVICE_PATHS.leaveReport;
-      if (facts.days === null) return answer(state, "leave", { key: "leave_unreadable", linkPath: link });
-      return answer(state, "leave", { key: "leave_balance", linkPath: link, tokens: { days: supportLeaveDaysLabel(facts.days) } });
-    }
     case "requests": {
-      const link = SUPPORT_SELF_SERVICE_PATHS.requests;
       const reading = facts.reading;
-      if (!reading) return answer(state, "requests", { key: "requests_unreadable", linkPath: link });
-      if (reading.stuck) {
+      if (reading?.stuck) {
         // Nothing the person can do moves it: the owner is told which request, and on whom it waits.
         const detail = `Request waiting on someone who has left: ${reading.stuck.title}${reading.stuck.waitingOn ? ` — waiting on ${reading.stuck.waitingOn}` : ""}`;
         return handover({ ...state, service: "requests", topic: "other" }, "request_stuck_on_leaver", detail, "requests_stuck_handed");
       }
-      if (reading.requests.length === 0) return answer(state, "requests", { key: "requests_none", linkPath: link });
-      return answer(state, "requests", { key: "requests_list", linkPath: link, tokens: { requests: supportRequestLines(reading.requests) } });
+      // Readable or not, none or many: the page that lists them, and not one of them said here.
+      return answer(state, "requests", { key: "requests_link", linkPath: SUPPORT_SELF_SERVICE_PATHS.requests });
     }
     case "product": {
       const managers = facts.managers ? supportManagerLines(facts.managers) : "";

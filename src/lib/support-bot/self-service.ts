@@ -1,16 +1,18 @@
 // Phoenix Support — the everyday questions the bot answers by itself (Phase 2 of docs/phoenix-support.md).
 // Pure: the shapes of what is looked up and the small rules about them. No I/O, no clock, no model.
 //
-// 🔒 EVERY FACT IS THE PERSON'S OWN, READ AT THE MOMENT IT IS SENT, BY THE FUNCTION THEIR OWN PHOENIX PAGE
-// USES. The bot keeps no copy and works nothing out for itself, so it can never disagree with the screen.
-// The reads are in `self-service-live.ts`; the desk reaches them through `SupportSelfServicePorts`, so the
-// whole flow runs in a test with no database.
+// 🔒 A PERSONAL QUESTION IS NEVER ANSWERED WITH THE PERSON'S OWN DATA (owner, 8 Dec 2026: "the support never
+// answer personal questions — it leads the person to where to get this data from the system"). A leave
+// balance, where a request stands, a locked sign-in, a payslip: each gets the address of the page in Phoenix
+// that shows it, and nothing read from the person's record is said in the chat. The ports below read only
+// what the bot needs to ROUTE a message — a request stuck on someone who has left (the owner's to move), and
+// the Product Managers of a line (names of colleagues, not the person's data).
 //
-// 🔒 NO FIGURE OF ANYBODY'S PAY IS EVER ONE OF THESE FACTS. A payslip question is answered with the address
-// of the person's own Payslips page and nothing else (owner's plan: "a link, never a figure").
+// 🔒 NO FIGURE OF ANYBODY'S PAY IS EVER READ. A question about where the payslip is gets the address of the
+// person's own Payslips page; a question about an amount, a deduction or a penalty is the owner's (rules.ts,
+// `private_matter`).
 //
-// 🔒 AN UNREADABLE FACT IS `null`, NEVER A ZERO. A leave balance that could not be read is said to be
-// unreadable, with the page that shows it — a wrong "0 days" would be believed.
+// 🔒 AN UNREADABLE FACT IS `null`, NEVER A ZERO.
 //
 // THE BOT DOES NOT SEND THE PASSWORD-RESET CODE ITSELF, ON PURPOSE. Phoenix's own page asks for the code when
 // the person types who they are, and asking cancels every earlier code — so one sent from the chat would be
@@ -48,12 +50,10 @@ export type SupportRequestsReading = { requests: SupportRequestLine[]; stuck: Su
 
 /** The live reads. Each returns null when the fact could not be read, and none of them throws. */
 export type SupportSelfServicePorts = {
-  /** Annual-leave days the person can ask for today, by the leave module's own function. */
-  leaveBalanceDays(hrId: string): Promise<number | null>;
   /** The Product Managers of the person's own line, by name. Empty when the line has none on record. */
   productManagers(hrId: string): Promise<string[] | null>;
+  /** Read to find a request that waits on someone who has left. Its lines are never sent to the person. */
   requests(hrId: string): Promise<SupportRequestsReading | null>;
-  signInState(hrId: string): Promise<SupportSignInState | null>;
 };
 
 /** Where each answer points, as the portal's own menu links it. */

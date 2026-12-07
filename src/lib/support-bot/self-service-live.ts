@@ -334,7 +334,7 @@ async function strandedRequestOf(hrId: string, items: ReadonlyArray<SupportReque
     const own = supportOwnRequestsClient(getSupabaseAdmin() as unknown as SupportReadClient, keys);
     return supportStuckRequest(items, await findOrphanedRequests(own as unknown as SupabaseClient));
   } catch (error) {
-    return unreadable("support_bot_stuck_request_failed", "Phoenix Support could not check whether a request waits on someone who has left — listing the requests without it.", error);
+    return unreadable("support_bot_stuck_request_failed", "Phoenix Support could not check whether a request waits on someone who has left — sending the page that lists the requests.", error);
   }
 }
 
@@ -436,17 +436,6 @@ export async function loadSupportReturnedRequests(hrId: string): Promise<Support
 
 export function liveSupportSelfService(): SupportSelfServicePorts {
   return {
-    /** The leave module's own answer to "what may this person ask for today" — no leave rule is repeated here. */
-    async leaveBalanceDays(hrId) {
-      try {
-        const { getEmployeeAnnualLeaveBalanceDays } = await import("@/lib/vacation/service");
-        const days = await getEmployeeAnnualLeaveBalanceDays(hrId);
-        return typeof days === "number" && Number.isFinite(days) ? days : null;
-      } catch (error) {
-        return unreadable("support_bot_leave_balance_failed", "Phoenix Support could not read a leave balance — saying so, with the page that shows it.", error);
-      }
-    },
-
     /**
      * The Product Managers of the person's own line, as the rep's own Add visit screen offers them
      * (`loadLineProductManagers`): by the products each one owns, never by the line written on his record —
@@ -496,17 +485,7 @@ export function liveSupportSelfService(): SupportSelfServicePorts {
         const reading: SupportRequestsReading = { requests: supportLatestRequestLines(items), stuck: await strandedRequestOf(hrId, items) };
         return reading;
       } catch (error) {
-        return unreadable("support_bot_requests_failed", "Phoenix Support could not read a person's own requests — saying so, with the page that lists them.", error);
-      }
-    },
-
-    /** What the person's own account records about signing in. Null when they have no account to read. */
-    async signInState(hrId) {
-      try {
-        const account = await loadSupportAccount(hrId);
-        return account ? supportSignInStateFrom(account, new Date()) : null;
-      } catch (error) {
-        return unreadable("support_bot_sign_in_state_failed", "Phoenix Support could not read a sign-in account — answering with the general sign-in help.", error);
+        return unreadable("support_bot_requests_failed", "Phoenix Support could not read a person's own requests — sending the page that lists them, as for everybody.", error);
       }
     },
   };
