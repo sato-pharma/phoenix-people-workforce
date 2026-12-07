@@ -213,7 +213,7 @@ export const SUPPORT_GUIDES_FIELD: readonly SupportGuide[] = [
     audience: "Medical reps",
     path: "/employee-portals/field-crm/list",
     questions:
-      "The customer list in Phoenix CRM: where the AM and PM lists are, the parts of the List, how to find or search for a customer, what Validate and Open do on a row, changing a customer's details or hours, asking to add or drop a customer, adding a pharmacy.",
+      "The customer list in Phoenix CRM: a doctor or customer is not on my list or I cannot find one; where the AM and PM lists are, how to search for a customer, what Validate and Open do on a row, changing a customer's details or hours, asking to add or drop a customer, adding a pharmacy.",
     title: { en: "Your customer list and finding a customer", ar: "قائمة عملائك والبحث عن عميل" },
     screens: [
       "src/components/phoenix-crm/list-tab.tsx",

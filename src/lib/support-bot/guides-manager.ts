@@ -478,7 +478,7 @@ export const SUPPORT_GUIDES_MANAGER: readonly SupportGuide[] = [
     audience: "District managers and above, HR, and anyone an interview or the calendar is shared with",
     path: "/employee-portals/interview-calendar",
     questions:
-      "Where is the interview calendar; how do I see the interviews booked with me; how do I ask HR to book interviews for my candidates; how do I record how an interview went; how do I export the week to PDF or Excel.",
+      "Where is the interview calendar; how do I book an interview or ask HR to book interviews for my candidates; how do I see the interviews booked with me; how do I record how an interview went; how do I export the week to PDF or Excel.",
     screens: [
       PORTAL_MENU,
       "src/components/recruitment/interview-calendar/interview-calendar-view.tsx",
