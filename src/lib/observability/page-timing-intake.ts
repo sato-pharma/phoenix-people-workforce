@@ -61,6 +61,7 @@ export const PAGE_TIMING_SECTIONS: readonly string[] = [
   "offers",
   "organogram",
   "payroll",
+  "performance-record",
   "probation",
   "recruitment",
   "reports",
