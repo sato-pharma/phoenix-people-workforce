@@ -65,6 +65,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/territory-drilldown", label: "Sales Drilldown", section: "Sales Data" },
   { href: "/employee-portals/direct-orders", label: "Direct Orders", section: "Sales Data" },
   { href: "/employee-portals/direct-orders-in-my-area", label: "Area Direct Orders", section: "Sales Data" },
+  { href: "/employee-portals/satoslim", label: "Satoslim Online Sales", section: "Sales Data" },
 
   { href: "/employee-portals/sales-vs-target", label: "Sales vs Target", section: "Performance" },
   { href: "/employee-portals/monthly-closing", label: "Monthly Closing", section: "Performance" },

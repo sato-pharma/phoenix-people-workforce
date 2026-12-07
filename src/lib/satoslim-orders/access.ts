@@ -1,4 +1,5 @@
 import type { PhoenixRole } from "@/lib/auth/permissions";
+import { canonicalHrIdKey } from "@/lib/hr-id";
 
 /**
  * WHO MAY SEE SATOSLIM'S ONLINE SALES (owner, 6 Dec 2026: "a dashboard for sales of the Satoslim in Phoenix …
@@ -14,8 +15,18 @@ import type { PhoenixRole } from "@/lib/auth/permissions";
  */
 export const SATOSLIM_DASHBOARD_ROLES: readonly PhoenixRole[] = ["Super Admin", "CEO", "Finance Manager", "Marketing Manager"];
 
-export function canViewSatoslimDashboard(role: PhoenixRole | null | undefined): boolean {
-  return Boolean(role && SATOSLIM_DASHBOARD_ROLES.includes(role));
+/**
+ * Named people beside the four seats (owner, 7 Dec 2026: "show the module for hossam reda, ahmed amin, ahmed el
+ * maraghy, anwar gaweesh"). Three of the four already hold a seat above (the Marketing Manager, the Finance and
+ * Admin Manager, the CEO); Ahmed Amin, the Admin Assistant, holds the plain Employee role, so he is added BY HR ID —
+ * never by widening the Employee role, which every employee holds.
+ */
+export const SATOSLIM_DASHBOARD_HR_IDS: readonly string[] = ["OF-0001"];
+
+export function canViewSatoslimDashboard(role: PhoenixRole | null | undefined, hrId?: string | null): boolean {
+  if (role && SATOSLIM_DASHBOARD_ROLES.includes(role)) return true;
+  const key = canonicalHrIdKey(hrId);
+  return Boolean(key && SATOSLIM_DASHBOARD_HR_IDS.some((id) => canonicalHrIdKey(id) === key));
 }
 
 /** The WhatsApp replies page changes what a real buyer is sent, so it is the Super Admin's alone. */

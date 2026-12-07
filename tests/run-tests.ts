@@ -11123,7 +11123,7 @@ await runTest(
 );
 
 await runTest(
-  "Satoslim online orders: every Egyptian phone form is read, units of another product are never added, the Arabic returns sheet is read and a bad row reported, the backfill stops at order 1, four seats only, and the 09:00 email goes to the three named people once with no bare zero",
+  "Satoslim online orders: every Egyptian phone form is read, units of another product are never added, the Arabic returns sheet is read and a bad row reported, the backfill stops at order 1, four seats and Ahmed Amin only, the returns template and export load back through the reader, and the 09:00 email goes to the three named people once with no bare zero",
   runSatoslimOrdersTests,
 );
 

@@ -709,10 +709,15 @@ export function runEmployeePortalNavigationTests() {
       showMarketingAllRequestsTab: groupProductManagerDefault.showMarketingAllRequestsTab,
       showMarketingCeoApprovalsTab: groupProductManagerDefault.showMarketingCeoApprovalsTab,
       showCrmMasterTab: groupProductManagerDefault.showCrmMasterTab,
+      showSatoslimTab: groupProductManagerDefault.showSatoslimTab,
     },
     groupProductManagerDefault,
-    "Marketing Manager sidebar visibility must mimic Group Product Manager (apart from the hidden Incentive tab, the Attendance Analytics tab, the Double Visit Report and Field Activity tabs, Direct Orders submit/report, the company-wide All Marketing Requests register, and the line-scoped Phoenix CRM grid)",
+    "Marketing Manager sidebar visibility must mimic Group Product Manager (apart from the hidden Incentive tab, the Attendance Analytics tab, the Double Visit Report and Field Activity tabs, Direct Orders submit/report, the company-wide All Marketing Requests register, the line-scoped Phoenix CRM grid, and the confidential Satoslim Online Sales)",
   );
+  // Satoslim Online Sales (owner, 6 and 7 Dec 2026): a confidential product — the Marketing Manager is one of its
+  // seats, a Group Product Manager is not (src/lib/satoslim-orders/access.ts).
+  assert.equal(marketingManagerDefault.showSatoslimTab, true, "Marketing Manager has Satoslim Online Sales in her portal sidebar");
+  assert.equal(groupProductManagerDefault.showSatoslimTab, false, "a Group Product Manager never sees the confidential Satoslim figures");
   assert.equal(marketingManagerDefault.showMarketingAllRequestsTab, true, "Marketing Manager sees the company-wide request register");
   // CEO Approvals (owner, 2026-11-08): until this flag existed the page had no portal menu row at all
   // — its seed row in system-navigation.ts draws nothing — so the Marketing Manager reached it only by link.
