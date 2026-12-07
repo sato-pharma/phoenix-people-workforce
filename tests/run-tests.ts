@@ -1010,6 +1010,7 @@ import { runMarketingRoiSheetImportTests } from "./marketing-roi-sheet-import.te
 import { runMarketingRoiReportScopeTests } from "./marketing-roi-report-scope.test.ts";
 import { runMarketingRoiReportHelpersTests } from "./marketing-roi-report-helpers.test.ts";
 import { runMarketingRoiLabelingTests } from "./marketing-roi-labeling.test.ts";
+import { runMarketingRequestNoEmptyDraftsTests } from "./marketing-request-no-empty-drafts.test.ts";
 import { runMarketingRequestOverlapTests } from "./marketing-request-overlap.test.ts";
 import { runMarketingRequestTwinGuardTests } from "./marketing-request-twin-guard.test.ts";
 import { runMarketingRoiConfidenceTests } from "./marketing-roi-confidence.test.ts";
@@ -3100,6 +3101,7 @@ import { runSeniorProductManagerTitleTests } from "./senior-product-manager-titl
 import { runPhoenixCrmDiscardOnePressTests } from "./phoenix-crm-discard-one-press.test.ts";
 import { runRollupBranchNameTests } from "./rollup-branch-name.test.ts";
 import { runUrgentDeployTests } from "./urgent-deploy.test.ts";
+import { runOutageStandbyTests } from "./outage-standby.test.ts";
 import { runFallbackImageDeployTests } from "./fallback-image-deploy.test.ts";
 import { runDockerfileReproducibleTests } from "./dockerfile-reproducible.test.ts";
 import { runEmergencyHostTests } from "./emergency-host.test.ts";
@@ -5452,6 +5454,7 @@ await runTest("marketing ROI sheet import (dry-run)", runMarketingRoiSheetImport
 await runTest("marketing ROI report scope + filter options", runMarketingRoiReportScopeTests);
 await runTest("marketing ROI report helpers (date math + body parse)", runMarketingRoiReportHelpersTests);
 await runTest("marketing ROI forecast-vs-actual labeling", runMarketingRoiLabelingTests);
+await runTest("marketing request page shows no always-empty Drafts parts", runMarketingRequestNoEmptyDraftsTests);
 await runTest("marketing ROI Tracker (composes the authoritative engine, adds no fifth)", runMarketingRoiTrackerTests);
 await runTest(
   "the fast ROI RPC reads awaiting_data while a window is still open — mirroring resolveRoiResultStatus, filtering on the status it computes, and never counting an open campaign as spend at risk",
@@ -12453,6 +12456,7 @@ await runTest("phoenix crm: no save bar takes two presses to discard", runPhoeni
 
 await runTest("rollup branch name: unique across history, an unknown counts as taken", runRollupBranchNameTests);
 await runTest("urgent deploy: runs only off main, the guard hands over only when every urgent PR is live, probes read the marker", runUrgentDeployTests);
+await runTest("outage standby: ships only what GitLab passed, only while GitHub Actions is down, and GitLab runs every gating command ci.yml does", runOutageStandbyTests);
 await runTest("fallback image: bakes the Dockerfile's NEXT_PUBLIC values, stamps the commit so the release gate stays shut, needs a green release-gate, refuses staging, never runs on a push to main", runFallbackImageDeployTests);
 await runTest("the production image is built from pinned inputs (audit F-22, 2026-10-23): the base image is pinned by digest, sharp and puppeteer-core come from npm ci against the committed infra/runtime-extras lockfile with an integrity hash on every package, no npm install or hand-typed version is left in the Dockerfile, the two versions equal the ones pnpm-lock.yaml resolves, and the fallback route can still build a digest-pinned base from a mirror", runDockerfileReproducibleTests);
 await runTest("emergency host: the Fly.io standby is web-only (no scheduler, no CRM poller, no Railway identity), flips the domain only from a known state to a host that answers with a certificate, needs a green release-gate, and is started by hand only", runEmergencyHostTests);

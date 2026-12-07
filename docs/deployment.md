@@ -977,6 +977,110 @@ only an urgent upload contains (it is never committed — the test refuses it). 
 first parent is `origin/main`, so `deploy-drift-check.yml`'s ancestry test reads production as in sync
 and does not alarm, and `verify-shipped.mjs` resolves the revision like any other.
 
+## The standby route — GitLab tests, this laptop ships, for the hours GitHub Actions is down
+
+Built 7 Dec 2026 at the owner's instruction: *"find a backup way to merge when github is in an outage"*,
+then *"we can use gitlab or any other during outage"*, and his pick **"GitLab tests, laptop ships"**.
+**The normal route is unchanged and stays the default.**
+
+**What happened.** GitHub's Actions service went down at 21:29 Cairo on 7 Dec 2026 (back at 21:57). PR 989
+was finished and its CI run ended `startup_failure` — it never started, and GitHub would not re-run it. Git,
+the API and pull requests kept working the whole time; only Actions was down.
+
+**Why nothing that existed could help.** Read live that evening: `main` requires `validate` and `checks`,
+each pinned to GitHub Actions' own app (id 15368), with `enforce_admins` on — so no other runner can report
+them and no account can merge past them. And every route to production starts on Actions: the release gate
+that lets a merged commit take traffic, the urgent route, the fallback image and the emergency host are all
+workflows. **So during an Actions outage a change cannot merge, and the standby does not try to make it:
+the change goes LIVE first and MERGES after, the same order the urgent route uses.**
+
+**What it does.** `node scripts/outage-standby.mjs`:
+
+| Command | What it does |
+| --- | --- |
+| `status` | GitHub's own word on Actions, what production serves, whether the GitLab project answers, whether this laptop's Railway sign-in reads the production service. Changes nothing. |
+| `test <pr>` | Builds the PR merged onto the current `origin/main` (no checkout moves), sends a **snapshot** of that code to the private GitLab project and waits up to 45 minutes for its pipeline. Exit 0 pass, 1 fail, 2 no verdict (never a pass). `--retry` re-runs a failed pipeline. |
+| `ship <pr>` | Refuses unless the gates below all hold; then uploads that exact code to production with `railway up` from this laptop and waits until `/api/healthz` reports it. `--worker` uploads the worker too; `--dry-run` goes through every gate and uploads nothing. |
+
+**What GitLab runs** (`.gitlab-ci.yml`, only on a `standby/*` branch): every command the `static` job of
+`ci.yml` gates on (the six contract checks, the MCP bundle build, the dependency audit, lint, `next typegen`,
+the typecheck), the whole suite in the same two parts of two shards, and the same proof that every test ran
+exactly once. The report-only steps and the caches are left out. 🔒 `tests/outage-standby.test.ts` reads
+both files and refuses a gating command `ci.yml` runs and the standby does not, so a gate added to CI later
+cannot be missing here.
+
+**The gates `ship` refuses on** (`shipRefusal`, each one pinned):
+
+- the PR is open (a merged one is already carried by the normal route);
+- **GitHub Actions is not working**, by GitHub's own status page. While it works the normal route is the
+  route; `--even-though-actions-work` exists for a rehearsal and for an outage the status page has not
+  admitted yet, and it opens this gate only;
+- **GitLab passed exactly this code.** The snapshot's commit is built with a fixed identity and date, so one
+  tree always makes the same commit: `ship` asks GitLab about the commit `test` sent with neither command
+  remembering anything, and if `main` or the PR moved since the test the answer is "not tested" and it
+  refuses. The newest pipeline for that commit decides;
+- every migration the PR carries is on production (`scripts/migration-merge-gate.mjs`, the same gate a merge
+  passes). The standby ships code only.
+
+**What GitLab holds, and what it does not.** A private project with a snapshot of the code: two commits
+(`main` as it stood, and the PR merged onto it), no history, no other branch. **No production key, no
+Railway token, no secret of any kind** — the pipeline only tests, and the test refuses a pipeline file that
+names one. The upload is made by this laptop's own Railway sign-in. GitLab's token is read from a Windows
+user variable and reaches git through its environment (`GIT_CONFIG_*`), never a command line, a remote's
+address or a file; `test` refuses to send anything to a project that is not private.
+
+**How the live build is named.** Like an urgent upload it carries `public/urgent-deploy.json`, so the release
+gate lets it through and `/api/healthz` reports its commit. That commit is pushed to GitHub as
+`standby/production` (no workflow runs on that branch — pinned), its first parent is `origin/main`, so
+`deploy-drift-check.yml` reads production as in sync and `verify-shipped.mjs` resolves it like any other.
+
+### Rules
+
+- 🔴 **A session runs `ship` only when the owner's own message says to ship that PR through the standby**
+  ("ship 989 through the standby"). `status`, `test` and `ship --dry-run` change nothing in production and
+  need no word.
+- 🔴 **The PR still merges the normal way the moment GitHub is back, before any other merge.** Until it
+  does, the change lives only in the uploaded build: the next normal deploy of `main` removes it. If its
+  run ended `startup_failure` it cannot be re-run — push an empty commit to start the checks again.
+- 🔴 **Never loosen `main`'s protection to "merge anyway"** — not the required checks, not `enforce_admins`.
+  The standby exists so that nobody has to.
+- A build that fails on Railway leaves the old version serving, as always. If Railway is the one that is
+  down, this route cannot help: that is the fallback route and the emergency host below.
+- The uploaded copy is left in the temp folder afterwards; no session deletes it.
+
+### Setup — once, and it is the owner's own
+
+1. A free account at gitlab.com (his password). GitLab may ask a new account for a card or phone check before
+   its shared runners will run; his ran without one on 7 Dec 2026. Third-party trackers put the free plan at 400
+   compute minutes a month.
+2. A **private** project with nothing in it (no README). A new blank one named `phoenix-standby`, or an empty
+   private one he already has: the route needs only that it is private, empty and has shared runners on.
+3. A personal access token with the scopes `api` and `write_repository`.
+4. Two Windows **user** variables on this laptop: `PHOENIX_GITLAB_STANDBY_PROJECT` (the project's path, like
+   `his-user/phoenix-standby`) and `PHOENIX_GITLAB_STANDBY_TOKEN`. He sets them himself with
+   `& .\scripts\outage-standby-setup.ps1` in his own terminal: it keeps a project path that is already saved
+   (`-Project group/name` changes it), asks for the token hidden, saves both and ends by running `status`. No
+   session types, prints or stores the token. The route reads a variable set after the app started straight
+   from his registry key, so nothing has to be restarted.
+5. `node scripts/outage-standby.mjs status` then says "reachable, token accepted", and a rehearsal
+   (`test <pr>` on any open PR, then `ship <pr> --dry-run --even-though-actions-work`) proves the whole
+   route without uploading anything.
+
+**The rehearsal ran on 7 Dec 2026, on PR 990 itself, and passed first time.** Measured:
+
+| What | Measured |
+| --- | --- |
+| The first upload (the whole code, no history) | 113 MiB, 11 minutes on a slow home line; later ones send only what changed |
+| GitLab's pipeline, start to verdict | 9 min 40 s on its shared small runners (2 CPUs, 8 GB), nothing cached |
+| `static` (the contract checks, lint, the typecheck) | 532 s |
+| `unit` part 1 and part 2 | 286 s and 314 s |
+| `checks` (the proof) | 45 s; "ran 3295 of 3295 tests — every test exactly once" |
+| Compute minutes one run spends | about 20 of the 400 a month, so about 20 runs a month |
+| `ship 990 --dry-run --even-though-actions-work` | passed every gate, Railway sign-in read, nothing uploaded |
+
+🔴 **Still not proven: a real upload.** No `railway up` has ever been made by this route; the dry run stops
+before it. The first real `ship` is the first proof of that last step, so read `/api/healthz` after it.
+
 ## The fallback route — an image built on GitHub, for the day Railway cannot build
 
 Built 2026-10-21 at the owner's instruction: *"i need to find a fallback way to deploy when railway is
