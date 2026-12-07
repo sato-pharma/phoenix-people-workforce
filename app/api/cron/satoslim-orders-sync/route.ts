@@ -4,6 +4,7 @@ import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
 import { runSatoslimOrdersSync } from "@/lib/satoslim-orders/sync";
+import { remindSilentSatoslimBuyers } from "@/lib/satoslim-orders/whatsapp/reminder";
 import { startSatoslimConfirmations } from "@/lib/satoslim-orders/whatsapp/start";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 
@@ -33,7 +34,12 @@ export async function GET(request: Request) {
       logError("Satoslim WhatsApp confirmations failed", { labels: { event: "satoslim_whatsapp_start_failed" }, error });
       return null;
     });
-    return NextResponse.json({ success: true, ...summary, freshOrders: freshOrders.length, whatsapp });
+    // One reminder to a buyer who never answered (its own switch, OFF by default). Never fails the sync either.
+    const reminders = await remindSilentSatoslimBuyers().catch((error: unknown) => {
+      logError("Satoslim WhatsApp reminders failed", { labels: { event: "satoslim_whatsapp_reminder_failed" }, error });
+      return null;
+    });
+    return NextResponse.json({ success: true, ...summary, freshOrders: freshOrders.length, reminders, whatsapp });
   } catch (error) {
     logError("Satoslim orders sync failed", { labels: { event: "cron_failed", job: "satoslim-orders-sync" }, error });
     return NextResponse.json({ success: false, error: clientSafeErrorMessage(error, "Satoslim orders sync failed.") }, { status: 500 });
