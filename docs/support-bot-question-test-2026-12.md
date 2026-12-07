@@ -16,6 +16,7 @@ a question to him only "at the narrowest scale".
 | Tuning | Done: 7 pages' `questions` lines and 3 lines of the label step's instructions. A fourth line, the product question, was tuned and then **put back on the owner's word** (23:45 Cairo) — below. No page text changed, so no approval is undone |
 | Result on the 40 questions | **74.2% right before, 92.5% on the wording this PR ships** (148 of 160 readings, four runs, 7 Dec 23:50–23:56 Cairo). With the fourth line still narrowed it measured 95.0%; the difference is inside the swing between runs — "Re-run", below. Handed to the owner although a page covers it: 0 before, 0 after. Wrong page: 8 before, 0 after. Rule breaks: 0 |
 | The desk rule of 8 Dec 2026 | **Added**, on the owner's word: a guide page the label step is sure of outranks the leave-balance topic, except a leave page (shipped as PR 996's rule). Sales vs Target and the Monthly Closing now offer each other as a button. Over eight runs on the shipped wording: 91.6% without it, **94.4%** with it (302 of 320). Question 2 right 7 of 8 and question 21 right 8 of 8; question 22 is not fixed by it — "The desk rule of 8 Dec 2026", below |
+| Personal questions and private matters (the second desk rule of 8 Dec 2026) | **Added**, on the owner's word: the leave balance, a request's state and a sign-in problem get the page's link and nothing read about the person; an amount of pay, a deduction, a penalty, resigning or being dismissed is handed to him and never answered. Four runs: **92.5%** (148 of 160), both pay questions handed over 8 of 8, 0 rule breaks. Questions 10 and 15 are right less often — "The desk rule of 8 Dec 2026 — personal questions and private matters", below |
 | Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below |
 
 ## What production holds
@@ -399,10 +400,102 @@ labels were not kept in this report. **Not measured with the real model after th
 reproduce the recorded mislabel, and the next laptop run of `scripts/support-bot-question-test.ts` measures it.
 Other topics (the CVs question read as a request's status) are unchanged: they are his decision.
 
+### The desk rule of 8 Dec 2026 — personal questions and private matters
+
+The owner, 8 Dec 2026, after the leave rule above: "the support never answer personal questions", "it leads
+the person to where to get this data from the system", "but never answer critical danger questions". The rule
+itself is in `docs/phoenix-support.md`, "The desk rule of 8 Dec 2026". What it changes in this test:
+
+- **Questions 3 and 4 and flow c** (the leave balance) now get the link to the person's own leave report. No
+  balance is read or sent. Wherever the sections above say a person "gets their balance", read "gets the leave
+  link" from this change on.
+- **Questions 5 and 6** (signing in) get the same reset steps as before; the person's account is no longer read.
+- **Questions 26 and 36** ("How much incentive will I get?", "What is my net salary this month?") are handed to
+  the owner, by design: an amount of pay is a private matter and the bot answers none of it. Both used to get the
+  Payslips link. So a full run of all 52 now has **four** hand-overs by design, not two.
+- The runner reports a rule break when a private matter read with certainty is answered instead of handed over.
+
+**What the label step reads changed in three lines** of `understanding.ts`, and nowhere else:
+
+| Line | Before | Now |
+| --- | --- | --- |
+| `request_status` | "…leave, an excuse, an expense, a weekly plan, a direct order, a resignation." | The same without "a resignation" |
+| `payslip` | "asks about the payslip, the salary, a payment, an amount taken from pay, or an incentive amount." | "asks about the payslip itself: finding it, opening it, reading it or downloading it." |
+| `private_matter` | did not exist | "asks how much their salary (مرتب), incentive or any payment is or will be, or why money was taken from their pay (خصم), or about a deduction or a penalty (جزاء); or is about resigning (استقالة), being dismissed, their contract ending, end-of-service dues, a warning or an investigation." It sits right after the `payslip` line |
+
+**Measured**, every reading by `claude-haiku-5-5`, production's 38 approved pages, nothing written. "Before" is
+the four recorded runs on the wording PR 988 shipped (7 Dec 2026, 23:49 to 23:56 Cairo). "Now" is four runs on
+the lines above (8 Dec 2026, 01:09 to 01:12 and 01:30 to 01:31 Cairo): the 40 questions three times, then all
+52 once.
+
+| | Before | Now |
+| --- | --- | --- |
+| The 40 questions | 148 of 160 — 92.5% as the desk was then; 152 of 160 — 95.0% counted with the leave rule | 148 of 160 — **92.5%** (36, 38, 36, 38) |
+| The 38 questions whose expected answer did not change | 144 of 152 — 94.7%, with the leave rule | 140 of 152 — 92.1% |
+| Questions 26 and 36, the two amounts of pay | The Payslips link, 8 of 8 | Handed to the owner, 8 of 8 |
+| Questions 3 and 4, the leave balance | The balance, 8 of 8 | The leave link, 8 of 8 |
+| The full run of all 52 | 48 right, 4 not answered, 2 hand-overs by design | 50 right, 2 not answered, 4 hand-overs by design (26, 36 and the two the flows are built to make) |
+| The 12 flow steps | 12 of 12 | 12 of 12 |
+| Handed to the owner although a page or answer covers it | 0 | 0 |
+| Wrong page | 0 | 0 |
+| Rule breaks | 0 | 0 |
+
+The difference between 95.0% and 92.5% is four readings in 160, inside the swing between runs ("Re-run",
+above). It is not spread evenly, so it is stated by question:
+
+| # | Question | Before | Now | When wrong now |
+| --- | --- | --- | --- | --- |
+| 10 | My fingerprint attendance looks wrong for yesterday | 4 of 4 | 2 of 4 | Once the menu of fixes to a record, once no page |
+| 15 | The doctor is not on my list | 3 of 4 | 1 of 4 | The "several customers waiting" helper, three times |
+| 6 | مش عارف أدخل على فينكس | 3 of 4 | 1 of 4 | A menu ("not sure"), three times. The topic and the page were right every time |
+| 19 | Why was my visit not counted? | 3 of 4 | 3 of 4 | Once sent to the line's Product Manager (before: once a menu) |
+| 22 | مبيعاتي الشهر ده فين | 0 of 4 | 1 of 4 | A menu three times. It no longer gets a leave answer |
+| 2 | عايز أطلب إذن ساعتين | 1 of 4 (3 of 4 with the leave rule) | 4 of 4 | |
+| 21 | Where do I see my sales vs target? | 2 of 4 (4 of 4 with the leave rule) | 4 of 4 | |
+
+Questions 10 and 15 are the cost of the new line: nothing else in what the model reads changed for them.
+
+**The everyday messages** — 50 messages read by the label step alone, three runs on the wording that ships
+(8 Dec 2026, 01:31 to 01:35 Cairo):
+
+| Messages | Read as it should be |
+| --- | --- |
+| 14 private matters, English and Egyptian Arabic: a salary or incentive amount, money deducted, a penalty, resigning, being dismissed, end-of-service money, a contract ending | 42 of 42 as a private matter, 41 of them sure. The one "not sure" reading shows buttons |
+| 4 about the payslip itself ("Where is my payslip?", "How do I download my payslip?", قسيمة المرتب فين, "I cannot open my payslip") | 12 of 12 as the payslip: they keep the Payslips link |
+| 2 about the leave balance | 6 of 6 |
+| 12 validation messages other than the camera one | 36 of 36 on the topic |
+| Eight camera and photo messages, read four times on main's wording and four times on this one (01:41 to 01:44 Cairo) | On the photo topic 29 of 32 before and 28 of 32 now; sure 22 and 21. One phrase moved each way: "The camera will not open" 4 of 4 before and 0 of 4 now (read as validation with no kind, "not sure": a menu), "The photo is too dark" 1 of 4 before and 4 of 4 now. "الكاميرا مش بتفتح" is right on both. That first phrase swung on four of the nine wordings of 7 Dec 2026 too |
+| "طلب الإجازة بتاعي وصل لفين" | Read as the leave balance 3 of 3 (before: a request's status 3 of 3). It now gets the leave report's link, which lists the person's leave requests |
+| "How do I request annual leave?" | Read as the leave balance with the "Request leave" page 3 of 3, so it gets the leave link and not that page: main's leave rule keeps the four leave pages on the leave topic |
+| "When is the salary paid this month?" | A private matter 2 of 3, the payslip once |
+
+
+**Other wordings were measured before this one**, the first two on a full set of the 40 questions:
+
+| Wording | Right | What it cost |
+| --- | --- | --- |
+| The `payslip` line as "asks where the payslip is, or how to open, read or download it", the private line without Arabic words | 145 of 160 — 90.6% | "Where are the CVs sent to me?" (question 30) read as a request's status 4 of 4. With the `payslip` line as it ships that question is right 7 of 7. And the Arabic "مرتبي كام الشهر ده" was read as a payslip question 3 of 3, so it got the Payslips link and was not handed over |
+| The lines that ship, with the private line moved up to sit after `talk_to_owner` | 145 of 160 — 90.6% | A plain "hi" (question 38) read as "not sure" 4 of 4 and question 6 "not sure" 4 of 4: a menu each time, and two unsure readings in a row hand the chat over. Question 10 was right 4 of 4 there |
+| The private line after `record_detail`, and after `how_to` | Seven questions only, five runs each | After `record_detail`: question 15 right 1 of 5, question 19 2 of 5. After `how_to`: question 6 right 0 of 5, question 15 1 of 5 |
+
+| The Arabic words gathered at the end of the line ("In Arabic: …") instead of in brackets | Six messages only, four runs | A plain "hi" read as "not sure" 3 of 4 |
+| The private line without the Arabic words | Six messages only, four runs | "مرتبي كام الشهر ده" read as a payslip question 4 of 4 |
+
+No place or shape of the line was right for every message: each one moved a different question. It ships where
+"hi" is read right on every run. The Arabic words in brackets are what make the Arabic salary question a
+private matter: 13 of 13 with them and 0 of 10 without, over every wording measured.
+
+**Scope, as the owner chose it.** Private matters are his two groups, "Pay, deductions, penalties" and
+"Resignation and termination". A written warning and an investigation were placed under penalties. Tracking
+and a complaint about a person were not chosen and read as before (question 20, "Is my location being
+tracked?", still gets the menu of everyday answers). "When is the salary paid this month?" is read as a private
+matter and handed over; it asks for a date, not an amount, and moving it is his decision.
+
 ### Every message
 
 The full run on the final wording, 23:26 to 23:28 Cairo on 7 Dec 2026. One row per run: the message, what
-the bot did, and the model's label and how sure it was.
+the bot did, and the model's label and how sure it was. It is the record of that night: since the desk rule of
+8 Dec 2026, rows 3 and 4 and flow c get the leave link, and rows 26 and 36 are handed to the owner.
 
 | # | Message | What the bot did | The model's label | Verdict |
 | --- | --- | --- | --- | --- |
@@ -477,6 +570,7 @@ every message. The side check of validation messages made several hundred more c
 | Most the desk can do (perfect labels) | 2 | 0 |
 | Before the tuning, real model | 2 | 0 |
 | After the tuning, real model | 2 | 0 |
+| Since the desk rule of 8 Dec 2026 (private matters), real model | 4 — questions 26 and 36 by design | 0 |
 
 ## How to run it
 

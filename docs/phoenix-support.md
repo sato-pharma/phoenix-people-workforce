@@ -433,6 +433,12 @@ He did **not** tick tracking and location, or a complaint about a person; those 
 So the payslip topic is now only "where is the payslip, how do I open it". "How much incentive will I get?" and
 "What is my net salary this month?" used to get the Payslips link; they now reach him.
 
+Three things about that line are measured and pinned by `tests/support-bot-rules.test.ts`. It names the Arabic
+words in brackets (مرتب, خصم, جزاء, استقالة): without them "مرتبي كام الشهر ده" was read as a payslip question
+every time and got the Payslips link. It sits right after the `payslip` line: moved up beside `talk_to_owner`, a
+plain "hi" was read "not sure" on every run. And no other topic's line may speak of pay, a deduction, a penalty,
+resigning or dismissal: one sentence elsewhere saying an amount of salary "is payslip" sends it back to the link.
+
 **A guide about something else beats the leave topic** (the same day, his words: "Fix the sales questions
 getting the leave balance"; PR 996): a message read as the leave balance, sure, with a guide page that is not
 about leave named, gets that page. With one of the four leave pages named, a saved answer, or no page, it gets

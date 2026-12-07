@@ -522,8 +522,23 @@ function testWhatTheBotAnswersByItself() {
   for (const word of [/how much/, /salary/, /incentive/, /taken from their pay/, /deduction/, /penalty/, /resigning/, /dismissed/]) {
     assert.match(lineOf("private_matter"), word, `🔴 the model is told that ${word} is a private matter`);
   }
+  // Measured, 8 Dec 2026 (docs/support-bot-question-test-2026-12.md): without the Arabic words the Arabic
+  // "how much is my salary this month" was read as a payslip question 3 of 3 and got the Payslips link.
+  for (const word of [/مرتب/, /خصم/, /جزاء/, /استقالة/]) {
+    assert.match(lineOf("private_matter"), word, `🔴 the private-matter line names ${word} in Arabic — without it the Arabic question is answered, not handed over`);
+  }
+  // Where the line sits was measured too: moved up beside talk_to_owner, a plain "hi" was read "not sure" on
+  // every run and got a menu. It stays right after the payslip line it takes the amounts from.
+  const intentLines = SUPPORT_UNDERSTANDING_INSTRUCTIONS.split("\n").filter((candidate) => /^- [a-z_]+: /.test(candidate));
+  assert.equal(intentLines.indexOf(lineOf("private_matter")), intentLines.indexOf(lineOf("payslip")) + 1, "🔴 the private-matter line sits right after the payslip line — moving it changes how a plain hello is read");
   assert.doesNotMatch(lineOf("payslip"), /salary|incentive|amount|taken|deduct/i, "🔴 the payslip topic is where the payslip is and how to open it — never an amount, which is a private matter");
   assert.doesNotMatch(lineOf("request_status"), /resign/i, "🔴 a resignation is not a request the bot follows up: it is a private matter");
+  // No other topic may claim them either: one sentence elsewhere saying "how much salary … is payslip" sends the
+  // amount of pay back to the Payslips link, against his "never answer critical danger questions".
+  for (const line of intentLines) {
+    if (line === lineOf("private_matter")) continue;
+    assert.doesNotMatch(line, /salary|incentive|deduct|penalt|resign|dismiss|مرتب|خصم|جزاء|استقال/i, `🔴 only the private-matter line speaks of pay, deductions, penalties, resigning or dismissal — not "${line.slice(0, 40)}…"`);
+  }
 
   // ── Guide pages: only what the desk says may be sent today ──
   const none = resolve("guides", { guides: [], service: "guides" });
