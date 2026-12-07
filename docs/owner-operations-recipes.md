@@ -765,6 +765,29 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   workflow on merge; its heartbeat is `phoenix-satoslim-meta-health` (red only when Phoenix cannot save the reading).
 - Built 7 Dec 2026; not connected on that day (no token in Railway yet).
 
+### Change one of the Satoslim bot's automatic replies ("change the bot's answer about X to …")
+
+- **Not a runner job yet.** Call `saveSatoslimReply(key, body, defaultBody, language)`
+  (`src/lib/satoslim-orders/whatsapp/store.ts`) and then `writeAuditLog` with entity type `satoslim_whatsapp_bot`
+  and the stored key as the entity id, from a short script run with the runner's own command line above. That is
+  the whole of the WhatsApp settings screen's save: `POST /api/admin/satoslim/whatsapp/replies` checks the Super
+  Admin and calls these two, nothing else. Never edit `rules.ts` for a wording: the code default changes only on
+  his word.
+- **The pieces:** the reply is found in `SATOSLIM_AUTO_REPLIES` (`whatsapp/rules.ts`) by its `key`; `defaultBody`
+  is that entry's `defaultBody` for Arabic and `defaultBodyEn` for English; the stored key is
+  `storedReplyKey(key, language)` (`<key>` for Arabic, `<key>.en` for English). A reply marked `shared` has one
+  wording and no English row. The only wording rule is the length, `autoReplyViolations` (1,024 characters).
+- **Put the Arabic in the script file, never on the command line** (a Windows shell mangles it), and save the file
+  as UTF-8.
+- **🔴 A blank body, or the default typed back word for word, DELETES the saved row** and the code default goes
+  out again. That is the screen's reset gesture, so never "tidy" a saved reply that way.
+- **Proof:** `select key, body, updated_at from satoslim_whatsapp_auto_replies where key like '<key>%'`, and
+  `effectiveAutoReplies(await loadSatoslimReplyOverrides(), "ar" | "en")[key]` is what a buyer is sent.
+- **First used 8 Dec 2026, 00:29 Cairo**, for "Diabetes or blood pressure" (`faq_chronic`) on his choice "Doctor,
+  plus our page": the answer now tells the buyer to ask their doctor first and offers the Satoslim doctor on the
+  Facebook page, in Arabic and English. Before it, no row was saved and the code default told a buyer with
+  controlled diabetes or pressure that the product was safe.
+
 ## Attendance
 
 ### Switch off a leaver's fingerprint ID ("turn off the fingerprint IDs of the leavers")

@@ -353,7 +353,7 @@ export function applyMetaHealthReadings(input: {
         after.disableReasonCode = disableReasonCode ?? 0;
         after.statusReadAt = at;
       }
-    } else if (reading) {
+    } else if (reading && !reading.status.ok) {
       after.statusFailure = reading.status.reason;
     }
 
@@ -369,7 +369,7 @@ export function applyMetaHealthReadings(input: {
       after.adsMore = more;
       after.adsReadAt = at;
       after.adsFailure = null;
-    } else if (reading) {
+    } else if (reading && !reading.ads.ok) {
       after.adsFailure = reading.ads.reason;
     }
     return after;
