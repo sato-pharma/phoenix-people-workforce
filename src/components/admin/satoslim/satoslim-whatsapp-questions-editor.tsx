@@ -114,8 +114,8 @@ export function SatoslimWhatsAppQuestionsEditor({ initialQuestions }: { initialQ
             }}
             value={draft.kind}
           >
-            <option value="list">Picks one of the answers below</option>
-            <option value="free_text">Types the answer</option>
+            <option value="list">Picks an answer</option>
+            <option value="free_text">Types an answer</option>
           </select>
         </FormField>
         {draft.kind === "list" ? (
