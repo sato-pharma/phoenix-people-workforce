@@ -20,6 +20,14 @@ Then carry on with this skill unchanged: merge as soon as the PR's checks are gr
 approve that merge — because until it merges only the urgent run's guard keeps the fix live. Never
 on any other words. Account: `docs/deployment.md`, "The urgent route".
 
+## GitHub Actions is down — the standby
+
+When the PR's checks never start (`startup_failure`, or nothing reported) and GitHub's status page shows
+Actions down, nothing can merge. `node scripts/outage-standby.mjs status` reads it; `test <pr>` has GitLab
+run the same checks; `ship <pr>` puts the change live from this laptop — **only when the owner's own message
+says to ship that PR through the standby.** Then carry on with this skill the moment GitHub is back: the PR
+still merges the normal way, before any other merge. Account: `docs/deployment.md`, "The standby route".
+
 ## 0 · The gate, before anything
 
 - **Merging is one of the two protected actions** (AGENTS.md §6). Run this only when the owner's own

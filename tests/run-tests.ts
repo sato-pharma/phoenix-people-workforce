@@ -3100,6 +3100,7 @@ import { runSeniorProductManagerTitleTests } from "./senior-product-manager-titl
 import { runPhoenixCrmDiscardOnePressTests } from "./phoenix-crm-discard-one-press.test.ts";
 import { runRollupBranchNameTests } from "./rollup-branch-name.test.ts";
 import { runUrgentDeployTests } from "./urgent-deploy.test.ts";
+import { runOutageStandbyTests } from "./outage-standby.test.ts";
 import { runFallbackImageDeployTests } from "./fallback-image-deploy.test.ts";
 import { runDockerfileReproducibleTests } from "./dockerfile-reproducible.test.ts";
 import { runEmergencyHostTests } from "./emergency-host.test.ts";
@@ -12449,6 +12450,7 @@ await runTest("phoenix crm: no save bar takes two presses to discard", runPhoeni
 
 await runTest("rollup branch name: unique across history, an unknown counts as taken", runRollupBranchNameTests);
 await runTest("urgent deploy: runs only off main, the guard hands over only when every urgent PR is live, probes read the marker", runUrgentDeployTests);
+await runTest("outage standby: ships only what GitLab passed, only while GitHub Actions is down, and GitLab runs every gating command ci.yml does", runOutageStandbyTests);
 await runTest("fallback image: bakes the Dockerfile's NEXT_PUBLIC values, stamps the commit so the release gate stays shut, needs a green release-gate, refuses staging, never runs on a push to main", runFallbackImageDeployTests);
 await runTest("the production image is built from pinned inputs (audit F-22, 2026-10-23): the base image is pinned by digest, sharp and puppeteer-core come from npm ci against the committed infra/runtime-extras lockfile with an integrity hash on every package, no npm install or hand-typed version is left in the Dockerfile, the two versions equal the ones pnpm-lock.yaml resolves, and the fallback route can still build a digest-pinned base from a mirror", runDockerfileReproducibleTests);
 await runTest("emergency host: the Fly.io standby is web-only (no scheduler, no CRM poller, no Railway identity), flips the domain only from a known state to a host that answers with a certificate, needs a green release-gate, and is started by hand only", runEmergencyHostTests);

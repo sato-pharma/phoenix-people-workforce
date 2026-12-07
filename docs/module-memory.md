@@ -195,7 +195,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
 | `engineering` — Engineering — CI, tests, scripts and deploys | `.github/**` and 7 more |
 | `engineering-tests` — Engineering — tests, and what makes a result evidence | `tests/support/**` and 2 more |
-| `engineering-deploys` — Engineering — Railway deploys and what is actually serving | `Dockerfile` and 15 more |
+| `engineering-deploys` — Engineering — Railway deploys and what is actually serving | `Dockerfile` and 20 more |
 | `engineering-railway-cli` — Engineering — the railway CLI, its two keys, and each service's source and trigger | `.railway/**` and 5 more |
 | `engineering-field-day` — Engineering — the field day papers (scripts/field-day) | `scripts/field-day/**` and 2 more |
 | `engineering-secrets` — Engineering — Actions secrets, their environments and encrypted database connections | `.github/workflows/**` and 5 more |
