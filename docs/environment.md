@@ -293,6 +293,8 @@ See docs/observability.md for the full picture.
 | CRON_SECRET | Bearer-token auth on every `/api/cron/**` route. 🔴 **It authenticates `cron-job.org`, the live production scheduler — NOT Google Cloud Scheduler**, which this row named until 2026-10-01. The 8 GCP Cloud Scheduler jobs do still fire and **401 on every route** (see the top of this file), so reading this row as "Cloud Scheduler auth" makes those 401s look like a broken secret and sends you hunting a rotation AGENTS.md §2.3 forbids. It flows GitHub → Railway via `sync-railway-production-secrets.yml`, so **rotate the GitHub secret first**. See docs/deployment.md. |
 | PHOENIX_PREVIEW_READ_ONLY | Legacy Vercel-preview read-only guard; inert on Railway today (neither environment sets `APP_ENV=preview`) |
 | VERCEL_ENV | Legacy — Vercel is decommissioned for hosting, so nothing sets this anymore; any code still branching on it is inert |
+| PHOENIX_GITLAB_STANDBY_PROJECT | **A Windows user variable on the owner's laptop — never on Railway, never a GitHub secret.** The path of the private GitLab project the standby route sends a snapshot to, like `his-user/phoenix-standby` (`scripts/outage-standby.mjs`; `docs/deployment.md`, "The standby route") |
+| PHOENIX_GITLAB_STANDBY_TOKEN | **The same: a Windows user variable on his laptop only.** A GitLab personal access token with the `api` and `write_repository` scopes. He sets it himself; no session types, prints or stores it, and it reaches git only through its environment |
 
 ## The previous secrets after the October 2026 rotation (temporary — until 2026-11-22)
 

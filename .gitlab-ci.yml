@@ -1,0 +1,78 @@
+# The STANDBY pipeline — the checks GitHub's required `checks` stands for, run at GitLab for the hours GitHub
+# Actions is down (owner, 7 Dec 2026: "we can use gitlab or any other during outage", then "GitLab tests,
+# laptop ships"). Account and rules: docs/deployment.md, "The standby route".
+#
+# 🔴 THIS FILE IS NOT A SECOND CI. It runs only on a `standby/*` branch of the private GitLab project, and the
+# only thing that pushes one is `node scripts/outage-standby.mjs test <pr>`, on the owner's word, during an
+# outage. Nothing here merges, deploys or holds a key: GitLab answers pass or fail and this laptop does the rest.
+#
+# 🔴 KEEP IT IN STEP WITH .github/workflows/ci.yml. Every command the `static` job GATES on, and the `unit`
+# job's sharded suite with its coverage proof, must be here: tests/outage-standby.test.ts reads both files and
+# refuses a gating command that ci.yml runs and this file does not. The report-only steps (the whole-graph
+# vulnerability scan, the copy-paste report, the tree-reuse shadow) and the caches are deliberately left out.
+#
+# The free plan gives 400 compute minutes a month and a run spends about 20 of them across its four jobs
+# (measured at the first rehearsal, 7 Dec 2026; docs/deployment.md has the table), so nothing is cached and
+# nothing runs on any other branch.
+
+workflow:
+  rules:
+    - if: '$CI_COMMIT_BRANCH =~ /^standby\//'
+
+variables:
+  # corepack downloads the pinned pnpm on first use; never let it wait for a yes.
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+  # The snapshot is two commits: the PR merged onto main, and main as it stood.
+  GIT_DEPTH: "2"
+
+default:
+  image: node:24-bookworm
+  before_script:
+    - corepack enable
+    - pnpm install --frozen-lockfile
+
+stages:
+  - test
+  - verdict
+
+static:
+  stage: test
+  timeout: 30m
+  script:
+    - pnpm run check:routes
+    - pnpm run check:migrations
+    - pnpm run check:sql-backups
+    - pnpm run check:deductions-write-contract
+    - pnpm run check:no-stale-domains
+    - pnpm run check:dockerfile
+    - (cd infra/phoenix-mcp && npm ci --ignore-scripts --no-audit --no-fund && node build.mjs)
+    - node scripts/ci-dependency-audit.mjs
+    - pnpm run lint
+    - pnpm exec next typegen
+    - pnpm run typecheck
+
+unit:
+  stage: test
+  timeout: 25m
+  parallel:
+    matrix:
+      - PHX_PART: ["1", "2"]
+  variables:
+    PHX_TEST_SHARDS: "2"
+  script:
+    - PHX_TEST_PART="$PHX_PART/2" PHX_TEST_RESULT_FILE="$CI_PROJECT_DIR/unit-coverage/unit-coverage-$PHX_PART.json" pnpm run test:sharded
+  artifacts:
+    paths:
+      - unit-coverage/
+    expire_in: 1 day
+
+# The same proof `checks` gives on GitHub: every test ran exactly once across the two parts.
+checks:
+  stage: verdict
+  timeout: 10m
+  needs:
+    - static
+    - unit
+  before_script: []
+  script:
+    - node scripts/ci-unit-coverage.mjs unit-coverage
