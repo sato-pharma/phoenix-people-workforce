@@ -546,6 +546,9 @@ export const accessRegistry = [
   // Medical Rep above all — CRM golden rule #1 keeps the rep blind to what measures him) and then
   // narrows to the viewer's org-tree scope. GET only: this module reads and never writes.
   sessionApi({ methods: ["GET"], pattern: "/api/admin/field-activity/**", permission: { resource: "double_visit_analytics", action: "read" } }),
+  // Performance Record (owner, 6 Dec 2026): one manager's record over a chosen period, as a PDF. Super Admin only
+  // (the hard boundary in permissions.ts). The page reads its own list of managers; this is the one route, an audited export of a paper about a named person.
+  sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/performance-record/pdf", permission: { resource: "performance_record", action: "export" } }),
   // Visits Report (owner, 6 Dec 2026): Field Activity's audience and scope, the export only — the page reads server-side.
   sessionApi({ audit: { classification: "export", required: true }, methods: ["GET"], pattern: "/api/admin/visits-list/export", permission: { resource: "double_visit_analytics", action: "read" } }),
   // Unified Deductions module — the sole deductions pipeline as of the C6 cutover (2026-08-30); the

@@ -86,12 +86,12 @@ export function hrPaperWearsPremium(paperId: string): boolean {
  * The Arabic calligraphy. PLACEHOLDER ART the owner is replacing himself — never regenerate it; swap
  * the file when he sends the official one (`tests/phoenix-official-logo.test.ts` pins it).
  */
-const PREMIUM_ARABIC_MARK_SRC = "/brand/sato-pharma-arabic-on-light.png";
+export const PREMIUM_ARABIC_MARK_SRC = "/brand/sato-pharma-arabic-on-light.png";
 /** Its pixel size, so the watermark's height is known without loading it. */
 const ARABIC_MARK_PX = { width: 1100, height: 813 } as const;
 
 /** The official Phoenix emblem — the ringed bird over rising bars. Running foot only. */
-const PREMIUM_PHOENIX_EMBLEM_SRC = "/brand/phoenix-login-emblem.png";
+export const PREMIUM_PHOENIX_EMBLEM_SRC = "/brand/phoenix-login-emblem.png";
 
 /**
  * The Latin face of the chrome: the masthead's Latin line, the frame microtext and the running foot.

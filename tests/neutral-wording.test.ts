@@ -74,6 +74,13 @@ export function runNeutralWordingTests() {
         + "both genders on purpose (\"hold his salary\", \"don't pay her yet\"). Neutralising these "
         + "would stop the parser recognising what he actually types.",
     ],
+    [
+      "src/lib/performance-record/pronouns.ts",
+      "recordPronouns() resolves he / she / they from the gender the employee record holds, and "
+        + "reads \"they\" when it holds none. The Performance Record is a paper about ONE named "
+        + "manager; every sentence of it takes its pronoun from this file, so no other file of the "
+        + "module spells one out.",
+    ],
   ]);
 
   /** Single lines, anywhere, whose "he" is correct. */

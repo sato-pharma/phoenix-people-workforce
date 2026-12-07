@@ -149,6 +149,9 @@ export const SEAT_VIEW_REFUSED_READS: readonly RegExp[] = [
   // One expense claim printed as a PDF: it signs a print browser in as a real account and writes an audit
   // row naming who took it. The route refuses a preview session itself; a view never reaches it.
   /^\/api\/admin\/outstation\/approvals\/[^/]+\/pdf(\/|$)/,
+  // One manager's performance record as a PDF: a paper about a named person, and an audit row naming who
+  // took it. It is the Super Admin's own download, never something taken while seeing the site as a seat.
+  /^\/api\/admin\/performance-record\/pdf(\/|$)/,
 ];
 
 /**

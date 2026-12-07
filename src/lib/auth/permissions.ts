@@ -286,6 +286,11 @@ export type PermissionResource =
   | "early_birds"
   | "user_activity"
   | "synthetic_journeys"
+  // Performance Record (owner, 2026-12-06): one district or national sales manager's sales, KPIs,
+  // customer counts and double visits over a chosen period, as one PDF. READ and EXPORT only, the
+  // Super Admin only — capped in `hardBoundaryAllowedActions`, because the paper is about a named
+  // person and is written to be read beside that person's file.
+  | "performance_record"
   | "mailbox_monitor"
   | "mailbox_offboarding"
   | "retention"
@@ -424,6 +429,8 @@ export const permissionResources: PermissionResource[] = [
   "early_birds",
   "user_activity",
   "synthetic_journeys",
+  // Omitting this would offer the Performance Record row to every role.
+  "performance_record",
   // Mailbox compliance monitor — Super Admin only (hard boundary below). Omitting this would leak
   // the tab to every role.
   "mailbox_monitor",
@@ -814,6 +821,10 @@ function hardBoundaryAllowedActions(role: PhoenixRole, resource: PermissionResou
       return role === "Super Admin" ? allActions : [];
     case "synthetic_journeys":
       return role === "Super Admin" ? ["read"] : [];
+    case "performance_record":
+      // A paper about one named manager, with nothing to write. The Super Admin alone until the owner
+      // widens it in his own words; an override can never hand it to anybody else.
+      return role === "Super Admin" ? ["read", "export"] : [];
     case "rep_product_achievement":
       // A read over the published closing: nothing to write. The Training Manager and the Super Admin.
       return role === "Super Admin" || role === "Training Manager" ? ["read", "export"] : [];
@@ -1189,6 +1200,7 @@ const defaultPermissionMatrix: PermissionMap = {
     // tightly held. Widen via role_permission_overrides if ever needed.
     user_activity: ["read", "export"],
     synthetic_journeys: ["read"],
+    performance_record: ["read", "export"],
     spotlight: ["read", "export"],
     // Milestones: the service-anniversary keepsake — the due list and the printable card.
     milestones: ["read", "export"],
