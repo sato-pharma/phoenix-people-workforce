@@ -18,6 +18,7 @@ import type { MarketAwarenessDecisionBadge } from "@/lib/market-awareness/badge"
 import { summarizeMarketAwarenessDecisionBadge } from "@/lib/market-awareness/badge";
 import { findLineById, loadMarketAwarenessLines } from "@/lib/market-awareness/lines";
 import type { MarketAwarenessLine } from "@/lib/market-awareness/lines";
+import { marketAwarenessActivityHref } from "@/lib/market-awareness/links";
 import {
   areaIn,
   findArea,
@@ -865,7 +866,7 @@ export async function addActivityComment(
         : [];
 
     await notifyConversationMessage({
-      actionUrl: `/employee-portals/market-awareness?activity=${activity.id}`,
+      actionUrl: marketAwarenessActivityHref("/employee-portals/market-awareness", activity.id),
       authorHrId: hrIdForStorage(access.hrId),
       authorName,
       body: text,
@@ -1584,7 +1585,7 @@ export async function decideActivity(
   if (movedTo === "on_hold") {
     await notifyActivityHeld({
       activity: decided,
-      actionUrl: `/employee-portals/market-awareness?activity=${decided.id}`,
+      actionUrl: marketAwarenessActivityHref("/employee-portals/market-awareness", decided.id),
       holderName: await nameOfHrId(access.hrId),
       reason: input.comment?.trim() || null,
     });
@@ -1595,7 +1596,7 @@ export async function decideActivity(
   if (movedTo === "returned" || movedTo === "rejected") {
     await notifyActivityReturned({
       activity: decided,
-      actionUrl: `/employee-portals/market-awareness?activity=${decided.id}`,
+      actionUrl: marketAwarenessActivityHref("/employee-portals/market-awareness", decided.id),
       comment: input.comment?.trim() || null,
       deciderName: await nameOfHrId(access.hrId),
       rejected: movedTo === "rejected",
@@ -1605,7 +1606,7 @@ export async function decideActivity(
   if (movedTo === "approved") {
     await notifyActivityApproved({
       activity: decided,
-      actionUrl: `/employee-portals/market-awareness?activity=${decided.id}`,
+      actionUrl: marketAwarenessActivityHref("/employee-portals/market-awareness", decided.id),
       roleRecipientHrIds: await loadRoleHolderHrIds([
         "National Sales Manager",
         "SFE Manager",

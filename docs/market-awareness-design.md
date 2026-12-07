@@ -286,3 +286,39 @@ This preserves the flow exactly as described and needs one word to confirm.
   force. Product managers are trusted more than field force, which is the reason this module exists.
 - **No customer validation, no ROI coverage machinery, no finance hold.** Finance gets a paid flag.
 - **No stored tracking figures** — read live, so corrections flow through.
+
+## 8. Where a decision is answered — every door opens the request with its buttons
+
+The decision buttons (Approve, Return for changes, Reject, Put on hold, Release the hold) went missing for
+a decider three times, each time for the same reason:
+
+| Date | Who | The door without buttons | The fix at the time |
+| --- | --- | --- | --- |
+| 9 Sep 2026 | National Sales Managers | no permission to approve and no link to the inbox (#3587) | a grant and a sidebar link to the inbox |
+| 4 Oct 2026 | the CEO | the inbox existed only in the employee portal; the admin Market Awareness page had no controls (#5311) | an admin twin of the inbox |
+| 6 Dec 2026 | the CEO | the admin Market Awareness page's detail panel, on a request marked "With the CEO" (#964) | the shared controls on the detail panel |
+
+**The root cause.** A request could be shown on a screen that did not carry its decision. The first two
+fixes each added another way into the one screen that had the buttons (the inbox), and left every other
+screen showing the request without them. On 6 Dec there was one more such door: the notification link. Every
+held, returned, rejected or approved notice links to `/employee-portals/market-awareness?activity=<id>`.
+Nothing read `?activity=`: the workspace opened on the bare list in both shells. The portal page's hop for
+admin-shell viewers (the CEO, the Finance Manager) also dropped the query, so a held request's Release
+button was one notice away and could not be reached.
+
+**The rule since 6 Dec 2026.**
+
+- **One control.** `MarketAwarenessDecisionControls` (`src/components/market-awareness/market-awareness-decision.tsx`)
+  is drawn by both screens: the inbox card and the workspace's detail panel.
+- **Rights come from the server.** Both screens take their flags from `viewerDecisionRights`.
+  `GET /api/market-awareness/:id` returns them beside the activity.
+- **Links go through one helper.** A notice links to the inbox, or to ONE request through
+  `marketAwarenessActivityHref` (`src/lib/market-awareness/links.ts`). Never hand-write `?activity=`.
+- **The link is never lost.** Both Market Awareness pages read `?activity=` with `readActivityLink`, carry it
+  across the hop to the other shell, and hand it to the workspace. The workspace opens on that request's
+  detail panel.
+- **No other screen shows requests.** Any page that shows Market Awareness requests draws the workspace or
+  the inbox, the only two screens with the controls.
+
+All of it is pinned by `tests/market-awareness-workspace-decision.test.ts`. Each part was broken from a copy
+and its assertion seen to fail.

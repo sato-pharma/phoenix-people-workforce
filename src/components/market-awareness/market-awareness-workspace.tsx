@@ -574,12 +574,26 @@ function DeltaBlock({ after, before, label }: { after: number; before: number; l
 
 /* ─────────────────────────────── workspace ─────────────────────────────── */
 
-export function MarketAwarenessWorkspace({ canCreate, seesAll = false }: { canCreate: boolean; seesAll?: boolean }) {
-  const [tab, setTab] = useState<"request" | "tracking">("request");
+export function MarketAwarenessWorkspace({
+  canCreate,
+  initialActivityId = null,
+  seesAll = false,
+}: {
+  canCreate: boolean;
+  /**
+   * The request a notification link named (`?activity=`, read by the page through
+   * src/lib/market-awareness/links.ts). It opens straight onto that request's detail panel, which
+   * carries the decision controls — a link that lands on the bare list is a door that shows a
+   * request without its buttons, the failure behind every "the CEO has no buttons" report.
+   */
+  initialActivityId?: string | null;
+  seesAll?: boolean;
+}) {
+  const [tab, setTab] = useState<"request" | "tracking">(initialActivityId ? "tracking" : "request");
   // `null` means "not loaded yet", so loading is DERIVED. An effect that calls a loader which sets
   // state before its first `await` is still a synchronous setState, and that is a lint ERROR here.
   const [activities, setActivities] = useState<Activity[] | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialActivityId);
   const [tracking, setTracking] = useState<Tracking | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -769,6 +783,7 @@ export function MarketAwarenessWorkspace({ canCreate, seesAll = false }: { canCr
       ) : (
         <TrackingTab
           activities={rows}
+          linkMissed={!loading && selectedId !== null && selectedId === initialActivityId && selected === null}
           onChanged={loadActivities}
           onSelect={setSelectedId}
           selected={selected}
@@ -976,12 +991,15 @@ function RequestTab({
 
 function TrackingTab({
   activities,
+  linkMissed,
   onChanged,
   onSelect,
   selected,
   tracking,
 }: {
   activities: Activity[];
+  /** A notification link named a request this viewer's list does not hold. */
+  linkMissed: boolean;
   /** Reloads the activity list after a decision taken on the detail panel. */
   onChanged: () => Promise<void>;
   onSelect: (id: string) => void;
@@ -989,7 +1007,14 @@ function TrackingTab({
   tracking: Tracking | null;
 }) {
   const trackable = activities.filter((a) => ["approved", "executed", "closed"].includes(a.status));
-  const choices = trackable.length > 0 ? trackable : activities;
+  // The open request always stays in the picker, pending or not: it is the one on screen, and a
+  // picker that cannot name it reads "Pick an activity" above its own decision panel.
+  const choices =
+    trackable.length === 0
+      ? activities
+      : selected && !trackable.some((a) => a.id === selected.id)
+        ? [selected, ...trackable]
+        : trackable;
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5">
@@ -1020,6 +1045,13 @@ function TrackingTab({
           </Field>
         )}
       </Panel>
+
+      {linkMissed ? (
+        <Notice tone="warn">
+          The request that link names is not in your list. It may have been withdrawn, or it is not
+          one you can see. Pick another below.
+        </Notice>
+      ) : null}
 
       {selected ? <ActivitySummary activity={selected} onChanged={onChanged} /> : null}
 
