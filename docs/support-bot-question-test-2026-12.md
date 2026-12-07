@@ -323,6 +323,18 @@ while the topic says "leave balance". The desk follows the topic first, so the r
 wording moves the misses from one question to another; it does not remove them. Whether a page the model is
 sure of should outrank some topics is a rule of the desk, and the owner's to decide — it is not in this PR.
 
+**Decided for the leave balance, after PR 988 merged** (owner, 8 Dec 2026, 00:30 Cairo: "Fix the sales questions
+getting the leave balance"). A sure "leave balance" reading that names a guide page not about leave is now sent
+that page; a leave page, a saved answer or no page still gets the person's own balance (`guideNotAboutLeave` in
+`coach.ts`). In the full run above, every right leave-balance answer named "See your leave balance and
+requests", and the one wrong one, question 22, named "Read your Sales vs Target": the rule changes exactly that
+row. The re-run on the shipped wording says question 21 named the sales page when it got the leave balance, and
+question 22 named it 4 times of 6, so those readings now get the sales page; a reading that names no page still
+gets the balance. Question 2 (the Arabic two-hour excuse) is helped only where it named the excuse page; its
+labels were not kept in this report. **Not measured with the real model after the change** — the desk tests
+reproduce the recorded mislabel, and the next laptop run of `scripts/support-bot-question-test.ts` measures it.
+Other topics (the CVs question read as a request's status) are unchanged: they are his decision.
+
 ### Every message
 
 The full run on the final wording, 23:26 to 23:28 Cairo on 7 Dec 2026. One row per run: the message, what
