@@ -415,6 +415,12 @@ function testWhatTheBotAnswersByItself() {
     assert.deepEqual(keysOf(unnamed), ["redirect_product_manager_unnamed"], "with nobody to name, the bot says so and names no one");
     assert.equal(unnamed.effect, null);
   }
+  // The label step's line covers ANY medicine, never only the company's (owner, 7 Dec 2026, PR 988: "undo that one
+  // line"). Narrowed to "a medicine the company sells", a medical question about another medicine reads as "other"
+  // and can end with the owner — and a product or medical question is the Product Manager's, never his.
+  const productLine = SUPPORT_UNDERSTANDING_INSTRUCTIONS.split("\n").find((line) => line.startsWith("- product_question: ")) ?? "";
+  assert.match(productLine, /a product or medicine itself/, "🔴 the model is told that a question about any medicine is a product question");
+  assert.doesNotMatch(productLine, /company sells|our medicine|we sell/i, "🔴 the product-question line is never narrowed to the company's own medicines: a question about another medicine would reach the owner");
 
   // ── Signing in ──
   const reset = SUPPORT_SELF_SERVICE_PATHS.passwordReset;

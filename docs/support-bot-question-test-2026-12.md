@@ -13,8 +13,8 @@ a question to him only "at the narrowest scale".
 | What each question should get (the expected map) | Written, from the approved pages' own `questions` lines — below |
 | The plumbing check with perfect labels | Done — below. **This is not a model result** |
 | The 40 questions and 3 flows with the real model | **Run**, 7 Dec 2026, with production's settings through `railway run`: 7 runs on production's wording, 6 on the tuned wording |
-| Tuning | Done: 7 pages' `questions` lines and 4 lines of the label step's instructions. No page text changed, so no approval is undone |
-| Result on the 40 questions | **74% right before, 95% after.** Handed to the owner although a page covers it: 0 before, 0 after. Rule breaks: 0 |
+| Tuning | Done: 7 pages' `questions` lines and 3 lines of the label step's instructions. A fourth line, the product question, was tuned and then **put back on the owner's word** (23:45 Cairo) — below. No page text changed, so no approval is undone |
+| Result on the 40 questions | **74% right before, 95% after** — the 95% measured with the fourth line still in; the re-run on the wording this PR now ships is below. Handed to the owner although a page covers it: 0 before, 0 after. Rule breaks: 0 |
 | Still wrong | One question got worse (the Arabic monthly-sales question, 22), two are fixed only 4 times of 6 (2 and 6) — "Still missed", below |
 
 ## What production holds
@@ -208,10 +208,27 @@ could not fix four of the misses, because the page was already named right and i
 | --- | --- | --- |
 | `greeting` | A plain hi, hello, salam, good morning, thanks or shukran is a greeting, and sure | Question 38 |
 | `sign_in` | Also "log in" and "get into Phoenix"; a plain "I cannot log in" is sure | Question 6 |
-| `product_question` | Narrowed to a medical or scientific question about a medicine | Question 24 |
+| `product_question` | Narrowed to a medicine the company sells — **put back to production's wording**, next section | Question 24 |
 | `page` | A question about the person's own location, or whether Phoenix follows them, has no page | Question 20 |
 
 Every other line of the instructions is production's, word for word.
+
+**The product-question line, put back (owner, 7 Dec 2026, 23:45 Cairo: "undo that one line").** Narrowed to
+"a medicine the company sells", a medical question about another medicine no longer reads as a product
+question: it reads as "other", and a second unclear message ends with the owner. A product or medical question
+is the Product Manager's and is never forwarded (his rule of 6 Dec 2026), so the line is production's again,
+and `tests/support-bot-rules.test.ts` now refuses a product-question line narrowed to the company's own
+medicines (both assertions watched failing: the narrowed line back, and "the company sells" added to the old
+one). Question 24 is meant to be held by its own page's line, which now says "calculated".
+
+**Re-run on the wording this PR ships — not run yet.** One changed instruction line moves other questions (what
+the tuning taught, point 1), so the figures above were measured on a wording that no longer ships. Still to run
+on the laptop: question 24 six times, and one full run of all 52.
+
+| | Result |
+| --- | --- |
+| Question 24, six runs | Not run yet |
+| One full run of all 52: right, wrong page, hand-overs, rule breaks | Not run yet |
 
 **One number given a name.** The label step is shown only the first 300 characters of a page's line. It is now
 `SUPPORT_PAGE_QUESTIONS_MAX_CHARS`, and `tests/support-bot-guides.test.ts` holds every page's line inside
