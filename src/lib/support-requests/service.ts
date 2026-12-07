@@ -14,12 +14,15 @@ import { pickDeliverableEmail } from "@/lib/email/email-safety";
 import { createSystemNotification } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { supportAttachmentViews } from "@/lib/support-requests/attachment-rules";
+import { resolveSupportAttachmentUploads } from "@/lib/support-requests/attachments";
 import {
   SUPPORT_REQUEST_STATUSES,
   type CreateSupportRequestInput,
   type CreateSupportRequestResult,
   type SupportNotificationStatus,
   type SupportRequestAttachment,
+  type SupportRequestAttachmentUpload,
   type SupportRequestListFilter,
   type SupportRequestRow,
   type SupportRequestStatus,
@@ -35,6 +38,7 @@ export type {
   CreateSupportRequestResult,
   SupportNotificationStatus,
   SupportRequestAttachment,
+  SupportRequestAttachmentUpload,
   SupportRequestListFilter,
   SupportRequestRow,
   SupportRequestStatus,
@@ -242,21 +246,10 @@ function cleanText(value: string | null | undefined): string {
   return String(value ?? "").trim();
 }
 
-function normaliseAttachments(raw: unknown): SupportRequestAttachment[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
-    .map((item) => ({
-      name: cleanText(item.name as string | null | undefined),
-      size: Number(item.size ?? 0) || 0,
-      type: cleanText(item.type as string | null | undefined),
-    }))
-    .filter((item) => item.name.length > 0);
-}
-
 function rowToView(row: Record<string, unknown>): SupportRequestRow {
   return {
-    attachments: normaliseAttachments(row.attachments),
+    // Name, size, type and the file id that opens it — never the storage path.
+    attachments: supportAttachmentViews(row.attachments) satisfies SupportRequestAttachment[],
     category: cleanText(row.category as string),
     createdAt: cleanText(row.created_at as string),
     description: cleanText(row.description as string),
@@ -391,7 +384,10 @@ export async function createSupportRequest(
 
   const employeeName = cleanText(input.employeeName) || hrId;
   const subcategory = input.subcategory ? cleanText(input.subcategory) : null;
-  const attachments = (input.attachments ?? []).slice(0, 10); // soft cap
+  // Every file is checked in storage BEFORE the request is written — the caller's own slot, really
+  // uploaded, inside the limits — so a request never claims a file HR cannot open. Until 7 Dec 2026
+  // this stored the names the browser sent and the files themselves never left the phone.
+  const attachments = await resolveSupportAttachmentUploads(access, input.attachments ?? []);
 
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { adminPanelClassName, adminSoftPanelClassName } from "@/components/admin/admin-design-tokens";
+import { SupportRequestAttachmentList } from "@/components/admin/support-request-attachments";
 import { Badge } from "@/components/ui/badge";
 import {
   SUPPORT_REQUEST_STATUSES,
@@ -172,12 +173,8 @@ export function SupportRequestsWorkspace({
                 {item.description}
               </p>
 
-              {item.attachments.length > 0 && (
-                <p className="text-phx-xs text-slate-500">
-                  {item.attachments.length} attachment{item.attachments.length === 1 ? "" : "s"}:{" "}
-                  {item.attachments.map((file) => file.name).join(", ")}
-                </p>
-              )}
+              <SupportRequestAttachmentList attachments={item.attachments} requestId={item.id} />
+
             </article>
           ))}
         </div>

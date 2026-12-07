@@ -2985,6 +2985,11 @@ export const accessRegistry = [
   // Sending a support request is support_requests:create, which every role holds (createSupportRequest asks it);
   // the blanket's read label below made a Medical Rep look refused (19 Nov 2026, REC-080).
   sessionApi({ methods: ["POST"], pattern: "/api/support/requests", permission: { resource: "support_requests", action: "create" }, guard: "domain-helper" }),
+  // A support request's files (7 Dec 2026): the slot the browser uploads one file to is the same gate as
+  // sending the request; opening a file is the requester (hrIdsMatch) or support_requests:read (HR alone),
+  // asked in the route before anything is signed (assertCanOpenSupportRequestAttachment).
+  sessionApi({ audit: { classification: "mutation", required: false }, methods: ["POST"], pattern: "/api/support/requests/attachments/upload-url", permission: { resource: "support_requests", action: "create" }, csrfRequired: true }),
+  sessionApi({ methods: readOnly, pattern: "/api/support/requests/:id/attachments/:fileId", permission: { resource: "support_requests", action: "read" }, guard: "domain-helper", serviceRoleReason: "Signs a five-minute link to one file on the private support-request-attachments bucket, only for the employee who sent the request or a holder of support_requests:read; anyone else gets 403, a missing request or file 404." }),
   sessionApi({ methods: allMethods, pattern: "/api/support/**", permission: { resource: "support_requests", action: "read" }, guard: "domain-helper" }),
   sessionApi({ methods: ["GET", "POST"], pattern: "/api/business-card-requests", permission: { resource: "business_card_requests", action: "create" }, guard: "domain-helper", csrfRequired: true }),
   // F-PLT-013 (19 Nov 2026): every vacation write used to fall to the blanket below, which named

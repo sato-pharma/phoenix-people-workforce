@@ -57,6 +57,11 @@ export type StandIn = {
   rpc?: Record<string, (args: Record<string, unknown>, standIn: StandIn) => RpcAnswer | unknown>;
   /** Unknown functions answer 404 PGRST202 unless this says otherwise. */
   unknownRpc?: (name: string, args: Record<string, unknown>) => RpcAnswer;
+  /**
+   * A Storage request (`/storage/v1/...`) answers what this returns. Null or nothing keeps the
+   * default, a 404 "the stand-in stores no files", so a test answers only the calls it means to.
+   */
+  storage?: (seen: Seen, standIn: StandIn) => RpcAnswer | null | undefined;
 };
 
 export const STAND_IN_ORIGIN = "http://127.0.0.1:54399";
@@ -404,8 +409,12 @@ export async function withPostgrestStandIn(
       return answerTable(standIn, entry, url);
     }
     const kind = url.pathname.startsWith("/storage/v1/") ? "storage" : url.pathname.startsWith("/auth/v1/") ? "auth" : "other";
-    record({ body: parsed, headers, kind, method, params: url.searchParams, rpc: null, table: null, target: url.pathname });
-    if (kind === "storage") return json({ error: "not_found", message: "the stand-in stores no files", statusCode: "404" }, 404);
+    const entry = record({ body: parsed, headers, kind, method, params: url.searchParams, rpc: null, table: null, target: url.pathname });
+    if (kind === "storage") {
+      const answer = standIn.storage?.(entry, standIn);
+      if (answer) return json(answer.body, answer.status);
+      return json({ error: "not_found", message: "the stand-in stores no files", statusCode: "404" }, 404);
+    }
     return json({}, 200);
   }) as typeof fetch;
 

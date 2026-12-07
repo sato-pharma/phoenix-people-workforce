@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { resolveAccessContext } from "@/lib/auth/server";
+import { isSupportAttachmentError } from "@/lib/support-requests/attachments";
 import {
   createSupportRequest,
   listSupportRequestsForViewer,
-  type SupportRequestAttachment,
+  type SupportRequestAttachmentUpload,
 } from "@/lib/support-requests/service";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 
@@ -24,7 +25,13 @@ function stringField(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function normaliseAttachments(value: unknown): SupportRequestAttachment[] {
+// Each attachment is a file the browser already uploaded through
+// /api/support/requests/attachments/upload-url: its name and its storage path. createSupportRequest
+// checks every path is the caller's own and really in storage before anything is written. Nothing
+// is capped here, so an eleventh file is refused with a reason rather than quietly dropped. A named
+// file with no path (a page open since before the 7 Dec 2026 fix) is kept, so it is refused by name
+// instead of the request going through without it.
+function normaliseAttachments(value: unknown): SupportRequestAttachmentUpload[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter(
@@ -33,14 +40,14 @@ function normaliseAttachments(value: unknown): SupportRequestAttachment[] {
     )
     .map((item) => ({
       name: stringField(item.name),
-      size: Number(item.size ?? 0) || 0,
-      type: stringField(item.type),
+      path: stringField(item.path),
     }))
-    .filter((item) => item.name.length > 0)
-    .slice(0, 10);
+    .filter((item) => item.name.length > 0 || item.path.length > 0);
 }
 
 function errorResponse(error: unknown, fallback = "Support request failed.") {
+  // A refused file (not uploaded, someone else's, too big, wrong type) is the employee's to fix: a 400.
+  if (isSupportAttachmentError(error)) return { message: error.message, status: 400 };
   const message = clientSafeErrorMessage(error, fallback);
   const lower = message.toLowerCase();
   // A refusal is a 403, never a 400 (REC-080, 19 Nov 2026): "Forbidden: Employee cannot create …"
