@@ -398,6 +398,20 @@ labels were not kept in this report. **Not measured with the real model after th
 reproduce the recorded mislabel, and the next laptop run of `scripts/support-bot-question-test.ts` measures it.
 Other topics (the CVs question read as a request's status) are unchanged: they are his decision.
 
+**Question 22 through the Sales vs Target page's own line** (owner, 8 Dec 2026: "Fix question 22 through the
+Sales vs Target page's questions line"). The label step is told to name no page "when two could", and the
+Monthly Closing's line ends "I can't find my month", which also fits مبيعاتي الشهر ده فين. So the Sales vs
+Target line now opens with that question's own meaning, "Where are my sales this month", and adds two phrasings
+that are only about sales, "how much have I sold" and "my sales figures". Every clause it had stays, so
+question 21's "where do I see my sales against my target" is still there. It is 296 of the 300 characters the
+label step reads. No other line and no instruction changed, and the product_question line is untouched. The
+line is outside the approval fingerprint, so the page needs no new approval. **What the label step is sent
+changed** (80 requests, sha256 `70cd8602` before, `d9eb911a` after, 8 Dec 2026), so the eight runs above no
+longer stand for it. **Not measured with the real model yet.** Before it merges, the laptop must run all 52
+several times with `scripts/support-bot-question-test.ts`, and the PR carries those numbers: question 22 is
+fixed only when it names the Sales vs Target page or the Monthly Closing, and nothing else may get worse,
+questions 21, 23 (the rank), 25 (the closing) and 36 (the net salary) above all.
+
 ### Every message
 
 The full run on the final wording, 23:26 to 23:28 Cairo on 7 Dec 2026. One row per run: the message, what

@@ -47,7 +47,7 @@ export const SUPPORT_GUIDES_PERFORMANCE: readonly SupportGuide[] = [
     audience: SALES_AUDIENCE,
     path: "/employee-portals/sales-vs-target",
     questions:
-      "Where do I see my sales against my target; where are my sales this month; how do I read Sales vs Target; what do Achievement and Measured mean; how do I change the month; sales by area, product or brick; why does my month say not published or show nothing.",
+      "Where are my sales this month; how much have I sold; my sales figures; where do I see my sales against my target; how do I read Sales vs Target; what do Achievement and Measured mean; how do I change the month; sales by area, product or brick; why does my month say not published or show nothing.",
     screens: [PORTAL_MENU, "src/components/sales/vs-target/vs-target-dashboard.tsx"],
     labels: [
       "Performance",
