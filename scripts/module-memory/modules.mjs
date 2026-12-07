@@ -1342,6 +1342,23 @@ export const MODULES = [
     keywords: ["approval step", "approval rung", "decide marketing", "product watcher", "watched products", "cancel marketing request", "reopen marketing request", "resubmit marketing request", "phx_decide_marketing_request_step"],
     tables: ["marketing_request_approval_steps"],
   },
+  // 🔴 SPLIT 2026-12-07, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: the Create form's
+  // submit rule would have taken `marketing` to 4,042 bytes and `portal` (which holds the form's folder)
+  // to 4,053, both over the 4,000-byte margin. The Create form is its own surface, so its rules start
+  // here. `marketing` and `portal` keep every glob they had, so a file here loads all three.
+  {
+    id: "marketing-request-form",
+    title: "Marketing request Create form — submitting a new request",
+    scope: "The portal form a manager fills to raise a marketing request: its fields and their blockers, the submit button and what it tells the person, the offline queue, and where the new request shows afterwards.",
+    globs: [
+      "src/components/employee-portal/marketing-request-drafts*",
+      "src/lib/marketing-requests/draft-blockers*",
+      "app/api/marketing-requests/drafts/**",
+      "tests/e2e/marketing-request-drafts*",
+    ],
+    keywords: ["save draft", "submit request", "marketing request form", "create a marketing request", "new marketing request"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-11-03, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: the careers-page rules took
   // `recruitment` to 4,295 bytes of pointer, over the 4,000-byte margin. The Job Posts page and the careers
   // page are the clean cut: none of it is read while working a candidate, a CV or an offer. `recruitment`

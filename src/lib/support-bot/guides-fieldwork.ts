@@ -17,8 +17,9 @@
 //     The form is closed (`src/lib/weekly-planning/legacy-closed.ts`, DR-02), so the page says where plans
 //     are made now and how to read the old ones — it explains no submit that the server would refuse;
 //   - marketing_request: `src/components/employee-portal/marketing-request-drafts.tsx` (the Create form,
-//     the Approved tab and the third tab's Returned to me, In approval and Rejected). “Save Draft” sends the
-//     request to its first approver (`createMarketingRequestDraft` sets pending_approval), and a resubmit's
+//     the Approved tab and the third tab's Returned to me, In approval and Rejected). “Submit Request” (it read
+//     “Save Draft” until 7 Dec 2026) sends the request to its first approver (`createMarketingRequestDraft`
+//     sets pending_approval), and a resubmit's
 //     restart rule is `src/lib/marketing-requests/resubmit-rule.ts`. The third tab's own name is one of the
 //     words a page never says, so it is called the third tab. Customer Validation is only pointed to;
 //   - direct_order: `src/components/direct-orders/workspace/direct-orders-workspace.tsx` and
@@ -245,7 +246,7 @@ export const SUPPORT_GUIDES_FIELDWORK: readonly SupportGuide[] = [
     audience: "District, regional and national sales managers, product managers, the marketing manager and the SFE manager",
     path: "/employee-portals/marketing-requests",
     questions:
-      "How do I create or submit a marketing request; Save Draft; choose the customer, the target pharmacies, the request type and the products; the customer has no validated pharmacy; where is my request in approval; a returned request to edit and resubmit; a rejected request.",
+      "How do I create or submit a marketing request; Submit Request (once called Save Draft); choose the customer, the target pharmacies, the request type and the products; the customer has no validated pharmacy; where is my request in approval; a returned request to edit and resubmit; a rejected request.",
     title: { en: "Raising a marketing request", ar: "تقديم طلب تسويقي" },
     screens: [PORTAL_MENU, "src/components/employee-portal/marketing-request-drafts.tsx"],
     labels: [
@@ -262,7 +263,7 @@ export const SUPPORT_GUIDES_FIELDWORK: readonly SupportGuide[] = [
       "ROI Duration (months)",
       "Products",
       "Add",
-      "Save Draft",
+      "Submit Request",
       "Approved",
       "In approval",
       "View timeline",
@@ -283,7 +284,7 @@ export const SUPPORT_GUIDES_FIELDWORK: readonly SupportGuide[] = [
         "4. Choose the “Request Type”. If “Other Type Description” appears, describe the activity there.",
         "5. Fill in “Request Date”, “Pay Date”, the estimated cost and “ROI Duration (months)”.",
         "6. Under “Products”, tap “Add” for each product and enter its quantity.",
-        "7. Tap “Save Draft”. The request is saved and goes straight to its first approver.",
+        "7. Tap “Submit Request”. The request goes straight to its first approver and shows under “In approval”.",
         "If the button cannot be pressed, the line just above it says what is still missing.",
         "",
         "Following your requests, on the third tab after “Create” and “Approved”:",
@@ -308,7 +309,7 @@ export const SUPPORT_GUIDES_FIELDWORK: readonly SupportGuide[] = [
         "٤. اختر «Request Type». إذا ظهر «Other Type Description»، اكتب فيه وصف النشاط.",
         "٥. املأ «Request Date» و«Pay Date» والتكلفة التقديرية و«ROI Duration (months)».",
         "٦. تحت «Products»، اضغط «Add» لكل منتج وأدخل الكمية.",
-        "٧. اضغط «Save Draft». يُحفظ الطلب ويذهب مباشرة لأول معتمد.",
+        "٧. اضغط «Submit Request». يذهب الطلب مباشرة لأول معتمد ويظهر تحت «In approval».",
         "إذا لم يمكن الضغط على الزر، فالسطر الذي فوقه مباشرة يقول ما الذي ينقص.",
         "",
         "متابعة طلباتك، في التبويب الثالث بعد «Create» و«Approved»:",
