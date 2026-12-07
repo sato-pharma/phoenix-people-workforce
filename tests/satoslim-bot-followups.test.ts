@@ -132,7 +132,7 @@ export async function runSatoslimBotFollowupsTests() {
   assert.equal(reminderHour(at("2026-12-07T23:30:00Z")), false, "never at night");
 
   // The reminder's message: the first message's own blanks and buttons, so a tap is read by the same rules.
-  const reminder = satoslimReminderMessage(ORDER) as { template: { name: string; language: { code: string }; components: Array<Record<string, unknown>> } };
+  const reminder = satoslimReminderMessage(ORDER) as unknown as { template: { name: string; language: { code: string }; components: Array<Record<string, unknown>> } };
   assert.equal(reminder.template.name, "satoslim_order_reminder");
   assert.deepEqual(
     reminder.template.components.filter((component) => component.type === "button").map((component) => (component.parameters as Array<{ payload: string }>)[0]!.payload),
@@ -181,20 +181,20 @@ export async function runSatoslimBotFollowupsTests() {
 
   const offBySwitch = await run({ settings: async () => settingsFromRow({ enabled: true }) });
   assert.equal(offBySwitch.outcome, "off", "🔒 with its own switch off nobody is reminded");
-  assert.deepEqual(calls, [], "and nothing is even read");
+  assert.deepEqual([...calls], [], "and nothing is even read");
   assert.equal((await run({ settings: async () => settingsFromRow({ enabled: false, reminder_enabled: true }) })).outcome, "off", "the bot's main switch off stops the reminder too");
   assert.equal((await run({ production: () => false })).outcome, "off", "only production reminds a buyer");
   assert.equal((await run({ token: () => null })).outcome, "off");
   const night = await run({ now: () => at("2026-12-07T21:30:00Z") });
   assert.equal(night.outcome, "off", "never at night");
-  assert.deepEqual(calls, []);
+  assert.deepEqual([...calls], []);
   const pending = await run({ templateStatus: async () => "pending" });
   assert.equal(pending.outcome, "off", "nothing goes until Meta approves the reminder");
   assert.ok(!calls.some((call) => call.startsWith("claim") || call.startsWith("send")), "and nobody is claimed for it");
 
   const ran = await run();
   assert.deepEqual([ran.outcome, ran.due, ran.sent, ran.failed], ["ran", 1, 1, 0]);
-  assert.deepEqual(calls, ["read", "claim:c1", "send:201001234567", "update:c1:last_outbound_at"], "🔒 the claim lands before the send");
+  assert.deepEqual([...calls], ["read", "claim:c1", "send:201001234567", "update:c1:last_outbound_at"], "🔒 the claim lands before the send");
   assert.equal((sends[0]!.message.template as { name: string }).name, "satoslim_order_reminder");
 
   const lost = await run({ claim: async () => false });
@@ -209,11 +209,11 @@ export async function runSatoslimBotFollowupsTests() {
   assert.equal(many.sent, SATOSLIM_REMINDERS_PER_RUN, "one run sends a bounded batch");
 
   // ── The team alert ──
-  const alertMessage = satoslimAlertMessage(25412, "الاوردر اتأخر\nومحدش   بيرد") as { template: { name: string; components: Array<{ type: string; parameters: Array<{ text: string }> }> } };
+  const alertMessage = satoslimAlertMessage(25412, "الاوردر اتأخر\nومحدش   بيرد") as unknown as { template: { name: string; components: Array<{ type: string; parameters: Array<{ text: string }> }> } };
   assert.equal(alertMessage.template.name, "satoslim_team_alert");
   assert.deepEqual(alertMessage.template.components[0]!.parameters.map((parameter) => parameter.text), ["25412", "الاوردر اتأخر ومحدش بيرد"], "the order number and the buyer's words on one line");
-  assert.deepEqual((satoslimAlertMessage(null, "  ") as typeof alertMessage).template.components[0]!.parameters.map((parameter) => parameter.text), ["—", "—"], "a blank is never empty (Meta refuses it)");
-  assert.equal((satoslimAlertMessage(1, "ا".repeat(900)) as typeof alertMessage).template.components[0]!.parameters[1]!.text.length, 300);
+  assert.deepEqual((satoslimAlertMessage(null, "  ") as unknown as typeof alertMessage).template.components[0]!.parameters.map((parameter) => parameter.text), ["—", "—"], "a blank is never empty (Meta refuses it)");
+  assert.equal((satoslimAlertMessage(1, "ا".repeat(900)) as unknown as typeof alertMessage).template.components[0]!.parameters[1]!.text.length, 300);
   const alertRequest = alertSubmissionRequest() as { name: string; components: Array<{ type: string; text?: string }> };
   assert.deepEqual(alertRequest.components.map((component) => component.type), ["BODY"], "the alert has no buttons");
   assert.ok(!/^\{\{|\}\}$/.test(SATOSLIM_ALERT_TEMPLATE.body), "Meta refuses a message that starts or ends with a blank");
