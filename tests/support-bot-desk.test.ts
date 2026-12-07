@@ -1331,6 +1331,21 @@ async function testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed() {
   assert.equal(unread.length, 40);
   assert.deepEqual(unread.filter((result) => result.kind === "handover").map((result) => result.id), [], "🔴 one unread first message never loops to the owner: the person is shown the menu");
   assert.ok(unread.every((result) => result.key === "menu_unclear"));
+
+  // The real model's mislabel of 7 Dec 2026 (PR 988): the sales questions read as the leave balance WITH the Sales
+  // vs Target page named. The desk now sends the page; a real leave question naming the leave page keeps its balance.
+  const misread: SupportTestUnderstand = async (message, topic, pages) => {
+    const key = message === SUPPORT_TEST_QUESTIONS[2] || message === SUPPORT_TEST_QUESTIONS[3] ? "leave_report" : "sales_vs_target";
+    const page = pages.some((offered) => offered.ref.kind === "guide" && offered.ref.key === key) ? { key, kind: "guide" as const } : null;
+    const understanding: SupportUnderstanding = { confident: true, intent: "leave_balance", page, reason: null };
+    return { label: label(message, topic, pages.length, understanding), understanding };
+  };
+  const sales = await runSupportQuestionTest({ answers: [], approvals, only: ["q3", "q4", "q21", "q22"], understand: misread });
+  assert.deepEqual(
+    Object.fromEntries(sales.map((result) => [result.id, result.key])),
+    { q21: "guide_sales_vs_target", q22: "guide_sales_vs_target", q3: "leave_balance", q4: "leave_balance" },
+    "🔴 a sales question the model reads as the leave balance, with the sales page named, is sent Read your Sales vs Target — and a real leave question naming the leave page still gets its balance",
+  );
 }
 
 export async function runSupportBotDeskTests(): Promise<void> {

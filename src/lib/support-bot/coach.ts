@@ -101,6 +101,20 @@ export type SupportIntent = (typeof SUPPORT_INTENTS)[number];
 /** A page the label step may name: a guide page the owner approved, or an answer the owner saved. */
 export type SupportPageRef = { key: string; kind: "guide" } | { id: string; kind: "answer" };
 
+/**
+ * The guide pages that are about leave. A sure "leave balance" reading that names any OTHER guide is answered
+ * with that guide (owner, 8 Dec 2026: "Fix the sales questions getting the leave balance"). In his 40-question
+ * test (PR 988) the page was right and the topic wrong in almost every miss: "where are my sales this month",
+ * asked in Arabic, named Read your Sales vs Target and was sent the leave balance. A leave page, a saved answer
+ * or no page still gets the person's own balance.
+ */
+export const SUPPORT_LEAVE_GUIDE_KEYS: readonly string[] = ["leave_report", "leave_request", "leave_approve", "joiner_leave"];
+
+/** The page a sure "leave balance" reading named, when that page is a guide about something other than leave. */
+function guideNotAboutLeave(page: SupportPageRef | null | undefined): SupportPageRef | null {
+  return page?.kind === "guide" && !SUPPORT_LEAVE_GUIDE_KEYS.includes(page.key) ? page : null;
+}
+
 export type SupportUnderstanding = {
   /** False when the model itself was not sure. The coach then asks with buttons instead of acting. */
   confident: boolean;
@@ -648,8 +662,11 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
       return guide(heard, "val_menu", VALIDATION_MENU);
     case "sign_in":
       return helpItem(heard, "signin");
-    case "leave_balance":
-      return helpItem(heard, "leave");
+    case "leave_balance": {
+      // A page about something else, named with it, wins: the topic was the part the model got wrong.
+      const elsewhere = guideNotAboutLeave(understanding.page);
+      return elsewhere ? pageLookup(heard, elsewhere) : helpItem(heard, "leave");
+    }
     case "request_status":
       return helpItem(heard, "requests");
     case "payslip":

@@ -9,6 +9,7 @@ import { supportTeamSeatIdsOf } from "../src/lib/support-bot/audience.ts";
 import {
   SUPPORT_INTENTS,
   SUPPORT_LABELLED_DETAILS,
+  SUPPORT_LEAVE_GUIDE_KEYS,
   coachResolve,
   coachStep,
   initialCoachState,
@@ -349,6 +350,23 @@ function testButtonsAndTheCoach() {
   assert.deepEqual({ keys: keysOf(elseAsked), pending: elseAsked.state.pendingReason }, { keys: ["other_ask"], pending: "other_topic" });
   assert.deepEqual(coachStep(elseAsked.state, sure("leave_balance")).effect, { lookup: { service: "leave" }, type: "lookup" }, "🔴 after Something else, a question the bot can answer is answered — not passed to the owner");
   assert.deepEqual(coachStep(elseAsked.state, sure("how_to", { key: A_GUIDE.key, kind: "guide" })).effect, { lookup: { key: A_GUIDE.key, service: "guide" }, type: "lookup" }, "and a page it is sure of is looked up");
+
+  // A sure "leave balance" reading that names a page NOT about leave is sent that page (owner, 8 Dec 2026: "Fix
+  // the sales questions getting the leave balance"); a leave page, a saved answer or no page keeps the balance.
+  assert.ok(findSupportGuide("sales_vs_target"), "the sales page this test names is a real guide");
+  for (const key of SUPPORT_LEAVE_GUIDE_KEYS) assert.ok(findSupportGuide(key), `${key} is a real guide — a renamed leave page would otherwise read as "not about leave"`);
+  for (const state of [initialCoachState(), elseAsked.state]) {
+    assert.deepEqual(
+      coachStep(state, sure("leave_balance", { key: "sales_vs_target", kind: "guide" })).effect,
+      { lookup: { key: "sales_vs_target", service: "guide" }, type: "lookup" },
+      "🔴 a sales question read as the leave balance, with the sales page named, is sent the sales page — never the leave balance",
+    );
+    for (const key of SUPPORT_LEAVE_GUIDE_KEYS) {
+      assert.deepEqual(coachStep(state, sure("leave_balance", { key, kind: "guide" })).effect, { lookup: { service: "leave" }, type: "lookup" }, `a leave question naming the leave page ${key} still gets the person's own balance`);
+    }
+    assert.deepEqual(coachStep(state, sure("leave_balance", { id: AN_ANSWER_ID, kind: "answer" })).effect, { lookup: { service: "leave" }, type: "lookup" }, "a saved answer named beside the leave balance does not replace it");
+    assert.deepEqual(coachStep(state, sure("leave_balance")).effect, { lookup: { service: "leave" }, type: "lookup" }, "no page named: the person's own balance");
+  }
   assert.deepEqual(coachStep(elseAsked.state, sure("other")).effect, { reason: "other_topic", type: "handover" }, "a question with no page after Something else is the owner's at once: the menu was just shown");
   assert.deepEqual(coachStep(elseAsked.state, { kind: "said", understanding: null }).effect, { reason: "other_topic", type: "handover" });
   const validationElse = coachStep(initialCoachState(), { kind: "tap", tap: { item: "else", kind: "validation" } });
