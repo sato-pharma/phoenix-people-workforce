@@ -437,6 +437,12 @@ the customer list, signing in, requesting leave, the leave report, approving lea
   every address the bot hands out to a page Phoenix serves.
 - The label step is shown only the approved pages, each as a number and one line of the questions it answers.
   A page it is sure of is sent; otherwise the pages are offered as buttons.
+- **Sales vs Target and the Monthly Closing offer each other** (owner, 8 Dec 2026, on "مبيعاتي الشهر ده فين",
+  where are my sales this month: "MONTHLY CLOSING & SALES VS TARGET"). A page's `alsoSee` (`guides.ts`) names one
+  other page. While that page is live too, it is offered as a button under this one, in its own approved title,
+  above the three usual buttons. It is not part of the approval fingerprint, so setting it undoes no approval,
+  and a withdrawn page is never offered. It is not shown to the label step either: what the model reads is
+  unchanged. Pinned by `tests/support-bot-desk.test.ts` and `tests/support-bot-guides.test.ts`.
 
 ### One-tap work for the owner
 
