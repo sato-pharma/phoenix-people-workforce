@@ -9,6 +9,7 @@
 // the route that mints the slot, and by storage.
 
 import { hrIdsMatch, normalizeHrIdForAccess } from "@/lib/hr-id";
+import { isUuid } from "@/lib/http/uuid";
 
 export const SUPPORT_ATTACHMENT_BUCKET = "support-request-attachments";
 /** 10 MB, what the form has always promised ("Max 10 MB each"). Equal to the bucket's file_size_limit. */
@@ -59,7 +60,6 @@ export function supportAttachmentProblem(file: { name: string; size: number; typ
   return null;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OWNER_SEGMENT = /^[a-z0-9]+$/;
 const FILE_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
@@ -88,7 +88,7 @@ export function supportAttachmentObjectName(fileName: string, type: SupportAttac
 export function buildSupportAttachmentPath(input: { fileId: string; fileName: string; ownerHrId: string | null | undefined; type: SupportAttachmentType }): string {
   const owner = supportAttachmentOwnerSegment(input.ownerHrId);
   if (!owner) throw new Error("An HR ID is required to attach a file.");
-  if (!UUID.test(input.fileId)) throw new Error("A file id must be a uuid.");
+  if (!isUuid(input.fileId)) throw new Error("A file id must be a uuid.");
   return [owner, input.fileId.toLowerCase(), supportAttachmentObjectName(input.fileName, input.type)].join("/");
 }
 
@@ -97,7 +97,7 @@ export function parseSupportAttachmentPath(path: string | null | undefined): { f
   const segments = String(path ?? "").split("/");
   if (segments.length !== 3) return null;
   const [owner, fileId, objectName] = segments;
-  if (!OWNER_SEGMENT.test(owner) || !UUID.test(fileId) || fileId !== fileId.toLowerCase()) return null;
+  if (!OWNER_SEGMENT.test(owner) || !isUuid(fileId) || fileId !== fileId.toLowerCase()) return null;
   if (!FILE_SEGMENT.test(objectName) || objectName.includes("..")) return null;
   return { fileId, objectName, owner };
 }
