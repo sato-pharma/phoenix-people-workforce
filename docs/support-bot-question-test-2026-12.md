@@ -370,6 +370,15 @@ wording it names no page at all (7 readings as the leave balance, 1 as a sign-in
 to outrank the topic. Question 2 was read as the leave balance with no page once in eight. The other misses in
 the three new runs were not about leave: question 6 a menu twice, questions 15, 19 and 36 once each.
 
+**The two sales pages offer each other** (owner, 8 Dec 2026, on question 22: "MONTHLY CLOSING & SALES VS
+TARGET"). Sales vs Target is now sent with a "Read your Monthly Closing" button above the usual three, and the
+Monthly Closing with a "Read your Sales vs Target" one, each only while that page is live (`alsoSee`,
+`guides.ts`). This changes no reading: what the label step is sent is byte-for-byte what was measured above
+(the 40 questions, with no topic and with "other", against every page: 80 requests, the same sha256
+`70cd8602` with and without the button, 8 Dec 2026, 00:34 Cairo), so the eight runs stand for it. It does not
+fix question 22 either, for the reason above: on the shipped wording that question names no page. Two other
+fixes for the same question were closed for this one (PRs 993 and 995, the owner's choice of one PR).
+
 ### Every message
 
 The full run on the final wording, 23:26 to 23:28 Cairo on 7 Dec 2026. One row per run: the message, what

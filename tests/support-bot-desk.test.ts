@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { SUPPORT_LEAVE_BALANCE_GUIDE, type SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
 import { SUPPORT_FIX_ANSWERED_LINE, handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportFixProposal, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
-import { SUPPORT_GUIDES, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
+import { SUPPORT_GUIDES, findSupportGuide, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
 import type { SupportPictureReading } from "../src/lib/support-bot/picture.ts";
 import {
   SUPPORT_IDENTITY_CODE_MINUTES,
@@ -1388,8 +1388,61 @@ async function testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed() {
   assert.ok(unread.every((result) => result.key === "menu_unclear"));
 }
 
+/**
+ * Sales vs Target and the Monthly Closing offer each other as a button (owner, 8 Dec 2026, on question 22,
+ * "مبيعاتي الشهر ده فين" — where are my sales this month: "MONTHLY CLOSING & SALES VS TARGET"). Each is shown
+ * under the other in its own approved title, above the usual three buttons, and only while it is live.
+ */
+async function testTheTwoSalesPagesOfferEachOther() {
+  const approveAll = (world: World) => {
+    for (const page of SUPPORT_GUIDES) world.approvals.set(page.key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(page) });
+  };
+  const taps = (world: World) => lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "tap" ? button.data : "link")));
+  const salesPage = findSupportGuide("sales_vs_target")!;
+  const closingPage = findSupportGuide("monthly_closing")!;
+
+  // The reading question 22 gets when the model names a page: leave balance, the Sales vs Target page, sure.
+  const world = makeWorld();
+  approveAll(world);
+  world.facts.days = 12.5;
+  world.understanding = { confident: true, intent: "leave_balance", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("مبيعاتي الشهر ده فين"), world.ports), "answered");
+  assert.equal(botKeys(world).at(-1), "guide_sales_vs_target", "the page outranks the leave-balance topic");
+  assert.deepEqual(taps(world), [["g:monthly_closing"], ["a:solved"], ["a:stuck"], ["a:owner"]], "🔴 the Monthly Closing is one tap away, above the usual three buttons");
+  assert.equal(lastSent(world).buttons?.[0]?.[0]?.label, closingPage.title.ar, "in the Monthly Closing page's own approved title, in the language she wrote in");
+  // Pressed, it sends the Monthly Closing, with Sales vs Target one tap away under it.
+  assert.equal(await handleSupportBotUpdate(tapped("g:monthly_closing"), world.ports), "answered");
+  assert.equal(botKeys(world).at(-1), "guide_monthly_closing");
+  assert.deepEqual(taps(world), [["g:sales_vs_target"], ["a:solved"], ["a:stuck"], ["a:owner"]], "🔴 and the Monthly Closing offers Sales vs Target");
+  assert.equal(lastSent(world).buttons?.[0]?.[0]?.label, salesPage.title.ar);
+
+  // In English, from "Where do I see my sales vs target?".
+  const inEnglish = makeWorld();
+  approveAll(inEnglish);
+  inEnglish.understanding = { confident: true, intent: "other", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Where do I see my sales vs target?"), inEnglish.ports), "answered");
+  assert.equal(lastSent(inEnglish).buttons?.[0]?.[0]?.label, closingPage.title.en);
+
+  // The companion is offered only while it is live: withdrawn, Sales vs Target is sent with the usual three.
+  const withdrawn = makeWorld();
+  approveAll(withdrawn);
+  withdrawn.approvals.delete("monthly_closing");
+  withdrawn.understanding = { confident: true, intent: "other", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Where do I see my sales vs target?"), withdrawn.ports), "answered");
+  assert.equal(botKeys(withdrawn).at(-1), "guide_sales_vs_target");
+  assert.deepEqual(taps(withdrawn), [["a:solved"], ["a:stuck"], ["a:owner"]], "🔴 a page he withdrew is never offered as a button");
+
+  // A page with no companion keeps the usual three.
+  const plain = makeWorld();
+  approveAll(plain);
+  plain.understanding = { confident: true, intent: "how_to", page: { key: "crm_visit", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("How do I record a visit?"), plain.ports), "answered");
+  assert.deepEqual(taps(plain), [["a:solved"], ["a:stuck"], ["a:owner"]]);
+}
+
 export async function runSupportBotDeskTests(): Promise<void> {
   await testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed();
+  await testTheTwoSalesPagesOfferEachOther();
   await testGroupsAndThrottle();
   await testWhoIsWriting();
   await testTheEmailedCode();
