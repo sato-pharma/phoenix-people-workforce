@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { canManageSatoslimWhatsApp, canViewSatoslimDashboard, SATOSLIM_DASHBOARD_ROLES } from "../src/lib/satoslim-orders/access.ts";
+import { canManageSatoslimWhatsApp, canViewSatoslimDashboard, SATOSLIM_DASHBOARD_HR_IDS, SATOSLIM_DASHBOARD_ROLES } from "../src/lib/satoslim-orders/access.ts";
 import { buildDailyReportContent, longDate, staleHours } from "../src/lib/satoslim-orders/daily-report-content.ts";
 import {
   egyptianMobileE164,
@@ -12,6 +12,7 @@ import {
   trafficSourceOf,
 } from "../src/lib/satoslim-orders/normalize.ts";
 import { csvToRows, orderNumberOf, parseReturnsRows, returnDateOf } from "../src/lib/satoslim-orders/returns-sheet.ts";
+import { buildSatoslimReturnsExport, buildSatoslimReturnsTemplate, sheetRowsOf } from "../src/lib/satoslim-orders/returns-workbook.ts";
 import { parseSummary, rangeDates } from "../src/lib/satoslim-orders/summary-shape.ts";
 import { backfillComplete, backfillNumbers } from "../src/lib/satoslim-orders/sync-plan.ts";
 
@@ -28,7 +29,7 @@ import { backfillComplete, backfillNumbers } from "../src/lib/satoslim-orders/sy
  *   - only the four seats see the dashboard (Satoslim is confidential);
  *   - the email never presents a day with no returns sheet as a bare zero, and never names the buyer.
  */
-export function runSatoslimOrdersTests() {
+export async function runSatoslimOrdersTests() {
   // ── The buyer's phone, every way it is typed ───────────────────────────────────────────────
   assert.equal(egyptianMobileE164("01012345678"), "+201012345678");
   assert.equal(egyptianMobileE164("+20 101 234 5678"), "+201012345678");
@@ -131,6 +132,14 @@ export function runSatoslimOrdersTests() {
   for (const role of ["Medical Rep", "District Manager", "HR Operations", "Manager"] as const) {
     assert.equal(canViewSatoslimDashboard(role), false, `${role} must not see the confidential Satoslim figures`);
   }
+  // Owner, 7 Dec 2026: Ahmed Amin (OF-0001, the Admin Assistant) holds the plain Employee role — added by HR id,
+  // never by widening the Employee role.
+  assert.deepEqual([...SATOSLIM_DASHBOARD_HR_IDS], ["OF-0001"]);
+  assert.equal(canViewSatoslimDashboard("Employee", "OF-0001"), true, "Ahmed Amin sees the Satoslim dashboard");
+  assert.equal(canViewSatoslimDashboard("Employee", " of-0001 "), true, "the HR id is matched without case or spaces");
+  assert.equal(canViewSatoslimDashboard("Employee", "OF-0002"), false, "another Employee does not");
+  assert.equal(canViewSatoslimDashboard("Employee", null), false);
+  assert.equal(canViewSatoslimDashboard("Employee"), false, "the Employee role alone never opens it");
   assert.equal(canManageSatoslimWhatsApp("Super Admin"), true);
   assert.equal(canManageSatoslimWhatsApp("CEO"), false, "the WhatsApp replies are the Super Admin's alone");
 
@@ -171,4 +180,53 @@ export function runSatoslimOrdersTests() {
   assert.match(sender, /replaceRecipients: true/, "no routing rule may widen the audience of a confidential figure");
   assert.match(sender, /throw new Error\("The Satoslim orders could not be read/, "a failed read is never mailed as no orders");
   assert.ok(!/customer_phone|customer_first_name/.test(sender), "the email never carries the buyer's name or phone");
+
+  // ── The returns template and export (owner, 7 Dec 2026) — both read back through the real reader ────────
+  const blank = buildSatoslimReturnsTemplate();
+  const blankRead = parseReturnsRows(await sheetRowsOf(Buffer.from(await blank.xlsx.writeBuffer()), "t.xlsx"), "2026-12-07");
+  assert.equal(blankRead.rows.length, 0, "the blank template carries no sample row that could load as a return");
+  assert.match(blankRead.orderColumn ?? "", /رقم الطلب/, "the template's header is the one the reader looks for");
+  const filled = buildSatoslimReturnsTemplate();
+  filled.worksheets[0].addRow([25400, new Date("2026-12-05T00:00:00Z"), "رفض الاستلام"]);
+  filled.worksheets[0].addRow(["٢٥٤٠١", null, null]);
+  const filledRead = parseReturnsRows(await sheetRowsOf(Buffer.from(await filled.xlsx.writeBuffer()), "t.xlsx"), "2026-12-07");
+  assert.deepEqual(filledRead.rows, [
+    { orderNumber: 25400, returnedOn: "2026-12-05", reason: "رفض الاستلام" },
+    { orderNumber: 25401, returnedOn: "2026-12-07", reason: null },
+  ], "a filled template loads: its date, else the date picked at upload");
+  assert.deepEqual(filledRead.skipped, []);
+
+  const exported = buildSatoslimReturnsExport(
+    [
+      { orderNumber: 25402, returnedOn: "2026-12-06", reason: "Wrong address", orderedOn: "2026-12-03", governorate: "Giza", status: "Delivered", units: 2, productsValue: 495, uploadedBy: "Ahmed Amin", uploadedAt: "2026-12-06T08:00:00Z", sourceFile: "returns.xlsx" },
+      { orderNumber: 9, returnedOn: "2026-12-05", reason: null, orderedOn: null, governorate: null, status: null, units: null, productsValue: null, uploadedBy: null, uploadedAt: null, sourceFile: null },
+    ],
+    { from: "2026-12-01", to: "2026-12-07" },
+  );
+  const exportCells = await sheetRowsOf(Buffer.from(await exported.xlsx.writeBuffer()), "e.xlsx");
+  const reloaded = parseReturnsRows(exportCells, "2026-12-07");
+  assert.deepEqual(reloaded.rows, [
+    { orderNumber: 25402, returnedOn: "2026-12-06", reason: "Wrong address" },
+    { orderNumber: 9, returnedOn: "2026-12-05", reason: null },
+  ], "an exported sheet loads back unchanged");
+  assert.deepEqual(reloaded.skipped, [], "the total line is never read back as a row with no order number");
+  const totalLine = exportCells[exportCells.length - 1];
+  assert.equal(totalLine[6], 2, "the boxes total counts only the returns whose order Phoenix holds");
+  assert.equal(totalLine[7], 495);
+
+  // Every door asks the same helper WITH the HR id, so Ahmed Amin is let in everywhere or nowhere.
+  for (const file of [
+    "app/(admin)/admin/satoslim/page.tsx",
+    "app/employee-portals/satoslim/page.tsx",
+    "app/api/admin/satoslim/returns/route.ts",
+    "app/api/admin/satoslim/returns/template/route.ts",
+    "app/api/admin/satoslim/returns/export/route.ts",
+  ]) {
+    assert.match(readFileSync(file, "utf8"), /canViewSatoslimDashboard\(access\.role, access\.hrId\)/, `${file} passes the HR id`);
+  }
+  assert.match(
+    readFileSync("src/lib/employee-portal/navigation.ts", "utf8"),
+    /showSatoslimTab = canViewSatoslimDashboard\(resolvedRole, viewerHrId\)/,
+    "the portal rail offers the row to exactly the people the page lets in",
+  );
 }

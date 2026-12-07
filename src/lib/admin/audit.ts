@@ -553,6 +553,8 @@ export type AuditEntityType =
   | "approvals_whatsapp_template"
   // Added 2026-12-06 with the Satoslim dashboard: the agency's daily returns sheet loaded on /admin/satoslim.
   | "satoslim_returns_upload"
+  // Added 7 Dec 2026: an Excel export of the Satoslim returns held for a period (the dashboard's range).
+  | "satoslim_returns_export"
   // The Satoslim WhatsApp bot's settings, template, questions and replies (/admin/satoslim/whatsapp, Super Admin only).
   | "satoslim_whatsapp_bot"
   // Added 5 Dec 2026 with Phoenix Support (the separate Telegram support bot; /admin/phoenix-support, Super Admin

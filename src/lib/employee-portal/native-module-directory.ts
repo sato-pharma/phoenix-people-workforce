@@ -114,6 +114,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/territory-drilldown": { icon: "git-branch-outline", section: "Sales Data" },
   "/employee-portals/direct-orders": { icon: "cart-outline", section: "Sales Data" },
   "/employee-portals/direct-orders-in-my-area": { icon: "search-outline", section: "Sales Data" },
+  "/employee-portals/satoslim": { icon: "bag-handle-outline", section: "Sales Data" },
   // ── Performance ───────────────────────────────────────────────────────────────────────────────
   "/employee-portals/sales-vs-target": { icon: "speedometer-outline", section: "Performance" },
   "/employee-portals/monthly-closing": { icon: "checkmark-done-outline", section: "Performance" },

@@ -456,7 +456,8 @@
     "Weekly": 35,
     "vs Target": 30,
     "Far visits": 26,
-    "Report": 32
+    "Report": 32,
+    "Satoslim": 41
   },
   "fallback": {
     "admin": {
@@ -916,7 +917,8 @@
       "Weekly": 35,
       "vs Target": 30,
       "Far visits": 27,
-      "Report": 33
+      "Report": 33,
+      "Satoslim": 42
     }
   }
 }
