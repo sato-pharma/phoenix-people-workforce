@@ -2,7 +2,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { easyOrdersApiKey, fetchOrderByNumber, type FetchOrderResult } from "./easy-orders-client";
 import { normalizeEasyOrder, type SatoslimOrderRow } from "./normalize";
-import { backfillNumbers, SYNC_READS_PER_RUN } from "./sync-plan";
+import { backfillNumbers, detailsReadsFor, SYNC_READS_PER_RUN } from "./sync-plan";
 
 type SyncStopReason = "caught-up" | "budget" | "rate-limited" | "failed";
 
@@ -11,8 +11,10 @@ type SyncStopReason = "caught-up" | "budget" | "rate-limited" | "failed";
  *
  *   1. FORWARD: read the order numbers after the newest held, until Easy Orders answers "not found" twice in a
  *      row (a deleted order can leave one gap) or the budget runs out. New orders reach Phoenix within two minutes.
- *   2. BACKFILL: spend what is left of the budget on the numbers below the backfill floor, down to order 1.
- *   3. Every order read is upserted by its Easy Orders id, so a re-read only refreshes the row.
+ *   2. DETAILS: re-read up to DETAILS_READS_PER_RUN held orders copied before the buyer's name and address were
+ *      kept (7 Dec 2026), newest first, so the orders export fills from the recent months back.
+ *   3. BACKFILL: spend what is left of the budget on the numbers below the backfill floor, down to order 1.
+ *   4. Every order read is upserted by its Easy Orders id, so a re-read only refreshes the row.
  *
  * A 429 (rate limit) or a failed read ends the run where it stands; the next minute carries on from the saved
  * state. With no key the run does nothing and says so — it never pretends there were no orders.
@@ -25,6 +27,8 @@ export type SatoslimSyncResult =
       reads: number;
       newOrders: number;
       backfilled: number;
+      /** Older orders re-read this run for the buyer's name, address and typed phone. */
+      detailed: number;
       newest: number | null;
       backfillFloor: number | null;
       stoppedBy: "caught-up" | "budget" | "rate-limited" | "failed";
@@ -161,7 +165,31 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
     }
   }
 
-  // 2. Backfill.
+  // 2. Details of the orders copied before 7 Dec 2026.
+  let detailed = 0;
+  const vanished: number[] = [];
+  if (stoppedBy === "caught-up" && newest !== null && budget.left > 0) {
+    const { data: pending, error: pendingError } = await supabase
+      .from(ORDERS_TABLE)
+      .select("order_number")
+      .eq("details_copied", false)
+      .order("order_number", { ascending: false })
+      .limit(detailsReadsFor(budget.left));
+    if (pendingError) throw new Error(`Satoslim orders could not be read: ${pendingError.message}`);
+    for (const { order_number: n } of (pending ?? []) as Array<{ order_number: number }>) {
+      budget.left -= 1;
+      const result = await fetchOrderByNumber(apiKey, n);
+      if (stopOn(result)) break;
+      if (result.kind === "found") {
+        rows.push(normalizeEasyOrder(result.order));
+        detailed += 1;
+      } else {
+        vanished.push(n); // deleted on the store since: nothing left to copy, so it is never asked again
+      }
+    }
+  }
+
+  // 3. Backfill.
   let backfilled = 0;
   if (stoppedBy === "caught-up" && newest !== null) {
     for (const n of backfillNumbers({ newest, backfillFloor: floor }, budget.left)) {
@@ -178,6 +206,10 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
   if (stoppedBy === "caught-up" && budget.left <= 0) stoppedBy = "budget";
 
   const inserted = await upsertOrders(rows);
+  if (vanished.length > 0) {
+    const { error: vanishedError } = await supabase.from(ORDERS_TABLE).update({ details_copied: true }).in("order_number", vanished);
+    if (vanishedError) throw new Error(`Satoslim orders could not be saved: ${vanishedError.message}`);
+  }
   const now = new Date().toISOString();
   const { error: stateError } = await supabase
     .from(STATE_TABLE)
@@ -198,6 +230,7 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
     reads: readsPerRun - budget.left,
     newOrders: forwardRows,
     backfilled,
+    detailed,
     newest,
     backfillFloor: floor,
     stoppedBy,
