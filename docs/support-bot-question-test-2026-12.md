@@ -420,11 +420,44 @@ incentive will I get?", which was read as "other" with no page (0 of 4), so it g
 closing. How much salary or incentive they will get is payslip, not other." The second sentence is there for
 questions 26 and 36. The payslip line already names "an incentive amount" and is unchanged, and so is every other
 line, the product question included. No page text changed, so no approval is undone. `tests/support-bot-rules.test.ts`
-pins both sentences, and each assertion was watched failing on its own break. **Not measured with the real model
-yet.** What the label step is sent changed for every message, so none of the runs above stands for it. It may merge
-only when a laptop session's full runs show that question 22 gets Read your Sales vs Target or the Monthly Closing,
-that questions 26 and 36 get the payslip link, and that nothing else falls below the eight runs above. Wrong page,
-hand-overs although covered and rule breaks must all stay at 0.
+pins both sentences, and each assertion was watched failing on its own break.
+
+**Measured with the real model: it does not fix question 22, and it harms nothing else** (a laptop session, 8 Dec
+2026, on `edebe7cd`, no code changed). Four full runs of all 52, 01:31 to 01:38 Cairo, then four more runs of
+questions 15, 21, 22, 23, 25, 26, 30 and 36, 01:38 to 01:39 Cairo, so each of those eight has 8 readings. 248 label
+calls, every one answered by `claude-haiku-5-5`, 0 label errors, 1,460,216 tokens in and 7,932 out, about 15 US cents
+at the published rate. Pages offered: production's 38 approved pages and 0 saved answers, read live. Nothing was
+written and nobody was messaged. The pass mark was question 22 right at least 7 of 8, questions 26 and 36 at least
+7 of 8 each, the 40 questions not below 94.4%, and wrong page, hand-overs although covered and rule breaks all at 0.
+
+| | The eight runs above (the shipped wording) | With the "other" line (this attempt) |
+| --- | --- | --- |
+| The 40 questions | 302 of 320 — 94.4% | 153 of 160 — **95.6%** (38, 39, 37 and 39 of 40) |
+| Question 22, مبيعاتي الشهر ده فين | 0 of 8 | **1 of 8 — failed, the mark was 7** |
+| Question 21, "Where do I see my sales vs target?" | 8 of 8 | 8 of 8 |
+| Question 26, "How much incentive will I get?" | 7 of 8 | 8 of 8 |
+| Question 36, "What is my net salary this month?" | 7 of 8 | 8 of 8 |
+| Question 15, "The doctor is not on my list" | 6 of 8 | 8 of 8 |
+| Question 30, "Where are the CVs sent to me?" | 8 of 8 | 8 of 8 |
+| The 12 flows | As expected every time in the three new runs | As expected 48 of 48, with the two hand-overs the flows are built to make |
+| Handed to the owner although a page or answer covers it | 0 | 0 |
+| Wrong page | 0 | 0 |
+| Rule breaks | 0 | 0 |
+
+Question 22 was read as the leave balance, sure and with no page, 7 times of 8, so the person got their balance;
+once it was read as "other" with Read your Sales vs Target and got that page. The example did change question 21:
+it is now read as "other" with Read your Sales vs Target 8 of 8, where it used to need the desk rule. Questions 23
+("What is my rank this month?") and 25 ("Where is the monthly closing for October?") were right 8 of 8 each. The
+other misses in the four full runs: question 6, مش عارف أدخل على فينكس, a menu 2 of 4 (the sign-in topic and page
+named, "not sure"); question 9, "I need to send something to HR", a menu 1 of 4 (the right page named, "not sure");
+question 19, "Why was my visit not counted?", 1 of 4 read as a request's status, so "I found no request of yours".
+Questions 19 and 20, read by hand: no reply says anything about tracking. Question 19 got Read your KPIs 3 times and
+the no-request answer once; question 20 got the menu of everyday answers 4 of 4.
+
+So the attempt fails the first line of its own pass mark and meets every other. The trial sentence that read
+question 22 right 4 of 4 said "where their own sales, target, rank or monthly closing are" and stood alone; the line
+measured here says "where they can see" and carries the payslip sentence. Which of the two differences lost question
+22 was not measured. What to do with this PR is the owner's decision; it stays a draft until he gives it.
 
 ### Every message
 
