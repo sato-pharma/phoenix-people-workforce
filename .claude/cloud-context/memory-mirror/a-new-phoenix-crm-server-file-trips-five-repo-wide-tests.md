@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 69cc291e-284a-4a94-a402-f31715861ec2
-  modified: 2026-11-10T20:08:18.731Z
+  modified: 2026-12-06T17:01:00.342Z
 ---
 
 On 10 Nov 2026 the far-visit safeguards PR (sato-pharma/phoenix-people-workforce#246) went red in CI on five tests that none of the touched module tests mention. Each one fires on ANY new Phoenix CRM server file of the same shape:
@@ -23,7 +23,12 @@ The trusted-point PR (sato-pharma/phoenix-people-workforce#254, 10 Nov 2026) tri
 - Naming a `phoenix_crm_visits` column that contains `ireports360_` (e.g. `ireports360_checkin_id`) trips the `/ireports360_/i` isolation scan in `tests/phoenix-crm-boundary.test.ts`; Phoenix's own columns are exempted with a `replaceAll` there.
 - Any filter added to the signboard backlog query must sit ABOVE `.is("shared_place_id", null)`: `tests/phoenix-crm-signboard-check.test.ts` allows only 400 characters between it and `.limit(limit)`.
 
-A file-scan test runs locally in seconds with a throwaway runner that imports just those `run…Tests` functions.
+It happened AGAIN on 6 Dec 2026 (sato-pharma/phoenix-people-workforce#969, a pharmacy's code and location): the first CI run went red on four tests, because this note was not read before the push. What it adds:
+- `tests/phoenix-crm-boundary.test.ts` also fails a NEW FUNCTION the services call (`callPhoenixCrm("…")`) whose migration is not in `LATER_MIGRATIONS` — and the migration must be in the module's exact form: `as $$` … `$$;` (never `$function$`), `set search_path to 'public'` as the header's last line, and for a new table `grant all on table public.<t> to service_role;` (a narrower `grant select, insert` fails).
+- A change to Add visit (`visit-log-form.tsx`) is read by `tests/phoenix-crm-visit-form-ease.test.ts` (no `size="sm"` button — 44px targets; each step's `stepMark(...)` is pinned by its exact text) and by `tests/phoenix-crm-pharmacy-pin.test.ts`; a change to `add-pharmacy.tsx`'s request body is pinned by `tests/phoenix-crm-pharmacy-visit-logged.test.ts`.
+- These four import only source text and small rule modules, so each ran here in seconds even with both spares unreachable.
+
+A file-scan test runs locally in seconds with a throwaway runner that imports just those `run…Tests` functions: `node --experimental-strip-types --experimental-specifier-resolution=node --import ./tests/register-alias-loader.mjs --input-type=module -e "const m = await import('./tests/<file>.test.ts'); await m.<runFn>();"`.
 
 **Why:** the spare laptop was unreachable, so the touched-tests run never happened and CI found them; each red costs a full CI run.
 
