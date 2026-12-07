@@ -160,6 +160,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-tunnel.ps1` | 9589 | `2b9d319e214e0ca9` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
+| `scripts/spare-wifi-switch.ps1` | 12005 | `34cb56ae726f20fe` |
+| `scripts/spare-wifi-switch.sh` | 8678 | `898d348cd58941cf` |
 | `scripts/spare.ps1` | 2341 | `87027b073fc6b6c2` |
 | `scripts/speak-arabic-reply.py` | 11489 | `e32d41c7adc5e013` |
 | `scripts/tests/archive/lock-racer.mjs` | 561 | `48a1e54132cc6dce` |
