@@ -46,6 +46,7 @@
 import { LOCATION_NOT_CONFIRMED_TEXT } from "@/lib/phoenix-crm/google-place-rules";
 import { VALIDATION_REFUSAL_REASON_KEYS, validationRefusalRepText, type ValidationRefusalReason } from "@/lib/phoenix-crm/validation-feedback";
 import { SUPPORT_FIX_STEPS, type SupportFixStep, type SupportFixValue } from "@/lib/support-bot/fix-rules";
+import { SUPPORT_PERFORMANCE_GUIDE_KEYS } from "@/lib/support-bot/guides-performance";
 import {
   SUPPORT_FIX_FIELDS,
   SUPPORT_FIX_TRIES,
@@ -135,8 +136,11 @@ export type SupportFacts =
   | { reading: SupportRequestsReading | null; service: "requests" }
   | { managers: string[] | null; service: "product" }
   | { guides: { key: string; title: { ar: string; en: string } }[]; service: "guides" }
-  /** `live` is false when the page is not approved, was changed since, or does not exist. */
-  | { key: string; live: boolean; service: "guide" }
+  /**
+   * `live` is false when the page is not approved, was changed since, or does not exist. `alsoSee` is the
+   * page's `alsoSee` page (guides.ts) when that one is live too, offered as a button under it; else absent.
+   */
+  | { alsoSee?: { key: string; title: { ar: string; en: string } } | null; key: string; live: boolean; service: "guide" }
   /** `text` is null when the answer was removed or switched off since it was offered. */
   | { id: string; service: "answer"; text: string | null };
 
@@ -649,9 +653,9 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
     case "sign_in":
       return helpItem(heard, "signin");
     case "leave_balance":
-      return helpItem(heard, "leave");
+      return salesPageOutranks(heard, understanding) ?? helpItem(heard, "leave");
     case "request_status":
-      return helpItem(heard, "requests");
+      return salesPageOutranks(heard, understanding) ?? helpItem(heard, "requests");
     case "payslip":
       return helpItem(heard, "payslip");
     case "adverse_reaction":
@@ -672,6 +676,20 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
       return { effect: null, replies: [{ buttons: [...HELP_MENU, OWNER], key: "other_no_page" }], state: { ...heard, service: null, topic: "other", unclearCount } };
     }
   }
+}
+
+/**
+ * A sales or performance page the label step is sure of wins over a reading of "how many leave days are left"
+ * or "where does my request stand" (owner, 8 Dec 2026, on "مبيعاتي الشهر ده فين": "MONTHLY CLOSING & SALES
+ * VS TARGET"). On his 40 questions every miss of that question, and of "Where do I see my sales vs target?",
+ * was this one shape: the Sales vs Target page named, the topic read as leave or a request, and the topic
+ * answered (docs/support-bot-question-test-2026-12.md). No sales page answers either of those two, so a real
+ * leave or request question is not taken from its own answer. Any other page leaves the person's live fact
+ * in place: "where is my direct order" can name the direct-order page and still wants where the order stands.
+ */
+function salesPageOutranks(state: CoachState, understanding: SupportUnderstanding): CoachOutcome | null {
+  const page = understanding.page;
+  return page?.kind === "guide" && SUPPORT_PERFORMANCE_GUIDE_KEYS.has(page.key) ? pageLookup(state, page) : null;
 }
 
 function pageLookup(state: CoachState, page: SupportPageRef): CoachOutcome {
@@ -732,7 +750,8 @@ function resolveFacts(state: CoachState, facts: SupportFacts, now: Date): CoachO
     case "guide":
       // A page pressed on an old message after the owner withdrew or changed it is not sent: ask instead.
       if (!facts.live) return askForDetails({ ...state, service: null }, "guides_none", "other_topic", "other");
-      return answer(state, "guide", { guide: facts.key }, AFTER, `guide:${facts.key}`);
+      // The companion page, by its own approved title, above the three usual buttons (owner, 8 Dec 2026).
+      return answer(state, "guide", { guide: facts.key }, facts.alsoSee ? [{ tap: { key: facts.alsoSee.key, kind: "guide" }, title: facts.alsoSee.title }, ...AFTER] : AFTER, `guide:${facts.key}`);
     case "answer":
       if (facts.text === null) return handover({ ...state, topic: "other" }, "other_topic");
       return answer(state, "answer", { key: "saved_answer", tokens: { text: facts.text } }, AFTER, `answer:${facts.id}`);

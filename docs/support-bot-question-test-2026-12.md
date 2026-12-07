@@ -16,6 +16,7 @@ a question to him only "at the narrowest scale".
 | Tuning | Done: 7 pages' `questions` lines and 3 lines of the label step's instructions. A fourth line, the product question, was tuned and then **put back on the owner's word** (23:45 Cairo) — below. No page text changed, so no approval is undone |
 | Result on the 40 questions | **74.2% right before, 92.5% on the wording this PR ships** (148 of 160 readings, four runs, 7 Dec 23:50–23:56 Cairo). With the fourth line still narrowed it measured 95.0%; the difference is inside the swing between runs — "Re-run", below. Handed to the owner although a page covers it: 0 before, 0 after. Wrong page: 8 before, 0 after. Rule breaks: 0 |
 | Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below |
+| Question 22, after PR 988 | **Fixed in the desk, on the owner's word of 8 Dec 2026, and not yet measured with the real model**: a sales page the label step is sure of now wins over "leave days" and "where is my request", and Sales vs Target and the Monthly Closing each offer the other as a button. The readings the model gave for questions 22 and 21 now get Sales vs Target — "Question 22, after PR 988", below |
 
 ## What production holds
 
@@ -268,6 +269,39 @@ cut to 250 ("250 !== 300"), and with one line stretched ("its questions line is 
 Three of the five are Egyptian Arabic. The 40 questions hold only five Arabic ones (2, 4, 6, 13, 22); 4 and 13
 were right on every run.
 
+### Question 22, after PR 988
+
+The owner's word, 8 Dec 2026, on what "مبيعاتي الشهر ده فين" (where are my sales this month) should get:
+"MONTHLY CLOSING & SALES VS TARGET".
+
+**What was wrong.** Wording was not the cause ("What wording cannot fix", below). On the shipped wording the model
+named the Sales vs Target page 4 times of 6, but read the topic as the leave balance, and the desk answered the
+topic. Question 21's misses were the same shape: the Sales vs Target page named, the topic read as the leave
+balance or "where does my request stand", and the topic answered ("no open requests" in flow a1).
+
+**What changed** (`coach.ts`, `desk.ts`, `guides.ts`, `guides-performance.ts`). No instruction line, no page's
+questions line and no page text changed, so no approval is undone and the model sees exactly what it saw before.
+
+- A sales or performance page the label step is sure of (Sales vs Target, Monthly Closing, KPIs, Phoenix Ranks,
+  My Milestones, Weekly Sales, Team Performance) now wins over the leave balance and over "where does my request
+  stand". No sales page answers either of those, so a real leave or request question keeps its own live answer.
+  Any other page leaves that answer in place, and a payslip question is not touched.
+- Sales vs Target offers the Monthly Closing as a button under it, and the Monthly Closing offers Sales vs Target,
+  each in the other page's own approved title, and only while that page is live.
+
+**What is proved, here.** `tests/support-bot-desk.test.ts` replays the readings the model gave (question 22:
+leave balance, page Sales vs Target, sure; question 21 in flow a1: where does my request stand, page Sales vs
+Target, sure) through the same harness that measured them, and all four (questions 21 and 22, flows a1-21 and
+a2-21) now get the Sales vs Target page. The same test holds the other side: a leave question with the leave page
+or with no page still gets the person's own leave balance, "where is my direct order" with the direct-order page
+still gets where the order stands, and a withdrawn Monthly Closing is never offered as a button. Each assertion
+was watched failing with its part of the fix taken out.
+
+**What is not proved yet.** The 2 runs of 6 in which the model named a page other than Sales vs Target (or
+none) are not fixed by this, and the change has not been re-run with the real model: that needs the laptop
+(`railway run`, production's settings), which the cloud session that made it does not have. Until it is re-run,
+the 92.5% above stays the figure on record.
+
 ### The validation messages — a side check
 
 The owner's 40 questions ask almost nothing about validating a customer, which is most of what a rep writes,
@@ -321,7 +355,7 @@ In almost every miss, before and after, **the page was named right and the topic
 CVs sent to me?" named the CVs page while the topic said "request status"; question 22 names Sales vs Target
 while the topic says "leave balance". The desk follows the topic first, so the right page is never sent. More
 wording moves the misses from one question to another; it does not remove them. Whether a page the model is
-sure of should outrank some topics is a rule of the desk, and the owner's to decide — it is not in this PR.
+sure of should outrank some topics is a rule of the desk, and the owner's to decide — it is not in this PR. He decided it for the sales pages on 8 Dec 2026 — "Question 22, after PR 988", above.
 
 ### Every message
 

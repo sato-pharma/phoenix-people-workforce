@@ -437,6 +437,21 @@ the customer list, signing in, requesting leave, the leave report, approving lea
   every address the bot hands out to a page Phoenix serves.
 - The label step is shown only the approved pages, each as a number and one line of the questions it answers.
   A page it is sure of is sent; otherwise the pages are offered as buttons.
+- **A sales page wins over "leave days" and "where is my request"** (owner, 8 Dec 2026). The label step names a
+  topic and a page. For the leave balance and for where a request stands, the desk used to send the topic's own
+  answer and ignore the page. "مبيعاتي الشهر ده فين" (where are my sales this month) was read as the leave balance
+  with the Sales vs Target page named, and got the person's leave days: 0 of 6 runs right on the wording PR 988
+  shipped. Now, when the page the label step is sure of is one of the seven sales and performance pages
+  (`SUPPORT_PERFORMANCE_GUIDE_KEYS`, `guides-performance.ts`), that page is sent instead (`salesPageOutranks`,
+  `coach.ts`). No sales page answers how many leave days are left or where a request stands, so a real leave or
+  request question keeps its own live answer. Any other page leaves that answer in place: "where is my direct
+  order" can name the direct-order page and still wants where the order stands. A payslip question is not
+  touched. Account: `docs/support-bot-question-test-2026-12.md`, "Question 22, after PR 988".
+- **Sales vs Target and the Monthly Closing offer each other** (owner, 8 Dec 2026, on the same question: "MONTHLY
+  CLOSING & SALES VS TARGET"). A page's `alsoSee` (`guides.ts`) names one other page. While that page is live too,
+  it is offered as a button under this one, in its own approved title, above the three usual buttons. It is not
+  part of the approval fingerprint, so setting it undoes no approval, and a withdrawn page is never offered.
+  Pinned by `tests/support-bot-desk.test.ts` and `tests/support-bot-guides.test.ts`.
 
 ### One-tap work for the owner
 
