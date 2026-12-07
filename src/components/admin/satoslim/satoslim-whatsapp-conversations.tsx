@@ -41,6 +41,8 @@ function answerLines(row: SatoslimConversationListing, questions: SatoslimQuesti
     if (typeof value === "string" && value) lines.push(`${question.prompt.split("\n").filter(Boolean).pop() ?? question.prompt}: ${value}`);
   }
   if (typeof answers.change_request === "string") lines.push(`What to change: ${answers.change_request}`);
+  const offer = answers.offer_choice as { boxes?: unknown; price?: unknown } | undefined;
+  if (offer && typeof offer.boxes === "number") lines.push(`Picked the offer: ${offer.boxes === 1 ? "1 box" : `${offer.boxes} boxes`} for ${String(offer.price)} EGP`);
   if (Array.isArray(answers.later_messages) && answers.later_messages.length > 0) lines.push(`Wrote later: ${answers.later_messages.join(" · ")}`);
   return lines;
 }
