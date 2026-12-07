@@ -110,7 +110,7 @@ export function SatoslimWhatsAppRepliesEditor({ initialReplies }: { initialRepli
   return (
     <SatoslimPanel
       title="The replies the bot sends by itself"
-      description="After the buyer's first tap the bot asks عربي or English, and every reply after that goes in the language they pick. {name}, {units}, {total} and {order} are replaced with the buyer's first name, the boxes, the total in EGP and the order number. Only say what is true: the bot cannot change or cancel anything on Easy Orders — the agency acts on what this page shows."
+      description="After the buyer's first tap the bot asks عربي or English, and every reply after that goes in the language they pick. {name}, {units}, {total} and {order} are replaced with the buyer's first name, the boxes, the total in EGP and the order number; in the offer-chosen reply, {offer} and {price} become the offer the buyer picked and its price. Only say what is true: the bot cannot change or cancel anything on Easy Orders — the agency acts on what this page shows."
     >
       <div className="space-y-6 p-4 sm:p-5">
         {error ? (
