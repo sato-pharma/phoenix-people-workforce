@@ -115,6 +115,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/retire-previous-secrets.ps1` | 3156 | `8bfb393a4f7e985a` |
 | `scripts/rotate-openai-key.ps1` | 4222 | `9126a3202ed90ad8` |
 | `scripts/rotate-phoenix-db-password.mjs` | 8892 | `71f3392166c6c37f` |
+| `scripts/satoslim-meta-token-to-railway.ps1` | 8754 | `31e069e394ff3f92` |
 | `scripts/scratchpad-archive.mjs` | 13149 | `8fc3e42440f69ba0` |
 | `scripts/scratchpad-find-elsewhere.mjs` | 3746 | `45405003f8407295` |
 | `scripts/scratchpad-recover.mjs` | 10255 | `e32cd288556c8af2` |
