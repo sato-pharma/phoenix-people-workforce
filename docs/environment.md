@@ -132,6 +132,21 @@ each run reads at most 30 order numbers. Set it in Railway only — never in a c
 |---|---|
 | EASY_ORDERS_API_KEY | The store's Public API key: the **ID** column of the key with `orders:read` in Easy Orders → Settings → Public API (the `ek_…` text shown elsewhere is refused as "Api-Key not valid") |
 
+## Satoslim on Meta — account health (Optional)
+
+Read by `src/lib/satoslim-orders/meta/health.ts` (owner, 7 Dec 2026). Every hour at :57 except 09:57
+(`/api/cron/satoslim-meta-health`) Phoenix asks Meta's Graph API, **read-only**, for the status of Satoslim's three
+ad accounts, the ads Meta rejected with Meta's own reason, and the follower counts of the page and its Instagram
+account; the last reading is the "Meta account health" section of the Satoslim dashboard, and the Super Admin gets
+one Telegram only when something changed. Phoenix changes nothing on Meta: budgets and switching ads on or off stay
+on the Ads Manager screen. With the variable absent the section says "not connected" and the run reads nothing.
+Set it in Railway only — never in a committed file. How to make the token: `docs/owner-operations-recipes.md`,
+"Satoslim on Meta — connect the account health check".
+
+| Variable | Description |
+|---|---|
+| META_MARKETING_ACCESS_TOKEN | The token of the read-only system user "Phoenix Marketing" in Meta Business settings, with `ads_read`, `pages_read_engagement`, `pages_show_list`, `instagram_basic` and `business_management`, and the three Satoslim ad accounts, the page and the Instagram account assigned to it. It is sent in the `Authorization` header only, never in an address, and is never logged |
+
 ## Attendance Agent (Optional)
 
 | Variable | Description | Default |

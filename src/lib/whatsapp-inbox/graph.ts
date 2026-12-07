@@ -7,7 +7,11 @@
 const DEFAULT_GRAPH_API_VERSION = "v23.0";
 const GRAPH_TIMEOUT_MS = 20_000;
 
-function graphApiVersion(): string {
+/**
+ * The Graph API version every Meta call in Phoenix is made on. Exported so a second Meta reader (Satoslim's
+ * "Meta account health", 7 Dec 2026) asks here instead of writing the version a ninth time.
+ */
+export function graphApiVersion(): string {
   return process.env.WHATSAPP_GRAPH_API_VERSION?.trim() || DEFAULT_GRAPH_API_VERSION;
 }
 

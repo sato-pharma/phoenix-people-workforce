@@ -2858,6 +2858,7 @@ import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.t
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
+import { runSatoslimMetaHealthTests } from "./satoslim-meta-health.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
@@ -11147,6 +11148,11 @@ await runTest(
 await runTest(
   "the Satoslim bot listens to a voice note within its budget and never throws, lists the questions it could not answer (newest first, each once), reminds a silent buyer once and only behind its own switch, the main gate, the Cairo hours, Meta's approval and a claim written before the send, and alerts the team's line with the order number and the buyer's words only for a buyer who needs a person, once in six hours, once Meta approves the message",
   runSatoslimBotFollowupsTests,
+);
+
+await runTest(
+  "Satoslim's Meta account health is read-only with the token in the header alone, answers 'not connected' and touches nothing without a token, treats a first reading as a baseline and a failed read as never a value, alerts by Telegram only on a change (an account's status, a newly rejected ad, a refused token) and keeps an alert Telegram did not take, and its dashboard section never shows an unread thing as a zero",
+  runSatoslimMetaHealthTests,
 );
 
 await runTest(
