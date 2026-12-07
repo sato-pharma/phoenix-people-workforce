@@ -32,14 +32,11 @@
 
 
 ## Inbox — new notes land here
-- [the office PC is also the office spare](the-office-pc-is-also-the-office-spare.md) - 6 Dec: set up from the ESD-USB stick (one double-click + Yes); tunnel and spare-test fall over to it in the office; never touch its fingerprint agent.
-- [receipt-guides-finance rides in the next direct-orders PR](receipt-guides-finance-rides-in-the-next-direct-orders-pr.md) - owner 5 Dec: merge origin/codex/receipt-guides-finance (0ffa79ede) into the NEXT direct-orders PR, then delete the note.
-- [connect the Phoenix Support bot from the code](connect-the-phoenix-support-bot-from-the-code.md) - recipe: read state via railway run, wait for the webhook to answer 403, then connectSupportBot; connected 6 Dec.
-- [showing a screen when localhost:3000 is down](showing-a-screen-when-localhost-3000-is-down.md) - laptop off the home Wi-Fi: production in his Chrome (desktop only, viewport pinned) + View as Seat for an office seat's refusal; 375px needs his pane sign-in, a rep's List needs dev-auth; an UNMERGED screen = a fixture page of the real component served for the pane.
-- [Desk Buddy — his taskbar pixel pet](desk-buddy-taskbar-pet.md) - 6 Dec: personal app in F:\Desk Buddy (not Phoenix); his face = 4 ChatGPT pictures into look\.
-- [remind people in the app from the code](remind-people-in-the-app-from-the-code.md) - createSystemNotification via railway run (in_app + push, idempotencyKey, dry run first); 6 Dec: the 12 Telegram-cut-off people, 12 in-app / 5 push.
-- [Satoslim online orders via Easy Orders](satoslim-easy-orders-online-orders.md) - 6 Dec: he chose a Satoslim orders page; first key REJECTED ("not valid"); no list endpoint — backfill by short id + webhook.
-- [loading El Ezaby's month from his sheet](loading-el-ezaby-month-from-his-sheet.md) - his monthly picture split over the 12 El Ezaby branches by the October ruling (Cairo half first, Others areas skipped per line); a published+locked line stays out unless he unlocks (Nov 2026: Anti Infective left out).
+- [trusted-point list recipe rides in the next Phoenix CRM PR](trusted-point-list-recipe-rides-in-the-next-phoenix-crm-pr.md) - 7 Dec: merge origin/codex/yara-trusted-point (bea0f0eb5, docs only) into the NEXT Phoenix CRM PR, then delete the note.
+- [spare-wifi-switch moves the home spare to this network](spare-wifi-switch-moves-the-home-spare-to-this-network.md) - 7 Dec: "connect the spare to this network" = `& ~/.claude/scripts/spare-wifi-switch.ps1`; the laptop's internet drops ~1 min.
+- [Satoslim on Meta: the ad accounts and the approved fix plan](satoslim-meta-ad-accounts-and-fix-plan.md) - 7 Dec: keep "Satoslim new" only; stages 1–3 done (store fixed, rulebook made), stage 4 = business details and verification; Easy Orders editing recipe, backups, Ads Manager traps.
+- [Phoenix Support: label-step wording is measured before AND after, repeated](label-step-wording-is-measured-before-and-after-repeated.md) - 7 Dec (PR 988): 3+ runs of the 40 questions each side; intent-line examples reshuffle unrelated questions; page-right/topic-wrong needs a desk rule he has not decided.
+- [slow network at home = the sessions filling the ~1 Mbit upload](slow-network-is-the-sessions-filling-the-home-upload.md) - 7 Dec: Orange-DrAnwarGawish carries ~120 KB/s up, Claude Code sent 164 MB in 20 min; the 2-minute proof; he DECLINED the upload cap.
 
 
 

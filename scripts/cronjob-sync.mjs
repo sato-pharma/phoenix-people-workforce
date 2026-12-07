@@ -160,6 +160,16 @@ const JOBS = {
     schedule: { hours: [9], minutes: [0], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "satoslim-meta-health": {
+    title: "Phoenix — Satoslim Meta account health",
+    path: "/api/cron/satoslim-meta-health",
+    // Every hour at :57 EXCEPT 09:57, which the Phoenix CRM approval nudge holds alone (owner, 7 Dec 2026),
+    // matching JOB_SCHEDULES. Read-only: eight GETs on Meta's Graph API (three ad accounts, their rejected ads,
+    // the page and its Instagram account), answered in a few seconds. With no META_MARKETING_ACCESS_TOKEN the
+    // run answers { ran: false } and reads nothing.
+    schedule: { hours: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23], minutes: [57], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "brick-move-drain": {
     title: "Phoenix — brick move rollup drain",
     path: "/api/cron/brick-move-drain",

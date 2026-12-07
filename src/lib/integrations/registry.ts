@@ -476,6 +476,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     credential: { kind: "env", anyOf: [["EASY_ORDERS_API_KEY"]] },
     health: { kind: "none", why: "The order sync records its last success and last error on the Satoslim dashboard, not per call." },
   },
+  {
+    id: "meta-marketing",
+    name: "Meta ad accounts (Satoslim)",
+    provider: "Meta",
+    category: "Online orders",
+    usedFor: "Reads, read-only, the status of Satoslim's ad accounts, the ads Meta rejected and the follower counts every hour, for the Satoslim dashboard's Meta account health section.",
+    credential: { kind: "env", anyOf: [["META_MARKETING_ACCESS_TOKEN"]] },
+    health: { kind: "heartbeat", slugs: ["phoenix-satoslim-meta-health"] },
+  },
   // ── Hiring ─────────────────────────────────────────────────────────────────────────────────────────────
   {
     id: "zoom",
