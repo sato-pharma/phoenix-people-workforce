@@ -41,6 +41,9 @@ export async function POST(request: Request) {
     const patch: SatoslimSettingsPatch = {
       buttons: buttons ? { cancel: text(buttons.cancel), change: text(buttons.change), confirm: text(buttons.confirm) } : undefined,
       enabled: typeof body.enabled === "boolean" ? body.enabled : undefined,
+      reminderEnabled: typeof body.reminderEnabled === "boolean" ? body.reminderEnabled : undefined,
+      smartReplies: typeof body.smartReplies === "boolean" ? body.smartReplies : undefined,
+      teamAlerts: typeof body.teamAlerts === "boolean" ? body.teamAlerts : undefined,
       templateBody: text(body.templateBody),
       templateLanguage: text(body.templateLanguage),
       templateName: text(body.templateName),
@@ -51,12 +54,18 @@ export async function POST(request: Request) {
       actorLoginId: satoslimActor(access),
       entityId: "settings",
       entityType: "satoslim_whatsapp_bot",
-      newValues: { enabled: settings.enabled, templateLanguage: settings.templateLanguage, templateName: settings.templateName },
-      oldValues: { enabled: before.enabled, templateLanguage: before.templateLanguage, templateName: before.templateName },
+      newValues: { enabled: settings.enabled, reminderEnabled: settings.reminderEnabled, smartReplies: settings.smartReplies, teamAlerts: settings.teamAlerts, templateLanguage: settings.templateLanguage, templateName: settings.templateName },
+      oldValues: { enabled: before.enabled, reminderEnabled: before.reminderEnabled, smartReplies: before.smartReplies, teamAlerts: before.teamAlerts, templateLanguage: before.templateLanguage, templateName: before.templateName },
       summary:
         before.enabled !== settings.enabled
           ? `Turned the Satoslim order-confirmation WhatsApp ${settings.enabled ? "ON" : "OFF"}.`
-          : "Changed the Satoslim order-confirmation WhatsApp template wording.",
+          : before.smartReplies !== settings.smartReplies
+            ? `Turned the Satoslim WhatsApp bot’s smart replies ${settings.smartReplies ? "ON" : "OFF"}.`
+            : before.reminderEnabled !== settings.reminderEnabled
+              ? `Turned the Satoslim WhatsApp reminder to silent buyers ${settings.reminderEnabled ? "ON" : "OFF"}.`
+              : before.teamAlerts !== settings.teamAlerts
+                ? `Turned the Satoslim WhatsApp alert to the team’s line ${settings.teamAlerts ? "ON" : "OFF"}.`
+                : "Changed the Satoslim order-confirmation WhatsApp template wording.",
     });
     return NextResponse.json({ settings });
   } catch (error) {

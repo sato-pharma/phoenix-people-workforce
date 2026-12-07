@@ -78,8 +78,51 @@ export const SATOSLIM_DECISION_PAYLOADS: Record<SatoslimDecision, string> = {
 /** The example Meta reviews the template with. */
 export const SATOSLIM_TEMPLATE_EXAMPLE = ["أحمد", "2", "1,250"] as const;
 
+// ── The reminder and the team alert (owner, 7 Dec 2026) ──
+
+/**
+ * The Satoslim team's line. The owner (7 Dec 2026): a buyer who needs a person is told to call or WhatsApp this
+ * number, and the bot alerts it; Ahmed Amin is the one responsible for those buyers.
+ */
+export const SATOSLIM_TEAM_PHONE = "01050277042";
+export const SATOSLIM_TEAM_WA_ID = "201050277042";
+
+export const SATOSLIM_REMINDER_EVENT = "satoslim_order_reminder_template";
+export const SATOSLIM_ALERT_EVENT = "satoslim_team_alert_template";
+
+/**
+ * One reminder to a buyer who never answered the first message: the same three blanks and the same three buttons, so
+ * a tap on it is read exactly like a tap on the first message. Meta keeps one template per name: a reworded one goes
+ * in under a new name (_v2).
+ */
+export const SATOSLIM_REMINDER_TEMPLATE = {
+  body: "أهلاً {{1}} 🌿\nلسه مستنيين ردك على طلب ساتوسليم: {{2}} علبة، والإجمالي {{3}} جنيه شامل الشحن.\nتحب نأكد الطلب؟",
+  language: "ar",
+  name: "satoslim_order_reminder",
+} as const;
+
+/** {{1}} the order number, {{2}} the buyer's own words. Never the buyer's name, phone or address. */
+export const SATOSLIM_ALERT_TEMPLATE = {
+  body: "تنبيه من بوت ساتوسليم: عميل محتاج حد من الفريق يكلمه.\nرقم الطلب: {{1}}\nرسالة العميل: {{2}}\nبيانات العميل في ملف الطلبات على فينيكس. الرسالة دي آلية، والرد عليها هنا مش بيوصل للعميل.",
+  language: "ar",
+  name: "satoslim_team_alert",
+} as const;
+export const SATOSLIM_ALERT_EXAMPLE = ["25412", "الاوردر اتأخر ومحدش بيرد عليا"] as const;
+
+/** A silent buyer is reminded once, this long after the first message at the earliest ... */
+export const SATOSLIM_REMIND_AFTER_MS = 3 * 60 * 60 * 1000;
+/** ... and never later than this: a "please confirm" a day late confuses. */
+export const SATOSLIM_REMIND_BEFORE_MS = 20 * 60 * 60 * 1000;
+/** Reminders go out from 10:00 up to 21:00 Cairo, never at night. */
+export const SATOSLIM_REMIND_HOURS = { from: 10, until: 21 } as const;
+/** The team is alerted about one chat at most once in this long. */
+export const SATOSLIM_ALERT_EVERY_MS = 6 * 60 * 60 * 1000;
+
 export type SatoslimSettingsRow = {
   enabled?: boolean | null;
+  smart_replies?: boolean | null;
+  reminder_enabled?: boolean | null;
+  team_alerts?: boolean | null;
   template_name?: string | null;
   template_language?: string | null;
   template_body?: string | null;
@@ -92,6 +135,12 @@ export type SatoslimSettingsRow = {
 
 export type SatoslimSettings = {
   enabled: boolean;
+  /** The AI reading of what the rules cannot read, and its replies. On unless the owner switched it off. */
+  smartReplies: boolean;
+  /** One reminder to a buyer who never answered the first message. OFF until the owner switches it on. */
+  reminderEnabled: boolean;
+  /** A WhatsApp alert to the Satoslim team's line when a buyer needs a person. On unless he switched it off. */
+  teamAlerts: boolean;
   templateName: string;
   templateLanguage: string;
   /** What goes to Meta: the owner's wording, else the default. */
@@ -122,6 +171,9 @@ export function settingsFromRow(row: SatoslimSettingsRow | null | undefined): Sa
     },
     customised: { body: Boolean(body), cancel: Boolean(cancel), change: Boolean(change), confirm: Boolean(confirm) },
     enabled: row?.enabled === true,
+    reminderEnabled: row?.reminder_enabled === true,
+    smartReplies: row?.smart_replies !== false,
+    teamAlerts: row?.team_alerts !== false,
     templateBody: body ?? SATOSLIM_DEFAULT_TEMPLATE_BODY,
     templateLanguage: clean(row?.template_language) ?? SATOSLIM_DEFAULT_TEMPLATE_LANGUAGE,
     templateName: clean(row?.template_name) ?? SATOSLIM_DEFAULT_TEMPLATE_NAME,
@@ -175,6 +227,21 @@ export function templateSubmissionRequest(settings: Pick<SatoslimSettings, "temp
     ],
     language: settings.templateLanguage,
     name: settings.templateName,
+  };
+}
+
+/** The request body that submits the reminder for Meta's review: the first message's own three buttons. */
+export function reminderSubmissionRequest(buttons: SatoslimButtonLabels): Record<string, unknown> {
+  return templateSubmissionRequest({ buttons, templateBody: SATOSLIM_REMINDER_TEMPLATE.body, templateLanguage: SATOSLIM_REMINDER_TEMPLATE.language, templateName: SATOSLIM_REMINDER_TEMPLATE.name });
+}
+
+/** The request body that submits the team alert for Meta's review. No buttons. */
+export function alertSubmissionRequest(): Record<string, unknown> {
+  return {
+    category: "UTILITY",
+    components: [{ example: { body_text: [[...SATOSLIM_ALERT_EXAMPLE]] }, text: SATOSLIM_ALERT_TEMPLATE.body, type: "BODY" }],
+    language: SATOSLIM_ALERT_TEMPLATE.language,
+    name: SATOSLIM_ALERT_TEMPLATE.name,
   };
 }
 
@@ -237,6 +304,84 @@ export function satoslimTemplateMessage(
     })),
   ];
   return message;
+}
+
+// ── The reminder and the team alert, as sent ──
+
+/** The reminder as the Cloud API sends it: the approved reminder, the order's three blanks, the buttons' payloads. */
+export function satoslimReminderMessage(order: SatoslimOrderForMessage): Record<string, unknown> & { type: string } {
+  return satoslimTemplateMessage({ templateBody: SATOSLIM_REMINDER_TEMPLATE.body, templateLanguage: SATOSLIM_REMINDER_TEMPLATE.language, templateName: SATOSLIM_REMINDER_TEMPLATE.name }, order);
+}
+
+/** The team alert: the order number and the buyer's words on one line (Meta refuses a line break inside a blank). */
+export function satoslimAlertMessage(orderNumber: number | null, words: string): Record<string, unknown> & { type: string } {
+  const template: InboxTemplate = {
+    bodyFields: ["1", "2"].map((name) => ({ example: null, key: `body:${name}`, label: `Message blank ${name}`, name })),
+    bodyText: SATOSLIM_ALERT_TEMPLATE.body,
+    category: "UTILITY",
+    footerText: null,
+    headerFields: [],
+    headerText: null,
+    language: SATOSLIM_ALERT_TEMPLATE.language,
+    name: SATOSLIM_ALERT_TEMPLATE.name,
+    parameterFormat: "positional",
+    unsupportedReason: null,
+  };
+  return buildTemplateMessage(template, { "body:1": orderNumber === null ? "—" : String(orderNumber), "body:2": words.replace(/\s+/g, " ").trim().slice(0, 300) || "—" });
+}
+
+/** True for a chat whose buyer never answered the first message and is due the one reminder. Pure. */
+export function reminderDue(
+  row: { status: string; template_sent_at: string | null; last_inbound_at: string | null; reminder_sent_at?: string | null },
+  now: Date,
+): boolean {
+  if (row.status !== "sent" || row.last_inbound_at || row.reminder_sent_at || !row.template_sent_at) return false;
+  const age = now.getTime() - Date.parse(row.template_sent_at);
+  return Number.isFinite(age) && age >= SATOSLIM_REMIND_AFTER_MS && age <= SATOSLIM_REMIND_BEFORE_MS;
+}
+
+const CAIRO_HOUR = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Africa/Cairo" });
+
+/** True from 10:00 up to 21:00 Cairo. */
+export function reminderHour(now: Date): boolean {
+  const hour = Number(CAIRO_HOUR.format(now));
+  return hour >= SATOSLIM_REMIND_HOURS.from && hour < SATOSLIM_REMIND_HOURS.until;
+}
+
+/** True when the team has not been alerted about this chat in the last six hours. */
+export function alertDue(answers: SatoslimAnswers, now: Date): boolean {
+  const last = typeof answers.alerted_at === "string" ? Date.parse(answers.alerted_at) : Number.NaN;
+  return !Number.isFinite(last) || now.getTime() - last >= SATOSLIM_ALERT_EVERY_MS;
+}
+
+// ── What the bot could not answer ──
+
+export type SatoslimUnanswered = { orderNumber: number | null; at: string | null; text: string };
+
+/**
+ * The questions the bot passed to the team, newest chat first, each once — what the owner reads to decide which
+ * facts to type into "What the bot knows". Pure.
+ */
+export function collectUnanswered(
+  rows: ReadonlyArray<{ answers: SatoslimAnswers | null; order_number: number | null; last_inbound_at: string | null }>,
+  limit = 30,
+): SatoslimUnanswered[] {
+  const seen = new Set<string>();
+  const out: SatoslimUnanswered[] = [];
+  const newestFirst = [...rows].sort((a, b) => String(b.last_inbound_at ?? "").localeCompare(String(a.last_inbound_at ?? "")));
+  for (const row of newestFirst) {
+    const stored: unknown = row.answers?.unanswered;
+    const list = Array.isArray(stored) ? (stored as unknown[]) : [];
+    for (const entry of [...list].reverse()) {
+      const text = typeof entry === "string" ? entry.trim() : "";
+      const key = normaliseArabic(text);
+      if (!text || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ at: row.last_inbound_at, orderNumber: row.order_number, text });
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
 }
 
 // ── Starting a conversation ──
@@ -322,6 +467,9 @@ export type SatoslimInbound = {
   text: string | null;
   messageType: string;
   phoneNumberId: string;
+  /** A voice note's (or audio file's) media id and type, for the smart layer to listen to. */
+  mediaId?: string | null;
+  mediaMime?: string | null;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -352,6 +500,9 @@ export function readSatoslimInbound(raw: unknown, phoneNumberId: string): Satosl
     const reply = asRecord(interactive?.button_reply) ?? asRecord(interactive?.list_reply);
     replyId = asText(reply?.id);
     text = asText(reply?.title);
+  } else if (messageType === "audio") {
+    const audio = asRecord(message.audio);
+    return { mediaId: asText(audio?.id), mediaMime: asText(audio?.mime_type), messageType, phoneNumberId, replyId, text, waId, wamid };
   }
   return { messageType, phoneNumberId, replyId, text, waId, wamid };
 }
@@ -488,12 +639,13 @@ export const SATOSLIM_DEFAULT_QUESTIONS: ReadonlyArray<Omit<SatoslimQuestion, "i
 ];
 
 /** Answer keys the bot writes itself; no question may take one. */
-export const SATOSLIM_RESERVED_ANSWER_KEYS = ["change_request", "later_messages", "language", "questions_asked", "offer_choice", "offers_shown"] as const;
+export const SATOSLIM_RESERVED_ANSWER_KEYS = ["change_request", "later_messages", "language", "questions_asked", "offer_choice", "offers_shown", "needs_human", "smart_reads", "handled", "unanswered", "alerted_at"] as const;
 const DECISION_STEP = "__decision";
 const CHANGE_STEP = "__change";
 const LANGUAGE_STEP = "__language";
 export const SATOSLIM_LANGUAGE_STEP = LANGUAGE_STEP;
 export const SATOSLIM_DECISION_STEP = DECISION_STEP;
+export const SATOSLIM_CHANGE_STEP = CHANGE_STEP;
 
 function optionsFrom(value: unknown): SatoslimQuestionOption[] | null {
   if (!Array.isArray(value)) return null;
@@ -584,6 +736,10 @@ export type SatoslimAutoReplyKey =
   | "cancel_ack"
   | "unrecognised"
   | "decision_again"
+  | "not_text"
+  | "handoff"
+  | "team_contact"
+  | "smart_facts"
   | "after_done"
   | "language_ask"
   | "faq_menu"
@@ -604,7 +760,7 @@ export type SatoslimAutoReply = {
   /** One message for every buyer, sent before they have chosen a language: no separate English wording. */
   shared?: true;
   /** The page groups the questions-menu answers apart from the chat's own replies. */
-  group: "chat" | "questions";
+  group: "chat" | "questions" | "smart";
 };
 
 export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
@@ -664,6 +820,30 @@ export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
     key: "after_done",
     label: "A message after the chat has ended",
     note: "Sent once per order, with the questions menu under it. Later messages are kept on the conversation without a reply, unless they ask one of the menu's questions.",
+  },
+  {
+    defaultBody: "معلش مش بنقدر نسمع الرسائل الصوتية أو نفتح الصور والملفات هنا 🙏 ممكن تكتب لنا رسالتك؟",
+    defaultBodyEn: "Sorry, we cannot listen to voice notes or open pictures and files here 🙏 could you type your message?",
+    group: "chat",
+    key: "not_text",
+    label: "A voice note, picture or file",
+    note: "Sent when a buyer sends anything that is not typed words or a tap. The question the chat was on is asked again under it.",
+  },
+  {
+    defaultBody: "وصلتنا رسالتك يا {name} 🌿 هنبلغ فريق ساتوسليم، وحد من الفريق هيتواصل معاك في أقرب وقت.",
+    defaultBodyEn: "We have your message {name} 🌿 the Satoslim team has been told, and one of the team will contact you as soon as possible.",
+    group: "chat",
+    key: "handoff",
+    label: "Passing the buyer to the team",
+    note: "Sent when the buyer needs a person (a problem, a complaint, something the bot does not know) and the bot has no words of its own for it. The chat is marked \"Needs a person\" on this page.",
+  },
+  {
+    defaultBody: "للتواصل السريع مع فريق ساتوسليم: اتصل أو ابعت واتساب على 01050277042 📞",
+    defaultBodyEn: "To reach the Satoslim team quickly: call or WhatsApp 01050277042 📞",
+    group: "chat",
+    key: "team_contact",
+    label: "The team's number",
+    note: "Added under every reply to a buyer who needs a person, so they can reach the team themselves. The bot alerts the same line.",
   },
   {
     defaultBody: "عندك سؤال؟ اختار من هنا 👇",
@@ -730,6 +910,15 @@ export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
     key: "faq_doctor",
     label: "Any other medical question",
     note: "Put the doctor's Facebook page link in this reply. Sent for Another question.",
+  },
+  {
+    defaultBody: "",
+    defaultBodyEn: "",
+    group: "smart",
+    key: "smart_facts",
+    label: "What the bot knows",
+    note: "Never sent to anyone. Write the facts the bot may use when a buyer asks something the replies above do not answer: how to pay, returns, how to take it, where you ship. The bot answers only from these lines and the replies on this page; anything else goes to the team. Leave out anything you would not want quoted to a buyer.",
+    shared: true,
   },
 ];
 
@@ -1050,6 +1239,9 @@ export type SatoslimStep = {
     | "offer_chosen"
     | "after_done"
     | "kept_after_done"
+    | "not_text"
+    | "smart_reply"
+    | "handed_over"
     | "ignored";
   patch: {
     status?: SatoslimConversationStatus;
@@ -1072,7 +1264,7 @@ export type SatoslimStepContext = {
   vars: SatoslimReplyVars;
 };
 
-function replyIn(ctx: SatoslimStepContext, key: SatoslimAutoReplyKey, language: SatoslimLanguage, extra: { offer?: string; price?: string } = {}): string {
+export function replyIn(ctx: SatoslimStepContext, key: SatoslimAutoReplyKey, language: SatoslimLanguage, extra: { offer?: string; price?: string } = {}): string {
   const english = language === "ar" ? null : ctx.repliesEn?.[key] ?? (SATOSLIM_AUTO_REPLIES.find((reply) => reply.key === key)?.shared ? ctx.replies[key] : clean(SATOSLIM_AUTO_REPLIES.find((reply) => reply.key === key)?.defaultBodyEn ?? null) ?? ctx.replies[key]);
   const filled = fillReply(english ?? ctx.replies[key], ctx.vars);
   // {offer} and {price} exist only in the offer-chosen reply; elsewhere they are left as written.
@@ -1211,6 +1403,26 @@ function savedOffer(answers: SatoslimAnswers): SatoslimOffer | null {
 }
 
 /**
+ * The chat's own next message, asked again: the three choices, the language, the change, or the open question.
+ * Nothing once the chat has ended.
+ */
+export function reaskOutgoing(state: Pick<SatoslimConversationState, "answers" | "currentQuestionKey" | "status">, ctx: SatoslimStepContext): SatoslimOutgoing[] {
+  if (state.status !== "sent" && state.status !== "open") return [];
+  const language = conversationLanguage(state.answers);
+  const current = state.currentQuestionKey ?? DECISION_STEP;
+  if (current === DECISION_STEP) return [{ body: replyIn(ctx, "decision_again", language), kind: "decision_buttons" }];
+  if (current === LANGUAGE_STEP) return [{ body: replyIn(ctx, "language_ask", "ar"), kind: "language_buttons" }];
+  if (current === CHANGE_STEP) return [{ kind: "text", text: replyIn(ctx, "change_ask", language) }];
+  const question = ctx.questions.find((candidate) => candidate.key === current);
+  return question ? [askQuestion(question, language)] : [];
+}
+
+/** True for a voice note, picture, sticker, location or file: nothing typed and nothing tapped. */
+export function isWordlessMessage(inbound: Pick<SatoslimInbound, "replyId" | "text">): boolean {
+  return !inbound.replyId && !clean(inbound.text ?? null);
+}
+
+/**
  * What one inbound message does to a chat: the patch to save (the answer is saved BEFORE anything is sent) and the
  * messages to send. Pure — the handler does the reading, writing and sending.
  *
@@ -1221,6 +1433,11 @@ function savedOffer(answers: SatoslimAnswers): SatoslimOffer | null {
 export function decideInboundStep(state: SatoslimConversationState, inbound: Pick<SatoslimInbound, "replyId" | "text">, ctx: SatoslimStepContext): SatoslimStep {
   const language = conversationLanguage(state.answers);
   const unrecognised = replyIn(ctx, "unrecognised", language);
+
+  // A voice note, a picture or a file: say so kindly, and ask the chat's question again.
+  if (isWordlessMessage(inbound) && (state.status === "done" || state.status === "sent" || state.status === "open")) {
+    return { outcome: "not_text", patch: state.status === "sent" ? { status: "open" } : {}, send: [{ kind: "text", text: replyIn(ctx, "not_text", language) }, ...reaskOutgoing(state, ctx)] };
+  }
 
   if (state.status === "done") {
     const typed = typedAnswer(inbound);
@@ -1462,4 +1679,19 @@ export function outgoingMessage(outgoing: SatoslimOutgoing, labels: SatoslimButt
   if (outgoing.kind === "faq_menu") return faqMenuMessage(outgoing.body, outgoing.menu, outgoing.language);
   if (outgoing.kind === "offer_list") return offerListMessage(outgoing.body, outgoing.language);
   return decisionButtonsMessage(outgoing.body, labels);
+}
+
+// ── A delivery Meta sends twice ──
+
+const HANDLED_KEPT = 20;
+
+/** True when this message was already answered: Meta redelivers a webhook it did not get a quick 200 for. */
+export function wasHandled(answers: SatoslimAnswers, wamid: string): boolean {
+  return Array.isArray(answers.handled) && (answers.handled as unknown[]).includes(wamid);
+}
+
+/** The chat's answers with this message marked as answered (the latest 20 are kept). */
+export function withHandled(answers: SatoslimAnswers, wamid: string): SatoslimAnswers {
+  const before = Array.isArray(answers.handled) ? (answers.handled as unknown[]).filter((entry): entry is string => typeof entry === "string") : [];
+  return { ...answers, handled: [...before.slice(-(HANDLED_KEPT - 1)), wamid] };
 }
