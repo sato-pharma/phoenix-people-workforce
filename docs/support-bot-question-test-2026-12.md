@@ -402,6 +402,30 @@ same answer on every one of those readings: question 2 right 7 of 8 (2 of 8 with
 eight runs (91.6% without it). Other topics (the CVs question read as a request's status) are unchanged: they are
 his decision.
 
+**PR 998, the Sales vs Target page's own line: measured and closed** (8 Dec 2026). PR 998 rewrote only that page's
+`questions` line to open with "Where are my sales this month". A laptop session measured it, three full runs of all 52
+on `cfbe6170`, 01:00 to 01:04 Cairo, 162 label calls, 0 label errors. Question 22 was right 1 of 3: the topic was the
+leave balance every time, and the sales page was named once. The 40 questions fell to 107 of 120 (89.2%), against
+302 of 320 (94.4%) over the eight runs above. Question 36, "What is my net salary this month?", was right 0 of 3
+(7 of 8 before: payslip, no page, not sure, so the menu). Question 15, "The doctor is not on my list", was right 0 of 3
+(6 of 8 before). Question 30 was right 1 of 3 (8 of 8 before). Wrong page, hand-overs although covered and rule breaks
+stayed at 0. Three other wordings of that line, tried on another branch with question 22 and eleven neighbours four
+times each, gave 1, 1 and 0 of 4. The owner closed PR 998 for the next attempt ("Close 998, try 'other' line").
+
+**Question 22 through the "other" topic's line** (owner, 8 Dec 2026: "Close 998, try 'other' line"). In the same
+trials, one example on the label step's "other" line, "for example where their own sales, target, rank or monthly
+closing are", made question 22 right 4 of 4 and kept ten neighbours right 4 of 4 each. It broke question 26, "How much
+incentive will I get?", which was read as "other" with no page (0 of 4), so it got no payslip link. The line now reads
+"other: any other problem or question, for example where they can see their own sales, target, rank or monthly
+closing. How much salary or incentive they will get is payslip, not other." The second sentence is there for
+questions 26 and 36. The payslip line already names "an incentive amount" and is unchanged, and so is every other
+line, the product question included. No page text changed, so no approval is undone. `tests/support-bot-rules.test.ts`
+pins both sentences, and each assertion was watched failing on its own break. **Not measured with the real model
+yet.** What the label step is sent changed for every message, so none of the runs above stands for it. It may merge
+only when a laptop session's full runs show that question 22 gets Read your Sales vs Target or the Monthly Closing,
+that questions 26 and 36 get the payslip link, and that nothing else falls below the eight runs above. Wrong page,
+hand-overs although covered and rule breaks must all stay at 0.
+
 ### Every message
 
 The full run on the final wording, 23:26 to 23:28 Cairo on 7 Dec 2026. One row per run: the message, what

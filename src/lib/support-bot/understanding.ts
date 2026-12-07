@@ -93,7 +93,7 @@ export const SUPPORT_UNDERSTANDING_INSTRUCTIONS = [
   "- product_question: a question about a product or medicine itself: indication, dose, composition, a medical or scientific point, a comparison with a competitor.",
   "- record_detail: says their own mobile number or home address in Phoenix is wrong, old or changed, or asks to update it.",
   "- how_to: asks how to do something in Phoenix other than validating a customer: record a visit, plan the week, find a customer, request leave, approve leave, submit an expense, and the like.",
-  "- other: any other problem or question.",
+  "- other: any other problem or question, for example where they can see their own sales, target, rank or monthly closing. How much salary or incentive they will get is payslip, not other.",
   "",
   "reason: only when the employee describes what the Validate again notice said, one of:",
   "- no_signboard: the photo does not show the signboard.",

@@ -439,6 +439,13 @@ function testWhatTheBotAnswersByItself() {
   const productLine = SUPPORT_UNDERSTANDING_INSTRUCTIONS.split("\n").find((line) => line.startsWith("- product_question: ")) ?? "";
   assert.match(productLine, /a product or medicine itself/, "🔴 the model is told that a question about any medicine is a product question");
   assert.doesNotMatch(productLine, /company sells|our medicine|we sell/i, "🔴 the product-question line is never narrowed to the company's own medicines: a question about another medicine would reach the owner");
+  // Question 22, "where are my sales this month" (owner, 8 Dec 2026: "Close 998, try 'other' line"): the "other"
+  // line gives the sales example, and keeps how much pay or incentive in payslip, where the person gets a link.
+  const otherLine = SUPPORT_UNDERSTANDING_INSTRUCTIONS.split("\n").find((line) => line.startsWith("- other: ")) ?? "";
+  assert.match(otherLine, /where they can see their own sales, target, rank or monthly closing/, "🔴 the model is told that asking where one's own sales, target, rank or monthly closing are is the other topic, so question 22 is not read as the leave balance");
+  assert.match(otherLine, /salary or incentive they will get is payslip/, "🔴 the other line sends how much salary or incentive back to payslip: question 26 read as other got no link");
+  const payslipLine = SUPPORT_UNDERSTANDING_INSTRUCTIONS.split("\n").find((line) => line.startsWith("- payslip: ")) ?? "";
+  assert.match(payslipLine, /an incentive amount/, "🔴 an incentive amount stays a payslip question");
 
   // ── Signing in ──
   const reset = SUPPORT_SELF_SERVICE_PATHS.passwordReset;
