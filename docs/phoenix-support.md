@@ -951,6 +951,7 @@ keeps room for 20 saved answers beside the pages.
 
 **Worded around the forbidden words:** a screen name that holds one is described, never quoted. Examples: Marketing
 Requests' third tab, "Probation Tracker", "Approval tracker" and the plan's return box. The Arabic says تخفيض for a
-direct order's discount, because the usual word is on the list. The Marketing Requests page says plainly that "Save
-Draft" sends the request to its first approver at once, because it does (`createMarketingRequestDraft` writes
-`pending_approval`).
+direct order's discount, because the usual word is on the list. The Marketing Requests page tells people the request
+goes to its first approver at once, because it does (`createMarketingRequestDraft` writes `pending_approval`). The
+form's button read "Save Draft" until 7 Dec 2026, when it was renamed "Submit Request" at the owner's choice. The page
+changed with it and needed his approval again.

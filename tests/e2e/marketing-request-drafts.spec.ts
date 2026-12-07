@@ -46,7 +46,7 @@ test.describe("Marketing Request Drafts Workspace", () => {
   });
 
   test("displays draft form header", async ({ page }) => {
-    await expect(page.getByText("Create Draft")).toBeVisible();
+    await expect(page.getByText("New Request")).toBeVisible();
     await expect(page.getByText("Activity request")).toBeVisible();
   });
 
@@ -130,10 +130,10 @@ test.describe("Marketing Request Drafts Workspace", () => {
     expect(selectsAfter).toBeGreaterThan(selectsBefore);
   });
 
-  test("save draft button is disabled when form is empty", async ({
+  test("submit request button is disabled when form is empty", async ({
     page,
   }) => {
-    const saveButton = page.getByRole("button", { name: /Save Draft/i });
+    const saveButton = page.getByRole("button", { name: /Submit Request/i });
     await expect(saveButton).toBeDisabled();
   });
 

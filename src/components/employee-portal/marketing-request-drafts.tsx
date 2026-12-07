@@ -22,8 +22,8 @@ import {
   PackagePlus,
   Pencil,
   RefreshCcw,
-  Save,
   Search,
+  Send,
   Trash2,
   TrendingUp,
   TriangleAlert,
@@ -108,7 +108,7 @@ type DraftWorkspacePayload = {
 /**
  * Ties the disabled Save button to the line explaining why it is disabled. A disabled button is
  * skipped by the accessibility tree's own description lookup and shows no tooltip, so a screen
- * reader would otherwise announce "Save Draft, dimmed" and nothing more.
+ * reader would otherwise announce "Submit Request, dimmed" and nothing more.
  */
 const SAVE_BLOCKED_HINT_ID = "marketing-draft-save-blocked";
 
@@ -925,10 +925,6 @@ function MarketingRequestDraftWorkspaceInner() {
   const [productLines, setProductLines] = useState<ProductLine[]>([
     { key: "line-1", productId: "", quantity: "" },
   ]);
-  // #2 --- Optimistic UI: track newly saved draft id for highlight
-  const [highlightDraftId, setHighlightDraftId] = useState<string | null>(
-    null,
-  );
   // #7 --- Approved requests search
   const [approvedSearch, setApprovedSearch] = useState("");
   // Tracking view: resubmit mode + cached request details + expanded rows
@@ -989,11 +985,12 @@ function MarketingRequestDraftWorkspaceInner() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.message ?? "Replay failed");
 
+      // The server submits it: a request saved from this form goes straight to its first approver.
       setWorkspace((current) => ({
         ...current,
-        drafts: [result.draft as MarketingRequest, ...current.drafts],
+        inApproval: [result.draft as MarketingRequest, ...current.inApproval],
       }));
-      showMessage("Queued draft saved successfully.", "success");
+      showMessage("Your queued request was sent to its first approver.", "success");
     },
     [showMessage],
   );
@@ -1437,7 +1434,7 @@ function MarketingRequestDraftWorkspaceInner() {
     setMessage(null);
     if (!canSave) {
       showMessage(
-        saveBlockers[0] ?? "Complete the draft fields before saving.",
+        saveBlockers[0] ?? "Complete the required fields before submitting.",
         "error",
       );
       return;
@@ -1481,7 +1478,7 @@ function MarketingRequestDraftWorkspaceInner() {
       }
       enqueue(draftPayload);
       showMessage(
-        "You are offline. Draft queued and will save when reconnected.",
+        "You are offline. Your request is queued and will be sent for approval when you reconnect.",
         "success",
       );
       setEstimatedCost("");
@@ -1511,7 +1508,7 @@ function MarketingRequestDraftWorkspaceInner() {
           payload.message ??
             (resubmitRequestId
               ? "Unable to resubmit request."
-              : "Unable to save draft."),
+              : "Unable to submit the request."),
           "error",
         );
         return;
@@ -1532,17 +1529,9 @@ function MarketingRequestDraftWorkspaceInner() {
         return;
       }
 
-      const newDraft = payload.draft as MarketingRequest;
-      setWorkspace((current) => ({
-        ...current,
-        drafts: [newDraft, ...current.drafts],
-      }));
-
-      // #2 --- Optimistic UI: highlight the new draft row
-      setHighlightDraftId(newDraft.id);
-      setTimeout(() => setHighlightDraftId(null), 3000);
-
-      showMessage("Draft saved successfully.", "success");
+      // A request saved here is never a draft: the server sends it to its first approver at once, so
+      // it is shown under In approval with its stage, read back from the server (owner, 7 Dec 2026).
+      showMessage("Request submitted. It went to its first approver and is now under In approval.", "success");
       setEstimatedCost("");
       setNotes("");
       setOtherRequestType("");
@@ -1551,11 +1540,12 @@ function MarketingRequestDraftWorkspaceInner() {
       // Cleared with the rest of the form. A justification is written about one request; leaving it
       // pre-filled would let the next request reuse it silently, and it is stored as an audit note.
       setUnverifiedCodeReasons({});
+      await loadWorkspace();
     } catch {
       showMessage(
         resubmitRequestId
           ? "Unable to resubmit request."
-          : "Unable to save draft.",
+          : "Unable to submit the request.",
         "error",
       );
     } finally {
@@ -1650,8 +1640,8 @@ function MarketingRequestDraftWorkspaceInner() {
           <span>
             You are offline.
             {queueLength > 0
-              ? ` ${queueLength} draft${queueLength > 1 ? "s" : ""} queued.`
-              : " Drafts will be queued until reconnected."}
+              ? ` ${queueLength} request${queueLength > 1 ? "s" : ""} queued.`
+              : " New requests will be queued until reconnected."}
           </span>
         </div>
       )}
@@ -1874,7 +1864,7 @@ function MarketingRequestDraftWorkspaceInner() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-phx-sm font-bold uppercase tracking-[0.14em] text-orange-600">
-                      {resubmitRequestId ? "Edit & Resubmit" : "Create Draft"}
+                      {resubmitRequestId ? "Edit & Resubmit" : "New Request"}
                     </p>
                     <h2 className="mt-0.5 text-phx-lg font-black tracking-tight text-slate-950">
                       {resubmitRequestId
@@ -2430,9 +2420,9 @@ function MarketingRequestDraftWorkspaceInner() {
                     ) : resubmitRequestId ? (
                       <RefreshCcw className="h-3.5 w-3.5" />
                     ) : (
-                      <Save className="h-3.5 w-3.5" />
+                      <Send className="h-3.5 w-3.5" />
                     )}
-                    {resubmitRequestId ? "Resubmit Request" : "Save Draft"}
+                    {resubmitRequestId ? "Resubmit Request" : "Submit Request"}
                   </Button>
                 </div>
               </div>
@@ -2680,11 +2670,7 @@ function MarketingRequestDraftWorkspaceInner() {
               <>
                 {workspace.drafts.slice(0, 6).map((draft) => (
                   <div
-                    className={`border p-2.5 transition-colors duration-700 ${
-                      highlightDraftId === draft.id
-                        ? "border-orange-300 bg-orange-50/60"
-                        : "border-slate-100 bg-slate-50/60"
-                    }`}
+                    className="border border-slate-100 bg-slate-50/60 p-2.5"
                     key={draft.id}
                   >
                     <div className="flex items-start justify-between gap-2">
