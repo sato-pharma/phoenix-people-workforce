@@ -1010,6 +1010,7 @@ import { runMarketingRoiSheetImportTests } from "./marketing-roi-sheet-import.te
 import { runMarketingRoiReportScopeTests } from "./marketing-roi-report-scope.test.ts";
 import { runMarketingRoiReportHelpersTests } from "./marketing-roi-report-helpers.test.ts";
 import { runMarketingRoiLabelingTests } from "./marketing-roi-labeling.test.ts";
+import { runMarketingRequestNoEmptyDraftsTests } from "./marketing-request-no-empty-drafts.test.ts";
 import { runMarketingRequestOverlapTests } from "./marketing-request-overlap.test.ts";
 import { runMarketingRequestTwinGuardTests } from "./marketing-request-twin-guard.test.ts";
 import { runMarketingRoiConfidenceTests } from "./marketing-roi-confidence.test.ts";
@@ -5451,6 +5452,7 @@ await runTest("marketing ROI sheet import (dry-run)", runMarketingRoiSheetImport
 await runTest("marketing ROI report scope + filter options", runMarketingRoiReportScopeTests);
 await runTest("marketing ROI report helpers (date math + body parse)", runMarketingRoiReportHelpersTests);
 await runTest("marketing ROI forecast-vs-actual labeling", runMarketingRoiLabelingTests);
+await runTest("marketing request page shows no always-empty Drafts parts", runMarketingRequestNoEmptyDraftsTests);
 await runTest("marketing ROI Tracker (composes the authoritative engine, adds no fifth)", runMarketingRoiTrackerTests);
 await runTest(
   "the fast ROI RPC reads awaiting_data while a window is still open — mirroring resolveRoiResultStatus, filtering on the status it computes, and never counting an open campaign as spend at risk",
