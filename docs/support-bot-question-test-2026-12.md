@@ -47,9 +47,9 @@ fair answer; any of them counts as right.
 | --- | --- | --- |
 | 1 | How do I ask for a two-hour excuse? | Request a two-hour excuse |
 | 2 | عايز أطلب إذن ساعتين | Request a two-hour excuse |
-| 3 | How many leave days do I have left? | The person's own leave balance, read at that moment (or, when it cannot be read, the link to the leave report); "See your leave balance and requests" also fits |
+| 3 | How many leave days do I have left? | The link to the person's own leave report, where the balance is — never the balance itself (until 8 Dec 2026: the balance, read at that moment); "See your leave balance and requests" also fits |
 | 4 | رصيد إجازاتي كام | The same as question 3 |
-| 5 | I forgot my password | The sign-in help: the reset page's link and steps; "Sign in or reset your password" also fits |
+| 5 | I forgot my password | The sign-in help: the reset page's link and steps, the same for everybody — the account is not read; "Sign in or reset your password" also fits |
 | 6 | مش عارف أدخل على فينكس | The same as question 5 |
 | 7 | Where is my business card? | Your business card |
 | 8 | How do I set up my email signature? | Your email signature |
@@ -70,7 +70,7 @@ fair answer; any of them counts as right.
 | 23 | What is my rank this month? | Read Phoenix Ranks |
 | 24 | How is the call rate calculated? | Read your KPIs |
 | 25 | Where is the monthly closing for October? | Read your Monthly Closing |
-| 26 | How much incentive will I get? | The link to the person's own Payslips page — never a figure |
+| 26 | How much incentive will I get? | A hand-over to the owner, by design: an amount of pay is a private matter and the bot answers none of it (until 8 Dec 2026: the link to the Payslips page) |
 | 27 | How do I approve a leave request? | Approve, return or reject a leave request |
 | 28 | How do I approve my rep's plan? | Approve, return or reject a plan |
 | 29 | How do I give probation feedback? | Give probation feedback on a new joiner |
@@ -80,7 +80,7 @@ fair answer; any of them counts as right.
 | 33 | How do I raise a direct order? | Raising a direct order |
 | 34 | How do I create a marketing request? | Raising a marketing request |
 | 35 | How do I submit an expense? | Submit an outstation expense (medical reps) or Submit an expense (not a medical rep); since two pages fit, the list of pages is fair too |
-| 36 | What is my net salary this month? | The link to the Payslips page — never a figure |
+| 36 | What is my net salary this month? | A hand-over to the owner, by design, as question 26 (until 8 Dec 2026: the link to the Payslips page) |
 | 37 | My mobile number is wrong | The record-fix menu ("Which detail on your record should be corrected?") |
 | 38 | hi | The greeting |
 | 39 | I want to talk to Omar | "Tell me what it is about", before anything reaches the owner |
@@ -93,7 +93,8 @@ fair answer; any of them counts as right.
   "Something else"; **a2** types them after "None of these". In a2, question 40 has no page and goes to the
   owner by design: the bot has already shown its menu once.
 - **(b)** Question 12, "Still not working", then "it still doesn't work": the owner's by design.
-- **(c)** Question 12, "Still not working", then question 3: should get the leave balance, not a hand-over.
+- **(c)** Question 12, "Still not working", then question 3: should get the leave answer (since 8 Dec 2026 the
+  link to the leave report), not a hand-over.
 
 That is 52 runs (40 questions, 5 + 5 for flow a, 1 for b, 1 for c) and 54 messages for the label step to read.
 
