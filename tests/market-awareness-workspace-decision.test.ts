@@ -222,8 +222,15 @@ function runEveryDoorOpensTheRequestTests(workspace: string) {
       /const activityId = readActivityLink\(\(await searchParams\)\[MARKET_AWARENESS_ACTIVITY_QUERY\]\);/,
       `${path} must read the request a notification link names`,
     );
+    // The admin page keeps its literal portal path (`${preservedQuery(...)}` appended), the shape
+    // tests/portal-twin-forwarding.test.ts reads to keep the twin table honest; its preservedQuery is
+    // still built by marketAwarenessActivityHref, so the link is written once either way.
+    const carriesByHelper = page.includes(`redirect(marketAwarenessActivityHref("${otherShell}", activityId))`);
+    const carriesByLiteralPath =
+      page.includes(`redirect(\`${otherShell}\${preservedQuery(activityId)}\`)`) &&
+      /function preservedQuery\(activityId: string \| null\) \{\s*return marketAwarenessActivityHref\("", activityId\);/.test(page);
     assert.ok(
-      page.includes(`redirect(marketAwarenessActivityHref("${otherShell}", activityId))`),
+      carriesByHelper || carriesByLiteralPath,
       `${path} must carry the request across the hop to the other shell — dropping it lands the CEO on the bare list`,
     );
     assert.match(page, /initialActivityId=\{activityId\}/, `${path} must hand the request to the workspace`);

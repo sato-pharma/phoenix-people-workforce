@@ -16,10 +16,10 @@
  * the id are written once.
  */
 
+import { isUuid } from "@/lib/http/uuid";
+
 /** The query parameter a notification link uses to name one request. */
 export const MARKET_AWARENESS_ACTIVITY_QUERY = "activity";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The request a page was asked to open, or `null`. Anything that is not one activity id is dropped
@@ -28,7 +28,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readActivityLink(value: string | string[] | null | undefined): string | null {
   const raw = Array.isArray(value) ? value[0] : value;
   const trimmed = raw?.trim() ?? "";
-  return UUID.test(trimmed) ? trimmed.toLowerCase() : null;
+  return isUuid(trimmed) ? trimmed.toLowerCase() : null;
 }
 
 /** `base`, opened on one request when there is one to open. */

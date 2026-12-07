@@ -20,6 +20,14 @@ import { canCreateActivity, seesEveryActivity } from "@/lib/market-awareness/sco
 export const dynamic = "force-dynamic";
 
 /**
+ * Only the request a notification link names crosses to the portal twin; matches
+ * src/lib/navigation/portal-twins.ts (`carryQuery: ["activity"]`).
+ */
+function preservedQuery(activityId: string | null) {
+  return marketAwarenessActivityHref("", activityId);
+}
+
+/**
  * The admin-shell half of Market Awareness. Owner answer 5: BOTH shells, on separate links — one
  * admin, one for employees. Same workspace component, so the two can never drift into two different
  * behaviours; the shell around it is what differs.
@@ -36,7 +44,8 @@ export default async function AdminMarketAwarenessPage({
   const activityId = readActivityLink((await searchParams)[MARKET_AWARENESS_ACTIVITY_QUERY]);
 
   if (resolveNavigationMode(access) === "employee-portal") {
-    redirect(marketAwarenessActivityHref("/employee-portals/market-awareness", activityId));
+    // The literal path is what tests/portal-twin-forwarding.test.ts reads to keep the twin table honest.
+    redirect(`/employee-portals/market-awareness${preservedQuery(activityId)}`);
   }
   if (!(await canAccess(access, "market_awareness", "read"))) {
     redirect("/overview");
