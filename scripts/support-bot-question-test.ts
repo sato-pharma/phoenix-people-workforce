@@ -243,12 +243,17 @@ type StepResult = {
   labels: SupportTestLabel[];
   notices: Array<Pick<SupportOwnerNotice, "kind" | "reason">>;
   outcome: string;
-  /** What would have been sent to the person: the text, and each button's words. */
-  sent: Array<{ buttons: string[]; text: string }>;
+  /** What would have been sent to the person: the text, each button's words, and what each button does (its tap, encoded). */
+  sent: Array<{ buttons: string[]; taps: string[]; text: string }>;
   step: string;
 };
 
-export type SupportTestVerdict = "as_expected" | "handed_over_although_covered" | "wrong_page" | "not_answered" | "handed_over";
+/**
+ * `choice_with_right_answer`: the bot asked which of two answers the person needs (`topic_or_page`, owner,
+ * 8 Dec 2026) and one of its two buttons is a right answer — right in one tap, but not sent unasked, so it is
+ * never counted as "as expected".
+ */
+export type SupportTestVerdict = "as_expected" | "choice_with_right_answer" | "handed_over_although_covered" | "wrong_page" | "not_answered" | "handed_over";
 
 export type SupportTestResult = {
   description: string;
@@ -301,12 +306,32 @@ const ASKS: Readonly<Record<string, string>> = {
   owner_ask: "asks what it is about, before passing it to Omar Gawish",
 };
 
+/**
+ * What each tap of a two-button choice answers with, in the keys `SUPPORT_TEST_EXPECTED` accepts: a page's tap
+ * is that page; an everyday answer's tap is any of the texts that answer can end in. Pure.
+ */
+export function supportTapAnswerKeys(tap: string): string[] {
+  if (tap.startsWith("g:")) return [`guide_${tap.slice(2)}`];
+  const EVERYDAY_TAPS: Readonly<Record<string, readonly string[]>> = {
+    "h:details": ["fix_menu"],
+    "h:leave": ["leave_balance", "leave_unreadable"],
+    "h:payslip": ["payslip_link"],
+    "h:requests": ["requests_list", "requests_none", "requests_unreadable"],
+    "h:signin": ["signin_help", "signin_locked", "signin_must_choose", "signin_temp_expired"],
+  };
+  return [...(EVERYDAY_TAPS[tap] ?? [])];
+}
+
 /** What one reply is, in the owner's words, and the key it is scored by. Pure. */
-export function describeSupportReply(step: Pick<StepResult, "keys" | "notices">): { description: string; key: string | null; kind: string } {
+export function describeSupportReply(step: Pick<StepResult, "keys" | "notices"> & Partial<Pick<StepResult, "sent">>): { description: string; key: string | null; kind: string; taps?: string[] } {
   const handover = step.notices.find((notice) => notice.kind === "handover");
   if (handover) return { description: `handed to Omar Gawish: ${supportHandoverLabel(handover.reason)}`, key: "handover", kind: "handover" };
   const key = step.keys[step.keys.length - 1] ?? null;
   if (!key) return { description: "nothing written on a ticket", key: null, kind: "none" };
+  if (key === "topic_or_page") {
+    const last = step.sent?.[step.sent.length - 1];
+    return { description: `asks which of two: ${(last?.buttons ?? []).join(" / ")}`, key, kind: "choice", taps: last?.taps ?? [] };
+  }
   const page = key.startsWith("guide_") ? findSupportGuide(key.slice("guide_".length)) : null;
   if (page) return { description: `page: ${page.title.en}`, key, kind: "page" };
   if (EVERYDAY[key]) return { description: EVERYDAY[key]!, key, kind: "everyday" };
@@ -317,8 +342,9 @@ export function describeSupportReply(step: Pick<StepResult, "keys" | "notices">)
 }
 
 /** How one judged reply scores against what should answer it. Pure. */
-export function judgeSupportReply(reply: { key: string | null; kind: string }, expect: SupportTestScenario["expect"]): SupportTestVerdict {
+export function judgeSupportReply(reply: { key: string | null; kind: string; taps?: readonly string[] }, expect: SupportTestScenario["expect"]): SupportTestVerdict {
   if (reply.key && expect.accept.includes(reply.key)) return "as_expected";
+  if (reply.kind === "choice") return (reply.taps ?? []).some((tap) => supportTapAnswerKeys(tap).some((key) => expect.accept.includes(key))) ? "choice_with_right_answer" : "not_answered";
   if (reply.kind === "handover") return expect.covered ? "handed_over_although_covered" : "handed_over";
   if (reply.kind === "page") return "wrong_page";
   return "not_answered";
@@ -478,8 +504,10 @@ function makeChat(chatId: string, approvals: ReadonlyMap<string, SupportGuideApp
       },
     },
     async send(input: SupportBotSendInput) {
-      const buttons = (input.buttons ?? []).flat().map((button) => button.label);
-      take().sent.push({ buttons, text: input.text });
+      const pressed = (input.buttons ?? []).flat();
+      const buttons = pressed.map((button) => button.label);
+      const taps = pressed.map((button) => ("data" in button ? String(button.data) : ""));
+      take().sent.push({ buttons, taps, text: input.text });
       return { messageId: String(take().sent.length), ok: true };
     },
     async touchIdentity() {},
@@ -572,6 +600,8 @@ function labelText(labels: readonly SupportTestLabel[]): string {
 export type SupportTestTotals = {
   answered: number;
   calls: number;
+  /** Asked which of two answers, a right one among the two buttons (`choice_with_right_answer`). */
+  choiceWithRightAnswer: number;
   estimatedUsd: number | null;
   handedOver: number;
   handedOverAlthoughCovered: number;
@@ -597,6 +627,7 @@ export function supportTestTotals(results: readonly SupportTestResult[]): Suppor
   return {
     answered: results.filter((result) => result.verdict === "as_expected" && result.kind !== "handover").length,
     calls: labels.length,
+    choiceWithRightAnswer: results.filter((result) => result.verdict === "choice_with_right_answer").length,
     estimatedUsd: priced ? Math.round(usd * 10_000) / 10_000 : null,
     handedOver: results.filter((result) => result.kind === "handover").length,
     handedOverAlthoughCovered: results.filter((result) => result.verdict === "handed_over_although_covered").length,
@@ -611,6 +642,7 @@ export function supportTestTotals(results: readonly SupportTestResult[]): Suppor
 
 const VERDICT_WORDS: Record<SupportTestVerdict, string> = {
   as_expected: "as expected",
+  choice_with_right_answer: "asked which of two, the right answer one of them",
   handed_over: "handed over (by design)",
   handed_over_although_covered: "HANDED OVER although covered",
   not_answered: "not answered: shown a menu or a question",
@@ -635,6 +667,7 @@ export function supportTestMarkdown(results: readonly SupportTestResult[], meta:
   };
   list("handed_over_although_covered", "Handed over although a page or an answer covers it");
   list("wrong_page", "Answered with the wrong page");
+  list("choice_with_right_answer", "Asked which of two answers, the right one among them");
   lines.push("", `### Replies that break a rule (${totals.ruleBreaks})`, "");
   const broken = results.filter((result) => result.ruleProblems.length > 0);
   if (broken.length === 0) lines.push("None.");
@@ -643,7 +676,7 @@ export function supportTestMarkdown(results: readonly SupportTestResult[], meta:
     "",
     "### Counts",
     "",
-    `- Scenarios: ${totals.scenarios}. Answered as expected: ${totals.answered}. Handed over: ${totals.handedOver}, of which a page or an answer covered ${totals.handedOverAlthoughCovered}. Wrong page: ${totals.wrongPage}. Not answered (a menu or a question instead): ${totals.notAnswered}.`,
+    `- Scenarios: ${totals.scenarios}. Answered as expected: ${totals.answered}. Asked which of two, the right answer one of them: ${totals.choiceWithRightAnswer}. Handed over: ${totals.handedOver}, of which a page or an answer covered ${totals.handedOverAlthoughCovered}. Wrong page: ${totals.wrongPage}. Not answered (a menu or a question instead): ${totals.notAnswered}.`,
     `- Model calls: ${totals.calls}. Tokens: ${totals.inputTokens} in, ${totals.outputTokens} out.${totals.estimatedUsd === null ? " No price on file for the model that answered, so no dollar figure." : ` About $${totals.estimatedUsd.toFixed(4)} at the published rate in src/lib/support-bot/cost.ts.`}`,
   );
   return lines.join("\n");
@@ -744,7 +777,7 @@ async function main(): Promise<void> {
   writeFileSync(out, `${JSON.stringify({ finishedAt: finishedAt.toISOString(), offered, results, source, startedAt: startedAt.toISOString(), totals }, null, 2)}\n`);
   const markdownFile = flagValue(argv, "--markdown");
   if (markdownFile) writeFileSync(markdownFile, `${supportTestMarkdown(results, { finishedAt, offered, source, startedAt })}\n`);
-  console.log(`Done: ${totals.scenarios} scenarios, ${totals.calls} model calls, ${totals.handedOver} handed over (${totals.handedOverAlthoughCovered} although covered), ${totals.wrongPage} wrong page, ${totals.ruleBreaks} rule breaks. Written to ${out}.`);
+  console.log(`Done: ${totals.scenarios} scenarios, ${totals.calls} model calls, ${totals.answered} as expected, ${totals.choiceWithRightAnswer} asked which of two (right one among them), ${totals.handedOver} handed over (${totals.handedOverAlthoughCovered} although covered), ${totals.wrongPage} wrong page, ${totals.ruleBreaks} rule breaks. Written to ${out}.`);
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {

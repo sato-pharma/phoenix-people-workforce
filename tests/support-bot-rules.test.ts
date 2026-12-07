@@ -9,6 +9,7 @@ import { supportTeamSeatIdsOf } from "../src/lib/support-bot/audience.ts";
 import {
   SUPPORT_INTENTS,
   SUPPORT_LABELLED_DETAILS,
+  SUPPORT_TOPIC_ANSWERS,
   coachResolve,
   coachStep,
   initialCoachState,
@@ -367,6 +368,69 @@ function testButtonsAndTheCoach() {
   // A state out of the database is repaired, never trusted.
   assert.deepEqual(parseCoachState({ listType: "Pharmacy", reason: "made_up", stage: "paused", topic: "payroll", unclearCount: -3 }), initialCoachState());
   assert.deepEqual(parseCoachState("x"), initialCoachState());
+}
+
+/**
+ * Question 22 (owner, 8 Dec 2026, "Two buttons"). The label step read "مبيعاتي الشهر ده فين" as the leave balance
+ * with "Read your Sales vs Target" named beside it, sure of both, and the topic won. When a sure topic that has an
+ * answer of its own names a page of another subject, the bot asks which of the two — and never picks.
+ */
+function testATopicAndAPageThatDisagree() {
+  const read = (intent: SupportIntent, page: SupportPageRef | null, confident = true, state: CoachState = initialCoachState()) =>
+    coachStep(state, { kind: "said", understanding: { confident, intent, page, reason: null } });
+  const SALES = { key: "sales_vs_target", kind: "guide" } as const;
+  const tapsOf = (outcome: CoachOutcome) => (outcome.replies.at(-1)?.buttons ?? []).map((button) => button.tap);
+  const lookupOf = (outcome: CoachOutcome) => (outcome.effect?.type === "lookup" ? outcome.effect.lookup : outcome.effect);
+
+  // Every topic in the table is one the label step can name, and every page it calls its own is a real page,
+  // so a renamed page can never quietly turn a topic's own page into "another subject".
+  for (const [topic, answer] of Object.entries(SUPPORT_TOPIC_ANSWERS)) {
+    assert.ok((SUPPORT_INTENTS as readonly string[]).includes(topic), `${topic} is a topic the label step can name`);
+    for (const key of answer.ownPages) assert.ok(findSupportGuide(key), `${topic}: its own page ${key} is a page`);
+  }
+
+  // Question 22, as the model read it.
+  const q22 = read("leave_balance", SALES);
+  assert.equal(q22.effect, null, "🔴 nothing is looked up or sent until the person chooses");
+  assert.deepEqual(keysOf(q22), ["topic_or_page"]);
+  assert.deepEqual(tapsOf(q22), [{ item: "leave", kind: "help" }, SALES], "🔴 two buttons — the leave balance and the page — and nothing else");
+  assert.deepEqual(labelsOf(q22.replies[0]), ["btn_help_leave", null], "the topic's button is the Something else menu's own");
+  const pageButton = q22.replies[0]?.buttons?.[1];
+  assert.deepEqual(pageButton && "title" in pageButton ? pageButton.title : null, findSupportGuide("sales_vs_target")?.title, "the page's button carries the page's own title");
+  assert.deepEqual(lookupOf(coachStep(q22.state, { kind: "tap", tap: { item: "leave", kind: "help" } })), { service: "leave" }, "pressing the leave balance reads it");
+  assert.deepEqual(lookupOf(coachStep(q22.state, { kind: "tap", tap: SALES })), { key: "sales_vs_target", service: "guide" }, "pressing the page sends the page");
+
+  for (const [topic, answer] of Object.entries(SUPPORT_TOPIC_ANSWERS)) {
+    const intent = topic as SupportIntent;
+    const choice = read(intent, SALES);
+    assert.deepEqual(keysOf(choice), ["topic_or_page"], `${topic} with a page of another subject asks which one`);
+    assert.deepEqual(tapsOf(choice)[0], { item: answer.item, kind: "help" }, `${topic}: the first button is its own answer`);
+    for (const key of answer.ownPages) {
+      assert.deepEqual(read(intent, { key, kind: "guide" }), read(intent, null), `${topic} with its own page ${key} is answered exactly as before`);
+    }
+  }
+
+  // Everything else reads exactly as before.
+  assert.deepEqual(keysOf(read("leave_balance", SALES, false)), ["menu_unclear"], "not sure is still a menu");
+  assert.deepEqual(lookupOf(read("leave_balance", { id: "a-saved-answer", kind: "answer" })), { service: "leave" }, "a saved answer named beside a topic changes nothing");
+  assert.deepEqual(lookupOf(read("leave_balance", { key: "no_such_page", kind: "guide" })), { service: "leave" }, "a page that does not exist changes nothing");
+  assert.deepEqual(keysOf(read("adverse_reaction", SALES)), ["redirect_report_it"], "🔴 a patient's reaction still goes to Report It, whatever page is named");
+  assert.deepEqual(lookupOf(read("product_question", SALES)), { service: "product" }, "🔴 a product or medical question still names the Product Manager");
+  assert.deepEqual(keysOf(read("validation_steps", { key: "crm_list", kind: "guide" })), ["val_steps"], "the validation helper is untouched");
+  assert.deepEqual(lookupOf(read("how_to", SALES)), { key: "sales_vs_target", service: "guide" }, "a how-to question still gets its page");
+  assert.deepEqual(lookupOf(read("other", SALES)), { key: "sales_vs_target", service: "guide" }, "and so does an other question with a page");
+
+  // After "Something else" the choice is offered too (flow a1, question 21) — not a hand-over.
+  const elseAsked = coachStep(coachStep(initialCoachState(), { kind: "tap", tap: { item: "other", kind: "menu" } }).state, { kind: "tap", tap: { item: "else", kind: "help" } });
+  assert.deepEqual(keysOf(read("request_status", SALES, true, elseAsked.state)), ["topic_or_page"], "after Something else a topic and a page that disagree are asked about, not handed over");
+
+  // After "Still not working", a choice never offers again the answer that did not work: the message reads as before.
+  const leaveSent = coachResolve(coachStep(initialCoachState(), { kind: "tap", tap: { item: "leave", kind: "help" } }).state, { days: 12, service: "leave" }, NOW);
+  const leaveStuck = coachStep(leaveSent.state, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
+  assert.deepEqual(read("leave_balance", SALES, true, leaveStuck.state).effect, { reason: "still_stuck", type: "handover" }, "🔴 the leave balance that did not work is not offered again: the owner's, as before");
+  const pageSent = coachResolve(coachStep(initialCoachState(), { kind: "tap", tap: SALES }).state, { key: "sales_vs_target", live: true, service: "guide" }, NOW);
+  const pageStuck = coachStep(pageSent.state, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
+  assert.deepEqual(lookupOf(read("leave_balance", SALES, true, pageStuck.state)), { service: "leave" }, "🔴 the page that did not work is not offered again: the topic is answered, as before");
 }
 
 function testWhatTheBotAnswersByItself() {
@@ -1014,6 +1078,7 @@ function testReadingATelegramUpdate() {
 export async function runSupportBotRulesTests(): Promise<void> {
   testHelpContextCarriesOnlyWhatTheScreenShowed();
   testButtonsAndTheCoach();
+  testATopicAndAPageThatDisagree();
   testWhatTheBotAnswersByItself();
   testTheStandInTheNightAndTheOwnersButtons();
   testSomebodyWhoCannotOpenPhoenix();

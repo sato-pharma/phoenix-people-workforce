@@ -239,6 +239,13 @@ const ENTRIES = [
     ar: "ليس لدي إجابة جاهزة لهذا حتى الآن. إذا كان واحداً من هذه فاختره. وإن لم يكن، اكتبه مرة أخرى بكلمات أخرى، أو اضغط آخر زر وسيرد عليك عمر جاويش.",
   },
   {
+    key: "topic_or_page",
+    group: "menu",
+    when: "The message fits one of the everyday answers and also a different help page — the bot asks which of the two the person needs",
+    en: "I can help with either of these. Which one do you need?",
+    ar: "أستطيع المساعدة في أي من هذين. أيهما تحتاج؟",
+  },
+  {
     key: "new_question",
     group: "menu",
     when: "The person asks to start a new question",
