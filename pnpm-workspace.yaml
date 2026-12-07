@@ -198,6 +198,17 @@ overrides:
   # no postcss release resolving >=3.3.18 on its own existed when this was added.
   # Remove once postcss ships one.
   nanoid: ^3.3.18
+  # Added 2026-12-08 for GHSA-2756-j7rr-9464 (Zip Slip: a sibling-prefix path bypasses unzipper's
+  # path check, so an archive can write outside its target folder). Advisory covers `<=0.12.3`,
+  # patched at 0.12.4. It turned main's `static` audit red on the #999 merge and the release gate
+  # kept that deploy off production.
+  # exceljs@4.4.0 declares `unzipper: ^0.10.11` and is its latest release, so no upstream fix exists
+  # and the override is the only route; scoped to exceljs, the one parent. The jump from 0.10 to
+  # 0.12 reaches a single exceljs file, lib/stream/xlsx/workbook-reader.js (the STREAMING reader),
+  # and this repo never constructs ExcelJS.stream.xlsx.WorkbookReader: it writes with
+  # WorkbookWriter (archiver) and reads with workbook.xlsx.load (JSZip). So no live code path moves.
+  # Remove once exceljs ships a release resolving unzipper >=0.12.4 on its own.
+  "exceljs>unzipper": ^0.12.4
   # The two scoped nodemailer 9.1.1 floors (`imapflow>nodemailer`, `mailparser>nodemailer`) were
   # REMOVED 2026-09-29 because both mail-reader parents moved off nodemailer 9.x: imapflow ^2.1.2
   # dropped the nodemailer dependency entirely, and mailparser ^3.9.26 resolves nodemailer 10.x. With
