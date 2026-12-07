@@ -270,7 +270,7 @@ cut to 250 ("250 !== 300"), and with one line stretched ("its questions line is 
 
 | # | Question | Before | After | When wrong after |
 | --- | --- | --- | --- | --- |
-| 22 | مبيعاتي الشهر ده فين | 3 of 4 | **0 of 6** | Gives the leave balance. The Sales vs Target page is named 4 times of 6, but the topic read is "leave balance", and the desk follows the topic. **The one question the tuning made worse** |
+| 22 | مبيعاتي الشهر ده فين | 3 of 4 | **0 of 6** | Gives the leave balance. The Sales vs Target page is named 4 times of 6, but the topic read is "leave balance", and the desk follows the topic. (The eight-run count in "The desk rule of 8 Dec 2026" found no page named for this question on this wording, which contradicts the 4 of 6.) **The one question the tuning made worse** |
 | 2 | عايز أطلب إذن ساعتين | 0 of 7 | 4 of 6 | Gives the leave balance |
 | 6 | مش عارف أدخل على فينكس | 0 of 7 | 4 of 6 | A menu ("not sure") |
 | 19 | Why was my visit not counted? | 4 of 4 | 5 of 6 | Once a menu |
@@ -387,16 +387,20 @@ fix question 22 either, for the reason above: on the shipped wording that questi
 fixes for the same question were closed for this one (PRs 993 and 995, the owner's choice of one PR); PR 996's rule, merged first, is the leave rule that ships.
 
 **Decided for the leave balance, after PR 988 merged** (owner, 8 Dec 2026, 00:30 Cairo: "Fix the sales questions
-getting the leave balance"). A sure "leave balance" reading that names a guide page not about leave is now sent
-that page; a leave page, a saved answer or no page still gets the person's own balance (`guideNotAboutLeave` in
-`coach.ts`). In the full run above, every right leave-balance answer named "See your leave balance and
-requests", and the one wrong one, question 22, named "Read your Sales vs Target": the rule changes exactly that
-row. The re-run on the shipped wording says question 21 named the sales page when it got the leave balance, and
-question 22 named it 4 times of 6, so those readings now get the sales page; a reading that names no page still
-gets the balance. Question 2 (the Arabic two-hour excuse) is helped only where it named the excuse page; its
-labels were not kept in this report. **Not measured with the real model after the change** — the desk tests
-reproduce the recorded mislabel, and the next laptop run of `scripts/support-bot-question-test.ts` measures it.
-Other topics (the CVs question read as a request's status) are unchanged: they are his decision.
+getting the leave balance"; PR 996, merged 00:35 Cairo). A sure "leave balance" reading that names a guide page not
+about leave is now sent that page; a leave page, a saved answer or no page still gets the person's own balance
+(`guideNotAboutLeave` in `coach.ts`). It was written from the full run in "Every message", below, where question 22
+named "Read your Sales vs Target", and from the re-run table's "named 4 times of 6".
+
+**Corrected the same night (8 Dec 2026, after PR 994 merged): PR 996 does not fix question 22.** The eight
+real-model runs in "The desk rule of 8 Dec 2026", above, counted the recorded runs on the shipped wording again: for
+question 22 the label step names no page at all (7 readings as the leave balance, 1 as a sign-in problem), so there
+is no page to send and the person still gets the balance. That count contradicts the "4 times of 6" in the re-run
+table; the count of eight runs is the one to trust. What the rule does fix, measured there on a rule that gives the
+same answer on every one of those readings: question 2 right 7 of 8 (2 of 8 without it), question 21 right 8 of 8
+(4 of 8 without it), the real leave questions the person's own balance every time, and the 40 questions 94.4% over
+eight runs (91.6% without it). Other topics (the CVs question read as a request's status) are unchanged: they are
+his decision.
 
 **Question 22 through the Sales vs Target page's own line** (owner, 8 Dec 2026: "Fix question 22 through the
 Sales vs Target page's questions line"). The label step is told to name no page "when two could", and the

@@ -924,7 +924,11 @@ me." Both of his test tickets that morning went to him for two reasons, read fro
   the topic. A leave page (the leave report, request leave, approve leave, the first leave request), a saved answer or
   no page still gets the person's own balance. It holds after "Something else" and "Still not working" too, because
   those readings go through the same routing. Only the leave balance is covered; a page beating another topic is his
-  decision. Pinned in `tests/support-bot-rules.test.ts` and `tests/support-bot-desk.test.ts`.
+  decision. Pinned in `tests/support-bot-rules.test.ts` and `tests/support-bot-desk.test.ts`. 🔴 **It does not fix
+  "where are my sales this month" (question 22)**: measured over eight real-model runs, the label step names no page
+  for it on the shipped wording, so there is nothing to send and it still gets the balance. It fixes question 2 (the
+  two-hour excuse, 7 of 8) and question 21 ("Where do I see my sales vs target?", 8 of 8); account:
+  `docs/support-bot-question-test-2026-12.md`, "The desk rule of 8 Dec 2026".
 - **What stays unread is what was asked FOR him:** a customer's details for a place the bot cannot place (no sign and
   no name plate, no timetable, a name not on the board, a building with no sign) and "I want Omar Gawish". Those go to
   him exactly as written, and no model is shown them.
