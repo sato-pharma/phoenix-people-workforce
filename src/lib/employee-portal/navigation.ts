@@ -9,6 +9,7 @@ import { isMarketingProductWatcher } from "@/lib/marketing-requests/product-watc
 import { isDirectOrderRequesterRole } from "@/lib/direct-orders/types";
 import { isNamedProductionPlanningPerson } from "@/lib/production-planning/access";
 import { canOpenPvTrainingEvidence } from "@/lib/pv-training/access";
+import { canViewSatoslimDashboard } from "@/lib/satoslim-orders/access";
 import { isFullOrganogramPinnedHrId } from "@/lib/reports/organogram-pinned-accounts";
 import { VISUAL_AIDS_PORTAL_ROLES } from "@/lib/visual-aids/rules";
 import { FIELD_FEEDBACK_PORTAL_ROLES, MARKETING_FUNCTIONS_PORTAL_ROLES } from "@/lib/marketing-functions/scope";
@@ -312,6 +313,10 @@ export type EmployeePortalNavVisibility = {
   // 2026-11-09: "only in Dr. Sama account"). By HR id, never by role: her `Manager` role is shared
   // with the Toll Manufacturing Manager. The page re-asks the same helper (src/lib/pv-training/access.ts).
   showPvTrainingEvidenceTab?: boolean;
+  // Satoslim Online Sales — the confidential online-store dashboard (owner, 6 and 7 Dec 2026): the Marketing
+  // Manager by role, and Ahmed Amin by HR id (his app role is the plain Employee). The page and the returns route
+  // re-ask the same helper (src/lib/satoslim-orders/access.ts), so this row is UX only.
+  showSatoslimTab?: boolean;
   showVacationApprovalsTab?: boolean;
   // Excuse has its own flag (distinct from vacation) so a module can be hidden for one role
   // without touching the other — e.g. National Sales Manager sees Vacation but not Excuse.
@@ -812,6 +817,8 @@ export function resolveEmployeePortalNavVisibility(
   const showMarketingWatchedProductsTab = isMarketingProductWatcher(viewerHrId);
   // PV Training Evidence — the QPPV alone, by HR id (see the field's comment above).
   const showPvTrainingEvidenceTab = canOpenPvTrainingEvidence(viewerHrId);
+  // Satoslim Online Sales — the dashboard's own gate, role or named HR id (see the field's comment above).
+  const showSatoslimTab = canViewSatoslimDashboard(resolvedRole, viewerHrId);
 
   return {
     showDashboardTab: !isTrainingManager,
@@ -1259,6 +1266,7 @@ export function resolveEmployeePortalNavVisibility(
     showProductionPlanningTab,
     showMarketingWatchedProductsTab,
     showPvTrainingEvidenceTab,
+    showSatoslimTab,
     // Vacation Approvals — confirmed portal-shell approver roles.
     showVacationApprovalsTab:
       resolvedRole === "District Manager" ||

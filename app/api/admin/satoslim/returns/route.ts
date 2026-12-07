@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const csrf = assertSameOriginMutation(request);
     if (csrf) return csrf;
     const access = await resolveAccessContext(request);
-    if (!canViewSatoslimDashboard(access.role)) {
+    if (!canViewSatoslimDashboard(access.role, access.hrId)) {
       return NextResponse.json({ success: false, error: "Only the Satoslim dashboard's seats may load returns." }, { status: 403 });
     }
     const form = await request.formData();

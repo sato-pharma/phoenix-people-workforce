@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
+import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 
 type UploadAnswer = {
   success: boolean;
@@ -17,8 +17,10 @@ type UploadAnswer = {
 /**
  * The agency's daily returns sheet (المرتجعات): an Excel or CSV file with a column of order numbers (headed
  * رقم الطلب or Order), and optionally a date and a reason column. Loading the same sheet twice changes nothing.
+ * Beside it (owner, 7 Dec 2026): the blank template the agency fills, and the returns Phoenix holds for the
+ * dashboard's period as an Excel file that loads back unchanged.
  */
-export function SatoslimReturnsUpload({ today }: { today: string }) {
+export function SatoslimReturnsUpload({ today, from, to }: { today: string; from: string; to: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<UploadAnswer | null>(null);
@@ -53,6 +55,14 @@ export function SatoslimReturnsUpload({ today }: { today: string }) {
         <button type="submit" disabled={busy} className={phxButtonPrimaryClassName}>
           {busy ? "Loading the sheet" : "Load returns"}
         </button>
+      </div>
+      <div className="flex min-w-0 flex-wrap gap-2 sm:col-span-3">
+        <a href="/api/admin/satoslim/returns/template" download className={phxButtonGhostClassName}>
+          Download the blank template
+        </a>
+        <a href={`/api/admin/satoslim/returns/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>
+          Export this period&rsquo;s returns
+        </a>
       </div>
       {answer ? (
         <p className={`text-sm sm:col-span-3 ${answer.success ? "text-emerald-800" : "text-rose-700"}`} role="status">

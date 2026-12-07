@@ -17,7 +17,7 @@ export default async function SatoslimDashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const access = await resolveAccessContextFromPage();
-  if (!canViewSatoslimDashboard(access.role)) redirect("/admin");
+  if (!canViewSatoslimDashboard(access.role, access.hrId)) redirect("/admin");
   const params = await searchParams;
   return <SatoslimDashboard role={access.role} range={satoslimRangeOf(params.range)} basePath="/admin/satoslim" />;
 }

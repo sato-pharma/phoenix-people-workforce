@@ -129,7 +129,7 @@ export async function SatoslimDashboard({ role, range, basePath, showHero = true
       {showHero ? <AdminPageHero
         eyebrow="Sales"
         title="Satoslim online sales"
-        description="Orders placed on the agency's Easy Orders store, copied into Phoenix every two minutes, with the returns from the agency's daily sheet. Value is the products' value, without the shipping the buyer pays. Satoslim is confidential: this page is open to the CEO, the Finance Manager, the Marketing Manager and the Super Admin only."
+        description="Orders placed on the agency's Easy Orders store, copied into Phoenix every two minutes, with the returns from the agency's daily sheet. Value is the products' value, without the shipping the buyer pays. Satoslim is confidential: this page is open to the CEO, the Finance Manager, the Marketing Manager, Ahmed Amin and the Super Admin only."
         icon={<ShoppingBag className="h-3.5 w-3.5" />}
         actions={
           canManageSatoslimWhatsApp(role) ? (
@@ -317,8 +317,8 @@ export async function SatoslimDashboard({ role, range, basePath, showHero = true
         </>
       )}
 
-      <AdminTableShell title="Load the agency's returns sheet" description="The daily returns sheet (المرتجعات): one row per returned order, with its order number. Loading the same sheet twice changes nothing.">
-        <SatoslimReturnsUpload today={today} />
+      <AdminTableShell title="Load the agency's returns sheet" description="The daily returns sheet (المرتجعات): one row per returned order, with its order number. Start from the blank template; loading the same sheet twice changes nothing. The export holds the returns of the period chosen above.">
+        <SatoslimReturnsUpload today={today} from={from} to={to} />
       </AdminTableShell>
     </div>
   );

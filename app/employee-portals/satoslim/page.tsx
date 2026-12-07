@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * Satoslim online sales — the portal address, for the Marketing Manager (a portal seat). The CEO, the Finance
+ * Satoslim online sales — the portal address, for the Marketing Manager and Ahmed Amin (portal seats). The CEO, the Finance
  * Manager and the Super Admin read the same dashboard at /admin/satoslim. Confidential product: the gate is
  * canViewSatoslimDashboard (src/lib/satoslim-orders/access.ts); every other portal seat is sent home.
  */
@@ -19,13 +19,13 @@ export default async function SatoslimPortalPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const access = await resolveAccessContextFromPage();
-  if (!canViewSatoslimDashboard(access.role)) redirect("/employee-portals");
+  if (!canViewSatoslimDashboard(access.role, access.hrId)) redirect("/employee-portals");
   const params = await searchParams;
   return (
     <EmployeePortalPageShell
       badge="Sales"
       title="Satoslim online sales"
-      description="Orders placed on the agency's Easy Orders store, copied into Phoenix every two minutes, with the returns from the agency's daily sheet. Value is the products' value, without shipping. Confidential: open to the CEO, the Finance Manager, the Marketing Manager and the Super Admin only."
+      description="Orders placed on the agency's Easy Orders store, copied into Phoenix every two minutes, with the returns from the agency's daily sheet. Value is the products' value, without shipping. Confidential: open to the CEO, the Finance Manager, the Marketing Manager, Ahmed Amin and the Super Admin only."
       errorBoundaryTitle="Satoslim online sales unavailable"
     >
       <SatoslimDashboard role={access.role} range={satoslimRangeOf(params.range)} basePath="/employee-portals/satoslim" showHero={false} />

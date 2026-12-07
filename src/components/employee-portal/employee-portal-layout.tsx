@@ -96,6 +96,7 @@ import {
   Map as MapIcon,
   BadgeCheck,
   Eye,
+  ShoppingBag,
 } from "lucide-react";
 import { EmployeePortalBottomNav } from "@/components/employee-portal/employee-portal-bottom-nav";
 import { SessionSecurityGuard } from "@/components/auth/session-security-guard";
@@ -423,6 +424,7 @@ function buildEmployeePortalSections({
   showProductionPlanningTab = false,
   showMarketingWatchedProductsTab = false,
   showPvTrainingEvidenceTab = false,
+  showSatoslimTab = false,
   showVacationApprovalsTab = false,
   showExcuseApprovalsTab = false,
   showPlanApprovalsTab = false,
@@ -574,6 +576,9 @@ function buildEmployeePortalSections({
         // A Medical Rep's VIEW-ONLY window onto the direct orders their District Manager booked on
         // pharmacies in the rep's own area (owner, 2026-09-24).
         ...(showAreaDirectOrdersTab ? [{ href: "/employee-portals/direct-orders-in-my-area", label: "Area Direct Orders", icon: PackageSearch }] : []),
+        // Satoslim Online Sales — the confidential online-store dashboard: the Marketing Manager and Ahmed Amin
+        // (owner, 7 Dec 2026). The flag carries canViewSatoslimDashboard in; the page asks it again.
+        ...(showSatoslimTab ? [{ href: "/employee-portals/satoslim", label: "Satoslim Online Sales", icon: ShoppingBag }] : []),
       ],
     },
     {

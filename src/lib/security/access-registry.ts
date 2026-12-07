@@ -659,6 +659,8 @@ export const accessRegistry = [
   // ("Super Admin only", 19 Nov 2026). Every route asks `approvalsWhatsAppForbidden(access)` — a role test, not a
   // permission-matrix grant, so no other role can be widened into it. `permission: null` + `domain-helper` says so.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/returns", permission: null, guard: "domain-helper", csrfRequired: true }),
+  sessionApi({ audit: { classification: "export", required: true }, methods: readOnly, pattern: "/api/admin/satoslim/returns/template", permission: null, guard: "domain-helper" }),
+  sessionApi({ audit: { classification: "export", required: true }, methods: readOnly, pattern: "/api/admin/satoslim/returns/export", permission: null, guard: "domain-helper" }),
   // The Satoslim WhatsApp bot (6 Dec 2026): Super Admin only, by canManageSatoslimWhatsApp — a role test, so no grant widens it.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/settings", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/template", permission: null, guard: "domain-helper", csrfRequired: true }),
