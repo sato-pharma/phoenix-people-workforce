@@ -1050,8 +1050,9 @@ gate lets it through and `/api/healthz` reports its commit. That commit is pushe
 
 ### Setup — once, and it is the owner's own
 
-1. A free account at gitlab.com (his password; GitLab asks for a card or phone check before its shared
-   runners will run — third-party trackers put the free plan at 400 compute minutes a month).
+1. A free account at gitlab.com (his password). GitLab may ask a new account for a card or phone check before
+   its shared runners will run; his ran without one on 7 Dec 2026. Third-party trackers put the free plan at 400
+   compute minutes a month.
 2. A **private** project with nothing in it (no README). A new blank one named `phoenix-standby`, or an empty
    private one he already has: the route needs only that it is private, empty and has shared runners on.
 3. A personal access token with the scopes `api` and `write_repository`.
@@ -1063,9 +1064,22 @@ gate lets it through and `/api/healthz` reports its commit. That commit is pushe
    from his registry key, so nothing has to be restarted.
 5. `node scripts/outage-standby.mjs status` then says "reachable, token accepted", and a rehearsal
    (`test <pr>` on any open PR, then `ship <pr> --dry-run --even-though-actions-work`) proves the whole
-   route without uploading anything. 🔴 **Until that rehearsal has run, the GitLab half is unproven**: the
-   pipeline has never run on GitLab's runners, and how many of the 400 minutes one run spends is not
-   measured. Record both here after the first rehearsal.
+   route without uploading anything.
+
+**The rehearsal ran on 7 Dec 2026, on PR 990 itself, and passed first time.** Measured:
+
+| What | Measured |
+| --- | --- |
+| The first upload (the whole code, no history) | 113 MiB, 11 minutes on a slow home line; later ones send only what changed |
+| GitLab's pipeline, start to verdict | 9 min 40 s on its shared small runners (2 CPUs, 8 GB), nothing cached |
+| `static` (the contract checks, lint, the typecheck) | 532 s |
+| `unit` part 1 and part 2 | 286 s and 314 s |
+| `checks` (the proof) | 45 s; "ran 3295 of 3295 tests — every test exactly once" |
+| Compute minutes one run spends | about 20 of the 400 a month, so about 20 runs a month |
+| `ship 990 --dry-run --even-though-actions-work` | passed every gate, Railway sign-in read, nothing uploaded |
+
+🔴 **Still not proven: a real upload.** No `railway up` has ever been made by this route; the dry run stops
+before it. The first real `ship` is the first proof of that last step, so read `/api/healthz` after it.
 
 ## The fallback route — an image built on GitHub, for the day Railway cannot build
 

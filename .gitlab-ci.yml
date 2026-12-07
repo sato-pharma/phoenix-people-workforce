@@ -11,9 +11,9 @@
 # refuses a gating command that ci.yml runs and this file does not. The report-only steps (the whole-graph
 # vulnerability scan, the copy-paste report, the tree-reuse shadow) and the caches are deliberately left out.
 #
-# The free plan gives 400 compute minutes a month and a run spends the minutes of four jobs (not measured until
-# the first rehearsal; docs/deployment.md records it), so nothing is cached and nothing runs
-# on any other branch.
+# The free plan gives 400 compute minutes a month and a run spends about 20 of them across its four jobs
+# (measured at the first rehearsal, 7 Dec 2026; docs/deployment.md has the table), so nothing is cached and
+# nothing runs on any other branch.
 
 workflow:
   rules:
