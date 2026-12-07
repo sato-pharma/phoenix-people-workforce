@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 
-import { SUPPORT_LEAVE_BALANCE_GUIDE, type SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
+import type { SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
 import { SUPPORT_FIX_ANSWERED_LINE, handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportFixProposal, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
-import { SUPPORT_GUIDES, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
+import { SUPPORT_GUIDES, findSupportGuide, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
 import type { SupportPictureReading } from "../src/lib/support-bot/picture.ts";
 import {
   SUPPORT_IDENTITY_CODE_MINUTES,
@@ -746,8 +746,8 @@ async function testASurePageOutranksTheLeaveBalanceTopic() {
     return page;
   };
   const excuse = guide("excuse_request");
-  const balancePage = guide(SUPPORT_LEAVE_BALANCE_GUIDE);
-  assert.equal(balancePage.path, "/employee-portals/vacation-report", "🔴 the page that keeps the balance is the leave report's own page — the address the balance answer links to");
+  const balancePage = guide("leave_report");
+  assert.equal(balancePage.path, "/employee-portals/vacation-report", "🔴 the page that keeps the leave topic is the leave report's own page — the address the leave answer links to");
   const worldWith = (understanding: SupportUnderstanding): World => {
     const world = makeWorld();
     for (const page of [excuse, balancePage]) world.approvals.set(page.key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(page) });
@@ -771,12 +771,13 @@ async function testASurePageOutranksTheLeaveBalanceTopic() {
     assert.ok(!own.log.some((entry) => entry.startsWith("read:")), "🔴 and nothing about the person is read for it");
   }
 
-  // An answer the owner saved outranks it the same way: it is his own reply to that very question.
+  // A saved answer named with it does not outrank it: only a GUIDE page about something else does (the rule
+  // that shipped is PR 996's, guideNotAboutLeave).
   const saved = worldWith({ confident: true, intent: "leave_balance", page: { id: AN_ANSWER_ID, kind: "answer" }, reason: null });
   saved.answers = [{ answerText: "Leave carried over from last year must be used by the end of March.", id: AN_ANSWER_ID, question: "Until when can I use last year's leave?", timesSent: 0 }];
   assert.equal(await handleSupportBotUpdate(said("Until when can I use last year's leave?"), saved.ports), "answered");
-  assert.equal(botKeys(saved).at(-1), "saved_answer");
-  assert.ok(!leaveAnswered(saved));
+  assert.equal(botKeys(saved).at(-1), "leave_link", "a saved answer named with a leave-balance reading still gets the leave link");
+  assert.ok(!saved.log.some((entry) => entry.startsWith("read:")));
 
   // Not sure is still not sure: buttons, whatever page was named.
   const unsure = worldWith({ confident: false, intent: "leave_balance", page: { key: excuse.key, kind: "guide" }, reason: null });
@@ -1402,10 +1403,77 @@ async function testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed() {
   assert.equal(unread.length, 40);
   assert.deepEqual(unread.filter((result) => result.kind === "handover").map((result) => result.id), [], "🔴 one unread first message never loops to the owner: the person is shown the menu");
   assert.ok(unread.every((result) => result.key === "menu_unclear"));
+
+  // The real model's mislabel of 7 Dec 2026 (PR 988): the sales questions read as the leave balance WITH the Sales
+  // vs Target page named. The desk now sends the page; a real leave question naming the leave page keeps its balance.
+  const misread: SupportTestUnderstand = async (message, topic, pages) => {
+    const key = message === SUPPORT_TEST_QUESTIONS[2] || message === SUPPORT_TEST_QUESTIONS[3] ? "leave_report" : "sales_vs_target";
+    const page = pages.some((offered) => offered.ref.kind === "guide" && offered.ref.key === key) ? { key, kind: "guide" as const } : null;
+    const understanding: SupportUnderstanding = { confident: true, intent: "leave_balance", page, reason: null };
+    return { label: label(message, topic, pages.length, understanding), understanding };
+  };
+  const sales = await runSupportQuestionTest({ answers: [], approvals, only: ["q3", "q4", "q21", "q22"], understand: misread });
+  assert.deepEqual(
+    Object.fromEntries(sales.map((result) => [result.id, result.key])),
+    { q21: "guide_sales_vs_target", q22: "guide_sales_vs_target", q3: "leave_link", q4: "leave_link" },
+    "🔴 a sales question the model reads as the leave balance, with the sales page named, is sent Read your Sales vs Target — and a real leave question naming the leave page still gets the link to the leave report",
+  );
+}
+
+/**
+ * Sales vs Target and the Monthly Closing offer each other as a button (owner, 8 Dec 2026, on question 22,
+ * "مبيعاتي الشهر ده فين" — where are my sales this month: "MONTHLY CLOSING & SALES VS TARGET"). Each is shown
+ * under the other in its own approved title, above the usual three buttons, and only while it is live.
+ */
+async function testTheTwoSalesPagesOfferEachOther() {
+  const approveAll = (world: World) => {
+    for (const page of SUPPORT_GUIDES) world.approvals.set(page.key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(page) });
+  };
+  const taps = (world: World) => lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "tap" ? button.data : "link")));
+  const salesPage = findSupportGuide("sales_vs_target")!;
+  const closingPage = findSupportGuide("monthly_closing")!;
+
+  // The reading question 22 gets when the model names a page: leave balance, the Sales vs Target page, sure.
+  const world = makeWorld();
+  approveAll(world);
+  world.understanding = { confident: true, intent: "leave_balance", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("مبيعاتي الشهر ده فين"), world.ports), "answered");
+  assert.equal(botKeys(world).at(-1), "guide_sales_vs_target", "the page outranks the leave-balance topic");
+  assert.deepEqual(taps(world), [["g:monthly_closing"], ["a:solved"], ["a:stuck"], ["a:owner"]], "🔴 the Monthly Closing is one tap away, above the usual three buttons");
+  assert.equal(lastSent(world).buttons?.[0]?.[0]?.label, closingPage.title.ar, "in the Monthly Closing page's own approved title, in the language she wrote in");
+  // Pressed, it sends the Monthly Closing, with Sales vs Target one tap away under it.
+  assert.equal(await handleSupportBotUpdate(tapped("g:monthly_closing"), world.ports), "answered");
+  assert.equal(botKeys(world).at(-1), "guide_monthly_closing");
+  assert.deepEqual(taps(world), [["g:sales_vs_target"], ["a:solved"], ["a:stuck"], ["a:owner"]], "🔴 and the Monthly Closing offers Sales vs Target");
+  assert.equal(lastSent(world).buttons?.[0]?.[0]?.label, salesPage.title.ar);
+
+  // In English, from "Where do I see my sales vs target?".
+  const inEnglish = makeWorld();
+  approveAll(inEnglish);
+  inEnglish.understanding = { confident: true, intent: "other", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Where do I see my sales vs target?"), inEnglish.ports), "answered");
+  assert.equal(lastSent(inEnglish).buttons?.[0]?.[0]?.label, closingPage.title.en);
+
+  // The companion is offered only while it is live: withdrawn, Sales vs Target is sent with the usual three.
+  const withdrawn = makeWorld();
+  approveAll(withdrawn);
+  withdrawn.approvals.delete("monthly_closing");
+  withdrawn.understanding = { confident: true, intent: "other", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Where do I see my sales vs target?"), withdrawn.ports), "answered");
+  assert.equal(botKeys(withdrawn).at(-1), "guide_sales_vs_target");
+  assert.deepEqual(taps(withdrawn), [["a:solved"], ["a:stuck"], ["a:owner"]], "🔴 a page he withdrew is never offered as a button");
+
+  // A page with no companion keeps the usual three.
+  const plain = makeWorld();
+  approveAll(plain);
+  plain.understanding = { confident: true, intent: "how_to", page: { key: "crm_visit", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("How do I record a visit?"), plain.ports), "answered");
+  assert.deepEqual(taps(plain), [["a:solved"], ["a:stuck"], ["a:owner"]]);
 }
 
 export async function runSupportBotDeskTests(): Promise<void> {
   await testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed();
+  await testTheTwoSalesPagesOfferEachOther();
   await testGroupsAndThrottle();
   await testWhoIsWriting();
   await testTheEmailedCode();

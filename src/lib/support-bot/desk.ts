@@ -301,8 +301,13 @@ async function lookUpFacts(turn: Turn, lookup: SupportLookup): Promise<SupportFa
       return { managers: await turn.ports.selfService.productManagers(hrId), service: "product" };
     case "guides":
       return { guides: liveSupportGuides(await turn.ports.guideApprovals()).map((guide) => ({ key: guide.key, title: guide.title })), service: "guides" };
-    case "guide":
-      return { key: lookup.key, live: liveSupportGuides(await turn.ports.guideApprovals()).some((guide) => guide.key === lookup.key), service: "guide" };
+    case "guide": {
+      // The companion page is offered only while it is live too: a button never leads to a page he withdrew.
+      const live = liveSupportGuides(await turn.ports.guideApprovals());
+      const page = live.find((guide) => guide.key === lookup.key) ?? null;
+      const also = page?.alsoSee ? (live.find((guide) => guide.key === page.alsoSee) ?? null) : null;
+      return { alsoSee: also ? { key: also.key, title: also.title } : null, key: lookup.key, live: page !== null, service: "guide" };
+    }
     case "answer": {
       const found = (await turn.ports.savedAnswers()).find((answer) => answer.id === lookup.id) ?? null;
       if (found) await turn.ports.countAnswerSent(found);

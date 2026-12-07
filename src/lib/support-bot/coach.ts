@@ -93,6 +93,21 @@ export type SupportIntent = (typeof SUPPORT_INTENTS)[number];
 /** A page the label step may name: a guide page the owner approved, or an answer the owner saved. */
 export type SupportPageRef = { key: string; kind: "guide" } | { id: string; kind: "answer" };
 
+/**
+ * The guide pages that are about leave. A sure "leave balance" reading that names any OTHER guide is answered
+ * with that guide (owner, 8 Dec 2026: "Fix the sales questions getting the leave balance"). In his 40-question
+ * test (PR 988) the page was right and the topic wrong in almost every miss: "where are my sales this month",
+ * asked in Arabic, named Read your Sales vs Target and was sent the leave balance. A leave page, a saved answer
+ * or no page gets the link to the person's own leave report — never the balance, which the bot does not read
+ * (owner, the same day: "the support never answer personal questions").
+ */
+export const SUPPORT_LEAVE_GUIDE_KEYS: readonly string[] = ["leave_report", "leave_request", "leave_approve", "joiner_leave"];
+
+/** The page a sure "leave balance" reading named, when that page is a guide about something other than leave. */
+function guideNotAboutLeave(page: SupportPageRef | null | undefined): SupportPageRef | null {
+  return page?.kind === "guide" && !SUPPORT_LEAVE_GUIDE_KEYS.includes(page.key) ? page : null;
+}
+
 export type SupportUnderstanding = {
   /** False when the model itself was not sure. The coach then asks with buttons instead of acting. */
   confident: boolean;
@@ -124,8 +139,11 @@ export type SupportFacts =
   | { reading: SupportRequestsReading | null; service: "requests" }
   | { managers: string[] | null; service: "product" }
   | { guides: { key: string; title: { ar: string; en: string } }[]; service: "guides" }
-  /** `live` is false when the page is not approved, was changed since, or does not exist. */
-  | { key: string; live: boolean; service: "guide" }
+  /**
+   * `live` is false when the page is not approved, was changed since, or does not exist. `alsoSee` is the
+   * page's `alsoSee` page (guides.ts) when that one is live too, offered as a button under it; else absent.
+   */
+  | { alsoSee?: { key: string; title: { ar: string; en: string } } | null; key: string; live: boolean; service: "guide" }
   /** `text` is null when the answer was removed or switched off since it was offered. */
   | { id: string; service: "answer"; text: string | null };
 
@@ -643,10 +661,13 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
       return guide(heard, "val_menu", VALIDATION_MENU);
     case "sign_in":
       return helpItem(heard, "signin");
-    case "leave_balance":
-      // A page the label step is sure of outranks this topic (owner, 8 Dec 2026); the leave page itself, or no
-      // page, is the link to where the person reads their own balance. The bot never reads the balance.
-      return understanding.page && !isLeaveBalancePage(understanding.page) ? pageLookup(heard, understanding.page) : helpItem(heard, "leave");
+    case "leave_balance": {
+      // A guide about something else, named with it, wins: the topic was the part the model got wrong. A leave
+      // page, a saved answer or no page is the link to where the person reads their own balance — the bot reads
+      // nobody's (owner, 8 Dec 2026).
+      const elsewhere = guideNotAboutLeave(understanding.page);
+      return elsewhere ? pageLookup(heard, elsewhere) : helpItem(heard, "leave");
+    }
     case "request_status":
       return helpItem(heard, "requests");
     case "payslip":
@@ -674,20 +695,6 @@ function said(state: CoachState, understanding: SupportUnderstanding | null): Co
       return { effect: null, replies: [{ buttons: [...HELP_MENU, OWNER], key: "other_no_page" }], state: { ...heard, service: null, topic: "other", unclearCount } };
     }
   }
-}
-
-/**
- * The guide page whose own subject is the leave balance ("See your leave balance and requests"). A message
- * read as "leave balance" with this page named, or with no page, gets the link to that page, where the person
- * reads their own balance (the bot reads nobody's — owner, 8 Dec 2026). ANY OTHER page or saved answer the label step is sure of outranks that topic (owner, 8 Dec 2026):
- * in the December question test the page was named right while the topic was wrong — "عايز أطلب إذن ساعتين"
- * named the two-hour excuse page and "Where do I see my sales vs target?" named Sales vs Target, and both
- * were answered about leave, which nobody asked for. Only this one topic gives way; every other topic still decides.
- */
-export const SUPPORT_LEAVE_BALANCE_GUIDE = "leave_report";
-
-function isLeaveBalancePage(page: SupportPageRef): boolean {
-  return page.kind === "guide" && page.key === SUPPORT_LEAVE_BALANCE_GUIDE;
 }
 
 function pageLookup(state: CoachState, page: SupportPageRef): CoachOutcome {
@@ -728,7 +735,8 @@ function resolveFacts(state: CoachState, facts: SupportFacts): CoachOutcome {
     case "guide":
       // A page pressed on an old message after the owner withdrew or changed it is not sent: ask instead.
       if (!facts.live) return askForDetails({ ...state, service: null }, "guides_none", "other_topic", "other");
-      return answer(state, "guide", { guide: facts.key }, AFTER, `guide:${facts.key}`);
+      // The companion page, by its own approved title, above the three usual buttons (owner, 8 Dec 2026).
+      return answer(state, "guide", { guide: facts.key }, facts.alsoSee ? [{ tap: { key: facts.alsoSee.key, kind: "guide" }, title: facts.alsoSee.title }, ...AFTER] : AFTER, `guide:${facts.key}`);
     case "answer":
       if (facts.text === null) return handover({ ...state, topic: "other" }, "other_topic");
       return answer(state, "answer", { key: "saved_answer", tokens: { text: facts.text } }, AFTER, `answer:${facts.id}`);

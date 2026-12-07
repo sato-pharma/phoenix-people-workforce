@@ -1551,6 +1551,7 @@ table. Times are Cairo, as the account is set to `Africa/Cairo` throughout.
 | `phoenix-brevo-keepalive` | 4:09 AM on the 1st | `/api/cron/brevo-keepalive` | Resets Brevo's 90-day inactivity expiry on the email **failover** key, and health-checks it (**new 2026-08-23** — nothing called this route before either) |
 | `phoenix-satoslim-orders-sync` | every 2 minutes | `/api/cron/satoslim-orders-sync` | Satoslim online orders from Easy Orders (**new 2026-12-06**) |
 | `phoenix-satoslim-daily-report` | 9:00 AM daily | `/api/cron/satoslim-daily-report` | Satoslim daily email of yesterday's orders and returns (**new 2026-12-06**) |
+| `phoenix-satoslim-meta-health` | every hour at :57, except 09:57 | `/api/cron/satoslim-meta-health` | Satoslim on Meta: each ad account's status, the ads Meta rejected and the follower counts, read-only; Telegram to the Super Admin only on a change (**new 2026-12-07**) |
 | `phoenix-direct-orders-expire-held` | 2:17 AM daily | `/api/cron/direct-orders-expire-held` | Direct Orders hold-expiry sweep (**new 2026-08-23**, replaces the GitHub Actions schedule that 401'd nightly from 2026-08-14) |
 | `phoenix-direct-orders-probation` | 2:27 AM daily | `/api/cron/direct-orders-probation` | Direct Orders probation sweep (same replacement) |
 

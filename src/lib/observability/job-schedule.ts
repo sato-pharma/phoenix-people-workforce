@@ -311,6 +311,11 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   { slug: "phoenix-satoslim-orders-sync", kind: "cron", schedule: "*/2 * * * *", graceSeconds: 30 * 60 },
   // The Satoslim daily email (owner, 6 Dec 2026: "09:00, yesterday's orders"). NEW declaration.
   { slug: "phoenix-satoslim-daily-report", kind: "cron", schedule: "0 9 * * *", graceSeconds: 2 * HOUR },
+  // Satoslim on Meta — the hourly "Meta account health" read (owner, 7 Dec 2026): each ad account's status, the ads
+  // Meta rejected and the follower counts, with a Telegram to the Super Admin only when something changed. Every
+  // hour at :57 except 09:57, which the approval nudge holds alone. Grace three hours: one missed hour only delays
+  // an alert; three means the watch has stopped. In-house only. NEW declaration.
+  { slug: "phoenix-satoslim-meta-health", kind: "cron", schedule: "57 0-8,10-23 * * *", graceSeconds: 3 * HOUR },
   { slug: "phoenix-reconciliation-check", kind: "cron", schedule: "40 4 * * *", graceSeconds: 2 * HOUR },
   // The weekly attendance review's clock (REC-049, 19 Nov 2026), scheduled by GitHub Actions
   // (.github/workflows/attendance-weekly-digest.yml) at 03:23 and 10:23 UTC — 05:23 and 12:23 Cairo in

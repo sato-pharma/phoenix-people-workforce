@@ -74152,6 +74152,56 @@ ALTER TABLE public.sato_email_templates OWNER TO postgres;
 COMMENT ON TABLE public.sato_email_templates IS 'Fixed templates for the Sato Email Composer. Manual email only: no system event sends one of these.';
 
 --
+-- Name: satoslim_meta_health; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.satoslim_meta_health (
+    id smallint DEFAULT 1 NOT NULL,
+    snapshot jsonb,
+    connection text DEFAULT 'never'::text NOT NULL,
+    connection_detail text,
+    pending_alerts jsonb DEFAULT '[]'::jsonb NOT NULL,
+    last_run_at timestamp with time zone,
+    last_read_at timestamp with time zone,
+    last_change_at timestamp with time zone,
+    last_alert_at timestamp with time zone,
+    CONSTRAINT satoslim_meta_health_connection_check CHECK ((connection = ANY (ARRAY['never'::text, 'ok'::text, 'refused'::text]))),
+    CONSTRAINT satoslim_meta_health_id_check CHECK ((id = 1))
+);
+
+ALTER TABLE public.satoslim_meta_health OWNER TO postgres;
+
+--
+-- Name: TABLE satoslim_meta_health; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.satoslim_meta_health IS 'One row: the last reading of Satoslim''s Meta ad accounts, rejected ads and follower counts, kept by the hourly /api/cron/satoslim-meta-health so it can tell what changed. Read by the Satoslim dashboard. Holds no token and no buyer data.';
+
+--
+-- Name: COLUMN satoslim_meta_health.snapshot; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_meta_health.snapshot IS 'The last known reading. Null until Meta has been read once. A part whose newest read failed keeps its last value, the time it was read and the reason.';
+
+--
+-- Name: COLUMN satoslim_meta_health.connection; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_meta_health.connection IS 'never = no reading has answered yet; ok = Meta answers; refused = Meta turned the token away.';
+
+--
+-- Name: COLUMN satoslim_meta_health.pending_alerts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_meta_health.pending_alerts IS 'Changes not yet delivered to the Super Admin''s Telegram: [{key, at, text}]. Emptied once Telegram takes them.';
+
+--
+-- Name: COLUMN satoslim_meta_health.last_read_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_meta_health.last_read_at IS 'The last time at least one reading was answered by Meta. last_run_at moves on every run, answered or not.';
+
+--
 -- Name: satoslim_online_orders; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -82959,6 +83009,13 @@ ALTER TABLE ONLY public.sato_email_sends
 
 ALTER TABLE ONLY public.sato_email_templates
     ADD CONSTRAINT sato_email_templates_pkey PRIMARY KEY (template_key);
+
+--
+-- Name: satoslim_meta_health satoslim_meta_health_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.satoslim_meta_health
+    ADD CONSTRAINT satoslim_meta_health_pkey PRIMARY KEY (id);
 
 --
 -- Name: satoslim_online_orders satoslim_online_orders_order_number_key; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -103991,6 +104048,12 @@ ALTER TABLE public.sato_email_sends ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sato_email_templates ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: satoslim_meta_health; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.satoslim_meta_health ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: satoslim_online_orders; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -114193,6 +114256,12 @@ GRANT ALL ON TABLE public.sato_email_sends TO service_role;
 --
 
 GRANT ALL ON TABLE public.sato_email_templates TO service_role;
+
+--
+-- Name: TABLE satoslim_meta_health; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.satoslim_meta_health TO service_role;
 
 --
 -- Name: TABLE satoslim_online_orders; Type: ACL; Schema: public; Owner: postgres

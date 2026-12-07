@@ -433,9 +433,10 @@ He did **not** tick tracking and location, or a complaint about a person; those 
 So the payslip topic is now only "where is the payslip, how do I open it". "How much incentive will I get?" and
 "What is my net salary this month?" used to get the Payslips link; they now reach him.
 
-**A page outranks the leave topic** (the same day, his words: "let a page Phoenix Support is sure of outrank the
-leave-balance topic"): a message read as the leave balance with a different page named, and sure, gets that
-page. With the leave page itself named, or none, it gets the leave link above. Only this topic gives way.
+**A guide about something else beats the leave topic** (the same day, his words: "Fix the sales questions
+getting the leave balance"; PR 996): a message read as the leave balance, sure, with a guide page that is not
+about leave named, gets that page. With one of the four leave pages named, a saved answer, or no page, it gets
+the leave link above. Only this topic gives way.
 
 Not changed, and still about a person's own request: the returned-request reminder the bot sends by itself
 (Phase 3, `outreach.ts`), which names the returned request to the person who sent it. That is a separate
@@ -493,6 +494,12 @@ the customer list, signing in, requesting leave, the leave report, approving lea
   every address the bot hands out to a page Phoenix serves.
 - The label step is shown only the approved pages, each as a number and one line of the questions it answers.
   A page it is sure of is sent; otherwise the pages are offered as buttons.
+- **Sales vs Target and the Monthly Closing offer each other** (owner, 8 Dec 2026, on "مبيعاتي الشهر ده فين",
+  where are my sales this month: "MONTHLY CLOSING & SALES VS TARGET"). A page's `alsoSee` (`guides.ts`) names one
+  other page. While that page is live too, it is offered as a button under this one, in its own approved title,
+  above the three usual buttons. It is not part of the approval fingerprint, so setting it undoes no approval,
+  and a withdrawn page is never offered. It is not shown to the label step either: what the model reads is
+  unchanged. Pinned by `tests/support-bot-desk.test.ts` and `tests/support-bot-guides.test.ts`.
 
 ### One-tap work for the owner
 
@@ -967,6 +974,15 @@ me." Both of his test tickets that morning went to him for two reasons, read fro
   be handed over at once; it now shows what the bot can answer, with "Talk to Omar Gawish" last (`other_no_page`). The
   same thing asked again with no page, or a press of that button, reaches him. It counts with an unsure reading:
   twice and the chat is his, as before.
+- **A page about something else beats the leave balance** (owner, 8 Dec 2026: "Fix the sales questions getting the
+  leave balance"). A sure "leave balance" reading that names a guide page NOT about leave is sent that page
+  (`SUPPORT_LEAVE_GUIDE_KEYS` and `guideNotAboutLeave` in `coach.ts`). In his 40-question test the AI named Read your
+  Sales vs Target for "where are my sales this month" and still chose the leave-balance topic, and the bot followed
+  the topic. A leave page (the leave report, request leave, approve leave, the first leave request), a saved answer or
+  no page keeps the leave topic — whose answer, since "The desk rule of 8 Dec 2026" under Phase 2, is the link to the
+  person's own leave report and never the balance. It holds after "Something else" and "Still not working" too, because
+  those readings go through the same routing. Only the leave balance is covered; a page beating another topic is his
+  decision. Pinned in `tests/support-bot-rules.test.ts` and `tests/support-bot-desk.test.ts`.
 - **What stays unread is what was asked FOR him:** a customer's details for a place the bot cannot place (no sign and
   no name plate, no timetable, a name not on the board, a building with no sign) and "I want Omar Gawish". Those go to
   him exactly as written, and no model is shown them.

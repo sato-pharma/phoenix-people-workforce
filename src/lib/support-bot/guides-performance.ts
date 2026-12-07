@@ -43,6 +43,7 @@ const SALES_AUDIENCE =
 export const SUPPORT_GUIDES_PERFORMANCE: readonly SupportGuide[] = [
   {
     key: "sales_vs_target",
+    alsoSee: "monthly_closing",
     audience: SALES_AUDIENCE,
     path: "/employee-portals/sales-vs-target",
     questions:
@@ -113,6 +114,7 @@ export const SUPPORT_GUIDES_PERFORMANCE: readonly SupportGuide[] = [
   },
   {
     key: "monthly_closing",
+    alsoSee: "sales_vs_target",
     audience: SALES_AUDIENCE,
     path: "/employee-portals/monthly-closing",
     questions:

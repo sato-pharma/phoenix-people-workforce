@@ -9,7 +9,7 @@ import { supportTeamSeatIdsOf } from "../src/lib/support-bot/audience.ts";
 import {
   SUPPORT_INTENTS,
   SUPPORT_LABELLED_DETAILS,
-  SUPPORT_LEAVE_BALANCE_GUIDE,
+  SUPPORT_LEAVE_GUIDE_KEYS,
   coachResolve,
   coachStep,
   initialCoachState,
@@ -336,6 +336,26 @@ function testButtonsAndTheCoach() {
   assert.deepEqual(coachStep(elseAsked.state, sure("private_matter")).effect, { reason: "private_matter", type: "handover" }, "🔴 a private matter written after Something else reaches the owner as a private matter");
   assert.deepEqual(coachStep(stuck.state, sure("private_matter")).effect, { reason: "private_matter", type: "handover" }, "🔴 and after Still not working too — never under the reason of the guide that came before");
   assert.deepEqual(coachStep(elseAsked.state, sure("how_to", { key: A_GUIDE.key, kind: "guide" })).effect, { lookup: { key: A_GUIDE.key, service: "guide" }, type: "lookup" }, "and a page it is sure of is looked up");
+
+  // A sure "leave balance" reading that names a page NOT about leave is sent that page (owner, 8 Dec 2026: "Fix
+  // the sales questions getting the leave balance"); a leave page, a saved answer or no page keeps the leave
+  // topic — whose answer is the link to the leave report, never a balance (owner, the same day).
+  assert.ok(findSupportGuide("sales_vs_target"), "the sales page this test names is a real guide");
+  for (const key of SUPPORT_LEAVE_GUIDE_KEYS) assert.ok(findSupportGuide(key), `${key} is a real guide — a renamed leave page would otherwise read as "not about leave"`);
+  const leaveLinkOf = (outcome: ReturnType<typeof coachStep>) => ({ effect: outcome.effect, keys: keysOf(outcome) });
+  const THE_LEAVE_LINK = { effect: null, keys: ["leave_link"] };
+  for (const state of [initialCoachState(), elseAsked.state]) {
+    assert.deepEqual(
+      coachStep(state, sure("leave_balance", { key: "sales_vs_target", kind: "guide" })).effect,
+      { lookup: { key: "sales_vs_target", service: "guide" }, type: "lookup" },
+      "🔴 a sales question read as the leave balance, with the sales page named, is sent the sales page — never the leave balance",
+    );
+    for (const key of SUPPORT_LEAVE_GUIDE_KEYS) {
+      assert.deepEqual(leaveLinkOf(coachStep(state, sure("leave_balance", { key, kind: "guide" }))), THE_LEAVE_LINK, `🔴 a leave question naming the leave page ${key} keeps the leave topic: the link to the leave report`);
+    }
+    assert.deepEqual(leaveLinkOf(coachStep(state, sure("leave_balance", { id: AN_ANSWER_ID, kind: "answer" }))), THE_LEAVE_LINK, "🔴 a saved answer named beside the leave balance does not replace it");
+    assert.deepEqual(leaveLinkOf(coachStep(state, sure("leave_balance"))), THE_LEAVE_LINK, "no page named: the link to the leave report");
+  }
   assert.deepEqual(coachStep(elseAsked.state, sure("other")).effect, { reason: "other_topic", type: "handover" }, "a question with no page after Something else is the owner's at once: the menu was just shown");
   assert.deepEqual(coachStep(elseAsked.state, { kind: "said", understanding: null }).effect, { reason: "other_topic", type: "handover" });
   const validationElse = coachStep(initialCoachState(), { kind: "tap", tap: { item: "else", kind: "validation" } });
@@ -449,15 +469,14 @@ function testWhatTheBotAnswersByItself() {
 
   // ── Leave: the page that shows the balance; the bot reads nobody's ──
   const report = SUPPORT_SELF_SERVICE_PATHS.leaveReport;
-  const leavePage = { key: SUPPORT_LEAVE_BALANCE_GUIDE, kind: "guide" } as const;
-  assert.ok(findSupportGuide(SUPPORT_LEAVE_BALANCE_GUIDE), "the leave balance's own page is a page the bot has");
-  for (const leave of [tapHelp("leave"), sureOf("leave_balance"), sureOf("leave_balance", leavePage)]) {
+  assert.ok(SUPPORT_LEAVE_GUIDE_KEYS.includes("leave_report"), "the leave report's own page is one of the leave pages");
+  const leavePages = SUPPORT_LEAVE_GUIDE_KEYS.map((key) => sureOf("leave_balance", { key, kind: "guide" }));
+  for (const leave of [tapHelp("leave"), sureOf("leave_balance"), sureOf("leave_balance", { id: AN_ANSWER_ID, kind: "answer" }), ...leavePages]) {
     assert.deepEqual(linkOf(leave), { buttons: AFTER, effect: null, key: "leave_link", linkPath: report, tokens: undefined }, "🔴 a leave-balance question gets the link to the person's own leave report — nothing is read, and no number of days is said");
   }
-  // A page the label step is sure of outranks this ONE topic (owner, 8 Dec 2026) — a saved answer the same way.
-  const otherPage = SUPPORT_GUIDES.find((guide) => guide.key !== SUPPORT_LEAVE_BALANCE_GUIDE)!;
+  // A GUIDE about something else, named and sure, outranks this ONE topic (owner, 8 Dec 2026).
+  const otherPage = SUPPORT_GUIDES.find((guide) => !SUPPORT_LEAVE_GUIDE_KEYS.includes(guide.key))!;
   assert.deepEqual(sureOf("leave_balance", { key: otherPage.key, kind: "guide" }).effect, { lookup: { key: otherPage.key, service: "guide" }, type: "lookup" }, "🔴 a page the label step is sure of outranks the leave-balance topic");
-  assert.deepEqual(sureOf("leave_balance", { id: AN_ANSWER_ID, kind: "answer" }).effect, { lookup: { id: AN_ANSWER_ID, service: "answer" }, type: "lookup" }, "and so does an answer the owner saved");
   // Every other topic still decides over a named page — another one giving way is his decision.
   assert.deepEqual(keysOf(sureOf("payslip", { key: otherPage.key, kind: "guide" })), ["payslip_link"], "🔴 only the leave-balance topic gives way to a page");
   assert.deepEqual(keysOf(sureOf("sign_in", { key: otherPage.key, kind: "guide" })), ["signin_help"]);
