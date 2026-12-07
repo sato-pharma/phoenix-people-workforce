@@ -77,8 +77,13 @@ function tiles() {
   const links = adminTeamReportLinks("2026-01-15");
   // Hany's order, less his own plan board — the Super Admin plans no week.
   const hany = regionalTeamReportLinks("2026-01-15").filter((link) => link.key !== "region-plans");
-  assert.deepEqual(links.map((link) => link.key), hany.map((link) => link.key));
-  assert.deepEqual(links.map((link) => link.label), hany.map((link) => link.label), "the same words as his tiles");
+  // His tiles in his order and his words, then the Visits Report last (owner, 2026-12-06: "make this module accessible
+  // for the system administrator").
+  const his = links.filter((link) => link.key !== "visits-list");
+  assert.deepEqual(his.map((link) => link.key), hany.map((link) => link.key));
+  assert.deepEqual(his.map((link) => link.label), hany.map((link) => link.label), "the same words as his tiles");
+  assert.deepEqual(links.at(-1), { headline: "One person's visits, by date and brick", href: "/admin/visits-list", key: "visits-list", label: "Visits Report" }, "the Visits Report is the last tile");
+  assert.ok(!regionalTeamReportLinks("2026-01-15").some((link) => (link.key as string) === "visits-list"), "Hany's own overview is unchanged");
   for (const link of links) {
     assert.ok(link.href.startsWith("/admin/"), `${link.label}: opens in the admin shell`);
     assert.ok(link.headline.length > 0, `${link.label}: says what it answers`);

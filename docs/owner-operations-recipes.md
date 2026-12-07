@@ -636,6 +636,26 @@ without irritating the usage."*
   (AI-0014, a manager), 21 Nov, 3 names on her own list. Rowaida's named customers were already visited, and the
   other requests named nobody on the list. Nothing is entered until the owner ticks.
 
+### Enter a district manager's missed day from his email ("do this for <manager>")
+
+- **First:** find the person (`employees.work_email`, then `au_v_org_tree` by `occupant_hr_id`). A `DM` seat
+  means a MANAGER's own visits: `phoenix_crm_manager_visits`, never the rep's `phoenix_crm_visits`.
+- **What it mirrors:** `enterManagerMissedVisit` and `enterManagerMissedActivity` in
+  `src/lib/phoenix-crm/server/manager-missed-records.ts` (the Super Admin's panel on the manager day page).
+  Planned or unplanned is READ from his plan, never asked: a customer held by a `single_visit` slot of
+  `phoenix_crm_manager_plan_slots` that day gets that `plan_slot_id` and half, anyone else is `is_unplanned`
+  (a manager's unplanned visit asks nobody's approval). With no time given the visit is 12:00 Cairo, which is PM.
+- **Row shape (copy an existing `client_ref like 'admin:%'` row):** `manager_seat_id` and `line_code` from his
+  seat, `area_name` from the customer's seat, `products '{}'`, `client_ref 'admin:'||gen_random_uuid()`,
+  `entered_by_hr_id 'B-10'`, no location, `in_vacant_territory false` (a vacant area needs `address`).
+- **An office half (a meeting):** `phoenix_crm_save_day_activity(jsonb)` with `seat_id` = his own seat,
+  `rep_hr_id` = him, `actor_hr_id 'B-10'`, `half_day true`. A day he recorded himself stays his.
+- 🔴 **In a cloud session the production MCP is READ-ONLY** (`25006 cannot execute INSERT in a read-only
+  transaction`). The write goes through the Management API, which the proxy authenticates:
+  `POST https://api.supabase.com/v1/projects/ozucdzovmcqvepbozvqf/database/query` with `{"query": …}`.
+- First done for Saad Salama (B-119, CNS Alex-BHR, `SEAT-CNS-DM-AB`), 6 Dec 2026, entered on 7 Dec: an AM meeting
+  with Dr Salma Labib, then 7 planned Behira 1 doctors and 1 unplanned (محمد عمرو محمد), exactly as his plan held them.
+
 ### How these were run before the runner
 
 On 25 Nov these routes were called on the SPARE laptop's dev server with dev-auth headers

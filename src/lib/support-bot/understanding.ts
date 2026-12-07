@@ -26,8 +26,13 @@ import { supportLoggable } from "@/lib/support-bot/loggable";
 /** A page offered to the label step: what it is, and one line of the questions it answers. */
 export type SupportOfferedPage = { questions: string; ref: SupportPageRef };
 
-/** The most pages one reading is offered. Past it the newest saved answers are left out, never a guide page. */
-export const SUPPORT_PAGES_OFFERED_MAX = 48;
+/**
+ * The most pages one reading is offered. Past it the newest saved answers are left out, never a guide page.
+ * Raised from 48 to 80 on 6 Dec 2026, when guide pages were written for every module the portal menu shows
+ * (owner: "train it on all modules"): every page fits, with room for his saved answers beside them. Each page
+ * is one line of at most 300 characters, so a full list stays a small request for the small model.
+ */
+export const SUPPORT_PAGES_OFFERED_MAX = 80;
 
 /** The small Claude model, asked by name; the OpenAI one only stands in when Claude's account cannot answer. */
 const SUPPORT_CLAUDE_MODEL = "claude-haiku-5-5";

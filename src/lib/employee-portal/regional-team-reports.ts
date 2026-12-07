@@ -72,8 +72,14 @@ export function districtTeamReportLinks(cairoTodayIso: string): RegionalTeamRepo
   );
 }
 
+/**
+ * The Super Admin's band carries one shortcut more than Hany's: the Visits Report (owner, 2026-12-06: "make this module
+ * accessible for the system administrator"). Its own key, so the Regional and District overviews are untouched.
+ */
+export type AdminTeamReportKey = RegionalTeamReportKey | "visits-list";
+
 /** What each shortcut answers, as the Team Reports band on /admin prints it under the title. */
-export type AdminTeamReportLink = RegionalTeamReportLink & { headline: string };
+export type AdminTeamReportLink = Omit<RegionalTeamReportLink, "key"> & { key: AdminTeamReportKey; headline: string };
 
 /**
  * The same shortcuts on the Super Admin's overview (/admin), each over the WHOLE COMPANY and in the admin shell (owner,
@@ -84,6 +90,8 @@ export type AdminTeamReportLink = RegionalTeamReportLink & { headline: string };
  * - Reps weekly plans, Coverage, Frequency and ROI Tracking open the admin pages the Super Admin already reads.
  * - "Plan your week in Phoenix CRM" is left out: it is the Regional Sales Manager's OWN planning board, and the Super
  *   Admin plans no week. Every district manager's week is on District Managers' Plans.
+ * - The Visits Report comes last, after Hany's reports: one person's visits over any dates, a brick and a list, and
+ *   the same rows as Excel (/admin/visits-list; owner, 2026-12-06).
  */
 export function adminTeamReportLinks(cairoTodayIso: string): AdminTeamReportLink[] {
   const lastMonth = previousMonthKey(cairoTodayIso);
@@ -96,5 +104,6 @@ export function adminTeamReportLinks(cairoTodayIso: string): AdminTeamReportLink
     { headline: "Who is with each rep, each day", href: "/admin/field-crm/district-manager-plans", key: "district-manager-plans", label: "District Managers' Plans" },
     { headline: "PM and AM against the week's targets", href: "/admin/field-crm/weekly-sheet", key: "weekly-sheet", label: "Weekly Sheet" },
     { headline: "The return on every request", href: "/admin/marketing-requests/roi-tracking", key: "roi-tracking", label: "ROI Tracking" },
+    { headline: "One person's visits, by date and brick", href: "/admin/visits-list", key: "visits-list", label: "Visits Report" },
   ];
 }

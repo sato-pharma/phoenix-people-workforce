@@ -19,8 +19,12 @@
 import { createHash } from "node:crypto";
 
 import { SUPPORT_GUIDES_ACCOUNT } from "@/lib/support-bot/guides-account";
+import { SUPPORT_GUIDES_EVERYDAY } from "@/lib/support-bot/guides-everyday";
 import { SUPPORT_GUIDES_FIELD } from "@/lib/support-bot/guides-field";
+import { SUPPORT_GUIDES_FIELDWORK } from "@/lib/support-bot/guides-fieldwork";
 import { SUPPORT_GUIDES_JOINER } from "@/lib/support-bot/guides-joiner";
+import { SUPPORT_GUIDES_MANAGER } from "@/lib/support-bot/guides-manager";
+import { SUPPORT_GUIDES_PERFORMANCE } from "@/lib/support-bot/guides-performance";
 import type { SupportBotLanguage } from "@/lib/support-bot/rules";
 import { supportForbiddenTextProblems } from "@/lib/support-bot/wording";
 
@@ -53,7 +57,15 @@ export const SUPPORT_GUIDE_BODY_MAX = 2800;
 /** A button is one line on a phone (the same ceiling as every other button the bot shows). */
 export const SUPPORT_GUIDE_TITLE_MAX = 48;
 
-export const SUPPORT_GUIDES: readonly SupportGuide[] = [...SUPPORT_GUIDES_FIELD, ...SUPPORT_GUIDES_ACCOUNT, ...SUPPORT_GUIDES_JOINER];
+export const SUPPORT_GUIDES: readonly SupportGuide[] = [
+  ...SUPPORT_GUIDES_FIELD,
+  ...SUPPORT_GUIDES_ACCOUNT,
+  ...SUPPORT_GUIDES_JOINER,
+  ...SUPPORT_GUIDES_EVERYDAY,
+  ...SUPPORT_GUIDES_MANAGER,
+  ...SUPPORT_GUIDES_FIELDWORK,
+  ...SUPPORT_GUIDES_PERFORMANCE,
+];
 
 const BY_KEY = new Map<string, SupportGuide>(SUPPORT_GUIDES.map((guide) => [guide.key, guide]));
 
