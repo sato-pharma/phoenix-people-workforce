@@ -74177,6 +74177,10 @@ CREATE TABLE public.satoslim_online_orders (
     customer_phone text,
     first_synced_at timestamp with time zone DEFAULT now() NOT NULL,
     synced_at timestamp with time zone DEFAULT now() NOT NULL,
+    customer_name text,
+    customer_address text,
+    customer_phone_typed text,
+    details_copied boolean DEFAULT false NOT NULL,
     CONSTRAINT satoslim_online_orders_units_check CHECK ((units >= 0))
 );
 
@@ -74187,6 +74191,30 @@ ALTER TABLE public.satoslim_online_orders OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.satoslim_online_orders IS 'Satoslim online orders copied from the agency''s Easy Orders store by /api/cron/satoslim-orders-sync. Confidential product: read only through src/lib/satoslim-orders (CEO, Super Admin, Finance Manager, Marketing Manager). Phone and first name exist only for the WhatsApp order confirmation.';
+
+--
+-- Name: COLUMN satoslim_online_orders.customer_name; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_online_orders.customer_name IS 'The buyer''s full name as typed on the Easy Orders store. For the orders export of the Satoslim dashboard''s seats only.';
+
+--
+-- Name: COLUMN satoslim_online_orders.customer_address; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_online_orders.customer_address IS 'The delivery address as typed on the Easy Orders store. For the orders export of the Satoslim dashboard''s seats only.';
+
+--
+-- Name: COLUMN satoslim_online_orders.customer_phone_typed; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_online_orders.customer_phone_typed IS 'The phone exactly as the buyer typed it (customer_phone holds the normalised +20 form the WhatsApp step uses).';
+
+--
+-- Name: COLUMN satoslim_online_orders.details_copied; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_online_orders.details_copied IS 'true once the buyer''s name, address and typed phone were copied; false on orders copied before 7 Dec 2026, which the sync re-reads once each.';
 
 --
 -- Name: satoslim_order_returns; Type: TABLE; Schema: public; Owner: postgres
@@ -74286,6 +74314,7 @@ CREATE TABLE public.satoslim_whatsapp_questions (
     options jsonb,
     is_active boolean,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    prompt_en text,
     CONSTRAINT satoslim_whatsapp_questions_kind_check CHECK (((kind IS NULL) OR (kind = ANY (ARRAY['list'::text, 'free_text'::text]))))
 );
 
@@ -74296,6 +74325,12 @@ ALTER TABLE public.satoslim_whatsapp_questions OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.satoslim_whatsapp_questions IS 'The owner''s wording and order of the Satoslim bot''s follow-up questions. An absent row or NULL column means the code default; reset is a delete.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_questions.prompt_en; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_questions.prompt_en IS 'The question in English for a buyer who chose English. NULL = the code default, else the Arabic prompt.';
 
 --
 -- Name: satoslim_whatsapp_settings; Type: TABLE; Schema: public; Owner: postgres
@@ -74312,6 +74347,7 @@ CREATE TABLE public.satoslim_whatsapp_settings (
     button_cancel text,
     updated_by_hr_id text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    smart_replies boolean DEFAULT true NOT NULL,
     CONSTRAINT satoslim_whatsapp_settings_id_check CHECK ((id = 1))
 );
 
@@ -74322,6 +74358,12 @@ ALTER TABLE public.satoslim_whatsapp_settings OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.satoslim_whatsapp_settings IS 'The Satoslim order-confirmation WhatsApp bot: the switch (OFF by default, production only) and the template wording. NULL wording = the code default (src/lib/satoslim-orders/whatsapp/rules.ts).';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.smart_replies; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.smart_replies IS 'True = where the bot''s rules cannot read a buyer''s message, an AI reading works out what they mean and the bot answers it. False = rules only.';
 
 --
 -- Name: sensitive_data_access_audit; Type: TABLE; Schema: public; Owner: postgres
@@ -91229,6 +91271,12 @@ CREATE INDEX sato_email_media_created_at_idx ON public.sato_email_media USING bt
 --
 
 CREATE INDEX sato_email_sends_created_at_idx ON public.sato_email_sends USING btree (created_at DESC);
+
+--
+-- Name: satoslim_online_orders_details_pending_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX satoslim_online_orders_details_pending_idx ON public.satoslim_online_orders USING btree (order_number DESC) WHERE (NOT details_copied);
 
 --
 -- Name: satoslim_online_orders_ordered_at_idx; Type: INDEX; Schema: public; Owner: postgres

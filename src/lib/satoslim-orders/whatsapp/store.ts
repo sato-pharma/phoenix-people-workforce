@@ -55,6 +55,8 @@ export async function loadSatoslimSettings(): Promise<SatoslimSettings> {
 
 export type SatoslimSettingsPatch = {
   enabled?: boolean;
+  /** The AI reading of what the rules cannot read. */
+  smartReplies?: boolean;
   templateName?: string;
   templateLanguage?: string;
   /** Blank = back to the default. */
@@ -91,6 +93,7 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
         button_confirm: blankToNull(next.buttons.confirm, SATOSLIM_DEFAULT_BUTTONS.confirm),
         enabled: patch.enabled !== undefined ? patch.enabled : current.enabled,
         id: 1,
+        smart_replies: patch.smartReplies !== undefined ? patch.smartReplies : current.smartReplies,
         template_body: blankToNull(next.body, SATOSLIM_DEFAULT_TEMPLATE_BODY),
         template_language: next.language,
         template_name: next.name,

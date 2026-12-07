@@ -39,6 +39,7 @@ function draftsFrom(replies: SatoslimReplyEditorRow[]): Record<string, string> {
 const GROUPS: Array<{ id: SatoslimAutoReply["group"]; title: string }> = [
   { id: "chat", title: "The chat" },
   { id: "questions", title: "The questions menu (after the chat)" },
+  { id: "smart", title: "What the bot knows (smart replies)" },
 ];
 
 const LANGUAGE_LABEL: Record<SatoslimLanguage, string> = { ar: "Arabic — what an Arabic buyer reads", en: "English — what an English buyer reads" };
@@ -79,11 +80,11 @@ export function SatoslimWhatsAppRepliesEditor({ initialReplies }: { initialRepli
     return (
       <div className="min-w-0" key={id}>
         <FormField
-          hint={`${draft.trim().length} / ${SATOSLIM_BODY_MAX}. ${own ? "Your wording." : "The default."} Empty means back to the default — the bot never sends an empty message.`}
+          hint={reply.group === "smart" ? `${draft.trim().length} / ${SATOSLIM_BODY_MAX}. One fact per line. Empty means the bot knows only the replies above.` : `${draft.trim().length} / ${SATOSLIM_BODY_MAX}. ${own ? "Your wording." : "The default."} Empty means back to the default — the bot never sends an empty message.`}
           htmlFor={`satoslim-reply-${id}`}
-          label={reply.shared ? "What every buyer reads (before they choose a language)" : LANGUAGE_LABEL[language]}
+          label={reply.group === "smart" ? "Facts the bot may use, in Arabic or English" : reply.shared ? "What every buyer reads (before they choose a language)" : LANGUAGE_LABEL[language]}
         >
-          <textarea className={phxTextareaClassName} dir={language === "ar" ? "rtl" : "ltr"} id={`satoslim-reply-${id}`} onChange={(event) => setDrafts((prev) => ({ ...prev, [id]: event.target.value }))} rows={reply.key === "faq_offers" ? 6 : 3} value={draft} />
+          <textarea className={phxTextareaClassName} dir={language === "ar" ? "rtl" : "ltr"} id={`satoslim-reply-${id}`} onChange={(event) => setDrafts((prev) => ({ ...prev, [id]: event.target.value }))} rows={reply.key === "faq_offers" || reply.group === "smart" ? 6 : 3} value={draft} />
         </FormField>
         {problems.map((problem) => (
           <p className="mt-1 text-sm text-rose-700" key={problem}>
@@ -93,7 +94,7 @@ export function SatoslimWhatsAppRepliesEditor({ initialReplies }: { initialRepli
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button className={phxButtonPrimaryClassName} disabled={busy !== null || !dirty || problems.length > 0} onClick={() => void post(reply.key, language, draft.trim(), "Saved. The next buyer reads it this way.")} type="button">
             {busy === id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {language === "en" ? "Save the English" : reply.shared ? "Save this reply" : "Save the Arabic"}
+            {language === "en" ? "Save the English" : reply.group === "smart" ? "Save the facts" : reply.shared ? "Save this reply" : "Save the Arabic"}
           </button>
           {own ? (
             <button className={phxButtonGhostClassName} disabled={busy !== null} onClick={() => void post(reply.key, language, "", "Back to the default wording.")} type="button">

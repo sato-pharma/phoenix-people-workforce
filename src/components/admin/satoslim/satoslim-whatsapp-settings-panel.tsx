@@ -42,7 +42,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
     language: initialSettings.templateLanguage,
     name: initialSettings.templateName,
   }));
-  const [busy, setBusy] = React.useState<null | "switch" | "save" | "submit" | "status">(null);
+  const [busy, setBusy] = React.useState<null | "switch" | "smart" | "save" | "submit" | "status">(null);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [meta, setMeta] = React.useState<MetaTemplate | null>(null);
@@ -99,6 +99,21 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
       const json = await satoslimWhatsAppCall<{ settings: SatoslimSettings }>("settings", { body: { enabled: next } });
       adopt(json.settings);
       setNotice(next ? "The confirmation is ON. New orders are greeted within two minutes." : "The confirmation is OFF. Nobody new is messaged; open chats still get their replies.");
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleSmart(next: boolean) {
+    setBusy("smart");
+    setError(null);
+    setNotice(null);
+    try {
+      const json = await satoslimWhatsAppCall<{ settings: SatoslimSettings }>("settings", { body: { smartReplies: next } });
+      adopt(json.settings);
+      setNotice(next ? "Smart replies are ON. A message the bot cannot read is now understood and answered." : "Smart replies are OFF. The bot answers with its buttons and fixed replies only.");
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -168,6 +183,16 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
             </span>
           </span>
           {busy === "switch" ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
+        </CheckTile>
+
+        <CheckTile checked={settings.smartReplies} onChange={(next) => void toggleSmart(next)}>
+          <span className="min-w-0 text-sm">
+            <span className="block font-bold text-slate-900">{settings.smartReplies ? "Smart replies ON — every message is understood and answered" : "Smart replies OFF — buttons and fixed replies only"}</span>
+            <span className="block text-slate-600">
+              When a buyer writes something the bot cannot read, it works out what they mean (Arabic, Franco-Arabic or English) and answers with your replies below. A greeting, thanks or a complaint gets a short warm reply; a buyer who needs a person is marked “Needs a person” in the chats. It never answers a medical question itself, and never states a price, date or number that is not on this page.
+            </span>
+          </span>
+          {busy === "smart" ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
         </CheckTile>
 
         <div className="border border-slate-200 p-4">

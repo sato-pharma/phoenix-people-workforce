@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     const patch: SatoslimSettingsPatch = {
       buttons: buttons ? { cancel: text(buttons.cancel), change: text(buttons.change), confirm: text(buttons.confirm) } : undefined,
       enabled: typeof body.enabled === "boolean" ? body.enabled : undefined,
+      smartReplies: typeof body.smartReplies === "boolean" ? body.smartReplies : undefined,
       templateBody: text(body.templateBody),
       templateLanguage: text(body.templateLanguage),
       templateName: text(body.templateName),
@@ -51,12 +52,14 @@ export async function POST(request: Request) {
       actorLoginId: satoslimActor(access),
       entityId: "settings",
       entityType: "satoslim_whatsapp_bot",
-      newValues: { enabled: settings.enabled, templateLanguage: settings.templateLanguage, templateName: settings.templateName },
-      oldValues: { enabled: before.enabled, templateLanguage: before.templateLanguage, templateName: before.templateName },
+      newValues: { enabled: settings.enabled, smartReplies: settings.smartReplies, templateLanguage: settings.templateLanguage, templateName: settings.templateName },
+      oldValues: { enabled: before.enabled, smartReplies: before.smartReplies, templateLanguage: before.templateLanguage, templateName: before.templateName },
       summary:
         before.enabled !== settings.enabled
           ? `Turned the Satoslim order-confirmation WhatsApp ${settings.enabled ? "ON" : "OFF"}.`
-          : "Changed the Satoslim order-confirmation WhatsApp template wording.",
+          : before.smartReplies !== settings.smartReplies
+            ? `Turned the Satoslim WhatsApp bot’s smart replies ${settings.smartReplies ? "ON" : "OFF"}.`
+            : "Changed the Satoslim order-confirmation WhatsApp template wording.",
     });
     return NextResponse.json({ settings });
   } catch (error) {

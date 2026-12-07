@@ -2857,6 +2857,7 @@ import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.t
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
+import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
 import { runSalesNotificationExclusionsTests } from "./sales-notification-exclusions.test.ts";
 import { runVacationAdminOverrideTests } from "./vacation-admin-override.test.ts";
@@ -11132,6 +11133,11 @@ await runTest(
 await runTest(
   "the Satoslim WhatsApp bot sends nothing behind any lock (switch, production, phone, two hours, three a day), routes only its own buyers' messages out of recruitment, fills the template's three blanks with fixed button payloads, moves each chat one saved answer at a time, and reads an offer the buyer picks from the offers list or writes (never a price question or a stray number)",
   runSatoslimWhatsAppTests,
+);
+
+await runTest(
+  "the Satoslim bot reads what its rules cannot (Franco-Arabic, a typed wish, a kind word, a complaint) and still does every known action by its own rules in the owner's wording: a health question never gets the model's words, a reply with a number or link the bot does not know is dropped, a buyer who needs a person is marked for the team, a voice note is answered kindly, and a redelivered message is answered once",
+  runSatoslimSmartBotTests,
 );
 
 await runTest(

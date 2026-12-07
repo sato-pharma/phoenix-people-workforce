@@ -44,6 +44,7 @@ function answerLines(row: SatoslimConversationListing, questions: SatoslimQuesti
   const offer = answers.offer_choice as { boxes?: unknown; price?: unknown } | undefined;
   if (offer && typeof offer.boxes === "number") lines.push(`Picked the offer: ${offer.boxes === 1 ? "1 box" : `${offer.boxes} boxes`} for ${String(offer.price)} EGP`);
   if (Array.isArray(answers.later_messages) && answers.later_messages.length > 0) lines.push(`Wrote later: ${answers.later_messages.join(" · ")}`);
+  if (Array.isArray(answers.needs_human) && answers.needs_human.length > 0) lines.unshift(`Needs a person: ${answers.needs_human.join(" · ")}`);
   return lines;
 }
 
