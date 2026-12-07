@@ -14,6 +14,7 @@ paths:
   - "scripts/check-dockerfile.mjs"
   - "scripts/outage-standby.mjs"
   - "scripts/lib/outage-standby-plan.mjs"
+  - "scripts/outage-standby-setup.ps1"
   - ".gitlab-ci.yml"
   - "tests/outage-standby.test.ts"
   - "tests/dockerfile-parse-gate.test.ts"

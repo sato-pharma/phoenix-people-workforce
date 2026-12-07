@@ -1052,12 +1052,15 @@ gate lets it through and `/api/healthz` reports its commit. That commit is pushe
 
 1. A free account at gitlab.com (his password; GitLab asks for a card or phone check before its shared
    runners will run — third-party trackers put the free plan at 400 compute minutes a month).
-2. A new **blank, private** project named `phoenix-standby`, with no README.
+2. A **private** project with nothing in it (no README). A new blank one named `phoenix-standby`, or an empty
+   private one he already has: the route needs only that it is private, empty and has shared runners on.
 3. A personal access token with the scopes `api` and `write_repository`.
 4. Two Windows **user** variables on this laptop: `PHOENIX_GITLAB_STANDBY_PROJECT` (the project's path, like
-   `his-user/phoenix-standby`) and `PHOENIX_GITLAB_STANDBY_TOKEN`. He sets both himself; no session types,
-   prints or stores the token. The script reads a variable set after the app started straight from his
-   registry key, so nothing has to be restarted.
+   `his-user/phoenix-standby`) and `PHOENIX_GITLAB_STANDBY_TOKEN`. He sets them himself with
+   `& .\scripts\outage-standby-setup.ps1` in his own terminal: it keeps a project path that is already saved
+   (`-Project group/name` changes it), asks for the token hidden, saves both and ends by running `status`. No
+   session types, prints or stores the token. The route reads a variable set after the app started straight
+   from his registry key, so nothing has to be restarted.
 5. `node scripts/outage-standby.mjs status` then says "reachable, token accepted", and a rehearsal
    (`test <pr>` on any open PR, then `ship <pr> --dry-run --even-though-actions-work`) proves the whole
    route without uploading anything. 🔴 **Until that rehearsal has run, the GitLab half is unproven**: the
