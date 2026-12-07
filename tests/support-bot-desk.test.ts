@@ -576,7 +576,7 @@ async function testWhatTheBotAnswersByItself() {
     assert.equal(matter.notices.length, 1, "🔴 the owner is told once");
     assert.ok(ticket.summary?.includes(words), "his ticket carries the person's own words");
     assert.ok(nothingRead(matter), "🔴 nothing about the person is read for it");
-    assert.deepEqual(botKeys(matter).filter((key) => key !== null && (key.startsWith("guide_") || key.endsWith("_link"))), [], "🔴 no page and no link is sent, even when the label step named one");
+    assert.deepEqual(botKeys(matter).filter((key) => typeof key === "string" && (key.startsWith("guide_") || key.endsWith("_link"))), [], "🔴 no page and no link is sent, even when the label step named one");
     assert.ok(matter.sent.every((out) => !/salary|payslip|deduct|penalt|resign|dismiss|راتب|خصم|جزاء|استقال/i.test(out.text)), "🔴 what the person is told names none of those things");
     assert.ok(matter.log.indexOf("update:handed_over") < matter.log.lastIndexOf("send"), "saved as the owner's before the person is told");
   }
