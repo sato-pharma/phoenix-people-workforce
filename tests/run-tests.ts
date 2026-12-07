@@ -11129,7 +11129,7 @@ await runTest(
 );
 
 await runTest(
-  "the Satoslim WhatsApp bot sends nothing behind any lock (switch, production, phone, two hours, three a day), routes only its own buyers' messages out of recruitment, fills the template's three blanks with fixed button payloads, and moves each chat one saved answer at a time",
+  "the Satoslim WhatsApp bot sends nothing behind any lock (switch, production, phone, two hours, three a day), routes only its own buyers' messages out of recruitment, fills the template's three blanks with fixed button payloads, moves each chat one saved answer at a time, and reads an offer the buyer picks from the offers list or writes (never a price question or a stray number)",
   runSatoslimWhatsAppTests,
 );
 

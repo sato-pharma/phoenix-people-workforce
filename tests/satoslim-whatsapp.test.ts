@@ -15,6 +15,8 @@ import {
   parseBuyerDecision,
   parseBuyerLanguage,
   parseFaqTopic,
+  parseOfferChoice,
+  SATOSLIM_OFFERS,
   pickConversation,
   questionMessage,
   questionOptionReplyId,
@@ -285,6 +287,40 @@ export async function runSatoslimWhatsAppTests() {
   const afterDoneAgain = decideInboundStep(done({ doneReplySent: true }), { replyId: null, text: "تمام" }, ctx);
   assert.equal(afterDoneAgain.send.length, 0, "the after-the-end reply goes once per order");
   assert.deepEqual(afterDoneAgain.patch.answers, { later_messages: ["تمام"] }, "later messages are still kept");
+
+  // ── Picking an offer (owner, 7 Dec 2026: "when i choose the offers it didn't understand") ──
+  // The offers answer is a list of the four offers; the buyer taps one, or writes it.
+  const offersAr = decideInboundStep(done(), { replyId: "FAQ|offers", text: "العروض والأسعار" }, ctx);
+  assert.equal(sent(offersAr).kind, "offer_list", "the offers come with a list to pick from");
+  assert.equal(offersAr.patch.answers?.offers_shown, true, "the list is remembered, so a bare \"2\" next is read as an offer");
+  type ListWire = { interactive: { type: string; action: { button: string; sections: Array<{ rows: Array<{ id: string; title: string; description?: string }> }> } } };
+  const list = outgoingMessage(offersAr.send[0]!, SATOSLIM_DEFAULT_BUTTONS) as unknown as ListWire;
+  assert.equal(list.interactive.type, "list");
+  const rows = list.interactive.action.sections[0]!.rows;
+  assert.deepEqual(rows.map((row) => row.id), ["OFFER|1", "OFFER|2", "OFFER|3", "OFFER|5"]);
+  assert.equal(rows[1]!.title, "علبتين - 495 جنيه");
+  assert.equal(rows[1]!.description, "بدل 660 (خصم 25%)");
+  for (const row of rows) assert.ok(row.title.length <= 24, `${row.title} fits a list row`);
+  // The exact message he sent: "علبتين" typed after the offers.
+  const twoBoxes = decideInboundStep(done({ doneReplySent: true, answers: { offers_shown: true } }), { replyId: null, text: "علبتين" }, ctx);
+  assert.equal(twoBoxes.outcome, "offer_chosen", "\"علبتين\" is the two-box offer, never the after-chat reply");
+  assert.match(sent(twoBoxes).body ?? "", /علبتين بـ 495 جنيه/);
+  assert.match(sent(twoBoxes).body ?? "", /25412/, "the reply names the order");
+  assert.equal(sent(twoBoxes).menu, "main", "the questions menu comes back under it");
+  assert.deepEqual(twoBoxes.patch.answers, { offers_shown: true, later_messages: ["علبتين"], offer_choice: { boxes: 2, price: 495 } }, "the choice is kept for the agency");
+  const tapped = decideInboundStep(done({ answers: { language: "en" } }), { replyId: "OFFER|5", text: "5 boxes - 990 EGP" }, ctx);
+  assert.match(sent(tapped).body ?? "", /5 boxes offer for 990 EGP/, "in English for an English buyer");
+  assert.equal(parseOfferChoice({ replyId: null, text: "عايز ٣ علب" }, { offersShown: false })?.boxes, 3, "Arabic digits and a box word");
+  assert.equal(parseOfferChoice({ replyId: null, text: "عرض الخمسه" }, { offersShown: false })?.boxes, 5);
+  assert.equal(parseOfferChoice({ replyId: null, text: "علبة واحدة" }, { offersShown: false })?.boxes, 1);
+  assert.equal(parseOfferChoice({ replyId: null, text: "2" }, { offersShown: true })?.boxes, 2, "a bare count right after the list");
+  assert.equal(parseOfferChoice({ replyId: null, text: "2" }, { offersShown: false }), null, "a bare count with no list shown is not an order change");
+  assert.equal(parseOfferChoice({ replyId: null, text: "العلبتين بكام" }, { offersShown: true }), null, "asking the two-box price is a question, not a choice");
+  assert.equal(sent(decideInboundStep(done(), { replyId: null, text: "العلبتين بكام" }, ctx)).kind, "offer_list", "and it gets the offers list");
+  assert.equal(parseOfferChoice({ replyId: null, text: "العلبتين" }, { offersShown: false })?.boxes, 2, "the article is read through");
+  assert.equal(parseOfferChoice({ replyId: null, text: "هيوصل خلال 3 ايام؟" }, { offersShown: true }), null, "a number in a delivery question is not an offer");
+  assert.equal(parseOfferChoice({ replyId: null, text: "شكرا" }, { offersShown: true }), null);
+  assert.deepEqual(SATOSLIM_OFFERS.map((offer) => offer.price), [330, 495, 660, 990], "the same prices as the offers reply");
 
   // English wording: saved under "<key>.en"; with none saved, the English default; the shared language question has none.
   const overrides = new Map([["closing", "خلاص"], ["closing.en", "All set"], ["faq_doctor", "الدكتور هنا"]]);
