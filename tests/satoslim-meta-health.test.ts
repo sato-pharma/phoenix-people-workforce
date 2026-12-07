@@ -692,6 +692,9 @@ function theWiringHolds() {
   const section = dashboard.slice(dashboard.indexOf("async function SatoslimMetaHealth("), dashboard.indexOf("export async function SatoslimDashboard("));
   assert.doesNotMatch(section, /overflow-x|min-w-\[|rounded/, "🔒 no sideways scroll and no round corner in the section");
   assert.doesNotMatch(section, /fetch\(|readSatoslimMetaReadings/, "🔒 the page shows the saved reading; it never calls Meta while it loads");
+  assert.ok(section.includes('await readSatoslimMetaHealthView(role === "Super Admin")'), "🔒 the section's words come from the domain layer, and only the Super Admin is told how to connect it");
+  const viewReader = health.slice(health.indexOf("export async function readSatoslimMetaHealthView("), health.indexOf("// ── Telling the Super Admin"));
+  assert.ok(viewReader.includes("row: await readSatoslimMetaHealth()") && !/readSatoslimMetaReadings|graphGet/.test(viewReader), "🔒 the dashboard's reader takes the SAVED row and never reads Meta");
 }
 
 export async function runSatoslimMetaHealthTests() {

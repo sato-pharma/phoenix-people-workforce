@@ -25,6 +25,7 @@ import {
   META_HEALTH_ALERT_TITLE,
   metaConnectionOf,
   metaHealthAlertMessages,
+  metaHealthView,
   parseMetaHealthAlerts,
   parseMetaHealthSnapshot,
   SATOSLIM_META_AD_ACCOUNTS,
@@ -36,6 +37,7 @@ import {
   type MetaHealthAlert,
   type MetaHealthReadings,
   type MetaHealthRow,
+  type MetaHealthView,
   type MetaReading,
   type MetaRejectedAd,
 } from "./health-shape";
@@ -249,6 +251,14 @@ export async function readSatoslimMetaHealth(): Promise<MetaHealthRow | null> {
     logWarning("The Satoslim Meta health row could not be read for the dashboard", { error, labels: { event: "satoslim_meta_health_read_failed" } });
     return null;
   }
+}
+
+/**
+ * For the dashboard: what the "Meta account health" section says right now, from the SAVED row. It never calls Meta,
+ * and never throws. Only the Super Admin (the one seat that can connect it) is told how.
+ */
+export async function readSatoslimMetaHealthView(forSuperAdmin: boolean): Promise<MetaHealthView> {
+  return metaHealthView({ forSuperAdmin, now: Date.now(), row: await readSatoslimMetaHealth(), tokenPresent: metaMarketingToken() !== null });
 }
 
 // ── Telling the Super Admin (Telegram only — never email) ────────────────────────────────────────

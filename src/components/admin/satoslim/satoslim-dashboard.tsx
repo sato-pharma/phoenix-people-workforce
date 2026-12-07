@@ -6,8 +6,7 @@ import { SatoslimReturnsUpload } from "./returns-upload";
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { canManageSatoslimWhatsApp } from "@/lib/satoslim-orders/access";
-import { metaMarketingToken, readSatoslimMetaHealth } from "@/lib/satoslim-orders/meta/health";
-import { metaHealthView } from "@/lib/satoslim-orders/meta/health-shape";
+import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
 import { readSatoslimSummary } from "@/lib/satoslim-orders/summary";
 import {
@@ -122,12 +121,7 @@ function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Arr
  * (metaHealthView): a reading Meta did not answer keeps its last value with its time, and nothing unread is a zero.
  */
 async function SatoslimMetaHealth({ role }: { role: PhoenixRole }) {
-  const view = metaHealthView({
-    forSuperAdmin: role === "Super Admin",
-    now: Date.now(),
-    row: await readSatoslimMetaHealth(),
-    tokenPresent: metaMarketingToken() !== null,
-  });
+  const view = await readSatoslimMetaHealthView(role === "Super Admin");
 
   return (
     <section aria-label="Meta account health" className="space-y-5">
