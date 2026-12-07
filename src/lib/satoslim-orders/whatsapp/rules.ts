@@ -583,6 +583,7 @@ export type SatoslimAutoReplyKey =
   | "change_ask"
   | "cancel_ack"
   | "unrecognised"
+  | "decision_again"
   | "after_done"
   | "language_ask"
   | "faq_menu"
@@ -647,6 +648,14 @@ export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
     key: "unrecognised",
     label: "When the reply is not understood",
     note: "Sent when a buyer types something that is not one of the choices; the choices are shown again under it.",
+  },
+  {
+    defaultBody: "تحب نكمل في طلبك رقم {order}؟ اختار من الاختيارات 👇",
+    defaultBodyEn: "Shall we go on with order {order}? Pick one of the choices 👇",
+    group: "chat",
+    key: "decision_again",
+    label: "Asking again after a question",
+    note: "When a buyer asks a question (delivery, offers, a medical question) before choosing Confirm, Change or Cancel, the bot answers it, then sends this with the three choices again.",
   },
   {
     defaultBody: "شكراً لرسالتك 🌿 طلبك متسجل عندنا، وفريق ساتوسليم هيرد عليك قريب.",
@@ -797,11 +806,19 @@ export function normaliseArabic(text: string): string {
     .trim();
 }
 
+/**
+ * Typed words for each choice, after normaliseArabic. The owner (7 Dec 2026, "check the previous questions and train
+ * yourself on similar situations"): the first buyer typed "تمام" instead of tapping and was told she was not
+ * understood — the everyday ways to say yes, change or no are read too.
+ */
 const DECISION_WORDS: Record<SatoslimDecision, string[]> = {
-  cancel: ["الغاء", "الغي", "الغيه", "cancel"],
-  change: ["تعديل", "عدل", "تغيير", "change"],
-  confirmed: ["تاكيد", "اكد", "مؤكد", "موافق", "نعم", "ايوه", "confirm", "yes"],
+  cancel: ["الغاء", "الغي", "الغيه", "لغي", "الغوه", "الغيلي", "cancel"],
+  change: ["تعديل", "عدل", "اعدل", "نعدل", "تغيير", "اغير", "نغير", "change", "edit", "modify"],
+  confirmed: ["تاكيد", "اكد", "اكده", "مؤكد", "موافق", "موافقه", "نعم", "ايوه", "ايوا", "اه", "تمام", "تمم", "ماشي", "اكيد", "اوكي", "اوك", "حاضر", "confirm", "confirmed", "yes", "ok", "okay", "sure"],
 };
+
+/** "مش عايز" (I don't want it) is a cancel, read as a phrase because each word alone is not. */
+const CANCEL_PHRASES = ["مش عايز", "مش عاوز", "مش عايزه", "مش عاوزه", "مش محتاج", "مش محتاجه", "don t want", "dont want"];
 
 /** The buyer's choice from a tap or typed words, or null when it is not clearly one of the three. */
 export function parseBuyerDecision(inbound: Pick<SatoslimInbound, "replyId" | "text">, labels: SatoslimButtonLabels): SatoslimDecision | null {
@@ -813,7 +830,10 @@ export function parseBuyerDecision(inbound: Pick<SatoslimInbound, "replyId" | "t
   const exact = (Object.keys(byLabel) as SatoslimDecision[]).find((decision) => normaliseArabic(byLabel[decision]) === text);
   if (exact) return exact;
   const words = new Set(text.split(" "));
-  const hits = (Object.keys(DECISION_WORDS) as SatoslimDecision[]).filter((decision) => DECISION_WORDS[decision].some((word) => words.has(word)));
+  const padded = ` ${text} `;
+  const hits = (Object.keys(DECISION_WORDS) as SatoslimDecision[]).filter(
+    (decision) => DECISION_WORDS[decision].some((word) => words.has(word)) || (decision === "cancel" && CANCEL_PHRASES.some((phrase) => padded.includes(` ${phrase} `))),
+  );
   return hits.length === 1 ? hits[0]! : null;
 }
 
@@ -975,6 +995,27 @@ export function parseFaqTopic(inbound: Pick<SatoslimInbound, "replyId" | "text">
   return null;
 }
 
+/** Words that make a message a question, after normaliseArabic. */
+const QUESTION_WORDS = ["ايه", "امتي", "كام", "بكام", "هل", "ازاي", "فين", "ليه", "ينفع", "اعرف", "متاح", "متاحه", "what", "when", "how", "where", "which", "can"];
+const TOPIC_WORDS = new Set(FAQ_WORDS.flatMap(([, list]) => list));
+
+/**
+ * The menu question a buyer asks in the MIDDLE of the chat, where a typed message would otherwise be taken as their
+ * answer: a menu tap, or a typed message that is a question ("ايه العروض المتاحة", "الشحن هيوصل امتي؟") or nothing
+ * but the topic ("العروض"). The owner (7 Dec 2026): he pressed Change, asked "ايه العروض المتاحة", and the bot kept
+ * the question as his change and closed the chat. A change that only mentions a topic ("عايز اغير العنوان والتوصيل
+ * بعد الضهر") is still the change.
+ */
+export function parseMidChatQuestion(inbound: Pick<SatoslimInbound, "replyId" | "text">): SatoslimFaqTopic | null {
+  if (inbound.replyId?.startsWith(`${FAQ_PREFIX}|`)) return parseFaqTopic(inbound);
+  const topic = parseFaqTopic({ replyId: null, text: inbound.text });
+  if (!topic) return null;
+  const raw = String(inbound.text ?? "");
+  const words = normaliseArabic(raw).split(" ");
+  if (/[?؟]/.test(raw) || words.some((word) => QUESTION_WORDS.includes(word))) return topic;
+  return words.every((word) => TOPIC_WORDS.has(word)) ? topic : null;
+}
+
 // ── One step of the chat ──
 
 export type SatoslimAnswers = Record<string, unknown>;
@@ -1113,6 +1154,8 @@ function afterLanguage(decision: SatoslimDecision, answers: SatoslimAnswers, ctx
     };
   }
   if (decision === "change") {
+    const offer = savedOffer(answers);
+    if (offer) return closeWithOffer({ ...answers, change_request: answers.change_request ?? offerName(offer, "ar") }, offer, ctx);
     return {
       outcome: "change_requested",
       patch: { answers, current_question_key: CHANGE_STEP, status: "open" },
@@ -1131,6 +1174,40 @@ function answerFaq(topic: SatoslimFaqTopic, language: SatoslimLanguage, ctx: Sat
   if (topic === "medical") return [{ body: replyIn(ctx, "faq_medical_menu", language), kind: "faq_menu", language, menu: "medical" }];
   if (topic === "offers") return [{ body: replyIn(ctx, "faq_offers", language), kind: "offer_list", language }];
   return [mainMenu(replyIn(ctx, FAQ_ANSWER[topic], language), language)];
+}
+
+/**
+ * A menu question asked in the middle of the chat (owner, 7 Dec 2026): answered on its own — the offers as the list to
+ * pick from, a medical question as the medical menu, the rest as plain text — and the chat's own question follows.
+ */
+function answerMidway(topic: SatoslimFaqTopic, language: SatoslimLanguage, ctx: SatoslimStepContext): SatoslimOutgoing[] {
+  if (topic === "medical") return [{ body: replyIn(ctx, "faq_medical_menu", language), kind: "faq_menu", language, menu: "medical" }];
+  if (topic === "offers") return [{ body: replyIn(ctx, "faq_offers", language), kind: "offer_list", language }];
+  return [{ kind: "text", text: replyIn(ctx, FAQ_ANSWER[topic], language) }];
+}
+
+/** The offers list remembered on the chat, so a bare "2" next is read as an offer. */
+function shownFor(topic: SatoslimFaqTopic, answers: SatoslimAnswers): SatoslimAnswers | undefined {
+  return topic === "offers" ? { ...answers, offers_shown: true } : undefined;
+}
+
+function offerChosenText(offer: SatoslimOffer, language: SatoslimLanguage, ctx: SatoslimStepContext): string {
+  return replyIn(ctx, "offer_chosen", language, { offer: offerName(offer, language), price: formatEgp(offer.price) });
+}
+
+function withOffer(answers: SatoslimAnswers, offer: SatoslimOffer): SatoslimAnswers {
+  return { ...answers, offer_choice: { boxes: offer.boxes, price: offer.price } };
+}
+
+/** An offer picked while changing the order: the choice is the change, and the chat ends on the offer's reply. */
+function closeWithOffer(answers: SatoslimAnswers, offer: SatoslimOffer, ctx: SatoslimStepContext): SatoslimStep {
+  const language = conversationLanguage(answers);
+  return { outcome: "offer_chosen", patch: { answers, current_question_key: null, status: "done" }, send: [mainMenu(offerChosenText(offer, language, ctx), language)] };
+}
+
+function savedOffer(answers: SatoslimAnswers): SatoslimOffer | null {
+  const choice = answers.offer_choice as { boxes?: unknown } | undefined;
+  return SATOSLIM_OFFERS.find((offer) => offer.boxes === choice?.boxes) ?? null;
 }
 
 /**
@@ -1172,9 +1249,35 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
 
   const current = state.currentQuestionKey ?? DECISION_STEP;
 
+  const offersShown = state.answers.offers_shown === true;
+
   if (current === DECISION_STEP) {
+    // A question before the choice is answered, and the three choices come again (owner, 7 Dec 2026).
+    const again = (topic: SatoslimFaqTopic): SatoslimStep => {
+      const answers = shownFor(topic, state.answers);
+      return {
+        outcome: "faq_answered",
+        patch: { ...(answers ? { answers } : {}), status: "open" },
+        send: [...answerMidway(topic, language, ctx), { body: replyIn(ctx, "decision_again", language), kind: "decision_buttons" }],
+      };
+    };
+    const asked = parseMidChatQuestion(inbound);
+    if (asked) return again(asked);
     const decision = parseBuyerDecision(inbound, ctx.buttons);
-    if (!decision) return { outcome: "unrecognised", patch: { status: "open" }, send: [{ body: unrecognised, kind: "decision_buttons" }] };
+    if (!decision) {
+      // "عايز علبتين" instead of a button is a change to that offer.
+      const offer = parseOfferChoice(inbound, { offersShown });
+      if (offer) {
+        return {
+          outcome: "language_asked",
+          patch: { answers: withOffer(state.answers, offer), buyer_decision: "change", current_question_key: LANGUAGE_STEP, status: "open" },
+          send: [{ body: replyIn(ctx, "language_ask", "ar"), kind: "language_buttons" }],
+        };
+      }
+      const topic = parseFaqTopic(inbound);
+      if (topic) return again(topic);
+      return { outcome: "unrecognised", patch: { status: "open" }, send: [{ body: unrecognised, kind: "decision_buttons" }] };
+    }
     return {
       outcome: "language_asked",
       patch: { buyer_decision: decision, current_question_key: LANGUAGE_STEP, status: "open" },
@@ -1184,7 +1287,15 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
 
   if (current === LANGUAGE_STEP) {
     const chosen = parseBuyerLanguage(inbound);
-    if (!chosen) return { outcome: "unrecognised", patch: {}, send: [{ body: replyIn(ctx, "language_ask", "ar"), kind: "language_buttons" }] };
+    if (!chosen) {
+      const asked = parseFaqTopic(inbound);
+      const answers = asked ? shownFor(asked, state.answers) : undefined;
+      return {
+        outcome: asked ? "faq_answered" : "unrecognised",
+        patch: answers ? { answers } : {},
+        send: [...(asked ? answerMidway(asked, "ar", ctx) : []), { body: replyIn(ctx, "language_ask", "ar"), kind: "language_buttons" }],
+      };
+    }
     const answers = { ...state.answers, language: chosen };
     if (!state.buyerDecision) {
       return { outcome: "language_chosen", patch: { answers, current_question_key: DECISION_STEP, status: "open" }, send: [{ body: replyIn(ctx, "unrecognised", chosen), kind: "decision_buttons" }] };
@@ -1193,7 +1304,15 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
   }
 
   if (current === CHANGE_STEP) {
+    // A question is answered and the change is asked for again — never kept as the change (owner, 7 Dec 2026).
+    const asked = parseMidChatQuestion(inbound);
+    if (asked) {
+      const answers = shownFor(asked, state.answers);
+      return { outcome: "faq_answered", patch: answers ? { answers } : {}, send: [...answerMidway(asked, language, ctx), { kind: "text", text: replyIn(ctx, "change_ask", language) }] };
+    }
     const typed = typedAnswer(inbound);
+    const offer = parseOfferChoice(inbound, { offersShown });
+    if (offer) return closeWithOffer(withOffer({ ...state.answers, change_request: typed ?? offerName(offer, "ar") }, offer), offer, ctx);
     if (!typed) return { outcome: "unrecognised", patch: {}, send: [{ kind: "text", text: replyIn(ctx, "change_ask", language) }] };
     return closeWith({ ...state.answers, change_request: typed }, ctx, "completed");
   }
@@ -1201,15 +1320,33 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
   const question = ctx.questions.find((candidate) => candidate.key === current);
   if (!question) return advance(state.answers, ctx, "answered");
 
+  /** A question or an offer between the chat's questions: answered, then the same question again. */
+  const reask = (outcome: SatoslimStep["outcome"], send: SatoslimOutgoing[], answers?: SatoslimAnswers): SatoslimStep => ({
+    outcome,
+    patch: answers ? { answers } : {},
+    send: [...send, askQuestion(question, language)],
+  });
+  const tappedOffer = inbound.replyId?.startsWith(`${OFFER_PREFIX}|`) ? parseOfferChoice(inbound, { offersShown: true }) : null;
+  if (tappedOffer) return reask("offer_chosen", [{ kind: "text", text: offerChosenText(tappedOffer, language, ctx) }], withOffer(state.answers, tappedOffer));
+
   if (question.kind === "list") {
     const option = matchOption(question, inbound);
-    if (!option) return { outcome: "unrecognised", patch: {}, send: [{ kind: "text", text: unrecognised }, askQuestion(question, language)] };
-    return advance({ ...state.answers, [question.key]: option.title }, ctx, "answered");
+    if (option) return advance({ ...state.answers, [question.key]: option.title }, ctx, "answered");
+    const offer = parseOfferChoice(inbound, { offersShown: false });
+    if (offer) return reask("offer_chosen", [{ kind: "text", text: offerChosenText(offer, language, ctx) }], withOffer(state.answers, offer));
+    const topic = parseFaqTopic(inbound);
+    if (topic) return reask("faq_answered", answerMidway(topic, language, ctx), shownFor(topic, state.answers));
+    return { outcome: "unrecognised", patch: {}, send: [{ kind: "text", text: unrecognised }, askQuestion(question, language)] };
   }
 
+  const asked = parseMidChatQuestion(inbound);
+  if (asked) return reask("faq_answered", answerMidway(asked, language, ctx), shownFor(asked, state.answers));
   const typed = typedAnswer(inbound);
   if (!typed) return { outcome: "unrecognised", patch: {}, send: [{ kind: "text", text: unrecognised }, askQuestion(question, language)] };
-  return advance({ ...state.answers, [question.key]: typed }, ctx, "answered");
+  // A typed answer that also names an offer ("العنوان صح بس عايزها 3 علب") keeps both.
+  const offer = parseOfferChoice({ replyId: null, text: typed }, { offersShown: false });
+  const answered = { ...state.answers, [question.key]: typed };
+  return advance(offer ? withOffer(answered, offer) : answered, ctx, "answered");
 }
 
 // ── What goes on the wire for each outgoing message ──

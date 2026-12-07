@@ -15,6 +15,7 @@ import {
   parseBuyerDecision,
   parseBuyerLanguage,
   parseFaqTopic,
+  parseMidChatQuestion,
   parseOfferChoice,
   SATOSLIM_OFFERS,
   pickConversation,
@@ -239,7 +240,8 @@ export async function runSatoslimWhatsAppTests() {
   assert.equal(changeAsk.outcome, "change_requested");
   assert.match(sent(changeAsk).text ?? "", /write the change/, "change is asked in the chosen language");
   const changeText = decideInboundStep(state({ answers: { language: "ar" }, buyerDecision: "change", currentQuestionKey: changeAsk.patch.current_question_key ?? null, status: "open" }), { replyId: null, text: "عايزها 3 علب" }, ctx);
-  assert.deepEqual(changeText.patch.answers, { change_request: "عايزها 3 علب", language: "ar" });
+  assert.deepEqual(changeText.patch.answers, { change_request: "عايزها 3 علب", language: "ar", offer_choice: { boxes: 3, price: 660 } }, "a change that names an offer keeps the words and the offer");
+  assert.equal(changeText.outcome, "offer_chosen");
   assert.equal(changeText.patch.status, "done");
 
   const cancelTap = decideInboundStep(state({}), { replyId: "SATOSLIM_CANCEL", text: null }, ctx);
@@ -321,6 +323,67 @@ export async function runSatoslimWhatsAppTests() {
   assert.equal(parseOfferChoice({ replyId: null, text: "هيوصل خلال 3 ايام؟" }, { offersShown: true }), null, "a number in a delivery question is not an offer");
   assert.equal(parseOfferChoice({ replyId: null, text: "شكرا" }, { offersShown: true }), null);
   assert.deepEqual(SATOSLIM_OFFERS.map((offer) => offer.price), [330, 495, 660, 990], "the same prices as the offers reply");
+
+  // ── Today's real chats, read back (owner, 7 Dec 2026: "check the previous questions and train yourself on similar
+  // situations") — each case is the buyer's exact words. ──
+  // 1. "تمام" typed at the template's three buttons was "not understood". The everyday yes, change and no are read.
+  for (const yes of ["تمام", "اوكي", "ok", "ماشي", "اكيد", "ايوة", "تمام شكرا"]) assert.equal(parseBuyerDecision({ replyId: null, text: yes }, SATOSLIM_DEFAULT_BUTTONS), "confirmed", `"${yes}" is a confirm`);
+  assert.equal(parseBuyerDecision({ replyId: null, text: "عايز اغير العنوان" }, SATOSLIM_DEFAULT_BUTTONS), "change");
+  assert.equal(parseBuyerDecision({ replyId: null, text: "مش عايزه الطلب" }, SATOSLIM_DEFAULT_BUTTONS), "cancel", "\"I don't want it\" is a cancel");
+  assert.equal(parseBuyerDecision({ replyId: null, text: "تمام بس عايز اعدل" }, SATOSLIM_DEFAULT_BUTTONS), null, "a yes and a change at once is still not guessed");
+  const typedYes = decideInboundStep(state({}), { replyId: null, text: "تمام" }, ctx);
+  assert.equal(typedYes.outcome, "language_asked", "the first buyer's \"تمام\" goes on, like the button");
+  assert.equal(typedYes.patch.buyer_decision, "confirmed");
+
+  // 2. He pressed Change, then asked "ايه العروض المتاحة": the bot kept the question as his change and closed the chat.
+  const atChange = (answers: Record<string, unknown> = { language: "ar" }) => state({ answers, buyerDecision: "change", currentQuestionKey: changeAsk.patch.current_question_key ?? null, status: "open" });
+  const askedAtChange = decideInboundStep(atChange(), { replyId: null, text: "ايه العروض المتاحة" }, ctx);
+  assert.equal(askedAtChange.outcome, "faq_answered", "a question at the change step is answered, never kept as the change");
+  assert.deepEqual(askedAtChange.send.map((outgoing) => outgoing.kind), ["offer_list", "text"], "the offers list, then the change is asked again");
+  assert.match(sent(askedAtChange, 1).text ?? "", /اكتب لنا التعديل/);
+  assert.equal(askedAtChange.patch.status, undefined, "the chat stays open");
+  assert.equal(askedAtChange.patch.answers?.change_request, undefined);
+  assert.equal(askedAtChange.patch.answers?.offers_shown, true);
+  // 3. Then "علبتين" from the list: the offer IS the change, and the chat ends on the offer's reply.
+  const pickedAtChange = decideInboundStep(atChange({ language: "ar", offers_shown: true }), { replyId: null, text: "علبتين" }, ctx);
+  assert.equal(pickedAtChange.outcome, "offer_chosen");
+  assert.equal(pickedAtChange.patch.status, "done");
+  assert.deepEqual(pickedAtChange.patch.answers, { change_request: "علبتين", language: "ar", offers_shown: true, offer_choice: { boxes: 2, price: 495 } });
+  assert.match(sent(pickedAtChange).body ?? "", /علبتين بـ 495 جنيه/);
+  assert.equal(decideInboundStep(atChange(), { replyId: null, text: "الشحن هيوصل امتي؟" }, ctx).outcome, "faq_answered", "a delivery question too");
+  const realChange = decideInboundStep(atChange(), { replyId: null, text: "عايز اغير العنوان والتوصيل بعد الضهر" }, ctx);
+  assert.equal(realChange.outcome, "completed", "a change that only mentions delivery is still the change");
+  assert.equal(realChange.patch.answers?.change_request, "عايز اغير العنوان والتوصيل بعد الضهر");
+  assert.equal(parseMidChatQuestion({ replyId: null, text: "العروض" }), "offers", "the topic alone is a question");
+  assert.equal(parseMidChatQuestion({ replyId: null, text: "التوصيل بكره" }), null, "a topic word inside an instruction is not");
+
+  // The same at the three buttons: a question is answered and the three choices come again.
+  const askedFirst = decideInboundStep(state({}), { replyId: null, text: "ايه العروض المتاحة" }, ctx);
+  assert.deepEqual(askedFirst.send.map((outgoing) => outgoing.kind), ["offer_list", "decision_buttons"]);
+  assert.match(sent(askedFirst, 1).body ?? "", /25412/, "asked again by order number");
+  assert.equal(askedFirst.patch.buyer_decision, undefined, "no choice is made for the buyer");
+  const worryFirst = decideInboundStep(state({}), { replyId: null, text: "عندي سكر" }, ctx);
+  assert.equal(worryFirst.outcome, "faq_answered", "a worry written as a statement before the buttons is answered too");
+  assert.deepEqual(worryFirst.send.map((outgoing) => outgoing.kind), ["text", "decision_buttons"]);
+  assert.match(sent(worryFirst).text ?? "", /متظبط/);
+  const offerFirst = decideInboundStep(state({ answers: { offers_shown: true } }), { replyId: "OFFER|3", text: "3 علب - 660 جنيه" }, ctx);
+  assert.equal(offerFirst.patch.buyer_decision, "change", "an offer picked before the buttons is a change to it");
+  assert.equal(offerFirst.patch.current_question_key, SATOSLIM_LANGUAGE_STEP);
+  const offerAfterLanguage = decideInboundStep(state({ answers: { offer_choice: { boxes: 3, price: 660 }, offers_shown: true }, buyerDecision: "change", currentQuestionKey: SATOSLIM_LANGUAGE_STEP, status: "open" }), { replyId: SATOSLIM_LANGUAGE_REPLY_IDS.ar, text: "عربي" }, ctx);
+  assert.equal(offerAfterLanguage.outcome, "offer_chosen", "and once the language is known the chat ends on the offer, never asking for the change again");
+  assert.match(sent(offerAfterLanguage).body ?? "", /3 علب بـ 660 جنيه/);
+
+  // Between the chat's questions: answered, then the same question again; nothing is saved as the answer.
+  const askedMidQuestion = decideInboundStep(state({ answers: { language: "ar" }, currentQuestionKey: "delivery_time", status: "open" }), { replyId: null, text: "الشحن بياخد قد ايه؟" }, ctx);
+  assert.equal(askedMidQuestion.outcome, "faq_answered");
+  assert.deepEqual(askedMidQuestion.send.map((outgoing) => outgoing.kind), ["text", "question"]);
+  assert.match(sent(askedMidQuestion).text ?? "", /48 ساعة/);
+  const askedAtAddress = decideInboundStep(state({ answers: { delivery_time: "بالليل", language: "ar" }, currentQuestionKey: "address_check", status: "open" }), { replyId: null, text: "انا حامل ينفع اخده؟" }, ctx);
+  assert.equal(askedAtAddress.outcome, "faq_answered", "a question at the address is answered, never saved as the address");
+  assert.match(sent(askedAtAddress).text ?? "", /الحمل أو الرضاعة/);
+  const addressAndOffer = decideInboundStep(state({ answers: { delivery_time: "بالليل", language: "ar" }, currentQuestionKey: "address_check", status: "open" }), { replyId: null, text: "العنوان صح بس عايزها 3 علب" }, ctx);
+  assert.equal(addressAndOffer.patch.answers?.address_check, "العنوان صح بس عايزها 3 علب", "the address answer is kept whole");
+  assert.deepEqual(addressAndOffer.patch.answers?.offer_choice, { boxes: 3, price: 660 }, "and the offer it names is kept for the agency");
 
   // English wording: saved under "<key>.en"; with none saved, the English default; the shared language question has none.
   const overrides = new Map([["closing", "خلاص"], ["closing.en", "All set"], ["faq_doctor", "الدكتور هنا"]]);
