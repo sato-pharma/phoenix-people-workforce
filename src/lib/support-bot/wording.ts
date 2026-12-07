@@ -385,7 +385,7 @@ const ENTRIES = [
   {
     key: "payslip_link",
     group: "help",
-    when: "Any question about a payslip or a salary",
+    when: "The person asks where their payslip is, or how to open it",
     en: text("Your payslips are on your own Payslips page in Phoenix: {link}", "For your privacy, I never show a salary figure in this chat."),
     ar: text("قسائم راتبك موجودة في صفحة Payslips الخاصة بك على فينيكس: {link}", "حفاظاً على خصوصيتك، لا أعرض أي رقم خاص بالراتب في هذه المحادثة أبداً."),
   },

@@ -22,7 +22,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { createAccessContext } from "@/lib/auth/permissions";
 import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";
-import { temporaryPasswordSignInGate } from "@/lib/auth/temporary-password";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
 import { HR_ID_LOOKUP_CHUNK } from "@/lib/employees/names-by-hr-id";
 import { hrIdLookupKeys, hrIdsMatch } from "@/lib/hr-id";
@@ -41,7 +40,6 @@ import type {
   SupportRequestLine,
   SupportRequestsReading,
   SupportSelfServicePorts,
-  SupportSignInState,
   SupportStuckRequest,
 } from "@/lib/support-bot/self-service";
 
@@ -58,17 +56,19 @@ function unreadable(event: string, message: string, error: unknown): null {
 
 // ── The person's own sign-in account ────────────────────────────────────────────────────────────
 
-/** What the bot reads off a person's own sign-in account. Never the password, never its hash. */
+/**
+ * What the bot reads off a person's own sign-in account: who to read their requests AS, and nothing else.
+ * Never the password or its hash — and, since 8 Dec 2026, never a lock or a temporary password either: the bot
+ * says nothing about the state of anybody's account, so it does not read it (owner: "the support never answer
+ * personal questions").
+ */
 export type SupportAccount = {
-  forcePasswordReset: boolean;
-  /** As the row holds it; `supportLockedUntilIso` turns it into an ISO time. */
-  lockedUntil: string | null;
   loginId: string | null;
   role: string;
-  temporaryPasswordExpiresAt: string | null;
 };
 
-const ACCOUNT_COLUMNS = "login_id,role,hr_id,is_active,is_test_persona,force_password_reset,temporary_password_expires_at,locked_until";
+/** Exported so the test can hold the list: a column about the account's state is never one of them. */
+export const SUPPORT_ACCOUNT_COLUMNS = "login_id,role,hr_id,is_active,is_test_persona";
 
 /**
  * The one account a person is served through: active, and not a test account — the same row
@@ -77,54 +77,16 @@ const ACCOUNT_COLUMNS = "login_id,role,hr_id,is_active,is_test_persona,force_pas
 export function supportAccountFrom(rows: ReadonlyArray<Row>): SupportAccount | null {
   const row = rows.find((candidate) => candidate.is_active === true && candidate.is_test_persona !== true);
   if (!row) return null;
-  return {
-    forcePasswordReset: row.force_password_reset === true,
-    lockedUntil: text(row.locked_until) || null,
-    loginId: text(row.login_id) || null,
-    role: text(row.role),
-    temporaryPasswordExpiresAt: text(row.temporary_password_expires_at) || null,
-  };
+  return { loginId: text(row.login_id) || null, role: text(row.role) };
 }
 
 /** Reads the account by every spelling of the HR ID, as `loadSupportPerson` does. Throws on a failed read. */
 async function loadSupportAccount(hrId: string): Promise<SupportAccount | null> {
   const keys = hrIdLookupKeys(hrId);
   if (keys.length === 0) return null;
-  const { data, error } = await getSupabaseAdmin().from("app_auth_users").select(ACCOUNT_COLUMNS).in("hr_id", keys);
+  const { data, error } = await getSupabaseAdmin().from("app_auth_users").select(SUPPORT_ACCOUNT_COLUMNS).in("hr_id", keys);
   if (error) throw error;
   return supportAccountFrom((data ?? []) as Row[]);
-}
-
-/**
- * Has the temporary password this person was sent run out? Decided by the sign-in route's own rule
- * (`temporaryPasswordSignInGate`, the function app/api/auth/login/route.ts asks), never by a second one
- * written here — so the bot says "expired" exactly when signing in would be refused for it. By that rule a
- * marker that cannot be read counts as expired, and a reset with no marker at all is a setup link still
- * waiting, which is not an expired temporary password.
- */
-export function supportTemporaryPasswordExpired(
-  account: Pick<SupportAccount, "forcePasswordReset" | "temporaryPasswordExpiresAt">,
-  now: Date,
-): boolean {
-  return temporaryPasswordSignInGate(account, now) === "temporary_password_expired";
-}
-
-/** A stored lock time as an ISO time, or null for none and for one that is not a time. */
-export function supportLockedUntilIso(value: string | null | undefined): string | null {
-  const at = value && value.trim() ? Date.parse(value) : Number.NaN;
-  return Number.isFinite(at) ? new Date(at).toISOString() : null;
-}
-
-/**
- * What stands between this account and signing in. Whether a lock is still running is left to
- * `supportSignInLocked`, which is given the clock; the lock time is handed over whether past or ahead.
- */
-export function supportSignInStateFrom(account: SupportAccount, now: Date): SupportSignInState {
-  return {
-    lockedUntil: supportLockedUntilIso(account.lockedUntil),
-    mustChoosePassword: account.forcePasswordReset,
-    temporaryPasswordExpired: supportTemporaryPasswordExpired(account, now),
-  };
 }
 
 // ── The person's own requests ───────────────────────────────────────────────────────────────────

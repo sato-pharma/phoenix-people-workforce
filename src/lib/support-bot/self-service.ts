@@ -19,16 +19,6 @@
 // dead the moment the page opened. The bot gives the address and the steps; the page sends the code to the
 // work address on record, exactly as it does for everybody.
 
-/** What stands between a person and signing in, as their own account records it. */
-export type SupportSignInState = {
-  /** When a lock after several wrong passwords ends, as an ISO time; null when the account is not locked. */
-  lockedUntil: string | null;
-  /** Phoenix is waiting for this person to choose a password of their own. */
-  mustChoosePassword: boolean;
-  /** The temporary password they were sent has run out. */
-  temporaryPasswordExpired: boolean;
-};
-
 /** One of the person's own requests, in the words their Phoenix page uses. Never an amount of money. */
 export type SupportRequestLine = {
   /** The status as the page prints it ("Pending manager approval"). */
@@ -67,26 +57,6 @@ export const SUPPORT_SELF_SERVICE_PATHS = {
 
 /** How many of the person's requests one message lists; the page behind the link holds the rest. */
 export const SUPPORT_REQUESTS_SHOWN = 5;
-
-/** True while a lock is still running. A lock in the past, or an unreadable time, is not a lock. */
-export function supportSignInLocked(state: SupportSignInState, now: Date): boolean {
-  const until = state.lockedUntil ? Date.parse(state.lockedUntil) : Number.NaN;
-  return Number.isFinite(until) && until > now.getTime();
-}
-
-const CAIRO_CLOCK = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, minute: "2-digit", timeZone: "Africa/Cairo" });
-
-/** "14:35" on Cairo's clock for an ISO time; empty for a time that is not one. Server-side text only. */
-export function supportCairoClock(iso: string | null | undefined): string {
-  const at = iso ? Date.parse(iso) : Number.NaN;
-  return Number.isFinite(at) ? CAIRO_CLOCK.format(new Date(at)) : "";
-}
-
-/** A balance as a person reads it: whole days plainly, a half day as it is, never a rounding of either. */
-export function supportLeaveDaysLabel(days: number): string {
-  const safe = Number.isFinite(days) && days > 0 ? days : 0;
-  return Number.isInteger(safe) ? String(safe) : String(Math.round(safe * 100) / 100);
-}
 
 /** The person's latest requests, one a line, newest first as the port returned them. */
 export function supportRequestLines(requests: readonly SupportRequestLine[]): string {

@@ -13,13 +13,13 @@ import {
   type SupportBotLanguage,
   type SupportHelpContext,
 } from "../src/lib/support-bot/rules.ts";
-import type { SupportRequestsReading, SupportSignInState } from "../src/lib/support-bot/self-service.ts";
+import type { SupportRequestsReading } from "../src/lib/support-bot/self-service.ts";
 import type { SupportConversation, SupportConversationPatch, SupportIdentity, SupportMessageDraft, SupportPerson } from "../src/lib/support-bot/store.ts";
 import type { SupportBotSendInput } from "../src/lib/support-bot/telegram-api.ts";
 import type { SupportBotCommand, SupportBotUpdate } from "../src/lib/support-bot/telegram-update.ts";
 import type { SupportOfferedPage } from "../src/lib/support-bot/understanding.ts";
 import { renderSupportWording, renderSupportWordingBilingual, type SupportWordingKey } from "../src/lib/support-bot/wording.ts";
-import { SUPPORT_TEST_EXPECTED, SUPPORT_TEST_QUESTIONS, runSupportQuestionTest, type SupportTestUnderstand } from "../scripts/support-bot-question-test.ts";
+import { SUPPORT_TEST_EXPECTED, SUPPORT_TEST_QUESTIONS, runSupportQuestionTest, supportReplyRuleProblems, type SupportTestUnderstand } from "../scripts/support-bot-question-test.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THE PHOENIX SUPPORT DESK, RUN WHOLE — no database, no Telegram, no model.
@@ -72,7 +72,7 @@ type World = {
   console: boolean;
   conversations: SupportConversation[];
   /** What the person's own Phoenix pages would show. `null` = could not be read. */
-  facts: { days: number | null; managers: string[] | null; requests: SupportRequestsReading | null; signIn: SupportSignInState | null };
+  facts: { managers: string[] | null; requests: SupportRequestsReading | null };
   failNotify: boolean;
   failUpdate: boolean;
   identities: Map<string, SupportIdentity>;
@@ -144,7 +144,7 @@ function makeWorld(options: { known?: boolean } = {}): World {
     connectUrl: CONNECT_URL,
     console: false,
     conversations: [],
-    facts: { days: null, managers: null, requests: null, signIn: null },
+    facts: { managers: null, requests: null },
     failNotify: false,
     failUpdate: false,
     identities: new Map(),
@@ -271,10 +271,6 @@ function makeWorld(options: { known?: boolean } = {}): World {
       return world.answers;
     },
     selfService: {
-      async leaveBalanceDays(hrId) {
-        world.log.push(`read:leave:${hrId}`);
-        return world.facts.days;
-      },
       async productManagers(hrId) {
         world.log.push(`read:product:${hrId}`);
         return world.facts.managers;
@@ -282,10 +278,6 @@ function makeWorld(options: { known?: boolean } = {}): World {
       async requests(hrId) {
         world.log.push(`read:requests:${hrId}`);
         return world.facts.requests;
-      },
-      async signInState(hrId) {
-        world.log.push(`read:signin:${hrId}`);
-        return world.facts.signIn;
       },
     },
     async send(input) {
@@ -517,83 +509,99 @@ async function testTheEmailedCode() {
   assert.equal(known.identities.get(CHAT)?.hrId, "E-1", "🔴 and can never re-tie their Telegram to somebody else");
 }
 
-// Phase 2: leave balance, where a request stands, signing in, the payslip page, Report It, the Product Manager.
+// Phase 2: where the leave balance is, where a request stands, signing in, the payslip page, Report It, the
+// Product Manager. 🔒 Owner, 8 Dec 2026: "the support never answer personal questions — it leads the person to
+// where to get this data from the system — but never answer critical danger questions".
 async function testWhatTheBotAnswersByItself() {
+  const nothingRead = (world: World): boolean => !world.log.some((entry) => entry.startsWith("read:"));
   const world = makeWorld();
-  world.facts.days = 12.5;
   world.understanding = { confident: true, intent: "leave_balance", reason: null };
   assert.equal(await handleSupportBotUpdate(said("How many leave days do I have?"), world.ports), "answered");
-  assert.ok(world.log.includes("read:leave:E-1"), "🔴 HEADLINE 7: the fact that is read is this person's own");
-  assert.equal(lastSent(world).text, english("leave_balance", { days: "12.5", firstName: "Mona", link: `${PHOENIX}/employee-portals/vacation-report` }));
+  assert.ok(nothingRead(world), "🔴 a leave-balance question reads nothing about the person");
+  assert.equal(lastSent(world).text, english("leave_link", { link: `${PHOENIX}/employee-portals/vacation-report` }), "🔴 it is answered with the page that shows the balance");
+  assert.ok(!/[0-9٠-٩]/.test(lastSent(world).text), "🔴 and no number of days is ever sent in the chat");
   assert.deepEqual(lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "tap" ? button.data : "link"))), [["a:solved"], ["a:stuck"], ["a:owner"]]);
   assert.equal(world.notices.length, 0, "what the bot answered by itself never reaches the owner");
   assert.equal(world.conversations[0]!.coach.service, "leave");
 
-  // The same question when the balance cannot be read: said so, with the page — never a zero.
-  world.facts.days = null;
+  // The same question from the menu: the same link.
   assert.equal(await handleSupportBotUpdate(tapped("h:leave"), world.ports), "answered");
-  assert.equal(botKeys(world).at(-1), "leave_unreadable");
-  assert.ok(!/[0-9]/.test(lastSent(world).text), "🔴 HEADLINE 7: an unreadable balance is never sent as a number");
+  assert.equal(botKeys(world).at(-1), "leave_link");
 
   // "Still not working" after an answer of the bot's own: one question, read like any other message. It reads
   // as the same leave question, so the answer that did not work is not sent again: the owner.
   assert.equal(await handleSupportBotUpdate(tapped("a:stuck"), world.ports), "answered");
   const readBefore = world.understood.length;
-  const balanceReads = (): number => world.log.filter((entry) => entry === "read:leave:E-1").length;
-  const balanceReadsBefore = balanceReads();
+  const linksSent = (): number => botKeys(world).filter((key) => key === "leave_link").length;
+  const linksSentBefore = linksSent();
   assert.equal(await handleSupportBotUpdate(said("My report shows a different number"), world.ports), "handed_over");
   assert.deepEqual(world.understood.slice(readBefore), ["My report shows a different number"], "🔴 the person's own words after Still not working are read, so a different question can still be answered");
   assert.equal(world.conversations[0]!.handoverReason, "still_stuck");
-  assert.equal(balanceReads(), balanceReadsBefore, "🔴 the balance was not read and sent a second time: the answer that did not work is never repeated");
+  assert.equal(linksSent(), linksSentBefore, "🔴 the link was not sent a second time: the answer that did not work is never repeated");
 
   // After "Something else", a question the bot can answer is answered by the bot — never handed over unread
   // (owner, 6 Dec 2026: "when I was testing every question, it was looping it to Omar Gawish").
   const elseWorld = makeWorld();
-  elseWorld.facts.days = 9;
   assert.equal(await handleSupportBotUpdate(tapped("m:other"), elseWorld.ports), "answered");
   assert.equal(await handleSupportBotUpdate(tapped("h:else"), elseWorld.ports), "answered");
   assert.equal(botKeys(elseWorld).at(-1), "other_ask");
   elseWorld.understanding = { confident: true, intent: "leave_balance", reason: null };
   assert.equal(await handleSupportBotUpdate(said("كام يوم إجازة باقي ليا"), elseWorld.ports), "answered", "🔴 after Something else, a question the bot can answer is not handed over");
   assert.deepEqual(elseWorld.understood, ["كام يوم إجازة باقي ليا"], "🔴 what is written after Something else is read");
-  assert.equal(botKeys(elseWorld).at(-1), "leave_balance", "🔴 and answered by the bot");
+  assert.equal(botKeys(elseWorld).at(-1), "leave_link", "🔴 and answered by the bot");
   assert.equal(elseWorld.notices.length, 0, "🔴 the owner is not reached for a question the bot answers");
   assert.equal(elseWorld.conversations[0]!.status, "open");
 
-  // A payslip: the address of the person's own page. Nothing about anybody's pay is read.
+  // Where the payslip is: the address of the person's own page. Nothing about anybody's pay is read.
   const pay = makeWorld();
   pay.understanding = { confident: true, intent: "payslip", reason: null };
-  assert.equal(await handleSupportBotUpdate(said("What is my net salary this month?"), pay.ports), "answered");
+  assert.equal(await handleSupportBotUpdate(said("Where is my payslip?"), pay.ports), "answered");
   assert.equal(lastSent(pay).text, english("payslip_link", { link: `${PHOENIX}/employee-portals/payslips` }));
-  assert.ok(!pay.log.some((entry) => entry.startsWith("read:")), "🔴 HEADLINE 7: a payslip question reads nothing at all — there is no figure the bot could send");
+  assert.ok(nothingRead(pay), "🔴 HEADLINE 7: a payslip question reads nothing at all — there is no figure the bot could send");
   assert.equal(pay.notices.length, 0);
 
-  // Signing in: the account's own state decides the text.
-  const locked = makeWorld();
-  locked.facts.signIn = { lockedUntil: new Date(START + 20 * MINUTE).toISOString(), mustChoosePassword: false, temporaryPasswordExpired: false };
-  assert.equal(await handleSupportBotUpdate(tapped("h:signin"), locked.ports), "answered");
-  assert.ok(locked.log.includes("read:signin:E-1"));
-  assert.equal(lastSent(locked).text, english("signin_locked", { link: `${PHOENIX}/password-reset`, time: "12:20" }), "a lock is explained with the Cairo time it ends");
-  locked.facts.signIn = { lockedUntil: null, mustChoosePassword: true, temporaryPasswordExpired: true };
-  assert.equal(await handleSupportBotUpdate(tapped("h:signin"), locked.ports), "answered");
-  assert.equal(lastSent(locked).text, english("signin_temp_expired", { link: `${PHOENIX}/password-reset` }), "a temporary password that ran out is solved by the bot's own steps");
-  assert.equal(locked.notices.length, 0, "and is no ticket for the owner");
-  assert.equal(await handleSupportBotUpdate(tapped("a:stuck"), locked.ports), "answered");
-  assert.equal(await handleSupportBotUpdate(said("No code arrives at my email"), locked.ports), "handed_over");
-  assert.equal(locked.conversations[0]!.handoverReason, "cannot_sign_in", "only when the steps did not work does it reach him, saying what did not work");
+  // 🔒 A private matter — an amount of pay, a deduction, a penalty, resigning, being dismissed — is never
+  // answered, not even with a page: it is the owner's at once, and the reply names none of it.
+  for (const [words, page] of [
+    ["What is my net salary this month?", null],
+    ["Why was money deducted from my salary?", { key: SUPPORT_GUIDES[0]!.key, kind: "guide" }],
+    ["عايز أقدم استقالتي", null],
+  ] as const) {
+    const matter = makeWorld();
+    matter.approvals.set(SUPPORT_GUIDES[0]!.key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(SUPPORT_GUIDES[0]!) });
+    matter.understanding = { confident: true, intent: "private_matter", page, reason: null };
+    assert.equal(await handleSupportBotUpdate(said(words), matter.ports), "handed_over", `🔴 "${words}" is handed to the owner, never answered`);
+    const ticket = matter.conversations[0]!;
+    assert.equal(ticket.handoverReason, "private_matter");
+    assert.equal(matter.notices.length, 1, "🔴 the owner is told once");
+    assert.ok(ticket.summary?.includes(words), "his ticket carries the person's own words");
+    assert.ok(nothingRead(matter), "🔴 nothing about the person is read for it");
+    assert.deepEqual(botKeys(matter).filter((key) => key !== null && (key.startsWith("guide_") || key.endsWith("_link"))), [], "🔴 no page and no link is sent, even when the label step named one");
+    assert.ok(matter.sent.every((out) => !/salary|payslip|deduct|penalt|resign|dismiss|راتب|خصم|جزاء|استقال/i.test(out.text)), "🔴 what the person is told names none of those things");
+    assert.ok(matter.log.indexOf("update:handed_over") < matter.log.lastIndexOf("send"), "saved as the owner's before the person is told");
+  }
 
-  // Where a request stands.
+  // Signing in: the reset page and its steps. The account is not read, so no lock time and no state is said.
+  const signIn = makeWorld();
+  assert.equal(await handleSupportBotUpdate(tapped("h:signin"), signIn.ports), "answered");
+  assert.ok(nothingRead(signIn), "🔴 a sign-in problem reads nothing about the person's account");
+  assert.equal(lastSent(signIn).text, english("signin_help", { link: `${PHOENIX}/password-reset` }));
+  assert.equal(signIn.notices.length, 0, "and is no ticket for the owner");
+  assert.equal(await handleSupportBotUpdate(tapped("a:stuck"), signIn.ports), "answered");
+  assert.equal(await handleSupportBotUpdate(said("No code arrives at my email"), signIn.ports), "handed_over");
+  assert.equal(signIn.conversations[0]!.handoverReason, "cannot_sign_in", "only when the steps did not work does it reach him, saying what did not work");
+
+  // Where a request stands: the page that lists them. They are read for ONE thing — a request stuck on someone
+  // who has left (below) — and not one of them is said in the chat, readable or not.
   const requests = makeWorld();
   requests.facts.requests = { requests: [{ status: "Pending Manager", submittedOn: "2026-12-01", title: "Annual Vacation · 3 days" }], stuck: null };
   assert.equal(await handleSupportBotUpdate(tapped("h:requests"), requests.ports), "answered");
   assert.ok(requests.log.includes("read:requests:E-1"));
-  assert.equal(
-    lastSent(requests).text,
-    english("requests_list", { link: `${PHOENIX}/employee-portals/approvals-hub`, requests: "• Annual Vacation · 3 days — Pending Manager (2026-12-01)" }),
-  );
+  assert.equal(lastSent(requests).text, english("requests_link", { link: `${PHOENIX}/employee-portals/approvals-hub` }));
+  assert.ok(requests.sent.every((out) => !/Annual Vacation|Pending Manager/.test(out.text)), "🔴 no request's name or state is sent in the chat");
   requests.facts.requests = null;
   await handleSupportBotUpdate(tapped("h:requests"), requests.ports);
-  assert.equal(botKeys(requests).at(-1), "requests_unreadable", "requests that could not be read are never “you have none”");
+  assert.equal(botKeys(requests).at(-1), "requests_link", "requests that could not be read get the same page — never “you have none”");
 
   // A request waiting on someone who has left: the owner's, with the fact on his ticket — and only there.
   const stuck = makeWorld();
@@ -742,26 +750,25 @@ async function testASurePageOutranksTheLeaveBalanceTopic() {
   assert.equal(balancePage.path, "/employee-portals/vacation-report", "🔴 the page that keeps the balance is the leave report's own page — the address the balance answer links to");
   const worldWith = (understanding: SupportUnderstanding): World => {
     const world = makeWorld();
-    world.facts.days = 12.5;
     for (const page of [excuse, balancePage]) world.approvals.set(page.key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(page) });
     world.understanding = understanding;
     return world;
   };
-  const balanceRead = (world: World): boolean => world.log.includes("read:leave:E-1");
+  const leaveAnswered = (world: World): boolean => botKeys(world).includes("leave_link");
 
   // "عايز أطلب إذن ساعتين": read as the leave balance, with the two-hour excuse page named and sure.
   const other = worldWith({ confident: true, intent: "leave_balance", page: { key: excuse.key, kind: "guide" }, reason: null });
   assert.equal(await handleSupportBotUpdate(said("عايز أطلب إذن ساعتين"), other.ports), "answered");
   assert.equal(botKeys(other).at(-1), `guide_${excuse.key}`, "🔴 a page the label step is sure of outranks the leave-balance topic");
-  assert.ok(!balanceRead(other), "🔴 and the balance nobody asked for is not read or sent");
+  assert.ok(!leaveAnswered(other), "🔴 and the leave answer nobody asked for is not sent");
   assert.equal(other.notices.length, 0);
 
-  // The balance's own page named, or no page at all: the person's own balance, read at that moment.
+  // The balance's own page named, or no page at all: the link to the person's own leave report.
   for (const page of [{ key: balancePage.key, kind: "guide" as const }, null]) {
     const own = worldWith({ confident: true, intent: "leave_balance", page, reason: null });
     assert.equal(await handleSupportBotUpdate(said("How many leave days do I have left?"), own.ports), "answered");
-    assert.equal(botKeys(own).at(-1), "leave_balance", "🔴 a leave question that names the leave page still gets the live balance, never the page");
-    assert.ok(balanceRead(own));
+    assert.equal(botKeys(own).at(-1), "leave_link", "🔴 a leave question that names the leave page, or none, gets the link to the leave report");
+    assert.ok(!own.log.some((entry) => entry.startsWith("read:")), "🔴 and nothing about the person is read for it");
   }
 
   // An answer the owner saved outranks it the same way: it is his own reply to that very question.
@@ -769,7 +776,7 @@ async function testASurePageOutranksTheLeaveBalanceTopic() {
   saved.answers = [{ answerText: "Leave carried over from last year must be used by the end of March.", id: AN_ANSWER_ID, question: "Until when can I use last year's leave?", timesSent: 0 }];
   assert.equal(await handleSupportBotUpdate(said("Until when can I use last year's leave?"), saved.ports), "answered");
   assert.equal(botKeys(saved).at(-1), "saved_answer");
-  assert.ok(!balanceRead(saved));
+  assert.ok(!leaveAnswered(saved));
 
   // Not sure is still not sure: buttons, whatever page was named.
   const unsure = worldWith({ confident: false, intent: "leave_balance", page: { key: excuse.key, kind: "guide" }, reason: null });
@@ -781,7 +788,7 @@ async function testASurePageOutranksTheLeaveBalanceTopic() {
   status.facts.requests = { requests: [], stuck: null };
   await handleSupportBotUpdate(said("Who has my excuse now?"), status.ports);
   assert.ok(status.log.includes("read:requests:E-1"), "🔴 every other topic still outranks the page — that is the owner's to change, one topic at a time");
-  assert.equal(botKeys(status).at(-1), "requests_none");
+  assert.equal(botKeys(status).at(-1), "requests_link");
 }
 
 // Phase 2: "a reply from his own Telegram" — his chat with this bot is also where he works.
@@ -1329,7 +1336,9 @@ async function testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed() {
   meant.set("it still doesn't work", "guide_crm_visit");
   const INTENT_OF: Record<string, SupportUnderstanding["intent"]> = {
     fix_menu: "record_detail",
-    leave_balance: "leave_balance",
+    // Questions 26 and 36 ask for an amount of pay: a private matter, the owner's by design.
+    handover: "private_matter",
+    leave_link: "leave_balance",
     other_no_page: "other",
     owner_ask: "talk_to_owner",
     payslip_link: "payslip",
@@ -1366,15 +1375,22 @@ async function testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed() {
   assert.equal(results.length, 52, "40 questions, five after Something else each way, and the two Still not working flows");
   assert.equal(read.length, 54, "every typed message is read once, and a pressed button never reaches the label step");
   const handedOver = results.filter((result) => result.kind === "handover").map((result) => result.id);
-  assert.deepEqual(handedOver, ["a2-40", "b"], "🔴 a placed question is answered: only the two hand-overs his flows are built to make reach the owner");
+  assert.deepEqual(handedOver, ["q26", "q36", "a2-40", "b"], "🔴 a placed question is answered: only the two questions about an amount of pay and the two hand-overs his flows are built to make reach the owner");
   assert.deepEqual(
     results.filter((result) => result.verdict !== "as_expected").map((result) => `${result.id}: ${result.verdict} (${result.key})`),
     [],
     "every one of his questions gets the page or everyday answer that covers it",
   );
-  assert.equal(results.find((result) => result.id === "c")?.key, "leave_balance", "a NEW question after Still not working is answered, not handed over");
+  assert.equal(results.find((result) => result.id === "c")?.key, "leave_link", "a NEW question after Still not working is answered, not handed over");
   assert.equal(results.find((result) => result.id === "b")?.steps.at(-1)?.notices[0]?.reason, "still_stuck", "the same problem after the page did not work is the owner's, with what they said");
   assert.deepEqual(results.flatMap((result) => result.ruleProblems.map((problem) => `${result.id}: ${problem}`)), [], "nothing a page or an everyday answer says names tracking, a deduction, an amount or a password");
+
+  // The runner itself calls it a rule break when a message read surely as a private matter is answered.
+  const privateStep = (notices: Array<{ kind: "handover"; reason: "private_matter" }>) => [
+    { keys: ["payslip_link"], labels: [label("What is my net salary this month?", null, 0, { confident: true, intent: "private_matter", page: null, reason: null })], notices, outcome: "answered", sent: [], step: "typed" },
+  ];
+  assert.deepEqual(supportReplyRuleProblems(privateStep([]), "What is my net salary this month?"), ["a private matter was answered instead of handed to the owner"], "🔴 the question test reports a private matter that was answered");
+  assert.deepEqual(supportReplyRuleProblems(privateStep([{ kind: "handover", reason: "private_matter" }]), "What is my net salary this month?"), []);
 
   // And a first message the label step could not read at all is asked about again, never handed over.
   const unread = await runSupportQuestionTest({

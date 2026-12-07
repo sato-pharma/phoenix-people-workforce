@@ -9,6 +9,7 @@ import { supportTeamSeatIdsOf } from "../src/lib/support-bot/audience.ts";
 import {
   SUPPORT_INTENTS,
   SUPPORT_LABELLED_DETAILS,
+  SUPPORT_LEAVE_BALANCE_GUIDE,
   coachResolve,
   coachStep,
   initialCoachState,
@@ -127,30 +128,12 @@ const ALL_TAPS: SupportTap[] = [
   { key: "page_long_gone", kind: "guide" },
 ];
 
-/** 12:00 in Cairo on 6 Dec 2026 (UTC+2). */
-const NOW = new Date("2026-12-06T10:00:00Z");
-const LOCKED_UNTIL = "2026-12-06T10:30:00Z";
 const A_GUIDE = SUPPORT_GUIDES[0]!;
 const AN_ANSWER_ID = "7c1d0000-0000-4000-8000-000000000001";
-const OPEN_ACCOUNT = { lockedUntil: null, mustChoosePassword: false, temporaryPasswordExpired: false };
 
 /** Everything the desk can have read for a lookup — every branch the coach has, the unreadable ones too. */
 function factsFor(lookup: SupportLookup): SupportFacts[] {
   switch (lookup.service) {
-    case "signin":
-      return [
-        { service: "signin", signIn: null },
-        { service: "signin", signIn: OPEN_ACCOUNT },
-        { service: "signin", signIn: { ...OPEN_ACCOUNT, lockedUntil: LOCKED_UNTIL } },
-        { service: "signin", signIn: { ...OPEN_ACCOUNT, mustChoosePassword: true } },
-        { service: "signin", signIn: { ...OPEN_ACCOUNT, mustChoosePassword: true, temporaryPasswordExpired: true } },
-      ];
-    case "leave":
-      return [
-        { days: null, service: "leave" },
-        { days: 0, service: "leave" },
-        { days: 12.5, service: "leave" },
-      ];
     case "requests":
       return [
         { reading: null, service: "requests" },
@@ -245,7 +228,7 @@ function assertRepliesExist(outcome: CoachOutcome, from: string) {
     // Nothing is said before the fact is read; then every reading — the unreadable one too — has an answer.
     assert.deepEqual(outcome.replies, [], `${from}: nothing is sent before the fact is read`);
     for (const facts of factsFor(outcome.effect.lookup)) {
-      const resolved = coachResolve(outcome.state, facts, NOW);
+      const resolved = coachResolve(outcome.state, facts);
       assert.notEqual(resolved.effect?.type, "lookup", `${from}: one read answers it, never a second`);
       assertRepliesExist(resolved, `${from} → ${JSON.stringify(facts)}`);
     }
@@ -347,7 +330,11 @@ function testButtonsAndTheCoach() {
   // "Something else" asks for the problem in the person's own words, and those words are read the same way.
   const elseAsked = coachStep(coachStep(initialCoachState(), { kind: "tap", tap: { item: "other", kind: "menu" } }).state, { kind: "tap", tap: { item: "else", kind: "help" } });
   assert.deepEqual({ keys: keysOf(elseAsked), pending: elseAsked.state.pendingReason }, { keys: ["other_ask"], pending: "other_topic" });
-  assert.deepEqual(coachStep(elseAsked.state, sure("leave_balance")).effect, { lookup: { service: "leave" }, type: "lookup" }, "🔴 after Something else, a question the bot can answer is answered — not passed to the owner");
+  const elseLeave = coachStep(elseAsked.state, sure("leave_balance"));
+  assert.deepEqual({ effect: elseLeave.effect, keys: keysOf(elseLeave) }, { effect: null, keys: ["leave_link"] }, "🔴 after Something else, a question the bot can answer is answered — not passed to the owner");
+  // A private matter keeps its own reason on his ticket, whatever the bot had asked before (owner, 8 Dec 2026).
+  assert.deepEqual(coachStep(elseAsked.state, sure("private_matter")).effect, { reason: "private_matter", type: "handover" }, "🔴 a private matter written after Something else reaches the owner as a private matter");
+  assert.deepEqual(coachStep(stuck.state, sure("private_matter")).effect, { reason: "private_matter", type: "handover" }, "🔴 and after Still not working too — never under the reason of the guide that came before");
   assert.deepEqual(coachStep(elseAsked.state, sure("how_to", { key: A_GUIDE.key, kind: "guide" })).effect, { lookup: { key: A_GUIDE.key, service: "guide" }, type: "lookup" }, "and a page it is sure of is looked up");
   assert.deepEqual(coachStep(elseAsked.state, sure("other")).effect, { reason: "other_topic", type: "handover" }, "a question with no page after Something else is the owner's at once: the menu was just shown");
   assert.deepEqual(coachStep(elseAsked.state, { kind: "said", understanding: null }).effect, { reason: "other_topic", type: "handover" });
@@ -374,7 +361,7 @@ function testWhatTheBotAnswersByItself() {
   const resolve = (item: (typeof SUPPORT_HELP_ITEMS)[number], facts: SupportFacts) => {
     const asked = tapHelp(item);
     assert.equal(asked.effect?.type, "lookup", `${item}: the fact is read before anything is said`);
-    return coachResolve(asked.state, facts, NOW);
+    return coachResolve(asked.state, facts);
   };
   const AFTER = ["btn_solved", "btn_stuck", "btn_owner"];
 
@@ -422,30 +409,32 @@ function testWhatTheBotAnswersByItself() {
   assert.match(productLine, /a product or medicine itself/, "🔴 the model is told that a question about any medicine is a product question");
   assert.doesNotMatch(productLine, /company sells|our medicine|we sell/i, "🔴 the product-question line is never narrowed to the company's own medicines: a question about another medicine would reach the owner");
 
-  // ── Signing in ──
-  const reset = SUPPORT_SELF_SERVICE_PATHS.passwordReset;
-  const signIn = (state: Parameters<typeof resolve>[1]) => {
-    const outcome = resolve("signin", state);
-    const reply = outcome.replies[0]!;
-    return { buttons: buttonsOf(outcome), effect: outcome.effect, key: keyOf(reply), linkPath: "key" in reply ? reply.linkPath : undefined, tokens: "key" in reply ? reply.tokens : undefined };
+  // 🔒 A PERSONAL QUESTION IS NEVER ANSWERED WITH THE PERSON'S OWN DATA (owner, 8 Dec 2026: "the support never
+  // answer personal questions — it leads the person to where to get this data from the system"). No balance,
+  // no list of requests, no lock time: the page that shows it, with one blank in the text — the address.
+  const sureOf = (intent: SupportIntent, page: SupportPageRef | null = null) => coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent, page, reason: null } });
+  const linkOf = (outcome: CoachOutcome) => {
+    const reply = outcome.replies[0];
+    return { buttons: buttonsOf(outcome), effect: outcome.effect, key: keyOf(reply), linkPath: reply && "key" in reply ? reply.linkPath : undefined, tokens: reply && "key" in reply ? reply.tokens : undefined };
   };
-  assert.deepEqual(signIn({ service: "signin", signIn: OPEN_ACCOUNT }), { buttons: AFTER, effect: null, key: "signin_help", linkPath: reset, tokens: undefined });
-  assert.deepEqual(signIn({ service: "signin", signIn: null }), { buttons: AFTER, effect: null, key: "signin_help", linkPath: reset, tokens: undefined }, "an account that could not be read still gets the steps");
-  assert.deepEqual(
-    signIn({ service: "signin", signIn: { ...OPEN_ACCOUNT, lockedUntil: LOCKED_UNTIL } }),
-    { buttons: AFTER, effect: null, key: "signin_locked", linkPath: reset, tokens: { time: "12:30" } },
-    "a lock is explained with the Cairo time it ends",
-  );
-  assert.equal(signIn({ service: "signin", signIn: { ...OPEN_ACCOUNT, lockedUntil: "2026-12-06T09:59:00Z" } }).key, "signin_help", "a lock that has ended is not a lock");
-  assert.equal(signIn({ service: "signin", signIn: { ...OPEN_ACCOUNT, lockedUntil: "not a time" } }).key, "signin_help", "an unreadable time is not a lock");
-  assert.deepEqual(signIn({ service: "signin", signIn: { ...OPEN_ACCOUNT, mustChoosePassword: true } }), { buttons: AFTER, effect: null, key: "signin_must_choose", linkPath: undefined, tokens: undefined });
-  assert.deepEqual(
-    signIn({ service: "signin", signIn: { lockedUntil: LOCKED_UNTIL, mustChoosePassword: true, temporaryPasswordExpired: true } }),
-    { buttons: AFTER, effect: null, key: "signin_temp_expired", linkPath: reset, tokens: undefined },
-    "🔴 a temporary password that ran out is answered by the bot itself, with the page that lets the person choose their own — no ticket, no waiting for HR",
-  );
+  for (const key of ["leave_link", "requests_link", "payslip_link"] as const) {
+    assert.deepEqual(supportWordingTokens(supportWordingDefault(key, "en")), ["link"], `🔴 ${key} has one blank, the address — nothing read about the person can be put in it`);
+    assert.deepEqual(supportWordingTokens(supportWordingDefault(key, "ar")), ["link"], `🔴 ${key} (Arabic) has one blank, the address`);
+    for (const language of ["en", "ar"] as const) assert.ok(!/[0-9٠-٩]/.test(supportWordingDefault(key, language)), `🔴 ${key} (${language}) carries no number at all`);
+  }
+  for (const gone of ["leave_balance", "leave_unreadable", "requests_list", "requests_none", "requests_unreadable", "signin_locked", "signin_must_choose", "signin_temp_expired"]) {
+    assert.ok(!isSupportWordingKey(gone), `🔴 "${gone}" said a fact read about the person, and is no longer a text the bot has`);
+  }
+
+  // ── Signing in: the reset page and its steps; nothing is read about the account ──
+  const reset = SUPPORT_SELF_SERVICE_PATHS.passwordReset;
+  for (const signIn of [tapHelp("signin"), sureOf("sign_in")]) {
+    assert.deepEqual(linkOf(signIn), { buttons: AFTER, effect: null, key: "signin_help", linkPath: reset, tokens: undefined }, "🔴 a sign-in problem gets the reset page and its steps, and the account is not read");
+  }
+  assert.deepEqual(supportWordingTokens(supportWordingDefault("signin_help", "en")), ["link"], "🔴 the sign-in text has one blank, the address — no lock time and no state of the account can be put in it");
+  assert.doesNotMatch(supportWordingDefault("signin_help", "en"), /nothing is wrong|not locked|your account is/i, "🔴 the sign-in text says nothing about the state of the person's account: the bot has not read it");
   // "Still not working" after the sign-in steps tells the owner what did not work.
-  const stuckSignIn = coachStep(resolve("signin", { service: "signin", signIn: OPEN_ACCOUNT }).state, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
+  const stuckSignIn = coachStep(tapHelp("signin").state, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
   assert.deepEqual(coachStep(stuckSignIn.state, { kind: "said", understanding: null }).effect, { reason: "cannot_sign_in", type: "handover" });
   assert.deepEqual(
     coachStep(stuckSignIn.state, { kind: "said", understanding: { confident: true, intent: "sign_in", reason: null } }).effect,
@@ -453,33 +442,35 @@ function testWhatTheBotAnswersByItself() {
     "🔴 the sign-in steps that did not work are not sent again",
   );
   assert.deepEqual(
-    coachStep(stuckSignIn.state, { kind: "said", understanding: { confident: true, intent: "leave_balance", reason: null } }).effect,
-    { lookup: { service: "leave" }, type: "lookup" },
+    keysOf(coachStep(stuckSignIn.state, { kind: "said", understanding: { confident: true, intent: "leave_balance", reason: null } })),
+    ["leave_link"],
     "another question, read with certainty, is answered",
   );
 
-  // ── Leave: read, or said to be unreadable — never a made-up zero ──
-  const leave = (days: number | null) => {
-    const reply = resolve("leave", { days, service: "leave" }).replies[0]!;
-    return "key" in reply ? { key: reply.key, linkPath: reply.linkPath, tokens: reply.tokens } : null;
-  };
+  // ── Leave: the page that shows the balance; the bot reads nobody's ──
   const report = SUPPORT_SELF_SERVICE_PATHS.leaveReport;
-  assert.deepEqual(leave(null), { key: "leave_unreadable", linkPath: report, tokens: undefined }, "🔴 HEADLINE F: a balance that could not be read is said to be unreadable — never “0 days”");
-  assert.deepEqual(leave(0), { key: "leave_balance", linkPath: report, tokens: { days: "0" } }, "a real zero is a zero");
-  assert.deepEqual(leave(12.5), { key: "leave_balance", linkPath: report, tokens: { days: "12.5" } }, "a half day is said as it is, never rounded");
-  assert.deepEqual(leave(21), { key: "leave_balance", linkPath: report, tokens: { days: "21" } });
+  const leavePage = { key: SUPPORT_LEAVE_BALANCE_GUIDE, kind: "guide" } as const;
+  assert.ok(findSupportGuide(SUPPORT_LEAVE_BALANCE_GUIDE), "the leave balance's own page is a page the bot has");
+  for (const leave of [tapHelp("leave"), sureOf("leave_balance"), sureOf("leave_balance", leavePage)]) {
+    assert.deepEqual(linkOf(leave), { buttons: AFTER, effect: null, key: "leave_link", linkPath: report, tokens: undefined }, "🔴 a leave-balance question gets the link to the person's own leave report — nothing is read, and no number of days is said");
+  }
+  // A page the label step is sure of outranks this ONE topic (owner, 8 Dec 2026) — a saved answer the same way.
+  const otherPage = SUPPORT_GUIDES.find((guide) => guide.key !== SUPPORT_LEAVE_BALANCE_GUIDE)!;
+  assert.deepEqual(sureOf("leave_balance", { key: otherPage.key, kind: "guide" }).effect, { lookup: { key: otherPage.key, service: "guide" }, type: "lookup" }, "🔴 a page the label step is sure of outranks the leave-balance topic");
+  assert.deepEqual(sureOf("leave_balance", { id: AN_ANSWER_ID, kind: "answer" }).effect, { lookup: { id: AN_ANSWER_ID, service: "answer" }, type: "lookup" }, "and so does an answer the owner saved");
+  // Every other topic still decides over a named page — another one giving way is his decision.
+  assert.deepEqual(keysOf(sureOf("payslip", { key: otherPage.key, kind: "guide" })), ["payslip_link"], "🔴 only the leave-balance topic gives way to a page");
+  assert.deepEqual(keysOf(sureOf("sign_in", { key: otherPage.key, kind: "guide" })), ["signin_help"]);
+  assert.deepEqual(sureOf("request_status", { key: otherPage.key, kind: "guide" }).effect, { lookup: { service: "requests" }, type: "lookup" });
 
-  // ── Where a request stands ──
+  // ── Where a request stands: the page that lists them, and not one of them said in the chat ──
   const line = { status: "Pending Manager", submittedOn: "2026-12-01", title: "Annual Vacation · 3 days" };
   const hub = SUPPORT_SELF_SERVICE_PATHS.requests;
-  assert.deepEqual(keysOf(resolve("requests", { reading: null, service: "requests" })), ["requests_unreadable"], "🔴 HEADLINE F: requests that could not be read are never “you have none”");
-  assert.deepEqual(keysOf(resolve("requests", { reading: { requests: [], stuck: null }, service: "requests" })), ["requests_none"]);
-  const listed = resolve("requests", { reading: { requests: [line, { ...line, submittedOn: null, title: "Morning excuse · 2026-12-02" }], stuck: null }, service: "requests" }).replies[0]!;
-  assert.deepEqual("key" in listed ? { key: listed.key, linkPath: listed.linkPath, tokens: listed.tokens } : null, {
-    key: "requests_list",
-    linkPath: hub,
-    tokens: { requests: "• Annual Vacation · 3 days — Pending Manager (2026-12-01)\n• Morning excuse · 2026-12-02 — Pending Manager" },
-  });
+  for (const reading of [null, { requests: [], stuck: null }, { requests: [line, { ...line, submittedOn: null, title: "Morning excuse · 2026-12-02" }], stuck: null }]) {
+    const answered = resolve("requests", { reading, service: "requests" });
+    assert.deepEqual(linkOf(answered), { buttons: AFTER, effect: null, key: "requests_link", linkPath: hub, tokens: undefined }, "🔴 unreadable, none or many: the page that lists the person's requests, and nothing about any of them");
+    assert.ok(!/Annual Vacation|Morning excuse|Pending Manager/.test(JSON.stringify(answered.replies)), "🔴 no request's name or state is carried in the reply");
+  }
   // A request waiting on someone who has left: nothing the person does moves it, so it is the owner's.
   const stuck = resolve("requests", { reading: { requests: [line], stuck: { title: line.title, waitingOn: "Test Manager One" } }, service: "requests" });
   assert.deepEqual(stuck.effect, { detail: "Request waiting on someone who has left: Annual Vacation · 3 days — waiting on Test Manager One", reason: "request_stuck_on_leaver", type: "handover" });
@@ -491,6 +482,30 @@ function testWhatTheBotAnswersByItself() {
     "with no name on record the ticket says which request, and names nobody",
   );
 
+  // ── A private matter: never answered, not even with a page (owner, 8 Dec 2026) ──
+  // "Never answer critical danger questions": an amount of pay, money taken from pay, a deduction or a penalty,
+  // resigning or being dismissed. It is his at once, in the person's own words, with nothing read and no page.
+  for (const page of [null, { key: A_GUIDE.key, kind: "guide" }, { id: AN_ANSWER_ID, kind: "answer" }] as const) {
+    const matter = sureOf("private_matter", page);
+    assert.deepEqual(matter.effect, { reason: "private_matter", type: "handover" }, `🔴 a private matter is handed to the owner${page ? `, even with a ${page.kind} page named` : ""} — never answered`);
+    assert.deepEqual(keysOf(matter), ["handover_done"], "and the person is told only that it was passed on");
+  }
+  for (const language of ["en", "ar"] as const) {
+    assert.doesNotMatch(supportWordingDefault("handover_done", language), /salary|deduct|penalt|resign|dismiss|راتب|خصم|جزاء|استقال|فصل/i, `🔴 the reply to a private matter (${language}) names none of those things`);
+  }
+  const unsureMatter = coachStep(initialCoachState(), { kind: "said", understanding: { confident: false, intent: "private_matter", reason: null } });
+  assert.deepEqual({ effect: unsureMatter.effect, keys: keysOf(unsureMatter) }, { effect: null, keys: ["menu_unclear"] }, "a reading the model was not sure of is buttons, as for every other topic");
+  assert.ok((SUPPORT_HANDOVER_REASONS as readonly string[]).includes("private_matter"));
+  assert.match(supportHandoverLabel("private_matter"), /pay.*deduction.*penalty.*resigning.*dismissed/i, "🔴 the owner's ticket says why the bot answered nothing");
+  // What the label step is told: an amount, a deduction, a penalty, resigning or dismissal are this topic, and
+  // the payslip topic is only where the payslip is — so "how much is my salary" can never end in the Payslips link.
+  const lineOf = (intent: SupportIntent) => SUPPORT_UNDERSTANDING_INSTRUCTIONS.split("\n").find((candidate) => candidate.startsWith(`- ${intent}: `)) ?? "";
+  for (const word of [/how much/, /salary/, /incentive/, /taken from their pay/, /deduction/, /penalty/, /resigning/, /dismissed/]) {
+    assert.match(lineOf("private_matter"), word, `🔴 the model is told that ${word} is a private matter`);
+  }
+  assert.doesNotMatch(lineOf("payslip"), /salary|incentive|amount|taken|deduct/i, "🔴 the payslip topic is where the payslip is and how to open it — never an amount, which is a private matter");
+  assert.doesNotMatch(lineOf("request_status"), /resign/i, "🔴 a resignation is not a request the bot follows up: it is a private matter");
+
   // ── Guide pages: only what the desk says may be sent today ──
   const none = resolve("guides", { guides: [], service: "guides" });
   assert.deepEqual({ keys: keysOf(none), pending: none.state.pendingReason, stage: none.state.stage }, { keys: ["guides_none"], pending: "other_topic", stage: "await_details" }, "with no page to offer, the person's own words go to the owner");
@@ -499,10 +514,10 @@ function testWhatTheBotAnswersByItself() {
   assert.deepEqual(pages.replies[0]!.buttons, [{ tap: { key: A_GUIDE.key, kind: "guide" }, title: A_GUIDE.title }, { label: "btn_owner", tap: { answer: "owner", kind: "after" } }]);
   const pressed = coachStep(pages.state, { kind: "tap", tap: { key: A_GUIDE.key, kind: "guide" } });
   assert.deepEqual(pressed.effect, { lookup: { key: A_GUIDE.key, service: "guide" }, type: "lookup" }, "🔴 a pressed page is asked about again at that moment — an old button never sends a page that was withdrawn since");
-  const live = coachResolve(pressed.state, { key: A_GUIDE.key, live: true, service: "guide" }, NOW);
+  const live = coachResolve(pressed.state, { key: A_GUIDE.key, live: true, service: "guide" });
   assert.deepEqual(live.replies.map((reply) => ("guide" in reply ? reply.guide : null)), [A_GUIDE.key]);
   assert.deepEqual(buttonsOf(live), AFTER);
-  const withdrawn = coachResolve(pressed.state, { key: A_GUIDE.key, live: false, service: "guide" }, NOW);
+  const withdrawn = coachResolve(pressed.state, { key: A_GUIDE.key, live: false, service: "guide" });
   assert.deepEqual({ keys: keysOf(withdrawn), stage: withdrawn.state.stage }, { keys: ["guides_none"], stage: "await_details" }, "🔴 a page that is not approved today is not sent");
   assert.ok(findSupportGuide(A_GUIDE.key) && !findSupportGuide("page_long_gone"));
 
@@ -510,7 +525,7 @@ function testWhatTheBotAnswersByItself() {
   const page = { id: AN_ANSWER_ID, kind: "answer" } as const;
   const asked = coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "other", page, reason: null } });
   assert.deepEqual(asked.effect, { lookup: { id: AN_ANSWER_ID, service: "answer" }, type: "lookup" });
-  const sent = coachResolve(asked.state, { id: AN_ANSWER_ID, service: "answer", text: "Test answer one." }, NOW);
+  const sent = coachResolve(asked.state, { id: AN_ANSWER_ID, service: "answer", text: "Test answer one." });
   assert.deepEqual(sent.replies.map((reply) => ("key" in reply ? { key: reply.key, tokens: reply.tokens } : null)), [{ key: "saved_answer", tokens: { text: "Test answer one." } }]);
   assert.deepEqual(buttonsOf(sent), AFTER);
   const notEnough = coachStep(sent.state, { kind: "tap", tap: { answer: "stuck", kind: "after" } });
@@ -534,7 +549,7 @@ function testWhatTheBotAnswersByItself() {
   );
   assert.deepEqual(parseCoachState(live.state).lastPage, `guide:${A_GUIDE.key}`, "which page was sent survives the database");
   assert.equal(parseCoachState({ ...live.state, lastPage: "guide:<script>" }).lastPage, null, "and a stored value of any other shape is dropped");
-  assert.deepEqual(coachResolve(asked.state, { id: AN_ANSWER_ID, service: "answer", text: null }, NOW).effect, { reason: "other_topic", type: "handover" }, "an answer switched off since it was offered is not sent: the question goes to the owner");
+  assert.deepEqual(coachResolve(asked.state, { id: AN_ANSWER_ID, service: "answer", text: null }).effect, { reason: "other_topic", type: "handover" }, "an answer switched off since it was offered is not sent: the question goes to the owner");
   // A question with no page shows what the bot can answer, once, with the way to the owner; asked again
   // with no page it is his, in the person's own words.
   const noPage = coachStep(initialCoachState(), { kind: "said", understanding: { confident: true, intent: "other", reason: null } });
@@ -696,8 +711,8 @@ function testWording() {
   }
   assert.deepEqual(
     namesAPassword.sort(),
-    ["signin_help", "signin_locked", "signin_must_choose", "signin_temp_expired"],
-    "🔴 HEADLINE C: only the four texts about signing in name a password outside a line that says never — a new one is a decision, not a slip",
+    ["signin_help"],
+    "🔴 HEADLINE C: only the one text about signing in names a password outside a line that says never — a new one is a decision, not a slip",
   );
 
   // The owner's edits: kept only while they still pass the checks.
