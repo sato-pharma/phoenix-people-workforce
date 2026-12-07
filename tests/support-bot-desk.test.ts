@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import type { SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
 import { SUPPORT_FIX_ANSWERED_LINE, handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportFixProposal, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
-import { SUPPORT_GUIDES, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
+import { SUPPORT_GUIDES, findSupportGuide, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
 import type { SupportPictureReading } from "../src/lib/support-bot/picture.ts";
 import {
   SUPPORT_IDENTITY_CODE_MINUTES,
@@ -1333,8 +1333,101 @@ async function testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed() {
   assert.ok(unread.every((result) => result.key === "menu_unclear"));
 }
 
+/**
+ * Question 22 of the owner's 40, "مبيعاتي الشهر ده فين" — where are my sales this month (owner, 8 Dec 2026:
+ * "MONTHLY CLOSING & SALES VS TARGET"). The real model named the Sales vs Target page and read the topic as
+ * the leave balance, and the desk answered the topic: 0 of 6 runs right on the wording PR 988 shipped. The
+ * readings replayed here are the ones it gave (docs/support-bot-question-test-2026-12.md, "Still missed").
+ */
+async function testASalesPageOutranksLeaveAndRequests() {
+  const approveAll = (world: World) => {
+    for (const page of SUPPORT_GUIDES) world.approvals.set(page.key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(page) });
+  };
+  const taps = (world: World) => lastSent(world).buttons?.map((row) => row.map((button) => (button.kind === "tap" ? button.data : "link")));
+  const salesPage = findSupportGuide("sales_vs_target")!;
+  const closingPage = findSupportGuide("monthly_closing")!;
+
+  // Her question, as the model read it: leave balance, the Sales vs Target page, sure.
+  const world = makeWorld();
+  approveAll(world);
+  world.facts.days = 12.5;
+  world.understanding = { confident: true, intent: "leave_balance", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("مبيعاتي الشهر ده فين"), world.ports), "answered");
+  assert.equal(botKeys(world).at(-1), "guide_sales_vs_target", "🔴 a sales page the label step is sure of wins over the leave balance: she gets Sales vs Target, not her leave days");
+  assert.ok(!world.log.includes("read:leave:E-1"), "and her leave balance is not even read");
+  assert.equal(world.notices.length, 0, "nothing reaches the owner");
+  assert.deepEqual(taps(world), [["g:monthly_closing"], ["a:solved"], ["a:stuck"], ["a:owner"]], "🔴 and the Monthly Closing is one tap away, above the usual three buttons");
+  assert.equal(lastSent(world).buttons?.[0]?.[0]?.label, closingPage.title.ar, "the button is the Monthly Closing page's own approved title, in the language she wrote in");
+  // Pressed, it sends the Monthly Closing, with Sales vs Target one tap away under it.
+  assert.equal(await handleSupportBotUpdate(tapped("g:monthly_closing"), world.ports), "answered");
+  assert.equal(botKeys(world).at(-1), "guide_monthly_closing");
+  assert.deepEqual(taps(world), [["g:sales_vs_target"], ["a:solved"], ["a:stuck"], ["a:owner"]]);
+  assert.equal(lastSent(world).buttons?.[0]?.[0]?.label, salesPage.title.ar);
+
+  // The companion is offered only while it is live: withdrawn, Sales vs Target is sent with the usual three.
+  const withdrawn = makeWorld();
+  approveAll(withdrawn);
+  withdrawn.approvals.delete("monthly_closing");
+  withdrawn.understanding = { confident: true, intent: "other", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Where do I see my sales vs target?"), withdrawn.ports), "answered");
+  assert.equal(botKeys(withdrawn).at(-1), "guide_sales_vs_target");
+  assert.deepEqual(taps(withdrawn), [["a:solved"], ["a:stuck"], ["a:owner"]], "🔴 a page he withdrew is never offered as a button");
+
+  // "Where is my request" read with a sales page (flow a1, question 21): the page, not "no open requests".
+  const asked = makeWorld();
+  approveAll(asked);
+  asked.facts.requests = { requests: [], stuck: null };
+  asked.understanding = { confident: true, intent: "request_status", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Where do I see my sales vs target?"), asked.ports), "answered");
+  assert.equal(botKeys(asked).at(-1), "guide_sales_vs_target", "🔴 a sales page wins over \"where does my request stand\" too: Sales vs Target, not \"no open requests\"");
+  assert.ok(!asked.log.includes("read:requests:E-1"), "her requests are not read for a sales question");
+
+  // A real leave question keeps its own answer, with its own page or with none.
+  for (const page of [{ key: "leave_report", kind: "guide" as const }, null]) {
+    const leave = makeWorld();
+    approveAll(leave);
+    leave.facts.days = 9;
+    leave.understanding = { confident: true, intent: "leave_balance", page, reason: null };
+    assert.equal(await handleSupportBotUpdate(said("رصيد إجازاتي كام"), leave.ports), "answered");
+    assert.equal(botKeys(leave).at(-1), "leave_balance", `🔴 a leave question with ${page ? "the leave page" : "no page"} still gets the person's own leave balance`);
+  }
+  // A request question that names a page about requests keeps the live answer: where the order stands.
+  const order = makeWorld();
+  approveAll(order);
+  order.facts.requests = { requests: [{ status: "Pending Manager", submittedOn: "2026-12-01", title: "Direct order · El Ezaby" }], stuck: null };
+  order.understanding = { confident: true, intent: "request_status", page: { key: "direct_order", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Where is my direct order?"), order.ports), "answered");
+  assert.equal(botKeys(order).at(-1), "requests_list", "🔴 only a sales page outranks the request's own answer — the direct-order page does not");
+  // A payslip question is never taken by a sales page: pay gets its link, never a page.
+  const pay = makeWorld();
+  approveAll(pay);
+  pay.understanding = { confident: true, intent: "payslip", page: { key: "sales_vs_target", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("How much incentive will I get?"), pay.ports), "answered");
+  assert.equal(botKeys(pay).at(-1), "payslip_link");
+
+  // The same readings through the harness that measured them: question 22, question 21 and its two flows.
+  const approvals = new Map<string, SupportGuideApproval>(SUPPORT_GUIDES.map((page) => [page.key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(page) }]));
+  const asModelRead: SupportTestUnderstand = async (message, topic, pages) => {
+    const understanding: SupportUnderstanding | null =
+      message === "مبيعاتي الشهر ده فين"
+        ? { confident: true, intent: "leave_balance", page: { key: "sales_vs_target", kind: "guide" }, reason: null }
+        : message === "Where do I see my sales vs target?"
+          ? { confident: true, intent: "request_status", page: { key: "sales_vs_target", kind: "guide" }, reason: null }
+          : null;
+    const label = { confident: understanding?.confident ?? null, error: null, inputTokens: null, intent: understanding?.intent ?? null, message, model: null, ms: 0, offered: pages.length, outputTokens: null, page: "sales_vs_target", reason: null, topic };
+    return { label, understanding };
+  };
+  const replayed = await runSupportQuestionTest({ answers: [], approvals, only: ["q21", "q22", "a1-21", "a2-21"], understand: asModelRead });
+  assert.deepEqual(
+    replayed.map((result) => `${result.id}: ${result.verdict} (${result.key})`),
+    ["q21: as_expected (guide_sales_vs_target)", "q22: as_expected (guide_sales_vs_target)", "a1-21: as_expected (guide_sales_vs_target)", "a2-21: as_expected (guide_sales_vs_target)"],
+    "🔴 the readings the real model gave for question 22 and question 21 now get the Sales vs Target page",
+  );
+}
+
 export async function runSupportBotDeskTests(): Promise<void> {
   await testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed();
+  await testASalesPageOutranksLeaveAndRequests();
   await testGroupsAndThrottle();
   await testWhoIsWriting();
   await testTheEmailedCode();

@@ -43,6 +43,7 @@ const SALES_AUDIENCE =
 export const SUPPORT_GUIDES_PERFORMANCE: readonly SupportGuide[] = [
   {
     key: "sales_vs_target",
+    alsoSee: "monthly_closing",
     audience: SALES_AUDIENCE,
     path: "/employee-portals/sales-vs-target",
     questions:
@@ -113,6 +114,7 @@ export const SUPPORT_GUIDES_PERFORMANCE: readonly SupportGuide[] = [
   },
   {
     key: "monthly_closing",
+    alsoSee: "sales_vs_target",
     audience: SALES_AUDIENCE,
     path: "/employee-portals/monthly-closing",
     questions:
@@ -551,3 +553,9 @@ export const SUPPORT_GUIDES_PERFORMANCE: readonly SupportGuide[] = [
     },
   },
 ];
+
+/**
+ * The sales and performance pages. One the label step is sure of wins over a reading of "how many leave days
+ * are left" or "where does my request stand" (coach.ts, owner 8 Dec 2026): none of them answers either.
+ */
+export const SUPPORT_PERFORMANCE_GUIDE_KEYS: ReadonlySet<string> = new Set(SUPPORT_GUIDES_PERFORMANCE.map((guide) => guide.key));

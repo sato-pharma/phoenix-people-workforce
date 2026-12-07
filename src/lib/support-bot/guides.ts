@@ -29,6 +29,13 @@ import type { SupportBotLanguage } from "@/lib/support-bot/rules";
 import { supportForbiddenTextProblems } from "@/lib/support-bot/wording";
 
 export type SupportGuide = {
+  /**
+   * The key of one other page offered as a button under this one, while that page is live too (owner, 8 Dec
+   * 2026: a rep asking where her sales are gets "MONTHLY CLOSING & SALES VS TARGET"). It is not part of the
+   * approval's fingerprint: the button shows the other page's own approved title, and that page's text is
+   * checked again the moment the button is pressed.
+   */
+  alsoSee?: string;
   /** Who the page is for, in the owner's words, shown on his Guides tab ("Medical reps", "Every employee"). */
   audience: string;
   /**
