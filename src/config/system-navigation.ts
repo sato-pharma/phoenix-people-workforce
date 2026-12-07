@@ -512,6 +512,16 @@ export const adminNavigationSectionSeeds = [
         excludedRoles: ["Finance Manager"],
         permissions: [{ resource: "employee_profile", action: "read" }],
       },
+      // Performance Record (owner, 2026-12-06): one district or national sales manager over a chosen
+      // period, as a PDF. Super Admin only — this row is UX; `/api/admin/performance-record/pdf`
+      // asserts `performance_record` itself and the hard boundary in permissions.ts caps it.
+      {
+        href: "/performance-record",
+        icon: ScrollText,
+        label: "Performance Record",
+        permissions: [{ resource: "performance_record", action: "read" }],
+        roles: ["Super Admin"],
+      },
     ],
     label: "Employee 360",
   },

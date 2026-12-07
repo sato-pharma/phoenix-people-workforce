@@ -568,6 +568,9 @@ export type AuditEntityType =
   // downloading one person's visits as Excel. The entity id is the person's HR id; the summary names the
   // range and the brick and list filters, so "who pulled whose visits, for when" stays answerable.
   | "visits_list_export"
+  // Added 6 Dec 2026 with the Performance Record (/performance-record): the Super Admin downloading one
+  // manager's record as a PDF. The entity id is that manager's HR id; the summary names the period.
+  | "performance_record_export"
   // Added 6 Dec 2026 with Phase 4 of Phoenix Support: a correction to a person's own mobile number or home address
   // that they asked the bot for, approved, refused or undone by the Super Admin. Which detail and who decided, never
   // the detail itself; the employee's own change history keeps the record's before and after.

@@ -46,6 +46,7 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
   "/api/admin/field-activity": { admin: "/admin/field-activity", portal: "/employee-portals/field-activity" },
   "/api/admin/visits-list/export": { admin: "/admin/visits-list", portal: "/employee-portals/visits-list" },
   "/api/admin/field-workforce-compliance": { admin: "/admin/field-workforce-compliance" },
+  "/api/admin/performance-record": { admin: "/performance-record" },
   "/api/admin/logs": { admin: "/admin/logs" },
   "/api/admin/mailbox-monitor": { admin: "/admin/mailbox-monitor" },
   "/api/admin/module-locks": { admin: "/admin/module-locks" },
