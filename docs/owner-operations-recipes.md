@@ -731,6 +731,40 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   two. The stored file stays in storage, and its path stays in `removed_photo_path`. Only after that comes
   the take-back above, so the line copies are made without the photo. The point stays the photo's own reading.
 
+## Satoslim
+
+### Satoslim on Meta — connect the account health check ("connect Phoenix to Meta", "the Meta token is in Railway")
+
+- **What it is:** every hour at :57 except 09:57, `/api/cron/satoslim-meta-health` runs
+  `runSatoslimMetaHealthCheck` (`src/lib/satoslim-orders/meta/health.ts`). It reads, read-only, the status of the
+  three Satoslim ad accounts, the ads Meta rejected with Meta's own reason, and the followers of the page and its
+  Instagram account. The last reading is the "Meta account health" section of the Satoslim dashboard
+  (`/admin/satoslim`), and the Super Admin gets one Telegram only when something changed. Phoenix changes nothing on
+  Meta: budgets and switching ads on or off stay his, in Ads Manager.
+- **The two things only the owner can do** (Meta signs him in; a token is never typed into chat):
+  1. In Meta Business settings of the business account "Satoslim": Users → System users → Add, name
+     **Phoenix Marketing**, role Employee. Assign it the three ad accounts ("Satoslim new", "Satoslim", "Satoslim3")
+     with **View performance** only, the Satoslim page and its Instagram account. Generate a token that never
+     expires with exactly `ads_read`, `pages_read_engagement`, `pages_show_list`, `instagram_basic` and
+     `business_management`. Meta asks which app the token belongs to; whether that business already holds one was
+     not checked from Phoenix.
+  2. Paste the token into Railway, service `phoenix-people-workforce`, environment `production`, as
+     `META_MARKETING_ACCESS_TOKEN`. Railway restarts the service by itself.
+- **What Claude does after his word:** nothing is deployed and no switch is flipped. Read the saved row after the
+  next :57:
+  `select connection, connection_detail, last_run_at, last_read_at, jsonb_array_length(pending_alerts) from satoslim_meta_health`.
+  `connection = 'ok'` and a fresh `last_read_at` is the proof; his Telegram gets one first-reading message that
+  lists each account's status. `refused` carries Meta's own words in `connection_detail` (a wrong or expired
+  token); `never` with a moving `last_run_at` means Meta has not answered a reading yet, and the reason is beside
+  each line on the dashboard.
+- **With no token** the run answers `{ ran: false, reason: "not connected" }` and the section says "Not connected".
+  A local or staging server never reads Meta (`production only`).
+- **The accounts watched** are `SATOSLIM_META_AD_ACCOUNTS` in `src/lib/satoslim-orders/meta/health-shape.ts`. An
+  account added there appears as "Not read yet" and its first reading is a baseline, so it alerts nothing.
+- **The cron job** is declared in `scripts/cronjob-sync.mjs` (`satoslim-meta-health`) and armed by the auto-arm
+  workflow on merge; its heartbeat is `phoenix-satoslim-meta-health` (red only when Phoenix cannot save the reading).
+- Built 7 Dec 2026; not connected on that day (no token in Railway yet).
+
 ## Attendance
 
 ### Switch off a leaver's fingerprint ID ("turn off the fingerprint IDs of the leavers")

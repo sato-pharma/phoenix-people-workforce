@@ -6,6 +6,8 @@ import { SatoslimReturnsUpload } from "./returns-upload";
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { canManageSatoslimWhatsApp } from "@/lib/satoslim-orders/access";
+import { metaMarketingToken, readSatoslimMetaHealth } from "@/lib/satoslim-orders/meta/health";
+import { metaHealthView } from "@/lib/satoslim-orders/meta/health-shape";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
 import { readSatoslimSummary } from "@/lib/satoslim-orders/summary";
 import {
@@ -110,6 +112,80 @@ function FitTable({ columns, rows, empty }: { columns: Column[]; rows: Array<Arr
         ))}
       </ul>
     </>
+  );
+}
+
+/**
+ * "Meta account health" (owner, 7 Dec 2026): what Meta says about Satoslim's three ad accounts, the ads it rejected
+ * and why, and the page's and the Instagram account's followers, as the hourly check last read them. Read only:
+ * nothing here changes anything on Meta. What it says is built in src/lib/satoslim-orders/meta/health-shape.ts
+ * (metaHealthView): a reading Meta did not answer keeps its last value with its time, and nothing unread is a zero.
+ */
+async function SatoslimMetaHealth({ role }: { role: PhoenixRole }) {
+  const view = metaHealthView({
+    forSuperAdmin: role === "Super Admin",
+    now: Date.now(),
+    row: await readSatoslimMetaHealth(),
+    tokenPresent: metaMarketingToken() !== null,
+  });
+
+  return (
+    <section aria-label="Meta account health" className="space-y-5">
+      <AdminTableShell
+        title="Meta account health"
+        description="What Meta says about Satoslim's ad accounts, read every hour. Phoenix only reads: budgets and switching ads on or off stay in Ads Manager."
+      >
+        {view.notices.length > 0 ? (
+          <div className="space-y-3 p-4">
+            {view.notices.map((notice) => (
+              <AdminCallout key={notice.text} tone={notice.tone}>
+                <span>{notice.text}</span>
+              </AdminCallout>
+            ))}
+          </div>
+        ) : null}
+        {view.empty ? null : (
+          <FitTable
+            columns={[
+              { label: "Ad account", width: "18%" },
+              { label: "What it is for", width: "30%" },
+              { label: "Status on Meta", width: "34%" },
+              { label: "Rejected ads", width: "18%" },
+            ]}
+            rows={view.accounts}
+            empty="No ad account has been read yet."
+          />
+        )}
+      </AdminTableShell>
+
+      {view.empty ? null : (
+        <div className="grid gap-5 xl:grid-cols-2">
+          <AdminTableShell title="Ads Meta rejected" description="Each ad Meta holds as rejected in the three accounts, with the reason Meta gave.">
+            <FitTable
+              columns={[
+                { label: "Ad", width: "28%" },
+                { label: "Campaign and ad account", width: "30%" },
+                { label: "Meta's reason", width: "42%" },
+              ]}
+              rows={view.rejectedAds}
+              empty={view.rejectedAdsEmpty}
+            />
+          </AdminTableShell>
+
+          <AdminTableShell title="Facebook and Instagram followers" description="How many people follow the Satoslim page and its Instagram account.">
+            <FitTable
+              columns={[
+                { label: "Where", width: "44%" },
+                { label: "Followers", width: "22%", align: "right" },
+                { label: "Read", width: "34%" },
+              ]}
+              rows={view.followers}
+              empty="The followers have not been read yet."
+            />
+          </AdminTableShell>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -323,6 +399,8 @@ export async function SatoslimDashboard({ role, range, basePath, showHero = true
           ) : null}
         </>
       )}
+
+      <SatoslimMetaHealth role={role} />
 
       <AdminTableShell title="Load the agency's returns sheet" description="The daily returns sheet (المرتجعات): one row per returned order, with its order number. Start from the blank template; loading the same sheet twice changes nothing. The export holds the returns of the period chosen above.">
         <SatoslimReturnsUpload today={today} from={from} to={to} />
