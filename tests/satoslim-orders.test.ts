@@ -13,8 +13,11 @@ import {
 } from "../src/lib/satoslim-orders/normalize.ts";
 import { csvToRows, orderNumberOf, parseReturnsRows, returnDateOf } from "../src/lib/satoslim-orders/returns-sheet.ts";
 import { buildSatoslimReturnsExport, buildSatoslimReturnsTemplate, sheetRowsOf } from "../src/lib/satoslim-orders/returns-workbook.ts";
+import ExcelJS from "exceljs";
+
+import { buildSatoslimOrdersExport, localPhoneOf, SATOSLIM_ORDERS_DETAILS_PENDING, type SatoslimOrderExportRow } from "../src/lib/satoslim-orders/orders-workbook.ts";
 import { parseSummary, rangeDates } from "../src/lib/satoslim-orders/summary-shape.ts";
-import { backfillComplete, backfillNumbers } from "../src/lib/satoslim-orders/sync-plan.ts";
+import { backfillComplete, backfillNumbers, DETAILS_READS_PER_RUN, detailsReadsFor } from "../src/lib/satoslim-orders/sync-plan.ts";
 
 /**
  * SATOSLIM ONLINE ORDERS (owner, 6 Dec 2026): the agency's Easy Orders store copied into Phoenix every two minutes,
@@ -73,16 +76,31 @@ export async function runSatoslimOrdersTests() {
     government: "الجيزة (العمرانية)",
     full_name: "محمد أحمد",
     phone: "01012345678",
+    address: "  12 شارع   الهرم\n الدور الثالث ",
     utm_source: "fb",
     cart_items: [{ price: 180, quantity: 3, product: { name: "Satoslim" } }],
   });
   assert.equal(row.order_number, 25411);
   assert.equal(row.units, 3);
+  // The orders export (owner, 7 Dec 2026) carries the full name, the address and the phone as typed.
+  assert.equal(row.customer_name, "محمد أحمد", "the full name is kept for the export, not only the first word");
+  assert.equal(row.customer_address, "12 شارع الهرم الدور الثالث", "the address is kept, its spacing folded");
+  assert.equal(row.customer_phone_typed, "01012345678");
+  assert.equal(row.details_copied, true, "an order copied now never waits for the details pass");
+  assert.equal(normalizeEasyOrder({ id: "00000000-0000-0000-0000-000000000002", short_id: 1, created_at: "2026-12-06T10:00:00Z", status: "pending", cost: 0, shipping_cost: 0, total_cost: 0, cart_items: [], address: "x".repeat(900) }).customer_address?.length, 600, "an address is capped");
+
+  // Orders copied before 7 Dec are re-read for their details, inside the run's read budget.
+  assert.equal(detailsReadsFor(30), DETAILS_READS_PER_RUN);
+  assert.equal(detailsReadsFor(5), 5, "never more reads than the budget has left");
+  assert.equal(detailsReadsFor(0), 0);
+  assert.equal(detailsReadsFor(-3), 0);
   assert.equal(row.customer_phone, "+201012345678");
   assert.equal(row.customer_first_name, "محمد");
   assert.equal(row.traffic_source, "Facebook");
-  const kept = JSON.stringify(row);
-  assert.ok(!kept.includes("أحمد"), "nothing of the buyer's name past the first word is kept");
+  // Until 7 Dec only the first name was kept; the export (owner, 7 Dec 2026) keeps the full name too. The IP
+  // address the store records is still never copied.
+  const withIp = normalizeEasyOrder({ ...({ ip: "203.0.113.9" } as object), id: "00000000-0000-0000-0000-000000000003", short_id: 2, created_at: "2026-12-06T10:00:00Z", status: "pending", cost: 0, shipping_cost: 0, total_cost: 0, cart_items: [] });
+  assert.ok(!JSON.stringify(withIp).includes("203.0.113.9"), "the buyer's IP address is never copied");
 
   // ── The returns sheet ─────────────────────────────────────────────────────────────────────
   assert.equal(orderNumberOf("#25,411"), 25411);
@@ -214,6 +232,55 @@ export async function runSatoslimOrdersTests() {
   assert.equal(totalLine[6], 2, "the boxes total counts only the returns whose order Phoenix holds");
   assert.equal(totalLine[7], 495);
 
+  // ── The orders export (owner, 7 Dec 2026): every detail, a filter on every column, totals of the rows shown ──
+  assert.equal(localPhoneOf("+201012345678", "+20 101 234 5678"), "01012345678", "a phone reads the way Egypt writes it");
+  assert.equal(localPhoneOf(null, " 0223456789 "), "0223456789", "a landline the WhatsApp step cannot use is still exported as typed");
+  assert.equal(localPhoneOf(null, null), null);
+  const orderRow = (over: Partial<SatoslimOrderExportRow>): SatoslimOrderExportRow => ({
+    orderNumber: 25430, orderedAt: "2026-12-06T22:30:00Z", status: "Delivered", buyerName: "محمد أحمد", phone: "01012345678",
+    governorate: "الجيزة", district: "العمرانية", address: "12 شارع الهرم", items: [{ name: "Satoslim", quantity: 3, unitPrice: 180 }],
+    units: 3, productsValue: 540, shippingValue: 60, totalValue: 600, paymentMethod: "cod", paymentStatus: "pending",
+    trafficSource: "Facebook", campaign: "winter", lowQuality: false, returnedOn: null, returnReason: null,
+    updatedAt: "2026-12-07T08:00:00Z", detailsCopied: true, ...over,
+  });
+  const ordersBook = buildSatoslimOrdersExport(
+    [orderRow({}), orderRow({ orderNumber: 1200, buyerName: null, address: null, detailsCopied: false, units: 2, productsValue: 360, shippingValue: 50, totalValue: 410, returnedOn: "2026-12-05", returnReason: "رفض الاستلام" })],
+    { from: "2026-12-01", to: "2026-12-07", generatedAtIso: "2026-12-07T08:30:00Z" },
+  );
+  const reread = new ExcelJS.Workbook();
+  await reread.xlsx.load(Buffer.from(await ordersBook.xlsx.writeBuffer()) as unknown as ArrayBuffer);
+  const ordersSheet = reread.getWorksheet("Orders");
+  assert.ok(ordersSheet && reread.getWorksheet("Summary"), "an Orders sheet and a Summary sheet");
+  let headerAt = 0;
+  ordersSheet.eachRow((line, n) => {
+    if (!headerAt && line.getCell(1).value === "Order #") headerAt = n;
+  });
+  assert.ok(headerAt > 0, "the header row is written");
+  const headers = (ordersSheet.getRow(headerAt).values as unknown[]).slice(1);
+  for (const name of ["Buyer name", "Phone", "Governorate", "District", "Address", "Items", "Total paid (EGP)", "Payment method", "Returned on", "Return reason"]) {
+    assert.ok(headers.includes(name), `the export carries ${name}`);
+  }
+  assert.ok(ordersSheet.autoFilter, "every column can be filtered");
+  assert.equal(ordersSheet.views[0]?.state, "frozen", "the header stays on screen while scrolling");
+  const col = (name: string) => headers.indexOf(name) + 1;
+  const first = ordersSheet.getRow(headerAt + 1);
+  const second = ordersSheet.getRow(headerAt + 2);
+  assert.equal(first.getCell(1).value, 25430, "newest first, as given");
+  assert.equal(first.getCell(col("Phone")).value, "01012345678");
+  assert.equal(first.getCell(col("Address")).value, "12 شارع الهرم");
+  assert.match(String(first.getCell(col("Items")).value), /Satoslim × 3 @ 180\.00 EGP/);
+  assert.equal(second.getCell(col("Buyer name")).value, SATOSLIM_ORDERS_DETAILS_PENDING, "an order not yet re-read says so, never a blank");
+  assert.equal(second.getCell(col("Address")).value, SATOSLIM_ORDERS_DETAILS_PENDING);
+  assert.equal(second.getCell(col("Return reason")).value, "رفض الاستلام");
+  const totalsCell = ordersSheet.getRow(headerAt - 1).getCell(col("Total paid (EGP)")).value as { formula?: string; result?: number };
+  assert.match(totalsCell.formula ?? "", /^SUBTOTAL\(109,/, "the totals follow the filter");
+  assert.equal(totalsCell.result, 1010, "and open showing the whole period's figure");
+  const countCell = ordersSheet.getRow(headerAt - 1).getCell(1).value as { formula?: string; result?: number };
+  assert.match(countCell.formula ?? "", /^SUBTOTAL\(103,/);
+  assert.equal(countCell.result, 2);
+  const route = readFileSync("app/api/admin/satoslim/orders/export/route.ts", "utf8");
+  assert.match(route, /entityType: "satoslim_orders_export"/, "every orders export is audited");
+
   // Every door asks the same helper WITH the HR id, so Ahmed Amin is let in everywhere or nowhere.
   for (const file of [
     "app/(admin)/admin/satoslim/page.tsx",
@@ -221,6 +288,7 @@ export async function runSatoslimOrdersTests() {
     "app/api/admin/satoslim/returns/route.ts",
     "app/api/admin/satoslim/returns/template/route.ts",
     "app/api/admin/satoslim/returns/export/route.ts",
+    "app/api/admin/satoslim/orders/export/route.ts",
   ]) {
     assert.match(readFileSync(file, "utf8"), /canViewSatoslimDashboard\(access\.role, access\.hrId\)/, `${file} passes the HR id`);
   }
