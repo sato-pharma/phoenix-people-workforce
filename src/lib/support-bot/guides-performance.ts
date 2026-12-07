@@ -46,7 +46,7 @@ export const SUPPORT_GUIDES_PERFORMANCE: readonly SupportGuide[] = [
     audience: SALES_AUDIENCE,
     path: "/employee-portals/sales-vs-target",
     questions:
-      "Where do I see my sales against my target; how do I read Sales vs Target; what do Achievement and Measured mean; how do I change the month; sales by area, product or brick; why does my month say not published or show nothing.",
+      "Where do I see my sales against my target; where are my sales this month; how do I read Sales vs Target; what do Achievement and Measured mean; how do I change the month; sales by area, product or brick; why does my month say not published or show nothing.",
     screens: [PORTAL_MENU, "src/components/sales/vs-target/vs-target-dashboard.tsx"],
     labels: [
       "Performance",
@@ -204,7 +204,7 @@ export const SUPPORT_GUIDES_PERFORMANCE: readonly SupportGuide[] = [
       "Medical reps, district, regional and national sales managers, product and group product managers, and the marketing and training managers",
     path: "/employee-portals/kpis",
     questions:
-      "Where are my KPIs; what do coverage, frequency and call rate mean; how is the call rate counted; AM and PM; how do I pick a month, week or date range; how do I see a rep's doctors; why does a visit not count; how do I export the KPIs.",
+      "Where are my KPIs; what do coverage, frequency and call rate mean; how is the call rate calculated or counted; AM and PM; how do I pick a month, week or date range; how do I see a rep's doctors; why does a visit not count; how do I export the KPIs.",
     screens: [
       PORTAL_MENU,
       "src/lib/crm/kpis-tabs.ts",

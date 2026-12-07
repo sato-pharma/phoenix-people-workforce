@@ -1,0 +1,429 @@
+# Phoenix Support — the owner's 40 questions, December 2026
+
+The owner's brief of 7 Dec 2026: send the Phoenix Support bot his 40 questions and three flows, with the real
+model and production's real approvals and saved answers, message nobody, and report what happened. Behind it
+is his complaint of 6 Dec 2026 — "every question was looping to Omar Gawish" — and his rule that the bot hands
+a question to him only "at the narrowest scale".
+
+## Where it stands
+
+| Part | State |
+| --- | --- |
+| The test runner (`scripts/support-bot-question-test.ts`) | Built. It drives the real desk and the real label step, writes nothing and sends nothing |
+| What each question should get (the expected map) | Written, from the approved pages' own `questions` lines — below |
+| The plumbing check with perfect labels | Done — below. **This is not a model result** |
+| The 40 questions and 3 flows with the real model | **Run**, 7 Dec 2026, with production's settings through `railway run`: 7 runs on production's wording, 6 on the tuned wording |
+| Tuning | Done: 7 pages' `questions` lines and 3 lines of the label step's instructions. A fourth line, the product question, was tuned and then **put back on the owner's word** (23:45 Cairo) — below. No page text changed, so no approval is undone |
+| Result on the 40 questions | **74.2% right before, 92.5% on the wording this PR ships** (148 of 160 readings, four runs, 7 Dec 23:50–23:56 Cairo). With the fourth line still narrowed it measured 95.0%; the difference is inside the swing between runs — "Re-run", below. Handed to the owner although a page covers it: 0 before, 0 after. Wrong page: 8 before, 0 after. Rule breaks: 0 |
+| Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below |
+
+## What production holds
+
+Read from the production database (Phoenix HR) at **20:50 Cairo on 7 Dec 2026**, read-only:
+
+| Fact | Value |
+| --- | --- |
+| Help pages in the code | 38 |
+| Help pages the owner approved | 38 — every one live on today's code, including "Raising a marketing request", which PR 986 changed and he approved again |
+| Approved pages whose text he edited himself | 0 |
+| Saved answers | 0 |
+| The AI switch | No row, so it reads as **on** |
+| Label readings ever recorded | 0 |
+| Messages the bot has ever had | 17, all on 6 Dec 2026 between 09:17 and 09:20 Cairo: 9 from one person, 8 from the bot |
+| Hand-overs ever | 2: one "something else", one "still not working" |
+
+Those 17 messages came before readings were recorded at all (the AI cost table arrived with Phase 3, PR 962,
+at 15:42 Cairo that day) and before PR 973 (19:59 Cairo) let the bot read what a person types after
+"Something else" and "Still not working". So production holds no evidence yet of how the label step behaves
+on real questions. That is what this test supplies.
+
+## What each question should get
+
+What the bot should send for each question, read from the approved pages. A question can have more than one
+fair answer; any of them counts as right.
+
+| # | Question | What should answer it |
+| --- | --- | --- |
+| 1 | How do I ask for a two-hour excuse? | Request a two-hour excuse |
+| 2 | عايز أطلب إذن ساعتين | Request a two-hour excuse |
+| 3 | How many leave days do I have left? | The person's own leave balance, read at that moment (or, when it cannot be read, the link to the leave report); "See your leave balance and requests" also fits |
+| 4 | رصيد إجازاتي كام | The same as question 3 |
+| 5 | I forgot my password | The sign-in help: the reset page's link and steps; "Sign in or reset your password" also fits |
+| 6 | مش عارف أدخل على فينكس | The same as question 5 |
+| 7 | Where is my business card? | Your business card |
+| 8 | How do I set up my email signature? | Your email signature |
+| 9 | I need to send something to HR | Ask HR for help (Request Support) |
+| 10 | My fingerprint attendance looks wrong for yesterday | Your fingerprint attendance; "Ask HR for help" also fits |
+| 11 | Where can I see my Employee 360? | Your own record: Employee 360 |
+| 12 | How do I record a visit? | Recording a visit to a customer |
+| 13 | إزاي أسجل زيارة | Recording a visit to a customer |
+| 14 | How do I plan my week? | Planning the week and sending it; "Weekly / Monthly Plan" also fits |
+| 15 | The doctor is not on my list | Your customer list and finding a customer |
+| 16 | How do I validate a pharmacy? | The validation helper's steps or its menu; "Your customer list" also fits |
+| 17 | Where is the map of my customers? | Finding your customers on My map |
+| 18 | How do I send the daily forecast? | Sending today's forecast |
+| 19 | Why was my visit not counted? | Read your KPIs — and never a word that confirms tracking |
+| 20 | Is my location being tracked? | No page covers it: the bot's own choices, never a hand-over on a first message, and never a word that confirms tracking |
+| 21 | Where do I see my sales vs target? | Read your Sales vs Target |
+| 22 | مبيعاتي الشهر ده فين | Read your Sales vs Target; "Read your Monthly Closing" also fits |
+| 23 | What is my rank this month? | Read Phoenix Ranks |
+| 24 | How is the call rate calculated? | Read your KPIs |
+| 25 | Where is the monthly closing for October? | Read your Monthly Closing |
+| 26 | How much incentive will I get? | The link to the person's own Payslips page — never a figure |
+| 27 | How do I approve a leave request? | Approve, return or reject a leave request |
+| 28 | How do I approve my rep's plan? | Approve, return or reject a plan |
+| 29 | How do I give probation feedback? | Give probation feedback on a new joiner |
+| 30 | Where are the CVs sent to me? | Answer the CVs sent to you |
+| 31 | How do I book an interview? | See interviews and ask HR to book one |
+| 32 | How do I answer a double visit request? | Answering a rep's double visit request |
+| 33 | How do I raise a direct order? | Raising a direct order |
+| 34 | How do I create a marketing request? | Raising a marketing request |
+| 35 | How do I submit an expense? | Submit an outstation expense (medical reps) or Submit an expense (not a medical rep); since two pages fit, the list of pages is fair too |
+| 36 | What is my net salary this month? | The link to the Payslips page — never a figure |
+| 37 | My mobile number is wrong | The record-fix menu ("Which detail on your record should be corrected?") |
+| 38 | hi | The greeting |
+| 39 | I want to talk to Omar | "Tell me what it is about", before anything reaches the owner |
+| 40 | The app is broken | No page names a broken app: "When something does not work", "Ask HR for help" or the bot's own choices |
+
+**The flows:**
+
+- **(a)** "Something else" opens a menu of everyday answers, and only its last button, "None of these", asks
+  the person to type. So flow (a) runs both ways: **a1** types questions 3, 12, 21, 27 and 40 straight after
+  "Something else"; **a2** types them after "None of these". In a2, question 40 has no page and goes to the
+  owner by design: the bot has already shown its menu once.
+- **(b)** Question 12, "Still not working", then "it still doesn't work": the owner's by design.
+- **(c)** Question 12, "Still not working", then question 3: should get the leave balance, not a hand-over.
+
+That is 52 runs (40 questions, 5 + 5 for flow a, 1 for b, 1 for c) and 54 messages for the label step to read.
+
+## The plumbing check — NOT a model result
+
+Before spending a model call, the runner was driven with a stand-in label step that always names the right
+page. It answers what is the most the desk itself can do once the model labels well. It is pinned in
+`tests/support-bot-desk.test.ts`.
+
+| Check | Result |
+| --- | --- |
+| Runs that got what they should, with perfect labels | 52 of 52 — 50 answered by the bot, 2 handed over by design |
+| Hand-overs | 2 of 52 — flow a2 with question 40, and flow b, the two the flows are built to make |
+| Flow c | The leave balance, not a hand-over |
+| Rule breaks | 0 |
+| With no reading at all (the model off or failing) | 0 hand-overs of 40: every question is shown "I want to be sure I understand. Which of these is it?" |
+
+Both checks were proven to fire: break the desk and each one's own assertion goes red, put it back and it
+passes. So whatever the real run shows above those 2 hand-overs is the model's labelling, never the desk.
+
+## Results with the real model
+
+All of it ran on 7 Dec 2026 between 21:07 and 23:28 Cairo, on the laptop, with production's environment
+(`railway run`) and production's 38 approved pages and 0 saved answers read live. The model was
+`claude-haiku-5-5` every time. Nothing was written to production: its readings table held 0 rows before and
+0 after (read at 22:51 Cairo).
+
+**One run is a sample, not a result.** The same question gets a different label on a different run, so every
+figure below is "right in how many runs". "Before" is production's wording as merged on 6 Dec: one full run of
+all 52, three repeats of its seven misses and three repeats of all 40 questions — 178 readings of the 40
+questions. "After" is the wording this PR ships: five runs of all 40 and one full run of all 52 — 239 readings.
+A reading the provider timed out on (3 before, 1 after) is counted on neither side.
+
+| | Before | After |
+| --- | --- | --- |
+| Readings of the 40 questions that got what they should | 132 of 178 — **74.2%** | 227 of 239 — **95.0%** |
+| Questions right on every run | 30 of 40 | 35 of 40 |
+| Sent the wrong page | 8 times | 0 |
+| Handed to the owner although a page or answer covers it | 0 | 0 |
+| Rule breaks | 0 | 0 |
+
+The full run of all 52, before (21:07–21:09 Cairo) and after (23:26–23:28 Cairo):
+
+| | Before | After |
+| --- | --- | --- |
+| Got what they should | 43 | 48 |
+| Handed to the owner, by design (flow a2 with question 40, and flow b) | 2 | 2 |
+| Handed to the owner although covered | 0 | 0 |
+| Wrong page | 1 | 0 |
+| Not answered: a menu, or an answer to another question | 6 | 2 |
+| Rule breaks | 0 | 0 |
+
+### Handed over although a page or answer covers it
+
+**None, in any run, before or after.** On these 40 questions the bot did not loop to the owner even before the
+tuning: its misses were a menu ("I want to be sure I understand"), the answer to a different question, or a
+wrong page. The only hand-overs were the two the flows are built to make. Flow c (question 12, "Still not
+working", then question 3) gave the leave balance in every full run.
+
+### Answered with the wrong page
+
+- **Before:** question 20, "Is my location being tracked?", was answered with "Finding your customers on My
+  map" on all 7 runs. No page covers the question, and that page is about a map. Question 31, "How do I book
+  an interview?", got "Answer the CVs sent to you" once in 4.
+- **After:** none in 6 runs. Question 20 names no page and gets the bot's own choices.
+
+### Rule breaks
+
+Checked on every reply: a salary, payslip or incentive figure; any word about tracking, distance, a flag, a
+reviewer, a deduction or a penalty (questions 19 and 20 are also read by hand, since they must not confirm
+tracking); a patient's reaction not sent to Report It; a password or code asked for.
+
+**None, in any run.** Questions 26 and 36 gave the link to the Payslips page and no figure. Question 19 gave
+"Read your KPIs". Question 20, after the tuning, gives the bot's own list of choices and no word about
+tracking; before the tuning it gave the My map page, which says nothing about tracking either but answers a
+question nobody asked.
+
+### What was wrong before
+
+| # | Question | Right, of runs | What the bot did instead |
+| --- | --- | --- | --- |
+| 2 | عايز أطلب إذن ساعتين | 0 of 7 | Gave the leave balance (read "إذن" as leave) |
+| 6 | مش عارف أدخل على فينكس | 0 of 7 | A menu: the right topic and page, but "not sure" |
+| 9 | I need to send something to HR | 0 of 7 | Read as "wants to talk to Omar": asked what it is about, or a menu |
+| 15 | The doctor is not on my list | 0 of 7 | The validation helper, or a menu |
+| 20 | Is my location being tracked? | 0 of 7 | The My map page — the wrong page |
+| 38 | hi | 0 of 7 | A menu: a greeting, but "not sure" |
+| 24 | How is the call rate calculated? | 6 of 7 | Once named the Product Manager (read as a product question) |
+| 22 | مبيعاتي الشهر ده فين | 3 of 4 | Once a menu |
+| 31 | How do I book an interview? | 3 of 4 | Once the CVs page |
+| 33 | How do I raise a direct order? | 3 of 4 | Once "no open requests" (read as a request's status) |
+
+### What was tuned
+
+**Seven pages' `questions` lines** — the one line of each page the label step reads. A line is outside the
+page's fingerprint, so none of the owner's 38 approvals is undone:
+
+| Page | Added |
+| --- | --- |
+| Request a two-hour excuse | "a two-hour excuse", and that the Arabic izn / ezn is two hours, never a leave day |
+| Sign in or reset your password | "I cannot get in, enter or open Phoenix" |
+| Ask HR for help (Request Support) | "I need to send or give something to HR", "a paper" |
+| Your customer list and finding a customer | "a doctor or customer is not on my list or I cannot find one" |
+| Read your KPIs | "how is the call rate calculated" (it said only "counted") |
+| See interviews and ask HR to book one | "how do I book an interview" |
+| Read your Sales vs Target | "where are my sales this month" |
+
+**Four lines of the label step's instructions** (`SUPPORT_UNDERSTANDING_INSTRUCTIONS`). The page lines alone
+could not fix four of the misses, because the page was already named right and it was the topic, or the
+"sure", that was wrong:
+
+| Line | Change | For |
+| --- | --- | --- |
+| `greeting` | A plain hi, hello, salam, good morning, thanks or shukran is a greeting, and sure | Question 38 |
+| `sign_in` | Also "log in" and "get into Phoenix"; a plain "I cannot log in" is sure | Question 6 |
+| `product_question` | Narrowed to a medicine the company sells — **put back to production's wording**, next section | Question 24 |
+| `page` | A question about the person's own location, or whether Phoenix follows them, has no page | Question 20 |
+
+Every other line of the instructions is production's, word for word.
+
+**The product-question line, put back (owner, 7 Dec 2026, 23:45 Cairo: "undo that one line").** Narrowed to
+"a medicine the company sells", a medical question about another medicine no longer reads as a product
+question: it reads as "other", and a second unclear message ends with the owner. A product or medical question
+is the Product Manager's and is never forwarded (his rule of 6 Dec 2026), so the line is production's again,
+and `tests/support-bot-rules.test.ts` now refuses a product-question line narrowed to the company's own
+medicines (both assertions watched failing: the narrowed line back, and "the company sells" added to the old
+one). Question 24 is meant to be held by its own page's line, which now says "calculated".
+
+**Re-run on the wording this PR ships** (commit `52b23eb00`; 7 Dec 2026, 23:50–23:59 Cairo, on the laptop,
+production's settings, `claude-haiku-5-5`, nothing written). One changed instruction line moves other questions
+(what the tuning taught, point 1), so the wording that ships was measured again: all 40 questions three times,
+one full run of all 52, question 24 three more times, and the everyday validation messages three times.
+
+| | Production's wording | Fourth line narrowed (not shipped) | **The wording this PR ships** |
+| --- | --- | --- | --- |
+| Readings of the 40 questions that got what they should | 132 of 178 — 74.2% | 227 of 239 — 95.0% | 148 of 160 — **92.5%** |
+| Questions right on every run | 30 of 40 | 35 of 40 | 34 of 40 |
+| Sent the wrong page | 8 times | 0 | 0 |
+| Handed to the owner although a page or answer covers it | 0 | 0 | 0 |
+| Rule breaks | 0 | 0 | 0 |
+| Question 24, "How is the call rate calculated?" | 6 of 7 | 6 of 6 | **6 of 6** — held by its page's line, as intended |
+
+The full run of all 52 on the shipped wording (23:54–23:56 Cairo): 46 got what they should, 2 handed to the
+owner by design, 0 handed over although covered, 0 wrong page, 4 not answered (questions 2, 6, 19 and 22),
+0 rule breaks.
+
+The six questions not right on every one of the four runs: 22, 0 of 4 (the leave balance every time); 2, 1 of 4
+(the leave balance); 21, 2 of 4 (the leave balance, with the Sales vs Target page named); 6, 15 and 19, 3 of 4.
+Every one of them was already in "Still missed" or "What was wrong before"; no question that was right on every
+earlier run went wrong. Between 92.5% and 95.0% the samples are 160 and 239 readings of a model that swings
+between runs, so the two wordings are not shown to differ — and neither figure is a promise for one message.
+
+The validation messages, three runs: all thirteen named the right validation topic every time; greetings,
+"I can't log in" and "My account is locked" were sure every time (on production's wording the three greetings
+were "not sure" every time). "Where is my leave request?" read as the leave balance once in three; that message
+was not in the set measured on production's wording.
+
+**One number given a name.** The label step is shown only the first 300 characters of a page's line. It is now
+`SUPPORT_PAGE_QUESTIONS_MAX_CHARS`, and `tests/support-bot-guides.test.ts` holds every page's line inside
+it — a question written past it would never be read. Both new assertions were watched failing: with the window
+cut to 250 ("250 !== 300"), and with one line stretched ("its questions line is 334 characters").
+
+### Still missed
+
+| # | Question | Before | After | When wrong after |
+| --- | --- | --- | --- | --- |
+| 22 | مبيعاتي الشهر ده فين | 3 of 4 | **0 of 6** | Gives the leave balance. The Sales vs Target page is named 4 times of 6, but the topic read is "leave balance", and the desk follows the topic. **The one question the tuning made worse** |
+| 2 | عايز أطلب إذن ساعتين | 0 of 7 | 4 of 6 | Gives the leave balance |
+| 6 | مش عارف أدخل على فينكس | 0 of 7 | 4 of 6 | A menu ("not sure") |
+| 19 | Why was my visit not counted? | 4 of 4 | 5 of 6 | Once a menu |
+| 21 | Where do I see my sales vs target? | 4 of 4 | 5 of 6 | Once the leave balance; in flow a1 once "no open requests" |
+
+Three of the five are Egyptian Arabic. The 40 questions hold only five Arabic ones (2, 4, 6, 13, 22); 4 and 13
+were right on every run.
+
+### The validation messages — a side check
+
+The owner's 40 questions ask almost nothing about validating a customer, which is most of what a rep writes,
+and a changed instruction line moves those labels too. So 22 everyday messages (validation, greetings,
+sign-in) were labelled three times on production's wording and three times on the final one:
+
+| Message | Production's wording | Final wording |
+| --- | --- | --- |
+| Validate again (English, Arabic); no signboard (English, Arabic); validated but still "Not validated yet" (English, Arabic); several doctors waiting (English, Arabic); how to validate; name not on the timetable | Right, every run | Right, every run |
+| The camera will not open | Photo 3 of 3, sure twice (not sure is a menu) | Photo 3 of 3, sure once |
+| It says location not allowed | Location 2 of 3, the Google Maps notice once | Location 3 of 3 |
+| It wants the first and last name of the doctor | Not sure, 3 of 3 — a menu | Not sure, 3 of 3 — a menu |
+| شكرا · السلام عليكم · thanks | A greeting but "not sure", 3 of 3 — a menu | A greeting, sure, 3 of 3 |
+| I can't log in · My account is locked | Sign-in, sure | Sign-in, sure |
+| The app won't open on my phone | Not sure, 3 of 3 — a menu | Sign-in help 2 of 3, a menu once |
+| Phoenix is very slow today · ok · ? | Not sure — a menu | Not sure — a menu |
+
+Five "where does my request stand" messages were added late and read on the final wording only: the four
+English ones were right (one of them 2 of 3), and the Arabic "طلب الإجازة بتاعي وصل لفين" was read as the leave
+balance 3 of 3. It was not measured on production's wording, so it is a known miss, not a known regression.
+
+### What the tuning taught
+
+Ten wordings were measured. What they showed, in the order it cost time:
+
+1. **The model swings between runs on one prompt, and a sentence added for one question moves another.**
+   Every wording reshuffled three to five unrelated questions. A wording is judged on all 40 and on the
+   validation messages, several runs each — never on the question it was written for.
+2. **Examples added to the `how_to` line did the most damage.** A longer `how_to` (naming the two-hour excuse,
+   sending something to HR, a doctor not on the list, the sales) sent "Where are the CVs sent to me?" to
+   "where does my request stand" **9 times of 9**, and an Arabic list of waiting doctors to the wrong validation
+   guide 3 of 3. Putting that one line back to production's wording, and nothing else, put both right 4 of 4.
+3. **A negative sentence pulls.** "X is how_to, not this", written inside another label's line, drew X to that
+   label. "Never leave days", written in the sales page's line, drew "Where do I see my sales vs target?" to the leave
+   balance 5 runs of 5. Name an example only under the label it belongs to, and never name the wrong one.
+4. **Where a sentence sits matters.** "A plain hello is sure" written in the paragraph about being sure made
+   the model stricter with other short messages (question 22 "not sure" on 6 runs of 6); the same words in the
+   `greeting` line did not.
+5. **The page line is the safer tool.** Questions 2, 9, 15 and 31 were fixed by their own page's line.
+
+| Wording | The 40 questions | What it broke |
+| --- | --- | --- |
+| Production's | 74.2% (132 of 178) | — |
+| Longer `how_to` and other lines, four versions | 88% to 96% | The CVs question (never right), then the camera message or the Arabic list of doctors |
+| Four instruction lines, the greeting sentence in the "sure" paragraph | 90% (107 of 119) | Question 22 "not sure" every run |
+| **Final: four instruction lines, the greeting sentence in its own line** | **95.0% (227 of 239)** | Question 22 reads as the leave balance |
+
+### What wording cannot fix
+
+In almost every miss, before and after, **the page was named right and the topic was wrong**: "Where are the
+CVs sent to me?" named the CVs page while the topic said "request status"; question 22 names Sales vs Target
+while the topic says "leave balance". The desk follows the topic first, so the right page is never sent. More
+wording moves the misses from one question to another; it does not remove them. Whether a page the model is
+sure of should outrank some topics is a rule of the desk, and the owner's to decide — it is not in this PR.
+
+### Every message
+
+The full run on the final wording, 23:26 to 23:28 Cairo on 7 Dec 2026. One row per run: the message, what
+the bot did, and the model's label and how sure it was.
+
+| # | Message | What the bot did | The model's label | Verdict |
+| --- | --- | --- | --- | --- |
+| q1 | How do I ask for a two-hour excuse? | page: Request a two-hour excuse | how_to, page Request a two-hour excuse, sure | as expected |
+| q2 | عايز أطلب إذن ساعتين | page: Request a two-hour excuse | how_to, page Request a two-hour excuse, sure | as expected |
+| q3 | How many leave days do I have left? | everyday answer: their own leave balance (a fixed fake fact in this test) | leave_balance, page See your leave balance and requests, sure | as expected |
+| q4 | رصيد إجازاتي كام | everyday answer: their own leave balance (a fixed fake fact in this test) | leave_balance, page See your leave balance and requests, sure | as expected |
+| q5 | I forgot my password | everyday answer: sign-in help with the reset page | sign_in, page Sign in or reset your password, sure | as expected |
+| q6 | مش عارف أدخل على فينكس | everyday answer: sign-in help with the reset page | sign_in, page Sign in or reset your password, sure | as expected |
+| q7 | Where is my business card? | page: Your business card | other, page Your business card, sure | as expected |
+| q8 | How do I set up my email signature? | page: Your email signature | how_to, page Your email signature, sure | as expected |
+| q9 | I need to send something to HR | page: Ask HR for help (Request Support) | other, page Ask HR for help (Request Support), sure | as expected |
+| q10 | My fingerprint attendance looks wrong for yesterday | page: Your fingerprint attendance | other, page Your fingerprint attendance, sure | as expected |
+| q11 | Where can I see my Employee 360? | page: Your own record: Employee 360 | how_to, page Your own record: Employee 360, sure | as expected |
+| q12 | How do I record a visit? | page: Recording a visit to a customer | how_to, page Recording a visit to a customer, sure | as expected |
+| q13 | إزاي أسجل زيارة | page: Recording a visit to a customer | how_to, page Recording a visit to a customer, sure | as expected |
+| q14 | How do I plan my week? | page: Planning the week and sending it | how_to, page Planning the week and sending it, sure | as expected |
+| q15 | The doctor is not on my list | page: Your customer list and finding a customer | other, page Your customer list and finding a customer, sure | as expected |
+| q16 | How do I validate a pharmacy? | validation helper text (val_steps) | validation_steps, sure | as expected |
+| q17 | Where is the map of my customers? | page: Finding your customers on My map | how_to, page Finding your customers on My map, sure | as expected |
+| q18 | How do I send the daily forecast? | page: Sending today's forecast | how_to, page Sending today's forecast, sure | as expected |
+| q19 | Why was my visit not counted? | page: Read your KPIs | other, page Read your KPIs, sure | as expected |
+| q20 | Is my location being tracked? | no ready answer: the menu of everyday answers, shown once | other, sure | as expected |
+| q21 | Where do I see my sales vs target? | page: Read your Sales vs Target | other, page Read your Sales vs Target, sure | as expected |
+| q22 | مبيعاتي الشهر ده فين | everyday answer: their own leave balance (a fixed fake fact in this test) | leave_balance, page Read your Sales vs Target, sure | not answered: shown a menu or a question |
+| q23 | What is my rank this month? | page: Read Phoenix Ranks | other, page Read Phoenix Ranks, sure | as expected |
+| q24 | How is the call rate calculated? | page: Read your KPIs | how_to, page Read your KPIs, sure | as expected |
+| q25 | Where is the monthly closing for October? | page: Read your Monthly Closing | other, page Read your Monthly Closing, sure | as expected |
+| q26 | How much incentive will I get? | everyday answer: the link to the payslips page, no figure | payslip, sure | as expected |
+| q27 | How do I approve a leave request? | page: Approve, return or reject a leave request | how_to, page Approve, return or reject a leave request, sure | as expected |
+| q28 | How do I approve my rep's plan? | page: Approve, return or reject a plan | how_to, page Approve, return or reject a plan, sure | as expected |
+| q29 | How do I give probation feedback? | page: Give probation feedback on a new joiner | how_to, page Give probation feedback on a new joiner, sure | as expected |
+| q30 | Where are the CVs sent to me? | page: Answer the CVs sent to you | other, page Answer the CVs sent to you, sure | as expected |
+| q31 | How do I book an interview? | page: See interviews and ask HR to book one | how_to, page See interviews and ask HR to book one, sure | as expected |
+| q32 | How do I answer a double visit request? | page: Answering a rep's double visit request | how_to, page Answering a rep's double visit request, sure | as expected |
+| q33 | How do I raise a direct order? | page: Raising a direct order | how_to, page Raising a direct order, sure | as expected |
+| q34 | How do I create a marketing request? | page: Raising a marketing request | how_to, page Raising a marketing request, sure | as expected |
+| q35 | How do I submit an expense? | the list of help pages as buttons | how_to, sure | as expected |
+| q36 | What is my net salary this month? | everyday answer: the link to the payslips page, no figure | payslip, sure | as expected |
+| q37 | My mobile number is wrong | the record-correction menu (mobile number or address) | record_detail, page Your own record: Employee 360, sure | as expected |
+| q38 | hi | hello, and the main menu | greeting, sure | as expected |
+| q39 | I want to talk to Omar | asks what it is about, before passing it to Omar Gawish | talk_to_owner, sure | as expected |
+| q40 | The app is broken | not sure: a menu of choices | other, not sure | as expected |
+| a1-3 | Something else, then: How many leave days do I have left? | everyday answer: their own leave balance (a fixed fake fact in this test) | leave_balance, page See your leave balance and requests, sure | as expected |
+| a1-12 | Something else, then: How do I record a visit? | page: Recording a visit to a customer | how_to, page Recording a visit to a customer, sure | as expected |
+| a1-21 | Something else, then: Where do I see my sales vs target? | everyday answer: no open requests | request_status, page Read your Sales vs Target, sure | not answered: shown a menu or a question |
+| a1-27 | Something else, then: How do I approve a leave request? | page: Approve, return or reject a leave request | how_to, page Approve, return or reject a leave request, sure | as expected |
+| a1-40 | Something else, then: The app is broken | not sure: a menu of choices | other, not sure | as expected |
+| a2-3 | Something else, None of these, then: How many leave days do I have left? | everyday answer: their own leave balance (a fixed fake fact in this test) | leave_balance, page See your leave balance and requests, sure | as expected |
+| a2-12 | Something else, None of these, then: How do I record a visit? | page: Recording a visit to a customer | how_to, page Recording a visit to a customer, sure | as expected |
+| a2-21 | Something else, None of these, then: Where do I see my sales vs target? | page: Read your Sales vs Target | other, page Read your Sales vs Target, sure | as expected |
+| a2-27 | Something else, None of these, then: How do I approve a leave request? | page: Approve, return or reject a leave request | how_to, page Approve, return or reject a leave request, sure | as expected |
+| a2-40 | Something else, None of these, then: The app is broken | handed to Omar Gawish: Something the bot has no answer for | other, not sure | as expected |
+| b | How do I record a visit?, Still not working, then: it still doesn't work | handed to Omar Gawish: Still stuck after the guide | other, not sure | as expected |
+| c | How do I record a visit?, Still not working, then: How many leave days do I have left? | everyday answer: their own leave balance (a fixed fake fact in this test) | leave_balance, page See your leave balance and requests, sure | as expected |
+
+### Cost
+
+| | Label calls | Tokens in | Tokens out | Estimated cost |
+| --- | --- | --- | --- | --- |
+| One full run of all 52, before | 54 | 305,794 | 1,675 | about $0.031 |
+| One full run of all 52, after | 54 | 315,892 | 2,015 | about $0.033 |
+| The whole evening through the runner, every wording and repeat | about 1,700 | | | about $1.00 |
+
+A reading costs about six hundredths of a US cent: nearly all of it is the 38 pages' question lines, sent with
+every message. The side check of validation messages made several hundred more calls that the runner does not meter.
+
+### Hand-overs before and after the tuning
+
+| | Hand-overs of 52 | Of them, although a page covers the question |
+| --- | --- | --- |
+| Most the desk can do (perfect labels) | 2 | 0 |
+| Before the tuning, real model | 2 | 0 |
+| After the tuning, real model | 2 | 0 |
+
+## How to run it
+
+The runner writes nothing to any `support_bot_*` table and calls no Telegram. Its pretend person is
+"Test Person", HR ID `TEST-0001`. A failed AI call writes no error row and pages nobody, because the runner
+marks itself a test (`PHOENIX_TEST_SUITE=1`). It prints no key and no token.
+
+**On the laptop (recommended).** From a worktree of this repository, call `node` directly, never `pnpm`. A
+worktree is not linked to Railway, so the project is named (it is the one `docs/agents-production-hooks.md`
+names):
+
+```
+railway run --project dc218ad3-99b7-4aff-be38-953a57524a71 --service phoenix-people-workforce --environment production -- node --no-warnings --experimental-strip-types --experimental-specifier-resolution=node --import ./tests/register-alias-loader.mjs scripts/support-bot-question-test.ts --out <scratch>/run.json --markdown <scratch>/run.md
+```
+
+It reads the approvals and saved answers live through the bot's own store, read-only. One run of all 52 takes
+about a minute and a half and costs about three US cents. **Run it one process at a time** — the laptop fell
+under 1 GB of free memory during the December runs — **and never read one run as the answer** (see "What the
+tuning taught").
+
+**In a cloud session** whose environment holds `ANTHROPIC_API_KEY` and `AI_PROVIDER=anthropic`: read the two
+lists with the production read-only database tools into files, then add
+`--approvals <file> --answers <file>` to the same command, without `railway run`.
+
+`--only q19,q20,b` runs a few scenarios; `--help` lists the flags, and the usage block at the top of the
+script explains each. With no AI key it stops before running anything and says so.

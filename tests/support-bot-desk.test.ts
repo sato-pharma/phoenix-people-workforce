@@ -19,6 +19,7 @@ import type { SupportBotSendInput } from "../src/lib/support-bot/telegram-api.ts
 import type { SupportBotCommand, SupportBotUpdate } from "../src/lib/support-bot/telegram-update.ts";
 import type { SupportOfferedPage } from "../src/lib/support-bot/understanding.ts";
 import { renderSupportWording, renderSupportWordingBilingual, type SupportWordingKey } from "../src/lib/support-bot/wording.ts";
+import { SUPPORT_TEST_EXPECTED, SUPPORT_TEST_QUESTIONS, runSupportQuestionTest, type SupportTestUnderstand } from "../scripts/support-bot-question-test.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THE PHOENIX SUPPORT DESK, RUN WHOLE — no database, no Telegram, no model.
@@ -1257,7 +1258,83 @@ async function testAPersonCorrectsTheirOwnRecord() {
   }
 }
 
+/**
+ * The owner's own 40 questions (7 Dec 2026: "try sending the support bot questions and see what happens"),
+ * run whole through the desk by the same harness that sends them to the real model
+ * (scripts/support-bot-question-test.ts). Here the label step is a stand-in that names each question's page,
+ * so what is pinned is the DESK's half of his complaint ("every question was looping to Omar Gawish"): a
+ * message the label step places is answered, never handed over, and nothing any of the 38 pages or the
+ * everyday answers says breaks a rule. Whether the real model places them is the report's question
+ * (docs/support-bot-question-test-2026-12.md), never this test's.
+ */
+async function testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed() {
+  const approvals = new Map<string, SupportGuideApproval>(SUPPORT_GUIDES.map((page) => [page.key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(page) }]));
+  // What each typed message means, as the pages intend it: the first accepted answer of its question.
+  const meant = new Map<string, string>(SUPPORT_TEST_QUESTIONS.map((text, index) => [text, SUPPORT_TEST_EXPECTED[index + 1]!.accept[0]!]));
+  meant.set("it still doesn't work", "guide_crm_visit");
+  const INTENT_OF: Record<string, SupportUnderstanding["intent"]> = {
+    fix_menu: "record_detail",
+    leave_balance: "leave_balance",
+    other_no_page: "other",
+    owner_ask: "talk_to_owner",
+    payslip_link: "payslip",
+    signin_help: "sign_in",
+    val_steps: "validation_steps",
+    welcome: "greeting",
+  };
+  const label = (message: string, topic: "validation" | "other" | null, offered: number, understanding: SupportUnderstanding | null) => ({
+    confident: understanding?.confident ?? null,
+    error: null,
+    inputTokens: null,
+    intent: understanding?.intent ?? null,
+    message,
+    model: null,
+    ms: 0,
+    offered,
+    outputTokens: null,
+    page: understanding?.page?.kind === "guide" ? understanding.page.key : null,
+    reason: null,
+    topic,
+  });
+  const read: string[] = [];
+  const placed: SupportTestUnderstand = async (message, topic, pages) => {
+    read.push(message);
+    const key = meant.get(message) ?? "other_no_page";
+    const pageKey = key.startsWith("guide_") ? key.slice("guide_".length) : null;
+    // Only a page that was OFFERED can be named, exactly as parseSupportUnderstanding allows.
+    const page = pageKey && pages.some((offered) => offered.ref.kind === "guide" && offered.ref.key === pageKey) ? { key: pageKey, kind: "guide" as const } : null;
+    const understanding: SupportUnderstanding = { confident: true, intent: page ? "how_to" : (INTENT_OF[key] ?? "other"), page, reason: null };
+    return { label: label(message, topic, pages.length, understanding), understanding };
+  };
+
+  const results = await runSupportQuestionTest({ answers: [], approvals, understand: placed });
+  assert.equal(results.length, 52, "40 questions, five after Something else each way, and the two Still not working flows");
+  assert.equal(read.length, 54, "every typed message is read once, and a pressed button never reaches the label step");
+  const handedOver = results.filter((result) => result.kind === "handover").map((result) => result.id);
+  assert.deepEqual(handedOver, ["a2-40", "b"], "🔴 a placed question is answered: only the two hand-overs his flows are built to make reach the owner");
+  assert.deepEqual(
+    results.filter((result) => result.verdict !== "as_expected").map((result) => `${result.id}: ${result.verdict} (${result.key})`),
+    [],
+    "every one of his questions gets the page or everyday answer that covers it",
+  );
+  assert.equal(results.find((result) => result.id === "c")?.key, "leave_balance", "a NEW question after Still not working is answered, not handed over");
+  assert.equal(results.find((result) => result.id === "b")?.steps.at(-1)?.notices[0]?.reason, "still_stuck", "the same problem after the page did not work is the owner's, with what they said");
+  assert.deepEqual(results.flatMap((result) => result.ruleProblems.map((problem) => `${result.id}: ${problem}`)), [], "nothing a page or an everyday answer says names tracking, a deduction, an amount or a password");
+
+  // And a first message the label step could not read at all is asked about again, never handed over.
+  const unread = await runSupportQuestionTest({
+    answers: [],
+    approvals,
+    only: SUPPORT_TEST_QUESTIONS.map((_text, index) => `q${index + 1}`),
+    understand: async (message, topic, pages) => ({ label: label(message, topic, pages.length, null), understanding: null }),
+  });
+  assert.equal(unread.length, 40);
+  assert.deepEqual(unread.filter((result) => result.kind === "handover").map((result) => result.id), [], "🔴 one unread first message never loops to the owner: the person is shown the menu");
+  assert.ok(unread.every((result) => result.key === "menu_unclear"));
+}
+
 export async function runSupportBotDeskTests(): Promise<void> {
+  await testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed();
   await testGroupsAndThrottle();
   await testWhoIsWriting();
   await testTheEmailedCode();

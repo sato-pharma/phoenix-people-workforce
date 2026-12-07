@@ -35,7 +35,7 @@ export const SUPPORT_GUIDES_ACCOUNT: readonly SupportGuide[] = [
     audience: "Every employee",
     path: "/login",
     questions:
-      "How do I sign in or log in to Phoenix; I forgot my password; how do I reset or set my password; where is the six-digit code; the code did not arrive, expired or does not work; my sign-in is locked after wrong passwords.",
+      "How do I sign in or log in to Phoenix; I cannot get in, enter or open Phoenix; I forgot my password; how do I reset or set my password; where is the six-digit code; the code did not arrive, expired or does not work; my sign-in is locked after wrong passwords.",
     screens: [
       "src/components/auth/premium-login-page.tsx",
       "src/components/auth/password-reset-request-page.tsx",

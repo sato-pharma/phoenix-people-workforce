@@ -23,6 +23,7 @@ import {
 import { decodeSupportTap, encodeSupportTap } from "../src/lib/support-bot/rules.ts";
 import { SUPPORT_SELF_SERVICE_PATHS } from "../src/lib/support-bot/self-service.ts";
 import { TELEGRAM_CALLBACK_DATA_LIMIT, TELEGRAM_TEXT_LIMIT } from "../src/lib/support-bot/telegram-api.ts";
+import { SUPPORT_PAGE_QUESTIONS_MAX_CHARS, supportUnderstandingPrompt } from "../src/lib/support-bot/understanding.ts";
 import { SUPPORT_ARABIC_METRES, SUPPORT_CHECKED_ARABIC, SUPPORT_CHECKED_ENGLISH, isSupportWordingKey, supportWordingDefault } from "../src/lib/support-bot/wording.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -305,6 +306,10 @@ function testTheTextsOfEveryPage() {
     "the two ceilings leave room for a long address: a page is one Telegram message, even when his own edit is as long as a page may be",
   );
 
+  // The window the loop below measures is the one the label step is really shown, never a second number.
+  const shown = JSON.parse(supportUnderstandingPrompt("x", null, [{ questions: "q".repeat(SUPPORT_PAGE_QUESTIONS_MAX_CHARS + 50), ref: { key: "sign_in", kind: "guide" } }])) as { pages: Array<{ answers: string }> };
+  assert.equal(shown.pages[0]!.answers.length, SUPPORT_PAGE_QUESTIONS_MAX_CHARS, "the label step is shown exactly the first SUPPORT_PAGE_QUESTIONS_MAX_CHARS of a page's questions line");
+
   for (const guide of SUPPORT_GUIDES) {
     assert.ok(guide.audience.trim().length > 0 && guide.audience === guide.audience.trim() && !guide.audience.includes("\n"), `${named(guide)} says who it is for, in one line`);
     assert.ok(
@@ -312,6 +317,12 @@ function testTheTextsOfEveryPage() {
       `${named(guide)}: the questions it answers are one line that is not empty`,
     );
     assert.ok(!ARABIC.test(guide.questions), `${named(guide)}: the questions line is in English — it is what the label step reads`);
+    // The label step is shown only the first SUPPORT_PAGE_QUESTIONS_MAX_CHARS of the line (understanding.ts),
+    // so a question written past it is never read: tuning a line by adding words must stay inside the window.
+    assert.ok(
+      guide.questions.length <= SUPPORT_PAGE_QUESTIONS_MAX_CHARS,
+      `${named(guide)}: its questions line is ${guide.questions.length} characters, and the label step reads only the first ${SUPPORT_PAGE_QUESTIONS_MAX_CHARS} — the words past that are never seen`,
+    );
 
     if (guide.path !== null) {
       const problem = addressProblem(guide.path);

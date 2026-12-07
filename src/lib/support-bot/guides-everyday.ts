@@ -46,7 +46,7 @@ export const SUPPORT_GUIDES_EVERYDAY: readonly SupportGuide[] = [
     audience: "Head Office employees, and the National Sales, Product, Group Product, Marketing and Training Managers (never District or Regional Managers)",
     path: "/employee-portals/excuses",
     questions:
-      "How do I ask for an excuse or permission (izn) to come late or leave early; morning or afternoon excuse; how many excuses a month; where do I see if my excuse was approved; my excuse was returned or rejected; I cannot find Excuses.",
+      "How do I ask for a two-hour excuse or permission (Arabic izn, ezn: izn saateen is two hours, never a leave day) to come late or leave early; morning or afternoon excuse; how many excuses a month; was my excuse approved, returned or rejected; I cannot find Excuses.",
     screens: [
       PORTAL_MENU,
       "app/employee-portals/excuses/page.tsx",
@@ -303,7 +303,7 @@ export const SUPPORT_GUIDES_EVERYDAY: readonly SupportGuide[] = [
     audience: "Every employee",
     path: "/employee-portals/contact-hr-support",
     questions:
-      "How do I contact HR or ask HR for help; send HR a request or a complaint; a question about my payslip, a document or letter, changing my profile details, a leave dispute or a system problem; where do I follow my HR request.",
+      "How do I contact HR or ask HR for help; I need to send or give something to HR; send HR a request, a paper or a complaint; a question about my payslip, a document or letter, changing my profile details, a leave dispute or a system problem; where do I follow my HR request.",
     screens: [
       PORTAL_MENU,
       "app/employee-portals/contact-hr-support/page.tsx",
