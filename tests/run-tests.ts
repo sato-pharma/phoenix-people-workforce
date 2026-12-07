@@ -2856,6 +2856,7 @@ import { runDbLoadSweepSkipscanTests } from "./db-load-sweep-skipscan.test.ts";
 import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.test.ts";
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
+import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
@@ -11138,6 +11139,11 @@ await runTest(
 await runTest(
   "the Satoslim bot reads what its rules cannot (Franco-Arabic, a typed wish, a kind word, a complaint) and still does every known action by its own rules in the owner's wording: a health question never gets the model's words, a reply with a number or link the bot does not know is dropped, a buyer who needs a person is marked for the team, a voice note is answered kindly, and a redelivered message is answered once",
   runSatoslimSmartBotTests,
+);
+
+await runTest(
+  "the Satoslim bot listens to a voice note within its budget and never throws, lists the questions it could not answer (newest first, each once), reminds a silent buyer once and only behind its own switch, the main gate, the Cairo hours, Meta's approval and a claim written before the send, and alerts the team's line with the order number and the buyer's words only for a buyer who needs a person, once in six hours, once Meta approves the message",
+  runSatoslimBotFollowupsTests,
 );
 
 await runTest(

@@ -74290,6 +74290,7 @@ CREATE TABLE public.satoslim_whatsapp_conversations (
     done_reply_sent_at timestamp with time zone,
     failure text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    reminder_sent_at timestamp with time zone,
     CONSTRAINT satoslim_whatsapp_conversations_buyer_decision_check CHECK (((buyer_decision IS NULL) OR (buyer_decision = ANY (ARRAY['confirmed'::text, 'change'::text, 'cancel'::text])))),
     CONSTRAINT satoslim_whatsapp_conversations_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'open'::text, 'done'::text, 'failed'::text, 'skipped'::text])))
 );
@@ -74301,6 +74302,12 @@ ALTER TABLE public.satoslim_whatsapp_conversations OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.satoslim_whatsapp_conversations IS 'One row per Satoslim order the WhatsApp bot handled. The unique easy_orders_id is the claim: losing the insert race means another run already greeted that order, so no second message is ever sent.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_conversations.reminder_sent_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_conversations.reminder_sent_at IS 'When the one reminder went to a buyer who never answered. Stamped BEFORE the send: it is the claim that keeps a buyer from being reminded twice.';
 
 --
 -- Name: satoslim_whatsapp_questions; Type: TABLE; Schema: public; Owner: postgres
@@ -74348,6 +74355,8 @@ CREATE TABLE public.satoslim_whatsapp_settings (
     updated_by_hr_id text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     smart_replies boolean DEFAULT true NOT NULL,
+    reminder_enabled boolean DEFAULT false NOT NULL,
+    team_alerts boolean DEFAULT true NOT NULL,
     CONSTRAINT satoslim_whatsapp_settings_id_check CHECK ((id = 1))
 );
 
@@ -74364,6 +74373,18 @@ COMMENT ON TABLE public.satoslim_whatsapp_settings IS 'The Satoslim order-confir
 --
 
 COMMENT ON COLUMN public.satoslim_whatsapp_settings.smart_replies IS 'True = where the bot''s rules cannot read a buyer''s message, an AI reading works out what they mean and the bot answers it. False = rules only.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.reminder_enabled; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.reminder_enabled IS 'True = a buyer who never answered the first message gets ONE reminder (3 to 20 hours later, 10:00-21:00 Cairo). Off by default.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_settings.team_alerts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_settings.team_alerts IS 'True = when a buyer needs a person, the bot sends one WhatsApp to the Satoslim team''s line with the order number and the buyer''s words.';
 
 --
 -- Name: sensitive_data_access_audit; Type: TABLE; Schema: public; Owner: postgres

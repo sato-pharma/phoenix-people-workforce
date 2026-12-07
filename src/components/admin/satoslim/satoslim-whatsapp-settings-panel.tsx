@@ -15,11 +15,13 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-tokens";
-import { SATOSLIM_BODY_MAX, SATOSLIM_BUTTON_MAX, templateViolations, type SatoslimSettings } from "@/lib/satoslim-orders/whatsapp/rules";
+import { SATOSLIM_BODY_MAX, SATOSLIM_BUTTON_MAX, SATOSLIM_TEAM_PHONE, templateViolations, type SatoslimSettings } from "@/lib/satoslim-orders/whatsapp/rules";
 
 import { errorText, satoslimWhatsAppCall } from "./satoslim-whatsapp-api";
 
 type MetaTemplate = { name: string; language: string; status: string; rejectedReason: string | null; bodyText: string | null };
+type MetaStanding = { name: string; language: string; status: string; rejectedReason: string | null };
+type MetaAnswer = { template: MetaTemplate; reminder?: MetaStanding; alert?: MetaStanding };
 
 const STATUS_WORDS: Record<string, string> = {
   APPROVED: "Approved by Meta — the bot can send it.",
@@ -30,6 +32,15 @@ const STATUS_WORDS: Record<string, string> = {
   PENDING: "Waiting for Meta's review (usually minutes, sometimes a day).",
   REJECTED: "Rejected by Meta.",
 };
+
+/** A template Meta does not hold yet may be submitted from the page. */
+const SUBMITTABLE = new Set(["MISSING"]);
+
+function standingWords(standing: MetaStanding | null, metaError: string | null): string {
+  if (!standing) return metaError ? "Meta could not be asked." : "Asking Meta now.";
+  const words = STATUS_WORDS[standing.status] ?? `Meta says ${standing.status}.`;
+  return standing.rejectedReason ? `${words} Meta's reason: ${standing.rejectedReason}` : words;
+}
 
 /** The switch, the template's wording and where it stands with Meta. */
 export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSettings: SatoslimSettings }) {
@@ -42,11 +53,12 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
     language: initialSettings.templateLanguage,
     name: initialSettings.templateName,
   }));
-  const [busy, setBusy] = React.useState<null | "switch" | "smart" | "save" | "submit" | "status">(null);
+  const [busy, setBusy] = React.useState<null | "switch" | "smart" | "reminder" | "alerts" | "save" | "submit" | "submit-reminder" | "submit-alert" | "status">(null);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
   const [meta, setMeta] = React.useState<MetaTemplate | null>(null);
   const [metaError, setMetaError] = React.useState<string | null>(null);
+  const [more, setMore] = React.useState<{ reminder: MetaStanding | null; alert: MetaStanding | null }>({ alert: null, reminder: null });
 
   const dirty =
     draft.body.trim() !== settings.templateBody.trim() ||
@@ -61,8 +73,9 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
     setBusy("status");
     setMetaError(null);
     try {
-      const json = await satoslimWhatsAppCall<{ template: MetaTemplate }>("template");
+      const json = await satoslimWhatsAppCall<MetaAnswer>("template");
       setMeta(json.template);
+      setMore({ alert: json.alert ?? null, reminder: json.reminder ?? null });
     } catch (caught) {
       setMetaError(errorText(caught));
     } finally {
@@ -73,9 +86,11 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
   // The first read on mount sets state only when Meta answers, never synchronously inside the effect.
   React.useEffect(() => {
     let live = true;
-    satoslimWhatsAppCall<{ template: MetaTemplate }>("template")
+    satoslimWhatsAppCall<MetaAnswer>("template")
       .then((json) => {
-        if (live) setMeta(json.template);
+        if (!live) return;
+        setMeta(json.template);
+        setMore({ alert: json.alert ?? null, reminder: json.reminder ?? null });
       })
       .catch((caught: unknown) => {
         if (live) setMetaError(errorText(caught));
@@ -114,6 +129,45 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
       const json = await satoslimWhatsAppCall<{ settings: SatoslimSettings }>("settings", { body: { smartReplies: next } });
       adopt(json.settings);
       setNotice(next ? "Smart replies are ON. A message the bot cannot read is now understood and answered." : "Smart replies are OFF. The bot answers with its buttons and fixed replies only.");
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleMore(which: "reminder" | "alerts", next: boolean) {
+    if (which === "reminder" && next && !window.confirm("Turn the reminder ON? A buyer who has not answered the first message gets ONE more message, three hours later at the earliest, between 10:00 and 21:00 only. Meta charges for each one.")) return;
+    setBusy(which);
+    setError(null);
+    setNotice(null);
+    try {
+      const json = await satoslimWhatsAppCall<{ settings: SatoslimSettings }>("settings", { body: which === "reminder" ? { reminderEnabled: next } : { teamAlerts: next } });
+      adopt(json.settings);
+      setNotice(
+        which === "reminder"
+          ? next
+            ? "The reminder is ON. A silent buyer gets one reminder once Meta has approved its message."
+            : "The reminder is OFF. Nobody is reminded."
+          : next
+            ? "The team alert is ON. The team's line is told when a buyer needs a person, once Meta has approved its message."
+            : "The team alert is OFF. The chat is still marked “Needs a person” and the buyer is still given the team's number.",
+      );
+    } catch (caught) {
+      setError(errorText(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function submitMore(which: "reminder" | "alert") {
+    setBusy(which === "reminder" ? "submit-reminder" : "submit-alert");
+    setError(null);
+    setNotice(null);
+    try {
+      await satoslimWhatsAppCall("template", { body: { which } });
+      setNotice("Submitted to Meta for review.");
+      await loadStatus();
     } catch (caught) {
       setError(errorText(caught));
     } finally {
@@ -195,10 +249,44 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
           {busy === "smart" ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
         </CheckTile>
 
+        <CheckTile checked={settings.teamAlerts} onChange={(next) => void toggleMore("alerts", next)}>
+          <span className="min-w-0 text-sm">
+            <span className="block font-bold text-slate-900">{settings.teamAlerts ? "Team alert ON — the team's line is told when a buyer needs a person" : "Team alert OFF — the chat is only marked on this page"}</span>
+            <span className="block text-slate-600">
+              {`When a buyer has a complaint, a problem or a question the bot cannot answer, the bot sends one WhatsApp to the Satoslim team's line (${SATOSLIM_TEAM_PHONE}) with the order number and the buyer's own words, at most once per chat in six hours. The buyer is always given the same number to call or WhatsApp.`}
+            </span>
+            <span className="mt-1 block break-words text-slate-700">{`Its message with Meta: ${standingWords(more.alert, metaError)}`}</span>
+          </span>
+          {busy === "alerts" ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
+        </CheckTile>
+        {more.alert && SUBMITTABLE.has(more.alert.status) ? (
+          <button className={phxButtonGhostClassName} disabled={busy !== null} onClick={() => void submitMore("alert")} type="button">
+            {busy === "submit-alert" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            Submit the team alert to Meta
+          </button>
+        ) : null}
+
+        <CheckTile checked={settings.reminderEnabled} onChange={(next) => void toggleMore("reminder", next)}>
+          <span className="min-w-0 text-sm">
+            <span className="block font-bold text-slate-900">{settings.reminderEnabled ? "Reminder ON — a silent buyer gets one more message" : "Reminder OFF — a buyer who does not answer is not messaged again"}</span>
+            <span className="block text-slate-600">
+              One reminder, with the same three buttons, to a buyer who has not answered the first message: three hours later at the earliest, never after twenty hours, between 10:00 and 21:00 Cairo only, once per order. Meta charges for each one. It needs the main switch on too.
+            </span>
+            <span className="mt-1 block break-words text-slate-700">{`Its message with Meta: ${standingWords(more.reminder, metaError)}`}</span>
+          </span>
+          {busy === "reminder" ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
+        </CheckTile>
+        {more.reminder && SUBMITTABLE.has(more.reminder.status) ? (
+          <button className={phxButtonGhostClassName} disabled={busy !== null} onClick={() => void submitMore("reminder")} type="button">
+            {busy === "submit-reminder" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+            Submit the reminder to Meta
+          </button>
+        ) : null}
+
         <div className="border border-slate-200 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-sm font-bold text-slate-900">Where it stands with Meta</p>
+              <p className="text-sm font-bold text-slate-900">Where the first message stands with Meta</p>
               <p className="mt-1 break-words text-sm text-slate-700">
                 {metaError ? metaError : meta ? STATUS_WORDS[meta.status] ?? `Meta says ${meta.status}.` : "Asking Meta now."}
               </p>

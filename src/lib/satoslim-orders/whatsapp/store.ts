@@ -11,6 +11,8 @@ import {
   SATOSLIM_DEFAULT_BUTTONS,
   SATOSLIM_DEFAULT_QUESTIONS,
   SATOSLIM_DEFAULT_TEMPLATE_BODY,
+  SATOSLIM_REMIND_AFTER_MS,
+  SATOSLIM_REMIND_BEFORE_MS,
   settingsFromRow,
   templateViolations,
   type SatoslimAnswers,
@@ -57,6 +59,10 @@ export type SatoslimSettingsPatch = {
   enabled?: boolean;
   /** The AI reading of what the rules cannot read. */
   smartReplies?: boolean;
+  /** The one reminder to a buyer who never answered. */
+  reminderEnabled?: boolean;
+  /** The WhatsApp alert to the team's line when a buyer needs a person. */
+  teamAlerts?: boolean;
   templateName?: string;
   templateLanguage?: string;
   /** Blank = back to the default. */
@@ -93,7 +99,9 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
         button_confirm: blankToNull(next.buttons.confirm, SATOSLIM_DEFAULT_BUTTONS.confirm),
         enabled: patch.enabled !== undefined ? patch.enabled : current.enabled,
         id: 1,
+        reminder_enabled: patch.reminderEnabled !== undefined ? patch.reminderEnabled : current.reminderEnabled,
         smart_replies: patch.smartReplies !== undefined ? patch.smartReplies : current.smartReplies,
+        team_alerts: patch.teamAlerts !== undefined ? patch.teamAlerts : current.teamAlerts,
         template_body: blankToNull(next.body, SATOSLIM_DEFAULT_TEMPLATE_BODY),
         template_language: next.language,
         template_name: next.name,
@@ -227,12 +235,14 @@ export type SatoslimConversationRow = {
   last_inbound_at: string | null;
   last_outbound_at: string | null;
   done_reply_sent_at: string | null;
+  /** When the one reminder went to a buyer who never answered; null = none. */
+  reminder_sent_at: string | null;
   failure: string | null;
   created_at: string;
 };
 
 const CONVERSATION_COLUMNS =
-  "id, easy_orders_id, wa_id, status, current_question_key, answers, buyer_decision, template_sent_at, last_inbound_at, last_outbound_at, done_reply_sent_at, failure, created_at";
+  "id, easy_orders_id, wa_id, status, current_question_key, answers, buyer_decision, template_sent_at, last_inbound_at, last_outbound_at, done_reply_sent_at, reminder_sent_at, failure, created_at";
 
 /**
  * THE CLAIM. Inserting the row is what reserves the order; a unique violation (23505) means another run got there
@@ -289,6 +299,42 @@ export async function routableConversationsFor(waIds: string[], now: Date): Prom
     logError("Satoslim WhatsApp conversations could not be read for routing", { error, labels: { event: "satoslim_whatsapp_route_read_failed" } });
     return [];
   }
+}
+
+/**
+ * The chats whose buyer never answered and has had no reminder, with a first message between three and twenty hours
+ * old. `reminderDue` (rules.ts) is the verdict; this only narrows what is read. Throws on a failed read.
+ */
+export async function silentSatoslimConversations(now: Date): Promise<SatoslimConversationRow[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(CONVERSATIONS)
+    .select(CONVERSATION_COLUMNS)
+    .eq("status", "sent")
+    .is("last_inbound_at", null)
+    .is("reminder_sent_at", null)
+    .gte("template_sent_at", new Date(now.getTime() - SATOSLIM_REMIND_BEFORE_MS).toISOString())
+    .lte("template_sent_at", new Date(now.getTime() - SATOSLIM_REMIND_AFTER_MS).toISOString())
+    .order("template_sent_at", { ascending: true })
+    .limit(100);
+  if (error) throw new Error(`The silent Satoslim chats could not be read: ${error.message}`);
+  return (data ?? []) as SatoslimConversationRow[];
+}
+
+/**
+ * THE REMINDER'S CLAIM. Stamps `reminder_sent_at` only where it is still empty and the buyer is still silent; false
+ * means another run got there first (or the buyer just answered), and the caller sends nothing.
+ */
+export async function claimSatoslimReminder(id: string, at: string): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(CONVERSATIONS)
+    .update({ reminder_sent_at: at })
+    .eq("id", id)
+    .eq("status", "sent")
+    .is("reminder_sent_at", null)
+    .is("last_inbound_at", null)
+    .select("id");
+  if (error) throw new Error(`The Satoslim reminder claim could not be written: ${error.message}`);
+  return (data ?? []).length === 1;
 }
 
 export async function loadOrderForMessage(easyOrdersId: string): Promise<SatoslimOrderForMessage | null> {

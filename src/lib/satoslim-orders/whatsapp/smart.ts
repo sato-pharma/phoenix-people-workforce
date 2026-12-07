@@ -66,6 +66,8 @@ export const SATOSLIM_SMART_MESSAGE_MAX = 800;
 export const SATOSLIM_SMART_REPLY_MAX = 600;
 /** One chat's ceiling: a buyer cannot run up a bill, and a loop cannot either. */
 export const SATOSLIM_SMART_READS_MAX = 15;
+/** The unanswered questions kept on one chat for the page's list. */
+export const SATOSLIM_UNANSWERED_KEPT = 10;
 
 /** The rule outcomes the smart layer may improve on. Anything else was understood by the rules. */
 export const SATOSLIM_SMART_OUTCOMES: ReadonlyArray<SatoslimStep["outcome"]> = ["unrecognised", "after_done", "kept_after_done"];
@@ -346,12 +348,21 @@ export function decideSmartStep(
     return SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) || byRules.outcome === "ignored" ? fallback : byRules;
   }
   const own = health ? null : guardSmartReply(reading.reply, smartKnowledge(ctx, facts), said);
-  const text = own ?? (reading.needsHuman ? replyIn(ctx, "handoff", reading.language === "en" && !state.answers.language ? "en" : language) : null);
-  if (!text) return fallback;
-  const flagged = reading.needsHuman && said ? { ...answers, needs_human: keep(answers.needs_human, said, 5) } : answers;
+  // A question the bot has no words it may send for goes to a person, never back to "not understood".
+  const person = reading.needsHuman || (reading.intent === "question" && !own);
+  if (!own && !person) return fallback;
+  const tongue = reading.language === "en" && !state.answers.language ? "en" : language;
+  // A buyer who needs a person is always given the team's own number under the reply (owner, 7 Dec 2026).
+  const text = person ? `${own ?? replyIn(ctx, "handoff", tongue)}\n\n${replyIn(ctx, "team_contact", tongue)}` : (own as string);
+  let next = answers;
+  if (person && said) {
+    next = { ...next, needs_human: keep(next.needs_human, said, 5) };
+    // What the bot could not answer, for the "Questions the bot could not answer" list on the page.
+    if (reading.intent === "question") next = { ...next, unanswered: keep(next.unanswered, said, SATOSLIM_UNANSWERED_KEPT) };
+  }
   return {
-    outcome: reading.needsHuman ? "handed_over" : "smart_reply",
-    patch: { ...fallback.patch, ...(flagged !== state.answers ? { answers: flagged } : {}) },
+    outcome: person ? "handed_over" : "smart_reply",
+    patch: { ...fallback.patch, ...(next !== state.answers ? { answers: next } : {}) },
     send: [{ kind: "text", text }, ...reaskOutgoing(state, ctx)],
   };
 }

@@ -1,5 +1,5 @@
 import { AdminTableShell } from "@/components/admin/admin-design-system";
-import type { SatoslimQuestion } from "@/lib/satoslim-orders/whatsapp/rules";
+import { collectUnanswered, type SatoslimQuestion } from "@/lib/satoslim-orders/whatsapp/rules";
 import type { SatoslimConversationListing } from "@/lib/satoslim-orders/whatsapp/store";
 
 /** The latest chats: what each buyer decided and answered. Server-rendered; a table on desktop, cards on a phone. */
@@ -51,12 +51,32 @@ function answerLines(row: SatoslimConversationListing, questions: SatoslimQuesti
 function timeLines(row: SatoslimConversationListing): string[] {
   return [
     row.template_sent_at ? `Sent ${cairo(row.template_sent_at)}` : `Seen ${cairo(row.created_at)}`,
+    row.reminder_sent_at ? `Reminded ${cairo(row.reminder_sent_at)}` : "",
     row.last_inbound_at ? `Last reply ${cairo(row.last_inbound_at)}` : "",
   ].filter(Boolean);
 }
 
 export function SatoslimWhatsAppConversations({ rows, questions, error }: { rows: SatoslimConversationListing[]; questions: SatoslimQuestion[]; error: string | null }) {
+  const unanswered = error ? [] : collectUnanswered(rows);
   return (
+    <>
+      {unanswered.length > 0 ? (
+        <AdminTableShell
+          title="Questions the bot could not answer"
+          description="From the latest 100 chats, newest first. Each buyer was given the team's number and the chat was marked “Needs a person”. Type the answer as a fact in “What the bot knows” and the bot answers it itself next time."
+        >
+          <ul className="divide-y divide-slate-200">
+            {unanswered.map((item) => (
+              <li className="px-4 py-3 text-sm" key={`${item.orderNumber ?? "none"}-${item.text}`}>
+                <p className="break-words text-slate-900" dir="auto">
+                  {item.text}
+                </p>
+                <p className="break-words text-xs text-slate-500">{[item.orderNumber !== null ? `Order #${item.orderNumber}` : "", cairo(item.at)].filter(Boolean).join(" · ")}</p>
+              </li>
+            ))}
+          </ul>
+        </AdminTableShell>
+      ) : null}
     <AdminTableShell title="The latest 100 chats" description="Newest first. Times are Cairo time. Change and cancel requests are for the agency to act on — Phoenix changes nothing on Easy Orders.">
       {error ? (
         <p className="p-4 text-sm text-rose-700">{error}</p>
@@ -131,5 +151,6 @@ export function SatoslimWhatsAppConversations({ rows, questions, error }: { rows
         </>
       )}
     </AdminTableShell>
+    </>
   );
 }

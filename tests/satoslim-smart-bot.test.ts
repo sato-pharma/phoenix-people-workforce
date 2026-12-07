@@ -182,7 +182,12 @@ export async function runSatoslimSmartBotTests() {
   assert.ok(!(sent(complaint).text ?? "").includes("24"));
   assert.deepEqual(complaint.patch.answers?.needs_human, ["الاوردر اتأخر جدا ومحدش بيرد"], "the chat is marked for a person, with the buyer's words");
   const kindComplaint = smart(done({ doneReplySent: true }), "العلبة وصلت مكسورة", { intent: "human", needsHuman: true, reply: "آسفين جداً على اللي حصل 🙏 هنبلغ الفريق وحد هيتواصل معاك." });
-  assert.equal(sent(kindComplaint).text, "آسفين جداً على اللي حصل 🙏 هنبلغ الفريق وحد هيتواصل معاك.", "its own apology goes when it states nothing it does not know");
+  assert.ok((sent(kindComplaint).text ?? "").startsWith("آسفين جداً على اللي حصل 🙏 هنبلغ الفريق وحد هيتواصل معاك."), "its own apology goes when it states nothing it does not know");
+  // 🔒 A buyer who needs a person is always given the team's own number (owner, 7 Dec 2026).
+  assert.match(sent(kindComplaint).text ?? "", /01050277042/, "under its own apology");
+  assert.match(sent(complaint).text ?? "", /01050277042/, "and under the approved hand-over");
+  assert.ok(!(sent(thanks).text ?? "").includes("01050277042"), "a kind word is not given the number");
+  assert.equal(complaint.patch.answers?.unanswered, undefined, "a complaint is not a question the bot could not answer");
   const fromFacts = smart(done({ doneReplySent: true }), "ينفع ادفع فيزا؟", { intent: "question", reply: "الدفع عند الاستلام فقط يا فندم 🌿" });
   assert.equal(fromFacts.outcome, "smart_reply", "a question his facts answer is answered from them");
   // In the middle of the chat the bot's own question comes back under the reply.
@@ -193,7 +198,17 @@ export async function runSatoslimSmartBotTests() {
   // 🔒 It can only add to the rules: nothing usable from the reading is the rules' own answer, untouched.
   const rulesOnly = decideInboundStep(state({}), { replyId: null, text: "؟؟؟" }, ctx);
   assert.equal(decideSmartStep(state({}), { replyId: null, text: "؟؟؟" }, reading({ intent: "unclear" }), ctx, rulesOnly, FACTS), rulesOnly);
-  assert.equal(decideSmartStep(state({}), { replyId: null, text: "؟؟؟" }, reading({ intent: "question", reply: "السعر 100 جنيه" }), ctx, rulesOnly, FACTS), rulesOnly, "a guarded-out reply with nobody needed falls back to the rules");
+  assert.equal(decideSmartStep(state({}), { replyId: null, text: "؟؟؟" }, reading({ intent: "social", reply: "العرض بـ 100 جنيه" }), ctx, rulesOnly, FACTS), rulesOnly, "a guarded-out kind word falls back to the rules");
+
+  // A QUESTION the bot has no words it may send for goes to a person, and is kept for the page's list.
+  const noAnswer = smart(done({ doneReplySent: true }), "بتشحنوا للسعودية؟", { intent: "question", reply: "أيوه بنشحن خلال 10 أيام" });
+  assert.equal(noAnswer.outcome, "handed_over", "an invented answer is dropped and the question goes to the team");
+  assert.match(sent(noAnswer).text ?? "", /هنبلغ فريق ساتوسليم[\s\S]*01050277042/, "the hand-over, then the team's number");
+  assert.ok(!(sent(noAnswer).text ?? "").includes("10 أيام"));
+  assert.deepEqual(noAnswer.patch.answers?.unanswered, ["بتشحنوا للسعودية؟"], "kept as a question the bot could not answer");
+  assert.deepEqual(noAnswer.patch.answers?.needs_human, ["بتشحنوا للسعودية؟"]);
+  const silentModel = smart(done({ doneReplySent: true }), "عندكم فرع في المنصورة؟", { intent: "question" });
+  assert.equal(silentModel.outcome, "handed_over", "a question with no reading words at all is still never met with silence");
 
   // ── A voice note, a picture, a file: said kindly, and the chat's question comes back ──
   const voice = decideInboundStep(state({}), { replyId: null, text: null }, ctx);
@@ -230,7 +245,7 @@ export async function runSatoslimSmartBotTests() {
 
   // ── The handler asks only where the rules failed, only for typed words, only with the switch on ──
   const handler = readFileSync(new URL("../src/lib/satoslim-orders/whatsapp/inbound.ts", import.meta.url), "utf8");
-  assert.ok(handler.includes("settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && inbound.text && !inbound.replyId && smartReadsLeft(before) && hasAiApiKey()"), "the one gate on the AI call");
+  assert.ok(handler.includes("settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey()"), "the one gate on the AI call");
   assert.ok(handler.includes('if (wasHandled(before, inbound.wamid)) return "duplicate";'), "a redelivered message is answered once");
   assert.ok(handler.indexOf("await updateSatoslimConversation(conversation.id, {") < handler.indexOf("await sendWhatsAppPayload("), "the answer is still saved before anything is sent");
 }

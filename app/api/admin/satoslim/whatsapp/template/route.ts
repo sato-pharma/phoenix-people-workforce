@@ -1,9 +1,16 @@
 import { NextResponse } from "next/server";
 
-import { satoslimActor, satoslimApiError, satoslimProblem, satoslimWhatsAppForbidden } from "@/app/api/admin/satoslim/whatsapp/_lib/http";
+import { readJsonBody, satoslimActor, satoslimApiError, satoslimProblem, satoslimWhatsAppForbidden } from "@/app/api/admin/satoslim/whatsapp/_lib/http";
 import { writeAuditLog } from "@/lib/admin/audit";
 import { resolveAccessContext } from "@/lib/auth/server";
-import { templateSubmissionRequest, templateViolations } from "@/lib/satoslim-orders/whatsapp/rules";
+import {
+  alertSubmissionRequest,
+  reminderSubmissionRequest,
+  SATOSLIM_ALERT_TEMPLATE,
+  SATOSLIM_REMINDER_TEMPLATE,
+  templateSubmissionRequest,
+  templateViolations,
+} from "@/lib/satoslim-orders/whatsapp/rules";
 import { loadSatoslimSettings } from "@/lib/satoslim-orders/whatsapp/store";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { listAllTemplates, submitWhatsAppTemplate } from "@/lib/whatsapp-inbox/graph";
@@ -18,6 +25,9 @@ export const maxDuration = 60;
  * on the Recruitment line's business account, which owns the line the bot sends from. Super Admin only.
  *
  * Meta keeps one template per name and language: a reworded template goes in under a NEW name (save the name first).
+ *
+ * The reminder and the team alert (owner, 7 Dec 2026) are two further templates with fixed wording (rules.ts): GET
+ * reports where each stands, and POST { which: "reminder" | "alert" } submits that one.
  */
 export async function GET(request: Request) {
   try {
@@ -28,7 +38,13 @@ export async function GET(request: Request) {
     const settings = await loadSatoslimSettings();
     const listings = await listAllTemplates(recruitmentInboxLine().businessAccountId);
     const match = listings.find((listing) => listing.name === settings.templateName && listing.language === settings.templateLanguage) ?? null;
+    const standing = (template: { name: string; language: string }) => {
+      const found = listings.find((listing) => listing.name === template.name && listing.language === template.language) ?? null;
+      return { language: template.language, name: template.name, rejectedReason: found?.rejectedReason ?? null, status: found?.status ?? "MISSING" };
+    };
     return NextResponse.json({
+      alert: standing(SATOSLIM_ALERT_TEMPLATE),
+      reminder: standing(SATOSLIM_REMINDER_TEMPLATE),
       template: match
         ? { bodyText: match.bodyText, language: match.language, name: match.name, rejectedReason: match.rejectedReason, status: match.status }
         : { bodyText: null, language: settings.templateLanguage, name: settings.templateName, rejectedReason: null, status: "MISSING" },
@@ -48,6 +64,19 @@ export async function POST(request: Request) {
     if (!process.env.WHATSAPP_ACCESS_TOKEN?.trim()) return satoslimProblem("WhatsApp is not connected on this server.", 503);
 
     const settings = await loadSatoslimSettings();
+    const which = (await readJsonBody(request).catch(() => ({}) as Record<string, unknown>)).which;
+    if (which === "reminder" || which === "alert") {
+      const template = which === "reminder" ? SATOSLIM_REMINDER_TEMPLATE : SATOSLIM_ALERT_TEMPLATE;
+      const submitted = await submitWhatsAppTemplate(recruitmentInboxLine().businessAccountId, which === "reminder" ? reminderSubmissionRequest(settings.buttons) : alertSubmissionRequest());
+      await writeAuditLog({
+        actorLoginId: satoslimActor(access),
+        entityId: submitted.id,
+        entityType: "satoslim_whatsapp_bot",
+        newValues: { language: template.language, name: template.name, status: submitted.status },
+        summary: `Submitted the Satoslim ${which === "reminder" ? "reminder" : "team alert"} template ${template.name} to Meta from the Recruitment line.`,
+      });
+      return NextResponse.json({ success: true, ...submitted }, { status: 201 });
+    }
     const problems = templateViolations({ body: settings.templateBody, buttons: settings.buttons, language: settings.templateLanguage, name: settings.templateName });
     if (problems.length > 0) return satoslimProblem(problems.join(" "), 400);
     const submitted = await submitWhatsAppTemplate(recruitmentInboxLine().businessAccountId, templateSubmissionRequest(settings));
