@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import path from "node:path";
 
 import { installGracefulRestart, shouldInstall } from "./scripts/dev-server-graceful-restart.mjs";
 import { resolvePageRetention } from "./scripts/dev-server-page-retention.mjs";
@@ -265,6 +266,15 @@ const nextConfig: NextConfig = {
   // resolve. See src/lib/recruitment/cv-ocr.ts, which reads scanned CVs when the vision model is
   // unavailable.
   serverExternalPackages: ["pdfmake", "pdfkit", "puppeteer-core", "pdf-parse", "mammoth", "word-extractor", "tesseract.js", ...(isProduction ? [] : ["exceljs", "imapflow", "mailparser", "nodemailer", "pdf-lib", "jszip"])],
+  // exceljs is BUNDLED in production (above), and its unzipper 0.12 (pnpm-workspace.yaml,
+  // GHSA-2756-j7rr-9464) names `@aws-sdk/client-s3` inside a reader Phoenix never calls. The bundler
+  // resolves that name at build time, so the package must resolve to something: main's build failed
+  // on the #1001 merge (8 Dec 2026) until it did. The stand-in throws if anything ever calls it.
+  turbopack: {
+    resolveAlias: {
+      "@aws-sdk/client-s3": "./src/lib/build-stubs/aws-sdk-client-s3.ts",
+    },
+  },
   // pdf-parse's local PDF text extraction (src/lib/recruitment/cv-extraction.ts) runs on
   // pdfjs-dist's "legacy" build. In Node, pdfjs-dist always disables real Worker threads and
   // instead dynamically `import()`s its own sibling "legacy/build/pdf.worker.mjs" file to run
@@ -496,6 +506,9 @@ const nextConfig: NextConfig = {
   // whatever `cache` says), so rebuilds inside one server still reuse it; the cost is that every
   // new server start compiles cold (/admin: first byte in 40 s on this machine, 2026-10-29).
   webpack: (config, { dev, isServer }) => {
+    // The same stand-in as `turbopack.resolveAlias` above, for a webpack build or dev server.
+    config.resolve = config.resolve ?? {};
+    config.resolve.alias = { ...(config.resolve.alias ?? {}), "@aws-sdk/client-s3": path.resolve(__dirname, "src/lib/build-stubs/aws-sdk-client-s3.ts") };
     if (dev && isServer && process.env.PHOENIX_DEV_LEAN_SERVER_MAPS === "1") {
       config.plugins = (config.plugins ?? []).filter(
         (plugin: { constructor?: { name?: string } } | null) =>
