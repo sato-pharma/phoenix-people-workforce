@@ -2321,6 +2321,11 @@ export const MODULES = [
       "scripts/*{railway,deploy}*",
       ".github/workflows/*{railway,deploy}*",
       "scripts/check-dockerfile.mjs",
+      // The standby route for a GitHub Actions outage (7 Dec 2026): GitLab tests, this laptop uploads.
+      "scripts/outage-standby.mjs",
+      "scripts/lib/outage-standby-plan.mjs",
+      ".gitlab-ci.yml",
+      "tests/outage-standby.test.ts",
       "tests/dockerfile-parse-gate.test.ts",
       "tests/railway-deploy-config.test.ts",
       // The web/worker process roles decide which Railway service runs the background jobs.

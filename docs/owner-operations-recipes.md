@@ -813,3 +813,22 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
     (two photos).
   - 99 rows, 1,391 packs (Lacto Advanced 1: 913, Lacto Advanced 2: 478).
   - 36 town-named customers were mapped from their names. 9 no-town customers went flat.
+
+## Deploys
+
+### Ship a pull request while GitHub Actions is down ("ship 989 through the standby")
+
+Not a job of the runner above: it is its own script, and it needs no database. Account, gates and the
+one-time setup: `docs/deployment.md`, "The standby route".
+
+```bash
+node scripts/outage-standby.mjs status          # is Actions really down, and is the standby set up
+node scripts/outage-standby.mjs test <pr>       # GitLab runs lint, the typecheck, the contract checks and the suite
+node scripts/outage-standby.mjs ship <pr>       # only on his own words; add --worker when the worker's jobs changed
+```
+
+- Apply the PR's migrations first, as before any merge: `ship` refuses until production holds them.
+- `ship` ends with "LIVE at … Cairo" only after `/api/healthz` reports the uploaded commit.
+- 🔴 The moment GitHub is back, merge that PR the normal way, before any other merge: until then the next
+  normal deploy of `main` removes the change. If its checks never started (`startup_failure`), push an
+  empty commit to start them.
