@@ -17,6 +17,7 @@ export const STANDBY_ENV = Object.freeze({ project: "PHOENIX_GITLAB_STANDBY_PROJ
 /**
  * What the standby needs from the environment, or the plain reasons it cannot run.
  * `project` is the GitLab path, e.g. `sato-standby/phoenix-standby`.
+ * @param {Record<string, string | undefined>} [env]
  */
 export function standbyConfig(env = process.env) {
   const project = String(env[STANDBY_ENV.project] ?? "").trim().replace(/^https?:\/\/gitlab\.com\//i, "").replace(/\.git$/i, "").replace(/^\/+|\/+$/g, "");
