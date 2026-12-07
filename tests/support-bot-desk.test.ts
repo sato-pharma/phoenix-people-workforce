@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import type { SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
+import { SUPPORT_LEAVE_BALANCE_GUIDE, type SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
 import { SUPPORT_FIX_ANSWERED_LINE, handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportFixProposal, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
 import { SUPPORT_GUIDES, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
 import type { SupportPictureReading } from "../src/lib/support-bot/picture.ts";
@@ -729,6 +729,61 @@ async function testGuidePagesAndSavedAnswers() {
   assert.equal(botKeys(sure).at(-1), `guide_${page.key}`);
 }
 
+// Owner, 8 Dec 2026: "let a page Phoenix Support is sure of outrank the leave-balance topic". In the December
+// question test the page was named right while the topic was wrong, and the desk followed the topic.
+async function testASurePageOutranksTheLeaveBalanceTopic() {
+  const guide = (key: string) => {
+    const page = SUPPORT_GUIDES.find((candidate) => candidate.key === key);
+    assert.ok(page, `the guide page "${key}" exists`);
+    return page;
+  };
+  const excuse = guide("excuse_request");
+  const balancePage = guide(SUPPORT_LEAVE_BALANCE_GUIDE);
+  assert.equal(balancePage.path, "/employee-portals/vacation-report", "🔴 the page that keeps the balance is the leave report's own page — the address the balance answer links to");
+  const worldWith = (understanding: SupportUnderstanding): World => {
+    const world = makeWorld();
+    world.facts.days = 12.5;
+    for (const page of [excuse, balancePage]) world.approvals.set(page.key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(page) });
+    world.understanding = understanding;
+    return world;
+  };
+  const balanceRead = (world: World): boolean => world.log.includes("read:leave:E-1");
+
+  // "عايز أطلب إذن ساعتين": read as the leave balance, with the two-hour excuse page named and sure.
+  const other = worldWith({ confident: true, intent: "leave_balance", page: { key: excuse.key, kind: "guide" }, reason: null });
+  assert.equal(await handleSupportBotUpdate(said("عايز أطلب إذن ساعتين"), other.ports), "answered");
+  assert.equal(botKeys(other).at(-1), `guide_${excuse.key}`, "🔴 a page the label step is sure of outranks the leave-balance topic");
+  assert.ok(!balanceRead(other), "🔴 and the balance nobody asked for is not read or sent");
+  assert.equal(other.notices.length, 0);
+
+  // The balance's own page named, or no page at all: the person's own balance, read at that moment.
+  for (const page of [{ key: balancePage.key, kind: "guide" as const }, null]) {
+    const own = worldWith({ confident: true, intent: "leave_balance", page, reason: null });
+    assert.equal(await handleSupportBotUpdate(said("How many leave days do I have left?"), own.ports), "answered");
+    assert.equal(botKeys(own).at(-1), "leave_balance", "🔴 a leave question that names the leave page still gets the live balance, never the page");
+    assert.ok(balanceRead(own));
+  }
+
+  // An answer the owner saved outranks it the same way: it is his own reply to that very question.
+  const saved = worldWith({ confident: true, intent: "leave_balance", page: { id: AN_ANSWER_ID, kind: "answer" }, reason: null });
+  saved.answers = [{ answerText: "Leave carried over from last year must be used by the end of March.", id: AN_ANSWER_ID, question: "Until when can I use last year's leave?", timesSent: 0 }];
+  assert.equal(await handleSupportBotUpdate(said("Until when can I use last year's leave?"), saved.ports), "answered");
+  assert.equal(botKeys(saved).at(-1), "saved_answer");
+  assert.ok(!balanceRead(saved));
+
+  // Not sure is still not sure: buttons, whatever page was named.
+  const unsure = worldWith({ confident: false, intent: "leave_balance", page: { key: excuse.key, kind: "guide" }, reason: null });
+  await handleSupportBotUpdate(said("إذن"), unsure.ports);
+  assert.equal(botKeys(unsure).at(-1), "menu_unclear", "a reading the model was not sure of sends no page");
+
+  // Only this one topic gives way. "Where does my request stand" still decides over a named page.
+  const status = worldWith({ confident: true, intent: "request_status", page: { key: excuse.key, kind: "guide" }, reason: null });
+  status.facts.requests = { requests: [], stuck: null };
+  await handleSupportBotUpdate(said("Who has my excuse now?"), status.ports);
+  assert.ok(status.log.includes("read:requests:E-1"), "🔴 every other topic still outranks the page — that is the owner's to change, one topic at a time");
+  assert.equal(botKeys(status).at(-1), "requests_none");
+}
+
 // Phase 2: "a reply from his own Telegram" — his chat with this bot is also where he works.
 async function testTheOwnersOwnChat() {
   const ownerTap = `o:send:${A_TICKET_ID}`;
@@ -1340,6 +1395,7 @@ export async function runSupportBotDeskTests(): Promise<void> {
   await testTheEmailedCode();
   await testWhatTheBotAnswersByItself();
   await testGuidePagesAndSavedAnswers();
+  await testASurePageOutranksTheLeaveBalanceTopic();
   await testTheOwnersOwnChat();
   await testNoSignboardReachesTheOwner();
   await testValidatedButStillNotValidatedReachesTheOwner();

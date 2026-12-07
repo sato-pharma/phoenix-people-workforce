@@ -15,6 +15,7 @@ a question to him only "at the narrowest scale".
 | The 40 questions and 3 flows with the real model | **Run**, 7 Dec 2026, with production's settings through `railway run`: 7 runs on production's wording, 6 on the tuned wording |
 | Tuning | Done: 7 pages' `questions` lines and 3 lines of the label step's instructions. A fourth line, the product question, was tuned and then **put back on the owner's word** (23:45 Cairo) — below. No page text changed, so no approval is undone |
 | Result on the 40 questions | **74.2% right before, 92.5% on the wording this PR ships** (148 of 160 readings, four runs, 7 Dec 23:50–23:56 Cairo). With the fourth line still narrowed it measured 95.0%; the difference is inside the swing between runs — "Re-run", below. Handed to the owner although a page covers it: 0 before, 0 after. Wrong page: 8 before, 0 after. Rule breaks: 0 |
+| The desk rule of 8 Dec 2026 | **Added**, on the owner's word: a page the label step is sure of outranks the leave-balance topic, except the leave balance's own page. Over eight runs on the shipped wording: 91.6% without it, **94.4%** with it (302 of 320). Question 2 right 7 of 8 and question 21 right 8 of 8; question 22 is not fixed by it — "The desk rule of 8 Dec 2026", below |
 | Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below |
 
 ## What production holds
@@ -245,6 +246,16 @@ Every one of them was already in "Still missed" or "What was wrong before"; no q
 earlier run went wrong. Between 92.5% and 95.0% the samples are 160 and 239 readings of a model that swings
 between runs, so the two wordings are not shown to differ — and neither figure is a promise for one message.
 
+**A fifth run on the shipped wording** (a second session, 23:57 Cairo on 7 Dec to 00:01 Cairo on 8 Dec, the
+same commit, every reading by `claude-haiku-5-5`, none timed out, nothing written). Question 24 six more times:
+right 6 of 6. One more full run of all 52: 47 got what they should, 2 handed to the owner by design, 0 handed
+over although covered, 0 wrong page, 3 not answered, 0 rule breaks. It read 37 of the 40 questions right, so
+the five runs together are **185 of 200 — still 92.5%**. Its misses were questions 2 and 22 (the leave balance)
+and question 26, "How much incentive will I get?": read as a payslip question but "not sure", so the person was
+shown "I want to be sure I understand. Which of these is it?" — no figure and no hand-over. Question 26 had
+been right on every earlier run, so the sentence above holds for the four runs it was written about, not for
+this one.
+
 The validation messages, three runs: all thirteen named the right validation topic every time; greetings,
 "I can't log in" and "My account is locked" were sure every time (on production's wording the three greetings
 were "not sure" every time). "Where is my leave request?" read as the leave balance once in three; that message
@@ -321,7 +332,43 @@ In almost every miss, before and after, **the page was named right and the topic
 CVs sent to me?" named the CVs page while the topic said "request status"; question 22 names Sales vs Target
 while the topic says "leave balance". The desk follows the topic first, so the right page is never sent. More
 wording moves the misses from one question to another; it does not remove them. Whether a page the model is
-sure of should outrank some topics is a rule of the desk, and the owner's to decide — it is not in this PR.
+sure of should outrank some topics is a rule of the desk, and the owner's to decide — it was not in PR 988.
+He decided it for one topic the next day: "The desk rule of 8 Dec 2026", below.
+
+### The desk rule of 8 Dec 2026
+
+The owner, 8 Dec 2026: "let a page Phoenix Support is sure of outrank the leave-balance topic". So when a
+message is read as "leave balance" and the label step is sure of a page or a saved answer, the desk now sends
+that page. One page is left out: "See your leave balance and requests", the leave balance's own page. With it
+named, or with no page named, the person still gets their own balance, read at that moment. Only this one
+topic gives way; every other topic still decides over a named page, and a reading that is "not sure" still
+shows buttons. The rule is `SUPPORT_LEAVE_BALANCE_GUIDE` in `src/lib/support-bot/coach.ts`, pinned in
+`tests/support-bot-desk.test.ts`; each of its three assertions was watched failing (the topic deciding again:
+"leave_balance" where the excuse page was expected; every page outranking: the leave page sent where the
+balance was expected; the constant naming another page: the wrong address).
+
+Measured two ways, the wording unchanged, every reading by `claude-haiku-5-5`, none timed out, nothing written:
+
+| | Without the rule | With the rule |
+| --- | --- | --- |
+| The five recorded runs on the shipped wording, counted again | 185 of 200 — 92.5% | 190 of 200 — 95.0% |
+| Three new full runs of all 52 with the rule in (8 Dec 2026, 00:18 to 00:23 Cairo) | 108 of 120 — 90.0%, the same readings counted as the desk was | 112 of 120 — **93.3%** |
+| All eight runs | 293 of 320 — 91.6% | 302 of 320 — **94.4%** |
+| Question 2, عايز أطلب إذن ساعتين | 2 of 8 | 7 of 8 |
+| Question 21, "Where do I see my sales vs target?" | 4 of 8 | 8 of 8 |
+| Questions 3 and 4 and the three flows that ask for the leave balance | The balance every time | The balance every time: the leave page was named on every one |
+| Handed to the owner although a page or answer covers it | 0 | 0 |
+| Wrong page | 0 | 0 |
+| Rule breaks | 0 | 0 |
+
+The rule changed nine readings in eight runs: question 2 five times and question 21 four times. In all nine
+the page named was the right one. In the three new runs the 12 flows were as expected every time, with the two
+hand-overs the flows are built to make.
+
+**What it does not fix.** Question 22, مبيعاتي الشهر ده فين, is still wrong on every run: on the shipped
+wording it names no page at all (7 readings as the leave balance, 1 as a sign-in problem), so there is no page
+to outrank the topic. Question 2 was read as the leave balance with no page once in eight. The other misses in
+the three new runs were not about leave: question 6 a menu twice, questions 15, 19 and 36 once each.
 
 ### Every message
 
