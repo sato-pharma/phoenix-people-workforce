@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Boxes, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Boxes, Download, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
+import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { canManageSatoslimWhatsApp } from "@/lib/satoslim-orders/access";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
@@ -23,7 +24,7 @@ import {
  *
  * 🔴 CONFIDENTIAL PRODUCT: the CEO, the Super Admin, the Finance Manager and the Marketing Manager only
  * (src/lib/satoslim-orders/access.ts). Nothing here widens Satoslim anywhere else in Phoenix.
- * The buyer's name and phone are never shown on this page.
+ * The buyer's name and phone are never shown on this page; the orders export (7 Dec 2026) carries them, for the same seats.
  */
 
 const CAIRO_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Cairo", day: "numeric", month: "short", year: "numeric" });
@@ -154,9 +155,15 @@ export async function SatoslimDashboard({ role, range, basePath, showHero = true
           </Link>
         ))}
       </nav>
-      <p className="text-sm text-slate-600">
-        {SATOSLIM_RANGE_LABELS[range]}: {dayLabel(from === "2025-01-01" ? "2025-08-01" : from)} to {dayLabel(to)} (Cairo days).
-      </p>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-600">
+          {SATOSLIM_RANGE_LABELS[range]}: {dayLabel(from === "2025-01-01" ? "2025-08-01" : from)} to {dayLabel(to)} (Cairo days).
+        </p>
+        <a href={`/api/admin/satoslim/orders/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>
+          <Download className="h-4 w-4" aria-hidden="true" />
+          Export this period&rsquo;s orders (Excel)
+        </a>
+      </div>
 
       {sync === null ? (
         <AdminCallout tone="danger">

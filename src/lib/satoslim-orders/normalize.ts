@@ -5,9 +5,10 @@
  * Phoenix reads that store's orders through Easy Orders' public API and keeps one row per order for the
  * Satoslim orders page. Pure functions only: no database, no network, so the tests can load this file.
  *
- * 🔴 ONLY THE BUYER'S FIRST NAME AND PHONE ARE KEPT, AND ONLY FOR THE WHATSAPP ORDER CONFIRMATION. Easy Orders
- * also sends the address, e-mail and IP; none of them is copied. The dashboard and the daily email never show the
- * name or the phone — they need the governorate, the units, the money and where the order came from.
+ * 🔴 THE BUYER'S DETAILS ARE KEPT FOR TWO USES ONLY: the WhatsApp order confirmation (first name, +20 phone) and,
+ * since 7 Dec 2026, the orders export on the Satoslim dashboard (full name, delivery address, phone as typed — the
+ * owner: "full details address and number and everything related to the order"). The IP and e-mail are never
+ * copied. The dashboard's screens and the daily email still never show a name, a phone or an address.
  *
  * 🔴 THE STATUS IS EASY ORDERS' OWN, AND IT IS MOSTLY "pending" FOR EVER. The agency confirms and ships outside
  * Easy Orders, so (sampled 6 Dec 2026) about 93% of orders never leave "pending". The page shows the status as
@@ -34,6 +35,7 @@ export type EasyOrdersOrder = {
   government?: string | null;
   full_name?: string | null;
   phone?: string | null;
+  address?: string | null;
   payment_method?: string | null;
   payment_status?: string | null;
   utm_source?: string | null;
@@ -66,6 +68,11 @@ export type SatoslimOrderRow = {
   items: SatoslimOrderItem[];
   customer_first_name: string | null;
   customer_phone: string | null;
+  customer_name: string | null;
+  customer_address: string | null;
+  customer_phone_typed: string | null;
+  /** Always true for a row built here: the name, address and typed phone were read with the order. */
+  details_copied: true;
 };
 
 export type TrafficSource = "Facebook" | "Instagram" | "TikTok" | "Google" | "WhatsApp" | "Direct" | "Other";
@@ -120,6 +127,12 @@ export function egyptianMobileE164(phone: string | null | undefined): string | n
   return "+20" + digits;
 }
 
+/** Free text the buyer typed: trimmed, inner runs of spaces and line breaks folded to one space, capped. */
+function cleanText(value: string | null | undefined, max: number): string | null {
+  const text = (value ?? "").replace(/\s+/g, " ").trim();
+  return text ? text.slice(0, max) : null;
+}
+
 const money = (value: number | null | undefined) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
 /**
@@ -156,6 +169,10 @@ export function normalizeEasyOrder(order: EasyOrdersOrder): SatoslimOrderRow {
     low_quality: order.is_low_quality === true,
     customer_first_name: firstNameOf(order.full_name),
     customer_phone: egyptianMobileE164(order.phone),
+    customer_name: cleanText(order.full_name, 160),
+    customer_address: cleanText(order.address, 600),
+    customer_phone_typed: cleanText(order.phone, 40),
+    details_copied: true,
     items: (order.cart_items ?? []).map((item) => ({
       name: (item.product?.name ?? "").trim() || "Unknown product",
       quantity: Math.max(0, Math.trunc(money(item.quantity))),

@@ -39,3 +39,14 @@ export function backfillNumbers(cursor: SyncCursor, budgetLeft: number): number[
 export function backfillComplete(cursor: SyncCursor): boolean {
   return cursor.backfillFloor !== null && cursor.backfillFloor <= 1;
 }
+
+/**
+ * Orders copied before 7 Dec 2026 carry no buyer name or address; each run re-reads up to this many of them,
+ * newest first, before the history backfill takes the rest of the budget — so the recent months fill first and
+ * the backfill still moves every run.
+ */
+export const DETAILS_READS_PER_RUN = 20;
+
+export function detailsReadsFor(budgetLeft: number): number {
+  return Math.max(0, Math.min(budgetLeft, DETAILS_READS_PER_RUN));
+}

@@ -661,6 +661,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/returns", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "export", required: true }, methods: readOnly, pattern: "/api/admin/satoslim/returns/template", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "export", required: true }, methods: readOnly, pattern: "/api/admin/satoslim/returns/export", permission: null, guard: "domain-helper" }),
+  // The orders export (7 Dec 2026): every order of a period with the buyer's name, phone and address — the dashboard's seats only, audited.
+  sessionApi({ audit: { classification: "export", required: true }, methods: readOnly, pattern: "/api/admin/satoslim/orders/export", permission: null, guard: "domain-helper" }),
   // The Satoslim WhatsApp bot (6 Dec 2026): Super Admin only, by canManageSatoslimWhatsApp — a role test, so no grant widens it.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/settings", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/template", permission: null, guard: "domain-helper", csrfRequired: true }),
