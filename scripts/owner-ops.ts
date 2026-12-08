@@ -107,6 +107,10 @@
 //                 "Approve" on a held full name: the doctor takes the three names his rep wrote. First used
 //                 8 Dec 2026 for Nada Abdullah's Dr Walid Helmy Abdel Ghaffar in Menoufia 2, on the owner's
 //                 "approve the full name".
+//   refuse-crm-full-name decideHeldFullName   (the same route)
+//                 "Refuse" on a held full name: the doctor keeps the name he has and the held one is dropped.
+//                 First used 8 Dec 2026 on the owner's "clean the screen, approve what is to be approved,
+//                 reject what is to be rejected", for the held names that were not a doctor's name.
 //   enter-request-visits previewNamedVisits / enterTickedNamedVisits   (the Dispute Center's "Visits named in
 //                 this request" box; owner, 5 Dec 2026: "find them in their list, add them, count them as
 //                 visits", then "there must be confirmation first"). Without --customers it LISTS what each
@@ -1425,6 +1429,43 @@ function describeCrmHeldFullName(row: Awaited<ReturnType<typeof crmHeldFullNameR
 }
 
 /**
+ * "Refuse" on a held full name, through the same decideHeldFullName (the route's gate first): the doctor keeps the
+ * name he has and the held one is dropped; the database stamps what was refused and when. The runner writes no row
+ * itself, and no note reaches the rep. 🔴 A dry run's fenced call never reaches the database's own "nothing is
+ * held" refusal, so it is asked here first, for both runs.
+ */
+async function runRefuseCrmFullName(plan: Extract<OwnerOpsPlan, { job: "refuse-crm-full-name" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideHeldFullName } = await import("@/lib/phoenix-crm/server/full-name-reviews");
+
+  const before = await crmHeldFullNameRow(plan.customerId);
+  console.log(`Before:\n${describeCrmHeldFullName(before, plan.customerId)}`);
+  if (!before) throw new Error(`no customer ${plan.customerId}`);
+  if (!before.full_name_held) throw new Error(`${String(before.name)} has no full name held — there is nothing to refuse`);
+  const held = String(before.full_name_held);
+  const kept = String(before.name);
+
+  const decided = await decideHeldFullName(viewer, { customerId: plan.customerId, decision: "reject" });
+  console.log(`\nThe app ${plan.apply ? "refused" : "would refuse"} the held full name: ${held} — the doctor keeps ${kept} (${decided.decision})`);
+
+  try {
+    const after = await crmHeldFullNameRow(plan.customerId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmHeldFullName(after, plan.customerId)}`);
+    if (plan.apply && (after?.full_name_held || String(after?.name) !== kept)) {
+      console.error(`\nPROOF FAILED — the customer does not read "${kept}" with nothing held`);
+      process.exitCode = 3;
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/**
  * "Approve" on a held full name, through its own decideHeldFullName (the route's gate first): the doctor takes the
  * name his rep wrote, exactly as held. The runner writes no row itself. 🔴 A dry run's fenced call never reaches the
  * database's own "nothing is held" refusal, so it is asked here first, for both runs.
@@ -1850,6 +1891,7 @@ async function main() {
     else if (plan.job === "enter-request-visits") outcome = await runEnterRequestVisits(plan, owner.access);
     else if (plan.job === "crm-same-customer") outcome = await runCrmSameCustomer(plan, owner.access);
     else if (plan.job === "approve-crm-full-name") outcome = await runApproveCrmFullName(plan, owner.access);
+    else if (plan.job === "refuse-crm-full-name") outcome = await runRefuseCrmFullName(plan, owner.access);
     else if (plan.job === "replace-venue-codes") outcome = await runReplaceVenueCodes(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {
