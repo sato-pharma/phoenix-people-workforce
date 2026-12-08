@@ -25,7 +25,30 @@ $Name        = 'META_MARKETING_ACCESS_TOKEN'
 $Project     = 'dc218ad3-99b7-4aff-be38-953a57524a71'
 $Service     = 'phoenix-people-workforce'
 $Environment = 'production'
-$Railway     = Join-Path $env:APPDATA 'npm\node_modules\@railway\cli\bin\railway.exe'
+
+function Find-Railway {
+  # Railway's command line is an npm global, and this laptop has TWO views of where that is: the
+  # app's Terminal panel sees D:\C-Offload\Roaming\npm and has no AppData\Roaming\npm at all, while
+  # a session's own shell sees it under %APPDATA%\npm (measured 8 Dec 2026: the owner's first run
+  # stopped with exit 4 on a path that only the session could see). So ask this shell's own PATH
+  # first, and prove anything in the Terminal panel, never only in a session's shell.
+  $tail = 'node_modules\@railway\cli\bin\railway.exe'
+  $folders = @()
+  foreach ($c in @(Get-Command railway -All -ErrorAction SilentlyContinue)) {
+    if ($c.Source) { $folders += (Split-Path -Parent $c.Source) }
+  }
+  if ($env:APPDATA) { $folders += (Join-Path $env:APPDATA 'npm') }
+  $folders += 'D:\C-Offload\Roaming\npm'
+  foreach ($f in ($folders | Select-Object -Unique)) {
+    $candidate = Join-Path $f $tail
+    if (Test-Path -LiteralPath $candidate) { return $candidate }
+  }
+  # A stand-alone railway.exe on the PATH (scoop, winget) serves as well.
+  $exe = Get-Command railway.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($exe -and $exe.Source) { return $exe.Source }
+  return $null
+}
+$Railway = Find-Railway
 
 function Test-MetaToken([string]$Value) {
   # Every Meta access token starts with EAA and is letters and digits only.
@@ -96,8 +119,9 @@ function Read-StoredValue {
   return @{ Ok = $true; Count = $names.Count; Present = ($names -contains $Name); Value = $value }
 }
 
-if (-not (Test-Path -LiteralPath $Railway)) {
-  Write-Host "NOT SAVED: the Railway command line is not at $Railway" -ForegroundColor Red
+if (-not $Railway) {
+  Write-Host 'NOT SAVED: this terminal cannot find the Railway command line. Nothing was read or set.' -ForegroundColor Red
+  Write-Host 'Tell Claude: the token script cannot find Railway'
   exit 4
 }
 
@@ -116,7 +140,7 @@ if ($SelfTest) {
   Check 'node is on the path for the standard-input check' ([bool]$pipe.Ran)
   Check "standard input arrives whole, no byte-order mark, no newline ($($pipe.Got) against $($pipe.Want))" ([bool]($pipe.Ran -and $pipe.Ok))
   $v = Invoke-Native $Railway @('--version') ''
-  Check "the Railway command line answers ($($v.Out.Trim()))" ($v.Code -eq 0)
+  Check "the Railway command line answers ($($v.Out.Trim())) from $Railway" ($v.Code -eq 0)
   $s = Read-StoredValue
   Check 'Railway lists the production variables by project, service and environment' ([bool]$s.Ok)
   if ($s.Ok) { Write-Host "      $($s.Count) variables; $Name present: $($s.Present)" } else { Write-Host "      $($s.Why)" }
