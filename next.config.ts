@@ -265,6 +265,17 @@ const nextConfig: NextConfig = {
   // resolve. See src/lib/recruitment/cv-ocr.ts, which reads scanned CVs when the vision model is
   // unavailable.
   serverExternalPackages: ["pdfmake", "pdfkit", "puppeteer-core", "pdf-parse", "mammoth", "word-extractor", "tesseract.js", ...(isProduction ? [] : ["exceljs", "imapflow", "mailparser", "nodemailer", "pdf-lib", "jszip"])],
+  // exceljs is BUNDLED in production (above), and its unzipper 0.12 (pnpm-workspace.yaml,
+  // GHSA-2756-j7rr-9464) names `@aws-sdk/client-s3` inside a reader Phoenix never calls. The bundler
+  // resolves that name at build time, so the package must resolve to something: main's build failed
+  // on the #1001 merge (8 Dec 2026) until it did. The stand-in throws if anything ever calls it.
+  // Turbopack only: `next build` uses it, and every dev server keeps exceljs external (above), so
+  // webpack never bundles unzipper and needs no alias.
+  turbopack: {
+    resolveAlias: {
+      "@aws-sdk/client-s3": "./src/lib/build-stubs/aws-sdk-client-s3.ts",
+    },
+  },
   // pdf-parse's local PDF text extraction (src/lib/recruitment/cv-extraction.ts) runs on
   // pdfjs-dist's "legacy" build. In Node, pdfjs-dist always disables real Worker threads and
   // instead dynamically `import()`s its own sibling "legacy/build/pdf.worker.mjs" file to run
