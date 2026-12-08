@@ -4,7 +4,9 @@ import { CheckCircle2, Loader2, MapPin, Users } from "lucide-react";
 import { useState } from "react";
 
 import { usablePosition } from "@/lib/outstation/captured-coordinates";
+import { isRoughConfirmReason, phoneFamilyOf, roughConfirmHeadline, roughConfirmSteps } from "@/lib/outstation/dm-confirm-location";
 import { cairoShortTime } from "@/lib/outstation/dm-expense-rules";
+import { browserNameFromUserAgent } from "@/lib/phoenix-crm/browser-name";
 
 export type DmVisitToConfirmRow = {
   capturedAt: string;
@@ -22,7 +24,7 @@ export type DmVisitToConfirmRow = {
  */
 export function DmVisitConfirmCard({ onConfirmed, visits }: { onConfirmed?: () => void; visits: DmVisitToConfirmRow[] }) {
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ text: string; tone: "error" | "ok"; visitId: string } | null>(null);
+  const [message, setMessage] = useState<{ steps?: string[]; text: string; tone: "error" | "ok"; visitId: string } | null>(null);
   const [done, setDone] = useState<Set<string>>(new Set());
   if (visits.length === 0) return null;
   const requiredOpen = visits.filter((v) => v.required && !v.confirmedAt && !done.has(v.visitId)).length;
@@ -52,6 +54,21 @@ export function DmVisitConfirmCard({ onConfirmed, visits }: { onConfirmed?: () =
         method: "POST",
       });
       const payload = await response.json().catch(() => null);
+      if (!response.ok && isRoughConfirmReason(payload?.reason)) {
+        // A position too rough to take: the steps for the phone and the browser in his hand, read here
+        // on the press (never while drawing), instead of the server's one paragraph for any phone.
+        const accuracy = position?.coords.accuracy ?? null;
+        setMessage({
+          steps: roughConfirmSteps(payload.reason, {
+            browser: browserNameFromUserAgent(navigator.userAgent),
+            family: phoneFamilyOf({ maxTouchPoints: navigator.maxTouchPoints, userAgent: navigator.userAgent }),
+          }),
+          text: roughConfirmHeadline(payload.reason, accuracy),
+          tone: "error",
+          visitId,
+        });
+        return;
+      }
       if (!response.ok) throw new Error(payload?.message || `Confirm failed (${response.status})`);
       setDone((prev) => new Set(prev).add(visitId));
       setMessage({ text: "Confirmed, with your location.", tone: "ok", visitId });
@@ -92,6 +109,13 @@ export function DmVisitConfirmCard({ onConfirmed, visits }: { onConfirmed?: () =
                 </p>
                 {note ? (
                   <p className={note.tone === "error" ? "text-phx-md text-red-700" : "text-phx-md text-emerald-700"}>{note.text}</p>
+                ) : null}
+                {note?.steps?.length ? (
+                  <ol className="mt-1 list-decimal space-y-1 pl-5 text-phx-md leading-relaxed text-red-700">
+                    {note.steps.map((step) => (
+                      <li key={step}>{step}</li>
+                    ))}
+                  </ol>
                 ) : null}
               </div>
               {confirmed ? (
