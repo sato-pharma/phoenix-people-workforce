@@ -1170,13 +1170,46 @@ words. On the thread a message that arrived on a later try shows "Delivered late
 
 **What it does not do, on purpose.** Each is his to ask for.
 
-- It sends him no Telegram note when a late try arrives or is given up. The ticket stays waiting until a typed
-  reply reaches the person, so the 10:00 and 16:00 reminders keep repeating it.
+- It sends him no note when a late try ARRIVES. The thread shows "Delivered late", and a typed reply that
+  arrived marks its ticket answered. (A reply that is given up IS told: the next section.)
 - The messages the bot starts itself (a reminder, a new joiner's page, an outage notice) are still one sending
   (`outreach-store.ts`).
 - A reply to somebody with no ticket (before they are identified) is still one sending: there is no row to keep
   it on.
 - A reply that reached Telegram and was then not kept on its ticket is not sent again. It arrived.
+
+**He is told when one is given up (8 Dec 2026).** His words: "make Phoenix Support tell me when a lost reply is
+given up". Until then a reply that ran out its hour only stayed on its ticket as "Not delivered". A ticket
+already handed to him was repeated by the 10:00 and 16:00 reminders; a ticket the bot was answering by itself
+was repeated by nothing, so the person stayed unanswered and nobody knew.
+
+| The reply was given up because | Is the desk told |
+| --- | --- |
+| Telegram did not take it for the whole hour | Yes |
+| A later try was refused for good (a blocked bot, a chat that is gone) | Yes, with the reason in plain words |
+| The person has left, or their login was switched off | Yes |
+| It was a guide page that is no longer approved | Yes |
+| What was kept of it could not be read | Yes |
+| The conversation went on without it | No. The person wrote again, or a later message reached them, so nobody is left waiting |
+| Its ticket is gone | No. There is nobody to name |
+
+- **One note a fire.** However many tickets a fire gave up on, it is one message: a line a ticket (the ticket's
+  number, the person, what was lost, why), twelve tickets at most and the rest counted, always short enough for
+  one Telegram message (`supportGivenUpNotice`, `rules.ts`).
+- **Never the words of the reply.** A bell row is kept for ever and a typed reply can hold a private matter. The
+  note points at the ticket, where the words are.
+- **Who and where** are the hand-over's own answers (`handover.ts`): each Super Admin, and the stand-in while
+  the away switch is on; in their own chat with Phoenix Support, with the bell and the phone; the notification
+  bot only for somebody with no such chat; at night the bell alone; never email (the notice is
+  `support_bot_reply_given_up`, listed in `operator-watch-channel-guard.ts`).
+- **Once.** Only the fire whose own statement ended the message tells (`endOwedSupportMessage` answers whether it
+  did), so two fires that read the same row tell once.
+- **A note that cannot be sent costs nothing else.** The give-up is already written; the failure is logged
+  (`support_bot_resend_note_failed`) and the reply stays on its ticket as not delivered. The note itself is one
+  sending: with Telegram still unwell it may reach the bell alone.
+- A dry run (`?dryRun=1`) counts the tickets it would tell about (`toldAbout`) and tells nobody.
+
+Pinned by `tests/support-bot-resend.test.ts`, group 8.
 
 **The database.** Five columns and one index on `support_bot_messages`, migration
 `20261208105818_support_bot_resend_lost_reply.sql`, applied to staging and then to production on 8 Dec 2026
