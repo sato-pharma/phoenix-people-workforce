@@ -17,7 +17,7 @@ import {
   type SatoslimSettings,
 } from "./rules";
 import { isPhoenixReplacementOrder } from "./easy-orders-plan";
-import { claimSatoslimConversation, loadSatoslimSettings, recentClaimsToNumber, updateSatoslimConversation } from "./store";
+import { claimSatoslimConversation, loadSatoslimSettings, recentClaimsToNumber, satoslimReplacementClaims, updateSatoslimConversation } from "./store";
 
 /**
  * Greeting the buyers of the orders the order sync just found. Called by /api/cron/satoslim-orders-sync after the sync.
@@ -52,6 +52,8 @@ export type SatoslimStartDeps = {
   line: () => Line | null;
   templateStatus: (line: Line, settings: SatoslimSettings) => Promise<TemplateApprovalStatus>;
   claimsToNumber: (waId: string, now: Date) => Promise<Array<{ status: string; created_at: string; answers?: SatoslimAnswers | null }>>;
+  /** Every recent chat with a replacement made or in flight, whatever its number (store.ts). */
+  replacementClaims: (now: Date) => Promise<Array<{ answers?: SatoslimAnswers | null }>>;
   claim: typeof claimSatoslimConversation;
   update: typeof updateSatoslimConversation;
   send: (input: { toWaId: string; phoneNumberId: string; message: Record<string, unknown> & { type: string }; orderNumber: number }) => Promise<WhatsAppSendResult>;
@@ -66,6 +68,7 @@ const realDeps: SatoslimStartDeps = {
   },
   now: () => new Date(),
   production: isProductionRuntime,
+  replacementClaims: satoslimReplacementClaims,
   send: ({ message, orderNumber, phoneNumberId, toWaId }) =>
     sendWhatsAppPayload({
       event: SATOSLIM_TEMPLATE_EVENT,
@@ -104,6 +107,8 @@ export async function startSatoslimConfirmations(
   if (locked || !line) return empty("off", locked ?? "The Recruitment line is not set.", freshOrders.length);
 
   const now = deps.now();
+  // Read once a run: a replacement can arrive on a number with no chat of its own (the agency changed the phone).
+  const replacementsAnywhere = (await deps.replacementClaims(now)).map((chat) => ({ ...chat, otherNumber: true }));
   const result = empty("ran", null, freshOrders.length);
   const sentThisRun = new Map<string, number>();
   let templateChecked = false;
@@ -112,7 +117,7 @@ export async function startSatoslimConfirmations(
     const waId = waIdFromPhone(order.customer_phone);
     const chatsOfNumber = waId ? await deps.claimsToNumber(waId, now) : [];
     const priorToday = sendsTodayToNumber(chatsOfNumber, now);
-    const skip = isPhoenixReplacementOrder(order, chatsOfNumber) ? "replacement" : orderSkipReason(order, { now, sentTodayToNumber: priorToday + (waId ? (sentThisRun.get(waId) ?? 0) : 0) });
+    const skip = isPhoenixReplacementOrder(order, [...chatsOfNumber, ...replacementsAnywhere]) ? "replacement" : orderSkipReason(order, { now, sentTodayToNumber: priorToday + (waId ? (sentThisRun.get(waId) ?? 0) : 0) });
     if (skip) {
       // Recorded so the page can say why this buyer got nothing; the insert is also the claim, so a later run never
       // greets the order late.
