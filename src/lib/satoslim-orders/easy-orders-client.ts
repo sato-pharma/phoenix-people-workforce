@@ -150,9 +150,10 @@ export async function createOrder(apiKey: string, body: NewEasyOrder): Promise<C
   if (response.status === 401 || response.status === 403) return { kind: "no-permission", message, status: response.status };
   if (response.status >= 400 && response.status < 500) return { kind: "refused", message, status: response.status };
   if (!response.ok) return { kind: "unknown", message, status: response.status };
-  let parsed: { id?: unknown; order_number?: unknown; short_id?: unknown } | null = null;
+  type CreatedAnswer = { id?: unknown; order_number?: unknown; short_id?: unknown };
+  let parsed: CreatedAnswer | null = null;
   try {
-    parsed = JSON.parse(text) as typeof parsed;
+    parsed = JSON.parse(text) as CreatedAnswer | null;
   } catch {
     parsed = null;
   }
