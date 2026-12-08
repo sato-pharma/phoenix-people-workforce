@@ -71,6 +71,9 @@ That is why Phase 1 is the validation helper, and why it opens from one tap insi
 - The emailed six-digit code, for a person who cannot open Phoenix at all (moved here from Phase 1).
 - What the bot does by itself: a password reset code, a locked account explained, leave balance, where a request
   stands, a request waiting on someone who has left, payslip questions answered with a link and never a figure.
+  **Changed on 8 Dec 2026:** the leave balance, the requests and the lock are no longer said in the chat — each
+  gets the link to its page — and a question about an amount of pay, a deduction, a penalty, resigning or being
+  dismissed goes to the owner. See "The desk rule of 8 Dec 2026" under Phase 2.
 - Guide pages for the most-used areas, written from the code and approved by the owner in batches, with a check
   that refuses a screen change that leaves its guide page behind.
 - One-tap work for the owner: a drafted reply with Send, Edit and "I'll handle it"; a reply from his own Telegram;
@@ -97,7 +100,10 @@ That is why Phase 1 is the validation helper, and why it opens from one tap insi
 
 ## Rules the bot cannot break
 
-- No salary or payslip figure in a chat, ever — a link to the portal instead.
+- No salary or payslip figure in a chat, ever — a link to the portal for "where is my payslip", and the owner for
+  any question about an amount, a deduction or a penalty.
+- No fact read from a person's own record is said in a chat: not a leave balance, not a request, not the state of
+  their sign-in. The bot gives the address of the page that shows it (owner, 8 Dec 2026).
 - A rep is never told about distance, tracking, or who reviewed him. The one named exception is the owner's own:
   a seating the timetable door holds is "held for admin approval".
 - Phoenix CRM sends no email. The identity code (Phase 2) is the support desk's own email, to the person's own
@@ -366,6 +372,9 @@ one pull request. Phases 3 and 4 are not opened.
 
 ### What the bot now does by itself
 
+> **Superseded in part on 8 Dec 2026** — the leave balance, the requests and the sign-in state below are no
+> longer said in the chat. Read "The desk rule of 8 Dec 2026", the next section, with this one.
+
 Each answer is the person's own fact, read at that moment through the same domain code their own Phoenix page
 uses (`self-service-live.ts`). A fact that cannot be read is said to be unreadable, with the link to the page —
 never "0 days", never "you have no requests".
@@ -386,6 +395,60 @@ never "0 days", never "you have no requests".
 - **Payslip**: the link to the payslips page and nothing else. Nothing about pay is read at all.
 - **A patient's reaction to a medicine**: the Report It link. It is never discussed and never handed over.
 - **A product or medical question**: the Product Manager of the person's line, by name.
+
+### The desk rule of 8 Dec 2026 — personal questions get the page, private matters go to the owner
+
+The owner, 8 Dec 2026, in his own words: "the support never answer personal questions", "it leads the person to
+where to get this data from the system", "but never answer critical danger questions". It replaces the list
+above wherever the two disagree.
+
+**A personal question gets the address of the page that shows the answer, and nothing read about the person.**
+He chose "All three": the leave balance, the person's requests, and the state of their sign-in.
+
+| The person asks | Before | Now |
+| --- | --- | --- |
+| How many leave days do I have? | Their balance in days, read at that moment | "Your leave balance, with every leave type, is on your own leave report in Phoenix", with the link |
+| Where is my request? | Their latest five requests, each with its status | "Every request you sent, and where each one stands, is on this page in Phoenix", with the link |
+| I cannot sign in | The reset steps — or, read from their account, the time a lock ends, or that a temporary password ran out | The reset page's link and its four steps, for everybody. The account is not read |
+| Where is my payslip? | The link to their Payslips page | The same link |
+
+Each of these is one fixed text whose only blank is the address (`leave_link`, `requests_link`, `signin_help`,
+`payslip_link` in `wording.ts`); the eight texts that carried a person's fact are gone, and the reads behind
+them with them (`leaveBalanceDays`, `signInState`). The account read keeps only who to read the requests as:
+the lock and temporary-password columns are no longer selected (`SUPPORT_ACCOUNT_COLUMNS`). The requests are
+still read for one thing, which sends nothing to the person: **a request waiting on someone who has left**
+still goes to the owner, with the request and the name on his ticket only.
+
+**A private matter is never answered.** He chose two groups: "Pay, deductions, penalties" and "Resignation and
+termination". The label step has a topic for them, `private_matter`: how much a salary, an incentive or any
+payment is or will be; why money was taken from pay; a deduction or a penalty (a written warning and an
+investigation are read as this too); resigning, being dismissed, a contract ending, end-of-service dues. He
+chose "Hand it to you": the bot answers nothing, sends no page even when one was named, tells the person it was
+passed on with the ticket number, and he gets the ticket under its own reason ("About pay, a deduction, a
+penalty, resigning or being dismissed — the bot answers none of these") with the person's own words. A reading
+the label step is not sure of still shows buttons, as for every topic.
+
+He did **not** tick tracking and location, or a complaint about a person; those read as before.
+
+So the payslip topic is now only "where is the payslip, how do I open it". "How much incentive will I get?" and
+"What is my net salary this month?" used to get the Payslips link; they now reach him.
+
+Three things about that line are measured and pinned by `tests/support-bot-rules.test.ts`. It names the Arabic
+words in brackets (مرتب, خصم, جزاء, استقالة): without them "مرتبي كام الشهر ده" was read as a payslip question
+every time and got the Payslips link. It sits right after the `payslip` line: moved up beside `talk_to_owner`, a
+plain "hi" was read "not sure" on every run. And no other topic's line may speak of pay, a deduction, a penalty,
+resigning or dismissal: one sentence elsewhere saying an amount of salary "is payslip" sends it back to the link.
+
+**A guide about something else beats the leave topic** (the same day, his words: "Fix the sales questions
+getting the leave balance"; PR 996): a message read as the leave balance, sure, with a guide page that is not
+about leave named, gets that page. With one of the four leave pages named, a saved answer, or no page, it gets
+the leave link above. Only this topic gives way.
+
+Not changed, and still about a person's own request: the returned-request reminder the bot sends by itself
+(Phase 3, `outreach.ts`), which names the returned request to the person who sent it. That is a separate
+decision of his.
+
+Measured with the real model: `docs/support-bot-question-test-2026-12.md`, "The desk rule of 8 Dec 2026".
 
 ### Somebody who cannot open Phoenix (the emailed code)
 
@@ -697,7 +760,7 @@ measure from before the bot started (745 refused of 1,570 decided in the 30 days
   it was for, which model answered, and the token counts the provider reported. **No person, no chat and no
   text is written there.**
 - **What the switch does:** off means no AI reading of any kind. The bot keeps working: its buttons, its
-  fixed texts, the guide pages, a person's own leave and requests, and the hand-over to him need no AI. A
+  fixed texts, the guide pages, the links to a person's own pages, and the hand-over to him need no AI. A
   typed message it can no longer label gets the menu; a picture or a voice note is kept on the ticket and
   the person is asked to say it in words. That is what already happens past a daily ceiling.
 - **Where it is asked:** inside the same gate as each ceiling (`consumeSupportAiRead` begins with
@@ -922,7 +985,8 @@ me." Both of his test tickets that morning went to him for two reasons, read fro
   (`SUPPORT_LEAVE_GUIDE_KEYS` and `guideNotAboutLeave` in `coach.ts`). In his 40-question test the AI named Read your
   Sales vs Target for "where are my sales this month" and still chose the leave-balance topic, and the bot followed
   the topic. A leave page (the leave report, request leave, approve leave, the first leave request), a saved answer or
-  no page still gets the person's own balance. It holds after "Something else" and "Still not working" too, because
+  no page keeps the leave topic — whose answer, since "The desk rule of 8 Dec 2026" under Phase 2, is the link to the
+  person's own leave report and never the balance. It holds after "Something else" and "Still not working" too, because
   those readings go through the same routing. Only the leave balance is covered; a page beating another topic is his
   decision. Pinned in `tests/support-bot-rules.test.ts` and `tests/support-bot-desk.test.ts`.
 - **What stays unread is what was asked FOR him:** a customer's details for a place the bot cannot place (no sign and

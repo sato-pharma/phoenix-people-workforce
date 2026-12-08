@@ -690,11 +690,11 @@ function testTheOwnersOwnEdit() {
 const RESET_BUTTON = "Email me a code";
 const RESET_SCREEN = "src/components/auth/password-reset-request-page.tsx";
 const RESET_SCREEN_IMPORT = '"@/components/auth/password-reset-request-page"';
-const SIGN_IN_TEXTS = ["signin_help", "signin_temp_expired"] as const;
+const SIGN_IN_TEXTS = ["signin_help"] as const;
 
 function testTheSignInTextsQuoteTheResetPagesOwnButton() {
-  // The two texts are sent with the reset page's address in {link} (tests/support-bot-rules.test.ts pins
-  // which address the coach hands them). Here: that address is a page, and the page is that screen.
+  // The text is sent with the reset page's address in {link} (tests/support-bot-rules.test.ts pins
+  // which address the coach hands it). Here: that address is a page, and the page is that screen.
   const address = SUPPORT_SELF_SERVICE_PATHS.passwordReset;
   const problem = addressProblem(address);
   assert.equal(problem, null, `🔴 HEADLINE G: the sign-in texts send people to ${address}, which ${problem}`);
@@ -703,7 +703,7 @@ function testTheSignInTextsQuoteTheResetPagesOwnButton() {
 
   assert.ok(
     isFile(RESET_SCREEN) && printsLabel(codeOf(RESET_SCREEN), RESET_BUTTON),
-    `🔴 HEADLINE G: the reset page no longer prints the button “${RESET_BUTTON}”, and two texts of the bot tell people to press it. Rewrite signin_help and signin_temp_expired in wording.ts (English and Arabic) in this pull request, then the name here`,
+    `🔴 HEADLINE G: the reset page no longer prints the button “${RESET_BUTTON}”, and the bot's sign-in text tells people to press it. Rewrite signin_help in wording.ts (English and Arabic) in this pull request, then the name here`,
   );
 
   for (const key of SIGN_IN_TEXTS) {
@@ -746,8 +746,8 @@ function testTheNumbersAPageStatesAndEveryAddress() {
     assert.ok(page.body.ar.includes(number.ar), `🔴 HEADLINE H: ${named(page)} (Arabic) no longer states ${number.what} as Phoenix has it today — it should read "${number.ar}"`);
   }
 
-  // The two sign-in texts of the bot state the same two numbers, the code's length in a word.
-  assert.equal(passwordResetCodeLength, 6, `🔴 HEADLINE H: the bot's sign-in texts say "six-digit code" (ستة أرقام), and the reset code now has ${passwordResetCodeLength} digits — rewrite signin_help and signin_temp_expired in wording.ts, then this line`);
+  // The sign-in text of the bot states the same two numbers, the code's length in a word.
+  assert.equal(passwordResetCodeLength, 6, `🔴 HEADLINE H: the bot's sign-in texts say "six-digit code" (ستة أرقام), and the reset code now has ${passwordResetCodeLength} digits — rewrite signin_help in wording.ts, then this line`);
   for (const key of SIGN_IN_TEXTS) {
     assert.ok(supportWordingDefault(key, "en").includes("six-digit code") && supportWordingDefault(key, "ar").includes("ستة أرقام"), `${key} says how many digits the code has, in both languages`);
     assert.ok(supportWordingDefault(key, "en").includes(`It works for ${minutes} minutes`), `🔴 HEADLINE H: ${key} (English) no longer states how long the code lasts as Phoenix has it today — it should read "It works for ${minutes} minutes"`);

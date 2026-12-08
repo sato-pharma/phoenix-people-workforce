@@ -563,6 +563,8 @@ export const SUPPORT_HANDOVER_REASONS = [
   "saved_answer_not_enough",
   // Phase 4
   "record_detail",
+  // Owner, 8 Dec 2026: pay amounts, deductions, penalties, resigning or being dismissed are never answered.
+  "private_matter",
 ] as const;
 export type SupportHandoverReason = (typeof SUPPORT_HANDOVER_REASONS)[number];
 
@@ -576,6 +578,7 @@ const HANDOVER_LABELS: Record<SupportHandoverReason, string> = {
   no_sign_no_name: "No signboard, and nothing at the entrance with the customer's name",
   no_timetable: "The building has no timetable",
   other_topic: "Something the bot has no answer for",
+  private_matter: "About pay, a deduction, a penalty, resigning or being dismissed — the bot answers none of these",
   record_detail: "Asked to correct a detail on their record, and the bot could not take it",
   request_stuck_on_leaver: "A request is waiting on someone who has left",
   saved_answer_not_enough: "Your saved answer did not solve it",
