@@ -559,26 +559,26 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
   const connected: MetaHealthRow = { ...EMPTY_ROW, connection: "ok", lastReadAt: T1, lastRunAt: T1, snapshot: first.snapshot };
 
   // Phoenix's own row unreadable.
-  const unread = metaHealthView({ forSuperAdmin: true, now, row: null, tokenPresent: true });
+  const unread = metaHealthView({ forSuperAdmin: true, now, production: true, row: null, tokenPresent: true });
   assert.equal(unread.empty, true);
   assert.deepEqual(unread.notices.map((notice) => notice.tone), ["danger"]);
   assert.match(unread.notices[0].text, /Nothing here is a zero: it is unread\./);
 
   // Not connected: said in words, with no table at all.
-  const notConnected = metaHealthView({ forSuperAdmin: true, now, row: EMPTY_ROW, tokenPresent: false });
+  const notConnected = metaHealthView({ forSuperAdmin: true, now, production: true, row: EMPTY_ROW, tokenPresent: false });
   assert.equal(notConnected.empty, true, "🔒 not connected shows no table, so nothing can read as a zero");
   assert.deepEqual([notConnected.accounts, notConnected.rejectedAds, notConnected.followers], [[], [], []]);
   assert.deepEqual(notConnected.notices.map((notice) => notice.tone), ["warning"]);
   assert.match(notConnected.notices[0].text, /^Not connected\. Phoenix is not reading Meta yet\./, "🔒 with no token the section says 'Not connected'");
   assert.ok(notConnected.notices[0].text.includes(SATOSLIM_META_TOKEN_ENV) && notConnected.notices[0].text.includes("“Phoenix Marketing”"), "the Super Admin is told what connects it");
-  const forOthers = metaHealthView({ forSuperAdmin: false, now, row: EMPTY_ROW, tokenPresent: false });
+  const forOthers = metaHealthView({ forSuperAdmin: false, now, production: true, row: EMPTY_ROW, tokenPresent: false });
   assert.equal(forOthers.notices[0].text, "Not connected. Phoenix is not reading Meta yet. The Super Admin connects it.", "🔒 the other seats are told who connects it, never handed a variable's name");
 
   // The token in place, no reading yet.
-  assert.match(metaHealthView({ forSuperAdmin: true, now, row: EMPTY_ROW, tokenPresent: true }).notices[0].text, /The first reading arrives with the next hourly check/);
+  assert.match(metaHealthView({ forSuperAdmin: true, now, production: true, row: EMPTY_ROW, tokenPresent: true }).notices[0].text, /The first reading arrives with the next hourly check/);
 
   // Connected and quiet: no notice, every figure with its words.
-  const quietView = metaHealthView({ forSuperAdmin: true, now, row: connected, tokenPresent: true });
+  const quietView = metaHealthView({ forSuperAdmin: true, now, production: true, row: connected, tokenPresent: true });
   assert.deepEqual(quietView.notices, [], "a disabled account that is NOT the one in use raises no red notice");
   // The owner, 8 Dec 2026: "the main Satoslim ad account is still restricted this is the main and the most important".
   const mainAccountLabel = quietView.accounts.find((row) => row[0] === "Satoslim")?.[1] ?? "";
@@ -605,7 +605,7 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
   const down = quiet();
   down.accounts[0] = account(IN_USE, 2, 1);
   const downRow: MetaHealthRow = { ...connected, snapshot: applyMetaHealthReadings({ at: T1, previous: null, previousConnection: "never", readings: down }).snapshot };
-  assert.deepEqual(metaHealthView({ forSuperAdmin: true, now, row: downRow, tokenPresent: true }).notices, [
+  assert.deepEqual(metaHealthView({ forSuperAdmin: true, now, production: true, row: downRow, tokenPresent: true }).notices, [
     { text: "Satoslim new, the account the ads run from, is “Disabled — Advertising policy (ads integrity)” on Meta. Its ads are not running.", tone: "danger" },
   ]);
 
@@ -622,7 +622,7 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
   neverSpare.instagram = failed("Meta shows no Instagram account linked to the Satoslim page.");
   const base = applyMetaHealthReadings({ at: T1, previous: null, previousConnection: "never", readings: neverSpare });
   const after = applyMetaHealthReadings({ at: T2, previous: base.snapshot, previousConnection: "ok", readings: partly });
-  const partView = metaHealthView({ forSuperAdmin: true, now, row: { ...connected, lastReadAt: T2, snapshot: after.snapshot }, tokenPresent: true });
+  const partView = metaHealthView({ forSuperAdmin: true, now, production: true, row: { ...connected, lastReadAt: T2, snapshot: after.snapshot }, tokenPresent: true });
   assert.deepEqual(partView.accounts, [
     ["Satoslim new", "The account the ads run from", "Active (read 07 Dec 2026 · 21:57; the newest read failed: Meta could not be reached.)", "None (read 07 Dec 2026 · 21:57; the newest read failed: Meta did not answer in time.)"],
     ["Satoslim", "The main account, restricted by Meta in November 2026", "Disabled — Advertising policy (ads integrity)", "None"],
@@ -641,20 +641,46 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
   for (const row of [...partView.accounts, ...partView.followers]) assert.ok(!row.slice(1).includes("0"), "🔒 an unread figure is never a zero");
   const noneRead = applyMetaHealthReadings({ at: T1, previous: null, previousConnection: "never", readings: everyReading(failed("Meta could not be reached.")) });
   assert.equal(
-    metaHealthView({ forSuperAdmin: true, now, row: { ...EMPTY_ROW, snapshot: noneRead.snapshot }, tokenPresent: true }).rejectedAdsEmpty,
+    metaHealthView({ forSuperAdmin: true, now, production: true, row: { ...EMPTY_ROW, snapshot: noneRead.snapshot }, tokenPresent: true }).rejectedAdsEmpty,
     "The ads could not be read. The Rejected ads column above says why.",
   );
 
   // An old reading, a refused token and a removed token are each said above the last reading.
-  const stale = metaHealthView({ forSuperAdmin: true, now: Date.parse(T1) + META_HEALTH_STALE_MS + 1, row: connected, tokenPresent: true });
+  const stale = metaHealthView({ forSuperAdmin: true, now: Date.parse(T1) + META_HEALTH_STALE_MS + 1, production: true, row: connected, tokenPresent: true });
   assert.deepEqual(stale.notices, [{ text: "The last reading Meta answered is from 07 Dec 2026 · 21:57. What is below may be out of date.", tone: "warning" }]);
-  assert.deepEqual(metaHealthView({ forSuperAdmin: true, now: Date.parse(T1) + META_HEALTH_STALE_MS, row: connected, tokenPresent: true }).notices, []);
-  const refused = metaHealthView({ forSuperAdmin: true, now, row: { ...connected, connection: "refused", connectionDetail: "The session has expired." }, tokenPresent: true });
+  assert.deepEqual(metaHealthView({ forSuperAdmin: true, now: Date.parse(T1) + META_HEALTH_STALE_MS, production: true, row: connected, tokenPresent: true }).notices, []);
+  const refused = metaHealthView({ forSuperAdmin: true, now, production: true, row: { ...connected, connection: "refused", connectionDetail: "The session has expired." }, tokenPresent: true });
   assert.deepEqual(refused.notices, [{ text: "Meta is refusing the Phoenix Marketing token: The session has expired. What is below is the last reading, not today's.", tone: "danger" }]);
   assert.equal(refused.empty, false, "the last reading stays on screen while Meta refuses");
-  const removed = metaHealthView({ forSuperAdmin: false, now, row: connected, tokenPresent: false });
+  const removed = metaHealthView({ forSuperAdmin: false, now, production: true, row: connected, tokenPresent: false });
   assert.equal(removed.notices[0].text, "Not connected: the Meta token is no longer in place, so nothing new is being read. The Super Admin connects it.");
   assert.equal(removed.empty, false);
+
+  // The owner, 8 Dec 2026: "fix the spare Meta note". The spare's dev server shows production's database and holds
+  // no token; only production reads Meta, so only production's token decides "Not connected".
+  const copy = metaHealthView({ forSuperAdmin: true, now, production: false, row: connected, tokenPresent: false });
+  assert.deepEqual(
+    copy.notices,
+    [],
+    `🔒 a server that is not production never says "Not connected" over production's saved reading (it said "${copy.notices[0]?.text ?? ""}")`,
+  );
+  assert.deepEqual([copy.accounts, copy.rejectedAds, copy.followers], [quietView.accounts, quietView.rejectedAds, quietView.followers], "the copy shows the reading production shows");
+  // It still says what production's own page says about that reading: an old one, and a refused token.
+  assert.deepEqual(
+    metaHealthView({ forSuperAdmin: true, now: Date.parse(T1) + META_HEALTH_STALE_MS + 1, production: false, row: connected, tokenPresent: false }).notices,
+    stale.notices,
+    "an old reading is said on the copy too",
+  );
+  assert.deepEqual(
+    metaHealthView({ forSuperAdmin: true, now, production: false, row: { ...connected, connection: "refused", connectionDetail: "The session has expired." }, tokenPresent: false }).notices,
+    refused.notices,
+    "a refused token is said on the copy too",
+  );
+  // With nothing saved there is no reading to stand on, so the copy says "Not connected" like any server.
+  assert.equal(
+    metaHealthView({ forSuperAdmin: false, now, production: false, row: EMPTY_ROW, tokenPresent: false }).notices[0].text,
+    "Not connected. Phoenix is not reading Meta yet. The Super Admin connects it.",
+  );
 }
 
 // ── The wiring ───────────────────────────────────────────────────────────────────────────────────
@@ -701,6 +727,7 @@ function theWiringHolds() {
   assert.ok(section.includes('await readSatoslimMetaHealthView(role === "Super Admin")'), "🔒 the section's words come from the domain layer, and only the Super Admin is told how to connect it");
   const viewReader = health.slice(health.indexOf("export async function readSatoslimMetaHealthView("), health.indexOf("// ── Telling the Super Admin"));
   assert.ok(viewReader.includes("row: await readSatoslimMetaHealth()") && !/readSatoslimMetaReadings|graphGet/.test(viewReader), "🔒 the dashboard's reader takes the SAVED row and never reads Meta");
+  assert.ok(viewReader.includes("production: isProductionRuntime()"), "🔒 the dashboard's reader says whether this server is production: only production's token decides 'Not connected'");
 }
 
 export async function runSatoslimMetaHealthTests() {
