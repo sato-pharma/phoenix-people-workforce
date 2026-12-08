@@ -738,7 +738,9 @@ Both are in `src/lib/support-bot/outreach.ts`.
 **Nobody is told the same thing twice.** Every message the bot starts is claimed by its key in
 `support_bot_outreach` before it is sent (`claimSupportOutreach`); the key is unique in the database. A job
 that fires twice, two jobs that overlap, and a person who writes in while a notice is going out all meet the
-same refusal. A send Telegram refused stays on record as failed and is not tried again.
+same refusal. A send Telegram refused for good stays on record as failed and is not tried again. One it did not
+take in a way that can clear is sent again for an hour, since 8 Dec 2026: "The bot's own lost messages are sent
+again too", at the end of this file.
 
 ### The weekly report
 
@@ -1172,8 +1174,9 @@ words. On the thread a message that arrived on a later try shows "Delivered late
 
 - It sends him no note when a late try ARRIVES. The thread shows "Delivered late", and a typed reply that
   arrived marks its ticket answered. (A reply that is given up IS told: the next section.)
-- The messages the bot starts itself (a reminder, a new joiner's page, an outage notice) are still one sending
-  (`outreach-store.ts`).
+- The messages the bot starts itself (a reminder, a new joiner's page, an outage notice) were still one sending
+  when this shipped. They are sent again too since the same day: "The bot's own lost messages are sent again
+  too", below.
 - A reply to somebody with no ticket (before they are identified) is still one sending: there is no row to keep
   it on.
 - A reply that reached Telegram and was then not kept on its ticket is not sent again. It arrived.
@@ -1231,3 +1234,88 @@ writing to a person no longer served, running only on the first fire of the hour
 
 **One thing the test stand-in does not know.** The column default (`resend_tries` is 0 in the database). A row
 the test inserts through the desk has no count until the test sets it, and a claim on it takes nothing.
+
+## The bot's own lost messages are sent again too (8 Dec 2026)
+
+His words, 8 Dec 2026: "make Phoenix Support send its own lost messages again too". It follows the two sections
+above and uses the same hour and the same numbers.
+
+**The gap it closes.** The four things the bot writes FIRST to an employee were one sending each: a reminder of a
+returned request, a new joiner's page, an outage notice and "it works again". Each is claimed by a unique key so
+nobody hears it twice, and on a failure the row was kept as failed and never tried again. An outage notice lost
+to a Telegram that was unwell for a minute reached nobody, and "it works again" goes only to people the notice
+reached.
+
+**What is kept.** Only a failure that can clear by itself (the sender's `mayPass`: asked to slow down, no answer,
+a fault of Telegram's own). The row stays "failed" and keeps the exact text and what it was about
+(`supportOwnResendPlan`, `rules.ts`): the requests a reminder named, the page's key for a joiner's page. A
+blocked bot or a missing chat keeps nothing. One reminder can name several requests, each claimed by a row of its
+own: the FIRST row holds the message and names the others, so it is one message to send again, never two.
+
+| Message | First sent by | Kept in |
+| --- | --- | --- |
+| Reminder of a returned request | `outreach.ts`, `deliver` | the first row of the reminder |
+| A new joiner's page | `outreach.ts`, `deliver` | its row, with the page's key |
+| Outage notice | `outage.ts`, `tellOne` | its row |
+| "It works again" | `outage.ts`, `tellOne` | its row |
+
+**What sends it.** The watch, on every fire, right after the lost replies (`resend-outreach.ts`). For each owed
+message, oldest first, 20 a fire:
+
+| What it finds | What it does |
+| --- | --- |
+| Its hour has passed | Gives it up. It stays "Not delivered" |
+| A reminder or a joiner's page, outside 09:00 to 17:00 Cairo or on a Friday | Leaves it owed, so it lapses at its hour. Nothing is read for it |
+| The person may no longer be served | Gives it up |
+| An outage notice whose notice is no longer on | Gives it up: "it is not you" must not arrive after the screen works again |
+| A joiner's page he no longer approves as it stands | Gives it up |
+| A reminder with none of its requests still returned | Gives it up. One still returned is enough to send it |
+| "It works again" | Always sent inside its hour: it stays true |
+| What it depends on could not be read | Leaves it owed. Nothing is sent, and nothing given up, on a guess |
+| Another fire started on it less than 5 minutes ago | Leaves it alone |
+| Otherwise | Claims it by the count of tries and sends exactly what was kept |
+| Telegram takes it | Marked sent, late, with the other rows that rode in it. An outage's count of people told is refreshed |
+| Telegram again does not take it, in a way that can clear | Stays owed for the next fire |
+| Telegram refuses it for good | Gives it up, with Telegram's new reason on the row |
+
+The whole rule is `supportOwnResendVerdict` (`rules.ts`); the store's half is in `outreach-store.ts`
+(`claimOwedSupportOutreach`, `markOwedSupportOutreachDelivered`, `keepOwedSupportOutreach`,
+`endOwedSupportOutreach`).
+
+**Decisions taken while building it, each his to change.**
+
+- **The hours hold for a later try.** A reminder or a joiner's page that failed at 16:50 is not sent at 17:07: it
+  waits, and lapses at 17:50. The two outage messages go out on his own tap at any hour, and a later try keeps
+  that.
+- **One limit of three for the whole fire.** What Telegram did not take from the lost replies a moment earlier
+  counts here (`failedAlready`), so a Telegram that is still unwell is not asked again for these in the same fire.
+- **Nobody is told when one is given up.** The note to the desk is for a reply somebody is waiting for on a
+  ticket. These are the bot's own first words; the Report tab shows each one.
+- **Not included:** the outage proposal sent to him, and the weekly report. Both go to him, not to an employee.
+
+**What he sees.** The Report tab's list of messages the bot started says "Not delivered yet. … Phoenix Support
+keeps trying until 14:05." while one is still tried, "Sent on a later try. Telegram did not take it the first
+time." when it arrived late, and "Not delivered" with the reason once it is given up
+(`supportOutreachStatusText`, `report-admin.ts`).
+
+**The database.** Five columns and one index on `support_bot_outreach`, migration
+`20261208214417_support_bot_resend_own_messages.sql`, applied to staging and then to production on 8 Dec 2026
+before the merge. They are the same five as on `support_bot_messages`: `resend_payload` (emptied the moment the
+message arrives or is given up), `resend_until` (set means still owed), `resend_tries`, `resend_claimed_at`
+and `resent_at` (kept for good). Additive: the table held no row on production that day. It stays service role
+only.
+
+**How production is asked whether it happens.** A fire that found something owed writes one log line, event
+`support_bot_resend_own`, with five counts and nothing else. The watch's answer carries them as `resendOwn`.
+`?dryRun=1` reports what a fire would do and sends and writes nothing.
+
+**What pins it.** `tests/support-bot-resend-own.test.ts`, on the in-memory database with a Telegram answered by
+hand; the list of a person's returned requests is the one thing given to it. Each of 43 changes was made
+and the test's own assertion seen to fail, among them: keeping a blocked bot's message, sending a notice that is
+off, sending a withdrawn page, breaking the hours on a later try, giving a reminder up on an unread list, a claim
+that does not check the count, sending after a lost claim, a second message for a reminder's second row, marking
+a row that is not failed, a dry run that writes, not counting the replies' failures, and a log line that names
+the chat.
+
+**Still not built, his to ask for.** A reply to somebody with no ticket; a note to him when a late try arrives,
+or when one of the bot's own messages is given up.

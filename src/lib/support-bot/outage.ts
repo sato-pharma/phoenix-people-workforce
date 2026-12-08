@@ -18,6 +18,9 @@
 // first. After that, anybody who writes to the bot while the notice is on is told once, before their own
 // message is answered. When he presses "It is fixed", exactly the people who were told hear that it works.
 // Every one of those messages is claimed by its key first (outreach-store.ts), so nobody hears it twice.
+// 🔴 A notice, or "it works again", that Telegram did not take in a way that can clear by itself is KEPT as
+// it was offered and sent again by the watch for one hour (owner, 8 Dec 2026: "make Phoenix Support send its
+// own lost messages again too"; resend-outreach.ts) — a notice only while it is still on.
 //
 // WHAT THEY READ is a fixed text from wording.ts (`outage_notice`), naming the screen as the app names it.
 // A screen whose name is a catch-all, or is not fit to send to a rep, gets the general text instead.
@@ -53,6 +56,7 @@ import {
   type SupportOutageStatus,
   type SupportOutreach,
   type SupportOutreachClaim,
+  type SupportOutreachFinish,
 } from "@/lib/support-bot/outreach-store";
 import { loadSupportOwnerDesk } from "@/lib/support-bot/owner-store";
 import {
@@ -65,6 +69,7 @@ import {
   encodeSupportClaudeTap,
   encodeSupportOutageTap,
   supportIsNight,
+  supportOwnResendPlan,
   type SupportBotLanguage,
   type SupportOutageAction,
 } from "@/lib/support-bot/rules";
@@ -189,7 +194,7 @@ export type SupportOutagePorts = {
   claim(claim: SupportOutreachClaim): Promise<string | null>;
   connected(): Promise<SupportConnectedPerson[]>;
   create(input: { errorCount: number; firstSeenAt: string; lastSeenAt: string; peopleCount: number; screenKey: string; screenLabel: string }): Promise<SupportOutage | null>;
-  finish(id: string, result: { error?: string | null; ok: boolean }): Promise<void>;
+  finish(id: string, result: SupportOutreachFinish): Promise<void>;
   get(id: string): Promise<SupportOutage | null>;
   listOpen(): Promise<SupportOutage[]>;
   listRecent(since: Date): Promise<SupportOutage[]>;
@@ -293,7 +298,9 @@ async function tellOne(
   } catch (error) {
     sent = { error: error instanceof Error ? error.message : "The message could not be sent.", ok: false };
   }
-  await ports.finish(claimed, sent.ok ? { ok: true } : { error: sent.error, ok: false }).catch((error) => {
+  // Not taken in a way that can clear by itself: kept as it was offered, and the watch sends it again.
+  const owed = supportOwnResendPlan(sent, { text }, new Date());
+  await ports.finish(claimed, sent.ok ? { ok: true } : { error: sent.error, ok: false, ...(owed ? { owed } : {}) }).catch((error) => {
     logError("A Phoenix Support outage message was sent but its record could not be finished; it stays marked as claimed and is not sent again.", { error: supportLoggable(error), labels: { event: "support_bot_outreach_finish_failed" } });
   });
   return sent.ok ? "sent" : "failed";

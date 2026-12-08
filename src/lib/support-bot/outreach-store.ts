@@ -6,11 +6,16 @@
 //      (`claimSupportOutreach`): the key is unique in the database, so a job that fires twice, two jobs
 //      that overlap, and a person who writes in while the announcement is going out all meet the same
 //      refusal. A claim that was never finished stays "claimed" — it is not sent again.
-// Every decision (which screen, who, when) is made in outage.ts, outreach.ts and report.ts.
+//   🔒 A MESSAGE TELEGRAM DID NOT TAKE IS OFFERED AGAIN BY ONE FIRE, NEVER TWO (owner, 8 Dec 2026: "make
+//      Phoenix Support send its own lost messages again too"). The row stays "failed" and is OWED while
+//      `resend_until` is set; a later try is claimed by moving the count of tries from the value the fire
+//      read (`claimOwedSupportOutreach`), exactly as a lost reply is (resend-store.ts). What was kept to send
+//      it is emptied the moment it is delivered or given up.
+// Every decision (which screen, who, when) is made in outage.ts, outreach.ts, report.ts and resend-outreach.ts.
 
 import { canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } from "@/lib/hr-id";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import type { SupportBotLanguage } from "@/lib/support-bot/rules";
+import type { SupportBotLanguage, SupportOwnResendPlan } from "@/lib/support-bot/rules";
 
 type Row = Record<string, unknown>;
 
@@ -175,12 +180,16 @@ export type SupportOutreach = {
   kind: SupportOutreachKind;
   outageId: string | null;
   personName: string | null;
+  /** Set while the message is still being offered again: the last moment a new try may start. */
+  resendUntil?: string | null;
+  /** When a later try reached the person, for a message that did not arrive on its first sending. */
+  resentAt?: string | null;
   sendError: string | null;
   sentAt: string | null;
   status: SupportOutreachStatus;
 };
 
-const OUTREACH_COLUMNS = "id,dedupe_key,kind,hr_id,chat_id,person_name,detail,status,send_error,outage_id,created_at,sent_at";
+const OUTREACH_COLUMNS = "id,dedupe_key,kind,hr_id,chat_id,person_name,detail,status,send_error,outage_id,created_at,sent_at,resend_until,resent_at";
 const OUTREACH_KINDS: readonly SupportOutreachKind[] = ["outage", "outage_over", "returned_seen", "returned_reminder", "joiner_guide"];
 const OUTREACH_STATUSES: readonly SupportOutreachStatus[] = ["claimed", "sent", "failed", "noted"];
 
@@ -195,6 +204,8 @@ function outreachFrom(row: Row): SupportOutreach {
     kind: OUTREACH_KINDS.find((candidate) => candidate === row.kind) ?? "outage",
     outageId: text(row.outage_id),
     personName: text(row.person_name),
+    resendUntil: text(row.resend_until),
+    resentAt: text(row.resent_at),
     sendError: text(row.send_error),
     sentAt: text(row.sent_at),
     status: OUTREACH_STATUSES.find((candidate) => candidate === row.status) ?? "claimed",
@@ -238,11 +249,114 @@ export async function claimSupportOutreach(claim: SupportOutreachClaim): Promise
   return typeof id === "string" ? id : null;
 }
 
+/**
+ * What became of a claimed message. `owed`: Telegram did not take it in a way that can clear by itself, so
+ * what was offered is kept and the watch offers it again (`supportOwnResendPlan`, rules.ts).
+ */
+export type SupportOutreachFinish = { error?: string | null; ok: boolean; owed?: SupportOwnResendPlan | null };
+
 /** What became of a claimed message. Telegram's own reason is kept on the row, never shown to an employee. */
-export async function finishSupportOutreach(id: string, result: { error?: string | null; ok: boolean }): Promise<void> {
-  const patch: Row = result.ok ? { sent_at: new Date().toISOString(), status: "sent" } : { send_error: (result.error ?? "Telegram refused it.").slice(0, 400), status: "failed" };
+export async function finishSupportOutreach(id: string, result: SupportOutreachFinish): Promise<void> {
+  const owed = result.ok ? null : (result.owed ?? null);
+  const patch: Row = result.ok
+    ? { sent_at: new Date().toISOString(), status: "sent" }
+    : {
+        send_error: (result.error ?? "Telegram refused it.").slice(0, 400),
+        status: "failed",
+        ...(owed ? { resend_payload: { also: owed.also, guide: owed.guide, requests: owed.requests, text: owed.text }, resend_until: owed.until } : {}),
+      };
   const { error } = await getSupabaseAdmin().from(OUTREACH).update(patch).eq("id", id);
   throwIfError(error);
+}
+
+// ── A message Telegram did not take, offered again later (resend-outreach.ts) ──
+
+export type SupportOwedOutreach = {
+  chatId: string | null;
+  /** When another fire last started a try for it, or null. */
+  claimedAt: string | null;
+  hrId: string | null;
+  id: string;
+  /** As the row names it. Read by `supportOwnMessageKind`, never trusted as it stands. */
+  kind: string | null;
+  outageId: string | null;
+  /** What was offered to Telegram, as the row keeps it. Read by `parseSupportOwnResendPayload`. */
+  payload: unknown;
+  tries: number;
+  until: string;
+};
+
+/** The bot's own messages still owed, oldest first. */
+export async function listOwedSupportOutreach(limit: number): Promise<SupportOwedOutreach[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(OUTREACH)
+    .select("id,kind,hr_id,chat_id,outage_id,resend_payload,resend_until,resend_tries,resend_claimed_at,created_at")
+    .not("resend_until", "is", null)
+    .order("created_at", { ascending: true })
+    .limit(limit);
+  throwIfError(error);
+  return ((data ?? []) as Row[]).flatMap((row) => {
+    const id = text(row.id);
+    const until = text(row.resend_until);
+    if (!id || !until) return [];
+    const tries = typeof row.resend_tries === "number" && Number.isFinite(row.resend_tries) ? Math.max(0, Math.trunc(row.resend_tries)) : 0;
+    return [{ chatId: text(row.chat_id), claimedAt: text(row.resend_claimed_at), hrId: text(row.hr_id), id, kind: text(row.kind), outageId: text(row.outage_id), payload: row.resend_payload ?? null, tries, until }];
+  });
+}
+
+/**
+ * 🔒 Takes one owed message for this fire. False when it is no longer this fire's to send: another fire moved
+ * the count first, or the message stopped being owed in between.
+ */
+export async function claimOwedSupportOutreach(message: Pick<SupportOwedOutreach, "id" | "tries">, at: string): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(OUTREACH)
+    .update({ resend_claimed_at: at, resend_tries: message.tries + 1 })
+    .eq("id", message.id)
+    .eq("resend_tries", message.tries)
+    .not("resend_until", "is", null)
+    .select("id");
+  throwIfError(error);
+  return (data ?? []).length > 0;
+}
+
+/**
+ * A later try reached the person: the message is sent, late, and owes nothing more. `also` are the other
+ * rows that rode in the same message (a reminder that named several requests): they failed with it and are
+ * sent with it — and only a row that still says "failed" is touched.
+ */
+export async function markOwedSupportOutreachDelivered(id: string, input: { also: readonly string[]; at: string }): Promise<void> {
+  const db = getSupabaseAdmin();
+  const { error } = await db
+    .from(OUTREACH)
+    .update({ resend_claimed_at: null, resend_payload: null, resend_until: null, resent_at: input.at, send_error: null, sent_at: input.at, status: "sent" })
+    .eq("id", id);
+  throwIfError(error);
+  const also = [...new Set(input.also.filter((other) => other && other !== id))];
+  if (also.length === 0) return;
+  const { error: alsoError } = await db.from(OUTREACH).update({ resent_at: input.at, send_error: null, sent_at: input.at, status: "sent" }).in("id", also).eq("status", "failed");
+  throwIfError(alsoError);
+}
+
+/** Telegram again did not take it, in a way that can still clear: it stays owed, with Telegram's latest reason, and the claim is let go. */
+export async function keepOwedSupportOutreach(id: string, sendError: string): Promise<void> {
+  const { error } = await getSupabaseAdmin().from(OUTREACH).update({ resend_claimed_at: null, send_error: sendError.slice(0, 400) }).eq("id", id);
+  throwIfError(error);
+}
+
+/**
+ * The message is given up: it stays "failed", and what was kept to send it is emptied. `sendError` replaces
+ * the row's reason only when a later try was refused for good. True when THIS call ended it.
+ */
+export async function endOwedSupportOutreach(id: string, sendError: string | null = null): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(OUTREACH)
+    .update({ resend_claimed_at: null, resend_payload: null, resend_until: null, ...(sendError ? { send_error: sendError.slice(0, 400) } : {}) })
+    .eq("id", id)
+    .not("resend_until", "is", null)
+    .select("id");
+  throwIfError(error);
+  return (data ?? []).length > 0;
 }
 
 /** The rows that hold these keys, by key. A key that is not there was never claimed. */
