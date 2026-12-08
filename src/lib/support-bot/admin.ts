@@ -24,6 +24,7 @@ import {
   formatSupportTicket,
   supportHandoverLabel,
   supportPreviewLine,
+  supportResendPlan,
   supportSendProblem,
   type SupportBotLanguage,
   type SupportDeskRole,
@@ -93,6 +94,23 @@ export function supportCairoTime(iso: string | null | undefined): string | null 
   return Number.isFinite(at) ? CAIRO.format(new Date(at)) : null;
 }
 
+const CAIRO_CLOCK = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hour12: false, minute: "2-digit", timeZone: "Africa/Cairo" });
+
+/** "22:14" on Cairo's clock, or null for a time that is not one. For a moment inside the next hour. */
+export function supportCairoClock(iso: string | null | undefined): string | null {
+  const at = iso ? Date.parse(iso) : Number.NaN;
+  return Number.isFinite(at) ? CAIRO_CLOCK.format(new Date(at)) : null;
+}
+
+/**
+ * What `supportSendProblem` is told about a message the watch is still offering again (resend.ts), or null
+ * once its hour has passed: a notice must never promise a try that can no longer start.
+ */
+function stillTrying(until: string | null | undefined, now: Date): { untilText: string | null } | null {
+  const at = until ? Date.parse(until) : Number.NaN;
+  return Number.isFinite(at) && at > now.getTime() ? { untilText: supportCairoClock(until) } : null;
+}
+
 // ── The list and a thread ──
 
 export type SupportTicketView = {
@@ -130,9 +148,14 @@ export type SupportMessageView = {
   fileUrl: string | null;
   id: string;
   kind: SupportMessage["kind"];
+  /** When a later try reached the person, for a message that did not arrive on its first sending. Null otherwise. */
+  lateAtText: string | null;
   /** What the bot read in a picture the person sent: what it shows, then the words in it. */
   pictureText: string | null;
-  /** Why it did not reach the person, in plain words (`supportSendProblem`). Null when it was delivered. */
+  /**
+   * Why it did not reach the person, in plain words (`supportSendProblem`). Null when it was delivered.
+   * While the watch is still offering it again, the words say so and say not to send it again.
+   */
   sendError: string | null;
 };
 
@@ -168,7 +191,7 @@ export function supportFileUrl(conversationId: string, messageId: string): strin
   return `${SUPPORT_ADMIN_API}/file?ticket=${encodeURIComponent(conversationId)}&message=${encodeURIComponent(messageId)}`;
 }
 
-export function supportMessageView(conversationId: string, message: SupportMessage): SupportMessageView {
+export function supportMessageView(conversationId: string, message: SupportMessage, now: Date = new Date()): SupportMessageView {
   return {
     author: message.author,
     body: message.body,
@@ -177,8 +200,9 @@ export function supportMessageView(conversationId: string, message: SupportMessa
     fileUrl: message.hasFile ? supportFileUrl(conversationId, message.id) : null,
     id: message.id,
     kind: message.kind,
+    lateAtText: message.sendError ? null : supportCairoTime(message.resentAt),
     pictureText: message.pictureText,
-    sendError: supportSendProblem(message.sendError),
+    sendError: supportSendProblem(message.sendError, stillTrying(message.resendUntil, now)),
   };
 }
 
@@ -260,11 +284,13 @@ export async function replyToSupportTicket(input: { actor: SupportDeskActor; con
   const wording = await loadSupportWordingOverrides();
   const standIn = standInName(input.actor, conversation.language);
   const wordingKey = standIn ? "standin_reply" : "owner_reply";
-  const sent = await sendSupportBotMessage({
-    chatId: conversation.chatId,
-    text: renderSupportWording(wordingKey, conversation.language, wording, standIn ? { name: standIn, text } : { text }),
-  });
-  const at = new Date().toISOString();
+  // The words as the person reads them, under the name they go out under. Kept as they were offered when
+  // Telegram did not take them: a later try sends exactly this, never a text rendered again.
+  const rendered = renderSupportWording(wordingKey, conversation.language, wording, standIn ? { name: standIn, text } : { text });
+  const sent = await sendSupportBotMessage({ chatId: conversation.chatId, text: rendered });
+  const now = new Date();
+  const at = now.toISOString();
+  const resend = supportResendPlan(sent, { kind: "reply", text: rendered }, now);
   try {
     await recordSupportMessage({
       author: "owner",
@@ -272,6 +298,7 @@ export async function replyToSupportTicket(input: { actor: SupportDeskActor; con
       conversationId: conversation.id,
       direction: "out",
       kind: "text",
+      ...(resend ? { resend } : {}),
       sendError: sent.ok ? null : sent.error,
       sentByHrId: input.actor.hrId,
       telegramMessageId: sent.ok ? sent.messageId : null,
@@ -299,7 +326,8 @@ export async function replyToSupportTicket(input: { actor: SupportDeskActor; con
     logError("A Phoenix Support reply reached the person but could not be kept on the ticket.", { error: supportLoggable(error), labels: { event: "support_bot_reply_unrecorded" } });
     return { delivered: true, error: null, unrecorded: true };
   }
-  return { delivered: sent.ok, error: sent.ok ? null : supportSendProblem(sent.error), unrecorded: false };
+  // The reply is on the ticket by here, so a kept one WILL be offered again: only then does the notice say so.
+  return { delivered: sent.ok, error: sent.ok ? null : supportSendProblem(sent.error, stillTrying(resend?.until, now)), unrecorded: false };
 }
 
 /** Closes a ticket and tells the person so, in their language. Works on a ticket the bot is still helping with too. */
@@ -315,12 +343,15 @@ export async function closeSupportTicket(input: { actor: SupportDeskActor; conve
   // Closed first: a person who is told "closed" must not be able to keep adding to it.
   await updateSupportConversation(conversation, { closedAt: at, closedBy: "owner", lastMessageAt: at, solved: input.solved, status: "closed", unreadForOwner: 0 });
   const sent = await sendSupportBotMessage({ chatId: conversation.chatId, text: body });
+  const now = new Date();
+  const resend = supportResendPlan(sent, { kind: "note", text: body }, now);
   await recordSupportMessage({
     author: "bot",
     body,
     conversationId: conversation.id,
     direction: "out",
     kind: "text",
+    ...(resend ? { resend } : {}),
     sendError: sent.ok ? null : sent.error,
     sentByHrId: input.actor.hrId,
     telegramMessageId: sent.ok ? sent.messageId : null,
@@ -334,7 +365,7 @@ export async function closeSupportTicket(input: { actor: SupportDeskActor; conve
     oldValues: { status: conversation.status },
     summary: `Closed Phoenix Support ticket ${ticket} as ${input.solved ? "solved" : "not solved"}${standIn ? ", as the stand-in" : ""}.`,
   });
-  return { delivered: sent.ok, error: sent.ok ? null : supportSendProblem(sent.error) };
+  return { delivered: sent.ok, error: sent.ok ? null : supportSendProblem(sent.error, stillTrying(resend?.until, now)) };
 }
 
 /** The acting Super Admin's own name for the desk's list; the screen's request carries none, Telegram's does. */
@@ -364,12 +395,15 @@ export async function takeSupportTicket(input: { actor: SupportDeskActor; conver
   // Marked first: the digest must stop repeating it even when Telegram refuses the note to the employee.
   await updateSupportConversation(conversation, { handlingAt: at, handlingBy: standIn ?? (await ownerNameOf(input.actor)), unreadForOwner: 0 });
   const sent = await sendSupportBotMessage({ chatId: conversation.chatId, text: body });
+  const now = new Date();
+  const resend = supportResendPlan(sent, { kind: "note", text: body }, now);
   await recordSupportMessage({
     author: "bot",
     body,
     conversationId: conversation.id,
     direction: "out",
     kind: "text",
+    ...(resend ? { resend } : {}),
     sendError: sent.ok ? null : sent.error,
     sentByHrId: input.actor.hrId,
     telegramMessageId: sent.ok ? sent.messageId : null,
@@ -382,7 +416,7 @@ export async function takeSupportTicket(input: { actor: SupportDeskActor; conver
     newValues: { delivered: sent.ok, handling: true, standIn: Boolean(standIn), ticket },
     summary: `Took Phoenix Support ticket ${ticket} to handle personally${standIn ? ", as the stand-in" : ""}.`,
   });
-  return { delivered: sent.ok, error: sent.ok ? null : supportSendProblem(sent.error) };
+  return { delivered: sent.ok, error: sent.ok ? null : supportSendProblem(sent.error, stillTrying(resend?.until, now)) };
 }
 
 // ── An answer worth keeping ──

@@ -46,7 +46,7 @@ import { createSupportFix, getSupportFix, moveSupportFix, type SupportFix, type 
 import { SUPPORT_BOT_NOTIFICATION_MODULE, loadSupportAlertRecipients, supportAlertChannels } from "@/lib/support-bot/handover";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 import { loadSupportOwnerDesk } from "@/lib/support-bot/owner-store";
-import { SUPPORT_BOT_ADMIN_PATH, encodeSupportFixTap, encodeSupportTap, supportIsNight, type SupportFixAction } from "@/lib/support-bot/rules";
+import { SUPPORT_BOT_ADMIN_PATH, encodeSupportFixTap, encodeSupportTap, supportIsNight, supportResendPlan, type SupportFixAction } from "@/lib/support-bot/rules";
 import { findSupportChatOfPerson, loadSupportPerson, loadSupportWordingOverrides, recordSupportMessage } from "@/lib/support-bot/store";
 import { sendSupportBotMessage, supportBotPhoenixUrl, type SupportBotButton } from "@/lib/support-bot/telegram-api";
 import { renderSupportWording, type SupportWordingKey } from "@/lib/support-bot/wording";
@@ -326,9 +326,12 @@ async function liveTell(fix: SupportFix, key: SupportWordingKey): Promise<boolea
     const wording = await loadSupportWordingOverrides();
     const text = renderSupportWording(key, fix.language, wording);
     const owner: SupportBotButton = { data: encodeSupportTap({ answer: "owner", kind: "after" }), kind: "tap", label: renderSupportWording("btn_owner", fix.language, wording) };
-    const sent = await sendSupportBotMessage({ buttons: key === "fix_rejected" || key === "fix_undone" ? [[owner]] : null, chatId: fix.chatId, text });
+    const buttons = key === "fix_rejected" || key === "fix_undone" ? [[owner]] : null;
+    const sent = await sendSupportBotMessage({ buttons, chatId: fix.chatId, text });
     if (fix.conversationId) {
-      await recordSupportMessage({ author: "bot", body: text, conversationId: fix.conversationId, direction: "out", kind: "text", sendError: sent.ok ? null : sent.error, wordingKey: key }).catch((error) => {
+      // The outcome of a correction is a note from the desk: one Telegram did not take is offered again for an hour (resend.ts).
+      const resend = supportResendPlan(sent, { buttons, kind: "note", text }, new Date());
+      await recordSupportMessage({ author: "bot", body: text, conversationId: fix.conversationId, direction: "out", kind: "text", ...(resend ? { resend } : {}), sendError: sent.ok ? null : sent.error, wordingKey: key }).catch((error) => {
         logError("A Phoenix Support message about a correction was sent but could not be kept on the ticket.", { error: supportLoggable(error), labels: { event: "support_bot_fix_record_failed" } });
       });
     }

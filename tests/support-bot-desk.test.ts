@@ -1471,6 +1471,39 @@ async function testTheTwoSalesPagesOfferEachOther() {
   assert.deepEqual(taps(plain), [["a:solved"], ["a:stuck"], ["a:owner"]]);
 }
 
+// A reply Telegram did not take is KEPT AS IT WAS OFFERED, so the watch can offer it again (owner, 8 Dec 2026:
+// "make Phoenix Support send a lost reply again later"; resend.ts). The desk keeps it only when the failure is
+// one that can clear by itself, and it keeps the words AND the buttons the person would have had.
+async function testALostReplyIsKeptAsItWasOffered() {
+  const asking = async (answer: (count: number) => Awaited<ReturnType<World["ports"]["send"]>>) => {
+    const world = makeWorld();
+    world.understanding = { confident: true, intent: "leave_balance", reason: null };
+    world.ports.send = async (input) => {
+      world.sent.push(input);
+      return answer(world.sent.length);
+    };
+    assert.equal(await handleSupportBotUpdate(said("How many leave days do I have?"), world.ports), "answered");
+    return { kept: world.messages.filter((message) => message.author === "bot"), world };
+  };
+
+  const lost = await asking(() => ({ error: "Too Many Requests: retry after 30", mayPass: true, ok: false }));
+  assert.equal(lost.kept.length, 1);
+  assert.equal(lost.kept[0]!.sendError, "Too Many Requests: retry after 30", "the thread says it did not arrive");
+  assert.deepEqual(
+    lost.kept[0]!.resend,
+    { buttons: lastSent(lost.world).buttons, kind: "turn", text: lastSent(lost.world).text, until: new Date(START + 60 * 60_000).toISOString() },
+    "🔴 a reply Telegram did not take is kept exactly as it was offered — the words and the buttons — to be offered again for one hour",
+  );
+  assert.equal(lost.kept[0]!.resend!.buttons!.length, 3, "control: this answer has its three buttons");
+
+  const blocked = await asking(() => ({ error: "Forbidden: bot was blocked by the user", ok: false }));
+  assert.equal(blocked.kept[0]!.sendError, "Forbidden: bot was blocked by the user");
+  assert.ok(!("resend" in blocked.kept[0]!), "🔴 a refusal that would only come back the same is never kept to be sent again");
+
+  const arrived = await asking((count) => ({ messageId: String(count), ok: true }));
+  assert.ok(!("resend" in arrived.kept[0]!), "a reply that arrived owes nothing");
+}
+
 export async function runSupportBotDeskTests(): Promise<void> {
   await testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed();
   await testTheTwoSalesPagesOfferEachOther();
@@ -1490,4 +1523,5 @@ export async function runSupportBotDeskTests(): Promise<void> {
   await testPicturesAreReadAndNeverRepeated();
   await testFailureIsNeverAFalseComfort();
   await testAPersonCorrectsTheirOwnRecord();
+  await testALostReplyIsKeptAsItWasOffered();
 }

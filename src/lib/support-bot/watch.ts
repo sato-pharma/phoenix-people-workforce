@@ -10,6 +10,9 @@
 //   3. ONCE a week — the weekly report, on its day and hour (report.ts).
 //   4. EVERY fire — wipes the values kept on a correction no undo can need any more (Phase 4, fix-store.ts):
 //      a refused or undone one, and an approved one whose 24 hours have passed.
+//   5. EVERY fire — offers again the replies Telegram did not take, for an hour after each was first sent
+//      (resend.ts; owner, 8 Dec 2026: "make Phoenix Support send a lost reply again later"). It runs before
+//      the hour is claimed, so a lost reply waits for the next fire and never for the next hour.
 // The hour is claimed in `watch_state` BEFORE its work starts, so a second fire in the same hour, or two
 // fires that overlap, do the hourly work once. Each part fails on its own: an outage look that throws does
 // not cost the hour its reminders, and the route reports which part failed.
@@ -25,6 +28,7 @@ import { liveSupportOutagePorts, runSupportOutageWatch, type SupportOutageWatchR
 import { runSupportOutreach, type SupportOutreachResult } from "@/lib/support-bot/outreach";
 import { readSupportSetting, writeSupportSetting } from "@/lib/support-bot/owner-store";
 import { runSupportWeeklyReport, type SupportReportResult } from "@/lib/support-bot/report";
+import { runSupportResend, type SupportResendResult } from "@/lib/support-bot/resend";
 
 export const SUPPORT_WATCH_JOB_SLUG = "phoenix-support-watch";
 /** The row of `support_bot_settings` that remembers the last Cairo hour the hourly work was done for. */
@@ -39,6 +43,8 @@ export type SupportWatchResult = {
   /** Null when this fire was not the first of its hour. */
   hourly: { outreach: SupportOutreachResult | null; report: SupportReportResult | null } | null;
   outages: SupportOutageWatchResult | null;
+  /** The lost replies offered again this fire. Null when that part failed. */
+  resend: SupportResendResult | null;
 };
 
 /** "2026-12-06T14": one Cairo hour. Pure. */
@@ -59,10 +65,11 @@ async function part<T>(name: string, failed: string[], run: () => Promise<T>): P
 export async function runSupportWatch(options: { dryRun?: boolean; now?: Date } = {}): Promise<SupportWatchResult> {
   const dryRun = options.dryRun === true;
   const now = options.now ?? new Date();
-  const result: SupportWatchResult = { dryRun, failed: [], fixesWiped: null, hourly: null, outages: null };
+  const result: SupportWatchResult = { dryRun, failed: [], fixesWiped: null, hourly: null, outages: null, resend: null };
 
   result.outages = await part("outage", result.failed, () => runSupportOutageWatch({ dryRun, now }, liveSupportOutagePorts()));
   result.fixesWiped = await part("fixes", result.failed, async () => (dryRun ? 0 : wipeDueSupportFixValues(now)));
+  result.resend = await part("resend", result.failed, () => runSupportResend({ dryRun, now }));
 
   const stamp = supportWatchHourStamp(now);
   const firstOfHour = await part("hour", result.failed, async () => {

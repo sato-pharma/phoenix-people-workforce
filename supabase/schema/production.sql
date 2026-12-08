@@ -75616,6 +75616,11 @@ CREATE TABLE public.support_bot_messages (
     send_error text,
     sent_by_hr_id text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    resend_payload jsonb,
+    resend_until timestamp with time zone,
+    resend_tries integer DEFAULT 0 NOT NULL,
+    resend_claimed_at timestamp with time zone,
+    resent_at timestamp with time zone,
     CONSTRAINT support_bot_messages_author_check CHECK ((author = ANY (ARRAY['person'::text, 'bot'::text, 'owner'::text]))),
     CONSTRAINT support_bot_messages_direction_check CHECK ((direction = ANY (ARRAY['in'::text, 'out'::text]))),
     CONSTRAINT support_bot_messages_kind_check CHECK ((kind = ANY (ARRAY['text'::text, 'voice'::text, 'photo'::text, 'tap'::text, 'command'::text])))
@@ -75628,6 +75633,36 @@ ALTER TABLE public.support_bot_messages OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.support_bot_messages IS 'Phoenix Support: every message of a ticket — the person''s, the bot''s (with the wording key it sent) and the owner''s. Service role only.';
+
+--
+-- Name: COLUMN support_bot_messages.resend_payload; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.support_bot_messages.resend_payload IS 'The exact text and buttons offered to Telegram, kept only while the message is still owed (resend_until is set). Emptied when it is delivered or given up.';
+
+--
+-- Name: COLUMN support_bot_messages.resend_until; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.support_bot_messages.resend_until IS 'Set while a message Telegram did not take is still to be offered again; the last moment a new try may start. Null: delivered, given up, or never owed.';
+
+--
+-- Name: COLUMN support_bot_messages.resend_tries; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.support_bot_messages.resend_tries IS 'How many later tries the watch started for this message.';
+
+--
+-- Name: COLUMN support_bot_messages.resend_claimed_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.support_bot_messages.resend_claimed_at IS 'When the watch last started a later try for this message.';
+
+--
+-- Name: COLUMN support_bot_messages.resent_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.support_bot_messages.resent_at IS 'When a later try reached the person. Null for a message that arrived on its first sending, or never did.';
 
 --
 -- Name: support_bot_outages; Type: TABLE; Schema: public; Owner: postgres
@@ -92027,6 +92062,12 @@ CREATE INDEX support_bot_identity_codes_chat_recent_idx ON public.support_bot_id
 --
 
 CREATE INDEX support_bot_identity_codes_hr_recent_idx ON public.support_bot_identity_codes USING btree (hr_id, created_at DESC);
+
+--
+-- Name: support_bot_messages_resend_owed_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX support_bot_messages_resend_owed_idx ON public.support_bot_messages USING btree (created_at) WHERE (resend_until IS NOT NULL);
 
 --
 -- Name: support_bot_messages_thread_idx; Type: INDEX; Schema: public; Owner: postgres

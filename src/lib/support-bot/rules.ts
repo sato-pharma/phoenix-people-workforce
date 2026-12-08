@@ -622,17 +622,131 @@ export function supportPreviewLine(value: string | null | undefined): string | n
  * ("Forbidden: bot was blocked by the user"); the row keeps that as it came, and the screen shows this.
  * A reason this list does not know is shown as Telegram gave it, said to be Telegram's — never hidden.
  * Every answer is a whole sentence, so the screen can put it between two others.
+ *
+ * `trying`: the message is still being offered again (a lost reply, below). The answer then says so and says
+ * NOT to send it again, in place of "Send it again": he chose that on 8 Dec 2026, so that he never types a
+ * reply twice and the employee is never answered twice. `untilText` is the clock time the tries end.
  */
-export function supportSendProblem(error: string | null | undefined): string | null {
+export function supportSendProblem(error: string | null | undefined, trying: { untilText: string | null } | null = null): string | null {
   const raw = String(error ?? "").replace(/\s+/g, " ").trim();
   if (!raw) return null;
+  const still = trying ? ` Phoenix Support keeps trying ${trying.untilText ? `until ${trying.untilText}` : "for the next hour"}, so do not send it again.` : null;
   if (/blocked by the user/i.test(raw)) return "The person has blocked the bot on Telegram, so nothing reaches them there.";
   if (/user is deactivated/i.test(raw)) return "This Telegram account no longer exists.";
   if (/chat not found/i.test(raw)) return "Telegram no longer has this chat. The person has to write to the bot again first.";
-  if (/too many requests|retry after/i.test(raw)) return "Telegram asked the bot to slow down. Send it again in a minute.";
-  if (/timed out|is unavailable/i.test(raw)) return "Telegram did not answer. Send it again.";
+  if (/too many requests|retry after/i.test(raw)) return `Telegram asked the bot to slow down.${still ?? " Send it again in a minute."}`;
+  if (/timed out|is unavailable/i.test(raw)) return `Telegram did not answer.${still ?? " Send it again."}`;
   if (/bot key is not set/i.test(raw)) return "The Phoenix Support bot is not connected on this server.";
-  return `Telegram refused it and gave this reason: "${raw.replace(/[.\s]+$/, "")}".`;
+  const reason = raw.replace(/[.\s]+$/, "");
+  return still ? `Telegram answered with a fault of its own: "${reason}".${still}` : `Telegram refused it and gave this reason: "${reason}".`;
+}
+
+// ── A lost reply, offered again later ──
+//
+// Owner, 8 Dec 2026: "make Phoenix Support send a lost reply again later". The sender tries a message three
+// times inside about 18 seconds (telegram-api.ts); a Telegram that is unwell for longer than that used to lose
+// the reply for good. A message kept on a ticket that failed in a way that can clear by itself is now kept
+// with its exact text and buttons, and the watch offers it again on every fire (resend.ts). His two answers:
+// "1 hour", and "Both" — the bot's replies and the ones he or his stand-in type.
+
+/** How long a reply Telegram did not take is offered again, counted from its first sending. */
+export const SUPPORT_RESEND_MINUTES = 60;
+/** How many owed messages one fire of the watch takes up, oldest first. */
+export const SUPPORT_RESEND_BATCH = 20;
+/**
+ * One fire stops offering after this many messages Telegram again did not take: it is still unwell, each of
+ * them cost up to 18 seconds, and the rest wait for the next fire.
+ */
+export const SUPPORT_RESEND_FAILURES_PER_FIRE = 3;
+/** A later try another fire started this recently is still being worked on, and is left alone. */
+export const SUPPORT_RESEND_CLAIM_MINUTES = 5;
+
+/**
+ * What a lost message is, which decides when it stops being worth sending:
+ *   turn  — the bot's answer inside the conversation. It belongs to the moment it was said in.
+ *   reply — the owner's or his stand-in's own typed words.
+ *   note  — a note from the desk about the ticket: somebody is on it, it was closed, a correction's outcome.
+ */
+export type SupportResendKind = "note" | "reply" | "turn";
+const RESEND_KINDS: readonly SupportResendKind[] = ["note", "reply", "turn"];
+
+/** A button as the sender takes it (telegram-api.ts `SupportBotButton`), written here so this file stays pure. */
+export type SupportResendButton = { data: string; kind: "tap"; label: string } | { kind: "link"; label: string; url: string };
+
+/** What is kept of a lost message: exactly what was offered to Telegram. */
+export type SupportResendPayload = { buttons: SupportResendButton[][] | null; kind: SupportResendKind; text: string };
+/** The payload, and the last moment a new try may start. */
+export type SupportResendPlan = SupportResendPayload & { until: string };
+
+/**
+ * What to keep of a message that was just offered to Telegram, or null when nothing is owed: it was
+ * delivered, or it failed in a way that would only come back the same (a blocked bot, a missing chat, no key).
+ */
+export function supportResendPlan(
+  sent: { mayPass?: true; ok: boolean },
+  message: { buttons?: SupportResendButton[][] | null; kind: SupportResendKind; text: string },
+  now: Date,
+): SupportResendPlan | null {
+  if (sent.ok || sent.mayPass !== true || !message.text.trim()) return null;
+  return { buttons: message.buttons ?? null, kind: message.kind, text: message.text, until: new Date(now.getTime() + SUPPORT_RESEND_MINUTES * 60_000).toISOString() };
+}
+
+/** The kept payload read back from the row, or null when it is not one. Nothing unreadable is ever sent. */
+export function parseSupportResendPayload(value: unknown): SupportResendPayload | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  const kind = RESEND_KINDS.find((candidate) => candidate === row.kind);
+  if (!kind || typeof row.text !== "string" || !row.text.trim()) return null;
+  if (row.buttons === null || row.buttons === undefined) return { buttons: null, kind, text: row.text };
+  if (!Array.isArray(row.buttons)) return null;
+  const buttons: SupportResendButton[][] = [];
+  for (const line of row.buttons) {
+    if (!Array.isArray(line)) return null;
+    const parsed: SupportResendButton[] = [];
+    for (const entry of line) {
+      const button = entry && typeof entry === "object" ? (entry as Record<string, unknown>) : null;
+      if (!button || typeof button.label !== "string") return null;
+      if (button.kind === "tap" && typeof button.data === "string") parsed.push({ data: button.data, kind: "tap", label: button.label });
+      else if (button.kind === "link" && typeof button.url === "string") parsed.push({ kind: "link", label: button.label, url: button.url });
+      else return null;
+    }
+    buttons.push(parsed);
+  }
+  return { buttons, kind, text: row.text };
+}
+
+/** True for a message the desk itself put on a ticket: a typed reply, a note sent by a named person, a correction's outcome. */
+export function supportMessageIsFromDesk(message: { author: string; sentByHrId: string | null; wordingKey: string | null }): boolean {
+  return message.author === "owner" || Boolean(message.sentByHrId) || /^fix_(approved_|rejected$|undone$)/.test(message.wordingKey ?? "");
+}
+
+/** Something that happened after a lost message: on its ticket, or (for the person's own messages) anywhere in their chat. */
+export type SupportResendLater = { author: string; delivered: boolean; direction: "in" | "out"; fromDesk: boolean };
+export type SupportResendVerdict = "expired" | "moved_on" | "send";
+
+/**
+ * Whether a lost message is still worth offering.
+ *   • Past its hour, never.
+ *   • A turn of the conversation: not once the person has written or tapped again, or the desk has reached
+ *     them on the ticket. The conversation went on without it, and its buttons belong to a moment that has
+ *     passed. Another message of the bot's own that did arrive does NOT end it: one answer is often two
+ *     messages (the page, then "did that solve it?"), and the second alone would make no sense.
+ *   • A typed reply: until another typed reply reached the person on the ticket. What the person writes
+ *     meanwhile does not end it: his words still answer them.
+ *   • A desk note: until a later message from the desk reached the person on the ticket ("somebody is on it"
+ *     after the answer itself, or "changed" after "undone", would be noise or wrong).
+ */
+export function supportResendVerdict(input: { kind: SupportResendKind; later: readonly SupportResendLater[]; now: Date; until: string }): SupportResendVerdict {
+  const until = Date.parse(input.until);
+  if (!Number.isFinite(until) || input.now.getTime() >= until) return "expired";
+  const reached = input.later.filter((entry) => entry.direction === "out" && entry.delivered);
+  const movedOn =
+    input.kind === "turn"
+      ? reached.some((entry) => entry.fromDesk) || input.later.some((entry) => entry.direction === "in")
+      : input.kind === "reply"
+        ? reached.some((entry) => entry.author === "owner")
+        : reached.some((entry) => entry.fromDesk);
+  return movedOn ? "moved_on" : "send";
 }
 
 /** The one line the owner reads: why, about whom, and the person's own words. */

@@ -53,6 +53,7 @@ import {
   parseSupportIdentityClaim,
   supportHandoverSummary,
   supportPreviewLine,
+  supportResendPlan,
   type SupportBotLanguage,
   type SupportFixField,
   type SupportHandoverReason,
@@ -268,14 +269,20 @@ async function replyText(turn: Turn, conversation: SupportConversation | null, r
 /** Sends one fixed text, and writes it on the ticket's thread when there is a ticket. */
 async function say(turn: Turn, conversation: SupportConversation | null, reply: CoachReply): Promise<void> {
   const { key, text } = await replyText(turn, conversation, reply);
-  const sent = await turn.ports.send({ buttons: keyboard(reply.buttons, turn.language, turn.wording), chatId: turn.chatId, text });
+  const buttons = keyboard(reply.buttons, turn.language, turn.wording);
+  const sent = await turn.ports.send({ buttons, chatId: turn.chatId, text });
   if (!conversation) return;
+  // A reply Telegram did not take, in a way that can clear by itself, is kept as it was offered — the words
+  // AND the buttons — and the watch offers it again for an hour (resend.ts). With no ticket there is no row
+  // to keep it on, so a reply to somebody the desk does not know yet is still one sending.
+  const resend = supportResendPlan(sent, { buttons, kind: "turn", text }, turn.now);
   await turn.ports.recordMessage({
     author: "bot",
     body: text,
     conversationId: conversation.id,
     direction: "out",
     kind: "text",
+    ...(resend ? { resend } : {}),
     sendError: sent.ok ? null : sent.error,
     telegramMessageId: sent.ok ? sent.messageId : null,
     wordingKey: key,

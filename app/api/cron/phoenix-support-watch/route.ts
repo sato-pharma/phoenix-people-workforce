@@ -14,12 +14,14 @@ export const maxDuration = 300;
 /**
  * Phoenix Support's watch (owner, 6 Dec 2026 — Phase 3), four times an hour. Each fire looks at the app's
  * error table for a screen that is failing for several different people and, when one is, PROPOSES an
- * outage notice to the Super Admin — nothing reaches an employee without his tap. The first fire of each
+ * outage notice to the Super Admin — nothing reaches an employee without his tap. Each fire also offers
+ * again the replies Telegram did not take, for an hour after each was first sent (owner, 8 Dec 2026:
+ * "make Phoenix Support send a lost reply again later"; resend.ts). The first fire of each
  * Cairo hour also reminds people of a request returned to them a day ago and sends a new joiner their
  * next guide page (09:00 to 17:00, never on a Friday), and on its day sends the weekly report.
  *
- * Safe to fire twice: an hour's work is claimed once (`watch_state`), and every message the bot starts is
- * claimed by its own key before it is sent. `?dryRun=1` reports what would be done and sends nothing.
+ * Safe to fire twice: an hour's work is claimed once (`watch_state`), and every message the bot starts,
+ * and every lost reply it offers again, is claimed before it is sent. `?dryRun=1` reports what would be done and sends nothing.
  * A part that failed makes the whole fire fail, so the dead man's switch sees it.
  */
 export async function GET(request: Request) {

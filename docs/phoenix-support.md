@@ -1080,11 +1080,12 @@ them.
   (`claimSupportUpdate`).
 - **Pressing Send on the desk can take longer** before it says a reply was not delivered, for the same reason.
 
-**What it does not do.** Nothing sends a lost reply later. A message that fails every try is on its ticket as
-before, with Telegram's own words, and the desk shows it as "Not delivered". A Telegram that stays silent for
-longer than the tries still loses the reply: the three that ran out of time on 8 Dec fell inside about a minute
-and a half of silence, and a second try nine seconds later may or may not have got through. The stored message
-keeps its words and not its buttons, so a later resend would need the buttons kept too.
+**What the sender itself does not do.** It does not send a lost reply later: its three tries end inside about 18
+seconds. A message that fails every try is on its ticket with Telegram's own words, and the desk shows it as
+"Not delivered". Until the afternoon of 8 Dec 2026 that was the end of it: a Telegram silent for longer than the
+tries lost the reply. The three that ran out of time that night fell inside about a minute and a half of silence.
+A reply on a ticket is now sent again later by the watch, for one hour: see "A lost reply is sent again later"
+below.
 
 **How production is asked whether it happens.** A message that needed more than one try writes one log line,
 event `support_bot_send_retried`, with the number of tries, whether it was sent or given up, and the kind of
@@ -1106,3 +1107,94 @@ failed": with a 503 tried again they counted six messages where two were sent, a
 The stand-in now takes an `outbound` answer, and those suites set `telegramRefusesOnce`, a Telegram that refuses
 outright ("chat not found"), which is one try. A new suite that sends through this bot with its key set does the
 same.
+
+## A lost reply is sent again later (8 Dec 2026)
+
+His words, 8 Dec 2026: "make Phoenix Support send a lost reply again later". His two answers, both multiple
+choice: for how long, "1 hour"; whose replies, "Both" (the bot's replies and the ones he or his stand-in type),
+with the Not delivered notice saying Phoenix keeps trying, so he does not type a reply twice.
+
+**The gap it closes.** The sender gives a message three tries inside about 18 seconds (the section above). A
+Telegram unwell for longer than that still lost the reply for good. The ticket showed "Not delivered" and nothing
+went out again unless he sent it again by hand.
+
+**What is kept.** A message on a ticket that failed in a way that can clear by itself is kept exactly as it was
+offered: the rendered words and the buttons under them. Those failures are "too many requests", no answer, and a
+fault of Telegram's own; the sender marks them `mayPass` (`telegram-api.ts`). A blocked bot, a missing chat, a
+rejected text and a missing key are not kept, because the same answer would come back. The rule is
+`supportResendPlan` (`rules.ts`). Four places keep a plan:
+
+| Who said it | What kind | Where |
+| --- | --- | --- |
+| The bot, answering in the conversation | turn | `desk.ts`, `say` |
+| He or his stand-in, a typed reply | reply | `admin.ts`, `replyToSupportTicket` |
+| The desk: "I'll handle it", closing a ticket | note | `admin.ts`, `takeSupportTicket`, `closeSupportTicket` |
+| The desk: the outcome of a correction | note | `fixes.ts`, `liveTell` |
+
+**What sends it.** The watch job (`watch.ts`), on every fire: minutes :07, :17, :29 and :47 of every hour. It runs
+before the hour's own work is claimed, so a lost reply waits for the next fire, 10 to 20 minutes, and never for
+the next hour. `resend.ts` reads the messages still owed, oldest first, 20 a fire, and for each one:
+
+| What it finds | What it does |
+| --- | --- |
+| Its hour has passed | Gives it up. It stays "Not delivered" |
+| The conversation went on without it | Gives it up |
+| The person may no longer be served, or its guide page is no longer approved | Gives it up |
+| Another fire started on it less than 5 minutes ago | Leaves it alone |
+| Otherwise | Claims it and sends exactly what was kept |
+| Telegram takes it | Marked delivered late. A typed reply also marks the ticket answered |
+| Telegram again does not take it, in a way that can clear | Stays owed for the next fire |
+| Telegram refuses it for good (a blocked bot) | Gives it up, and the ticket shows the new reason |
+
+**When the conversation has gone on without it** (`supportResendVerdict`, `rules.ts`):
+
+- **The bot's answer** ends when the person wrote or tapped again, on any ticket of their chat, or when a message
+  from the desk reached them. Its buttons belong to a moment that has passed. Another message of the bot's own
+  that did arrive does not end it: one answer is often two messages (the page, then "did that solve it?").
+- **A typed reply** ends only when a later typed reply reached the person. What the person writes meanwhile does
+  not end it: his words still answer them.
+- **A desk note** ends when a later message from the desk reached the person.
+
+**Three limits, each chosen so nothing is sent twice or out of order.**
+
+- **One fire sends a message, never two.** A try is claimed first: the count of tries is moved from the value this
+  fire read, in the same statement that checks it (`claimOwedSupportMessage`, `resend-store.ts`).
+- **A ticket's messages keep their order.** Once one message of a ticket is left owed in a fire, the later ones of
+  that ticket wait too.
+- **A fire stops after three messages Telegram again did not take.** Telegram is still unwell, each try can cost
+  18 seconds, and the rest are minutes from the next fire.
+
+**What he sees.** The notice on the desk and in his Telegram says "Phoenix Support keeps trying until 14:05, so do
+not send it again" in place of "Send it again" (`supportSendProblem`). Past the hour it goes back to the old
+words. On the thread a message that arrived on a later try shows "Delivered late, at" with the time under it.
+
+**What it does not do, on purpose.** Each is his to ask for.
+
+- It sends him no Telegram note when a late try arrives or is given up. The ticket stays waiting until a typed
+  reply reaches the person, so the 10:00 and 16:00 reminders keep repeating it.
+- The messages the bot starts itself (a reminder, a new joiner's page, an outage notice) are still one sending
+  (`outreach-store.ts`).
+- A reply to somebody with no ticket (before they are identified) is still one sending: there is no row to keep
+  it on.
+- A reply that reached Telegram and was then not kept on its ticket is not sent again. It arrived.
+
+**The database.** Five columns and one index on `support_bot_messages`, migration
+`20261208105818_support_bot_resend_lost_reply.sql`, applied to staging and then to production on 8 Dec 2026
+before the merge: `resend_payload` (the words and buttons, emptied the moment the message arrives or is given
+up), `resend_until` (set means still owed), `resend_tries`, `resend_claimed_at`, and `resent_at` (kept for good).
+Additive: no existing row changed. The table stays service role only.
+
+**How production is asked whether it happens.** A fire that found something owed writes one log line, event
+`support_bot_resend`, with five counts: owed, delivered, ended, still owed, waiting. It names no chat, no person
+and none of the words. `?dryRun=1` on the watch reports what a fire would do and sends and writes nothing.
+
+**What pins it.** `tests/support-bot-resend.test.ts`, on the in-memory database with a Telegram answered by hand;
+`tests/support-bot-desk.test.ts` for the bot's own turn; `tests/support-bot-send-retry.test.ts` for `mayPass`.
+Each of 24 changes was made and the test's own assertion seen to fail, among them: ignoring what was said since,
+letting a later message of a ticket overtake an owed one, a claim that does not check the count, keeping his raw
+words in place of the rendered ones, ignoring another fire's fresh claim, never stopping after three, a dry run
+that writes, keeping a delivered message as owed, not marking the ticket answered, sending a withdrawn guide page,
+writing to a person no longer served, running only on the first fire of the hour, and sending at the hour itself.
+
+**One thing the test stand-in does not know.** The column default (`resend_tries` is 0 in the database). A row
+the test inserts through the desk has no count until the test sets it, and a claim on it takes nothing.
