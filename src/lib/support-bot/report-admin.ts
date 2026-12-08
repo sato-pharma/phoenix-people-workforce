@@ -13,7 +13,7 @@ import { writeAuditLog } from "@/lib/admin/audit";
 import { validationError } from "@/lib/http/api-errors";
 import { isUuid } from "@/lib/http/uuid";
 import { logError } from "@/lib/observability/log";
-import { supportCairoTime, type SupportDeskActor } from "@/lib/support-bot/admin";
+import { supportCairoClock, supportCairoTime, type SupportDeskActor } from "@/lib/support-bot/admin";
 import { SUPPORT_AI_PRICES, loadSupportAiUsage, readSupportAiSwitch, saveSupportAiSwitch, supportAiMeter, supportUsdText } from "@/lib/support-bot/cost";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 import { pressSupportOutageButton } from "@/lib/support-bot/outage";
@@ -120,9 +120,25 @@ const KIND_LABELS: Record<SupportOutreachKind, string> = {
   returned_seen: "Seen",
 };
 
-function outreachView(row: SupportOutreach): SupportOutreachView {
-  const statusText =
-    row.status === "sent" ? "Sent" : row.status === "failed" ? `Not delivered. ${supportSendProblem(row.sendError) ?? "Telegram refused it."}` : "Started and not finished. It is not sent again.";
+/**
+ * One message the bot started, as the Report tab says it. A message Telegram did not take that the watch is
+ * still offering again says so and until when (resend-outreach.ts); one that arrived on a later try says that.
+ */
+export function supportOutreachStatusText(row: Pick<SupportOutreach, "resendUntil" | "resentAt" | "sendError" | "status">, now: Date): string {
+  if (row.status === "sent") return row.resentAt ? "Sent on a later try. Telegram did not take it the first time." : "Sent";
+  if (row.status !== "failed") return "Started and not finished. It is not sent again.";
+  const until = row.resendUntil ? Date.parse(row.resendUntil) : Number.NaN;
+  const trying = Number.isFinite(until) && until > now.getTime();
+  if (!trying) return `Not delivered. ${supportSendProblem(row.sendError) ?? "Telegram refused it."}`;
+  const untilText = supportCairoClock(row.resendUntil);
+  const said = supportSendProblem(row.sendError, { untilText }) ?? "Telegram did not take it.";
+  // "Do not send it again" is advice for a typed reply: nobody can send one of these by hand.
+  const tries = said.includes("keeps trying") ? said.replace(", so do not send it again.", ".") : `${said} Phoenix Support keeps trying${untilText ? ` until ${untilText}` : ""}.`;
+  return `Not delivered yet. ${tries}`;
+}
+
+function outreachView(row: SupportOutreach, now: Date): SupportOutreachView {
+  const statusText = supportOutreachStatusText(row, now);
   return { atText: supportCairoTime(row.sentAt ?? row.createdAt), detail: row.detail, id: row.id, kindLabel: KIND_LABELS[row.kind], personName: row.personName, statusText };
 }
 
@@ -158,7 +174,7 @@ export async function loadSupportReportView(now: Date = new Date()): Promise<Sup
       const seen = new Set(open.map((outage) => outage.id));
       return [...open, ...recent.filter((outage) => !seen.has(outage.id))].slice(0, OUTAGES_LISTED).map(outageView);
     }),
-    orNull("what the bot sent on its own", async () => (await listSupportOutreachBetween(since, new Date(now.getTime() + HOUR_MS), OUTREACH_LISTED)).map(outreachView)),
+    orNull("what the bot sent on its own", async () => (await listSupportOutreachBetween(since, new Date(now.getTime() + HOUR_MS), OUTREACH_LISTED)).map((row) => outreachView(row, now))),
     orNull("the AI switch", async () => (await readSupportAiSwitch()).off),
     orNull("the AI readings", () => aiPeriods(now)),
   ]);
