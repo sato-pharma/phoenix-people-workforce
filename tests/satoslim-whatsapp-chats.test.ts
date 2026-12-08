@@ -100,5 +100,15 @@ export async function runSatoslimWhatsAppChatsTests() {
   assert.doesNotMatch(view, /wa_id|waId|customer_phone|contact_wa_id/, "🔒 no phone number on screen: the buyer's number is never handed to the page");
   assert.doesNotMatch(reading.slice(reading.indexOf("export type SatoslimChatListRow"), reading.indexOf("export type SatoslimChatThread")), /wa_id|waId|phone/, "🔒 and a list row carries no number");
   assert.doesNotMatch(view, /rounded|overflow-x-auto|overflow-x-scroll|min-w-\[|truncate|line-clamp/, "🔒 square edges, no sideways scroll, text wraps (never an ellipsis)");
+  // ── 🔴 Arabic beside English reads the right way round (production, 8 Dec 2026: "1 الشرقية box") ──
+  assert.match(view, /<bdi>\{part\}<\/bdi>/, "each part of an order's line is isolated, so an Arabic name or governorate never swaps places with the box count");
+  assert.doesNotMatch(view, /(?<!=)\{orderLine\(chat\)\}|(?<!=)\{orderFacts\(chat\)\}|\.join\(" · "\)/, "🔴 and the line is never one joined string, where the parts' directions run into each other");
+  assert.match(view, /const OWN_DIRECTION_PER_LINE = "\[unicode-bidi:plaintext\]"/, "every line of a message finds its own direction");
+  const preWrapped = view.split("\n").filter((line) => line.includes("whitespace-pre-wrap"));
+  assert.ok(preWrapped.length >= 4, "the messages, the unanswered questions, the change asked and the waiting questions are all drawn");
+  for (const line of preWrapped) {
+    assert.ok(line.includes("OWN_DIRECTION_PER_LINE") || line.includes("border-amber-500"), `🔴 a message with an Arabic line and an English line sets each the right way round: ${line.trim().slice(0, 80)}`);
+  }
+  assert.match(view, /<bdi>\{thread\.changeRequest\}<\/bdi>/, "the change the buyer typed is isolated from its English label");
   assert.match(readFileSync("src/lib/employee-portal/navigation.ts", "utf8"), /showSatoslimChatsTab = canViewSatoslimChats\(resolvedRole, viewerHrId\)/, "the portal rail offers the row to exactly the people the page lets in");
 }
