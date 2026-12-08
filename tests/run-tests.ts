@@ -530,6 +530,7 @@ import { runDailyDeductionsNoRecordsTests } from "./daily-deductions-no-records.
 import { runDailyDeductionsNoWeeklyPlanTests } from "./daily-deductions-no-weekly-plan.test.ts";
 import { runDailyDeductionsViewFiltersTests } from "./daily-deductions-view-filters.test.ts";
 import { runDailyDeductionsHideReleasedTests } from "./daily-deductions-hide-released.test.ts";
+import { runDeductionsDecisionViewFiltersTests } from "./deductions-decision-view-filters.test.ts";
 import { runDailyDeductionsReleasedCollapseTests } from "./daily-deductions-released-collapse.test.ts";
 import { runDailyDeductionsDayReviewTests } from "./daily-deductions-day-review.test.ts";
 import { runWeeklyPlansOneStoreTests } from "./weekly-plans-one-store.test.ts";
@@ -4707,6 +4708,10 @@ await runTest(
 await runTest(
   "daily deductions Hide released (owner, 28 Nov 2026): the toggle hides only lines already released at the figures shown and every released snapshot row, starts off, lives in the address, leaves the input unchanged, and a release from the filtered list never carries a hidden line",
   runDailyDeductionsHideReleasedTests,
+);
+await runTest(
+  "deductions Hide decided and Hide not decided (owner, 8 Dec 2026): decided is Approved for Payroll or Do Not Take Action only, each toggle hides its own side, one on turns the other off, both start off and live in the address, a row kept for its payroll notice stays, and the tab totals keep counting every deduction",
+  runDeductionsDecisionViewFiltersTests,
 );
 await runTest(
   "daily deductions Released to employees folds (owner, 28 Nov 2026): starts open, one header button says Collapse or Expand with aria-expanded, folding hides only the list, and Withdraw all is not offered while folded",

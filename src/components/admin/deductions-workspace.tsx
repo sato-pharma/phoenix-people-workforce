@@ -22,6 +22,14 @@ import {
   type DeductionCycle,
 } from "@/lib/deductions/cycle.ts";
 import { findSameDayOverlaps, type SameDayOverlap } from "@/lib/deductions/day-overlap.ts";
+import {
+  applyDeductionDecisionViewFilters,
+  isAnyDeductionDecisionViewFilterOn,
+  isDecidedDeductionStatus,
+  setDeductionDecisionViewFilter,
+  writeDeductionDecisionViewFilters,
+  type DeductionDecisionViewFilters,
+} from "@/lib/deductions/decision-view-filters.ts";
 import { formatStableEnGb, stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import {
   adminChipDepthClassName,
@@ -29,10 +37,12 @@ import {
   adminPanelHeaderClassName,
 } from "@/components/admin/admin-design-tokens";
 import { DeductionsConfirmDialog } from "@/components/admin/deductions-confirm-dialog";
+import { CheckTile } from "@/components/ui/form-kit";
 import {
   phxButtonApproveDenseClassName,
   phxButtonDangerDenseClassName,
   phxFieldClassName,
+  phxHintClassName,
   phxLabelClassName,
   phxRequiredMarkClassName,
   phxSelectClassName,
@@ -1715,7 +1725,20 @@ function TabTotalCell({
   );
 }
 
-function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCategory; monthKey: string; canDecide: boolean }) {
+function CategoryTab({
+  category,
+  monthKey,
+  canDecide,
+  decisionView,
+  onDecisionViewChange,
+}: {
+  category: DeductionsCategory;
+  monthKey: string;
+  canDecide: boolean;
+  /** The two decision view toggles — held by the workspace so they survive a change of tab. */
+  decisionView: DeductionDecisionViewFilters;
+  onDecisionViewChange: (key: keyof DeductionDecisionViewFilters, on: boolean) => void;
+}) {
   const [allRows, setAllRows] = useState<CandidateApiRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -1737,9 +1760,32 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "Pending" | (typeof DECISION_STATUSES)[number]>("all");
   const [sortBy, setSortBy] = useState<"name" | "amount" | "days">("name");
+  // "Hide decided" / "Hide not decided" (owner, 2026-12-08). A row whose decision was just saved WITH a
+  // payroll notice stays on screen until a toggle is pressed again: hiding it would hide the only place
+  // that says the decision could not reach Automated Payroll.
+  const [noticeIds, setNoticeIds] = useState<ReadonlySet<string>>(() => new Set());
+  const decisionScope = useMemo(
+    () =>
+      applyDeductionDecisionViewFilters(
+        allRows,
+        decisionView,
+        (row) => row.decision?.decisionStatus,
+        (row) => noticeIds.has(row.id),
+      ),
+    [allRows, decisionView, noticeIds],
+  );
+  const decidedCount = useMemo(
+    () => allRows.filter((row) => isDecidedDeductionStatus(row.decision?.decisionStatus)).length,
+    [allRows],
+  );
+  const decisionViewOn = isAnyDeductionDecisionViewFilterOn(decisionView);
+  const hiddenByDecisionAmount = useMemo(
+    () => Math.round(decisionScope.hidden.reduce((sum, row) => sum + (appliedAmountOf(row) ?? 0), 0) * 100) / 100,
+    [decisionScope],
+  );
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    const filtered = allRows.filter((row) => {
+    const filtered = decisionScope.rows.filter((row) => {
       if (statusFilter !== "all" && (row.decision?.decisionStatus ?? "Pending") !== statusFilter) return false;
       if (needle && !employeeLabel(row).toLowerCase().includes(needle)) return false;
       return true;
@@ -1749,7 +1795,7 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
     else if (sortBy === "days") sorted.sort((a, b) => appliedDaysOf(b) - appliedDaysOf(a));
     else sorted.sort((a, b) => employeeLabel(a).localeCompare(employeeLabel(b)));
     return sorted;
-  }, [allRows, search, sortBy, statusFilter]);
+  }, [decisionScope, search, sortBy, statusFilter]);
   const tabTotals = useMemo(() => summarizeTabRows(allRows), [allRows]);
   const statusCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1782,6 +1828,14 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
 
   function handleDecided(candidateId: string, decision: CandidateApiRow["decision"]) {
     setAllRows((current) => current.map((row) => (row.id === candidateId ? { ...row, decision } : row)));
+    const notices = (decision as { payrollNotices?: string[] } | null)?.payrollNotices ?? [];
+    if (notices.length > 0) setNoticeIds((current) => new Set(current).add(candidateId));
+  }
+
+  // Pressing a toggle is a fresh look at the list, so the rows kept for their notice are let go.
+  function changeDecisionView(key: keyof DeductionDecisionViewFilters, on: boolean) {
+    setNoticeIds(new Set());
+    onDecisionViewChange(key, on);
   }
 
   // Push and withdraw flip one candidate's active-line id in place, so the row
@@ -1928,6 +1982,28 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
         </div>
       ) : null}
 
+      {/* Show or hide by decision (owner, 2026-12-08). A VIEW toggle: the totals above keep counting
+          every deduction, and a hidden row can be neither ticked nor decided in bulk. */}
+      {!loading && allRows.length > 0 ? (
+        <div className="space-y-2 border-b border-slate-100 px-4 py-2.5">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:max-w-2xl">
+            <CheckTile checked={decisionView.hideDecided} onChange={(next) => changeDecisionView("hideDecided", next)}>
+              <span className="min-w-0 break-words">Hide decided ({decidedCount})</span>
+            </CheckTile>
+            <CheckTile checked={decisionView.hideNotDecided} onChange={(next) => changeDecisionView("hideNotDecided", next)}>
+              <span className="min-w-0 break-words">Hide not decided ({allRows.length - decidedCount})</span>
+            </CheckTile>
+          </div>
+          <p className={cn(phxHintClassName, "mt-0")}>
+            {decisionViewOn
+              ? decisionScope.hidden.length > 0
+                ? `Hidden: ${decisionScope.hidden.length} ${decisionView.hideDecided ? "decided" : "not decided"} deduction${decisionScope.hidden.length === 1 ? "" : "s"} (${money(hiddenByDecisionAmount)} EGP). The totals above still count every deduction. Nothing hidden is changed.`
+                : "Nothing here matches the toggle, so nothing is hidden."
+              : "Decided is Approved for Payroll or Do Not Take Action. Not decided is Pending, Needs Follow-up or Disputed. These only change what is shown."}
+          </p>
+        </div>
+      ) : null}
+
       {canDecide && selectableRows.length > 0 ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-slate-100 bg-slate-50/60 px-4 py-2">
           <label className="flex cursor-pointer items-center gap-2 text-xs font-black uppercase tracking-[0.08em] text-slate-700">
@@ -1976,7 +2052,11 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
         <div className="p-10 text-center">
           <p className="text-sm font-bold text-slate-500">
             {allRows.length > 0
-              ? "No candidate matches these filters."
+              ? decisionScope.rows.length === 0
+                ? decisionView.hideDecided
+                  ? "Every candidate here is decided. Untick Hide decided to see them."
+                  : "Every candidate here is not decided yet. Untick Hide not decided to see them."
+                : "No candidate matches these filters."
               : error
                 ? "The candidates could not be read — this is not an empty month."
                 : `No ${config.label.toLowerCase()} candidates for ${monthLabel(monthKey)}.`}
@@ -2998,6 +3078,7 @@ export function DeductionsWorkspace({
   currentCairoDateIso,
   currentCairoMonthKey,
   highlightCandidateId,
+  initialDecisionView,
   initialMonthKey,
   initialTab,
 }: {
@@ -3007,6 +3088,8 @@ export function DeductionsWorkspace({
   currentCairoMonthKey: string;
   /** Candidate id from a deduction-comment notification link — opens the Disputes tab on it. */
   highlightCandidateId?: string;
+  /** "Hide decided" / "Hide not decided" as the address carried them. */
+  initialDecisionView: DeductionDecisionViewFilters;
   initialMonthKey: string;
   /** "disputes" when a notification deep-links here; otherwise the workspace opens on Overview. */
   initialTab?: "disputes";
@@ -3015,6 +3098,19 @@ export function DeductionsWorkspace({
   const [activeTab, setActiveTab] = useState<"overview" | "by_employee" | "disputes" | DeductionsCategory>(
     initialTab ?? "overview",
   );
+  // The decision view toggles live here, above the tabs, so they hold from one category to the next. The
+  // address follows (replaceState — no reload), so a refresh keeps them.
+  const [decisionView, setDecisionView] = useState<DeductionDecisionViewFilters>(initialDecisionView);
+  function changeDecisionView(key: keyof DeductionDecisionViewFilters, on: boolean) {
+    const next = setDeductionDecisionViewFilter(decisionView, key, on);
+    setDecisionView(next);
+    try {
+      const query = writeDeductionDecisionViewFilters(window.location.search, next);
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${query}${window.location.hash}`);
+    } catch {
+      // The address could not be rewritten; the toggle still applies on this screen.
+    }
+  }
   const [collecting, setCollecting] = useState(false);
   const [collectMessage, setCollectMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [collectorRuns, setCollectorRuns] = useState<CollectorRun[]>([]);
@@ -3302,7 +3398,13 @@ export function DeductionsWorkspace({
       {activeTab === "by_employee" ? <ByEmployeeTab key={`by-employee:${panelKey}`} monthKey={monthKey} /> : null}
       {activeTab === "disputes" ? <DisputesTab canReply={canDecide} highlightCandidateId={highlightCandidateId} /> : null}
       {activeTab !== "overview" && activeTab !== "by_employee" && activeTab !== "disputes" ? (
-        <CategoryTab key={`category:${panelKey}`} canDecide={canDecide} category={activeTab} monthKey={monthKey} />
+        <CategoryTab key={`category:${panelKey}`}
+          canDecide={canDecide}
+          category={activeTab}
+          decisionView={decisionView}
+          monthKey={monthKey}
+          onDecisionViewChange={changeDecisionView}
+        />
       ) : null}
     </section>
   );
