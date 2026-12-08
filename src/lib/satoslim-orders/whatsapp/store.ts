@@ -234,14 +234,18 @@ export async function recentClaimsToNumber(waId: string, now: Date): Promise<Arr
  */
 export async function satoslimReplacementClaims(now: Date): Promise<Array<{ answers: SatoslimAnswers | null }>> {
   const since = new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await getSupabaseAdmin()
-    .from(CONVERSATIONS)
-    .select("answers")
-    .gte("created_at", since)
-    .or("answers->easy_orders->>replacement.not.is.null,answers->easy_orders->>replacing.not.is.null")
-    .limit(1000);
-  if (error) throw new Error(`The Satoslim replacements could not be read: ${error.message}`);
-  const rows = (data ?? []) as Array<{ answers: SatoslimAnswers | null }>;
+  const supabase = getSupabaseAdmin();
+  const rows = await fetchAllRows<{ id: string; answers: SatoslimAnswers | null }>(
+    () =>
+      supabase
+        .from(CONVERSATIONS)
+        .select("id, answers")
+        .gte("created_at", since)
+        .or("answers->easy_orders->>replacement.not.is.null,answers->easy_orders->>replacing.not.is.null"),
+    "id",
+  ).catch((error: unknown) => {
+    throw new Error(`The Satoslim replacements could not be read: ${error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error)}`);
+  });
   return rows.filter((row) => {
     const record = readEasyOrdersRecord(row.answers);
     return record.replacement !== null || record.replacing !== null;
