@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { findOrphanedRequests } from "../src/lib/approvals/orphaned-requests.ts";
-import { temporaryPasswordSignInGate } from "../src/lib/auth/temporary-password.ts";
 import { hrIdLookupKeys } from "../src/lib/hr-id.ts";
 import { getSupabaseAdmin } from "../src/lib/supabase/server.ts";
 import {
+  SUPPORT_ACCOUNT_COLUMNS,
   SUPPORT_REQUESTS_KEPT,
   supportAccountFrom,
   supportActiveNames,
@@ -14,13 +14,10 @@ import {
   supportLatestRequestLines,
   supportLineTextAllowed,
   supportLinesOf,
-  supportLockedUntilIso,
   supportOwnRequestsClient,
   supportProductManagersOnly,
   supportRequestLineFrom,
-  supportSignInStateFrom,
   supportStuckRequest,
-  supportTemporaryPasswordExpired,
   supportWaitsOnAnApprover,
   type SupportReadClient,
   type SupportRequestSource,
@@ -28,11 +25,8 @@ import {
 } from "../src/lib/support-bot/self-service-live.ts";
 import {
   SUPPORT_REQUESTS_SHOWN,
-  supportLeaveDaysLabel,
   supportManagerLines,
   supportRequestLines,
-  supportSignInLocked,
-  type SupportSignInState,
 } from "../src/lib/support-bot/self-service.ts";
 import { outboundCalls, withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
@@ -42,10 +36,9 @@ import { outboundCalls, withPostgrestStandIn, type StandIn } from "./support/pos
 // (tests/support/postgrest-stand-in.ts). Every person, HR ID, product and pharmacy below is made up.
 //
 // Pinned here:
-//   A. A lock that has ended, or a lock time that cannot be read, is not a lock. A temporary password is
-//      "expired" exactly when the sign-in route's own rule would refuse it, and a test account or a login
-//      switched off is never the account read.
-//   B. A leave balance is said as a person reads it, and never below zero.
+//   A. The account a person's requests are read AS: active, never a test account — and nothing about a lock
+//      or a temporary password is read from it at all (owner, 8 Dec 2026: the bot never answers a personal
+//      question with the person's own data, so it does not read what it would never say).
 //   C. 🔴 A line about a request never carries an amount of money, an HR ID or somebody else's name —
 //      whatever a module's own title or status comes to hold.
 //   D. A request is "stuck" only when it is one of the person's OWN and waits on an approver who has left;
@@ -54,73 +47,21 @@ import { outboundCalls, withPostgrestStandIn, type StandIn } from "./support/pos
 //      somebody still employed is named, by name, never by HR ID.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const NOW = new Date("2026-12-06T10:00:00.000Z");
-const A_MINUTE_AGO = "2026-12-06T09:59:00.000Z";
-const IN_HALF_AN_HOUR = "2026-12-06T10:30:00.000Z";
 
-function testALockAndATemporaryPassword() {
-  const state = (lockedUntil: string | null): SupportSignInState => ({ lockedUntil, mustChoosePassword: false, temporaryPasswordExpired: false });
-  assert.equal(supportSignInLocked(state(IN_HALF_AN_HOUR), NOW), true, "a lock that ends later is still running");
-  assert.equal(supportSignInLocked(state(A_MINUTE_AGO), NOW), false, "a lock that has ended is no lock — the row keeps the old time until the next sign-in");
-  assert.equal(supportSignInLocked(state(NOW.toISOString()), NOW), false, "a lock ending this instant is over");
-  assert.equal(supportSignInLocked(state("not a time"), NOW), false, "a lock time that cannot be read is not a lock");
-  assert.equal(supportSignInLocked(state(null), NOW), false);
-
-  assert.equal(supportLockedUntilIso("2026-12-06T10:30:00+00:00"), IN_HALF_AN_HOUR, "the database's spelling of a time is handed over as an ISO time");
-  assert.equal(supportLockedUntilIso("not a time"), null);
-  assert.equal(supportLockedUntilIso("   "), null);
-  assert.equal(supportLockedUntilIso(null), null);
-
-  const accounts = [
-    { expired: false, forcePasswordReset: false, temporaryPasswordExpiresAt: A_MINUTE_AGO, why: "no reset is waiting, so an old marker left on the row means nothing" },
-    { expired: false, forcePasswordReset: false, temporaryPasswordExpiresAt: null, why: "an ordinary account" },
-    { expired: true, forcePasswordReset: true, temporaryPasswordExpiresAt: A_MINUTE_AGO, why: "the temporary password ran out a minute ago" },
-    { expired: true, forcePasswordReset: true, temporaryPasswordExpiresAt: NOW.toISOString(), why: "it runs out at the instant itself, as the sign-in route counts it" },
-    { expired: false, forcePasswordReset: true, temporaryPasswordExpiresAt: IN_HALF_AN_HOUR, why: "🔴 a temporary password still in its time is NOT expired — the person only has to choose their own" },
-    { expired: false, forcePasswordReset: true, temporaryPasswordExpiresAt: null, why: "a reset with no marker is a setup link still waiting, not an expired temporary password" },
-    { expired: true, forcePasswordReset: true, temporaryPasswordExpiresAt: "not a time", why: "a marker that cannot be read is refused at sign-in, so it is said as expired" },
-  ];
-  for (const account of accounts) {
-    assert.equal(supportTemporaryPasswordExpired(account, NOW), account.expired, account.why);
-    assert.equal(
-      supportTemporaryPasswordExpired(account, NOW),
-      temporaryPasswordSignInGate(account, NOW) === "temporary_password_expired",
-      "the bot and the sign-in route never disagree about an expired temporary password",
-    );
-  }
-
+function testTheAccountThePersonsRequestsAreReadAs() {
   const rows = [
-    { force_password_reset: false, hr_id: "ZZ-9001", is_active: true, is_test_persona: true, locked_until: null, login_id: "test.account.one", role: "Medical Rep", temporary_password_expires_at: null },
-    { force_password_reset: false, hr_id: "ZZ-9001", is_active: false, is_test_persona: false, locked_until: IN_HALF_AN_HOUR, login_id: "old.login.one", role: "Employee", temporary_password_expires_at: null },
-    { force_password_reset: true, hr_id: "ZZ-9001", is_active: true, is_test_persona: false, locked_until: "2026-12-06T10:30:00+00:00", login_id: "test.person.one", role: "Medical Rep", temporary_password_expires_at: A_MINUTE_AGO },
+    { hr_id: "ZZ-9001", is_active: true, is_test_persona: true, login_id: "test.account.one", role: "Medical Rep" },
+    { hr_id: "ZZ-9001", is_active: false, is_test_persona: false, login_id: "old.login.one", role: "Employee" },
+    { hr_id: "ZZ-9001", is_active: true, is_test_persona: false, login_id: "test.person.one", role: "Medical Rep" },
   ];
-  const account = supportAccountFrom(rows);
-  assert.deepEqual(account, {
-    forcePasswordReset: true,
-    lockedUntil: "2026-12-06T10:30:00+00:00",
-    loginId: "test.person.one",
-    role: "Medical Rep",
-    temporaryPasswordExpiresAt: A_MINUTE_AGO,
-  });
-  assert.equal(supportAccountFrom(rows.slice(0, 2)), null, "🔴 a test account and a login switched off are never the account the bot reads");
-  assert.equal(supportAccountFrom([]), null, "no account is no reading, never an account with nothing wrong");
-  assert.ok(account);
-  assert.deepEqual(supportSignInStateFrom(account, NOW), { lockedUntil: IN_HALF_AN_HOUR, mustChoosePassword: true, temporaryPasswordExpired: true });
-  assert.deepEqual(
-    supportSignInStateFrom({ forcePasswordReset: false, lockedUntil: A_MINUTE_AGO, loginId: "test.person.one", role: "Medical Rep", temporaryPasswordExpiresAt: null }, NOW),
-    { lockedUntil: A_MINUTE_AGO, mustChoosePassword: false, temporaryPasswordExpired: false },
-    "an ended lock is handed over as the time it ended — whether it still runs is supportSignInLocked's to say",
-  );
-}
-
-function testALeaveBalanceAsAPersonReadsIt() {
-  assert.equal(supportLeaveDaysLabel(0), "0");
-  assert.equal(supportLeaveDaysLabel(21), "21");
-  assert.equal(supportLeaveDaysLabel(2.5), "2.5", "a half day is said as it is, never rounded to a whole one");
-  assert.equal(supportLeaveDaysLabel(7.333333), "7.33");
-  assert.equal(supportLeaveDaysLabel(Number.NaN), "0", "a figure that is not a number is never printed");
-  assert.equal(supportLeaveDaysLabel(Number.POSITIVE_INFINITY), "0");
-  assert.equal(supportLeaveDaysLabel(-3), "0", "a balance is never said as less than nothing");
+  assert.deepEqual(supportAccountFrom(rows), { loginId: "test.person.one", role: "Medical Rep" });
+  assert.equal(supportAccountFrom(rows.slice(0, 2)), null, "🔴 a test account and a login switched off are never the account the bot reads as");
+  assert.equal(supportAccountFrom([]), null, "no account is no reading");
+  // 🔒 Owner, 8 Dec 2026: "the support never answer personal questions". The bot says nothing about the state of
+  // anybody's account — no lock time, no temporary password — so those columns are never read at all.
+  assert.deepEqual(SUPPORT_ACCOUNT_COLUMNS.split(","), ["login_id", "role", "hr_id", "is_active", "is_test_persona"], "🔴 the account read takes who to read as, and nothing about a lock or a password");
+  const widened = supportAccountFrom([{ ...rows[2], force_password_reset: true, locked_until: "2026-12-06T10:30:00+00:00", temporary_password_expires_at: "2026-12-06T09:59:00+00:00" }]);
+  assert.deepEqual(Object.keys(widened ?? {}).sort(), ["loginId", "role"], "🔴 and a row that carries them still hands on neither");
 }
 
 function request(over: Partial<SupportRequestSource> = {}): SupportRequestSource {
@@ -381,8 +322,7 @@ function testTheProductManagersOfALine() {
 }
 
 export async function runSupportBotSelfServiceTests(): Promise<void> {
-  testALockAndATemporaryPassword();
-  testALeaveBalanceAsAPersonReadsIt();
+  testTheAccountThePersonsRequestsAreReadAs();
   testARequestLineNeverCarriesMoneyOrAnotherPerson();
   testWhichRequestIsStuck();
   await testTheDetectorIsAskedAboutOnePerson();
