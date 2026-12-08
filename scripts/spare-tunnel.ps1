@@ -33,6 +33,39 @@ function OfficeAddress {
   $a = "$(& "$PSScriptRoot\spare-address.ps1" -HostAlias phoenix-office-spare -AddressFile office-spare-address.txt -UserFile office-spare-user.txt | Select-Object -Last 1)".Trim()
   if ($LASTEXITCODE -eq 0 -and $a) { return $a }
 }
+# THE SELF-CHECK HAS A HARD TIME LIMIT (owner, 2026-12-08: "put a hard time limit on the self-check in spare-tunnel.ps1").
+# Asking the spare itself used to be a bare `& ssh`, which waits for ever on a session that never answers: it hung 6 h on
+# 28 Nov and, WITH the keep-alives added that day, 20 h more from 7 Dec 23:03 (the spare changed Wi-Fi under it). The
+# whole loop stood on that one call: no forward, no log line, the task still "Running", localhost:3000 dead.
+# Keep-alives cover only a session that is already up. So ssh now runs as a child that is ENDED after $capSeconds, and
+# the answer is the last line it printed by then - nothing means "the spare did not answer", exactly as before.
+function AskCapped([string[]]$sshArgs, [int]$capSeconds = 45) {
+  $p = $null; $out = [IO.Path]::GetTempFileName(); $err = [IO.Path]::GetTempFileName()
+  try {
+    $p = Start-Process -FilePath 'ssh' -ArgumentList $sshArgs -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $null = $p.Handle   # held now, or WaitForExit(ms) cannot be trusted (the Start-Process quirk, see spare-address.ps1)
+    if (-not $p.WaitForExit($capSeconds * 1000)) {
+      try { $p.Kill(); [void]$p.WaitForExit(5000) } catch {}
+      Log "the spare's own check gave no answer in $capSeconds s; ended it and carried on (uncapped, this call held the loop for hours)"
+      return ''
+    }
+    return "$(@(Get-Content -LiteralPath $out -ErrorAction SilentlyContinue) | Where-Object { "$_".Trim() } | Select-Object -Last 1)".Trim()
+  } catch { Log "the spare's own check could not start: $($_.Exception.Message)"; return '' } finally {
+    if ($p) { $p.Dispose() }
+    Remove-Item -LiteralPath $out, $err -Force -ErrorAction SilentlyContinue
+  }
+}
+# The question itself: "what does YOUR localhost:3000/api/healthz answer?" - curl on the home spare (Ubuntu), PowerShell
+# on the office spare (Windows; sent -EncodedCommand as office-spare.ps1 does, so no quote has to survive the trip).
+# Inside an argument Windows drops double quotes, so the remote command is quoted with single ones.
+function OwnCheckArgs([string]$which, [string]$target, [string[]]$hostKey) {
+  $common = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=10', '-o', 'ServerAliveCountMax=2', '-o', 'LogLevel=ERROR')
+  if ($which -eq 'office') {
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("`$ProgressPreference = 'SilentlyContinue'; try { (Invoke-WebRequest http://127.0.0.1:3000/api/healthz -UseBasicParsing -TimeoutSec 20).StatusCode } catch { 0 }"))
+    return $common + @($hostKey) + @('-i', "`"$key`"", $target, "`"powershell -NoProfile -NonInteractive -OutputFormat Text -ExecutionPolicy Bypass -EncodedCommand $b64`"")
+  }
+  return $common + @('-i', "`"$key`"", $target, "`"curl -s -o /dev/null -m 20 -w '%{http_code}' http://127.0.0.1:3000/api/healthz`"")
+}
 $spareUser = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'spare-user.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)".Trim(); if (-not $spareUser) { $spareUser = 'TransferUser' }   # the spare's user, written by spare-rebuild.ps1 (2026-11-20)
 # TELEGRAM WHEN THE SPARE STOPS ANSWERING (owner, 2026-11-22: "Do 3 and 6"). After 10 minutes without an answer, one
 # message; when it answers again, one more with how long it was gone. Never while THIS laptop is the one offline (its
@@ -103,13 +136,9 @@ while ($true) {
   while (-not $p.WaitForExit(60000)) {
     try { Invoke-WebRequest 'http://127.0.0.1:3000/api/healthz' -UseBasicParsing -TimeoutSec 20 | Out-Null; $miss = 0; continue } catch { $miss++ }
     if ($miss -lt 3) { continue }
-    # Keep-alives so this check can never hang (28 Nov 2026: one hung 6 h from 14:48 and held the whole loop, so localhost:3000 stayed dead).
-    $self = if ($which -eq 'office') {
-      # Windows there: PowerShell, not curl. office-spare.ps1 carries its own keep-alives.
-      & "$PSScriptRoot\office-spare.ps1" -Address $addr -ConnectTimeout 15 'try { (Invoke-WebRequest http://127.0.0.1:3000/api/healthz -UseBasicParsing -TimeoutSec 20).StatusCode } catch { 0 }' 2>$null | Select-Object -Last 1
-    } else {
-      & ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o LogLevel=ERROR -i $key "$spareUser@$addr" 'curl -s -o /dev/null -m 20 -w "%{http_code}" http://127.0.0.1:3000/api/healthz' 2>$null
-    }
+    # A HARD TIME LIMIT, not keep-alives (28 Nov: this check hung 6 h; 7 Dec: 20 h more, keep-alives and all). See AskCapped.
+    # Worst honest answer: 15 s to connect + 20 s for the page (+ PowerShell starting on the office PC).
+    $self = AskCapped (OwnCheckArgs $which $target $hostKey) $(if ($which -eq 'office') { 60 } else { 45 })
     if ("$self".Trim() -eq '200') {
       Log 'localhost:3000 missed 3 checks while the spare itself answers - the tunnel was broken; restarting it'
       Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; $healed = $true; break
