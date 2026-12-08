@@ -52,7 +52,8 @@ own Release button was never wired to it.
 
 `releaseDailyLines` now calls `notifyDailyDeductionsReleased`
 (`src/lib/daily-deductions/notify-release.ts`), which reads the rows the RPC just wrote and hands each
-to the **same** `notifyDeductionPushed` the monthly push uses. One wording, one CC rule, one
+to the **same** `notifyDeductionPushed` the monthly push uses (and, since 8 Dec 2026, the by-hand push on
+this page, worded "under review" — `docs/daily-deductions-day-review.md`). One wording, one CC rule, one
 idempotency scheme however a deduction reaches the employee:
 
 - the employee gets *"Payroll deduction recorded"* in-app and on Telegram, with **no amount and no

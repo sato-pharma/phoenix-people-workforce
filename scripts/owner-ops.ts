@@ -121,6 +121,12 @@
 //                 accepted request's words find on the person's own list and enters nothing; with --request and
 //                 --customers it enters ONLY those keys, the ones he ticked, through the missed-record doors.
 //                 The visit id comes from the request and the customer, so a re-run enters nothing twice.
+//   remove-pushed-day removeDayReviewDeduction   (no screen offers it: the Deductions screen can only clear)
+//                 Takes back a day deducted by hand on Daily Deductions: the row is retired, so it leaves
+//                 the Deductions screen and the employee's own Deductions page. First used 8 Dec 2026 for
+//                 the half day of 7 November pushed to six reps of one district, on the owner's "remove
+//                 the deduction i put" — he had already set each to "Do Not Take Action", which stops the
+//                 charge and leaves the row showing.
 //
 // 🔴 A DRY RUN UNLESS `--apply` IS ON THE COMMAND LINE. The dry run is the app's own test-account fence
 // (scripts/lib/owner-ops-fence.ts): the job runs fully, every write it tries is listed and answered
@@ -1679,6 +1685,44 @@ PROOF — the claim as it stands now${plan.apply ? "" : " (the dry run changed n
   return { employees: [], focus: {}, proofDone: true };
 }
 
+/** The live hand-pushed rows of these people on that day, as the proof read lists them. */
+async function livePushedDays(hrIds: string[], date: string): Promise<string[]> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { data, error } = await getSupabaseAdmin()
+    .from("deductions_candidates")
+    .select("employee_hr_id, employee_name, estimated_amount, source_record_id")
+    .eq("source_system", "daily_day_review")
+    .in("source_record_id", hrIds.map((hrId) => `day-review:${hrId}:${date}`))
+    .is("superseded_at", null);
+  if (error) throw new Error(`the live rows could not be re-read: ${error.message}`);
+  return ((data ?? []) as Array<Record<string, unknown>>).map(
+    (row) => `${String(row.employee_name ?? row.employee_hr_id)} (${String(row.employee_hr_id)}) · EGP ${String(row.estimated_amount ?? "no figure")}`,
+  );
+}
+
+async function runRemovePushedDay(plan: Extract<OwnerOpsPlan, { job: "remove-pushed-day" }>, owner: AccessContext) {
+  const { removeDayReviewDeduction } = await import("@/lib/daily-deductions/day-review-service");
+  const refusals: string[] = [];
+  for (const hrId of plan.hrIds) {
+    try {
+      for (const removed of await removeDayReviewDeduction({ access: owner, date: plan.date, employeeHrId: hrId })) {
+        console.log(
+          `  ${plan.apply ? "Removed" : "Would remove"}: ${removed.employeeName} (${removed.employeeHrId}) · ${removed.date} · EGP ${removed.amount ?? "no figure"} · payroll month ${removed.payrollMonthKey} · it stood at "${removed.decisionStatus}"`,
+        );
+      }
+    } catch (error) {
+      refusals.push(`${hrId}: ${errorText(error)}`);
+      console.log(`  NOT removed — ${hrId}: ${errorText(error)}`);
+    }
+  }
+  const left = await livePushedDays(plan.hrIds, plan.date);
+  console.log(`
+PROOF — hand-pushed days still live for these people on ${plan.date}${plan.apply ? "" : " (the dry run changed nothing)"}: ${left.length}`);
+  for (const line of left) console.log(`  ${line}`);
+  if (refusals.length > 0) throw new Error(`${refusals.length} of ${plan.hrIds.length} could not be removed — ${refusals.join(" | ")}`);
+  return { employees: [], focus: {}, proofDone: true };
+}
+
 /** The content types the hiring-documents bucket takes, by file extension (file-storage.ts). */
 const HIRING_FILE_TYPES: Record<string, string> = {
   ".jpeg": "image/jpeg",
@@ -1931,6 +1975,7 @@ async function main() {
     else if (plan.job === "end-insurance-cover") outcome = await runEndInsuranceCover(plan, owner.access);
     else if (plan.job === "reinstate-insurance-cover") outcome = await runReinstateInsuranceCover(plan, owner.access);
     else if (plan.job === "reject-expense") outcome = await runRejectExpense(plan, owner.access);
+    else if (plan.job === "remove-pushed-day") outcome = await runRemovePushedDay(plan, owner.access);
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
