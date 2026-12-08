@@ -718,6 +718,26 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   correct.
 - **Proof:** the customer is `active` with `validated_at`, the place is `active`, the review is `approved` by `B-10`.
 
+### Validate one account for every rep of an area ("validate X for all Sharkia reps")
+
+- **Find the rows by the point, not the name.** Each line writes an account its own way, so a name search
+  misses the other lines. Read the area's rep seats from `au_v_org_tree` by `area_name`, find the validated
+  row, then read every `phoenix_crm_places` row (any status) within about 150 m of its point and the
+  customers they belong to. A seat that does not hold the account is left alone: nothing is added to a list.
+- **Try "Same customer" first** (`crm-same-customer`, above). 🔴 It refuses an AM pair whose names say two
+  kinds of facility (`sameFacilityKind` in `src/lib/phoenix-crm/line-twins.ts`), with "The two customers are
+  not on two lines of one area's same list." A name with عيادة on one line and none on the other is refused
+  this way, however close the two points are. Never rename a customer to get past it.
+- **Then the waiting rep's own capture.** If he captured the same door and it was rejected, approve it after
+  all: `restore-crm-validation --review <his review id>`, the recipe above. Of two rejected captures, take
+  the one whose signboard read names the account (`phoenix_crm_places.signboard_check`).
+- First done 8 Dec 2026 15:39 Cairo, on the owner's "validate mostashfa ta3akod el kahrba for all sharkia
+  reps": the Electricity Company's clinic in Zagazig. Norhan Gamal (Anti Infective, Sharkia 1) held it
+  validated as تعاقد الكهربا since 25 Nov. Amr Mohamed (CNS, Sharkia 1, `SEAT-CNS-REP-D24`) held it waiting as
+  العيادة الطبية لشركة الكهرباء, with two rejected captures 18 and 20 m from her point. Review
+  `204204e0-e59a-4006-bd99-b1131b4906f0` was approved. Neither Sharkia 2 rep holds it, and both Pedia
+  Sharkia seats are vacant.
+
 ### A one-time location-only exception (no photo kept)
 
 - **Only on his word for the named cases.** The standing rule is "no customer is validated without a photo"
