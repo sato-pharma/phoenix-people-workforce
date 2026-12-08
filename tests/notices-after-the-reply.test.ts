@@ -213,6 +213,12 @@ export const NOTICE_PINS: Array<{ file: string; specs: NoticePinSpec[] }> = [
     ],
   },
   { file: "../src/lib/notifications/settings.ts", specs: [{ fn: "linkTelegramConnection", calls: ["notifyTelegramConnectionLinked"] }] },
+  {
+    // A day deducted by hand tells the employee and the managers at once (owner, 2026-12-08). Before
+    // that it called no notifier at all, so this pin also fails when the call is simply removed.
+    file: "../src/lib/daily-deductions/day-review-service.ts",
+    specs: [{ fn: "pushDayReviewDeduction", calls: ["notifyDeductionPushed"] }],
+  },
 ];
 
 export async function runNoticesAfterTheReplyTests() {
@@ -361,6 +367,23 @@ export async function runNoticesAfterTheReplyTests() {
     ),
     "notifyBusinessCardRecipients: no longer calls afterResponse()",
     "a business-card request that waits for its notices again",
+  );
+  const dayReview = read("../src/lib/daily-deductions/day-review-service.ts");
+  assertFires(
+    noticePinsMissing(
+      breakCopy(dayReview, 'afterResponse("day_review_notice:pushed"', 'Promise.resolve("day_review_notice:pushed"'),
+      pinsFor("../src/lib/daily-deductions/day-review-service.ts"),
+    ),
+    "pushDayReviewDeduction: notifyDeductionPushed() runs before the reply",
+    "a by-hand deduction that waits for its notices again",
+  );
+  assertFires(
+    noticePinsMissing(
+      breakCopy(dayReview, /  await afterResponse\("day_review_notice:pushed", \(\) =>\n\s+notifyDeductionPushed\([^\n]*\n\s+\);\n/, ""),
+      pinsFor("../src/lib/daily-deductions/day-review-service.ts"),
+    ),
+    "pushDayReviewDeduction: none of notifyDeductionPushed was found",
+    "a by-hand deduction that tells nobody again — the silence of 8 Dec 2026",
   );
   assertFires(
     noticePinsMissing(directOrders, [{ fn: "decideDirectOrder", calls: ["aCallThatDoesNotExist"] }]),

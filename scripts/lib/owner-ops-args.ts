@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "replace-venue-codes"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "replace-venue-codes", "remove-pushed-day"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -25,6 +25,7 @@ export const OWNER_OPS_FLAGS = [
   "--codes",
   "--customer",
   "--customers",
+  "--date",
   "--employee",
   "--help",
   "--install",
@@ -63,6 +64,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "end-insurance-cover": ["--employee"],
   "reinstate-insurance-cover": ["--employee"],
   "reject-expense": ["--claim", "--reason"],
+  "remove-pushed-day": ["--employee", "--date"],
   "file-hiring-documents": ["--employee", "--body"],
   "hiring-facts": ["--employee", "--body"],
   "enter-missed-visits": ["--seat", "--body"],
@@ -112,6 +114,7 @@ export type OwnerOpsPlan =
   | { job: "end-insurance-cover"; apply: boolean; hrIds: string[] }
   | { job: "reinstate-insurance-cover"; apply: boolean; hrIds: string[] }
   | { job: "reject-expense"; apply: boolean; requestId: number; reason: string }
+  | { job: "remove-pushed-day"; apply: boolean; hrIds: string[]; date: string }
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
@@ -302,6 +305,12 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       Reject one outstation expense claim exactly as Expense Approvals' Reject does: the same press,
       the claim's own version, the in-payroll lock and the employee's notice (in-app, Telegram, push;
       never email). The reason is what the employee reads on the claim. One claim per run.
+  remove-pushed-day --employee <HR id[,HR id…]> --date <YYYY-MM-DD>
+      Take back a day deducted BY HAND on Daily Deductions (its "Deduct a day by hand" panel) for each
+      named employee: the row is retired, never deleted, so it leaves the Deductions screen and the
+      employee's own Deductions page. Refused for a row that is Approved for Payroll, already pushed to
+      the employee from the Deductions screen, or locked in a published month — those are undone on the
+      Deductions screen first. It tells nobody.
 
   file-hiring-documents --employee <HR id> --body <file.json>
       File an employee's hiring papers against her checklist exactly as Hiring Documents' Scan &
@@ -529,6 +538,22 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const bodyPath = need("--body");
     if (typeof bodyPath !== "string") return { ok: false, ...bodyPath };
     return { ok: true, plan: { job, apply, hrId: raw.toUpperCase(), bodyPath } };
+  }
+
+  if (job === "remove-pushed-day") {
+    const raw = need("--employee");
+    if (typeof raw !== "string") return { ok: false, ...raw };
+    const hrIds = [...new Set(raw.split(",").map((item) => item.trim().toUpperCase()).filter(Boolean))];
+    if (hrIds.length === 0) return { ok: false, error: "--employee needs at least one HR id" };
+    if (hrIds.length > 20) return { ok: false, error: "--employee takes at most 20 HR ids at once" };
+    const bad = hrIds.find((hrId) => !/^[A-Z]{1,4}-\d{1,5}$/.test(hrId));
+    if (bad) return { ok: false, error: `--employee takes HR ids like PD-0042, got "${bad}"` };
+    const date = need("--date");
+    if (typeof date !== "string") return { ok: false, ...date };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+      return { ok: false, error: `--date is the day that was deducted, as YYYY-MM-DD, got "${date}"` };
+    }
+    return { ok: true, plan: { job, apply, hrIds, date } };
   }
 
   if (job === "reject-expense") {

@@ -533,8 +533,38 @@ function theVenueCodesJobIsTheRegistrysOwnEdit() {
   assert.match(source, /plan\.job === "replace-venue-codes"\) outcome = await runReplaceVenueCodes\(plan, owner\.access\)/, "dispatched");
 }
 
+// "remove the deduction i put" (owner, 8 Dec 2026) — half a day pushed by hand to six reps, then set to
+// "Do Not Take Action", which stops the charge and leaves each row on the rep's own Deductions page.
+function theRemovePushedDayJobIsTheAppsOwnRetire() {
+  assert.deepEqual(
+    plan(["remove-pushed-day", "--employee", "b-189, AI-0024,B-189", "--date", "2026-11-07"]),
+    { apply: false, date: "2026-11-07", hrIds: ["B-189", "AI-0024"], job: "remove-pushed-day" },
+    "it names the people, each once and in capitals as the row's key holds them, and the day; a dry run until --apply",
+  );
+  assert.equal((plan(["remove-pushed-day", "--employee", "B-189", "--date", "2026-11-07", "--apply"]) as { apply: boolean }).apply, true);
+  refused(["remove-pushed-day", "--date", "2026-11-07"], "a removal is never aimed at everyone");
+  refused(["remove-pushed-day", "--employee", "Ghada Mohamed", "--date", "2026-11-07"], "an HR id, never a name");
+  refused(["remove-pushed-day", "--employee", "B-189"], "the day is named");
+  refused(["remove-pushed-day", "--employee", "B-189", "--date", "7 Nov 2026"], "the day as YYYY-MM-DD");
+  refused(["remove-pushed-day", "--employee", "B-189", "--date", "2026-13-07"], "a month that does not exist");
+  refused(["remove-pushed-day", "--employee", "B-189", "--date", "2026-11-07", "--reason", "by mistake"], "a flag of another job is refused");
+  refused(["reject-expense", "--claim", "399", "--reason", "the same ticket three times", "--date", "2026-11-07"], "and the day is no flag of another job");
+
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runRemovePushedDay(");
+  assert.ok(jobAt > 0, "the remove-pushed-day job is found");
+  const job = source.slice(jobAt, source.indexOf("\n}\n", jobAt));
+  assert.match(job, /await removeDayReviewDeduction\(\{ access: owner, date: plan\.date, employeeHrId: hrId \}\)/, "the app's own function, one person at a time");
+  assert.match(job, /refusals\.push\(/, "a refusal for one person is named");
+  assert.match(job, /if \(refusals\.length > 0\) throw new Error\(/, "and it fails the run, after the others were done and the proof was read");
+  assert.ok(job.indexOf("await livePushedDays(plan.hrIds, plan.date)") < job.indexOf("if (refusals.length > 0) throw"), "the proof read comes before the run fails");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.match(source, /plan\.job === "remove-pushed-day"\) outcome = await runRemovePushedDay\(plan, owner\.access\)/, "dispatched");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
+  theRemovePushedDayJobIsTheAppsOwnRetire();
   theVenueCodesJobIsTheRegistrysOwnEdit();
   theRequestVisitsJobListsAndEntersOnlyTheTicked();
   theHiringJobsAreNarrow();
