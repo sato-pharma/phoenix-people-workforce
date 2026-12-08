@@ -9,7 +9,7 @@ import { isMarketingProductWatcher } from "@/lib/marketing-requests/product-watc
 import { isDirectOrderRequesterRole } from "@/lib/direct-orders/types";
 import { isNamedProductionPlanningPerson } from "@/lib/production-planning/access";
 import { canOpenPvTrainingEvidence } from "@/lib/pv-training/access";
-import { canViewSatoslimDashboard } from "@/lib/satoslim-orders/access";
+import { canViewSatoslimChats, canViewSatoslimDashboard } from "@/lib/satoslim-orders/access";
 import { isFullOrganogramPinnedHrId } from "@/lib/reports/organogram-pinned-accounts";
 import { VISUAL_AIDS_PORTAL_ROLES } from "@/lib/visual-aids/rules";
 import { FIELD_FEEDBACK_PORTAL_ROLES, MARKETING_FUNCTIONS_PORTAL_ROLES } from "@/lib/marketing-functions/scope";
@@ -317,6 +317,10 @@ export type EmployeePortalNavVisibility = {
   // Manager by role, and Ahmed Amin by HR id (his app role is the plain Employee). The page and the returns route
   // re-ask the same helper (src/lib/satoslim-orders/access.ts), so this row is UX only.
   showSatoslimTab?: boolean;
+  // Satoslim WhatsApp chats — every chat the order-confirmation bot had, for Ahmed Amin by HR id (owner, 8 Dec 2026:
+  // "a page for Ahmed Amin with all the WhatsApp conversations"). Never by role: his app role is the plain Employee.
+  // The page re-asks canViewSatoslimChats (src/lib/satoslim-orders/access.ts), so this row is UX only.
+  showSatoslimChatsTab?: boolean;
   showVacationApprovalsTab?: boolean;
   // Excuse has its own flag (distinct from vacation) so a module can be hidden for one role
   // without touching the other — e.g. National Sales Manager sees Vacation but not Excuse.
@@ -819,6 +823,8 @@ export function resolveEmployeePortalNavVisibility(
   const showPvTrainingEvidenceTab = canOpenPvTrainingEvidence(viewerHrId);
   // Satoslim Online Sales — the dashboard's own gate, role or named HR id (see the field's comment above).
   const showSatoslimTab = canViewSatoslimDashboard(resolvedRole, viewerHrId);
+  // Satoslim WhatsApp chats — Ahmed Amin by HR id (see the field's comment above).
+  const showSatoslimChatsTab = canViewSatoslimChats(resolvedRole, viewerHrId);
 
   return {
     showDashboardTab: !isTrainingManager,
@@ -1267,6 +1273,7 @@ export function resolveEmployeePortalNavVisibility(
     showMarketingWatchedProductsTab,
     showPvTrainingEvidenceTab,
     showSatoslimTab,
+    showSatoslimChatsTab,
     // Vacation Approvals — confirmed portal-shell approver roles.
     showVacationApprovalsTab:
       resolvedRole === "District Manager" ||

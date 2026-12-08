@@ -9,8 +9,10 @@
  *   2. If the switch on /admin/satoslim/whatsapp is ON (it starts OFF: the agency may already confirm through
  *      EasyConfirm), Phoenix sends the approved Meta template from the Recruitment line: first name, units, total,
  *      and three quick-reply buttons — confirm, change, cancel.
- *   3. Confirm → the follow-up questions, one at a time, then the closing reply. Change → "what should change?", the
- *      typed answer is kept, then the closing reply. Cancel → the cancellation is acknowledged and passed on.
+ *   3. Confirm → the order is confirmed and the chat ends with ONE message and two buttons, العروض والأسعار and سؤال طبي
+ *      (owner, 8 Dec 2026: no language question, no questions after confirm). Change → "what should change?", the typed
+ *      answer is kept, then the two buttons. Cancel → the cancellation is acknowledged. Phoenix passes the decision and a
+ *      picked offer to Easy Orders (easy-orders-writes.ts). Every message is Arabic.
  *
  * 🔴 EVERY WORD THE BUYER READS IS THE OWNER'S, EDITED ON THAT PAGE. The defaults below are only what is sent while no
  * row says otherwise — an ABSENT row or a NULL column means the code default, reset is a DELETE, and no default text is
@@ -190,7 +192,8 @@ export function templateViolations(input: { name: string; language: string; body
   if (!/^[a-z0-9_]{1,512}$/.test(input.name.trim())) {
     problems.push("The template name may use only small English letters, numbers and _ (for example satoslim_order_confirmation_v2).");
   }
-  if (!["ar", "en"].includes(input.language.trim())) problems.push("Choose Arabic (ar) or English (en).");
+  // The chat is Arabic only (owner, 8 Dec 2026: "no English at all"), so the template is too.
+  if (input.language.trim() !== "ar") problems.push("The template is Arabic (ar): the chat has no English since 8 Dec 2026.");
   const body = input.body.trim();
   if (!body) problems.push("Write the message.");
   if (body.length > SATOSLIM_BODY_MAX) problems.push(`The message can be at most ${SATOSLIM_BODY_MAX} characters.`);
@@ -569,168 +572,26 @@ export function splitSatoslimDelivery(payload: unknown, lineId: string | null, b
   return { payload: { ...root, entry }, taken };
 }
 
-// ── The questions ──
-
-// ── The buyer's language ──
+// ── The chat after the template (owner, 8 Dec 2026) ──
 
 /**
- * The buyer picks Arabic or English after their first tap (owner, 6 Dec 2026: "ask the customer, does he want the reply
- * with Arabic or with English? And based on his choice, you answer with the language chosen"). The template itself is
- * Meta-approved Arabic, so the choice is asked right after it; every message after that is in the chosen language.
+ * 🔴 THE CHAT IS ARABIC, AND A TAP ON CONFIRM IS THE CONFIRMATION (owner, 8 Dec 2026: "Arabic by default, no English at
+ * all", "once he taps confirm, it is confirmed"). The language question and the two questions after confirm (the
+ * delivery time and "is the address correct") are gone: confirm closes the chat at once with ONE message and two
+ * buttons, العروض والأسعار and سؤال طبي. A buyer who writes English is still understood ("ok", "cancel") and is
+ * answered in Arabic.
+ *
+ * 🔴 NO DELIVERY TIME IS EVER STATED. A buyer who asks when the order arrives is given the specialist's number.
  */
-export type SatoslimLanguage = "ar" | "en";
-
-/** An English text the owner has not written yet falls back to the Arabic one — the buyer is never sent an empty message. */
-export function inLanguage(arabic: string, english: string | null | undefined, language: SatoslimLanguage): string {
-  return language === "en" ? clean(english) ?? arabic : arabic;
-}
-
-/** `title` is the Arabic answer; `titleEn` the English one (blank = the Arabic one is shown). */
-export type SatoslimQuestionOption = { id: string; title: string; titleEn?: string };
-
-export type SatoslimQuestion = {
-  key: string;
-  position: number;
-  prompt: string;
-  /** The question in English; blank = the Arabic one is sent. */
-  promptEn: string;
-  kind: "list" | "free_text";
-  options: SatoslimQuestionOption[];
-  isActive: boolean;
-  /** A question that ships with the code: reset brings its default back. A question he added: reset removes it. */
-  isDefault: boolean;
-  /** True where a saved row changes anything about it. */
-  isCustomised: boolean;
-};
-
-export type SatoslimQuestionRow = {
-  key: string;
-  position?: number | null;
-  prompt?: string | null;
-  prompt_en?: string | null;
-  kind?: string | null;
-  options?: unknown;
-  is_active?: boolean | null;
-};
-
-export const SATOSLIM_DEFAULT_QUESTIONS: ReadonlyArray<Omit<SatoslimQuestion, "isDefault" | "isCustomised">> = [
-  {
-    isActive: true,
-    key: "delivery_time",
-    kind: "list",
-    options: [
-      { id: "morning", title: "الصبح", titleEn: "Morning" },
-      { id: "afternoon", title: "بعد الضهر", titleEn: "Afternoon" },
-      { id: "evening", title: "بالليل", titleEn: "Evening" },
-    ],
-    position: 10,
-    prompt: "تمام ✅ طلبك اتأكد.\nتحب الطلب يوصلك إمتى؟",
-    promptEn: "Great ✅ your order is confirmed.\nWhen would you like it delivered?",
-  },
-  {
-    isActive: true,
-    key: "address_check",
-    kind: "free_text",
-    options: [],
-    position: 20,
-    prompt: "هل العنوان المكتوب في الطلب صحيح؟ لو في تعديل اكتبه هنا، ولو صحيح اكتب «صحيح».",
-    promptEn: "Is the address in your order correct? If something needs changing, type it here; if it is correct, type «correct».",
-  },
-];
-
-/** Answer keys the bot writes itself; no question may take one. */
-export const SATOSLIM_RESERVED_ANSWER_KEYS = ["change_request", "later_messages", "language", "questions_asked", "offer_choice", "offers_shown", "needs_human", "smart_reads", "handled", "unanswered", "alerted_at"] as const;
-const DECISION_STEP = "__decision";
-const CHANGE_STEP = "__change";
-const LANGUAGE_STEP = "__language";
-export const SATOSLIM_LANGUAGE_STEP = LANGUAGE_STEP;
-export const SATOSLIM_DECISION_STEP = DECISION_STEP;
-export const SATOSLIM_CHANGE_STEP = CHANGE_STEP;
-
-function optionsFrom(value: unknown): SatoslimQuestionOption[] | null {
-  if (!Array.isArray(value)) return null;
-  const options: SatoslimQuestionOption[] = [];
-  for (const raw of value) {
-    const record = asRecord(raw);
-    const id = asText(record?.id);
-    const title = asText(record?.title);
-    const titleEn = asText(record?.titleEn);
-    if (id && title) options.push(titleEn ? { id, title, titleEn } : { id, title });
-  }
-  return options;
-}
-
-/** The questions in force: every default with its saved changes, then every question he added, in his order. */
-export function mergeQuestions(rows: SatoslimQuestionRow[]): SatoslimQuestion[] {
-  const byKey = new Map(rows.map((row) => [row.key, row]));
-  const merged: SatoslimQuestion[] = SATOSLIM_DEFAULT_QUESTIONS.map((question) => {
-    const row = byKey.get(question.key);
-    const kind = row?.kind === "list" || row?.kind === "free_text" ? row.kind : question.kind;
-    return {
-      isActive: typeof row?.is_active === "boolean" ? row.is_active : question.isActive,
-      isCustomised: Boolean(row),
-      isDefault: true,
-      key: question.key,
-      kind,
-      options: optionsFrom(row?.options) ?? question.options,
-      position: typeof row?.position === "number" ? row.position : question.position,
-      prompt: clean(row?.prompt ?? null) ?? question.prompt,
-      promptEn: clean(row?.prompt_en ?? null) ?? question.promptEn,
-    };
-  });
-  const defaults = new Set(SATOSLIM_DEFAULT_QUESTIONS.map((question) => question.key));
-  for (const row of rows) {
-    if (defaults.has(row.key)) continue;
-    const prompt = clean(row.prompt ?? null);
-    const kind = row.kind === "list" || row.kind === "free_text" ? row.kind : null;
-    if (!prompt || !kind) continue; // an incomplete added question is never asked
-    const options = optionsFrom(row.options) ?? [];
-    if (kind === "list" && options.length < 2) continue;
-    merged.push({
-      isActive: row.is_active !== false,
-      isCustomised: true,
-      isDefault: false,
-      key: row.key,
-      kind,
-      options: kind === "list" ? options : [],
-      position: typeof row.position === "number" ? row.position : 1000,
-      prompt,
-      promptEn: clean(row.prompt_en ?? null) ?? "",
-    });
-  }
-  return merged.sort((a, b) => a.position - b.position || a.key.localeCompare(b.key));
-}
-
-/** Every reason a question cannot be saved. */
-export function questionViolations(input: { key: string; prompt: string; promptEn?: string; kind: string; options: SatoslimQuestionOption[] }): string[] {
-  const problems: string[] = [];
-  if (!/^[a-z][a-z0-9_]{1,40}$/.test(input.key)) problems.push("A question's key uses small English letters, numbers and _.");
-  if ((SATOSLIM_RESERVED_ANSWER_KEYS as readonly string[]).includes(input.key) || input.key.startsWith("__")) problems.push("That key is kept for the bot's own use.");
-  const prompt = input.prompt.trim();
-  if (!prompt) problems.push("Write the question.");
-  if (prompt.length > SATOSLIM_BODY_MAX) problems.push(`A question can be at most ${SATOSLIM_BODY_MAX} characters.`);
-  if ((input.promptEn ?? "").trim().length > SATOSLIM_BODY_MAX) problems.push(`The English question can be at most ${SATOSLIM_BODY_MAX} characters.`);
-  input.options.forEach((option, index) => {
-    if ((option.titleEn ?? "").trim().length > SATOSLIM_LIST_ROW_MAX) problems.push(`English answer ${index + 1} can be at most ${SATOSLIM_LIST_ROW_MAX} characters.`);
-  });
-  if (input.kind !== "list" && input.kind !== "free_text") problems.push("Choose a list of answers or a typed answer.");
-  if (input.kind === "list") {
-    if (input.options.length < 2) problems.push("A list needs at least two answers.");
-    if (input.options.length > SATOSLIM_LIST_ROWS_MAX) problems.push(`A list can have at most ${SATOSLIM_LIST_ROWS_MAX} answers.`);
-    const titles = input.options.map((option) => option.title.trim());
-    titles.forEach((title, index) => {
-      if (!title) problems.push(`Answer ${index + 1} is empty.`);
-      if (title.length > SATOSLIM_LIST_ROW_MAX) problems.push(`Answer ${index + 1} can be at most ${SATOSLIM_LIST_ROW_MAX} characters.`);
-    });
-    if (new Set(titles.map(normaliseArabic)).size !== titles.length) problems.push("Two answers read the same.");
-    if (input.options.some((option) => !/^[a-z0-9_]{1,30}$/.test(option.id))) problems.push("An answer's code is invalid.");
-  }
-  return problems;
-}
+export const SATOSLIM_DECISION_STEP = "__decision";
+export const SATOSLIM_CHANGE_STEP = "__change";
+const DECISION_STEP = SATOSLIM_DECISION_STEP;
+const CHANGE_STEP = SATOSLIM_CHANGE_STEP;
 
 // ── The automatic replies ──
 
 export type SatoslimAutoReplyKey =
+  | "confirmed_ack"
   | "closing"
   | "change_ask"
   | "cancel_ack"
@@ -741,14 +602,9 @@ export type SatoslimAutoReplyKey =
   | "team_contact"
   | "smart_facts"
   | "after_done"
-  | "language_ask"
   | "faq_menu"
-  | "faq_delivery"
   | "faq_offers"
   | "offer_chosen"
-  | "faq_medical_menu"
-  | "faq_pregnancy"
-  | "faq_chronic"
   | "faq_doctor";
 
 export type SatoslimAutoReply = {
@@ -756,193 +612,132 @@ export type SatoslimAutoReply = {
   label: string;
   note: string;
   defaultBody: string;
-  defaultBodyEn: string;
-  /** One message for every buyer, sent before they have chosen a language: no separate English wording. */
-  shared?: true;
-  /** The page groups the questions-menu answers apart from the chat's own replies. */
+  /** The page groups the two choices' answers apart from the chat's own replies. */
   group: "chat" | "questions" | "smart";
 };
 
+/** The doctor's page (owner, 8 Dec 2026: a medical question gets "the Facebook page link only"). */
+export const SATOSLIM_DOCTOR_PAGE = "https://www.facebook.com/share/1GTaJyMMQ9/";
+
 export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
   {
-    defaultBody: "تحب نكمل معاك بالعربي ولا بالإنجليزي؟\nWould you like us to continue in Arabic or English?",
-    defaultBodyEn: "",
+    defaultBody: "تمام ✅ طلبك اتأكد يا {name} 🌿 فريق ساتوسليم هيتواصل معاك قريب لتأكيد الشحن.\nعندك سؤال؟ اختار من هنا 👇",
     group: "chat",
-    key: "language_ask",
-    label: "Asking the buyer's language",
-    note: "Sent right after the buyer's first tap, with two buttons: عربي and English. Every message after it is in the language they pick.",
-    shared: true,
-  },
-  {
-    defaultBody: "شكراً يا {name} 🌿 سجلنا ردك، وفريق ساتوسليم هيتواصل معاك قريب لتأكيد الشحن.",
-    defaultBodyEn: "Thank you {name} 🌿 we have your reply, and the Satoslim team will contact you soon to confirm the shipping.",
-    group: "chat",
-    key: "closing",
-    label: "Closing message",
-    note: "Sent after the last question, and after a buyer has written what to change. The questions menu follows it.",
+    key: "confirmed_ack",
+    label: "When the buyer presses Confirm",
+    note: "The order is confirmed and the chat ends here, with no more questions. Sent as one message with two buttons: العروض والأسعار and سؤال طبي. Phoenix marks the order confirmed on Easy Orders while it still reads pending.",
   },
   {
     defaultBody: "تمام 👍 اكتب لنا التعديل اللي محتاجه في الطلب (الكمية، العنوان، أو أي حاجة تانية) في رسالة واحدة.",
-    defaultBodyEn: "Sure 👍 write the change you need in your order (the quantity, the address or anything else) in one message.",
     group: "chat",
     key: "change_ask",
     label: "When the buyer presses Change",
-    note: "The buyer's next message is kept as what to change, then the closing message goes.",
+    note: "The buyer's next message is kept as what to change, then the message below goes with the two buttons.",
+  },
+  {
+    defaultBody: "شكراً يا {name} 🌿 سجلنا طلبك، وفريق ساتوسليم هيتواصل معاك قريب.",
+    group: "chat",
+    key: "closing",
+    label: "After the buyer writes what to change",
+    note: "Sent with the two buttons once the buyer has written what to change. Phoenix adds the change to the order on Easy Orders as a private note, which the buyer never sees.",
   },
   {
     defaultBody: "تمام، وصلنا طلب إلغاء الطلب رقم {order} وهنبلغ الفريق فوراً. لو غيرت رأيك ابعتلنا في أي وقت 🌿",
-    defaultBodyEn: "Done, we received your request to cancel order {order} and will tell the team right away. If you change your mind, message us any time 🌿",
     group: "chat",
     key: "cancel_ack",
     label: "When the buyer presses Cancel",
-    note: "The chat ends here. Phoenix does not cancel anything on Easy Orders — the agency is told by this page.",
+    note: "The chat ends here. Phoenix marks the order canceled on Easy Orders while it still reads pending or confirmed; once the agency has moved it on, a private note tells them instead.",
   },
   {
     defaultBody: "معلش مش قادرين نفهم الرد 🙏 من فضلك اختار من الاختيارات.",
-    defaultBodyEn: "Sorry, we could not understand the reply 🙏 please pick one of the choices.",
     group: "chat",
     key: "unrecognised",
     label: "When the reply is not understood",
-    note: "Sent when a buyer types something that is not one of the choices; the choices are shown again under it.",
+    note: "Sent when a buyer types something that is not one of the choices; the three choices are shown again under it.",
   },
   {
     defaultBody: "تحب نكمل في طلبك رقم {order}؟ اختار من الاختيارات 👇",
-    defaultBodyEn: "Shall we go on with order {order}? Pick one of the choices 👇",
     group: "chat",
     key: "decision_again",
     label: "Asking again after a question",
-    note: "When a buyer asks a question (delivery, offers, a medical question) before choosing Confirm, Change or Cancel, the bot answers it, then sends this with the three choices again.",
+    note: "When a buyer asks something (the offers, a medical question) before choosing Confirm, Change or Cancel, the bot answers it, then sends this with the three choices again.",
   },
   {
     defaultBody: "شكراً لرسالتك 🌿 طلبك متسجل عندنا، وفريق ساتوسليم هيرد عليك قريب.",
-    defaultBodyEn: "Thank you for your message 🌿 your order is registered, and the Satoslim team will reply to you soon.",
     group: "chat",
     key: "after_done",
     label: "A message after the chat has ended",
-    note: "Sent once per order, with the questions menu under it. Later messages are kept on the conversation without a reply, unless they ask one of the menu's questions.",
+    note: "Sent once per order, with the two buttons under it. Later messages are kept on the conversation without a reply, unless they ask about the offers, a medical question or the specialist.",
   },
   {
     defaultBody: "معلش مش بنقدر نسمع الرسائل الصوتية أو نفتح الصور والملفات هنا 🙏 ممكن تكتب لنا رسالتك؟",
-    defaultBodyEn: "Sorry, we cannot listen to voice notes or open pictures and files here 🙏 could you type your message?",
     group: "chat",
     key: "not_text",
     label: "A voice note, picture or file",
-    note: "Sent when a buyer sends anything that is not typed words or a tap. The question the chat was on is asked again under it.",
+    note: "Sent when a buyer sends anything that is not typed words or a tap. The choice the chat was on is asked again under it.",
   },
   {
     defaultBody: "وصلتنا رسالتك يا {name} 🌿 هنبلغ فريق ساتوسليم، وحد من الفريق هيتواصل معاك في أقرب وقت.",
-    defaultBodyEn: "We have your message {name} 🌿 the Satoslim team has been told, and one of the team will contact you as soon as possible.",
     group: "chat",
     key: "handoff",
     label: "Passing the buyer to the team",
-    note: "Sent when the buyer needs a person (a problem, a complaint, something the bot does not know) and the bot has no words of its own for it. The chat is marked \"Needs a person\" on this page.",
+    note: "Sent when the buyer needs a person (a problem, a complaint, something the bot does not know) and the bot has no words of its own for it. The chat is marked \"Needs a person\" on the chats page.",
   },
   {
-    defaultBody: "للتواصل السريع مع فريق ساتوسليم: اتصل أو ابعت واتساب على 01050277042 📞",
-    defaultBodyEn: "To reach the Satoslim team quickly: call or WhatsApp 01050277042 📞",
+    defaultBody: `للتواصل مع المختص: اتصل أو ابعت واتساب على ${SATOSLIM_TEAM_PHONE} 📞`,
     group: "chat",
     key: "team_contact",
-    label: "The team's number",
-    note: "Added under every reply to a buyer who needs a person, so they can reach the team themselves. The bot alerts the same line.",
+    label: "The specialist's number",
+    note: "Sent when the buyer picks التواصل مع مختص from the offers list, when they ask when the order arrives (the bot never states a delivery time), and under every reply to a buyer who needs a person. Picking the specialist marks the chat \"Needs a person\" and alerts the team's line.",
   },
   {
     defaultBody: "عندك سؤال؟ اختار من هنا 👇",
-    defaultBodyEn: "Have a question? Pick one below 👇",
     group: "questions",
     key: "faq_menu",
-    label: "The questions menu",
-    note: "Sent with three buttons — delivery, offers, medical question — after the closing message.",
-  },
-  {
-    defaultBody: "🚚 التوصيل: القاهرة خلال 48 ساعة، وباقي المحافظات من 3 إلى 5 أيام عمل.",
-    defaultBodyEn: "🚚 Delivery: Cairo within 48 hours; other governorates in 3 to 5 working days.",
-    group: "questions",
-    key: "faq_delivery",
-    label: "Delivery time",
-    note: "Answers the delivery button, and a buyer who writes about delivery or shipping after the chat.",
+    label: "The two choices",
+    note: "Sent with two buttons, العروض والأسعار and سؤال طبي, under the message after a change.",
   },
   {
     defaultBody:
       "🎁 عروض ساتوسليم:\n• علبة واحدة: 330 جنيه\n• علبتين: 495 جنيه بدل 660 (خصم 25%)\n• 3 علب: 660 جنيه بدل 990 (خصم 33%)\n• 5 علب: 990 جنيه بدل 1650 (خصم 40%)",
-    defaultBodyEn:
-      "🎁 Satoslim offers:\n• 1 box: 330 EGP\n• 2 boxes: 495 EGP instead of 660 (25% off)\n• 3 boxes: 660 EGP instead of 990 (33% off)\n• 5 boxes: 990 EGP instead of 1650 (40% off)",
     group: "questions",
     key: "faq_offers",
-    label: "Offers and prices",
-    note: "Answers the offers button, and a buyer who asks about the price or an offer after the chat. Sent with a list the buyer picks an offer from (1, 2, 3 or 5 boxes).",
+    label: "العروض والأسعار",
+    note: "Answers العروض والأسعار, and a buyer who asks about the price or an offer. Sent with a list of five rows: the four offers (1, 2, 3 or 5 boxes) and التواصل مع مختص.",
   },
   {
     defaultBody: "تمام 👍 سجلنا إنك عايز عرض {offer} بـ {price} جنيه. فريق ساتوسليم هيكلمك يأكد التعديل على طلبك رقم {order} 🌿",
-    defaultBodyEn: "Great 👍 we noted you want the {offer} offer for {price} EGP. The Satoslim team will call you to confirm the change to order {order} 🌿",
     group: "questions",
     key: "offer_chosen",
     label: "When the buyer picks an offer",
-    note: "Sent when the buyer picks an offer from the list, or writes one (\"علبتين\", \"3 علب\"). {offer} and {price} become the offer and its price. Phoenix does not change the order on Easy Orders: the choice shows on this page for the agency.",
+    note: "Sent when the buyer picks an offer from the list, or writes one (\"علبتين\", \"3 علب\"). {offer} and {price} become the offer and its price. Phoenix adds the offer to the order on Easy Orders as a private note; the agency changes the boxes, and the next read brings them into Phoenix.",
   },
   {
-    defaultBody: "اختار سؤالك الطبي 👇",
-    defaultBodyEn: "Choose your medical question 👇",
-    group: "questions",
-    key: "faq_medical_menu",
-    label: "The medical questions menu",
-    note: "Sent when the buyer presses Medical question, with three buttons: pregnancy or breastfeeding, diabetes or blood pressure, another question.",
-  },
-  {
-    defaultBody: "ساتوسليم لا يُستخدم أثناء الحمل أو الرضاعة 🙏",
-    defaultBodyEn: "Satoslim must not be taken during pregnancy or breastfeeding 🙏",
-    group: "questions",
-    key: "faq_pregnancy",
-    label: "Pregnancy or breastfeeding",
-    note: "Answers the pregnancy button, and a buyer who writes about pregnancy or breastfeeding after the chat.",
-  },
-  {
-    // The owner's wording (8 Dec 2026, "Doctor, plus our page"): this answer never tells a buyer the product is safe
-    // for them. It is the same text as the saved rows `faq_chronic` and `faq_chronic.en`, so resetting the reply on
-    // the page sends the same line. Pinned by tests/satoslim-whatsapp.test.ts.
-    defaultBody: "لو عندك سكر أو ضغط، استشير طبيبك الأول، وتقدر كمان تسأل دكتور ساتوسليم على صفحتنا على فيسبوك 🩺",
-    defaultBodyEn: "If you have diabetes or high blood pressure, ask your doctor first. You can also message the Satoslim doctor on our Facebook page 🩺",
-    group: "questions",
-    key: "faq_chronic",
-    label: "Diabetes or blood pressure",
-    note: "Answers the diabetes button, and a buyer who writes about diabetes or blood pressure after the chat.",
-  },
-  {
-    defaultBody: "لأي سؤال طبي تاني، تقدر تكلم دكتور ساتوسليم على صفحتنا على فيسبوك وهيرد عليك 🩺",
-    defaultBodyEn: "For any other medical question, you can message the Satoslim doctor on our Facebook page and they will answer you 🩺",
+    defaultBody: `لأي سؤال طبي، كلم دكتور ساتوسليم على صفحتنا على فيسبوك:\n${SATOSLIM_DOCTOR_PAGE} 🩺`,
     group: "questions",
     key: "faq_doctor",
-    label: "Any other medical question",
-    note: "Put the doctor's Facebook page link in this reply. Sent for Another question.",
+    label: "سؤال طبي — the doctor's page",
+    note: "Answers سؤال طبي, and every health question a buyer types: the doctor's Facebook page only. The bot never answers a medical question itself.",
   },
   {
     defaultBody: "",
-    defaultBodyEn: "",
     group: "smart",
     key: "smart_facts",
     label: "What the bot knows",
-    note: "Never sent to anyone. Write the facts the bot may use when a buyer asks something the replies above do not answer: how to pay, returns, how to take it, where you ship. The bot answers only from these lines and the replies on this page; anything else goes to the team. Leave out anything you would not want quoted to a buyer.",
-    shared: true,
+    note: "Never sent to anyone. Write the facts the bot may use when a buyer asks something the replies above do not answer: how to pay, returns, how to take it, where you ship. The bot answers only from these lines and the replies on this page; anything else goes to the team. Leave out anything you would not want quoted to a buyer, and never a delivery time.",
   },
 ];
-
-/** English wording is saved under "<key>.en" beside the Arabic "<key>". */
-export const SATOSLIM_ENGLISH_SUFFIX = ".en";
 
 export function isSatoslimAutoReplyKey(key: string): key is SatoslimAutoReplyKey {
   return SATOSLIM_AUTO_REPLIES.some((reply) => reply.key === key);
 }
 
-/** "closing" → { key: "closing", language: "ar" }; "closing.en" → English. Null for anything else. */
-export function readStoredReplyKey(stored: string): { key: SatoslimAutoReplyKey; language: SatoslimLanguage } | null {
-  const english = stored.endsWith(SATOSLIM_ENGLISH_SUFFIX);
-  const key = english ? stored.slice(0, -SATOSLIM_ENGLISH_SUFFIX.length) : stored;
-  if (!isSatoslimAutoReplyKey(key)) return null;
-  if (english && SATOSLIM_AUTO_REPLIES.find((reply) => reply.key === key)?.shared) return null;
-  return { key, language: english ? "en" : "ar" };
-}
-
-export function storedReplyKey(key: SatoslimAutoReplyKey, language: SatoslimLanguage): string {
-  return language === "en" ? `${key}${SATOSLIM_ENGLISH_SUFFIX}` : key;
+/**
+ * A saved row's key as one of the bot's replies, or null. The "<key>.en" rows of the English wording (retired with the
+ * language question, 8 Dec 2026) and the rows of retired replies are never read.
+ */
+export function readStoredReplyKey(stored: string): SatoslimAutoReplyKey | null {
+  return isSatoslimAutoReplyKey(stored) ? stored : null;
 }
 
 export function autoReplyViolations(body: string): string[] {
@@ -951,20 +746,10 @@ export function autoReplyViolations(body: string): string[] {
   return [];
 }
 
-/**
- * The replies in force in one language: the saved wording, else the code default. An English reply with neither falls
- * back to the Arabic one in force, so a buyer who picked English is never sent an empty message.
- */
-export function effectiveAutoReplies(overrides: ReadonlyMap<string, string>, language: SatoslimLanguage = "ar"): Record<SatoslimAutoReplyKey, string> {
+/** The replies in force: the saved wording, else the code default. */
+export function effectiveAutoReplies(overrides: ReadonlyMap<string, string>): Record<SatoslimAutoReplyKey, string> {
   const replies = {} as Record<SatoslimAutoReplyKey, string>;
-  for (const reply of SATOSLIM_AUTO_REPLIES) {
-    const arabic = clean(overrides.get(reply.key) ?? null) ?? reply.defaultBody;
-    if (language === "ar" || reply.shared) {
-      replies[reply.key] = arabic;
-      continue;
-    }
-    replies[reply.key] = clean(overrides.get(storedReplyKey(reply.key, "en")) ?? null) ?? clean(reply.defaultBodyEn) ?? arabic;
-  }
+  for (const reply of SATOSLIM_AUTO_REPLIES) replies[reply.key] = clean(overrides.get(reply.key) ?? null) ?? reply.defaultBody;
   return replies;
 }
 
@@ -1029,73 +814,90 @@ export function parseBuyerDecision(inbound: Pick<SatoslimInbound, "replyId" | "t
   return hits.length === 1 ? hits[0]! : null;
 }
 
-// ── Reading the language ──
+// ── The two choices: the offers, and a medical question (owner, 8 Dec 2026) ──
 
-export const SATOSLIM_LANGUAGE_REPLY_IDS: Record<SatoslimLanguage, string> = { ar: "LANG|ar", en: "LANG|en" };
-/** The two language buttons read the same in both languages, each in its own script. */
-export const SATOSLIM_LANGUAGE_BUTTONS: Record<SatoslimLanguage, string> = { ar: "عربي", en: "English" };
+/** The two buttons after confirm. */
+export type SatoslimFaqTopic = "offers" | "medical";
 
-const LANGUAGE_WORDS: Record<SatoslimLanguage, string[]> = {
-  ar: ["عربي", "العربي", "عربيه", "بالعربي", "arabic", "arabi", "araby", "ar", "1", "١"],
-  en: ["english", "انجليزي", "الانجليزي", "انجلش", "بالانجليزي", "انكليزي", "en", "eng", "2", "٢"],
-};
-
-/** The buyer's language from a tap or a typed word, or null when it is not clearly one of the two. */
-export function parseBuyerLanguage(inbound: Pick<SatoslimInbound, "replyId" | "text">): SatoslimLanguage | null {
-  if (inbound.replyId === SATOSLIM_LANGUAGE_REPLY_IDS.ar) return "ar";
-  if (inbound.replyId === SATOSLIM_LANGUAGE_REPLY_IDS.en) return "en";
-  const text = normaliseArabic(inbound.text ?? "");
-  if (!text) return null;
-  const words = new Set(text.split(" "));
-  const hits = (Object.keys(LANGUAGE_WORDS) as SatoslimLanguage[]).filter((language) => LANGUAGE_WORDS[language].some((word) => words.has(word)));
-  return hits.length === 1 ? hits[0]! : null;
-}
-
-/** The language a chat is in: the buyer's pick, else Arabic (the template's own language). */
-export function conversationLanguage(answers: SatoslimAnswers): SatoslimLanguage {
-  return answers.language === "en" ? "en" : "ar";
-}
-
-// ── The questions menu ──
-
-/**
- * The owner (6 Dec 2026), from the agency's answers: delivery (Cairo 48 hours, elsewhere 3–5 working days), the four
- * offers, and medical questions — the bot answers pregnancy/breastfeeding (not to be taken) and controlled diabetes or
- * blood pressure (safe) itself; anything else goes to the doctor on the Facebook page.
- */
-export type SatoslimFaqTopic = "delivery" | "offers" | "medical" | "med_pregnancy" | "med_chronic" | "med_other";
-
-const FAQ_PREFIX = "FAQ";
-
-export function faqReplyId(topic: SatoslimFaqTopic): string {
-  return `${FAQ_PREFIX}|${topic}`;
-}
+/** What a buyer can ask: the two choices, when the order arrives (→ the specialist's number), or a person. */
+export type SatoslimAsk = SatoslimFaqTopic | "specialist" | "contact";
 
 /** Button words live in code (Meta: at most 20 characters); the replies they open are the owner's. */
-export const SATOSLIM_FAQ_BUTTONS: Record<SatoslimLanguage, Record<SatoslimFaqTopic, string>> = {
-  ar: {
-    delivery: "مواعيد التوصيل",
-    med_chronic: "سكر أو ضغط",
-    med_other: "سؤال طبي تاني",
-    med_pregnancy: "حامل أو مرضعة",
-    medical: "سؤال طبي",
-    offers: "العروض والأسعار",
-  },
-  en: {
-    delivery: "Delivery time",
-    med_chronic: "Diabetes/pressure",
-    med_other: "Other question",
-    med_pregnancy: "Pregnant/breastfeed",
-    medical: "Medical question",
-    offers: "Offers & prices",
-  },
-};
+export const SATOSLIM_FAQ_BUTTONS: Record<SatoslimFaqTopic, string> = { medical: "سؤال طبي", offers: "العروض والأسعار" };
+export const SATOSLIM_FAQ_MAIN: readonly SatoslimFaqTopic[] = ["offers", "medical"];
 
-export const SATOSLIM_FAQ_MAIN: readonly SatoslimFaqTopic[] = ["delivery", "offers", "medical"];
+/** The fifth row of the offers list: the specialist's number (owner, 8 Dec 2026). */
+export const SATOSLIM_CONTACT_TITLE = "التواصل مع مختص";
+
+const ASK_REPLY_IDS: Record<SatoslimAsk, string> = { contact: "TEAM|contact", medical: "FAQ|medical", offers: "FAQ|offers", specialist: "FAQ|specialist" };
+
+/** A button of the menus sent before 8 Dec 2026 still answers when tapped: delivery → the specialist, medical → the doctor. */
+const LEGACY_ASK_IDS: ReadonlyMap<string, SatoslimAsk> = new Map([
+  ["FAQ|delivery", "specialist"],
+  ["FAQ|med_chronic", "medical"],
+  ["FAQ|med_other", "medical"],
+  ["FAQ|med_pregnancy", "medical"],
+]);
+
+export function askReplyId(ask: SatoslimAsk): string {
+  return ASK_REPLY_IDS[ask];
+}
+
+function askFromReplyId(replyId: string | null): SatoslimAsk | null {
+  if (!replyId) return null;
+  return (Object.keys(ASK_REPLY_IDS) as SatoslimAsk[]).find((ask) => ASK_REPLY_IDS[ask] === replyId) ?? LEGACY_ASK_IDS.get(replyId) ?? null;
+}
+
+/** Words a buyer writes when asking, after normaliseArabic. A medical worry wins; a delivery word goes to the specialist. */
+const ASK_WORDS: Array<[SatoslimAsk, string[]]> = [
+  [
+    "medical",
+    ["طبي", "حامل", "حمل", "الحمل", "رضاعه", "الرضاعه", "مرضعه", "برضع", "ارضع", "سكر", "السكر", "سكري", "ضغط", "الضغط", "medical", "pregnant", "pregnancy", "breastfeeding", "breastfeed", "nursing", "diabetes", "diabetic", "pressure", "hypertension"],
+  ],
+  ["contact", ["مختص", "المختص", "specialist"]],
+  ["offers", ["سعر", "السعر", "بكام", "عرض", "العرض", "عروض", "العروض", "خصم", "price", "prices", "offer", "offers", "discount", "cost"]],
+  ["specialist", ["توصيل", "التوصيل", "شحن", "الشحن", "يوصل", "هيوصل", "امتي", "delivery", "deliver", "shipping", "arrive", "when"]],
+];
+
+/** What a tap or typed words ask, or null. */
+export function parseAsk(inbound: Pick<SatoslimInbound, "replyId" | "text">): SatoslimAsk | null {
+  const tapped = askFromReplyId(inbound.replyId);
+  if (tapped) return tapped;
+  const text = normaliseArabic(inbound.text ?? "");
+  if (!text) return null;
+  if (text === normaliseArabic(SATOSLIM_CONTACT_TITLE)) return "contact";
+  const words = new Set(text.split(" "));
+  for (const [ask, list] of ASK_WORDS) if (list.some((word) => words.has(word))) return ask;
+  return null;
+}
+
+/** Words that make a message a question, after normaliseArabic. */
+const QUESTION_WORDS = ["ايه", "امتي", "كام", "بكام", "هل", "ازاي", "فين", "ليه", "ينفع", "اعرف", "متاح", "متاحه", "what", "when", "how", "where", "which", "can"];
+const TOPIC_WORDS = new Set(ASK_WORDS.flatMap(([, list]) => list));
+
+/**
+ * What a buyer asks in the MIDDLE of the chat, where a typed message would otherwise be taken as their decision or their
+ * change: a tap, or a typed message that is a question ("ايه العروض المتاحة", "الشحن هيوصل امتي؟") or nothing but the
+ * topic ("العروض"). The owner (7 Dec 2026): he pressed Change, asked "ايه العروض المتاحة", and the bot kept the
+ * question as his change and closed the chat. A change that only mentions a topic ("عايز اغير العنوان والتوصيل بعد
+ * الضهر") is still the change.
+ */
+export function parseMidChatQuestion(inbound: Pick<SatoslimInbound, "replyId" | "text">): SatoslimAsk | null {
+  const tapped = askFromReplyId(inbound.replyId);
+  if (tapped) return tapped;
+  const ask = parseAsk({ replyId: null, text: inbound.text });
+  if (!ask) return null;
+  const raw = String(inbound.text ?? "");
+  const words = normaliseArabic(raw).split(" ");
+  if (/[?؟]/.test(raw) || words.some((word) => QUESTION_WORDS.includes(word))) return ask;
+  return words.every((word) => TOPIC_WORDS.has(word)) ? ask : null;
+}
+
+// ── The offers ──
 
 /**
  * The four offers the buyer can pick from the offers list (owner, 6 Dec 2026, from the agency's price list — the same
- * figures as the "Offers and prices" reply). A change of price is a change HERE and in that reply.
+ * figures as the "العروض والأسعار" reply). A change of price is a change HERE and in that reply.
  */
 export type SatoslimOffer = { boxes: 1 | 2 | 3 | 5; price: number; was: number };
 
@@ -1112,9 +914,8 @@ export function offerReplyId(boxes: number): string {
   return `${OFFER_PREFIX}|${boxes}`;
 }
 
-/** "علبتين" / "2 boxes": the offer's name as the buyer reads it. */
-export function offerName(offer: SatoslimOffer, language: SatoslimLanguage): string {
-  if (language === "en") return offer.boxes === 1 ? "1 box" : `${offer.boxes} boxes`;
+/** "علبتين": the offer's name as the buyer reads it. */
+export function offerName(offer: SatoslimOffer): string {
   if (offer.boxes === 1) return "علبة واحدة";
   if (offer.boxes === 2) return "علبتين";
   return `${offer.boxes} علب`;
@@ -1156,56 +957,17 @@ export function parseOfferChoice(inbound: Pick<SatoslimInbound, "replyId" | "tex
   if (words.some((word) => BOX_WORDS.includes(word)) || words.includes("عرض") || words.includes("offer")) return counts[0]!;
   return input.offersShown && words.length === 1 ? counts[0]! : null;
 }
-export const SATOSLIM_FAQ_MEDICAL: readonly SatoslimFaqTopic[] = ["med_pregnancy", "med_chronic", "med_other"];
 
-const FAQ_ANSWER: Record<Exclude<SatoslimFaqTopic, "medical">, SatoslimAutoReplyKey> = {
-  delivery: "faq_delivery",
-  med_chronic: "faq_chronic",
-  med_other: "faq_doctor",
-  med_pregnancy: "faq_pregnancy",
-  offers: "faq_offers",
-};
-
-/** Words a buyer writes when asking one of the menu's questions, after normaliseArabic. */
-const FAQ_WORDS: Array<[SatoslimFaqTopic, string[]]> = [
-  ["med_pregnancy", ["حامل", "حمل", "الحمل", "رضاعه", "الرضاعه", "مرضعه", "برضع", "ارضع", "pregnant", "pregnancy", "breastfeeding", "breastfeed", "nursing"]],
-  ["med_chronic", ["سكر", "السكر", "سكري", "ضغط", "الضغط", "diabetes", "diabetic", "sugar", "pressure", "hypertension"]],
-  ["offers", ["سعر", "السعر", "بكام", "عرض", "العرض", "عروض", "العروض", "خصم", "price", "prices", "offer", "offers", "discount", "cost"]],
-  ["delivery", ["توصيل", "التوصيل", "شحن", "الشحن", "يوصل", "هيوصل", "امتي", "delivery", "deliver", "shipping", "arrive", "when"]],
-];
-
-/** The menu topic a tap or a typed question asks, or null. A medical worry wins over a price or a delivery word. */
-export function parseFaqTopic(inbound: Pick<SatoslimInbound, "replyId" | "text">): SatoslimFaqTopic | null {
-  if (inbound.replyId) {
-    const [prefix, topic] = inbound.replyId.split("|");
-    if (prefix === FAQ_PREFIX && topic && (topic in SATOSLIM_FAQ_BUTTONS.ar)) return topic as SatoslimFaqTopic;
-  }
-  const text = normaliseArabic(inbound.text ?? "");
-  if (!text) return null;
-  const words = new Set(text.split(" "));
-  for (const [topic, list] of FAQ_WORDS) if (list.some((word) => words.has(word))) return topic;
-  return null;
+/** The offer kept on a chat, or null. */
+export function satoslimOfferChoice(answers: SatoslimAnswers | null | undefined): SatoslimOffer | null {
+  const choice = answers?.offer_choice as { boxes?: unknown } | undefined;
+  return SATOSLIM_OFFERS.find((offer) => offer.boxes === choice?.boxes) ?? null;
 }
 
-/** Words that make a message a question, after normaliseArabic. */
-const QUESTION_WORDS = ["ايه", "امتي", "كام", "بكام", "هل", "ازاي", "فين", "ليه", "ينفع", "اعرف", "متاح", "متاحه", "what", "when", "how", "where", "which", "can"];
-const TOPIC_WORDS = new Set(FAQ_WORDS.flatMap(([, list]) => list));
-
-/**
- * The menu question a buyer asks in the MIDDLE of the chat, where a typed message would otherwise be taken as their
- * answer: a menu tap, or a typed message that is a question ("ايه العروض المتاحة", "الشحن هيوصل امتي؟") or nothing
- * but the topic ("العروض"). The owner (7 Dec 2026): he pressed Change, asked "ايه العروض المتاحة", and the bot kept
- * the question as his change and closed the chat. A change that only mentions a topic ("عايز اغير العنوان والتوصيل
- * بعد الضهر") is still the change.
- */
-export function parseMidChatQuestion(inbound: Pick<SatoslimInbound, "replyId" | "text">): SatoslimFaqTopic | null {
-  if (inbound.replyId?.startsWith(`${FAQ_PREFIX}|`)) return parseFaqTopic(inbound);
-  const topic = parseFaqTopic({ replyId: null, text: inbound.text });
-  if (!topic) return null;
-  const raw = String(inbound.text ?? "");
-  const words = normaliseArabic(raw).split(" ");
-  if (/[?؟]/.test(raw) || words.some((word) => QUESTION_WORDS.includes(word))) return topic;
-  return words.every((word) => TOPIC_WORDS.has(word)) ? topic : null;
+/** "3 boxes · 660 EGP" for the export and the chats page; empty when no offer was picked. */
+export function offerPickedLabel(answers: SatoslimAnswers | null | undefined): string {
+  const offer = satoslimOfferChoice(answers);
+  return offer ? `${offer.boxes === 1 ? "1 box" : `${offer.boxes} boxes`} · ${formatEgp(offer.price)} EGP` : "";
 }
 
 // ── One step of the chat ──
@@ -1222,20 +984,15 @@ export type SatoslimConversationState = {
 
 export type SatoslimOutgoing =
   | { kind: "text"; text: string }
-  | { kind: "question"; question: SatoslimQuestion; language?: SatoslimLanguage }
   | { kind: "decision_buttons"; body: string }
-  | { kind: "language_buttons"; body: string }
-  | { kind: "faq_menu"; body: string; menu: "main" | "medical"; language: SatoslimLanguage }
-  | { kind: "offer_list"; body: string; language: SatoslimLanguage };
+  | { kind: "faq_menu"; body: string }
+  | { kind: "offer_list"; body: string };
 
 export type SatoslimStep = {
   outcome:
     | "confirmed"
     | "change_requested"
     | "cancelled"
-    | "language_asked"
-    | "language_chosen"
-    | "answered"
     | "completed"
     | "unrecognised"
     | "faq_answered"
@@ -1257,54 +1014,15 @@ export type SatoslimStep = {
 };
 
 export type SatoslimStepContext = {
-  /** Every question, active or not, in order. */
-  questions: SatoslimQuestion[];
-  /** The replies in Arabic. */
   replies: Record<SatoslimAutoReplyKey, string>;
-  /** The replies in English; absent = the English defaults over `replies`. */
-  repliesEn?: Record<SatoslimAutoReplyKey, string>;
   buttons: SatoslimButtonLabels;
   vars: SatoslimReplyVars;
 };
 
-export function replyIn(ctx: SatoslimStepContext, key: SatoslimAutoReplyKey, language: SatoslimLanguage, extra: { offer?: string; price?: string } = {}): string {
-  const english = language === "ar" ? null : ctx.repliesEn?.[key] ?? (SATOSLIM_AUTO_REPLIES.find((reply) => reply.key === key)?.shared ? ctx.replies[key] : clean(SATOSLIM_AUTO_REPLIES.find((reply) => reply.key === key)?.defaultBodyEn ?? null) ?? ctx.replies[key]);
-  const filled = fillReply(english ?? ctx.replies[key], ctx.vars);
+export function replyIn(ctx: SatoslimStepContext, key: SatoslimAutoReplyKey, extra: { offer?: string; price?: string } = {}): string {
+  const filled = fillReply(ctx.replies[key], ctx.vars);
   // {offer} and {price} exist only in the offer-chosen reply; elsewhere they are left as written.
   return filled.replace(/\{(offer|price)\}/g, (whole, name: "offer" | "price") => extra[name] ?? whole);
-}
-
-/** The next active question the buyer has not answered yet, or null when they are all answered. */
-export function nextQuestion(questions: SatoslimQuestion[], answers: SatoslimAnswers): SatoslimQuestion | null {
-  return questions.find((question) => question.isActive && !(question.key in answers)) ?? null;
-}
-
-const LIST_ID_PREFIX = "SQ";
-
-/** A list row's / reply button's id: SQ|<question>|<answer>. */
-export function questionOptionReplyId(questionKey: string, optionId: string): string {
-  return `${LIST_ID_PREFIX}|${questionKey}|${optionId}`;
-}
-
-function optionTitle(option: SatoslimQuestionOption, language: SatoslimLanguage): string {
-  return inLanguage(option.title, option.titleEn, language);
-}
-
-function matchOption(question: SatoslimQuestion, inbound: Pick<SatoslimInbound, "replyId" | "text">): SatoslimQuestionOption | null {
-  if (inbound.replyId) {
-    const [prefix, key, optionId] = inbound.replyId.split("|");
-    if (prefix === LIST_ID_PREFIX && key === question.key) {
-      const tapped = question.options.find((option) => option.id === optionId);
-      if (tapped) return tapped;
-    }
-  }
-  const typed = normaliseArabic(inbound.text ?? "");
-  if (!typed) return null;
-  const byTitle = question.options.find((option) => normaliseArabic(option.title) === typed || (option.titleEn ? normaliseArabic(option.titleEn) === typed : false));
-  if (byTitle) return byTitle;
-  const number = Number(typed.replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit))));
-  if (Number.isInteger(number) && number >= 1 && number <= question.options.length) return question.options[number - 1]!;
-  return null;
 }
 
 function typedAnswer(inbound: Pick<SatoslimInbound, "text">): string | null {
@@ -1312,112 +1030,83 @@ function typedAnswer(inbound: Pick<SatoslimInbound, "text">): string | null {
   return text ? text.slice(0, SATOSLIM_ANSWER_MAX) : null;
 }
 
-function mainMenu(body: string, language: SatoslimLanguage): SatoslimOutgoing {
-  return { body, kind: "faq_menu", language, menu: "main" };
+function keepLast(list: unknown, item: string, max: number): string[] {
+  const before = Array.isArray(list) ? (list as unknown[]).filter((entry): entry is string => typeof entry === "string") : [];
+  return [...before.slice(-(max - 1)), item];
 }
 
-function closeWith(answers: SatoslimAnswers, ctx: SatoslimStepContext, outcome: SatoslimStep["outcome"]): SatoslimStep {
-  const language = conversationLanguage(answers);
-  return {
-    outcome,
-    patch: { answers, current_question_key: null, status: "done" },
-    send: [
-      { kind: "text", text: replyIn(ctx, "closing", language) },
-      mainMenu(replyIn(ctx, "faq_menu", language), language),
-    ],
-  };
+/** A message with the two buttons under it. */
+function menu(body: string): SatoslimOutgoing {
+  return { body, kind: "faq_menu" };
 }
 
-function askQuestion(question: SatoslimQuestion, language: SatoslimLanguage): SatoslimOutgoing {
-  return language === "en" ? { kind: "question", language, question } : { kind: "question", question };
-}
-
-function advance(answers: SatoslimAnswers, ctx: SatoslimStepContext, outcome: SatoslimStep["outcome"]): SatoslimStep {
-  const next = nextQuestion(ctx.questions, answers);
-  if (!next) return closeWith(answers, ctx, outcome === "answered" ? "completed" : outcome);
-  return { outcome, patch: { answers, current_question_key: next.key, status: "open" }, send: [askQuestion(next, conversationLanguage(answers))] };
-}
-
-/** What a decision leads to once the language is known. */
-function afterLanguage(decision: SatoslimDecision, answers: SatoslimAnswers, ctx: SatoslimStepContext): SatoslimStep {
-  const language = conversationLanguage(answers);
-  if (decision === "cancel") {
-    return {
-      outcome: "cancelled",
-      patch: { answers, current_question_key: null, status: "done" },
-      send: [{ kind: "text", text: replyIn(ctx, "cancel_ack", language) }],
-    };
-  }
-  if (decision === "change") {
-    const offer = savedOffer(answers);
-    if (offer) return closeWithOffer({ ...answers, change_request: answers.change_request ?? offerName(offer, "ar") }, offer, ctx);
-    return {
-      outcome: "change_requested",
-      patch: { answers, current_question_key: CHANGE_STEP, status: "open" },
-      send: [{ kind: "text", text: replyIn(ctx, "change_ask", language) }],
-    };
-  }
-  return advance(answers, ctx, "confirmed");
+/** What an ask is answered with: the offers as the list to pick from, a medical question as the doctor's page only. */
+function answerAsk(ask: SatoslimAsk, ctx: SatoslimStepContext): SatoslimOutgoing[] {
+  if (ask === "offers") return [{ body: replyIn(ctx, "faq_offers"), kind: "offer_list" }];
+  if (ask === "medical") return [{ kind: "text", text: replyIn(ctx, "faq_doctor") }];
+  return [{ kind: "text", text: replyIn(ctx, "team_contact") }];
 }
 
 /**
- * A menu question answered; the main menu comes back under the answer so another can be asked. The offers answer
- * comes as a list the buyer picks an offer from instead (owner, 7 Dec 2026: "when i choose the offers it didn't
- * understand").
+ * The chat's answers after an ask, or undefined when nothing changes: the offers list is remembered, so a bare "2"
+ * next is read as an offer; a buyer who asked for the specialist is marked "Needs a person" with their words.
  */
-function answerFaq(topic: SatoslimFaqTopic, language: SatoslimLanguage, ctx: SatoslimStepContext): SatoslimOutgoing[] {
-  if (topic === "medical") return [{ body: replyIn(ctx, "faq_medical_menu", language), kind: "faq_menu", language, menu: "medical" }];
-  if (topic === "offers") return [{ body: replyIn(ctx, "faq_offers", language), kind: "offer_list", language }];
-  return [mainMenu(replyIn(ctx, FAQ_ANSWER[topic], language), language)];
+function answersAfterAsk(ask: SatoslimAsk, answers: SatoslimAnswers, said: string | null): SatoslimAnswers | undefined {
+  if (ask === "offers") return { ...answers, offers_shown: true };
+  if (ask === "contact") return { ...answers, needs_human: keepLast(answers.needs_human, said ?? SATOSLIM_CONTACT_TITLE, 5) };
+  return undefined;
 }
 
-/**
- * A menu question asked in the middle of the chat (owner, 7 Dec 2026): answered on its own — the offers as the list to
- * pick from, a medical question as the medical menu, the rest as plain text — and the chat's own question follows.
- */
-function answerMidway(topic: SatoslimFaqTopic, language: SatoslimLanguage, ctx: SatoslimStepContext): SatoslimOutgoing[] {
-  if (topic === "medical") return [{ body: replyIn(ctx, "faq_medical_menu", language), kind: "faq_menu", language, menu: "medical" }];
-  if (topic === "offers") return [{ body: replyIn(ctx, "faq_offers", language), kind: "offer_list", language }];
-  return [{ kind: "text", text: replyIn(ctx, FAQ_ANSWER[topic], language) }];
+/** Picking the specialist is handed over: the team's line is alerted (inbound.ts), at most once in six hours. */
+function askOutcome(ask: SatoslimAsk): SatoslimStep["outcome"] {
+  return ask === "contact" ? "handed_over" : "faq_answered";
 }
 
-/** The offers list remembered on the chat, so a bare "2" next is read as an offer. */
-function shownFor(topic: SatoslimFaqTopic, answers: SatoslimAnswers): SatoslimAnswers | undefined {
-  return topic === "offers" ? { ...answers, offers_shown: true } : undefined;
-}
-
-function offerChosenText(offer: SatoslimOffer, language: SatoslimLanguage, ctx: SatoslimStepContext): string {
-  return replyIn(ctx, "offer_chosen", language, { offer: offerName(offer, language), price: formatEgp(offer.price) });
+function offerChosenText(offer: SatoslimOffer, ctx: SatoslimStepContext): string {
+  return replyIn(ctx, "offer_chosen", { offer: offerName(offer), price: formatEgp(offer.price) });
 }
 
 function withOffer(answers: SatoslimAnswers, offer: SatoslimOffer): SatoslimAnswers {
   return { ...answers, offer_choice: { boxes: offer.boxes, price: offer.price } };
 }
 
-/** An offer picked while changing the order: the choice is the change, and the chat ends on the offer's reply. */
-function closeWithOffer(answers: SatoslimAnswers, offer: SatoslimOffer, ctx: SatoslimStepContext): SatoslimStep {
-  const language = conversationLanguage(answers);
-  return { outcome: "offer_chosen", patch: { answers, current_question_key: null, status: "done" }, send: [mainMenu(offerChosenText(offer, language, ctx), language)] };
+/** An offer picked while deciding or changing: the choice is the change, and the chat ends on the offer's reply. */
+function closeWithOffer(answers: SatoslimAnswers, offer: SatoslimOffer, ctx: SatoslimStepContext, decision?: SatoslimDecision): SatoslimStep {
+  return {
+    outcome: "offer_chosen",
+    patch: { answers, current_question_key: null, status: "done", ...(decision ? { buyer_decision: decision } : {}) },
+    send: [menu(offerChosenText(offer, ctx))],
+  };
 }
 
-function savedOffer(answers: SatoslimAnswers): SatoslimOffer | null {
-  const choice = answers.offer_choice as { boxes?: unknown } | undefined;
-  return SATOSLIM_OFFERS.find((offer) => offer.boxes === choice?.boxes) ?? null;
+/** The buyer's decision, carried out: confirm closes the chat at once (owner, 8 Dec 2026), change asks what to change. */
+function decide(decision: SatoslimDecision, answers: SatoslimAnswers, ctx: SatoslimStepContext): SatoslimStep {
+  if (decision === "cancel") {
+    return { outcome: "cancelled", patch: { answers, buyer_decision: "cancel", current_question_key: null, status: "done" }, send: [{ kind: "text", text: replyIn(ctx, "cancel_ack") }] };
+  }
+  if (decision === "change") {
+    const offer = satoslimOfferChoice(answers);
+    if (offer) return closeWithOffer({ ...answers, change_request: answers.change_request ?? offerName(offer) }, offer, ctx, "change");
+    return { outcome: "change_requested", patch: { answers, buyer_decision: "change", current_question_key: CHANGE_STEP, status: "open" }, send: [{ kind: "text", text: replyIn(ctx, "change_ask") }] };
+  }
+  return { outcome: "confirmed", patch: { answers, buyer_decision: "confirmed", current_question_key: null, status: "done" }, send: [menu(replyIn(ctx, "confirmed_ack"))] };
+}
+
+/** The change is kept; the closing message goes with the two buttons. */
+function closeAfterChange(answers: SatoslimAnswers, ctx: SatoslimStepContext): SatoslimStep {
+  return { outcome: "completed", patch: { answers, current_question_key: null, status: "done" }, send: [menu(`${replyIn(ctx, "closing")}\n\n${replyIn(ctx, "faq_menu")}`)] };
 }
 
 /**
- * The chat's own next message, asked again: the three choices, the language, the change, or the open question.
- * Nothing once the chat has ended.
+ * The chat's own next message, asked again: the three choices, or the change. Nothing once the chat has ended, and
+ * nothing for a chat left on a step that no longer exists (its next message moves it on).
  */
 export function reaskOutgoing(state: Pick<SatoslimConversationState, "answers" | "currentQuestionKey" | "status">, ctx: SatoslimStepContext): SatoslimOutgoing[] {
   if (state.status !== "sent" && state.status !== "open") return [];
-  const language = conversationLanguage(state.answers);
   const current = state.currentQuestionKey ?? DECISION_STEP;
-  if (current === DECISION_STEP) return [{ body: replyIn(ctx, "decision_again", language), kind: "decision_buttons" }];
-  if (current === LANGUAGE_STEP) return [{ body: replyIn(ctx, "language_ask", "ar"), kind: "language_buttons" }];
-  if (current === CHANGE_STEP) return [{ kind: "text", text: replyIn(ctx, "change_ask", language) }];
-  const question = ctx.questions.find((candidate) => candidate.key === current);
-  return question ? [askQuestion(question, language)] : [];
+  if (current === DECISION_STEP) return [{ body: replyIn(ctx, "decision_again"), kind: "decision_buttons" }];
+  if (current === CHANGE_STEP) return [{ kind: "text", text: replyIn(ctx, "change_ask") }];
+  return [];
 }
 
 /** True for a voice note, picture, sticker, location or file: nothing typed and nothing tapped. */
@@ -1426,20 +1115,41 @@ export function isWordlessMessage(inbound: Pick<SatoslimInbound, "replyId" | "te
 }
 
 /**
+ * 🔴 A CHAT LEFT ON A STEP THAT NO LONGER EXISTS — the language question, or the delivery-time and address questions
+ * removed on 8 Dec 2026 (two chats were parked on the language question that day) — is never told "not understood".
+ * The decision it already has stands, and this message moves it on: a confirmed chat closes with the confirmation and
+ * the two buttons, a change is asked for, and a chat with no decision yet is asked for one.
+ */
+function resumeParked(state: SatoslimConversationState, inbound: Pick<SatoslimInbound, "replyId" | "text">, ctx: SatoslimStepContext): SatoslimStep {
+  const answers = state.answers;
+  if (!state.buyerDecision) {
+    const step = decideInboundStep({ ...state, currentQuestionKey: DECISION_STEP }, inbound, ctx);
+    return { ...step, patch: { current_question_key: null, ...step.patch } };
+  }
+  const typed = typedAnswer(inbound);
+  const offer = parseOfferChoice(inbound, { offersShown: answers.offers_shown === true });
+  if (offer) return closeWithOffer(withOffer(state.buyerDecision === "change" ? { ...answers, change_request: typed ?? offerName(offer) } : answers, offer), offer, ctx);
+  if (state.buyerDecision !== "confirmed") return decide(state.buyerDecision, answers, ctx);
+  const ask = parseAsk(inbound);
+  if (ask) return { outcome: askOutcome(ask), patch: { answers: answersAfterAsk(ask, answers, typed) ?? answers, current_question_key: null, status: "done" }, send: answerAsk(ask, ctx) };
+  return { outcome: "completed", patch: { answers, current_question_key: null, status: "done" }, send: [menu(replyIn(ctx, "confirmed_ack"))] };
+}
+
+/**
  * What one inbound message does to a chat: the patch to save (the answer is saved BEFORE anything is sent) and the
  * messages to send. Pure — the handler does the reading, writing and sending.
  *
- * The order: the template's three buttons → the language (عربي / English) → cancel, change or the questions, in that
- * language → the closing message and the questions menu. After the chat ends a menu tap, or a typed question about
- * delivery, the offers, pregnancy or diabetes, is answered every time; anything else gets the after-chat reply once.
+ * The order: the template's three buttons → confirm closes the chat with the two buttons (العروض والأسعار, سؤال طبي);
+ * change asks what to change, keeps it, then the two buttons; cancel is acknowledged. After the chat ends, a tap or a
+ * typed question about the offers, a medical question or the delivery is answered every time; anything else gets the
+ * after-chat reply once.
  */
 export function decideInboundStep(state: SatoslimConversationState, inbound: Pick<SatoslimInbound, "replyId" | "text">, ctx: SatoslimStepContext): SatoslimStep {
-  const language = conversationLanguage(state.answers);
-  const unrecognised = replyIn(ctx, "unrecognised", language);
+  const unrecognised = replyIn(ctx, "unrecognised");
 
-  // A voice note, a picture or a file: say so kindly, and ask the chat's question again.
+  // A voice note, a picture or a file: say so kindly, and ask the chat's choice again.
   if (isWordlessMessage(inbound) && (state.status === "done" || state.status === "sent" || state.status === "open")) {
-    return { outcome: "not_text", patch: state.status === "sent" ? { status: "open" } : {}, send: [{ kind: "text", text: replyIn(ctx, "not_text", language) }, ...reaskOutgoing(state, ctx)] };
+    return { outcome: "not_text", patch: state.status === "sent" ? { status: "open" } : {}, send: [{ kind: "text", text: replyIn(ctx, "not_text") }, ...reaskOutgoing(state, ctx)] };
   }
 
   if (state.status === "done") {
@@ -1447,175 +1157,86 @@ export function decideInboundStep(state: SatoslimConversationState, inbound: Pic
     const later = Array.isArray(state.answers.later_messages) ? (state.answers.later_messages as unknown[]).slice(-19) : [];
     const answers = typed ? { ...state.answers, later_messages: [...later, typed] } : state.answers;
     const offer = parseOfferChoice(inbound, { offersShown: state.answers.offers_shown === true });
-    if (offer) {
-      const chosen = { ...answers, offer_choice: { boxes: offer.boxes, price: offer.price } };
-      const text = replyIn(ctx, "offer_chosen", language, { offer: offerName(offer, language), price: formatEgp(offer.price) });
-      return { outcome: "offer_chosen", patch: { answers: chosen }, send: [mainMenu(text, language)] };
-    }
-    const topic = parseFaqTopic(inbound);
-    if (topic) {
-      const shown = topic === "offers" ? { ...answers, offers_shown: true } : answers;
-      return { outcome: "faq_answered", patch: shown !== state.answers ? { answers: shown } : {}, send: answerFaq(topic, language, ctx) };
+    if (offer) return { outcome: "offer_chosen", patch: { answers: withOffer(answers, offer) }, send: [menu(offerChosenText(offer, ctx))] };
+    const ask = parseAsk(inbound);
+    if (ask) {
+      const next = answersAfterAsk(ask, answers, typed) ?? answers;
+      return { outcome: askOutcome(ask), patch: next !== state.answers ? { answers: next } : {}, send: answerAsk(ask, ctx) };
     }
     if (state.doneReplySent) return { outcome: "kept_after_done", patch: typed ? { answers } : {}, send: [] };
-    return {
-      outcome: "after_done",
-      patch: { ...(typed ? { answers } : {}), done_reply_sent: true },
-      send: [mainMenu(replyIn(ctx, "after_done", language), language)],
-    };
+    return { outcome: "after_done", patch: { ...(typed ? { answers } : {}), done_reply_sent: true }, send: [menu(replyIn(ctx, "after_done"))] };
   }
 
   if (state.status !== "sent" && state.status !== "open") return { outcome: "ignored", patch: {}, send: [] };
 
   const current = state.currentQuestionKey ?? DECISION_STEP;
-
   const offersShown = state.answers.offers_shown === true;
 
   if (current === DECISION_STEP) {
     // A question before the choice is answered, and the three choices come again (owner, 7 Dec 2026).
-    const again = (topic: SatoslimFaqTopic): SatoslimStep => {
-      const answers = shownFor(topic, state.answers);
+    const again = (ask: SatoslimAsk): SatoslimStep => {
+      const answers = answersAfterAsk(ask, state.answers, typedAnswer(inbound));
       return {
-        outcome: "faq_answered",
+        outcome: askOutcome(ask),
         patch: { ...(answers ? { answers } : {}), status: "open" },
-        send: [...answerMidway(topic, language, ctx), { body: replyIn(ctx, "decision_again", language), kind: "decision_buttons" }],
+        send: [...answerAsk(ask, ctx), { body: replyIn(ctx, "decision_again"), kind: "decision_buttons" }],
       };
     };
     const asked = parseMidChatQuestion(inbound);
     if (asked) return again(asked);
     const decision = parseBuyerDecision(inbound, ctx.buttons);
-    if (!decision) {
-      // "عايز علبتين" instead of a button is a change to that offer.
-      const offer = parseOfferChoice(inbound, { offersShown });
-      if (offer) {
-        return {
-          outcome: "language_asked",
-          patch: { answers: withOffer(state.answers, offer), buyer_decision: "change", current_question_key: LANGUAGE_STEP, status: "open" },
-          send: [{ body: replyIn(ctx, "language_ask", "ar"), kind: "language_buttons" }],
-        };
-      }
-      const topic = parseFaqTopic(inbound);
-      if (topic) return again(topic);
-      return { outcome: "unrecognised", patch: { status: "open" }, send: [{ body: unrecognised, kind: "decision_buttons" }] };
-    }
-    return {
-      outcome: "language_asked",
-      patch: { buyer_decision: decision, current_question_key: LANGUAGE_STEP, status: "open" },
-      send: [{ body: replyIn(ctx, "language_ask", "ar"), kind: "language_buttons" }],
-    };
-  }
-
-  if (current === LANGUAGE_STEP) {
-    const chosen = parseBuyerLanguage(inbound);
-    if (!chosen) {
-      const asked = parseFaqTopic(inbound);
-      const answers = asked ? shownFor(asked, state.answers) : undefined;
-      return {
-        outcome: asked ? "faq_answered" : "unrecognised",
-        patch: answers ? { answers } : {},
-        send: [...(asked ? answerMidway(asked, "ar", ctx) : []), { body: replyIn(ctx, "language_ask", "ar"), kind: "language_buttons" }],
-      };
-    }
-    const answers = { ...state.answers, language: chosen };
-    if (!state.buyerDecision) {
-      return { outcome: "language_chosen", patch: { answers, current_question_key: DECISION_STEP, status: "open" }, send: [{ body: replyIn(ctx, "unrecognised", chosen), kind: "decision_buttons" }] };
-    }
-    return afterLanguage(state.buyerDecision, answers, ctx);
+    if (decision) return decide(decision, state.answers, ctx);
+    // "عايز علبتين" instead of a button is a change to that offer.
+    const offer = parseOfferChoice(inbound, { offersShown });
+    if (offer) return closeWithOffer({ ...withOffer(state.answers, offer), change_request: offerName(offer) }, offer, ctx, "change");
+    const ask = parseAsk(inbound);
+    if (ask) return again(ask);
+    return { outcome: "unrecognised", patch: { status: "open" }, send: [{ body: unrecognised, kind: "decision_buttons" }] };
   }
 
   if (current === CHANGE_STEP) {
     // A question is answered and the change is asked for again — never kept as the change (owner, 7 Dec 2026).
     const asked = parseMidChatQuestion(inbound);
     if (asked) {
-      const answers = shownFor(asked, state.answers);
-      return { outcome: "faq_answered", patch: answers ? { answers } : {}, send: [...answerMidway(asked, language, ctx), { kind: "text", text: replyIn(ctx, "change_ask", language) }] };
+      const answers = answersAfterAsk(asked, state.answers, typedAnswer(inbound));
+      return { outcome: askOutcome(asked), patch: answers ? { answers } : {}, send: [...answerAsk(asked, ctx), { kind: "text", text: replyIn(ctx, "change_ask") }] };
     }
     const typed = typedAnswer(inbound);
     const offer = parseOfferChoice(inbound, { offersShown });
-    if (offer) return closeWithOffer(withOffer({ ...state.answers, change_request: typed ?? offerName(offer, "ar") }, offer), offer, ctx);
-    if (!typed) return { outcome: "unrecognised", patch: {}, send: [{ kind: "text", text: replyIn(ctx, "change_ask", language) }] };
-    return closeWith({ ...state.answers, change_request: typed }, ctx, "completed");
+    if (offer) return closeWithOffer(withOffer({ ...state.answers, change_request: typed ?? offerName(offer) }, offer), offer, ctx);
+    if (!typed) return { outcome: "unrecognised", patch: {}, send: [{ kind: "text", text: replyIn(ctx, "change_ask") }] };
+    return closeAfterChange({ ...state.answers, change_request: typed }, ctx);
   }
 
-  const question = ctx.questions.find((candidate) => candidate.key === current);
-  if (!question) return advance(state.answers, ctx, "answered");
+  return resumeParked(state, inbound, ctx);
+}
 
-  /** A question or an offer between the chat's questions: answered, then the same question again. */
-  const reask = (outcome: SatoslimStep["outcome"], send: SatoslimOutgoing[], answers?: SatoslimAnswers): SatoslimStep => ({
-    outcome,
-    patch: answers ? { answers } : {},
-    send: [...send, askQuestion(question, language)],
-  });
-  const tappedOffer = inbound.replyId?.startsWith(`${OFFER_PREFIX}|`) ? parseOfferChoice(inbound, { offersShown: true }) : null;
-  if (tappedOffer) return reask("offer_chosen", [{ kind: "text", text: offerChosenText(tappedOffer, language, ctx) }], withOffer(state.answers, tappedOffer));
+// ── What the chat came to, in one phrase (the orders export and the chats page) ──
 
-  if (question.kind === "list") {
-    const option = matchOption(question, inbound);
-    if (option) return advance({ ...state.answers, [question.key]: option.title }, ctx, "answered");
-    const offer = parseOfferChoice(inbound, { offersShown: false });
-    if (offer) return reask("offer_chosen", [{ kind: "text", text: offerChosenText(offer, language, ctx) }], withOffer(state.answers, offer));
-    const topic = parseFaqTopic(inbound);
-    if (topic) return reask("faq_answered", answerMidway(topic, language, ctx), shownFor(topic, state.answers));
-    return { outcome: "unrecognised", patch: {}, send: [{ kind: "text", text: unrecognised }, askQuestion(question, language)] };
+export type SatoslimWhatsAppStateRow = { status: string; buyer_decision: string | null; last_inbound_at: string | null; failure: string | null };
+
+/** "Confirmed", "Cancelled", "Change requested", "No reply", "Replied, no decision", "Not sent: …" or "No WhatsApp sent". */
+export function whatsAppStateLabel(row: SatoslimWhatsAppStateRow | null | undefined): string {
+  if (!row) return "No WhatsApp sent";
+  if (row.buyer_decision === "confirmed") return "Confirmed";
+  if (row.buyer_decision === "cancel") return "Cancelled";
+  if (row.buyer_decision === "change") return "Change requested";
+  if (row.status === "skipped" || row.status === "failed" || row.status === "claimed") {
+    const reason = clean(row.failure);
+    return reason ? `Not sent: ${reason}` : "Not sent";
   }
-
-  const asked = parseMidChatQuestion(inbound);
-  if (asked) return reask("faq_answered", answerMidway(asked, language, ctx), shownFor(asked, state.answers));
-  const typed = typedAnswer(inbound);
-  if (!typed) return { outcome: "unrecognised", patch: {}, send: [{ kind: "text", text: unrecognised }, askQuestion(question, language)] };
-  // A typed answer that also names an offer ("العنوان صح بس عايزها 3 علب") keeps both.
-  const offer = parseOfferChoice({ replyId: null, text: typed }, { offersShown: false });
-  const answered = { ...state.answers, [question.key]: typed };
-  return advance(offer ? withOffer(answered, offer) : answered, ctx, "answered");
+  return row.last_inbound_at ? "Replied, no decision" : "No reply";
 }
 
 // ── What goes on the wire for each outgoing message ──
 
-const LIST_WORDS: Record<SatoslimLanguage, { button: string; section: string }> = {
-  ar: { button: "اختار", section: "الاختيارات" },
-  en: { button: "Choose", section: "Choices" },
-};
-
-/** A question as a Cloud API message: three short answers as buttons, more as a list, a typed answer as text. */
-export function questionMessage(question: SatoslimQuestion, language: SatoslimLanguage = "ar"): Record<string, unknown> & { type: string } {
-  const prompt = inLanguage(question.prompt, question.promptEn, language);
-  if (question.kind === "free_text") return { text: { body: prompt, preview_url: false }, type: "text" };
-  const titles = question.options.map((option) => optionTitle(option, language));
-  const asButtons = question.options.length <= 3 && titles.every((title) => title.length <= SATOSLIM_BUTTON_MAX);
-  if (asButtons) {
-    return {
-      interactive: {
-        action: {
-          buttons: question.options.map((option, index) => ({ reply: { id: questionOptionReplyId(question.key, option.id), title: titles[index]! }, type: "reply" })),
-        },
-        body: { text: prompt },
-        type: "button",
-      },
-      type: "interactive",
-    };
-  }
-  return {
-    interactive: {
-      action: {
-        button: LIST_WORDS[language].button,
-        sections: [
-          {
-            rows: question.options.map((option, index) => ({ id: questionOptionReplyId(question.key, option.id), title: titles[index]!.slice(0, SATOSLIM_LIST_ROW_MAX) })),
-            title: LIST_WORDS[language].section,
-          },
-        ],
-      },
-      body: { text: prompt },
-      type: "list",
-    },
-    type: "interactive",
-  };
-}
+/** Meta: at most three reply buttons on one message. */
+export const SATOSLIM_REPLY_BUTTONS_MAX = 3;
 
 function replyButtons(body: string, buttons: Array<[string, string]>): Record<string, unknown> & { type: string } {
   return {
     interactive: {
-      action: { buttons: buttons.map(([id, title]) => ({ reply: { id, title: title.slice(0, SATOSLIM_BUTTON_MAX) }, type: "reply" })) },
+      action: { buttons: buttons.slice(0, SATOSLIM_REPLY_BUTTONS_MAX).map(([id, title]) => ({ reply: { id, title: title.slice(0, SATOSLIM_BUTTON_MAX) }, type: "reply" })) },
       body: { text: body.slice(0, SATOSLIM_BODY_MAX) },
       type: "button",
     },
@@ -1632,42 +1253,24 @@ export function decisionButtonsMessage(body: string, labels: SatoslimButtonLabel
   ]);
 }
 
-/** عربي / English. */
-export function languageButtonsMessage(body: string): Record<string, unknown> & { type: string } {
-  return replyButtons(body, (["ar", "en"] as const).map((language) => [SATOSLIM_LANGUAGE_REPLY_IDS[language], SATOSLIM_LANGUAGE_BUTTONS[language]]));
+/** A message with the two buttons: العروض والأسعار and سؤال طبي. */
+export function faqMenuMessage(body: string): Record<string, unknown> & { type: string } {
+  return replyButtons(body, SATOSLIM_FAQ_MAIN.map((topic) => [ASK_REPLY_IDS[topic], SATOSLIM_FAQ_BUTTONS[topic]]));
 }
 
-/** The questions menu (delivery, offers, medical) or the medical one (pregnancy, diabetes, another question). */
-export function faqMenuMessage(body: string, menu: "main" | "medical", language: SatoslimLanguage): Record<string, unknown> & { type: string } {
-  const topics = menu === "main" ? SATOSLIM_FAQ_MAIN : SATOSLIM_FAQ_MEDICAL;
-  return replyButtons(body, topics.map((topic) => [faqReplyId(topic), SATOSLIM_FAQ_BUTTONS[language][topic]]));
-}
-
-const OFFER_LIST_WORDS: Record<SatoslimLanguage, { button: string; section: string; currency: string; saving: (was: string, percent: number) => string }> = {
-  ar: { button: "اختار العرض", currency: "جنيه", saving: (was, percent) => `بدل ${was} (خصم ${percent}%)`, section: "العروض" },
-  en: { button: "Choose an offer", currency: "EGP", saving: (was, percent) => `instead of ${was} (${percent}% off)`, section: "Offers" },
-};
-
-/** The offers answer, with the four offers as a list the buyer taps to pick one. */
-export function offerListMessage(body: string, language: SatoslimLanguage): Record<string, unknown> & { type: string } {
-  const words = OFFER_LIST_WORDS[language];
+/** The offers answer: the four offers and the specialist, as a list of five rows the buyer taps. */
+export function offerListMessage(body: string): Record<string, unknown> & { type: string } {
+  const rows: Array<Record<string, string>> = [
+    ...SATOSLIM_OFFERS.map((offer) => ({
+      id: offerReplyId(offer.boxes),
+      title: `${offerName(offer)} - ${formatEgp(offer.price)} جنيه`.slice(0, SATOSLIM_LIST_ROW_MAX),
+      ...(offer.was > offer.price ? { description: `بدل ${formatEgp(offer.was)} (خصم ${Math.round((1 - offer.price / offer.was) * 100)}%)` } : {}),
+    })),
+    { id: ASK_REPLY_IDS.contact, title: SATOSLIM_CONTACT_TITLE.slice(0, SATOSLIM_LIST_ROW_MAX) },
+  ];
   return {
     interactive: {
-      action: {
-        button: words.button,
-        sections: [
-          {
-            rows: SATOSLIM_OFFERS.map((offer) => ({
-              id: offerReplyId(offer.boxes),
-              title: `${offerName(offer, language)} - ${formatEgp(offer.price)} ${words.currency}`.slice(0, SATOSLIM_LIST_ROW_MAX),
-              ...(offer.was > offer.price
-                ? { description: words.saving(formatEgp(offer.was), Math.round((1 - offer.price / offer.was) * 100)) }
-                : {}),
-            })),
-            title: words.section,
-          },
-        ],
-      },
+      action: { button: "اختار العرض", sections: [{ rows: rows.slice(0, SATOSLIM_LIST_ROWS_MAX), title: "العروض" }] },
       body: { text: body.slice(0, SATOSLIM_BODY_MAX) },
       type: "list",
     },
@@ -1677,16 +1280,26 @@ export function offerListMessage(body: string, language: SatoslimLanguage): Reco
 
 export function outgoingMessage(outgoing: SatoslimOutgoing, labels: SatoslimButtonLabels): Record<string, unknown> & { type: string } {
   if (outgoing.kind === "text") return { text: { body: outgoing.text, preview_url: false }, type: "text" };
-  if (outgoing.kind === "question") return questionMessage(outgoing.question, outgoing.language ?? "ar");
-  if (outgoing.kind === "language_buttons") return languageButtonsMessage(outgoing.body);
-  if (outgoing.kind === "faq_menu") return faqMenuMessage(outgoing.body, outgoing.menu, outgoing.language);
-  if (outgoing.kind === "offer_list") return offerListMessage(outgoing.body, outgoing.language);
+  if (outgoing.kind === "faq_menu") return faqMenuMessage(outgoing.body);
+  if (outgoing.kind === "offer_list") return offerListMessage(outgoing.body);
   return decisionButtonsMessage(outgoing.body, labels);
 }
 
 // ── A delivery Meta sends twice ──
 
 const HANDLED_KEPT = 20;
+
+/** Voice notes kept per chat, written out, for the chats page: the newest ten, by message id. */
+const VOICE_NOTES_KEPT = 10;
+
+/** Keeps what the bot heard in a voice note, so the chats page can show it in place of the recording. Pure. */
+export function withVoiceNote(answers: SatoslimAnswers, wamid: string, heard: string): SatoslimAnswers {
+  const text = heard.trim().slice(0, SATOSLIM_ANSWER_MAX);
+  if (!wamid || !text) return answers;
+  const held = answers.voice_notes && typeof answers.voice_notes === "object" && !Array.isArray(answers.voice_notes) ? (answers.voice_notes as Record<string, unknown>) : {};
+  const entries = [...Object.entries(held).filter(([key]) => key !== wamid), [wamid, text] as [string, unknown]].slice(-VOICE_NOTES_KEPT);
+  return { ...answers, voice_notes: Object.fromEntries(entries) };
+}
 
 /** True when this message was already answered: Meta redelivers a webhook it did not get a quick 200 for. */
 export function wasHandled(answers: SatoslimAnswers, wamid: string): boolean {

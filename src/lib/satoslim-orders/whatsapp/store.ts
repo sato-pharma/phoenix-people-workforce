@@ -1,32 +1,27 @@
 import { logError } from "@/lib/observability/log";
+import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
   autoReplyViolations,
   isSatoslimAutoReplyKey,
-  mergeQuestions,
   readStoredReplyKey,
-  storedReplyKey,
-  questionViolations,
   SATOSLIM_DEFAULT_BUTTONS,
-  SATOSLIM_DEFAULT_QUESTIONS,
   SATOSLIM_DEFAULT_TEMPLATE_BODY,
   SATOSLIM_GREET_WITHIN_MS,
   SATOSLIM_REMIND_AFTER_MS,
   SATOSLIM_REMIND_BEFORE_MS,
+  SATOSLIM_ROUTE_WINDOW_MS,
   settingsFromRow,
   templateViolations,
   type SatoslimAnswers,
   type SatoslimButtonLabels,
   type SatoslimConversationStatus,
   type SatoslimDecision,
-  type SatoslimLanguage,
   type SatoslimOrderForMessage,
-  type SatoslimQuestion,
-  type SatoslimQuestionOption,
-  type SatoslimQuestionRow,
   type SatoslimSettings,
   type SatoslimSettingsRow,
+  type SatoslimWhatsAppStateRow,
 } from "./rules";
 
 /**
@@ -38,7 +33,6 @@ import {
  */
 
 const SETTINGS = "satoslim_whatsapp_settings";
-const QUESTIONS = "satoslim_whatsapp_questions";
 const REPLIES = "satoslim_whatsapp_auto_replies";
 const CONVERSATIONS = "satoslim_whatsapp_conversations";
 const ORDERS = "satoslim_online_orders";
@@ -115,76 +109,6 @@ export async function saveSatoslimSettings(patch: SatoslimSettingsPatch, actorHr
   return loadSatoslimSettings();
 }
 
-// ── Questions ──
-
-export async function loadSatoslimQuestions(): Promise<SatoslimQuestion[]> {
-  try {
-    const { data, error } = await getSupabaseAdmin().from(QUESTIONS).select("key, position, prompt, prompt_en, kind, options, is_active");
-    if (error) throw error;
-    return mergeQuestions((data ?? []) as SatoslimQuestionRow[]);
-  } catch (error) {
-    logError("Satoslim WhatsApp questions could not be read; the defaults are used", { error, labels: { event: "satoslim_whatsapp_questions_read_failed" } });
-    return mergeQuestions([]);
-  }
-}
-
-export async function saveSatoslimQuestion(input: {
-  key: string;
-  prompt: string;
-  /** The English question; blank = the Arabic one is sent to a buyer who chose English. */
-  promptEn?: string;
-  kind: "list" | "free_text";
-  options: SatoslimQuestionOption[];
-  isActive: boolean;
-  position: number | null;
-}): Promise<SatoslimQuestion[]> {
-  const problems = questionViolations(input);
-  if (problems.length > 0) throw new Error(problems.join(" "));
-  const questions = await loadSatoslimQuestions();
-  const existing = questions.find((question) => question.key === input.key);
-  const position = input.position ?? existing?.position ?? Math.max(0, ...questions.map((question) => question.position)) + 10;
-  const fallback = SATOSLIM_DEFAULT_QUESTIONS.find((question) => question.key === input.key) ?? null;
-  const options = input.kind === "list" ? input.options.map((option) => (option.titleEn?.trim() ? { id: option.id, title: option.title.trim(), titleEn: option.titleEn.trim() } : { id: option.id, title: option.title.trim() })) : [];
-  const { error } = await getSupabaseAdmin()
-    .from(QUESTIONS)
-    .upsert(
-      {
-        // A default question stores only what differs from the code: no copy of a default goes stale in the table.
-        is_active: fallback && input.isActive === fallback.isActive ? null : input.isActive,
-        key: input.key,
-        kind: fallback && input.kind === fallback.kind ? null : input.kind,
-        options: fallback && JSON.stringify(options) === JSON.stringify(fallback.options) ? null : options,
-        position: fallback && position === fallback.position ? null : position,
-        prompt: fallback && input.prompt.trim() === fallback.prompt ? null : input.prompt.trim(),
-        prompt_en: !input.promptEn?.trim() || (fallback && input.promptEn.trim() === fallback.promptEn) ? null : input.promptEn.trim(),
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "key" },
-    );
-  if (error) throw new Error(`The question could not be saved: ${error.message}`);
-  return loadSatoslimQuestions();
-}
-
-/** A default question goes back to its code wording; a question he added is removed. */
-export async function resetSatoslimQuestion(key: string): Promise<SatoslimQuestion[]> {
-  const { error } = await getSupabaseAdmin().from(QUESTIONS).delete().eq("key", key);
-  if (error) throw new Error(`The question could not be reset: ${error.message}`);
-  return loadSatoslimQuestions();
-}
-
-/** Writes ONLY the position of each key (a default question keeps NULL wording, i.e. its code default). */
-export async function reorderSatoslimQuestions(keys: string[]): Promise<SatoslimQuestion[]> {
-  const known = new Set((await loadSatoslimQuestions()).map((question) => question.key));
-  const now = new Date().toISOString();
-  const supabase = getSupabaseAdmin();
-  for (const [index, key] of keys.entries()) {
-    if (!known.has(key)) continue;
-    const { error } = await supabase.from(QUESTIONS).upsert({ key, position: (index + 1) * 10, updated_at: now }, { onConflict: "key" });
-    if (error) throw new Error(`The order could not be saved: ${error.message}`);
-  }
-  return loadSatoslimQuestions();
-}
-
 // ── Automatic replies ──
 
 export async function loadSatoslimReplyOverrides(): Promise<Map<string, string>> {
@@ -194,7 +118,7 @@ export async function loadSatoslimReplyOverrides(): Promise<Map<string, string>>
     const map = new Map<string, string>();
     for (const row of (data ?? []) as Array<{ key: string; body: string | null }>) {
       const body = typeof row.body === "string" ? row.body.trim() : "";
-      // "<key>" is the Arabic wording, "<key>.en" the English one.
+      // Only a live reply's row is read: the ".en" rows of the retired English wording are left out (8 Dec 2026).
       if (readStoredReplyKey(row.key) && body && autoReplyViolations(body).length === 0) map.set(row.key, body);
     }
     return map;
@@ -205,10 +129,9 @@ export async function loadSatoslimReplyOverrides(): Promise<Map<string, string>>
 }
 
 /** Blank, or the default typed back word for word, drops the row — no copy of a default is ever stored. */
-export async function saveSatoslimReply(replyKey: string, body: string, defaultBody: string, language: SatoslimLanguage = "ar"): Promise<void> {
+export async function saveSatoslimReply(replyKey: string, body: string, defaultBody: string): Promise<void> {
   if (!isSatoslimAutoReplyKey(replyKey)) throw new Error(`"${replyKey}" is not one of the automatic replies.`);
-  const key = storedReplyKey(replyKey, language);
-  if (!readStoredReplyKey(key)) throw new Error("That reply has one wording for every buyer; it has no English version.");
+  const key = replyKey;
   const text = body.trim();
   const supabase = getSupabaseAdmin();
   if (!text || text === defaultBody.trim()) {
@@ -354,6 +277,80 @@ export async function claimSatoslimReminder(id: string, at: string): Promise<boo
     .select("id");
   if (error) throw new Error(`The Satoslim reminder claim could not be written: ${error.message}`);
   return (data ?? []).length === 1;
+}
+
+// ── What reaches Easy Orders (easy-orders-writes.ts) ──
+
+export type SatoslimChatForEasyOrders = SatoslimConversationRow & { order_number: number | null; order_status: string | null };
+
+/**
+ * The chats inside the Easy Orders window (template within seven days) where the buyer decided or picked an offer,
+ * oldest first, with their order's number and Phoenix's copy of its status. `pendingEasyOrdersWrites` is the verdict;
+ * this only narrows what is read. Throws on a failed read.
+ */
+export async function satoslimChatsForEasyOrders(now: Date): Promise<SatoslimChatForEasyOrders[]> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(CONVERSATIONS)
+    .select(CONVERSATION_COLUMNS)
+    .gte("template_sent_at", new Date(now.getTime() - SATOSLIM_ROUTE_WINDOW_MS).toISOString())
+    .or("buyer_decision.not.is.null,answers->offer_choice.not.is.null")
+    .order("template_sent_at", { ascending: true })
+    .limit(500);
+  if (error) throw new Error(`The Satoslim chats for Easy Orders could not be read: ${error.message}`);
+  const rows = (data ?? []) as SatoslimConversationRow[];
+  if (rows.length === 0) return [];
+  const { data: orders, error: orderError } = await supabase
+    .from(ORDERS)
+    .select("easy_orders_id, order_number, status")
+    .in("easy_orders_id", rows.map((row) => row.easy_orders_id));
+  if (orderError) throw new Error(`The Satoslim orders could not be read: ${orderError.message}`);
+  const byId = new Map(((orders ?? []) as Array<{ easy_orders_id: string; order_number: number; status: string | null }>).map((order) => [String(order.easy_orders_id), order]));
+  return rows.map((row) => {
+    const order = byId.get(row.easy_orders_id);
+    return { ...row, order_number: order ? Number(order.order_number) : null, order_status: order?.status ?? null };
+  });
+}
+
+export async function loadSatoslimConversation(id: string): Promise<SatoslimConversationRow | null> {
+  const { data, error } = await getSupabaseAdmin().from(CONVERSATIONS).select(CONVERSATION_COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw new Error(`The Satoslim WhatsApp conversation could not be read: ${error.message}`);
+  return (data as SatoslimConversationRow | null) ?? null;
+}
+
+/** Phoenix's copy of an order's Easy Orders status, set right after Phoenix itself changed it there. */
+export async function setSatoslimOrderStatus(easyOrdersId: string, status: string): Promise<void> {
+  const { error } = await getSupabaseAdmin().from(ORDERS).update({ status }).eq("easy_orders_id", easyOrdersId);
+  if (error) throw new Error(`The Satoslim order's status could not be saved: ${error.message}`);
+}
+
+// ── Each order's WhatsApp chat, for the orders export ──
+
+export type SatoslimWhatsAppStateForExport = SatoslimWhatsAppStateRow & { answers: SatoslimAnswers | null; template_sent_at: string | null; created_at: string };
+
+/**
+ * Each order's latest WhatsApp chat, by Easy Orders id, for the chats CREATED since `sinceIso`. A chat is claimed
+ * within two hours of its order being placed (SATOSLIM_GREET_WITHIN_MS), so the chats since a period's first day
+ * hold every chat of that period's orders — one paged read instead of an id list per 200 orders. An order with no
+ * chat is simply absent: the export says "No WhatsApp sent". Throws on a failed read.
+ */
+export async function satoslimWhatsAppStateSince(sinceIso: string): Promise<Map<string, SatoslimWhatsAppStateForExport>> {
+  const supabase = getSupabaseAdmin();
+  const rows = await fetchAllRows<SatoslimWhatsAppStateForExport & { easy_orders_id: string }>(
+    () =>
+      supabase
+        .from(CONVERSATIONS)
+        .select("id, easy_orders_id, status, buyer_decision, last_inbound_at, failure, answers, template_sent_at, created_at")
+        .gte("created_at", sinceIso),
+    "id",
+  );
+  const out = new Map<string, SatoslimWhatsAppStateForExport>();
+  for (const row of rows) {
+    const id = String(row.easy_orders_id);
+    const held = out.get(id);
+    if (!held || held.created_at < row.created_at) out.set(id, row);
+  }
+  return out;
 }
 
 const ORDER_FOR_MESSAGE_COLUMNS = "easy_orders_id, order_number, ordered_at, units, total_value, customer_first_name, customer_phone, governorate";

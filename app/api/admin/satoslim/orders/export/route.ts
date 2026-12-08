@@ -9,19 +9,21 @@ import { canViewSatoslimDashboard } from "@/lib/satoslim-orders/access";
 import { readSatoslimOrdersForExport } from "@/lib/satoslim-orders/orders-export";
 import { buildSatoslimOrdersExport } from "@/lib/satoslim-orders/orders-workbook";
 import { returnDateOf } from "@/lib/satoslim-orders/returns-sheet";
-import { cairoToday } from "@/lib/satoslim-orders/summary-shape";
+import { cairoToday, SATOSLIM_STORE_FLOOR } from "@/lib/satoslim-orders/summary-shape";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** A period longer than this is refused rather than built: one workbook stays a size Excel opens at once. */
-const MAX_DAYS = 400;
+/**
+ * A period may reach back to the store's floor and no further: "Since the store opened" (2025-01-01 to today, about
+ * 20,000 orders on 8 Dec 2026) must export — a 400-day cap refused it. Anything that starts earlier holds no order.
+ */
 
 /**
  * Every Satoslim order placed in a period (?from=YYYY-MM-DD&to=YYYY-MM-DD, the dashboard's own range; today when
  * absent) as the house-identity Excel file: buyer, phone, address, items, money, payment, source and return, with
- * a filter on every column. It carries the buyer's personal details, so it is the Satoslim dashboard's seats only
+ * a filter on every column, and what each buyer told the WhatsApp bot beside Easy Orders' own status. It carries the buyer's personal details, so it is the Satoslim dashboard's seats only
  * (canViewSatoslimDashboard) and every export is audited with its period and row count.
  */
 export async function GET(request: Request) {
@@ -34,9 +36,8 @@ export async function GET(request: Request) {
     const to = returnDateOf(url.searchParams.get("to") ?? "") ?? cairoToday();
     const from = returnDateOf(url.searchParams.get("from") ?? "") ?? to;
     if (from > to) return NextResponse.json({ success: false, error: "The period starts after it ends." }, { status: 400 });
-    const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 + 1;
-    if (days > MAX_DAYS) {
-      return NextResponse.json({ success: false, error: `Choose a period of ${MAX_DAYS} days or fewer.` }, { status: 400 });
+    if (from < SATOSLIM_STORE_FLOOR) {
+      return NextResponse.json({ success: false, error: `Choose a period that starts on ${SATOSLIM_STORE_FLOOR} or later.` }, { status: 400 });
     }
 
     const rows = await readSatoslimOrdersForExport(from, to);

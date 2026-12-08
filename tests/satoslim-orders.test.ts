@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { canManageSatoslimWhatsApp, canViewSatoslimDashboard, SATOSLIM_DASHBOARD_HR_IDS, SATOSLIM_DASHBOARD_ROLES } from "../src/lib/satoslim-orders/access.ts";
+import {
+  canManageSatoslimWhatsApp,
+  canSeeSatoslimMetaHealth,
+  canViewSatoslimChats,
+  canViewSatoslimDashboard,
+  SATOSLIM_CHATS_HR_IDS,
+  SATOSLIM_DASHBOARD_HR_IDS,
+  SATOSLIM_DASHBOARD_ROLES,
+} from "../src/lib/satoslim-orders/access.ts";
 import { buildDailyReportContent, longDate, staleHours } from "../src/lib/satoslim-orders/daily-report-content.ts";
 import {
   egyptianMobileE164,
@@ -16,7 +24,8 @@ import { buildSatoslimReturnsExport, buildSatoslimReturnsTemplate, sheetRowsOf }
 import ExcelJS from "exceljs";
 
 import { buildSatoslimOrdersExport, localPhoneOf, SATOSLIM_ORDERS_DETAILS_PENDING, type SatoslimOrderExportRow } from "../src/lib/satoslim-orders/orders-workbook.ts";
-import { parseSummary, rangeDates } from "../src/lib/satoslim-orders/summary-shape.ts";
+import { parseSummary, rangeDates, SATOSLIM_STORE_FLOOR } from "../src/lib/satoslim-orders/summary-shape.ts";
+import { offerPickedLabel, whatsAppStateLabel } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
 import { runSatoslimOrdersSync } from "../src/lib/satoslim-orders/sync.ts";
 import { backfillComplete, backfillNumbers, DETAILS_READS_PER_RUN, detailsReadsFor } from "../src/lib/satoslim-orders/sync-plan.ts";
 import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -168,11 +177,41 @@ export async function runSatoslimOrdersTests() {
   assert.equal(canViewSatoslimDashboard("Employee"), false, "the Employee role alone never opens it");
   assert.equal(canManageSatoslimWhatsApp("Super Admin"), true);
   assert.equal(canManageSatoslimWhatsApp("CEO"), false, "the WhatsApp replies are the Super Admin's alone");
+  // 🔒 Meta account health is the Super Admin's alone (owner, 8 Dec 2026): never the dashboard's other seats.
+  assert.equal(canSeeSatoslimMetaHealth("Super Admin"), true);
+  for (const role of ["CEO", "Finance Manager", "Marketing Manager", "Employee"] as const) assert.equal(canSeeSatoslimMetaHealth(role), false, `${role} does not see Meta account health`);
+  // 🔒 The WhatsApp chats page (owner, 8 Dec 2026): the Super Admin and Ahmed Amin, by HR id; nobody else.
+  assert.deepEqual([...SATOSLIM_CHATS_HR_IDS], ["OF-0001"]);
+  assert.equal(canViewSatoslimChats("Super Admin"), true);
+  assert.equal(canViewSatoslimChats("Employee", "OF-0001"), true, "Ahmed Amin reads the chats");
+  assert.equal(canViewSatoslimChats("Employee", " of-0001 "), true, "matched without case or spaces");
+  for (const role of ["CEO", "Finance Manager", "Marketing Manager", "Employee", "HR Operations"] as const) assert.equal(canViewSatoslimChats(role), false, `${role} does not read the buyers' chats`);
+  assert.equal(canViewSatoslimChats("Employee", "OF-0002"), false, "another Employee does not");
+  assert.equal(canViewSatoslimChats("Finance Manager", "B-185"), false, "the Finance Manager, though a dashboard seat, does not");
+
+  // ── What each order's WhatsApp says (owner, 8 Dec 2026: "the export shows pending for everything") ──
+  const chat = (over: Partial<Parameters<typeof whatsAppStateLabel>[0] & object>) => ({ buyer_decision: null, failure: null, last_inbound_at: null, status: "sent", ...over });
+  assert.equal(whatsAppStateLabel(null), "No WhatsApp sent", "an order the bot never wrote to");
+  assert.equal(whatsAppStateLabel(chat({ buyer_decision: "confirmed", status: "done" })), "Confirmed");
+  assert.equal(whatsAppStateLabel(chat({ buyer_decision: "cancel", status: "done" })), "Cancelled");
+  assert.equal(whatsAppStateLabel(chat({ buyer_decision: "change", status: "open" })), "Change requested");
+  assert.equal(whatsAppStateLabel(chat({})), "No reply", "sent and never answered");
+  assert.equal(whatsAppStateLabel(chat({ last_inbound_at: "2026-12-08T10:00:00Z", status: "open" })), "Replied, no decision");
+  assert.equal(whatsAppStateLabel(chat({ failure: "the number is not on WhatsApp", status: "failed" })), "Not sent: the number is not on WhatsApp");
+  assert.equal(whatsAppStateLabel(chat({ status: "skipped" })), "Not sent");
+  assert.equal(offerPickedLabel({ offer_choice: { boxes: 3, price: 660 } }), "3 boxes · 660 EGP");
+  assert.equal(offerPickedLabel({ offer_choice: { boxes: 1, price: 330 } }), "1 box · 330 EGP");
+  assert.equal(offerPickedLabel({}), "", "no offer, an empty cell");
 
   // ── Date ranges and the summary shape ─────────────────────────────────────────────────────
   assert.deepEqual(rangeDates("yesterday", "2026-12-01"), { from: "2026-11-30", to: "2026-11-30" });
   assert.deepEqual(rangeDates("last-month", "2026-12-06"), { from: "2026-11-01", to: "2026-11-30" });
   assert.equal(parseSummary(null).totals.orders, 0);
+  assert.equal(SATOSLIM_STORE_FLOOR, "2025-01-01");
+  assert.deepEqual(rangeDates("all", "2026-12-08"), { from: "2025-01-01", to: "2026-12-08" }, "since the store opened");
+  const exportRoute = readFileSync("app/api/admin/satoslim/orders/export/route.ts", "utf8");
+  assert.ok(!/MAX_DAYS/.test(exportRoute), "🔒 no day cap: \"Since the store opened\" (about 707 days) exports again");
+  assert.match(exportRoute, /from < SATOSLIM_STORE_FLOOR/, "only a period before the store opened is refused");
 
   // ── The daily email's content ─────────────────────────────────────────────────────────────
   assert.equal(longDate("2026-12-05"), "Saturday, 5 December 2026");
@@ -245,14 +284,14 @@ export async function runSatoslimOrdersTests() {
   assert.equal(localPhoneOf(null, " 0223456789 "), "0223456789", "a landline the WhatsApp step cannot use is still exported as typed");
   assert.equal(localPhoneOf(null, null), null);
   const orderRow = (over: Partial<SatoslimOrderExportRow>): SatoslimOrderExportRow => ({
-    orderNumber: 25430, orderedAt: "2026-12-06T22:30:00Z", status: "Delivered", buyerName: "محمد أحمد", phone: "01012345678",
+    orderNumber: 25430, orderedAt: "2026-12-06T22:30:00Z", status: "Delivered", whatsAppStatus: "Confirmed", offerPicked: "", sentToEasyOrders: "", buyerName: "محمد أحمد", phone: "01012345678",
     governorate: "الجيزة", district: "العمرانية", address: "12 شارع الهرم", items: [{ name: "Satoslim", quantity: 3, unitPrice: 180 }],
     units: 3, productsValue: 540, shippingValue: 60, totalValue: 600, paymentMethod: "cod", paymentStatus: "pending",
     trafficSource: "Facebook", campaign: "winter", lowQuality: false, returnedOn: null, returnReason: null,
     updatedAt: "2026-12-07T08:00:00Z", detailsCopied: true, ...over,
   });
   const ordersBook = buildSatoslimOrdersExport(
-    [orderRow({}), orderRow({ orderNumber: 1200, buyerName: null, address: null, detailsCopied: false, units: 2, productsValue: 360, shippingValue: 50, totalValue: 410, returnedOn: "2026-12-05", returnReason: "رفض الاستلام" })],
+    [orderRow({}), orderRow({ orderNumber: 1200, status: "Pending", whatsAppStatus: "No WhatsApp sent", offerPicked: "3 boxes · 660 EGP", sentToEasyOrders: "Waiting for the Easy Orders key", buyerName: null, address: null, detailsCopied: false, units: 2, productsValue: 360, shippingValue: 50, totalValue: 410, returnedOn: "2026-12-05", returnReason: "رفض الاستلام" })],
     { from: "2026-12-01", to: "2026-12-07", generatedAtIso: "2026-12-07T08:30:00Z" },
   );
   const reread = new ExcelJS.Workbook();
@@ -265,7 +304,7 @@ export async function runSatoslimOrdersTests() {
   });
   assert.ok(headerAt > 0, "the header row is written");
   const headers = (ordersSheet.getRow(headerAt).values as unknown[]).slice(1);
-  for (const name of ["Buyer name", "Phone", "Governorate", "District", "Address", "Items", "Total paid (EGP)", "Payment method", "Returned on", "Return reason"]) {
+  for (const name of ["WhatsApp status", "Easy Orders status", "Offer picked on WhatsApp", "Sent to Easy Orders", "Buyer name", "Phone", "Governorate", "District", "Address", "Items", "Total paid (EGP)", "Payment method", "Returned on", "Return reason"]) {
     assert.ok(headers.includes(name), `the export carries ${name}`);
   }
   assert.ok(ordersSheet.autoFilter, "every column can be filtered");
@@ -280,6 +319,18 @@ export async function runSatoslimOrdersTests() {
   assert.equal(second.getCell(col("Buyer name")).value, SATOSLIM_ORDERS_DETAILS_PENDING, "an order not yet re-read says so, never a blank");
   assert.equal(second.getCell(col("Address")).value, SATOSLIM_ORDERS_DETAILS_PENDING);
   assert.equal(second.getCell(col("Return reason")).value, "رفض الاستلام");
+  assert.ok(!headers.includes("Status"), "the store's own status is named for what it is");
+  assert.equal(col("WhatsApp status"), col("Ordered on (Cairo)") + 1, "what the buyer told the bot comes right after the date");
+  assert.equal(first.getCell(col("WhatsApp status")).value, "Confirmed");
+  assert.equal(first.getCell(col("Easy Orders status")).value, "Delivered", "beside the store's own status");
+  assert.equal(second.getCell(col("WhatsApp status")).value, "No WhatsApp sent");
+  assert.equal(second.getCell(col("Easy Orders status")).value, "Pending");
+  assert.equal(second.getCell(col("Offer picked on WhatsApp")).value, "3 boxes · 660 EGP");
+  assert.equal(second.getCell(col("Sent to Easy Orders")).value, "Waiting for the Easy Orders key");
+  const summaryWords: unknown[] = [];
+  reread.getWorksheet("Summary")!.eachRow((line) => summaryWords.push(...(line.values as unknown[])));
+  assert.ok(summaryWords.includes("WhatsApp status"), "the Summary sums the period by WhatsApp status too");
+  assert.ok((second.getCell(col("Returned on")).value as Date) instanceof Date, "the return date sits in its own column, found by its header");
   const totalsCell = ordersSheet.getRow(headerAt - 1).getCell(col("Total paid (EGP)")).value as { formula?: string; result?: number };
   assert.match(totalsCell.formula ?? "", /^SUBTOTAL\(109,/, "the totals follow the filter");
   assert.equal(totalsCell.result, 1010, "and open showing the whole period's figure");

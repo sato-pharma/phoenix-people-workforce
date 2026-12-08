@@ -26,6 +26,8 @@ export type EasyOrdersCartItem = {
 export type EasyOrdersOrder = {
   id: string;
   short_id: number;
+  /** The store the order belongs to — the note call needs it. Never copied into Phoenix's row. */
+  store_id?: string | null;
   created_at: string;
   updated_at?: string | null;
   status?: string | null;

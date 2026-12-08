@@ -77,6 +77,9 @@ export const SATOSLIM_RANGE_LABELS: Record<SatoslimRange, string> = {
   all: "Since the store opened",
 };
 
+/** The first Cairo day of "Since the store opened": before the store's first order, so the range holds them all. */
+export const SATOSLIM_STORE_FLOOR = "2025-01-01";
+
 /** The Cairo date range [from, to] a range name stands for, on the given Cairo day. */
 export function rangeDates(range: SatoslimRange, today: string): { from: string; to: string } {
   switch (range) {
@@ -95,7 +98,7 @@ export function rangeDates(range: SatoslimRange, today: string): { from: string;
       return { from: monthStart(lastDay), to: lastDay };
     }
     case "all":
-      return { from: "2025-01-01", to: today };
+      return { from: SATOSLIM_STORE_FLOOR, to: today };
   }
 }
 

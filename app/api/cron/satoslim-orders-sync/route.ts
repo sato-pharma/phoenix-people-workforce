@@ -4,6 +4,8 @@ import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
 import { runSatoslimOrdersSync } from "@/lib/satoslim-orders/sync";
+import { SYNC_READS_PER_RUN } from "@/lib/satoslim-orders/sync-plan";
+import { writeSatoslimChatsToEasyOrders } from "@/lib/satoslim-orders/whatsapp/easy-orders-writes";
 import { remindSilentSatoslimBuyers } from "@/lib/satoslim-orders/whatsapp/reminder";
 import { startSatoslimConfirmations } from "@/lib/satoslim-orders/whatsapp/start";
 import { ungreetedRecentSatoslimOrders } from "@/lib/satoslim-orders/whatsapp/store";
@@ -20,14 +22,23 @@ export const maxDuration = 60;
  * 30 order numbers: the new orders first, then the history backwards until it reaches order 1 (about 14 hours
  * for the 25,411 orders the store held on 6 Dec 2026). See src/lib/satoslim-orders/sync.ts.
  *
+ * Before the reads, the WhatsApp buyers' decisions and offers are written to Easy Orders (status + private notes,
+ * src/lib/satoslim-orders/whatsapp/easy-orders-writes.ts), at most 12 calls; the reads get what is left of the 30.
+ *
  * With no EASY_ORDERS_API_KEY the run answers { ran: false } and reads nothing.
  */
 export async function GET(request: Request) {
   const denied = assertCronAuthorized(request, "cron/satoslim-orders-sync");
   if (denied) return denied;
   try {
-    const result = await withDeadMansSwitch("phoenix-satoslim-orders-sync", () => runSatoslimOrdersSync());
-    if (!result.ran) return NextResponse.json({ success: true, ran: false, reason: result.reason });
+    // What the WhatsApp buyers said reaches the agency's store first. A failure here never stops the sync.
+    const easyOrders = await writeSatoslimChatsToEasyOrders().catch((error: unknown) => {
+      logError("Satoslim Easy Orders writes failed", { labels: { event: "satoslim_easy_orders_writes_failed" }, error });
+      return null;
+    });
+    const readsLeft = Math.max(1, SYNC_READS_PER_RUN - (easyOrders?.ran ? easyOrders.calls : 0));
+    const result = await withDeadMansSwitch("phoenix-satoslim-orders-sync", () => runSatoslimOrdersSync(readsLeft));
+    if (!result.ran) return NextResponse.json({ success: true, ran: false, reason: result.reason, easyOrders });
     const { freshOrders, ...summary } = result;
     // 🔴 A new order is new to Phoenix for ONE run. If that run's WhatsApp step throws (Meta down for a minute), or the
     // sync's state does not save, the order is held and never offered again, so the buyer is never greeted. Every run
@@ -50,7 +61,7 @@ export async function GET(request: Request) {
       logError("Satoslim WhatsApp reminders failed", { labels: { event: "satoslim_whatsapp_reminder_failed" }, error });
       return null;
     });
-    return NextResponse.json({ success: true, ...summary, freshOrders: freshOrders.length, reminders, whatsapp });
+    return NextResponse.json({ success: true, ...summary, easyOrders, freshOrders: freshOrders.length, reminders, whatsapp });
   } catch (error) {
     logError("Satoslim orders sync failed", { labels: { event: "cron_failed", job: "satoslim-orders-sync" }, error });
     return NextResponse.json({ success: false, error: clientSafeErrorMessage(error, "Satoslim orders sync failed.") }, { status: 500 });
