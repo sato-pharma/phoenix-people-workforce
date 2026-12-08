@@ -276,4 +276,31 @@ export function runDeductionsCandidatesTableFitsTheScreenTests() {
     `${WORKSPACE}: at ${PHONE_PX}px a calendar column is ${trackPx.toFixed(1)}px but a stacked day cell needs ` +
       `${stackedCellNeeds}px. Take padding or gutter out of the editor, never shrink the type.`,
   );
+
+  // 9. The search box above the list takes its own full row on a phone. As a bare `flex-1` beside the
+  //    Decision select it was squeezed: measured on 9 Dec 2026 at 375px with production's markup and
+  //    stylesheet, the box was 116px wide beside a 193px select and its "Find an employee" placeholder
+  //    was cut off. With `w-full` below "sm" it measures 317px and the two selects wrap under it; from
+  //    "sm" up it is the same one row as before (320px box at 1280px, before and after).
+  const searchRow = /<div className="([^"]*)">[^<]*<label className="([^"]*)">\s*<span className="sr-only">Find an employee<\/span>/.exec(tab);
+  assert.ok(searchRow, `${WORKSPACE}: the "Find an employee" search box and the row it sits in are gone from the candidates tab.`);
+  const rowTokens = searchRow[1].split(/\s+/);
+  const searchTokens = searchRow[2].split(/\s+/);
+  assert.ok(
+    rowTokens.includes("flex") && rowTokens.includes("flex-wrap"),
+    `${WORKSPACE}: the search row must be "flex flex-wrap", or a full-width search box pushes the two selects off the card ` +
+      `on a phone. Got "${searchRow[1]}".`,
+  );
+  for (const needed of ["w-full", "min-w-0", "sm:w-auto", "sm:flex-1", "sm:max-w-xs"]) {
+    assert.ok(
+      searchTokens.includes(needed),
+      `${WORKSPACE}: the search box lost "${needed}". On a phone it takes the whole row ("w-full min-w-0"); from "sm" up it ` +
+        `shares the row and stops at 20rem ("sm:w-auto sm:flex-1 sm:max-w-xs"). Got "${searchRow[2]}".`,
+    );
+  }
+  assert.ok(
+    !searchTokens.includes("flex-1"),
+    `${WORKSPACE}: the search box is a bare "flex-1" again, so on a phone it shrinks beside the Decision select to about ` +
+      `116px and its placeholder is cut off. Keep the growth behind "sm:".`,
+  );
 }
