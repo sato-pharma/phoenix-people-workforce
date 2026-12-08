@@ -821,12 +821,19 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ### Give the Easy Orders key the right to write ("tick orders:update", "the WhatsApp choices are not reaching Easy Orders")
 
-- **His hand, never Claude's.** In Easy Orders → Settings → Public API he ticks **`orders:update`** on the key
-  named "Orders" and saves. Nothing else changes: that tick is the on-switch. A session may open that screen in his
-  Chrome and stop before the save; it never types, reads or prints the key.
-- **If the screen will not add a scope to an existing key,** he makes a new key with `orders:read` and
-  `orders:update`, and the key goes to Railway (`EASY_ORDERS_API_KEY`, service `phoenix-people-workforce`,
-  environment `production`) from his clipboard, never through the chat.
+- **DONE 8 Dec 2026 (his "automate this"):** the "Orders" key holds `orders:read` + `orders:update` and nothing
+  else. The tick is in his Chrome: Easy Orders → Settings → "انتقل إلى" → Public API → the row described "Orders" →
+  تعديل → tick **تعديل طلبات** (`orders:update`) → حفظ. The key's ID is hidden behind "toggle id visibility" and the
+  edit link carries it: never press that toggle, never read the page's text or print a link. Again only on his word.
+- **Proof, with no side effect:** ask Easy Orders to change an order that does not exist (`setOrderStatus` and
+  `addOrderNote` on the nil UUID, through `railway run`). Without the scope it answers 403 "permission denied"; with it,
+  400 "record not found" (measured both, 8 Dec 2026). Nothing can change: there is no such order.
+- **If the key is ever replaced,** the new key needs `orders:read` and `orders:update`, and its ID goes to Railway
+  (`EASY_ORDERS_API_KEY`, service `phoenix-people-workforce`, environment `production`) from his clipboard by
+  `& ~/.claude/scripts/satoslim-easyorders-key-to-railway.ps1`, never through the chat.
+- **EasyConfirm** (another WhatsApp service) is connected to the store by 26 webhooks, "order created" and "order
+  status". So every status Phoenix writes reaches it. Only about 2% of orders a month change status, so it looks idle;
+  he chose status + note anyway (8 Dec 2026).
 - **What it turns on:** `writeSatoslimChatsToEasyOrders` (`src/lib/satoslim-orders/whatsapp/easy-orders-writes.ts`),
   run by the two-minute `/api/cron/satoslim-orders-sync` before its reads, writes each chat's status (confirmed
   only from pending; canceled only from pending or confirmed; never backwards) and private notes: the decision, the
