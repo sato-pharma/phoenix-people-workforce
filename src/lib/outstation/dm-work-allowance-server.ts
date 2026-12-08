@@ -21,6 +21,7 @@ import { logError } from "@/lib/observability/log";
 import { OutstationClaimChangedError } from "@/lib/outstation/claim-revision";
 import { allowanceRowDates } from "@/lib/outstation/allowance-day-guard";
 import { cairoDateOnly } from "@/lib/outstation/departure-evidence";
+import { type RoughConfirmReason, roughConfirmMessage, roughConfirmReason } from "@/lib/outstation/dm-confirm-location";
 import { isDistrictManagerRole, isTripExpense, readDistanceBasis, WAITING_STATUSES } from "@/lib/outstation/dm-double-visit-distance";
 import {
   type DmDoubleVisit,
@@ -211,7 +212,15 @@ export async function getOwnDoubleVisitsToConfirm(access: AccessContext, now = n
   };
 }
 
-export class DmVisitConfirmationError extends Error {}
+export class DmVisitConfirmationError extends Error {
+  /** Set only when the position was too rough to take: the card then shows the steps for that phone. */
+  readonly reason: RoughConfirmReason | null;
+
+  constructor(message: string, reason: RoughConfirmReason | null = null) {
+    super(message);
+    this.reason = reason;
+  }
+}
 
 /** Confirm one double visit, with his position. Refuses without a usable position, late, or not his. */
 export async function confirmDmDoubleVisit(
@@ -228,9 +237,9 @@ export async function confirmDmDoubleVisit(
     throw new DmVisitConfirmationError("Your location is required to confirm a double visit. Turn on location and try again.");
   }
   if (accuracy !== null && accuracy > VISIT_MAX_ACCURACY_METERS) {
-    throw new DmVisitConfirmationError(
-      `Your location is too rough (${Math.round(accuracy)} m). Step outside or wait a moment, then confirm again.`,
-    );
+    // Never "step outside" for a phone set to approximate: the switches are the fix (dm-confirm-location.ts).
+    const reason = roughConfirmReason(lat, lon);
+    throw new DmVisitConfirmationError(roughConfirmMessage(reason, accuracy), reason);
   }
   const { data, error } = await getSupabaseAdmin()
     .from("phoenix_crm_visits")
