@@ -312,18 +312,21 @@ const NON_EXIT_RESIGNATION_STATUSES: ReadonlySet<string> = new Set(["cancelled",
 /**
  * Departures in the last 30 days: resignations effective in [today - 30, today]. A cancelled or
  * rejected resignation is nobody leaving; counting it read 13 exits for 12 real ones (27 Nov 2026).
+ *
+ * 🔴 CAIRO CALENDAR DAYS, exactly as the hires beside it are counted. Until 8 Dec 2026 this compared instants: a
+ * resignation effective TOMORROW is less than one whole day ahead of any moment after 02:00 Cairo today, so it
+ * rounded down to "today" and was counted a day early.
  */
 export function ceoDeparturesLast30d(
   records: ReadonlyArray<{ effectiveDate: string | null | undefined; status?: string | null }>,
   now: Date = new Date(),
 ): number {
+  const today = now.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const from = addDaysIso(today, -30);
   return records.filter((record) => {
     if (NON_EXIT_RESIGNATION_STATUSES.has(String(record.status ?? "").trim().toLowerCase())) return false;
-    if (!record.effectiveDate) return false;
-    const time = new Date(record.effectiveDate).getTime();
-    if (!Number.isFinite(time)) return false;
-    const delta = Math.floor((time - now.getTime()) / 86_400_000);
-    return delta <= 0 && delta >= -30;
+    const day = String(record.effectiveDate ?? "").slice(0, 10);
+    return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= from && day <= today;
   }).length;
 }
 

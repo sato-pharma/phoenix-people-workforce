@@ -252,6 +252,25 @@ function missedCompanionsOf(value: unknown, offers: ReadonlyArray<ManagerCompani
   return out;
 }
 
+/**
+ * 🔴 A SAVE CUT OFF BETWEEN THE VISIT AND WHO WENT ON IT IS COMPLETED BY ITS RETRY. The retry finds the visit by its
+ * client reference and is answered "duplicate"; until 8 Dec 2026 it wrote nothing more, so the visit stayed credited
+ * to the manager alone. Who went with him is written only where the visit holds NOBODY yet — a retry of a whole save
+ * adds nothing, and never a second copy. Answers whether it wrote them.
+ */
+export async function writeCompanionsLeftOut(visitId: string, companions: ReadonlyArray<Pick<ManagerCompanionOffer, "hrId" | "side">>): Promise<boolean> {
+  if (!visitId || companions.length === 0) return false;
+  const { data: held, error: readError } = await getSupabaseAdmin().from("phoenix_crm_visit_companions").select("hr_id").eq("manager_visit_id", visitId).limit(1);
+  if (readError) throw readError;
+  if ((held ?? []).length > 0) return false;
+  const { error } = await getSupabaseAdmin()
+    .from("phoenix_crm_visit_companions")
+    .insert(companions.map((companion, position) => ({ manager_visit_id: visitId, hr_id: companion.hrId, side: companion.side, position })));
+  // Another retry wrote them in the same moment (one person once per visit): they are there, which is all this asks.
+  if (error && (error as { code?: unknown }).code !== "23505") throw error;
+  return !error;
+}
+
 /** POST: one single visit of his own that he missed logging. */
 export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unknown): Promise<EnteredManagerMissedVisit> {
   const body = record(raw);
@@ -333,6 +352,7 @@ export async function enterManagerMissedVisit(viewer: PhoenixCrmViewer, raw: unk
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
     );
     if (again.length === 0) throw conflictError("This manager already has a visit to this customer on that day.", "already_visited");
+    await writeCompanionsLeftOut(String(again[0]!.id ?? ""), companions);
     return { customerName, planned: slot !== null, duplicate: true };
   }
   if (companions.length > 0) {

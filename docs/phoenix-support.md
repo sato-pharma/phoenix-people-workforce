@@ -902,6 +902,9 @@ its session link.
 
 - **Claimed before it is started**, so one ticket or one screen never starts two (a failed start can be asked
   again). At most **five in any 24 hours** (`SUPPORT_CLAUDE_SESSIONS_PER_DAY`), counted from the claims.
+  A claim still unfinished after ten minutes belongs to a press whose server stopped between the claim and the
+  start: the next press writes it as failed (`never_finished`), so the ticket can be asked again and the dead
+  claim no longer counts against the day (`releaseStaleSupportFixClaims`, 8 Dec 2026).
 - **What Claude is told names nobody** (`supportClaudeBrief`): a ticket is its number, why it reached him, its
   topic, the last guide sent, and the person's words with every link, email address, HR ID and long number
   removed, cut at 600 characters; a failing screen is its name and its counts. The repository is public.

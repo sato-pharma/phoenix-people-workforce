@@ -5,11 +5,12 @@ import { CLAUDE_CODE_ROUTINE_BETA, claudeCodeRoutineConfig, fireClaudeCodeRoutin
 import type { SupportFixProposal } from "../src/lib/support-bot/desk.ts";
 import { parseSupportFixAnswer, supportClaudeBrief, supportClaudeWords, supportFixCanUndo, supportFixUndoUntil, supportFixWipeDue, type SupportFixRecord } from "../src/lib/support-bot/fix-rules.ts";
 import { startSupportClaudeSession, type SupportClaudePorts } from "../src/lib/support-bot/fix-session.ts";
-import type { SupportFix, SupportFixMove, SupportFixSession } from "../src/lib/support-bot/fix-store.ts";
+import { releaseStaleSupportFixClaims, type SupportFix, type SupportFixMove, type SupportFixSession } from "../src/lib/support-bot/fix-store.ts";
 import { supportFixView } from "../src/lib/support-bot/fixes-admin.ts";
 import { pressSupportFixButton, proposeSupportFix, supportFixCardText, supportFixNoticeText, type SupportFixPorts } from "../src/lib/support-bot/fixes.ts";
-import { SUPPORT_CLAUDE_SESSIONS_PER_DAY, SUPPORT_FIX_UNDO_HOURS } from "../src/lib/support-bot/rules.ts";
+import { SUPPORT_CLAUDE_CLAIM_STALE_MINUTES, SUPPORT_CLAUDE_SESSIONS_PER_DAY, SUPPORT_FIX_UNDO_HOURS, supportClaudeClaimStaleBefore } from "../src/lib/support-bot/rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // Phoenix Support, Phase 4 (owner, 6 Dec 2026: "Mobile and home address"). Pure and port-driven: nothing here
 // reaches a database, Telegram or Claude.
@@ -200,6 +201,17 @@ async function testApproveUndoAndDoNotApprove() {
   assert.deepEqual(world.told, ["fix_approved_mobile_number", "fix_undone"]);
   assert.match(undone.text, /^Undone\./);
 
+  // 🔒 Undo after the record was changed AGAIN: refused, and the newer change is left alone. Undo used to put
+  // "it was" back whatever the record held, silently wiping a correction made on the employee's record since.
+  const changedSince = fixWorld();
+  await pressSupportFixButton({ action: "approve", actorHrId: OWNER_HR, fixId: FIX_ID }, changedSince.ports);
+  changedSince.record = { ...changedSince.record!, mobile: "01000000007" };
+  const kept = await pressSupportFixButton({ action: "undo", actorHrId: OWNER_HR, fixId: FIX_ID }, changedSince.ports);
+  assert.match(kept.text, /^Nothing was undone: .* was changed again on their record/);
+  assert.equal(changedSince.record?.mobile, "01000000007", "🔴 a newer change on the record is never wiped by Undo");
+  assert.equal(changedSince.fix?.status, "approved");
+  assert.deepEqual(changedSince.told, ["fix_approved_mobile_number"], "and the person is told nothing");
+
   // Undo after its day: refused, and the record is left alone.
   const late = fixWorld(fixOf({ decidedAt: "2026-12-05T08:00:00.000Z", status: "approved", undoUntil: "2026-12-06T08:00:00.000Z" }));
   late.record = { ...late.record!, mobile: "01000000002" };
@@ -281,6 +293,7 @@ function claudeWorld(values: { configured?: boolean; open?: SupportFixSession | 
   const session = (status: SupportFixSession["status"], extra: Partial<SupportFixSession> = {}): SupportFixSession =>
     ({ conversationId: "8a8a0000-0000-4000-8000-0000000000c1", createdAt: NOW.toISOString(), failCode: null, id: "8a8a0000-0000-4000-8000-0000000000d1", outageId: null, sessionId: null, sessionUrl: null, startedAt: null, startedByHrId: OWNER_HR, status, ...extra }) as SupportFixSession;
   let fired: string | null = null;
+  let open = values.open ?? null;
   const ports: SupportClaudePorts = {
     async brief(tap) {
       log.push("brief");
@@ -296,7 +309,7 @@ function claudeWorld(values: { configured?: boolean; open?: SupportFixSession | 
       return values.used ?? 0;
     },
     async findOpen() {
-      return values.open ?? null;
+      return open;
     },
     async finish(_id, result) {
       log.push(result.ok ? "finish:started" : `finish:failed:${result.failCode}`);
@@ -308,6 +321,13 @@ function claudeWorld(values: { configured?: boolean; open?: SupportFixSession | 
       return { ok: true, sessionId: "session_test", sessionUrl: "https://claude.ai/code/session_test" };
     },
     now: () => NOW,
+    // The database's own rule: a claim older than the limit and still unfinished is written as failed.
+    async releaseStale(now) {
+      if (open?.status !== "claimed" || open.createdAt >= supportClaudeClaimStaleBefore(now)) return 0;
+      open = null;
+      log.push("release:1");
+      return 1;
+    },
   };
   return { fired: () => fired, log, ports, session };
 }
@@ -333,6 +353,36 @@ async function testAskClaude() {
   const second = await startSupportClaudeSession({ actorHrId: OWNER_HR, tap }, open.ports);
   assert.ok(!open.log.includes("fire"), "a second press gives the first one's link");
   assert.match(second.text, /already looking into/);
+
+  // 🔴 A claim whose press never finished (the server stopped between the claim and the start) is taken over by
+  // the next press; a claim made a moment ago is another press at work and starts nothing twice.
+  const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
+  const atWork = claudeWorld({ open: claudeWorld().session("claimed", { createdAt: minutesAgo(SUPPORT_CLAUDE_CLAIM_STALE_MINUTES - 1) }) });
+  assert.match((await startSupportClaudeSession({ actorHrId: OWNER_HR, tap }, atWork.ports)).text, /being started/);
+  assert.ok(!atWork.log.includes("fire") && !atWork.log.includes("release:1"), "a fresh claim is left alone");
+  const dead = claudeWorld({ open: claudeWorld().session("claimed", { createdAt: minutesAgo(SUPPORT_CLAUDE_CLAIM_STALE_MINUTES + 1) }) });
+  const takenOver = await startSupportClaudeSession({ actorHrId: OWNER_HR, tap }, dead.ports);
+  assert.ok(dead.log.includes("fire"), "🔴 a claim that never finished does not hold its ticket for ever");
+  assert.ok(dead.log.indexOf("release:1") < dead.log.findIndex((line) => line.startsWith("count:")), "🔴 the dead claim is released before the day is counted");
+  assert.match(takenOver.text, /^Claude is looking into/);
+  // The database's own half, against the in-memory database: only an unfinished claim, and only an old one.
+  const claims: StandIn = {
+    tables: {
+      support_bot_fix_sessions: [
+        { conversation_id: "8a8a0000-0000-4000-8000-0000000000c1", created_at: minutesAgo(SUPPORT_CLAUDE_CLAIM_STALE_MINUTES + 1), fail_code: null, id: "dead", status: "claimed" },
+        { conversation_id: "8a8a0000-0000-4000-8000-0000000000c2", created_at: minutesAgo(SUPPORT_CLAUDE_CLAIM_STALE_MINUTES - 1), fail_code: null, id: "at-work", status: "claimed" },
+        { conversation_id: "8a8a0000-0000-4000-8000-0000000000c3", created_at: minutesAgo(600), fail_code: null, id: "started", status: "started" },
+      ],
+    },
+  };
+  await withPostgrestStandIn(claims, async () => {
+    assert.equal(await releaseStaleSupportFixClaims(NOW), 1);
+    assert.deepEqual(
+      claims.tables.support_bot_fix_sessions!.map((row) => `${row.id}:${row.status}:${row.fail_code ?? ""}`),
+      ["dead:failed:never_finished", "at-work:claimed:", "started:started:"],
+      "🔴 a claim older than the limit is written as failed; a fresh claim and a started session are left alone",
+    );
+  });
 
   const full = claudeWorld({ used: SUPPORT_CLAUDE_SESSIONS_PER_DAY });
   const refused = await startSupportClaudeSession({ actorHrId: OWNER_HR, tap }, full.ports);

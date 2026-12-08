@@ -466,6 +466,15 @@ export type SupportClaudeSource = (typeof SUPPORT_CLAUDE_SOURCES)[number];
 export type SupportClaudeTap = { id: string; source: SupportClaudeSource };
 /** Each session draws on the owner's own Claude usage, so any 24 hours start at most this many. */
 export const SUPPORT_CLAUDE_SESSIONS_PER_DAY = 5;
+/**
+ * How long a claimed start may stay unfinished. The start itself answers inside 20 seconds, so a claim older than
+ * this belongs to a press whose server stopped between the claim and the start: a start that never happened.
+ */
+export const SUPPORT_CLAUDE_CLAIM_STALE_MINUTES = 10;
+/** A claim made before this moment and still unfinished never started. */
+export function supportClaudeClaimStaleBefore(now: Date): string {
+  return new Date(now.getTime() - SUPPORT_CLAUDE_CLAIM_STALE_MINUTES * 60_000).toISOString();
+}
 
 /** "Ask Claude to look into it". Obeyed for the Super Admin alone. */
 export function encodeSupportClaudeTap(tap: SupportClaudeTap): string {

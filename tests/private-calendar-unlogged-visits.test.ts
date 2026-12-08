@@ -24,6 +24,11 @@ import {
   visitClaimAnswerText,
 } from "../src/lib/private-calendar/unlogged-visit-rules.ts";
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
+
+import type { AccessContext } from "../src/lib/auth/permissions.ts";
+import type { PrivateCalendarDataDispute } from "../src/lib/private-calendar/disputes.ts";
+import { decideVisitClaims, type LiveCustomer, type VisitClaimDecisionPorts } from "../src/lib/private-calendar/visit-claims.ts";
 
 /**
  * "VISITS I DID NOT LOG ON PHOENIX" (owner, 5 Dec 2026): "with every doctor the rep writes in the calendar dispute,
@@ -56,7 +61,184 @@ function threw(run: () => unknown): string {
   return "";
 }
 
-export function runPrivateCalendarUnloggedVisitsTests() {
+// ── Deciding, against the in-memory database — the CRM's own doors, the audit and the day's closing stood in for ──
+
+const SUPER_ADMIN = { hrId: "ZZ-1", loginId: "zz-1", role: "Super Admin" } as unknown as AccessContext;
+const ENTERED = "Entered — it counts as a planned visit";
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+function claimRow(id: string, day: string, patch: Row = {}): Row {
+  return {
+    comment: "",
+    created_at: "2026-12-07T08:00:00.000Z",
+    customer_key: `CUST-${id}`,
+    customer_name: `Dr ${id}`,
+    customer_speciality: null,
+    decided_at: null,
+    decided_by_hr_id: null,
+    decision_note: null,
+    dispute_id: day,
+    entry_note: null,
+    id,
+    offline_code: null,
+    on_plan: true,
+    status: "pending",
+    why_code: "forgot",
+    ...patch,
+  };
+}
+
+/** Written as approved and never finished: no entry note. */
+const cutOffRow = (id: string, day: string, minutes: number) => claimRow(id, day, { decided_at: minutesAgo(minutes), decided_by_hr_id: "ZZ-1", status: "approved" });
+
+type DayStatus = "pending_review" | "accepted" | "rejected";
+type Doors = { audits: Array<Record<string, unknown>>; closed: string[]; days: Map<string, DayStatus>; entered: string[]; ports: Partial<VisitClaimDecisionPorts>; refuse: Set<string> };
+
+function doors(days: Record<string, DayStatus>): Doors {
+  const state: Doors = { audits: [], closed: [], days: new Map(Object.entries(days)), entered: [], ports: {}, refuse: new Set() };
+  const onTheList: LiveCustomer = { enteredHere: false, pending: false, seatId: "SEAT-T-REP-1", visited: false };
+  state.ports = {
+    audit: async (input) => {
+      state.audits.push(input.newValues ?? {});
+    },
+    close: async (input) => {
+      if (state.days.get(input.disputeId) !== "pending_review") throw new Error("This request has already been decided.");
+      state.days.set(input.disputeId, input.status);
+      state.closed.push(`${input.disputeId}:${input.status}`);
+    },
+    enter: async (_request, claim) => {
+      if (state.refuse.has(claim.id)) throw new Error("That day is closed for entries.");
+      state.entered.push(claim.id);
+      return ENTERED;
+    },
+    // Every customer asked about is on the person's list.
+    list: async () => ({ get: () => onTheList }) as unknown as Map<string, LiveCustomer>,
+    request: async (disputeId) => {
+      const status = state.days.get(disputeId);
+      return status ? ({ disputeDate: "2026-12-06", employeeHrId: "ZZ-31", id: disputeId, status } as unknown as PrivateCalendarDataDispute) : null;
+    },
+  };
+  return state;
+}
+
+async function checkDeciding(): Promise<void> {
+  const boom = (error: unknown) => {
+    assert.match(String((error as { message?: unknown } | null)?.message), /boom/);
+    return true;
+  };
+  const rowsOf = (world: StandIn) => new Map(world.tables.private_calendar_visit_claims!.map((row) => [String(row.id), row]));
+  const press = (state: Doors, claimIds: string[], decision: "approve" | "reject" = "approve") => decideVisitClaims(SUPER_ADMIN, { claimIds, decision }, state.ports);
+  const ids = (list: ReadonlyArray<{ id: string }>) => list.map((entry) => entry.id);
+  const five = ["c1", "c2", "c3", "c4", "c5"];
+
+  // 1 · 🔴 A database error on the third of five visits: the two before it are audited, and pressing again finishes.
+  {
+    let failing = true;
+    const world: StandIn = {
+      failWrites: { private_calendar_visit_claims: (seen) => (failing && seen.params.get("id") === "eq.c3" ? { body: { code: "XX000", message: "boom" }, status: 500 } : null) },
+      tables: { private_calendar_visit_claims: five.map((id) => claimRow(id, "day-1")) },
+    };
+    const state = doors({ "day-1": "pending_review" });
+    await withPostgrestStandIn(world, async () => {
+      await assert.rejects(() => press(state, five), boom, "the press still answers with its own error");
+      assert.deepEqual(five.map((id) => rowsOf(world).get(id)!.status), ["approved", "approved", "pending", "pending", "pending"]);
+      assert.deepEqual(state.entered, ["c1", "c2"]);
+      assert.equal(state.audits.length, 1, "🔴 what was decided before the error is in the audit record");
+      assert.deepEqual(ids(state.audits[0]!.decided as Array<{ id: string }>), ["c1", "c2"]);
+      assert.match(String(state.audits[0]!.stoppedBy), /boom/);
+      assert.deepEqual(state.closed, [], "three visits still wait, so the day stays open");
+
+      failing = false;
+      const again = await press(state, five);
+      assert.deepEqual(ids(again.decided), ["c3", "c4", "c5"]);
+      assert.deepEqual(again.alreadyDecided, ["Dr c1", "Dr c2"]);
+      assert.deepEqual(again.closed, [{ disputeId: "day-1", status: "accepted" }], "🔴 and the second press closes the day");
+    });
+  }
+
+  // 2 · 🔴 The error falls on the LAST visit's entry note: the day still closes, and the same press again writes the note.
+  {
+    let failing = true;
+    const world: StandIn = {
+      failWrites: {
+        private_calendar_visit_claims: (seen) =>
+          failing && seen.params.get("id") === "eq.n2" && "entry_note" in ((seen.body ?? {}) as Row) ? { body: { code: "XX000", message: "boom" }, status: 500 } : null,
+      },
+      tables: { private_calendar_visit_claims: [claimRow("n1", "day-9"), claimRow("n2", "day-9")] },
+    };
+    const state = doors({ "day-9": "pending_review" });
+    await withPostgrestStandIn(world, async () => {
+      await assert.rejects(() => press(state, ["n1", "n2"]), boom);
+      assert.deepEqual(state.closed, ["day-9:accepted"], "🔴 the day whose last visit was decided closes although the press failed");
+      assert.deepEqual([rowsOf(world).get("n2")!.status, rowsOf(world).get("n2")!.entry_note], ["approved", null]);
+
+      failing = false;
+      const again = await press(state, ["n1", "n2"]);
+      assert.deepEqual(ids(again.decided), ["n2"], "🔴 ticked again, the approved visit with no note is finished, never called already decided");
+      assert.deepEqual(again.alreadyDecided, ["Dr n1"]);
+      assert.equal(rowsOf(world).get("n2")!.entry_note, ENTERED);
+      assert.deepEqual(state.closed, ["day-9:accepted"], "a day already closed is not closed again");
+      assert.deepEqual(ids(state.audits[1]!.finishedAfterACutOff as Array<{ id: string }>), ["n2"]);
+    });
+  }
+
+  // 3 · 🔴 A restart between "approved" and the visit: nobody can tick it again, so the next press of anything finishes it.
+  {
+    const world: StandIn = {
+      tables: {
+        private_calendar_visit_claims: [
+          cutOffRow("old", "day-2", 10),
+          cutOffRow("gone", "day-4", 10),
+          cutOffRow("stuck", "day-5", 10),
+          cutOffRow("in-flight", "day-3", 0.05),
+          claimRow("w1", "day-6"),
+        ],
+      },
+    };
+    const state = doors({ "day-2": "pending_review", "day-3": "pending_review", "day-4": "rejected", "day-5": "pending_review", "day-6": "pending_review" });
+    state.refuse.add("stuck");
+    await withPostgrestStandIn(world, async () => {
+      const result = await press(state, ["w1"]);
+      const rows = rowsOf(world);
+      assert.deepEqual(state.entered, ["old", "w1"], "🔴 the visit approved ten minutes ago and never entered is entered first");
+      assert.equal(rows.get("old")!.entry_note, ENTERED);
+      assert.equal(rows.get("in-flight")!.entry_note, null, "one approved seconds ago belongs to a press still running");
+      assert.equal(rows.get("gone")!.entry_note, null, "a day rejected as a whole took its visits back: nothing is entered on it");
+      assert.deepEqual([rows.get("stuck")!.status, rows.get("stuck")!.entry_note], ["approved", null], "one that still cannot be entered stays for the next press");
+      assert.deepEqual(ids(result.decided), ["w1"], "his answer names what he ticked");
+      assert.deepEqual(result.failed, []);
+      assert.deepEqual(result.closed, [
+        { disputeId: "day-2", status: "accepted" },
+        { disputeId: "day-6", status: "accepted" },
+      ]);
+      assert.deepEqual(ids(state.audits[0]!.finishedAfterACutOff as Array<{ id: string }>), ["old"]);
+    });
+  }
+
+  // 4 · A Reject pressed on a cut-off approval: the approval stands and is finished; nothing ticked was still open.
+  {
+    const world: StandIn = { tables: { private_calendar_visit_claims: [cutOffRow("kept", "day-7", 0.05)] } };
+    const state = doors({ "day-7": "pending_review" });
+    await withPostgrestStandIn(world, async () => {
+      await assert.rejects(() => press(state, ["kept"], "reject"), /already decided/);
+      assert.deepEqual([rowsOf(world).get("kept")!.status, rowsOf(world).get("kept")!.entry_note], ["approved", ENTERED]);
+      assert.deepEqual(state.closed, ["day-7:accepted"]);
+    });
+  }
+
+  // 5 · Nothing ticked is open and nothing was cut off: refused as before, and no audit record is written.
+  {
+    const world: StandIn = { tables: { private_calendar_visit_claims: [claimRow("done", "day-8", { decided_at: minutesAgo(30), entry_note: ENTERED, status: "approved" })] } };
+    const state = doors({ "day-8": "accepted" });
+    await withPostgrestStandIn(world, async () => {
+      await assert.rejects(() => press(state, ["done"]), /already decided/);
+      assert.deepEqual([state.audits.length, state.entered.length, state.closed.length], [0, 0, 0]);
+    });
+  }
+}
+
+export async function runPrivateCalendarUnloggedVisitsTests(): Promise<void> {
+  await checkDeciding();
   // ── 1 · The answers ───────────────────────────────────────────────────────────────────────────
   assert.deepEqual(
     UNLOGGED_WHY_ANSWERS.map((answer) => answer.label),

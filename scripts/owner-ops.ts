@@ -1145,6 +1145,10 @@ async function runSyncInsuranceMaster(plan: Extract<OwnerOpsPlan, { job: "sync-i
     console.log(`\nCost not written — the module cannot price someone on their row (${result.unpriced.length}):`);
     for (const item of result.unpriced) console.log(`  ${item.name} (${item.hrId}) — ${item.people} person(s) unpriced`);
   }
+  if (result.unmatched.length > 0) {
+    console.log(`\nCharged by the module under an HR id no employee record holds — nothing written for them (${result.unmatched.length}):`);
+    for (const item of result.unmatched) console.log(`  "${item.hrId}" — EGP ${item.amount.toFixed(2)} a month`);
+  }
   if (result.failed.length > 0) {
     console.log(`\nNot written (${result.failed.length}):`);
     for (const item of result.failed) console.log(`  ${item.name} (${item.hrId}) — ${item.error}`);
