@@ -12,7 +12,7 @@ import {
   type FetchOrderResult,
   type NewEasyOrder,
 } from "../easy-orders-client";
-import type { EasyOrdersOrder } from "../normalize";
+import { egyptianMobileE164, type EasyOrdersOrder } from "../normalize";
 import {
   EASY_ORDERS_CHATS_PER_RUN,
   EASY_ORDERS_CREATE_RETRY_MS,
@@ -200,7 +200,8 @@ export async function writeSatoslimChatsToEasyOrders(now = new Date(), deps: Sat
     if (standing) {
       if (standing.order_number === null) {
         // Easy Orders' answer carried no number: the sync's copy of the new order gives it.
-        const found = phone ? await deps.findPlacedOrder({ afterOrderNumber: standing.replaces_number, phone, since: lostCreateSince(standing.at), units: standing.boxes }).catch(() => null) : null;
+        const madeWith = standing.phone ?? phone;
+        const found = madeWith ? await deps.findPlacedOrder({ afterOrderNumber: standing.replaces_number, phone: madeWith, since: lostCreateSince(standing.at), units: standing.boxes }).catch(() => null) : null;
         if (!found || found.id !== standing.order_id) continue;
         standing.order_number = found.orderNumber;
       }
@@ -358,7 +359,8 @@ export async function writeSatoslimChatsToEasyOrders(now = new Date(), deps: Sat
           // A create whose answer was lost: find it in Phoenix's copy before ever sending another.
           const sentAt = record.replacing.at;
           try {
-            adopted = phone ? await deps.findPlacedOrder({ afterOrderNumber: record.replacing.replaces_number, phone, since: lostCreateSince(sentAt), units: record.replacing.boxes }) : null;
+            const sentWith = record.replacing.phone ?? phone;
+            adopted = sentWith ? await deps.findPlacedOrder({ afterOrderNumber: record.replacing.replaces_number, phone: sentWith, since: lostCreateSince(sentAt), units: record.replacing.boxes }) : null;
           } catch {
             trouble = { kind: "waiting", words: "Phoenix could not look for the replacement order it sent; it looks again next run." };
             return;
@@ -383,7 +385,8 @@ export async function writeSatoslimChatsToEasyOrders(now = new Date(), deps: Sat
             return;
           }
           // 🔴 The attempt is saved BEFORE the create: a lost answer is then looked for, never created twice.
-          record.replacing = { at, boxes: offer.boxes, price: offer.price, replaces_id: current.id, replaces_number: current.short_id };
+          // The number the new order is created with is the fresh one: the agency may have changed it since the chat.
+          record.replacing = { at, boxes: offer.boxes, phone: egyptianMobileE164(current.phone), price: offer.price, replaces_id: current.id, replaces_number: current.short_id };
           if (!(await deps.saveRecord(chat, record))) {
             record.replacing = null;
             trouble = { kind: "failure", words: "Phoenix could not save the chat before creating the replacement order, so none was created." };
@@ -417,6 +420,7 @@ export async function writeSatoslimChatsToEasyOrders(now = new Date(), deps: Sat
           old_noted: false,
           order_id: adopted.id,
           order_number: adopted.orderNumber > 0 ? adopted.orderNumber : null,
+          phone: record.replacing?.phone ?? egyptianMobileE164(current.phone),
           price: offer.price,
           replaces_id: current.id,
           replaces_number: current.short_id,

@@ -330,11 +330,12 @@ export async function runSatoslimEasyOrdersWritesTests() {
     assert.equal(body.ref, "phoenix-satoslim-25440-3");
     assert.ok(saves[0]?.replacing && !saves[0].replacement, "🔴 the attempt is saved BEFORE the create, so a lost answer is never created twice");
     assert.equal(saves[0]?.replacing?.at, NOW.toISOString());
+    assert.equal(saves[0]?.replacing?.phone, "+201000000040", "🔴 the number the new order is made with is kept, so the greeter and a lost answer find it");
     const record = saved.get("chat-40")!;
     assert.equal(record.state, "sent");
     assert.equal(record.settled_boxes, 3);
     assert.equal(record.replacing, null);
-    assert.deepEqual(record.replacement && { ...record.replacement, at: "" }, { at: "", boxes: 3, confirmed: true, old_canceled: true, old_noted: true, order_id: "new-1", order_number: 25500, price: 660, replaces_id: "eo-40", replaces_number: 25440, undone: false });
+    assert.deepEqual(record.replacement && { ...record.replacement, at: "" }, { at: "", boxes: 3, confirmed: true, old_canceled: true, old_noted: true, order_id: "new-1", order_number: 25500, phone: "+201000000040", price: 660, replaces_id: "eo-40", replaces_number: 25440, undone: false });
     assert.equal(localStatus.get("eo-40"), "canceled", "Phoenix's copy of the old order reads cancelled");
     assert.equal(localStatus.get("new-1"), "confirmed");
     assert.deepEqual(result, { calls: 5, chats: 1, ran: true, stoppedBy: "done", written: 4 });
@@ -413,7 +414,9 @@ export async function runSatoslimEasyOrdersWritesTests() {
     const soon = fakes({ chats: [{ ...picked, answers }], orders: { 25445: ONE_BOX } });
     await writeSatoslimChatsToEasyOrders(later(5), soon.deps);
     assert.deepEqual(soon.calls.map((call) => call.kind), ["fetch"], "inside the window and not found: no second create");
-    assert.deepEqual(soon.lookups[0], { afterOrderNumber: 25445, phone: "+201000000045", since: new Date(NOW.getTime() - 2 * 60 * 1000).toISOString(), units: 3 }, "looked for by this buyer's number, the boxes, and the time it was sent");
+    // Chat 45 is on 201000000045, but its order now reads 01000000040: the agency changed the phone after the chat
+    // (25477 on 8 Dec 2026). The new order carries the order's phone, so that is the number it is looked for by.
+    assert.deepEqual(soon.lookups[0], { afterOrderNumber: 25445, phone: "+201000000040", since: new Date(NOW.getTime() - 2 * 60 * 1000).toISOString(), units: 3 }, "looked for by the number the order was sent with, the boxes, and the time it was sent");
     const found = fakes({ chats: [{ ...picked, answers }], found: () => ({ id: "new-9", orderNumber: 25600 }), orders: { 25445: ONE_BOX, 25600: { ...withBoxes(3, 220), id: "new-9", status: "pending" } } });
     await writeSatoslimChatsToEasyOrders(later(6), found.deps);
     assert.deepEqual(found.calls.map((call) => `${call.kind}:${call.order}`), ["fetch:25445", "status:eo-45", "note:eo-45", "fetch:25600", "status:new-9"], "found: adopted, the old one cancelled, the new one read before it is confirmed");
@@ -506,24 +509,29 @@ export async function runSatoslimEasyOrdersWritesTests() {
     assert.equal(isPhoenixReplacementOrder({ easy_orders_id: "maybe", ordered_at: later(1).toISOString() }, [inFlight]), true, "an order placed while a create is unanswered may be it");
     assert.equal(isPhoenixReplacementOrder({ easy_orders_id: "before", ordered_at: later(-30).toISOString() }, [inFlight]), false);
     assert.equal(isPhoenixReplacementOrder({ easy_orders_id: "x", ordered_at: NOW.toISOString() }, [{ answers: null }, { answers: {} }]), false);
+    // 🔴 25477 → 25486 (8 Dec 2026): the agency had changed the buyer's phone, so the replacement came in on a number
+    // with no chat. A chat from ANOTHER number still claims its recorded replacement by the order's id …
+    assert.equal(isPhoenixReplacementOrder({ customer_phone: "01000000099", easy_orders_id: "new-1", ordered_at: NOW.toISOString() }, [{ ...madeChat, otherNumber: true }]), true, "a recorded replacement matches whatever the number");
+    // … and a create in flight claims an order on the number it was SENT with, and only that one.
+    const sentWith = { answers: { easy_orders: { replacing: { ...inFlight.answers.easy_orders.replacing, phone: "+201000000099" } } }, otherNumber: true };
+    assert.equal(isPhoenixReplacementOrder({ customer_phone: "01000000099", easy_orders_id: "maybe", ordered_at: later(1).toISOString() }, [sentWith]), true, "an order on the number the create was sent with may be it");
+    assert.equal(isPhoenixReplacementOrder({ customer_phone: "01000000098", easy_orders_id: "maybe", ordered_at: later(1).toISOString() }, [sentWith]), false, "an order on any other number is a real buyer's and is greeted");
+    assert.equal(isPhoenixReplacementOrder({ customer_phone: "01000000099", easy_orders_id: "maybe", ordered_at: later(1).toISOString() }, [{ ...inFlight, otherNumber: true }]), false, "an old record with no number kept claims nothing on another number's order");
 
-    const claims: Array<{ easyOrdersId: string; status: string; failure?: string | null }> = [];
-    const sends: string[] = [];
-    const result = await startSatoslimConfirmations(
-      [
-        { customer_first_name: "سارة", customer_phone: "+201000000040", easy_orders_id: "new-1", order_number: 25500, ordered_at: NOW.toISOString(), total_value: 735, units: 3 },
-        { customer_first_name: "منى", customer_phone: "+201000000041", easy_orders_id: "eo-41", order_number: 25441, ordered_at: NOW.toISOString(), total_value: 405, units: 1 },
-      ],
-      {
+    const greet = async (orders: Parameters<typeof startSatoslimConfirmations>[0], chats: { ofNumber: (waId: string) => Array<{ answers: unknown }>; anywhere: Array<{ answers: unknown }> }) => {
+      const claims: Array<{ easyOrdersId: string; status: string; failure?: string | null }> = [];
+      const sends: string[] = [];
+      const result = await startSatoslimConfirmations(orders, {
         deps: {
           claim: async (input) => {
             claims.push(input);
             return `claim-${claims.length}`;
           },
-          claimsToNumber: async (waId) => (waId === "201000000040" ? [{ answers: madeChat.answers, created_at: SENT_AT, status: "done" }] : []),
+          claimsToNumber: async (waId) => chats.ofNumber(waId).map((chat) => ({ answers: chat.answers as SatoslimChatForEasyOrders["answers"], created_at: SENT_AT, status: "done" })),
           line: () => ({ businessAccountId: "waba", phoneNumberId: "line" }),
           now: () => NOW,
           production: () => true,
+          replacementClaims: async () => chats.anywhere.map((chat) => ({ answers: chat.answers as SatoslimChatForEasyOrders["answers"] })),
           send: async (input) => {
             sends.push(input.toWaId);
             return { ok: true, wamid: null };
@@ -533,7 +541,15 @@ export async function runSatoslimEasyOrdersWritesTests() {
           token: () => "token",
           update: async () => undefined,
         },
-      },
+      });
+      return { claims, result, sends };
+    };
+    const { claims, result, sends } = await greet(
+      [
+        { customer_first_name: "سارة", customer_phone: "+201000000040", easy_orders_id: "new-1", order_number: 25500, ordered_at: NOW.toISOString(), total_value: 735, units: 3 },
+        { customer_first_name: "منى", customer_phone: "+201000000041", easy_orders_id: "eo-41", order_number: 25441, ordered_at: NOW.toISOString(), total_value: 405, units: 1 },
+      ],
+      { anywhere: [], ofNumber: (waId) => (waId === "201000000040" ? [madeChat] : []) },
     );
     assert.deepEqual(sends, ["201000000041"], "🔴 the replacement's buyer is not greeted again; the other buyer is");
     assert.equal(claims[0]?.easyOrdersId, "new-1");
@@ -541,6 +557,17 @@ export async function runSatoslimEasyOrdersWritesTests() {
     assert.match(claims[0]?.failure ?? "", /in place of an earlier one/);
     assert.equal(result.skipped, 1);
     assert.equal(result.sent, 1);
+
+    const moved = await greet(
+      [
+        { customer_first_name: "سارة", customer_phone: "+201000000099", easy_orders_id: "new-1", order_number: 25500, ordered_at: NOW.toISOString(), total_value: 735, units: 3 },
+        { customer_first_name: "منى", customer_phone: "+201000000041", easy_orders_id: "eo-41", order_number: 25441, ordered_at: NOW.toISOString(), total_value: 405, units: 1 },
+      ],
+      { anywhere: [madeChat], ofNumber: () => [] },
+    );
+    assert.deepEqual(moved.sends, ["201000000041"], "🔴 a replacement on a number with no chat of its own is still Phoenix's: never greeted (25486, 8 Dec 2026)");
+    assert.equal(moved.claims[0]?.easyOrdersId, "new-1");
+    assert.equal(moved.claims[0]?.status, "skipped");
   }
 
   // ── The two calls, on the wire: the status body is {status}; a note is PRIVATE ──

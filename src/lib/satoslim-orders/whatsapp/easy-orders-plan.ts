@@ -1,5 +1,5 @@
 import type { NewEasyOrder } from "../easy-orders-client";
-import { satoslimUnits, type EasyOrdersOrder } from "../normalize";
+import { egyptianMobileE164, satoslimUnits, type EasyOrdersOrder } from "../normalize";
 import { formatEgp, offerName, satoslimOfferChoice, SATOSLIM_OFFERS, SATOSLIM_ROUTE_WINDOW_MS, type SatoslimAnswers, type SatoslimOffer } from "./rules";
 
 /**
@@ -71,6 +71,8 @@ export type SatoslimReplacement = {
   replaces_id: string;
   replaces_number: number;
   at: string;
+  /** The buyer's number the order was created with (+20…), or null. */
+  phone: string | null;
   old_canceled: boolean;
   old_noted: boolean;
   confirmed: boolean;
@@ -78,8 +80,13 @@ export type SatoslimReplacement = {
   undone: boolean;
 };
 
-/** A create sent and not yet answered for sure — saved BEFORE the call, so a lost answer is never created twice. */
-export type SatoslimReplacing = { boxes: number; price: number; replaces_id: string; replaces_number: number; at: string };
+/**
+ * A create sent and not yet answered for sure — saved BEFORE the call, so a lost answer is never created twice.
+ * 🔴 `phone` is the number the create was SENT with, read fresh from Easy Orders (+20…): the agency may have changed
+ * the order's phone since the chat (25477, 8 Dec 2026), so the new order is looked for — and recognised by the
+ * greeter — by this number, never by the chat's.
+ */
+export type SatoslimReplacing = { boxes: number; price: number; replaces_id: string; replaces_number: number; at: string; phone: string | null };
 
 /** What the sync has done for one chat, kept in `answers.easy_orders`. */
 export type SatoslimEasyOrdersRecord = {
@@ -118,7 +125,7 @@ function readReplacing(raw: unknown): SatoslimReplacing | null {
   const replacesId = text(value.replaces_id);
   const at = text(value.at);
   if (boxes === null || price === null || replacesNumber === null || !replacesId || !at) return null;
-  return { at, boxes, price, replaces_id: replacesId, replaces_number: replacesNumber };
+  return { at, boxes, phone: text(value.phone), price, replaces_id: replacesId, replaces_number: replacesNumber };
 }
 
 function readReplacement(raw: unknown): SatoslimReplacement | null {
@@ -300,16 +307,28 @@ export function replacementOrderBody(order: EasyOrdersOrder, offer: { boxes: num
 }
 
 /**
- * 🔴 THE BOT NEVER GREETS ITS OWN REPLACEMENT. True when one of this buyer's chats records `order` as the order
- * Phoenix made in place of another, or has a create in flight that this order may be the answer to. Pure.
+ * 🔴 THE BOT NEVER GREETS ITS OWN REPLACEMENT. True when a chat records `order` as the order Phoenix made in place of
+ * another, or has a create in flight that this order may be the answer to. Pure.
+ *
+ * `chats` holds this number's chats AND every chat with a replacement on record (`otherNumber: true`): on 8 Dec 2026
+ * the agency had changed 25477's phone before it was replaced, so its replacement 25486 came in on a number with no
+ * chat and was greeted. A recorded replacement matches by its order id, whatever the number; a create in flight
+ * matches by the number it was sent with, or — for a record saved before that number was kept — only on the chat's own.
  */
-export function isPhoenixReplacementOrder(order: { easy_orders_id: string; ordered_at: string }, chatsOfNumber: ReadonlyArray<{ answers?: SatoslimAnswers | null }>): boolean {
+export function isPhoenixReplacementOrder(
+  order: { easy_orders_id: string; ordered_at: string; customer_phone?: string | null },
+  chats: ReadonlyArray<{ answers?: SatoslimAnswers | null; otherNumber?: boolean }>,
+): boolean {
   const placed = Date.parse(order.ordered_at);
-  for (const chat of chatsOfNumber) {
+  const phone = egyptianMobileE164(order.customer_phone);
+  for (const chat of chats) {
     const record = readEasyOrdersRecord(chat.answers);
     if (record.replacement?.order_id === order.easy_orders_id) return true;
-    const sent = record.replacing ? Date.parse(record.replacing.at) : Number.NaN;
-    if (Number.isFinite(sent) && Number.isFinite(placed) && placed >= sent - CLOCK_SLACK_MS && placed <= sent + EASY_ORDERS_LOST_CREATE_MS + CLOCK_SLACK_MS) return true;
+    const replacing = record.replacing;
+    if (!replacing) continue;
+    const sameNumber = replacing.phone ? phone !== null && egyptianMobileE164(replacing.phone) === phone : !chat.otherNumber;
+    const sent = Date.parse(replacing.at);
+    if (sameNumber && Number.isFinite(sent) && Number.isFinite(placed) && placed >= sent - CLOCK_SLACK_MS && placed <= sent + EASY_ORDERS_LOST_CREATE_MS + CLOCK_SLACK_MS) return true;
   }
   return false;
 }

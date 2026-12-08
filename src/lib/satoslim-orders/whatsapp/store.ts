@@ -2,6 +2,7 @@ import { logError } from "@/lib/observability/log";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
+import { readEasyOrdersRecord } from "./easy-orders-plan";
 import {
   autoReplyViolations,
   isSatoslimAutoReplyKey,
@@ -223,6 +224,32 @@ export async function recentClaimsToNumber(waId: string, now: Date): Promise<Arr
   const { data, error } = await getSupabaseAdmin().from(CONVERSATIONS).select("status, created_at, answers").eq("wa_id", waId).gte("created_at", since);
   if (error) throw new Error(`The Satoslim WhatsApp daily count could not be read: ${error.message}`);
   return (data ?? []) as Array<{ status: string; created_at: string; answers: SatoslimAnswers | null }>;
+}
+
+/**
+ * Every chat of the last eight days with a replacement made or in flight, WHATEVER ITS NUMBER: the greeter asks them
+ * too, because the order Phoenix makes carries the order's CURRENT phone, and the agency may have changed it since the
+ * chat (25477 → 25486 on 8 Dec 2026, greeted on a number with no chat). `->>` because a cleared record stores an
+ * explicit JSON null, which `->` would not call null. Throws on a failed read, like the daily count beside it.
+ */
+export async function satoslimReplacementClaims(now: Date): Promise<Array<{ answers: SatoslimAnswers | null }>> {
+  const since = new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000).toISOString();
+  const supabase = getSupabaseAdmin();
+  const rows = await fetchAllRows<{ id: string; answers: SatoslimAnswers | null }>(
+    () =>
+      supabase
+        .from(CONVERSATIONS)
+        .select("id, answers")
+        .gte("created_at", since)
+        .or("answers->easy_orders->>replacement.not.is.null,answers->easy_orders->>replacing.not.is.null"),
+    "id",
+  ).catch((error: unknown) => {
+    throw new Error(`The Satoslim replacements could not be read: ${error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error)}`);
+  });
+  return rows.filter((row) => {
+    const record = readEasyOrdersRecord(row.answers);
+    return record.replacement !== null || record.replacing !== null;
+  });
 }
 
 /**
