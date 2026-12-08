@@ -710,6 +710,25 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   General Practitioner, from Nada Abdullah's Pedia row `682b71cc-c98c-41fa-af30-bb9d9c8444ed`, whose place is 16 m
   from the owner's pin. Then one planned visit for 7 Dec on his answer.
 
+### Approve a doctor's held full name ("approve the full name <name> on <rep>'s list")
+
+- **Run:** `owner-ops.ts approve-crm-full-name --customer <customer id>`. Dry run first, then the same line with
+  `--apply`. One customer per run. No note is sent to the rep.
+- **What a held name is:** a rep wrote a PM doctor's three names and they matched the board's reading under 60%, so
+  the doctor keeps his old name and the new one waits in `phoenix_crm_customers.full_name_held` (with who wrote it
+  and when). The job approves it exactly as held.
+- **Not this job:** a corrected spelling and a refusal stay on the "PM full names to check" screen. The owner types the
+  three names there himself.
+- **Finding the customer:** the rep's seat, then `phoenix_crm_customers` by seat and name where `full_name_held`
+  is not null. A customer with nothing held is refused before anything is sent, on a dry run too.
+- **What it calls:** `decideHeldFullName(viewer, { customerId, decision: "approve" })` in
+  `src/lib/phoenix-crm/server/full-name-reviews.ts`, the same path `POST /api/phoenix-crm/full-names` takes.
+  Only the Super Admin decides these.
+- **Proof:** the customer's `name` is the held one, `full_name_held` is empty, and `phoenix_crm_list_events`
+  holds a `customer_renamed` and a `full_name_approved` row by `B-10`. A dropped customer keeps his old name.
+- First run 8 Dec 2026 15:40 Cairo, on the owner's word: Nada Abdullah's (Pedia, Menoufia 2, `SEAT-PED-REP-D13`)
+  `682b71cc-c98c-41fa-af30-bb9d9c8444ed` went from وليد حلمى to وليد حلمى عبدالغفار, held since 25 Nov.
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.

@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "replace-venue-codes"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "replace-venue-codes"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -69,6 +69,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "restore-crm-validation": ["--review", "--name"],
   "enter-request-visits": ["--request", "--employee", "--customers"],
   "crm-same-customer": ["--waiting", "--source"],
+  "approve-crm-full-name": ["--customer"],
   "replace-venue-codes": ["--pharmacy", "--codes"],
 };
 
@@ -115,6 +116,7 @@ export type OwnerOpsPlan =
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
   | { job: "enter-request-visits"; apply: boolean; requestId: string | null; employeeHrId: string | null; customerKeys: string[] | null }
   | { job: "crm-same-customer"; apply: boolean; waitingCustomerId: string; sourceCustomerId: string }
+  | { job: "approve-crm-full-name"; apply: boolean; customerId: string }
   | { job: "replace-venue-codes"; apply: boolean; pharmacyId: string; codes: Array<{ distributorCode: string; customerCode: string }> };
 
 /** A distributor's short code as Source of Sales keys it (EG, PS, IS-S). */
@@ -324,6 +326,11 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       the waiting row on one line is validated from the photographed place another line's rep already
       validated for the same doctor. Every guard of the card is asked again on the area as it stands; a
       pair he once answered "Not the same" is refused. One pair a run. No note is sent.
+  approve-crm-full-name --customer <customer id>
+      The Super Admin's "Approve" on a held full name (decideHeldFullName): a doctor whose three names
+      matched the board's reading under 60% keeps his old name until this, then takes the held one as the
+      rep wrote it. A customer with no name held is refused. One customer a run; never a corrected
+      spelling and never a refusal, which stay on the "PM full names to check" screen. No note is sent.
   replace-venue-codes --pharmacy <direct-order venue id> --codes "<DIST>:<customer code>[,<DIST>:<customer code>...]"
       Replace a Direct Orders venue's WHOLE set of distributor codes, exactly as the pharmacy registry's
       code edit does (replaceDirectOrderPharmacyCodes): the list given is what the venue holds after, so a
@@ -446,6 +453,13 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (!UUID.test(source)) return { ok: false, error: `--source must be a customer id (a uuid), got "${source}"` };
     if (waiting.toLowerCase() === source.toLowerCase()) return { ok: false, error: "--waiting and --source name the same customer" };
     return { ok: true, plan: { job, apply, waitingCustomerId: waiting.toLowerCase(), sourceCustomerId: source.toLowerCase() } };
+  }
+
+  if (job === "approve-crm-full-name") {
+    const customer = need("--customer");
+    if (typeof customer !== "string") return { ok: false, ...customer };
+    if (!UUID.test(customer)) return { ok: false, error: `--customer must be a customer id (a uuid), got "${customer}"` };
+    return { ok: true, plan: { job, apply, customerId: customer.toLowerCase() } };
   }
 
   if (job === "enter-request-visits") {
