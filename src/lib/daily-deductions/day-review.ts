@@ -254,3 +254,29 @@ export function buildDayReviewNoticeLine(input: {
     stage: "under_review",
   };
 }
+
+/**
+ * TAKING A PUSHED DAY BACK (owner, 2026-12-08: "remove the deduction i put"). He had pushed half a day
+ * to six reps and then set each to "Do Not Take Action" — which stops the charge but leaves the row on
+ * the Deductions screen and on each rep's own Deductions page as "cleared", comment and all. Removing
+ * it RETIRES the row (`supersedeCandidate`): nothing is deleted, it is audited, and it leaves both
+ * lists.
+ *
+ * Why this refuses, or null. A row that payroll is charging, or that the employee was already told is
+ * recorded, is never pulled out from under that — the decision or the push is undone on the Deductions
+ * screen first, where money is decided.
+ */
+export function dayReviewRemovalRefusal(input: {
+  decisionStatus: string | null;
+  lockedAt: string | null;
+  hasActivePushedLine: boolean;
+}): string | null {
+  if (input.lockedAt) return "it is locked in a payroll month that is already published.";
+  if (input.hasActivePushedLine) {
+    return "it was already pushed to the employee from the Deductions screen. Withdraw that push there first.";
+  }
+  if (input.decisionStatus === "Approved for Payroll") {
+    return "it is Approved for Payroll. Change that decision on the Deductions screen first — a charge is decided there, never removed from under it.";
+  }
+  return null;
+}

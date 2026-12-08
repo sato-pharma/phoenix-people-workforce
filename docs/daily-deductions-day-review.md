@@ -86,6 +86,35 @@ for Payroll.
 - The later push from the Deductions screen is keyed on its publication line, so it sends its own
   "recorded" notice — two moments, two notices.
 
+## Taking a pushed day back
+
+**Owner, 8 Dec 2026:** "remove the deduction i put".
+
+He had pushed half a day (7 November 2026) to six Medical Reps of one District Manager, and then set each
+to **Do Not Take Action** on the Deductions screen. That stops the charge — and leaves the row where it
+was: on the Deductions screen, and on each rep's own Deductions page as "cleared", comment and all. No
+screen takes a pushed day off the page.
+
+`removeDayReviewDeduction` does. It **retires** the row (`supersedeCandidate`: `superseded_at` is set,
+`deductions_audit` and the audit log each get a line) — nothing is deleted. Every list that shows
+deductions reads live rows only, so the day leaves the Deductions screen and the employee's page, and
+the same day can be pushed again later (the key is free once the row is retired).
+
+- **Super Admin only**, as the push is.
+- **It finds one thing:** this person's live `daily_day_review` row of that day
+  (`day-review:<HR id>:<day>`). Never another deduction of theirs.
+- **It refuses**, with nothing changed, a row that is **Approved for Payroll**, a row with an **active
+  pushed line** (the employee was told it is recorded), or a row **locked** in a published month. Those
+  are undone on the Deductions screen first: a charge is decided there, never removed from under it.
+- **It tells nobody.** 🔴 A day pushed since 8 Dec 2026 has already told the employee and the managers
+  it is under review; removing it leaves that notice with nothing on the page behind it. Say so to the
+  owner when he asks for a removal — a second "withdrawn" notice is his call, never sent on its own.
+- **How it is run:** `owner-ops remove-pushed-day` — the recipe is in
+  `docs/owner-operations-recipes.md`, "Deductions". There is no button for it.
+
+First used that night, 23:00 Cairo: the six rows went, and no hand-pushed day of 7 November stayed live
+for those six.
+
 ## Why it refuses
 
 - A day that has not come yet, a day before the person joined, a leaver's day after their last working
@@ -113,8 +142,10 @@ like a detected day. Refusing at push time says so while the screen is still ope
   `src/lib/deductions/push.ts`
 - The under-review notice: `buildDayReviewNoticeLine` (day-review.ts) → `notifyDeductionPushed`, whose
   stage wording is `deductionNoticeWording` in `src/lib/deductions/notify-deduction.ts`
-- Tests: `tests/daily-deductions-day-review.test.ts`, and the after-the-reply pin in
-  `tests/notices-after-the-reply.test.ts`
+- Taking a day back: `dayReviewRemovalRefusal` (day-review.ts), `removeDayReviewDeduction`
+  (day-review-service.ts), run by `scripts/owner-ops.ts remove-pushed-day`
+- Tests: `tests/daily-deductions-day-review.test.ts`, the after-the-reply pin in
+  `tests/notices-after-the-reply.test.ts`, and the runner job in `tests/owner-ops-runner.test.ts`
 
 The one-day reader now also lists the day's **interviews** (it loaded them and never listed them), so the
 private calendar's day evidence and this panel both show them.

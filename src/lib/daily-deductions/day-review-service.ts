@@ -27,6 +27,7 @@ import {
   chargesOnDay,
   DAY_REVIEW_SOURCE_SYSTEM,
   dayReviewRefusal,
+  dayReviewRemovalRefusal,
   isDayReviewFraction,
   priceDayReview,
   tidyDayReviewComment,
@@ -373,4 +374,84 @@ export async function pushDayReviewDeduction(input: {
     amount: written?.estimatedAmount ?? draft.estimatedAmount ?? null,
     payrollMonthKey: target.monthKey,
   };
+}
+
+/** One hand-pushed day that was taken back. */
+export type DayReviewRemoval = {
+  candidateId: string;
+  employeeHrId: string;
+  employeeName: string;
+  date: string;
+  payrollMonthKey: string;
+  amount: number | null;
+  /** Where it stood when it was removed: "Pending", "Do Not Take Action"... */
+  decisionStatus: string;
+};
+
+/**
+ * Take back a day pushed by hand (owner, 2026-12-08: "remove the deduction i put"). Super Admin only.
+ * The live `daily_day_review` row of this person and day is RETIRED — never deleted — so it leaves the
+ * Deductions screen and the employee's own Deductions page, and the day can be pushed again later.
+ * Refused, with nothing changed, when there is no such row or `dayReviewRemovalRefusal` names a reason.
+ *
+ * It tells nobody: a removal is silent, as a clear on the Deductions screen is.
+ */
+export async function removeDayReviewDeduction(input: {
+  access: AccessContext;
+  employeeHrId: string;
+  date: string;
+}): Promise<DayReviewRemoval[]> {
+  assertDailyDeductionsPublishActor(input.access);
+  if (!ISO_DATE.test(input.date)) throw new Error("Validation: choose a day (YYYY-MM-DD).");
+  const row = await loadEmployee(input.employeeHrId);
+  const compact = compactDeductionsHrId(row.hr_id);
+  if (!compact) throw new Error("Validation: choose an employee.");
+
+  const sourceRecordId = `day-review:${row.hr_id.trim()}:${input.date}`;
+  const live = (
+    await Promise.all(
+      ledgerClaimMonthKeys(input.date.slice(0, 7)).map((monthKey) => listCandidatesForMonth({ monthKey, employeeHrIdCompact: compact })),
+    )
+  )
+    .flat()
+    .filter((candidate) => !candidate.supersededAt && candidate.sourceSystem === DAY_REVIEW_SOURCE_SYSTEM && candidate.sourceRecordId === sourceRecordId);
+  if (live.length === 0) {
+    throw new Error(`Not found: no day pushed by hand is on record for ${displayNameOf(row)} on ${input.date}.`);
+  }
+
+  // Every row is judged BEFORE any is retired, so a refusal leaves all of them as they were.
+  for (const candidate of live) {
+    const { count, error } = await getSupabaseAdmin()
+      .from("deductions_publication_lines")
+      .select("id", { count: "exact", head: true })
+      .eq("candidate_id", candidate.id)
+      .eq("line_status", "active");
+    if (error) throw new Error(`The pushed lines could not be read, so nothing was removed: ${error.message}`);
+    const refusal = dayReviewRemovalRefusal({
+      decisionStatus: candidate.decision?.decisionStatus ?? null,
+      lockedAt: candidate.lockedAt,
+      hasActivePushedLine: (count ?? 0) > 0,
+    });
+    if (refusal) throw new Error(`Conflict: ${displayNameOf(row)}'s day cannot be removed — ${refusal}`);
+  }
+
+  const actorHrId = input.access.hrId ?? input.access.loginId ?? "unknown";
+  const removed: DayReviewRemoval[] = [];
+  for (const candidate of live) {
+    await supersedeCandidate({
+      candidateId: candidate.id,
+      reason: "Taken back by the Super Admin: a day pushed by hand from Daily Deductions was removed.",
+      actorHrId,
+    });
+    removed.push({
+      candidateId: candidate.id,
+      employeeHrId: row.hr_id,
+      employeeName: displayNameOf(row),
+      date: input.date,
+      payrollMonthKey: candidate.monthKey,
+      amount: candidate.estimatedAmount,
+      decisionStatus: candidate.decision?.decisionStatus ?? "Pending",
+    });
+  }
+  return removed;
 }

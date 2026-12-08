@@ -9,6 +9,7 @@ import {
   DAY_REVIEW_COMMENT_MAX,
   DAY_REVIEW_SOURCE_SYSTEM,
   dayReviewRefusal,
+  dayReviewRemovalRefusal,
   isDayReviewFraction,
   priceDayReview,
   type DayReviewEmployee,
@@ -41,6 +42,9 @@ import { buildOrgIndex, personKey, type OrgSeat } from "../src/lib/phoenix-crm/s
  * no bell, no Telegram, no email, because the push called no notifier at all): the push TELLS the
  * employee and the same managers a release tells, at once and after the reply, worded "under review" —
  * never "recorded", because nothing is charged until it is Approved for Payroll.
+ *
+ * And the way back (owner, 8 Dec 2026: "remove the deduction i put"): a pushed day is RETIRED, never
+ * deleted — and never from under payroll, a push to the employee or a published month.
  */
 
 const EMPLOYEE: DayReviewEmployee = {
@@ -385,8 +389,52 @@ function wiringTests(): void {
   assert.match(page, /access\.role === "Super Admin" \? <DailyDeductionsDayReview/, "the panel is mounted for the Super Admin alone");
 }
 
+function removalTests(): void {
+  const open = { decisionStatus: "Pending", lockedAt: null, hasActivePushedLine: false };
+  assert.equal(dayReviewRemovalRefusal(open), null, "a pushed day still Pending can be taken back");
+  assert.equal(dayReviewRemovalRefusal({ ...open, decisionStatus: null }), null, "and one with no decision on record at all");
+  assert.equal(
+    dayReviewRemovalRefusal({ ...open, decisionStatus: "Do Not Take Action" }),
+    null,
+    "a day he cleared can be taken back — clearing stops the charge and leaves the row on the employee's page",
+  );
+  assert.match(
+    dayReviewRemovalRefusal({ ...open, decisionStatus: "Approved for Payroll" }) ?? "",
+    /Approved for Payroll\. Change that decision on the Deductions screen first/,
+    "a day payroll is charging is never pulled out from under it",
+  );
+  assert.match(
+    dayReviewRemovalRefusal({ ...open, hasActivePushedLine: true }) ?? "",
+    /already pushed to the employee from the Deductions screen/,
+    "a day the employee was told is recorded is withdrawn there first",
+  );
+  assert.match(
+    dayReviewRemovalRefusal({ ...open, lockedAt: "2026-12-01T10:00:00Z" }) ?? "",
+    /locked in a payroll month that is already published/,
+    "a day in a published month is never removed",
+  );
+
+  const service = readFileSync(new URL("../src/lib/daily-deductions/day-review-service.ts", import.meta.url), "utf8");
+  const at = service.indexOf("export async function removeDayReviewDeduction(");
+  assert.ok(at > 0, "the removal is found");
+  const removal = service.slice(at);
+  const guard = removal.indexOf("assertDailyDeductionsPublishActor(input.access)");
+  const judged = removal.indexOf("dayReviewRemovalRefusal({");
+  const retired = removal.indexOf("await supersedeCandidate({");
+  const refusedAt = removal.indexOf("if (refusal) throw new Error(");
+  assert.ok(guard > 0 && guard < removal.indexOf("await loadEmployee("), "the Super Admin alone, checked before anything is read");
+  assert.ok(judged > 0 && judged < retired, "the rule is asked about every row before any is retired");
+  assert.ok(refusedAt > judged && refusedAt < retired, "and what it refuses stops the run before any row is retired");
+  assert.match(removal, /candidate\.sourceSystem === DAY_REVIEW_SOURCE_SYSTEM && candidate\.sourceRecordId === sourceRecordId/, "only this person's hand-pushed row of that day — never another deduction of theirs");
+  assert.match(removal, /\.eq\("line_status", "active"\)/, "the pushed lines it reads are the active ones");
+  assert.match(removal, /could not be read, so nothing was removed/, "an unreadable pushed-lines list removes nothing");
+  assert.doesNotMatch(removal, /\.delete\(/, "the row is retired, never deleted");
+  assert.doesNotMatch(removal, /notifyDeduction|afterResponse/, "a removal tells nobody");
+}
+
 export async function runDailyDeductionsDayReviewTests(): Promise<void> {
   refusalTests();
+  removalTests();
   chargesOnDayTests();
   priceTests();
   draftTests();
