@@ -130,7 +130,8 @@ function TrustedPointForm({
         {data ? (
           <p className="mt-3 break-words text-xs font-semibold leading-5 text-slate-500">
             Read: {plural(data.counts.phoenixVisits, "Phoenix visit", "Phoenix visits")} · {plural(data.counts.placeReadings, "place reading", "place readings")} ·{" "}
-            {plural(data.counts.oldCrmCheckins, "old CRM check-in", "old CRM check-ins")}. A point is trusted when at least {data.rule.minReadings} readings
+            {plural(data.counts.oldCrmCheckins, "old CRM check-in", "old CRM check-ins")}
+            {data.counts.roundedCheckinsSkipped > 0 ? ` (${data.counts.roundedCheckinsSkipped} on rounded two-decimal coordinates, not counted)` : ""}. A point is trusted when at least {data.rule.minReadings} readings
             on at least {data.rule.minDays} different days lie within {data.rule.coreMeters} m of each other.
           </p>
         ) : null}
