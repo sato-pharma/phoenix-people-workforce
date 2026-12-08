@@ -404,12 +404,13 @@ export function waIdFromPhone(phone: string | null | undefined): string | null {
   return /^\d{10,15}$/.test(digits) ? digits : null;
 }
 
-export type SatoslimSkipReason = "no_phone" | "too_old" | "daily_cap";
+export type SatoslimSkipReason = "no_phone" | "too_old" | "daily_cap" | "replacement";
 
 export const SATOSLIM_SKIP_WORDS: Record<SatoslimSkipReason, string> = {
   daily_cap: `This number already had ${SATOSLIM_TEMPLATES_PER_DAY} confirmations today (Cairo).`,
   no_phone: "The order has no usable phone number.",
   too_old: "The order was placed more than 2 hours before Phoenix saw it.",
+  replacement: "Phoenix made this order in place of an earlier one, with the offer its buyer picked on WhatsApp; the buyer already answered there.",
 };
 
 /** One order's verdict once the run is allowed to send. */
