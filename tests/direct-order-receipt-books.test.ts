@@ -945,7 +945,7 @@ async function behaviourTests() {
     await withPostgrestStandIn(standIn, async () => {
       await rejectsWith(recordDirectOrderReceipt(STRANGER, { requestId: ORDER_A, serial: "8", code: "C9D2EF", photoDataUrl: PHOTO }), /Only the manager/, "stranger");
       await rejectsWith(recordDirectOrderDelivery(STRANGER, { requestId: ORDER_A, serial: "8", code: "C9D2EF", photoDataUrl: PHOTO }), /Only the manager/, "stranger, Original 2");
-      assert.deepEqual(standIn.tables.direct_order_events, [], "🔴 a manager with no reach over the order writes nothing on it");
+      assert.deepEqual([...standIn.tables.direct_order_events], [], "🔴 a manager with no reach over the order writes nothing on it");
       await rejectsWith(recordDirectOrderReceipt(CEO, { requestId: ORDER_A, serial: "8", code: "C9D2EF", photoDataUrl: PHOTO }), /Only the manager/, "reads it, never enters it");
       await rejectsWith(recordDirectOrderReceipt(MOMEN, { requestId: ORDER_A, serial: "12a", code: "C9D2EF", photoDataUrl: PHOTO }), /six digits/, "bad serial");
       await rejectsWith(recordDirectOrderReceipt(MOMEN, { requestId: ORDER_A, serial: "8", code: "C9D2", photoDataUrl: PHOTO }), /six-character code/, "bad code");
