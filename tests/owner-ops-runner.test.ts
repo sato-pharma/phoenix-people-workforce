@@ -407,6 +407,28 @@ function theFullNameRefusalKeepsTheDoctorsNameAsItStands() {
   assert.match(job, /String\(after\?\.name\) !== kept/, "and the proof is the name he had, still there");
 }
 
+// A doctor renamed with no decision attached (owner, 8 Dec 2026: "remove the speciality word from …"): Place checks'
+// own editCustomerName, the name read through the edit's own rule first, the same-name guard left on, and never on
+// a customer whose full name is still held — the runner writes no row itself.
+function theRenameJobIsTheSuperAdminsOwnNameEdit() {
+  assert.deepEqual(plan(["rename-crm-customer", "--customer", PHARMACY.toUpperCase(), "--name", " برتا إدوارد "]), { apply: false, customerId: PHARMACY, job: "rename-crm-customer", name: "برتا إدوارد" }, "one customer and his whole new name, a dry run until --apply");
+  refused(["rename-crm-customer", "--name", "برتا إدوارد"], "the customer is named");
+  refused(["rename-crm-customer", "--customer", PHARMACY], "the new name is given");
+  refused(["rename-crm-customer", "--customer", "682b71cc", "--name", "برتا إدوارد"], "a customer id is a whole uuid");
+  refused(["rename-crm-customer", "--customer", PHARMACY, "--name", "ab"], "a name is a whole name");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runRenameCrmCustomer(");
+  assert.ok(jobAt > 0, "the rename-crm-customer job is found");
+  const job = source.slice(jobAt, source.indexOf("async function runRefuseCrmFullName(", jobAt));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(job, /editCustomerName\(viewer, \{ customerId: plan\.customerId, name \}\)/, "Place checks' own name edit");
+  assert.match(job, /customerNameOf\(String\(before\.list_type \?\? ""\), \{ name: plan\.name \}\)/, "the edit's own rule for the name, read before anything is sent");
+  assert.doesNotMatch(job, /allowSameName|decideHeldFullName/, "the same-name guard stays on, and this is never a decision");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.match(job, /if \(before\.full_name_held\) throw/, "a held full name is decided first");
+  assert.match(job, /if \(plan\.apply\) \{\s+const renamed = await editCustomerName/, "and a dry run never sends the edit");
+}
+
 // A rep's paper sheet (owner, 30 Nov 2026: Ghoneim Mohamed's visits of 14, 15 and 17 Nov): one territory,
 // a body file, a dry run until --apply. 🔴 "planned" is the owner's answer and is never defaulted; the job
 // goes through the Super Admin's own "Enter a missed record" door and never writes a visit by hand.
@@ -521,6 +543,7 @@ export async function runOwnerOpsRunnerTests() {
   theSameCustomerJobIsTheCardsOwnAnswer();
   theFullNameJobApprovesTheHeldNameAsItStands();
   theFullNameRefusalKeepsTheDoctorsNameAsItStands();
+  theRenameJobIsTheSuperAdminsOwnNameEdit();
   await theFenceSendsNoWrite();
   theRunnerFencesBeforeItLoadsTheApp();
 }
