@@ -29,6 +29,7 @@ import { computeHolidayBridgeDays, isFieldForceWorkingDay, type HolidayBridgeDay
 import { getConfirmedNationalHolidays } from "@/lib/vacation/national-holidays";
 import { effectiveSettlement } from "@/lib/attendance/digest-rules.ts";
 import { assertDeductionsDecisionActor } from "./permissions.ts";
+import { flaggedDayApprovalRefusal } from "./field-day-review.ts";
 import { getLeaveBalanceChargeForCandidate } from "./leave-balance-ledger.ts";
 import { currentDeductionReason } from "./reason-text.ts";
 import {
@@ -44,6 +45,8 @@ import {
   deductionsDecisionStatuses,
   deductionsSeverities,
   deductionsUnits,
+  awaitsReviewerDays,
+  isFieldDayReviewRow,
   isLeaveBalanceCategory,
   type DeductionsCandidate,
   type DeductionsCandidateDraft,
@@ -1375,7 +1378,8 @@ export async function getCompanyMonthSummaryByCategory(input: {
     const bucket = eligible ? willPublish[candidate.category] : pending[candidate.category];
     const employees = eligible ? willPublishEmployees : pendingEmployees;
     bucket.candidateCount += 1;
-    bucket.totalAmount += candidate.decision?.appliedAmount ?? candidate.estimatedAmount ?? 0;
+    // A flagged day with no day value typed is a question, not money: it is counted, at 0.00.
+    bucket.totalAmount += awaitsReviewerDays(candidate) ? 0 : candidate.decision?.appliedAmount ?? candidate.estimatedAmount ?? 0;
     const seen = employees.get(candidate.category) ?? new Set<string>();
     seen.add(candidate.employeeHrIdCompact);
     employees.set(candidate.category, seen);
@@ -1768,7 +1772,7 @@ export async function recordDecision(input: {
   const supabase = getSupabaseAdmin();
   const candidate = await supabase
     .from("deductions_candidates")
-    .select("id, locked_at, unit, raw_value, estimated_amount, dates, category, employee_hr_id, employee_hr_id_compact, month_key")
+    .select("id, locked_at, unit, raw_value, estimated_amount, dates, category, employee_hr_id, employee_hr_id_compact, month_key, source_system")
     .eq("id", input.candidateId)
     .single();
   if (candidate.error) throw new Error(`Not found: deductions candidate could not be loaded (${candidate.error.message})`);
@@ -1782,6 +1786,7 @@ export async function recordDecision(input: {
     employee_hr_id: string | null;
     employee_hr_id_compact: string | null;
     month_key: string | null;
+    source_system: string | null;
   };
   if (candidateRow.locked_at) {
     throw new Error("Conflict: this candidate is locked by a publication — it can no longer be decided directly.");
@@ -1848,6 +1853,7 @@ export async function recordDecision(input: {
         : null
       : input.appliedDates;
 
+  const flaggedDay = isFieldDayReviewRow({ sourceSystem: candidateRow.source_system });
   // The amount is RE-DERIVED here from the candidate the database holds, never
   // accepted from the request body. The route is Super-Admin gated, but "only an
   // admin can send it" is not the same guarantee as "the number cannot be wrong",
@@ -1860,7 +1866,10 @@ export async function recordDecision(input: {
       dates: Array.isArray(candidateRow.dates) ? (candidateRow.dates as string[]) : [],
       category: String(candidateRow.category ?? ""),
     },
-    appliedDates: appliedDatesInput,
+    // A FLAGGED DAY of the field day review is valued only by a TYPED day value (owner, 2026-12-08:
+    // "entered and decided by admin"). Its one ticked date must never stand in for one — a tick alone
+    // would read as a whole day nobody entered.
+    appliedDates: flaggedDay && appliedValueInput == null ? null : appliedDatesInput,
     appliedValue: appliedValueInput,
     // A raised figure already on the decision was accepted when it was written. Carrying it forward
     // must not throw, or every later "Decide" on that day would fail.
@@ -1868,6 +1877,14 @@ export async function recordDecision(input: {
       input.allowAboveDetected === true ||
       (input.appliedValue === undefined && appliedValueInput != null && appliedValueInput > Number(candidateRow.raw_value)),
   });
+
+  // A flagged day proposes nothing, so it cannot be approved before a day value is on it.
+  const flaggedDayRefusal = flaggedDayApprovalRefusal({
+    appliedValue: charge.appliedValue,
+    decisionStatus: input.decisionStatus,
+    sourceSystem: candidateRow.source_system,
+  });
+  if (flaggedDayRefusal) throw new Error(flaggedDayRefusal);
 
   const now = new Date().toISOString();
   const payload = {

@@ -11,6 +11,9 @@ import {
   scaleDeductionAmountToKeptDates,
 } from "@/lib/deductions/calculations.ts";
 import {
+  FIELD_DAY_REVIEW_DAY_STEP,
+  awaitsReviewerDays,
+  isFieldDayReviewRow,
   isLeaveBalanceCategory,
   visibleDeductionsCategories,
   type DeductionsCategory,
@@ -48,6 +51,11 @@ type CandidateApiRow = {
   category: DeductionsCategory;
   employeeHrId: string;
   employeeName: string | null;
+  /**
+   * Where the row came from. `field_day_review` marks a FLAGGED DAY (owner, 2026-12-08): it proposes
+   * nothing until the Super Admin types how much of the day to deduct — see `awaitsReviewerDays`.
+   */
+  sourceSystem?: string | null;
   /** Resolved from the employees table at read time — see service.ts. */
   hireDate?: string | null;
   /** Days of this candidate that sit directly beside a governmental holiday. */
@@ -239,15 +247,22 @@ function tickedDays(row: CandidateApiRow, tickedDates: number): number {
   return daysForTickedDates({ rawValue: row.rawValue, detectedDates: sortedDates(row.dates).length, tickedDates });
 }
 
+/** The one-tap day values offered on a flagged day; any quarter step up to its ceiling may be typed. */
+const FLAGGED_DAY_QUICK_VALUES = [0.25, 0.5, 0.75, 1] as const;
+
 /** The day count a candidate currently charges. */
 function appliedDaysOf(row: CandidateApiRow): number {
   if (row.unit !== "days") return 0;
+  // A flagged day with no day value typed charges nothing — never its one-day ceiling.
+  if (awaitsReviewerDays(row)) return 0;
   if (row.decision?.appliedValue != null) return row.decision.appliedValue;
   return row.decision?.appliedDates != null ? tickedDays(row, row.decision.appliedDates.length) : row.rawValue;
 }
 
 /** What this candidate currently costs — the same scaling rule the server re-derives on save. */
 function appliedAmountOf(row: CandidateApiRow): number | null {
+  // Null, not 0.00: nothing is proposed yet, so there is no amount to total, sort by or push.
+  if (awaitsReviewerDays(row)) return null;
   if (row.decision?.appliedAmount != null) return row.decision.appliedAmount;
   if (row.unit !== "days") return row.estimatedAmount;
   return amountForDays(row, appliedDaysOf(row), row.decision?.appliedDates ?? null);
@@ -292,17 +307,27 @@ function DeductionDaysEditor({
   onClose: () => void;
 }) {
   const detected = useMemo(() => sortedDates(row.dates), [row.dates]);
-  const [selected, setSelected] = useState<string[]>(() => appliedDatesOf(row));
+  // A FLAGGED DAY (field day review) is valued by a typed day value alone — 0.25, 0.5, 0.75 or 1 of its
+  // one day (owner, 2026-12-08: "entered and decided by admin and then value is auto calculated"). It
+  // has no days to tick, the box starts EMPTY, and nothing is proposed for him to accept.
+  const flaggedDay = isFieldDayReviewRow(row);
+  const [selected, setSelected] = useState<string[]>(() =>
+    isFieldDayReviewRow(row) ? sortedDates(row.dates) : appliedDatesOf(row),
+  );
   // Held as a string, not a number: a controlled number input that coerces on
   // every keystroke cannot be cleared to retype it.
   const [quantity, setQuantity] = useState<string>(() =>
     // A loan/other candidate has no days — its applied VALUE is the money, so it
     // seeds from the amount. Seeding it from the (always zero) day count would
     // offer to write the deduction down to nothing the moment it was opened.
-    String(row.unit === "days" ? appliedDaysOf(row) : (row.decision?.appliedValue ?? row.rawValue)),
+    awaitsReviewerDays(row)
+      ? ""
+      : String(row.unit === "days" ? appliedDaysOf(row) : (row.decision?.appliedValue ?? row.rawValue)),
   );
   const [manualQuantity, setManualQuantity] = useState(
-    () => row.unit === "days" && row.decision?.appliedValue != null && row.decision.appliedValue !== tickedDays(row, appliedDatesOf(row).length),
+    () =>
+      isFieldDayReviewRow(row) ||
+      (row.unit === "days" && row.decision?.appliedValue != null && row.decision.appliedValue !== tickedDays(row, appliedDatesOf(row).length)),
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -349,7 +374,9 @@ function DeductionDaysEditor({
 
   async function save() {
     if (!quantityValid) {
-      setError("Enter the number of days to deduct.");
+      setError(
+        flaggedDay ? "Enter how much of this day to deduct — 0.25, 0.5, 0.75 or 1." : "Enter the number of days to deduct.",
+      );
       return;
     }
     if (overDetected) {
@@ -398,7 +425,37 @@ function DeductionDaysEditor({
 
   return (
     <div className="space-y-3 border border-orange-200 bg-orange-50/50 p-3">
-      {detected.length > 0 ? (
+      {flaggedDay ? (
+        <div className="space-y-2">
+          <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">
+            Flagged for your review{detected.length > 0 ? ` · ${detected.map((date) => dayWithMonth(date)).join(", ")}` : ""}
+          </p>
+          <p className="text-xs font-semibold text-slate-600">
+            Nothing is deducted for this day until you enter how much of it to take. The amount follows the value
+            you enter. To drop it, decide it as “Do Not Take Action”.
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {FLAGGED_DAY_QUICK_VALUES.filter((value) => value <= row.rawValue).map((value) => (
+              <button
+                className={cn(
+                  "whitespace-nowrap border px-2.5 py-1 text-phx-sm font-black tabular-nums tracking-[0.04em] transition",
+                  quantity.trim() !== "" && parsedQuantity === value
+                    ? "border-orange-500 bg-white text-orange-600"
+                    : "border-slate-300 bg-white text-slate-700 hover:border-orange-400 hover:text-orange-600",
+                )}
+                key={value}
+                onClick={() => {
+                  setQuantity(String(value));
+                  setManualQuantity(true);
+                }}
+                type="button"
+              >
+                {value} day
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : detected.length > 0 ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-3">
             <p className="text-phx-xs font-black uppercase tracking-[0.1em] text-slate-500">Days to deduct</p>
@@ -517,7 +574,9 @@ function DeductionDaysEditor({
               setQuantity(event.target.value);
               setManualQuantity(true);
             }}
-            step="0.5"
+            max={flaggedDay ? row.rawValue : undefined}
+            placeholder={flaggedDay ? "0.5" : undefined}
+            step={flaggedDay ? String(FIELD_DAY_REVIEW_DAY_STEP) : "0.5"}
             type="number"
             value={quantity}
           />
@@ -531,7 +590,9 @@ function DeductionDaysEditor({
             {row.unit === "days"
               ? previewAmount != null
                 ? `${money(previewAmount)} EGP`
-                : "requires review"
+                : flaggedDay && quantity.trim() === ""
+                  ? "enter the days"
+                  : "requires review"
               : `${money(row.rawValue)}`}
           </p>
         </div>
@@ -556,7 +617,7 @@ function DeductionDaysEditor({
         </div>
       </div>
 
-      {manualQuantity && row.unit === "days" && parsedQuantity !== tickedDays(row, selected.length) ? (
+      {!flaggedDay && manualQuantity && row.unit === "days" && parsedQuantity !== tickedDays(row, selected.length) ? (
         <p className="flex flex-wrap items-center gap-2 text-phx-xs font-bold text-amber-800">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           You typed {quantity} but the ticked dates come to {tickedDays(row, selected.length)} day(s) — the typed number is what gets deducted.
@@ -571,7 +632,7 @@ function DeductionDaysEditor({
         </p>
       ) : null}
 
-      {selected.length === 0 && detected.length > 0 && parsedQuantity === 0 ? (
+      {!flaggedDay && selected.length === 0 && detected.length > 0 && parsedQuantity === 0 ? (
         <p className="text-phx-xs font-bold text-amber-800">
           No days ticked — this publishes as 0.00 EGP. To drop the deduction entirely, decide it as “Do Not Take Action”.
         </p>
@@ -2094,7 +2155,9 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
                             one line, and a long month of dates then pushed every column
                             after it off the card. */}
                         <td className="px-3 py-2.5 align-top tabular-nums text-slate-700">
-                          {row.unit === "days" ? (
+                          {awaitsReviewerDays(row) ? (
+                            <p className="font-black text-orange-600">Enter days</p>
+                          ) : row.unit === "days" ? (
                             <p>
                               <span className={narrowed ? "font-black text-orange-600" : ""}>{appliedDays}</span>
                               {narrowed ? <span className="text-xs text-slate-400"> of {row.rawValue}</span> : null}
@@ -2109,7 +2172,7 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
                           <HolidayBridgeCell row={row} />
                         </td>
                         <td className="px-2 py-2.5 align-top tabular-nums text-slate-700">
-                          {amount != null ? money(amount) : "requires review"}
+                          {amount != null ? money(amount) : awaitsReviewerDays(row) ? "—" : "requires review"}
                         </td>
                         <td className="break-words px-3 py-2.5 align-top text-xs text-slate-600">
                           {/* A candidate the engine could not settle on its own —
@@ -2159,7 +2222,7 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
                                     type="button"
                                     {...rowDetailToggleProps(`deduction-days-${row.id}`, editingId === row.id)}
                                   >
-                                    {editingId === row.id ? "Close days" : "Edit days"}
+                                    {editingId === row.id ? "Close days" : awaitsReviewerDays(row) ? "Enter days" : "Edit days"}
                                   </button>
                                   <CandidateDecideRow canDecide={canDecide} onDecided={handleDecided} row={row} />
                                   <LeaveBalanceControl onChanged={() => setReloadToken((token) => token + 1)} row={row} />
@@ -2208,8 +2271,14 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">Hired {hireDateLabel(row.hireDate)}</p>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {row.unit === "days" ? `${appliedDays}${narrowed ? ` of ${row.rawValue}` : ""} day(s)` : ""} ·{" "}
-                    {amount != null ? `${money(amount)} EGP` : "requires review"}
+                    {awaitsReviewerDays(row) ? (
+                      <span className="font-black text-orange-600">Enter days — nothing is deducted yet</span>
+                    ) : (
+                      <>
+                        {row.unit === "days" ? `${appliedDays}${narrowed ? ` of ${row.rawValue}` : ""} day(s)` : ""} ·{" "}
+                        {amount != null ? `${money(amount)} EGP` : "requires review"}
+                      </>
+                    )}
                   </p>
                   <p className="mt-1 text-xs tabular-nums text-slate-700">
                     Dates: <DayList row={row} />
@@ -2233,7 +2302,7 @@ function CategoryTab({ category, monthKey, canDecide }: { category: DeductionsCa
                       onClick={() => setEditingId(editingId === row.id ? null : row.id)}
                       type="button"
                     >
-                      {editingId === row.id ? "Close days" : "Edit days"}
+                      {editingId === row.id ? "Close days" : awaitsReviewerDays(row) ? "Enter days" : "Edit days"}
                     </button>
                   ) : null}
                   {canDecide && !row.pushedLineId && editingId === row.id ? (

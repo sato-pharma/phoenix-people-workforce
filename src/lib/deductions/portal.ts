@@ -44,6 +44,7 @@ import {
   type DisputeDecisionRow,
   type DisputeLineExtraRow,
 } from "./dispute-basis.ts";
+import { flaggedDayHiddenFromEmployee } from "./types.ts";
 import type {
   AdminDeductionCommentThread,
   DeductionsCategory,
@@ -286,6 +287,7 @@ type LedgerCandidateRow = {
   dates: unknown;
   reason: string | null;
   created_at: string;
+  source_system?: string | null;
   deductions_decisions?: unknown;
 };
 
@@ -361,6 +363,21 @@ export function mapPortalLedgerRow(input: {
   };
 }
 
+/**
+ * Whether the employee's ledger keeps a candidate back. Only a flagged day of the field day review
+ * with no day value above zero — see `flaggedDayHiddenFromEmployee`. Pure, so the one exception to
+ * "every deduction raised against him is shown" is pinned by a test without a database.
+ */
+export function portalLedgerHidesRow(
+  candidate: { source_system?: string | null },
+  decision: { applied_value?: number | string | null } | null,
+): boolean {
+  return flaggedDayHiddenFromEmployee({
+    sourceSystem: candidate.source_system ?? null,
+    decision: decision ? { appliedValue: decision.applied_value ?? null } : null,
+  });
+}
+
 /** Newest payroll month first, then the biggest charge, so what costs money leads its month. */
 export function sortPortalLedgerRows(rows: readonly DeductionsPortalLedgerRow[]): DeductionsPortalLedgerRow[] {
   return [...rows].sort((left, right) => {
@@ -396,7 +413,7 @@ export async function getPortalDeductionLedger(input: {
       const query = supabase
         .from("deductions_candidates")
         .select(
-          "id, employee_hr_id, employee_hr_id_compact, employee_name, month_key, category, unit, raw_value, estimated_amount, dates, reason, created_at, deductions_decisions(decision_status, decision_reason, hr_note, applied_value, applied_amount, decided_by, decided_at)",
+          "id, employee_hr_id, employee_hr_id_compact, employee_name, month_key, category, unit, raw_value, estimated_amount, dates, reason, created_at, source_system, deductions_decisions(decision_status, decision_reason, hr_note, applied_value, applied_amount, decided_by, decided_at)",
         )
         .is("superseded_at", null)
         .gte("month_key", PORTAL_DEDUCTIONS_FIRST_MONTH);
@@ -405,18 +422,22 @@ export async function getPortalDeductionLedger(input: {
     "id",
   );
 
-  const mine = candidates.filter(
-    (row) =>
-      String(row.month_key ?? "") >= PORTAL_DEDUCTIONS_FIRST_MONTH &&
-      (scope.all || scope.compactHrIds.has(String(row.employee_hr_id_compact ?? ""))),
-  );
-  if (mine.length === 0) return { rows: [], comments: [], firstMonthKey: PORTAL_DEDUCTIONS_FIRST_MONTH };
-
   const decisionOf = (row: LedgerCandidateRow): LedgerDecisionRow | null => {
     const nested = row.deductions_decisions;
     const decision = Array.isArray(nested) ? (nested[0] ?? null) : (nested ?? null);
     return (decision as LedgerDecisionRow | null) ?? null;
   };
+
+  const mine = candidates.filter(
+    (row) =>
+      String(row.month_key ?? "") >= PORTAL_DEDUCTIONS_FIRST_MONTH &&
+      (scope.all || scope.compactHrIds.has(String(row.employee_hr_id_compact ?? ""))) &&
+      // A FLAGGED DAY of the field day review (owner, 2026-12-08) is the one row this ledger keeps
+      // back: it is a question for the Super Admin, not a deduction raised against the employee, until
+      // a day value above zero is typed on it. Every real deduction is still shown, decided or not.
+      !portalLedgerHidesRow(row, decisionOf(row)),
+  );
+  if (mine.length === 0) return { rows: [], comments: [], firstMonthKey: PORTAL_DEDUCTIONS_FIRST_MONTH };
 
   const [releasedByCandidate, names] = await Promise.all([
     loadPublishedLinesByCandidate(mine.map((row) => row.id)),

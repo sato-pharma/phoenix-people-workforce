@@ -3,6 +3,7 @@ import {
   scaleDeductionAmountToDays,
 } from "@/lib/deductions/calculations";
 import { listCandidatesForMonth } from "@/lib/deductions/service";
+import { awaitsReviewerDays } from "@/lib/deductions/types";
 import type { DeductionsCandidateWithDecision, DeductionsCategory } from "@/lib/deductions/types";
 import { sumDetectedDeductionDayWeights } from "@/lib/field-workforce-compliance/weekend-policy";
 import { logError } from "@/lib/observability/log";
@@ -79,8 +80,14 @@ export function withheldLineStatus(decisionStatus: string): string {
  * CLOSED (pay nothing) rather than silently deduct.
  */
 export function isConfirmedForPayroll(candidate: {
-  decision?: { decisionStatus?: string | null } | null;
+  sourceSystem?: string | null;
+  decision?: { decisionStatus?: string | null; appliedValue?: number | null } | null;
 }): boolean {
+  // A flagged day of the field day review (owner, 2026-12-08) proposes nothing: until the Super Admin
+  // types how much of the day to deduct it is a question, not a charge. `recordDecision` already
+  // refuses to approve one with no day value; this is the second lock, so no other writer of a
+  // decision can ever turn the one-day ceiling on the row into money.
+  if (awaitsReviewerDays(candidate)) return false;
   return (candidate.decision?.decisionStatus ?? "Pending") === PAYROLL_APPROVED_STATUS;
 }
 

@@ -41,6 +41,7 @@ import {
 import { DEDUCTION_COLLECTORS } from "../src/lib/deductions/collect.ts";
 import { DSM_NO_RECORD_SOURCE_SYSTEM } from "../src/lib/deductions/connectors/dsm-no-record.ts";
 import { HOLIDAY_BRIDGE_SOURCE_SYSTEM } from "../src/lib/deductions/connectors/holiday-bridge.ts";
+import { FIELD_DAY_REVIEW_SOURCE_SYSTEM } from "../src/lib/deductions/types.ts";
 
 export function runDeductionsSourceScopedSelfClaimTests(): void {
   // ── 1. THE DEFECT ITSELF, through the real ledger shape ────────────────────
@@ -138,6 +139,9 @@ export function runDeductionsSourceScopedSelfClaimTests(): void {
   for (const [key, expected] of [
     ["dsm_no_record", DSM_NO_RECORD_SOURCE_SYSTEM],
     ["holiday_bridge", HOLIDAY_BRIDGE_SOURCE_SYSTEM],
+    // The third source-scoped collector (owner, 2026-12-08): it shares `other` with holiday_bridge
+    // and manual_hr, so it too reconciles its own source and nothing else.
+    ["field_day_review", FIELD_DAY_REVIEW_SOURCE_SYSTEM],
   ] as const) {
     const collector = DEDUCTION_COLLECTORS.find((entry) => entry.key === key);
     assert.ok(collector, `collect.ts must still register the "${key}" collector`);
