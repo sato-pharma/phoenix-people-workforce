@@ -23,6 +23,7 @@ import {
   questionOptionReplyId,
   readStoredReplyKey,
   replyVars,
+  SATOSLIM_AUTO_REPLIES,
   SATOSLIM_DECISION_PAYLOADS,
   SATOSLIM_DEFAULT_BUTTONS,
   SATOSLIM_FAQ_BUTTONS,
@@ -270,8 +271,22 @@ export async function runSatoslimWhatsAppTests() {
   assert.equal(sent(medical).menu, "medical");
   assert.deepEqual(wire(medical).interactive.action.buttons.map((button) => button.reply.id), ["FAQ|med_pregnancy", "FAQ|med_chronic", "FAQ|med_other"]);
   assert.match(sent(decideInboundStep(done(), { replyId: "FAQ|med_pregnancy", text: null }, ctx)).body ?? "", /لا يُستخدم أثناء الحمل أو الرضاعة/, "pregnancy or breastfeeding: not to be taken");
-  assert.match(sent(decideInboundStep(done(), { replyId: "FAQ|med_chronic", text: null }, ctx)).body ?? "", /متظبط/, "diabetes or pressure: safe when controlled");
+  assert.match(sent(decideInboundStep(done(), { replyId: "FAQ|med_chronic", text: null }, ctx)).body ?? "", /استشير طبيبك الأول/, "diabetes or pressure: ask your doctor first");
   assert.match(sent(decideInboundStep(done(), { replyId: "FAQ|med_other", text: null }, ctx)).body ?? "", /فيسبوك/, "anything else goes to the doctor");
+  // 🔒 Diabetes or blood pressure with NOTHING saved (owner, 8 Dec 2026, "Doctor, plus our page", then "Change the
+  // fallback"): the code's own wording is his, word for word, in both languages. It is the text of the saved rows
+  // `faq_chronic` and `faq_chronic.en`, so a reset on the page sends the same line, and no wording the bot holds in
+  // code tells a buyer the product is safe for them.
+  const CHRONIC_AR = "لو عندك سكر أو ضغط، استشير طبيبك الأول، وتقدر كمان تسأل دكتور ساتوسليم على صفحتنا على فيسبوك 🩺";
+  const CHRONIC_EN = "If you have diabetes or high blood pressure, ask your doctor first. You can also message the Satoslim doctor on our Facebook page 🩺";
+  assert.equal(effectiveAutoReplies(new Map(), "ar").faq_chronic, CHRONIC_AR, "with no saved row the Arabic answer is the doctor wording");
+  assert.equal(effectiveAutoReplies(new Map(), "en").faq_chronic, CHRONIC_EN, "with no saved row the English answer is the doctor wording");
+  assert.equal(sent(decideInboundStep(done(), { replyId: "FAQ|med_chronic", text: null }, ctx)).body, CHRONIC_AR, "the diabetes button sends it to an Arabic buyer");
+  assert.equal(sent(decideInboundStep(done({ answers: { language: "en" } }), { replyId: "FAQ|med_chronic", text: null }, ctx)).body, CHRONIC_EN, "and to an English buyer");
+  for (const reply of SATOSLIM_AUTO_REPLIES) {
+    assert.doesNotMatch(reply.defaultBody, /آمن/, `the code's "${reply.label}" reply never tells a buyer the product is safe`);
+    assert.doesNotMatch(reply.defaultBodyEn, /\bsafe\b/i, `the code's English "${reply.label}" reply never tells a buyer the product is safe`);
+  }
   // A typed question is answered too; a medical worry wins over a price word.
   assert.equal(parseFaqTopic({ replyId: null, text: "الشحن بياخد قد ايه؟" }), "delivery");
   assert.equal(parseFaqTopic({ replyId: null, text: "العلبتين بكام" }), "offers");
@@ -365,7 +380,7 @@ export async function runSatoslimWhatsAppTests() {
   const worryFirst = decideInboundStep(state({}), { replyId: null, text: "عندي سكر" }, ctx);
   assert.equal(worryFirst.outcome, "faq_answered", "a worry written as a statement before the buttons is answered too");
   assert.deepEqual(worryFirst.send.map((outgoing) => outgoing.kind), ["text", "decision_buttons"]);
-  assert.match(sent(worryFirst).text ?? "", /متظبط/);
+  assert.match(sent(worryFirst).text ?? "", /استشير طبيبك الأول/);
   const offerFirst = decideInboundStep(state({ answers: { offers_shown: true } }), { replyId: "OFFER|3", text: "3 علب - 660 جنيه" }, ctx);
   assert.equal(offerFirst.patch.buyer_decision, "change", "an offer picked before the buttons is a change to it");
   assert.equal(offerFirst.patch.current_question_key, SATOSLIM_LANGUAGE_STEP);

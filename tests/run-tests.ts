@@ -2924,6 +2924,7 @@ import { runCrmVacationBackfillMarkerTests } from "./crm-vacation-backfill-marke
 import { runDevServerExitReasonTests } from "./dev-server-exit-reason.test.ts";
 import { runDevServerHeapCapTests } from "./dev-server-heap-cap.test.ts";
 import { runDevServerLeanTests } from "./dev-server-lean.test.ts";
+import { runAwsSdkClientS3BuildStubTests } from "./aws-sdk-client-s3-build-stub.test.ts";
 import { runDevServerGracefulRestartTests } from "./dev-server-graceful-restart.test.ts";
 import { runDevServerPageRetentionTests } from "./dev-server-page-retention.test.ts";
 import { runRawNextDevGuardTests } from "./raw-next-dev-guard.test.ts";
@@ -11575,6 +11576,11 @@ await runTest(
 await runTest(
   "`dev:lean` runs the dev server the way it was measured to fit on a 16 GB laptop: --lean turns off the server compilers' source maps, keeps webpack's cache in memory only and caps the heap at 2,560 MB, Next never sees the flag, a value the caller set wins, the browser bundle keeps its maps, `next build` is never touched, and the installed Next still names the plugin the switch removes",
   runDevServerLeanTests,
+);
+
+await runTest(
+  "`next build` resolves @aws-sdk/client-s3 to a stand-in: the turbopack alias names a file that exists, it exports every name the installed unzipper asks the S3 client for, and each one throws a clear error instead of acting as S3",
+  runAwsSdkClientS3BuildStubTests,
 );
 
 await runTest(
