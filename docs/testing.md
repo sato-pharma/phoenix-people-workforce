@@ -108,7 +108,9 @@ regex over its source. `tests/support/postgrest-stand-in.ts` is the one way to d
 - Every request is recorded in order (`seen`): `writesTo(seen, table)`, `rpcCalls(seen, name)` and
   `writtenRow(entry)` read it, so a test asserts what was written, in what order, and that a refusal
   wrote nothing. A read never creates a table, so "nothing changed" is a `deepEqual` of the world.
-- Nothing leaves the machine: any other host is recorded as `outbound` and answered 503, and
+- Nothing leaves the machine: any other host is recorded as `outbound` and answered 503 (or what the
+  test's own `outbound` says that service answers, still from memory: Phoenix Support's sender tries a 503
+  again with real pauses, so its suites set `telegramRefusesOnce`), and
   `http`, `https`, `net` and `tls` throw while a body runs. No environment file is read. The
   Supabase settings, fetch, the sockets and the permission, module-lock and directory caches are put
   back afterwards — after a quiet spell, so work the code left running (`void notify(…)`) finishes
