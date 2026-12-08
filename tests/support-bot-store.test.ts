@@ -36,6 +36,8 @@ import { outboundCalls, withPostgrestStandIn, writesTo, writtenRow, type Failure
 //   5. A person is served only with an active login that is their own and an employment that has
 //      not ended; the notification bot's table is read and never written.
 //   6. Two messages arriving together share one ticket.
+//   7. A ticket is saved onto what it holds NOW: a save from an older copy never puts a note back, and two
+//      messages are two unread.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DUPLICATE: Failure = { body: { code: "23505", details: null, hint: null, message: "duplicate key value violates unique constraint" }, status: 409 };
@@ -331,6 +333,40 @@ async function testTicketsAndWording() {
       assert.deepEqual(answered, { ...notes, answeredAt: "2026-12-06T08:05:00.000Z", handlingBy: "Test Person Two" }, "🔴 a reply that was sent clears the draft and keeps who is handling the ticket");
       assert.equal(row.unread_for_owner, 0, "an unread count is never negative");
       assert.equal(row.status, "open", "a change that names no status leaves it");
+
+      // 🔴 HEADLINE 7: two messages read the same ticket and each saves from its own copy. The second save keeps
+      // the first one's notes and adds its unread message to the first one's.
+      const copy: SupportConversation = { ...second, lastSaid: "The clinic has no sign" };
+      await updateSupportConversation(copy, { handlingAt: "2026-12-06T08:00:00.000Z", handlingBy: "Test Person Two", unreadForOwner: copy.unreadForOwner + 1 });
+      await updateSupportConversation(copy, { draft: "Test suggested reply", unreadForOwner: copy.unreadForOwner + 1 });
+      assert.deepEqual(
+        row.context,
+        { ...notes, draft: "Test suggested reply", handlingAt: "2026-12-06T08:00:00.000Z", handlingBy: "Test Person Two" },
+        "🔴 HEADLINE 7: a save from an older copy does not put back what that copy held: the handling mark is kept",
+      );
+      assert.equal(row.unread_for_owner, 2, "🔴 HEADLINE 7: two messages are two unread, not one");
+
+      // And a save that lands BETWEEN this one's read and its write is not written over: this one reads again.
+      const oneOpenTicket = standIn.failWrites!.support_bot_conversations!;
+      let landedBetween = false;
+      standIn.failWrites!.support_bot_conversations = (write: Seen) => {
+        if (write.method === "PATCH" && !landedBetween) {
+          landedBetween = true;
+          Object.assign(row, { context: { ...(row.context as Row), ownerNoticeAt: "2026-12-06T09:00:00.000Z" }, unread_for_owner: 3, updated_at: "2026-12-06T09:00:00.000Z" });
+        }
+        return null;
+      };
+      await updateSupportConversation(copy, { followUpAckAt: "2026-12-06T09:00:05.000Z", unreadForOwner: copy.unreadForOwner + 1 });
+      standIn.failWrites!.support_bot_conversations = oneOpenTicket;
+      assert.equal(landedBetween, true);
+      assert.deepEqual(
+        row.context,
+        { ...notes, draft: "Test suggested reply", followUpAckAt: "2026-12-06T09:00:05.000Z", handlingAt: "2026-12-06T08:00:00.000Z", handlingBy: "Test Person Two", ownerNoticeAt: "2026-12-06T09:00:00.000Z" },
+        "🔴 HEADLINE 7: the save that landed in between keeps its note, and this one adds its own",
+      );
+      assert.equal(row.unread_for_owner, 4, "and its unread message is added to the three already there");
+      await updateSupportConversation(copy, { unreadForOwner: 0 });
+      assert.equal(row.unread_for_owner, 0, "zero is the owner having read it: it stays zero");
 
       // The owner's edits: only the ones that still pass their checks are used.
       invalidateSupportWordingCache();

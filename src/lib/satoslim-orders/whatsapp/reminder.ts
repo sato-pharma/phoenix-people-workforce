@@ -86,7 +86,7 @@ export async function remindSilentSatoslimBuyers(options: { deps?: Partial<Satos
   const now = deps.now();
   if (!reminderHour(now)) return off("Reminders go out between 10:00 and 21:00 Cairo only.");
 
-  const due = (await deps.silent(now)).filter((row) => row.wa_id && reminderDue(row, now)).slice(0, SATOSLIM_REMINDERS_PER_RUN);
+  const due = (await deps.silent(now)).filter((row) => row.wa_id && reminderDue(row, now));
   const result: SatoslimReminderResult = { alreadyClaimed: 0, because: null, due: due.length, failed: 0, outcome: "ran", sent: 0 };
   if (due.length === 0) return result;
 
@@ -94,9 +94,15 @@ export async function remindSilentSatoslimBuyers(options: { deps?: Partial<Satos
   const status = await deps.templateStatus(line).catch(() => "pending" as const);
   if (status !== "approved") return { ...result, because: TEMPLATE_REFUSALS[status], outcome: "off" };
 
+  // 🔴 The run's limit counts the chats whose order was read, never the chats merely looked at. An order that no
+  // longer loads is passed over without using a place: cut to the limit first, twenty of them filled every run and
+  // held back the reminder of every buyer after them.
+  let taken = 0;
   for (const row of due) {
+    if (taken >= SATOSLIM_REMINDERS_PER_RUN) break;
     const order = await deps.order(row.easy_orders_id);
     if (!order) continue;
+    taken += 1;
     const at = new Date().toISOString();
     if (!(await deps.claim(row.id, at))) {
       result.alreadyClaimed += 1;

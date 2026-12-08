@@ -11,6 +11,7 @@ import {
   SATOSLIM_DEFAULT_BUTTONS,
   SATOSLIM_DEFAULT_QUESTIONS,
   SATOSLIM_DEFAULT_TEMPLATE_BODY,
+  SATOSLIM_GREET_WITHIN_MS,
   SATOSLIM_REMIND_AFTER_MS,
   SATOSLIM_REMIND_BEFORE_MS,
   settingsFromRow,
@@ -271,6 +272,24 @@ export async function updateSatoslimConversation(id: string, patch: Partial<Omit
   if (error) throw new Error(`The Satoslim WhatsApp conversation could not be saved: ${error.message}`);
 }
 
+/**
+ * Saves a buyer's turn ONLY WHERE THE CHAT HAS NOT MOVED SINCE IT WAS READ. Every turn stamps `last_inbound_at`, so
+ * that stamp is the chat's version: `readInboundAt` is the value the caller read (exactly as read, or the stamp of
+ * its own earlier save). False means another message of the same buyer was saved meanwhile — two deliveries in the
+ * same second — and nothing was written; the caller reads the chat again. A plain update here let the later save
+ * drop the earlier answer and its handled mark.
+ */
+export async function saveSatoslimTurn(
+  id: string,
+  readInboundAt: string | null,
+  patch: Partial<Omit<SatoslimConversationRow, "id" | "easy_orders_id" | "created_at">>,
+): Promise<boolean> {
+  const update = getSupabaseAdmin().from(CONVERSATIONS).update(patch).eq("id", id);
+  const { data, error } = await (readInboundAt === null ? update.is("last_inbound_at", null) : update.eq("last_inbound_at", readInboundAt)).select("id");
+  if (error) throw new Error(`The Satoslim WhatsApp conversation could not be saved: ${error.message}`);
+  return (data ?? []).length === 1;
+}
+
 /** The claims to one number in the last 36 hours — enough to count today's in Cairo. */
 export async function recentClaimsToNumber(waId: string, now: Date): Promise<Array<{ status: string; created_at: string }>> {
   const since = new Date(now.getTime() - 36 * 60 * 60 * 1000).toISOString();
@@ -337,15 +356,9 @@ export async function claimSatoslimReminder(id: string, at: string): Promise<boo
   return (data ?? []).length === 1;
 }
 
-export async function loadOrderForMessage(easyOrdersId: string): Promise<SatoslimOrderForMessage | null> {
-  const { data, error } = await getSupabaseAdmin()
-    .from(ORDERS)
-    .select("easy_orders_id, order_number, ordered_at, units, total_value, customer_first_name, customer_phone, governorate")
-    .eq("easy_orders_id", easyOrdersId)
-    .maybeSingle();
-  if (error) throw new Error(`The Satoslim order could not be read: ${error.message}`);
-  if (!data) return null;
-  const row = data as Record<string, unknown>;
+const ORDER_FOR_MESSAGE_COLUMNS = "easy_orders_id, order_number, ordered_at, units, total_value, customer_first_name, customer_phone, governorate";
+
+function orderForMessage(row: Record<string, unknown>): SatoslimOrderForMessage {
   return {
     customer_first_name: (row.customer_first_name as string | null) ?? null,
     customer_phone: (row.customer_phone as string | null) ?? null,
@@ -356,6 +369,38 @@ export async function loadOrderForMessage(easyOrdersId: string): Promise<Satosli
     total_value: Number(row.total_value ?? 0),
     units: Number(row.units ?? 0),
   };
+}
+
+export async function loadOrderForMessage(easyOrdersId: string): Promise<SatoslimOrderForMessage | null> {
+  const { data, error } = await getSupabaseAdmin().from(ORDERS).select(ORDER_FOR_MESSAGE_COLUMNS).eq("easy_orders_id", easyOrdersId).maybeSingle();
+  if (error) throw new Error(`The Satoslim order could not be read: ${error.message}`);
+  return data ? orderForMessage(data as Record<string, unknown>) : null;
+}
+
+/**
+ * The orders placed inside the greeting window (SATOSLIM_GREET_WITHIN_MS) that no run has claimed yet. A run whose
+ * WhatsApp step threw, or whose sync state did not save, leaves its new orders held and never offers them again —
+ * they are no longer new to Phoenix — so every run offers these too. The claim still keeps it to one message an
+ * order, and the start's own rules (the window, the daily cap, the switch) decide as before. Throws on a failed read.
+ */
+export async function ungreetedRecentSatoslimOrders(now: Date): Promise<SatoslimOrderForMessage[]> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(ORDERS)
+    .select(ORDER_FOR_MESSAGE_COLUMNS)
+    .gte("ordered_at", new Date(now.getTime() - SATOSLIM_GREET_WITHIN_MS).toISOString())
+    .order("ordered_at", { ascending: true })
+    .limit(200);
+  if (error) throw new Error(`The recent Satoslim orders could not be read: ${error.message}`);
+  const orders = ((data ?? []) as Array<Record<string, unknown>>).map(orderForMessage);
+  if (orders.length === 0) return [];
+  const { data: claims, error: claimError } = await supabase
+    .from(CONVERSATIONS)
+    .select("easy_orders_id")
+    .in("easy_orders_id", orders.map((order) => order.easy_orders_id));
+  if (claimError) throw new Error(`The Satoslim WhatsApp claims could not be read: ${claimError.message}`);
+  const claimed = new Set(((claims ?? []) as Array<{ easy_orders_id: string }>).map((row) => String(row.easy_orders_id)));
+  return orders.filter((order) => !claimed.has(order.easy_orders_id));
 }
 
 export type SatoslimConversationListing = SatoslimConversationRow & {

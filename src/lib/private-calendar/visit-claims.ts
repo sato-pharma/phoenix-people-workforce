@@ -18,6 +18,8 @@
  * 🔴 NO EMAIL. The person reads each visit's answer on his Disputes page; when the day closes he is told in the app.
  * 🔴 A REP'S LIST ONLY. A manager keeps no rep list to pick from, so the picker says so and he explains the day with
  *    another reason.
+ * 🔴 AN APPROVED VISIT WITH NO ENTRY NOTE WAS CUT OFF, AND THE NEXT PRESS FINISHES IT (`finishCutOffApprovals`); what
+ *    a press decided before it failed is still audited and still closes its day.
  */
 
 import { writeAuditLog } from "@/lib/admin/audit";
@@ -50,9 +52,11 @@ import {
   validateUnloggedVisitClaims,
   type UnloggedVisitOption,
   type UnloggedVisitOptions,
+  type VisitClaim,
   type VisitClaimRequest,
   type VisitClaimsDecision,
   type VisitClaimsForCase,
+  type VisitClaimStatus,
 } from "./unlogged-visit-rules.ts";
 import { loadVisitClaimsByDispute, mapVisitClaimRow, VISIT_CLAIM_COLUMNS, type PreparedVisitClaim } from "./visit-claims-store.ts";
 
@@ -230,7 +234,14 @@ export async function listPendingVisitClaims(access: AccessContext): Promise<Vis
 
 // ── Deciding ────────────────────────────────────────────────────────────────────────────────────
 
-type LiveCustomer = { seatId: string; visited: boolean; enteredHere: boolean; pending: boolean };
+export type LiveCustomer = { seatId: string; visited: boolean; enteredHere: boolean; pending: boolean };
+type ClaimRowIn = Parameters<typeof mapVisitClaimRow>[0];
+
+const CLAIMS = "private_calendar_visit_claims";
+const NOT_ON_THE_LIST = "This customer is no longer on their Phoenix CRM list, so the visit cannot be entered.";
+
+/** A press takes seconds: an approved visit still without its entry note after this long was cut off. */
+export const UNENTERED_APPROVAL_AFTER_MS = 2 * 60_000;
 
 /** The person's list that day as the Super Admin's own door reads it, keyed by customer id. */
 async function readListForEntry(viewer: PhoenixCrmViewer, request: PrivateCalendarDataDispute): Promise<Map<string, LiveCustomer>> {
@@ -255,16 +266,149 @@ async function readListForEntry(viewer: PhoenixCrmViewer, request: PrivateCalend
   return out;
 }
 
+/** Enters one approved visit through the Super Admin's own door and answers with the words kept on the claim. */
+async function enterApprovedVisit(viewer: PhoenixCrmViewer, request: PrivateCalendarDataDispute, claim: VisitClaim, customer: LiveCustomer): Promise<string> {
+  if (customer.visited) return customer.enteredHere ? "Already entered from this request" : "Already on the record that day — nothing was added";
+  try {
+    const saved = await enterMissedVisit(viewer, {
+      comment: namedVisitComment(request.disputeDate),
+      customerId: claim.customerKey,
+      id: namedVisitId(request.id, claim.customerKey),
+      kind: "single",
+      picked: [],
+      planned: true,
+      products: [],
+      reason: "",
+      seatId: customer.seatId,
+      test: false,
+      visitDate: request.disputeDate,
+      visitTime: "",
+    });
+    if (saved.duplicate) return "Already entered from this request";
+    return customer.pending ? "Entered — it counts once the customer is validated" : "Entered — it counts as a planned visit";
+  } catch (error) {
+    if (codeOf(error) === "already_visited") return "Already on the record that day — nothing was added";
+    throw error;
+  }
+}
+
+/** What a decision reaches outside the claims' own table. The real doors by default; the tests stand in for each. */
+export type VisitClaimDecisionPorts = {
+  request: (disputeId: string) => Promise<PrivateCalendarDataDispute | null>;
+  /** The person's list that day, as the Super Admin's missed-record door reads it. */
+  list: (request: PrivateCalendarDataDispute) => Promise<Map<string, LiveCustomer>>;
+  /** Enters the visit and answers with the words kept on the claim. Throws when it cannot be entered. */
+  enter: (request: PrivateCalendarDataDispute, claim: VisitClaim, customer: LiveCustomer) => Promise<string>;
+  audit: typeof writeAuditLog;
+  close: (input: { disputeId: string; statuses: readonly VisitClaimStatus[]; status: "accepted" | "rejected" }) => Promise<unknown>;
+};
+
+function realPorts(access: AccessContext): VisitClaimDecisionPorts {
+  let viewer: Promise<PhoenixCrmViewer> | null = null;
+  const theViewer = () => (viewer ??= resolvePhoenixCrmViewer(access));
+  return {
+    audit: writeAuditLog,
+    close: (input) => closeCalendarRequestFromVisits(access, input),
+    enter: async (request, claim, customer) => enterApprovedVisit(await theViewer(), request, claim, customer),
+    list: async (request) => readListForEntry(await theViewer(), request),
+    request: (disputeId) => getPrivateCalendarDisputeForReviewer(access, disputeId),
+  };
+}
+
+type CutOffApprovals = {
+  finished: VisitClaim[];
+  failed: VisitClaimsDecision["failed"];
+  /** Every claim this took on, finished or not. */
+  taken: Set<string>;
+  /** The requests of the finished claims that were still open, so their day can close. */
+  openDays: Set<string>;
+};
+
+/**
+ * 🔴 AN APPROVED VISIT WITH NO ENTRY NOTE WAS CUT OFF BEFORE IT WAS FINISHED. A claim is written as approved first, its
+ * visit entered second and the note written third, so a restart or an error in between left "approved" with nothing on
+ * the record, and no press could reach it again ("already decided"). Every press finishes them first: the ones ticked
+ * again at once, any other once it is older than a press takes. Entering twice is safe — the visit's id is the claim's
+ * own — and a day rejected as a whole is left alone (its visits were taken back). One that still cannot be entered
+ * stays as it is for the next press, and is logged.
+ */
+async function finishCutOffApprovals(ports: VisitClaimDecisionPorts, ticked: ReadonlySet<string>, now: Date): Promise<CutOffApprovals> {
+  const out: CutOffApprovals = { failed: [], finished: [], openDays: new Set(), taken: new Set() };
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from(CLAIMS)
+    .select(VISIT_CLAIM_COLUMNS)
+    .eq("status", "approved")
+    .is("entry_note", null)
+    .order("decided_at", { ascending: true })
+    .limit(200);
+  if (error) throw error;
+  const before = now.getTime() - UNENTERED_APPROVAL_AFTER_MS;
+  const byRequest = new Map<string, VisitClaim[]>();
+  for (const claim of ((data ?? []) as ClaimRowIn[]).map(mapVisitClaimRow)) {
+    if (!ticked.has(claim.id) && !(Date.parse(claim.decidedAt ?? "") <= before)) continue;
+    byRequest.set(claim.disputeId, [...(byRequest.get(claim.disputeId) ?? []), claim]);
+  }
+  const giveUp = (claim: VisitClaim, cause: unknown) => {
+    out.taken.add(claim.id);
+    out.failed.push({ claimId: claim.id, error: messageOf(cause), name: claim.customerName });
+    logError("Visit claims: an approved visit that was cut off could not be finished", {
+      error: cause,
+      labels: { claimId: claim.id, event: "private_calendar_visit_claims_failed" },
+    });
+  };
+  for (const [disputeId, claims] of byRequest) {
+    let request: PrivateCalendarDataDispute | null;
+    let list: Map<string, LiveCustomer>;
+    try {
+      request = await ports.request(disputeId);
+      if (!request || request.status === "rejected") continue;
+      list = await ports.list(request);
+    } catch (cause) {
+      for (const claim of claims) giveUp(claim, cause);
+      continue;
+    }
+    for (const claim of claims) {
+      try {
+        const customer = list.get(claim.customerKey.toLowerCase());
+        if (!customer) throw new Error(NOT_ON_THE_LIST);
+        const entryNote = await ports.enter(request, claim, customer);
+        const { data: saved, error: noteError } = await supabase
+          .from(CLAIMS)
+          .update({ entry_note: entryNote, updated_at: new Date().toISOString() })
+          .eq("id", claim.id)
+          .eq("status", "approved")
+          .is("entry_note", null)
+          .select(VISIT_CLAIM_COLUMNS)
+          .maybeSingle();
+        if (noteError) throw noteError;
+        if (!saved) continue;
+        out.taken.add(claim.id);
+        out.finished.push(mapVisitClaimRow(saved as ClaimRowIn));
+        if (request.status === "pending_review") out.openDays.add(disputeId);
+      } catch (cause) {
+        giveUp(claim, cause);
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * The Super Admin approves or rejects the visits he ticked — any number, across requests, his reply optional and
  * the same on each. A visit already decided, or on a request no longer open, is left as it is and named. An approved
  * visit is written as approved FIRST (so two presses cannot both decide it) and then entered; if it cannot be
  * entered it goes back to waiting and the reason is returned. Every request whose last visit this decided closes
  * itself.
+ *
+ * 🔴 WHAT A PRESS DECIDED BEFORE IT FAILED IS STILL RECORDED, AND STILL CLOSES ITS DAY. An error on one visit used to
+ * leave the visits before it approved and entered with no audit record and their day open for good. The press's own
+ * error is still the answer he reads.
  */
 export async function decideVisitClaims(
   access: AccessContext,
   input: { claimIds: unknown; decision: "approve" | "reject"; note?: unknown },
+  overrides: Partial<VisitClaimDecisionPorts> = {},
 ): Promise<VisitClaimsDecision> {
   assertDisputeDecisionActor(access);
   const ids = Array.isArray(input.claimIds) ? [...new Set(input.claimIds.map((id) => String(id ?? "").trim()).filter(Boolean))] : [];
@@ -274,53 +418,78 @@ export async function decideVisitClaims(
   if (note.length > UNLOGGED_COMMENT_MAX_CHARS) throw validationError(`Keep the reply under ${UNLOGGED_COMMENT_MAX_CHARS} characters.`);
   const adminHrId = normalizeHrId(access.hrId) ?? normalizeHrId(access.loginId) ?? "system";
   const supabase = getSupabaseAdmin();
-
-  const { data: claimRows, error: claimError } = await supabase.from("private_calendar_visit_claims").select(VISIT_CLAIM_COLUMNS).in("id", ids);
-  if (claimError) throw claimError;
-  const claims = ((claimRows ?? []) as Array<Parameters<typeof mapVisitClaimRow>[0]>).map(mapVisitClaimRow);
-  if (claims.length !== ids.length) throw validationError("A ticked visit is no longer there. Reload the list and tick again.");
+  const ports: VisitClaimDecisionPorts = { ...realPorts(access), ...overrides };
+  const approving = input.decision === "approve";
 
   const outcome: VisitClaimsDecision = { alreadyDecided: [], closed: [], decided: [], failed: [] };
-  const requests = new Map<string, PrivateCalendarDataDispute>();
-  for (const disputeId of new Set(claims.map((claim) => claim.disputeId))) {
-    const request = await getPrivateCalendarDisputeForReviewer(access, disputeId);
-    if (request) requests.set(disputeId, request);
-  }
-  const open = claims.filter((claim) => {
-    const ok = claim.status === "pending" && requests.get(claim.disputeId)?.status === "pending_review";
-    if (!ok) outcome.alreadyDecided.push(claim.customerName);
-    return ok;
-  });
-  if (open.length === 0) throw conflictError("These visits were already decided. Reload the list.");
+  /** Approved by an earlier press that was cut off, and finished by this one. */
+  const finished: VisitClaim[] = [];
+  const daysToClose = new Set<string>();
+  let firstRequest: string | null = null;
 
-  const now = new Date().toISOString();
-  const decidedPatch = (status: "approved" | "rejected") => ({
-    decided_at: now,
-    decided_by_hr_id: adminHrId,
-    decision_note: note || null,
-    status,
-    updated_at: now,
-  });
+  const decide = async (): Promise<void> => {
+    const cutOff = await finishCutOffApprovals(ports, new Set(ids), new Date());
+    finished.push(...cutOff.finished);
+    for (const disputeId of cutOff.openDays) daysToClose.add(disputeId);
+    // The ones he ticked again are answered in this press's own words; the rest are in the audit record alone.
+    const again = new Set(approving ? ids.filter((id) => cutOff.taken.has(id)) : []);
+    outcome.decided.push(...cutOff.finished.filter((claim) => again.has(claim.id)));
+    outcome.failed.push(...cutOff.failed.filter((entry) => again.has(entry.claimId)));
 
-  if (input.decision === "reject") {
-    const { data, error } = await supabase
-      .from("private_calendar_visit_claims")
-      .update(decidedPatch("rejected"))
-      .in("id", open.map((claim) => claim.id))
-      .eq("status", "pending")
-      .select(VISIT_CLAIM_COLUMNS);
-    if (error) throw error;
-    outcome.decided = ((data ?? []) as Array<Parameters<typeof mapVisitClaimRow>[0]>).map(mapVisitClaimRow);
-    const written = new Set(outcome.decided.map((claim) => claim.id));
-    for (const claim of open) if (!written.has(claim.id)) outcome.alreadyDecided.push(claim.customerName);
-  } else {
-    const viewer = await resolvePhoenixCrmViewer(access);
+    const { data: claimRows, error: claimError } = await supabase.from(CLAIMS).select(VISIT_CLAIM_COLUMNS).in("id", ids);
+    if (claimError) throw claimError;
+    const claims = ((claimRows ?? []) as ClaimRowIn[]).map(mapVisitClaimRow);
+    if (claims.length !== ids.length) throw validationError("A ticked visit is no longer there. Reload the list and tick again.");
+    firstRequest = claims[0]?.disputeId ?? null;
+
+    const requests = new Map<string, PrivateCalendarDataDispute>();
+    for (const disputeId of new Set(claims.map((claim) => claim.disputeId))) {
+      const request = await ports.request(disputeId);
+      if (request) requests.set(disputeId, request);
+    }
+    const open = claims.filter((claim) => {
+      if (again.has(claim.id)) return false;
+      const ok = claim.status === "pending" && requests.get(claim.disputeId)?.status === "pending_review";
+      if (!ok) outcome.alreadyDecided.push(claim.customerName);
+      return ok;
+    });
+    if (open.length === 0) {
+      if (again.size === 0) throw conflictError("These visits were already decided. Reload the list.");
+      return;
+    }
+    firstRequest = open[0]!.disputeId;
+
+    const now = new Date().toISOString();
+    const decidedPatch = (status: "approved" | "rejected") => ({
+      decided_at: now,
+      decided_by_hr_id: adminHrId,
+      decision_note: note || null,
+      status,
+      updated_at: now,
+    });
+
+    if (!approving) {
+      const { data, error } = await supabase
+        .from(CLAIMS)
+        .update(decidedPatch("rejected"))
+        .in("id", open.map((claim) => claim.id))
+        .eq("status", "pending")
+        .select(VISIT_CLAIM_COLUMNS);
+      if (error) throw error;
+      const rejected = ((data ?? []) as ClaimRowIn[]).map(mapVisitClaimRow);
+      outcome.decided.push(...rejected);
+      for (const claim of rejected) daysToClose.add(claim.disputeId);
+      const written = new Set(rejected.map((claim) => claim.id));
+      for (const claim of open) if (!written.has(claim.id)) outcome.alreadyDecided.push(claim.customerName);
+      return;
+    }
+
     for (const [disputeId, request] of requests) {
       const mine = open.filter((claim) => claim.disputeId === disputeId);
       if (mine.length === 0) continue;
       let list: Map<string, LiveCustomer>;
       try {
-        list = await readListForEntry(viewer, request);
+        list = await ports.list(request);
       } catch (error) {
         for (const claim of mine) outcome.failed.push({ claimId: claim.id, error: messageOf(error), name: claim.customerName });
         continue;
@@ -328,16 +497,12 @@ export async function decideVisitClaims(
       for (const claim of mine) {
         const customer = list.get(claim.customerKey.toLowerCase());
         if (!customer) {
-          outcome.failed.push({
-            claimId: claim.id,
-            error: "This customer is no longer on their Phoenix CRM list, so the visit cannot be entered.",
-            name: claim.customerName,
-          });
+          outcome.failed.push({ claimId: claim.id, error: NOT_ON_THE_LIST, name: claim.customerName });
           continue;
         }
         // Claimed first: a second press, or a reject meanwhile, finds it decided and writes nothing.
         const { data: taken, error: takeError } = await supabase
-          .from("private_calendar_visit_claims")
+          .from(CLAIMS)
           .update(decidedPatch("approved"))
           .eq("id", claim.id)
           .eq("status", "pending")
@@ -350,100 +515,95 @@ export async function decideVisitClaims(
         }
         let entryNote: string;
         try {
-          if (customer.visited) {
-            entryNote = customer.enteredHere ? "Already entered from this request" : "Already on the record that day — nothing was added";
-          } else {
-            const saved = await enterMissedVisit(viewer, {
-              comment: namedVisitComment(request.disputeDate),
-              customerId: claim.customerKey,
-              id: namedVisitId(request.id, claim.customerKey),
-              kind: "single",
-              picked: [],
-              planned: true,
-              products: [],
-              reason: "",
-              seatId: customer.seatId,
-              test: false,
-              visitDate: request.disputeDate,
-              visitTime: "",
-            });
-            entryNote = saved.duplicate
-              ? "Already entered from this request"
-              : customer.pending
-                ? "Entered — it counts once the customer is validated"
-                : "Entered — it counts as a planned visit";
-          }
+          entryNote = await ports.enter(request, claim, customer);
         } catch (error) {
-          if (codeOf(error) === "already_visited") {
-            entryNote = "Already on the record that day — nothing was added";
-          } else {
-            // Back to waiting, but only if nobody moved it since this press took it.
-            const { error: undoError } = await supabase
-              .from("private_calendar_visit_claims")
-              .update({ decided_at: null, decided_by_hr_id: null, decision_note: null, status: "pending", updated_at: new Date().toISOString() })
-              .eq("id", claim.id)
-              .eq("status", "approved")
-              .eq("decided_at", now);
-            if (undoError) {
-              logError("Visit claims: an approved visit that could not be entered was not put back to waiting", {
-                error: undoError,
-                labels: { claimId: claim.id, event: "private_calendar_visit_claims_failed" },
-              });
-            }
-            outcome.failed.push({ claimId: claim.id, error: messageOf(error), name: claim.customerName });
-            continue;
+          // Back to waiting, but only if nobody moved it since this press took it.
+          const { error: undoError } = await supabase
+            .from(CLAIMS)
+            .update({ decided_at: null, decided_by_hr_id: null, decision_note: null, status: "pending", updated_at: new Date().toISOString() })
+            .eq("id", claim.id)
+            .eq("status", "approved")
+            .eq("decided_at", now);
+          if (undoError) {
+            logError("Visit claims: an approved visit that could not be entered was not put back to waiting", {
+              error: undoError,
+              labels: { claimId: claim.id, event: "private_calendar_visit_claims_failed" },
+            });
           }
+          outcome.failed.push({ claimId: claim.id, error: messageOf(error), name: claim.customerName });
+          continue;
         }
         const { data: saved, error: noteError } = await supabase
-          .from("private_calendar_visit_claims")
+          .from(CLAIMS)
           .update({ entry_note: entryNote, updated_at: new Date().toISOString() })
           .eq("id", claim.id)
           .select(VISIT_CLAIM_COLUMNS)
           .maybeSingle();
         if (noteError) throw noteError;
-        if (saved) outcome.decided.push(mapVisitClaimRow(saved as Parameters<typeof mapVisitClaimRow>[0]));
+        if (saved) outcome.decided.push(mapVisitClaimRow(saved as ClaimRowIn));
+        daysToClose.add(disputeId);
       }
     }
-  }
+  };
 
-  await writeAuditLog({
-    actorLoginId: access.loginId ?? adminHrId,
-    entityId: outcome.decided[0]?.disputeId ?? open[0]!.disputeId,
-    entityType: "private_calendar_visit_claims",
-    newValues: {
-      alreadyDecided: outcome.alreadyDecided,
-      decided: outcome.decided.map((claim) => ({ customer: claim.customerName, disputeId: claim.disputeId, entryNote: claim.entryNote, id: claim.id })),
-      decision: input.decision,
-      failed: outcome.failed,
-      note: note || null,
-    },
-    summary: `${outcome.decided.length} unlogged visit(s) ${input.decision === "approve" ? "approved" : "not approved"} by Super Admin`,
-  });
-  if (outcome.failed.length > 0) {
-    logError("Visit claims: an approved visit could not be entered", {
-      context: { failed: outcome.failed },
-      labels: { event: "private_calendar_visit_claims_failed" },
+  const recordAndClose = async (stopped: { by: unknown } | null): Promise<void> => {
+    // A press refused before it decided anything (nothing ticked is there, or all of it was decided) leaves no record.
+    if (stopped && outcome.decided.length + finished.length + outcome.failed.length === 0) return;
+    const line = (claim: VisitClaim) => ({ customer: claim.customerName, disputeId: claim.disputeId, entryNote: claim.entryNote, id: claim.id });
+    await ports.audit({
+      actorLoginId: access.loginId ?? adminHrId,
+      entityId: outcome.decided[0]?.disputeId ?? finished[0]?.disputeId ?? firstRequest,
+      entityType: "private_calendar_visit_claims",
+      newValues: {
+        alreadyDecided: outcome.alreadyDecided,
+        decided: outcome.decided.map(line),
+        decision: input.decision,
+        failed: outcome.failed,
+        finishedAfterACutOff: finished.map(line),
+        note: note || null,
+        stoppedBy: stopped ? messageOf(stopped.by) : null,
+      },
+      summary: `${outcome.decided.length} unlogged visit(s) ${approving ? "approved" : "not approved"} by Super Admin`,
     });
-  }
-
-  // The visits decide the day: a request with nothing left waiting closes itself.
-  const touched = [...new Set(outcome.decided.map((claim) => claim.disputeId))];
-  const all = await loadVisitClaimsByDispute(touched);
-  for (const disputeId of touched) {
-    const statuses = (all.get(disputeId) ?? []).map((claim) => claim.status);
-    const status = requestOutcomeFromClaims(statuses);
-    if (!status) continue;
-    try {
-      await closeCalendarRequestFromVisits(access, { disputeId, statuses, status });
-      outcome.closed.push({ disputeId, status });
-    } catch (error) {
-      // Someone decided the day meanwhile — the visits stand; the day's own decision is theirs.
-      logError("Visit claims: the request could not close itself after its last visit was decided", {
-        error,
-        labels: { disputeId, event: "private_calendar_visit_claims_failed" },
+    if (outcome.failed.length > 0) {
+      logError("Visit claims: an approved visit could not be entered", {
+        context: { failed: outcome.failed },
+        labels: { event: "private_calendar_visit_claims_failed" },
       });
     }
+
+    // The visits decide the day: a request with nothing left waiting closes itself. Only a day this press decided a
+    // visit of, or finished one on while it was still open — never one that had already closed.
+    const touched = [...daysToClose];
+    const all = await loadVisitClaimsByDispute(touched);
+    for (const disputeId of touched) {
+      const statuses = (all.get(disputeId) ?? []).map((claim) => claim.status);
+      const status = requestOutcomeFromClaims(statuses);
+      if (!status) continue;
+      try {
+        await ports.close({ disputeId, statuses, status });
+        outcome.closed.push({ disputeId, status });
+      } catch (error) {
+        // Someone decided the day meanwhile — the visits stand; the day's own decision is theirs.
+        logError("Visit claims: the request could not close itself after its last visit was decided", {
+          error,
+          labels: { disputeId, event: "private_calendar_visit_claims_failed" },
+        });
+      }
+    }
+  };
+
+  try {
+    await decide();
+  } catch (error) {
+    await recordAndClose({ by: error }).catch((recordError: unknown) => {
+      logError("Visit claims: a press that stopped part-way could not record what it had already decided", {
+        error: recordError,
+        labels: { event: "private_calendar_visit_claims_failed" },
+      });
+    });
+    throw error;
   }
+  await recordAndClose(null);
   return outcome;
 }
-

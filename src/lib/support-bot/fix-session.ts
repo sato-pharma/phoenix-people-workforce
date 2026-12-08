@@ -23,6 +23,7 @@ import {
   countSupportFixSessionsSince,
   findOpenSupportFixSession,
   finishSupportFixSession,
+  releaseStaleSupportFixClaims,
   type SupportFixSession,
   type SupportFixSessionSource,
 } from "@/lib/support-bot/fix-store";
@@ -52,6 +53,8 @@ export type SupportClaudePorts = {
   finish(id: string, result: { ok: true; sessionId: string; sessionUrl: string; startedAt: string } | { failCode: string; ok: false }): Promise<SupportFixSession | null>;
   fire(text: string): Promise<ClaudeCodeRoutineFire>;
   now(): Date;
+  /** Writes every claim that never finished as failed, so its ticket or screen can be started again. */
+  releaseStale(now: Date): Promise<number>;
 };
 
 export type SupportClaudePress = { buttons: SupportBotButton[][]; session: SupportFixSession | null; text: string };
@@ -68,6 +71,7 @@ export function supportClaudeFailText(code: string): string {
   if (code === "not_configured") return "The Claude task is not set up in Phoenix yet, so nothing was started.";
   if (code === "timeout" || code === "network") return `Claude did not answer in time (${code}), so nothing was started. Try again in a moment.`;
   if (code === "http_401" || code === "http_403") return `Claude refused the task's token (${code}), so nothing was started. The token may have been replaced: generate a new one for the task and put it in Railway.`;
+  if (code === "never_finished") return "Phoenix stopped while Claude was being started (never_finished), so nothing was started. It can be asked again.";
   if (code === "http_429") return "Claude has started as many runs of the task as it allows for now (http_429), so nothing was started. Try again later.";
   return `Claude could not be started (${code}), so nothing was started. Try again in a moment.`;
 }
@@ -83,10 +87,14 @@ export async function startSupportClaudeSession(input: { actorHrId: string | nul
   if (!brief) return { buttons: [], session: null, text: input.tap.source === "ticket" ? "That ticket could not be found." : "That screen's notice could not be found." };
   const source = sourceOf(input.tap);
 
+  // 🔴 A claim whose press never finished (the server stopped between the claim and the start) is released first:
+  // left alone it answers "being started" on this ticket for ever and counts against the day.
+  const now = ports.now();
+  await ports.releaseStale(now);
+
   const open = await ports.findOpen(source);
   if (open) return { buttons: linkTo(open), session: open, text: alreadyText(open, brief.label) };
 
-  const now = ports.now();
   const used = await ports.countSince(new Date(now.getTime() - 24 * 60 * 60 * 1000));
   if (used >= SUPPORT_CLAUDE_SESSIONS_PER_DAY) {
     return { buttons: [], session: null, text: `Claude was started ${used} times in the last 24 hours, the most Phoenix allows, so nothing was started. Try again later, or open Claude yourself.` };
@@ -155,5 +163,6 @@ export function liveSupportClaudePorts(): SupportClaudePorts {
     finish: finishSupportFixSession,
     fire: (text) => fireClaudeCodeRoutine(text),
     now: () => new Date(),
+    releaseStale: releaseStaleSupportFixClaims,
   };
 }

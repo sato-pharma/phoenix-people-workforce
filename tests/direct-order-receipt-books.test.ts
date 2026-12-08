@@ -864,6 +864,7 @@ async function behaviourTests() {
         "a stranger is refused",
       );
       assert.equal(writesTo(seen, "direct_order_receipts").length, 0);
+      assert.equal(writesTo(seen, "direct_order_events").length, 0, "🔴 and he leaves nothing on an order his own view does not reach");
     });
   }
 
@@ -936,11 +937,16 @@ async function behaviourTests() {
     });
   }
 
-  // 8. Every refused attempt is written on the order, never with the typed code.
+  // 8. Every refused attempt is written on the order, never with the typed code — 🔴 except one from somebody whose
+  //    own view does not reach the order: another district's manager is refused in the same words and the order's
+  //    history stays clean. The CEO reads every order and may not enter a receipt: his attempt is on the order.
   {
     const standIn: StandIn = { tables: tables() };
     await withPostgrestStandIn(standIn, async () => {
       await rejectsWith(recordDirectOrderReceipt(STRANGER, { requestId: ORDER_A, serial: "8", code: "C9D2EF", photoDataUrl: PHOTO }), /Only the manager/, "stranger");
+      await rejectsWith(recordDirectOrderDelivery(STRANGER, { requestId: ORDER_A, serial: "8", code: "C9D2EF", photoDataUrl: PHOTO }), /Only the manager/, "stranger, Original 2");
+      assert.deepEqual(standIn.tables.direct_order_events, [], "🔴 a manager with no reach over the order writes nothing on it");
+      await rejectsWith(recordDirectOrderReceipt(CEO, { requestId: ORDER_A, serial: "8", code: "C9D2EF", photoDataUrl: PHOTO }), /Only the manager/, "reads it, never enters it");
       await rejectsWith(recordDirectOrderReceipt(MOMEN, { requestId: ORDER_A, serial: "12a", code: "C9D2EF", photoDataUrl: PHOTO }), /six digits/, "bad serial");
       await rejectsWith(recordDirectOrderReceipt(MOMEN, { requestId: ORDER_A, serial: "8", code: "C9D2", photoDataUrl: PHOTO }), /six-character code/, "bad code");
       await rejectsWith(recordDirectOrderReceipt(MOMEN, { requestId: ORDER_A, serial: "8", code: "C9D2EF", photoDataUrl: "not a photo" }), /clear photo/, "bad photo");
