@@ -977,11 +977,38 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   run by the two-minute `/api/cron/satoslim-orders-sync` before its reads, writes each chat's status (confirmed
   only from pending; canceled only from pending or confirmed; never backwards) and private notes: the decision, the
   offer picked ("العميل اختار على واتساب: 3 علب بـ 660 جنيه.") and the change typed. Easy Orders has no call that
-  changes an order's boxes or total, so the agency changes those by hand from the note.
+  changes an order's boxes or total, so an offer whose boxes differ REPLACES the order (next recipe).
 - **Before the tick** it answers 401/403: every chat waits, reads "Waiting for the Easy Orders key" on the chats page
   and in the export's "Sent to Easy Orders" column, and nothing counts towards giving up.
 - **Proof after the tick:** the next confirmed chat's `answers.easy_orders` reads `state: "sent"` with its keys in
   `done`; that order reads "confirmed" with a private note in Easy Orders; the export says "Sent".
+
+### The offer replaces the Easy Orders order ("I picked 3 boxes and Easy Orders still says one", "tick orders:create")
+
+- **What it does (owner, 8 Dec 2026, 17:05; his pick "Replace the order"):** when the offer a buyer picks on WhatsApp
+  has different boxes from the order, the same two-minute writer creates a NEW Easy Orders order for that buyer with
+  the offer's boxes and price (unit price = offer ÷ boxes, the old shipping copied, the buyer's note kept), cancels the
+  old order, confirms the new one if the buyer confirmed, and notes each order with the other's number. The order
+  number changes; the chats page reads "Sent · replaced by order N". Only an order still pending or confirmed, cash on
+  delivery, unpaid and holding SatoSlim alone is replaced (`replacementBlocker`); any other reads "Sent · boxes kept:"
+  with the reason, and the note still tells the team.
+- **DONE 8 Dec 2026 17:50 (his pick "Tick it in my Chrome"):** the "Orders" key now holds `orders:read`,
+  `orders:update` and `orders:create`; delete stays off. The tick: Easy Orders → Settings → "انتقل إلى" → Public API →
+  the row described "Orders" → تعديل → tick **انشاء طلبات** (`orders:create`) → حفظ, then wait out the "تراجع" (undo)
+  toast. Same care as above: never press "toggle id visibility", never read the page's text or print a link. Again
+  only on his word. Without it a create answers 403: each such chat reads "Waiting for the Easy Orders key", is asked
+  again every 10 minutes, and every other chat's status and notes still go.
+- **Proof, with no side effect:** `createOrder` with an empty body (no products, no buyer) through `railway run`
+  (service `phoenix-people-workforce`, environment `production`). Without the scope it answers 403 "permission
+  denied"; with it, 400 "validation failed" (full_name, phone, address required), so nothing is made. Measured both,
+  8 Dec 2026; the tick took about a minute to reach the API.
+- **Safety it keeps:** every create is a new order, so the attempt is saved on the chat BEFORE the create; an answer
+  that never came back is looked for in Phoenix's own orders (that buyer's number, those boxes, placed after) for 15
+  minutes and only then sent again. The old order is cancelled BEFORE the new one is confirmed; if the agency moved
+  the old one on first, the new one is cancelled instead. The bot never sends its first message for an order it made
+  (`isPhoenixReplacementOrder`, skip reason "replacement").
+- **Proof after the tick:** that chat's `answers.easy_orders.replacement` holds the new order's number with
+  `old_canceled: true`; in Easy Orders the old order reads "canceled" and the new one holds the offer's boxes.
 
 ### Ahmed Amin's WhatsApp chats page ("show Ahmed Amin the bot's chats", "who can read the chats")
 

@@ -12,9 +12,11 @@ import {
   sendsTodayToNumber,
   startGateRefusal,
   waIdFromPhone,
+  type SatoslimAnswers,
   type SatoslimOrderForMessage,
   type SatoslimSettings,
 } from "./rules";
+import { isPhoenixReplacementOrder } from "./easy-orders-plan";
 import { claimSatoslimConversation, loadSatoslimSettings, recentClaimsToNumber, updateSatoslimConversation } from "./store";
 
 /**
@@ -26,6 +28,8 @@ import { claimSatoslimConversation, loadSatoslimSettings, recentClaimsToNumber, 
  *
  * 🔴 CLAIM BEFORE SEND. The conversation row is inserted first (unique on the order); a run that loses the race sends
  * nothing, so an order is never greeted twice. 🔴 NO TEST SEND IS EVER FIRED — the tests reach the pure rules only.
+ * 🔴 AN ORDER PHOENIX MADE IS NEVER GREETED: the order that replaces one whose buyer picked an offer on WhatsApp
+ * (easy-orders-writes.ts) is claimed as skipped — that buyer already answered.
  */
 
 export type SatoslimStartResult = {
@@ -47,7 +51,7 @@ export type SatoslimStartDeps = {
   token: () => string | null;
   line: () => Line | null;
   templateStatus: (line: Line, settings: SatoslimSettings) => Promise<TemplateApprovalStatus>;
-  claimsToNumber: (waId: string, now: Date) => Promise<Array<{ status: string; created_at: string }>>;
+  claimsToNumber: (waId: string, now: Date) => Promise<Array<{ status: string; created_at: string; answers?: SatoslimAnswers | null }>>;
   claim: typeof claimSatoslimConversation;
   update: typeof updateSatoslimConversation;
   send: (input: { toWaId: string; phoneNumberId: string; message: Record<string, unknown> & { type: string }; orderNumber: number }) => Promise<WhatsAppSendResult>;
@@ -106,8 +110,9 @@ export async function startSatoslimConfirmations(
 
   for (const order of freshOrders) {
     const waId = waIdFromPhone(order.customer_phone);
-    const priorToday = waId ? sendsTodayToNumber(await deps.claimsToNumber(waId, now), now) : 0;
-    const skip = orderSkipReason(order, { now, sentTodayToNumber: priorToday + (waId ? (sentThisRun.get(waId) ?? 0) : 0) });
+    const chatsOfNumber = waId ? await deps.claimsToNumber(waId, now) : [];
+    const priorToday = sendsTodayToNumber(chatsOfNumber, now);
+    const skip = isPhoenixReplacementOrder(order, chatsOfNumber) ? "replacement" : orderSkipReason(order, { now, sentTodayToNumber: priorToday + (waId ? (sentThisRun.get(waId) ?? 0) : 0) });
     if (skip) {
       // Recorded so the page can say why this buyer got nothing; the insert is also the claim, so a later run never
       // greets the order late.

@@ -213,12 +213,16 @@ export async function saveSatoslimTurn(
   return (data ?? []).length === 1;
 }
 
-/** The claims to one number in the last 36 hours — enough to count today's in Cairo. */
-export async function recentClaimsToNumber(waId: string, now: Date): Promise<Array<{ status: string; created_at: string }>> {
-  const since = new Date(now.getTime() - 36 * 60 * 60 * 1000).toISOString();
-  const { data, error } = await getSupabaseAdmin().from(CONVERSATIONS).select("status, created_at").eq("wa_id", waId).gte("created_at", since);
+/**
+ * The chats of one number in the last eight days, with their answers: today's in Cairo are counted for the daily cap,
+ * and every one of them is asked whether the order about to be greeted is Phoenix's own replacement of an earlier one
+ * (an offer is written to Easy Orders up to seven days after the template).
+ */
+export async function recentClaimsToNumber(waId: string, now: Date): Promise<Array<{ status: string; created_at: string; answers: SatoslimAnswers | null }>> {
+  const since = new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await getSupabaseAdmin().from(CONVERSATIONS).select("status, created_at, answers").eq("wa_id", waId).gte("created_at", since);
   if (error) throw new Error(`The Satoslim WhatsApp daily count could not be read: ${error.message}`);
-  return (data ?? []) as Array<{ status: string; created_at: string }>;
+  return (data ?? []) as Array<{ status: string; created_at: string; answers: SatoslimAnswers | null }>;
 }
 
 /**
@@ -319,6 +323,26 @@ export async function loadSatoslimConversation(id: string): Promise<SatoslimConv
 }
 
 /** Phoenix's copy of an order's Easy Orders status, set right after Phoenix itself changed it there. */
+/**
+ * Phoenix's copy of a new order of this buyer (E.164 phone) with this many SatoSlim boxes, numbered after
+ * `afterOrderNumber` and placed since `since` — the order a create whose answer was lost may have made. The sync
+ * reads every new order of the store within minutes. The earliest such order, or null. Throws on a failed read.
+ */
+export async function satoslimOrderPlacedSince(input: { phone: string; since: string; units: number; afterOrderNumber: number }): Promise<{ id: string; orderNumber: number } | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(ORDERS)
+    .select("easy_orders_id, order_number")
+    .eq("customer_phone", input.phone)
+    .eq("units", input.units)
+    .gt("order_number", input.afterOrderNumber)
+    .gte("ordered_at", input.since)
+    .order("order_number", { ascending: true })
+    .limit(1);
+  if (error) throw new Error(`The Satoslim replacement order could not be looked for: ${error.message}`);
+  const row = ((data ?? []) as Array<{ easy_orders_id: string; order_number: number }>)[0];
+  return row ? { id: String(row.easy_orders_id), orderNumber: Number(row.order_number) } : null;
+}
+
 export async function setSatoslimOrderStatus(easyOrdersId: string, status: string): Promise<void> {
   const { error } = await getSupabaseAdmin().from(ORDERS).update({ status }).eq("easy_orders_id", easyOrdersId);
   if (error) throw new Error(`The Satoslim order's status could not be saved: ${error.message}`);
