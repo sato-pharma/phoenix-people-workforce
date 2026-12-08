@@ -1043,7 +1043,9 @@ changed with it and needed his approval again.
 
 ## A reply Telegram refused or did not answer is tried again (8 Dec 2026)
 
-His words, 8 Dec 2026: "make Phoenix Support retry a reply that Telegram refused or timed out".
+His words, 8 Dec 2026: "make Phoenix Support retry a reply that Telegram refused or timed out". Later the same
+night, on being told a fault of Telegram's own was still one try: "make Phoenix Support retry a Telegram server
+error too".
 
 **What production showed.** During a live test from his own chat, 03:14 to 03:16 Cairo on 8 Dec 2026, five of the
 bot's messages were tried once and lost. Two were answered "Too Many Requests: retry after 5" (the notes that
@@ -1060,8 +1062,8 @@ reminders and the outage notices. It now offers a message again when the failure
 | --- | --- |
 | "Too many requests", with the seconds to wait | Waits those seconds and a quarter more, then tries again. A wait past 10 seconds ends the tries at once: trying sooner would only be refused again |
 | No answer inside 8 seconds, or unreachable | Tries again after 1 second, then after 2 |
+| A fault of Telegram's own (any 5xx answer: a 500, a 502 or 504 from the gateway in front of it, a 503) | Tries again after 1 second, then after 2. If the answer names its own wait, that wait is used instead, under the same 10-second rule. Added on his second message; production has not shown one yet |
 | The person blocked the bot, the chat does not exist, the text is rejected, the key is wrong | One try. The same answer would come back |
-| A fault of Telegram's own (a 5xx answer) | One try, as before. He named two failures and this is neither; production has not shown one |
 
 It stops. A message gets three tries at most, and no new try begins once the message has been worked on for 18
 seconds. So two tries that each ran the whole 8 seconds end it after 17 seconds, and three quick refusals still
@@ -1071,8 +1073,8 @@ them.
 
 **What it costs.**
 
-- **A reply can arrive twice.** A message that ran out of time may have reached the person anyway, and the second
-  try sends it again. That is chosen over a person left with no answer.
+- **A reply can arrive twice.** A message that ran out of time, or that a faulty Telegram answered 5xx, may have
+  reached the person anyway, and the second try sends it again. That is chosen over a person left with no answer.
 - **A turn can take longer.** A reply and the owner's alert in one turn can each spend their 17 seconds when
   Telegram is not answering. Telegram delivering the same update again meanwhile changes nothing
   (`claimSupportUpdate`).
@@ -1086,12 +1088,21 @@ keeps its words and not its buttons, so a later resend would need the buttons ke
 
 **How production is asked whether it happens.** A message that needed more than one try writes one log line,
 event `support_bot_send_retried`, with the number of tries, whether it was sent or given up, and the kind of
-failure (`asked_to_wait`, `timed_out`, `unreachable`). It names no chat, no person and none of
+failure (`asked_to_wait`, `server_fault`, `timed_out`, `unreachable`). It names no chat, no person and none of
 the words. A message given up is a warning, never an error, so it does not page the owner through the other bot.
 
 **What pins it.** `tests/support-bot-send-retry.test.ts`, against a stand-in Telegram, a handed-in pause and a
 handed-in clock, so nothing is sent and nothing sleeps. Each of these six changes was made and the test's own
 assertion seen to fail: never trying again, ignoring the wait Telegram asked for, trying a blocked bot again,
-removing the 18 seconds, waiting however long Telegram asks, and retrying "typing". Two of the desk's own suites
-(`tests/support-bot-owner-desk.test.ts`, `tests/support-bot-routes.test.ts`) count one message per reply against
-a Telegram that answers 503, which is what holds the 5xx row of the table.
+removing the 18 seconds, waiting however long Telegram asks, and retrying "typing". For the 5xx row, seven more
+were made and seen to fail the same way: a fault left at one try, only a 503 counted, the range stopped at 503,
+every refusal counted as a fault, a fault's own wait ignored, the 18 seconds lifted for a fault, and a fault
+logged as a silence.
+
+**The test stand-in answers 503, and that is now a fault.** `tests/support/postgrest-stand-in.ts` answers every
+host but the database with a 503, so nothing leaves the machine. Before the 5xx row changed, two of the desk's own
+suites (`tests/support-bot-owner-desk.test.ts`, `tests/support-bot-routes.test.ts`) leaned on that as "the send
+failed": with a 503 tried again they counted six messages where two were sent, and slept 3 real seconds for each.
+The stand-in now takes an `outbound` answer, and those suites set `telegramRefusesOnce`, a Telegram that refuses
+outright ("chat not found"), which is one try. A new suite that sends through this bot with its key set does the
+same.

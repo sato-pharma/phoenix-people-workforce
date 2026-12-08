@@ -49,7 +49,7 @@ import { invalidateSupportWordingCache, type SupportConversation, type SupportMe
 import { TELEGRAM_CALLBACK_DATA_LIMIT, TELEGRAM_TEXT_LIMIT, type SupportBotButton, type SupportBotSendInput } from "../src/lib/support-bot/telegram-api.ts";
 import type { SupportBotUpdate } from "../src/lib/support-bot/telegram-update.ts";
 import { renderSupportWording } from "../src/lib/support-bot/wording.ts";
-import { outboundCalls, withPostgrestStandIn, writesTo, writtenRow, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
+import { outboundCalls, telegramRefusesOnce, withPostgrestStandIn, writesTo, writtenRow, type Row, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PHOENIX SUPPORT — THE OWNER'S SIDE OF THE DESK (Phase 2), run with no database, no Telegram, no model.
@@ -1414,6 +1414,9 @@ function ticketRow(values: { context?: Row; id: string; status: "closed" | "hand
 async function testTheRealDoors() {
   const deskRow = (away: boolean): Row => ({ setting_key: SUPPORT_OWNER_DESK_SETTING, value: { ...SUPPORT_OWNER_DESK_DEFAULT, away, standInHrId: STAND_IN.person.hrId } });
   const standIn: StandIn = {
+    // Telegram refuses outright here, so each message is offered once. The stand-in's own 503 is a fault the
+    // sender tries again, and this test counts messages, never tries (tests/support-bot-send-retry.test.ts).
+    outbound: telegramRefusesOnce,
     tables: {
       app_auth_users: [
         { hr_id: OWNER.person.hrId, is_active: true, is_test_persona: false, role: "Super Admin" },
@@ -1460,7 +1463,7 @@ async function testTheRealDoors() {
       assert.ok(asStandIn.startsWith(`${STAND_IN.person.fullName},`) && !asOwner.includes(STAND_IN.person.fullName));
       const kept = writesTo(seen, "support_bot_messages").map(writtenRow);
       assert.deepEqual(kept.map((row) => [row.author, row.body, row.wording_key, row.sent_by_hr_id]), [["owner", words, "standin_reply", STAND_IN.person.hrId]], "and the thread keeps it as the stand-in's, so it can never be saved as the owner's answer");
-      // The stand-in's Telegram answers nothing here, so the send failed — and that is what the stand-in reads.
+      // Telegram refuses the message here, so the send failed — and that is what the stand-in reads.
       assert.ok(said.at(-1)?.text.startsWith("Not delivered to Test Person Three on PS-1001."), `🔴 HEADLINE 4: a reply Telegram did not take is reported as not delivered (${said.at(-1)?.text})`);
 
       // A stand-in presses the owner's Save button: refused before anything is read or written.

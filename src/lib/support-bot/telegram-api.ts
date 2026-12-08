@@ -206,17 +206,19 @@ export function supportBotText(value: string): string {
 // of the bot's replies never reached him: two answered "Too Many Requests: retry after 5" and three ran out of
 // the 8 seconds, each after ONE try, and the ticket showed the reply as if it had been said.
 //
-// Only the two failures he named are tried again: Telegram asking for a wait (429), and Telegram not answering
-// (out of time, or unreachable). Every other answer is one try, as before: a person who blocked the bot (403), a
-// chat that does not exist or a text Telegram rejects (400), a wrong key (401), and a fault of Telegram's own
-// (5xx), which production has not shown and which he did not ask for.
+// Three failures are tried again, each one that can pass by itself: Telegram asking for a wait (429), Telegram
+// not answering (out of time, or unreachable), and a fault of Telegram's own (any 5xx), which he added the same
+// day: "make Phoenix Support retry a Telegram server error too". Every other answer is one try, as before,
+// because the same answer would come back: a person who blocked the bot (403), a chat that does not exist or a
+// text Telegram rejects (400), and a wrong key (401).
 //
-// A message that ran out of time may have ARRIVED, so a second try can show the person the same reply twice.
-// That is chosen over the alternative, which is a person left with no answer.
+// A message that ran out of time, or that a faulty Telegram answered 5xx, may have ARRIVED, so a second try can
+// show the person the same reply twice. That is chosen over the alternative, which is a person left with no
+// answer.
 
 /** One message is offered to Telegram at most this many times. */
 export const SUPPORT_SEND_ATTEMPTS = 3;
-/** The pause before the second and the third try when Telegram did not answer. */
+/** The pause before the second and the third try when Telegram did not answer, or answered with a fault of its own. */
 export const SUPPORT_SEND_PAUSES_MS: readonly number[] = [1_000, 2_000];
 /** The longest wait Telegram may ask for that is still waited out. A longer one ends the tries at once. */
 export const SUPPORT_SEND_MAX_WAIT_MS = 10_000;
@@ -229,12 +231,14 @@ const ASKED_WAIT_MARGIN_MS = 250;
  */
 export const SUPPORT_SEND_BUDGET_MS = 18_000;
 
-export type SupportSendRetryReason = "asked_to_wait" | "timed_out" | "unreachable";
+export type SupportSendRetryReason = "asked_to_wait" | "server_fault" | "timed_out" | "unreachable";
 
 /** Why a failed try may be made again, or null when the message gets no second try. */
 function retryReason(failure: TelegramApiFailure): SupportSendRetryReason | null {
   if (failure.unanswered) return failure.unanswered;
-  return failure.status === 429 ? "asked_to_wait" : null;
+  if (failure.status === 429) return "asked_to_wait";
+  // Telegram's own fault, whichever of the 5xx it is: a 500, a 502 or 504 from the gateway in front of it, a 503.
+  return failure.status !== undefined && failure.status >= 500 && failure.status <= 599 ? "server_fault" : null;
 }
 
 /** How long to pause before the next try, or null when there is none. `attempt` is the try that just failed. */
@@ -242,8 +246,11 @@ function retryPauseMs(failure: TelegramApiFailure, attempt: number): number | nu
   if (attempt >= SUPPORT_SEND_ATTEMPTS) return null;
   const reason = retryReason(failure);
   if (!reason) return null;
-  if (reason !== "asked_to_wait") return SUPPORT_SEND_PAUSES_MS[Math.min(attempt, SUPPORT_SEND_PAUSES_MS.length) - 1] ?? null;
-  const asked = (failure.retryAfterSeconds ?? 1) * 1000 + ASKED_WAIT_MARGIN_MS;
+  // A wait Telegram itself named is the pause, whatever the failure. "Too many requests" with no figure is given
+  // one second; a fault or a silence with no figure gets the short pauses.
+  const askedSeconds = failure.retryAfterSeconds ?? (reason === "asked_to_wait" ? 1 : null);
+  if (askedSeconds === null) return SUPPORT_SEND_PAUSES_MS[Math.min(attempt, SUPPORT_SEND_PAUSES_MS.length) - 1] ?? null;
+  const asked = askedSeconds * 1000 + ASKED_WAIT_MARGIN_MS;
   return asked <= SUPPORT_SEND_MAX_WAIT_MS ? asked : null;
 }
 

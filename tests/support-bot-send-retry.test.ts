@@ -20,11 +20,13 @@ import {
 // What is held here:
 //   • "too many requests" is waited out for as long as Telegram itself asked, then tried again;
 //   • no answer at all (ran out of time, or unreachable) is tried again;
+//   • a fault of Telegram's own (any 5xx) is tried again — he added it the same day: "make Phoenix Support
+//     retry a Telegram server error too";
 //   • the same message is sent each time, buttons included;
 //   • it stops: three tries at most, a wait Telegram asks for past ten seconds ends it at once, and no new
 //     try begins once the message has been worked on for eighteen seconds;
-//   • every other answer is tried ONCE, as before: a person who blocked the bot, a chat that does not exist, a
-//     wrong or missing key, and a fault of Telegram's own (5xx) — he named two failures, and these are neither;
+//   • every other answer is tried ONCE, as before: a person who blocked the bot, a chat that does not exist
+//     and a wrong or missing key — the same answer would come back;
 //   • "typing" and the answer to a tap stay one try: nobody waits for them;
 //   • the one log line a retry writes names no chat and none of the words.
 // Nothing here reaches Telegram and nothing sleeps: the door, the pause and the clock are handed in.
@@ -37,6 +39,8 @@ const ENV_NAMES = ["TELEGRAM_SEND_TIMEOUT_MS", "TELEGRAM_SUPPORT_BOT_TOKEN"] as 
 
 type Answer =
   | { body: unknown; status: number }
+  /** An answer that is not JSON at all: the page a gateway in front of Telegram serves. */
+  | { page: string; status: number }
   /** The connection failed before any answer. */
   | "unreachable"
   /** Nothing comes back until the sender's own deadline cuts the request. */
@@ -88,6 +92,7 @@ async function against<T>(answers: Answer[], run: (deps: { fetchImpl: typeof fet
       clock += answer.ranOutAfterMs;
       throw Object.assign(new Error("This operation was aborted"), { name: "AbortError" });
     }
+    if ("page" in answer) return new Response(answer.page, { headers: { "content-type": "text/html" }, status: answer.status });
     return new Response(JSON.stringify(answer.body), { headers: { "content-type": "application/json" }, status: answer.status });
   }) as typeof fetch;
 
@@ -223,19 +228,80 @@ export async function runSupportBotSendRetryTests(): Promise<void> {
   }
 
   // 8. Every other answer is tried ONCE, as before — the door after it is open here, so a retry would show as
-  //    a second call and a delivered message. A 5xx is in this list on purpose: a fault of Telegram's own is
-  //    not one of the two failures he named, and the desk's own suites count on one try under a 503.
+  //    a second call and a delivered message. These are answers that would only come back the same.
   for (const [status, words] of [
     [403, "Forbidden: bot was blocked by the user"],
     [400, "Bad Request: chat not found"],
     [401, "Unauthorized"],
-    [502, "Bad Gateway"],
-    [503, "Service Unavailable"],
+    [404, "Not Found"],
   ] as const) {
     const { calls, result, waits } = await send([refused(status, words), SENT]);
     assert.deepEqual(result, { error: words, ok: false }, `a ${status} is reported as it is`);
     assert.equal(calls.length, 1, `🔴 a ${status} is never tried again`);
     assert.deepEqual(waits, []);
+  }
+
+  // 8b. 🔴 A fault of Telegram's own is tried again (owner, 8 Dec 2026: "make Phoenix Support retry a Telegram
+  //     server error too"). Every 5xx counts, at both ends of the range, after the same short pauses as a
+  //     silence, and the log line names it as its own kind of failure.
+  for (const [status, words] of [
+    [500, "Internal Server Error"],
+    [502, "Bad Gateway"],
+    [503, "Service Unavailable"],
+    [504, "Gateway Timeout"],
+    [599, "Network Connect Timeout Error"],
+  ] as const) {
+    const { bodies, calls, lines, result, waits } = await send([refused(status, words), SENT]);
+    assert.deepEqual(result, { messageId: "4242", ok: true }, `🔴 a reply Telegram answered ${status} is delivered on the next try`);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(waits, [1_000], "a fault of Telegram's own is tried again after the short pause");
+    assert.deepEqual(bodies[1], bodies[0], "the second try carries the same chat, words and buttons");
+    const line = JSON.parse(lines[0]) as { labels: Record<string, string>; severity: string };
+    assert.equal(line.severity, "INFO");
+    assert.deepEqual({ attempts: line.labels.attempts, outcome: line.labels.outcome, reason: line.labels.reason }, { attempts: "2", outcome: "sent", reason: "server_fault" });
+  }
+  {
+    // The page a gateway serves is not JSON and names no reason: it is still a 502, and still tried again.
+    const gateway = await send([{ page: "<html><body><h1>502 Bad Gateway</h1></body></html>", status: 502 }, SENT]);
+    assert.equal(gateway.result.ok, true, "a gateway's own error page is tried again like any 5xx");
+    assert.equal(gateway.calls.length, 2);
+
+    // It stops: a Telegram that stays faulty is asked three times and no more, and its own words are kept.
+    const broken = await send([refused(500, "Internal Server Error")]);
+    assert.deepEqual(broken.result, { error: "Internal Server Error", ok: false }, "a message a faulty Telegram never took is still reported as not sent");
+    assert.equal(broken.calls.length, SUPPORT_SEND_ATTEMPTS, "three tries, never more, while Telegram stays faulty");
+    assert.deepEqual(broken.waits, [1_000, 2_000]);
+    const line = JSON.parse(broken.lines[0]) as { labels: Record<string, string>; severity: string };
+    assert.equal(line.severity, "WARNING");
+    assert.deepEqual({ attempts: line.labels.attempts, outcome: line.labels.outcome, reason: line.labels.reason }, { attempts: "3", outcome: "gave_up", reason: "server_fault" });
+
+    // A fault that names its own wait is given that wait, and one past ten seconds ends the tries, as for 429.
+    const faultAsking = (seconds: number) => ({ body: { description: "Service Unavailable", error_code: 503, ok: false, parameters: { retry_after: seconds } }, status: 503 });
+    const named = await send([faultAsking(4), SENT]);
+    assert.equal(named.result.ok, true);
+    assert.deepEqual(named.waits, [4_250], "the pause is the one Telegram asked for, on a fault too");
+    const long = await send([faultAsking(12), SENT]);
+    assert.equal(long.result.ok, false);
+    assert.equal(long.calls.length, 1, "a wait past ten seconds ends the tries at once, on a fault too");
+
+    // Two faults that each took the whole 8 seconds to come back end the message, as two silences do.
+    let spent = 0;
+    const late = await against([refused(503, "Service Unavailable")], (deps) =>
+      sendSupportBotMessage(
+        { buttons: BUTTONS, chatId: CHAT, text: WORDS },
+        {
+          fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+            const response = await deps.fetchImpl(input, init);
+            spent += 8_000;
+            return response;
+          }) as typeof fetch,
+          now: () => deps.now() + spent,
+          wait: deps.wait,
+        },
+      ),
+    );
+    assert.equal(late.result.ok, false);
+    assert.equal(late.calls.length, 2, "🔴 no third try at a faulty Telegram once the message has been worked on past the limit");
   }
 
   // 9. No key on the server: nothing leaves, nothing is waited for.
@@ -255,5 +321,8 @@ export async function runSupportBotSendRetryTests(): Promise<void> {
     const tap = await against(["unreachable", SENT], (deps) => answerSupportBotTap("tap-1", deps));
     assert.equal(tap.calls.length, 1, "the answer to a tap is never tried again");
     assert.deepEqual(tap.waits, []);
+    const typingOnFault = await against([refused(503, "Service Unavailable"), SENT], (deps) => sendSupportBotTyping(CHAT, deps));
+    assert.equal(typingOnFault.calls.length, 1, "typing is never tried again, on a fault of Telegram's own either");
+    assert.deepEqual(typingOnFault.waits, []);
   }
 }
