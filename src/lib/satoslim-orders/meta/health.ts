@@ -10,7 +10,8 @@
 // any words Meta sends back before they are kept.
 //
 // 🔴 WITH NO TOKEN THE RESULT IS "not connected": nothing is read, nothing is written, nothing throws, and the
-// dashboard says "Not connected" — never a zero.
+// dashboard says "Not connected" — never a zero. Only production reads Meta, so only production's token decides those
+// words: a server that is not production (the spare's dev server) shows production's saved reading as it stands.
 
 import { isProductionRuntime } from "@/config/system-settings";
 import { resolveAdminTelegramChatIds } from "@/lib/email/admin-telegram-mirror";
@@ -255,10 +256,17 @@ export async function readSatoslimMetaHealth(): Promise<MetaHealthRow | null> {
 
 /**
  * For the dashboard: what the "Meta account health" section says right now, from the SAVED row. It never calls Meta,
- * and never throws. Only the Super Admin (the one seat that can connect it) is told how.
+ * and never throws. Only the Super Admin (the one seat that can connect it) is told how. It tells the view whether
+ * this server is production, because only production's token decides "Not connected".
  */
 export async function readSatoslimMetaHealthView(forSuperAdmin: boolean): Promise<MetaHealthView> {
-  return metaHealthView({ forSuperAdmin, now: Date.now(), row: await readSatoslimMetaHealth(), tokenPresent: metaMarketingToken() !== null });
+  return metaHealthView({
+    forSuperAdmin,
+    now: Date.now(),
+    production: isProductionRuntime(),
+    row: await readSatoslimMetaHealth(),
+    tokenPresent: metaMarketingToken() !== null,
+  });
 }
 
 // ── Telling the Super Admin (Telegram only — never email) ────────────────────────────────────────

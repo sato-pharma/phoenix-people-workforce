@@ -139,7 +139,8 @@ Read by `src/lib/satoslim-orders/meta/health.ts` (owner, 7 Dec 2026). Every hour
 ad accounts, the ads Meta rejected with Meta's own reason, and the follower counts of the page and its Instagram
 account; the last reading is the "Meta account health" section of the Satoslim dashboard, and the Super Admin gets
 one Telegram only when something changed. Phoenix changes nothing on Meta: budgets and switching ads on or off stay
-on the Ads Manager screen. With the variable absent the section says "not connected" and the run reads nothing.
+on the Ads Manager screen. With the variable absent on production the section says "not connected" and the run reads
+nothing; a server that is not production reads nothing either way and shows the saved reading as it stands.
 Set it in Railway only — never in a committed file. How to make the token: `docs/owner-operations-recipes.md`,
 "Satoslim on Meta — connect the account health check".
 

@@ -773,9 +773,13 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   lists each account's status. `refused` carries Meta's own words in `connection_detail` (a wrong or expired
   token); `never` with a moving `last_run_at` means Meta has not answered a reading yet, and the reason is beside
   each line on the dashboard.
-- **With no token** the run answers `{ ran: false, reason: "not connected" }` and the section says "Not connected".
-  A local or staging server never reads Meta (`production only`), and holds no token: judge the section on
-  production's own page, because a dev server's page says the token is no longer in place.
+- **With no token** the run answers `{ ran: false, reason: "not connected" }` and production's section says
+  "Not connected". A local or staging server never reads Meta (`production only`) and holds no token, so only
+  production's token decides those words (owner, 8 Dec 2026: "fix the spare Meta note"). The spare's dev server, on
+  production's database, shows production's saved reading with the notices production's own page shows (an old
+  reading, a refused token) and never "Not connected"; a server with nothing saved, such as staging, says
+  "Not connected". A token taken out of Railway shows on production's page at once, and on the dev server only as
+  an old reading, once the last one is over three hours old.
 - **The accounts watched** are `SATOSLIM_META_AD_ACCOUNTS` in `src/lib/satoslim-orders/meta/health-shape.ts`. An
   account added there appears as "Not read yet" and its first reading is a baseline, so it alerts nothing.
 - **The cron job** is declared in `scripts/cronjob-sync.mjs` (`satoslim-meta-health`) and armed by the auto-arm
