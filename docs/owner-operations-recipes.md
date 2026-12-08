@@ -1008,10 +1008,14 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   denied"; with it, 400 "validation failed" (full_name, phone, address required), so nothing is made. Measured both,
   8 Dec 2026; the tick took about a minute to reach the API.
 - **Safety it keeps:** every create is a new order, so the attempt is saved on the chat BEFORE the create; an answer
-  that never came back is looked for in Phoenix's own orders (that buyer's number, those boxes, placed after) for 15
-  minutes and only then sent again. The old order is cancelled BEFORE the new one is confirmed; if the agency moved
-  the old one on first, the new one is cancelled instead. The bot never sends its first message for an order it made
-  (`isPhoenixReplacementOrder`, skip reason "replacement").
+  that never came back is looked for in Phoenix's own orders (the number it was sent with, those boxes, placed after)
+  for 15 minutes and only then sent again. The old order is cancelled BEFORE the new one is confirmed; if the agency
+  moved the old one on first, the new one is cancelled instead. The bot never sends its first message for an order it
+  made (`isPhoenixReplacementOrder`, skip reason "replacement"), whatever number it arrives on: the new order carries
+  the old order's CURRENT phone, which the agency may have changed since the chat, so the record keeps that number
+  (`phone`) and the greeter asks every recent replacement, not only that number's chats (`satoslimReplacementClaims`).
+  Before this, on 8 Dec 2026 at 18:06, the buyer of 25486 (the replacement of 25477, whose phone the agency had
+  changed) got the first message once on the new number.
 - **Proof after the tick:** that chat's `answers.easy_orders.replacement` holds the new order's number with
   `old_canceled: true`; in Easy Orders the old order reads "canceled" and the new one holds the offer's boxes.
 
