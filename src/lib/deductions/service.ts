@@ -1281,8 +1281,11 @@ export function summarizeEmployeeMonthCandidates(input: {
   let pendingTotal = 0;
   for (const candidate of input.candidates) {
     if (candidate.decision?.decisionStatus === "Do Not Take Action") continue;
-    const amount = candidate.decision?.appliedAmount ?? candidate.estimatedAmount ?? 0;
-    const days = candidate.unit === "days" ? (candidate.decision?.appliedValue ?? candidate.rawValue) : 0;
+    // A flagged day with no day value typed is a question, not money: it is counted, at 0 days and
+    // 0.00 — its raw value and estimate are a one-day CEILING, never a proposal.
+    const unvalued = awaitsReviewerDays(candidate);
+    const amount = unvalued ? 0 : candidate.decision?.appliedAmount ?? candidate.estimatedAmount ?? 0;
+    const days = unvalued ? 0 : candidate.unit === "days" ? (candidate.decision?.appliedValue ?? candidate.rawValue) : 0;
     const eligible = isEligibleForPublish(candidate);
     const target = eligible ? willPublish : pending;
     const entry = target[candidate.category] ?? { days: 0, amount: 0, candidateCount: 0 };

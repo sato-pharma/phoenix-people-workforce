@@ -67,7 +67,7 @@ rule is pure and lives in `src/lib/deductions/field-day-review.ts` (`judgeFieldD
 | Rep admin day | Medical rep | An Admin work day activity in Phoenix CRM, any working day |
 | Manager admin day | Anyone else | The same, "for revision" |
 | Rep meeting not on Thursday | Medical rep | A meeting or group meeting, Saturday to Wednesday |
-| Fewer than three PM visits | Medical rep | A Sat–Wed day with at least one located visit of his own and fewer than 3 PM visits. A pharmacy is never a PM visit |
+| Fewer than three PM visits | Medical rep | A Sat–Wed day with at least one located visit of his own and fewer than 3 PM visits. A pharmacy is never a PM visit. A rep contracted for mornings only (`employees.work_half`) owes no afternoon round and is never counted |
 | Rejected leave taken | Field population | A rejected leave request on a day nothing was recorded |
 
 ### What is never flagged
@@ -101,6 +101,8 @@ day value. While it is true:
 | Where | What happens |
 | --- | --- |
 | The Deductions screen | The cells read "Enter days", no amount is shown, the month summary counts the row at 0.00 |
+| The By Employee card (`summarizeEmployeeMonthCandidates`) | The row is counted at 0 days and 0.00 |
+| The category and master workbooks | "Raw Value" and "Estimated Amount" are blank — the one day and its price are a ceiling, not a detected figure |
 | The editor | No calendar; an empty day box with 0.25 / 0.5 / 0.75 / 1 buttons, step 0.25, capped at the one day |
 | `recordDecision` | "Approved for Payroll" is refused with a Validation message (also at a typed 0); a ticked date never stands in for a typed value |
 | `isEligibleForPublish` | false at every status |
@@ -110,7 +112,8 @@ day value. While it is true:
 Once a day value is typed the amount prices itself by `resolveDecisionCharge`'s ordinary scaling —
 0.5 day of a 500.00 day is 250.00 — and the row behaves like any `other` deduction: it still needs
 "Approved for Payroll", it is paid through Other deductions, and the employee reads it (and can dispute
-it) from the moment the value is above zero. A flag valued at 0, or cleared with "Do Not Take Action",
+it) from the moment the value is above zero. What he reads is the **typed** value and its price
+(`mapPortalLedgerRow`): a day valued at 0.25 never shows as "1 day" at the full day's price. A flag valued at 0, or cleared with "Do Not Take Action",
 never became a deduction and is never shown to him.
 
 This is the **one** exception to "the employee's page shows every deduction raised against him, decided
@@ -123,6 +126,14 @@ The connector is registered **last**, after the holiday bridge. It reconciles it
 `other` and nothing else (`reconcilesSourceScope`), because `other` is shared with the holiday bridge,
 hand-entered rows and the daily day review. Its own unpublished rows do not claim their days against
 itself, so a re-run does not flip the set.
+
+### Two gates of the Half Day connector that are deliberately not copied
+
+- **The first-signal gate.** The Half Day connector judges nobody before his first record of the month.
+  Here the absence of a record is the finding itself (a rejected leave taken), so the hire date is the
+  only start gate.
+- **The GPS-trace gap days.** They protect a rule that reads timed traces. This connector counts logged
+  visits and day activities, and a day the company-wide CRM feed looks broken is already skipped.
 
 ### A known limit
 
@@ -137,7 +148,8 @@ value the flag instead.
 
 `tests/deductions-field-day-review.test.ts` — the rule and every exception, the locks, the real
 `recordDecision` against the in-memory database, the registration and the wiring. Each lock was broken
-in turn on 8 Dec 2026 and its own assertion watched to fire (16 breaks). Also:
+in turn on 8 Dec 2026 and its own assertion watched to fire (16 breaks, then 5 more for the By Employee card, the workbooks, the
+employee's typed value and the morning-only contract). Also:
 `tests/deductions-module-safety.test.ts` (eight collectors, the order),
 `tests/deductions-source-scoped-self-claim.test.ts`,
 `tests/payroll-deduction-gate-composes-with-publish-rule.test.ts`,

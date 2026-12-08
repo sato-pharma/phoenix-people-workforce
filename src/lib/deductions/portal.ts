@@ -44,7 +44,7 @@ import {
   type DisputeDecisionRow,
   type DisputeLineExtraRow,
 } from "./dispute-basis.ts";
-import { flaggedDayHiddenFromEmployee } from "./types.ts";
+import { flaggedDayHiddenFromEmployee, isFieldDayReviewRow } from "./types.ts";
 import type {
   AdminDeductionCommentThread,
   DeductionsCategory,
@@ -319,10 +319,18 @@ export function mapPortalLedgerRow(input: {
 }): DeductionsPortalLedgerRow {
   const { candidate, decision } = input;
   const unit: DeductionsUnit = candidate.unit === "amount" ? "amount" : "days";
-  const detectedValue = numberOrNull(candidate.raw_value) ?? 0;
-  const detectedAmount = numberOrNull(candidate.estimated_amount);
   const appliedValue = numberOrNull(decision?.applied_value);
   const appliedAmount = numberOrNull(decision?.applied_amount);
+  const rawValue = numberOrNull(candidate.raw_value) ?? 0;
+  const rawAmount = numberOrNull(candidate.estimated_amount);
+  // A FLAGGED DAY's raw value is a one-day CEILING, not something found against him. He reads it only
+  // once a day value above zero is typed (portalLedgerHidesRow), and what he reads is THAT value and
+  // its price — 0.25 day typed never shows as "1 day" at the full day's price.
+  const flaggedDay = isFieldDayReviewRow({ sourceSystem: candidate.source_system ?? null }) && appliedValue != null;
+  const detectedValue = flaggedDay ? appliedValue : rawValue;
+  const detectedAmount = flaggedDay
+    ? appliedAmount ?? (rawAmount != null && rawValue > 0 ? Math.round(((rawAmount * appliedValue) / rawValue) * 100) / 100 : null)
+    : rawAmount;
   const outcome = derivePortalDeductionOutcome(decision?.decision_status);
   // An approved decision that was never narrowed carries no applied figure — it charges everything
   // that was detected. Mirrors the admin workspace's own appliedDaysOf/appliedAmountOf fallback, so

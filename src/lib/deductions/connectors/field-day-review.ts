@@ -42,6 +42,7 @@ import {
 import {
   buildHalfDayEvidence,
   buildHalfDayIdentity,
+  halfDayContractOf,
   isUnlocatedPhoenixVisit,
   leavePartOf,
   resolveSlot,
@@ -79,6 +80,8 @@ type EmployeeRow = {
   last_working_date: string | null;
   employment_status: string | null;
   crm_id: string | number | null;
+  /** The contracted pattern — a morning-only rep owes no afternoon round. */
+  work_half: string | null;
 };
 
 type VacationRow = {
@@ -169,7 +172,7 @@ export async function collectFieldDayReviewCandidates(input: { month: number; ye
         (from, to) =>
           supabase
             .from("employees")
-            .select("hr_id, full_name, job_title, hire_date, last_working_date, employment_status, crm_id")
+            .select("hr_id, full_name, job_title, hire_date, last_working_date, employment_status, crm_id, work_half")
             .order("hr_id", { ascending: true })
             .range(from, to),
         "the employee directory",
@@ -376,6 +379,7 @@ export async function collectFieldDayReviewCandidates(input: { month: number; ye
         activities: dayActivities,
         anythingRecorded: byPersonDay.has(key) || provenWorked.keys.has(key),
         calendarReviewOnFile: calendarReviewOnFile.has(key),
+        contractHalf: halfDayContractOf(employee.work_half),
         provenByAnotherSource: provenWorked.reasons.has(key),
         rejectedLeave: rejected,
         requestOnFile: requestOnFile.has(key),

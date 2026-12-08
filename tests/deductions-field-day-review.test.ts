@@ -19,8 +19,8 @@ import {
   type FieldDayReviewDay,
 } from "../src/lib/deductions/field-day-review.ts";
 import { provenDayIsJudgedByHalves } from "../src/lib/deductions/half-day-rule.ts";
-import { portalLedgerHidesRow } from "../src/lib/deductions/portal.ts";
-import { recordDecision, resolveDecisionCharge } from "../src/lib/deductions/service.ts";
+import { mapPortalLedgerRow, portalLedgerHidesRow } from "../src/lib/deductions/portal.ts";
+import { recordDecision, resolveDecisionCharge, summarizeEmployeeMonthCandidates } from "../src/lib/deductions/service.ts";
 import {
   FIELD_DAY_REVIEW_DAY_STEP,
   FIELD_DAY_REVIEW_SOURCE_SYSTEM,
@@ -153,6 +153,16 @@ function theRule(): void {
       "a day a trip, an accepted review request or interviews prove was worked is not asked about",
     );
     assert.deepEqual(kindsOf(day({ visits: { am: 0, pharmacies: 0, pm: 0 } })), [], "a day with no located visit of his own is not a visit day");
+    assert.deepEqual(
+      kindsOf(day({ contractHalf: "am_only", visits: { am: 4, pharmacies: 0, pm: 0 } })),
+      [],
+      "a rep contracted for mornings only owes no afternoon round — his PM visits are never counted (the Half Day rule's own exception)",
+    );
+    assert.deepEqual(
+      kindsOf(day({ contractHalf: "pm_only", visits: { am: 0, pharmacies: 0, pm: 1 } })),
+      ["rep_low_pm_visits"],
+      "an afternoon-only contract still owes the afternoon round",
+    );
     assert.deepEqual(kindsOf(day({ visits: null })), [], "and neither is a day with no visits at all — that is the no-activity deduction's day");
     assert.deepEqual(
       kindsOf(day({ activities: [{ halfDay: true, type: "admin_work" }], visits: { am: 1, pharmacies: 0, pm: 1 } })),
@@ -501,9 +511,72 @@ function theWiring(): void {
   assert.ok(workspace.includes("step={flaggedDay ? String(FIELD_DAY_REVIEW_DAY_STEP)"), "and its day box steps by the shared quarter-day constant");
 }
 
+/**
+ * The readers the first pass left on the one-day CEILING (review of PR 1029, 8 Dec 2026): the By
+ * Employee card, both workbooks, and the row the employee reads once a value is typed.
+ */
+function theOtherReaders(): void {
+  // ── the By Employee card and the master workbook's per-employee sheet ───────
+  const unvalued = summarizeEmployeeMonthCandidates({ candidates: [flagged(null)], monthKey: "2026-11" });
+  assert.deepEqual(
+    unvalued?.pending.other,
+    { amount: 0, candidateCount: 1, days: 0 },
+    "an unvalued flagged day is counted on the employee's card at 0 days and 0.00 — never at its one-day ceiling",
+  );
+  assert.equal(unvalued?.pendingTotal, 0, "and adds nothing to his pending total");
+  const valued = summarizeEmployeeMonthCandidates({
+    candidates: [flagged({ appliedAmount: 250, appliedValue: 0.5, status: "Pending" })],
+    monthKey: "2026-11",
+  });
+  assert.deepEqual(valued?.pending.other, { amount: 250, candidateCount: 1, days: 0.5 }, "once valued it reads the typed day value and its price");
+
+  // ── what the employee reads once a value is typed ───────────────────────────
+  const ledgerRow = (sourceSystem: string, appliedValue: number | null, appliedAmount: number | null) =>
+    mapPortalLedgerRow({
+      candidate: {
+        category: "other",
+        created_at: "2026-12-01T00:00:00.000Z",
+        dates: [SUNDAY],
+        employee_hr_id: "B-1",
+        employee_hr_id_compact: "b1",
+        employee_name: "Test Employee",
+        estimated_amount: 500,
+        id: "flag-1",
+        month_key: "2026-11",
+        raw_value: 1,
+        reason: "test",
+        source_system: sourceSystem,
+        unit: "days",
+      } as never,
+      decidedByName: null,
+      decision: appliedValue == null ? null : { applied_amount: appliedAmount, applied_value: appliedValue, decision_status: "Pending" },
+      releasedLine: null,
+    });
+  const quarter = ledgerRow(FIELD_DAY_REVIEW_SOURCE_SYSTEM, 0.25, null);
+  assert.equal(quarter.detectedValue, 0.25, "a flagged day valued at 0.25 reads 0.25 day to the employee — never the one-day ceiling");
+  assert.equal(quarter.detectedAmount, 125, "at the price of that quarter, scaled from the one-day figure when the decision stored no amount");
+  assert.equal(ledgerRow(FIELD_DAY_REVIEW_SOURCE_SYSTEM, 0.5, 250).detectedAmount, 250, "and the decision's own stored amount when it has one");
+  const ordinary = ledgerRow("holiday_bridge", 0.5, 250);
+  assert.equal(ordinary.detectedValue, 1, "any other deduction still reads what was detected, beside what was decided");
+  assert.equal(ordinary.detectedAmount, 500, "at its detected amount");
+
+  // ── both workbooks print no figure for the ceiling (executable lines only) ──
+  for (const file of ["src/lib/deductions/exports/category-workbook.ts", "src/lib/deductions/exports/master-workbook.ts"]) {
+    const source = stripComments(readFileSync(file, "utf8"));
+    assert.ok(
+      source.includes("awaitsReviewerDays(candidate) ? null : candidate.rawValue") &&
+        source.includes("awaitsReviewerDays(candidate) ? null : money(candidate.estimatedAmount)"),
+      `${file} prints neither the one day nor its price for a flagged day nobody has valued`,
+    );
+  }
+  const connector = stripComments(readFileSync("src/lib/deductions/connectors/field-day-review.ts", "utf8"));
+  assert.ok(connector.includes("work_half") && connector.includes("contractHalf: halfDayContractOf(employee.work_half)"), "the connector reads the contracted pattern and hands it to the rule");
+}
+
 export async function runDeductionsFieldDayReviewTests(): Promise<void> {
   theRule();
   aFlagCostsNothingUntilValued();
+  theOtherReaders();
   await theDecisionWriter();
   theWiring();
 }

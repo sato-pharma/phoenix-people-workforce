@@ -86,6 +86,11 @@ export type FieldDayReviewDay = {
   /** Any CRM row, day activity or other proof of work exists for the day. */
   anythingRecorded: boolean;
   rejectedLeave: FieldDayReviewRejectedLeave | null;
+  /**
+   * His contracted working pattern (`employees.work_half`). A rep contracted for mornings only owes
+   * no afternoon round, so his PM visits are never counted. Absent = a whole day.
+   */
+  contractHalf?: "full_day" | "am_only" | "pm_only";
 };
 
 export type FieldDayReviewFinding = {
@@ -154,6 +159,8 @@ export function judgeFieldDayReview(input: FieldDayReviewDay): FieldDayReviewFin
   if (
     input.role === "rep" &&
     !thursday &&
+    // A morning-only contract has no afternoon round to count (the Half Day rule's own exception).
+    input.contractHalf !== "am_only" &&
     input.visits &&
     input.activities.length === 0 &&
     !input.provenByAnotherSource
