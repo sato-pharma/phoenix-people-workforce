@@ -111,6 +111,10 @@
 //                 "Refuse" on a held full name: the doctor keeps the name he has and the held one is dropped.
 //                 First used 8 Dec 2026 on the owner's "clean the screen, approve what is to be approved,
 //                 reject what is to be rejected", for the held names that were not a doctor's name.
+//   rename-crm-customer editCustomerName   (POST /api/phoenix-crm/customer-name)
+//                 The Super Admin's own name edit on Place checks, with no decision attached. First used
+//                 8 Dec 2026 for two of Mahmoud Abdelreheem's doctors whose names ended in their speciality,
+//                 on the owner's "remove the speciality word from …".
 //   enter-request-visits previewNamedVisits / enterTickedNamedVisits   (the Dispute Center's "Visits named in
 //                 this request" box; owner, 5 Dec 2026: "find them in their list, add them, count them as
 //                 visits", then "there must be confirmation first"). Without --customers it LISTS what each
@@ -1429,6 +1433,48 @@ function describeCrmHeldFullName(row: Awaited<ReturnType<typeof crmHeldFullNameR
 }
 
 /**
+ * The Super Admin's own name edit on Place checks, through its own editCustomerName (the route's gate first): one
+ * customer renamed with no decision attached, the list keeping the old and the new name. The name is read through
+ * the edit's own rule before anything is sent, and the same-name guard is never switched off. A customer with a full
+ * name still held is refused here: that one is decided first. The runner writes no row itself; no note reaches the rep.
+ */
+async function runRenameCrmCustomer(plan: Extract<OwnerOpsPlan, { job: "rename-crm-customer" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { customerNameOf, editCustomerName } = await import("@/lib/phoenix-crm/server/customer-name-edit");
+
+  const before = await crmHeldFullNameRow(plan.customerId);
+  console.log(`Before:\n${describeCrmHeldFullName(before, plan.customerId)}`);
+  if (!before) throw new Error(`no customer ${plan.customerId}`);
+  if (before.status === "dropped") throw new Error(`${String(before.name)} has left the list — the name edit refuses a dropped customer`);
+  if (before.full_name_held) throw new Error(`${String(before.name)} has a full name held (${String(before.full_name_held)}) — decide it first`);
+  const name = customerNameOf(String(before.list_type ?? ""), { name: plan.name });
+  console.log(`  name      ${String(before.name)}  ->  ${name}`);
+
+  if (plan.apply) {
+    const renamed = await editCustomerName(viewer, { customerId: plan.customerId, name });
+    console.log(`\nThe app ${renamed.changed ? "renamed" : "kept"} the customer: ${renamed.customerName}`);
+  } else {
+    console.log(`\nWould rename the customer to ${name} (editCustomerName). The dry run sends nothing; the same-name guard answers on --apply.`);
+  }
+
+  try {
+    const after = await crmHeldFullNameRow(plan.customerId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmHeldFullName(after, plan.customerId)}`);
+    if (plan.apply && String(after?.name) !== name) {
+      console.error(`\nPROOF FAILED — the customer does not read "${name}"`);
+      process.exitCode = 3;
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/**
  * "Refuse" on a held full name, through the same decideHeldFullName (the route's gate first): the doctor keeps the
  * name he has and the held one is dropped; the database stamps what was refused and when. The runner writes no row
  * itself, and no note reaches the rep. 🔴 A dry run's fenced call never reaches the database's own "nothing is
@@ -1892,6 +1938,7 @@ async function main() {
     else if (plan.job === "crm-same-customer") outcome = await runCrmSameCustomer(plan, owner.access);
     else if (plan.job === "approve-crm-full-name") outcome = await runApproveCrmFullName(plan, owner.access);
     else if (plan.job === "refuse-crm-full-name") outcome = await runRefuseCrmFullName(plan, owner.access);
+    else if (plan.job === "rename-crm-customer") outcome = await runRenameCrmCustomer(plan, owner.access);
     else if (plan.job === "replace-venue-codes") outcome = await runReplaceVenueCodes(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {
