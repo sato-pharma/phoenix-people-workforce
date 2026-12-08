@@ -103,6 +103,10 @@
 //                 The "Same customer, other line" card's "Same customer": a waiting row validated from the
 //                 place another line's rep photographed for the same doctor. First used 5 Dec 2026 for three
 //                 of Ibrahim Hawas's Pedia doctors in Port Said - Domiat, on the owner's "Approve the 3".
+//   approve-crm-full-name decideHeldFullName   (POST /api/phoenix-crm/full-names)
+//                 "Approve" on a held full name: the doctor takes the three names his rep wrote. First used
+//                 8 Dec 2026 for Nada Abdullah's Dr Walid Helmy Abdel Ghaffar in Menoufia 2, on the owner's
+//                 "approve the full name".
 //   enter-request-visits previewNamedVisits / enterTickedNamedVisits   (the Dispute Center's "Visits named in
 //                 this request" box; owner, 5 Dec 2026: "find them in their list, add them, count them as
 //                 visits", then "there must be confirmation first"). Without --customers it LISTS what each
@@ -1399,6 +1403,63 @@ PROOF NOT READ — ${errorText(error)}`);
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+/** One customer's name and whatever full name is held on it, as the database holds them. */
+async function crmHeldFullNameRow(customerId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { data, error } = await getSupabaseAdmin()
+    .from("phoenix_crm_customers")
+    .select("id, name, list_type, status, speciality, seat_id, full_name_held, full_name_held_at, full_name_held_by_hr_id, full_name_held_score")
+    .eq("id", customerId)
+    .maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+function describeCrmHeldFullName(row: Awaited<ReturnType<typeof crmHeldFullNameRow>>, customerId: string): string {
+  if (!row) return `  ${customerId}: no such customer`;
+  const score = row.full_name_held_score === null || row.full_name_held_score === undefined ? "not scored" : `${String(row.full_name_held_score)}%`;
+  const held = row.full_name_held
+    ? `held: ${String(row.full_name_held)} · since ${String(row.full_name_held_at ?? "—")} · written by ${String(row.full_name_held_by_hr_id ?? "—")} · board match ${score}`
+    : "held: nothing";
+  return `  ${String(row.name)} · ${String(row.list_type)} · ${String(row.speciality ?? "no speciality")} · ${String(row.seat_id)} · ${String(row.status)}\n  ${held}`;
+}
+
+/**
+ * "Approve" on a held full name, through its own decideHeldFullName (the route's gate first): the doctor takes the
+ * name his rep wrote, exactly as held. The runner writes no row itself. 🔴 A dry run's fenced call never reaches the
+ * database's own "nothing is held" refusal, so it is asked here first, for both runs.
+ */
+async function runApproveCrmFullName(plan: Extract<OwnerOpsPlan, { job: "approve-crm-full-name" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideHeldFullName } = await import("@/lib/phoenix-crm/server/full-name-reviews");
+
+  const before = await crmHeldFullNameRow(plan.customerId);
+  console.log(`Before:\n${describeCrmHeldFullName(before, plan.customerId)}`);
+  if (!before) throw new Error(`no customer ${plan.customerId}`);
+  if (!before.full_name_held) throw new Error(`${String(before.name)} has no full name held — there is nothing to approve`);
+  const held = String(before.full_name_held);
+
+  const decided = await decideHeldFullName(viewer, { customerId: plan.customerId, decision: "approve" });
+  console.log(`\nThe app ${plan.apply ? "approved" : "would approve"} the full name as held: ${held} (${decided.decision}, corrected ${decided.corrected ? "yes" : "no"})`);
+
+  try {
+    const after = await crmHeldFullNameRow(plan.customerId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmHeldFullName(after, plan.customerId)}`);
+    // A dropped customer keeps his old name by the database's own rule; every other one must now carry the held name.
+    if (plan.apply && (after?.full_name_held || (after?.status !== "dropped" && String(after?.name) !== held))) {
+      console.error(`\nPROOF FAILED — the customer does not read "${held}" with nothing held`);
+      process.exitCode = 3;
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -1788,6 +1849,7 @@ async function main() {
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
     else if (plan.job === "enter-request-visits") outcome = await runEnterRequestVisits(plan, owner.access);
     else if (plan.job === "crm-same-customer") outcome = await runCrmSameCustomer(plan, owner.access);
+    else if (plan.job === "approve-crm-full-name") outcome = await runApproveCrmFullName(plan, owner.access);
     else if (plan.job === "replace-venue-codes") outcome = await runReplaceVenueCodes(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
   } catch (error) {

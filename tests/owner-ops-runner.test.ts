@@ -368,6 +368,25 @@ function theSameCustomerJobIsTheCardsOwnAnswer() {
   assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
 }
 
+// "Approve" on a held full name (owner, 8 Dec 2026: "approve the full name" on Nada Abdullah's list): the
+// screen's own decideHeldFullName, the name exactly as held — the runner never sends a spelling of its own, never
+// refuses a name and writes no row itself.
+function theFullNameJobApprovesTheHeldNameAsItStands() {
+  assert.deepEqual(plan(["approve-crm-full-name", "--customer", PHARMACY.toUpperCase()]), { apply: false, customerId: PHARMACY, job: "approve-crm-full-name" }, "one customer, a dry run until --apply");
+  refused(["approve-crm-full-name"], "the customer is named");
+  refused(["approve-crm-full-name", "--customer", "682b71cc"], "a customer id is a whole uuid");
+  refused(["approve-crm-full-name", "--customer", PHARMACY, "--name", "x"], "a corrected spelling stays on the screen");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runApproveCrmFullName(");
+  assert.ok(jobAt > 0, "the approve-crm-full-name job is found");
+  const job = source.slice(jobAt, source.indexOf("const WEEKDAYS", jobAt));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(job, /decideHeldFullName\(viewer, \{ customerId: plan\.customerId, decision: "approve" \}\)/, "the screen's own function, approve only, the name as held");
+  assert.doesNotMatch(job, /nameParts|"reject"/, "never a corrected spelling, never a refusal");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.match(job, /if \(!before\.full_name_held\) throw/, "a customer with nothing held is refused before the call, on a dry run too");
+}
+
 // A rep's paper sheet (owner, 30 Nov 2026: Ghoneim Mohamed's visits of 14, 15 and 17 Nov): one territory,
 // a body file, a dry run until --apply. 🔴 "planned" is the owner's answer and is never defaulted; the job
 // goes through the Super Admin's own "Enter a missed record" door and never writes a visit by hand.
@@ -480,6 +499,7 @@ export async function runOwnerOpsRunnerTests() {
   theMissedVisitsJobIsTheOwnersPanel();
   theRestoreJobIsPlaceChecksApproveAfterAll();
   theSameCustomerJobIsTheCardsOwnAnswer();
+  theFullNameJobApprovesTheHeldNameAsItStands();
   await theFenceSendsNoWrite();
   theRunnerFencesBeforeItLoadsTheApp();
 }
