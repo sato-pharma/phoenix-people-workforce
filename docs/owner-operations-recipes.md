@@ -691,6 +691,25 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   validated on the owner's "Validate the 18" with `scripts/phoenix-crm-trusted-point.ts --apply --actor B-10`;
   مستشفى الصفا بدمياط fell short (4 agreeing check-ins on its own contact).
 
+### Validate a doctor for a rep who cannot capture his sign ("validate this dr for <rep>")
+
+- **First read the other two lines.** The owner sends a sign photo and a map pin for a doctor a rep cannot
+  validate at the door. Look for the doctor on the same area's other lines (`phoenix_crm_customers` by the area's
+  seats and name) and measure each active place against his pin. A validated row there is the route: its photo
+  is already on file, so his photo is not uploaded.
+- **Run, in order** (dry run first, then `--apply`, each one):
+  1. `owner-ops.ts load-crm-list --seat <the rep's seat> --body <file.json>` with one `customers` row (list
+     type, the full name as the sign writes it, the speciality the owner gave). The doctor lands `pending`.
+  2. `owner-ops.ts crm-same-customer --waiting <the new row's id> --source <the other line's validated row>`.
+     The rep's row becomes `active` with a `line_twin` copy of the other line's place.
+  3. A visit he asks for: `enter-missed-visits` above. `planned` is still his answer, asked.
+- **When no other line has him validated** this route does not exist. "Validate with my photo" needs the rep's
+  own live reading or a Phoenix Camera seal (`.claude/rules/phoenix-crm-validation.md`); a photo and a map link
+  alone validate nobody, so put that to the owner.
+- First done 8 Dec 2026 for Aya Ibrahim (Anti Infective, Menoufia 2, `SEAT-AIF-REP-D13`): وليد حلمى عبدالغفار,
+  General Practitioner, from Nada Abdullah's Pedia row `682b71cc-c98c-41fa-af30-bb9d9c8444ed`, whose place is 16 m
+  from the owner's pin. Then one planned visit for 7 Dec on his answer.
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.
