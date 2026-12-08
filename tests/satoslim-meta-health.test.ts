@@ -580,9 +580,15 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
   // Connected and quiet: no notice, every figure with its words.
   const quietView = metaHealthView({ forSuperAdmin: true, now, row: connected, tokenPresent: true });
   assert.deepEqual(quietView.notices, [], "a disabled account that is NOT the one in use raises no red notice");
+  // The owner, 8 Dec 2026: "the main Satoslim ad account is still restricted this is the main and the most important".
+  const mainAccountLabel = quietView.accounts.find((row) => row[0] === "Satoslim")?.[1] ?? "";
+  assert.ok(
+    /^The main account\b/.test(mainAccountLabel) && !/not used/i.test(mainAccountLabel),
+    `🔒 the "Satoslim" account is the MAIN one in the owner's words; its label says so and never "not used" (it read "${mainAccountLabel}")`,
+  );
   assert.deepEqual(quietView.accounts, [
     ["Satoslim new", "The account the ads run from", "Active", "None"],
-    ["Satoslim", "Restricted by Meta in November 2026, not used", "Disabled — Advertising policy (ads integrity)", "1"],
+    ["Satoslim", "The main account, restricted by Meta in November 2026", "Disabled — Advertising policy (ads integrity)", "1"],
     ["Satoslim3", "Not used", "Active", "None"],
   ]);
   assert.deepEqual(quietView.rejectedAds, [["Three boxes offer", "December offers, in Satoslim", "Health claims: Ads must not promise a result"]]);
@@ -619,7 +625,7 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
   const partView = metaHealthView({ forSuperAdmin: true, now, row: { ...connected, lastReadAt: T2, snapshot: after.snapshot }, tokenPresent: true });
   assert.deepEqual(partView.accounts, [
     ["Satoslim new", "The account the ads run from", "Active (read 07 Dec 2026 · 21:57; the newest read failed: Meta could not be reached.)", "None (read 07 Dec 2026 · 21:57; the newest read failed: Meta did not answer in time.)"],
-    ["Satoslim", "Restricted by Meta in November 2026, not used", "Disabled — Advertising policy (ads integrity)", "None"],
+    ["Satoslim", "The main account, restricted by Meta in November 2026", "Disabled — Advertising policy (ads integrity)", "None"],
     ["Satoslim3", "Not used", "Could not be read: Meta could not be reached.", "Could not be read: Meta could not be reached."],
   ]);
   assert.equal(partView.rejectedAds.length, 0);
