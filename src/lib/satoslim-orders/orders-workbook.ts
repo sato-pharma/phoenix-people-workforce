@@ -14,10 +14,13 @@ import { HOUSE_XLSX_FONT } from "@/lib/export/house-xlsx-palette";
  * the chosen duration … with full details address and number and everything related to the order".
  *
  * One sheet with every order placed in the period — buyer, phone, address, items, money, payment, where it came
- * from and its return — in the house identity (SATO-DIS-2026-01): masthead, Brand Blue header, hairline grid,
+ * from and its return, and (owner, 8 Dec 2026: "I need all orders with each one's status: confirmed, cancelled,
+ * didn't reply") what the buyer told the WhatsApp bot beside Easy Orders' own status — in the house identity (SATO-DIS-2026-01): masthead, Brand Blue header, hairline grid,
  * 6% zebra. Every column has Excel's filter, the header and the order number stay in view while scrolling, and
  * the totals line ABOVE the header uses SUBTOTAL, so it always adds up only the rows a filter leaves showing.
- * A second sheet sums the period by status, governorate and source.
+ * A second sheet sums the period by WhatsApp status, Easy Orders status, governorate and source.
+ *
+ * Columns are found by their header, never by a number, so a new column can never shift another one's styling.
  *
  * Dates are real Excel dates in Cairo time, so a filter by date and a sort work. Pure: exceljs and the house
  * identity only, so the tests build it.
@@ -28,7 +31,14 @@ export type SatoslimOrderExportItem = { name: string; quantity: number; unitPric
 export type SatoslimOrderExportRow = {
   orderNumber: number;
   orderedAt: string;
+  /** Easy Orders' own status, as its label ("Pending", "Confirmed"…). */
   status: string;
+  /** What the buyer told the WhatsApp bot (whatsAppStateLabel): "Confirmed", "No reply", "No WhatsApp sent"… */
+  whatsAppStatus: string;
+  /** The offer the buyer picked on WhatsApp ("3 boxes · 660 EGP"); empty when none. */
+  offerPicked: string;
+  /** What reached Easy Orders (easyOrdersSentLabel): "Sent", "Waiting for the Easy Orders key"…; empty when nothing is owed. */
+  sentToEasyOrders: string;
   buyerName: string | null;
   phone: string | null;
   governorate: string | null;
@@ -58,6 +68,10 @@ type Column = {
   total?: "count" | "sum";
   wrap?: boolean;
   center?: boolean;
+  /** Arabic the buyer typed: read right to left. */
+  rtl?: boolean;
+  /** Muted while the buyer's details are still being copied from the store. */
+  details?: boolean;
   value: (row: SatoslimOrderExportRow) => ExcelJS.CellValue;
 };
 
@@ -108,12 +122,15 @@ function itemsText(items: readonly SatoslimOrderExportItem[]): string {
 const COLUMNS: readonly Column[] = [
   { header: "Order #", width: 11, numFmt: "0", total: "count", center: true, value: (r) => r.orderNumber },
   { header: "Ordered on (Cairo)", width: 19, numFmt: DATE_TIME, value: (r) => cairoSheetDateTime(r.orderedAt) },
-  { header: "Status", width: 15, value: (r) => r.status },
-  { header: "Buyer name", width: 24, wrap: true, value: (r) => (r.detailsCopied ? (r.buyerName ?? "") : SATOSLIM_ORDERS_DETAILS_PENDING) },
+  { header: "WhatsApp status", width: 16, wrap: true, value: (r) => r.whatsAppStatus },
+  { header: "Easy Orders status", width: 15, value: (r) => r.status },
+  { header: "Offer picked on WhatsApp", width: 17, wrap: true, value: (r) => r.offerPicked },
+  { header: "Sent to Easy Orders", width: 18, wrap: true, value: (r) => r.sentToEasyOrders },
+  { header: "Buyer name", width: 24, wrap: true, rtl: true, details: true, value: (r) => (r.detailsCopied ? (r.buyerName ?? "") : SATOSLIM_ORDERS_DETAILS_PENDING) },
   { header: "Phone", width: 15, value: (r) => r.phone ?? "" },
   { header: "Governorate", width: 15, value: (r) => r.governorate ?? "" },
   { header: "District", width: 17, wrap: true, value: (r) => r.district ?? "" },
-  { header: "Address", width: 44, wrap: true, value: (r) => (r.detailsCopied ? (r.address ?? "") : SATOSLIM_ORDERS_DETAILS_PENDING) },
+  { header: "Address", width: 44, wrap: true, rtl: true, details: true, value: (r) => (r.detailsCopied ? (r.address ?? "") : SATOSLIM_ORDERS_DETAILS_PENDING) },
   { header: "Items", width: 38, wrap: true, value: (r) => itemsText(r.items) },
   { header: "Satoslim boxes", width: 10, numFmt: WHOLE, total: "sum", center: true, value: (r) => r.units },
   { header: "Products value (EGP)", width: 14, numFmt: EGP, total: "sum", value: (r) => money(r.productsValue) },
@@ -128,6 +145,13 @@ const COLUMNS: readonly Column[] = [
   { header: "Return reason", width: 24, wrap: true, value: (r) => r.returnReason ?? "" },
   { header: "Last changed on the store (Cairo)", width: 19, numFmt: DATE_TIME, value: (r) => cairoSheetDateTime(r.updatedAt) },
 ];
+
+/** The 1-based column of a header. Throws for a header that is not there, so a renamed column fails the tests. */
+function columnOf(header: string): number {
+  const index = COLUMNS.findIndex((column) => column.header === header);
+  if (index < 0) throw new Error(`The orders export has no column "${header}".`);
+  return index + 1;
+}
 
 /** The column letter of a 1-based column number (A … Z, AA …). */
 function columnLetter(column: number): string {
@@ -155,7 +179,7 @@ export function buildSatoslimOrdersExport(
   const period = input.from === input.to ? input.from : `${input.from} to ${input.to}`;
   const totalsRowNumber = writeHouseMasthead(workbook, sheet, {
     title: "Satoslim online orders",
-    subtitle: `Every order placed on the Easy Orders store, ${period} (Cairo days), with the buyer, the delivery address, the items, the money, the payment, where it came from and its return. Confidential.`,
+    subtitle: `Every order placed on the Easy Orders store, ${period} (Cairo days), with what the buyer told the WhatsApp bot, Easy Orders' own status, the buyer, the delivery address, the items, the money, the payment, where it came from and its return. Confidential.`,
     provenance: [
       `Generated ${houseGeneratedAt(input.generatedAtIso)}`,
       `${rows.length.toLocaleString("en-US")} orders`,
@@ -211,16 +235,11 @@ export function buildSatoslimOrdersExport(
         vertical: "top",
         wrapText: column.wrap === true,
         horizontal: column.center ? "center" : column.numFmt && column.numFmt !== DATE && column.numFmt !== DATE_TIME ? "right" : "left",
-        ...(index === 7 || index === 3 ? { readingOrder: "rtl" as const } : {}),
+        ...(column.rtl ? { readingOrder: "rtl" as const } : {}),
       };
+      if (column.details && !row.detailsCopied) cell.font = { italic: true, color: { argb: HOUSE_XLSX_COLORS.muted }, name: HOUSE_XLSX_FONT, size: 8 };
     });
-    if (!row.detailsCopied) {
-      for (const index of [3, 7]) {
-        const cell = line.getCell(index + 1);
-        cell.font = { italic: true, color: { argb: HOUSE_XLSX_COLORS.muted }, name: HOUSE_XLSX_FONT, size: 8 };
-      }
-    }
-    if (row.returnedOn) line.getCell(19).font = { bold: true, color: { argb: HOUSE_XLSX_COLORS.flag }, name: HOUSE_XLSX_FONT, size: 9 };
+    if (row.returnedOn) line.getCell(columnOf("Returned on")).font = { bold: true, color: { argb: HOUSE_XLSX_COLORS.flag }, name: HOUSE_XLSX_FONT, size: 9 };
   });
 
   sheet.autoFilter = { from: { row: headerRowNumber, column: 1 }, to: { row: lastBodyRow, column: COLUMNS.length } };
@@ -254,7 +273,7 @@ function writeSummarySheet(workbook: ExcelJS.Workbook, rows: readonly SatoslimOr
   });
   let rowNumber = writeHouseMasthead(workbook, sheet, {
     title: "Satoslim orders — summary",
-    subtitle: `The period ${period} by status, governorate and source. Value is the products' value, without shipping.`,
+    subtitle: `The period ${period} by WhatsApp status, Easy Orders status, governorate and source. Value is the products' value, without shipping.`,
     provenance: [`Generated ${houseGeneratedAt(generatedAtIso)}`],
     columns: 5,
   });
@@ -284,7 +303,8 @@ function writeSummarySheet(workbook: ExcelJS.Workbook, rows: readonly SatoslimOr
     rowNumber += 1;
   };
 
-  block("Status", groupBy(rows, (row) => row.status));
+  block("WhatsApp status", groupBy(rows, (row) => row.whatsAppStatus));
+  block("Easy Orders status", groupBy(rows, (row) => row.status));
   block("Governorate", groupBy(rows, (row) => row.governorate ?? ""));
   block("Source", groupBy(rows, (row) => row.trafficSource));
 }

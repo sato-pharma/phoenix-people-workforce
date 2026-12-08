@@ -78,7 +78,6 @@
     {"pattern":"/api/admin/satoslim/orders/export","file":"app/api/admin/satoslim/orders/export/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export","writes:audit-write"]},
     {"pattern":"/api/admin/satoslim/returns/export","file":"app/api/admin/satoslim/returns/export/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export","writes:audit-write"]},
     {"pattern":"/api/admin/satoslim/returns/template","file":"app/api/admin/satoslim/returns/template/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
-    {"pattern":"/api/admin/satoslim/whatsapp/questions","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/admin/satoslim/whatsapp/replies","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/admin/satoslim/whatsapp/settings","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/admin/satoslim/whatsapp/template","file":null,"reasons":["registry:mutation"]},

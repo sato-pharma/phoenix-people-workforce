@@ -788,22 +788,23 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ### Change one of the Satoslim bot's automatic replies ("change the bot's answer about X to …")
 
-- **Not a runner job yet.** Call `saveSatoslimReply(key, body, defaultBody, language)`
+- **Not a runner job yet.** Call `saveSatoslimReply(key, body, defaultBody)`
   (`src/lib/satoslim-orders/whatsapp/store.ts`) and then `writeAuditLog` with entity type `satoslim_whatsapp_bot`
   and the stored key as the entity id, from a short script run with the runner's own command line above. That is
   the whole of the WhatsApp settings screen's save: `POST /api/admin/satoslim/whatsapp/replies` checks the Super
   Admin and calls these two, nothing else. Never edit `rules.ts` for a wording: the code default changes only on
   his word.
 - **The pieces:** the reply is found in `SATOSLIM_AUTO_REPLIES` (`whatsapp/rules.ts`) by its `key`; `defaultBody`
-  is that entry's `defaultBody` for Arabic and `defaultBodyEn` for English; the stored key is
-  `storedReplyKey(key, language)` (`<key>` for Arabic, `<key>.en` for English). A reply marked `shared` has one
-  wording and no English row. The only wording rule is the length, `autoReplyViolations` (1,024 characters).
+  is that entry's `defaultBody`; the stored key is the reply's own key. 🔴 **Arabic only since 8 Dec 2026** (his
+  "no English at all"): there is no English wording, and `readStoredReplyKey` ignores every `<key>.en` row and every
+  removed key, so such a row changes nothing a buyer is sent. The only wording rule is the length,
+  `autoReplyViolations` (1,024 characters).
 - **Put the Arabic in the script file, never on the command line** (a Windows shell mangles it), and save the file
   as UTF-8.
 - **🔴 A blank body, or the default typed back word for word, DELETES the saved row** and the code default goes
   out again. That is the screen's reset gesture, so never "tidy" a saved reply that way.
 - **Proof:** `select key, body, updated_at from satoslim_whatsapp_auto_replies where key like '<key>%'`, and
-  `effectiveAutoReplies(await loadSatoslimReplyOverrides(), "ar" | "en")[key]` is what a buyer is sent.
+  `effectiveAutoReplies(await loadSatoslimReplyOverrides())[key]` is what a buyer is sent.
 - **First used 8 Dec 2026, 00:29 Cairo**, for "Diabetes or blood pressure" (`faq_chronic`) on his choice "Doctor,
   plus our page": the answer now tells the buyer to ask their doctor first and offers the Satoslim doctor on the
   Facebook page, in Arabic and English. Before it, no row was saved and the code default told a buyer with
@@ -812,6 +813,47 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   about 02:00 Cairo): `faq_chronic` in `rules.ts` now holds the same doctor wording in both languages, so a reset
   or a lost row sends the same line. The two saved rows were left in place. `tests/satoslim-whatsapp.test.ts` pins
   the wording and refuses any code default that says "safe".
+- **Superseded the same day** (his 12:25 request, 8 Dec 2026): سؤال طبي now answers with the doctor's Facebook page
+  only, so `faq_chronic`, `faq_pregnancy`, `faq_medical_menu` and `faq_delivery` left the code. Their saved rows, and
+  every `.en` row, are dead: removing them is a delete on `satoslim_whatsapp_auto_replies` by key (announced first,
+  with the rows kept in an undo file) plus one `writeAuditLog` per key, entity type `satoslim_whatsapp_bot`.
+  `saveSatoslimReply` refuses a key that is no longer a reply, so it cannot do that delete.
+
+### Give the Easy Orders key the right to write ("tick orders:update", "the WhatsApp choices are not reaching Easy Orders")
+
+- **DONE 8 Dec 2026 (his "automate this"):** the "Orders" key holds `orders:read` + `orders:update` and nothing
+  else. The tick is in his Chrome: Easy Orders → Settings → "انتقل إلى" → Public API → the row described "Orders" →
+  تعديل → tick **تعديل طلبات** (`orders:update`) → حفظ. The key's ID is hidden behind "toggle id visibility" and the
+  edit link carries it: never press that toggle, never read the page's text or print a link. Again only on his word.
+- **Proof, with no side effect:** ask Easy Orders to change an order that does not exist (`setOrderStatus` and
+  `addOrderNote` on the nil UUID, through `railway run`). Without the scope it answers 403 "permission denied"; with it,
+  400 "record not found" (measured both, 8 Dec 2026). Nothing can change: there is no such order.
+- **If the key is ever replaced,** the new key needs `orders:read` and `orders:update`, and its ID goes to Railway
+  (`EASY_ORDERS_API_KEY`, service `phoenix-people-workforce`, environment `production`) from his clipboard by
+  `& ~/.claude/scripts/satoslim-easyorders-key-to-railway.ps1`, never through the chat.
+- **EasyConfirm** (another WhatsApp service) is connected to the store by 26 webhooks, "order created" and "order
+  status". So every status Phoenix writes reaches it. Only about 2% of orders a month change status, so it looks idle;
+  he chose status + note anyway (8 Dec 2026).
+- **What it turns on:** `writeSatoslimChatsToEasyOrders` (`src/lib/satoslim-orders/whatsapp/easy-orders-writes.ts`),
+  run by the two-minute `/api/cron/satoslim-orders-sync` before its reads, writes each chat's status (confirmed
+  only from pending; canceled only from pending or confirmed; never backwards) and private notes: the decision, the
+  offer picked ("العميل اختار على واتساب: 3 علب بـ 660 جنيه.") and the change typed. Easy Orders has no call that
+  changes an order's boxes or total, so the agency changes those by hand from the note.
+- **Before the tick** it answers 401/403: every chat waits, reads "Waiting for the Easy Orders key" on the chats page
+  and in the export's "Sent to Easy Orders" column, and nothing counts towards giving up.
+- **Proof after the tick:** the next confirmed chat's `answers.easy_orders` reads `state: "sent"` with its keys in
+  `done`; that order reads "confirmed" with a private note in Easy Orders; the export says "Sent".
+
+### Ahmed Amin's WhatsApp chats page ("show Ahmed Amin the bot's chats", "who can read the chats")
+
+- **Where:** `/employee-portals/satoslim/chats` (his portal rail: "Satoslim WhatsApp Chats", under Sales Data) and
+  `/admin/satoslim/chats` for the Super Admin. Read-only: every chat newest first with filters (date, WhatsApp
+  status, needs a person, offer picked), and one chat opened as bubbles, both sides.
+- **Seats:** `canViewSatoslimChats(role, hrId)` in `src/lib/satoslim-orders/access.ts` — the Super Admin by role and
+  Ahmed Amin (OF-0001) by HR id in `SATOSLIM_CHATS_HR_IDS`. Adding a person is one HR id in that list, in a PR,
+  on his word; never by widening the Employee role.
+- **What it never shows:** the buyer's phone, full name or address (the first name only), or any message outside that
+  order's window (`chatMessageWindow`): a job applicant who also bought Satoslim never shows his job messages.
 
 ## Attendance
 

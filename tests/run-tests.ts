@@ -2858,9 +2858,11 @@ import { runMigrationPreimageGuardedTests } from "./migration-preimage-guarded.t
 import { runWeeklyUploadLineNotificationTests } from "./weekly-upload-line-notification.test.ts";
 import { runTargetsUploadedNotificationTests } from "./targets-uploaded-notification.test.ts";
 import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
+import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
 import { runSatoslimMetaHealthTests } from "./satoslim-meta-health.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
+import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts";
 import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
 import { runSalesNotificationExclusionsTests } from "./sales-notification-exclusions.test.ts";
 import { runVacationAdminOverrideTests } from "./vacation-admin-override.test.ts";
@@ -11139,8 +11141,18 @@ await runTest(
 );
 
 await runTest(
-  "the Satoslim WhatsApp bot sends nothing behind any lock (switch, production, phone, two hours, three a day), routes only its own buyers' messages out of recruitment, fills the template's three blanks with fixed button payloads, moves each chat one saved answer at a time, and reads an offer the buyer picks from the offers list or writes (never a price question or a stray number)",
+  "the Satoslim WhatsApp bot sends nothing behind any lock (switch, production, phone, two hours, three a day), routes only its own buyers' messages out of recruitment, fills the template's three blanks with fixed button payloads, moves each chat one saved answer at a time, speaks Arabic only, closes the chat on Confirm with the two choices (the offers with the specialist, the doctor's page), never states a delivery time, and reads an offer the buyer picks from the offers list or writes (never a price question or a stray number)",
   runSatoslimWhatsAppTests,
+);
+
+await runTest(
+  "the Satoslim WhatsApp chats page shows one order's window of the chat (never a job message to the same number), rebuilds the first message, shows a tap as its words and a voice note as what the bot heard, reads its filters back from its address, and is let in only for the Super Admin and Ahmed Amin, with no reply box and no phone number",
+  runSatoslimWhatsAppChatsTests,
+);
+
+await runTest(
+  "what a Satoslim buyer said on WhatsApp reaches Easy Orders: a confirm or cancel status never moved backwards from what the agency set, private notes for the decision, the offer and the change, a missing key permission waits without counting, a rate limit ends the run, a refusal is given up after six runs, and the writes stay inside their share of the run's calls",
+  runSatoslimEasyOrdersWritesTests,
 );
 
 await runTest(

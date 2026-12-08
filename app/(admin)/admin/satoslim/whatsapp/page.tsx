@@ -3,17 +3,15 @@ import { redirect } from "next/navigation";
 import { Ban, CheckCheck, MessageCircle, Power } from "lucide-react";
 
 import { AdminPageHero, AdminStatCard } from "@/components/admin/admin-design-system";
-import { SatoslimWhatsAppConversations } from "@/components/admin/satoslim/satoslim-whatsapp-conversations";
-import { SatoslimWhatsAppQuestionsEditor } from "@/components/admin/satoslim/satoslim-whatsapp-questions-editor";
+import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
 import { SatoslimWhatsAppRepliesEditor } from "@/components/admin/satoslim/satoslim-whatsapp-replies-editor";
 import { SatoslimWhatsAppSettingsPanel } from "@/components/admin/satoslim/satoslim-whatsapp-settings-panel";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { logError } from "@/lib/observability/log";
 import { canManageSatoslimWhatsApp } from "@/lib/satoslim-orders/access";
-import { SATOSLIM_AUTO_REPLIES, storedReplyKey } from "@/lib/satoslim-orders/whatsapp/rules";
+import { SATOSLIM_AUTO_REPLIES } from "@/lib/satoslim-orders/whatsapp/rules";
 import {
   listRecentSatoslimConversations,
-  loadSatoslimQuestions,
   loadSatoslimReplyOverrides,
   loadSatoslimSettings,
   type SatoslimConversationListing,
@@ -30,7 +28,7 @@ export default async function SatoslimWhatsAppPage() {
   const access = await resolveAccessContextFromPage();
   if (access.source === "guest" || !canManageSatoslimWhatsApp(access.role)) redirect("/admin");
 
-  const [settings, questions, overrides] = await Promise.all([loadSatoslimSettings(), loadSatoslimQuestions(), loadSatoslimReplyOverrides()]);
+  const [settings, overrides] = await Promise.all([loadSatoslimSettings(), loadSatoslimReplyOverrides()]);
   let rows: SatoslimConversationListing[] = [];
   let rowsError: string | null = null;
   try {
@@ -49,7 +47,7 @@ export default async function SatoslimWhatsAppPage() {
       <AdminPageHero
         eyebrow="Satoslim"
         title="WhatsApp order confirmations"
-        description="Every new online order can get one WhatsApp message confirming the boxes and the total, then a few questions. Every word the buyer reads is set on this page."
+        description="Every new online order can get one WhatsApp message confirming the boxes and the total. A tap on Confirm confirms the order; the buyer can then see the offers or ask a medical question. Every word the buyer reads is Arabic and set on this page."
         icon={<MessageCircle className="h-3.5 w-3.5" />}
         actions={
           <Link className="text-sm font-semibold text-blue-700 underline underline-offset-2" href="/admin/satoslim">
@@ -66,9 +64,15 @@ export default async function SatoslimWhatsAppPage() {
       </div>
 
       <SatoslimWhatsAppSettingsPanel initialSettings={settings} />
-      <SatoslimWhatsAppQuestionsEditor initialQuestions={questions} />
-      <SatoslimWhatsAppRepliesEditor initialReplies={SATOSLIM_AUTO_REPLIES.map((reply) => ({ ...reply, savedBody: overrides.get(reply.key) ?? null, savedBodyEn: overrides.get(storedReplyKey(reply.key, "en")) ?? null }))} />
-      <SatoslimWhatsAppConversations error={rowsError} questions={questions} rows={rows} />
+      <SatoslimWhatsAppRepliesEditor initialReplies={SATOSLIM_AUTO_REPLIES.map((reply) => ({ ...reply, savedBody: overrides.get(reply.key) ?? null }))} />
+      <SatoslimPanel title="The chats" description="Every conversation, both sides, with what each buyer decided and what reached Easy Orders.">
+        <div className="space-y-2 p-4 sm:p-5">
+          {rowsError ? <p className="text-sm text-rose-700">{rowsError}</p> : null}
+          <Link className="text-sm font-semibold text-blue-700 underline underline-offset-2" href="/admin/satoslim/chats">
+            Open the WhatsApp chats
+          </Link>
+        </div>
+      </SatoslimPanel>
     </div>
   );
 }
