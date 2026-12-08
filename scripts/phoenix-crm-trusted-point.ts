@@ -51,6 +51,7 @@ function describe(preview: TrustedPointPreview): void {
   console.log(`Customer: ${preview.customerName} (${preview.status}${preview.isTest ? ", test" : ""}) · seat ${preview.seatId}`);
   console.log(
     `Read: ${counts.phoenixVisits} Phoenix visits · ${counts.placeReadings} place readings · ${counts.oldCrmCheckins} old CRM check-ins` +
+      (counts.roundedCheckinsSkipped > 0 ? ` (${counts.roundedCheckinsSkipped} on rounded two-decimal coordinates, not counted)` : "") +
       (counts.copiedVisitsSkipped > 0 ? ` · ${counts.copiedVisitsSkipped} copied visits counted once, as their old CRM check-in` : ""),
   );
   console.log(`Rule: at least ${preview.rule.minReadings} readings on ${preview.rule.minDays} different days within ${preview.rule.coreMeters} m.`);

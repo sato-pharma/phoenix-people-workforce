@@ -37,7 +37,8 @@ One known gap: the old-CRM view leaves out departed agents, so their check-ins a
 ## The rule — `findTrustedPoint`
 
 1. Drop a reading outside Egypt's field range, and a Phoenix reading less accurate than the visit's line
-   (`VISIT_MAX_ACCURACY_METERS`). Old-CRM check-ins carry no accuracy.
+   (`VISIT_MAX_ACCURACY_METERS`). Old-CRM check-ins carry no accuracy. Drop an old-CRM check-in saved on rounded
+   coordinates too (see "Rounded check-ins" below).
 2. Pick a seed. If there are any Phoenix readings, the seed is their per-axis median. Otherwise it is the reading
    with the most neighbours within 30 m.
 3. The core is every reading within **30 m** of the seed (`TRUSTED_CORE_METERS`). Outliers, which ran from 80 m to
@@ -46,6 +47,18 @@ One known gap: the old-CRM view leaves out departed agents, so their check-ins a
 5. The point is trusted only when the core holds at least **5 readings** taken on at least **3 different Cairo days**.
 
 When the point is not trusted, the reason is written in plain English for the Super Admin, and there is no button.
+
+### Rounded check-ins
+
+The old CRM saved some check-ins with the latitude and the longitude rounded to two decimals, a grid of about 1 km
+(9,218 of 138,917 located old-CRM check-ins on production, 8 Dec 2026). Many of them carry the identical
+coordinate, so the rule read them as perfect agreement: a point such as `30.56, 31.01` with widest spread 0 m, on a
+grid corner. On Salma Sabry's list (Anti Infective, Menoufia 1) that point lay about 500 m from one doctor's real
+door and 623 m from another's place validated on the CNS line. Nothing had been validated on such a point, so no
+data was repaired. Since 8 Dec 2026 the rule drops an old-CRM check-in when both its latitude and its longitude have
+at most two decimals; rounded on one axis only, it is still a reading. A Phoenix visit or a captured place reading
+is never dropped by this test, even on the grid. The count dropped is `counts.roundedCheckinsSkipped`: the screen
+and the script print it in their "Read:" line, and a "no trusted point" reason says how many were left out.
 
 ## The place
 

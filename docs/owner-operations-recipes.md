@@ -786,6 +786,11 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **Check first, writing nothing:** call `previewTrustedPointFor(customerId)`
   (`src/lib/phoenix-crm/server/trusted-point.ts`) for every row, in one read-only loop run with the runner's command
   line. Keep the rows where `canApply` is true and read each one's area: it must be the rep's own.
+- **The old trap, now refused by the rule:** a point with spread 0 on a two-decimal coordinate (`30.56, 31.01`) was
+  not a door. It was old-CRM check-ins saved on a grid of about 1 km, up to 623 m from the real place. First seen
+  8 Dec 2026 on Salma Sabry's list (Anti Infective, Menoufia 1). `findTrustedPoint` now leaves those check-ins out,
+  the "Read:" line says how many, and such a row answers "no trusted point" unless real readings agree
+  (`docs/phoenix-crm-trusted-point.md`, "Rounded check-ins").
 - **Before the write:** copy the seat's customer rows to `phoenix_crm_backup_<yyyymmdd>.<rep>_trusted_customers`, and
   tell him the count in plain words. Production has no point-in-time recovery.
 - **Run:** `scripts/phoenix-crm-trusted-point.ts --customer <id> --actor B-10 --apply`, one customer per run, from a

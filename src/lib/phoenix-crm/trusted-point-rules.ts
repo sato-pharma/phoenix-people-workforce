@@ -15,6 +15,11 @@
  * The rule, in order:
  *   1. Drop a reading outside Egypt's field range (`isUsableFix`), and a Phoenix reading whose own accuracy
  *      is worse than the visit's line (`VISIT_MAX_ACCURACY_METERS`). An old-CRM check-in carries no accuracy.
+ *      🔴 And an old-CRM check-in whose latitude AND longitude both have at most two decimals: the old CRM
+ *      saved some check-ins on that grid (about 1 km), so many of them carry the identical coordinate and
+ *      would read as perfect agreement, spread 0 m, on a grid corner (8 Dec 2026, Salma Sabry's list,
+ *      Anti Infective, Menoufia 1: such a point lay about 500 m from the real door). A Phoenix visit or a
+ *      captured place reading is never dropped by this test.
  *   2. Seed: the per-axis median of the Phoenix readings when there are any (the module's own, sharper
  *      readings), else the reading with the most neighbours within the core radius.
  *   3. Core: every reading within `TRUSTED_CORE_METERS` of the seed. Scattered outliers (80 m to 6 km in
@@ -115,22 +120,46 @@ function usableTrustedReading(reading: TrustedPointReading): boolean {
   return true;
 }
 
+function hasAtMostTwoDecimals(value: number): boolean {
+  return Math.round(value * 100) / 100 === value;
+}
+
+/**
+ * An old-CRM check-in saved on the two-decimal grid (about 1 km): BOTH axes have at most two decimals.
+ * Never a Phoenix reading — a visit or a captured place that happens to sit on the grid is a real fix.
+ */
+function isRoundedOldCrmReading(reading: TrustedPointReading): boolean {
+  return reading.source === "old_crm" && hasAtMostTwoDecimals(Number(reading.lat)) && hasAtMostTwoDecimals(Number(reading.lon));
+}
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** What a "no trusted point" reason adds when rounded check-ins were left out; empty when none were. */
+function roundedNote(rounded: number): string {
+  if (rounded === 0) return "";
+  return (
+    ` ${plural(rounded, "check-in from the old CRM was", "check-ins from the old CRM were")} left out:` +
+    " saved on coordinates rounded to two decimals (a grid of about 1 km), which do not say where the door is."
+  );
+}
+
 export function findTrustedPoint(input: readonly TrustedPointReading[]): TrustedPointResult {
   const of = input.length;
-  const usable = input
-    .filter(usableTrustedReading)
+  const located = input.filter(usableTrustedReading);
+  // Left out here, in the rule itself, so no caller can count a rounded check-in.
+  const usable = located
+    .filter((reading) => !isRoundedOldCrmReading(reading))
     .map((reading) => ({ ...reading, lat: Number(reading.lat), lon: Number(reading.lon) }));
+  const rounded = located.length - usable.length;
   if (usable.length === 0) {
     return {
       trusted: false,
       reason:
         of === 0
           ? "No visit in Phoenix and no check-in in the old CRM has a location for this customer."
-          : `None of the ${plural(of, "reading", "readings")} of this customer has a usable location.`,
+          : `None of the ${plural(of, "reading", "readings")} of this customer has a usable location.${roundedNote(rounded)}`,
       readings: 0,
       of,
     };
@@ -161,7 +190,7 @@ export function findTrustedPoint(input: readonly TrustedPointReading[]): Trusted
       trusted: false,
       reason:
         `Only ${core.length} of the ${plural(usable.length, "usable reading", "usable readings")} agree within ${TRUSTED_CORE_METERS} m of each other` +
-        ` — at least ${TRUSTED_MIN_READINGS} are needed before the point can be trusted.`,
+        ` — at least ${TRUSTED_MIN_READINGS} are needed before the point can be trusted.${roundedNote(rounded)}`,
       readings: core.length,
       of,
     };
@@ -171,7 +200,7 @@ export function findTrustedPoint(input: readonly TrustedPointReading[]): Trusted
       trusted: false,
       reason:
         `The ${core.length} readings that agree were taken on only ${plural(days.length, "day", "different days")}` +
-        ` — at least ${TRUSTED_MIN_DAYS} different days are needed before the point can be trusted.`,
+        ` — at least ${TRUSTED_MIN_DAYS} different days are needed before the point can be trusted.${roundedNote(rounded)}`,
       readings: core.length,
       of,
     };
@@ -212,10 +241,20 @@ export type TrustedPointOldCheckin = {
   agentHrId: string | null;
 };
 
-/** Where the readings came from, for the screen and the script. */
+/**
+ * Where the readings came from, for the screen and the script. `roundedCheckinsSkipped` is how many of the
+ * `oldCrmCheckins` the rule leaves out for sitting on the two-decimal grid (they stay in `readings`, and
+ * `findTrustedPoint` drops them).
+ */
 export type TrustedPointGathered = {
   readings: TrustedPointReading[];
-  counts: { phoenixVisits: number; placeReadings: number; oldCrmCheckins: number; copiedVisitsSkipped: number };
+  counts: {
+    phoenixVisits: number;
+    placeReadings: number;
+    oldCrmCheckins: number;
+    copiedVisitsSkipped: number;
+    roundedCheckinsSkipped: number;
+  };
 };
 
 function numberOrNull(value: unknown): number | null {
@@ -245,6 +284,8 @@ export function cairoDayOf(iso: unknown): string | null {
  *   - `oldCheckins`: the old CRM's iReports360 check-ins — never the unified view's Phoenix mirror.
  * 🔴 A visit COPIED from iReports360 (`imported_from_ireports360_at`) is the same check-in again: skipped when
  * its check-in is among `oldCheckins`, counted as one old-CRM reading otherwise — never twice.
+ * 🔴 An old-CRM reading on the two-decimal grid stays in `readings` and is counted in `roundedCheckinsSkipped`:
+ * the rule drops it, and the count says how many it dropped.
  */
 export function mergeTrustedPointReadings(rows: {
   visits: readonly Row[];
@@ -306,7 +347,10 @@ export function mergeTrustedPointReadings(rows: {
     oldCrmCheckins += 1;
   }
 
-  return { readings, counts: { phoenixVisits, placeReadings, oldCrmCheckins, copiedVisitsSkipped } };
+  // Counted exactly as the rule leaves them out, so the "Read:" line and the reason never disagree.
+  const roundedCheckinsSkipped = readings.filter((entry) => usableTrustedReading(entry) && isRoundedOldCrmReading(entry)).length;
+
+  return { readings, counts: { phoenixVisits, placeReadings, oldCrmCheckins, copiedVisitsSkipped, roundedCheckinsSkipped } };
 }
 
 /** Whether a place's point came from this rule rather than a photograph at the door. */
