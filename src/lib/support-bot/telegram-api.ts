@@ -16,6 +16,8 @@
 
 import crypto from "crypto";
 
+import { logInfo, logWarning } from "@/lib/observability/log";
+
 const TELEGRAM_API = "https://api.telegram.org";
 const SUPPORT_WEBHOOK_PATH = "/api/integrations/telegram-support/webhook";
 /** Telegram's hard limits. */
@@ -41,9 +43,25 @@ export type SupportBotSendInput = {
 export type SupportBotSendResult = { messageId: string | null; ok: true } | { error: string; ok: false };
 
 type FetchLike = typeof fetch;
-export type SupportBotApiDeps = { fetchImpl?: FetchLike };
+export type SupportBotApiDeps = {
+  fetchImpl?: FetchLike;
+  /** The clock a message's tries are timed by. A test hands in its own. */
+  now?: () => number;
+  /** The pause between two tries at one message. A test hands in its own, so no test sleeps. */
+  wait?: (ms: number) => Promise<void>;
+};
 
-type TelegramApiResult<T> = { ok: true; result: T } | { error: string; ok: false; status?: number };
+type TelegramApiFailure = {
+  error: string;
+  ok: false;
+  /** The seconds Telegram asked to be left alone for, on a "too many requests" answer. */
+  retryAfterSeconds?: number;
+  /** Telegram's own answer. Absent when there was none. */
+  status?: number;
+  /** No answer at all: the request ran out of time, or the connection failed. A missing key is neither. */
+  unanswered?: "timed_out" | "unreachable";
+};
+type TelegramApiResult<T> = { ok: true; result: T } | TelegramApiFailure;
 
 export function supportBotToken(env: NodeJS.ProcessEnv = process.env): string | null {
   return env.TELEGRAM_SUPPORT_BOT_TOKEN?.trim() || null;
@@ -97,6 +115,18 @@ export function cleanSupportBotError(value: unknown): string | null {
   );
 }
 
+/**
+ * How long Telegram asked to be left alone, in seconds. It says so twice on a "too many requests" answer: as
+ * `parameters.retry_after`, and in the sentence itself ("Too Many Requests: retry after 5"). Null when neither
+ * holds a usable number.
+ */
+function askedWaitSeconds(parameter: unknown, description: unknown): number | null {
+  const fromParameter = typeof parameter === "number" ? parameter : Number.NaN;
+  const fromWords = Number.parseInt(/retry after (\d+)/i.exec(String(description ?? ""))?.[1] ?? "", 10);
+  const seconds = Number.isFinite(fromParameter) ? fromParameter : fromWords;
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+}
+
 async function callSupportBot<T = unknown>(method: string, body?: Record<string, unknown>, deps: SupportBotApiDeps = {}): Promise<TelegramApiResult<T>> {
   const token = supportBotToken();
   if (!token) return { error: "The Phoenix Support bot key is not set on this server.", ok: false };
@@ -111,14 +141,26 @@ async function callSupportBot<T = unknown>(method: string, body?: Record<string,
       signal: controller.signal,
     });
     // The body is read inside the timer's scope: a stalled body must not outlive the deadline.
-    const payload = (await response.json().catch(() => null)) as { description?: string; ok?: boolean; result?: T } | null;
+    const payload = (await response.json().catch(() => null)) as
+      | { description?: string; ok?: boolean; parameters?: { retry_after?: unknown }; result?: T }
+      | null;
     if (!response.ok || payload?.ok === false) {
-      return { error: cleanSupportBotError(payload?.description) ?? `Telegram ${method} failed with ${response.status}.`, ok: false, status: response.status };
+      const retryAfterSeconds = askedWaitSeconds(payload?.parameters?.retry_after, payload?.description);
+      return {
+        error: cleanSupportBotError(payload?.description) ?? `Telegram ${method} failed with ${response.status}.`,
+        ok: false,
+        ...(retryAfterSeconds === null ? {} : { retryAfterSeconds }),
+        status: response.status,
+      };
     }
     return { ok: true, result: payload?.result as T };
   } catch (error) {
     const timedOut = controller.signal.aborted || (error instanceof Error && error.name === "AbortError");
-    return { error: timedOut ? `Telegram ${method} timed out.` : `Telegram ${method} is unavailable.`, ok: false };
+    return {
+      error: timedOut ? `Telegram ${method} timed out.` : `Telegram ${method} is unavailable.`,
+      ok: false,
+      unanswered: timedOut ? "timed_out" : "unreachable",
+    };
   } finally {
     clearTimeout(timer);
   }
@@ -158,21 +200,89 @@ export function supportBotText(value: string): string {
   return value.replace(/\r\n/g, "\n").trim().slice(0, TELEGRAM_TEXT_LIMIT);
 }
 
+// ── A message Telegram refused or did not answer is offered again ──
+//
+// Owner, 8 Dec 2026: "make Phoenix Support retry a reply that Telegram refused or timed out". That night five
+// of the bot's replies never reached him: two answered "Too Many Requests: retry after 5" and three ran out of
+// the 8 seconds, each after ONE try, and the ticket showed the reply as if it had been said.
+//
+// Only the two failures he named are tried again: Telegram asking for a wait (429), and Telegram not answering
+// (out of time, or unreachable). Every other answer is one try, as before: a person who blocked the bot (403), a
+// chat that does not exist or a text Telegram rejects (400), a wrong key (401), and a fault of Telegram's own
+// (5xx), which production has not shown and which he did not ask for.
+//
+// A message that ran out of time may have ARRIVED, so a second try can show the person the same reply twice.
+// That is chosen over the alternative, which is a person left with no answer.
+
+/** One message is offered to Telegram at most this many times. */
+export const SUPPORT_SEND_ATTEMPTS = 3;
+/** The pause before the second and the third try when Telegram did not answer. */
+export const SUPPORT_SEND_PAUSES_MS: readonly number[] = [1_000, 2_000];
+/** The longest wait Telegram may ask for that is still waited out. A longer one ends the tries at once. */
+export const SUPPORT_SEND_MAX_WAIT_MS = 10_000;
+/** A margin on Telegram's own figure: a try sent in the same second it names is refused again. */
+const ASKED_WAIT_MARGIN_MS = 250;
+/**
+ * No new try begins later than this after the first one started, so one message is never worked on for much
+ * longer than a person waits for an answer: two tries that each ran out of the 8 seconds end it, three quick
+ * refusals do not.
+ */
+export const SUPPORT_SEND_BUDGET_MS = 18_000;
+
+export type SupportSendRetryReason = "asked_to_wait" | "timed_out" | "unreachable";
+
+/** Why a failed try may be made again, or null when the message gets no second try. */
+function retryReason(failure: TelegramApiFailure): SupportSendRetryReason | null {
+  if (failure.unanswered) return failure.unanswered;
+  return failure.status === 429 ? "asked_to_wait" : null;
+}
+
+/** How long to pause before the next try, or null when there is none. `attempt` is the try that just failed. */
+function retryPauseMs(failure: TelegramApiFailure, attempt: number): number | null {
+  if (attempt >= SUPPORT_SEND_ATTEMPTS) return null;
+  const reason = retryReason(failure);
+  if (!reason) return null;
+  if (reason !== "asked_to_wait") return SUPPORT_SEND_PAUSES_MS[Math.min(attempt, SUPPORT_SEND_PAUSES_MS.length) - 1] ?? null;
+  const asked = (failure.retryAfterSeconds ?? 1) * 1000 + ASKED_WAIT_MARGIN_MS;
+  return asked <= SUPPORT_SEND_MAX_WAIT_MS ? asked : null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function sendSupportBotMessage(input: SupportBotSendInput, deps: SupportBotApiDeps = {}): Promise<SupportBotSendResult> {
   const text = supportBotText(input.text);
   if (!input.chatId.trim()) return { error: "No chat to send to.", ok: false };
   if (!text) return { error: "Nothing to send.", ok: false };
   const keyboard = supportBotKeyboard(input.buttons);
-  const result = await callSupportBot<{ message_id?: number | string }>(
-    "sendMessage",
-    {
-      chat_id: input.chatId,
-      disable_web_page_preview: true,
-      ...(keyboard ? { reply_markup: { inline_keyboard: keyboard } } : {}),
-      text,
-    },
-    deps,
-  );
+  const body = {
+    chat_id: input.chatId,
+    disable_web_page_preview: true,
+    ...(keyboard ? { reply_markup: { inline_keyboard: keyboard } } : {}),
+    text,
+  };
+  const now = deps.now ?? Date.now;
+  const wait = deps.wait ?? sleep;
+  const startedAt = now();
+  let attempts = 1;
+  let firstReason: SupportSendRetryReason | null = null;
+  let result = await callSupportBot<{ message_id?: number | string }>("sendMessage", body, deps);
+  while (!result.ok) {
+    const pauseMs = retryPauseMs(result, attempts);
+    if (pauseMs === null || now() - startedAt + pauseMs > SUPPORT_SEND_BUDGET_MS) break;
+    firstReason ??= retryReason(result);
+    await wait(pauseMs);
+    attempts += 1;
+    result = await callSupportBot<{ message_id?: number | string }>("sendMessage", body, deps);
+  }
+  // One line for a message that needed more than one try, so production can be asked how often it happens.
+  // It names the count and the kind of failure, and nothing about the chat, the person or the words.
+  if (attempts > 1) {
+    const labels = { attempts, event: "support_bot_send_retried", outcome: result.ok ? "sent" : "gave_up", reason: firstReason };
+    if (result.ok) logInfo("Phoenix Support sent a message on a later try.", { labels });
+    else logWarning("Phoenix Support gave a message up after several tries.", { labels });
+  }
   if (!result.ok) return { error: result.error, ok: false };
   const id = result.result?.message_id;
   return { messageId: id === undefined || id === null ? null : String(id), ok: true };

@@ -494,7 +494,8 @@ private matter: 13 of 13 with them and 0 of 10 without, over every wording measu
 "Resignation and termination". A written warning and an investigation were placed under penalties. Tracking
 and a complaint about a person were not chosen and read as before (question 20, "Is my location being
 tracked?", still gets the menu of everyday answers). "When is the salary paid this month?" is read as a private
-matter and handed over; it asks for a date, not an amount, and moving it is his decision.
+matter and handed over. It asks for a date, not an amount, so it was put to him, and he kept it where it is
+(8 Dec 2026: "Keep it private").
 
 ### The larger model
 
