@@ -19,6 +19,7 @@ import { pickReplyRecipient, type ReplyRecipientSource } from "./reply-recipient
 import { picturesNotice, picturesOnlyBody, tidyDisputeText } from "@/lib/dispute-center/text.ts";
 import { caseDates, explanationSummary } from "@/lib/dispute-center/explain-reasons.ts";
 import { prepareCaseExplanation, recordCaseExplanation } from "@/lib/dispute-center/explanations.ts";
+import { flaggedDayHiddenFromEmployee } from "./types.ts";
 import type { DeductionDisputeDelivery, DeductionsComment } from "./types.ts";
 import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { canonicalHrIdKey, hrIdForStorage } from "@/lib/hr-id";
@@ -147,18 +148,34 @@ async function assertCandidateOpenForDispute(candidateId: string) {
       .eq("candidate_id", candidateId)
       .eq("deductions_publications.status", "published")
       .limit(1),
-    supabase.from("deductions_candidates").select("id, superseded_at").eq("id", candidateId).maybeSingle(),
-    supabase.from("deductions_decisions").select("decision_status").eq("candidate_id", candidateId).maybeSingle(),
+    supabase.from("deductions_candidates").select("id, superseded_at, source_system").eq("id", candidateId).maybeSingle(),
+    supabase
+      .from("deductions_decisions")
+      .select("decision_status, applied_value")
+      .eq("candidate_id", candidateId)
+      .maybeSingle(),
   ]);
   if (lineResult.error) throw lineResult.error;
   if (candidateResult.error) throw candidateResult.error;
   if (decisionResult.error) throw decisionResult.error;
   const hasPublishedLine = Array.isArray(lineResult.data) && lineResult.data.length > 0;
-  const candidate = candidateResult.data as { id: string; superseded_at: string | null } | null;
+  const candidate = candidateResult.data as { id: string; superseded_at: string | null; source_system: string | null } | null;
   if (!hasPublishedLine && (!candidate || candidate.superseded_at)) {
     throw new Error("This deduction was replaced by a newer one, so it cannot be disputed. Dispute the current one.");
   }
-  const decisionStatus = (decisionResult.data as { decision_status: string | null } | null)?.decision_status ?? null;
+  const decision = decisionResult.data as { decision_status: string | null; applied_value: number | string | null } | null;
+  // A flagged day of the field day review with no day value above zero is not a deduction yet — the
+  // employee is never shown it (portal.ts), so there is no conversation to open on it from either side.
+  if (
+    !hasPublishedLine &&
+    flaggedDayHiddenFromEmployee({
+      sourceSystem: candidate?.source_system ?? null,
+      decision: decision ? { appliedValue: decision.applied_value } : null,
+    })
+  ) {
+    throw new Error("Nothing is deducted for this one, so there is nothing to dispute.");
+  }
+  const decisionStatus = decision?.decision_status ?? null;
   if (!deductionOpenForDispute({ decisionStatus, hasPublishedLine })) {
     throw new Error("Nothing is deducted for this one, so there is nothing to dispute.");
   }

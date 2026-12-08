@@ -10,7 +10,8 @@
  *     blocked and asks nothing (owner, 2026-09-30: "never block, because the rep didn't add his time"):
  *     the hours are the rep's own entry and may simply be missing. A reason an older caller still sends
  *     is kept; an "Other" with no note drops the empty reason, never the customer.
- *   - A plan day holds at most 15 PM doctors and 5 AM accounts (settings). These are the only hard
+ *   - A plan day holds at most 12 PM doctors and 3 AM accounts (settings; owner, 8 Dec 2026 — 15 and
+ *     5 before). These are the only hard
  *     limits, and they bind the plan only — visits are never capped.
  *   - The district manager approves; the SFE Manager sees every plan and can return one. The system
  *     never approves a plan.
@@ -480,7 +481,7 @@ export function countPlanDays(items: ReadonlyArray<{ planDate: string; listType:
 /**
  * 🔴 THE DAILY CAPS, AS ONE RULE FOR BOTH PATHS — THE SAVE AND THE SEND.
  *
- * A day holds at most `pmDailyCap` PM doctors and `amDailyCap` AM accounts (settings; 15 and 5). It
+ * A day holds at most `pmDailyCap` PM doctors and `amDailyCap` AM accounts (settings; 12 and 3 since 8 Dec 2026, 15 and 5 before). It
  * used to be tested inside `resolvePlanItems` alone, which sees only the items of the save it is
  * checking — so a day the rep did not touch in that save was never counted, and an over-cap day
  * written by an earlier path or under an earlier settings value stayed on the plan and was promoted

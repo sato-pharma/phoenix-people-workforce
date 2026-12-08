@@ -518,7 +518,7 @@ export function brickTickPress<T extends { placed: boolean }>(rows: ReadonlyArra
 export type DayFullness = { AM: boolean; PM: boolean; day: boolean };
 
 /**
- * A list is full once it holds the day's cap (5 AM, 15 PM by default); the day is full once EVERY list
+ * A list is full once it holds the day's cap (3 AM, 12 PM by default); the day is full once EVERY list
  * it holds is — a Thursday morning holds AM only, so a full AM fills it (owner, 2026-09-30: "when the
  * AM is full or PM or full day, with a light green highlight").
  *

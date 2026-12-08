@@ -366,8 +366,10 @@ export async function runDeductionsModuleSafetyTests(): Promise<void> {
     // obligation, and between them that is everybody — so a registered step would
     // report created=0 forever and be indistinguishable from a broken connector.
     // holiday_bridge was then added, taking it back to 5, dsm_no_record to 6, and
-    // crm_half_day (owner, 2026-10-08) to 7. The exact keys are pinned just below.
-    assert.equal(DEDUCTION_COLLECTORS.length, 7, "the seven live automated connectors must stay registered");
+    // crm_half_day (owner, 2026-10-08) to 7, and field_day_review (owner, 2026-12-08 — the days
+    // FLAGGED for his review, which charge nothing by themselves) to 8. The exact keys are pinned
+    // just below.
+    assert.equal(DEDUCTION_COLLECTORS.length, 8, "the eight live automated connectors must stay registered");
     assert.deepEqual(
       DEDUCTION_COLLECTORS.map((collector) => collector.key),
       [
@@ -378,6 +380,7 @@ export async function runDeductionsModuleSafetyTests(): Promise<void> {
         "dsm_no_record",
         "crm_half_day",
         "holiday_bridge",
+        "field_day_review",
       ],
       "connector order is the documented run order; changing it changes what an interrupted run leaves behind",
     );
@@ -405,11 +408,24 @@ export async function runDeductionsModuleSafetyTests(): Promise<void> {
         "holiday_bridge must run after crm_half_day so a half-day date is never charged twice",
       );
     }
-    assert.equal(
-      DEDUCTION_COLLECTORS[DEDUCTION_COLLECTORS.length - 1]?.key,
-      "holiday_bridge",
-      "holiday_bridge must run LAST — its dedup reads the live ledger to skip days another category already charges, so running it earlier would find an empty ledger and manufacture the duplicates the rule forbids",
-    );
+    // holiday_bridge is the last connector that CHARGES: its dedup reads the live ledger to skip days
+    // another category already charges, so running it earlier would find an empty ledger and
+    // manufacture the duplicates the rule forbids. Only the field day review follows it — a flag is a
+    // question about a day, so it must see EVERY charge first and never ask about a day already taken.
+    {
+      const order = DEDUCTION_COLLECTORS.map((collector) => collector.key);
+      const charging = order.filter((key) => key !== "field_day_review");
+      assert.equal(
+        charging[charging.length - 1],
+        "holiday_bridge",
+        "holiday_bridge must be the LAST connector that charges — every other charging connector runs before it",
+      );
+      assert.equal(
+        order[order.length - 1],
+        "field_day_review",
+        "field_day_review must run LAST of all — it flags a day only when no deduction already charges it, so it has to see every other connector's rows first",
+      );
+    }
 
     assert.equal(isDeductionCollectorKey("crm"), true);
     assert.equal(isDeductionCollectorKey("loan"), false, "manual categories are not company-wide scans");

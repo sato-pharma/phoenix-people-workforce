@@ -71142,8 +71142,8 @@ COMMENT ON TABLE public.phoenix_crm_removed_visits IS 'A visit the Super Admin e
 
 CREATE TABLE public.phoenix_crm_settings (
     id smallint DEFAULT 1 NOT NULL,
-    pm_daily_cap integer DEFAULT 15 NOT NULL,
-    am_daily_cap integer DEFAULT 5 NOT NULL,
+    pm_daily_cap integer DEFAULT 12 NOT NULL,
+    am_daily_cap integer DEFAULT 3 NOT NULL,
     far_apart_km numeric(6,1) DEFAULT 10 NOT NULL,
     visit_far_meters integer DEFAULT 300 NOT NULL,
     weak_gps_meters integer DEFAULT 100 NOT NULL,
