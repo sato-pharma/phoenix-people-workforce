@@ -50,7 +50,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ data: result, success: true });
   } catch (error) {
     if (error instanceof DmVisitConfirmationError) {
-      return NextResponse.json({ error: "confirmation_refused", message: error.message }, { status: 400 });
+      // `reason` is set only for a position too rough to take; the card turns it into that phone's own steps.
+      return NextResponse.json({ error: "confirmation_refused", message: error.message, reason: error.reason }, { status: 400 });
     }
     const status = isForbiddenError(error) ? 403 : 500;
     const message = clientSafeErrorMessage(error, "The double visit could not be confirmed.");
