@@ -20,6 +20,9 @@
 export type EasyOrdersCartItem = {
   price?: number | null;
   quantity?: number | null;
+  /** The store's product id — a replacement order names it (whatsapp/easy-orders-writes.ts). Never copied into Phoenix. */
+  product_id?: string | null;
+  variant_id?: string | null;
   product?: { name?: string | null; sku?: string | null } | null;
 };
 
@@ -37,7 +40,10 @@ export type EasyOrdersOrder = {
   government?: string | null;
   full_name?: string | null;
   phone?: string | null;
+  phone_alt?: string | null;
   address?: string | null;
+  /** The buyer's own note at checkout; a replacement order carries it over. */
+  note?: string | null;
   payment_method?: string | null;
   payment_status?: string | null;
   utm_source?: string | null;
