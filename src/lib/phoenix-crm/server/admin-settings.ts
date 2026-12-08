@@ -2,7 +2,7 @@
  * Phoenix CRM — the Settings tab (Super Admin): the plan's daily maximums, the grade visit numbers,
  * the distances, each line's opening day and the Ramadan dates.
  *
- * Owner, 2026-09-16: the 15 doctors and 5 accounts a plan day holds are settings; Ramadan fills in from
+ * Owner, 2026-09-16: the doctors and accounts a plan day holds (12 and 3 since 8 Dec 2026) are settings; Ramadan fills in from
  * the Umm al-Qura calendar and the Super Admin can shift it for the moon sighting. Lines open one at a
  * time: a line with no opening day is closed.
  */
