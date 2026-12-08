@@ -19,7 +19,8 @@ import { invalidateEmployeeDirectoryCache } from "../../src/lib/employees/employ
  *
  * What it guarantees while a body runs, and puts back afterwards:
  *  - no request leaves the machine: fetch to any other host is recorded as `outbound` and answered
- *    503, and http/https/net/tls are refused outright (an SMTP or socket path cannot slip past);
+ *    503 (or what the test's own `outbound` says that service answers — still from memory), and
+ *    http/https/net/tls are refused outright (an SMTP or socket path cannot slip past);
  *  - no environment file is read, and the two Supabase settings are the stand-in's own;
  *  - the permission matrix, the module locks and the employee directory are dropped before and after,
  *    so nothing cached from the stand-in leaks into a later test in the same shard.
@@ -62,6 +63,13 @@ export type StandIn = {
    * default, a 404 "the stand-in stores no files", so a test answers only the calls it means to.
    */
   storage?: (seen: Seen, standIn: StandIn) => RpcAnswer | null | undefined;
+  /**
+   * A request to any other host answers what this returns, from memory: nothing leaves the machine either
+   * way. Null or nothing keeps the default, a 503. For a test whose code treats a 503 as a fault worth
+   * trying again (Phoenix Support's sender does, with real pauses), so the test can say what that service
+   * answers instead.
+   */
+  outbound?: (seen: Seen, standIn: StandIn) => RpcAnswer | null | undefined;
 };
 
 export const STAND_IN_ORIGIN = "http://127.0.0.1:54399";
@@ -384,7 +392,9 @@ export async function withPostgrestStandIn(
       }
     }
     if (url.origin !== STAND_IN_ORIGIN) {
-      record({ body: parsed, headers, kind: "outbound", method, rpc: null, table: null, target: url.host });
+      const entry = record({ body: parsed, headers, kind: "outbound", method, rpc: null, table: null, target: url.host });
+      const answer = standIn.outbound?.(entry, standIn);
+      if (answer) return json(answer.body, answer.status);
       return json({ error: "stand_in_outbound_blocked" }, 503);
     }
     if (url.pathname.startsWith("/rest/v1/rpc/")) {
@@ -499,6 +509,15 @@ export const writesTo = (seen: Seen[], table: string) => seen.filter((entry) => 
 export const rpcCalls = (seen: Seen[], name: string) => seen.filter((entry) => entry.kind === "rpc" && entry.rpc === name);
 /** Every call that tried to leave the machine. */
 export const outboundCalls = (seen: Seen[]) => seen.filter((entry) => entry.kind === "outbound");
+
+/**
+ * A Telegram that refuses every message outright, in Telegram's own shape. For a suite that sends through
+ * Phoenix Support's bot and needs the send to FAIL, once: the default 503 is a fault that sender tries again,
+ * three times with real pauses between, so a test counting messages would count tries and sleep for each.
+ * Every other host keeps the default.
+ */
+export const telegramRefusesOnce = (seen: Seen): RpcAnswer | null =>
+  seen.target === "api.telegram.org" ? { body: { description: "Bad Request: chat not found", error_code: 400, ok: false }, status: 400 } : null;
 /** The body of a write as one row (an insert sends an array of one). */
 export function writtenRow(entry: Seen): Row {
   return (Array.isArray(entry.body) ? entry.body[0] : entry.body) as Row;

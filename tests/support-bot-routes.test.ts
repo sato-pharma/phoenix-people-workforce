@@ -29,7 +29,7 @@ import { invalidateSupportAnswersCache, invalidateSupportGuideApprovalsCache, in
 import { SUPPORT_ADMIN_API, SUPPORT_BOT_ADMIN_PATH, SUPPORT_BOT_CONNECT_PATH, SUPPORT_BOT_HELP_LINK_PATH } from "../src/lib/support-bot/rules.ts";
 import { invalidateSupportHelpAudienceCache, invalidateSupportWordingCache } from "../src/lib/support-bot/store.ts";
 import { stripComments } from "./support/comment-strip.ts";
-import { DEV_AUTH_ENV, RATE_LIMIT_ALLOWS, devAuthRequest, outboundCalls, withPostgrestStandIn, writesTo, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
+import { DEV_AUTH_ENV, RATE_LIMIT_ALLOWS, devAuthRequest, outboundCalls, telegramRefusesOnce, withPostgrestStandIn, writesTo, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PHOENIX SUPPORT — the routes, called for real against the in-memory database.
@@ -414,6 +414,9 @@ const deskRow = (value: Record<string, unknown>): Row => ({ setting_key: "owner_
 /** The Phase 1 world plus the people the stand-in list and the chat gate read. */
 function staffedWorld(desk: Record<string, unknown> | null): StandIn {
   const standIn = world();
+  // Telegram refuses outright in this world, so each message is offered once. The stand-in's own 503 is a
+  // fault the sender tries again, and these tests count messages, never tries.
+  standIn.outbound = telegramRefusesOnce;
   standIn.tables.app_auth_users = [
     { hr_id: "B-10", is_active: true, is_test_persona: false, name: "Omar Gawish", role: "Super Admin" },
     { hr_id: STAND_IN.hrId, is_active: true, is_test_persona: false, name: STAND_IN.name, role: STAND_IN.role },
