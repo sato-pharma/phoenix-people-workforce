@@ -691,6 +691,77 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   validated on the owner's "Validate the 18" with `scripts/phoenix-crm-trusted-point.ts --apply --actor B-10`;
   مستشفى الصفا بدمياط fell short (4 agreeing check-ins on its own contact).
 
+### Validate a doctor for a rep who cannot capture his sign ("validate this dr for <rep>")
+
+- **First read the other two lines.** The owner sends a sign photo and a map pin for a doctor a rep cannot
+  validate at the door. Look for the doctor on the same area's other lines (`phoenix_crm_customers` by the area's
+  seats and name) and measure each active place against his pin. A validated row there is the route: its photo
+  is already on file, so his photo is not uploaded.
+- **Run, in order** (dry run first, then `--apply`, each one):
+  1. `owner-ops.ts load-crm-list --seat <the rep's seat> --body <file.json>` with one `customers` row (list
+     type, the full name as the sign writes it, the speciality the owner gave). The doctor lands `pending`.
+  2. `owner-ops.ts crm-same-customer --waiting <the new row's id> --source <the other line's validated row>`.
+     The rep's row becomes `active` with a `line_twin` copy of the other line's place.
+  3. A visit he asks for: `enter-missed-visits` above. `planned` is still his answer, asked.
+- **When no other line has him validated** this route does not exist. "Validate with my photo" needs the rep's
+  own live reading or a Phoenix Camera seal (`.claude/rules/phoenix-crm-validation.md`); a photo and a map link
+  alone validate nobody, so put that to the owner.
+- First done 8 Dec 2026 for Aya Ibrahim (Anti Infective, Menoufia 2, `SEAT-AIF-REP-D13`): وليد حلمى عبدالغفار,
+  General Practitioner, from Nada Abdullah's Pedia row `682b71cc-c98c-41fa-af30-bb9d9c8444ed`, whose place is 16 m
+  from the owner's pin. Then one planned visit for 7 Dec on his answer.
+
+### Approve a doctor's held full name ("approve the full name <name> on <rep>'s list")
+
+- **Run:** `owner-ops.ts approve-crm-full-name --customer <customer id>`. Dry run first, then the same line with
+  `--apply`. One customer per run. No note is sent to the rep.
+- **What a held name is:** a rep wrote a PM doctor's three names and they matched the board's reading under 60%, so
+  the doctor keeps his old name and the new one waits in `phoenix_crm_customers.full_name_held` (with who wrote it
+  and when). The job approves it exactly as held.
+- **Not this job:** a corrected spelling and a refusal stay on the "PM full names to check" screen. The owner types the
+  three names there himself.
+- **Finding the customer:** the rep's seat, then `phoenix_crm_customers` by seat and name where `full_name_held`
+  is not null. A customer with nothing held is refused before anything is sent, on a dry run too.
+- **What it calls:** `decideHeldFullName(viewer, { customerId, decision: "approve" })` in
+  `src/lib/phoenix-crm/server/full-name-reviews.ts`, the same path `POST /api/phoenix-crm/full-names` takes.
+  Only the Super Admin decides these.
+- **Proof:** the customer's `name` is the held one, `full_name_held` is empty, and `phoenix_crm_list_events`
+  holds a `customer_renamed` and a `full_name_approved` row by `B-10`. A dropped customer keeps his old name.
+- First run 8 Dec 2026 15:40 Cairo, on the owner's word: Nada Abdullah's (Pedia, Menoufia 2, `SEAT-PED-REP-D13`)
+  `682b71cc-c98c-41fa-af30-bb9d9c8444ed` went from وليد حلمى to وليد حلمى عبدالغفار, held since 25 Nov.
+
+### Validate a rep's whole waiting list on trusted points ("check what can be validated … to a trust point")
+
+- **Only when his own message names the trusted point for that rep.** It validates with no photo, so "support",
+  "help" and "validate as many as you can" never open it (`.claude/rules/phoenix-crm-place-checks.md`).
+- **Find the rows:** the rep's seat from `au_v_org_tree.occupant_hr_id`, then `phoenix_crm_customers` on that seat
+  with `status pending`, `is_test false`.
+- **Check first, writing nothing:** call `previewTrustedPointFor(customerId)`
+  (`src/lib/phoenix-crm/server/trusted-point.ts`) for every row, in one read-only loop run with the runner's command
+  line. Keep the rows where `canApply` is true and read each one's area: it must be the rep's own.
+- **Before the write:** copy the seat's customer rows to `phoenix_crm_backup_<yyyymmdd>.<rep>_trusted_customers`, and
+  tell him the count in plain words. Production has no point-in-time recovery.
+- **Run:** `scripts/phoenix-crm-trusted-point.ts --customer <id> --actor B-10 --apply`, one customer per run, from a
+  tree on `origin/main`. Loop it one at a time and log each exit code. About 70 take ten minutes.
+- **What else it does:** each run measures the customer's earlier visits against the new place, withdraws a
+  "validate again" notice, and shares the validation with the same name on the area's other two lines
+  (`shareAcrossLinesQuietly`). No note goes to the rep.
+- **Proof:** the customers are `active` with `validated_by_hr_id B-10`, and each has one active place with
+  `point_source trusted`, `photo_path` null and a `trusted_basis`.
+- **The ones that fall short:** look for the same doctor on the area's other lines' seats before giving up. Those
+  rows carry a different old-CRM contact number with its own check-ins, and a vacant seat's row is still a row. On
+  Dakahlia 3 the Anti Infective seat held مستشفى صدر المنزلة with 27 check-ins 28 m from the Pedia row's 6 readings.
+  Validating that row is another seat's validation, so it needs his word too.
+- First run 6 to 7 Dec 2026, on the owner's "check what can be validated and manual validate to a trust point":
+  Yara Youssef Mohamed (Pedia, Dakahlia 3, `SEAT-PED-REP-D23`). 70 of her 115 waiting customers had a point, every
+  reading an old-CRM check-in; 45 did not (10 with no located check-in at all, 35 with fewer than 5 agreeing).
+  All 70 runs exited 0 (61 doctors, 9 hospitals), and the share validated 14 rows on the vacant Anti Infective
+  seat and 6 on the vacant CNS seat of the area. Pre-images
+  `phoenix_crm_backup_20261206.yara_youssef_trusted_customers` and `…yara_youssef_other_line_seats_customers`.
+  Then, on his "Validate the 3", three Anti Infective rows of the area were validated on their own points:
+  مستشفى صدر المنزلة reached her row through the share, and ناصف عبد السلام and احمد ناصف علي through
+  `crm-same-customer` (the other line writes them ناصف عبد السلام رزق and احمد ناصف). She ended with 79 validated
+  and 42 waiting: 8 with no located check-in, 20 with 1 to 4, 14 with 5 or more that do not agree.
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.
