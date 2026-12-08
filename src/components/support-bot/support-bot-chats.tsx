@@ -256,6 +256,8 @@ export function SupportMessageRow({ message, personName, role = "owner" }: { mes
           </ActionLink>
         ) : null}
         {message.sendError ? <span className="break-words text-[11px] font-bold text-phx-danger">Not delivered. {message.sendError}</span> : null}
+        {/* Telegram did not take it at first, and a later try reached the person: said, so the time above is not read as when they got it. */}
+        {message.lateAtText ? <span className="break-words text-[11px] font-bold text-phx-ink-faint">Delivered late, at {message.lateAtText}.</span> : null}
         <span className="text-[11px] tabular-nums text-phx-ink-faint">{message.createdAtText ?? ""}</span>
       </div>
     </li>

@@ -40,7 +40,14 @@ export type SupportBotSendInput = {
   text: string;
 };
 
-export type SupportBotSendResult = { messageId: string | null; ok: true } | { error: string; ok: false };
+export type SupportBotSendResult =
+  | { messageId: string | null; ok: true }
+  /**
+   * `mayPass`: the failure is one that can clear by itself (Telegram asked for a wait, did not answer, or
+   * answered with a fault of its own), so the same message is worth offering again later. Absent for a
+   * failure that would only come back the same: a blocked bot, a missing chat, a wrong or missing key.
+   */
+  | { error: string; mayPass?: true; ok: false };
 
 type FetchLike = typeof fetch;
 export type SupportBotApiDeps = {
@@ -290,7 +297,9 @@ export async function sendSupportBotMessage(input: SupportBotSendInput, deps: Su
     if (result.ok) logInfo("Phoenix Support sent a message on a later try.", { labels });
     else logWarning("Phoenix Support gave a message up after several tries.", { labels });
   }
-  if (!result.ok) return { error: result.error, ok: false };
+  // The tries above are over. A failure of a kind that can clear by itself is said so, and the caller that
+  // keeps the message on a ticket keeps it to be offered again later (resend.ts).
+  if (!result.ok) return { error: result.error, ...(retryReason(result) ? { mayPass: true as const } : {}), ok: false };
   const id = result.result?.message_id;
   return { messageId: id === undefined || id === null ? null : String(id), ok: true };
 }

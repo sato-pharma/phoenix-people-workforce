@@ -26,6 +26,7 @@ import {
   type SupportBotLanguage,
   type SupportHelpAudience,
   type SupportHelpContext,
+  type SupportResendPlan,
 } from "@/lib/support-bot/rules";
 import {
   isSupportWordingKey,
@@ -46,7 +47,7 @@ const SETTINGS = "support_bot_settings";
 
 const CONVERSATION_COLUMNS =
   "id,ticket_number,chat_id,hr_id,person_name,status,topic,language,context,summary,handover_reason,handed_over_at,closed_at,closed_by,solved,unread_for_owner,last_message_at,last_message_preview,created_at";
-const MESSAGE_COLUMNS = "id,conversation_id,direction,author,kind,body,picture_text,wording_key,telegram_file_id,send_error,created_at";
+const MESSAGE_COLUMNS = "id,conversation_id,direction,author,kind,body,picture_text,wording_key,telegram_file_id,send_error,resend_until,resent_at,created_at";
 
 const text = (value: unknown): string | null => (typeof value === "string" && value.trim() ? value.trim() : null);
 const isUniqueViolation = (error: unknown) => Boolean(error && typeof error === "object" && (error as { code?: unknown }).code === "23505");
@@ -474,6 +475,11 @@ export type SupportMessageDraft = {
   kind: "text" | "voice" | "photo" | "tap" | "command";
   /** What the bot read in a picture the person sent. For the owner; never sent back to the person. */
   pictureText?: string | null;
+  /**
+   * For a message Telegram did not take, in a way that can clear by itself: exactly what was offered, and
+   * until when the watch offers it again (`supportResendPlan`, rules.ts). Absent for every other message.
+   */
+  resend?: SupportResendPlan | null;
   sendError?: string | null;
   sentByHrId?: string | null;
   telegramFileId?: string | null;
@@ -491,6 +497,10 @@ export async function recordSupportMessage(draft: SupportMessageDraft): Promise<
       direction: draft.direction,
       kind: draft.kind,
       picture_text: draft.pictureText ? draft.pictureText.slice(0, 4000) : null,
+      // Kept only for a message that did not go out: a delivered one owes nothing, whatever the caller handed in.
+      ...(draft.resend && draft.sendError
+        ? { resend_payload: { buttons: draft.resend.buttons, kind: draft.resend.kind, text: draft.resend.text }, resend_until: draft.resend.until }
+        : {}),
       send_error: draft.sendError ?? null,
       sent_by_hr_id: hrIdForStorage(draft.sentByHrId),
       telegram_file_id: draft.telegramFileId ?? null,
@@ -511,6 +521,10 @@ export type SupportMessage = {
   id: string;
   kind: SupportMessageDraft["kind"];
   pictureText: string | null;
+  /** Set while the watch is still offering this message again: the last moment a new try may start. */
+  resendUntil: string | null;
+  /** When a later try reached the person. Null for a message that arrived on its first sending, or never did. */
+  resentAt: string | null;
   sendError: string | null;
   wordingKey: string | null;
 };
@@ -526,6 +540,8 @@ function messageFrom(row: Row): SupportMessage {
     id: String(row.id ?? ""),
     kind: (["voice", "photo", "tap", "command"] as const).find((kind) => kind === row.kind) ?? "text",
     pictureText: text(row.picture_text),
+    resendUntil: text(row.resend_until),
+    resentAt: text(row.resent_at),
     sendError: text(row.send_error),
     wordingKey: text(row.wording_key),
   };
