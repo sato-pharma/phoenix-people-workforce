@@ -387,6 +387,26 @@ function theFullNameJobApprovesTheHeldNameAsItStands() {
   assert.match(job, /if \(!before\.full_name_held\) throw/, "a customer with nothing held is refused before the call, on a dry run too");
 }
 
+// "Refuse" on a held full name (owner, 8 Dec 2026: "clean the screen, approve what is to be approved, reject what is
+// to be rejected"): the same decideHeldFullName with the screen's own "reject" — the doctor keeps the name he has,
+// the runner never approves from this job, never sends a spelling and writes no row itself.
+function theFullNameRefusalKeepsTheDoctorsNameAsItStands() {
+  assert.deepEqual(plan(["refuse-crm-full-name", "--customer", PHARMACY.toUpperCase()]), { apply: false, customerId: PHARMACY, job: "refuse-crm-full-name" }, "one customer, a dry run until --apply");
+  refused(["refuse-crm-full-name"], "the customer is named");
+  refused(["refuse-crm-full-name", "--customer", "682b71cc"], "a customer id is a whole uuid");
+  refused(["refuse-crm-full-name", "--customer", PHARMACY, "--name", "x"], "a refusal carries no name");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runRefuseCrmFullName(");
+  assert.ok(jobAt > 0, "the refuse-crm-full-name job is found");
+  const job = source.slice(jobAt, source.indexOf("async function runApproveCrmFullName(", jobAt));
+  assert.match(job, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(job, /decideHeldFullName\(viewer, \{ customerId: plan\.customerId, decision: "reject" \}\)/, "the screen's own function, refuse only");
+  assert.doesNotMatch(job, /nameParts|"approve" \}/, "never a spelling of its own, never an approval");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.match(job, /if \(!before\.full_name_held\) throw/, "a customer with nothing held is refused before the call, on a dry run too");
+  assert.match(job, /String\(after\?\.name\) !== kept/, "and the proof is the name he had, still there");
+}
+
 // A rep's paper sheet (owner, 30 Nov 2026: Ghoneim Mohamed's visits of 14, 15 and 17 Nov): one territory,
 // a body file, a dry run until --apply. 🔴 "planned" is the owner's answer and is never defaulted; the job
 // goes through the Super Admin's own "Enter a missed record" door and never writes a visit by hand.
@@ -500,6 +520,7 @@ export async function runOwnerOpsRunnerTests() {
   theRestoreJobIsPlaceChecksApproveAfterAll();
   theSameCustomerJobIsTheCardsOwnAnswer();
   theFullNameJobApprovesTheHeldNameAsItStands();
+  theFullNameRefusalKeepsTheDoctorsNameAsItStands();
   await theFenceSendsNoWrite();
   theRunnerFencesBeforeItLoadsTheApp();
 }

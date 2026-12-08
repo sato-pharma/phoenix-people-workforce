@@ -717,8 +717,8 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **What a held name is:** a rep wrote a PM doctor's three names and they matched the board's reading under 60%, so
   the doctor keeps his old name and the new one waits in `phoenix_crm_customers.full_name_held` (with who wrote it
   and when). The job approves it exactly as held.
-- **Not this job:** a corrected spelling and a refusal stay on the "PM full names to check" screen. The owner types the
-  three names there himself.
+- **Not this job:** a corrected spelling stays on the "PM full names to check" screen, where the owner types the
+  three names himself. A refusal is the next recipe.
 - **Finding the customer:** the rep's seat, then `phoenix_crm_customers` by seat and name where `full_name_held`
   is not null. A customer with nothing held is refused before anything is sent, on a dry run too.
 - **What it calls:** `decideHeldFullName(viewer, { customerId, decision: "approve" })` in
@@ -728,6 +728,33 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   holds a `customer_renamed` and a `full_name_approved` row by `B-10`. A dropped customer keeps his old name.
 - First run 8 Dec 2026 15:40 Cairo, on the owner's word: Nada Abdullah's (Pedia, Menoufia 2, `SEAT-PED-REP-D13`)
   `682b71cc-c98c-41fa-af30-bb9d9c8444ed` went from وليد حلمى to وليد حلمى عبدالغفار, held since 25 Nov.
+
+### Refuse a doctor's held full name, and clear the whole screen ("clean the screen, approve what is to be approved, reject what is to be rejected")
+
+- **Run:** `owner-ops.ts refuse-crm-full-name --customer <customer id>`. Dry run first, then the same line with
+  `--apply`. One customer per run. No note is sent to the rep.
+- **What a refusal does:** the doctor keeps the name he has and the held one is dropped. The row keeps
+  `full_name_refused_at` and `full_name_refused_name`, and `phoenix_crm_list_events` holds a `full_name_refused`
+  row by `B-10`. Nothing under `src/` read those two columns on 8 Dec 2026, so the rep is told nothing. A doctor
+  whose kept name is two real names is visited as before.
+- **What it calls:** `decideHeldFullName(viewer, { customerId, decision: "reject" })`, the same path as Approve.
+- **Clearing the whole screen.** Read every row where `full_name_held` is not null, with `full_name_held_board` and
+  the active place's `signboard_check`. The owner left the judging to the session on 8 Dec 2026; it used this:
+  - **Approve** when the held name keeps the doctor's first and family name and only adds or changes a middle or
+    third name, and the sign does not disagree with those two names. An unreadable sign does not disagree.
+  - **Refuse** when the held name carries a word that is not a name (`Surgery`, `Int`, `Uro`), names another
+    person, drops or changes a name the sign shows, or changes the family name with nothing on the sign for it.
+  - A test account's row is never drawn on the screen and is left alone. A dropped customer's row IS drawn:
+    Approve clears it and renames nobody.
+- **Traps:**
+  - A rep can rewrite a held name between the judging and the run, and Approve takes whatever is held at that
+    moment. Read `count(*)` and `max(full_name_held_at)` again just before applying.
+  - One customer a run is about 15 seconds. Loop over a file of ids, and retry a run that dies on a network
+    timeout: a retry after a write that did land is refused by the job ("nothing held"), so it is safe.
+  - The numbers on a list you printed earlier are yours, not the database's. Name the doctor, never the number.
+- First run 8 Dec 2026 16:46 to 17:02 Cairo, on the owner's word: 46 approved and 7 refused in about 16 minutes,
+  and the screen read 0 after. The 7 refused: three with a speciality word, one that dropped a name the sign
+  shows, one naming another person, one changing a name the sign shows, one changing the family name.
 
 ### Validate a rep's whole waiting list on trusted points ("check what can be validated … to a trust point")
 
@@ -788,6 +815,26 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   places has two reviews. The second answers `validated: false` once the first has validated him, which is
   correct.
 - **Proof:** the customer is `active` with `validated_at`, the place is `active`, the review is `approved` by `B-10`.
+
+### Validate one account for every rep of an area ("validate X for all Sharkia reps")
+
+- **Find the rows by the point, not the name.** Each line writes an account its own way, so a name search
+  misses the other lines. Read the area's rep seats from `au_v_org_tree` by `area_name`, find the validated
+  row, then read every `phoenix_crm_places` row (any status) within about 150 m of its point and the
+  customers they belong to. A seat that does not hold the account is left alone: nothing is added to a list.
+- **Try "Same customer" first** (`crm-same-customer`, above). 🔴 It refuses an AM pair whose names say two
+  kinds of facility (`sameFacilityKind` in `src/lib/phoenix-crm/line-twins.ts`), with "The two customers are
+  not on two lines of one area's same list." A name with عيادة on one line and none on the other is refused
+  this way, however close the two points are. Never rename a customer to get past it.
+- **Then the waiting rep's own capture.** If he captured the same door and it was rejected, approve it after
+  all: `restore-crm-validation --review <his review id>`, the recipe above. Of two rejected captures, take
+  the one whose signboard read names the account (`phoenix_crm_places.signboard_check`).
+- First done 8 Dec 2026 15:39 Cairo, on the owner's "validate mostashfa ta3akod el kahrba for all sharkia
+  reps": the Electricity Company's clinic in Zagazig. Norhan Gamal (Anti Infective, Sharkia 1) held it
+  validated as تعاقد الكهربا since 25 Nov. Amr Mohamed (CNS, Sharkia 1, `SEAT-CNS-REP-D24`) held it waiting as
+  العيادة الطبية لشركة الكهرباء, with two rejected captures 18 and 20 m from her point. Review
+  `204204e0-e59a-4006-bd99-b1131b4906f0` was approved. Neither Sharkia 2 rep holds it, and both Pedia
+  Sharkia seats are vacant.
 
 ### A one-time location-only exception (no photo kept)
 
