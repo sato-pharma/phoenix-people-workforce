@@ -32,7 +32,9 @@ import {
  *    route and the service are the Super Admin's alone; the migration's guards and grants.
  *
  * Break direction: drop the `.neq("source", "phoenix")` and section 3 fails; count a copied visit as well as
- * its check-in and section 2 fails; swap the median for a mean and section 1's median case fails.
+ * its check-in and section 2 fails; swap the median for a mean and section 1's median case fails; let a rounded
+ * old-CRM check-in through (`isRoundedOldCrmReading` answering false) and section 1's "16 old-CRM check-ins on
+ * one two-decimal coordinate" case fails; widen that test to every source and the Phoenix-on-the-grid case fails.
  */
 
 const ROOT = new URL("../", import.meta.url);
@@ -153,6 +155,80 @@ function runRuleTests(): void {
   if (!median.trusted) return;
   assert.ok(distanceMeters(BASE, median) < 2, `a median, never a mean, which would sit ~6 m north (${distanceMeters(BASE, median).toFixed(1)} m)`);
 
+  // Old-CRM check-ins saved on the two-decimal grid (about 1 km) are not readings of the door. Found on
+  // production 8 Dec 2026 (Salma Sabry's list, Anti Infective, Menoufia 1): 16 check-ins at 30.56, 31.01 on
+  // 11 days read as "16 agree, widest spread 0 m", on a grid corner about 500 m from the real door.
+  const gridDays = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"].map((day) => `2025-03-${day}`);
+  const onTheGrid: TrustedPointReading[] = Array.from({ length: 16 }, (_, index) => ({
+    lat: 30.56,
+    lon: 31.01,
+    day: gridDays[index % gridDays.length],
+    source: "old_crm" as const,
+    accuracyMeters: null,
+    repHrId: "C-4001",
+  }));
+  const rounded = findTrustedPoint(onTheGrid);
+  assert.equal(rounded.trusted, false, "16 old-CRM check-ins on one two-decimal coordinate, on 11 days, are NOT a trusted point");
+  if (rounded.trusted) return;
+  assert.equal(rounded.readings, 0, "none of them is a reading the rule may use");
+  assert.equal(rounded.of, 16, "they are still counted in `of`");
+  assert.match(
+    rounded.reason,
+    /^None of the 16 readings of this customer has a usable location\. 16 check-ins from the old CRM were left out: saved on coordinates rounded to two decimals/,
+    "the reason says the rounded check-ins were the only ones",
+  );
+
+  // The same customer with five real check-ins (six-decimal coordinates) within 30 m on three days still gets
+  // one — on the real door, about 600 m from the grid corner, and the 16 rounded ones are not in it.
+  const realDoor = { lat: 30.564512, lon: 31.013377 };
+  const realCheckins: TrustedPointReading[] = [
+    { ...realDoor, day: "2025-03-02" },
+    { lat: 30.564531, lon: 31.013401, day: "2025-03-02" },
+    { lat: 30.564498, lon: 31.013352, day: "2025-04-10" },
+    { lat: 30.564547, lon: 31.013366, day: "2025-05-21" },
+    { lat: 30.564489, lon: 31.013395, day: "2025-05-21" },
+  ].map((entry) => ({ ...entry, source: "old_crm" as const, accuracyMeters: null, repHrId: "C-4002" }));
+  const withRealCheckins = findTrustedPoint([...onTheGrid, ...realCheckins]);
+  assert.equal(withRealCheckins.trusted, true, "five real old-CRM check-ins within 30 m on three days are still trusted");
+  if (!withRealCheckins.trusted) return;
+  assert.equal(withRealCheckins.readings, 5, "only the five real check-ins agree");
+  assert.equal(withRealCheckins.of, 21);
+  assert.equal(withRealCheckins.days, 3);
+  assert.deepEqual(withRealCheckins.sources, { phoenix: 0, old_crm: 5 });
+  assert.ok(distanceMeters(realDoor, withRealCheckins) < 10, "the point is the real door");
+  assert.ok(distanceMeters({ lat: 30.56, lon: 31.01 }, withRealCheckins) > 400, "and nowhere near the grid corner");
+
+  // Four real check-ins are one short, and the reason still says what was left out.
+  const oneShort = findTrustedPoint([...onTheGrid, ...realCheckins.slice(0, 4)]);
+  assert.equal(oneShort.trusted, false, "the rounded check-ins never make up the fifth");
+  if (oneShort.trusted) return;
+  assert.equal(oneShort.readings, 4);
+  assert.match(oneShort.reason, /^Only 4 of the 4 usable readings agree within 30 m of each other — at least 5 are needed before the point can be trusted\. 16 check-ins from the old CRM were left out:/);
+
+  // A Phoenix visit that happens to sit on a two-decimal coordinate is a real fix and is still counted:
+  // it is the fifth reading here, and it never brings the rounded old-CRM check-ins at its coordinate back.
+  const phoenixOnTheGrid: TrustedPointReading = { lat: 30.56, lon: 31.01, day: "2026-11-05", source: "phoenix", accuracyMeters: 9, repHrId: "C-4003" };
+  const phoenixBesideIt: TrustedPointReading[] = [
+    { lat: 30.560021, lon: 31.010013, day: "2026-11-01" },
+    { lat: 30.559984, lon: 31.009979, day: "2026-11-02" },
+    { lat: 30.560037, lon: 31.009991, day: "2026-11-03" },
+    { lat: 30.559969, lon: 31.010026, day: "2026-11-04" },
+  ].map((entry) => ({ ...entry, source: "phoenix" as const, accuracyMeters: 9, repHrId: "C-4003" }));
+  const phoenixCounted = findTrustedPoint([...phoenixBesideIt, phoenixOnTheGrid]);
+  assert.equal(phoenixCounted.trusted, true, "a Phoenix visit on a two-decimal coordinate is still counted");
+  if (!phoenixCounted.trusted) return;
+  assert.equal(phoenixCounted.readings, 5);
+  assert.deepEqual(phoenixCounted.sources, { phoenix: 5, old_crm: 0 });
+  const phoenixAlone = findTrustedPoint([...onTheGrid, phoenixOnTheGrid]);
+  assert.equal(phoenixAlone.trusted, false, "one Phoenix visit on the grid does not bring 16 rounded check-ins back");
+  assert.equal(phoenixAlone.readings, 1);
+
+  // Rounded on ONE axis only is not the grid: such a check-in is still a reading.
+  const oneAxis = findTrustedPoint(
+    [0, 1, 2, 3, 4].map((step) => ({ lat: 30.56, lon: 31.013377 + step * 0.00001, day: `2025-06-0${step + 1}`, source: "old_crm" as const, accuracyMeters: null, repHrId: null })),
+  );
+  assert.equal(oneAxis.trusted, true, "only a check-in rounded on BOTH axes is left out");
+
   const none = findTrustedPoint([]);
   assert.equal(none.trusted, false);
   if (!none.trusted) assert.match(none.reason, /^No visit in Phoenix and no check-in in the old CRM/);
@@ -203,9 +279,32 @@ function runMergeTests(): void {
   });
   assert.deepEqual(
     merged.counts,
-    { phoenixVisits: 1, placeReadings: 3, oldCrmCheckins: 3, copiedVisitsSkipped: 1 },
+    { phoenixVisits: 1, placeReadings: 3, oldCrmCheckins: 3, copiedVisitsSkipped: 1, roundedCheckinsSkipped: 0 },
     "one own visit, three place readings (retired included, the duplicate pin once), two old check-ins plus the orphaned copy",
   );
+
+  // The rounded old-CRM check-ins are counted, so the screen and the script can say how many were left out:
+  // a check-in and an orphaned copy on the two-decimal grid, never the Phoenix visit or the place on it.
+  const onGrid = mergeTrustedPointReadings({
+    visits: [
+      { lat: 30.56, lon: 31.01, accuracy_meters: 9, visit_date: "2026-11-05", rep_hr_id: "C-4003", imported_from_ireports360_at: null },
+      { lat: 30.56, lon: 31.01, visit_date: "2025-03-09", rep_hr_id: "C-4001", imported_from_ireports360_at: "2026-11-07T00:00:00Z", ireports360_checkin_id: 901 },
+    ],
+    places: [{ status: "retired", created_by_hr_id: "C-4003", captured_at: "2026-11-06T09:00:00Z", photo_lat: 30.56, photo_lon: 31.01, photo_captured_at: "2026-11-06T09:00:00Z", pin_lat: null, pin_lon: null }],
+    oldCheckins: [
+      { checkinId: 902, lat: 30.56, lon: 31.01, checkDate: "2025-03-01T09:00:00Z", agentHrId: "C-4001" },
+      { checkinId: 903, lat: 30.564512, lon: 31.013377, checkDate: "2025-03-02T09:00:00Z", agentHrId: "C-4002" },
+    ],
+  });
+  assert.deepEqual(
+    onGrid.counts,
+    { phoenixVisits: 1, placeReadings: 1, oldCrmCheckins: 3, copiedVisitsSkipped: 0, roundedCheckinsSkipped: 2 },
+    "two of the three old-CRM readings sit on the grid; the Phoenix visit and the place on it are not counted as rounded",
+  );
+  assert.equal(onGrid.readings.length, 5, "the rounded ones stay among the readings — the rule itself leaves them out");
+  const onGridResult = findTrustedPoint(onGrid.readings);
+  assert.equal(onGridResult.trusted, false);
+  assert.equal(onGridResult.readings, 2, "only the Phoenix visit and the place reading on that point agree");
   assert.equal(merged.readings.length, 7, "no reading is counted twice");
   const fromCopies = merged.readings.filter((entry) => entry.day === "2026-09-01");
   assert.equal(fromCopies.length, 1, "a copied visit and its own old-CRM check-in are ONE reading");
@@ -238,6 +337,11 @@ function runSourceTests(): void {
   assert.match(placesRead, /photo_lat, photo_lon/, "it reads the photo's own reading");
   assert.match(placesRead, /pin_lat, pin_lon/, "and the Capture-location pin");
   assert.match(server, /return mergeTrustedPointReadings\(\{/, "the rows are merged by the tested pure function, never a second loop");
+  assert.match(
+    read("scripts/phoenix-crm-trusted-point.ts"),
+    /counts\.roundedCheckinsSkipped > 0 \? ` \(\$\{counts\.roundedCheckinsSkipped\} on rounded two-decimal coordinates, not counted\)`/,
+    "the script's Read line says how many old-CRM check-ins were left out as rounded",
+  );
 
   // The customer's own archived copy on the territory lends its old-CRM contact (owner, 5 Dec 2026: Ibrahim Hawas's
   // Pedia list read 0 readings for 44 doctors the previous rep had checked in on for months). Strict: same seat,
