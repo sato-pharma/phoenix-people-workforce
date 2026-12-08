@@ -4,6 +4,7 @@ import { PremiumHero } from "@/components/ui/premium-hero";
 import { DeductionsWorkspace } from "@/components/admin/deductions-workspace";
 import { guardSeatPage } from "@/lib/auth/seat-page-guard";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
+import { parseDeductionDecisionViewFilters } from "@/lib/deductions/decision-view-filters";
 import { currentCairoDateParts } from "@/lib/i18n/format";
 
 export const dynamic = "force-dynamic";
@@ -85,6 +86,7 @@ export default async function AdminDeductionsPage({
         currentCairoDateIso={currentCairoDateIso}
         currentCairoMonthKey={initialMonthKey}
         highlightCandidateId={candidateParam}
+        initialDecisionView={parseDeductionDecisionViewFilters(params)}
         initialMonthKey={initialMonthKey}
         initialTab={tabParam === "disputes" ? "disputes" : undefined}
       />
