@@ -741,29 +741,46 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   Instagram account. The last reading is the "Meta account health" section of the Satoslim dashboard
   (`/admin/satoslim`), and the Super Admin gets one Telegram only when something changed. Phoenix changes nothing on
   Meta: budgets and switching ads on or off stay his, in Ads Manager.
-- **The two things only the owner can do** (Meta signs him in; a token is never typed into chat):
-  1. In Meta Business settings of the business account "Satoslim": Users → System users → Add, name
-     **Phoenix Marketing**, role Employee. Assign it the three ad accounts ("Satoslim new", "Satoslim", "Satoslim3")
-     with **View performance** only, the Satoslim page and its Instagram account. Generate a token that never
-     expires with exactly `ads_read`, `pages_read_engagement`, `pages_show_list`, `instagram_basic` and
-     `business_management`. Meta asks which app the token belongs to; whether that business already holds one was
-     not checked from Phoenix.
-  2. Paste the token into Railway, service `phoenix-people-workforce`, environment `production`, as
-     `META_MARKETING_ACCESS_TOKEN`. Railway restarts the service by itself.
-- **What Claude does after his word:** nothing is deployed and no switch is flipped. Read the saved row after the
-  next :57:
+- **How it is connected (built 8 Dec 2026), all inside the business account "Satoslim" (`1042841721095801`):**
+  - The app is **Phoenix Marketing** (`1883602616322220`), which he created in that business. A system user can
+    use only an app of its OWN business, so Phoenix's hiring WhatsApp app (another business) could not serve. It
+    has two use cases: "Create & manage ads with Marketing API" and "Manage messaging & content on Instagram" (the
+    second only because `instagram_basic` needs it).
+  - The system user is **`phoenix-marketing`** (`61597411467192`, Employee access; Meta refuses a name with a
+    space or a capital as "invalid system user name"). It holds six assets: the Satoslim page (Insights), the ad
+    accounts "Satoslim new", "Satoslim" and "Satoslim3" (View performance), Instagram satoslim.eg (Insights) and
+    the app (Develop app).
+- **A new token is the one part that is his own hand** (the old one refused, expired or revoked). A session never
+  generates, reads, screenshots or pastes a live token; afterwards it checks by NAME only that the variable exists.
+  1. A session may prepare the window in his Chrome and stops before the last button: Business settings → Users →
+     System users → `phoenix-marketing` → Generate token → app Phoenix Marketing → expiry **Never** → exactly
+     `ads_read`, `business_management`, `instagram_basic`, `pages_show_list` and `pages_read_engagement`. Never
+     `ads_management`, `pages_manage_ads` or `catalog_management`: Phoenix only reads.
+  2. He presses "Generate token", then "Copy", then runs `& ~/.claude/scripts/satoslim-meta-token-to-railway.ps1`
+     on his laptop. It takes the clipboard to Railway (service `phoenix-people-workforce`, environment
+     `production`) as `META_MARKETING_ACCESS_TOKEN` on standard input, reads it back whole, clears the clipboard
+     and prints "SAVED: the Meta token is on Railway, production, and reads back whole". `-SelfTest` reads no
+     clipboard and sets nothing. Railway's web Variables page is not the route: Railway is signed out in his
+     Chrome, and the Railway command line on the laptop is signed in.
+  3. Railway redeploys production by itself. 🔴 **The token is in use only once `/api/healthz` `startedAt` is
+     LATER than the save**, and that takes a deploy that passes the release gate. On 8 Dec 2026 `main` was red, so
+     the token's own redeploy never served and the token waited for the next green merge. Never
+     `railway redeploy` to hurry it: it can land after a newer merge and roll production back.
+- **What Claude does after his word:** nothing is deployed and no switch is flipped. Read `/api/healthz`
+  `startedAt` against the time of the save, then the saved row after the next :57:
   `select connection, connection_detail, last_run_at, last_read_at, jsonb_array_length(pending_alerts) from satoslim_meta_health`.
   `connection = 'ok'` and a fresh `last_read_at` is the proof; his Telegram gets one first-reading message that
   lists each account's status. `refused` carries Meta's own words in `connection_detail` (a wrong or expired
   token); `never` with a moving `last_run_at` means Meta has not answered a reading yet, and the reason is beside
   each line on the dashboard.
 - **With no token** the run answers `{ ran: false, reason: "not connected" }` and the section says "Not connected".
-  A local or staging server never reads Meta (`production only`).
+  A local or staging server never reads Meta (`production only`), and holds no token: judge the section on
+  production's own page, because a dev server's page says the token is no longer in place.
 - **The accounts watched** are `SATOSLIM_META_AD_ACCOUNTS` in `src/lib/satoslim-orders/meta/health-shape.ts`. An
   account added there appears as "Not read yet" and its first reading is a baseline, so it alerts nothing.
 - **The cron job** is declared in `scripts/cronjob-sync.mjs` (`satoslim-meta-health`) and armed by the auto-arm
   workflow on merge; its heartbeat is `phoenix-satoslim-meta-health` (red only when Phoenix cannot save the reading).
-- Built 7 Dec 2026; not connected on that day (no token in Railway yet).
+- Built 7 Dec 2026 (PR 992). The token was first saved on 8 Dec 2026, about 01:45 Cairo.
 
 ### Change one of the Satoslim bot's automatic replies ("change the bot's answer about X to …")
 
@@ -787,6 +804,10 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   plus our page": the answer now tells the buyer to ask their doctor first and offers the Satoslim doctor on the
   Facebook page, in Arabic and English. Before it, no row was saved and the code default told a buyer with
   controlled diabetes or pressure that the product was safe.
+- **The code default for that reply changed the same night, on his word** ("Change the fallback", 8 Dec 2026,
+  about 02:00 Cairo): `faq_chronic` in `rules.ts` now holds the same doctor wording in both languages, so a reset
+  or a lost row sends the same line. The two saved rows were left in place. `tests/satoslim-whatsapp.test.ts` pins
+  the wording and refuses any code default that says "safe".
 
 ## Attendance
 

@@ -896,8 +896,11 @@ export const SATOSLIM_AUTO_REPLIES: readonly SatoslimAutoReply[] = [
     note: "Answers the pregnancy button, and a buyer who writes about pregnancy or breastfeeding after the chat.",
   },
   {
-    defaultBody: "لو عندك سكر أو ضغط ومتظبط، ساتوسليم آمن تستخدمه ✅",
-    defaultBodyEn: "If you have diabetes or high blood pressure that is under control, Satoslim is safe to take ✅",
+    // The owner's wording (8 Dec 2026, "Doctor, plus our page"): this answer never tells a buyer the product is safe
+    // for them. It is the same text as the saved rows `faq_chronic` and `faq_chronic.en`, so resetting the reply on
+    // the page sends the same line. Pinned by tests/satoslim-whatsapp.test.ts.
+    defaultBody: "لو عندك سكر أو ضغط، استشير طبيبك الأول، وتقدر كمان تسأل دكتور ساتوسليم على صفحتنا على فيسبوك 🩺",
+    defaultBodyEn: "If you have diabetes or high blood pressure, ask your doctor first. You can also message the Satoslim doctor on our Facebook page 🩺",
     group: "questions",
     key: "faq_chronic",
     label: "Diabetes or blood pressure",
