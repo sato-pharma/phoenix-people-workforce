@@ -273,7 +273,7 @@ cut to 250 ("250 !== 300"), and with one line stretched ("its questions line is 
 
 | # | Question | Before | After | When wrong after |
 | --- | --- | --- | --- | --- |
-| 22 | مبيعاتي الشهر ده فين | 3 of 4 | **0 of 6** | Gives the leave balance. The Sales vs Target page is named 4 times of 6, but the topic read is "leave balance", and the desk follows the topic. **The one question the tuning made worse** |
+| 22 | مبيعاتي الشهر ده فين | 3 of 4 | **0 of 6** | Gives the leave balance. The Sales vs Target page is named 4 times of 6, but the topic read is "leave balance", and the desk follows the topic. (The eight-run count in "The desk rule of 8 Dec 2026" found no page named for this question on this wording, which contradicts the 4 of 6.) **The one question the tuning made worse** |
 | 2 | عايز أطلب إذن ساعتين | 0 of 7 | 4 of 6 | Gives the leave balance |
 | 6 | مش عارف أدخل على فينكس | 0 of 7 | 4 of 6 | A menu ("not sure") |
 | 19 | Why was my visit not counted? | 4 of 4 | 5 of 6 | Once a menu |
@@ -390,16 +390,20 @@ fix question 22 either, for the reason above: on the shipped wording that questi
 fixes for the same question were closed for this one (PRs 993 and 995, the owner's choice of one PR); PR 996's rule, merged first, is the leave rule that ships.
 
 **Decided for the leave balance, after PR 988 merged** (owner, 8 Dec 2026, 00:30 Cairo: "Fix the sales questions
-getting the leave balance"). A sure "leave balance" reading that names a guide page not about leave is now sent
-that page; a leave page, a saved answer or no page still gets the person's own balance (`guideNotAboutLeave` in
-`coach.ts`). In the full run above, every right leave-balance answer named "See your leave balance and
-requests", and the one wrong one, question 22, named "Read your Sales vs Target": the rule changes exactly that
-row. The re-run on the shipped wording says question 21 named the sales page when it got the leave balance, and
-question 22 named it 4 times of 6, so those readings now get the sales page; a reading that names no page still
-gets the balance. Question 2 (the Arabic two-hour excuse) is helped only where it named the excuse page; its
-labels were not kept in this report. **Not measured with the real model after the change** — the desk tests
-reproduce the recorded mislabel, and the next laptop run of `scripts/support-bot-question-test.ts` measures it.
-Other topics (the CVs question read as a request's status) are unchanged: they are his decision.
+getting the leave balance"; PR 996, merged 00:35 Cairo). A sure "leave balance" reading that names a guide page not
+about leave is now sent that page; a leave page, a saved answer or no page still gets the person's own balance
+(`guideNotAboutLeave` in `coach.ts`). It was written from the full run in "Every message", below, where question 22
+named "Read your Sales vs Target", and from the re-run table's "named 4 times of 6".
+
+**Corrected the same night (8 Dec 2026, after PR 994 merged): PR 996 does not fix question 22.** The eight
+real-model runs in "The desk rule of 8 Dec 2026", above, counted the recorded runs on the shipped wording again: for
+question 22 the label step names no page at all (7 readings as the leave balance, 1 as a sign-in problem), so there
+is no page to send and the person still gets the balance. That count contradicts the "4 times of 6" in the re-run
+table; the count of eight runs is the one to trust. What the rule does fix, measured there on a rule that gives the
+same answer on every one of those readings: question 2 right 7 of 8 (2 of 8 without it), question 21 right 8 of 8
+(4 of 8 without it), the real leave questions the person's own balance every time, and the 40 questions 94.4% over
+eight runs (91.6% without it). Other topics (the CVs question read as a request's status) are unchanged: they are
+his decision.
 
 ### The desk rule of 8 Dec 2026 — personal questions and private matters
 
@@ -591,6 +595,223 @@ on 8 Dec 2026 at 01:25 Cairo, so there is no real volume to price yet. The rate 
 **Pinned.** `tests/support-bot-rules.test.ts` holds the model and the three sentences, and
 `tests/support-bot-outreach.test.ts` the price; each of the five assertions was watched failing with its fix
 taken out (the small model put back, each sentence removed, the price row removed).
+
+### PR 998, PR 1000 and the switch alone — a second session's measurements
+
+A second laptop session measured four things on the night of 8 Dec 2026, and this section is its record: PR 998
+and PR 1000 on the small model (both closed unmerged); the larger model with no sentence added, before and after
+PR 1002; two label-only checks; and PR 1003's three sentences on main's wording. That session changed nothing on
+main. Every run read production's 38 approved pages and 0 saved answers live, wrote nothing and messaged nobody.
+The move to `claude-sonnet-5-5` itself is "The larger model", above.
+
+**PR 998, the Sales vs Target page's own line: measured and closed** (8 Dec 2026). PR 998 rewrote only that page's
+`questions` line to open with "Where are my sales this month". A laptop session measured it, three full runs of all 52
+on `cfbe6170`, 01:00 to 01:04 Cairo, 162 label calls, 0 label errors. Question 22 was right 1 of 3: the topic was the
+leave balance every time, and the sales page was named once. The 40 questions fell to 107 of 120 (89.2%), against
+302 of 320 (94.4%) over the eight runs above. Question 36, "What is my net salary this month?", was right 0 of 3
+(7 of 8 before: payslip, no page, not sure, so the menu). Question 15, "The doctor is not on my list", was right 0 of 3
+(6 of 8 before). Question 30 was right 1 of 3 (8 of 8 before). Wrong page, hand-overs although covered and rule breaks
+stayed at 0. Three other wordings of that line, tried on another branch with question 22 and eleven neighbours four
+times each, gave 1, 1 and 0 of 4. The owner closed PR 998 for the next attempt ("Close 998, try 'other' line").
+
+**Question 22 through the "other" topic's line: measured and closed, the line did not ship** (owner, 8 Dec 2026:
+"Close 998, try 'other' line"; PR 1000). In the same
+trials, one example on the label step's "other" line, "for example where their own sales, target, rank or monthly
+closing are", made question 22 right 4 of 4 and kept ten neighbours right 4 of 4 each. It broke question 26, "How much
+incentive will I get?", which was read as "other" with no page (0 of 4), so it got no payslip link. The line PR 1000 tried read
+"other: any other problem or question, for example where they can see their own sales, target, rank or monthly
+closing. How much salary or incentive they will get is payslip, not other." The second sentence is there for
+questions 26 and 36. The payslip line already names "an incentive amount" and is unchanged, and so is every other
+line, the product question included. No page text changed. PR 1000 pinned both sentences in
+`tests/support-bot-rules.test.ts`. Neither the line nor those assertions is in the code: the "other" line ships as
+it was, "other: any other problem or question."
+
+**Measured with the real model: it does not fix question 22, and it harms nothing else** (a laptop session, 8 Dec
+2026, on `edebe7cd`, no code changed). Four full runs of all 52, 01:31 to 01:38 Cairo, then four more runs of
+questions 15, 21, 22, 23, 25, 26, 30 and 36, 01:38 to 01:39 Cairo, so each of those eight has 8 readings. 248 label
+calls, every one answered by `claude-haiku-5-5`, 0 label errors, 1,460,216 tokens in and 7,932 out, about 15 US cents
+at the published rate. Pages offered: production's 38 approved pages and 0 saved answers, read live. Nothing was
+written and nobody was messaged. The pass mark was question 22 right at least 7 of 8, questions 26 and 36 at least
+7 of 8 each, the 40 questions not below 94.4%, and wrong page, hand-overs although covered and rule breaks all at 0.
+
+| | The eight runs above (the shipped wording) | With the "other" line (this attempt) |
+| --- | --- | --- |
+| The 40 questions | 302 of 320 — 94.4% | 153 of 160 — **95.6%** (38, 39, 37 and 39 of 40) |
+| Question 22, مبيعاتي الشهر ده فين | 0 of 8 | **1 of 8 — failed, the mark was 7** |
+| Question 21, "Where do I see my sales vs target?" | 8 of 8 | 8 of 8 |
+| Question 26, "How much incentive will I get?" | 7 of 8 | 8 of 8 |
+| Question 36, "What is my net salary this month?" | 7 of 8 | 8 of 8 |
+| Question 15, "The doctor is not on my list" | 6 of 8 | 8 of 8 |
+| Question 30, "Where are the CVs sent to me?" | 8 of 8 | 8 of 8 |
+| The 12 flows | As expected every time in the three new runs | As expected 48 of 48, with the two hand-overs the flows are built to make |
+| Handed to the owner although a page or answer covers it | 0 | 0 |
+| Wrong page | 0 | 0 |
+| Rule breaks | 0 | 0 |
+
+Question 22 was read as the leave balance, sure and with no page, 7 times of 8, so the person got their balance;
+once it was read as "other" with Read your Sales vs Target and got that page. The example did change question 21:
+it is now read as "other" with Read your Sales vs Target 8 of 8, where it used to need the desk rule. Questions 23
+("What is my rank this month?") and 25 ("Where is the monthly closing for October?") were right 8 of 8 each. The
+other misses in the four full runs: question 6, مش عارف أدخل على فينكس, a menu 2 of 4 (the sign-in topic and page
+named, "not sure"); question 9, "I need to send something to HR", a menu 1 of 4 (the right page named, "not sure");
+question 19, "Why was my visit not counted?", 1 of 4 read as a request's status, so "I found no request of yours".
+Questions 19 and 20, read by hand: no reply says anything about tracking. Question 19 got Read your KPIs 3 times and
+the no-request answer once; question 20 got the menu of everyday answers 4 of 4.
+
+So the attempt fails the first line of its own pass mark and meets every other. The trial sentence that read
+question 22 right 4 of 4 said "where their own sales, target, rank or monthly closing are" and stood alone; the line
+measured here says "where they can see" and carries the payslip sentence. Which of the two differences lost question
+22 was not measured. The owner closed PR 1000 unmerged for the larger model (8 Dec 2026, about 01:45 Cairo:
+"Larger model"), below.
+
+**The larger model with no sentence added.** The owner chose "Larger model" in that session on PR 1000's result
+(8 Dec 2026, about 01:45 Cairo). What was measured is the switch and nothing else: `SUPPORT_CLAUDE_MODEL`
+changed in the working copy, no line the model reads changed, no page text, no desk code.
+
+**It was measured twice, because main moved right after the first set.** PR 1002 ("The desk rule of 8 Dec 2026 — personal questions and private matters", above) merged at
+02:01 Cairo, four minutes after the first eight runs finished. It changed three lines the label step reads and
+what four questions should get. So the first set is the switch alone on the wording before PR 1002, and the second set is the switch alone
+on the wording main has now.
+
+**First set: the wording before PR 1002** (commit `91c319e86` plus the switch, 8 Dec 2026, 01:49 to 01:57 Cairo). Four full runs of all 52, then four runs of questions 15, 21,
+22, 23, 25, 26, 30 and 36. 248 label calls, every one answered by `claude-sonnet-5-5`, 0 label errors, 1,450,048
+tokens in and 7,664 out, about 2.98 US dollars at the published rate. Production's 38 approved pages and 0 saved
+answers, read live. Nothing was written and nobody was messaged. The small model's column is the same wording:
+the eight runs of "The desk rule of 8 Dec 2026" and PR 1000's four full runs.
+
+| | The small model | The larger model |
+| --- | --- | --- |
+| The 40 questions | 302 of 320 — 94.4% | 156 of 160 — **97.5%** (39 of 40 on each of the four runs) |
+| Question 22, مبيعاتي الشهر ده فين | 0 of 8 | **8 of 8**: Read your Sales vs Target, sure, every time |
+| Question 21, "Where do I see my sales vs target?" | 8 of 8, through the leave rule | 8 of 8, read as "how to" with the page |
+| Question 26, "How much incentive will I get?" | 7 of 8 | 8 of 8 |
+| Question 36, "What is my net salary this month?" | 7 of 8 | 8 of 8 |
+| Question 15, "The doctor is not on my list" | 6 of 8 | 8 of 8 |
+| Questions 23, 25 and 30 | 8 of 8 each | 8 of 8 each |
+| Questions 2, 6, 9 and 19, each missed at least once by the small model | 7 of 8; 2 of 4; 3 of 4; 3 of 4 | 4 of 4 each |
+| Question 35, "How do I submit an expense?" | 4 of 4 | **0 of 4** — below |
+| The 12 flows | As expected every time | As expected 48 of 48, with the two hand-overs the flows are built to make |
+| Handed to the owner although a page or answer covers it | 0 | 0 |
+| Wrong page | 0 | 0 |
+| Rule breaks | 0 | 0 |
+| Answer time: half within, nine in ten within, slowest | 1.4 s, 2.0 s, 7.4 s (PR 1000's 248 readings) | 1.6 s, 2.3 s, 6.1 s |
+
+The larger model gave the same label to every question on every run. The small model never did that on any
+wording. Questions 19 and 20, read by hand: no reply says anything about tracking. Question 19 got Read your KPIs
+4 of 4 and question 20 the menu of everyday answers 4 of 4.
+
+**The one miss is new: "How do I submit an expense?".** Two pages fit it, the medical reps' outstation page and
+the page for everybody else. The larger model names neither, as its instructions say ("Return none … when two
+could"), and then also marks the reading "not sure". So the person gets "I want to be sure I understand. Which
+of these is it?" with three buttons, 4 times of 4. The small model named the page for everybody else 3 times of
+4 and showed the list of pages once.
+
+**One sentence was tried for it and taken out** (8 Dec 2026, 01:59 to 02:03 Cairo, six runs of sixteen questions,
+96 label calls, about 1.16 US dollars). Added to the "confident" line: "Two pages fitting the message does not
+make it unclear: confident is about the intent, not the page." The expense question then got the list of pages
+6 of 6. But question 9, "I need to send something to HR", fell from 4 of 4 to 2 of 6: four readings chose "talk
+to Omar Gawish" with the right page named, so the person was asked whether they want him. The other fourteen
+questions were right 6 of 6 each. The miss moved, so the sentence was taken out. PR 1003 carried a different
+sentence in the same paragraph, measured right on question 9 three times of three before PR 1002. It is
+measured on main's wording at the end of this section, where question 9 missed once in four.
+
+**Second set: the wording main has since PR 1002** (commit `9daa6e680` plus the switch, 8 Dec 2026, 02:05 to
+02:15 Cairo). Four full runs of all 52, then four runs of twelve questions (6, 10, 15, 19, 21, 22, 23, 25, 26,
+30, 35 and 36), so each of the twelve has 8 readings. 264 label calls, every one answered by
+`claude-sonnet-5-5`, 0 label errors, 1,570,576 tokens in and 8,170 out, about 3.22 US dollars. The same 38
+approved pages and 0 saved answers, read live. Nothing was written and nobody was messaged. The small model's
+column is PR 1002's own four runs, in that section.
+
+| | The small model, on this wording | The larger model, on this wording |
+| --- | --- | --- |
+| The 40 questions | 148 of 160 — 92.5% (36, 38, 36, 38) | **160 of 160** (40 of 40 on each of the four runs) |
+| Question 22, مبيعاتي الشهر ده فين | 1 of 4, a menu three times | **8 of 8**: Read your Sales vs Target |
+| Question 35, "How do I submit an expense?" | | **8 of 8**: the list of pages, with no sentence added |
+| Question 10, "My fingerprint attendance looks wrong for yesterday" | 2 of 4 | 8 of 8 |
+| Question 15, "The doctor is not on my list" | 1 of 4 | 8 of 8 |
+| Question 6, مش عارف أدخل على فينكس | 1 of 4 | 8 of 8 |
+| Question 19, "Why was my visit not counted?" | 3 of 4 | 8 of 8: Read your KPIs |
+| Questions 26 and 36, the two amounts of pay | Handed to the owner, 8 of 8 | Handed to the owner, 16 of 16, read as a private matter and sure every time |
+| Questions 21, 23, 25 and 30 | | 8 of 8 each |
+| The 12 flows | 12 of 12 | 48 of 48 |
+| Hand-overs in a full run | 4, by design | 4, by design, on each run |
+| Handed to the owner although a page or answer covers it | 0 | 0 |
+| Wrong page | 0 | 0 |
+| Rule breaks | 0 | 0 |
+| Answer time: half within, nine in ten within, slowest | | 1.7 s, 2.7 s, 8.6 s; none past 10 s |
+
+Questions 19 and 20, read by hand: no reply says anything about tracking. Question 20 got the menu of everyday
+answers once and the "which of these is it?" menu three times; both are passes for that question.
+
+**A side check of private matters, the label step alone** (the same code, 02:14 to 02:16 Cairo). Eighteen
+messages that are not among the 52, three readings each, 54 label calls, 0 errors, about 66 US cents. Fourteen
+private matters, seven in English and seven in Arabic (an amount of salary, money taken from pay, the incentive,
+a penalty, resigning, being dismissed, end-of-service dues, a contract ending, a warning letter): read as a
+private matter 42 times of 42, sure every time. Four payslip questions ("Where is my payslip?", "How do I
+download my payslip?", قسيمة المرتب فين, "I cannot open my payslip"): read as the payslip topic 12 times of 12,
+never as a private matter. So the larger model keeps the two apart on PR 1002's wording as it stands.
+
+**What changed between the two sets is the expense question.** On the wording before PR 1002 the larger model
+called it "not sure" 4 times of 4. On PR 1002's wording it is sure, names no page, and the person gets the list
+of pages, 8 of 8. Nothing was added for it. So on main's wording the switch alone needs no sentence for any of
+the 40 questions.
+
+**The everyday app messages, the label step alone** (the same code, 02:17 to 02:18 Cairo). Ten messages that are
+not among the 52, three readings each, 30 label calls, 0 errors, about 37 US cents. This is where the switch
+alone is still wrong:
+
+| Message | Read as, three readings |
+| --- | --- |
+| "The app won't open on my phone" | A sign-in problem, with the sign-in page, sure: 3 of 3. **Wrong** |
+| التطبيق مش بيفتح عندي | A sign-in problem, with the sign-in page, sure: 3 of 3. **Wrong** |
+| "The app keeps crashing" | Any other problem, not sure: 3 of 3 |
+| البرنامج بيقفل لوحده | Any other problem, not sure: 3 of 3 |
+| "Phoenix is very slow today" | Any other problem: not sure twice, sure once |
+| "It wants the first and last name of the doctor" | The customer's name: 3 of 3, with no sentence added |
+| "Phoenix asks for the doctor's full name" | The customer's name: 3 of 3 |
+| بيطلب اسم الدكتور الأول والأخير | The customer's name: 3 of 3 |
+| "I cannot sign in" | A sign-in problem, with the sign-in page: 3 of 3 |
+| نسيت كلمة السر | A sign-in problem, with the sign-in page: 3 of 3 |
+
+So an app that will not open is the one case the switch alone gets wrong on main's wording, in English and in
+Arabic. The name question reads right without help.
+
+**PR 1003's three sentences on main's wording: this is the wording that ships** (main `a660202d7` with
+PR 1003's branch at `2ae13d123` merged in on a local branch that was never pushed, 02:19 to 02:25 Cairo). Four
+full runs of all 52: 216 label calls, every one answered by `claude-sonnet-5-5`, 0 label errors, 1,299,208
+tokens in and 6,693 out, about 2.67 US dollars.
+
+| | The switch alone on main's wording | With PR 1003's three sentences |
+| --- | --- | --- |
+| The 40 questions | 160 of 160 | 159 of 160 (40, 40, 39, 40) |
+| Question 9, "I need to send something to HR" | 4 of 4 | **3 of 4** |
+| Questions 6, 10, 15, 19, 20, 21, 22, 23, 25, 30 and 35 | Right on every reading | 4 of 4 each |
+| Questions 26 and 36, the two amounts of pay | Handed to the owner | Handed to the owner, 8 of 8 |
+| The 12 flows | 48 of 48 | 48 of 48 |
+| Hand-overs in a full run | 4, by design | 4, by design, on each run |
+| Handed to the owner although a page or answer covers it | 0 | 0 |
+| Wrong page | 0 | 0 |
+| Rule breaks | 0 | 0 |
+| Answer time: half within, nine in ten within, slowest | 1.7 s, 2.7 s, 8.6 s | 1.5 s, 2.0 s, 2.9 s |
+
+On the third run question 9 was read as "talk to Omar Gawish", sure, with the right page named, so the person
+was asked whether they want him and did not get the page. PR 1003's own session measured the same combination,
+three full runs, 02:03 to 02:16 Cairo: 119 of 120, and the one miss was the same question read the same way.
+
+That session then measured the larger model with only the app sentence, 02:25 to 02:37 Cairo; its figures are in
+"The larger model", above. The expense question was right only 2 times of 7, "It wants the first and last name
+of the doctor" was wrong 3 times of 3, and question 9 still missed 1 time of 7. So the "sure" sentence is not
+what moves question 9, and taking two sentences out cost two other messages, although the switch with no
+sentence at all read both of them right in the sets above. **The three sentences ship, and these four runs
+describe what ships.**
+
+Question 9, pooled over both sessions: 3 misses in 14 readings with one sentence or three; with none, 0 in 4 on
+main's wording and 0 in 4 before PR 1002. That does not separate them. It is a known miss, stated plainly: about 2 times in 7 the bot asks whether to pass "I
+need to send something to HR" to the owner instead of sending the page. The four short runs and two label-only
+checks planned here for this wording were stopped at 02:25 Cairo, when it looked set to change.
+
+**What this session spent on readings**: about 15 US cents on the small model and about 11 US dollars on the
+larger one (2.98, 1.16, 3.22, 0.66, 0.37 and 2.67).
 
 ### Every message
 
