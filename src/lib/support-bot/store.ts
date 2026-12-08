@@ -419,22 +419,49 @@ export function supportConversationContext(current: SupportConversation, patch: 
   };
 }
 
+/** How many times a ticket is read again when something else was saved on it between this save's read and its write. */
+const CONVERSATION_SAVE_ATTEMPTS = 4;
+
+/**
+ * 🔴 A TICKET IS SAVED ONTO WHAT IT HOLDS NOW, NEVER ONTO THE COPY THE CALLER READ. The caller's copy can be seconds
+ * old (the AI reading sits between its read and this save), and two messages of one person, or a message and the
+ * owner's press, arrive together. So the ticket is read again here, the change is laid over THAT, and it is written
+ * only where nothing else was saved meanwhile (`updated_at` still the one just read); a miss reads again. A note this
+ * change does not name is therefore never put back to an older one, and an unread count moves by what the caller
+ * added to its own copy, so two messages are two. Zero stays zero: that is the owner having read it, or the end.
+ * The last attempt writes whatever happens: a busy ticket is still saved, onto the newest read.
+ */
 export async function updateSupportConversation(current: SupportConversation, patch: SupportConversationPatch): Promise<void> {
-  const row: Row = { context: supportConversationContext(current, patch), updated_at: new Date().toISOString() };
-  if (patch.status !== undefined) row.status = patch.status;
-  if (patch.topic !== undefined) row.topic = patch.topic;
-  if (patch.language !== undefined) row.language = patch.language;
-  if (patch.summary !== undefined) row.summary = patch.summary;
-  if (patch.handoverReason !== undefined) row.handover_reason = patch.handoverReason;
-  if (patch.handedOverAt !== undefined) row.handed_over_at = patch.handedOverAt;
-  if (patch.closedAt !== undefined) row.closed_at = patch.closedAt;
-  if (patch.closedBy !== undefined) row.closed_by = patch.closedBy;
-  if (patch.solved !== undefined) row.solved = patch.solved;
-  if (patch.unreadForOwner !== undefined) row.unread_for_owner = Math.max(0, Math.trunc(patch.unreadForOwner));
-  if (patch.lastMessageAt !== undefined) row.last_message_at = patch.lastMessageAt;
-  if (patch.lastMessagePreview !== undefined) row.last_message_preview = patch.lastMessagePreview;
-  const { error } = await getSupabaseAdmin().from(CONVERSATIONS).update(row).eq("id", current.id);
-  throwIfError(error);
+  for (let attempt = 1; attempt <= CONVERSATION_SAVE_ATTEMPTS; attempt += 1) {
+    const read = await getSupabaseAdmin().from(CONVERSATIONS).select(`${CONVERSATION_COLUMNS},updated_at`).eq("id", current.id).maybeSingle();
+    throwIfError(read.error);
+    if (!read.data) return;
+    const stored = read.data as Row;
+    const now = conversationFrom(stored);
+    const row: Row = { context: supportConversationContext(now, patch), updated_at: new Date().toISOString() };
+    if (patch.status !== undefined) row.status = patch.status;
+    if (patch.topic !== undefined) row.topic = patch.topic;
+    if (patch.language !== undefined) row.language = patch.language;
+    if (patch.summary !== undefined) row.summary = patch.summary;
+    if (patch.handoverReason !== undefined) row.handover_reason = patch.handoverReason;
+    if (patch.handedOverAt !== undefined) row.handed_over_at = patch.handedOverAt;
+    if (patch.closedAt !== undefined) row.closed_at = patch.closedAt;
+    if (patch.closedBy !== undefined) row.closed_by = patch.closedBy;
+    if (patch.solved !== undefined) row.solved = patch.solved;
+    if (patch.unreadForOwner !== undefined) {
+      const wanted = Math.trunc(patch.unreadForOwner);
+      row.unread_for_owner = Math.max(0, wanted === 0 ? 0 : now.unreadForOwner + (wanted - current.unreadForOwner));
+    }
+    if (patch.lastMessageAt !== undefined) row.last_message_at = patch.lastMessageAt;
+    if (patch.lastMessagePreview !== undefined) row.last_message_preview = patch.lastMessagePreview;
+    const lastAttempt = attempt === CONVERSATION_SAVE_ATTEMPTS;
+    const readAt = text(stored.updated_at);
+    let write = getSupabaseAdmin().from(CONVERSATIONS).update(row).eq("id", current.id);
+    if (!lastAttempt) write = readAt ? write.eq("updated_at", readAt) : write.is("updated_at", null);
+    const saved = await write.select("id");
+    throwIfError(saved.error);
+    if (lastAttempt || (saved.data ?? []).length > 0) return;
+  }
 }
 
 // ── Messages ──
@@ -583,9 +610,9 @@ export async function listSupportMessagesOfTickets(conversationIds: readonly str
  * to gather; a message that arrives while they run is not on the page yet, so its ticket is left unread and
  * the next read of the chat clears it.
  *
- * NARROW ON PURPOSE: it writes the count and nothing else. `updateSupportConversation` writes the ticket's
- * whole `context` back from the copy it was handed, which here could put back an older copy of what the bot
- * is in the middle of. This cannot.
+ * NARROW ON PURPOSE: it writes the count and nothing else, and only while nothing has been said since.
+ * `updateSupportConversation` has no such condition on the last message: it would mark a follow-up that arrived
+ * during the reads as read unseen. This cannot.
  */
 export async function markSupportConversationsRead(tickets: ReadonlyArray<Pick<SupportConversation, "id" | "lastMessageAt">>): Promise<void> {
   for (const ticket of tickets) {

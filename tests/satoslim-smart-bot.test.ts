@@ -246,6 +246,11 @@ export async function runSatoslimSmartBotTests() {
   // ── The handler asks only where the rules failed, only for typed words, only with the switch on ──
   const handler = readFileSync(new URL("../src/lib/satoslim-orders/whatsapp/inbound.ts", import.meta.url), "utf8");
   assert.ok(handler.includes("settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey()"), "the one gate on the AI call");
-  assert.ok(handler.includes('if (wasHandled(before, inbound.wamid)) return "duplicate";'), "a redelivered message is answered once");
-  assert.ok(handler.indexOf("await updateSatoslimConversation(conversation.id, {") < handler.indexOf("await sendWhatsAppPayload("), "the answer is still saved before anything is sent");
+  assert.ok(handler.includes('if (heard === undefined && wasHandled(before, inbound.wamid)) return "duplicate";'), "a redelivered message is answered once");
+  const turnSave = handler.indexOf("const landed = await saveSatoslimTurn(conversation.id, version, {");
+  assert.ok(turnSave >= 0 && turnSave < handler.indexOf("await sendWhatsAppPayload("), "the answer is still saved before anything is sent");
+  // 🔒 Two messages of one buyer in the same second: the turn is saved only where the chat has not moved since it was
+  // read, and the one that lost reads the chat again. A plain update let the later save drop the earlier answer.
+  assert.ok(handler.includes("if (!landed) continue;"), "a turn that lost the save is read again, never written over the other");
+  // The save itself (`saveSatoslimTurn`) is run against the in-memory database in tests/satoslim-bot-followups.test.ts.
 }

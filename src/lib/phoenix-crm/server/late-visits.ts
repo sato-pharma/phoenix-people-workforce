@@ -11,6 +11,8 @@
  * raising its manager-then-SFE approval — holds here too, and a refusal is that door's own sentence.
  *
  * 🔴 THE PERSON COMES FROM THE SESSION, NEVER THE BODY, and an id another person filed is never overwritten.
+ * 🔴 THE SEAT AND THE CUSTOMER COME FROM THE PHONE, SO THEY ARE CHECKED AS THE VISIT DOOR CHECKS THEM: a territory
+ * visit is filed only by that territory's rep or one of its managers, for a customer of that territory.
  */
 
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
@@ -28,7 +30,7 @@ import {
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { managersInScope, personKey, territoryName } from "@/lib/phoenix-crm/scope";
 import { productManagerRowKey } from "@/lib/phoenix-crm/team-calendar";
-import { canEnterMissedRecords, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { canEnterMissedRecords, territoryForVisit, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { closeDuplicateLateVisits } from "@/lib/phoenix-crm/server/late-visit-duplicates";
 import { enterManagerMissedVisit } from "@/lib/phoenix-crm/server/manager-missed-records";
 import { enterMissedVisit } from "@/lib/phoenix-crm/server/missed-records";
@@ -50,7 +52,7 @@ type Row = Record<string, unknown>;
  * Files one held visit that missed its window. Answers when it is on file; throws when it is not, and the phone then
  * keeps it as it did before this existed. Filing the same visit twice answers the same.
  */
-export async function fileLateVisit(viewer: Pick<PhoenixCrmViewer, "hrId" | "config" | "isTestPersona">, raw: unknown): Promise<{ filed: true }> {
+export async function fileLateVisit(viewer: PhoenixCrmViewer, raw: unknown): Promise<{ filed: true }> {
   const sender = personKey(viewer.hrId);
   if (!sender) throw forbiddenError();
   // A test persona's visit has no real day to be entered on; its phone keeps it as it always did.
@@ -61,6 +63,16 @@ export async function fileLateVisit(viewer: Pick<PhoenixCrmViewer, "hrId" | "con
   const filing = parsed.value;
 
   const supabase = getSupabaseAdmin();
+  // 🔴 ONLY A VISIT THE SENDER COULD HAVE LOGGED IS FILED. The gate is the visit door's own (`territoryForVisit`): the
+  // territory's rep or one of its managers, and a customer of that territory. Without it a filing could name
+  // another rep's seat and customer, and its approval entered the visit under that rep. A manager's own single
+  // visit names no territory: it is entered for the sender, and its door checks his own customers.
+  if (filing.kind === "territory") {
+    const { seat } = territoryForVisit(viewer, filing.seatId, false);
+    const customer = await supabase.from("phoenix_crm_customers").select("id").eq("id", filing.customerId).eq("seat_id", seat.seatId).eq("is_test", false);
+    if (customer.error) throw new Error(customer.error.message);
+    if ((customer.data ?? []).length === 0) throw conflictError("Not filed.", "late_visit_not_filed");
+  }
   const inserted = await supabase.from(TABLE).upsert(
     {
       id: filing.id,
@@ -233,7 +245,31 @@ export async function decideLateVisit(viewer: PhoenixCrmViewer, raw: unknown): P
     .eq("status", "pending")
     .select("id");
   if (updated.error) throw new Error(updated.error.message);
-  // An approval already entered stands, and entering it again answers as the same visit: a lost decision is redone safely.
-  if ((updated.data ?? []).length === 0) throw conflictError("This visit was already decided. Reload the page.", "late_visit_decided");
-  return { status };
+  if ((updated.data ?? []).length > 0) return { status };
+  // The row moved while this decision was being made. An approval's visit is entered by now, so the row is settled
+  // as approved; a rejection that arrived second changes nothing.
+  if (decision === "approve") {
+    await settleApprovalThatLostItsRow({ id, deciderHrId: personKey(viewer.hrId), approvedVisitId, at: now });
+    return { status: "approved" };
+  }
+  throw conflictError("This visit was already decided. Reload the page.", "late_visit_decided");
+}
+
+/**
+ * 🔴 A REQUEST WHOSE VISIT WAS ENTERED IS APPROVED, WHATEVER ELSE LANDED ON IT IN THE SAME SECOND. The visit is entered
+ * BEFORE the row is moved, on purpose: a decision lost to a restart is redone safely, because entering again answers
+ * as the same visit. So between the entry and the move something else can take the row: a second Approve (it is
+ * approved already and nothing is written here), a Reject pressed together with it, or the duplicate closer seeing
+ * the visit this approval entered. A rejected request never holds an entered visit: it is written as approved, by
+ * the person who approved it, and its closing reason is cleared. Answers whether a row was changed.
+ */
+export async function settleApprovalThatLostItsRow(input: { id: string; deciderHrId: string | null; approvedVisitId: string | null; at: string }): Promise<boolean> {
+  const settled = await getSupabaseAdmin()
+    .from(TABLE)
+    .update({ status: "approved", decided_by_hr_id: input.deciderHrId, decided_at: input.at, approved_visit_id: input.approvedVisitId, decision_reason: null, updated_at: input.at })
+    .eq("id", input.id)
+    .eq("status", "rejected")
+    .select("id");
+  if (settled.error) throw new Error(settled.error.message);
+  return (settled.data ?? []).length > 0;
 }

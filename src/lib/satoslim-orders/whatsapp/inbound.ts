@@ -28,6 +28,7 @@ import {
   loadSatoslimReplyOverrides,
   loadSatoslimSettings,
   routableConversationsFor,
+  saveSatoslimTurn,
   updateSatoslimConversation,
   type SatoslimConversationRow,
 } from "./store";
@@ -69,96 +70,113 @@ export async function takeSatoslimMessages(payload: unknown, now = new Date()): 
 
 export type SatoslimInboundOutcome = { wamid: string; outcome: string };
 
+/** How many times one message is read again when another message of the same buyer was saved first. */
+const SAVE_ATTEMPTS = 4;
+
+/**
+ * 🔴 TWO MESSAGES OF ONE BUYER CAN ARRIVE AS TWO DELIVERIES IN THE SAME SECOND. Each turn is saved only where the chat
+ * has not moved since it was read (`saveSatoslimTurn`); the turn that lost reads the chat again and answers from where
+ * it now stands, so neither answer, nor its handled mark, is overwritten by the other.
+ */
 async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
-  const conversation: SatoslimConversationRow | null = pickConversation(await routableConversationsFor([inbound.waId], now), now);
-  if (!conversation) return "no_conversation";
+  // Kept across the attempts: a voice note is listened to once, and its own claim is not a duplicate.
+  let heard: string | null | undefined;
+  for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
+    const conversation: SatoslimConversationRow | null = pickConversation(await routableConversationsFor([inbound.waId], now), now);
+    if (!conversation) return "no_conversation";
 
-  const [settings, questions, overrides, order] = await Promise.all([
-    loadSatoslimSettings(),
-    loadSatoslimQuestions(),
-    loadSatoslimReplyOverrides(),
-    loadOrderForMessage(conversation.easy_orders_id),
-  ]);
+    const [settings, questions, overrides, order] = await Promise.all([
+      loadSatoslimSettings(),
+      loadSatoslimQuestions(),
+      loadSatoslimReplyOverrides(),
+      loadOrderForMessage(conversation.easy_orders_id),
+    ]);
 
-  const before = conversation.answers ?? {};
-  if (wasHandled(before, inbound.wamid)) return "duplicate";
+    const before = conversation.answers ?? {};
+    if (heard === undefined && wasHandled(before, inbound.wamid)) return "duplicate";
+    let version = conversation.last_inbound_at;
 
-  const state: SatoslimConversationState = {
-    answers: before,
-    buyerDecision: conversation.buyer_decision,
-    currentQuestionKey: conversation.current_question_key,
-    doneReplySent: Boolean(conversation.done_reply_sent_at),
-    status: conversation.status,
-  };
-  const ctx: SatoslimStepContext = { buttons: settings.buttons, questions, replies: effectiveAutoReplies(overrides, "ar"), repliesEn: effectiveAutoReplies(overrides, "en"), vars: replyVars(order) };
+    const state: SatoslimConversationState = {
+      answers: before,
+      buyerDecision: conversation.buyer_decision,
+      currentQuestionKey: conversation.current_question_key,
+      doneReplySent: Boolean(conversation.done_reply_sent_at),
+      status: conversation.status,
+    };
+    const ctx: SatoslimStepContext = { buttons: settings.buttons, questions, replies: effectiveAutoReplies(overrides, "ar"), repliesEn: effectiveAutoReplies(overrides, "en"), vars: replyVars(order) };
 
-  // A voice note is listened to first, then read like typed words. The message is claimed BEFORE the listening: the
-  // webhook is slow for these seconds, and a redelivery arriving meanwhile must find it already taken.
-  let smartRead = false;
-  let message: SatoslimInbound = inbound;
-  if (settings.smartReplies && isSatoslimVoiceNote(inbound) && smartReadsLeft(before) && isSatoslimVoiceConfigured()) {
-    smartRead = true;
-    await updateSatoslimConversation(conversation.id, { answers: withHandled(before, inbound.wamid) });
-    const heard = await writeOutSatoslimVoice(inbound.mediaId, inbound.mediaMime);
-    if (heard) message = { ...inbound, text: heard };
-  }
-  const byRules = decideInboundStep(state, message, ctx);
-
-  // Only what the rules could not read reaches the AI, and only typed words: never a tap, never a wordless message.
-  let step = byRules;
-  if (settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey()) {
-    smartRead = true;
-    const place = smartPlace(state, ctx);
-    const facts = ctx.replies.smart_facts;
-    const reading = await readSatoslimMessage({
-      approved: { chronic: ctx.replies.faq_chronic, delivery: ctx.replies.faq_delivery, offers: ctx.replies.faq_offers, otherMedical: ctx.replies.faq_doctor, pregnancy: ctx.replies.faq_pregnancy },
-      facts,
-      language: before.language === "ar" || before.language === "en" ? before.language : null,
-      message: message.text,
-      options: place.options,
-      order: { boxes: ctx.vars.units, number: ctx.vars.order, total: ctx.vars.total },
-      where: place.where,
-    });
-    if (reading) step = decideSmartStep(state, message, reading, ctx, byRules, facts);
-  }
-
-  // The answer lands first: a send that fails, or a crash after it, must never cost the buyer what they said.
-  const at = new Date().toISOString();
-  const answers = withHandled(step.patch.answers ?? before, inbound.wamid);
-  const saved = smartRead ? { ...answers, smart_reads: (typeof before.smart_reads === "number" ? before.smart_reads : 0) + 1 } : answers;
-  await updateSatoslimConversation(conversation.id, {
-    answers: saved,
-    last_inbound_at: at,
-    ...(step.patch.status ? { status: step.patch.status } : {}),
-    ...(step.patch.current_question_key !== undefined ? { current_question_key: step.patch.current_question_key } : {}),
-    ...(step.patch.buyer_decision ? { buyer_decision: step.patch.buyer_decision } : {}),
-    ...(step.patch.done_reply_sent ? { done_reply_sent_at: at } : {}),
-  });
-
-  let sentAny = false;
-  for (const outgoing of step.send) {
-    const sent = await sendWhatsAppPayload({
-      event: SATOSLIM_REPLY_EVENT,
-      logContext: { detail: { satoslimOrder: order?.order_number ?? null, step: step.outcome }, inboundWamid: inbound.wamid },
-      message: outgoingMessage(outgoing, settings.buttons),
-      phoneNumberId: inbound.phoneNumberId,
-      toWaId: inbound.waId,
-    });
-    if (!sent.ok) {
-      // window_closed is expected after 24 hours of silence; anything else is logged by the sending door itself.
-      await updateSatoslimConversation(conversation.id, { failure: [sent.reason, sent.detail].filter(Boolean).join(": ").slice(0, 300) });
-      break;
+    // A voice note is listened to first, then read like typed words. The message is claimed BEFORE the listening: the
+    // webhook is slow for these seconds, and a redelivery arriving meanwhile must find it already taken.
+    if (heard === undefined && settings.smartReplies && isSatoslimVoiceNote(inbound) && smartReadsLeft(before) && isSatoslimVoiceConfigured()) {
+      const claimedAt = new Date().toISOString();
+      if (!(await saveSatoslimTurn(conversation.id, version, { answers: withHandled(before, inbound.wamid), last_inbound_at: claimedAt }))) continue;
+      version = claimedAt;
+      heard = await writeOutSatoslimVoice(inbound.mediaId, inbound.mediaMime);
     }
-    sentAny = true;
-  }
-  if (sentAny) await updateSatoslimConversation(conversation.id, { last_outbound_at: new Date().toISOString() });
+    let smartRead = heard !== undefined;
+    const message: SatoslimInbound = heard ? { ...inbound, text: heard } : inbound;
+    const byRules = decideInboundStep(state, message, ctx);
 
-  // The team's line is told, once per chat in six hours, with the order number and the buyer's own words.
-  if (step.outcome === "handed_over" && alertDue(before, now)) {
-    const alerted = await alertSatoslimTeam({ enabled: settings.teamAlerts, orderNumber: order?.order_number ?? null, words: message.text ?? "" });
-    if (alerted === "sent") await updateSatoslimConversation(conversation.id, { answers: { ...saved, alerted_at: new Date().toISOString() } });
+    // Only what the rules could not read reaches the AI, and only typed words: never a tap, never a wordless message.
+    let step = byRules;
+    if (settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey()) {
+      smartRead = true;
+      const place = smartPlace(state, ctx);
+      const facts = ctx.replies.smart_facts;
+      const reading = await readSatoslimMessage({
+        approved: { chronic: ctx.replies.faq_chronic, delivery: ctx.replies.faq_delivery, offers: ctx.replies.faq_offers, otherMedical: ctx.replies.faq_doctor, pregnancy: ctx.replies.faq_pregnancy },
+        facts,
+        language: before.language === "ar" || before.language === "en" ? before.language : null,
+        message: message.text,
+        options: place.options,
+        order: { boxes: ctx.vars.units, number: ctx.vars.order, total: ctx.vars.total },
+        where: place.where,
+      });
+      if (reading) step = decideSmartStep(state, message, reading, ctx, byRules, facts);
+    }
+
+    // The answer lands first: a send that fails, or a crash after it, must never cost the buyer what they said.
+    const at = new Date().toISOString();
+    const answers = withHandled(step.patch.answers ?? before, inbound.wamid);
+    const saved = smartRead ? { ...answers, smart_reads: (typeof before.smart_reads === "number" ? before.smart_reads : 0) + 1 } : answers;
+    const landed = await saveSatoslimTurn(conversation.id, version, {
+      answers: saved,
+      last_inbound_at: at,
+      ...(step.patch.status ? { status: step.patch.status } : {}),
+      ...(step.patch.current_question_key !== undefined ? { current_question_key: step.patch.current_question_key } : {}),
+      ...(step.patch.buyer_decision ? { buyer_decision: step.patch.buyer_decision } : {}),
+      ...(step.patch.done_reply_sent ? { done_reply_sent_at: at } : {}),
+    });
+    // The buyer's other message was saved first: nothing was written or sent here, so this one is read again.
+    if (!landed) continue;
+
+    let sentAny = false;
+    for (const outgoing of step.send) {
+      const sent = await sendWhatsAppPayload({
+        event: SATOSLIM_REPLY_EVENT,
+        logContext: { detail: { satoslimOrder: order?.order_number ?? null, step: step.outcome }, inboundWamid: inbound.wamid },
+        message: outgoingMessage(outgoing, settings.buttons),
+        phoneNumberId: inbound.phoneNumberId,
+        toWaId: inbound.waId,
+      });
+      if (!sent.ok) {
+        // window_closed is expected after 24 hours of silence; anything else is logged by the sending door itself.
+        await updateSatoslimConversation(conversation.id, { failure: [sent.reason, sent.detail].filter(Boolean).join(": ").slice(0, 300) });
+        break;
+      }
+      sentAny = true;
+    }
+    if (sentAny) await updateSatoslimConversation(conversation.id, { last_outbound_at: new Date().toISOString() });
+
+    // The team's line is told, once per chat in six hours, with the order number and the buyer's own words. The stamp
+    // is written only where no newer message has been saved since this turn — it never overwrites that message's answers.
+    if (step.outcome === "handed_over" && alertDue(before, now)) {
+      const alerted = await alertSatoslimTeam({ enabled: settings.teamAlerts, orderNumber: order?.order_number ?? null, words: message.text ?? "" });
+      if (alerted === "sent") await saveSatoslimTurn(conversation.id, at, { answers: { ...saved, alerted_at: new Date().toISOString() } });
+    }
+    return step.outcome;
   }
-  return step.outcome;
+  throw new Error("The Satoslim chat kept changing while this message was read; it was not saved.");
 }
 
 /** Handles the taken messages one by one, in order. Never throws. */

@@ -6,6 +6,7 @@ import { LOCATION_CHECKING_PILL, LOCATION_NOT_CONFIRMED_PILL } from "../src/lib/
 import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import { VALIDATION_REFUSAL_REASON_KEYS } from "../src/lib/phoenix-crm/validation-feedback.ts";
 import { supportTeamSeatIdsOf } from "../src/lib/support-bot/audience.ts";
+import { supportAiMeter } from "../src/lib/support-bot/cost.ts";
 import {
   SUPPORT_INTENTS,
   SUPPORT_LABELLED_DETAILS,
@@ -64,6 +65,7 @@ import { TELEGRAM_CALLBACK_DATA_LIMIT, TELEGRAM_TEXT_LIMIT } from "../src/lib/su
 import { parseSupportBotCommand, parseSupportBotUpdate } from "../src/lib/support-bot/telegram-update.ts";
 import { SUPPORT_SELF_SERVICE_PATHS } from "../src/lib/support-bot/self-service.ts";
 import {
+  SUPPORT_AI_READS_PER_DAY,
   SUPPORT_PAGES_OFFERED_MAX,
   SUPPORT_UNDERSTANDING_INSTRUCTIONS,
   SUPPORT_UNDERSTANDING_MAX_CHARS,
@@ -970,6 +972,14 @@ function testTheGapsARepsOwnMessagesFound() {
   // The owner, 8 Dec 2026: "use the larger Claude model for Phoenix Support's label step". On the small one the Arabic
   // monthly-sales question was answered wrong 8 times of 8, and nine wordings only moved the miss.
   assert.equal(request.anthropicModel, "claude-sonnet-5-5", "🔴 the label step reads on the larger Claude model — never put back to the small one unasked");
+  // 🔴 The day's ceiling is sized WITH the model (owner, 8 Dec 2026: "250 a day"). It had stayed at 1,500 when the label
+  // step moved to a model 20 times the price: about 18 US dollars a day at the worst, where his choice is about 3. A
+  // reading is about 5,900 tokens in and 30 out; a label model with no price on file fails here too.
+  assert.equal(SUPPORT_AI_READS_PER_DAY, 250, "🔴 at most 250 label readings a day — his spending choice, never raised unasked");
+  const fullDay = supportAiMeter([
+    { calls: SUPPORT_AI_READS_PER_DAY, inputTokens: SUPPORT_AI_READS_PER_DAY * 5_900, model: request.anthropicModel ?? null, outputTokens: SUPPORT_AI_READS_PER_DAY * 30, provider: "anthropic", purpose: "understanding" },
+  ]).estimatedUsd;
+  assert.ok(fullDay !== null && fullDay <= 4, `🔴 a full day at the ceiling is about three US dollars at the label model's own price, not ${fullDay}`);
   // Three sentences were measured WITH the larger model and ship with it (8 Dec 2026, three full runs and the everyday
   // messages three times). Without the first, "How do I submit an expense?" (two pages fit) was called not sure 2 times of 3
   // and the person got the unclear menu instead of the list of pages. Without the other two, "It wants the first and last

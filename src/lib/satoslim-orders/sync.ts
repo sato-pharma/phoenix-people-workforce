@@ -1,3 +1,4 @@
+import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { easyOrdersApiKey, fetchOrderByNumber, type FetchOrderResult } from "./easy-orders-client";
@@ -9,8 +10,12 @@ type SyncStopReason = "caught-up" | "budget" | "rate-limited" | "failed";
 /**
  * One run of the Satoslim orders sync (cron every two minutes, /api/cron/satoslim-orders-sync).
  *
- *   1. FORWARD: read the order numbers after the newest held, until Easy Orders answers "not found" twice in a
- *      row (a deleted order can leave one gap) or the budget runs out. New orders reach Phoenix within two minutes.
+ *   1. FORWARD: read the order numbers after the newest held, until Easy Orders answers "not found"
+ *      MISSING_IN_A_ROW_TO_STOP times in a row or the budget runs out. New orders reach Phoenix within two minutes.
+ *      🔴 Deleted orders leave gaps, and they come in runs (test orders removed together): a read that gives up
+ *      inside a run starts from the same number on every run, and every later order waits behind it for ever while
+ *      the run still reports "caught-up". So with no new order for six hours the read looks further still, and
+ *      after a day the state says so (the dashboard shows it).
  *   2. DETAILS: re-read up to DETAILS_READS_PER_RUN held orders copied before the buyer's name and address were
  *      kept (7 Dec 2026), newest first, so the orders export fills from the recent months back.
  *   3. BACKFILL: spend what is left of the budget on the numbers below the backfill floor, down to order 1.
@@ -37,20 +42,33 @@ export type SatoslimSyncResult =
       freshOrders: SatoslimOrderRow[];
     };
 
-type SyncState = { newest_number: number | null; backfill_floor: number | null };
+type SyncState = { newest_number: number | null; backfill_floor: number | null; last_error: string | null };
 
 const STATE_TABLE = "satoslim_order_sync_state";
 const ORDERS_TABLE = "satoslim_online_orders";
-const MISSING_IN_A_ROW_TO_STOP = 2;
+/** Missing numbers in a row that end the forward read. With details pending the backfill still moves every run. */
+const MISSING_IN_A_ROW_TO_STOP = 8;
+/** With no new order for this long the read looks this much further: the run of deleted numbers may be longer. */
+const QUIET_BEFORE_LOOKING_FURTHER_MS = 6 * 60 * 60 * 1000;
+const MISSING_IN_A_ROW_WHEN_QUIET = 20;
+/** With no new order for this long the state says so: the store rarely goes a day without one. */
+const QUIET_BEFORE_SAYING_SO_MS = 24 * 60 * 60 * 1000;
 
 async function readState(): Promise<SyncState> {
   const { data, error } = await getSupabaseAdmin()
     .from(STATE_TABLE)
-    .select("newest_number, backfill_floor")
+    .select("newest_number, backfill_floor, last_error")
     .eq("id", 1)
     .maybeSingle();
   if (error) throw new Error(`Satoslim sync state could not be read: ${error.message}`);
-  return { newest_number: data?.newest_number ?? null, backfill_floor: data?.backfill_floor ?? null };
+  return { newest_number: data?.newest_number ?? null, backfill_floor: data?.backfill_floor ?? null, last_error: data?.last_error ?? null };
+}
+
+/** How long ago the newest held order was placed, in milliseconds; 0 when that cannot be told. */
+async function quietFor(newest: number): Promise<number> {
+  const { data, error } = await getSupabaseAdmin().from(ORDERS_TABLE).select("ordered_at").eq("order_number", newest).limit(1).maybeSingle();
+  const placed = error || !data?.ordered_at ? Number.NaN : new Date(String(data.ordered_at)).getTime();
+  return Number.isFinite(placed) ? Math.max(0, Date.now() - placed) : 0;
 }
 
 /** Rows that are new to Phoenix (not merely refreshed), so the WhatsApp step knows whom to greet. */
@@ -145,9 +163,12 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
 
   // 1. Forward.
   if (newest !== null && stoppedBy === "caught-up") {
+    const heldBefore = newest;
+    const quiet = await quietFor(heldBefore);
+    const giveUpAfter = quiet >= QUIET_BEFORE_LOOKING_FURTHER_MS ? MISSING_IN_A_ROW_WHEN_QUIET : MISSING_IN_A_ROW_TO_STOP;
     let missingInARow = 0;
     let probe = newest + 1;
-    while (budget.left > 0 && missingInARow < MISSING_IN_A_ROW_TO_STOP) {
+    while (budget.left > 0 && missingInARow < giveUpAfter) {
       budget.left -= 1;
       const result = await fetchOrderByNumber(apiKey, probe);
       if (stopOn(result)) break;
@@ -162,6 +183,11 @@ export async function runSatoslimOrdersSync(readsPerRun = SYNC_READS_PER_RUN): P
         missingInARow += 1;
       }
       probe += 1;
+    }
+    // Nothing newer for a day, and Easy Orders answered every read: said in the state, and logged once per number.
+    if (forwardRows === 0 && (stoppedBy as SyncStopReason) === "caught-up" && quiet >= QUIET_BEFORE_SAYING_SO_MS) {
+      error = `no order newer than number ${heldBefore} has been found for more than a day; the read may be sitting behind deleted order numbers.`;
+      if (state.last_error !== error) logError("Satoslim orders sync has found no new order for a day", { labels: { event: "satoslim_orders_sync_quiet" }, context: { newest: heldBefore } });
     }
   }
 
