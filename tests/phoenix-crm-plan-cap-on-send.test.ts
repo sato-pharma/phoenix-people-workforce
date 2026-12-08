@@ -39,7 +39,11 @@ import { PHOENIX_CRM_DEFAULT_SETTINGS } from "../src/lib/phoenix-crm/types.ts";
  *      changeable days alone, which is the hole itself.
  */
 
-const CAPS = { pmDailyCap: PHOENIX_CRM_DEFAULT_SETTINGS.pmDailyCap, amDailyCap: PHOENIX_CRM_DEFAULT_SETTINGS.amDailyCap };
+// The caps as production held them on 3 October 2026, the day this file retells: 15 PM and 5 AM. They
+// are 12 and 3 since 8 Dec 2026 (owner), and a cap is a setting, so the incident keeps its own numbers
+// while the last block below proves the rule reads whatever the settings hold today.
+const CAPS = { pmDailyCap: 15, amDailyCap: 5 };
+const TODAY = { pmDailyCap: PHOENIX_CRM_DEFAULT_SETTINGS.pmDailyCap, amDailyCap: PHOENIX_CRM_DEFAULT_SETTINGS.amDailyCap };
 
 const SAT = "2026-10-03";
 const SUN = "2026-10-04";
@@ -130,6 +134,23 @@ export function runPhoenixCrmPlanCapOnSendTests(): void {
     const within = [...day(SAT, "PM", 15), ...day(SAT, "AM", 5), ...day(SUN, "PM", 15)];
     assert.equal(planSendCapRefusal({ items: within, settings: CAPS, changeableDays: WEEK }), null, "a week inside the caps sends");
     assert.equal(planSendCapRefusal({ items: [], settings: CAPS, changeableDays: WEEK }), null, "an empty week is the RPC's refusal, not this one");
+
+    // Today's numbers (owner, 8 Dec 2026): 12 PM and 3 AM a day. A week at exactly both sends; the
+    // 13th PM or the 4th AM on a day he can still change is named.
+    assert.deepEqual(TODAY, { pmDailyCap: 12, amDailyCap: 3 }, "a plan day holds 12 PM and 3 AM");
+    assert.equal(planSendCapRefusal({ items: [...day(SAT, "PM", 12), ...day(SAT, "AM", 3)], settings: TODAY, changeableDays: WEEK }), null, "12 PM and 3 AM on one day send");
+    assert.equal(
+      planSendCapRefusal({ items: [...day(SAT, "PM", 13), ...day(SAT, "AM", 3)], settings: TODAY, changeableDays: WEEK }),
+      "Saturday 3 Oct has 13 PM. A day holds 12 PM at most. Take one off that day, save, then send.",
+      "the 13th PM is refused on the send",
+    );
+    assert.equal(
+      planSendCapRefusal({ items: [...day(SAT, "PM", 12), ...day(SAT, "AM", 4)], settings: TODAY, changeableDays: WEEK }),
+      "Saturday 3 Oct has 4 AM. A day holds 3 AM at most. Take one off that day, save, then send.",
+      "the 4th AM is refused on the send",
+    );
+    // A week sent under the old numbers and no longer his to change is never named.
+    assert.equal(planSendCapRefusal({ items: day(SAT, "PM", 15), settings: TODAY, changeableDays: [SUN] }), null, "a day he cannot change is left as it stands");
   }
 
   // ── 3. A locked over-cap day never deadlocks the week ───────────────────────────────────────────

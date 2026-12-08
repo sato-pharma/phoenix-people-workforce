@@ -561,6 +561,24 @@ without irritating the usage."*
 - First done for Ahmed Shaaban (Anti-Infective, Giza 5, `SEAT-AIF-REP-GZ5`), 26 Nov 2026:
   مسجد الميدان الخيرى, AM `a8ff2daa-af40-4ed9-aea2-291e419d3e27` and PM `a518a129-1981-41e8-aa1c-0516e4ccf4a6`.
 
+### Change how many PM and AM a plan day holds ("make weekly plans only accept up to 3 am accounts and 12 pm")
+
+- **Run:** a migration that sets the one settings row and the two column defaults together, as
+  `supabase/migrations/20261208224221_phoenix_crm_plan_day_caps_12_pm_3_am.sql` does: `update
+  public.phoenix_crm_settings set pm_daily_cap = …, am_daily_cap = … where id = 1`. Move
+  `PHOENIX_CRM_DEFAULT_SETTINGS` (`src/lib/phoenix-crm/types.ts`) and the two numbers
+  `tests/phoenix-crm-rules.test.ts` pins in the same PR. The Super Admin's Settings tab changes the
+  row alone, with no merge.
+- **Why it is only numbers:** the limit is per DAY, PM and AM apart, and every reader takes it live
+  (the save, the send, Suggest, the copies, the capacity board). No code path changes.
+- **What it leaves alone:** weeks already sent or approved keep what they hold; only a day a rep
+  saves or a week he sends afterwards is held to the new numbers. Say how many stored days are over
+  the new numbers before applying (count `phoenix_crm_plan_items` by plan, day and list type).
+- **Proof:** `select pm_daily_cap, am_daily_cap, updated_at from phoenix_crm_settings where id = 1`,
+  and the two `column_default` values from `information_schema.columns`.
+- First done 8 Dec 2026: 15 and 5 became 12 and 3. Account: `docs/phoenix-crm-plan-cap-on-send.md`,
+  "12 PM and 3 AM".
+
 ### Validate waiting doctors from a building's timetable
 
 - **Run:** `owner-ops.ts seat-in-building --seat <territory seat id> --building <shared place id> --customers <id,id,…> --reason "<why, 10 to 500 characters>"`
@@ -1053,6 +1071,33 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - First done 6 Dec 2026: five IDs of four people whose last day was 31 Aug went off. The three whose last days were
   31 Oct, 8 Nov and 18 Nov were held: November's payroll was in Part 2, not confirmed, and they held unlocked fingerprint
   deduction rows.
+
+## Deductions
+
+### Take back a day deducted by hand ("remove the deduction i put")
+
+- `remove-pushed-day --employee <HR id[,HR id…]> --date <YYYY-MM-DD>` — the day that was deducted, not
+  the day it was pushed. It runs `removeDayReviewDeduction` (`src/lib/daily-deductions/day-review-service.ts`)
+  once per person. No screen offers this: the Deductions screen can only set a row to "Do Not Take Action".
+- 🔴 **"Do Not Take Action" is not removed.** It stops the charge and leaves the row on the Deductions
+  screen and on the employee's own Deductions page as "cleared", with his comment. If he cleared them
+  himself and then says "remove", this job is what he means.
+- It **retires** the row (`superseded_at`, a `deductions_audit` line, an audit-log line) and deletes
+  nothing; the day can be pushed again afterwards.
+- It only ever touches the person's hand-pushed row of that day (`source_system = 'daily_day_review'`,
+  key `day-review:<HR id>:<day>`) — a fingerprint, CRM or typed deduction on the same day is not its job.
+- **Refused**, with nothing changed for that person: Approved for Payroll, already pushed to the employee
+  from the Deductions screen (an active publication line), or locked in a published month. Undo that on
+  the Deductions screen first — money is decided there. The others in the same run still go, and the run
+  exits 1 naming who was refused.
+- **It tells nobody.** A day pushed from 8 Dec 2026 on already sent the employee and the managers an
+  "under review" notice; tell the owner that notice now points at nothing, and send nothing more unless
+  he says so.
+- Proof read (the run prints it): live `deductions_candidates` rows of `daily_day_review` for those
+  people and that day — 0 when everything went.
+- First done 8 Dec 2026, 23:00 Cairo: half a day of 7 Nov 2026 pushed to six Medical Reps of one District
+  Manager, each already set to "Do Not Take Action". Six retired, 0 left live. Seven older hand-pushed
+  days (23–24 Nov) were not his request and were left as they were.
 
 ## Sales imports
 
