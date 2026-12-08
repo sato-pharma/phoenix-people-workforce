@@ -18,7 +18,7 @@ a question to him only "at the narrowest scale".
 | The desk rule of 8 Dec 2026 | **Added**, on the owner's word: a guide page the label step is sure of outranks the leave-balance topic, except a leave page (shipped as PR 996's rule). Sales vs Target and the Monthly Closing now offer each other as a button. Over eight runs on the shipped wording: 91.6% without it, **94.4%** with it (302 of 320). Question 2 right 7 of 8 and question 21 right 8 of 8; question 22 is not fixed by it — "The desk rule of 8 Dec 2026", below |
 | Personal questions and private matters (the second desk rule of 8 Dec 2026) | **Added**, on the owner's word: the leave balance, a request's state and a sign-in problem get the page's link and nothing read about the person; an amount of pay, a deduction, a penalty, resigning or being dismissed is handed to him and never answered. Four runs: **92.5%** (148 of 160), both pay questions handed over 8 of 8, 0 rule breaks. Questions 10 and 15 are right less often — "The desk rule of 8 Dec 2026 — personal questions and private matters", below |
 | Still wrong | One question got worse (the Arabic monthly-sales question, 22: 0 of 4 on the shipped wording); questions 2 and 21 are right less than half the time, 6, 15 and 19 three times of four — "Re-run" and "Still missed", below. That is the small model; on the larger one none of them missed in three runs (next row) |
-| The larger model, 8 Dec 2026 | **The label step reads on `claude-sonnet-5-5`**, on the owner's word ("use the larger Claude model for Phoenix Support's label step"), with three sentences added to its instructions. Three full runs: **120 of 120**, against 302 of 320 (94.4%) on the small model; question 22 right 3 of 3 (was 0 of 8). It costs 20 times as much a token: about 1.2 US cents a message, about 66 US cents a full run of this test. Drafts and pictures stay on the small model — "The larger model", below |
+| The larger model, 8 Dec 2026 | **The label step reads on `claude-sonnet-5-5`**, on the owner's word ("use the larger Claude model for Phoenix Support's label step"), with three sentences added to its instructions. Three full runs before PR 1002 landed: 120 of 120; with PR 1002's wording in, seven full runs: **278 of 280 (99.3%)**, against 302 of 320 (94.4%) on the small model; question 22 right on every reading (was 0 of 8). One question still swings: "I need to send something to HR" is asked back about 2 times in 7. It costs 20 times as much a token: about 1.2 US cents a message, about 66 US cents a full run of this test. Drafts and pictures stay on the small model — "The larger model", below |
 
 ## What production holds
 
@@ -532,8 +532,8 @@ The expense sentence alone left the everyday messages at 79 of 84; all three tog
 the 40 questions read three times were right on every one of 81 readings. The product question's line was not
 touched.
 
-**As it ships**, the model and the three sentences together, three full runs of all 52 (8 Dec 2026, 01:43 to
-01:48 Cairo), every one of 162 readings by `claude-sonnet-5-5`, none failed, nothing written:
+**The model and the three sentences together, before PR 1002 landed**, three full runs of all 52 (8 Dec 2026,
+01:43 to 01:48 Cairo), every one of 162 readings by `claude-sonnet-5-5`, none failed, nothing written:
 
 | | Run 1 | Run 2 | Run 3 |
 | --- | --- | --- | --- |
@@ -549,8 +549,36 @@ touched.
 better. Three runs are a sample, not a promise: the small model also had clean stretches, and the next change
 to what the label step reads is measured again, on the model that ships.
 
-**Speed.** Half the readings came back within 1.8 seconds, nine in ten within 2.7, and the slowest of the 162
-took 4.9 (the small model: half within 1.3). On the three runs of the switch alone the slowest was 12.1
+**As it ships: with the private-matter wording in.** PR 1002 (the section above) merged first, at 02:01 Cairo.
+It changes three lines the label step reads and what five scenarios must get: the two pay questions are handed
+to the owner, so a full run has four hand-overs by design, not two. The two changes touch different lines and
+would have merged with no conflict, so they were measured together before this one merged. Every reading by
+`claude-sonnet-5-5`, none failed, nothing written:
+
+| The label step on the larger model, with PR 1002’s lines | Full runs | The 40 questions | "I need to send something to HR" (9) | "How do I submit an expense?" (35) | The everyday messages |
+| --- | --- | --- | --- | --- | --- |
+| No sentence added | 4, in another session (02:05 to 02:15 Cairo) | 160 of 160 | 4 of 4 | 8 of 8 | "The app won’t open on my phone" and its Arabic form got the sign-in help 6 of 6; the doctor’s-name message right 3 of 3 |
+| **The three sentences: what ships** | 7: three here (02:03 to 02:16), four in another session (02:19 to 02:25) | **278 of 280, 99.3%** | 5 of 7 | 7 of 7 | 50 messages read twice: 100 of 100 |
+| Only the app sentence | 3, and four short runs of thirteen questions (02:25 to 02:37) | 118 of 120 | 6 of 7 | **2 of 7** | 50 messages three times: 147 of 150, the doctor’s-name message got the Validate again guide 3 of 3; 12 camera and place messages three times: 36 of 36 |
+
+On all fourteen full runs: wrong page 0, handed over although a page or answer covers it 0, rule breaks 0, the 12
+flows as expected. The Arabic monthly-sales question was right on every reading, and both pay questions were
+handed to the owner on every reading. The other session’s runs are recorded in its own section of this report.
+
+**Why the three sentences stay.** The one-sentence wording was tried because question 9 had slipped. It was
+worse: with the app sentence alone the expense question was called "not sure" 5 times of 7 and the name message
+went to the wrong guide every time. Adding one sentence moved two other messages, the same lesson as on the
+small model ("What the tuning taught", above).
+
+**Still wrong: question 9.** "I need to send something to HR" names the HR request page on every reading, but
+about 2 times in 7 the topic is read as "wants a person", so the bot asks whether to pass it to the owner
+where it should send the page. It happened with the three sentences (2 of 7) and with one (1 of 7), and not in
+four readings with none: 3 in 14 against 0 in 4 does not show the sentences cause it. It was not tuned further.
+The 12 camera and place messages were not read on the three-sentence wording after PR 1002.
+
+**Speed.** Before PR 1002, half the readings came back within 1.8 seconds, nine in ten within 2.7, and the slowest
+of the 162 took 4.9 (the small model: half within 1.3). With PR 1002 in, three runs here: half within 1.6, nine
+in ten within 2.4, the slowest 7.0. On the three runs of the switch alone the slowest was 12.1
 seconds. A reading is given up after 20.
 
 **What it costs.** The published rate, read on Anthropic's pricing page on 8 Dec 2026, is 2 US dollars a million
@@ -633,6 +661,7 @@ the bot did, and the model's label and how sure it was. It is the record of that
 | One full run of all 52, after | 54 | 315,892 | 2,015 | about $0.033 |
 | The whole evening through the runner, every wording and repeat | about 1,700 | | | about $1.00 |
 | One full run of all 52 on the larger model, 8 Dec 2026 | 54 | 319,294 | 1,670 | about $0.66 |
+| The same with PR 1002's wording in | 54 | 324,802 | 1,672 | about $0.67 |
 
 A reading costs about six hundredths of a US cent on the small model and about 1.2 US cents on the larger one
 the label step uses since 8 Dec 2026: nearly all of it is the 38 pages' question lines, sent with
