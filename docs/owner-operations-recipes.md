@@ -971,13 +971,16 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   number changes; the chats page reads "Sent · replaced by order N". Only an order still pending or confirmed, cash on
   delivery, unpaid and holding SatoSlim alone is replaced (`replacementBlocker`); any other reads "Sent · boxes kept:"
   with the reason, and the note still tells the team.
-- **The tick (his, in his Chrome):** Easy Orders → Settings → "انتقل إلى" → Public API → the row described "Orders" →
-  تعديل → tick the create-orders box (`orders:create`) → حفظ. Same care as above: never press "toggle id visibility",
-  never read the page's text or print a link. Until it is ticked a create answers 403: each such chat reads "Waiting
-  for the Easy Orders key", is asked again every 10 minutes, and every other chat's status and notes still go.
-- **Proof, with no side effect:** `createOrder` with an empty `products` list through `railway run` (service
-  `phoenix-people-workforce`, environment `production`). Without the scope it answers 403; with it, 400 or 422 (the
-  body is refused, so nothing is made).
+- **DONE 8 Dec 2026 17:50 (his pick "Tick it in my Chrome"):** the "Orders" key now holds `orders:read`,
+  `orders:update` and `orders:create`; delete stays off. The tick: Easy Orders → Settings → "انتقل إلى" → Public API →
+  the row described "Orders" → تعديل → tick **انشاء طلبات** (`orders:create`) → حفظ, then wait out the "تراجع" (undo)
+  toast. Same care as above: never press "toggle id visibility", never read the page's text or print a link. Again
+  only on his word. Without it a create answers 403: each such chat reads "Waiting for the Easy Orders key", is asked
+  again every 10 minutes, and every other chat's status and notes still go.
+- **Proof, with no side effect:** `createOrder` with an empty body (no products, no buyer) through `railway run`
+  (service `phoenix-people-workforce`, environment `production`). Without the scope it answers 403 "permission
+  denied"; with it, 400 "validation failed" (full_name, phone, address required), so nothing is made. Measured both,
+  8 Dec 2026; the tick took about a minute to reach the API.
 - **Safety it keeps:** every create is a new order, so the attempt is saved on the chat BEFORE the create; an answer
   that never came back is looked for in Phoenix's own orders (that buyer's number, those boxes, placed after) for 15
   minutes and only then sent again. The old order is cancelled BEFORE the new one is confirmed; if the agency moved
