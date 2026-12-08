@@ -1,22 +1,28 @@
 import assert from "node:assert/strict";
 
+import { operatorWatchBlocksTelegramFallback } from "../src/lib/notifications/operator-watch-channel-guard.ts";
 import { closeSupportTicket, replyToSupportTicket, supportCairoClock, supportMessageView, takeSupportTicket, type SupportDeskActor } from "../src/lib/support-bot/admin.ts";
 import type { SupportFix } from "../src/lib/support-bot/fix-store.ts";
 import { liveSupportFixPorts } from "../src/lib/support-bot/fixes.ts";
 import { SUPPORT_GUIDES, supportGuideFingerprint } from "../src/lib/support-bot/guides.ts";
 import { invalidateSupportGuideApprovalsCache } from "../src/lib/support-bot/owner-store.ts";
-import { claimOwedSupportMessage } from "../src/lib/support-bot/resend-store.ts";
+import { claimOwedSupportMessage, endOwedSupportMessage } from "../src/lib/support-bot/resend-store.ts";
 import { runSupportResend } from "../src/lib/support-bot/resend.ts";
 import {
+  SUPPORT_BOT_ADMIN_PATH,
+  SUPPORT_GIVEN_UP_LINES,
   SUPPORT_RESEND_BATCH,
   SUPPORT_RESEND_CLAIM_MINUTES,
   SUPPORT_RESEND_FAILURES_PER_FIRE,
   SUPPORT_RESEND_MINUTES,
   parseSupportResendPayload,
+  supportGivenUpNotice,
+  supportGivenUpTickets,
   supportMessageIsFromDesk,
   supportResendPlan,
   supportResendVerdict,
   supportSendProblem,
+  type SupportGivenUpMessage,
   type SupportResendButton,
   type SupportResendKind,
   type SupportResendLater,
@@ -42,10 +48,16 @@ import { outboundCalls, withPostgrestStandIn, writesTo, type RpcAnswer, type Row
 //   5. A ticket's messages keep their order, and a fire stops after three that Telegram again did not take.
 //   6. A dry run sends nothing and writes nothing.
 //   7. The buttons go out again as they were, the watch runs it on every fire, and its log line is counts.
+//   8. A give-up that leaves the person without the reply is told to the desk, once, in one note that never
+//      carries the words of the reply (owner, 8 Dec 2026: "make Phoenix Support tell me when a lost reply is
+//      given up") — and a give-up because the conversation went on is not.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SUPPORT_KEY = "test-only-support-bot-key";
 const OPTIONS = { env: { TELEGRAM_SUPPORT_BOT_TOKEN: SUPPORT_KEY }, resets: [invalidateSupportWordingCache, invalidateSupportGuideApprovalsCache] };
+/** The address Phoenix is served at, so a note can carry its link. */
+const APP = "https://phoenix.example.test";
+const OPTIONS_WITH_APP = { ...OPTIONS, env: { ...OPTIONS.env, PHOENIX_APP_URL: APP } };
 
 const MINUTE = 60_000;
 /** 11:00 in Cairo on a Tuesday. */
@@ -54,7 +66,7 @@ const iso = (at: number) => new Date(at).toISOString();
 
 const PERSON = { chat: "900003", hrId: "ZZ-9003", name: "Test Person Three" };
 const OTHER = { chat: "900004", hrId: "ZZ-9004", name: "Test Person Four" };
-const OWNER = { hrId: "ZZ-9001", name: "Test Person One" };
+const OWNER = { chat: "900001", hrId: "ZZ-9001", name: "Test Person One" };
 const TICKET_A = "7c1d0000-0000-4000-8000-00000000000a";
 const TICKET_B = "7c1d0000-0000-4000-8000-00000000000b";
 const TICKET_C = "7c1d0000-0000-4000-8000-00000000000c";
@@ -159,7 +171,7 @@ function said(values: { at?: number; author: "bot" | "owner" | "person"; id: str
   };
 }
 
-function world(input: { approvals?: Row[]; messages: Row[]; people?: Row[]; settings?: Row[]; tickets?: Row[] }, telegram: Telegram): StandIn {
+function world(input: { approvals?: Row[]; messages: Row[]; ownerChat?: boolean; people?: Row[]; settings?: Row[]; tickets?: Row[] }, telegram: Telegram): StandIn {
   return {
     outbound: telegramOf(telegram),
     tables: {
@@ -172,6 +184,8 @@ function world(input: { approvals?: Row[]; messages: Row[]; people?: Row[]; sett
       employees: [],
       support_bot_conversations: input.tickets ?? [ticket(TICKET_A), ticket(TICKET_B), ticket(TICKET_C, { chat_id: OTHER.chat, hr_id: OTHER.hrId, person_name: OTHER.name })],
       support_bot_guide_approvals: input.approvals ?? [],
+      // The owner's own chat with the bot, when a test gives him one: a note to the desk arrives there.
+      support_bot_identities: input.ownerChat ? [{ chat_id: OWNER.chat, hr_id: OWNER.hrId, language: "en", last_seen_at: iso(NOW - 24 * 60 * MINUTE) }] : [],
       support_bot_messages: input.messages,
       support_bot_settings: input.settings ?? [],
       support_bot_wording: [],
@@ -194,14 +208,14 @@ const STILL_OWED = { late: false, owed: true, payload: true, reason: SLOW };
 const DELIVERED = { late: true, owed: false, payload: false, reason: null };
 
 /** One fire of the resend against a world, at `NOW` unless told otherwise. */
-async function fire(standIn: StandIn, options: { dryRun?: boolean; now?: number } = {}) {
+async function fire(standIn: StandIn, options: { app?: boolean; dryRun?: boolean; now?: number } = {}) {
   let result: Awaited<ReturnType<typeof runSupportResend>> | null = null;
   const seen = await withPostgrestStandIn(
     standIn,
     async () => {
       result = await runSupportResend({ dryRun: options.dryRun, now: new Date(options.now ?? NOW) });
     },
-    OPTIONS,
+    options.app ? OPTIONS_WITH_APP : OPTIONS,
   );
   assert.ok(result, "control: the fire answered");
   return { result: result as Awaited<ReturnType<typeof runSupportResend>>, seen };
@@ -365,7 +379,7 @@ async function testATypedReplyArrivesLate() {
 
       // Ten minutes on Telegram is still unwell: offered, not taken, still owed.
       const stillUnwell = await runSupportResend({ now: new Date(started + 10 * MINUTE) });
-      assert.deepEqual(stillUnwell, { delivered: 0, dryRun: false, ended: 0, owed: 1, stillOwed: 1, waiting: 0 });
+      assert.deepEqual(stillUnwell, { delivered: 0, dryRun: false, ended: 0, owed: 1, stillOwed: 1, toldAbout: 0, waiting: 0 });
       assert.equal(telegram.took.length, 2);
       assert.deepEqual([kept.resend_tries, kept.resend_claimed_at, kept.resend_until != null, kept.send_error], [1, null, true, SLOW], "it stays owed, its try counted and its claim let go for the next fire");
       assert.equal((await getSupportConversation(TICKET_A))?.answeredAt, null);
@@ -373,7 +387,7 @@ async function testATypedReplyArrivesLate() {
       // Twenty minutes on Telegram takes it.
       telegram.answer = "takes";
       const arrived = await runSupportResend({ now: new Date(started + 20 * MINUTE) });
-      assert.deepEqual(arrived, { delivered: 1, dryRun: false, ended: 0, owed: 1, stillOwed: 0, waiting: 0 }, "🔴 HEADLINE 2: a lost reply reaches the person on a later fire of the watch");
+      assert.deepEqual(arrived, { delivered: 1, dryRun: false, ended: 0, owed: 1, stillOwed: 0, toldAbout: 0, waiting: 0 }, "🔴 HEADLINE 2: a lost reply reaches the person on a later fire of the watch");
       assert.equal(telegram.took.length, 3);
       assert.deepEqual(
         [telegram.took[2]!.chat_id, telegram.took[2]!.text],
@@ -395,7 +409,7 @@ async function testATypedReplyArrivesLate() {
 
       // And it is never sent a second time.
       const after = outboundCalls(seen).length;
-      assert.deepEqual(await runSupportResend({ now: new Date(started + 30 * MINUTE) }), { delivered: 0, dryRun: false, ended: 0, owed: 0, stillOwed: 0, waiting: 0 });
+      assert.deepEqual(await runSupportResend({ now: new Date(started + 30 * MINUTE) }), { delivered: 0, dryRun: false, ended: 0, owed: 0, stillOwed: 0, toldAbout: 0, waiting: 0 });
       assert.equal(outboundCalls(seen).length, after, "🔴 HEADLINE 2: a reply that arrived is never offered again");
     },
     OPTIONS,
@@ -474,7 +488,7 @@ async function testTheDesksNotesAreOwedToo() {
       for (const message of kept) message.resend_tries ??= 0; // the column's default in the database
 
       telegram.answer = "takes";
-      assert.deepEqual(await runSupportResend({ now: new Date(started + 10 * MINUTE) }), { delivered: 3, dryRun: false, ended: 0, owed: 3, stillOwed: 0, waiting: 0 });
+      assert.deepEqual(await runSupportResend({ now: new Date(started + 10 * MINUTE) }), { delivered: 3, dryRun: false, ended: 0, owed: 3, stillOwed: 0, toldAbout: 0, waiting: 0 });
       assert.deepEqual(
         telegram.took.slice(3).map((sent) => sent.text),
         telegram.took.slice(0, 3).map((sent) => sent.text),
@@ -495,7 +509,7 @@ async function testWhatEndsIt() {
     const telegram: Telegram = { answer: "takes", took: [] };
     const standIn = world({ messages: [owed({ at: NOW - 61 * MINUTE, id: "m-old" }), owed({ at: NOW - 59 * MINUTE, id: "m-young", ticket: TICKET_B })] }, telegram);
     const { result } = await fire(standIn);
-    assert.deepEqual(result, { delivered: 1, dryRun: false, ended: 1, owed: 2, stillOwed: 0, waiting: 0 });
+    assert.deepEqual(result, { delivered: 1, dryRun: false, ended: 1, owed: 2, stillOwed: 0, toldAbout: 1, waiting: 0 });
     assert.deepEqual(state(standIn, "m-old"), GIVEN_UP, "🔴 HEADLINE 3: past its hour a lost message is given up — it stays on its ticket as not delivered, with nothing kept to send");
     assert.deepEqual(state(standIn, "m-young"), DELIVERED, "control: a minute inside its hour it is still sent");
     assert.deepEqual(telegram.took.map((sent) => sent.text), ["The words of m-young."], "🔴 and nothing an hour old reaches anybody");
@@ -551,7 +565,7 @@ async function testWhatEndsIt() {
     const telegram: Telegram = { answer: "blocked", took: [] };
     const standIn = world({ messages: [owed({ id: "m-1" })] }, telegram);
     const { result } = await fire(standIn);
-    assert.deepEqual(result, { delivered: 0, dryRun: false, ended: 1, owed: 1, stillOwed: 0, waiting: 0 });
+    assert.deepEqual(result, { delivered: 0, dryRun: false, ended: 1, owed: 1, stillOwed: 0, toldAbout: 1, waiting: 0 });
     assert.deepEqual(
       state(standIn, "m-1"),
       { late: false, owed: false, payload: false, reason: "Forbidden: bot was blocked by the user" },
@@ -595,7 +609,7 @@ async function testOneFireSendsItNeverTwo() {
     const telegram: Telegram = { answer: "takes", took: [] };
     const standIn = world({ messages: [owed({ claimedAt: NOW - 2 * MINUTE, id: "m-busy", tries: 1 }), owed({ claimedAt: NOW - 6 * MINUTE, id: "m-stale", ticket: TICKET_B, tries: 1 })] }, telegram);
     const { result } = await fire(standIn);
-    assert.deepEqual(result, { delivered: 1, dryRun: false, ended: 0, owed: 2, stillOwed: 0, waiting: 1 });
+    assert.deepEqual(result, { delivered: 1, dryRun: false, ended: 0, owed: 2, stillOwed: 0, toldAbout: 0, waiting: 1 });
     assert.deepEqual(
       telegram.took.map((sent) => sent.text),
       ["The words of m-stale."],
@@ -639,7 +653,7 @@ async function testOneFireSendsItNeverTwo() {
     };
     const { result, seen } = await fire(standIn);
     assert.equal(raced, true, "control: the other fire got in first");
-    assert.deepEqual(result, { delivered: 0, dryRun: false, ended: 0, owed: 1, stillOwed: 0, waiting: 1 });
+    assert.deepEqual(result, { delivered: 0, dryRun: false, ended: 0, owed: 1, stillOwed: 0, toldAbout: 0, waiting: 1 });
     assert.equal(telegram.took.length, 0, "🔴 HEADLINE 4: two fires that read the same message do not both send it — the one that lost the claim sends nothing");
     assert.equal(writesTo(seen, "support_bot_messages").length, 1, "its one write is the claim that took nothing");
     assert.deepEqual(state(standIn, "m-1"), STILL_OWED, "and the message is still the other fire's to deliver");
@@ -663,7 +677,7 @@ async function testOrderAndTheStop() {
       telegram,
     );
     const first = await fire(standIn);
-    assert.deepEqual(first.result, { delivered: 0, dryRun: false, ended: 0, owed: 3, stillOwed: 2, waiting: 1 });
+    assert.deepEqual(first.result, { delivered: 0, dryRun: false, ended: 0, owed: 3, stillOwed: 2, toldAbout: 0, waiting: 1 });
     assert.deepEqual(
       telegram.took.map((sent) => sent.text),
       ["The page.", "Another ticket's answer."],
@@ -674,7 +688,7 @@ async function testOrderAndTheStop() {
     telegram.answer = "takes";
     telegram.took = [];
     const second = await fire(standIn, { now: NOW + 10 * MINUTE });
-    assert.deepEqual(second.result, { delivered: 3, dryRun: false, ended: 0, owed: 3, stillOwed: 0, waiting: 0 });
+    assert.deepEqual(second.result, { delivered: 3, dryRun: false, ended: 0, owed: 3, stillOwed: 0, toldAbout: 0, waiting: 0 });
     assert.deepEqual(telegram.took.map((sent) => sent.text), ["The page.", "Did that solve it?", "Another ticket's answer."], "🔴 HEADLINE 5: and they arrive in the order they were said, oldest first");
   }
 
@@ -685,7 +699,7 @@ async function testOrderAndTheStop() {
     const tickets = ids.map((n) => ticket(`7c1d0000-0000-4000-8000-00000000001${n}`));
     const standIn = world({ messages: ids.map((n, index) => owed({ at: NOW - (20 - index) * MINUTE, id: `m-${n}`, ticket: `7c1d0000-0000-4000-8000-00000000001${n}` })), tickets }, telegram);
     const { result } = await fire(standIn);
-    assert.deepEqual(result, { delivered: 0, dryRun: false, ended: 0, owed: 5, stillOwed: 3, waiting: 2 });
+    assert.deepEqual(result, { delivered: 0, dryRun: false, ended: 0, owed: 5, stillOwed: 3, toldAbout: 0, waiting: 2 });
     assert.equal(telegram.took.length, 3, "🔴 HEADLINE 5: a fire stops offering after three messages Telegram again did not take — the rest wait for the next fire");
     assert.deepEqual(ids.map((n) => row(standIn, `m-${n}`).resend_tries), [1, 1, 1, 0, 0]);
     for (const n of ids) assert.deepEqual(state(standIn, `m-${n}`), STILL_OWED, "and none of them is given up for it");
@@ -699,7 +713,7 @@ async function testADryRunWritesNothing() {
   const standIn = world({ messages: [owed({ id: "m-send" }), owed({ at: NOW - 61 * MINUTE, id: "m-old", ticket: TICKET_B }), owed({ claimedAt: NOW - MINUTE, id: "m-busy", ticket: TICKET_C, tries: 1 })] }, telegram);
   const before = structuredClone(standIn.tables);
   const { result, seen } = await fire(standIn, { dryRun: true });
-  assert.deepEqual(result, { delivered: 1, dryRun: true, ended: 1, owed: 3, stillOwed: 0, waiting: 1 }, "a dry run reports what a fire would do");
+  assert.deepEqual(result, { delivered: 1, dryRun: true, ended: 1, owed: 3, stillOwed: 0, toldAbout: 1, waiting: 1 }, "a dry run reports what a fire would do");
   assert.equal(telegram.took.length, 0, "🔴 HEADLINE 6: a dry run sends nothing");
   assert.equal(seen.filter((entry) => entry.kind === "write").length, 0, "🔴 HEADLINE 6: and writes nothing — not even the giving up");
   assert.deepEqual(standIn.tables, before);
@@ -758,7 +772,7 @@ async function testTheButtonsTheWatchAndTheLog() {
   assert.equal(outcome.hourly, null, "control: this fire was not the first of its hour");
   assert.deepEqual(
     outcome.resend,
-    { delivered: 1, dryRun: false, ended: 0, owed: 1, stillOwed: 0, waiting: 0 },
+    { delivered: 1, dryRun: false, ended: 0, owed: 1, stillOwed: 0, toldAbout: 0, waiting: 0 },
     "🔴 HEADLINE 7: the watch offers the lost replies again on EVERY fire, not once an hour — a lost reply waits minutes, never for the next hour",
   );
   assert.deepEqual(outcome.failed, [], "and no part of the fire failed");
@@ -789,9 +803,276 @@ async function testTheButtonsTheWatchAndTheLog() {
   // A fire with nothing owed says nothing and sends nothing.
   const quiet = world({ messages: [said({ author: "person", id: "p-1" })] }, { answer: "takes", took: [] });
   const silent = await logged(() => fire(quiet));
-  assert.deepEqual(silent.value.result, { delivered: 0, dryRun: false, ended: 0, owed: 0, stillOwed: 0, waiting: 0 });
+  assert.deepEqual(silent.value.result, { delivered: 0, dryRun: false, ended: 0, owed: 0, stillOwed: 0, toldAbout: 0, waiting: 0 });
   assert.ok(!silent.lines.includes("support_bot_resend"), "nothing owed, nothing logged");
   assert.equal(outboundCalls(silent.value.seen).length, 0);
+}
+
+// ── 8. The desk is told when a lost reply is given up ──
+
+const FOOT = "Phoenix Support has stopped trying. Each stays on its ticket as Not delivered.";
+const SECRET_REPLY = "A reply with the secret word marmalade in it.";
+const givenUp = (values: Partial<SupportGivenUpMessage> = {}): SupportGivenUpMessage => ({
+  conversationId: TICKET_A,
+  hrId: PERSON.hrId,
+  kind: "reply",
+  messageId: "m-1",
+  personName: PERSON.name,
+  reason: "hour",
+  sendError: null,
+  ticketNumber: 1010,
+  ...values,
+});
+
+function testTheNoteToTheDesk() {
+  assert.equal(supportGivenUpNotice([]), null, "nothing given up, nothing to tell");
+  assert.equal(operatorWatchBlocksTelegramFallback("support_bot_reply_given_up"), true, "🔴 HEADLINE 8: a note Telegram did not take never becomes an email");
+
+  assert.deepEqual(
+    supportGivenUpNotice(supportGivenUpTickets([givenUp()])),
+    {
+      text: [`Phoenix Support — a reply never reached ${PERSON.name}.`, "", `• PS-1010 · ${PERSON.name} — the typed reply. Telegram did not take it for an hour.`, "", FOOT].join("\n"),
+      title: `Phoenix Support — a reply never reached ${PERSON.name}`,
+    },
+    "🔴 HEADLINE 8: the note names the ticket, the person, what was lost and why",
+  );
+
+  // What was lost, and why, each in plain words.
+  const lineOf = (values: Partial<SupportGivenUpMessage>) => supportGivenUpNotice(supportGivenUpTickets([givenUp(values)]))!.text.split("\n")[2]!;
+  assert.deepEqual(
+    [lineOf({ kind: "turn" }), lineOf({ kind: "note" }), lineOf({ kind: null, reason: "unreadable" })],
+    [
+      `• PS-1010 · ${PERSON.name} — Phoenix Support's answer. Telegram did not take it for an hour.`,
+      `• PS-1010 · ${PERSON.name} — a note from the desk. Telegram did not take it for an hour.`,
+      `• PS-1010 · ${PERSON.name} — a message. What was kept of it could not be read.`,
+    ],
+  );
+  assert.deepEqual(
+    [
+      lineOf({ reason: "refused", sendError: "Forbidden: bot was blocked by the user" }),
+      lineOf({ reason: "refused", sendError: null }),
+      lineOf({ reason: "not_served" }),
+      lineOf({ reason: "page_withdrawn" }),
+    ].map((line) => line.split(" — the typed reply. ")[1]),
+    ["The person has blocked the bot on Telegram, so nothing reaches them there.", "Telegram refused it.", "This person can no longer be written to.", "Its guide page is no longer approved."],
+    "a refusal is told in the desk's own words for it, never Telegram's shorthand",
+  );
+  const nameless = supportGivenUpNotice(supportGivenUpTickets([givenUp({ personName: "  " })]))!;
+  assert.deepEqual([nameless.title, nameless.text.split("\n")[2]!.slice(0, 26)], ["Phoenix Support — a reply never reached an employee", "• PS-1010 · An employee — "], "a ticket with no name kept still tells");
+
+  // One line a ticket: its first given-up message speaks for it, and the rest are counted.
+  const tickets = supportGivenUpTickets([
+    givenUp({ kind: "turn", messageId: "m-a1" }),
+    givenUp({ kind: "turn", messageId: "m-a2" }),
+    givenUp({ conversationId: TICKET_C, messageId: "m-c1", personName: OTHER.name, ticketNumber: 1012 }),
+    givenUp({ kind: "note", messageId: "m-a3" }),
+  ]);
+  assert.deepEqual(
+    tickets.map((ticket) => [ticket.conversationId, ticket.messageId, ticket.messages]),
+    [
+      [TICKET_A, "m-a1", 3],
+      [TICKET_C, "m-c1", 1],
+    ],
+  );
+  assert.deepEqual(supportGivenUpNotice(tickets), {
+    text: [
+      "Phoenix Support — replies on 2 tickets never arrived.",
+      "",
+      `• PS-1010 · ${PERSON.name} — Phoenix Support's answer and 2 more of its messages. Telegram did not take it for an hour.`,
+      `• PS-1012 · ${OTHER.name} — the typed reply. Telegram did not take it for an hour.`,
+      "",
+      FOOT,
+    ].join("\n"),
+    title: "Phoenix Support — replies on 2 tickets never arrived",
+  });
+
+  // 🔴 One Telegram message holds 4,096 characters and refuses a longer one whole: the note is always one that fits.
+  const many = Array.from({ length: 30 }, (_, index) => givenUp({ conversationId: `ticket-${index}`, messageId: `m-${index}`, ticketNumber: 2000 + index }));
+  const crowded = supportGivenUpNotice(supportGivenUpTickets(many))!.text.split("\n");
+  assert.equal(crowded.filter((line) => line.startsWith("• ")).length, SUPPORT_GIVEN_UP_LINES, "a note names twelve tickets at most");
+  assert.equal(crowded.at(-3), `And ${30 - SUPPORT_GIVEN_UP_LINES} more, on the Phoenix Support screen.`, "and counts the rest");
+  const longNames = many.map((entry) => ({ ...entry, personName: "N".repeat(900) }));
+  const long = supportGivenUpNotice(supportGivenUpTickets(longNames))!.text;
+  assert.ok(long.length < 4096, `🔴 HEADLINE 8: the note always fits one Telegram message (${long.length} characters)`);
+  assert.ok(/^And \d+ more, on the Phoenix Support screen\.$/m.test(long), "what did not fit is counted");
+  assert.ok(!/…|\.\.\./.test(`${long}\n${crowded.join("\n")}`), "nothing is cut with dots");
+}
+
+const bell = (standIn: StandIn): Row[] => standIn.tables.notification_events ?? [];
+const bellChannels = (standIn: StandIn): string[] => (standIn.tables.notification_deliveries ?? []).map((delivery) => String(delivery.channel)).sort();
+const toOwner = (telegram: Telegram): Sent[] => telegram.took.filter((sent) => String(sent.chat_id) === OWNER.chat);
+
+async function testTheDeskIsToldOfAGiveUp() {
+  // His typed reply, past its hour, by day, with his own chat with the bot.
+  {
+    const telegram: Telegram = { answer: "takes", took: [] };
+    const standIn = world({ messages: [owed({ at: NOW - 61 * MINUTE, id: "m-old", kind: "reply", text: SECRET_REPLY })], ownerChat: true }, telegram);
+    const { result } = await fire(standIn, { app: true });
+    assert.deepEqual(result, { delivered: 0, dryRun: false, ended: 1, owed: 1, stillOwed: 0, toldAbout: 1, waiting: 0 });
+    assert.deepEqual(state(standIn, "m-old"), GIVEN_UP, "control: it was given up");
+    assert.deepEqual(
+      telegram.took.map((sent) => [String(sent.chat_id), sent.text]),
+      [[OWNER.chat, [`Phoenix Support — a reply never reached ${PERSON.name}.`, "", `• PS-1010 · ${PERSON.name} — the typed reply. Telegram did not take it for an hour.`, "", FOOT].join("\n")]],
+      "🔴 HEADLINE 8: a lost reply that is given up is told to him, in his own chat with Phoenix Support — and nothing goes to the person",
+    );
+    assert.deepEqual(telegram.took[0]!.reply_markup, { inline_keyboard: [[{ text: "Open the ticket", url: `${APP}${SUPPORT_BOT_ADMIN_PATH}?ticket=${TICKET_A}` }]] }, "with one button, to that ticket");
+    assert.deepEqual(
+      bell(standIn).map((event) => [event.module, event.event_type, event.action_url]),
+      [["support_requests", "support_bot_reply_given_up", `${SUPPORT_BOT_ADMIN_PATH}?ticket=${TICKET_A}`]],
+      "🔴 HEADLINE 8: and on the bell, opening on that ticket",
+    );
+    assert.deepEqual(bellChannels(standIn), ["in_app", "push"], "🔴 once it reached his own chat the notification bot does not repeat it, and it is never an email");
+    assert.ok(!JSON.stringify([telegram.took, bell(standIn), standIn.tables.notification_deliveries ?? []]).includes("marmalade"), "🔴 HEADLINE 8: the words of the reply are in neither the note nor the bell");
+
+    // Told once: the message owes nothing more, so the next fire has nothing to say.
+    const again = await fire(standIn, { app: true });
+    assert.deepEqual([again.result.owed, again.result.toldAbout, telegram.took.length, bell(standIn).length], [0, 0, 1, 1], "🔴 HEADLINE 8: he is told once");
+  }
+
+  // The conversation went on without it: nobody is left waiting, so nobody is told.
+  {
+    const telegram: Telegram = { answer: "takes", took: [] };
+    const standIn = world({ messages: [owed({ id: "m-1", kind: "turn" }), said({ author: "person", id: "p-1" })], ownerChat: true }, telegram);
+    const { result } = await fire(standIn, { app: true });
+    assert.deepEqual(
+      [result.ended, result.toldAbout, telegram.took.length, bell(standIn).length],
+      [1, 0, 0, 0],
+      "🔴 HEADLINE 8: a reply given up because the conversation went on without it is told to nobody",
+    );
+  }
+
+  // Several tickets in one fire are ONE note.
+  {
+    const telegram: Telegram = { answer: "takes", took: [] };
+    const standIn = world(
+      {
+        messages: [
+          owed({ at: NOW - 63 * MINUTE, id: "m-a1" }),
+          owed({ at: NOW - 62 * MINUTE, id: "m-a2" }),
+          owed({ at: NOW - 61 * MINUTE, id: "m-c1", kind: "reply", ticket: TICKET_C }),
+        ],
+        ownerChat: true,
+      },
+      telegram,
+    );
+    const { result } = await fire(standIn, { app: true });
+    assert.deepEqual(result, { delivered: 0, dryRun: false, ended: 3, owed: 3, stillOwed: 0, toldAbout: 2, waiting: 0 });
+    assert.deepEqual(
+      telegram.took.map((sent) => sent.text),
+      [
+        [
+          "Phoenix Support — replies on 2 tickets never arrived.",
+          "",
+          `• PS-1010 · ${PERSON.name} — Phoenix Support's answer and 1 more of its messages. Telegram did not take it for an hour.`,
+          `• PS-1012 · ${OTHER.name} — the typed reply. Telegram did not take it for an hour.`,
+          "",
+          FOOT,
+        ].join("\n"),
+      ],
+      "🔴 HEADLINE 8: one fire is one note, however many tickets it gave up on",
+    );
+    assert.deepEqual(telegram.took[0]!.reply_markup, { inline_keyboard: [[{ text: "Open Phoenix Support", url: `${APP}${SUPPORT_BOT_ADMIN_PATH}` }]] });
+    assert.deepEqual(
+      bell(standIn).map((event) => event.action_url),
+      [SUPPORT_BOT_ADMIN_PATH],
+      "and one line on the bell, opening the screen that lists them",
+    );
+  }
+
+  // At night nothing is sent: the bell alone holds it.
+  {
+    const night = Date.parse("2026-12-08T21:30:00.000Z");
+    const telegram: Telegram = { answer: "takes", took: [] };
+    const standIn = world({ messages: [owed({ at: night - 61 * MINUTE, id: "m-old", kind: "reply" })], ownerChat: true }, telegram);
+    const { result } = await fire(standIn, { app: true, now: night });
+    assert.deepEqual([result.toldAbout, telegram.took.length, bell(standIn).length], [1, 0, 1], "🔴 HEADLINE 8: at 23:30 nothing is sent to anybody, and the bell holds the note");
+    assert.deepEqual(bellChannels(standIn), ["in_app"], "🔴 the bell alone: nothing rings at night");
+  }
+
+  // A later try the person's Telegram refused for good, told to somebody with no chat of their own with the bot.
+  {
+    const telegram: Telegram = { answer: "blocked", took: [] };
+    const standIn = world({ messages: [owed({ id: "m-1", kind: "reply" })] }, telegram);
+    const { result } = await fire(standIn);
+    assert.deepEqual([result.ended, result.toldAbout, toOwner(telegram).length], [1, 1, 0]);
+    assert.ok(
+      JSON.stringify(bell(standIn)).includes(`• PS-1010 · ${PERSON.name} — the typed reply. The person has blocked the bot on Telegram, so nothing reaches them there.`),
+      "🔴 HEADLINE 8: a refusal that will not clear is told with its reason, in plain words",
+    );
+    assert.ok(bellChannels(standIn).includes("in_app") && !bellChannels(standIn).includes("email"), "on the bell, never by email");
+  }
+
+  // The other give-ups that leave the person without the reply are told too, each with its own reason.
+  const guide = SUPPORT_GUIDES[0]!;
+  const ownerRow = { hr_id: OWNER.hrId, is_active: true, is_test_persona: false, login_id: "test.owner", name: OWNER.name, role: "Super Admin" };
+  const left: Array<{ line: string; message: Row; people?: Row[]; what: string }> = [
+    {
+      line: `• PS-1010 · ${PERSON.name} — Phoenix Support's answer. This person can no longer be written to.`,
+      message: owed({ id: "m-1" }),
+      people: [{ hr_id: PERSON.hrId, is_active: false, is_test_persona: false, name: PERSON.name }, ownerRow],
+      what: "a person whose login was switched off",
+    },
+    { line: `• PS-1010 · ${PERSON.name} — Phoenix Support's answer. Its guide page is no longer approved.`, message: owed({ id: "m-1", wordingKey: `guide_${guide.key}` }), what: "a guide page no longer approved" },
+    { line: `• PS-1010 · ${PERSON.name} — a message. What was kept of it could not be read.`, message: owed({ id: "m-1", payload: null }), what: "a kept message that cannot be read" },
+  ];
+  for (const entry of left) {
+    const telegram: Telegram = { answer: "takes", took: [] };
+    const standIn = world({ messages: [entry.message], people: entry.people }, telegram);
+    const { result } = await fire(standIn);
+    assert.deepEqual([result.ended, result.toldAbout, telegram.took.length], [1, 1, 0], `🔴 HEADLINE 8: ${entry.what} → given up, nothing sent to the person, and the desk is told`);
+    assert.ok(JSON.stringify(bell(standIn)).includes(entry.line), `${entry.what}: the note says why (${JSON.stringify(bell(standIn).map((event) => event.metadata))})`);
+  }
+  // A message whose ticket is gone names nobody, so there is nothing to tell.
+  {
+    const standIn = world({ messages: [owed({ id: "m-1", ticket: NO_SUCH_TICKET })] }, { answer: "takes", took: [] });
+    const { result } = await fire(standIn);
+    assert.deepEqual([result.ended, result.toldAbout, bell(standIn).length], [1, 0, 0]);
+  }
+
+  // Another fire ended it between this fire's read and its own statement: that fire told him, this one does not.
+  {
+    const telegram: Telegram = { answer: "takes", took: [] };
+    const standIn = world({ messages: [owed({ at: NOW - 61 * MINUTE, id: "m-old", kind: "reply" })], ownerChat: true }, telegram);
+    let racing = true;
+    standIn.failReads = {
+      support_bot_conversations: () => {
+        if (racing) {
+          racing = false;
+          Object.assign(row(standIn, "m-old"), { resend_claimed_at: null, resend_payload: null, resend_until: null });
+        }
+        return null;
+      },
+    };
+    const { result } = await fire(standIn, { app: true });
+    assert.deepEqual(
+      [result.ended, result.toldAbout, telegram.took.length, bell(standIn).length],
+      [1, 0, 0, 0],
+      "🔴 HEADLINE 8: two fires that read the same message tell him once — only the one whose own statement ended it",
+    );
+
+    const direct = world({ messages: [owed({ id: "m-1" })] }, { answer: "takes", took: [] });
+    const answers: boolean[] = [];
+    await withPostgrestStandIn(
+      direct,
+      async () => {
+        answers.push(await endOwedSupportMessage("m-1"), await endOwedSupportMessage("m-1"));
+      },
+      OPTIONS,
+    );
+    assert.deepEqual(answers, [true, false], "the store says whether THIS call ended it");
+  }
+
+  // Nobody who may be told: the give-up still stands, and the fire still answers.
+  {
+    const telegram: Telegram = { answer: "takes", took: [] };
+    const standIn = world(
+      { messages: [owed({ at: NOW - 61 * MINUTE, id: "m-old" })], people: [{ hr_id: PERSON.hrId, is_active: true, is_test_persona: false, login_id: "test.three", name: PERSON.name, role: "Employee" }] },
+      telegram,
+    );
+    const { result } = await fire(standIn);
+    assert.deepEqual([result.ended, result.toldAbout, bell(standIn).length], [1, 0, 0]);
+    assert.deepEqual(state(standIn, "m-old"), GIVEN_UP);
+  }
 }
 
 /** A ticket read through the real store, in a stand-in run of its own. */
@@ -816,4 +1097,6 @@ export async function runSupportBotResendTests() {
   await testOrderAndTheStop();
   await testADryRunWritesNothing();
   await testTheButtonsTheWatchAndTheLog();
+  testTheNoteToTheDesk();
+  await testTheDeskIsToldOfAGiveUp();
 }

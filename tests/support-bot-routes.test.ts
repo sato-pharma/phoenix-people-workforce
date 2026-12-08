@@ -916,10 +916,12 @@ async function testTheFixesTab() {
   const PERSON_HR = "ZZ-9401";
   const PERSON_CHAT = "987650401";
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-  const fixRow = (id: string, field: string, oldValue: unknown, newValue: unknown) => ({
+  // Each request gets its OWN age. The tab lists the newest first, and two rows stamped by two calls of
+  // "30 minutes ago" land a millisecond apart on a busy runner, which swapped them (CI, 8 Dec 2026).
+  const fixRow = (id: string, field: string, oldValue: unknown, newValue: unknown, askedMinutesAgo: number) => ({
     chat_id: PERSON_CHAT,
     conversation_id: TICKET,
-    created_at: minutesAgo(30),
+    created_at: minutesAgo(askedMinutesAgo),
     decided_at: null,
     decided_by_hr_id: null,
     field,
@@ -933,15 +935,15 @@ async function testTheFixesTab() {
     undo_until: null,
     undone_at: null,
     undone_by_hr_id: null,
-    updated_at: minutesAgo(30),
+    updated_at: minutesAgo(askedMinutesAgo),
     values_wiped_at: null,
   });
   const standIn = world();
   standIn.tables.employees = [{ hr_id: PERSON_HR, mobile_number: "01000000001", residence_address: "1 Test Street", residence_area: "Test Area", residence_city: "Test City", updated_at: minutesAgo(900) }];
   standIn.tables.employee_locations = [];
   standIn.tables.support_bot_fixes = [
-    fixRow(FIX_MOBILE, "mobile_number", { mobile: "01000000001" }, { mobile: "01000000002" }),
-    fixRow(FIX_ADDRESS, "home_address", { address: "1 Test Street", area: "Test Area", city: "Test City" }, { address: "2 Test Road", area: "Test Area", city: "Test City" }),
+    fixRow(FIX_MOBILE, "mobile_number", { mobile: "01000000001" }, { mobile: "01000000002" }, 30),
+    fixRow(FIX_ADDRESS, "home_address", { address: "1 Test Street", area: "Test Area", city: "Test City" }, { address: "2 Test Road", area: "Test Area", city: "Test City" }, 31),
   ];
   standIn.tables.support_bot_fix_sessions = [];
 
