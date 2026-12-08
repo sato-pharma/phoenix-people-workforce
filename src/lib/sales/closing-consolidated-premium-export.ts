@@ -1,5 +1,6 @@
 // The CONSOLIDATED premium closing — several months of one line added together, written into the
-// owner's premium engine. Super Admin and the CEO only (owner, 2026-09-14: "Premium engine, summed").
+// owner's premium engine. Super Admin and the CEO (owner, 2026-09-14: "Premium engine, summed") and
+// the SFE Manager (owner, 2026-12-08) — canExportConsolidatedClosing is the one gate.
 //
 // 🔒 The engine is FILLED, never rebuilt: this hands fillClosingEngine an ordinary fill, built from the
 // months added together and then relabelled for the span by consolidateEngineFill.

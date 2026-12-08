@@ -1,5 +1,6 @@
 // The CONSOLIDATED closing workbook — several months of one line added together, written as the
-// closing's own workbook. Super Admin and the CEO only (owner, 2026-09-14).
+// closing's own workbook. Super Admin and the CEO (owner, 2026-09-14) and the SFE Manager (owner,
+// 2026-12-08) — canExportConsolidatedClosing is the one gate.
 //
 // 🔒 THE MONTHLY CLOSING EXPORT IS FROZEN, so this ships BESIDE it and replaces nothing. It re-runs
 // that route's own per-month pipeline — the same loaders, the same place filter, the same shared store

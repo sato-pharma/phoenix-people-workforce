@@ -7566,7 +7566,7 @@ await runTest(
 );
 
 await runTest(
-  "a consolidated closing adds several months of one line, splits each month on its own before adding, relabels both workbooks for the span, and is offered to the Super Admin and the CEO only",
+  "a consolidated closing adds several months of one line, splits each month on its own before adding, relabels both workbooks for the span, and is offered to the Super Admin, the CEO and the SFE Manager only",
   runClosingConsolidatedExportTests,
 );
 

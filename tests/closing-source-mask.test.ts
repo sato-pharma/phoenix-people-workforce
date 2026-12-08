@@ -176,7 +176,7 @@ export function runClosingSourceMaskTests() {
     + "list is a new place El Qema can be seen.",
   );
 
-  // The consolidated export (several months of one line, Super Admin and CEO only — owner,
+  // The consolidated export (several months of one line, Super Admin, CEO and SFE Manager only — owner,
   // 2026-09-14) re-runs the export route's per-month pipeline, so it reveals for the same reason and
   // must drop the rows on the same way out.
   const consolidatedExport = sources.find(
