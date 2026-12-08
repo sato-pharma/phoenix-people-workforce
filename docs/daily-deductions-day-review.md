@@ -43,11 +43,48 @@ It is born **Pending** (no automatic decision). Then:
 
 - **The employee sees it at once** on their own Deductions page as "Under review", with the comment as its
   reason (the portal ledger reads every live candidate from September 2026 on).
+- **The employee and their managers are TOLD at once** that it was raised and is under review — see
+  "Who is told, and when" below.
 - **Payroll charges it only once it is "Approved for Payroll"** on the Deductions screen, Other tab, in
   that payroll month — the same gate as every other category.
-- **When it is pushed to the employee** from the Deductions screen, the employee's email carries the
-  comment as "Comment from HR" beside the amount and the day (email only — in-app and Telegram stay free
-  of figures and reasons, as for every deduction).
+- **When it is pushed to the employee** from the Deductions screen after approval, a second notice says it
+  is **recorded**; the employee's email carries the comment as "Comment from HR" beside the amount and the
+  day (email only — in-app and Telegram stay free of figures and reasons, as for every deduction).
+
+## Who is told, and when
+
+**Owner, 8 Dec 2026:** "in daily deduction and pushed deductions to weam team but no any notification is
+fi5red".
+
+That night he pushed half a day (7 November 2026, comment "Weekly meetings are only on Thursdays.") to
+the six Medical Reps of one District Manager, between 22:35 and 22:37 Cairo. The audit log held the six
+pushes and `notification_events` held **nothing** for any of the six: the push wrote the Pending row and
+called no notifier at all. The only notice a hand-pushed day ever raised was the later one from the
+Deductions screen, after approval. Not a delivery failure — nothing was ever enqueued. (The Release
+button on the same page was working: a line released the evening before produced five sent notices in
+nine seconds.)
+
+The push now tells people **as soon as the row is written**, through the same `notifyDeductionPushed`
+every other deduction uses, with `stage: "under_review"` on the line:
+
+| Who | Channel | What it says |
+| --- | --- | --- |
+| The employee | in-app, Telegram | "Deduction under review" — raised for that month, under review; **no amount, no comment** |
+| The employee | email | the same title, with the amount, the size, the day, HR's comment and "charged only once approved for payroll" |
+| The manager chain (District Manager, Regional Manager if any, National Sales Manager — never the CEO; a non-sales person's direct manager) | in-app, Telegram, **never email** | "Deduction under review for a team member", the person's name and the month, no figure |
+| Hany Saad, for a Medical Rep under him | email copy | the same detail as the employee's email, in the third person |
+
+Nothing in it says "recorded", "deducted" or "charged": a Pending day costs nothing until it is Approved
+for Payroll.
+
+- **The figure is the stored row's**, read back after the write — never the draft's. A row that could not
+  be read back sends no figure.
+- **One notice per pushed day**: the key is the candidate's id (`day-review:<candidate id>`), so a retried
+  task sends nothing twice, and a day pushed again after it was cleared (a new row) tells the person again.
+- **After the reply**: the notices run through `afterResponse`, so the Push button answers as before, and
+  a notice that fails is logged and never undoes the push.
+- The later push from the Deductions screen is keyed on its publication line, so it sends its own
+  "recorded" notice — two moments, two notices.
 
 ## Why it refuses
 
@@ -74,7 +111,10 @@ like a detected day. Refusing at push time says so while the screen is still ope
 - Panel: `src/components/admin/daily-deductions-day-review.tsx`
 - The email comment: `DeductionPushNoticeLine.note` in `src/lib/deductions/notify-deduction.ts`, set in
   `src/lib/deductions/push.ts`
-- Test: `tests/daily-deductions-day-review.test.ts`
+- The under-review notice: `buildDayReviewNoticeLine` (day-review.ts) → `notifyDeductionPushed`, whose
+  stage wording is `deductionNoticeWording` in `src/lib/deductions/notify-deduction.ts`
+- Tests: `tests/daily-deductions-day-review.test.ts`, and the after-the-reply pin in
+  `tests/notices-after-the-reply.test.ts`
 
 The one-day reader now also lists the day's **interviews** (it loaded them and never listed them), so the
 private calendar's day evidence and this panel both show them.

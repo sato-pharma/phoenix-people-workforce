@@ -24,6 +24,7 @@
 
 import { calculateDeductionAmountFromBaseSalary, resolveAppliedDeductionDates } from "@/lib/deductions/calculations.ts";
 import type { DeductionCycleEvidence } from "@/lib/deductions/cycle.ts";
+import type { DeductionPushNoticeLine } from "@/lib/deductions/notify-deduction.ts";
 import type { DeductionsCandidateDraft, DeductionsCategory } from "@/lib/deductions/types.ts";
 
 /** The source system every pushed day carries — what tells it apart from a Loan / Other placeholder. */
@@ -206,5 +207,50 @@ export function buildDayReviewDraft(input: {
       ...(input.charge.cycleEvidence ? { deductionCycle: input.charge.cycleEvidence } : {}),
     },
     dates: [input.date],
+  };
+}
+
+/**
+ * THE NOTICE A PUSH SENDS AT ONCE (owner, 2026-12-08: "pushed deductions to weam team but no any
+ * notification is fi5red"). Until then a hand-pushed day told nobody — the only notice was the later
+ * push from the Deductions screen after approval, so six people had a Pending deduction on their
+ * page and no bell, no Telegram, no email.
+ *
+ * This is the line handed to the one deduction notifier (`notifyDeductionPushed`), marked
+ * "under_review": the employee and the manager chain are told a deduction was RAISED, never that it
+ * was recorded — nothing is charged until it is Approved for Payroll.
+ *
+ * 🔴 The amount is the STORED row's, never the draft's: an email about someone's pay states the figure
+ * that exists. A row that could not be read back sends no figure at all, and is keyed on the push's
+ * own record id so the notice still goes once.
+ *
+ * The key is the candidate's id, so pushing a day again after it was cleared (a new row) tells the
+ * person again, and a later push from the Deductions screen — keyed on its publication line — sends
+ * its own "recorded" notice.
+ */
+export function buildDayReviewNoticeLine(input: {
+  written: { id: string; estimatedAmount: number | null } | null;
+  sourceRecordId: string;
+  employeeHrId: string;
+  employeeName: string | null;
+  monthKey: string;
+  date: string;
+  fraction: DayReviewFraction;
+  comment: string;
+}): DeductionPushNoticeLine {
+  const candidateId = input.written?.id?.trim() || null;
+  const storedAmount = input.written?.estimatedAmount;
+  return {
+    id: candidateId ?? input.sourceRecordId,
+    employeeHrId: input.employeeHrId,
+    employeeName: input.employeeName,
+    monthKey: input.monthKey,
+    category: DAY_REVIEW_CATEGORY,
+    amount: typeof storedAmount === "number" && Number.isFinite(storedAmount) ? storedAmount : null,
+    daysCount: input.fraction,
+    dates: [input.date],
+    note: tidyDayReviewComment(input.comment) || null,
+    noticeKey: candidateId ? `day-review:${candidateId}` : input.sourceRecordId,
+    stage: "under_review",
   };
 }

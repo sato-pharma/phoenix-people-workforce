@@ -9,8 +9,10 @@ import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
 import { dayChargeTarget, ledgerClaimMonthKeys, OFFICE_CYCLE_FIRST_MONTH_KEY } from "@/lib/deductions/cycle.ts";
 import { loadOnePartEmployeeCompacts } from "@/lib/deductions/cycle-population.ts";
+import { notifyDeductionPushed } from "@/lib/deductions/notify-deduction.ts";
 import { insertCandidateDrafts, listCandidatesForMonth, supersedeCandidate } from "@/lib/deductions/service.ts";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
+import { afterResponse } from "@/lib/http/after-response";
 import { privateCalendarHrIdKey, privateCalendarSourceLabels } from "@/lib/private-calendar/logic";
 import { getPrivateCalendarDayEvidence } from "@/lib/private-calendar/service";
 import type { PrivateCalendarSource } from "@/lib/private-calendar/logic";
@@ -21,6 +23,7 @@ import { getActiveDailyPublication } from "./service.ts";
 import { dailyDeductionConnectorLabels, isDailyDeductionConnector } from "./types.ts";
 import {
   buildDayReviewDraft,
+  buildDayReviewNoticeLine,
   chargesOnDay,
   DAY_REVIEW_SOURCE_SYSTEM,
   dayReviewRefusal,
@@ -267,8 +270,9 @@ export type DayReviewPushResult = {
 
 /**
  * Push one day's deduction. It is written "Pending": the employee sees it, with the comment, on his own
- * Deductions page as under review, and payroll charges it only once it is "Approved for Payroll" on the
- * Deductions screen. Refused, with nothing written, when the day cannot be deducted for this person or
+ * Deductions page as under review — and is TOLD at once, with his managers, that it was raised (owner,
+ * 2026-12-08) — and payroll charges it only once it is "Approved for Payroll" on the Deductions screen.
+ * Refused, with nothing written and nobody told, when the day cannot be deducted for this person or
  * another live deduction already charges that day.
  */
 export async function pushDayReviewDeduction(input: {
@@ -339,6 +343,26 @@ export async function pushDayReviewDeduction(input: {
   const compact = compactDeductionsHrId(row.hr_id) ?? undefined;
   const written = (await listCandidatesForMonth({ monthKey: target.monthKey, category: "other", employeeHrIdCompact: compact })).find(
     (candidate) => candidate.sourceSystem === draft.sourceSystem && candidate.sourceRecordId === draft.sourceRecordId,
+  );
+
+  // THE EMPLOYEE AND THE MANAGERS ARE TOLD NOW (owner, 2026-12-08: "pushed deductions to weam team but
+  // no any notification is fi5red"). The row above is Pending, and until that night this function
+  // told nobody: six reps had a deduction on their page with no bell, no Telegram and no email, and
+  // the only notice was the later push from the Deductions screen after approval. It goes through
+  // the one deduction notifier, worded "under review", after the reply — the row is already written,
+  // so a notice that fails is logged and never undoes the push.
+  const noticeLine = buildDayReviewNoticeLine({
+    written: written ? { id: written.id, estimatedAmount: written.estimatedAmount ?? null } : null,
+    sourceRecordId: draft.sourceRecordId,
+    employeeHrId: row.hr_id,
+    employeeName: row.full_name?.trim() || null,
+    monthKey: target.monthKey,
+    date: input.date,
+    fraction: input.fraction,
+    comment,
+  });
+  await afterResponse("day_review_notice:pushed", () =>
+    notifyDeductionPushed({ actorHrId: input.access.hrId ?? null, line: noticeLine }),
   );
 
   return {

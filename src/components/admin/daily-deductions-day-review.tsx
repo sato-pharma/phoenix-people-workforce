@@ -288,9 +288,10 @@ export function DailyDeductionsDayReview({ today }: { today: string }) {
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <span className="min-w-0 break-words">
               <strong>Sent for approval.</strong> {pushed.fraction === 0.5 ? "Half a day" : "1 day"} for {pushed.employeeName} on{" "}
-              {dayLabel(pushed.date)} ({money(pushed.amount)}). {pushed.employeeName} sees it now on their Deductions page as under
-              review, with your comment. Approve it on the Deductions screen — Other tab, {monthLabel(pushed.payrollMonthKey)} —
-              and payroll charges it once it is Approved for Payroll.
+              {dayLabel(pushed.date)} ({money(pushed.amount)}). {pushed.employeeName} is being told now, in the app, on Telegram
+              and by email with your comment, and their managers get a heads-up; it shows on their Deductions page as under
+              review. Approve it on the Deductions screen — Other tab, {monthLabel(pushed.payrollMonthKey)} — and payroll
+              charges it once it is Approved for Payroll.
             </span>
           </p>
         ) : null}
