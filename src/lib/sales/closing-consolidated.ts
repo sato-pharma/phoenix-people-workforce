@@ -2,8 +2,8 @@
 //
 // Owner, 2026-09-14: from the closing screen, pick several months of one line and download one
 // consolidated file, in the closing's own workbook AND in the premium one. Super Admin and the CEO
-// only. The whole workbook, summed; any month on the screen; the store split worked out per month
-// and then added.
+// only then; the SFE Manager too since 2026-12-08 (see canExportConsolidatedClosing). The whole
+// workbook, summed; any month on the screen; the store split worked out per month and then added.
 //
 // Pure: no database, so the rules and the labelling can be tested on their own. The loading lives in
 // monthly-closing-consolidated-export.ts and closing-consolidated-premium-export.ts.
@@ -28,12 +28,21 @@ const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
 /**
  * Who may download a consolidated closing. Owner, 2026-09-14, asked and answered: "Super Admin + CEO".
  *
+ * THE SFE MANAGER TOO, since 2026-12-08 — the owner's own choice ("SFE Manager too"), after he
+ * reported that the SFE account picked several months and its export held one. That was this gate:
+ * with several months on screen the SFE Manager's three single-month buttons were greyed out and no
+ * consolidated ones were drawn, so the only Export left to press was the Details tab's, which is the
+ * LAST month of the span alone. He already reads every line's closing on this screen and downloads
+ * each month's full workbook, so the sum of those months shows him nothing he could not already add
+ * up himself. Nobody else was added: the Finance Manager and the Marketing Manager were offered in
+ * the same question and not chosen.
+ *
  * Asked of the ROLE and nothing wider. `sales:export` reaches down to Medical Rep and system scope is
  * not a person, so neither is a stand-in for this answer. Both routes and the screen ask this one
  * function, so the button can never be offered to someone the route refuses.
  */
 export function canExportConsolidatedClosing(role: string | null | undefined): boolean {
-  return role === "Super Admin" || role === "CEO";
+  return role === "Super Admin" || role === "CEO" || role === "SFE Manager";
 }
 
 /** One month is the ordinary closing, which already has its own three buttons. */

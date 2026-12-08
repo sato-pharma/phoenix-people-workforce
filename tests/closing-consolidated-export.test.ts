@@ -139,7 +139,16 @@ export async function runClosingConsolidatedExportTests() {
   // ── Who, and how many months ─────────────────────────────────────────────────────────────────
   assert.equal(canExportConsolidatedClosing("Super Admin"), true);
   assert.equal(canExportConsolidatedClosing("CEO"), true);
-  for (const role of ["SFE Manager", "National Sales Manager", "Medical Rep", "Employee", "", null, undefined]) {
+  // Owner, 2026-12-08: "SFE Manager too". Until then the SFE Manager picked several months, found his
+  // three export buttons greyed out with no consolidated ones beside them, and the one Export left to
+  // press — the Details tab's — downloaded the last month of the span alone.
+  assert.equal(
+    canExportConsolidatedClosing("SFE Manager"),
+    true,
+    "the SFE Manager downloads the months he picked as one file, not the last month alone",
+  );
+  // The two roles he was offered in the same question and did not choose, then everyone else.
+  for (const role of ["Finance Manager", "Marketing Manager", "National Sales Manager", "Medical Rep", "Employee", "", null, undefined]) {
     assert.equal(canExportConsolidatedClosing(role), false, `${String(role)} is not offered a consolidated closing`);
   }
   assert.deepEqual(resolveConsolidatedPeriods(["2026-09", "2026-07", "2026-08", "2026-08"]), ["2026-07", "2026-08", "2026-09"]);
@@ -226,7 +235,7 @@ export async function runClosingConsolidatedExportTests() {
     const role = body.indexOf("canExportConsolidatedClosing(access.role)");
     const build = body.search(/buildConsolidated(ClosingWorkbook|PremiumClosing)\(/);
     assert.ok(permission > 0 && role > permission, `${route} checks the export permission, then the role`);
-    assert.ok(build > role, `${route} refuses anyone but Super Admin and the CEO before it builds anything`);
+    assert.ok(build > role, `${route} refuses anyone the role gate does not admit before it builds anything`);
   }
 
   const registry = read("src/lib/security/access-registry.ts");
@@ -243,7 +252,7 @@ export async function runClosingConsolidatedExportTests() {
   assert.ok(workspace.includes("canExportConsolidated = false"), "no consolidated button unless the page says so");
   assert.ok(
     workspace.includes("const showConsolidatedExports = isMultiPeriod && canExportConsolidated;"),
-    "the consolidated buttons appear only with several months on screen, and only for the two roles",
+    "the consolidated buttons appear only with several months on screen, and only for the roles the page admits",
   );
   for (const handler of ["handleConsolidatedExport", "handleConsolidatedPremiumExport", "handleConsolidatedPremiumXlsxExport"]) {
     assert.match(
