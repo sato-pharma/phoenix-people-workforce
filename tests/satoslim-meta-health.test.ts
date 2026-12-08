@@ -12,6 +12,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { canSeeSatoslimMetaHealth } from "../src/lib/satoslim-orders/access.ts";
+
 import {
   metaReviewReasons,
   readSatoslimMetaReadings,
@@ -712,10 +714,13 @@ function theWiringHolds() {
   assert.match(job, /minutes: \[57\]/);
   assert.ok(source("src/lib/observability/job-schedule.ts").includes('{ slug: "phoenix-satoslim-meta-health", kind: "cron", schedule: "57 0-8,10-23 * * *", graceSeconds: 3 * HOUR }'));
 
-  // The section sits inside the dashboard, so it is seen by the dashboard's seats and by nobody else.
+  // 🔒 The section is the Super Admin's alone (owner, 8 Dec 2026: Ahmed Amin and the Finance Manager "don't need it;
+  // Super Admin only"): it is not drawn for the dashboard's other seats, and its read never runs for them.
   const dashboard = source("src/components/admin/satoslim/satoslim-dashboard.tsx");
   const whole = dashboard.slice(dashboard.indexOf("export async function SatoslimDashboard("));
-  assert.ok(whole.includes("<SatoslimMetaHealth role={role} />"), "the Meta section is part of the Satoslim dashboard");
+  assert.ok(whole.includes("{canSeeSatoslimMetaHealth(role) ? <SatoslimMetaHealth role={role} /> : null}"), "the Meta section is drawn only behind canSeeSatoslimMetaHealth");
+  assert.equal(canSeeSatoslimMetaHealth("Super Admin"), true);
+  for (const role of ["CEO", "Finance Manager", "Marketing Manager", "Employee"] as const) assert.equal(canSeeSatoslimMetaHealth(role), false, `${role} is not shown Meta account health`);
   assert.equal(dashboard.split("<SatoslimMetaHealth ").length - 1, 1, "and is rendered nowhere else in the file");
   for (const file of ["app/(admin)/admin/satoslim/page.tsx", "app/employee-portals/satoslim/page.tsx"]) {
     const page = source(file);

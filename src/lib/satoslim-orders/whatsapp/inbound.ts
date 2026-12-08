@@ -10,12 +10,14 @@ import {
   effectiveAutoReplies,
   outgoingMessage,
   pickConversation,
+  replyIn,
   replyVars,
   SATOSLIM_REPLY_EVENT,
   satoslimCandidateSenders,
   splitSatoslimDelivery,
   wasHandled,
   withHandled,
+  withVoiceNote,
   type SatoslimConversationState,
   type SatoslimInbound,
   type SatoslimStepContext,
@@ -24,7 +26,6 @@ import { decideSmartStep, readSatoslimMessage, SATOSLIM_SMART_OUTCOMES, smartPla
 import { isSatoslimVoiceConfigured, isSatoslimVoiceNote, writeOutSatoslimVoice } from "./voice";
 import {
   loadOrderForMessage,
-  loadSatoslimQuestions,
   loadSatoslimReplyOverrides,
   loadSatoslimSettings,
   routableConversationsFor,
@@ -85,12 +86,7 @@ async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
     const conversation: SatoslimConversationRow | null = pickConversation(await routableConversationsFor([inbound.waId], now), now);
     if (!conversation) return "no_conversation";
 
-    const [settings, questions, overrides, order] = await Promise.all([
-      loadSatoslimSettings(),
-      loadSatoslimQuestions(),
-      loadSatoslimReplyOverrides(),
-      loadOrderForMessage(conversation.easy_orders_id),
-    ]);
+    const [settings, overrides, order] = await Promise.all([loadSatoslimSettings(), loadSatoslimReplyOverrides(), loadOrderForMessage(conversation.easy_orders_id)]);
 
     const before = conversation.answers ?? {};
     if (heard === undefined && wasHandled(before, inbound.wamid)) return "duplicate";
@@ -103,7 +99,7 @@ async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
       doneReplySent: Boolean(conversation.done_reply_sent_at),
       status: conversation.status,
     };
-    const ctx: SatoslimStepContext = { buttons: settings.buttons, questions, replies: effectiveAutoReplies(overrides, "ar"), repliesEn: effectiveAutoReplies(overrides, "en"), vars: replyVars(order) };
+    const ctx: SatoslimStepContext = { buttons: settings.buttons, replies: effectiveAutoReplies(overrides), vars: replyVars(order) };
 
     // A voice note is listened to first, then read like typed words. The message is claimed BEFORE the listening: the
     // webhook is slow for these seconds, and a redelivery arriving meanwhile must find it already taken.
@@ -121,23 +117,22 @@ async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
     let step = byRules;
     if (settings.smartReplies && SATOSLIM_SMART_OUTCOMES.includes(byRules.outcome) && message.text && !message.replyId && smartReadsLeft(before) && hasAiApiKey()) {
       smartRead = true;
-      const place = smartPlace(state, ctx);
       const facts = ctx.replies.smart_facts;
       const reading = await readSatoslimMessage({
-        approved: { chronic: ctx.replies.faq_chronic, delivery: ctx.replies.faq_delivery, offers: ctx.replies.faq_offers, otherMedical: ctx.replies.faq_doctor, pregnancy: ctx.replies.faq_pregnancy },
+        approved: { delivery: replyIn(ctx, "team_contact"), medical: replyIn(ctx, "faq_doctor"), offers: replyIn(ctx, "faq_offers") },
         facts,
-        language: before.language === "ar" || before.language === "en" ? before.language : null,
         message: message.text,
-        options: place.options,
         order: { boxes: ctx.vars.units, number: ctx.vars.order, total: ctx.vars.total },
-        where: place.where,
+        where: smartPlace(state).where,
       });
       if (reading) step = decideSmartStep(state, message, reading, ctx, byRules, facts);
     }
 
     // The answer lands first: a send that fails, or a crash after it, must never cost the buyer what they said.
     const at = new Date().toISOString();
-    const answers = withHandled(step.patch.answers ?? before, inbound.wamid);
+    const handled = withHandled(step.patch.answers ?? before, inbound.wamid);
+    // What the bot heard in a voice note is kept, so the chats page shows the words in place of the recording.
+    const answers = heard ? withVoiceNote(handled, inbound.wamid, heard) : handled;
     const saved = smartRead ? { ...answers, smart_reads: (typeof before.smart_reads === "number" ? before.smart_reads : 0) + 1 } : answers;
     const landed = await saveSatoslimTurn(conversation.id, version, {
       answers: saved,

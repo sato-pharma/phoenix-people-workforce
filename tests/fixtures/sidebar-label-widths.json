@@ -458,7 +458,8 @@
     "vs Target": 30,
     "Far visits": 26,
     "Report": 32,
-    "Satoslim": 41
+    "Satoslim": 41,
+    "Satoslim chats": 41
   },
   "fallback": {
     "admin": {
@@ -920,7 +921,8 @@
       "vs Target": 30,
       "Far visits": 27,
       "Report": 33,
-      "Satoslim": 42
+      "Satoslim": 42,
+      "Satoslim chats": 42
     }
   }
 }

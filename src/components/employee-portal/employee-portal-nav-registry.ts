@@ -30,6 +30,7 @@ import {
   Map as MapIcon,
   MapPinCheck,
   MapPinned,
+  MessageCircle,
   Package,
   PackageCheck,
   PackageSearch,
@@ -216,6 +217,9 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   // Satoslim Online Sales — confidential (owner, 6 and 7 Dec 2026). No `permission`: the door is
   // canViewSatoslimDashboard (four seats by role, Ahmed Amin by HR id), carried in by the flag.
   { label: "Satoslim", fullLabel: "Satoslim Online Sales", href: "/employee-portals/satoslim", icon: ShoppingBag, flags: ["showSatoslimTab"] },
+  // Satoslim WhatsApp chats — Ahmed Amin by HR id (owner, 8 Dec 2026). No `permission`: the door is
+  // canViewSatoslimChats, carried in by the flag.
+  { label: "Satoslim chats", fullLabel: "Satoslim WhatsApp Chats", href: "/employee-portals/satoslim/chats", icon: MessageCircle, flags: ["showSatoslimChatsTab"] },
   { label: "Visits", fullLabel: "My Visits", href: "/employee-portals/visits", icon: MapPinned, flags: ["showMyVisitsTab"], permission: { resource: "crm_visits", action: "read" } },
   // Phoenix CRM — the rep's own customer list, weekly plan, visits and reports. Beside My Visits
   // because the button inside that page was its only door until 2026-09-23. No `permission`: the

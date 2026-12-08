@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Boxes, Download, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
+import { Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, ShoppingBag, TriangleAlert } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
 import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
-import { canManageSatoslimWhatsApp } from "@/lib/satoslim-orders/access";
+import { canManageSatoslimWhatsApp, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
 import { statusLabel } from "@/lib/satoslim-orders/normalize";
 import { readSatoslimSummary } from "@/lib/satoslim-orders/summary";
@@ -187,7 +187,19 @@ async function SatoslimMetaHealth({ role }: { role: PhoenixRole }) {
  * The whole dashboard, shared by /admin/satoslim (CEO, Finance Manager, Super Admin — admin shell) and
  * /employee-portals/satoslim (Marketing Manager — portal shell). The CALLER checks canViewSatoslimDashboard first.
  */
-export async function SatoslimDashboard({ role, range, basePath, showHero = true }: { role: PhoenixRole; range: SatoslimRange; basePath: string; showHero?: boolean }) {
+export async function SatoslimDashboard({
+  role,
+  hrId = null,
+  range,
+  basePath,
+  showHero = true,
+}: {
+  role: PhoenixRole;
+  hrId?: string | null;
+  range: SatoslimRange;
+  basePath: string;
+  showHero?: boolean;
+}) {
   const today = cairoToday();
   const { from, to } = rangeDates(range, today);
   const read = await readSatoslimSummary(from, to);
@@ -229,10 +241,18 @@ export async function SatoslimDashboard({ role, range, basePath, showHero = true
         <p className="text-sm text-slate-600">
           {SATOSLIM_RANGE_LABELS[range]}: {dayLabel(from === "2025-01-01" ? "2025-08-01" : from)} to {dayLabel(to)} (Cairo days).
         </p>
-        <a href={`/api/admin/satoslim/orders/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Export this period&rsquo;s orders (Excel)
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          {canViewSatoslimChats(role, hrId) ? (
+            <Link href={`${basePath}/chats`} className={phxButtonGhostClassName}>
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              WhatsApp chats
+            </Link>
+          ) : null}
+          <a href={`/api/admin/satoslim/orders/export?from=${from}&to=${to}`} download className={phxButtonGhostClassName}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Export this period&rsquo;s orders (Excel)
+          </a>
+        </div>
       </div>
 
       {sync === null ? (
@@ -394,7 +414,8 @@ export async function SatoslimDashboard({ role, range, basePath, showHero = true
         </>
       )}
 
-      <SatoslimMetaHealth role={role} />
+      {/* Meta account health is the Super Admin's alone (owner, 8 Dec 2026): not drawn, and not read, for any other seat. */}
+      {canSeeSatoslimMetaHealth(role) ? <SatoslimMetaHealth role={role} /> : null}
 
       <AdminTableShell title="Load the agency's returns sheet" description="The daily returns sheet (المرتجعات): one row per returned order, with its order number. Start from the blank template; loading the same sheet twice changes nothing. The export holds the returns of the period chosen above.">
         <SatoslimReturnsUpload today={today} from={from} to={to} />

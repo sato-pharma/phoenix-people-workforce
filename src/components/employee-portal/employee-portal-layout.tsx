@@ -97,6 +97,7 @@ import {
   BadgeCheck,
   Eye,
   ShoppingBag,
+  MessageCircle,
 } from "lucide-react";
 import { EmployeePortalBottomNav } from "@/components/employee-portal/employee-portal-bottom-nav";
 import { SessionSecurityGuard } from "@/components/auth/session-security-guard";
@@ -425,6 +426,7 @@ function buildEmployeePortalSections({
   showMarketingWatchedProductsTab = false,
   showPvTrainingEvidenceTab = false,
   showSatoslimTab = false,
+  showSatoslimChatsTab = false,
   showVacationApprovalsTab = false,
   showExcuseApprovalsTab = false,
   showPlanApprovalsTab = false,
@@ -579,6 +581,9 @@ function buildEmployeePortalSections({
         // Satoslim Online Sales — the confidential online-store dashboard: the Marketing Manager and Ahmed Amin
         // (owner, 7 Dec 2026). The flag carries canViewSatoslimDashboard in; the page asks it again.
         ...(showSatoslimTab ? [{ href: "/employee-portals/satoslim", label: "Satoslim Online Sales", icon: ShoppingBag }] : []),
+        // Satoslim WhatsApp chats — Ahmed Amin, by HR id (owner, 8 Dec 2026). The flag carries canViewSatoslimChats in;
+        // the page asks it again.
+        ...(showSatoslimChatsTab ? [{ href: "/employee-portals/satoslim/chats", label: "Satoslim WhatsApp Chats", icon: MessageCircle }] : []),
       ],
     },
     {

@@ -243,7 +243,7 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
           <span className="min-w-0 text-sm">
             <span className="block font-bold text-slate-900">{settings.smartReplies ? "Smart replies ON — every message is understood and answered" : "Smart replies OFF — buttons and fixed replies only"}</span>
             <span className="block text-slate-600">
-              When a buyer writes something the bot cannot read, it works out what they mean (Arabic, Franco-Arabic or English) and answers with your replies below. A greeting, thanks or a complaint gets a short warm reply; a buyer who needs a person is marked “Needs a person” in the chats. It never answers a medical question itself, and never states a price, date or number that is not on this page.
+              When a buyer writes something the bot cannot read, it works out what they mean (Arabic, Franco-Arabic or English) and answers in Arabic with your replies below. A greeting, thanks or a complaint gets a short warm reply; a buyer who needs a person is marked “Needs a person” in the chats. It never answers a medical question itself (the doctor&rsquo;s page goes), never states a delivery time (the specialist&rsquo;s number goes), and never states a price, date or number that is not on this page.
             </span>
           </span>
           {busy === "smart" ? <Loader2 className="ml-auto h-4 w-4 shrink-0 animate-spin" /> : null}
@@ -308,10 +308,9 @@ export function SatoslimWhatsAppSettingsPanel({ initialSettings }: { initialSett
           <FormField label="Template name" hint="Small English letters, numbers and _. Meta keeps one template per name: a reworded message goes in under a new name, e.g. adding _v2." htmlFor="satoslim-template-name">
             <input className={phxFieldClassName} id="satoslim-template-name" onChange={(event) => setDraft((prev) => ({ ...prev, name: event.target.value }))} value={draft.name} />
           </FormField>
-          <FormField label="Language" htmlFor="satoslim-template-language">
+          <FormField label="Language" hint="Arabic only: the chat has no English since 8 Dec 2026." htmlFor="satoslim-template-language">
             <select className={phxSelectClassName} id="satoslim-template-language" onChange={(event) => setDraft((prev) => ({ ...prev, language: event.target.value }))} value={draft.language}>
               <option value="ar">Arabic</option>
-              <option value="en">English</option>
             </select>
           </FormField>
         </div>

@@ -33,3 +33,24 @@ export function canViewSatoslimDashboard(role: PhoenixRole | null | undefined, h
 export function canManageSatoslimWhatsApp(role: PhoenixRole | null | undefined): boolean {
   return role === "Super Admin";
 }
+
+/**
+ * META ACCOUNT HEALTH — the Super Admin's alone (owner, 8 Dec 2026: Ahmed Amin and Ahmed El Maraghy "don't need it;
+ * Super Admin only"). The section is not drawn for anyone else on the dashboard, and its read never runs for them.
+ */
+export function canSeeSatoslimMetaHealth(role: PhoenixRole | null | undefined): boolean {
+  return role === "Super Admin";
+}
+
+/**
+ * THE WHATSAPP CHATS PAGE (owner, 8 Dec 2026: "a page for Ahmed Amin in Phoenix with all the WhatsApp conversations so
+ * he can review") — the Super Admin and Ahmed Amin, the Admin Assistant, by HR ID; never the Employee role, which every
+ * employee holds, and not the dashboard's other seats (the CEO, the Finance Manager, the Marketing Manager).
+ */
+export const SATOSLIM_CHATS_HR_IDS: readonly string[] = ["OF-0001"];
+
+export function canViewSatoslimChats(role: PhoenixRole | null | undefined, hrId?: string | null): boolean {
+  if (role === "Super Admin") return true;
+  const key = canonicalHrIdKey(hrId);
+  return Boolean(key && SATOSLIM_CHATS_HR_IDS.some((id) => canonicalHrIdKey(id) === key));
+}

@@ -4,14 +4,18 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { statusLabel } from "./normalize";
 import { localPhoneOf, type SatoslimOrderExportItem, type SatoslimOrderExportRow } from "./orders-workbook";
+import { easyOrdersSentLabel } from "./whatsapp/easy-orders-plan";
+import { offerPickedLabel, whatsAppStateLabel } from "./whatsapp/rules";
+import { satoslimWhatsAppStateSince } from "./whatsapp/store";
 
 /**
  * The orders placed in [from, to] (Cairo days), every detail the export carries, newest first, each with its
- * return when the agency's returns sheet named it. The dashboard's seats only — the CALLER checks
+ * return when the agency's returns sheet named it, and what its buyer told the WhatsApp bot. The dashboard's seats only — the CALLER checks
  * canViewSatoslimDashboard.
  */
 
 type OrderRecord = {
+  easy_orders_id: string;
   order_number: number;
   ordered_at: string;
   source_updated_at: string | null;
@@ -35,6 +39,9 @@ type OrderRecord = {
   details_copied: boolean;
 };
 
+/** Up to this many orders, the returns are read by their order numbers; past it, the returns table is read whole. */
+const BY_NUMBER_UP_TO = 3000;
+
 function itemsOf(value: unknown): SatoslimOrderExportItem[] {
   if (!Array.isArray(value)) return [];
   return value.map((item) => {
@@ -56,7 +63,7 @@ export async function readSatoslimOrdersForExport(from: string, to: string): Pro
       supabase
         .from("satoslim_online_orders")
         .select(
-          "order_number, ordered_at, source_updated_at, status, governorate, district, units, products_value, shipping_value, total_value, payment_method, payment_status, traffic_source, utm_campaign, low_quality, items, customer_name, customer_address, customer_phone, customer_phone_typed, details_copied",
+          "easy_orders_id, order_number, ordered_at, source_updated_at, status, governorate, district, units, products_value, shipping_value, total_value, payment_method, payment_status, traffic_source, utm_campaign, low_quality, items, customer_name, customer_address, customer_phone, customer_phone_typed, details_copied",
         )
         .gte("ordered_at", start)
         .lt("ordered_at", end),
@@ -67,23 +74,41 @@ export async function readSatoslimOrdersForExport(from: string, to: string): Pro
 
   const returns = new Map<number, { returned_on: string; reason: string | null }>();
   const numbers = orders.map((order) => order.order_number);
-  for (let index = 0; index < numbers.length; index += 300) {
-    const { data, error } = await supabase
-      .from("satoslim_order_returns")
-      .select("order_number, returned_on, reason")
-      .in("order_number", numbers.slice(index, index + 300));
-    if (error) throw new Error(`The Satoslim returns could not be read: ${error.message}`);
-    for (const row of (data ?? []) as Array<{ order_number: number; returned_on: string; reason: string | null }>) {
-      returns.set(row.order_number, { returned_on: row.returned_on, reason: row.reason });
+  type ReturnRow = { order_number: number; returned_on: string; reason: string | null };
+  const keep = (rows: ReturnRow[]) => {
+    for (const row of rows) returns.set(row.order_number, { returned_on: row.returned_on, reason: row.reason });
+  };
+  if (numbers.length > BY_NUMBER_UP_TO) {
+    // A long period ("Since the store opened", ~20,000 orders): the returns table is read whole, in pages, instead of
+    // one request per 300 order numbers — the export must finish inside the route's 60 seconds.
+    const held = new Set(numbers);
+    keep((await fetchAllRows<ReturnRow>(() => supabase.from("satoslim_order_returns").select("order_number, returned_on, reason"), "order_number")).filter((row) => held.has(row.order_number)));
+  } else {
+    for (let index = 0; index < numbers.length; index += 300) {
+      const { data, error } = await supabase
+        .from("satoslim_order_returns")
+        .select("order_number, returned_on, reason")
+        .in("order_number", numbers.slice(index, index + 300));
+      if (error) throw new Error(`The Satoslim returns could not be read: ${error.message}`);
+      keep((data ?? []) as ReturnRow[]);
     }
   }
 
+  // Each order's WhatsApp chat: a chat is claimed within two hours of its order, so the chats since the period began
+  // hold every one of its orders' chats.
+  const chats = await satoslimWhatsAppStateSince(start);
+  const now = new Date();
+
   return orders.map((order) => {
     const returned = returns.get(order.order_number);
+    const chat = chats.get(String(order.easy_orders_id)) ?? null;
     return {
       orderNumber: order.order_number,
       orderedAt: order.ordered_at,
       status: statusLabel(order.status),
+      whatsAppStatus: whatsAppStateLabel(chat),
+      offerPicked: offerPickedLabel(chat?.answers),
+      sentToEasyOrders: chat ? easyOrdersSentLabel(chat, now) : "",
       buyerName: order.customer_name,
       phone: localPhoneOf(order.customer_phone, order.customer_phone_typed),
       governorate: order.governorate,
