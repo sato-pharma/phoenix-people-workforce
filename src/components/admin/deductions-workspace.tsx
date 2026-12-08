@@ -1994,7 +1994,9 @@ function CategoryTab({
 
       {!loading && allRows.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2.5">
-          <label className="relative block min-w-0 flex-1 sm:max-w-xs">
+          {/* On a phone the search box takes its own full row: as a shrinking flex-1 beside the
+              Decision select it was left 116px wide at 375px, its placeholder cut off (9 Dec 2026). */}
+          <label className="relative block w-full min-w-0 sm:w-auto sm:flex-1 sm:max-w-xs">
             <span className="sr-only">Find an employee</span>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
