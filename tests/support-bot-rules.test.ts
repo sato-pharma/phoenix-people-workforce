@@ -967,6 +967,16 @@ function testTheGapsARepsOwnMessagesFound() {
   const words = "وحاطة فى البلان د ايرينى وعملت validation لكن مسمعش انها فى الفلاد ومدخلتش الزيارة";
   const request = supportUnderstandingRequest(words, null);
   assert.equal(request.maxOutputTokens, SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS, "the reading sends the limit the module names");
+  // The owner, 8 Dec 2026: "use the larger Claude model for Phoenix Support's label step". On the small one the Arabic
+  // monthly-sales question was answered wrong 8 times of 8, and nine wordings only moved the miss.
+  assert.equal(request.anthropicModel, "claude-sonnet-5-5", "🔴 the label step reads on the larger Claude model — never put back to the small one unasked");
+  // Three sentences were measured WITH the larger model and ship with it (8 Dec 2026, three full runs and the everyday
+  // messages three times). Without the first, "How do I submit an expense?" (two pages fit) was called not sure 2 times of 3
+  // and the person got the unclear menu instead of the list of pages. Without the other two, "It wants the first and last
+  // name of the doctor" got the Validate again guide 2 times of 3 and "The app won't open on my phone" the sign-in help 3 of 3.
+  assert.ok(SUPPORT_UNDERSTANDING_INSTRUCTIONS.includes("a clear message that two pages could answer is still confident true, with page none."), "🔴 two pages fitting a clear question does not make it unsure");
+  assert.ok(SUPPORT_UNDERSTANDING_INSTRUCTIONS.includes("- validation_name: about the customer's name: Phoenix wants or asks for the first, middle and last name,"), "the name guide is named for a message that says Phoenix wants the name");
+  assert.ok(SUPPORT_UNDERSTANDING_INSTRUCTIONS.includes("- other: any other problem or question, for example the Phoenix app will not open, crashes or is slow."), "an app that will not open is not a sign-in problem");
   assert.ok(SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS >= 1000, "🔴 a reading has room to think AND to answer — 200 cut a real rep's answer off 3 times of 3");
   assert.equal(request.input, supportUnderstandingPrompt(words, null), "the request carries the prompt the privacy test above pins, nothing else");
   for (const intent of ["validation_google_place", "validation_not_showing", "validation_many"] as const) {

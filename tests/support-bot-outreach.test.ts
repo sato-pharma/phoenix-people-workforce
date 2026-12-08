@@ -913,6 +913,10 @@ function testTheCostMeter() {
   assert.equal(supportUsdText(supportAiMeter([row({ inputTokens: 10, model: "claude-haiku-5-5" })]).estimatedUsd), "less than $0.01", "🔴 HEADLINE H: a reading that was paid for is never shown as $0.00");
 
   assert.equal(supportAiPriceOf("claude-haiku-5-5")?.modelPrefix, "claude-haiku-5-5");
+  // The label step reads on the larger model since 8 Dec 2026 (owner: "use the larger Claude model for Phoenix Support's label step"),
+  // so its readings must be priced, or the meter shows his desk tokens and no dollars.
+  assert.deepEqual([supportAiPriceOf("claude-sonnet-5-5")?.inputPerMillionUsd, supportAiPriceOf("claude-sonnet-5-5")?.outputPerMillionUsd], [2, 10], "🔴 the larger model has its published price on file");
+  assert.equal(supportAiMeter([row({ calls: 1000, inputTokens: 5_850_000, model: "claude-sonnet-5-5", outputTokens: 31_000 })]).estimatedUsd, 12.01, "a thousand label readings on the larger model are about twelve dollars");
   assert.equal(supportAiPriceOf("GPT-5.4-nano-2026-11-01")?.modelPrefix, "gpt-5.4-nano");
   assert.equal(supportAiPriceOf("gpt-5.4-nanotech"), null, "a model that merely starts with the same letters is not that model");
   assert.equal(supportAiPriceOf(""), null);
