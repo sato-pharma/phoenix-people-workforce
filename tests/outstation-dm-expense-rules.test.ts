@@ -25,6 +25,9 @@
  *      and gets its idle-day cut back; a read that could not measure the field work writes nothing; a
  *      ticket counts on the leg its DIRECTION names, never its date; a fare above a nearest-route estimate,
  *      and every rule an offline replay skipped, is flagged on the desk instead of lost.
+ *  10. A confirmation refused for a rough position (owner, 8 Dec 2026): a phone set to approximate
+ *      location is told so, with BOTH precise-location switches and how to reach each, and is never told
+ *      to step outside; Firefox is offered as the way out; the steps name the phone and browser in hand.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -32,6 +35,14 @@ import fs from "node:fs";
 import { DESK_REFUSAL, planDeskDecision } from "@/lib/outstation/approvals/decision-plan";
 import { reasonChips } from "@/lib/outstation/approvals/desk-view";
 import type { ClaimVerdict, DeskClaim } from "@/lib/outstation/approvals/types";
+import {
+  phoneFamilyOf,
+  roughConfirmHeadline,
+  roughConfirmMessage,
+  roughConfirmReason,
+  roughConfirmSteps,
+  sitsOnApproximateLocationGrid,
+} from "@/lib/outstation/dm-confirm-location";
 import {
   arrivedBeforeDayClosed,
   crmDayClosesAt,
@@ -61,6 +72,7 @@ import {
   ticketFareCap,
 } from "@/lib/outstation/train-fare-cap";
 import { TRAIN_AC2_BY_TRAIN, TRAIN_AC2_BY_TRAIN_STATIONS } from "@/lib/outstation/train-fares-by-train-data";
+import { browserNameFromUserAgent } from "@/lib/phoenix-crm/browser-name";
 
 const HOUR = 60 * 60 * 1000;
 
@@ -399,7 +411,82 @@ function capByDirection() {
   assert.match(fs.readFileSync("scripts/outstation/sweep-train-fares.mjs", "utf8"), /JSON\.stringify\(\{ date, failed, pairs: pairs\.length, rows \}\)/, "the sweep records its failures");
 }
 
+function roughConfirmation() {
+  // Sahar Al-Jallad's phone, 8 Dec 2026: the same point at 12:09, 12:12 and 19:11, accuracy 2000 m exactly.
+  const [gridLat, gridLon] = [31.207207207207208, 31.346707943179386];
+  // A precise reading from the same town, the same day.
+  const [realLat, realLon] = [31.2175323, 31.3532657];
+  assert.equal(sitsOnApproximateLocationGrid(gridLat, gridLon), true, "her point is a whole cell of Android's 2,000 m grid");
+  assert.equal(sitsOnApproximateLocationGrid(realLat, realLon), false, "a real reading is not");
+  assert.equal(sitsOnApproximateLocationGrid(gridLat, realLon), false, "one line of the grid is not the grid");
+  assert.equal(sitsOnApproximateLocationGrid(null, null), false);
+  assert.equal(roughConfirmReason(gridLat, gridLon), "approximate_location");
+  assert.equal(roughConfirmReason(realLat, realLon), "rough_location");
+
+  // Her browser: Chrome with "Desktop site" ticked, so the phone calls itself a Linux computer.
+  const desktopSite = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+  assert.equal(phoneFamilyOf({ maxTouchPoints: 5, userAgent: desktopSite }), "android", "HEADLINE: a touch screen behind a Linux name is still the phone");
+  assert.equal(phoneFamilyOf({ maxTouchPoints: 0, userAgent: desktopSite }), "computer");
+  assert.equal(phoneFamilyOf({ maxTouchPoints: 5, userAgent: "Mozilla/5.0 (Linux; Android 14; SM-A546E) Chrome/158.0.0.0 Safari/537.36" }), "android");
+  assert.equal(phoneFamilyOf({ maxTouchPoints: 5, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Version/18.1 Safari/604.1" }), "iphone");
+  assert.equal(phoneFamilyOf({ maxTouchPoints: 5, userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.1 Safari/605.1.15" }), "iphone", "an iPhone asking for the desktop site");
+  assert.equal(phoneFamilyOf({ maxTouchPoints: 0, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0 Safari/537.36" }), "computer");
+
+  // What she reads now.
+  const reason = roughConfirmReason(gridLat, gridLon);
+  const hers = roughConfirmSteps(reason, { browser: browserNameFromUserAgent(desktopSite), family: "android" });
+  assert.match(roughConfirmHeadline(reason, 2000), /approximate location \(2,000 m\), not a precise one/);
+  assert.match(roughConfirmHeadline(reason, 2000), /Two switches decide this/);
+  assert.equal(hers.length, 4);
+  assert.match(hers[0], /Settings → Apps → Chrome → Permissions → Location → turn on "Use precise location"/, "HEADLINE: switch one, the phone's own permission for the browser");
+  assert.match(hers[1], /^In Chrome: tap the icon beside the site address .* choose Precise, not Approximate/, "HEADLINE: switch two, the browser's permission for this site");
+  assert.match(hers[1], /Reset permissions/);
+  assert.match(hers[2], /Reload this page and press Confirm again/);
+  assert.match(hers[3], /Open Phoenix in the Firefox browser/, "HEADLINE: Firefox is the way out");
+  assert.ok(![roughConfirmHeadline(reason, 2000), ...hers].some((line) => /outside/i.test(line)), "HEADLINE: a phone set to approximate is never told to step outside");
+
+  // A reading that is merely rough: stepping outside first, the switches after it.
+  const rough = roughConfirmSteps("rough_location", { browser: "Chrome", family: "android" });
+  assert.match(roughConfirmHeadline("rough_location", 812.4), /too rough \(812 m\)/);
+  assert.match(rough[0], /Step outside the building/);
+  assert.match(rough[1], /Use precise location/);
+  assert.match(rough[2], /Precise, not Approximate/);
+
+  // The steps follow the browser: the per-site switch is Chrome's own menu, and nobody in Firefox is sent to Firefox.
+  const firefox = roughConfirmSteps(reason, { browser: "Firefox", family: "android" });
+  assert.deepEqual(firefox.map((step) => step.slice(0, 12)), ["On the phone", "Reload this "], "Firefox has the one switch and is not sent to itself");
+  const samsung = roughConfirmSteps(reason, { browser: "Samsung Internet", family: "android" });
+  assert.match(samsung[0], /Apps → Samsung Internet → Permissions/);
+  assert.ok(!samsung.some((step) => /site address/.test(step)), "Chrome's menu is not promised in another browser");
+  assert.match(samsung[samsung.length - 1], /Firefox/);
+  const unnamed = roughConfirmSteps(reason, { browser: null, family: "android" });
+  assert.match(unnamed[0], /Apps → your browser → Permissions/, "an unnamed browser still reads as a sentence");
+  assert.match(unnamed[1], /^In your browser: /, "and is shown both switches");
+  const iphone = roughConfirmSteps(reason, { browser: "Safari", family: "iphone" });
+  assert.match(iphone[0], /Location Services → Safari Websites → turn on Precise Location/);
+  assert.ok(!iphone.some((step) => /Firefox/.test(step)), "Firefox on an iPhone has the same one switch, so it is not offered");
+  assert.match(roughConfirmSteps(reason, { browser: "Chrome", family: "iphone" })[0], /Location Services → Chrome → /);
+  assert.equal(roughConfirmSteps(reason, { browser: "Chrome", family: "computer" }).length, 1);
+  assert.match(roughConfirmSteps(reason, { browser: "Chrome", family: "computer" })[0], /Confirm from your phone/);
+
+  // The server's own sentence stands alone, for a screen that knows nothing of `reason`.
+  const whole = roughConfirmMessage(reason, 2000);
+  assert.match(whole, /1\. On the phone: .* 2\. In your browser: .* 3\. Reload this page .* 4\. Still refused\? Open Phoenix in the Firefox browser/);
+  assert.ok(!/outside/i.test(whole));
+
+  // The wiring: the server sends the reason, the route passes it on, the card draws the steps.
+  const server = fs.readFileSync("src/lib/outstation/dm-work-allowance-server.ts", "utf8");
+  assert.match(server, /const reason = roughConfirmReason\(lat, lon\);\s+throw new DmVisitConfirmationError\(roughConfirmMessage\(reason, accuracy\), reason\);/);
+  assert.ok(!server.includes("Step outside or wait a moment"), "the sentence nobody could act on is gone");
+  assert.match(fs.readFileSync("app/api/outstation/dm-visit-confirmations/route.ts", "utf8"), /message: error\.message, reason: error\.reason/);
+  const card = fs.readFileSync("src/components/outstation/dm-visit-confirm-card.tsx", "utf8");
+  assert.match(card, /isRoughConfirmReason\(payload\?\.reason\)/);
+  assert.match(card, /phoneFamilyOf\(\{ maxTouchPoints: navigator\.maxTouchPoints, userAgent: navigator\.userAgent \}\)/, "the touch screen is read, so Desktop site does not hide the phone");
+  assert.match(card, /<ol className="[^"]*list-decimal/, "the steps are a numbered list");
+}
+
 export async function runOutstationDmExpenseRulesTests() {
+  roughConfirmation();
   approvalWaits();
   pricerGuards();
   capByDirection();
