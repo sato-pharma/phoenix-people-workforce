@@ -96,9 +96,17 @@ export function trafficSourceOf(utmSource: string | null | undefined, referrer: 
   return "Direct";
 }
 
+/**
+ * One spelling per place name. The store's shipping list spelled Ismailia without the hamza until 8 Dec 2026, and
+ * orders placed before then still carry it, so the same governorate showed twice. A re-read of an old order must
+ * not bring the old spelling back.
+ */
+const SAME_PLACE: ReadonlyArray<[RegExp, string]> = [[/الاسماعيلية/g, "الإسماعيلية"]];
+const oneSpelling = (text: string) => SAME_PLACE.reduce((out, [from, to]) => out.replace(from, to), text);
+
 /** "الجيزة (العمرانية)" → governorate "الجيزة", district "العمرانية". A plain name has no district. */
 export function splitGovernorate(value: string | null | undefined): { governorate: string | null; district: string | null } {
-  const text = (value ?? "").trim();
+  const text = oneSpelling((value ?? "").trim());
   if (!text) return { governorate: null, district: null };
   const match = /^(.*?)\s*\((.*)\)\s*$/.exec(text);
   if (!match) return { governorate: text, district: null };

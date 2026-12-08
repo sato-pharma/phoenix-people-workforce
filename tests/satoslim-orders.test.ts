@@ -50,6 +50,12 @@ export async function runSatoslimOrdersTests() {
 
   assert.deepEqual(splitGovernorate("الجيزة (العمرانية)"), { governorate: "الجيزة", district: "العمرانية" });
   assert.deepEqual(splitGovernorate("القاهرة"), { governorate: "القاهرة", district: null });
+  assert.deepEqual(
+    splitGovernorate("الاسماعيلية (مركز الاسماعيلية)"),
+    { governorate: "الإسماعيلية", district: "مركز الإسماعيلية" },
+    "an order from before the store's Ismailia fix reads as the one Ismailia, district included",
+  );
+  assert.deepEqual(splitGovernorate("الإسماعيلية (فايد)"), { governorate: "الإسماعيلية", district: "فايد" });
 
   assert.equal(trafficSourceOf("fb", null), "Facebook");
   assert.equal(trafficSourceOf("ig", null), "Instagram");
