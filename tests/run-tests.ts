@@ -8087,7 +8087,7 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM rules (timings belong to a place and a missing day is never Sunday; at most 15 PM doctors and 5 AM accounts a plan day; a customer planned on a day with no timing needs an exception; uncovered first, then behind the grade; far-apart doctors are measured, never blocked; a visit far from the place saves, flagged; reports keep AM and PM apart; the reviewer is the nearest occupied manager seat above the territory)",
+  "Phoenix CRM rules (timings belong to a place and a missing day is never Sunday; at most 12 PM doctors and 3 AM accounts a plan day; a customer planned on a day with no timing needs an exception; uncovered first, then behind the grade; far-apart doctors are measured, never blocked; a visit far from the place saves, flagged; reports keep AM and PM apart; the reviewer is the nearest occupied manager seat above the territory)",
   runPhoenixCrmRulesTests,
 );
 
