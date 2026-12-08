@@ -532,11 +532,16 @@ function rejectedAdsEmptyWords(accounts: MetaAccountState[]): string {
 
 /**
  * What the "Meta account health" section says. `row` is null when Phoenix could not read its own saved row;
- * `tokenPresent` is whether the token variable is set on this server right now; `forSuperAdmin` is whether the
+ * `tokenPresent` is whether the token variable is set on this server right now; `production` is whether this server
+ * is production, the only one that reads Meta (`runSatoslimMetaHealthCheck`); `forSuperAdmin` is whether the
  * reader is the one seat that can connect it (only that seat is told how).
+ *
+ * 🔒 ONLY PRODUCTION'S TOKEN DECIDES "Not connected" (owner, 8 Dec 2026: "fix the spare Meta note"). A server that is
+ * not production reads nothing whatever it holds, so a missing token there says nothing about Meta. The spare's dev
+ * server shows production's saved reading: over that reading it says what production's own page says, and nothing more.
  */
-export function metaHealthView(input: { row: MetaHealthRow | null; tokenPresent: boolean; forSuperAdmin: boolean; now: number }): MetaHealthView {
-  const { forSuperAdmin, now, row, tokenPresent } = input;
+export function metaHealthView(input: { row: MetaHealthRow | null; tokenPresent: boolean; production: boolean; forSuperAdmin: boolean; now: number }): MetaHealthView {
+  const { forSuperAdmin, now, production, row, tokenPresent } = input;
   const connect = forSuperAdmin ? CONNECT_STEPS : CONNECT_OTHERS;
   if (!row) {
     return {
@@ -551,7 +556,9 @@ export function metaHealthView(input: { row: MetaHealthRow | null; tokenPresent:
 
   const notices: MetaHealthNotice[] = [];
   const snapshot = row.snapshot;
-  if (!tokenPresent) {
+  // A token stands behind what is shown: this server's own, or production's when a copy shows production's reading.
+  const connected = tokenPresent || (!production && snapshot !== null);
+  if (!connected) {
     notices.push({
       text: snapshot
         ? `Not connected: the Meta token is no longer in place, so nothing new is being read. ${connect}`
@@ -575,7 +582,7 @@ export function metaHealthView(input: { row: MetaHealthRow | null; tokenPresent:
   if (!snapshot) return { accounts: [], empty: true, followers: [], notices, rejectedAds: [], rejectedAdsEmpty: "" };
 
   const lastRead = row.lastReadAt ? Date.parse(row.lastReadAt) : Number.NaN;
-  if (tokenPresent && row.connection === "ok" && Number.isFinite(lastRead) && now - lastRead > META_HEALTH_STALE_MS) {
+  if (connected && row.connection === "ok" && Number.isFinite(lastRead) && now - lastRead > META_HEALTH_STALE_MS) {
     notices.push({ text: `The last reading Meta answered is from ${cairoDateTime(row.lastReadAt)}. What is below may be out of date.`, tone: "warning" });
   }
 
