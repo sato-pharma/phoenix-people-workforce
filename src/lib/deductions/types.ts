@@ -114,6 +114,57 @@ export function isLeaveBalanceCategory(category: string | null | undefined): boo
   return (LEAVE_BALANCE_CATEGORIES as readonly string[]).includes(String(category ?? ""));
 }
 
+/**
+ * FIELD DAY REVIEW (owner, 2026-12-08). A day the month scan FLAGS for the Super Admin's own review —
+ * a rep's or a manager's admin-work day, a medical rep's day with fewer than three PM visits, a rep's
+ * meeting on a day that is not a Thursday, a leave request that was rejected and taken anyway. His
+ * words: "show and make the value by example 0.25 day 0.5 day entered and decided by admin and then
+ * value is auto calculated."
+ *
+ * So the row proposes NOTHING. It is born Pending in the `other` category with this source system, its
+ * `rawValue` is the ceiling (one day) and its `estimatedAmount` the price of that one day — the figure
+ * a typed day value is scaled from, never a charge. Until a day value is typed it counts for 0.00
+ * everywhere and cannot be approved (`recordDecision`).
+ *
+ * It lives in this file — the one module in `deductions/` with no imports — because the connector, the
+ * decision guard, the month summary, the employee portal and the admin screen (a client component)
+ * must all agree on which rows these are.
+ */
+export const FIELD_DAY_REVIEW_SOURCE_SYSTEM = "field_day_review";
+
+/** The step of the day box on a flagged day: a quarter of a day. Any value up to the ceiling may be typed. */
+export const FIELD_DAY_REVIEW_DAY_STEP = 0.25;
+
+/** Whether a row is a flagged day of the field day review. */
+export function isFieldDayReviewRow(row: { sourceSystem?: string | null } | null | undefined): boolean {
+  return String(row?.sourceSystem ?? "").trim() === FIELD_DAY_REVIEW_SOURCE_SYSTEM;
+}
+
+/**
+ * A flagged day nobody has typed a day value for yet. It charges nothing, shows no amount, and is not
+ * a deduction the employee is told about — it is a question waiting for the Super Admin.
+ */
+export function awaitsReviewerDays(
+  row: { sourceSystem?: string | null; decision?: { appliedValue?: number | null } | null } | null | undefined,
+): boolean {
+  return isFieldDayReviewRow(row) && row?.decision?.appliedValue == null;
+}
+
+/**
+ * Whether a flagged day is kept from the employee. He reads it — on his Deductions page, and so can
+ * dispute it — only once a day value ABOVE ZERO is on it. A flag with no value, or one the Super Admin
+ * valued at nothing, was a question that never became a deduction, so he is never shown it.
+ */
+export function flaggedDayHiddenFromEmployee(
+  row: { sourceSystem?: string | null; decision?: { appliedValue?: number | string | null } | null } | null | undefined,
+): boolean {
+  if (!isFieldDayReviewRow(row)) return false;
+  const value = row?.decision?.appliedValue;
+  if (value == null) return true;
+  const parsed = Number(value);
+  return !(Number.isFinite(parsed) && parsed > 0);
+}
+
 export const deductionsUnits = ["days", "amount"] as const;
 export type DeductionsUnit = (typeof deductionsUnits)[number];
 

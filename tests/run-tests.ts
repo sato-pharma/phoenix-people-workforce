@@ -3436,6 +3436,7 @@ import { runVacationReturnedStatusLabelTests } from "./vacation-returned-status-
 import { runCredentialEmailQuietHoursTests } from "./credential-email-quiet-hours.test.ts";
 import { runPhoenixCrmPharmacyDetailsTests } from "./phoenix-crm-pharmacy-details.test.ts";
 import { runPerformanceRecordTests } from "./performance-record.test.ts";
+import { runDeductionsFieldDayReviewTests } from "./deductions-field-day-review.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13466,6 +13467,7 @@ await runTest("a leave request sent back to the employee is named Returned to Em
 await runTest("a credential email is never held for quiet hours: the five account emails' policy rows bypass them, an email stamped as a credential never waits under any module, the real reset-code request made inside a person's quiet hours is emailed at once, and no delivery row keeps the email or the credential (6 Dec 2026)", runCredentialEmailQuietHoursTests);
 await runTest("Phoenix CRM: a pharmacy's details are all or nothing (owner, 6 Dec 2026): the pharmacy stays optional, but anything entered about one needs its name, its Pharma Overseas or Ibn Sina code and its captured location; nothing a pharmacy already holds is asked twice; refused before the write, filed after it", runPhoenixCrmPharmacyDetailsTests);
 await runTest("Performance Record (owner, 6 Dec 2026): one district or national sales manager over a chosen period, as one PDF — a total is the sum of its own printed rows, \"fell\" is printed only over what fell, a month whose line target is incomplete is left out of the comparison, a section the system could not read is named and never a zero, the pronoun is the employee record's or neutral, a period is refused rather than narrowed, and only the Super Admin reaches the page, the route and its audited download", runPerformanceRecordTests);
+await runTest("the field day review (owner, 8 Dec 2026): a rep's admin day, fewer than three PM visits, a rep's meeting off a Thursday, a manager's admin day and a rejected leave taken anyway are FLAGGED and charge nothing; a flagged day cannot be approved, published, paid or shown to the employee until a day value is typed, a tick never stands in for one, 0.5 day prices at half the one-day figure, and the connector runs last on its own source", runDeductionsFieldDayReviewTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

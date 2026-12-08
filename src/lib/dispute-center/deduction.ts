@@ -87,6 +87,7 @@ type CandidateRow = {
   raw_value: number | string;
   reason: string | null;
   severity: string | null;
+  source_system: string | null;
   unit: string;
 };
 
@@ -115,7 +116,7 @@ type LineRow = {
 
 const COMMENT_COLUMNS = "id, candidate_id, author_login_id, author_hr_id, author_role, body, created_at";
 const CANDIDATE_COLUMNS =
-  "id, category, month_key, unit, raw_value, estimated_amount, dates, reason, severity, evidence, employee_hr_id, employee_hr_id_compact, employee_name, locked_at";
+  "id, category, month_key, unit, raw_value, estimated_amount, dates, reason, severity, evidence, employee_hr_id, employee_hr_id_compact, employee_name, locked_at, source_system";
 const DECISION_COLUMNS =
   "candidate_id, decision_status, decision_reason, hr_note, applied_value, applied_amount, applied_dates, decided_by, decided_at";
 const LINE_COLUMNS = "id, candidate_id, employee_hr_id, employee_name, month_key, applied_value, applied_amount, line_status";
