@@ -27,10 +27,17 @@ export type SatoslimMetaAdAccount = {
   inUse: boolean;
 };
 
-/** Satoslim's three ad accounts, read on 7 Dec 2026 in the business account "Satoslim" (1042841721095801). */
+/**
+ * Satoslim's three ad accounts, read on 7 Dec 2026 in the business account "Satoslim" (1042841721095801).
+ *
+ * 🔒 "Satoslim" is THE MAIN account (owner, 8 Dec 2026: "the main and the most important and must be fixed"). Its
+ * label says so and never "not used". Meta restricted it in November 2026, so no ad runs from it and `inUse` stays
+ * false: a permanent red notice would say nothing new. A change in its status still reaches him by Telegram, because
+ * the alerts cover all three accounts.
+ */
 export const SATOSLIM_META_AD_ACCOUNTS: readonly SatoslimMetaAdAccount[] = [
   { id: "1374579301100593", inUse: true, name: "Satoslim new", use: "The account the ads run from" },
-  { id: "2588071191546915", inUse: false, name: "Satoslim", use: "Restricted by Meta in November 2026, not used" },
+  { id: "2588071191546915", inUse: false, name: "Satoslim", use: "The main account, restricted by Meta in November 2026" },
   { id: "2250779439208036", inUse: false, name: "Satoslim3", use: "Not used" },
 ];
 
