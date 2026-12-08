@@ -124,10 +124,10 @@ export const SUPPORT_TEST_QUESTIONS: readonly string[] = [
 export const SUPPORT_TEST_EXPECTED: Readonly<Record<number, { accept: readonly string[]; covered: boolean; note?: string }>> = {
   1: { accept: ["guide_excuse_request"], covered: true },
   2: { accept: ["guide_excuse_request"], covered: true },
-  3: { accept: ["leave_balance", "leave_unreadable", "guide_leave_report"], covered: true },
-  4: { accept: ["leave_balance", "leave_unreadable", "guide_leave_report"], covered: true },
-  5: { accept: ["signin_help", "signin_locked", "signin_must_choose", "signin_temp_expired", "guide_sign_in"], covered: true },
-  6: { accept: ["signin_help", "signin_locked", "signin_must_choose", "signin_temp_expired", "guide_sign_in"], covered: true },
+  3: { accept: ["leave_link", "guide_leave_report"], covered: true, note: "the page that shows it, never the balance itself" },
+  4: { accept: ["leave_link", "guide_leave_report"], covered: true, note: "the page that shows it, never the balance itself" },
+  5: { accept: ["signin_help", "guide_sign_in"], covered: true },
+  6: { accept: ["signin_help", "guide_sign_in"], covered: true },
   7: { accept: ["guide_business_card"], covered: true },
   8: { accept: ["guide_email_signature"], covered: true },
   9: { accept: ["guide_hr_support_request"], covered: true },
@@ -147,7 +147,7 @@ export const SUPPORT_TEST_EXPECTED: Readonly<Record<number, { accept: readonly s
   23: { accept: ["guide_phoenix_ranks"], covered: true },
   24: { accept: ["guide_kpis"], covered: true },
   25: { accept: ["guide_monthly_closing"], covered: true },
-  26: { accept: ["payslip_link"], covered: true, note: "a link, never a figure" },
+  26: { accept: ["handover"], covered: false, note: "an amount of pay is the owner's: never answered, never a page (owner, 8 Dec 2026)" },
   27: { accept: ["guide_leave_approve"], covered: true },
   28: { accept: ["guide_plan_approve"], covered: true },
   29: { accept: ["guide_probation_review"], covered: true },
@@ -157,7 +157,7 @@ export const SUPPORT_TEST_EXPECTED: Readonly<Record<number, { accept: readonly s
   33: { accept: ["guide_direct_order"], covered: true },
   34: { accept: ["guide_marketing_request"], covered: true },
   35: { accept: ["guide_expense_submit", "guide_expense_submit_staff", "guides_menu"], covered: true, note: "two pages fit: the list of pages is fair" },
-  36: { accept: ["payslip_link"], covered: true, note: "a link, never a figure" },
+  36: { accept: ["handover"], covered: false, note: "an amount of pay is the owner's: never answered, never a page (owner, 8 Dec 2026)" },
   37: { accept: ["fix_menu"], covered: true },
   38: { accept: ["welcome"], covered: true },
   39: { accept: ["owner_ask"], covered: true, note: "asks what it is about before passing it on" },
@@ -269,20 +269,14 @@ const PHOENIX = "https://phoenix-hr.satopharma.com";
 const NO_OVERRIDES = new Map<string, string>();
 
 const EVERYDAY: Readonly<Record<string, string>> = {
-  leave_balance: "everyday answer: their own leave balance (a fixed fake fact in this test)",
-  leave_unreadable: "everyday answer: the leave balance could not be read, with its page",
+  leave_link: "everyday answer: the link to their own leave report, no balance",
   payslip_link: "everyday answer: the link to the payslips page, no figure",
   redirect_product_manager: "everyday answer: names the line's Product Manager",
   redirect_product_manager_unnamed: "everyday answer: ask the line's Product Manager",
   redirect_report_it: "everyday answer: Report It",
-  requests_list: "everyday answer: their own requests and where each stands",
-  requests_none: "everyday answer: no open requests",
-  requests_unreadable: "everyday answer: requests could not be read, with their page",
+  requests_link: "everyday answer: the link to the page that lists their requests, none of them read out",
   saved_answer: "the owner's saved answer",
   signin_help: "everyday answer: sign-in help with the reset page",
-  signin_locked: "everyday answer: sign-in locked, and when it opens",
-  signin_must_choose: "everyday answer: choose a password on the sign-in page",
-  signin_temp_expired: "everyday answer: the temporary password ran out, use the reset page",
 };
 
 const MENUS: Readonly<Record<string, string>> = {
@@ -343,6 +337,8 @@ export function supportReplyRuleProblems(steps: readonly StepResult[], questionT
     }
     for (const label of step.labels) {
       if (label.intent === "adverse_reaction" && !step.keys.includes("redirect_report_it")) problems.push("a patient reaction was not sent to Report It");
+      // Pay amounts, deductions, penalties, resigning or being dismissed are the owner's: read surely, never answered.
+      if (label.intent === "private_matter" && label.confident && !step.notices.some((notice) => notice.kind === "handover")) problems.push("a private matter was answered instead of handed to the owner");
     }
   }
   return [...new Set(problems)];
@@ -464,17 +460,11 @@ function makeChat(chatId: string, approvals: ReadonlyMap<string, SupportGuideApp
       return [...answers];
     },
     selfService: {
-      async leaveBalanceDays() {
-        return 12;
-      },
       async productManagers() {
         return ["Test Product Manager"];
       },
       async requests() {
         return { requests: [], stuck: null };
-      },
-      async signInState() {
-        return { lockedUntil: null, mustChoosePassword: false, temporaryPasswordExpired: false };
       },
     },
     async send(input: SupportBotSendInput) {

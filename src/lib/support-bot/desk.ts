@@ -291,14 +291,10 @@ async function offeredPages(turn: Turn): Promise<SupportOfferedPage[]> {
   ];
 }
 
-/** Reads what the coach asked for. Every fact is the person's own, read now; unreadable stays `null`. */
+/** Reads what the coach asked for. Unreadable stays `null`; nothing read about the person is sent to them. */
 async function lookUpFacts(turn: Turn, lookup: SupportLookup): Promise<SupportFacts> {
   const hrId = turn.person.hrId;
   switch (lookup.service) {
-    case "signin":
-      return { service: "signin", signIn: await turn.ports.selfService.signInState(hrId) };
-    case "leave":
-      return { days: await turn.ports.selfService.leaveBalanceDays(hrId), service: "leave" };
     case "requests":
       return { reading: await turn.ports.selfService.requests(hrId), service: "requests" };
     case "product":
@@ -369,7 +365,7 @@ async function ticketWithOwner(turn: Turn): Promise<SupportConversation | null> 
 async function step(turn: Turn, conversation: SupportConversation, event: CoachEvent, heard: { preview: string | null; said: string | null }): Promise<SupportDeskOutcome> {
   let outcome = coachStep(conversation.coach, event);
   // An answer that needs a fact: read it, then ask the coach what to say (it may hand the chat over).
-  if (outcome.effect?.type === "lookup") outcome = coachResolve(outcome.state, await lookUpFacts(turn, outcome.effect.lookup), turn.now);
+  if (outcome.effect?.type === "lookup") outcome = coachResolve(outcome.state, await lookUpFacts(turn, outcome.effect.lookup));
   // A correction to their own record: saved for the owner FIRST, and only then is the person told it was
   // passed on. A save that failed comes back as a hand-over, so what they asked for still reaches him.
   if (outcome.effect?.type === "fix") {
