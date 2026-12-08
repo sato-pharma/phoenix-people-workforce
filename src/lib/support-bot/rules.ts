@@ -749,6 +749,122 @@ export function supportResendVerdict(input: { kind: SupportResendKind; later: re
   return movedOn ? "moved_on" : "send";
 }
 
+// ── A message the bot started itself, offered again later ──
+//
+// Owner, 8 Dec 2026: "make Phoenix Support send its own lost messages again too". The four things the bot
+// writes first to an employee (a reminder of a returned request, a new joiner's page, an outage notice and
+// "it works again") were one sending: claimed by their key, and on a failure kept as failed and never tried
+// again. A failure that can clear by itself is now kept with its exact text and offered again by the watch for
+// the same hour as a lost reply (resend-outreach.ts), under the same numbers above.
+//
+// 🔴 WHAT IS SENT IS WHAT WAS KEPT, never a text written again. What is asked again is only whether the
+// message is still TRUE and still ALLOWED:
+//   • an outage notice      → only while that notice is still on. Once he pressed "It is fixed" or it ran out,
+//                             "it is not you" would arrive after the screen works again.
+//   • "it works again"      → always, inside its hour: it stays true.
+//   • a new joiner's page   → only while he still approves that page as it stands.
+//   • a reminder            → only while at least one of the requests it named is still returned.
+// 🔒 A reminder and a joiner's page still obey the hours the bot may write first in (09:00 to 17:00 Cairo,
+// never on a Friday): a later try outside them WAITS, and so lapses at its hour. The two outage messages are
+// sent on the owner's own tap at any hour, and a later try of them keeps that.
+
+/** The four kinds of message the bot starts itself that are offered again. A first-sight note is not a message. */
+export const SUPPORT_OWN_MESSAGE_KINDS = ["joiner_guide", "outage", "outage_over", "returned_reminder"] as const;
+export type SupportOwnMessageKind = (typeof SUPPORT_OWN_MESSAGE_KINDS)[number];
+
+/** The kind as a row names it, or null for anything that is not one of the four. */
+export function supportOwnMessageKind(value: unknown): SupportOwnMessageKind | null {
+  return SUPPORT_OWN_MESSAGE_KINDS.find((candidate) => candidate === value) ?? null;
+}
+
+/** True for the two kinds that are written only inside the bot's own hours, on a later try as on the first. */
+export function supportOwnMessageKeepsHours(kind: SupportOwnMessageKind): boolean {
+  return kind === "returned_reminder" || kind === "joiner_guide";
+}
+
+/**
+ * What is kept of one of the bot's own lost messages: the text as it was offered, and what it was about.
+ *   also     — the other rows that rode in the same message (one reminder can name several requests, each
+ *              claimed by its own row). They are marked delivered with it.
+ *   guide    — the page's key, for a new joiner's page.
+ *   requests — the keys of the requests a reminder named.
+ */
+export type SupportOwnResendPayload = { also: string[]; guide: string | null; requests: string[]; text: string };
+/** The payload, and the last moment a new try may start. */
+export type SupportOwnResendPlan = SupportOwnResendPayload & { until: string };
+
+/** What to keep of a message of the bot's own that was just offered, or null when nothing is owed (as `supportResendPlan`). */
+export function supportOwnResendPlan(
+  sent: { mayPass?: true; ok: boolean },
+  message: { also?: readonly string[]; guide?: string | null; requests?: readonly string[]; text: string },
+  now: Date,
+): SupportOwnResendPlan | null {
+  if (sent.ok || sent.mayPass !== true || !message.text.trim()) return null;
+  return {
+    also: [...(message.also ?? [])],
+    guide: message.guide ?? null,
+    requests: [...(message.requests ?? [])],
+    text: message.text,
+    until: new Date(now.getTime() + SUPPORT_RESEND_MINUTES * 60_000).toISOString(),
+  };
+}
+
+const stringList = (value: unknown): string[] | null => {
+  if (value === null || value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  return value.every((entry) => typeof entry === "string" && entry.trim()) ? (value as string[]) : null;
+};
+
+/** The kept payload read back from the row, or null when it is not one. Nothing unreadable is ever sent. */
+export function parseSupportOwnResendPayload(value: unknown): SupportOwnResendPayload | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const row = value as Record<string, unknown>;
+  if (typeof row.text !== "string" || !row.text.trim()) return null;
+  const also = stringList(row.also);
+  const requests = stringList(row.requests);
+  if (!also || !requests) return null;
+  if (row.guide !== null && row.guide !== undefined && (typeof row.guide !== "string" || !row.guide.trim())) return null;
+  return { also, guide: typeof row.guide === "string" ? row.guide : null, requests, text: row.text };
+}
+
+/** True once the last moment for a new try has passed, or cannot be read. */
+export function supportResendIsOver(until: string, now: Date): boolean {
+  const at = Date.parse(until);
+  return !Number.isFinite(at) || now.getTime() >= at;
+}
+
+/** expired = its hour passed · stale = no longer true or allowed, given up · wait = not now, still owed · send. */
+export type SupportOwnResendVerdict = "expired" | "send" | "stale" | "wait";
+
+/**
+ * Whether one of the bot's own lost messages is offered now. Pure — the whole rule. The caller reads only the
+ * fact its kind needs; a fact that could not be read is `null` and the message WAITS: nothing is sent, and
+ * nothing is given up, on a guess.
+ *   allowedNow — may the bot write first at this Cairo hour and weekday (`supportOutreachAllowedAt`)
+ *   guideLive  — is the page still approved as it stands
+ *   noticeOn   — is the outage's notice still on
+ *   returned   — the keys of the person's requests that are returned for changes right now
+ */
+export function supportOwnResendVerdict(input: {
+  allowedNow: boolean;
+  guideLive?: boolean | null;
+  kind: SupportOwnMessageKind;
+  noticeOn?: boolean | null;
+  now: Date;
+  payload: Pick<SupportOwnResendPayload, "requests">;
+  returned?: readonly string[] | null;
+  until: string;
+}): SupportOwnResendVerdict {
+  if (supportResendIsOver(input.until, input.now)) return "expired";
+  if (input.kind === "outage_over") return "send";
+  if (input.kind === "outage") return input.noticeOn === true ? "send" : input.noticeOn === false ? "stale" : "wait";
+  if (!input.allowedNow) return "wait";
+  if (input.kind === "joiner_guide") return input.guideLive === true ? "send" : input.guideLive === false ? "stale" : "wait";
+  if (!input.returned) return "wait";
+  const returned = new Set(input.returned);
+  return input.payload.requests.some((key) => returned.has(key)) ? "send" : "stale";
+}
+
 // ── A lost reply that was given up: the desk is told ──
 //
 // Owner, 8 Dec 2026: "make Phoenix Support tell me when a lost reply is given up". When the tries end and the

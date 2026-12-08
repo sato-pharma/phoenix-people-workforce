@@ -20,7 +20,11 @@
 // sends the next page he did approve, and comes back for that one once it is approved.
 //
 // 🔒 EVERY MESSAGE IS CLAIMED BY ITS KEY BEFORE IT IS SENT (outreach-store.ts), so a job that fires twice
-// tells nobody twice. A send Telegram refused stays on record as failed and is not tried again.
+// tells nobody twice. A send Telegram refused for good stays on record as failed and is not tried again.
+// 🔴 One Telegram did not take in a way that can clear by itself (asked to slow down, no answer, a fault of
+// its own) is KEPT as it was offered and sent again by the watch for one hour (owner, 8 Dec 2026: "make
+// Phoenix Support send its own lost messages again too"; resend-outreach.ts). The rules above still hold for
+// a later try: the working hours, the person still served, the page still approved, the request still returned.
 
 import { cairoDayOfWeek, cairoHourMinute } from "@/lib/crm/dates";
 import { canonicalHrIdKey, hrIdLookupKeys } from "@/lib/hr-id";
@@ -34,6 +38,7 @@ import {
   claimSupportOutreach,
   finishSupportOutreach,
   forgetSupportReturnedSeen,
+  type SupportOutreachFinish,
   listSupportConnectedPeople,
   listSupportOutreachOfPerson,
   type SupportConnectedPerson,
@@ -42,7 +47,7 @@ import {
   type SupportOutreachKind,
 } from "@/lib/support-bot/outreach-store";
 import { loadSupportGuideApprovals } from "@/lib/support-bot/owner-store";
-import { SUPPORT_JOINER_DAYS, SUPPORT_RETURNED_REMINDER_HOURS, supportOutreachAllowedAt, supportOutreachHourOf, type SupportBotLanguage } from "@/lib/support-bot/rules";
+import { SUPPORT_JOINER_DAYS, SUPPORT_RETURNED_REMINDER_HOURS, supportOutreachAllowedAt, supportOutreachHourOf, supportOwnResendPlan, type SupportBotLanguage } from "@/lib/support-bot/rules";
 import { SUPPORT_SELF_SERVICE_PATHS, supportRequestLines } from "@/lib/support-bot/self-service";
 import { loadSupportReturnedRequests, supportCairoDay, type SupportReturnedRequest } from "@/lib/support-bot/self-service-live";
 import { loadSupportPerson, loadSupportWordingOverrides, type SupportPerson } from "@/lib/support-bot/store";
@@ -132,7 +137,7 @@ export type SupportOutreachPorts = {
   approvals(): Promise<SupportGuideApprovals>;
   claim(claim: SupportOutreachClaim): Promise<string | null>;
   connected(): Promise<SupportConnectedPerson[]>;
-  finish(id: string, result: { error?: string | null; ok: boolean }): Promise<void>;
+  finish(id: string, result: SupportOutreachFinish): Promise<void>;
   forgetSeen(ids: readonly string[]): Promise<void>;
   /** The person's hire date as the employee record holds it (YYYY-MM-DD), or null. */
   hireDate(hrId: string): Promise<string | null>;
@@ -158,15 +163,21 @@ export type SupportOutreachResult = {
   skippedForTime: number;
 };
 
-async function deliver(ports: SupportOutreachPorts, claimIds: readonly string[], input: SupportBotSendInput): Promise<boolean> {
+/**
+ * Sends one claimed message and writes what became of it on every row it stands for. `about` is what the
+ * message was about: kept with the text when Telegram did not take it in a way that can clear by itself, so
+ * the watch offers it again (resend-outreach.ts). The FIRST row holds what was kept and names the others.
+ */
+async function deliver(ports: SupportOutreachPorts, claimIds: readonly string[], input: SupportBotSendInput, about: { guide?: string | null; requests?: readonly string[] }): Promise<boolean> {
   let sent: SupportBotSendResult;
   try {
     sent = await ports.send(input);
   } catch (error) {
     sent = { error: error instanceof Error ? error.message : "The message could not be sent.", ok: false };
   }
-  for (const id of claimIds) {
-    await ports.finish(id, sent.ok ? { ok: true } : { error: sent.error, ok: false }).catch((error) => {
+  const owed = supportOwnResendPlan(sent, { also: claimIds.slice(1), guide: about.guide, requests: about.requests, text: input.text }, new Date());
+  for (const [index, id] of claimIds.entries()) {
+    await ports.finish(id, sent.ok ? { ok: true } : { error: sent.error, ok: false, ...(index === 0 && owed ? { owed } : {}) }).catch((error) => {
       logError("A Phoenix Support message was sent but its record could not be finished; it stays marked as claimed and is not sent again.", { error: supportLoggable(error), labels: { event: "support_bot_outreach_finish_failed" } });
     });
   }
@@ -202,7 +213,7 @@ async function remindOfReturned(turn: Reached): Promise<void> {
   const tokens = { link: ports.phoenixUrl(SUPPORT_SELF_SERVICE_PATHS.requests) ?? "", requests: supportRequestLines(won.map((entry) => entry.request.line)) };
   const wording = await ports.wording();
   const text = chat.language ? renderSupportWording("returned_reminder", chat.language, wording, tokens) : renderSupportWordingBilingual("returned_reminder", wording, tokens);
-  if (await deliver(ports, won.map((entry) => entry.id), { chatId: chat.chatId, text })) result.remindersSent += 1;
+  if (await deliver(ports, won.map((entry) => entry.id), { chatId: chat.chatId, text }, { requests: won.map((entry) => entry.request.key) })) result.remindersSent += 1;
   else result.failed += 1;
 }
 
@@ -221,7 +232,7 @@ async function sendJoinerPage(turn: Reached): Promise<void> {
   // The desk's own fallback: a page is one message, so somebody whose language is not known yet reads it in English.
   const language: SupportBotLanguage = chat.language ?? "en";
   const text = renderSupportGuide(guide, language, await ports.approvals(), guide.path ? ports.phoenixUrl(guide.path) : null);
-  if (await deliver(ports, [id], { chatId: chat.chatId, text })) result.guidesSent += 1;
+  if (await deliver(ports, [id], { chatId: chat.chatId, text }, { guide: guide.key })) result.guidesSent += 1;
   else result.failed += 1;
 }
 

@@ -16,7 +16,9 @@ export const maxDuration = 300;
  * error table for a screen that is failing for several different people and, when one is, PROPOSES an
  * outage notice to the Super Admin — nothing reaches an employee without his tap. Each fire also offers
  * again the replies Telegram did not take, for an hour after each was first sent (owner, 8 Dec 2026:
- * "make Phoenix Support send a lost reply again later"; resend.ts). The first fire of each
+ * "make Phoenix Support send a lost reply again later"; resend.ts), and the messages the bot started itself
+ * that Telegram did not take ("make Phoenix Support send its own lost messages again too";
+ * resend-outreach.ts). The first fire of each
  * Cairo hour also reminds people of a request returned to them a day ago and sends a new joiner their
  * next guide page (09:00 to 17:00, never on a Friday), and on its day sends the weekly report.
  *
