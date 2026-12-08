@@ -11,7 +11,7 @@
  *     planner data), a customer placed on a day his saved hours do not cover is never blocked (owner,
  *     2026-09-30), and customers
  *     far apart on one day are highlighted when the plan reaches the manager;
- *   - a plan day holds at most 15 doctors and 5 accounts (settings) — the plan's only hard limit;
+ *   - a plan day holds at most 12 doctors and 3 accounts (settings; owner, 8 Dec 2026) — the plan's only hard limit;
  *   - the district manager approves; the SFE Manager sees every plan and can return one; the system
  *     never approves a plan.
  *

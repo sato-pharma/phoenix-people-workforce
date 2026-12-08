@@ -22,7 +22,7 @@
  *
  * The grade's monthly visits are `grade_targets` from Phoenix CRM's own settings; the per-day target is
  * the call rate (AM against 2, PM against 10 — the locked standard `PHOENIX_CRM_DEFAULT_SETTINGS`
- * carries); the per-day cap is the plan cap (`pm_daily_cap`, `am_daily_cap` — 15 and 5 today). Nothing
+ * carries); the per-day cap is the plan cap (`pm_daily_cap`, `am_daily_cap` — 12 and 3 since 8 Dec 2026). Nothing
  * in this file names any of them as a number, so a change in Settings is a change on the board.
  *
  * ## 🔴 THE DAYS ARE THE PLAN'S OWN
@@ -219,7 +219,7 @@ export function listCapacity(need: ListNeed, days: number, perDay: { target: num
 }
 
 /**
- * The verdict in a few words — "PM over 15 a day", "PM over 10 a day", "PM fits 10 a day" — the one
+ * The verdict in a few words — "PM over 12 a day", "PM over 10 a day", "PM fits 10 a day" — the one
  * wording the screen's pill and the workbook's column both print. It is about the LIST's size against
  * the month, never about the rep: he does not choose who is on his list.
  */

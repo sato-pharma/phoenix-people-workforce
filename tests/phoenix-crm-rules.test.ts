@@ -79,7 +79,9 @@ import { PHOENIX_CRM_DEFAULT_SETTINGS, type PhoenixCrmTiming } from "../src/lib/
  *   - A customer is real only with a live photo, the location captured on the spot and at least one
  *     timing: the days they receive and the hours on each day, which can differ by day. Ramadan has its
  *     own timings.
- *   - A plan day holds at most 15 doctors (PM) and 5 accounts (AM), apart, and never added together.
+ *   - A plan day holds at most 12 doctors (PM) and 3 accounts (AM), apart, and never added together
+ *     (owner, 8 Dec 2026: "make weekly plans only accept up to 3 am accounts and 12 pm"; 15 and 5
+ *     before).
  *     Thursday is a morning (accounts only), Friday is no day. A customer placed on a day they do not
  *     receive needs a reason; the planner asks, it does not block.
  *   - Suggestions: receives that day, then uncovered (not visited this month, then behind the grade),
@@ -132,8 +134,8 @@ function runDefaultsTests() {
     DEFAULT_REP_KPI_STANDARDS.AM.frequencyNorms,
     "an account's monthly visits by grade are the company's standard (AM A 1, B and C unscored)",
   );
-  assert.equal(PHOENIX_CRM_DEFAULT_SETTINGS.pmDailyCap, 15, "the owner's daily maximum of doctors on a plan day");
-  assert.equal(PHOENIX_CRM_DEFAULT_SETTINGS.amDailyCap, 5, "the owner's daily maximum of accounts on a plan day");
+  assert.equal(PHOENIX_CRM_DEFAULT_SETTINGS.pmDailyCap, 12, "the owner's daily maximum of doctors on a plan day (8 Dec 2026; 15 before)");
+  assert.equal(PHOENIX_CRM_DEFAULT_SETTINGS.amDailyCap, 3, "the owner's daily maximum of accounts on a plan day (8 Dec 2026; 5 before)");
   assert.equal(
     PHOENIX_CRM_DEFAULT_SETTINGS.callRateAmTarget,
     AM_CALL_RATE_TARGET,
@@ -390,36 +392,36 @@ function runPlanRuleTests() {
     "and a Ramadan day with no Ramadan hours saved is accepted just the same",
   );
 
-  // ── The daily maximums: 15 doctors and 5 accounts, apart ────────────────────────────────────────
+  // ── The daily maximums: 12 doctors and 3 accounts, apart ────────────────────────────────────────
   const crowd = planCustomers();
   const doctors: PlanItemDraft[] = [];
   const accounts: PlanItemDraft[] = [];
-  for (let n = 1; n <= 16; n += 1) {
+  for (let n = 1; n <= 13; n += 1) {
     const customerId = uuid("dddddddd", n);
     const placeId = uuid("eeeeeeee", n);
     crowd.set(customerId, { customerId, name: `Doctor ${n}`, listType: "PM", pending: false, places: [{ placeId, timings: timings(timing(6, "18:00")) }] });
     doctors.push(item(WEEK, customerId, placeId));
   }
-  for (let n = 1; n <= 6; n += 1) {
+  for (let n = 1; n <= 4; n += 1) {
     const customerId = uuid("ffffffff", n);
     const placeId = uuid("abababab", n);
     crowd.set(customerId, { customerId, name: `Account ${n}`, listType: "AM", pending: false, places: [{ placeId, timings: timings(timing(6, "10:00")) }] });
     accounts.push(item(WEEK, customerId, placeId));
   }
-  assert.equal(refusalOf(resolvePlan(doctors, crowd)), "Saturday 3 Oct has 16 PM. A day holds 15 PM at most.", "a plan day cannot take a 16th PM customer");
-  assert.equal(refusalOf(resolvePlan(accounts, crowd)), "Saturday 3 Oct has 6 AM. A day holds 5 AM at most.", "a plan day cannot take a 6th AM customer");
+  assert.equal(refusalOf(resolvePlan(doctors, crowd)), "Saturday 3 Oct has 13 PM. A day holds 12 PM at most.", "a plan day cannot take a 13th PM customer");
+  assert.equal(refusalOf(resolvePlan(accounts, crowd)), "Saturday 3 Oct has 4 AM. A day holds 3 AM at most.", "a plan day cannot take a 4th AM customer");
   assert.equal(
-    valueOf(resolvePlan([...doctors.slice(0, 15), ...accounts.slice(0, 5)], crowd)).length,
-    20,
-    "15 doctors and 5 accounts fit one day: the two maximums are apart and never added together",
+    valueOf(resolvePlan([...doctors.slice(0, 12), ...accounts.slice(0, 3)], crowd)).length,
+    15,
+    "12 doctors and 3 accounts fit one day: the two maximums are apart and never added together",
   );
   assert.equal(
     refusalOf(resolvePlan(doctors.slice(0, 3), crowd, { pmDailyCap: 2 })),
     "Saturday 3 Oct has 3 PM. A day holds 2 PM at most.",
     "the maximum is the Super Admin's setting, not a number in the code",
   );
-  const monday = doctors.slice(0, 15).map((entry) => ({ ...entry, planDate: "2026-10-05", exceptionType: "by_appointment" as const }));
-  assert.equal(valueOf(resolvePlan([...doctors.slice(0, 15), ...monday], crowd)).length, 30, "the maximum is per day");
+  const monday = doctors.slice(0, 12).map((entry) => ({ ...entry, planDate: "2026-10-05", exceptionType: "by_appointment" as const }));
+  assert.equal(valueOf(resolvePlan([...doctors.slice(0, 12), ...monday], crowd)).length, 24, "the maximum is per day");
 
   const reviewTimings = timings(timing(6, "18:00", "20:00"), timing(6, "21:00"));
   assert.equal(describeDayWindows(reviewTimings, WEEK, false), "6:00 PM – 8:00 PM, from 9:00 PM");

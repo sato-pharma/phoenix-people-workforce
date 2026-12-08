@@ -151,7 +151,10 @@ const CAPACITY_TERRITORIES: CapacityTerritoryInput[] = [
 ];
 
 function runCapacityTests(): void {
-  const settings = PHOENIX_CRM_DEFAULT_SETTINGS;
+  // The arithmetic below is worked at a cap of 15 PM and 5 AM, the numbers the board was built on. The
+  // cap is a setting (12 and 3 since 8 Dec 2026, owner), so the example names its own numbers and the
+  // read of today's defaults is asserted apart, below.
+  const settings = { ...PHOENIX_CRM_DEFAULT_SETTINGS, pmDailyCap: 15, amDailyCap: 5 };
 
   // The months: this one and the next — never a past month read against today's list.
   assert.deepEqual(capacityMonthsOffered("2026-10-02"), ["2026-10", "2026-11"]);
@@ -179,6 +182,8 @@ function runCapacityTests(): void {
   // The per-day figures are READ — the call rate and the plan's cap — never typed here.
   assert.deepEqual(perDayFigures(settings, "PM"), { target: 10, cap: 15 });
   assert.deepEqual(perDayFigures(settings, "AM"), { target: 2, cap: 5 });
+  assert.deepEqual(perDayFigures(PHOENIX_CRM_DEFAULT_SETTINGS, "PM"), { target: 10, cap: 12 }, "today's plan cap: 12 PM a day (owner, 8 Dec 2026)");
+  assert.deepEqual(perDayFigures(PHOENIX_CRM_DEFAULT_SETTINGS, "AM"), { target: 2, cap: 3 }, "today's plan cap: 3 AM a day");
   assert.deepEqual(perDayFigures({ ...settings, callRatePmTarget: 12, pmDailyCap: 18 }, "PM"), { target: 12, cap: 18 }, "a change in Settings is a change on the board");
 
   // What a list asks for: each customer's grade number, AM and PM apart.
@@ -1213,7 +1218,8 @@ async function cellsOf(input: ReportsPackInput): Promise<Map<string, string[][]>
 }
 
 async function runWorkbookTests(): Promise<void> {
-  const settings = PHOENIX_CRM_DEFAULT_SETTINGS;
+  // The same worked example as runCapacityTests: a cap of 15 PM and 5 AM, named here, not read.
+  const settings = { ...PHOENIX_CRM_DEFAULT_SETTINGS, pmDailyCap: 15, amDailyCap: 5 };
   const board = buildCapacityBoard(CAPACITY_TERRITORIES, { AM: 25, PM: 21 }, settings);
   const capacity: CapacityBoardView = {
     month: { month: "2026-10", monthStart: "2026-10-01", monthEnd: "2026-10-31" },

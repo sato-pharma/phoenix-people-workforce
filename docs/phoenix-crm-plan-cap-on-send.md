@@ -90,3 +90,49 @@ whatever was stored straight past the manager.
 
 The week of 3 October's own plan is left exactly as it stands. Editing a live approved plan is the
 owner's call, not a session's.
+
+## 12 PM and 3 AM (owner, 8 December 2026)
+
+His words: *"make weekly plans only accept up to 3 am accounts and 12 pm"*. A plan day now holds at
+most **12 PM** and **3 AM** (it held 15 and 5). Nothing in the rule moved: the cap was always a
+setting, read live by the save, the send, Suggest, the copies and the capacity board, so the change is
+two numbers.
+
+- **Where the numbers live:** `phoenix_crm_settings.pm_daily_cap` and `am_daily_cap`, the one row
+  (id 1). Migration `20261208224221_phoenix_crm_plan_day_caps_12_pm_3_am.sql` sets the row and moves
+  the two column defaults; `PHOENIX_CRM_DEFAULT_SETTINGS` (`src/lib/phoenix-crm/types.ts`) carries the
+  same two numbers. The Super Admin's Settings tab still changes them without a merge.
+- **Per day, apart:** 12 PM and 3 AM are two limits on one day, never one sum of 15. A Thursday
+  morning takes AM only. A pharmacy is never planned, so no limit applies to it.
+- **What it does not touch:** the call rate stays 10 PM and 2 AM a working day; a visit is never
+  refused for the count; a reviewer's `approve` is still not refused (the section above).
+
+### What the old plans hold
+
+Read on production the same evening, the week of 5 December (every approved real week):
+
+| | |
+| --- | --- |
+| Approved weeks | 85 |
+| Plan days in them | 472 |
+| Days holding more than 12 PM | 181 |
+| Days holding more than 3 AM | 59 |
+| Weeks with at least one such day | 65 |
+| Average a day | 11.8 PM and 2.4 AM |
+
+**None of them is rewritten and none is flagged.** A week already sent or approved keeps what it
+holds: the cap is asked again only on a day a rep saves or a week he sends from that evening on, and
+the send may only name a day he can still change. No plan item existed yet for the week of 12
+December (due Thursday 10 December, 23:55 Cairo), so no draft was caught half-built.
+
+One case does meet the new numbers: **a week that comes back to the rep** (returned by the district
+manager, or reopened after an edit request). He re-sends it under 12 and 3, so every day of it he can
+still change must fit before it goes.
+
+### The tests that kept their own numbers
+
+`tests/phoenix-crm-plan-cap-on-send.test.ts` retells 3 October at the caps production held that day
+(15 and 5, written in the file), then proves the send at today's 12 and 3. The capacity board's worked
+example in `tests/phoenix-crm-insight-reports.test.ts` is likewise worked at 15 and 5, and asserts
+apart that the board reads 12 and 3 from the defaults. `tests/phoenix-crm-rules.test.ts` pins the two
+defaults and the save's refusal of the 13th PM and the 4th AM.

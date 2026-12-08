@@ -92,9 +92,9 @@ export type PhoenixCrmTiming = {
 };
 
 export type PhoenixCrmSettings = {
-  /** The most PM doctors one plan day can hold (owner: 15). Plans only — visits are never capped. */
+  /** The most PM doctors one plan day can hold (owner, 8 Dec 2026: 12; it was 15). Plans only — visits are never capped. */
   pmDailyCap: number;
-  /** The most AM accounts one plan day can hold (owner: 5). */
+  /** The most AM accounts one plan day can hold (owner, 8 Dec 2026: 3; it was 5). */
   amDailyCap: number;
   /**
    * The visits ONE shared place holds in one visit day, whatever the number of customers seated in it
@@ -138,8 +138,11 @@ export type PhoenixCrmSettings = {
 export const PHOENIX_CRM_DEFAULT_SETTINGS: PhoenixCrmSettings = {
   // On (owner, 3 Nov 2026) — the column's own SQL default, the same way the caps below copy theirs.
   visitResendEnabled: true,
-  pmDailyCap: 15,
-  amDailyCap: 5,
+  // Twelve PM and three AM a plan day (owner, 8 Dec 2026: "make weekly plans only accept up to 3 am
+  // accounts and 12 pm"; 15 and 5 before). The columns' own SQL defaults since migration
+  // 20261208224221; tests/phoenix-crm-rules.test.ts pins both numbers.
+  pmDailyCap: 12,
+  amDailyCap: 3,
   // Three (owner, 2026-10-09). The same number as SHARED_PLACE_DAILY_CAP_DEFAULT in
   // shared-place-rules.ts and as the column's own SQL default — copied, not imported, so this type
   // module stays free of the rules module; tests/phoenix-crm-shared-place.test.ts keeps all three equal.

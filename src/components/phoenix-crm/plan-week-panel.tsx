@@ -92,7 +92,7 @@ const EDIT_TONE: Record<PlanEditStatus, NoteTone> = {
 /** Why a week's draft is held on the page. */
 export type WeekHold = "changed" | "unchecked";
 
-/** "Sat 10 Oct has 16 PM. A day holds 15 PM at most." — a problem the server would refuse, said to the rep. */
+/** "Sat 10 Oct has 13 PM. A day holds 12 PM at most." — a problem the server would refuse, said to the rep. */
 export function problemText(problem: DraftProblem): string {
   const day = dayLabel(problem.date);
   if (problem.kind === "holiday") return `${day} is ${dayOffPhrase({ kind: "holiday", name: problem.holiday })}. Take ${problem.name} off it.`;
@@ -181,7 +181,7 @@ function daySuggestReason(block: SuggestBlock | null, date: string, activities: 
 }
 
 /**
- * "2 AM · 15 PM" on a day's button — never added together; a Thursday morning reads AM alone. A list
+ * "2 AM · 12 PM" on a day's button — never added together; a Thursday morning reads AM alone. A list
  * at its cap turns emerald where it stands, so the eye finds the full ones without reading a word.
  */
 function DayPair({ counts, full, listTypes }: { counts: Record<PhoenixCrmDoctorListType, number>; full: DayFullness; listTypes: ReadonlyArray<PhoenixCrmDoctorListType> }) {

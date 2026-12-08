@@ -4,7 +4,7 @@
  * Phoenix CRM — the Settings tab, the Super Admin's only (the server refuses everyone else).
  *
  * Owner rules (2026-09-16):
- *   - A plan day holds at most 15 doctors (PM) and 5 accounts (AM). Both are settings, and they cap the
+ *   - A plan day holds at most 12 doctors (PM) and 3 accounts (AM) (8 Dec 2026). Both are settings, and they cap the
  *     weekly plan only: a visit is never refused for the count.
  *   - Customers of one plan day far apart are pointed out to the reviewer; the plan still goes through.
  *   - A visit saved far from the customer's validated place still saves, flagged.

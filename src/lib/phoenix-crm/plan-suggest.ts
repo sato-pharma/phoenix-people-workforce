@@ -24,7 +24,7 @@
  *      call-rate golden rule), never past the day's cap, and a Thursday morning takes AM only. The cap
  *      stays the rep's own limit when he ticks by hand; a suggestion stops at the target, so the month is
  *      spread over its days instead of spent in the first few (browser walk, 2026-09-30: filling a
- *      Saturday to the 5 AM / 15 PM cap would have used a whole AM list in five days).
+ *      Saturday to that day's 5 AM / 15 PM cap would have used a whole AM list in five days).
  *   6. Last, customers with no days and hours yet (not validated) fill the room still left. Nothing is
  *      known against them, so they are planned as they are — the owner's 2026-09-22 ruling — but after
  *      everyone the day is known to suit. Among them, the ones iReports360 usually saw on that weekday

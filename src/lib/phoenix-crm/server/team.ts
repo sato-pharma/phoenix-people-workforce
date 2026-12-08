@@ -118,8 +118,8 @@ type Row = Record<string, unknown>;
 
 /**
  * A bounded `in (...)` per query: an SFE Manager reads every territory in the company. Forty seats keep
- * each reply under PostgREST's 1,000-row cap even on a full day — at most 5 AM + 15 PM planned stops
- * a seat is 800 plan items, and a day's visits run to the same order.
+ * each reply under PostgREST's 1,000-row cap even on a full day — at most 3 AM + 12 PM planned stops
+ * a seat is 600 plan items, and a day's visits run to the same order.
  */
 const SEAT_CHUNK = 40;
 
