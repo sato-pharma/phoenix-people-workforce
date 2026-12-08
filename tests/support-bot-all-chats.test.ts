@@ -351,7 +351,7 @@ function conversation(values: Partial<SupportConversation> & Pick<SupportConvers
 }
 
 function message(values: Pick<SupportMessage, "conversationId" | "createdAt" | "id">): SupportMessage {
-  return { author: "person", body: "x", direction: "in", hasFile: false, kind: "text", pictureText: null, sendError: null, wordingKey: null, ...values };
+  return { author: "person", body: "x", direction: "in", hasFile: false, kind: "text", pictureText: null, resendUntil: null, resentAt: null, sendError: null, wordingKey: null, ...values };
 }
 
 function testTheTwoRulesOnTheirOwn() {

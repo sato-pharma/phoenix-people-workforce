@@ -1318,7 +1318,7 @@ function testWhichReplyIsSaved() {
   let count = 0;
   const message = (values: Partial<SupportMessage>): SupportMessage => {
     count += 1;
-    return { author: "person", body: null, conversationId: TICKET_A, createdAt: iso(START + count * MINUTE), direction: "in", hasFile: false, id: `message-${count}`, kind: "text", pictureText: null, sendError: null, wordingKey: null, ...values };
+    return { author: "person", body: null, conversationId: TICKET_A, createdAt: iso(START + count * MINUTE), direction: "in", hasFile: false, id: `message-${count}`, kind: "text", pictureText: null, resendUntil: null, resentAt: null, sendError: null, wordingKey: null, ...values };
   };
   const asked = (body: string | null, kind: SupportMessage["kind"] = "text") => message({ body, kind });
   const botSaid = (wordingKey: string) => message({ author: "bot", body: "A fixed text of the bot.", direction: "out", wordingKey });

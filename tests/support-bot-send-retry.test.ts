@@ -190,7 +190,7 @@ export async function runSupportBotSendRetryTests(): Promise<void> {
   //    still reported as a failure, with a WARNING line. The same for one that keeps asking to wait.
   {
     const { calls, lines, result, waits } = await send(["unreachable"]);
-    assert.deepEqual(result, { error: "Telegram sendMessage is unavailable.", ok: false }, "a message nobody could deliver is still reported as not sent");
+    assert.deepEqual(result, { error: "Telegram sendMessage is unavailable.", mayPass: true, ok: false }, "a message nobody could deliver is still reported as not sent, and as one worth offering again later");
     assert.equal(calls.length, SUPPORT_SEND_ATTEMPTS, "three tries, never more");
     assert.deepEqual(waits, [1_000, 2_000]);
     const line = JSON.parse(lines[0]) as { labels: Record<string, string>; severity: string };
@@ -198,7 +198,7 @@ export async function runSupportBotSendRetryTests(): Promise<void> {
     assert.deepEqual({ attempts: line.labels.attempts, outcome: line.labels.outcome, reason: line.labels.reason }, { attempts: "3", outcome: "gave_up", reason: "unreachable" });
 
     const asked = await send([tooMany(1)]);
-    assert.deepEqual(asked.result, { error: "Too Many Requests: retry after 1", ok: false });
+    assert.deepEqual(asked.result, { error: "Too Many Requests: retry after 1", mayPass: true, ok: false });
     assert.equal(asked.calls.length, SUPPORT_SEND_ATTEMPTS, "three tries, never more, when Telegram keeps asking to wait");
     assert.deepEqual(asked.waits, [1_250, 1_250]);
   }
@@ -207,7 +207,7 @@ export async function runSupportBotSendRetryTests(): Promise<void> {
   //    19 seconds in, past the 18. So one dead Telegram costs a message 17 seconds, not 27.
   {
     const { calls, result, waits } = await send([{ ranOutAfterMs: 8_000 }]);
-    assert.deepEqual(result, { error: "Telegram sendMessage timed out.", ok: false });
+    assert.deepEqual(result, { error: "Telegram sendMessage timed out.", mayPass: true, ok: false });
     assert.equal(calls.length, 2, "🔴 no third try once the message has been worked on past the limit");
     assert.deepEqual(waits, [1_000]);
   }
@@ -217,7 +217,7 @@ export async function runSupportBotSendRetryTests(): Promise<void> {
   //    it is past the ten and still inside the eighteen: only the ten-second rule can stop it.
   {
     const { calls, lines, result, waits } = await send([tooMany(12), SENT]);
-    assert.deepEqual(result, { error: "Too Many Requests: retry after 12", ok: false });
+    assert.deepEqual(result, { error: "Too Many Requests: retry after 12", mayPass: true, ok: false }, "a wait too long for this sending is still one that passes: the message is worth offering again later");
     assert.equal(calls.length, 1, "🔴 a wait past ten seconds ends the tries at once");
     assert.deepEqual(waits, []);
     assert.deepEqual(lines, []);
@@ -236,7 +236,7 @@ export async function runSupportBotSendRetryTests(): Promise<void> {
     [404, "Not Found"],
   ] as const) {
     const { calls, result, waits } = await send([refused(status, words), SENT]);
-    assert.deepEqual(result, { error: words, ok: false }, `a ${status} is reported as it is`);
+    assert.deepEqual(result, { error: words, ok: false }, `a ${status} is reported as it is, and never as one that may pass: the same answer would come back an hour later too`);
     assert.equal(calls.length, 1, `🔴 a ${status} is never tried again`);
     assert.deepEqual(waits, []);
   }
@@ -268,7 +268,7 @@ export async function runSupportBotSendRetryTests(): Promise<void> {
 
     // It stops: a Telegram that stays faulty is asked three times and no more, and its own words are kept.
     const broken = await send([refused(500, "Internal Server Error")]);
-    assert.deepEqual(broken.result, { error: "Internal Server Error", ok: false }, "a message a faulty Telegram never took is still reported as not sent");
+    assert.deepEqual(broken.result, { error: "Internal Server Error", mayPass: true, ok: false }, "a message a faulty Telegram never took is still reported as not sent");
     assert.equal(broken.calls.length, SUPPORT_SEND_ATTEMPTS, "three tries, never more, while Telegram stays faulty");
     assert.deepEqual(broken.waits, [1_000, 2_000]);
     const line = JSON.parse(broken.lines[0]) as { labels: Record<string, string>; severity: string };
