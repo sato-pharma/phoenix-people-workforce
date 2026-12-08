@@ -1040,3 +1040,58 @@ direct order's discount, because the usual word is on the list. The Marketing Re
 goes to its first approver at once, because it does (`createMarketingRequestDraft` writes `pending_approval`). The
 form's button read "Save Draft" until 7 Dec 2026, when it was renamed "Submit Request" at the owner's choice. The page
 changed with it and needed his approval again.
+
+## A reply Telegram refused or did not answer is tried again (8 Dec 2026)
+
+His words, 8 Dec 2026: "make Phoenix Support retry a reply that Telegram refused or timed out".
+
+**What production showed.** During a live test from his own chat, 03:14 to 03:16 Cairo on 8 Dec 2026, five of the
+bot's messages were tried once and lost. Two were answered "Too Many Requests: retry after 5" (the notes that
+tickets 1001 and 1002 were closed). Three ran out of the sender's 8 seconds (the hand-over reply to his salary
+question, the note that ticket 1003 was closed, and the Payslips link). From 03:17 Telegram answered in 2 seconds
+and everything went through. Each lost reply was on its ticket, marked not delivered, and his Telegram showed
+nothing. What caused the first refusal was not found.
+
+**The rule.** `sendSupportBotMessage` (`src/lib/support-bot/telegram-api.ts`) is the one place every message of the
+bot leaves from: the desk's replies, the owner's own replies and closing notes, his alerts, the digests, the
+reminders and the outage notices. It now offers a message again when the failure is one that can pass:
+
+| What Telegram did | What the sender does |
+| --- | --- |
+| "Too many requests", with the seconds to wait | Waits those seconds and a quarter more, then tries again. A wait past 10 seconds ends the tries at once: trying sooner would only be refused again |
+| No answer inside 8 seconds, or unreachable | Tries again after 1 second, then after 2 |
+| The person blocked the bot, the chat does not exist, the text is rejected, the key is wrong | One try. The same answer would come back |
+| A fault of Telegram's own (a 5xx answer) | One try, as before. He named two failures and this is neither; production has not shown one |
+
+It stops. A message gets three tries at most, and no new try begins once the message has been worked on for 18
+seconds. So two tries that each ran the whole 8 seconds end it after 17 seconds, and three quick refusals still
+get all three. The limits are `SUPPORT_SEND_ATTEMPTS`, `SUPPORT_SEND_PAUSES_MS`, `SUPPORT_SEND_MAX_WAIT_MS` and
+`SUPPORT_SEND_BUDGET_MS`. "Typing" and the answer to a tapped button stay one try each, because nobody waits for
+them.
+
+**What it costs.**
+
+- **A reply can arrive twice.** A message that ran out of time may have reached the person anyway, and the second
+  try sends it again. That is chosen over a person left with no answer.
+- **A turn can take longer.** A reply and the owner's alert in one turn can each spend their 17 seconds when
+  Telegram is not answering. Telegram delivering the same update again meanwhile changes nothing
+  (`claimSupportUpdate`).
+- **Pressing Send on the desk can take longer** before it says a reply was not delivered, for the same reason.
+
+**What it does not do.** Nothing sends a lost reply later. A message that fails every try is on its ticket as
+before, with Telegram's own words, and the desk shows it as "Not delivered". A Telegram that stays silent for
+longer than the tries still loses the reply: the three that ran out of time on 8 Dec fell inside about a minute
+and a half of silence, and a second try nine seconds later may or may not have got through. The stored message
+keeps its words and not its buttons, so a later resend would need the buttons kept too.
+
+**How production is asked whether it happens.** A message that needed more than one try writes one log line,
+event `support_bot_send_retried`, with the number of tries, whether it was sent or given up, and the kind of
+failure (`asked_to_wait`, `timed_out`, `unreachable`). It names no chat, no person and none of
+the words. A message given up is a warning, never an error, so it does not page the owner through the other bot.
+
+**What pins it.** `tests/support-bot-send-retry.test.ts`, against a stand-in Telegram, a handed-in pause and a
+handed-in clock, so nothing is sent and nothing sleeps. Each of these six changes was made and the test's own
+assertion seen to fail: never trying again, ignoring the wait Telegram asked for, trying a blocked bot again,
+removing the 18 seconds, waiting however long Telegram asks, and retrying "typing". Two of the desk's own suites
+(`tests/support-bot-owner-desk.test.ts`, `tests/support-bot-routes.test.ts`) count one message per reply against
+a Telegram that answers 503, which is what holds the 5xx row of the table.
