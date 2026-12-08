@@ -53,6 +53,7 @@
 
 import { writeAuditLog } from "@/lib/admin/audit";
 import { logError } from "@/lib/observability/log";
+import { quotedInList, quotedOrClause } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { hrIdForStorage, hrIdLookupKeys } from "@/lib/hr-id.ts";
 import { HR_OPS_REPORT_SOURCE_SYSTEM } from "@/lib/attendance/digest-rules.ts";
@@ -740,7 +741,13 @@ function liveBridgeDeps(): HrOpsBridgeDeps {
         .in("month_key", ledgerClaimMonthKeys(monthKey))
         .eq("employee_hr_id_compact", compact)
         // …and the field day review's own flags, which live in `other` and charge once valued.
-        .or(`category.in.(${FIELD_DAY_CLAIM_CATEGORIES.join(",")}),source_system.eq.${FIELD_DAY_REVIEW_SOURCE_SYSTEM}`)
+        // Both arms go through the shared quoting — `,` `(` `)` are structural in this grammar.
+        .or(
+          [
+            `category.in.(${quotedInList(FIELD_DAY_CLAIM_CATEGORIES)})`,
+            quotedOrClause("source_system", "eq", FIELD_DAY_REVIEW_SOURCE_SYSTEM),
+          ].join(","),
+        )
         .is("superseded_at", null);
       if (error) throw new Error(error.message);
       return ((data ?? []) as Array<Record<string, unknown>>).map((row): DayClaim => {
