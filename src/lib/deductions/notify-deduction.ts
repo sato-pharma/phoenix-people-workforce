@@ -37,6 +37,15 @@
 //
 // Managers are named by NAME, never by HR code, on every channel.
 //
+// A SECOND MOMENT, THE SAME NOTICE — "UNDER REVIEW" (owner, 2026-12-08: "in daily deduction and pushed
+// deductions to weam team but no any notification is fi5red"). A day deducted by hand on Daily
+// Deductions is written Pending and, until that night, told nobody: the only notice for it was the
+// later push from the Deductions screen after approval. That push now tells the employee and the
+// same managers AT ONCE, through this function, with `stage: "under_review"` on the line — the same
+// recipients, the same channel split, the same event types, and wording that says the deduction was
+// RAISED and is under review, never that it was recorded: nothing is charged until it is Approved
+// for Payroll. Account: docs/daily-deductions-day-review.md, "Who is told, and when".
+//
 // Everything is INJECTABLE so the tests never touch production: the real senders would notify real
 // employees and burn the per-line idempotency key. `send`/`sendToRecipients` default to the live
 // orchestrator; the loaders default to the live org tree and employees table.
@@ -194,7 +203,42 @@ export type DeductionPushNoticeLine = {
    * comment IS its reason (owner, 2026-11-23). Email only, like the figure: in-app and Telegram
    * stay free of it. */
   note?: string | null;
+  /** WHERE the deduction stands when the notice goes. Absent: it is recorded (a release, or a push
+   * from the Deductions screen). "under_review": a day pushed by hand from Daily Deductions, still
+   * Pending — every channel then says it was raised and is under review, never that it is charged. */
+  stage?: DeductionNoticeStage;
 };
+
+/** The one stage that changes the wording. A recorded deduction carries no stage at all. */
+export type DeductionNoticeStage = "under_review";
+
+/**
+ * Every sentence that differs between a deduction that is RECORDED and one that is UNDER REVIEW, in
+ * one place, so the two can never be mixed across channels. Pure.
+ *
+ * In-app and Telegram stay free of the amount, the category and HR's comment in both stages.
+ */
+export function deductionNoticeWording(input: { stage?: DeductionNoticeStage; monthLabel: string; employeeName: string }) {
+  const { employeeName, monthLabel } = input;
+  if (input.stage === "under_review") {
+    return {
+      employeeTitle: "Deduction under review",
+      employeeMessage: `A deduction has been raised on your account for ${monthLabel} and is under review. Open your Deductions page to view the details.`,
+      employeeEmailSubject: `Deduction under review — ${monthLabel}`,
+      managerTitle: "Deduction under review for a team member",
+      managerMessage: `A deduction has been raised for ${employeeName} for ${monthLabel} and is under review.`,
+      managerCopyEmailSubject: `Deduction under review — ${employeeName} — ${monthLabel}`,
+    };
+  }
+  return {
+    employeeTitle: "Payroll deduction recorded",
+    employeeMessage: `A payroll deduction has been recorded on your account for ${monthLabel}. Open your Deductions page to view the details.`,
+    employeeEmailSubject: `Payroll deduction recorded — ${monthLabel}`,
+    managerTitle: "Deduction recorded for a team member",
+    managerMessage: `A payroll deduction has been recorded for ${employeeName} for ${monthLabel}.`,
+    managerCopyEmailSubject: `Payroll deduction recorded — ${employeeName} — ${monthLabel}`,
+  };
+}
 
 /**
  * How many days the email should say — "1 day", "3 days", and "half a day" for the 0.5 a
@@ -225,13 +269,16 @@ export function buildDeductionEmailMetrics(
   ];
   const note = line.note?.trim();
   if (note) metrics.push({ label: "Comment from HR", value: note });
+  // A day still under review is not deducted yet, so no row may say it is.
+  const underReview = line.stage === "under_review";
+  if (underReview) metrics.push({ label: "Status", value: "Under review — charged only once approved for payroll" });
 
   if (typeof line.daysCount === "number" && Number.isFinite(line.daysCount) && line.daysCount > 0) {
-    metrics.push({ label: "Days deducted", value: formatDaysCharged(line.daysCount) });
+    metrics.push({ label: underReview ? "Days under review" : "Days deducted", value: formatDaysCharged(line.daysCount) });
   }
   if (typeof line.amount === "number" && Number.isFinite(line.amount)) {
     metrics.push({
-      label: "Amount deducted",
+      label: underReview ? "Amount under review" : "Amount deducted",
       value: formatCurrencyValue(line.amount, null, { maximumFractionDigits: 2, minimumFractionDigits: 2 }),
     });
   }
@@ -241,7 +288,7 @@ export function buildDeductionEmailMetrics(
     const shown = days.slice(0, 10).map((day) => formatPhoenixLongDate(day));
     const more = days.length - shown.length;
     metrics.push({
-      label: days.length === 1 ? "Day charged" : "Days charged",
+      label: underReview ? (days.length === 1 ? "Day concerned" : "Days concerned") : days.length === 1 ? "Day charged" : "Days charged",
       value: more > 0 ? `${shown.join("; ")}; and ${more} more` : shown.join("; "),
     });
   }
@@ -263,6 +310,14 @@ export function buildDeductionEmailSummary(line: DeductionPushNoticeLine, monthL
     typeof line.daysCount === "number" && Number.isFinite(line.daysCount) && line.daysCount > 0
       ? formatDaysCharged(line.daysCount)
       : null;
+
+  if (line.stage === "under_review") {
+    const size = [amount, days].filter(Boolean).join(" · ");
+    const raised = size
+      ? `A deduction of ${size} has been raised on your account for ${monthLabel} and is under review.`
+      : `A deduction has been raised on your account for ${monthLabel} and is under review.`;
+    return `${raised} It is charged to your salary only once it is approved for payroll. Reason: ${reason}. Open your Deductions page for the full record, and speak to your manager or HR if you believe this is wrong.`;
+  }
 
   const charged = [amount, days && `${days} deducted`].filter(Boolean).join(" · ");
   const opening = charged
@@ -286,6 +341,14 @@ export function buildDeductionManagerCopySummary(
     typeof line.daysCount === "number" && Number.isFinite(line.daysCount) && line.daysCount > 0
       ? formatDaysCharged(line.daysCount)
       : null;
+  if (line.stage === "under_review") {
+    const size = [amount, days].filter(Boolean).join(" · ");
+    const raised = size
+      ? `A deduction of ${size} has been raised for ${employeeName}, a Medical Representative on your team, for ${monthLabel} and is under review.`
+      : `A deduction has been raised for ${employeeName}, a Medical Representative on your team, for ${monthLabel} and is under review.`;
+    return `${raised} It is charged only once it is approved for payroll. Reason: ${reason}. This copy is for your information; the employee has been told directly.`;
+  }
+
   const charged = [amount, days && `${days} deducted`].filter(Boolean).join(" · ");
   const opening = charged
     ? `A payroll deduction of ${charged} has been recorded for ${employeeName}, a Medical Representative on your team, for ${monthLabel}.`
@@ -340,6 +403,7 @@ export async function notifyDeductionPushed(input: {
   const line = shownName ? { ...input.line, employeeName: shownName } : input.line;
   const monthLabel = formatDeductionMonthLabel(line.monthKey);
   const employeeName = line.employeeName?.trim() || line.employeeHrId;
+  const wording = deductionNoticeWording({ employeeName, monthLabel, stage: line.stage });
 
   // The employee. recipient === subject, so the sensitive-module gate lets it through directly.
   //
@@ -358,17 +422,17 @@ export async function notifyDeductionPushed(input: {
       subjectHrId: line.employeeHrId,
       actorId: input.actorHrId ?? null,
       actionUrl: DEDUCTIONS_PORTAL_HREF,
-      title: "Payroll deduction recorded",
-      message: `A payroll deduction has been recorded on your account for ${monthLabel}. Open your Deductions page to view the details.`,
+      title: wording.employeeTitle,
+      message: wording.employeeMessage,
       email: {
         ctaLabel: "Open my Deductions",
         metrics: buildDeductionEmailMetrics(line, monthLabel),
-        subject: `Payroll deduction recorded — ${monthLabel}`,
+        subject: wording.employeeEmailSubject,
         summary: buildDeductionEmailSummary(line, monthLabel),
         // Pinned: without it the module/type mapping frames the mail, and a template whose fixed
         // body talks about something else would bury the amount this email exists to state.
         templateKey: "general",
-        title: "Payroll deduction recorded",
+        title: wording.employeeTitle,
         tone: "warning",
       },
       metadata: {
@@ -407,8 +471,8 @@ export async function notifyDeductionPushed(input: {
           channels: ["in_app", "telegram"],
           subjectHrId: line.employeeHrId,
           actorId: input.actorHrId ?? null,
-          title: "Deduction recorded for a team member",
-          message: `A payroll deduction has been recorded for ${employeeName} for ${monthLabel}.`,
+          title: wording.managerTitle,
+          message: wording.managerMessage,
           metadata: {
             authorizedRecipient: true,
             idempotencyKey: `deduction-pushed-cc:${line.noticeKey ?? line.id}`,
@@ -440,14 +504,14 @@ export async function notifyDeductionPushed(input: {
         recipientHrId,
         subjectHrId: line.employeeHrId,
         actorId: input.actorHrId ?? null,
-        title: "Deduction recorded for a team member",
-        message: `A payroll deduction has been recorded for ${employeeName} for ${monthLabel}.`,
+        title: wording.managerTitle,
+        message: wording.managerMessage,
         email: {
           metrics: buildDeductionEmailMetrics(line, monthLabel),
-          subject: `Payroll deduction recorded — ${employeeName} — ${monthLabel}`,
+          subject: wording.managerCopyEmailSubject,
           summary: buildDeductionManagerCopySummary(line, monthLabel, employeeName),
           templateKey: "general",
-          title: "Deduction recorded for a team member",
+          title: wording.managerTitle,
           tone: "warning",
         },
         metadata: {

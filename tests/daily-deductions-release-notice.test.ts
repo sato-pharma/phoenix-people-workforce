@@ -213,7 +213,10 @@ function theEmployeeIsEmailedAndTheManagerChainIsNot(): void {
     1,
     "and one inside the named-copy loop — the only manager who is ever emailed the figure",
   );
-  const message = /message: `A payroll deduction has been recorded on your account for \$\{monthLabel\}\./.exec(notifier);
+  // The sentence lives in deductionNoticeWording since 2026-12-08 (the "under review" stage); the
+  // employee's send must still take its in-app and Telegram text from there, and it is still generic.
+  assert.match(notifier, /title: wording\.employeeTitle,\n\s+message: wording\.employeeMessage,/, "the employee's bell and Telegram text come from the one wording function");
+  const message = /employeeMessage: `A payroll deduction has been recorded on your account for \$\{monthLabel\}\. Open your Deductions page to view the details\.`,/.exec(notifier);
   assert.ok(message, "in-app and Telegram keep the generic sentence — a lock screen is read by whoever holds the phone");
 }
 

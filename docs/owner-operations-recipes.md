@@ -1072,6 +1072,33 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   31 Oct, 8 Nov and 18 Nov were held: November's payroll was in Part 2, not confirmed, and they held unlocked fingerprint
   deduction rows.
 
+## Deductions
+
+### Take back a day deducted by hand ("remove the deduction i put")
+
+- `remove-pushed-day --employee <HR id[,HR id…]> --date <YYYY-MM-DD>` — the day that was deducted, not
+  the day it was pushed. It runs `removeDayReviewDeduction` (`src/lib/daily-deductions/day-review-service.ts`)
+  once per person. No screen offers this: the Deductions screen can only set a row to "Do Not Take Action".
+- 🔴 **"Do Not Take Action" is not removed.** It stops the charge and leaves the row on the Deductions
+  screen and on the employee's own Deductions page as "cleared", with his comment. If he cleared them
+  himself and then says "remove", this job is what he means.
+- It **retires** the row (`superseded_at`, a `deductions_audit` line, an audit-log line) and deletes
+  nothing; the day can be pushed again afterwards.
+- It only ever touches the person's hand-pushed row of that day (`source_system = 'daily_day_review'`,
+  key `day-review:<HR id>:<day>`) — a fingerprint, CRM or typed deduction on the same day is not its job.
+- **Refused**, with nothing changed for that person: Approved for Payroll, already pushed to the employee
+  from the Deductions screen (an active publication line), or locked in a published month. Undo that on
+  the Deductions screen first — money is decided there. The others in the same run still go, and the run
+  exits 1 naming who was refused.
+- **It tells nobody.** A day pushed from 8 Dec 2026 on already sent the employee and the managers an
+  "under review" notice; tell the owner that notice now points at nothing, and send nothing more unless
+  he says so.
+- Proof read (the run prints it): live `deductions_candidates` rows of `daily_day_review` for those
+  people and that day — 0 when everything went.
+- First done 8 Dec 2026, 23:00 Cairo: half a day of 7 Nov 2026 pushed to six Medical Reps of one District
+  Manager, each already set to "Do Not Take Action". Six retired, 0 left live. Seven older hand-pushed
+  days (23–24 Nov) were not his request and were left as they were.
+
 ## Sales imports
 
 ### Load a distributor's month through the Source Normalizer ("load EPDA's November file")
