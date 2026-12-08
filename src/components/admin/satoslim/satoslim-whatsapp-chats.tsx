@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Fragment } from "react";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
@@ -30,10 +31,33 @@ const STATE_TONE: Record<string, string> = {
 
 const stateTone = (state: string): string => STATE_TONE[state] ?? (state.startsWith("Not sent") ? "text-rose-700" : "text-slate-600");
 const boxes = (count: number | null): string => (count === null ? "" : count === 1 ? "1 box" : `${count} boxes`);
-const orderLine = (chat: SatoslimChatListRow): string =>
-  [chat.orderNumber !== null ? `Order ${chat.orderNumber}` : "Order not in Phoenix yet", chat.firstName].filter(Boolean).join(" · ");
-const orderFacts = (chat: SatoslimChatListRow): string =>
-  [chat.governorate, boxes(chat.boxes), chat.totalEgp !== null ? `${formatEgp(chat.totalEgp)} EGP` : null].filter(Boolean).join(" · ");
+const orderLine = (chat: SatoslimChatListRow): Array<string | null> => [chat.orderNumber !== null ? `Order ${chat.orderNumber}` : "Order not in Phoenix yet", chat.firstName];
+const orderFacts = (chat: SatoslimChatListRow): string[] =>
+  [chat.governorate, boxes(chat.boxes), chat.totalEgp !== null ? `${formatEgp(chat.totalEgp)} EGP` : null].filter((part): part is string => Boolean(part));
+
+/**
+ * 🔴 EACH PART IS ISOLATED (<bdi>): an Arabic name or governorate beside "1 box" otherwise swaps places with the number
+ * on an English line ("1 الشرقية box", seen on production 8 Dec 2026).
+ */
+function Joined({ parts }: { parts: Array<string | null | undefined> }) {
+  const kept = parts.filter((part): part is string => Boolean(part));
+  return (
+    <>
+      {kept.map((part, index) => (
+        <Fragment key={`${index}:${part}`}>
+          {index > 0 ? " · " : ""}
+          <bdi>{part}</bdi>
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+/**
+ * 🔴 EVERY LINE OF A MESSAGE FINDS ITS OWN DIRECTION (unicode-bidi: plaintext): a message with an Arabic line and an
+ * English line otherwise sets the English one right to left, its question mark at the wrong end.
+ */
+const OWN_DIRECTION_PER_LINE = "[unicode-bidi:plaintext]";
 
 const STATUS_WORDS: Record<string, string> = { delivered: "Delivered", failed: "Not delivered", read: "Read", sent: "Sent" };
 
@@ -125,7 +149,7 @@ function Unanswered({ board }: { board: SatoslimChatsBoard }) {
       <ul className="divide-y divide-slate-100">
         {board.unanswered.map((item, index) => (
           <li className="flex flex-col gap-0.5 px-4 py-2.5 sm:px-5" key={`${item.orderNumber ?? "none"}:${index}`}>
-            <span className="whitespace-pre-wrap break-words text-sm text-slate-900" dir="auto">
+            <span className={cn("whitespace-pre-wrap break-words text-sm text-slate-900", OWN_DIRECTION_PER_LINE)} dir="auto">
               {item.text}
             </span>
             <span className="text-xs text-slate-500">{item.orderNumber !== null ? `Order ${item.orderNumber}` : "Order not in Phoenix yet"}</span>
@@ -162,11 +186,15 @@ function ChatsBoard({ basePath, board, chatId, filter }: { basePath: string; boa
                 >
                   <span className="flex w-full items-baseline gap-2">
                     <span className="min-w-0 flex-1 break-words text-[13px] font-bold leading-snug text-slate-900" dir="auto">
-                      {orderLine(chat)}
+                      <Joined parts={orderLine(chat)} />
                     </span>
                     <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{chat.lastAtText}</span>
                   </span>
-                  {orderFacts(chat) ? <span className="break-words text-xs text-slate-500">{orderFacts(chat)}</span> : null}
+                  {orderFacts(chat).length > 0 ? (
+                    <span className="break-words text-xs text-slate-500">
+                      <Joined parts={orderFacts(chat)} />
+                    </span>
+                  ) : null}
                   <span className={cn("break-words text-xs font-bold", stateTone(chat.state))}>
                     {chat.state}
                     {chat.offerPicked ? <span className="font-semibold text-slate-700"> · Offer: {chat.offerPicked}</span> : null}
@@ -214,12 +242,12 @@ function ChatThread({ backHref, thread }: { backHref: string; thread: SatoslimCh
             All chats
           </Link>
           <h2 className="min-w-0 flex-1 break-words text-[15px] font-black text-slate-900" dir="auto">
-            {orderLine(chat)}
+            <Joined parts={orderLine(chat)} />
           </h2>
           <span className={cn("shrink-0 text-xs font-black", stateTone(chat.state))}>{chat.state}</span>
         </div>
         <p className="break-words text-xs leading-snug text-slate-500">
-          {[orderFacts(chat), thread.startedAtText ? `Began ${thread.startedAtText}` : null].filter(Boolean).join(" · ")}
+          <Joined parts={[...orderFacts(chat), thread.startedAtText ? `Began ${thread.startedAtText}` : null]} />
         </p>
         {chat.offerPicked || chat.sentToEasyOrders ? (
           <p className="break-words text-xs leading-snug text-slate-700">
@@ -230,7 +258,7 @@ function ChatThread({ backHref, thread }: { backHref: string; thread: SatoslimCh
         {thread.changeRequest ? (
           <p className="whitespace-pre-wrap break-words border-l-[3px] border-amber-500 pl-2 text-xs leading-snug text-slate-800" dir="auto">
             <span className="font-bold">Asked to change: </span>
-            {thread.changeRequest}
+            <bdi>{thread.changeRequest}</bdi>
           </p>
         ) : null}
         {thread.needsHuman.length > 0 ? (
@@ -238,7 +266,7 @@ function ChatThread({ backHref, thread }: { backHref: string; thread: SatoslimCh
             <span className="font-bold">Waiting for a person from the team:</span>
             <ul className="mt-0.5 space-y-0.5">
               {thread.needsHuman.map((text, index) => (
-                <li className="whitespace-pre-wrap break-words" dir="auto" key={index}>
+                <li className={cn("whitespace-pre-wrap break-words", OWN_DIRECTION_PER_LINE)} dir="auto" key={index}>
                   {text}
                 </li>
               ))}
@@ -277,7 +305,7 @@ function Bubble({ bubble }: { bubble: SatoslimChatBubble }) {
           {who}
           {kind}
         </span>
-        <p className={cn("whitespace-pre-wrap break-words text-[13px] leading-relaxed", bubble.kind === "media" ? "italic text-slate-500" : "text-slate-900")} dir="auto">
+        <p className={cn("whitespace-pre-wrap break-words text-[13px] leading-relaxed", OWN_DIRECTION_PER_LINE, bubble.kind === "media" ? "italic text-slate-500" : "text-slate-900")} dir="auto">
           {bubble.text}
         </p>
         {bubble.choices.length > 0 ? (
