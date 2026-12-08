@@ -1294,6 +1294,7 @@
   "satoslim-easy-orders-online-orders": "sales-closing",
   "satoslim-has-no-remote-and-is-left-alone": "git-worktrees",
   "satoslim-meta-ad-accounts-and-fix-plan": "satoslim-orders",
+  "satoslim-order-form-governorate-then-area-runs-from-tag-manager": "satoslim-orders",
   "scope-runs-downward-only-never-your-own-manager": "crm",
   "script-error-is-never-app-code-65pct-of-client-errors": "platform",
   "search-direct-order-customer-code-trgm-live-on-prod-2026-08-14": "direct-orders",
