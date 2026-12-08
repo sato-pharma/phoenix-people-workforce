@@ -756,6 +756,27 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   and the screen read 0 after. The 7 refused: three with a speciality word, one that dropped a name the sign
   shows, one naming another person, one changing a name the sign shows, one changing the family name.
 
+### Rename a doctor on a rep's list ("remove the speciality word from <name>", "fix the name of <doctor>")
+
+- **Run:** `owner-ops.ts rename-crm-customer --customer <customer id> --name "<the whole new name>"`. Dry run
+  first, then the same line with `--apply`. One customer per run. No note is sent to the rep.
+- **What it calls:** `editCustomerName(viewer, { customerId, name })` in
+  `src/lib/phoenix-crm/server/customer-name-edit.ts`, the Super Admin's own name edit on Place checks
+  (`POST /api/phoenix-crm/customer-name`). It renames through the list's own `phoenix_crm_rename_customer`.
+- **The name's rule:** a PM doctor's name goes through `parseDoctorFullName` (first and last name, the middle
+  optional, no title, no place word). An AM account or a pharmacy takes one free name.
+- **Refused:** a dropped customer; a customer with a full name still held (decide that first, with the two
+  recipes above); a second customer of the same name on the same list. The same-name guard is never switched
+  off from the runner.
+- **The dry run sends nothing.** It reads the row and checks the name's rule. The same-name guard lives in the
+  database and answers only on `--apply`, so look for a lookalike on the seat first.
+- **Proof:** the customer's `name` is the new one, and `phoenix_crm_list_events` holds a `customer_renamed`
+  row by `B-10` with the old and the new name.
+- First run 8 Dec 2026 17:11 Cairo, on the owner's word, for two of Mahmoud Abdelreheem's doctors (Anti
+  Infective, `SEAT-AIF-REP-CA6`) whose names ended in their speciality: برتا إدوارد باطنة became برتا إدوارد
+  (`57a7c57d-9651-4a27-90ad-9ef9f5cd73d5`) and وسام سعد مسالك became وسام سعد
+  (`e552255c-3dfb-4b2c-9da1-78a6c87aefa0`). Both had just had a held name refused for the same word in English.
+
 ### Validate a rep's whole waiting list on trusted points ("check what can be validated … to a trust point")
 
 - **Only when his own message names the trusted point for that rep.** It validates with no photo, so "support",
