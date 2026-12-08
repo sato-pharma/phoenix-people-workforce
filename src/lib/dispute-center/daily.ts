@@ -155,7 +155,7 @@ async function loadHeldMonthCandidates(row: DisputeRow): Promise<HeldMonthCandid
   const { data, error } = await getSupabaseAdmin()
     .from("deductions_candidates")
     .select(
-      "id,month_key,category,unit,dates,raw_value,estimated_amount,superseded_at,deductions_decisions(decision_status,applied_amount,applied_value,applied_dates)",
+      "id,month_key,category,unit,dates,raw_value,estimated_amount,source_system,superseded_at,deductions_decisions(decision_status,applied_amount,applied_value,applied_dates)",
     )
     .eq("employee_hr_id_compact", row.employee_hr_id_compact)
     .eq("category", row.category)
@@ -175,6 +175,7 @@ async function loadHeldMonthCandidates(row: DisputeRow): Promise<HeldMonthCandid
       id: String(candidate.id),
       month_key: String(candidate.month_key),
       raw_value: candidate.raw_value as HeldMonthCandidate["raw_value"],
+      source_system: typeof candidate.source_system === "string" ? candidate.source_system : null,
       unit: String(candidate.unit ?? "days"),
     });
   }

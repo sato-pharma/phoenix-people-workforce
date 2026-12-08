@@ -50,7 +50,11 @@ days meant a rep who worked one half only was never shown.
   the field day review reads those;
 - the door credits him **at least as many** Phoenix visits as Phoenix CRM itself holds for him that day
   (`HalfDayEvidence.phoenixVisits`), so no visit of his is invisible to the rule. An unstarted team, or
-  a companion the door does not credit, fails this and stays suppressed.
+  a companion the door does not credit, fails this and stays suppressed;
+- **none of his Phoenix visits that day was logged without a location** (`visitsWithoutLocation`). The
+  door counts such a visit in `phoenixVisits` but it fills no half ("a Phoenix visit with no location
+  counts for nothing"), so the count above would pass while a half read as missing out of a missing
+  pin. Such a day stays suppressed exactly as it was before 8 Dec — it is never raised as a half day.
 
 Everything else about a half day is unchanged: 0.5 day, approval-only, cleared by any timed trace,
 never judged on a Thursday. Account of the rule itself: `docs/deductions-crm-half-day.md`.
@@ -74,8 +78,15 @@ rule is pure and lives in `src/lib/deductions/field-day-review.ts` (`judgeFieldD
 
 - Fridays, confirmed national holidays, a day the company-wide CRM feed looks broken, the CRM cutover
   month, an unfinished month, days before the hire date or after the last working day.
-- A day with a leave request still on file (approved, undecided, returned) or a calendar review request
-  that was not rejected — that is the day's own decision.
+- A day with an **approved** leave, or a calendar review request that was **accepted** — the day is
+  answered. This holds even over a flag already valued: the row is retired on the next collection.
+- A day with a leave request or a calendar review request **still waiting** (undecided, with another
+  approver, returned for edit, or any status the connector has never heard of — an unknown status
+  waits, it never reads as an approval) — the same question is not asked twice. **Unless the day's flag
+  already carries a typed day value above zero:** a request merely filed afterwards does not take the
+  Super Admin's decision away. The row stays, with its value, until the request is actually approved
+  or accepted. `requestKeepsDayUnflagged` is the one rule; the connector reads the value beside its own
+  ledger rows (`deductions_decisions(applied_value)`) to know.
 - A Thursday's PM visits (a morning-only day) and a Thursday meeting.
 - A manager's meeting, and a manager's visit count.
 - A visit day another source proves was worked (a trip, an accepted review request, interviews), and a
@@ -107,6 +118,9 @@ day value. While it is true:
 | `recordDecision` | "Approved for Payroll" is refused with a Validation message (also at a typed 0); a ticked date never stands in for a typed value |
 | `isEligibleForPublish` | false at every status |
 | `isConfirmedForPayroll` / `buildDeductionBuckets` | false / 0.00 at every status — the second lock, so payroll cannot charge the ceiling even if a decision row said Approved |
+| Payroll's held-back list (`pendingLines`, the Other Deductions step) | The row is listed at 0 days and 0.00 — never "1 day" at the full day's price beside a row nobody valued. Once a value is typed and the row is still Pending, it carries the typed days and their price |
+| The Dispute Center (`payrollCharge`) | 0.00 charged, at every status. Every candidate read that feeds it carries `source_system` (the deduction case, the daily-line refund, the weekly-review revision) — without it the second lock is told nothing |
+| The HR Operations reports bridge (`chargingCategories`) | An unvalued flag is not a charge on its day, so a reviewed field day can still be written. A flag valued above zero charges the day, and the bridge writes nothing beside it |
 | The employee's Deductions page | The row is not listed, and a dispute on it is refused |
 
 Once a day value is typed the amount prices itself by `resolveDecisionCharge`'s ordinary scaling —
@@ -149,7 +163,9 @@ value the flag instead.
 `tests/deductions-field-day-review.test.ts` — the rule and every exception, the locks, the real
 `recordDecision` against the in-memory database, the registration and the wiring. Each lock was broken
 in turn on 8 Dec 2026 and its own assertion watched to fire (16 breaks, then 5 more for the By Employee card, the workbooks, the
-employee's typed value and the morning-only contract). Also:
+employee's typed value and the morning-only contract, then 12 more for the held-back line, the Dispute
+Center's source, the unlocated visit, the request rule and the reports bridge — the last two of those
+in `tests/hr-ops-reports-bridge.test.ts`). Also:
 `tests/deductions-module-safety.test.ts` (eight collectors, the order),
 `tests/deductions-source-scoped-self-claim.test.ts`,
 `tests/payroll-deduction-gate-composes-with-publish-rule.test.ts`,

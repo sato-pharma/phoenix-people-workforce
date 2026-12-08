@@ -73,9 +73,12 @@ export type FieldDayReviewDay = {
   /** YYYY-MM-DD. */
   day: string;
   role: FieldDayReviewRole;
-  /** A request that is not rejected or cancelled covers the day — it waits for that decision. */
+  /**
+   * A leave request keeps the day unflagged (`requestKeepsDayUnflagged`): approved, or still waiting
+   * while the day's flag carries no typed value yet.
+   */
   requestOnFile: boolean;
-  /** An open or accepted calendar review request names the day. */
+  /** A calendar review request keeps the day unflagged, by the same rule: accepted, or still open. */
   calendarReviewOnFile: boolean;
   /** Phoenix CRM day activities he logged on the day. */
   activities: readonly FieldDayReviewActivity[];
@@ -114,6 +117,33 @@ function partWords(halfDay: boolean): string {
 
 function countWords(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
+ * WHETHER A REQUEST ON FILE KEEPS THE DAY FROM BEING FLAGGED.
+ *
+ * A request decided in his favour — an APPROVED leave, an ACCEPTED calendar review request — is the
+ * day's answer, and the day is never flagged. A request still WAITING (undecided, with another
+ * approver, returned for edit, a review request not yet answered) leaves the day alone too, so the
+ * same question is not asked twice — UNLESS the day's flag already carries a typed day value.
+ *
+ * That exception is the money one (risk review of PR 1029, 8 Dec 2026). A valued flag is a decision
+ * the Super Admin has already taken, and the employee reads it and can dispute it. Without the
+ * exception a leave request or a review request filed AFTERWARDS dropped the day from the next
+ * collection, the reconcile retired the row for being absent, and the typed value went with it —
+ * a deduction undone by filing a request nobody had answered. Now the valued flag stays until that
+ * request is actually approved or accepted. Pure.
+ */
+export function requestKeepsDayUnflagged(input: {
+  /** An approved leave, or an accepted calendar review request, covers the day. */
+  decidedForHim: boolean;
+  /** A request that is neither decided for him, rejected nor cancelled covers the day. */
+  stillWaiting: boolean;
+  /** The day's live flag already carries a typed day value above zero. */
+  flagAlreadyValued: boolean;
+}): boolean {
+  if (input.decidedForHim) return true;
+  return input.stillWaiting && !input.flagAlreadyValued;
 }
 
 /**

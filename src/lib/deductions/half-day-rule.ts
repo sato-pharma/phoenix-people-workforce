@@ -136,7 +136,12 @@ export type HalfDayEvidence = {
  *     and the field day review reads those;
  *   - the door credits him AT LEAST as many Phoenix visits as Phoenix CRM itself holds for him that
  *     day — so no visit of his is invisible to the rule. An unstarted team, or a companion the door's
- *     two partner slots do not name, falls short and the day stays suppressed.
+ *     two partner slots do not name, falls short and the day stays suppressed;
+ *   - none of those visits was logged with no location. Such a visit is counted by the door and
+ *     fills no half, so a morning of located visits and an afternoon of unlocated ones would read as
+ *     "afternoon missing" — a half day raised out of a missing pin, not out of a missing half. That
+ *     day stays suppressed, exactly as it was before 2026-12-08; the field day review still asks
+ *     about its PM visits.
  *
  * It only ever lets the half-day rule LOOK at the day. The rule still clears a missing half from a
  * save time or a check-in, still leaves a day with a request on file alone, and the category still
@@ -145,13 +150,14 @@ export type HalfDayEvidence = {
 export function provenDayIsJudgedByHalves(input: {
   provenByAnotherSource: boolean;
   phoenix: { visits: number; dayActivities: readonly string[] } | null | undefined;
-  door: Pick<HalfDayEvidence, "phoenixVisits"> | null | undefined;
+  door: Pick<HalfDayEvidence, "phoenixVisits" | "visitsWithoutLocation"> | null | undefined;
 }): boolean {
   if (input.provenByAnotherSource) return false;
   const phoenix = input.phoenix;
   if (!phoenix || phoenix.dayActivities.length > 0) return false;
   const logged = Number(phoenix.visits);
   if (!Number.isFinite(logged) || logged <= 0) return false;
+  if (Number(input.door?.visitsWithoutLocation ?? 0) > 0) return false;
   return Number(input.door?.phoenixVisits ?? 0) >= logged;
 }
 

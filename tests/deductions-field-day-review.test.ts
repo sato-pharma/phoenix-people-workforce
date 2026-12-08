@@ -16,11 +16,13 @@ import {
   flaggedDayApprovalRefusal,
   judgeFieldDayReview,
   rejectedLeaveBy,
+  requestKeepsDayUnflagged,
   type FieldDayReviewDay,
 } from "../src/lib/deductions/field-day-review.ts";
 import { provenDayIsJudgedByHalves } from "../src/lib/deductions/half-day-rule.ts";
 import { mapPortalLedgerRow, portalLedgerHidesRow } from "../src/lib/deductions/portal.ts";
 import { recordDecision, resolveDecisionCharge, summarizeEmployeeMonthCandidates } from "../src/lib/deductions/service.ts";
+import { payrollCharge } from "../src/lib/dispute-center/charge.ts";
 import {
   FIELD_DAY_REVIEW_DAY_STEP,
   FIELD_DAY_REVIEW_SOURCE_SYSTEM,
@@ -573,10 +575,142 @@ function theOtherReaders(): void {
   assert.ok(connector.includes("work_half") && connector.includes("contractHalf: halfDayContractOf(employee.work_half)"), "the connector reads the contracted pattern and hands it to the rule");
 }
 
+/**
+ * The money review of PR 1029 (8 Dec 2026). Five places the first two passes had not reached — each
+ * asserted by BEHAVIOUR here, with a wiring line only where the behaviour lives behind a database read.
+ */
+function theMoneyReviewFixes(): void {
+  // ── 1. payroll's WITHHELD line never prints the one-day ceiling ─────────────
+  // The Other Deductions step lists what the gate is holding back. An unvalued flag read "1 day,
+  // 500.00 — not charged, awaiting your approval" beside a row nobody had valued.
+  const unvaluedLines = buildDeductionBuckets([flagged(null)]).get("b1");
+  assert.equal(unvaluedLines?.lines.length, 0, "an unvalued flag is never a charged line");
+  assert.equal(unvaluedLines?.pendingLines.length, 1, "it is still listed as held back, so a 0.00 can say why");
+  assert.equal(unvaluedLines?.pendingLines[0].days, 0, "at 0 days — the one day on the row is a ceiling, not a detected figure");
+  assert.equal(unvaluedLines?.pendingLines[0].chargeableDays, 0, "the Days column beside the amount reads 0 too");
+  assert.equal(unvaluedLines?.pendingLines[0].amount, 0, "and at 0.00, never the price of the whole day");
+  const approvedUnvalued = buildDeductionBuckets([flagged({ status: "Approved for Payroll" })]).get("b1");
+  assert.equal(approvedUnvalued?.pendingLines[0]?.amount, 0, "even a decision row that says Approved with no value prints 0.00");
+  const valuedPending = buildDeductionBuckets([flagged({ appliedValue: 0.5, status: "Pending" })]).get("b1");
+  assert.equal(valuedPending?.pendingLines[0].days, 0.5, "once a value is typed the held-back line carries the TYPED days");
+  assert.equal(valuedPending?.pendingLines[0].amount, 250, "and their price — 0.5 of a 500.00 day");
+  const ordinaryPending = buildDeductionBuckets([
+    { ...flagged(null), category: "crm", sourceSystem: "crm_visits_mirror" } as DeductionsCandidateWithDecision,
+  ]).get("b1");
+  assert.equal(ordinaryPending?.pendingLines[0].days, 1, "every other undecided deduction still shows what was detected");
+  assert.equal(ordinaryPending?.pendingLines[0].amount, 500, "at its detected amount — the 2026-08-30 rule stands");
+
+  // ── 2. the Dispute Center's charge rule is told the source, so the second lock can fire ──
+  const chargeRow = {
+    category: "other",
+    dates: [SUNDAY],
+    estimated_amount: 500,
+    raw_value: 1,
+    source_system: FIELD_DAY_REVIEW_SOURCE_SYSTEM,
+    unit: "days",
+  };
+  const approvedNoValue = { applied_amount: null, applied_dates: null, applied_value: null, decision_status: "Approved for Payroll" };
+  assert.deepEqual(
+    payrollCharge(chargeRow, approvedNoValue),
+    { amount: 0, value: 0 },
+    "a flag approved with no day value charges nothing in a dispute's arithmetic either — no refund and no reduce ceiling is ever measured off the one-day ceiling",
+  );
+  assert.deepEqual(
+    payrollCharge(chargeRow, { ...approvedNoValue, applied_value: 0.5 }),
+    { amount: 250, value: 0.5 },
+    "a valued, approved flag charges its typed days",
+  );
+  assert.deepEqual(
+    payrollCharge({ ...chargeRow, source_system: "manual_hr" }, approvedNoValue),
+    { amount: 500, value: 1 },
+    "and every other approved deduction charges what it always did",
+  );
+  for (const [file, needle] of [
+    ["src/lib/dispute-center/deduction.ts", 'locked_at, source_system"'],
+    ["src/lib/dispute-center/daily.ts", "estimated_amount,source_system,superseded_at"],
+    ["src/lib/dispute-center/digest-money.ts", 'estimated_amount, dates, source_system"'],
+  ] as const) {
+    assert.ok(
+      stripComments(readFileSync(file, "utf8")).includes(needle),
+      `${file}: the candidate read carries source_system — without it the lock above is told nothing and cannot fire`,
+    );
+  }
+  assert.ok(
+    stripComments(readFileSync("src/lib/dispute-center/daily.ts", "utf8")).includes('source_system: typeof candidate.source_system === "string"'),
+    "the daily-line refund hands the source on to the charge rule",
+  );
+
+  // ── 3. a started team's day with an UNLOCATED visit is not judged by its halves ──
+  const visitDay = { dayActivities: [] as string[], visits: 4 };
+  const judged = (overrides: {
+    door?: { phoenixVisits?: number; visitsWithoutLocation: number } | null;
+    phoenix?: { dayActivities: readonly string[]; visits: number } | null;
+    provenByAnotherSource?: boolean;
+  }) =>
+    provenDayIsJudgedByHalves({
+      door: "door" in overrides ? overrides.door : { phoenixVisits: 4, visitsWithoutLocation: 0 },
+      phoenix: "phoenix" in overrides ? overrides.phoenix : visitDay,
+      provenByAnotherSource: overrides.provenByAnotherSource ?? false,
+    });
+  assert.equal(judged({}), true, "a started team's visit day the door saw in full is judged by its halves (owner, 2026-12-08)");
+  assert.equal(judged({ provenByAnotherSource: true }), false, "a trip, an accepted review request, a day record or interviews prove the WHOLE day");
+  assert.equal(judged({ phoenix: { dayActivities: ["meeting"], visits: 4 } }), false, "a day with a day activity is not a visit day");
+  assert.equal(judged({ phoenix: null }), false, "no Phoenix evidence, nothing to judge by");
+  assert.equal(judged({ phoenix: { dayActivities: [], visits: 0 } }), false, "nor a day Phoenix holds no visit on");
+  assert.equal(
+    judged({ door: { phoenixVisits: 3, visitsWithoutLocation: 0 } }),
+    false,
+    "the door saw fewer visits than he logged (an unstarted team, an unnamed companion): the day stays suppressed",
+  );
+  assert.equal(judged({ door: null }), false, "and so does a day the door holds nothing on");
+  assert.equal(
+    judged({ door: { phoenixVisits: 4, visitsWithoutLocation: 1 } }),
+    false,
+    "one visit logged with no location: the door counts it and it fills no half, so the day would read as a half missing out of a missing pin — it stays suppressed, as it was before 8 Dec",
+  );
+
+  // ── 4. a request filed AFTER a flag was valued does not take the value away ───
+  const keeps = (decidedForHim: boolean, stillWaiting: boolean, flagAlreadyValued: boolean) =>
+    requestKeepsDayUnflagged({ decidedForHim, flagAlreadyValued, stillWaiting });
+  assert.equal(keeps(false, false, false), false, "no request, nothing kept back");
+  assert.equal(keeps(false, true, false), true, "a request still waiting leaves an unvalued day alone — the same question is not asked twice");
+  assert.equal(keeps(true, false, false), true, "an approved leave or an accepted review request is the day's answer");
+  assert.equal(keeps(true, false, true), true, "and it is the answer even over a typed value — the day was leave, or was accepted as worked");
+  assert.equal(
+    keeps(false, true, true),
+    false,
+    "a request merely FILED does not un-flag a day the Super Admin already valued: the row stays, with its typed value, until that request is actually approved or accepted",
+  );
+  const connector = stripComments(readFileSync("src/lib/deductions/connectors/field-day-review.ts", "utf8"));
+  assert.equal(
+    connector.split("requestKeepsDayUnflagged({").length - 1,
+    2,
+    "the connector asks the rule for the leave request AND for the calendar review request",
+  );
+  assert.equal(
+    connector.split("flagAlreadyValued: valuedFlagDays.has(key)").length - 1,
+    2,
+    "handing it, both times, whether the day's flag already carries a typed value",
+  );
+  assert.ok(
+    connector.includes("source_system, deductions_decisions(applied_value)"),
+    "which it can only know by reading the value beside the ledger row",
+  );
+  assert.ok(
+    connector.includes('} else if (status === "approved") {'),
+    "only an APPROVED leave is decided for him — an unknown status waits, it never reads as an approval",
+  );
+  assert.ok(
+    connector.includes('(status === "accepted" ? acceptedReview : waitingReview)'),
+    "and only an ACCEPTED review request",
+  );
+}
+
 export async function runDeductionsFieldDayReviewTests(): Promise<void> {
   theRule();
   aFlagCostsNothingUntilValued();
   theOtherReaders();
+  theMoneyReviewFixes();
   await theDecisionWriter();
   theWiring();
 }

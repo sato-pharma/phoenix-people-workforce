@@ -438,7 +438,12 @@ export function buildDeductionBuckets(
     if (!compact) continue;
 
     const confirmed = isConfirmedForPayroll(candidate);
-    const amount = candidateAmount(candidate);
+    // A flagged day of the field day review with no day value typed (owner, 2026-12-08) is a question,
+    // not a figure: its one day and that day's price are a CEILING. The withheld line it becomes below
+    // therefore carries 0 days and 0.00 — printing the ceiling there read as "1 day, 500.00 waiting
+    // for approval" beside a row nobody had valued.
+    const unvalued = awaitsReviewerDays(candidate);
+    const amount = unvalued ? 0 : candidateAmount(candidate);
     const entry = byCompact.get(compact) ?? {
       buckets: emptyBuckets(),
       retiredBuckets: emptyBuckets(),
@@ -452,8 +457,8 @@ export function buildDeductionBuckets(
       // The charged DAYS, not `dates.length` — same unit error the amount had,
       // and the step sums these into the Deduction Days column, so a 0.13-day
       // late arrival must not be reported to HR as a whole day off.
-      days: candidate.unit === "days" ? chargedDeductionDays(candidate) : 0,
-      chargeableDays: candidate.unit === "days" ? chargeableDeductionDays(candidate) : 0,
+      days: candidate.unit === "days" && !unvalued ? chargedDeductionDays(candidate) : 0,
+      chargeableDays: candidate.unit === "days" && !unvalued ? chargeableDeductionDays(candidate) : 0,
       amount,
       reason: candidate.reason ?? "",
       status: candidate.decision?.decisionStatus ?? "Pending",

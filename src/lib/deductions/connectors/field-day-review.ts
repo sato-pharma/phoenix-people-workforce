@@ -36,6 +36,7 @@ import {
   fieldDayReviewReason,
   judgeFieldDayReview,
   rejectedLeaveBy,
+  requestKeepsDayUnflagged,
   type FieldDayReviewActivity,
   type FieldDayReviewRejectedLeave,
 } from "../field-day-review.ts";
@@ -93,6 +94,11 @@ type VacationRow = {
   vacation_type: string | null;
   hr_decision: string | null;
   manager_decision: string | null;
+};
+
+/** A live ledger row as this connector reads it: what claims a day, and the value typed on its own flags. */
+type FlagLedgerRow = LedgerClaimRow & {
+  deductions_decisions?: { applied_value?: number | string | null } | Array<{ applied_value?: number | string | null }> | null;
 };
 
 type ActivityRow = {
@@ -230,11 +236,11 @@ export async function collectFieldDayReviewCandidates(input: { month: number; ye
             .range(from, to),
         "calendar review requests",
       ),
-      readAll<LedgerClaimRow>(
+      readAll<FlagLedgerRow>(
         (from, to) =>
           supabase
             .from("deductions_candidates")
-            .select("employee_hr_id_compact, dates, category, locked_at, source_system")
+            .select("employee_hr_id_compact, dates, category, locked_at, source_system, deductions_decisions(applied_value)")
             .in("month_key", ledgerClaimMonthKeys(monthKey))
             .is("superseded_at", null)
             .order("id", { ascending: true })
@@ -284,7 +290,10 @@ export async function collectFieldDayReviewCandidates(input: { month: number; ye
     activitiesByDay.set(key, list);
   }
 
-  const requestOnFile = new Set<string>();
+  // A leave decided for him, and one still waiting — told apart because only the first retires a flag
+  // that already carries a typed day value (`requestKeepsDayUnflagged`).
+  const approvedLeave = new Set<string>();
+  const waitingLeave = new Set<string>();
   const rejectedLeave = new Map<string, FieldDayReviewRejectedLeave>();
   for (const request of vacations) {
     const compact = compactDeductionsHrId(request.employee_hr_id ?? "");
@@ -306,20 +315,41 @@ export async function collectFieldDayReviewCandidates(input: { month: number; ye
               rejectedBy: rejectedLeaveBy({ hrDecision: request.hr_decision, managerDecision: request.manager_decision }),
             });
           }
+        } else if (status === "approved") {
+          approvedLeave.add(key);
         } else {
-          // Approved, undecided, waiting on another approver or returned for edit.
-          requestOnFile.add(key);
+          // Undecided, waiting on another approver, returned for edit — and any status this file has
+          // never heard of, which must not read as an approval.
+          waitingLeave.add(key);
         }
       }
       cursor = addDaysIso(cursor, 1);
     }
   }
-  const calendarReviewOnFile = new Set<string>();
+  const acceptedReview = new Set<string>();
+  const waitingReview = new Set<string>();
   for (const dispute of disputes) {
     const compact = compactDeductionsHrId(dispute.employee_hr_id ?? "");
     const date = String(dispute.dispute_date ?? "").slice(0, 10);
-    if (!compact || !date || String(dispute.status ?? "").trim().toLowerCase() === "rejected") continue;
-    calendarReviewOnFile.add(`${compact}:${date}`);
+    const status = String(dispute.status ?? "").trim().toLowerCase();
+    if (!compact || !date || status === "rejected") continue;
+    (status === "accepted" ? acceptedReview : waitingReview).add(`${compact}:${date}`);
+  }
+
+  // The days whose live flag the Super Admin has already valued — a request filed afterwards and not
+  // yet answered does not take that decision away.
+  const valuedFlagDays = new Set<string>();
+  for (const row of ledger) {
+    if (String(row.source_system ?? "").trim() !== FIELD_DAY_REVIEW_SOURCE_SYSTEM) continue;
+    const nested = row.deductions_decisions;
+    const decision = Array.isArray(nested) ? nested[0] ?? null : nested ?? null;
+    const value = Number(decision?.applied_value ?? Number.NaN);
+    if (!(Number.isFinite(value) && value > 0)) continue;
+    const compact = String(row.employee_hr_id_compact ?? "").trim();
+    if (!compact || !Array.isArray(row.dates)) continue;
+    for (const date of row.dates as unknown[]) {
+      if (typeof date === "string") valuedFlagDays.add(`${compact}:${date.slice(0, 10)}`);
+    }
   }
 
   // Days another live deduction already charges. This run's own unpublished rows do NOT claim their
@@ -378,11 +408,19 @@ export async function collectFieldDayReviewCandidates(input: { month: number; ye
         role,
         activities: dayActivities,
         anythingRecorded: byPersonDay.has(key) || provenWorked.keys.has(key),
-        calendarReviewOnFile: calendarReviewOnFile.has(key),
+        calendarReviewOnFile: requestKeepsDayUnflagged({
+          decidedForHim: acceptedReview.has(key),
+          flagAlreadyValued: valuedFlagDays.has(key),
+          stillWaiting: waitingReview.has(key),
+        }),
         contractHalf: halfDayContractOf(employee.work_half),
         provenByAnotherSource: provenWorked.reasons.has(key),
         rejectedLeave: rejected,
-        requestOnFile: requestOnFile.has(key),
+        requestOnFile: requestKeepsDayUnflagged({
+          decidedForHim: approvedLeave.has(key),
+          flagAlreadyValued: valuedFlagDays.has(key),
+          stillWaiting: waitingLeave.has(key),
+        }),
         visits: visitsOfDay ? { am: visitsOfDay.am, pm: visitsOfDay.pm, pharmacies: visitsOfDay.pharmacies } : null,
       });
       if (findings.length === 0) continue;
