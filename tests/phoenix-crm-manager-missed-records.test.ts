@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 
 import { cairoOffsetMinutes } from "../src/lib/format/cairo-zone.ts";
 import { isManagerVisitEnteredForHim, missedVisitInstant, parseMissedManagerVisit } from "../src/lib/phoenix-crm/missed-records.ts";
+import { writeCompanionsLeftOut } from "../src/lib/phoenix-crm/server/manager-missed-records.ts";
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 /**
  * Phoenix CRM — the Super Admin enters what a MANAGER missed recording (owner, 2026-10-24).
@@ -117,4 +119,26 @@ export async function runPhoenixCrmManagerMissedRecordsTests(): Promise<void> {
   assert.match(source("src/lib/phoenix-crm/server/day-detail.ts"), /includeWaiting: true,/, "the rep's day page asks");
   assert.doesNotMatch(source("src/lib/private-calendar/visit-detail-items.ts"), /includeWaiting/, "the private calendar's figures are untouched");
   assert.match(table, /visit\.awaitingApproval \? <Chip[^>]*>Waiting for approval/, "the table says what the visit waits for");
+
+  // ── 8 · 🔴 A save cut off between the visit and who went on it is completed by its retry, once ─────────────
+  const went = [
+    { hrId: "ZZ-8", side: "manager" as const },
+    { hrId: "ZZ-9", side: "product" as const },
+  ];
+  const world: StandIn = { tables: { phoenix_crm_visit_companions: [{ hr_id: "ZZ-7", id: "held", manager_visit_id: "visit-whole", position: 0, side: "manager" }] } };
+  const peopleOn = (visitId: string) =>
+    world.tables.phoenix_crm_visit_companions!.filter((row) => row.manager_visit_id === visitId).map((row) => `${row.position}:${row.hr_id}:${row.side}`);
+  await withPostgrestStandIn(world, async () => {
+    assert.equal(await writeCompanionsLeftOut("visit-alone", went), true, "🔴 the visit stored with nobody on it gets the people of the retry");
+    assert.deepEqual(peopleOn("visit-alone"), ["0:ZZ-8:manager", "1:ZZ-9:product"]);
+    assert.equal(await writeCompanionsLeftOut("visit-alone", went), false, "a second retry adds nothing");
+    assert.equal(await writeCompanionsLeftOut("visit-whole", went), false, "a visit that holds its people is left exactly as it is");
+    assert.equal(await writeCompanionsLeftOut("visit-solo", []), false, "a visit he made alone stays alone");
+    assert.deepEqual([peopleOn("visit-alone").length, peopleOn("visit-whole"), peopleOn("visit-solo")], [2, ["0:ZZ-7:manager"], []]);
+  });
+  assert.match(
+    service,
+    /if \(again\.length === 0\) throw conflictError\([^;]*\);\s*await writeCompanionsLeftOut\(String\(again\[0\]!\.id \?\? ""\), companions\);\s*return \{ customerName, planned: slot !== null, duplicate: true \};/,
+    "the duplicate answer is given only after the people it lost are written",
+  );
 }

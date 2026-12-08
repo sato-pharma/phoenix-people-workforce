@@ -243,6 +243,17 @@ export async function pressSupportFixButton(input: { action: SupportFixAction; a
     return { buttons: [], fix, text: `The day to undo this ended at ${untilText(fix.undoUntil)} Cairo time. Change ${who}'s ${label} on their record in Phoenix instead.` };
   }
   const oldValue = fix.oldValue;
+  // 🔒 Undo puts "it was" back ONLY while the record still holds what this change wrote. A correction made on the
+  // employee's record since then is newer than this change, and putting "it was" back would wipe it without a word.
+  const record = await ports.readRecord(fix.hrId);
+  if (!record) return { buttons: supportFixButtons(fix, now), fix, text: `${who}'s record could not be read just now, so nothing was undone. Try again in a moment.` };
+  if (!fix.newValue || !supportFixAlreadyHeld(fix.field, record, fix.newValue)) {
+    return {
+      buttons: supportFixButtons(fix, now),
+      fix,
+      text: `Nothing was undone: ${who}'s ${label} was changed again on their record after this change, and Undo would wipe that newer one. Change it on their record in Phoenix instead.`,
+    };
+  }
   // 🔒 Inside its day or not at all: the time is checked by the same statement that moves it.
   const moved = await ports.move(fix.id, ["approved"], { status: "undone", undoneAt: now.toISOString(), undoneByHrId: input.actorHrId }, { undoUntilAtLeast: now.toISOString() });
   if (!moved) return afresh();

@@ -587,9 +587,13 @@ seconds. A reading is given up after 20.
 
 **What it costs.** The published rate, read on Anthropic's pricing page on 8 Dec 2026, is 2 US dollars a million
 tokens in and 10 out, against 0.10 and 0.50 for the small model: 20 times as much. A message is about 5,900
-tokens in and 30 out, so about 1.2 US cents against 0.06. The desk stops reading at 1,500 messages a day, which
-is about 18 US dollars a day at the very worst. Production's cost table (`support_bot_ai_usage`) held no rows
-on 8 Dec 2026 at 01:25 Cairo, so there is no real volume to price yet. The rate is on file in
+tokens in and 30 out, so about 1.2 US cents against 0.06. The desk stopped reading at 1,500 messages a day,
+the ceiling sized for the small model, which is about 18 US dollars a day at the very worst. Later on 8 Dec 2026
+the owner set it to **250 a day** (about two messages from each of the 128 active employees, about 3 US dollars
+a day at the very worst); `tests/support-bot-rules.test.ts` holds it. Production's cost table (`support_bot_ai_usage`) held no rows
+on 8 Dec 2026 at 01:25 Cairo, so there is no real volume to price yet. By 03:18 Cairo
+it held the first three label readings on the larger model (the owner's own test messages): 18,046 tokens in and
+94 out, about 1.2 US cents each, as measured here. The rate is on file in
 `src/lib/support-bot/cost.ts`, so the desk's cost meter shows these readings in dollars.
 
 **Pinned.** `tests/support-bot-rules.test.ts` holds the model and the three sentences, and

@@ -25,6 +25,8 @@
 // Pinned by tests/medical-insurance-master-sync.test.ts.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
+import { canonicalHrIdKey } from "@/lib/hr-id";
+
 /** One register row, as much of it as this rule reads. Only `employee` rows with an HR id feed the master. */
 export type MasterSyncMember = {
   hrId: string | null;
@@ -183,6 +185,10 @@ export function describeMasterSyncChange(change: MasterSyncChange): string {
 // December 2026 payroll month (payrollChargesForWindow), so the master and the payslip say the same thing.
 // An active employee the module charges nothing (excluded, or not on the register) holds 0. A leaver's figure
 // is history and is left alone; a person the module cannot price is listed, never guessed.
+//
+// 🔴 THE LIST AND THE MASTER MEET ON THE CANONICAL HR ID, NEVER ON ITS TYPED TEXT. Until 8 Dec 2026 a list row typed
+// "cn-0013" or with a space after it matched nobody, so an insured active employee read as "not on the policy" and
+// their figure was written as 0. A list row that still matches no employee is named (`unmatched`), never dropped.
 
 export type MasterSyncCharge = { hrId: string; amount: number; unpriced: number };
 
@@ -190,7 +196,12 @@ export type MasterSyncAmountEmployee = { hrId: string; name: string; active: boo
 
 export type MasterSyncAmountChange = { hrId: string; name: string; from: number | null; to: number; why: "module" | "not covered" };
 
-export type MasterSyncAmountPlan = { changes: MasterSyncAmountChange[]; unpriced: Array<{ hrId: string; name: string; people: number }> };
+export type MasterSyncAmountPlan = {
+  changes: MasterSyncAmountChange[];
+  unpriced: Array<{ hrId: string; name: string; people: number }>;
+  /** Charged by the module under an HR id no employee record holds — the id as the list typed it. */
+  unmatched: Array<{ hrId: string; amount: number }>;
+};
 
 const piastres = (value: number): number => Math.round(value * 100);
 
@@ -198,12 +209,22 @@ export function planMedicalInsuranceAmounts(input: {
   charges: readonly MasterSyncCharge[];
   employees: readonly MasterSyncAmountEmployee[];
 }): MasterSyncAmountPlan {
-  const charges = new Map(input.charges.map((charge) => [charge.hrId, charge]));
+  // One person typed two ways in the list is one charge: the two rows are added.
+  const charges = new Map<string, MasterSyncCharge>();
+  for (const charge of input.charges) {
+    const key = canonicalHrIdKey(charge.hrId);
+    if (!key) continue;
+    const held = charges.get(key);
+    charges.set(key, held ? { amount: held.amount + charge.amount, hrId: held.hrId, unpriced: held.unpriced + charge.unpriced } : charge);
+  }
+  const matched = new Set<string>();
   const changes: MasterSyncAmountChange[] = [];
   const unpriced: MasterSyncAmountPlan["unpriced"] = [];
   for (const employee of input.employees) {
-    const charge = charges.get(employee.hrId);
-    if (charge) {
+    const key = canonicalHrIdKey(employee.hrId);
+    const charge = key ? charges.get(key) : undefined;
+    if (charge && key) {
+      matched.add(key);
       if (charge.unpriced > 0) {
         unpriced.push({ hrId: employee.hrId, name: employee.name, people: charge.unpriced });
         continue;
@@ -218,8 +239,12 @@ export function planMedicalInsuranceAmounts(input: {
       changes.push({ from: employee.medicalInsurance, hrId: employee.hrId, name: employee.name, to: 0, why: "not covered" });
     }
   }
+  const unmatched = [...charges]
+    .filter(([key]) => !matched.has(key))
+    .map(([, charge]) => ({ amount: piastres(charge.amount) / 100, hrId: charge.hrId }))
+    .sort((a, b) => a.hrId.localeCompare(b.hrId));
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-  return { changes: changes.sort(byName), unpriced: unpriced.sort(byName) };
+  return { changes: changes.sort(byName), unmatched, unpriced: unpriced.sort(byName) };
 }
 
 const egp = (value: number): string => value.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });

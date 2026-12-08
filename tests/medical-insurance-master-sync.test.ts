@@ -174,6 +174,33 @@ export async function runMedicalInsuranceMasterSyncTests() {
     );
     assert.deepEqual(plan.unpriced, [{ hrId: "T-4", name: "D Unpriced Relative", people: 1 }], "a row the module cannot price is listed, its figure never guessed");
     assert.ok(!plan.changes.some((change) => change.hrId === "T-7"), "a leaver the module does not charge keeps the figure history holds");
+    assert.deepEqual(plan.unmatched, [], "every list row found its employee");
+  }
+
+  // 🔴 The list and the master meet on the canonical HR id: an id typed in lower case or with a space is still the
+  // same insured person, never "not on the policy" at 0. A list row that matches nobody is named.
+  {
+    const plan = planMedicalInsuranceAmounts({
+      charges: [
+        { amount: 300, hrId: "t-8 ", unpriced: 0 },
+        { amount: 120, hrId: "T-9", unpriced: 0 },
+        { amount: 85.5, hrId: " t-9", unpriced: 0 },
+        { amount: 51.239, hrId: "T-99", unpriced: 0 },
+      ],
+      employees: [
+        { active: true, hrId: "T-8", medicalInsurance: 100, name: "H Typed In Lower Case" },
+        { active: true, hrId: "T-9", medicalInsurance: 120, name: "I Typed Two Ways" },
+      ],
+    });
+    assert.deepEqual(
+      plan.changes.map((change) => [change.hrId, change.from, change.to, change.why]),
+      [
+        ["T-8", 100, 300, "module"],
+        ["T-9", 120, 205.5, "module"],
+      ],
+      "🔴 the insured employee holds the module's figure, and one person typed two ways is one charge",
+    );
+    assert.deepEqual(plan.unmatched, [{ amount: 51.24, hrId: "T-99" }], "🔴 a list row no employee record answers is reported, never dropped");
   }
 
   assert.equal(masterMobile("1012345678"), "01012345678", "the insurer's ten digits gain the leading zero");

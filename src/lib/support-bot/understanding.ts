@@ -50,6 +50,8 @@ export const SUPPORT_PAGE_QUESTIONS_MAX_CHARS = 300;
  */
 const SUPPORT_CLAUDE_MODEL = "claude-sonnet-5-5";
 const SUPPORT_OPENAI_MODEL = "gpt-5.4-nano";
+// 20 seconds was measured against the larger model and holds (8 Dec 2026): half the readings came back within
+// 1.8 seconds, nine in ten within 2.7, and the slowest of any measured run took 12.1. Past it the person gets the menu.
 const SUPPORT_UNDERSTANDING_TIMEOUT_MS = 20_000;
 /** A message longer than this is read by its first part: the label does not need the rest, the owner does. */
 export const SUPPORT_UNDERSTANDING_MAX_CHARS = 1200;
@@ -64,11 +66,14 @@ export const SUPPORT_UNDERSTANDING_MAX_CHARS = 1200;
 export const SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS = 2_000;
 
 /**
- * The most readings in a day, across everybody. Past it the bot keeps working with buttons alone. Sized for
- * the whole field force writing several times a day. What the readings cost, and the one switch that stops
- * them all, are cost.ts.
+ * The most readings in a day, across everybody. Past it the bot keeps working with buttons alone.
+ * 🔴 250 IS THE OWNER'S CHOICE (8 Dec 2026: "250 a day"), made once the label step read on the larger model: about
+ * two messages from each of the 128 active employees, and about 3 US dollars a day at the very worst. It had
+ * stayed at 1,500, sized for the small model, which on the larger one is about 18 US dollars a day. Never raise
+ * it unasked, and ask him again when the label model changes: the ceiling is sized WITH the model. What the
+ * readings cost, and the one switch that stops them all, are cost.ts.
  */
-export const SUPPORT_AI_READS_PER_DAY = 1500;
+export const SUPPORT_AI_READS_PER_DAY = 250;
 
 export const SUPPORT_UNDERSTANDING_INSTRUCTIONS = [
   "You label one message an employee of a pharmaceutical company sent to the support desk of Phoenix, the company's internal app.",

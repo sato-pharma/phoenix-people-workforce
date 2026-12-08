@@ -39,8 +39,10 @@ export async function fetchOrderByNumber(apiKey: string, orderNumber: number): P
   if (response.status === 429) return { kind: "rate-limited" };
   if (!response.ok) {
     const body = await response.text().catch(() => "");
-    // Easy Orders answers a missing order with 400 and a short message on some paths; a bad key says so.
-    if (/not\s*found/i.test(body) && !/api-key/i.test(body)) return { kind: "missing" };
+    // Easy Orders answers a missing order with 400 "record not found". 🔴 ONLY that is a missing order: the
+    // backfill moves its floor past a missing number for good, so any other failure that merely says "not found"
+    // (an outage's "route not found") must stay a failure and be read again.
+    if (response.status === 400 && /record\s+not\s+found/i.test(body)) return { kind: "missing" };
     return { kind: "failed", status: response.status, message: body.slice(0, 200) };
   }
   const order = (await response.json()) as EasyOrdersOrder;

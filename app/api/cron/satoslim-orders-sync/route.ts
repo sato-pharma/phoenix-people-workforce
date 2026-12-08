@@ -6,6 +6,7 @@ import { logError } from "@/lib/observability/log";
 import { runSatoslimOrdersSync } from "@/lib/satoslim-orders/sync";
 import { remindSilentSatoslimBuyers } from "@/lib/satoslim-orders/whatsapp/reminder";
 import { startSatoslimConfirmations } from "@/lib/satoslim-orders/whatsapp/start";
+import { ungreetedRecentSatoslimOrders } from "@/lib/satoslim-orders/whatsapp/store";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 
 export const runtime = "nodejs";
@@ -28,9 +29,19 @@ export async function GET(request: Request) {
     const result = await withDeadMansSwitch("phoenix-satoslim-orders-sync", () => runSatoslimOrdersSync());
     if (!result.ran) return NextResponse.json({ success: true, ran: false, reason: result.reason });
     const { freshOrders, ...summary } = result;
+    // 🔴 A new order is new to Phoenix for ONE run. If that run's WhatsApp step throws (Meta down for a minute), or the
+    // sync's state does not save, the order is held and never offered again, so the buyer is never greeted. Every run
+    // therefore also offers the orders of the greeting window that nobody has claimed; the claim keeps it to one
+    // message an order. A failed read here costs only the retry, never this run's own new orders.
+    const waiting = await ungreetedRecentSatoslimOrders(new Date()).catch((error: unknown) => {
+      logError("Satoslim orders still waiting for their WhatsApp message could not be read", { labels: { event: "satoslim_whatsapp_waiting_read_failed" }, error });
+      return [];
+    });
+    const freshIds = new Set(freshOrders.map((order) => order.easy_orders_id));
+    const toGreet = [...freshOrders, ...waiting.filter((order) => !freshIds.has(order.easy_orders_id))];
     // The buyer's WhatsApp confirmation (OFF until the Super Admin switches it on). A WhatsApp failure never marks
     // the sync itself as failed: the orders are already saved.
-    const whatsapp = await startSatoslimConfirmations(freshOrders).catch((error: unknown) => {
+    const whatsapp = await startSatoslimConfirmations(toGreet).catch((error: unknown) => {
       logError("Satoslim WhatsApp confirmations failed", { labels: { event: "satoslim_whatsapp_start_failed" }, error });
       return null;
     });

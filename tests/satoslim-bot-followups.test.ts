@@ -28,8 +28,9 @@ import {
   waIdFromPhone,
   type SatoslimOrderForMessage,
 } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
-import type { SatoslimConversationRow } from "../src/lib/satoslim-orders/whatsapp/store.ts";
+import { saveSatoslimTurn, ungreetedRecentSatoslimOrders, type SatoslimConversationRow } from "../src/lib/satoslim-orders/whatsapp/store.ts";
 import { isSatoslimVoiceNote, SATOSLIM_VOICE_TEXT_MAX, satoslimVoiceContainer, writeOutSatoslimVoice } from "../src/lib/satoslim-orders/whatsapp/voice.ts";
+import { outboundCalls, withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 const ORDER: SatoslimOrderForMessage = { customer_first_name: "منى", customer_phone: "+201001234567", easy_orders_id: "eo-1", order_number: 25412, ordered_at: "2026-12-07T08:00:00Z", total_value: 495, units: 2 };
 
@@ -207,6 +208,15 @@ export async function runSatoslimBotFollowupsTests() {
   assert.ok(calls.includes("update:c1:failure"), "a refused reminder is recorded, and its claim stays: no retry");
   const many = await run({ silent: async () => Array.from({ length: 40 }, (_unused, index) => chat({ id: `c${index}` })) });
   assert.equal(many.sent, SATOSLIM_REMINDERS_PER_RUN, "one run sends a bounded batch");
+  // 🔒 Chats whose order no longer loads never use up the run: cut to the limit before the orders were read, the
+  // first twenty unreadable chats filled every run and nobody after them was ever reminded.
+  const gone = new Set(Array.from({ length: SATOSLIM_REMINDERS_PER_RUN }, (_unused, index) => `gone-${index}`));
+  const behindUnreadable = await run({
+    order: async (easyOrdersId) => (gone.has(easyOrdersId) ? null : ORDER),
+    silent: async () => [...[...gone].map((id) => chat({ easy_orders_id: id, id })), chat({ id: "after" })],
+  });
+  assert.equal(behindUnreadable.sent, 1, "the buyer behind twenty unreadable chats is still reminded");
+  assert.ok(calls.includes("claim:after"));
 
   // ── The team alert ──
   const alertMessage = satoslimAlertMessage(25412, "الاوردر اتأخر\nومحدش   بيرد") as unknown as { template: { name: string; components: Array<{ type: string; parameters: Array<{ text: string }> }> } };
@@ -254,14 +264,45 @@ export async function runSatoslimBotFollowupsTests() {
 
   // ── The wiring ──
   const handler = readFileSync(new URL("../src/lib/satoslim-orders/whatsapp/inbound.ts", import.meta.url), "utf8");
-  assert.ok(handler.includes("if (settings.smartReplies && isSatoslimVoiceNote(inbound) && smartReadsLeft(before) && isSatoslimVoiceConfigured()) {"), "a voice note is listened to only with smart replies on and a reading left");
-  const voiceClaim = handler.indexOf("await updateSatoslimConversation(conversation.id, { answers: withHandled(before, inbound.wamid) });");
+  assert.ok(handler.includes("settings.smartReplies && isSatoslimVoiceNote(inbound) && smartReadsLeft(before) && isSatoslimVoiceConfigured()) {"), "a voice note is listened to only with smart replies on and a reading left");
+  const voiceClaim = handler.indexOf("if (!(await saveSatoslimTurn(conversation.id, version, { answers: withHandled(before, inbound.wamid), last_inbound_at: claimedAt }))) continue;");
   assert.ok(voiceClaim >= 0 && voiceClaim < handler.indexOf("await writeOutSatoslimVoice("), "🔒 the voice note is claimed before the slow listening, so a redelivery is answered once");
   assert.ok(handler.includes('if (step.outcome === "handed_over" && alertDue(before, now)) {'), "the team is alerted only for a buyer who needs a person, once in six hours");
   assert.ok(handler.indexOf("await sendWhatsAppPayload(") < handler.indexOf("await alertSatoslimTeam("), "the buyer is answered before the team is told");
   const cron = readFileSync(new URL("../app/api/cron/satoslim-orders-sync/route.ts", import.meta.url), "utf8");
-  assert.ok(cron.indexOf("await startSatoslimConfirmations(freshOrders)") < cron.indexOf("await remindSilentSatoslimBuyers()"), "the reminder runs with the two-minute sync, after the confirmations");
+  const confirmations = cron.indexOf("await startSatoslimConfirmations(toGreet)");
+  assert.ok(confirmations >= 0 && confirmations < cron.indexOf("await remindSilentSatoslimBuyers()"), "the reminder runs with the two-minute sync, after the confirmations");
+  // 🔒 A new order is new for ONE run: a run whose WhatsApp step threw never offered it again, so the buyer was never
+  // greeted. Every run also offers the orders of the greeting window that nobody has claimed.
+  assert.ok(cron.includes("const waiting = await ungreetedRecentSatoslimOrders(new Date()).catch("), "the unclaimed orders of the greeting window are read on every run, and a failed read never costs the run's own orders");
+  assert.ok(cron.includes("const toGreet = [...freshOrders, ...waiting.filter((order) => !freshIds.has(order.easy_orders_id))];"), "they are offered beside this run's new orders, each once");
   const store = readFileSync(new URL("../src/lib/satoslim-orders/whatsapp/store.ts", import.meta.url), "utf8");
   const claim = store.slice(store.indexOf("export async function claimSatoslimReminder"), store.indexOf("export async function loadOrderForMessage"));
   for (const guard of ['.is("reminder_sent_at", null)', '.is("last_inbound_at", null)', '.eq("status", "sent")']) assert.ok(claim.includes(guard), `the reminder's claim holds ${guard}`);
+
+  // ── Two rules the database holds, run against the in-memory database (tests/support/postgrest-stand-in.ts) ──
+  const checkedAt = new Date("2026-12-07T12:00:00.000Z");
+  const placed = (minutesAgo: number) => new Date(checkedAt.getTime() - minutesAgo * 60_000).toISOString();
+  const held = (easyOrdersId: string, orderNumber: number, minutesAgo: number) => ({ customer_first_name: "Test", customer_phone: "+201000000001", easy_orders_id: easyOrdersId, governorate: "Cairo", order_number: orderNumber, ordered_at: placed(minutesAgo), total_value: 495, units: 2 });
+  const world: StandIn = {
+    tables: {
+      satoslim_online_orders: [held("eo-too-old", 1, 181), held("eo-claimed", 2, 30), held("eo-waiting", 3, 10)],
+      satoslim_whatsapp_conversations: [{ answers: {}, easy_orders_id: "eo-claimed", id: "chat-1", last_inbound_at: null }],
+    },
+  };
+  await withPostgrestStandIn(world, async (seen) => {
+    // 🔒 An order is new to Phoenix for one run. The orders of the greeting window nobody has claimed are offered
+    // again on every run; an order with a chat row, or older than the window, never is.
+    assert.deepEqual((await ungreetedRecentSatoslimOrders(checkedAt)).map((order) => order.easy_orders_id), ["eo-waiting"], "🔒 only the unclaimed order of the last two hours waits for its message");
+
+    // 🔒 Two messages of one buyer in the same second both read the chat before either saves. The first save lands;
+    // the second holds the stamp it read, so it writes nothing and its turn is read again.
+    const chatRow = world.tables.satoslim_whatsapp_conversations![0]!;
+    assert.equal(await saveSatoslimTurn("chat-1", null, { answers: { q1: "yes" }, last_inbound_at: "2026-12-07T12:00:00.000Z" }), true);
+    assert.equal(await saveSatoslimTurn("chat-1", null, { answers: { q2: "Test address" }, last_inbound_at: "2026-12-07T12:00:01.000Z" }), false, "🔒 a turn read before the other one saved is not written over it");
+    assert.deepEqual(chatRow.answers, { q1: "yes" }, "the first answer is still there");
+    assert.equal(await saveSatoslimTurn("chat-1", "2026-12-07T12:00:00.000Z", { answers: { q1: "yes", q2: "Test address" }, last_inbound_at: "2026-12-07T12:00:01.000Z" }), true, "read again, it lands beside the first");
+    assert.deepEqual(chatRow.answers, { q1: "yes", q2: "Test address" });
+    assert.equal(outboundCalls(seen).length, 0);
+  });
 }

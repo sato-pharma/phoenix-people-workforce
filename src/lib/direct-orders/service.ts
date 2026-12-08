@@ -5562,12 +5562,27 @@ async function canViewDirectOrderRequest(
   if (viewerKey && steps.some((step) => canonicalHrIdKey(step.approverHrId ?? "") === viewerKey)) return true;
   if (steps.some((step) => step.kind === "role" && step.role && step.role === access.role)) return true;
 
-  const requesterKey = canonicalHrIdKey(request.requesterHrId ?? "");
+  return viewerReachesDirectOrderRequester(access, request);
+}
+
+/**
+ * Does the viewer's own tier of the report reach an order raised by this requester on this line? The scope half of
+ * `canViewDirectOrderRequest`, with no approver rung. Exported so the receipt check asks THIS before it writes a
+ * refused attempt on an order (`receipt-books.ts`, `recordNotAllowed`) instead of holding a second copy of the rule.
+ */
+export async function viewerReachesDirectOrderRequester(
+  access: AccessContext,
+  order: { requesterHrId?: string | null; line?: string | null },
+): Promise<boolean> {
+  const scope = resolveDirectOrderReportScope(access);
+  if (scope === "all") return true;
+  const viewerKey = canonicalHrIdKey(access.hrId ?? "");
+  const requesterKey = canonicalHrIdKey(order.requesterHrId ?? "");
   if (!requesterKey || !viewerKey) return false;
-  if (resolveDirectOrderReportScope(access) === "own") return requesterKey === viewerKey;
-  if (resolveDirectOrderReportScope(access) === "line") {
+  if (scope === "own") return requesterKey === viewerKey;
+  if (scope === "line") {
     const viewerLine = ((await resolveDirectOrderRequesterLineName(access)) ?? "").trim().toLowerCase();
-    return Boolean(viewerLine) && (request.line ?? "").trim().toLowerCase() === viewerLine;
+    return Boolean(viewerLine) && (order.line ?? "").trim().toLowerCase() === viewerLine;
   }
   return (await resolveVisibleRequesterHrIds(access)).has(requesterKey);
 }

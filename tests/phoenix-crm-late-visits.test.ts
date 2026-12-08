@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 import {
   cairoPressTime,
@@ -19,12 +20,17 @@ import {
   VISIT_FILED_LINE,
   VISIT_FILED_PILL,
 } from "../src/lib/phoenix-crm/late-visit-rules.ts";
+import { buildOrgIndex, type OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
+import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
+import { fileLateVisit, settleApprovalThatLostItsRow } from "../src/lib/phoenix-crm/server/late-visits.ts";
 
 /**
  * A held visit that missed its window is filed whole and decided by the Super Admin alone (owner, 24 Nov 2026: "never
  * any visit to be lost from either a rep or from the manager", then "SUPER ADMIN APPROVE IT ONLY SUPER ADMIN").
  */
-export function runPhoenixCrmLateVisitsTests(): void {
+export async function runPhoenixCrmLateVisitsTests(): Promise<void> {
+  await checkWhoMayFile();
+  await checkAnApprovalThatLostItsRow();
   checkTheFiling();
   checkThePressTime();
   checkWhoWasOnIt();
@@ -51,6 +57,90 @@ function filing(overrides: Record<string, unknown> = {}): Record<string, unknown
     body: { id: VISIT, comment: "Saw the doctor", products: ["Alpha"] },
     ...overrides,
   };
+}
+
+// ── Who may file, and what an approval leaves behind — against the in-memory database ────────────────────────────
+
+const ROOT: OrgSeat = { seatId: "SEAT-ROOT-CEO", parentSeatId: null, tier: "CEO", path: ["SEAT-ROOT-CEO"], occupantHrId: "ZZ-1", lineCode: null, lineName: null, areaName: null, regionName: null, seatLabel: "CEO" };
+const DISTRICT: OrgSeat = { ...ROOT, seatId: "SEAT-T-DM-1", parentSeatId: ROOT.seatId, tier: "DM", path: [ROOT.seatId, "SEAT-T-DM-1"], occupantHrId: "ZZ-20", lineCode: "anti_infective", lineName: "Anti Infective", seatLabel: "Test DM" };
+const MINE: OrgSeat = { ...DISTRICT, seatId: "SEAT-T-REP-1", parentSeatId: DISTRICT.seatId, tier: "REP", path: [ROOT.seatId, DISTRICT.seatId, "SEAT-T-REP-1"], occupantHrId: "ZZ-31", areaName: "Test Area 1", seatLabel: "Test rep 1" };
+const THEIRS: OrgSeat = { ...MINE, seatId: "SEAT-T-REP-2", path: [ROOT.seatId, DISTRICT.seatId, "SEAT-T-REP-2"], occupantHrId: "ZZ-32", seatLabel: "Test rep 2" };
+const ELSEWHERE: OrgSeat = { ...MINE, seatId: "SEAT-T-REP-9", parentSeatId: ROOT.seatId, path: [ROOT.seatId, "SEAT-T-REP-9"], occupantHrId: "ZZ-39", seatLabel: "Test rep 9" };
+const THEIR_CUSTOMER = "2d8b3c70-3c4d-4e5f-8ab1-223344556677";
+
+function fieldViewer(patch: Partial<PhoenixCrmViewer>): PhoenixCrmViewer {
+  return {
+    hrId: "ZZ-31",
+    isSuperAdmin: false,
+    isTestPersona: false,
+    canCreate: true,
+    org: buildOrgIndex([ROOT, DISTRICT, MINE, THEIRS, ELSEWHERE]),
+    config: { settings: { visitResendEnabled: true } },
+    ownTerritories: [],
+    scopeTerritories: [],
+    waitingTerritories: [],
+    ...patch,
+  } as unknown as PhoenixCrmViewer;
+}
+
+/** 🔴 The seat and the customer come from the phone: only a visit the sender could have logged is filed. */
+async function checkWhoMayFile(): Promise<void> {
+  const world: StandIn = {
+    tables: {
+      phoenix_crm_customers: [
+        { id: CUSTOMER, is_test: false, seat_id: MINE.seatId },
+        { id: THEIR_CUSTOMER, is_test: false, seat_id: THEIRS.seatId },
+      ],
+      phoenix_crm_late_visits: [],
+    },
+  };
+  const filed = () => world.tables.phoenix_crm_late_visits!.map((row) => `${row.sender_hr_id}:${row.seat_id}:${row.customer_id}`);
+  const second = "0b6f1b5e-1a2b-4c3d-8e9f-001122334466";
+  const rep = fieldViewer({ ownTerritories: [MINE] });
+  await withPostgrestStandIn(world, async () => {
+    assert.deepEqual(await fileLateVisit(rep, filing({ seatId: MINE.seatId })), { filed: true }, "a rep files a visit to his own customer on his own territory");
+    assert.deepEqual(filed(), [`ZZ-31:${MINE.seatId}:${CUSTOMER}`]);
+
+    // Another rep's seat and that rep's customer, sent by a rep who holds neither.
+    await assert.rejects(
+      () => fileLateVisit(rep, filing({ body: { id: second }, customerId: THEIR_CUSTOMER, id: second, seatId: THEIRS.seatId })),
+      /Only the territory's rep or one of its managers enters its visits\./,
+      "🔴 a filing that names another rep's territory is refused",
+    );
+    // His own seat, somebody else's customer.
+    await assert.rejects(() => fileLateVisit(rep, filing({ body: { id: second }, customerId: THEIR_CUSTOMER, id: second, seatId: MINE.seatId })), /Not filed\./, "🔴 a customer of another territory is refused");
+    assert.equal(filed().length, 1, "🔴 and neither refusal wrote a row for the Super Admin to approve");
+
+    // The territory's own manager was there: his filing on it stands. A manager of nothing here is refused.
+    const manager = fieldViewer({ hrId: "ZZ-20", scopeTerritories: [MINE, THEIRS] });
+    assert.deepEqual(await fileLateVisit(manager, filing({ body: { id: second }, customerId: THEIR_CUSTOMER, id: second, seatId: THEIRS.seatId })), { filed: true });
+    await assert.rejects(() => fileLateVisit(manager, filing({ seatId: ELSEWHERE.seatId })), /Only the territory's rep or one of its managers/);
+    assert.deepEqual(filed(), [`ZZ-31:${MINE.seatId}:${CUSTOMER}`, `ZZ-20:${THEIRS.seatId}:${THEIR_CUSTOMER}`]);
+  });
+}
+
+/** 🔴 A request whose visit was entered never stays rejected: the approval that lost its row to a reject is written as approved. */
+async function checkAnApprovalThatLostItsRow(): Promise<void> {
+  const row = (id: string, status: string, extra: Record<string, unknown> = {}) => ({ approved_visit_id: null, decided_at: "2026-11-17T08:00:00.000Z", decided_by_hr_id: "ZZ-1", decision_reason: null, id, status, ...extra });
+  const world: StandIn = {
+    tables: {
+      phoenix_crm_late_visits: [row("rejected-meanwhile", "rejected", { decision_reason: "A copy" }), row("approved-already", "approved", { approved_visit_id: "v-1" }), row("still-waiting", "pending", { decided_at: null, decided_by_hr_id: null })],
+    },
+  };
+  await withPostgrestStandIn(world, async () => {
+    const at = "2026-11-17T08:00:01.000Z";
+    const changed: boolean[] = [];
+    for (const id of ["rejected-meanwhile", "approved-already", "still-waiting"]) changed.push(await settleApprovalThatLostItsRow({ approvedVisitId: "v-9", at, deciderHrId: "ZZ-2", id }));
+    assert.deepEqual(changed, [true, false, false]);
+    const [rejected, approved, waiting] = world.tables.phoenix_crm_late_visits!;
+    assert.deepEqual(
+      { by: rejected!.decided_by_hr_id, reason: rejected!.decision_reason, status: rejected!.status, visit: rejected!.approved_visit_id },
+      { by: "ZZ-2", reason: null, status: "approved", visit: "v-9" },
+      "🔴 the rejected row whose visit was entered reads approved, by the one who approved it",
+    );
+    assert.deepEqual({ status: approved!.status, visit: approved!.approved_visit_id }, { status: "approved", visit: "v-1" }, "a row another Approve already moved is left exactly as it is");
+    assert.equal(waiting!.status, "pending", "and a waiting row is never touched here");
+  });
 }
 
 function checkTheFiling(): void {
@@ -189,6 +279,11 @@ function checkTheDoors(): void {
   assert.match(service, /await enterManagerMissedVisit\(/);
   // A decision lands once: only a pending row moves.
   assert.match(service, /\.update\(\{ status,[^}]*\}\)\s*\.eq\("id", id\)\s*\.eq\("status", "pending"\)/);
+  // The visit is entered BEFORE the row moves (a decision lost to a restart is redone safely), and an approval that
+  // then finds its row taken settles it rather than leaving a rejected request with an entered visit.
+  const deciding = service.slice(service.indexOf("export async function decideLateVisit"), service.indexOf("export async function settleApprovalThatLostItsRow"));
+  assert.ok(deciding.indexOf("await enterMissedVisit(") < deciding.indexOf('.eq("status", "pending")'), "the visit is entered first");
+  assert.match(deciding, /if \(decision === "approve"\) \{\s*await settleApprovalThatLostItsRow\(/, "only an approval settles a row it lost");
 
   const filing = stripComments(readFileSync("app/api/phoenix-crm/late-visits/route.ts", "utf8"));
   assert.match(filing, /assertPermission\(access, "phoenix_crm", "create"\)/, "filing is the gate logging a visit takes");

@@ -1876,6 +1876,8 @@ export type EmployeeMasterSyncResult = {
   failed: Array<{ hrId: string; name: string; error: string }>;
   differences: MasterSyncDifference[];
   unpriced: MasterSyncAmountPlan["unpriced"];
+  /** Charged by the module under an HR id no employee record holds: nothing could be written for them. */
+  unmatched: MasterSyncAmountPlan["unmatched"];
 };
 
 /** The first payroll month the module charges (automated-payroll/medical-insurance-month.ts, owner 2026-11-24). */
@@ -2012,5 +2014,5 @@ export async function syncEmployeeMasterFromMedicalInsurance(access: AccessConte
     updated.push({ hrId, lines, name: write.name });
   }
   if (updated.length > 0) invalidateEmployeeDirectoryCache();
-  return { costMonth: window.month, differences: plan.differences, failed, policyNumber: policy.policyNumber, unpriced: amounts.unpriced, updated };
+  return { costMonth: window.month, differences: plan.differences, failed, policyNumber: policy.policyNumber, unmatched: amounts.unmatched, unpriced: amounts.unpriced, updated };
 }

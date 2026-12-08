@@ -15,7 +15,7 @@
 import { hrIdForStorage } from "@/lib/hr-id";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { parseSupportFixValue, type SupportFixStatus, type SupportFixValue } from "@/lib/support-bot/fix-rules";
-import { SUPPORT_FIX_FIELDS, type SupportBotLanguage, type SupportFixField } from "@/lib/support-bot/rules";
+import { SUPPORT_FIX_FIELDS, supportClaudeClaimStaleBefore, type SupportBotLanguage, type SupportFixField } from "@/lib/support-bot/rules";
 
 type Row = Record<string, unknown>;
 
@@ -222,6 +222,23 @@ export async function findOpenSupportFixSession(source: SupportFixSessionSource)
   throwIfError(error);
   const row = ((data ?? []) as Row[])[0];
   return row ? sessionFrom(row) : null;
+}
+
+/**
+ * 🔴 A CLAIM THAT NEVER FINISHED IS A START THAT NEVER HAPPENED. A server that stops between the claim and the start
+ * (a deploy) leaves the row "claimed" for ever: the one-open-per-ticket index then refuses every later press, and
+ * the row counts against the day. Every claim older than `supportClaudeClaimStaleBefore` is written as failed, so
+ * the next press takes the ticket over. Answers how many were released.
+ */
+export async function releaseStaleSupportFixClaims(now: Date): Promise<number> {
+  const { data, error } = await getSupabaseAdmin()
+    .from(SESSIONS)
+    .update({ fail_code: "never_finished", status: "failed" })
+    .eq("status", "claimed")
+    .lt("created_at", supportClaudeClaimStaleBefore(now))
+    .select("id");
+  throwIfError(error);
+  return (data ?? []).length;
 }
 
 /** How many sessions were claimed or started since a moment. One that failed to start used up nothing. */

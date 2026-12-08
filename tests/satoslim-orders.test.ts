@@ -17,7 +17,9 @@ import ExcelJS from "exceljs";
 
 import { buildSatoslimOrdersExport, localPhoneOf, SATOSLIM_ORDERS_DETAILS_PENDING, type SatoslimOrderExportRow } from "../src/lib/satoslim-orders/orders-workbook.ts";
 import { parseSummary, rangeDates } from "../src/lib/satoslim-orders/summary-shape.ts";
+import { runSatoslimOrdersSync } from "../src/lib/satoslim-orders/sync.ts";
 import { backfillComplete, backfillNumbers, DETAILS_READS_PER_RUN, detailsReadsFor } from "../src/lib/satoslim-orders/sync-plan.ts";
+import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in.ts";
 
 /**
  * SATOSLIM ONLINE ORDERS (owner, 6 Dec 2026): the agency's Easy Orders store copied into Phoenix every two minutes,
@@ -297,4 +299,92 @@ export async function runSatoslimOrdersTests() {
     /showSatoslimTab = canViewSatoslimDashboard\(resolvedRole, viewerHrId\)/,
     "the portal rail offers the row to exactly the people the page lets in",
   );
+
+  await checkTheSync();
+}
+
+// ── The sync itself: the in-memory database, with Easy Orders stood in above it ─────────────────────────────
+
+const notThere = () => new Response(JSON.stringify({ message: "record not found" }), { status: 400 });
+const orderNumbered = (n: number) =>
+  new Response(
+    JSON.stringify({
+      cart_items: [{ price: 330, product: { name: "Satoslim" }, quantity: 1 }],
+      cost: 330,
+      created_at: new Date().toISOString(),
+      id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
+      shipping_cost: 0,
+      short_id: n,
+      status: "pending",
+      total_cost: 330,
+    }),
+    { headers: { "content-type": "application/json" }, status: 200 },
+  );
+
+/** Phoenix holds order 100, placed this many hours ago, and has read the whole history behind it. */
+function holdingOrder100(placedHoursAgo: number): StandIn {
+  return {
+    tables: {
+      satoslim_online_orders: [{ details_copied: true, easy_orders_id: "eo-100", order_number: 100, ordered_at: new Date(Date.now() - placedHoursAgo * 3_600_000).toISOString() }],
+      satoslim_order_sync_state: [{ backfill_floor: 1, id: 1, last_error: null, newest_number: 100 }],
+    },
+  };
+}
+
+/** One run of the sync; `easyOrders` says what each order number is answered, and every number asked is returned. */
+async function syncAgainst(world: StandIn, easyOrders: (orderNumber: number) => Response) {
+  const asked: number[] = [];
+  let result: Awaited<ReturnType<typeof runSatoslimOrdersSync>> | null = null;
+  await withPostgrestStandIn(
+    world,
+    async () => {
+      const database = globalThis.fetch;
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const match = /api\.easy-orders\.net\/.*\/orders\/short\/(\d+)$/.exec(String(input instanceof Request ? input.url : input));
+        if (!match) return database(input, init);
+        asked.push(Number(match[1]));
+        return easyOrders(Number(match[1]));
+      }) as typeof fetch;
+      try {
+        result = await runSatoslimOrdersSync();
+      } finally {
+        globalThis.fetch = database;
+      }
+    },
+    { env: { EASY_ORDERS_API_KEY: "test-key" } },
+  );
+  const ran = result as Awaited<ReturnType<typeof runSatoslimOrdersSync>> | null;
+  if (!ran || !ran.ran) throw new Error("the sync did not run");
+  return { asked, ran, state: world.tables.satoslim_order_sync_state![0]! };
+}
+
+async function checkTheSync(): Promise<void> {
+  // 🔴 Three test orders deleted side by side, then a real order. The read gave up after two missing numbers and
+  // started from the same place on every run: the real order, and every later one, never reached Phoenix.
+  {
+    const world = holdingOrder100(1);
+    const { ran, state } = await syncAgainst(world, (n) => (n === 104 ? orderNumbered(104) : notThere()));
+    assert.equal(ran.newOrders, 1, "🔴 the order behind a run of deleted numbers is copied");
+    assert.deepEqual([ran.newest, state.newest_number, ran.stoppedBy], [104, 104, "caught-up"]);
+    assert.ok(world.tables.satoslim_online_orders!.some((row) => row.order_number === 104));
+    assert.deepEqual(ran.freshOrders.map((row) => row.order_number), [104], "and it is offered for its WhatsApp message");
+  }
+
+  // With no new order for six hours the read looks further still; after a day the state says so.
+  {
+    const quiet = await syncAgainst(holdingOrder100(7), notThere);
+    assert.deepEqual([quiet.asked.length, quiet.ran.error ?? null, quiet.state.last_error], [20, null, null], "seven quiet hours: twenty numbers ahead are read");
+    const silent = await syncAgainst(holdingOrder100(25), notThere);
+    assert.match(String(silent.ran.error), /no order newer than number 100 has been found for more than a day/, "🔴 a day with no new order is said, never a silent caught-up");
+    assert.equal(silent.state.last_error, silent.ran.error, "and it is in the state the dashboard reads");
+    const busy = await syncAgainst(holdingOrder100(1), notThere);
+    assert.deepEqual([busy.asked.length, busy.ran.error ?? null], [8, null], "an hour after the last order nothing is wrong: eight numbers are read");
+  }
+
+  // 🔴 An outage that merely says "not found" is a failure to read again, never a missing order: the history
+  // backfill moves past a missing number for good.
+  for (const [status, body] of [[500, "route not found"], [400, "store not found"], [502, "upstream not found"]] as const) {
+    const outage = await syncAgainst(holdingOrder100(1), () => new Response(body, { status }));
+    assert.deepEqual([outage.ran.stoppedBy, outage.asked, outage.state.newest_number], ["failed", [101], 100], `🔴 ${status} "${body}" stops the run as a failure`);
+  }
 }

@@ -63,7 +63,7 @@ import { conflictError, forbiddenError, notFoundError, validationError } from "@
 import { isUuid } from "@/lib/http/uuid";
 import { canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } from "@/lib/hr-id";
 import type { CreateSystemNotificationInput } from "@/lib/notifications/system";
-import { logError } from "@/lib/observability/log";
+import { logError, logWarning } from "@/lib/observability/log";
 import { resolveLineId } from "@/lib/direct-orders/campaign-link";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -667,6 +667,34 @@ async function recordRefusal(order: OrderForReceipt, access: AccessContext, reas
 }
 
 /**
+ * 🔴 "NOT ALLOWED" IS WRITTEN ON THE ORDER ONLY FOR SOMEONE WHOSE OWN VIEW REACHES THAT ORDER. `direct_orders:read` is
+ * held by every requester role, so until 8 Dec 2026 any manager could post a receipt against another area's order id
+ * and leave a "receipt refused" line in that order's history. The answer he gets is unchanged (the same words, 403);
+ * an attempt from outside the order's reach is logged for the trace and never written on the order. The reach is the
+ * order page's own scope rule (`viewerReachesDirectOrderRequester`), loaded lazily: the service imports this module
+ * through `payment-standing`. A reach that cannot be read counts as none.
+ */
+async function recordNotAllowed(order: OrderForReceipt, access: AccessContext, message: string, serial: number | null) {
+  let reaches = false;
+  try {
+    const { viewerReachesDirectOrderRequester } = await import("@/lib/direct-orders/service");
+    reaches = await viewerReachesDirectOrderRequester(access, order);
+  } catch (error) {
+    logError("Direct-order receipt refusal could not read the caller's reach over the order", {
+      labels: { event: "direct_order_receipt_reach_failed", requestId: order.id },
+      error,
+    });
+  }
+  if (reaches) {
+    await recordRefusal(order, access, "not_allowed", message, serial);
+    return;
+  }
+  logWarning("A receipt was typed against a direct order outside the caller's reach", {
+    labels: { event: "direct_order_receipt_out_of_reach", requestId: order.id, actorHrId: hrIdForStorage(access.hrId) },
+  });
+}
+
+/**
  * The manager enters Original 1 — the custody page he signed when the goods left the warehouse —
  * which claims the receipt for this order: serial, code and a photo of the signed page. Stored only when every rule passes, then claimed with a compare-and-set (`state` is
  * still unused, `request_id` still empty) so two presses — or two managers with a photocopy — can
@@ -685,7 +713,7 @@ export async function recordDirectOrderReceipt(
   if (!order) throw notFoundError("This direct order was not found.");
   if (!isRequester(access, order) && !canManageDirectOrderReceiptBooks(access)) {
     const message = "Only the manager who raised this order, or Finance, enters its receipt.";
-    await recordRefusal(order, access, "not_allowed", message, parseReceiptSerial(input.serial));
+    await recordNotAllowed(order, access, message, parseReceiptSerial(input.serial));
     throw forbiddenError(message);
   }
   const serial = parseReceiptSerial(input.serial);
@@ -813,7 +841,7 @@ export async function recordDirectOrderDelivery(
   if (!order) throw notFoundError("This direct order was not found.");
   if (!isRequester(access, order) && !canManageDirectOrderReceiptBooks(access)) {
     const message = "Only the manager who raised this order, or Finance, enters its receipt.";
-    await recordRefusal(order, access, "not_allowed", message, parseReceiptSerial(input.serial));
+    await recordNotAllowed(order, access, message, parseReceiptSerial(input.serial));
     throw forbiddenError(message);
   }
   const serial = parseReceiptSerial(input.serial);

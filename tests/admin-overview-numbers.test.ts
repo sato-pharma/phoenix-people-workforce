@@ -274,6 +274,17 @@ export function runOverviewHeadcountTests() {
   );
   assert.equal(exits, 1, "a cancelled or rejected resignation is nobody leaving (27 Nov 2026: 13 read, 12 real)");
 
+  // 🔴 Cairo calendar days, as the hires are counted: a resignation effective tomorrow is not a departure today.
+  const tenCairo = new Date("2026-12-08T08:00:00Z"); // 10:00 Cairo on 8 Dec
+  assert.equal(ceoDeparturesLast30d([{ effectiveDate: "2026-12-09" }], tenCairo), 0, "🔴 a resignation effective tomorrow is not a departure today");
+  assert.deepEqual(
+    ["2026-12-08", "2026-11-08", "2026-11-07", "soon"].map((effectiveDate) => ceoDeparturesLast30d([{ effectiveDate }], tenCairo)),
+    [1, 1, 0, 0],
+    "today and the thirtieth day back are in, the thirty-first is out: the hires' own window",
+  );
+  assert.equal(ceoDeparturesLast30d([{ effectiveDate: "2026-12-09" }], new Date("2026-12-08T22:30:00Z")), 1, "00:30 Cairo on 9 Dec: the day has arrived, though it is still the 8th in UTC");
+  assert.equal(ceoDeparturesLast30d([{ effectiveDate: "2026-12-08T00:00:00+00:00" }], tenCairo), 1, "a stored timestamp counts on its own date");
+
   const source = read(COMMAND_CENTER);
   assert.match(
     source,
