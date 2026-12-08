@@ -76,6 +76,10 @@ const ALL_SOURCE_SYSTEMS = [
   "holiday_bridge",
   "crm_half_day",
   "hr_ops_report",
+  // A flagged day of the field day review. The `candidate()` builder below gives every row a decision
+  // row with no day value, so this is the UNVALUED flag: it must reach neither payroll nor a publish at
+  // any status, and the implication this test pins must hold for it too.
+  "field_day_review",
   "some_future_connector",
 ] as const;
 

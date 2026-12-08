@@ -167,7 +167,7 @@ export function runDeductionsSupersedeCarriesDecisionTests() {
   // ── 8. Source-contract: the wiring that makes any of this run ──────────────
   {
     const collect = readFileSync(new URL("../src/lib/deductions/collect.ts", import.meta.url), "utf8");
-    for (const source of ["crm_visits_mirror", "dsm_no_record", "fingerprint_report", "holiday_bridge"]) {
+    for (const source of ["crm_visits_mirror", "dsm_no_record", "fingerprint_report", "holiday_bridge", "field_day_review"]) {
       assert.match(
         collect,
         new RegExp(`sourceSystems: \\["${source}"\\]`),

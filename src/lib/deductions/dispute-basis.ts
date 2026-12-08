@@ -98,6 +98,11 @@ const SOURCE_PROFILES: Record<string, SourceProfile> = {
     explanation:
       "The day sits directly beside a public holiday, so taking it joins the holiday to the weekend or to working days and it is charged.",
   },
+  field_day_review: {
+    detectedBy: "Field day review — a day flagged for the Super Admin",
+    explanation:
+      "The day was flagged from what Phoenix CRM and the leave requests show: Admin work recorded, a meeting on a day that is not a Thursday, fewer than three PM visits on a visit day, or a rejected leave request on a day nothing was recorded. A flag deducts nothing by itself. The Super Admin reviewed the day and entered how much of it to deduct.",
+  },
   manual_hr: {
     detectedBy: "Entered by hand by HR",
     explanation: "This deduction was typed in by HR rather than detected by a check.",
@@ -229,6 +234,12 @@ const FACT_SPECS: Record<string, FactSpec[]> = {
     { key: "holidaysExcluded", label: "Holidays left out", format: dateList },
     { key: "suspectDatesExcluded", label: "Days left out as unreliable CRM data", format: dateList },
     { key: "gpsGapDatesExcluded", label: "Days left out for missing GPS check-ins", format: dateList },
+  ],
+  field_day_review: [
+    { key: "role", label: "Role" },
+    { key: "flaggedFor", label: "Why the day was flagged", format: plainList },
+    { key: "oneDayValue", label: "Value of one whole day (EGP)" },
+    { key: "dayRateBasis", label: "How the amount is worked out" },
   ],
   crm_visits_mirror: [
     { key: "hireDate", label: "Hire date", format: asDate },

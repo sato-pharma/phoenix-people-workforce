@@ -149,7 +149,7 @@ export async function runDisputeCenterDigestRevisionTests() {
       "than raising a unique violation after the decision moved the money",
   );
   assert.ok(
-    /select\("id, month_key, raw_value, locked_at, employee_hr_id, category, unit, estimated_amount, dates"\)/.test(money),
+    /select\("id, month_key, raw_value, locked_at, employee_hr_id, category, unit, estimated_amount, dates, source_system"\)/.test(money),
     "…which means the candidate read must carry the columns that rule needs — a missing column is a " +
       "silently dead branch, and here it would silently mean a charge of nothing",
   );

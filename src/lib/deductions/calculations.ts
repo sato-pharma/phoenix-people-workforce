@@ -3,7 +3,7 @@
 
 import { sumDetectedDeductionDayWeights } from "@/lib/field-workforce-compliance/weekend-policy.ts";
 import { calendarDaysInMonth } from "@/lib/payroll/copilot/proration.ts";
-import { deductionsCalculationStatuses, deductionsUnits } from "./types.ts";
+import { awaitsReviewerDays, deductionsCalculationStatuses, deductionsUnits } from "./types.ts";
 import type {
   DeductionsCalculationStatus,
   DeductionsCategory,
@@ -217,9 +217,13 @@ const ALWAYS_REQUIRE_APPROVAL_SOURCE_SYSTEMS = new Set<string>(["dsm_no_record"]
 export function isEligibleForPublish(candidate: {
   category: DeductionsCategory;
   sourceSystem?: string | null;
-  decision?: { decisionStatus?: string | null } | null;
+  decision?: { decisionStatus?: string | null; appliedValue?: number | null } | null;
 }): boolean {
   const status = candidate.decision?.decisionStatus ?? "Pending";
+  // A flagged day of the field day review with no day value typed is a question, not a deduction
+  // (owner, 2026-12-08). recordDecision refuses to approve one; this is the second lock, for a row
+  // that reached "Approved for Payroll" any other way — it still never publishes or reaches payroll.
+  if (awaitsReviewerDays(candidate)) return false;
   // Owner's instruction (2026-08-03): district-manager no-record days are NEVER
   // auto-published. They sit in the CRM tab so a reviewer finds them beside the
   // reps' days, but CRM is mandatory-unless-cleared — inheriting that would mean

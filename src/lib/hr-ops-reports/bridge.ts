@@ -53,6 +53,7 @@
 
 import { writeAuditLog } from "@/lib/admin/audit";
 import { logError } from "@/lib/observability/log";
+import { quotedInList, quotedOrClause } from "@/lib/supabase/search-filter";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { hrIdForStorage, hrIdLookupKeys } from "@/lib/hr-id.ts";
 import { HR_OPS_REPORT_SOURCE_SYSTEM } from "@/lib/attendance/digest-rules.ts";
@@ -66,7 +67,13 @@ import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
 import { ledgerClaimMonthKeys } from "@/lib/deductions/cycle.ts";
 import { isDeductionExemptEmployee } from "@/lib/deductions/exempt-employees.ts";
 import { insertCandidateDrafts } from "@/lib/deductions/service.ts";
-import { deductionsCategoryNames, type DeductionsCandidateDraft, type DeductionsCategory } from "@/lib/deductions/types.ts";
+import {
+  FIELD_DAY_REVIEW_SOURCE_SYSTEM,
+  deductionsCategoryNames,
+  isFieldDayReviewRow,
+  type DeductionsCandidateDraft,
+  type DeductionsCategory,
+} from "@/lib/deductions/types.ts";
 
 import { NOT_CARRIED_MESSAGE, reachesWeeklyReview } from "./rules";
 
@@ -137,7 +144,7 @@ export type DayClaim = {
   category: string;
   sourceSystem: string | null;
   dates: readonly string[];
-  decision: { decisionStatus?: string | null; appliedDates?: readonly string[] | null } | null;
+  decision: { decisionStatus?: string | null; appliedDates?: readonly string[] | null; appliedValue?: number | null } | null;
 };
 
 export type SavedBridgeOutcome = {
@@ -161,7 +168,8 @@ export type HrOpsBridgeDeps = {
   /** Writes a field day's one deduction (idempotent) and returns its id. */
   ensureCandidate: (draft: DeductionsCandidateDraft) => Promise<{ candidateId: string | null; warnings: string[] }>;
   /**
-   * The live (not superseded) `crm` / `crm_half_day` / `fingerprint` deductions of one person's month.
+   * The live (not superseded) `crm` / `crm_half_day` / `fingerprint` deductions of one person's month,
+   * and the field day review's flags (which charge a day only once a day value is typed on them).
    * Throws when they cannot be read — the field day then fails, never passes.
    */
   dayClaims: (input: { employeeHrId: string; monthKey: string }) => Promise<DayClaim[]>;
@@ -296,7 +304,12 @@ export function buildReviewedDayDraft(input: {
 export function chargingCategories(claims: readonly DayClaim[], workDate: string): string[] {
   const charging = new Set<string>();
   for (const claim of claims) {
-    if (!(FIELD_DAY_CLAIM_CATEGORIES as readonly string[]).includes(claim.category)) continue;
+    // A flagged day of the field day review sits in `other`, which is not a claim category — but once
+    // the Super Admin has typed a day value on it, it charges that day like any other deduction, and
+    // a reviewed field day written beside it would take the day twice. An unvalued flag charges
+    // nothing and steps aside on the next collection, so it is not a claim.
+    const valuedFlag = isFieldDayReviewRow(claim) && Number(claim.decision?.appliedValue ?? 0) > 0;
+    if (!valuedFlag && !(FIELD_DAY_CLAIM_CATEGORIES as readonly string[]).includes(claim.category)) continue;
     if ((claim.decision?.decisionStatus ?? "Pending") === "Do Not Take Action") continue;
     const dates = resolveAppliedDeductionDates({ dates: claim.dates, decision: claim.decision });
     if (dates.some((date) => typeof date === "string" && date.trim() === workDate)) charging.add(claim.category);
@@ -721,13 +734,20 @@ function liveBridgeDeps(): HrOpsBridgeDeps {
       if (!compact) throw new Error("the person's HR id could not be read");
       const { data, error } = await getSupabaseAdmin()
         .from("deductions_candidates")
-        .select("category,source_system,dates,deductions_decisions(decision_status,applied_dates)")
+        .select("category,source_system,dates,deductions_decisions(decision_status,applied_dates,applied_value)")
         // This month AND the next: a one-part employee's day from the 22nd on is charged on the Head
         // Office cycle row of the FOLLOWING payroll month (deductions/cycle.ts) — reading only this
         // month would charge that day a second time.
         .in("month_key", ledgerClaimMonthKeys(monthKey))
         .eq("employee_hr_id_compact", compact)
-        .in("category", [...FIELD_DAY_CLAIM_CATEGORIES])
+        // …and the field day review's own flags, which live in `other` and charge once valued.
+        // Both arms go through the shared quoting — `,` `(` `)` are structural in this grammar.
+        .or(
+          [
+            `category.in.(${quotedInList(FIELD_DAY_CLAIM_CATEGORIES)})`,
+            quotedOrClause("source_system", "eq", FIELD_DAY_REVIEW_SOURCE_SYSTEM),
+          ].join(","),
+        )
         .is("superseded_at", null);
       if (error) throw new Error(error.message);
       return ((data ?? []) as Array<Record<string, unknown>>).map((row): DayClaim => {
@@ -741,6 +761,7 @@ function liveBridgeDeps(): HrOpsBridgeDeps {
             ? {
                 decisionStatus: typeof decision.decision_status === "string" ? decision.decision_status : null,
                 appliedDates: Array.isArray(decision.applied_dates) ? (decision.applied_dates as unknown[]).map(String) : null,
+                appliedValue: decision.applied_value == null ? null : Number(decision.applied_value),
               }
             : null,
         };

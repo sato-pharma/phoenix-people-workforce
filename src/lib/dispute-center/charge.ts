@@ -34,6 +34,13 @@ export type ChargeCandidateRow = {
   dates: unknown;
   estimated_amount: number | string | null;
   raw_value: number | string;
+  /**
+   * Where the row came from. Read for ONE reason: a flagged day of the field day review with no day
+   * value typed charges nothing whatever its decision says (`isConfirmedForPayroll`'s second lock),
+   * and that lock can only fire when it is told the source. Optional so a caller whose select has
+   * not carried it yet still compiles — but every select that feeds `payrollCharge` should.
+   */
+  source_system?: string | null;
   unit: string;
 };
 
@@ -77,6 +84,7 @@ export function payrollCharge(
       : null,
     estimatedAmount: candidate.estimated_amount == null ? null : num(candidate.estimated_amount),
     rawValue: num(candidate.raw_value),
+    sourceSystem: candidate.source_system ?? null,
     unit,
   } as unknown as DeductionsCandidateWithDecision;
   if (!isConfirmedForPayroll(forPayroll)) return { amount: 0, value: 0 };

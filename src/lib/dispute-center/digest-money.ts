@@ -55,7 +55,7 @@ async function findFingerprintCandidate(
   const monthKey = normalizeMonthKey(workDate.slice(0, 7));
   let query = getSupabaseAdmin()
     .from("deductions_candidates")
-    .select("id, month_key, raw_value, locked_at, employee_hr_id, category, unit, estimated_amount, dates")
+    .select("id, month_key, raw_value, locked_at, employee_hr_id, category, unit, estimated_amount, dates, source_system")
     .eq("category", target.category)
     .eq("month_key", monthKey)
     .eq("source_record_id", `${employeeHrId}:${workDate}`)

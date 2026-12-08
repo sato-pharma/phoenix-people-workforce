@@ -533,6 +533,32 @@ async function aFieldDayIsNeverChargedTwiceOrIntoAFinalMonth() {
     ["crm", "fingerprint"],
   );
 
+  // A flagged day of the field day review lives in `other`. It charges the day only once a day value
+  // above zero is typed on it (money review of PR 1029, 8 Dec 2026) — an unvalued flag charges nothing.
+  const flagOn = (appliedValue: number | null): DayClaim => ({
+    category: "other",
+    sourceSystem: "field_day_review",
+    dates: ["2026-10-14"],
+    decision: appliedValue === null ? null : { decisionStatus: "Pending", appliedValue },
+  });
+  assert.deepEqual(
+    chargingCategories([flagOn(0.5)], "2026-10-14"),
+    ["other"],
+    "a valued flag already charges the day — a reviewed field day beside it would take it twice",
+  );
+  assert.deepEqual(chargingCategories([flagOn(null)], "2026-10-14"), [], "an unvalued flag is a question, not a charge");
+  assert.deepEqual(chargingCategories([flagOn(0)], "2026-10-14"), [], "nor is one valued at nothing");
+  assert.deepEqual(
+    chargingCategories([{ ...flagOn(0.5), decision: { decisionStatus: "Do Not Take Action", appliedValue: 0.5 } }], "2026-10-14"),
+    [],
+    "and a cleared flag charges nothing whatever was typed on it",
+  );
+  assert.deepEqual(
+    chargingCategories([{ category: "other", sourceSystem: "manual_hr", dates: ["2026-10-14"], decision: null }], "2026-10-14"),
+    [],
+    "a hand-entered `other` row claims no day, as before — its date is a placeholder",
+  );
+
   // A live CRM deduction already charges the day: nothing is written — no review day, no deduction.
   const claimed = new Map<string, SavedBridgeOutcome>();
   const claimedLedger = fakeLedger();

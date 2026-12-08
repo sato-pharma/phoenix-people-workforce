@@ -317,7 +317,9 @@ export function runPrivateCalendarInterviewsTests() {
   const halfDayConnector = read("src/lib/deductions/connectors/half-day.ts");
   assert.match(
     halfDayConnector,
-    /if \(provenWorked\.keys\.has\(key\) && !interviewHalf\) continue;/,
+    // The skip gained a third clause on 2026-12-08 (a started team's visit day is judged by its halves,
+    // `provenDayIsJudgedByHalves`); the interview half is still what keeps a one-half interview day in.
+    /if \(\s*provenWorked\.keys\.has\(key\) &&\s*!interviewHalf &&\s*!provenDayIsJudgedByHalves\(\{[^}]*\}\)\s*\) \{\s*continue;/,
     "the Half Day tab judges a day only one half of which the interviews cover, instead of skipping it",
   );
   const provenSource = read("src/lib/deductions/proven-worked-days.ts");

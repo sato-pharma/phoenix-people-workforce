@@ -33,7 +33,7 @@ import {
   resolvePublishedAppliedAmount,
   resolvePublishedAppliedValue,
 } from "../calculations.ts";
-import type { DeductionsCandidateWithDecision, DeductionsCategory } from "../types.ts";
+import { awaitsReviewerDays, type DeductionsCandidateWithDecision, type DeductionsCategory } from "../types.ts";
 
 function money(value: number | null): CellValue {
   return value == null ? null : Math.round(value * 100) / 100;
@@ -105,8 +105,10 @@ function candidateRow(candidate: DeductionsCandidateWithDecision): CellValue[] {
     candidate.hireDate ?? "",
     candidate.monthKey,
     deductionsUnitLabel(candidate.unit),
-    candidate.rawValue,
-    money(candidate.estimatedAmount),
+    // A flagged day nobody has valued yet prints no figure: its one day and that day's price are a
+    // ceiling for the Super Admin's typed day value, not something detected or estimated.
+    awaitsReviewerDays(candidate) ? null : candidate.rawValue,
+    awaitsReviewerDays(candidate) ? null : money(candidate.estimatedAmount),
     deductionsCalculationStatusLabel(candidate.calculationStatus),
     candidate.severity ?? "",
     candidate.reason ?? "",

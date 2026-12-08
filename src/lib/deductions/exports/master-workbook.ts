@@ -48,7 +48,7 @@ import {
   type DeductionsOrgInfo,
 } from "../org-filter.ts";
 import { summarizeEmployeeMonthCandidates, type EmployeeMonthDeductionSummary } from "../service.ts";
-import { deductionsCategories, type DeductionsCandidateWithDecision } from "../types.ts";
+import { awaitsReviewerDays, deductionsCategories, type DeductionsCandidateWithDecision } from "../types.ts";
 
 /** The per-employee org enrichment the Detailed sheet's extra columns need.
  *  Shared with the filter module so the columns and the narrowing can never
@@ -358,8 +358,10 @@ function detailRow(
     candidate.hireDate ?? "",
     candidate.monthKey,
     deductionsUnitLabel(candidate.unit),
-    candidate.rawValue,
-    money(candidate.estimatedAmount),
+    // A flagged day nobody has valued yet prints no figure: its one day and that day's price are a
+    // ceiling for the Super Admin's typed day value, not something detected or estimated.
+    awaitsReviewerDays(candidate) ? null : candidate.rawValue,
+    awaitsReviewerDays(candidate) ? null : money(candidate.estimatedAmount),
     deductionsCalculationStatusLabel(candidate.calculationStatus),
     candidate.severity ?? "",
     candidate.reason ?? "",

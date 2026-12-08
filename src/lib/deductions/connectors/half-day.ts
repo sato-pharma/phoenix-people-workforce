@@ -41,6 +41,7 @@ import {
   countGpsTracesByDate,
   halfDayReason,
   judgeHalfDay,
+  provenDayIsJudgedByHalves,
   type HalfDayCheckinRow,
   type HalfDayCover,
   halfDayContractOf,
@@ -344,7 +345,22 @@ export async function collectHalfDayCandidates(input: { month: number; year: num
       // 🔴 EXCEPT a day only ONE half of which his interviews cover (owner, 2026-11-18: two or more
       // interviews in a half are that half day worked). Every full-day reader drops it, so it is
       // judged here: the interviews account for their half and the other half is the half day.
-      if (provenWorked.keys.has(key) && !interviewHalf) continue;
+      // 🔴 AND EXCEPT a STARTED team's visit day (owner, 2026-12-08: "am or pm only must be detected").
+      // When the door credits him every Phoenix visit he logged, the rule sees his whole day, so the
+      // day is judged by its halves instead of dropped. A trip, a manager's own visits, an accepted
+      // review, a day record, a day activity and an unstarted team all stay a full suppression —
+      // `provenDayIsJudgedByHalves` carries the account.
+      if (
+        provenWorked.keys.has(key) &&
+        !interviewHalf &&
+        !provenDayIsJudgedByHalves({
+          door: byPersonDay.get(key),
+          phoenix: provenWorked.evidence.get(key),
+          provenByAnotherSource: provenWorked.reasons.has(key),
+        })
+      ) {
+        continue;
+      }
       // The contracted half travels with the person, not with the day, so it is merged onto
       // whatever else is on file for this day rather than stored per day.
       const verdict = judgeHalfDay(byPersonDay.get(key), {

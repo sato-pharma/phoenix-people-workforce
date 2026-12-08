@@ -33,6 +33,7 @@ import {
 import { dropDeductionExemptDrafts } from "./exempt-employees.ts";
 import { collectFingerprintCandidates } from "./connectors/fingerprint.ts";
 import { collectDsmNoRecordCandidates } from "./connectors/dsm-no-record.ts";
+import { collectFieldDayReviewCandidates } from "./connectors/field-day-review.ts";
 import { collectHalfDayCandidates } from "./connectors/half-day.ts";
 import { collectHolidayBridgeCandidates } from "./connectors/holiday-bridge.ts";
 import { collectCrmCandidates } from "./connectors/crm.ts";
@@ -59,7 +60,8 @@ export type DeductionCollectorKey =
   | "insufficient_balance_vacation"
   | "dsm_no_record"
   | "crm_half_day"
-  | "holiday_bridge";
+  | "holiday_bridge"
+  | "field_day_review";
 
 export type MonthlyCollectionResult = Record<DeductionCollectorKey, CandidateDraftInsertResult>;
 
@@ -191,8 +193,8 @@ export const DEDUCTION_COLLECTORS: readonly Collector[] = [
     reconcilesWholeCategory: "crm_half_day",
     run: collectHalfDayCandidates,
   },
-  // LAST on purpose. Its dedup reads the live ledger to skip any employee-day
-  // another category already charges, so it must run after those categories
+  // The LAST connector that CHARGES, on purpose. Its dedup reads the live ledger to skip any
+  // employee-day another category already charges, so it must run after those categories
   // have been written — running it first would find an empty ledger and
   // manufacture the exact duplicates the rule forbids.
   {
@@ -201,6 +203,19 @@ export const DEDUCTION_COLLECTORS: readonly Collector[] = [
     // `other` is shared with manual_hr entries — never retire a hand-entered deduction.
     reconcilesSourceScope: { category: "other", sourceSystems: ["holiday_bridge"] },
     run: collectHolidayBridgeCandidates,
+  },
+  // The field day review (owner, 2026-12-08) — LAST of all, after every connector that charges. It
+  // raises QUESTIONS, not charges: an admin-work day, a rep's meeting off a Thursday, a rep's day
+  // with fewer than three PM visits, a rejected leave taken anyway. Each row is born Pending with no
+  // day value and costs nothing until the Super Admin types one. It skips a day any live row already
+  // claims, so it must see every charge first — run earlier, a question would sit on a day and keep
+  // the holiday bridge off it.
+  {
+    key: "field_day_review",
+    label: "Field day review (flagged days)",
+    // `other` is shared with the holiday bridge, hand-entered rows and the daily day review.
+    reconcilesSourceScope: { category: "other", sourceSystems: ["field_day_review"] },
+    run: collectFieldDayReviewCandidates,
   },
 ];
 
