@@ -134,11 +134,17 @@ export async function keepOwedSupportMessage(id: string, sendError: string): Pro
 /**
  * The message is given up: it stays on its ticket as not delivered, and what was kept to send it is emptied.
  * `sendError` replaces the row's reason only when a later try was refused for good (a blocked bot).
+ *
+ * True when THIS call ended it. False when it was no longer owed: another fire ended or delivered it first.
+ * The desk is told of a give-up only on true (resend.ts), so two fires that read the same row tell it once.
  */
-export async function endOwedSupportMessage(id: string, sendError: string | null = null): Promise<void> {
-  const { error } = await getSupabaseAdmin()
+export async function endOwedSupportMessage(id: string, sendError: string | null = null): Promise<boolean> {
+  const { data, error } = await getSupabaseAdmin()
     .from(MESSAGES)
     .update({ resend_claimed_at: null, resend_payload: null, resend_until: null, ...(sendError ? { send_error: sendError } : {}) })
-    .eq("id", id);
+    .eq("id", id)
+    .not("resend_until", "is", null)
+    .select("id");
   throwIfError(error);
+  return (data ?? []).length > 0;
 }

@@ -749,6 +749,96 @@ export function supportResendVerdict(input: { kind: SupportResendKind; later: re
   return movedOn ? "moved_on" : "send";
 }
 
+// ── A lost reply that was given up: the desk is told ──
+//
+// Owner, 8 Dec 2026: "make Phoenix Support tell me when a lost reply is given up". When the tries end and the
+// person is left without the reply, whoever answers the desk is told once: which ticket, whose, what kind of
+// message and why. 🔴 NEVER THE WORDS OF THE REPLY: a bell row is kept for ever, and a typed reply can hold a
+// private matter. The words stay on the ticket, where the note points.
+// 🔴 NOT when the conversation simply went on without it (`moved_on`): the person wrote again, or a later
+// message from the desk reached them, so nobody is left waiting and a note would only be noise.
+
+/**
+ * Why the tries ended with the person left without the reply:
+ *   hour           — Telegram did not take it for the whole hour.
+ *   refused        — a later try was refused for good (a blocked bot, a chat that is gone).
+ *   not_served     — the person has left, or their login was switched off.
+ *   page_withdrawn — it was a guide page that is no longer approved.
+ *   unreadable     — what was kept of it could not be read back.
+ */
+export type SupportGivenUpReason = "hour" | "not_served" | "page_withdrawn" | "refused" | "unreadable";
+
+/** One message that was given up. `kind` is null when what was kept could not be read. */
+export type SupportGivenUpMessage = {
+  conversationId: string;
+  hrId: string;
+  kind: SupportResendKind | null;
+  messageId: string;
+  personName: string | null;
+  reason: SupportGivenUpReason;
+  /** Telegram's own reason for a refusal, as the row keeps it. */
+  sendError: string | null;
+  ticketNumber: number;
+};
+/** One ticket's line of the note: its first given-up message speaks for it, and the rest are counted. */
+export type SupportGivenUpTicket = SupportGivenUpMessage & { messages: number };
+
+/** How many tickets one note names; the rest are a count, and the screen holds them all. */
+export const SUPPORT_GIVEN_UP_LINES = 12;
+/** One Telegram message holds 4,096 characters and refuses a longer one whole. Kept well under. */
+export const SUPPORT_GIVEN_UP_MAX_CHARS = 3_500;
+
+/** The given-up messages as one entry a ticket, in the order they were given up. */
+export function supportGivenUpTickets(messages: readonly SupportGivenUpMessage[]): SupportGivenUpTicket[] {
+  const tickets: SupportGivenUpTicket[] = [];
+  for (const message of messages) {
+    const kept = tickets.find((ticket) => ticket.conversationId === message.conversationId);
+    if (kept) kept.messages += 1;
+    else tickets.push({ ...message, messages: 1 });
+  }
+  return tickets;
+}
+
+const GIVEN_UP_WHAT: Record<SupportResendKind, string> = { note: "a note from the desk", reply: "the typed reply", turn: "Phoenix Support's answer" };
+
+function givenUpWhy(ticket: Pick<SupportGivenUpTicket, "reason" | "sendError">): string {
+  if (ticket.reason === "hour") return "Telegram did not take it for an hour.";
+  if (ticket.reason === "not_served") return "This person can no longer be written to.";
+  if (ticket.reason === "page_withdrawn") return "Its guide page is no longer approved.";
+  if (ticket.reason === "unreadable") return "What was kept of it could not be read.";
+  return supportSendProblem(ticket.sendError) ?? "Telegram refused it.";
+}
+
+/** One ticket's line: the ticket, the person, what was lost and why. Never the words of the reply. */
+export function supportGivenUpLine(ticket: SupportGivenUpTicket): string {
+  const who = ticket.personName?.trim() || "An employee";
+  const what = ticket.kind ? GIVEN_UP_WHAT[ticket.kind] : "a message";
+  const more = ticket.messages > 1 ? ` and ${ticket.messages - 1} more of its messages` : "";
+  return `• ${formatSupportTicket(ticket.ticketNumber)} · ${who} — ${what}${more}. ${givenUpWhy(ticket)}`;
+}
+
+/**
+ * The note to the desk: one message whatever the number of tickets. Null when there is nothing to tell.
+ * A ticket whose line would not fit is counted in "And N more".
+ */
+export function supportGivenUpNotice(tickets: readonly SupportGivenUpTicket[]): { text: string; title: string } | null {
+  const first = tickets[0];
+  if (!first) return null;
+  const who = first.personName?.trim() || "an employee";
+  const title = tickets.length === 1 ? `Phoenix Support — a reply never reached ${who}` : `Phoenix Support — replies on ${tickets.length} tickets never arrived`;
+  const foot = "Phoenix Support has stopped trying. Each stays on its ticket as Not delivered.";
+  const lines: string[] = [];
+  let length = title.length + foot.length + 4;
+  for (const ticket of tickets.slice(0, SUPPORT_GIVEN_UP_LINES)) {
+    const line = supportGivenUpLine(ticket);
+    if (length + line.length + 1 > SUPPORT_GIVEN_UP_MAX_CHARS) break;
+    lines.push(line);
+    length += line.length + 1;
+  }
+  const more = tickets.length > lines.length ? [`And ${tickets.length - lines.length} more, on the Phoenix Support screen.`] : [];
+  return { text: [`${title}.`, "", ...lines, ...more, "", foot].join("\n"), title };
+}
+
 /** The one line the owner reads: why, about whom, and the person's own words. */
 export function supportHandoverSummary(input: { customerName: string | null; detail?: string | null; reason: SupportHandoverReason; said: string | null }): string {
   // `detail` is a fact the bot read from the person's own record (which request, waiting on whom).
