@@ -1072,6 +1072,38 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   31 Oct, 8 Nov and 18 Nov were held: November's payroll was in Part 2, not confirmed, and they held unlocked fingerprint
   deduction rows.
 
+## Payroll
+
+### Type a deduction on an employee's month ("implement this calculation for her", "deduct X from her November")
+
+- `payroll-deduction --month <YYYY-MM> --employee <HR id> --amount <EGP> --reason "<why>"` — one
+  employee's figure on the Automated Payroll run's Part 2 step **"Any more deductions?"**, with its reason.
+  It runs `saveStep` (`src/lib/automated-payroll/run-service.ts`), the grid's own Save, as B-10, carrying
+  the step's revision and the proposal the step showed — so the run hold, the stale-screen refusal and
+  "nothing negative" all run. One employee a run.
+- **The amount is her WHOLE figure on that step, not an addition to it.** Work the figure out first and
+  show him the arithmetic; the job only types it. The reason is kept beside the figure (October 2026 used
+  "Sick Leave" for the same kind of line).
+- **Refused, with nothing saved:** the step already shows another figure for her (a Loan or Other
+  deduction approved in the Deductions module pre-fills this step, or somebody typed one) — that is his
+  decision on the screen, never an overwrite; no run for the month; the run is not in Part 2; her row is
+  read-only or she is not on the step.
+- **What it changes:** her draft row (`manual_other_deductions`, `manual_reason`), the step back to
+  "to confirm", one `step_saved` audit line and the cell history naming him. **It confirms nothing,
+  publishes nothing and tells nobody** — Part 2 is still his to walk through and confirm.
+- 🔴 **A figure typed here is "saved by a person", so the Deductions module stops feeding that cell for
+  her** (`saved-figures.ts`, `deduction-resync.ts`): a Loan or Other deduction he approves for her later
+  in the same month will NOT add itself. Tell him so when he approves one, and re-type the total.
+- **What it does not cover:** an unpaid-leave or insufficient-balance line (that is the Deductions
+  module's candidate and the Vacation step), CRM, fingerprint, and anything in Part 1.
+- Proof read (the run prints it): the step's row, the cell history lines, and the month as it assembles —
+  salary = Part 1 + Part 2, with other and total deductions. Dry-run first: the list must show exactly
+  one `automated_payroll_draft_rows` row, hers.
+- First done 9 Dec 2026, 02:56 Cairo, on his "implement this calculation for her": a Medical Rep's
+  sick leave of 1–15 Nov, 15 days at 25% of base ÷ 30. The month went from the full net to the net less
+  that figure, all of it off Part 2 (Part 1 was already confirmed). Two Pending insufficient-balance
+  candidates on the same month were not his request and were left as they were.
+
 ## Deductions
 
 ### Take back a day deducted by hand ("remove the deduction i put")
