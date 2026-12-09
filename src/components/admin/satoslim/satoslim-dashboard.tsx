@@ -3,7 +3,7 @@ import { Boxes, Download, MessageCircle, PackageCheck, ReceiptText, RotateCcw, S
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
 import { SatoslimReturnsUpload } from "./returns-upload";
-import { phxButtonGhostClassName } from "@/components/ui/form-tokens";
+import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName } from "@/components/ui/form-tokens";
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { canManageSatoslimWhatsApp, canSeeSatoslimMetaHealth, canViewSatoslimChats } from "@/lib/satoslim-orders/access";
 import { readSatoslimMetaHealthView } from "@/lib/satoslim-orders/meta/health";
@@ -13,10 +13,11 @@ import {
   cairoToday,
   formatCount,
   formatEgp,
-  rangeDates,
   SATOSLIM_RANGE_LABELS,
   SATOSLIM_RANGES,
-  type SatoslimRange,
+  SATOSLIM_STORE_FLOOR,
+  satoslimPeriodOf,
+  type SatoslimPeriod,
 } from "@/lib/satoslim-orders/summary-shape";
 
 /**
@@ -49,10 +50,12 @@ export function firstParam(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? (value[0] ?? "") : (value ?? "")).trim();
 }
 
-/** The range a ?range= value names, "This month" when it names none. */
-export function satoslimRangeOf(value: string | string[] | undefined): SatoslimRange {
-  const asked = firstParam(value) as SatoslimRange;
-  return SATOSLIM_RANGES.includes(asked) ? asked : "month";
+/**
+ * The period a dashboard address asks for: ?from=&to= (the days the viewer chose, owner 10 Dec 2026) or ?range=
+ * ("This month" when it names none). The rules are satoslimPeriodOf's, in summary-shape.ts.
+ */
+export function satoslimPeriodFromParams(params: Record<string, string | string[] | undefined>, today: string = cairoToday()): SatoslimPeriod {
+  return satoslimPeriodOf({ range: firstParam(params.range), from: firstParam(params.from), to: firstParam(params.to) }, today);
 }
 
 type Column = { label: string; width: string; align?: "right" };
@@ -190,18 +193,18 @@ async function SatoslimMetaHealth({ role }: { role: PhoenixRole }) {
 export async function SatoslimDashboard({
   role,
   hrId = null,
-  range,
+  period,
   basePath,
   showHero = true,
 }: {
   role: PhoenixRole;
   hrId?: string | null;
-  range: SatoslimRange;
+  period: SatoslimPeriod;
   basePath: string;
   showHero?: boolean;
 }) {
   const today = cairoToday();
-  const { from, to } = rangeDates(range, today);
+  const { range, from, to } = period;
   const read = await readSatoslimSummary(from, to);
   const sync = read.sync;
 
@@ -237,9 +240,33 @@ export async function SatoslimDashboard({
           </Link>
         ))}
       </nav>
+      {/* Any period the viewer wants (owner, 10 Dec 2026: "from 8 December to 9 December, and the export"): a plain GET
+          form, so the figures below, the orders export and the returns export all follow the chosen days. */}
+      <form
+        key={`${from}-${to}`}
+        method="get"
+        action={basePath}
+        aria-label="Choose your own period"
+        className="grid min-w-0 grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap"
+      >
+        <label className="min-w-0 sm:w-44">
+          <span className={phxLabelClassName}>From</span>
+          <input name="from" type="date" required defaultValue={from} min={SATOSLIM_STORE_FLOOR} max={today} className={phxFieldClassName} />
+        </label>
+        <label className="min-w-0 sm:w-44">
+          <span className={phxLabelClassName}>To</span>
+          <input name="to" type="date" required defaultValue={to} min={SATOSLIM_STORE_FLOOR} max={today} className={phxFieldClassName} />
+        </label>
+        <div className="col-span-2 min-w-0 sm:col-span-1">
+          <button type="submit" className={phxButtonPrimaryClassName}>
+            Show these days
+          </button>
+        </div>
+      </form>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-600">
-          {SATOSLIM_RANGE_LABELS[range]}: {dayLabel(from === "2025-01-01" ? "2025-08-01" : from)} to {dayLabel(to)} (Cairo days).
+          {range === "custom" ? "Your chosen days" : SATOSLIM_RANGE_LABELS[range]}: {dayLabel(from === SATOSLIM_STORE_FLOOR ? "2025-08-01" : from)} to{" "}
+          {dayLabel(to)} (Cairo days).
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {canViewSatoslimChats(role, hrId) ? (

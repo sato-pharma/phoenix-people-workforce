@@ -102,6 +102,39 @@ export function rangeDates(range: SatoslimRange, today: string): { from: string;
   }
 }
 
+/** A strict YYYY-MM-DD calendar day (what a date box sends), or null for anything else — 2026-02-30 included. */
+export function calendarDayOf(value: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  const iso = date.toISOString().slice(0, 10);
+  return iso === match[0] ? iso : null;
+}
+
+/** The period the dashboard shows: a named range, or the days the viewer chose ("custom"). */
+export type SatoslimPeriod = { range: SatoslimRange | "custom"; from: string; to: string };
+
+/**
+ * The period a dashboard address asks for (owner, 10 Dec 2026: "make me able to tailor the period I want", e.g. 8 to
+ * 9 December). ?from= or ?to= holding a real day is a chosen period, and it outranks ?range=: a missing end is today,
+ * a missing start is the end itself, the two are swapped if given backwards, and both are held between the store's
+ * floor and today (no day before the store opened and no day still to come holds an order). Otherwise the named
+ * range, "This month" when none is named.
+ */
+export function satoslimPeriodOf(params: { range: string; from: string; to: string }, today: string): SatoslimPeriod {
+  const askedFrom = calendarDayOf(params.from);
+  const askedTo = calendarDayOf(params.to);
+  if (askedFrom === null && askedTo === null) {
+    const range = SATOSLIM_RANGES.includes(params.range as SatoslimRange) ? (params.range as SatoslimRange) : "month";
+    return { range, ...rangeDates(range, today) };
+  }
+  let from = askedFrom ?? askedTo ?? today;
+  let to = askedTo ?? (askedFrom !== null && askedFrom > today ? askedFrom : today);
+  if (from > to) [from, to] = [to, from];
+  const hold = (day: string) => (day < SATOSLIM_STORE_FLOOR ? SATOSLIM_STORE_FLOOR : day > today ? today : day);
+  return { range: "custom", from: hold(from), to: hold(to) };
+}
+
 export function formatEgp(value: number): string {
   return `${Math.round(value).toLocaleString("en-US")} EGP`;
 }
