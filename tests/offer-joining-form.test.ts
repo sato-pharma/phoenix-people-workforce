@@ -586,14 +586,16 @@ async function run() {
   assert.match(copy.JOINING_COPY.ar.photos.blocked, /[؀-ۿ]/, "and the Arabic is Arabic");
   assert.notEqual(copy.JOINING_COPY.ar.photos.blocked, copy.JOINING_COPY.en.photos.blocked, "not a copy of the English");
 
-  // 17. 🔴 THE HIRING DOCUMENTS (owner, 2026-12-09): qualification, birth certificate and work record from
-  //     everyone (the ID photos are already taken), the military certificate from men, the rest optional.
+  // 17. 🔴 THE HIRING DOCUMENTS (owner, 2026-12-09; the criminal record joined them 2026-12-10): qualification,
+  //     birth certificate, work record and criminal record from everyone (the ID photos are already taken),
+  //     the military certificate from men, the rest optional.
   const required = (gender: "female" | "male" | null) => form.requiredJoiningDocuments(gender).slice().sort();
-  assert.deepEqual(required("female"), ["birthCertificate", "graduation", "workRecord"], "a woman owes three");
-  assert.deepEqual(required("male"), ["birthCertificate", "graduation", "military", "workRecord"], "a man also the military certificate");
+  assert.deepEqual(required("female"), ["birthCertificate", "criminalRecord", "graduation", "workRecord"], "a woman owes four");
+  assert.deepEqual(required("male"), ["birthCertificate", "criminalRecord", "graduation", "military", "workRecord"], "a man also the military certificate");
   assert.deepEqual(required(null), required("male"), "an unread ID asks for the military certificate too");
-  assert.deepEqual(form.missingRequiredDocuments("female", ["graduation", "birthCertificate", "criminalRecord"]), ["workRecord"], "an optional one never counts");
-  assert.deepEqual(form.missingRequiredDocuments("male", ["graduation", "birthCertificate", "workRecord", "military"]), [], "all in");
+  assert.deepEqual(form.missingRequiredDocuments("female", ["graduation", "birthCertificate", "criminalRecord", "previousEmployerClearance"]), ["workRecord"], "an optional one never counts");
+  assert.deepEqual(form.missingRequiredDocuments("male", ["graduation", "birthCertificate", "workRecord", "military"]), ["criminalRecord"], "the criminal record is owed by everyone");
+  assert.deepEqual(form.missingRequiredDocuments("male", ["graduation", "birthCertificate", "workRecord", "criminalRecord", "military"]), [], "all in");
   for (const doc of form.JOINING_FORM_DOCUMENTS) {
     assert.ok(copy.JOINING_COPY.en.hiring.labels[doc.field] && copy.JOINING_COPY.ar.hiring.labels[doc.field], `${doc.field} is labelled in both languages`);
   }
@@ -662,6 +664,7 @@ async function run() {
 
   // 19. 🔴 THE EMAIL EXPLAINS THE DOCUMENTS IN ENGLISH AND ARABIC, short and plain, only with the Accept button.
   const renderEmail = await import("../src/lib/offers/render-email.ts");
+  assert.ok(renderEmail.OFFER_HIRING_DOCUMENTS.some((doc) => doc.en === "Criminal record certificate"), "the email lists the criminal record, required since 10 Dec");
   const { defaultOfferBlocks } = await import("../src/lib/offers/default-template.ts");
   const withButton = renderEmail.renderOfferEmail({ blocks: defaultOfferBlocks() }, SAMPLE as never, { acceptUrl: "https://example.com/join/abc" });
   const withoutButton = renderEmail.renderOfferEmail({ blocks: defaultOfferBlocks() }, SAMPLE as never);
@@ -706,4 +709,10 @@ async function run() {
   assert.match(reconciler, /stampOfferAcceptedByJoiningForm\(offerId, \{[^}]*acceptedAt: context\.acceptedAt \?\? null,[^}]*medicalInsurance: context\.medicalInsurance \?\? undefined,/, "the hourly retry passes them on");
   assert.match(pageSource, /highlight=\{submitAttempted\}/, "the document slots light on Submit");
   assert.match(pageSource, /setFailure\(null\); setSubmitAttempted\(true\);/, "set by pressing Submit");
+  // The documents page names the postponed date as the documents' due date, never a start date (10 Dec 2026).
+  assert.match(pageSource, /\{ label: t\.card\.documentsDue, value: letterDate\(view\.postponedUntil, lang, "short"\) \}/, "the band says documents due, not start date");
+  assert.ok(!/label: t\.card\.startDate, value: letterDate\(view\.postponedUntil/.test(pageSource), "the postponed date is never shown as the start date");
+  for (const lang of ["en", "ar"] as const) {
+    assert.ok(!/postponed to|تأجيل التعيين إلى/.test(copy.JOINING_COPY[lang].hiring.awaitingBody("27 December 2026")), `${lang}: the documents page never says the hiring moved to the postponed date`);
+  }
 }

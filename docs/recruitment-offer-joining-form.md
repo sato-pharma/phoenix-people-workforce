@@ -133,10 +133,10 @@ whether he wants the GlobeMed medical insurance.
 - **Gender is never asked.** `readEgyptianNationalId` gives it (13th digit: odd = male); the page
   shows it read-only and the server takes it from the ID.
 - **The documents** (`JOINING_FORM_DOCUMENTS`, `src/lib/offers/joining-form.ts`): required from
-  everyone — original qualification certificate, birth certificate, work record (Kaab El Amal), and
-  the national ID photos the form already takes; required from men — the military service
-  certificate; optional — criminal record, clearance from the last employer (Form 6), social
-  insurance print, medical check (Form 111). JPG, PNG, WEBP or PDF, 5 MB each.
+  everyone — original qualification certificate, birth certificate, work record (Kaab El Amal),
+  criminal record certificate (required since 10 Dec 2026, the owner's word) and the national ID
+  photos the form already takes; required from men — the military service certificate; optional —
+  clearance from the last employer (Form 6), social insurance print, medical check (Form 111). JPG, PNG, WEBP or PDF, 5 MB each.
 - **Each document uploads the moment it is chosen** (`POST /api/public/offer-acceptance/[token]/documents`,
   multipart `field` + `file`), into `offer_joining_documents` and private Storage, so a reload or a
   postponed hire finished days later keeps it. Rate limits: 60 an hour per link, 120 per address.

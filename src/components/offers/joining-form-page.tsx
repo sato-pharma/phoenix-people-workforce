@@ -1247,7 +1247,9 @@ function JoiningDocuments({ token, view }: { token: string; view: DocumentsView 
     meta: view.reference,
     rows: [
       { label: t.card.position, value: view.jobTitle || t.pending },
-      { label: t.card.startDate, value: letterDate(view.postponedUntil, lang, "short") },
+      // The postponed date is when the documents fall due, never his first day (owner, 2026-12-09): the
+      // hire is dated the day the last one arrives.
+      { label: t.card.documentsDue, value: letterDate(view.postponedUntil, lang, "short") },
     ],
     title: t.card.yourOffer,
   };
