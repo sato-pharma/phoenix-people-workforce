@@ -205,11 +205,10 @@ export function RequestCard({
   // says so and refuses the approval, so the card shows why and offers only Refuse (System Audit,
   // 2026-10-31: seventeen presses refused from 25 to 29 Oct). Only an approver ever receives it. The
   // Administrator, who decides Place checks himself, approves through the hold (owner, 2026-11-27); he
-  // still reads that the place is waiting.
+  // still reads that the place is waiting, and why — the server words both sentences from what held the
+  // place (owner, 9 Dec 2026: his note said "Google Maps" on eight cards Google had not held).
   const heldOnPlaceChecks = canOverride ? null : request.placeCheckHold;
-  const placeCheckNote = canOverride && request.placeCheckHold
-    ? "Google Maps could not confirm this customer's place, and it is still waiting on Place Checks. You can approve this request now as the Administrator, or decide the place first."
-    : heldOnPlaceChecks;
+  const placeCheckNote = canOverride ? request.placeCheckHoldAsAdministrator : heldOnPlaceChecks;
   // Who grades an add: the district manager at his step, and SFE where the territory has no manager at
   // all (one pure rule, `setsAdmissionGrades`, so the card can never differ from what the server takes).
   const admitting =
