@@ -23,7 +23,9 @@ import {
   supportMatchCustomers,
   type SupportListCustomer,
 } from "../src/lib/support-bot/assistant-customers.ts";
+import { SUPPORT_REP_GUIDE_KEYS, supportRepGuideFacts } from "../src/lib/support-bot/assistant-guide.ts";
 import { supportAssistantRequest } from "../src/lib/support-bot/assistant-reader.ts";
+import { SUPPORT_GUIDES, findSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
 import type { AchievementRow } from "../src/lib/sales/monthly-targets.ts";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -179,6 +181,55 @@ function testAClosingQuestionIsFoundByItsWords() {
   for (const question of ["How do I approve my team's leave?", "I cannot validate Dr. Mohamed Morsi", "مش عارف افتح فينيكس"]) assert.equal(supportAsksAboutClosing(question), false, question);
 }
 
+// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to Omar Gawish."
+function testTheGuideModeUsesOnlyApprovedRepPages() {
+  const approved = (keys: readonly string[], edit: Partial<Record<string, string>> = {}) =>
+    new Map<string, SupportGuideApproval>(keys.map((key) => [key, { bodyAr: null, bodyEn: edit[key] ?? null, fingerprint: supportGuideFingerprint(findSupportGuide(key)!) }]));
+  const link = (path: string) => `https://phoenix.example${path}`;
+
+  // Every key names a page that exists, once, and each is a page a rep has — never a manager's.
+  assert.deepEqual(SUPPORT_REP_GUIDE_KEYS.filter((key) => !findSupportGuide(key)), [], "every rep page key is a guide page that exists");
+  assert.equal(new Set(SUPPORT_REP_GUIDE_KEYS).size, SUPPORT_REP_GUIDE_KEYS.length, "each page is listed once");
+  for (const key of ["leave_approve", "plan_approve", "vacancies", "my_candidates", "team_performance", "excuse_request", "my_attendance", "expense_submit_staff"]) {
+    assert.ok(!SUPPORT_REP_GUIDE_KEYS.includes(key), `🔴 ${key} is not a rep's page and is never handed over for a rep`);
+  }
+
+  // Only what the owner approved, and the text he approved: a page waiting for him, or changed since, is not there.
+  const all = SUPPORT_GUIDES.map((guide) => guide.key);
+  const facts = supportRepGuideFacts(approved(["crm_plan", "vacancies"]), link);
+  assert.deepEqual(facts.map((fact) => fact.key), ["crm_plan"]);
+  assert.equal(facts[0]!.link, link(findSupportGuide("crm_plan")!.path!));
+  assert.ok(facts[0]!.page.includes(facts[0]!.link!), "its address is filled in");
+  assert.deepEqual(supportRepGuideFacts(new Map(), link), [], "nothing approved, nothing handed over");
+  const stale = new Map<string, SupportGuideApproval>([["crm_plan", { bodyAr: null, bodyEn: null, fingerprint: "0".repeat(64) }]]);
+  assert.deepEqual(supportRepGuideFacts(stale, link), [], "a page changed since he approved it waits for him again");
+  const edited = supportRepGuideFacts(approved(["crm_plan"], { crm_plan: "1. Open the Plan. {link}" }), link);
+  assert.ok(edited[0]!.page.includes("1. Open the Plan."), "his own edit is the text handed over");
+  assert.ok(supportRepGuideFacts(approved(all), link).length > 0);
+  for (const fact of supportRepGuideFacts(approved(all), link)) {
+    assert.deepEqual(supportAssistantReplyProblems(fact.page, fact.link ? [fact.link] : []), [], `${fact.key}: the page itself passes the same checks as a reply`);
+  }
+
+  // What Claude may paste: the pages' own links, and nothing else.
+  const guideFacts: SupportAssistantFacts = { mode: "guide", pages: facts };
+  const state = supportAssistantRemember(initialSupportAssistant("guide"), { text: "How do I send my plan?", who: "person" });
+  assert.deepEqual(supportAssistantAllowed(guideFacts, state), { customerIds: [], links: [facts[0]!.link!] });
+  const prompt = JSON.parse(supportAssistantPrompt({ facts: guideFacts, firstName: "Mona", language: "ar", state })) as { facts: { pages: Array<{ title: string }> }; mode: string };
+  assert.equal(prompt.mode, "guide");
+  assert.deepEqual(prompt.facts.pages.map((page) => page.title), [findSupportGuide("crm_plan")!.title.en]);
+  assert.equal(
+    parseSupportAssistantAnswer({ customer_id: "none", handover_reason: "none", outcome: "continue", reply: "Open it here: https://evil.example/plan" }, supportAssistantAllowed(guideFacts, state)),
+    null,
+    "🔴 a link no approved page gave is never sent",
+  );
+  assert.deepEqual(
+    parseSupportAssistantAnswer({ customer_id: "none", handover_reason: "start_validation", outcome: "handover", reply: "" }, supportAssistantAllowed(guideFacts, state)),
+    { customerId: null, kind: "handover", reason: "start_validation" },
+    "a validation question is handed to the validation walk",
+  );
+  assert.deepEqual(parseSupportAssistantState(JSON.parse(JSON.stringify(state))), state, "a guide conversation reads back the same");
+}
+
 export async function runSupportBotAssistantTests(): Promise<void> {
   testTheAnswerIsCheckedBeforeItIsSent();
   testTheConversationKeepsItsThread();
@@ -187,4 +238,5 @@ export async function runSupportBotAssistantTests(): Promise<void> {
   testTheStatusIsTheListsOwnWords();
   testTheClosingLines();
   testAClosingQuestionIsFoundByItsWords();
+  testTheGuideModeUsesOnlyApprovedRepPages();
 }

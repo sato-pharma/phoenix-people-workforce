@@ -25,6 +25,7 @@ import { SUPPORT_GUIDES_FIELDWORK } from "@/lib/support-bot/guides-fieldwork";
 import { SUPPORT_GUIDES_JOINER } from "@/lib/support-bot/guides-joiner";
 import { SUPPORT_GUIDES_MANAGER } from "@/lib/support-bot/guides-manager";
 import { SUPPORT_GUIDES_PERFORMANCE } from "@/lib/support-bot/guides-performance";
+import { SUPPORT_GUIDES_REP_PORTAL } from "@/lib/support-bot/guides-rep-portal";
 import type { SupportBotLanguage } from "@/lib/support-bot/rules";
 import { supportForbiddenTextProblems } from "@/lib/support-bot/wording";
 
@@ -72,6 +73,7 @@ export const SUPPORT_GUIDES: readonly SupportGuide[] = [
   ...SUPPORT_GUIDES_MANAGER,
   ...SUPPORT_GUIDES_FIELDWORK,
   ...SUPPORT_GUIDES_PERFORMANCE,
+  ...SUPPORT_GUIDES_REP_PORTAL,
 ];
 
 const BY_KEY = new Map<string, SupportGuide>(SUPPORT_GUIDES.map((guide) => [guide.key, guide]));
