@@ -78,7 +78,6 @@ const POLICY_KEYS_NOTHING_SENDS: ReadonlyArray<{ key: string; why: string }> = [
   { key: "expenses.*", why: "no expense notice is sent through the engine" },
   { key: "field_workforce_compliance.*", why: "only a Telegram template and its governance row exist" },
   { key: "marketing_requests.request_completed", why: "in the event union, never sent" },
-  { key: "system.announcement", why: "the engine recognises the event, nothing sends it" },
   { key: "telegram.daily_hr_digest", why: "the digest is sent as system.daily_hr_digest" },
   { key: "telegram.delivery_escalation", why: "no sender" },
 ];

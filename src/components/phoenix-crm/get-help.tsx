@@ -23,6 +23,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { LifeBuoy } from "lucide-react";
 
 import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
+import { SUPPORT_NO_TELEGRAM, SUPPORT_PRESS_START } from "@/lib/support-bot/help-words";
 
 const CrmSupportHelpContext = createContext(false);
 
@@ -144,6 +145,13 @@ export function CrmGetHelp({
         <p className="mt-2 break-words text-xs font-semibold leading-5 text-emerald-800" role="status">
           Phoenix Support opened in Telegram. Everything you entered here is still here when you come back.
         </p>
+      ) : null}
+      {link || opened ? (
+        // Telegram shows START before anything reaches the bot (owner, 9 Dec 2026: "Add the START line").
+        <>
+          <p className="mt-2 break-words text-xs font-black leading-5 text-slate-900">{SUPPORT_PRESS_START}</p>
+          <p className="mt-1 break-words text-xs font-semibold leading-5 text-slate-500">{SUPPORT_NO_TELEGRAM}</p>
+        </>
       ) : null}
       {problem ? (
         <CrmNote className="mt-2" tone="bad">

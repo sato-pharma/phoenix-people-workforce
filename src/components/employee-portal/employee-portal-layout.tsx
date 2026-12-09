@@ -380,6 +380,7 @@ function buildEmployeePortalSections({
   showPlansTab = false,
   showPlanningCalendarTab = false,
   showSupportTab = false,
+  showPhoenixSupportTab = false,
   showPrivateCalendarTab = false,
   showMyVisitsTab = true,
   showPhoenixCrmTab = false,
@@ -752,6 +753,8 @@ function buildEmployeePortalSections({
         // two flags are exclusive, so nobody sees it twice.
         ...(showReportItDashboardTab || showReportItTab ? [{ href: "/employee-portals/report-it", label: "Report It", icon: FileText }] : []),
         ...(showSupportTab ? [{ href: "/employee-portals/contact-hr-support", label: "Request Support", icon: Headphones }] : []),
+        // Phoenix Support on Telegram, for any question (owner, 9 Dec 2026: "Phoenix Support in the menu").
+        ...(showPhoenixSupportTab ? [{ href: "/employee-portals/phoenix-support", label: "Phoenix Support", icon: LifeBuoy }] : []),
       ],
     },
   ].filter((section) => section.items.length > 0);
