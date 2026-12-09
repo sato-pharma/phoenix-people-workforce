@@ -77,6 +77,7 @@ import { runErrorMonitorUserAttemptsTests } from "./error-monitor-user-attempts.
 import { runMailboxComplianceMonitorTests } from "./mailbox-compliance-monitor.test.ts";
 import { runCalculatorEngineTests } from "./calculator-engine.test.ts";
 import { runTopbarLazyPanelsTests } from "./topbar-lazy-panels.test.ts";
+import { runDeskCalendarTests } from "./desk-calendar.test.ts";
 import { runNavigationActivePathTests } from "./navigation-active-path.test.ts";
 import { runCommandPaletteItemsTests } from "./command-palette-items.test.ts";
 import { runNavSingleGateNoBypassTests } from "./nav-single-gate-no-bypass.test.ts";
@@ -10132,10 +10133,16 @@ await runTest(
   runCalculatorEngineTests,
 );
 await runTest(
-  "topbar panels load on first use (the notifications, messages and calculator bodies are fetched by "
+  "topbar panels load on first use (the notifications, messages, calculator and calendar bodies are fetched by "
     + "next/dynamic when the page is idle, on hover or on the click, never imported statically; a failed load "
     + "shows a reload inside the panel, never the page error; the unread counts stay with the page)",
   runTopbarLazyPanelsTests,
+);
+await runTest(
+  "topbar desk calendar (a month's page is six Sunday-first weeks, today is Cairo's date from the shipped "
+    + "offset table, and the pin contract: kept in localStorage and read by the button, no document listener "
+    + "while pinned, a popover that closes on an outside press or Escape while not, beside the calculator)",
+  runDeskCalendarTests,
 );
 await runTest("expense claims mirror refresh (an interlock refusal is never success; parity read is bounded)", runExpenseClaimsRefreshTests);
 await runTest(
