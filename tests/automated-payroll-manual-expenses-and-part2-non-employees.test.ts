@@ -203,7 +203,7 @@ export async function runAutomatedPayrollManualExpensesAndPart2NonEmployeesTests
   const recorder = heldSettlements.slice(heldSettlements.indexOf("export async function recordPart1Corrections"));
   assert.match(
     recorder.slice(0, recorder.indexOf("\nexport ")),
-    /\.select\("employee_hr_id_compact,first_part_frozen"\)/,
+    /\.select\("employee_hr_id_compact,first_part_frozen,part1_withheld,on_hold"\)/,
     "a hand-added Part 1 Not Paid is checked against the frozen Part 1 of the month it is recorded against",
   );
   for (const [key, definition] of Object.entries(STEP_DEFINITIONS)) {
