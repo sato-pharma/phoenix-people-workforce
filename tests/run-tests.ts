@@ -509,6 +509,7 @@ import { runDeductionsModuleSafetyTests } from "./deductions-module-safety.test.
 import { runDeductionsReadGateTests } from "./deductions-read-gate.test.ts";
 import { runDeductionsDisputeThreadsTests } from "./deductions-dispute-threads.test.ts";
 import { runDeductionDisputeOutcomeTests } from "./deduction-dispute-outcome.test.ts";
+import { runDeductionsAcceptedDisputesListTests } from "./deductions-accepted-disputes-list.test.ts";
 import { runDisputeDecisionCopiesManagersTests } from "./dispute-decision-copies-managers.test.ts";
 import { runDeductionsDisputeBasisTests } from "./deductions-dispute-basis.test.ts";
 import { runDeductionsReplyRecipientTests } from "./deductions-reply-recipient.test.ts";
@@ -4652,6 +4653,7 @@ await runTest("deductions module safety guards (the 9 PR-1 defects — including
 await runTest("deductions read gate (company-wide reads are admin-only; portal deductions are self-only for every role)", runDeductionsReadGateTests);
 await runTest("deductions dispute inbox (employee comments group into reachable, deep-linked threads)", runDeductionsDisputeThreadsTests);
 await runTest("deduction dispute outcome (any open deduction can be disputed; reject deducts an undecided one; accept fixes the calendar)", runDeductionDisputeOutcomeTests);
+await runTest("the Deductions Disputes tab lists every dispute that stands accepted, month-end and daily, with its day and its deduction", runDeductionsAcceptedDisputesListTests);
 await runTest("a decided deduction dispute is emailed and sent on Telegram to the employee, CC the manager and the national sales manager", runDisputeDecisionCopiesManagersTests);
 await runTest("deductions dispute case file (why a deduction was made, in words and never a code) and the reply audience (employee To, managers and sender CC)", runDeductionsDisputeBasisTests);
 await runTest("an HR reply on an unpublished deduction dispute is still addressed to the employee (the deduction's own record, when no published line exists)", runDeductionsReplyRecipientTests);
