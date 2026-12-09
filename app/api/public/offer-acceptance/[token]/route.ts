@@ -78,6 +78,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       ip: clientAddress(request),
       userAgent: request.headers.get("user-agent"),
     });
+    if (result.ok && result.pending) {
+      // Accepted with a required hiring document missing (owner, 2026-12-09): no record yet, so no
+      // offer link either — that runs when the last document arrives (…/documents, action=complete).
+      return json({ missing: result.missing, ok: true, pending: true, postponedUntil: result.postponedUntil });
+    }
     if (result.ok) {
       // The candidate behind this letter, if there is one, joined. The recruitment module is reached
       // from HERE and not from the service because the offers module never imports recruitment

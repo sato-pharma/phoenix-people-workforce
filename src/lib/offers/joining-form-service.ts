@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 
 import { systemAccessContext } from "@/lib/auth/permissions";
 import { provisionNewHireAccess } from "@/lib/employees/access-provisioning";
@@ -12,6 +12,11 @@ import {
 import { uploadEmployeePhoto } from "@/lib/employees/employee-photo";
 import { generateNextHrIdForLine } from "@/lib/employees/hr-id-helper";
 import { resolveGovernorate } from "@/lib/geo/egypt-locations";
+import {
+  downloadHiringDocumentFile,
+  removeHiringDocumentFiles,
+  uploadHiringDocumentFile,
+} from "@/lib/hiring-documents/file-storage";
 import { attachHiringDocumentFiles } from "@/lib/hiring-documents/service";
 import { joiningFormMailboxAddress } from "@/lib/new-hire-mailbox/address";
 import { openAndAnnounceNewHireMailboxes } from "@/lib/new-hire-mailbox/notify";
@@ -19,12 +24,21 @@ import { logError, logInfo } from "@/lib/observability/log";
 import { readAndSaveIdCardName } from "@/lib/employees/id-card-name";
 import { readOfferAcceptToken } from "@/lib/offers/accept-token";
 import { announceJoiningFormBlocked } from "@/lib/offers/accepted-offer-alert";
+import { toLetterDate } from "@/lib/offers/dates";
 import { buildOfferHireDraft } from "@/lib/offers/hire-draft";
 import { announceNewJoinerToHeadOffice } from "@/lib/offers/new-joiner-announcement";
 import { afterResponse } from "@/lib/http/after-response";
 import {
+  JOINING_DOCUMENT_LABELS,
+  JOINING_FORM_DOCUMENTS,
   JOINING_FORM_GOVERNORATES,
   JOINING_FORM_STATE_MESSAGE,
+  addCalendarDays,
+  isJoiningDocumentField,
+  joiningHireDateAfterDocuments,
+  missingRequiredDocuments,
+  validateJoiningDocument,
+  validateJoiningPostponement,
   joiningFormPaymentMode,
   joiningFormState,
   offerRequiresSeat,
@@ -32,6 +46,8 @@ import {
   validateJoiningFacePhoto,
   validateJoiningForm,
   validateJoiningIdPhotos,
+  type JoiningDocumentField,
+  type JoiningFormClean,
   type JoiningFormField,
   type JoiningFormPhotoField,
   type JoiningFormState,
@@ -43,6 +59,7 @@ import {
   isOfferNotFound,
   releaseOfferJoiningClaim,
   stampOfferAcceptedByJoiningForm,
+  stampOfferAwaitingJoiningDocuments,
 } from "@/lib/offers/service";
 import { pickReportsToManager, reportsToChoicesForTitle } from "@/lib/offers/reports-to-choices";
 import type { OfferRecord, OfferVacancyOption } from "@/lib/offers/types";
@@ -128,7 +145,23 @@ export type JoiningFormView =
         /** Per area option, the governorate it pre-selects (Arabic value) when one is recognised. */
         cityByArea: Record<string, string>;
       };
+      /** The hiring documents already uploaded from this link (owner, 2026-12-09), so a reload keeps them. */
+      documents: { uploaded: JoiningUploadedDocument[] };
+    }
+  | {
+      /** Submitted with a required hiring document missing: the page lists what is left (owner, 2026-12-09). */
+      kind: "documents";
+      candidateName: string;
+      gender: "female" | "male";
+      jobTitle: string;
+      missing: JoiningDocumentField[];
+      postponedUntil: string;
+      reference: string;
+      salutationName: string;
+      uploaded: JoiningUploadedDocument[];
     };
+
+export type JoiningUploadedDocument = { field: JoiningDocumentField; fileName: string };
 
 /** Full time unless the offer says otherwise — the only contract type the master holds today. */
 const DEFAULT_CONTRACT_TYPE = "full time";
@@ -269,8 +302,17 @@ async function takenCompanyAddresses(): Promise<Set<string>> {
   return taken;
 }
 
+/** A joining form submitted with a required hiring document missing (`offer_joining_pending`). */
+type PendingJoining = {
+  answers: JoiningFormClean;
+  completedAt: string | null;
+  postponeDays: number;
+  postponedUntil: string;
+};
+
 type Loaded = {
   offer: OfferRecord;
+  pending: PendingJoining | null;
   requiresSeat: boolean;
   seat: JoiningFormSeat | null;
   state: JoiningFormState;
@@ -291,7 +333,9 @@ async function loadOffer(token: string): Promise<Loaded | null> {
   // Three answers, not two (REC-034): a seat that could not be READ is never a seat that was filled.
   const seatCheck = offer.employeeHrId ? null : await checkOfferVacancy(offer.vacancyId);
   const vacancy = seatCheck?.status === "open" ? seatCheck.vacancy : null;
+  const pending = offer.employeeHrId ? null : await readPendingJoining(offer.id);
   const state = joiningFormState({
+    awaitingDocuments: Boolean(pending && !pending.completedAt),
     employeeHrId: offer.employeeHrId ?? null,
     requiresSeat,
     revision: offer.revision ?? 0,
@@ -299,8 +343,118 @@ async function loadOffer(token: string): Promise<Loaded | null> {
     seatUnread: seatCheck?.status === "unread",
     status: offer.status,
   });
-  const seat = state === "open" ? await withOfferReportsTo(await loadSeat(vacancy), offer) : null;
-  return { offer, requiresSeat, seat, state, vacancy };
+  const seat = state === "open" || state === "awaiting_documents" ? await withOfferReportsTo(await loadSeat(vacancy), offer) : null;
+  return { offer, pending, requiresSeat, seat, state, vacancy };
+}
+
+/** The pending joining of an offer, or null. A failed read throws: "no pending row" would re-open the form. */
+async function readPendingJoining(offerId: string): Promise<PendingJoining | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("offer_joining_pending")
+    .select("answers,completed_at,postpone_days,postponed_until")
+    .eq("offer_id", offerId)
+    .maybeSingle();
+  if (error) throw new Error(`The pending joining form could not be read: ${error.message}`);
+  if (!data) return null;
+  const row = data as { answers: JoiningFormClean; completed_at: string | null; postpone_days: number; postponed_until: string };
+  return {
+    answers: row.answers,
+    completedAt: row.completed_at,
+    postponeDays: Number(row.postpone_days),
+    postponedUntil: String(row.postponed_until).slice(0, 10),
+  };
+}
+
+// ── The hiring documents, held until the record exists (owner, 2026-12-09) ──────────────────────────
+// Each one is uploaded on its own (POST …/documents) into the PRIVATE hiring-documents bucket under
+// `joining-form/<offer>/<field>/…`, with a row in `offer_joining_documents`. A re-upload of the same
+// field replaces the row and removes the old object. Once the record exists each is filed into the
+// slot its `joining_form_upload` marks, and the staged copy is removed.
+
+type StagedDocument = {
+  contentType: string;
+  field: string;
+  fileName: string;
+  sizeBytes: number;
+  storagePath: string;
+};
+
+/** Every file staged for an offer. A failed read throws — "nothing uploaded" would postpone a ready hire. */
+async function readStagedDocuments(offerId: string): Promise<StagedDocument[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("offer_joining_documents")
+    .select("field,storage_path,content_type,size_bytes,file_name")
+    .eq("offer_id", offerId);
+  if (error) throw new Error(`The joining form's documents could not be read: ${error.message}`);
+  return ((data ?? []) as Array<{ content_type: string; field: string; file_name: string; size_bytes: number; storage_path: string }>).map((row) => ({
+    contentType: row.content_type,
+    field: row.field,
+    fileName: row.file_name,
+    sizeBytes: Number(row.size_bytes),
+    storagePath: row.storage_path,
+  }));
+}
+
+function uploadedDocuments(staged: StagedDocument[]): JoiningUploadedDocument[] {
+  const order = JOINING_FORM_DOCUMENTS.map((d) => d.field as string);
+  return staged
+    .filter((doc): doc is StagedDocument & { field: JoiningDocumentField } => isJoiningDocumentField(doc.field))
+    .sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field))
+    .map((doc) => ({ field: doc.field, fileName: doc.fileName }));
+}
+
+function extensionFor(contentType: string): string {
+  return contentType === "application/pdf" ? "pdf" : contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+}
+
+/** A file name safe to store and show: his own name kept readable, its extension the type's. */
+function cleanFileName(raw: string | null | undefined, contentType: string, fallback: string): string {
+  const stem = String(raw ?? "")
+    .replace(/\.[A-Za-z0-9]{1,5}$/, "")
+    .replace(/[^\p{L}\p{N} ._-]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+  return `${stem || fallback}.${extensionFor(contentType)}`;
+}
+
+/** Store one file for an offer's field, replacing what was there. Throws on any failure, leaving the old one. */
+async function stageJoiningFile(
+  offerId: string,
+  field: string,
+  file: { bytes: Buffer; contentType: string; fileName: string },
+): Promise<StagedDocument> {
+  const db = getSupabaseAdmin();
+  const contentType = file.contentType.trim().toLowerCase();
+  const safeSegment = file.fileName.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || `${field}.${extensionFor(contentType)}`;
+  const storagePath = `joining-form/${offerId}/${field}/${randomUUID()}-${safeSegment}`;
+  const previous = await db.from("offer_joining_documents").select("storage_path").eq("offer_id", offerId).eq("field", field).maybeSingle();
+  if (previous.error) throw new Error(previous.error.message);
+  await uploadHiringDocumentFile({ bytes: file.bytes, contentType, path: storagePath });
+  const row = {
+    content_type: contentType,
+    field,
+    file_name: file.fileName,
+    offer_id: offerId,
+    size_bytes: file.bytes.length,
+    storage_path: storagePath,
+    uploaded_at: new Date().toISOString(),
+  };
+  const { error } = await db.from("offer_joining_documents").upsert(row, { onConflict: "offer_id,field" });
+  if (error) {
+    await removeHiringDocumentFiles([storagePath]);
+    throw new Error(error.message);
+  }
+  const oldPath = String((previous.data as { storage_path?: string } | null)?.storage_path ?? "");
+  if (oldPath && oldPath !== storagePath) await removeHiringDocumentFiles([oldPath]);
+  return { contentType, field, fileName: file.fileName, sizeBytes: file.bytes.length, storagePath };
+}
+
+/** Drop staged copies once their file is filed on the record. Best effort: a leftover is a stray object, never a lie. */
+async function clearStaged(offerId: string, docs: StagedDocument[]): Promise<void> {
+  if (docs.length === 0) return;
+  await removeHiringDocumentFiles(docs.map((doc) => doc.storagePath));
+  await getSupabaseAdmin().from("offer_joining_documents").delete().eq("offer_id", offerId).in("field", docs.map((doc) => doc.field));
 }
 
 /**
@@ -349,7 +503,21 @@ function payFor(offer: OfferRecord, jobTitle: string, seat: JoiningFormSeat | nu
 export async function loadJoiningForm(token: string): Promise<JoiningFormView> {
   const loaded = await loadOffer(token);
   if (!loaded) return { kind: "invalid" };
-  const { offer, seat, state, vacancy } = loaded;
+  const { offer, pending, seat, state, vacancy } = loaded;
+  if (state === "awaiting_documents" && pending) {
+    const staged = await readStagedDocuments(offer.id);
+    return {
+      candidateName: offer.candidateName,
+      gender: pending.answers.gender,
+      jobTitle: buildOfferHireDraft({ offer, vacancy }).jobTitle,
+      kind: "documents",
+      missing: missingRequiredDocuments(pending.answers.gender, staged.map((doc) => doc.field)),
+      postponedUntil: pending.postponedUntil,
+      reference: offer.reference,
+      salutationName: offer.salutationName || offer.candidateName,
+      uploaded: uploadedDocuments(staged),
+    };
+  }
   if (state !== "open") return { ...JOINING_FORM_STATE_MESSAGE[state], kind: "closed", state };
 
   const draft = buildOfferHireDraft({ offer, vacancy });
@@ -377,6 +545,7 @@ export async function loadJoiningForm(token: string): Promise<JoiningFormView> {
   }
 
   const areaOptions = await residenceAreaOptions(seat?.areaCode ?? null);
+  const staged = await readStagedDocuments(offer.id);
   const defaultCity = governorateValue(resolveGovernorate(seat?.areaName ?? null) ?? resolveGovernorate(offer.territory));
   const cityByArea: Record<string, string> = {};
   for (const name of areaOptions) {
@@ -417,11 +586,14 @@ export async function loadJoiningForm(token: string): Promise<JoiningFormView> {
         }
       : null,
     residence: { areaOptions, cityByArea, defaultCity },
+    documents: { uploaded: uploadedDocuments(staged) },
   };
 }
 
 export type JoiningFormSubmitResult =
-  | { ok: true; hrId: string; offerId: string; satoEmail: string | null; satoEmailReason: string | null }
+  | { ok: true; hrId: string; offerId: string; pending?: undefined; satoEmail: string | null; satoEmailReason: string | null }
+  /** Accepted with a required hiring document missing: no record until it arrives (owner, 2026-12-09). */
+  | { missing: JoiningDocumentField[]; ok: true; offerId: string; pending: true; postponedUntil: string }
   | { errors: Partial<Record<JoiningFormField | JoiningFormUploadField, string>>; ok: false; status: 400 }
   | { message: string; ok: false; status: 404 | 409 | 500 };
 
@@ -646,11 +818,30 @@ export async function submitJoiningForm(
     photos.photo ? { contentType: photos.photo.contentType, size: photos.photo.bytes.length } : null,
   );
   if (facePhotoError) photoErrors.photo = facePhotoError;
-  if (!value || Object.keys(photoErrors).length > 0) return { errors: { ...errors, ...photoErrors }, ok: false, status: 400 };
+
+  // The hiring documents (owner, 2026-12-09): each was uploaded on its own before Submit. Which are
+  // still missing follows the gender the national ID gives — a man also owes his military certificate.
+  // Something missing is not an error: he chooses how long to postpone his hire, and that answer is
+  // judged here with the rest, before the claim.
+  let staged: StagedDocument[];
+  try {
+    staged = await readStagedDocuments(offer.id);
+  } catch (error) {
+    logError("The joining form could not read the hiring documents uploaded for an offer", {
+      context: { offerId: offer.id },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_documents_unread" },
+    });
+    return { message: "We could not complete your joining form right now. Please try again in a few minutes.", ok: false, status: 500 };
+  }
+  const missing = missingRequiredDocuments(value?.gender ?? null, staged.map((doc) => doc.field));
+  const postponement = validateJoiningPostponement(answers, missing.length);
+  if (!value || Object.keys(photoErrors).length > 0 || Object.keys(postponement.errors).length > 0) {
+    return { errors: { ...errors, ...photoErrors, ...postponement.errors }, ok: false, status: 400 };
+  }
   const idPhotos = { idBack: photos.idBack as JoiningFormPhoto, idFront: photos.idFront as JoiningFormPhoto };
   const facePhoto = photos.photo && photos.photo.bytes.length > 0 ? photos.photo : null;
 
-  const db = getSupabaseAdmin();
   const draft = buildOfferHireDraft({ offer, vacancy });
   if (!draft.hireDate) {
     await announceJoiningFormBlocked(offer, "the offer has no readable start date, so no record was made.");
@@ -674,7 +865,331 @@ export async function submitJoiningForm(
     };
   }
 
-  const pay = payFor(offer, draft.jobTitle, seat, draft.hireDate);
+  // A required document is missing: the offer is accepted, NO record is made, and he is hired when the
+  // last one arrives (owner, 2026-12-09: "he is not hired until he uploads those documents").
+  if (missing.length > 0) {
+    return await postponeJoiningForm({ days: postponement.days ?? 0, draft, facePhoto, idPhotos, meta, missing, offer, value });
+  }
+
+  return await hireFromJoiningForm({ draft, facePhoto, hireDate: draft.hireDate, idPhotos, meta, offer, seat, staged, value });
+}
+
+/**
+ * Submit with a required hiring document missing (owner, 2026-12-09). His answers and photos are kept
+ * (`offer_joining_pending`, `offer_joining_documents`), the offer is stamped accepted with no record,
+ * HR is told who, until when and what is missing, and the claim is given back. His hire date becomes
+ * the day he chose: that many days after his start date, or after today when the start has passed.
+ */
+async function postponeJoiningForm(input: {
+  days: number;
+  draft: ReturnType<typeof buildOfferHireDraft>;
+  facePhoto: JoiningFormPhoto | null;
+  idPhotos: Record<JoiningFormPhotoField, JoiningFormPhoto>;
+  meta: { ip: string | null; userAgent: string | null };
+  missing: JoiningDocumentField[];
+  offer: OfferRecord;
+  value: JoiningFormClean;
+}): Promise<JoiningFormSubmitResult> {
+  const { days, draft, facePhoto, idPhotos, meta, missing, offer, value } = input;
+  const today = todayInCairo();
+  const from = draft.hireDate && draft.hireDate > today ? draft.hireDate : today;
+  const postponedUntil = addCalendarDays(from, days);
+  try {
+    await stageJoiningFile(offer.id, "idFront", { ...idPhotos.idFront, fileName: `national-id-front.${extensionFor(idPhotos.idFront.contentType)}` });
+    await stageJoiningFile(offer.id, "idBack", { ...idPhotos.idBack, fileName: `national-id-back.${extensionFor(idPhotos.idBack.contentType)}` });
+    if (facePhoto) await stageJoiningFile(offer.id, "photo", { ...facePhoto, fileName: `photo.${extensionFor(facePhoto.contentType)}` });
+    const { error } = await getSupabaseAdmin().from("offer_joining_pending").upsert(
+      {
+        answers: value,
+        completed_at: null,
+        employee_hr_id: null,
+        ip_hash: ipHash(meta.ip),
+        medical_insurance: value.medicalInsurance,
+        offer_id: offer.id,
+        postpone_days: days,
+        postponed_until: postponedUntil,
+        submitted_at: new Date().toISOString(),
+      },
+      { onConflict: "offer_id" },
+    );
+    if (error) throw new Error(error.message);
+  } catch (error) {
+    await releaseOfferJoiningClaim(offer.id);
+    logError("The joining form could not keep a submit that waits for its hiring documents", {
+      context: { offerId: offer.id },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_postpone_failed" },
+    });
+    return { message: "We could not complete your joining form right now. Please try again in a few minutes.", ok: false, status: 500 };
+  }
+
+  try {
+    await stampOfferAwaitingJoiningDocuments(offer, {
+      missing: missing.map((field) => JOINING_DOCUMENT_LABELS[field]),
+      postponedUntil: toLetterDate(postponedUntil),
+    });
+  } catch (error) {
+    // The pending row already holds the offer on the documents page; only the status write is lost.
+    logError("The joining form kept a postponed submit but could not stamp the offer accepted", {
+      context: { offerId: offer.id },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_postpone_stamp_failed" },
+    });
+  }
+  await releaseOfferJoiningClaim(offer.id);
+
+  logInfo("Offer accepted through the joining form, hiring postponed for missing documents", {
+    context: { days, missing: missing.join(","), offerId: offer.id, postponedUntil },
+    labels: { event: "offer_joining_form_postponed" },
+  });
+  return { missing, offerId: offer.id, ok: true, pending: true, postponedUntil };
+}
+
+export type JoiningDocumentUploadResult =
+  | { field: JoiningDocumentField; fileName: string; missing: JoiningDocumentField[] | null; ok: true }
+  | { message: string; ok: false; status: 400 | 404 | 409 | 500 };
+
+/**
+ * One hiring document, uploaded the moment he picks it (owner, 2026-12-09) — while the form is open,
+ * or after a postponed Submit. The offer is re-read on every call; the field must be one of the
+ * form's own documents; the type and size are checked before anything is stored.
+ */
+export async function uploadJoiningDocument(
+  token: string,
+  field: unknown,
+  file: { bytes: Buffer; contentType: string; fileName: string | null } | null,
+): Promise<JoiningDocumentUploadResult> {
+  const loaded = await loadOffer(token);
+  if (!loaded) return { message: "This link is not valid any more. Please reply to the offer email.", ok: false, status: 404 };
+  const { offer, pending, state } = loaded;
+  if (state !== "open" && state !== "awaiting_documents") {
+    return { message: JOINING_FORM_STATE_MESSAGE[state].body, ok: false, status: 409 };
+  }
+  if (!isJoiningDocumentField(field)) {
+    return { message: "This document is not one the joining form asks for.", ok: false, status: 400 };
+  }
+  const problem = validateJoiningDocument(file ? { contentType: file.contentType, size: file.bytes.length } : null);
+  if (problem || !file) return { message: problem ?? "Please choose a file to upload.", ok: false, status: 400 };
+
+  const contentType = file.contentType.trim().toLowerCase();
+  const fileName = cleanFileName(file.fileName, contentType, field);
+  try {
+    await stageJoiningFile(offer.id, field, { bytes: file.bytes, contentType, fileName });
+  } catch (error) {
+    logError("The joining form could not store a hiring document", {
+      context: { field, offerId: offer.id },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_document_failed" },
+    });
+    return { message: "We could not upload this file just now. Please try again.", ok: false, status: 500 };
+  }
+
+  let missing: JoiningDocumentField[] | null = null;
+  if (pending) {
+    try {
+      missing = missingRequiredDocuments(pending.answers.gender, (await readStagedDocuments(offer.id)).map((doc) => doc.field));
+    } catch {
+      missing = null;
+    }
+  }
+  return { field, fileName, missing, ok: true };
+}
+
+/**
+ * Finish — the hire of a joiner who postponed it, once the last required document is in (owner,
+ * 2026-12-09). The same gates as Submit, in the same order: the offer's state, every required document
+ * present, a start date, nobody already on file, the claim; then the record through the same chain,
+ * from the answers he gave at Submit. His first day is the date he chose, or today when that has passed.
+ */
+export async function completeJoiningDocuments(
+  token: string,
+  meta: { ip: string | null; userAgent: string | null },
+): Promise<JoiningFormSubmitResult & { missing?: JoiningDocumentField[] }> {
+  const loaded = await loadOffer(token);
+  if (!loaded) return { message: "This link is not valid any more. Please reply to the offer email.", ok: false, status: 404 };
+  const { offer, pending, seat, state, vacancy } = loaded;
+  if (state !== "awaiting_documents" || !pending) {
+    if (state === "seat_unavailable") {
+      await announceJoiningFormBlocked(offer, "the seat on the offer is no longer open in the organogram.");
+    }
+    const message = state === "open"
+      ? "This form has not been submitted yet. Please complete it and press Submit."
+      : JOINING_FORM_STATE_MESSAGE[state].body;
+    return { message, ok: false, status: 409 };
+  }
+  const value = pending.answers;
+
+  let staged: StagedDocument[];
+  try {
+    staged = await readStagedDocuments(offer.id);
+  } catch {
+    return { message: "We could not complete your joining form right now. Please try again in a few minutes.", ok: false, status: 500 };
+  }
+  const missing = missingRequiredDocuments(value.gender, staged.map((doc) => doc.field));
+  if (missing.length > 0) {
+    return { message: "Some required hiring documents are still missing. Please upload them first.", missing, ok: false, status: 409 };
+  }
+
+  // The national ID photos he sent with Submit, read back from where they were kept.
+  let idPhotos: Record<JoiningFormPhotoField, JoiningFormPhoto>;
+  let facePhoto: JoiningFormPhoto | null = null;
+  try {
+    const front = staged.find((doc) => doc.field === "idFront");
+    const back = staged.find((doc) => doc.field === "idBack");
+    if (!front || !back) throw new Error("The national ID photos kept at Submit are missing.");
+    idPhotos = {
+      idBack: { bytes: await downloadHiringDocumentFile(back.storagePath), contentType: back.contentType },
+      idFront: { bytes: await downloadHiringDocumentFile(front.storagePath), contentType: front.contentType },
+    };
+    const face = staged.find((doc) => doc.field === "photo");
+    if (face) facePhoto = { bytes: await downloadHiringDocumentFile(face.storagePath), contentType: face.contentType };
+  } catch (error) {
+    logError("The joining form could not read back the photos kept for a postponed hire", {
+      context: { offerId: offer.id },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_kept_photos_unread" },
+    });
+    await announceJoiningFormBlocked(offer, "the national ID photos kept at Submit could not be read back, so no record was made.");
+    return { message: `We could not complete your joining form right now. ${HR_WILL_CONTACT}`, ok: false, status: 500 };
+  }
+
+  const draft = buildOfferHireDraft({ offer, vacancy });
+  if (!draft.hireDate) {
+    await announceJoiningFormBlocked(offer, "the offer has no readable start date, so no record was made.");
+    return { message: JOINING_FORM_STATE_MESSAGE.start_date_pending.body, ok: false, status: 409 };
+  }
+  const existing = await findExistingHire(offer, value);
+  if (existing.kind === "unknown") {
+    return { message: "We could not complete your joining form right now. Please try again in a few minutes.", ok: false, status: 500 };
+  }
+  if (existing.kind === "found") {
+    await announceJoiningFormBlocked(offer, existing.reason);
+    return { message: `You are already registered with us. ${HR_WILL_CONTACT}`, ok: false, status: 409 };
+  }
+  if (!(await claimOfferForJoiningForm(offer.id))) {
+    return {
+      message: "This form is already being submitted, or was submitted a moment ago. Please refresh the page.",
+      ok: false,
+      status: 409,
+    };
+  }
+
+  const hireDate = joiningHireDateAfterDocuments(pending.postponedUntil, todayInCairo());
+  const result = await hireFromJoiningForm({
+    acceptedAt: offer.acceptedAt ?? null,
+    draft,
+    facePhoto,
+    hireDate,
+    idPhotos,
+    meta,
+    offer,
+    postponement: { days: pending.postponeDays, postponedUntil: pending.postponedUntil },
+    seat,
+    staged,
+    value,
+  });
+  if (result.ok && !result.pending) {
+    const { error } = await getSupabaseAdmin()
+      .from("offer_joining_pending")
+      .update({ completed_at: new Date().toISOString(), employee_hr_id: result.hrId })
+      .eq("offer_id", offer.id);
+    if (error) {
+      // The offer now names the record, so the page reads "already completed" either way.
+      logError("The postponed hire was made but its pending row could not be closed", {
+        context: { hrId: result.hrId, offerId: offer.id },
+        error: new Error(error.message),
+        labels: { event: "offer_joining_form_pending_close_failed" },
+      });
+    }
+  }
+  return result;
+}
+
+/**
+ * The hiring documents, filed into the new record's Hiring Documents slots (owner, 2026-12-09) — each
+ * into the slot whose `joining_form_upload` marks it, never matched on its admin-editable name —
+ * through the store's own attach, which ticks the slot. Runs after the record exists and never throws.
+ */
+async function fileJoiningDocuments(
+  offerId: string,
+  hrId: string,
+  staged: StagedDocument[],
+): Promise<{ failed: JoiningDocumentField[]; filed: JoiningDocumentField[] }> {
+  const outcome = { failed: [] as JoiningDocumentField[], filed: [] as JoiningDocumentField[] };
+  const documents = staged.filter((doc): doc is StagedDocument & { field: JoiningDocumentField } => isJoiningDocumentField(doc.field));
+  if (documents.length === 0) return outcome;
+  const slotOf = new Map<string, string>(JOINING_FORM_DOCUMENTS.map((d) => [d.field as string, d.slot as string]));
+  let slots = new Map<string, string>();
+  try {
+    const { data, error } = await getSupabaseAdmin()
+      .from("hiring_document_definitions")
+      .select("id,joining_form_upload")
+      .in("joining_form_upload", [...slotOf.values()])
+      .eq("is_active", true);
+    if (error) throw new Error(error.message);
+    slots = new Map(((data ?? []) as Array<{ id: string; joining_form_upload: string }>).map((row) => [row.joining_form_upload, row.id]));
+  } catch (error) {
+    logError("The joining form created the record but could not read the Hiring Documents slots", {
+      context: { hrId },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_document_slots_unread" },
+    });
+  }
+  const done: StagedDocument[] = [];
+  for (const doc of documents) {
+    try {
+      const documentId = slots.get(slotOf.get(doc.field) ?? "");
+      if (!documentId) throw new Error(`No active Hiring Documents slot is marked for the joining form's ${doc.field}.`);
+      const bytes = await downloadHiringDocumentFile(doc.storagePath);
+      await attachHiringDocumentFiles(
+        { ...systemAccessContext, loginId: "joining-form" },
+        {
+          documentId,
+          employeeHrId: hrId,
+          mode: "upload",
+          pages: [{ bytes, contentType: doc.contentType, fileName: doc.fileName }],
+          uploadedByHrId: hrId,
+        },
+      );
+      outcome.filed.push(doc.field);
+      done.push(doc);
+    } catch (error) {
+      outcome.failed.push(doc.field);
+      logError("The joining form created the record but could not file a hiring document", {
+        context: { field: doc.field, hrId },
+        error: error instanceof Error ? error : new Error(String(error)),
+        labels: { event: "offer_joining_form_document_filing_failed" },
+      });
+    }
+  }
+  try {
+    await clearStaged(offerId, done);
+  } catch {
+    // A staged copy left behind is a stray object in a private bucket, never a wrong record.
+  }
+  return outcome;
+}
+
+/**
+ * The record, through HR's own chain — shared by Submit and by Finish. The caller has already judged
+ * every answer and holds the claim; any failure before the record exists gives the claim back.
+ */
+async function hireFromJoiningForm(input: {
+  acceptedAt?: string | null;
+  draft: ReturnType<typeof buildOfferHireDraft>;
+  facePhoto: JoiningFormPhoto | null;
+  hireDate: string;
+  idPhotos: Record<JoiningFormPhotoField, JoiningFormPhoto>;
+  meta: { ip: string | null; userAgent: string | null };
+  offer: OfferRecord;
+  postponement?: { days: number; postponedUntil: string } | null;
+  seat: JoiningFormSeat | null;
+  staged: StagedDocument[];
+  value: JoiningFormClean;
+}): Promise<JoiningFormSubmitResult> {
+  const { draft, facePhoto, hireDate, idPhotos, meta, offer, seat, staged, value } = input;
+  const db = getSupabaseAdmin();
+  const pay = payFor(offer, draft.jobTitle, seat, hireDate);
 
   let satoEmail: string | null = null;
   let satoEmailReason: string | null = null;
@@ -695,7 +1210,7 @@ export async function submitJoiningForm(
     education: value.education,
     fullName: value.fullName,
     gender: value.gender,
-    hireDate: draft.hireDate,
+    hireDate,
     jobTitle: draft.jobTitle,
     lineId: seat?.lineId ?? null,
     managerHrId: seat?.managerHrId ?? null,
@@ -762,9 +1277,10 @@ export async function submitJoiningForm(
   }
 
   // From here the record EXISTS. Nothing below may give the claim back or report a failure to him:
-  // file the ID photos (so the acceptance alert can say whether they landed), stamp the offer, so a
-  // refresh shows "already completed", then the follow-ups — each swallows its own failures exactly
-  // as it does on HR's own Add Employee. Until the stamp, the claim turns a second Submit away.
+  // file the ID photos and the hiring documents (so the acceptance alert can say whether they landed),
+  // record his medical insurance answer, stamp the offer, so a refresh shows "already completed", then
+  // the follow-ups — each swallows its own failures exactly as it does on HR's own Add Employee. Until
+  // the stamp, the claim turns a second Submit away.
   //
   // THE HAND-OFF LEDGER (REC-027): each step below leaves a row in `hire_handoff_steps`, so one that
   // fails is retried by the hourly `hire-handoff-reconcile` job and, if it keeps failing, reaches the
@@ -776,15 +1292,37 @@ export async function submitJoiningForm(
   // takes its first, father and last name from it (src/lib/employees/id-card-name.ts). A card that cannot be read
   // costs the acceptance nothing; the Medical Insurance add list flags him and reads it again.
   if (idPhotosFiled) await afterResponse("joining_form_id_card_name", () => readAndSaveIdCardName(hrId, "joining-form"));
+  // The hiring documents he uploaded, each into its own slot (owner, 2026-12-09), then the staged copies
+  // of the ID photos a postponed Submit kept — the record now holds them.
+  const documentsOutcome = await fileJoiningDocuments(offer.id, hrId, staged);
+  const keptPhotos = staged.filter((doc) => !isJoiningDocumentField(doc.field));
+  if (keptPhotos.length > 0 && idPhotosFiled) {
+    try {
+      await clearStaged(offer.id, keptPhotos);
+    } catch {
+      // A stray copy in the private bucket, never a wrong record.
+    }
+  }
+  // His medical insurance answer (owner, 2026-12-09): yes leaves him to the add list like every new
+  // joiner; no records a keep-off exception, decided by him. Never throws.
+  const { recordJoiningFormInsuranceChoice } = await import("@/lib/medical-insurance/service");
+  const medicalInsuranceRecorded = await recordJoiningFormInsuranceChoice(hrId, value.medicalInsurance);
   const handoff = startHireHandoff(hrId, "joining_form");
   try {
     const hire = {
+      documents: {
+        failed: documentsOutcome.failed.map((field) => JOINING_DOCUMENT_LABELS[field]),
+        filed: documentsOutcome.filed.map((field) => JOINING_DOCUMENT_LABELS[field]),
+      },
       hrId,
       idPhotosFiled,
+      medicalInsurance: value.medicalInsurance,
+      medicalInsuranceRecorded,
       seated: Boolean(seat?.lineId || seat?.departmentId),
       workEmail: satoEmail,
     };
-    await handoff.run("offer_stamp", { ...hire, offerId: offer.id }, () => stampOfferAcceptedByJoiningForm(offer.id, hire));
+    await handoff.run("offer_stamp", { ...hire, offerId: offer.id }, () =>
+      stampOfferAcceptedByJoiningForm(offer.id, { ...hire, acceptedAt: input.acceptedAt ?? null }));
   } catch (error) {
     logError("The joining form created an employee but could not stamp the offer", {
       error: error instanceof Error ? error : new Error(String(error)),
@@ -802,8 +1340,12 @@ export async function submitJoiningForm(
         offer_id: offer.id,
         payload: {
           ...value,
+          documents: documentsOutcome,
+          hireDate,
           idPhotosFiled,
+          medicalInsuranceRecorded,
           photo: facePhotoOutcome,
+          postponement: input.postponement ?? null,
           satoEmail,
           satoEmailReason,
           userAgent: String(meta.userAgent ?? "").slice(0, 300),

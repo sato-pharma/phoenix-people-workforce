@@ -122,3 +122,38 @@ of living and the fuel allowance is fixed per title. And the pay mode is also fi
   saving. A sent offer cannot be edited, so one already out without a date is withdrawn and reissued.
 
 Pinned by `tests/offer-joining-form.test.ts`.
+
+## Hiring documents, the postponement and the medical-insurance answer (owner, 2026-12-09)
+
+His words: read male or female from the national ID; every joiner uploads the hiring documents; a
+missing one lets the joiner postpone the hire (2 days, 5 days, a week, or a number of days he types);
+he is not hired until they are uploaded; the email explains it in English and Arabic; last, ask
+whether he wants the GlobeMed medical insurance.
+
+- **Gender is never asked.** `readEgyptianNationalId` gives it (13th digit: odd = male); the page
+  shows it read-only and the server takes it from the ID.
+- **The documents** (`JOINING_FORM_DOCUMENTS`, `src/lib/offers/joining-form.ts`): required from
+  everyone — original qualification certificate, birth certificate, work record (Kaab El Amal), and
+  the national ID photos the form already takes; required from men — the military service
+  certificate; optional — criminal record, clearance from the last employer (Form 6), social
+  insurance print, medical check (Form 111). JPG, PNG, WEBP or PDF, 5 MB each.
+- **Each document uploads the moment it is chosen** (`POST /api/public/offer-acceptance/[token]/documents`,
+  multipart `field` + `file`), into `offer_joining_documents` and private Storage, so a reload or a
+  postponed hire finished days later keeps it. Rate limits: 60 an hour per link, 120 per address.
+- **Submit with every required document** makes the record exactly as before, then files each
+  document under the employee's hiring documents by its slot (`attachHiringDocumentFiles`).
+- **Submit with one missing** (`postponeJoiningForm`) accepts the offer WITHOUT making the record:
+  the offer is stamped awaiting documents, `offer_joining_pending` keeps the answers, the chosen days
+  and the ID photos, and HR hears it on Telegram (`offer_joining_documents_pending`). The link then
+  opens the documents page; the last required upload — or the "Complete my hiring" button
+  (`action=complete`) — runs `completeJoiningDocuments`, the same gates and chain as Submit, with
+  the hire date pushed to the postponed day or today, whichever is later
+  (`joiningHireDateAfterDocuments`).
+- **The overdue-accepted-offer check** waits for the postponed date before it reports such an offer.
+- **The insurance answer is required, last before Accept.** Yes or no goes through
+  `recordJoiningFormInsuranceChoice` (`src/lib/medical-insurance/service.ts`): yes puts him on the
+  Medical Insurance list, no excludes him, both automatically.
+- **The email** (`renderHiringDocuments`, `src/lib/offers/render-email.ts`) adds a bilingual panel
+  inside the answer block — one English–Arabic row per required document and the postponement
+  sentence — and the same text in the plain-text part. The Arabic is gender-neutral.
+

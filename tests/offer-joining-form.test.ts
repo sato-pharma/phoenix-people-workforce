@@ -166,6 +166,7 @@ async function run() {
     fullName: "Mona Adel Hassan",
     fullNameAr: "منى عادل حسن",
     gender: "male",
+    medicalInsurance: "yes",
     mobileNumber: "01001234567",
     nationalId: "29501150101234",
     personalEmail: "Mona@Example.com",
@@ -179,8 +180,14 @@ async function run() {
   assert.deepEqual(ok.errors, {});
   assert.equal(ok.value?.personalEmail, "mona@example.com");
   assert.equal(ok.value?.residenceArea, "المعادي");
-  const wrongGender = form.validateJoiningForm({ ...good, gender: "female" }, context);
-  assert.ok(wrongGender.errors.gender, "a gender that contradicts the national ID is refused");
+  // The gender is never asked any more (owner, 2026-12-09): the ID's 13th digit gives it, and a typed one is ignored.
+  assert.equal(ok.value?.gender, "male", "the gender comes from the national ID");
+  assert.equal(form.validateJoiningForm({ ...good, gender: "female" }, context).value?.gender, "male", "a typed gender never overrides the ID");
+  assert.equal(form.validateJoiningForm({ ...good, gender: "" }, context).value?.gender, "male", "and none need be sent");
+  // The GlobeMed answer is required, and yes or no travels to the record's insurance sync.
+  assert.equal(ok.value?.medicalInsurance, true, "yes to the medical insurance travels");
+  assert.equal(form.validateJoiningForm({ ...good, medicalInsurance: "no" }, context).value?.medicalInsurance, false, "and so does no");
+  assert.ok(form.validateJoiningForm({ ...good, medicalInsurance: "" }, context).errors.medicalInsurance, "the insurance answer is required");
   assert.ok(form.validateJoiningForm({ ...good, birthDate: "1995-01-16" }, context).errors.birthDate, "so is a birth date");
   assert.ok(form.validateJoiningForm({ ...good, personalEmail: "mona.adel@satopharma.com" }, context).errors.personalEmail, "a company address is not his private email");
   assert.ok(form.validateJoiningForm({ ...good, residenceArea: "Somewhere" }, context).errors.residenceArea, "the area must be one of the seat's own");
@@ -578,4 +585,96 @@ async function run() {
   assert.match(copy.JOINING_COPY.en.photos.blocked, /Chrome.+Permissions/, "the English names where the permission lives");
   assert.match(copy.JOINING_COPY.ar.photos.blocked, /[؀-ۿ]/, "and the Arabic is Arabic");
   assert.notEqual(copy.JOINING_COPY.ar.photos.blocked, copy.JOINING_COPY.en.photos.blocked, "not a copy of the English");
+
+  // 17. 🔴 THE HIRING DOCUMENTS (owner, 2026-12-09): qualification, birth certificate and work record from
+  //     everyone (the ID photos are already taken), the military certificate from men, the rest optional.
+  const required = (gender: "female" | "male" | null) => form.requiredJoiningDocuments(gender).slice().sort();
+  assert.deepEqual(required("female"), ["birthCertificate", "graduation", "workRecord"], "a woman owes three");
+  assert.deepEqual(required("male"), ["birthCertificate", "graduation", "military", "workRecord"], "a man also the military certificate");
+  assert.deepEqual(required(null), required("male"), "an unread ID asks for the military certificate too");
+  assert.deepEqual(form.missingRequiredDocuments("female", ["graduation", "birthCertificate", "criminalRecord"]), ["workRecord"], "an optional one never counts");
+  assert.deepEqual(form.missingRequiredDocuments("male", ["graduation", "birthCertificate", "workRecord", "military"]), [], "all in");
+  for (const doc of form.JOINING_FORM_DOCUMENTS) {
+    assert.ok(copy.JOINING_COPY.en.hiring.labels[doc.field] && copy.JOINING_COPY.ar.hiring.labels[doc.field], `${doc.field} is labelled in both languages`);
+  }
+  assert.equal(form.validateJoiningDocument({ contentType: "application/pdf", size: MB }), undefined, "a PDF scan is a document");
+  assert.equal(form.validateJoiningDocument(jpeg(MB)), undefined, "and so is a photo");
+  assert.match(form.validateJoiningDocument({ contentType: "application/zip", size: MB }) ?? "", /.+/, "a zip is not");
+  assert.match(form.validateJoiningDocument(jpeg(6 * MB)) ?? "", /5 MB/, "nor a file over 5 MB");
+  assert.ok(form.JOINING_DOCUMENT_MAX_BYTES < 10 * MB, "one document fits the proxy's 10 MB body");
+  const docsMigration = code("supabase/migrations/20261209223006_joining_form_hiring_documents.sql");
+  assert.match(docsMigration, /enable row level security/i, "the new tables keep RLS on");
+
+  // 18. 🔴 A MISSING REQUIRED DOCUMENT POSTPONES THE HIRE BY HIS CHOICE: 2 days, 5 days, a week, or a typed
+  //     number — and NO record is made until the documents are in.
+  assert.deepEqual([...form.JOINING_POSTPONE_CHOICES], ["2", "5", "7", "other"]);
+  assert.deepEqual(form.validateJoiningPostponement({}, 0), { days: null, errors: {} }, "nothing missing asks nothing");
+  assert.ok(form.validateJoiningPostponement({}, 1).errors.postponeChoice, "something missing asks how long");
+  assert.equal(form.validateJoiningPostponement({ postponeChoice: "5" }, 1).days, 5);
+  assert.equal(form.validateJoiningPostponement({ postponeChoice: "7" }, 2).days, 7, "a week is seven days");
+  assert.equal(form.validateJoiningPostponement({ postponeChoice: "other", postponeDaysOther: "١٥" }, 1).days, 15, "a typed number, Arabic digits too");
+  assert.ok(form.validateJoiningPostponement({ postponeChoice: "other", postponeDaysOther: "3" }, 1).errors.postponeDaysOther, "more than a week means more than a week");
+  assert.ok(form.validateJoiningPostponement({ postponeChoice: "other", postponeDaysOther: "90" }, 1).errors.postponeDaysOther, "and never past 60 days");
+  assert.equal(form.addCalendarDays("2026-12-30", 5), "2027-01-04", "calendar days cross the year");
+  assert.equal(form.joiningHireDateAfterDocuments("2026-12-20", "2026-12-15"), "2026-12-20", "the hire date is the postponed day");
+  assert.equal(form.joiningHireDateAfterDocuments("2026-12-20", "2026-12-24"), "2026-12-24", "or today, when the documents came later");
+  const submitBody = flatService.slice(flatService.indexOf("export async function submitJoiningForm"), flatService.indexOf("async function postponeJoiningForm"));
+  const postponeAt = submitBody.indexOf("postponeJoiningForm(");
+  assert.ok(postponeAt > submitBody.indexOf("claimOfferForJoiningForm(offer.id)"), "the postponement holds the claim like a hire");
+  assert.ok(postponeAt > 0 && postponeAt < submitBody.indexOf("hireFromJoiningForm("), "and is decided before any record");
+  const postpone = flatService.slice(flatService.indexOf("async function postponeJoiningForm"), flatService.indexOf("async function postponeJoiningForm") + 6000);
+  assert.ok(!/upsertEmployee\(|provisionNewHireAccess\(|generateNextHrIdForLine\(/.test(postpone.slice(0, postpone.indexOf("return { missing"))), "a postponed hire makes no record");
+  assert.match(postpone, /stampOfferAwaitingJoiningDocuments\(/, "the offer is stamped accepted, awaiting documents");
+  const awaitingStamp = flat("src/lib/offers/service.ts");
+  const stampAt = awaitingStamp.indexOf("export async function stampOfferAwaitingJoiningDocuments(");
+  assert.match(awaitingStamp.slice(stampAt, stampAt + 1500), /await announceJoiningDocumentsPending\(offer, pending\);/, "and the stamp tells HR");
+  assert.match(alert.joiningDocumentsPendingMessage({ candidateName: "Mona Adel", title: "Medical Representative" }, { missing: ["Birth certificate"], postponedUntil: "20 Dec 2026" }), /No employee record is made yet/);
+  const complete = flatService.slice(flatService.indexOf("export async function completeJoiningDocuments"), flatService.indexOf("export async function completeJoiningDocuments") + 8000);
+  assert.match(complete, /missingRequiredDocuments\(/, "Finish re-checks every required document on the server");
+  assert.match(complete, /joiningHireDateAfterDocuments\(/, "and dates the hire after them");
+  assert.match(complete, /hireFromJoiningForm\(/, "through the same chain as Submit");
+  //    The documents route: public-token POST, rate-limited, a body the proxy can carry, and the offer link
+  //    recorded in the hand-off ledger exactly as on Submit.
+  const docsRoute = flat("app/api/public/offer-acceptance/[token]/documents/route.ts");
+  assert.ok(/export async function POST/.test(docsRoute) && !/export async function GET/.test(docsRoute), "the documents route is POST only");
+  assert.match(docsRoute, /assertApiRateLimit\(/, "rate-limited");
+  assert.match(docsRoute, /PROXY_BODY_LIMIT = 10 \* 1024 \* 1024/, "refuses a body the proxy would cut");
+  assert.match(docsRoute, /runHandoffStep\(result\.hrId, "joining_form", "offer_link"/, "and a completed hire is linked to its letter in the ledger");
+  assert.match(registry, /pattern: "\/api\/public\/offer-acceptance\/:token\/documents"/, "registered in the access registry");
+  for (const match of docsRoute.matchAll(/message: "([^"]+)"/g)) assert.ok(copy.AR_MESSAGES[match[1]], `the documents route's "${match[1]}" has its Arabic`);
+  //    The page: gender read-only from the ID, the military row hidden for a woman, square choices, and the
+  //    documents page served while the hire waits.
+  assert.ok(!/JOINING_FORM_GENDER_OPTIONS\.map/.test(pageSource), "the gender is never a select any more");
+  assert.match(pageSource, /gender: read\.gender,/, "the ID's gender is taken as it is");
+  assert.match(pageSource, /!\(doc\.required === "male" && gender === "female"\)/, "a woman never sees the military certificate");
+  assert.match(pageSource, /appearance-none rounded-none/, "the choices are square, not the browser's round radio");
+  assert.match(pageSource, /if \(response\.ok && payload\.ok && payload\.pending\) \{ window\.location\.reload\(\);/, "a postponed Submit opens the documents page");
+  assert.match(flat("app/join/[token]/page.tsx"), /if \(view\.kind === "documents"\) return <JoiningDocumentsPage/, "which the join page serves");
+  assert.match(pageSource, /if \(result\?\.missing && result\.missing\.length === 0\) await complete\(\);/, "the last required upload completes the hire by itself");
+  for (const lang of ["en", "ar"] as const) {
+    const c = copy.JOINING_COPY[lang];
+    assert.ok(c.insurance.question.includes("GlobeMed"), `${lang}: the insurance question names GlobeMed`);
+    assert.ok(c.hiring.postponeTwo && c.hiring.postponeFive && c.hiring.postponeWeek && c.hiring.postponeOther, `${lang}: every postponement choice is written`);
+  }
+
+  // 19. 🔴 THE EMAIL EXPLAINS THE DOCUMENTS IN ENGLISH AND ARABIC, short and plain, only with the Accept button.
+  const renderEmail = await import("../src/lib/offers/render-email.ts");
+  const { defaultOfferBlocks } = await import("../src/lib/offers/default-template.ts");
+  const withButton = renderEmail.renderOfferEmail({ blocks: defaultOfferBlocks() }, SAMPLE as never, { acceptUrl: "https://example.com/join/abc" });
+  const withoutButton = renderEmail.renderOfferEmail({ blocks: defaultOfferBlocks() }, SAMPLE as never);
+  assert.ok(withButton.html.includes(renderEmail.OFFER_HIRING_DOCUMENTS_TITLE.ar) && withButton.html.includes(renderEmail.OFFER_HIRING_DOCUMENTS_TITLE.en), "the panel carries both titles");
+  for (const doc of renderEmail.OFFER_HIRING_DOCUMENTS) {
+    assert.ok(withButton.html.includes(doc.en) && withButton.html.includes(doc.ar), `${doc.en} is in the email in both languages`);
+    assert.ok(withButton.text.includes(doc.en) && withButton.text.includes(doc.ar), `and in the plain-text part`);
+  }
+  assert.match(withButton.html, /dir="rtl" lang="ar"/, "the Arabic runs right to left");
+  assert.ok(!withoutButton.html.includes(renderEmail.OFFER_HIRING_DOCUMENTS_TITLE.en), "no button, no documents panel");
+  assert.ok(!/&[a-z]+;|&#\d+;/.test(withButton.text), "the text part carries no HTML entities");
+  const panel = withButton.html.slice(withButton.html.indexOf(renderEmail.OFFER_HIRING_DOCUMENTS_TITLE.en) - 600, withButton.html.indexOf(renderEmail.OFFER_HIRING_DOCUMENTS_POSTPONE.en));
+  assert.ok(!/\d+pt\b/.test(panel), "px only, never pt");
+  assert.ok(!/<table(?![^>]*role="presentation")/.test(panel), "every table is presentation");
+  assert.ok(
+    !/(?:^|[\s«("])(?:اكتب|اختر|اضغط|راجع|أدخل|ارفع|جهز|اكتبي|اختاري|اضغطي|راجعي|أدخلي|ارفعي|جهزي)(?=[\s.،"]|$)/m.test(JSON.stringify(renderEmail.OFFER_HIRING_DOCUMENTS_POSTPONE) + JSON.stringify(renderEmail.OFFER_HIRING_DOCUMENTS_LEAD)),
+    "the Arabic addresses nobody as a man or a woman",
+  );
 }

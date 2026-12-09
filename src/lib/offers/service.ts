@@ -8,7 +8,7 @@ import {
 import { OFFER_DEFAULT_FONT, OFFER_DEFAULT_FONT_SIZE_PT, OFFER_DEFAULT_THEME } from "@/lib/offers/default-template";
 import { parseLetterDate } from "@/lib/offers/dates";
 import { OFFER_REFERENCE_PREFIX, nextOfferReference, offerTitleCode } from "@/lib/offers/reference";
-import { announceAcceptedOffer } from "@/lib/offers/accepted-offer-alert";
+import { announceAcceptedOffer, announceJoiningDocumentsPending, type JoinedHireFacts } from "@/lib/offers/accepted-offer-alert";
 import { hrIdLookupKeys } from "@/lib/hr-id";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -1247,14 +1247,17 @@ export async function releaseOfferJoiningClaim(id: string): Promise<void> {
  */
 export async function stampOfferAcceptedByJoiningForm(
   id: string,
-  hire: { hrId: string; idPhotosFiled?: boolean; seated?: boolean; workEmail: string | null },
+  hire: JoinedHireFacts & {
+    /** A joiner who completed his documents later keeps the moment he first accepted (owner, 2026-12-09). */
+    acceptedAt?: string | null;
+  },
 ): Promise<OfferRecord> {
   const employeeHrId = hire.hrId;
   const db = getSupabaseAdmin();
   const { data, error } = await db
     .from("offers")
     .update({
-      accepted_at: new Date().toISOString(),
+      accepted_at: hire.acceptedAt || new Date().toISOString(),
       accepted_via: "candidate_form",
       employee_hr_id: employeeHrId,
       status: "accepted",
@@ -1267,6 +1270,31 @@ export async function stampOfferAcceptedByJoiningForm(
   const offer = toOffer(data as OfferRow);
   await announceAcceptedOffer(offer, hire);
   return offer;
+}
+
+/**
+ * The joining form was submitted with a required hiring document missing (owner, 2026-12-09): the
+ * offer is accepted by the form, but NO record is made — `employee_hr_id` stays empty until the last
+ * document arrives and `stampOfferAcceptedByJoiningForm` runs. Conditional on no record, so it can
+ * never overwrite a hire. Then HR is told who, until when, and what is missing (in-app, push and
+ * Telegram, never email, once per offer).
+ */
+export async function stampOfferAwaitingJoiningDocuments(
+  offer: Pick<OfferRecord, "acceptedAt" | "candidateName" | "id" | "reference" | "startDate" | "title">,
+  pending: { missing: string[]; postponedUntil: string },
+): Promise<void> {
+  const db = getSupabaseAdmin();
+  const { error } = await db
+    .from("offers")
+    .update({
+      accepted_at: offer.acceptedAt || new Date().toISOString(),
+      accepted_via: "candidate_form",
+      status: "accepted",
+    })
+    .eq("id", offer.id)
+    .is("employee_hr_id", null);
+  assertReadable(error, "offers");
+  await announceJoiningDocumentsPending(offer, pending);
 }
 
 /**

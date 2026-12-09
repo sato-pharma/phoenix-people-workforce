@@ -14,6 +14,7 @@ function offer(partial: Partial<AcceptedOfferForHireCheck> & { id: string }): Ac
     title: partial.title ?? null,
     startDate: partial.startDate ?? null,
     vacancyId: partial.vacancyId ?? null,
+    postponedUntil: partial.postponedUntil ?? null,
     id: partial.id,
   };
 }
@@ -123,4 +124,18 @@ export function runOverdueAcceptedOffersTests() {
   assert.equal(longOverdue[0]?.candidateName, "Letter Person", "the longest-overdue offer sorts first");
   assert.equal(longOverdue[0]?.daysOverdue, 19, "13 Sep to 2 Oct is 19 days");
   assert.equal(longOverdue[1]?.daysOverdue, 12, "20 Sep to 2 Oct is 12 days");
+
+  // ── A hire the candidate postponed on the joining form (owner, 2026-12-09) ──
+  //    Accepted with no record while his hiring documents are awaited: due on the date he chose.
+  const waiting = (postponedUntil: string | null) =>
+    findOverdueAcceptedOffers({
+      offers: [offer({ id: "post", candidateName: "Postponed Person", startDate: "28 September 2026", vacancyId: 9, postponedUntil })],
+      openVacancyIds: new Set([9]),
+      today: TODAY,
+    });
+  assert.equal(waiting("2026-10-05").length, 0, "a postponed hire is not overdue before the date he chose");
+  assert.equal(waiting("2026-10-02").length, 0, "nor on that day itself");
+  assert.equal(waiting("2026-09-30")[0]?.daysOverdue, 2, "once that date has passed it pages, counted from it");
+  assert.equal(waiting("2026-09-20")[0]?.daysOverdue, 4, "a postponed date before the letter's start never brings the start forward");
+  assert.equal(waiting(null)[0]?.daysOverdue, 4, "with nothing postponed the letter's start stands");
 }
