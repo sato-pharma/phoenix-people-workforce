@@ -1349,6 +1349,7 @@ export const adminNavigationSectionSeeds = [
           { resource: "coaching" },
           { resource: "coaching", action: "create" },
           { resource: "coaching_skills_survey", action: "read" },
+          { resource: "rep_development", action: "read" },
           { resource: "double_visit_analytics", action: "read" },
         ],
       },
@@ -1809,6 +1810,9 @@ const employeePortalNavigationSectionSeeds = [
       { href: "/employee-portals/training-manager", icon: ChartColumnBig, label: "Coaching Dashboard", permissions: [{ resource: "coaching" }], roles: ["Training Manager"] },
       // The Team Coaching Skills Survey (owner, 2026-10-31) replaced "Create Coaching Report" here.
       { href: "/employee-portals/coaching-skills-survey", icon: ListChecks, label: "Coaching Skills Survey", permissions: [{ resource: "coaching_skills_survey", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Training Manager"] },
+      // Rep Development (owner, 9 Dec 2026) — the Field Coaching Report, the MR Competency Survey and the
+      // MR Performance Appraisal. A Medical Rep opens his own three forms from the same row.
+      { href: "/employee-portals/rep-development", icon: ClipboardList, label: "Rep Development", permissions: [{ resource: "rep_development", action: "read" }], roles: ["Medical Rep", "District Manager", "Regional Manager", "National Sales Manager", "Training Manager"] },
       { href: "/employee-portals/training-manager/field-coaching", icon: ClipboardCheck, label: "Field Coaching", permissions: [{ resource: "coaching" }], roles: ["Training Manager"] },
       // Every rep's published achievement % per product — month, quarter, semester (owner, 2026-10-26).
       { href: "/employee-portals/training-manager/rep-achievement", icon: Trophy, label: "Rep Achievement", permissions: [{ resource: "rep_product_achievement", action: "read" }], roles: ["Training Manager"] },
@@ -4571,6 +4575,15 @@ export const fieldCoachingPageItems: readonly AdminToolsPageItem[] = [
     label: "Coaching Skills Survey",
     description: "Each District Manager rates their team's coaching skills once a quarter. Ranking and analysis are automatic.",
     permissions: [{ resource: "coaching_skills_survey", action: "read" }],
+  },
+  // Rep Development (owner, 9 Dec 2026, Salma Labib's three forms). Read only in this shell; the
+  // District Managers fill the forms in the employee portal.
+  {
+    href: "/coaching/rep-development",
+    icon: ClipboardList,
+    label: "Rep Development",
+    description: "Each Medical Rep's Field Coaching Reports, MR Competency Survey and MR Performance Appraisal, with the team's training needs.",
+    permissions: [{ resource: "rep_development", action: "read" }],
   },
   {
     href: "/coaching",

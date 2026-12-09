@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { ChevronLeft, ClipboardList } from "lucide-react";
+import { redirect } from "next/navigation";
+
+import { AdminPageHero } from "@/components/admin/admin-design-system";
+import { RepDevelopmentRecordView } from "@/components/coaching/rep-development/rep-development-record";
+import { phxButtonGhostClassName } from "@/components/ui/form-kit";
+import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
+import { isForbiddenError, resolveAccessContextFromPage } from "@/lib/auth/server";
+import { canOpenRepDevelopmentTeam } from "@/lib/coaching/rep-development/access";
+import { getRepDevelopmentRecord, RepDevelopmentError, type RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
+import { parseRepDevelopmentTab, repDevelopmentTitle } from "@/lib/coaching/rep-development/vocabulary";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+// One Medical Rep's three forms in the admin shell. Read only, except the HR / L&D sign-off on a
+// shared appraisal, which the Super Admin may give.
+
+type PageProps = {
+  params: Promise<{ hrId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+const listHref = "/coaching/rep-development";
+
+function first(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export default async function RepDevelopmentRecordAdminPage({ params, searchParams }: PageProps) {
+  const access = await resolveAccessContextFromPage();
+  if (!access.loginId && !access.hrId) redirect("/login");
+  const { hrId: rawHrId } = await params;
+  const repHrId = decodeURIComponent(rawHrId);
+  const query = await searchParams;
+  const year = first(query.year);
+  const tab = parseRepDevelopmentTab(first(query.tab));
+  // The admin layout forwards a portal viewer before this runs (src/lib/navigation/portal-twins.ts);
+  // this line is the page's own declaration of that twin.
+  if (resolveNavigationMode(access) === "employee-portal") {
+    const carried = new URLSearchParams();
+    if (tab !== "coaching") carried.set("tab", tab);
+    if (year) carried.set("year", year);
+    const text = carried.toString();
+    redirect(`/employee-portals/rep-development/${encodeURIComponent(repHrId)}${text ? `?${text}` : ""}`);
+  }
+  if (!canOpenRepDevelopmentTeam(access) || !(await canAccess(access, "rep_development", "read"))) {
+    redirect("/admin/access");
+  }
+
+  let record: RepDevelopmentRecord;
+  try {
+    record = await getRepDevelopmentRecord(access, repHrId, { year });
+  } catch (error) {
+    if (isForbiddenError(error) || error instanceof RepDevelopmentError) redirect(listHref);
+    throw error;
+  }
+
+  return (
+    <div className="space-y-6">
+      <AdminPageHero
+        description={[record.rep.name, record.rep.lineName, record.rep.districtName].filter(Boolean).join(" · ")}
+        eyebrow="Coaching"
+        icon={<ClipboardList className="h-3.5 w-3.5" />}
+        title={repDevelopmentTitle}
+      />
+      <Link className={phxButtonGhostClassName} href={listHref}>
+        <ChevronLeft className="h-4 w-4" />
+        All Medical Representatives
+      </Link>
+      <RepDevelopmentRecordView
+        baseHref={`${listHref}/${encodeURIComponent(record.rep.hrId)}`}
+        record={record}
+        tab={tab}
+        variant="admin"
+      />
+    </div>
+  );
+}

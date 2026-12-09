@@ -127,6 +127,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/incentive": { icon: "gift-outline", section: "Performance" },
   "/employee-portals/probation": { icon: "checkbox-outline", section: "Performance" },
   "/employee-portals/coaching-skills-survey": { icon: "list-outline", section: "Performance" },
+  "/employee-portals/rep-development": { icon: "clipboard-outline", section: "Performance" },
   // ── Forecast & Target ─────────────────────────────────────────────────────────────────────────
   "/employee-portals/make-it-happen": { icon: "sparkles-outline", section: "Forecast & Target" },
   "/employee-portals/field-crm/forecast": { icon: "today-outline", section: "Forecast & Target" },

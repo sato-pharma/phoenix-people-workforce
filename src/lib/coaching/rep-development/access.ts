@@ -1,0 +1,147 @@
+// WHO MAY FILL, READ AND SIGN THE THREE REP DEVELOPMENT FORMS (owner, 9 Dec 2026, Salma Labib's
+// forms). The permission matrix (`rep_development`) is the coarse gate; these are the fine ones, and
+// every route and page calls them after `assertPermission`.
+//
+//   fill      the District Manager (by role, so an acting District Manager counts) for the Medical
+//             Reps who report to his seat: the Field Coaching Report, the DM column of the Competency
+//             Survey, and the appraisal. The Medical Rep fills his own Self column, his own comments
+//             and his own acknowledgement — nothing else, and nobody else's.
+//   read      the District Manager, the Regional Manager and the National Sales Manager for the people
+//             in their own chain; the Training Manager, the SFE Manager, the CEO and the Super Admin for
+//             the whole company; whoever filled a form keeps reading it after a team move.
+//   the rep   reads HIS OWN forms, because all three papers are discussed with him and carry his
+//             signature: a Field Coaching Report and an appraisal once the District Manager shares
+//             them, and the DM column of the survey only once both sides have handed theirs in.
+//   blind     the two halves of the Competency Survey are rated apart — "before looking at the
+//             self-rating" — so neither side is sent the other's ratings until both are handed in.
+//             The masking is done in the service, on the server, never by hiding a column.
+//   HR / L&D  the appraisal's third signature: the Training Manager or the Super Admin.
+//
+// THIS IS NOT THE TEAM COACHING SKILLS SURVEY. That quarterly survey is never shown to the person
+// rated (owner and Salma Labib, 2026-10-31) and none of its rules or data are touched here.
+// Pinned by tests/rep-development-access.test.ts.
+
+import { normalizeHrId, type AccessContext, type PhoenixRole } from "@/lib/auth/permissions";
+import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
+import { resolveJobFunctionRole } from "@/lib/employees/job-function";
+import { hrIdsMatch } from "@/lib/hr-id";
+import {
+  isWithinManagerHierarchy,
+  reportsToManagerSeat,
+  type SeatContinuitySubject,
+} from "@/lib/workforce/hierarchy-resolver";
+
+export type RepDevelopmentViewer = Pick<AccessContext, "hrId" | "role">;
+
+export type RepDevelopmentPerson = Pick<
+  EmployeeDirectoryRow,
+  "hrId" | "jobTitle" | "positionTitle" | "managerHrId" | "pendingManagerReplacementForHrId"
+>;
+
+const companyReaders: ReadonlySet<PhoenixRole> = new Set<PhoenixRole>([
+  "Super Admin",
+  "CEO",
+  "SFE Manager",
+  "Training Manager",
+]);
+
+const chainReaders: ReadonlySet<PhoenixRole> = new Set<PhoenixRole>([
+  "District Manager",
+  "Regional Manager",
+  "National Sales Manager",
+]);
+
+const fillerRoles: ReadonlySet<PhoenixRole> = new Set<PhoenixRole>(["District Manager"]);
+
+const hrSignOffRoles: ReadonlySet<PhoenixRole> = new Set<PhoenixRole>(["Super Admin", "Training Manager"]);
+
+/** The people these forms are about: Medical Reps. */
+export function isRepDevelopmentRep(person: Pick<EmployeeDirectoryRow, "jobTitle" | "positionTitle">): boolean {
+  if (resolveJobFunctionRole(person.jobTitle) === "Medical Rep") return true;
+  if (resolveJobFunctionRole(person.positionTitle) === "Medical Rep") return true;
+  const title = `${person.jobTitle ?? ""} ${person.positionTitle ?? ""}`.toLowerCase();
+  return title.includes("medical representative") || title.includes("medical rep");
+}
+
+export function isRepDevelopmentSubject(viewer: RepDevelopmentViewer, repHrId: string | null | undefined): boolean {
+  return Boolean(viewer.hrId && repHrId && hrIdsMatch(viewer.hrId, repHrId));
+}
+
+/** A manager or company reader: someone who opens the team view. */
+export function canOpenRepDevelopmentTeam(viewer: RepDevelopmentViewer): boolean {
+  return companyReaders.has(viewer.role) || chainReaders.has(viewer.role);
+}
+
+/** Anyone the page opens for at all: the team view's readers, and a Medical Rep for his own forms. */
+export function canOpenRepDevelopment(viewer: RepDevelopmentViewer): boolean {
+  return canOpenRepDevelopmentTeam(viewer) || (viewer.role === "Medical Rep" && Boolean(normalizeHrId(viewer.hrId)));
+}
+
+export function canFillRepDevelopment(viewer: RepDevelopmentViewer): boolean {
+  return fillerRoles.has(viewer.role) && Boolean(normalizeHrId(viewer.hrId));
+}
+
+export function canGiveHrSignOff(viewer: RepDevelopmentViewer): boolean {
+  return hrSignOffRoles.has(viewer.role);
+}
+
+export function buildRepDevelopmentChainIndex(
+  directory: readonly RepDevelopmentPerson[],
+): ReadonlyMap<string, SeatContinuitySubject> {
+  const index = new Map<string, SeatContinuitySubject>();
+  for (const person of directory) {
+    const key = normalizeHrId(person.hrId);
+    if (key) index.set(key, person);
+  }
+  return index;
+}
+
+/** May this viewer fill the District Manager's side of a form for this rep? Never his own. */
+export function canFillForRep(viewer: RepDevelopmentViewer, rep: RepDevelopmentPerson): boolean {
+  if (isRepDevelopmentSubject(viewer, rep.hrId)) return false;
+  if (!canFillRepDevelopment(viewer)) return false;
+  if (!isRepDevelopmentRep(rep)) return false;
+  const viewerKey = normalizeHrId(viewer.hrId);
+  if (!viewerKey) return false;
+  return reportsToManagerSeat({ canonicalize: normalizeHrId, employee: rep, viewerCanonicalHrId: viewerKey });
+}
+
+/**
+ * May this viewer read this rep's forms as a manager or company reader? `filledByViewer` is true when
+ * the viewer filled the form in question — a District Manager keeps reading what he wrote after the
+ * rep moves team. The rep's own reading is `isRepDevelopmentSubject`, asked separately.
+ */
+export function canReadRepAsManager(
+  viewer: RepDevelopmentViewer,
+  rep: RepDevelopmentPerson,
+  chainIndex: ReadonlyMap<string, SeatContinuitySubject>,
+  filledByViewer = false,
+): boolean {
+  if (isRepDevelopmentSubject(viewer, rep.hrId)) return false;
+  if (companyReaders.has(viewer.role)) return true;
+  if (!chainReaders.has(viewer.role)) return false;
+  if (filledByViewer) return true;
+  const viewerKey = normalizeHrId(viewer.hrId);
+  if (!viewerKey) return false;
+  return isWithinManagerHierarchy({
+    byCanonicalHrId: chainIndex,
+    canonicalize: normalizeHrId,
+    employee: rep,
+    viewerCanonicalHrId: viewerKey,
+  });
+}
+
+/**
+ * The Competency Survey's blind rule, for one side. A side sees the OTHER side's ratings only once
+ * both are handed in. A company or chain reader who is neither side sees what the District Manager
+ * sees. PURE — the service applies it to every row it returns.
+ */
+export function competencyVisibility(input: {
+  viewerIsRep: boolean;
+  selfSubmitted: boolean;
+  managerSubmitted: boolean;
+}): { showSelf: boolean; showManager: boolean } {
+  const both = input.selfSubmitted && input.managerSubmitted;
+  if (input.viewerIsRep) return { showManager: both, showSelf: true };
+  return { showManager: true, showSelf: both };
+}

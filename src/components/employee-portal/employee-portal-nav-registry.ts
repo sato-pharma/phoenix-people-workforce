@@ -280,6 +280,8 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   { label: "Probation", fullLabel: "Probation Tracker", href: "/employee-portals/probation", icon: ClipboardCheck, flags: ["showProbationTab"], permission: { resource: "probation", action: "read" } },
   // The Team Coaching Skills Survey (owner, 2026-10-31) — managers only, never the person rated.
   { label: "Survey", fullLabel: "Coaching Skills Survey", href: "/employee-portals/coaching-skills-survey", icon: ListChecks, flags: ["showCoachingSkillsSurveyTab"], permission: { resource: "coaching_skills_survey", action: "read" } },
+  // Rep Development (owner, 9 Dec 2026) — the three forms; a Medical Rep opens his own from this row.
+  { label: "Develop", fullLabel: "Rep Development", href: "/employee-portals/rep-development", icon: ClipboardList, flags: ["showRepDevelopmentTab"], permission: { resource: "rep_development", action: "read" } },
   { label: "Org", fullLabel: "Organogram", href: "/employee-portals/organogram", icon: Building2, flags: ["showOrganogramTab"], permission: { resource: "organogram", action: "read" } },
   // Expenses
   { label: "My exp", fullLabel: "My Outstation Expenses", href: "/employee-portals/expenses", icon: ReceiptText, flags: ["showMedicalRepExpensesTab"], permission: { resource: "expenses", action: "read" } },

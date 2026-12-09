@@ -1,0 +1,289 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { permissionMatrix, phoenixRoles, type PhoenixRole } from "../src/lib/auth/permissions.ts";
+import {
+  buildRepDevelopmentChainIndex,
+  canFillForRep,
+  canFillRepDevelopment,
+  canGiveHrSignOff,
+  canOpenRepDevelopment,
+  canOpenRepDevelopmentTeam,
+  canReadRepAsManager,
+  competencyVisibility,
+  isRepDevelopmentRep,
+  isRepDevelopmentSubject,
+} from "../src/lib/coaching/rep-development/access.ts";
+import { stripComments } from "./support/comment-strip.ts";
+
+// WHO FILLS, READS AND SIGNS THE THREE REP DEVELOPMENT FORMS (owner, 9 Dec 2026, Salma Labib's
+// forms). The District Manager fills them for his own Medical Reps; the rep reads HIS OWN, because
+// all three papers are discussed with him and carry his signature — a Field Coaching Report and an
+// appraisal once they are shared, and the District Manager's half of the Competency Survey only once
+// both halves are handed in. Nothing here sends an email, a bell or a Telegram.
+
+type Person = {
+  hrId: string;
+  jobTitle: string | null;
+  positionTitle: string | null;
+  managerHrId: string | null;
+  pendingManagerReplacementForHrId: string | null;
+};
+
+function person(hrId: string, jobTitle: string, managerHrId: string | null, extra: Partial<Person> = {}): Person {
+  return { hrId, jobTitle, managerHrId, pendingManagerReplacementForHrId: null, positionTitle: null, ...extra };
+}
+
+// One chain: Rep -> District Manager -> Regional Manager -> National Sales Manager, plus a second
+// District Manager's rep elsewhere in the company.
+const nsm = person("N-1", "National Sales Manager", null);
+const rm = person("RM-1", "Regional Manager", "N-1");
+const dm = person("D-1", "District Sales Manager", "RM-1");
+const rep = person("R-1", "Medical Representative", "D-1");
+const otherNsm = person("N-2", "National Sales Manager", null);
+const otherDm = person("D-2", "District Sales Manager", "N-2");
+const otherRep = person("R-2", "Medical Representative", "D-2");
+const directory = [nsm, rm, dm, rep, otherNsm, otherDm, otherRep];
+const chain = buildRepDevelopmentChainIndex(directory);
+
+function viewer(role: PhoenixRole, hrId: string | null) {
+  return { hrId, role };
+}
+
+function source(path: string): string {
+  return stripComments(readFileSync(new URL(path, import.meta.url), "utf8"));
+}
+
+function functionBody(text: string, signature: string): string {
+  const start = text.indexOf(signature);
+  assert.ok(start >= 0, `${signature} must exist in the Rep Development service`);
+  const end = text.indexOf("\n}\n", start);
+  return text.slice(start, end < 0 ? undefined : end);
+}
+
+function runWhoFills() {
+  assert.equal(canFillForRep(viewer("District Manager", "D-1"), rep), true, "a District Manager fills for his own rep");
+  assert.equal(canFillForRep(viewer("District Manager", "D-2"), rep), false, "never for another team's rep");
+  assert.equal(
+    canFillForRep(viewer("District Manager", "D-1"), person("R-9", "Medical Representative", "N-1", {
+      pendingManagerReplacementForHrId: "D-1",
+    })),
+    true,
+    "a rep held by the seat while it is vacant still belongs to that seat",
+  );
+  assert.equal(
+    canFillForRep(viewer("District Manager", "D-1"), person("D-9", "District Sales Manager", "D-1")),
+    false,
+    "the forms are about Medical Reps only",
+  );
+  assert.equal(
+    canFillForRep(viewer("District Manager", "D-1"), person("D-1", "Medical Representative", "D-1")),
+    false,
+    "nobody fills the manager's side of his own form",
+  );
+  for (const role of ["National Sales Manager", "Regional Manager", "Training Manager", "CEO", "SFE Manager", "Super Admin"] as const) {
+    assert.equal(canFillForRep(viewer(role, "D-1"), rep), false, `${role} reads the forms but does not fill them`);
+  }
+  assert.equal(canFillRepDevelopment(viewer("District Manager", null)), false, "a District Manager with no HR id fills nothing");
+  assert.equal(canFillRepDevelopment(viewer("District Manager", "D-1")), true);
+
+  assert.equal(isRepDevelopmentRep(rep), true);
+  assert.equal(isRepDevelopmentRep(dm), false);
+  assert.equal(
+    isRepDevelopmentRep(person("R-8", "Field Force", null, { positionTitle: "Medical Rep" })),
+    true,
+    "the position title counts when the job title does not say it",
+  );
+}
+
+function runWhoReads() {
+  assert.equal(canReadRepAsManager(viewer("District Manager", "D-1"), rep, chain), true, "his own team");
+  assert.equal(canReadRepAsManager(viewer("Regional Manager", "RM-1"), rep, chain), true, "the Regional Manager's chain");
+  assert.equal(canReadRepAsManager(viewer("National Sales Manager", "N-1"), rep, chain), true, "the National Sales Manager's chain");
+  assert.equal(canReadRepAsManager(viewer("National Sales Manager", "N-2"), rep, chain), false, "never outside the chain");
+  assert.equal(canReadRepAsManager(viewer("District Manager", "D-2"), rep, chain), false, "never another District Manager's rep");
+  assert.equal(
+    canReadRepAsManager(viewer("District Manager", "D-2"), rep, chain, true),
+    true,
+    "a District Manager keeps reading a form he filled after the rep moves team",
+  );
+  assert.equal(canReadRepAsManager(viewer("District Manager", null), rep, chain), false, "no HR id, no chain");
+  for (const role of ["CEO", "SFE Manager", "Training Manager", "Super Admin"] as const) {
+    assert.equal(canReadRepAsManager(viewer(role, "X-1"), otherRep, chain), true, `${role} reads the whole company`);
+    assert.equal(canOpenRepDevelopmentTeam(viewer(role, "X-1")), true);
+  }
+  for (const role of ["Medical Rep", "Employee", "Marketing Manager", "Product Manager", "Manager", "HR Operations"] as const) {
+    assert.equal(canOpenRepDevelopmentTeam(viewer(role, "R-2")), false, `${role} has no team view`);
+    assert.equal(canReadRepAsManager(viewer(role, "R-2"), rep, chain), false, `${role} reads nobody else's forms`);
+    assert.equal(
+      canReadRepAsManager(viewer(role, "R-2"), rep, chain, true),
+      false,
+      `${role} reads nobody else's forms, whatever a row says he filled`,
+    );
+  }
+  for (const role of ["Employee", "Marketing Manager", "Product Manager", "Manager", "HR Operations"] as const) {
+    assert.equal(canOpenRepDevelopment(viewer(role, "X-1")), false, `${role} has no door into Rep Development`);
+  }
+}
+
+function runTheRepReadsHisOwn() {
+  assert.equal(canOpenRepDevelopment(viewer("Medical Rep", "R-1")), true, "a Medical Rep opens his own forms");
+  assert.equal(canOpenRepDevelopment(viewer("Medical Rep", null)), false, "a Medical Rep with no HR id has no forms to open");
+  assert.equal(isRepDevelopmentSubject(viewer("Medical Rep", "r-1"), "R-1"), true, "HR ids match whatever their case");
+  assert.equal(isRepDevelopmentSubject(viewer("Medical Rep", "R-2"), "R-1"), false, "never another rep's forms");
+  assert.equal(isRepDevelopmentSubject(viewer("CEO", null), "R-1"), false);
+  for (const role of ["Medical Rep", "District Manager", "National Sales Manager", "CEO", "Training Manager", "Super Admin"] as const) {
+    assert.equal(
+      canReadRepAsManager(viewer(role, "R-1"), rep, chain, true),
+      false,
+      `the rep never reads his own forms as a manager, even as ${role} — his reading is the masked one`,
+    );
+  }
+
+  // The blind rule: the two halves of the Competency Survey are rated apart.
+  assert.deepEqual(
+    competencyVisibility({ managerSubmitted: true, selfSubmitted: false, viewerIsRep: true }),
+    { showManager: false, showSelf: true },
+    "the rep does not see the District Manager's ratings before he hands in his own",
+  );
+  assert.deepEqual(
+    competencyVisibility({ managerSubmitted: false, selfSubmitted: true, viewerIsRep: false }),
+    { showManager: true, showSelf: false },
+    "the District Manager rates before looking at the self-rating",
+  );
+  assert.deepEqual(
+    competencyVisibility({ managerSubmitted: false, selfSubmitted: false, viewerIsRep: false }),
+    { showManager: true, showSelf: false },
+  );
+  for (const viewerIsRep of [true, false]) {
+    assert.deepEqual(
+      competencyVisibility({ managerSubmitted: true, selfSubmitted: true, viewerIsRep }),
+      { showManager: true, showSelf: true },
+      "both sides read both columns once both are handed in",
+    );
+  }
+
+  // The masking is done on the server, in the service — never by hiding a column in the browser.
+  const service = source("../src/lib/coaching/rep-development/service.ts");
+  const loadRep = functionBody(service, "async function loadRep(");
+  const door = loadRep.indexOf("canOpenRepDevelopment(access)");
+  const firstRead = loadRep.indexOf("await ");
+  assert.ok(door >= 0 && door < firstRead, "loadRep asks whether the viewer may open Rep Development before it reads anything");
+  assert.match(
+    loadRep,
+    /if \(!isRep\) \{[\s\S]*?canReadRepAsManager\(access, rep,[\s\S]*?forbidden\(/,
+    "anyone but the rep himself must pass the manager's read gate",
+  );
+  assert.match(
+    functionBody(service, "function toRecord("),
+    /loaded\.reports\.filter\(\(row\) => !isRep \|\| Boolean\(row\.shared_at\)\)/,
+    "the rep is sent only the Field Coaching Reports shared with him",
+  );
+  assert.match(
+    service,
+    /const hidden = viewer\.isRep && !row\?\.shared_at;\s*const visible = hidden \? null : row;/,
+    "an appraisal that is not shared is sent to the rep as nothing at all",
+  );
+  assert.match(
+    service,
+    /competencyVisibility\(\{ managerSubmitted, selfSubmitted, viewerIsRep: viewer\.isRep \}\)/,
+    "the survey view applies the blind rule to what it returns",
+  );
+}
+
+function runTheSavePathsAreGated() {
+  const service = source("../src/lib/coaching/rep-development/service.ts");
+  assert.match(
+    functionBody(service, "function requireFiller("),
+    /if \(!loaded\.canFill \|\| !loaded\.viewerPerson\) \{\s*forbidden\(/,
+    "a manager-side save is refused unless the viewer may fill for this rep",
+  );
+  assert.match(
+    functionBody(service, "function requireRep("),
+    /if \(!loaded\.isRep\) forbidden\(/,
+    "a rep-side save is refused unless the viewer is the rep himself",
+  );
+  assert.match(
+    functionBody(service, "async function loadRep("),
+    /canFill: isActive\(rep\) && canFillForRep\(access, rep\)/,
+    "nobody fills for a rep who has left",
+  );
+  for (const name of ["saveCoaching", "saveCompetency", "saveAppraisal"]) {
+    const body = functionBody(service, `async function ${name}(`);
+    assert.match(body, /requireFiller\(loaded\)/, `${name} gates the District Manager's side`);
+    assert.match(body, /requireRep\(loaded\)/, `${name} gates the rep's side`);
+  }
+  const appraisal = functionBody(service, "async function saveAppraisal(");
+  assert.match(appraisal, /if \(!canGiveHrSignOff\(access\)\) forbidden\(/, "the third signature is gated");
+  assert.match(
+    appraisal,
+    /if \(!existing\?\.shared_at\) forbidden\("this appraisal has not been shared with you\."\)/,
+    "the rep signs only an appraisal that was shared with him",
+  );
+
+  const route = source("../app/api/coaching/rep-development/route.ts");
+  assert.match(route, /assertPermission\(access, "rep_development", "read"\)/, "the read route asks the matrix");
+  assert.match(route, /assertPermission\(access, "rep_development", "update"\)/, "the save route asks the matrix");
+  assert.match(route, /assertSameOriginMutation\(/, "the save route refuses a cross-site post");
+}
+
+function runNobodyIsTold() {
+  for (const path of [
+    "../src/lib/coaching/rep-development/service.ts",
+    "../src/lib/coaching/rep-development/access.ts",
+    "../src/lib/coaching/rep-development/appraisal-figures.ts",
+    "../src/lib/coaching/rep-development/calculations.ts",
+    "../app/api/coaching/rep-development/route.ts",
+  ]) {
+    const imports = source(path)
+      .split("\n")
+      .filter((line) => /^\s*import\b|from\s+["']/.test(line))
+      .join("\n");
+    assert.doesNotMatch(
+      imports,
+      /notification|email|mail|telegram|resend|outbox|bell/i,
+      `${path} must send nothing — who is told when a form is shared is not decided yet`,
+    );
+  }
+}
+
+function runSignOffAndPermissions() {
+  assert.equal(canGiveHrSignOff(viewer("Training Manager", "T-1")), true);
+  assert.equal(canGiveHrSignOff(viewer("Super Admin", "B-10")), true);
+  for (const role of ["District Manager", "Regional Manager", "National Sales Manager", "CEO", "SFE Manager", "Medical Rep", "HR Operations"] as const) {
+    assert.equal(canGiveHrSignOff(viewer(role, "X-1")), false, `${role} does not sign for HR / L&D`);
+  }
+
+  const expected: Partial<Record<PhoenixRole, string[]>> = {
+    CEO: ["read"],
+    "District Manager": ["read", "update"],
+    "Medical Rep": ["read", "update"],
+    "National Sales Manager": ["read"],
+    "Regional Manager": ["read"],
+    "SFE Manager": ["read"],
+    "Super Admin": ["read", "update"],
+    "Training Manager": ["read", "update"],
+  };
+  for (const role of phoenixRoles) {
+    const actions = [...(permissionMatrix[role].rep_development ?? [])].sort();
+    assert.deepEqual(actions, expected[role] ?? [], `${role}: rep_development must be [${(expected[role] ?? []).join(", ")}]`);
+  }
+  // The matrix is the coarse gate and the access module the fine one: every role the page opens for
+  // holds the key, and nobody holds the key without a door.
+  for (const role of phoenixRoles) {
+    assert.equal(
+      canOpenRepDevelopment(viewer(role, "X-1")),
+      (permissionMatrix[role].rep_development ?? []).includes("read"),
+      `${role}: the page's door and the matrix must agree`,
+    );
+  }
+}
+
+export function runRepDevelopmentAccessTests() {
+  runWhoFills();
+  runWhoReads();
+  runTheRepReadsHisOwn();
+  runTheSavePathsAreGated();
+  runNobodyIsTold();
+  runSignOffAndPermissions();
+}

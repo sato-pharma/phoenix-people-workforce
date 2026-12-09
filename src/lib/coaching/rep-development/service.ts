@@ -1,0 +1,1090 @@
+// REP DEVELOPMENT — server side (owner, 9 Dec 2026, Salma Labib's three forms). Reads and writes the
+// three tables of migration 20261209021611 through the service role, after the caller's route or page
+// has passed `assertPermission(access, "rep_development", …)`; every read and write below is then
+// narrowed again by ./access.ts. Three things this file holds to:
+//   * the Competency Survey's blind rule is applied HERE, on the server: a side is never sent the
+//     other side's ratings until both are handed in;
+//   * a Medical Rep is sent his own Field Coaching Reports and appraisal only once his District
+//     Manager shares them;
+//   * nothing here sends an email, a bell or a Telegram message — who is told is the owner's and
+//     the Training Manager's decision, not made yet.
+
+import { normalizeHrId, type AccessContext } from "@/lib/auth/permissions";
+import { assertTestAccountWriteIsDryRun } from "@/lib/auth/test-dry-run";
+import { getEmployeeDirectoryRows, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
+import { hrIdForStorage, hrIdsMatch } from "@/lib/hr-id";
+import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
+import { fetchAllRows } from "@/lib/supabase/paginated";
+import { getSupabaseAdmin } from "@/lib/supabase/server";
+import {
+  buildRepDevelopmentChainIndex,
+  canFillForRep,
+  canGiveHrSignOff,
+  canOpenRepDevelopment,
+  canOpenRepDevelopmentTeam,
+  canReadRepAsManager,
+  competencyVisibility,
+  isRepDevelopmentRep,
+  isRepDevelopmentSubject,
+} from "@/lib/coaching/rep-development/access";
+import { appraisalCrmMonths, readAppraisalCrmMonth, readAppraisalSales } from "@/lib/coaching/rep-development/appraisal-figures";
+import {
+  actionPlanFields,
+  appraisalCompetencyKeys,
+  appraisalEvidenceFromSurvey,
+  appraisalFiguresFromStored,
+  averageFieldCoachingSummaries,
+  buildAppraisalCompetencies,
+  buildAppraisalOverall,
+  buildAppraisalResults,
+  buildTeamTna,
+  competencyIds,
+  competencyRatingsComplete,
+  fieldCoachingSkillKeys,
+  idpFields,
+  normalizeCompliance,
+  normalizeDateOnly,
+  normalizePlanRows,
+  normalizeRatings,
+  normalizeText,
+  normalizeTexts,
+  readStoredKpiFigures,
+  strengthFields,
+  summarizeCompetencySurvey,
+  summarizeFieldCoaching,
+  type AppraisalCompetencyResult,
+  type AppraisalKpiFigure,
+  type AppraisalOverall,
+  type AppraisalResults,
+  type CompetencySummary,
+  type ComplianceMap,
+  type FieldCoachingSummary,
+  type PlanRow,
+  type RatingMap,
+  type StoredKpiFigures,
+  type TeamTnaRow,
+  type TextMap,
+} from "@/lib/coaching/rep-development/calculations";
+import {
+  appraisalKpis,
+  appraisalPotentials,
+  fieldCoachingSections,
+  fieldCoachingVisitTypes,
+  repDevelopmentStatus,
+  type AppraisalKpiKey,
+  type AppraisalPotential,
+  type FieldCoachingVisitType,
+} from "@/lib/coaching/rep-development/vocabulary";
+
+export class RepDevelopmentError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number = 400,
+  ) {
+    super(message);
+  }
+}
+
+function forbidden(message: string): never {
+  throw new RepDevelopmentError(`Forbidden: ${message}`, 403);
+}
+
+/** The first year these forms exist for (the tables' own check). */
+export const REP_DEVELOPMENT_FIRST_YEAR = 2026;
+
+const sectionKeys: ReadonlySet<string> = new Set(fieldCoachingSections.map((section) => section.key));
+const kpiKeys: ReadonlySet<string> = new Set(appraisalKpis.map((kpi) => kpi.key));
+
+// ─── Rows as the database holds them ──────────────────────────────────────────
+
+type ReportDbRow = {
+  id: string;
+  rep_hr_id: string;
+  coach_hr_id: string;
+  visit_date: string;
+  visit_type: string;
+  territory: string | null;
+  line_name: string | null;
+  calls_observed: number | null;
+  specialties: string | null;
+  scores: unknown;
+  observations: unknown;
+  key_strengths: string | null;
+  priority_areas: string | null;
+  action_plan: unknown;
+  next_visit_date: string | null;
+  follow_up_focus: string | null;
+  shared_at: string | null;
+  rep_comments: string | null;
+  rep_acknowledged_at: string | null;
+  updated_at: string | null;
+};
+
+const reportColumns =
+  "id,rep_hr_id,coach_hr_id,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,updated_at";
+
+type SurveyDbRow = {
+  id: string;
+  rep_hr_id: string;
+  manager_hr_id: string | null;
+  cycle_key: string;
+  assessment_date: string | null;
+  self_ratings: unknown;
+  self_evidence: unknown;
+  self_submitted_at: string | null;
+  manager_ratings: unknown;
+  manager_evidence: unknown;
+  manager_submitted_at: string | null;
+  development_actions: unknown;
+  top_priorities: unknown;
+  rep_acknowledged_at: string | null;
+  manager_acknowledged_at: string | null;
+  updated_at: string | null;
+};
+
+const surveyColumns =
+  "id,rep_hr_id,manager_hr_id,cycle_key,assessment_date,self_ratings,self_evidence,self_submitted_at,manager_ratings,manager_evidence,manager_submitted_at,development_actions,top_priorities,rep_acknowledged_at,manager_acknowledged_at,updated_at";
+
+type AppraisalDbRow = {
+  id: string;
+  rep_hr_id: string;
+  manager_hr_id: string;
+  review_year: number;
+  review_date: string | null;
+  potential: string | null;
+  kpi_figures: unknown;
+  kpi_comments: unknown;
+  self_ratings: unknown;
+  manager_ratings: unknown;
+  evidence: unknown;
+  compliance: unknown;
+  strengths: unknown;
+  development_areas: unknown;
+  idp: unknown;
+  manager_comments: string | null;
+  employee_comments: string | null;
+  hr_comments: string | null;
+  shared_at: string | null;
+  manager_acknowledged_at: string | null;
+  employee_acknowledged_at: string | null;
+  hr_acknowledged_at: string | null;
+  hr_acknowledged_by: string | null;
+  updated_at: string | null;
+};
+
+const appraisalColumns =
+  "id,rep_hr_id,manager_hr_id,review_year,review_date,potential,kpi_figures,kpi_comments,self_ratings,manager_ratings,evidence,compliance,strengths,development_areas,idp,manager_comments,employee_comments,hr_comments,shared_at,manager_acknowledged_at,employee_acknowledged_at,hr_acknowledged_at,hr_acknowledged_by,updated_at";
+
+// ─── What a screen is sent ────────────────────────────────────────────────────
+
+export type RepDevelopmentStatusKey = keyof typeof repDevelopmentStatus;
+
+export type RepDevelopmentViewer = {
+  name: string | null;
+  role: string;
+  /** The viewer is the Medical Rep the forms are about. */
+  isRep: boolean;
+  /** The viewer fills the District Manager's side for this rep. */
+  canFill: boolean;
+  canHrSignOff: boolean;
+};
+
+export type FieldCoachingReportView = {
+  id: string;
+  coachName: string;
+  visitDate: string;
+  visitType: FieldCoachingVisitType;
+  territory: string;
+  lineName: string;
+  callsObserved: number | null;
+  specialties: string;
+  scores: RatingMap;
+  observations: TextMap;
+  keyStrengths: string;
+  priorityAreas: string;
+  actionPlan: PlanRow[];
+  nextVisitDate: string | null;
+  followUpFocus: string;
+  sharedAt: string | null;
+  repComments: string;
+  repAcknowledgedAt: string | null;
+  updatedAt: string | null;
+  summary: FieldCoachingSummary;
+  status: RepDevelopmentStatusKey;
+  /** The District Manager who wrote it may change it until the rep acknowledges it. */
+  canEdit: boolean;
+  /** The rep may comment on and acknowledge a shared report, once. */
+  canComment: boolean;
+};
+
+export type CompetencySurveyView = {
+  exists: boolean;
+  cycleKey: string;
+  assessmentDate: string | null;
+  managerName: string | null;
+  /** False while the blind rule hides that side from this viewer; its ratings are then not sent. */
+  showSelf: boolean;
+  showManager: boolean;
+  selfRatings: RatingMap;
+  selfEvidence: TextMap;
+  selfSubmittedAt: string | null;
+  managerRatings: RatingMap;
+  managerEvidence: TextMap;
+  managerSubmittedAt: string | null;
+  developmentActions: TextMap;
+  topPriorities: string[];
+  repAcknowledgedAt: string | null;
+  managerAcknowledgedAt: string | null;
+  /** Gaps, priorities and discussion points — only once both sides are handed in. */
+  summary: CompetencySummary | null;
+  status: RepDevelopmentStatusKey;
+  canEditSelf: boolean;
+  canEditManager: boolean;
+  canAgree: boolean;
+  canAcknowledge: boolean;
+};
+
+export type AppraisalFigureMonth = { month: string; read: boolean; found: boolean };
+
+export type AppraisalView = {
+  exists: boolean;
+  /** True for the rep while his District Manager has not shared it: nothing of it is sent. */
+  hidden: boolean;
+  reviewYear: number;
+  reviewDate: string | null;
+  managerName: string | null;
+  potential: AppraisalPotential | null;
+  figures: Partial<Record<AppraisalKpiKey, AppraisalKpiFigure | null>>;
+  salesReadAt: string | null;
+  figureMonths: AppraisalFigureMonth[];
+  kpiComments: TextMap;
+  selfRatings: RatingMap;
+  managerRatings: RatingMap;
+  evidence: TextMap;
+  /** What the Competency Survey's District Manager ratings say about each appraisal competency. */
+  surveyEvidence: Record<string, number | null>;
+  compliance: ComplianceMap;
+  strengths: PlanRow[];
+  developmentAreas: PlanRow[];
+  idp: PlanRow[];
+  managerComments: string;
+  employeeComments: string;
+  hrComments: string;
+  sharedAt: string | null;
+  managerAcknowledgedAt: string | null;
+  employeeAcknowledgedAt: string | null;
+  hrAcknowledgedAt: string | null;
+  hrAcknowledgedByName: string | null;
+  results: AppraisalResults;
+  competency: AppraisalCompetencyResult;
+  overall: AppraisalOverall;
+  status: RepDevelopmentStatusKey;
+  canEdit: boolean;
+  canSelf: boolean;
+  canHr: boolean;
+};
+
+export type RepDevelopmentRecord = {
+  today: string;
+  year: number;
+  years: number[];
+  viewer: RepDevelopmentViewer;
+  rep: {
+    hrId: string;
+    name: string;
+    lineName: string | null;
+    territory: string | null;
+    districtName: string | null;
+    managerName: string | null;
+    active: boolean;
+  };
+  coaching: {
+    reports: FieldCoachingReportView[];
+    /** The year's reports this viewer may read, averaged — evidence for the survey and the appraisal. */
+    yearAverage: ReturnType<typeof averageFieldCoachingSummaries>;
+  };
+  competency: CompetencySurveyView;
+  appraisal: AppraisalView;
+};
+
+export type RepDevelopmentRepRow = {
+  hrId: string;
+  name: string;
+  lineName: string | null;
+  districtName: string | null;
+  managerName: string | null;
+  canFill: boolean;
+  coaching: { count: number; lastVisitDate: string | null; average: number | null };
+  competency: RepDevelopmentStatusKey;
+  appraisal: { status: RepDevelopmentStatusKey; finalRating: number | null; rating: string | null; provisional: boolean };
+};
+
+export type RepDevelopmentWorkspace = {
+  today: string;
+  year: number;
+  years: number[];
+  viewer: { name: string | null; role: string; isRep: boolean; canFill: boolean; ownHrId: string | null };
+  reps: RepDevelopmentRepRow[];
+  /** The Team Training Needs Analysis over the District Manager ratings handed in this year. */
+  teamTna: { rows: TeamTnaRow[]; repsRated: number };
+};
+
+// ─── People ───────────────────────────────────────────────────────────────────
+
+function findPerson(directory: readonly EmployeeDirectoryRow[], hrId: string | null | undefined) {
+  if (!hrId) return null;
+  return directory.find((person) => hrIdsMatch(person.hrId, hrId)) ?? null;
+}
+
+function personName(person: EmployeeDirectoryRow | null | undefined): string | null {
+  return person ? person.displayName || person.fullName : null;
+}
+
+/** One key per person for maps and sets; never null, so an unreadable id matches nobody. */
+function keyOf(hrId: string | null | undefined): string {
+  return normalizeHrId(hrId) ?? "";
+}
+
+function isActive(person: EmployeeDirectoryRow): boolean {
+  const status = String(person.employmentStatus ?? "active").toLowerCase();
+  return status === "active" || status === "on_leave";
+}
+
+/** The district a rep belongs to: the District Manager seat's region, else the team's name. */
+function districtFor(rep: EmployeeDirectoryRow, manager: EmployeeDirectoryRow | null): string | null {
+  return manager?.regionName?.trim() || rep.regionName?.trim() || rep.teamName?.trim() || manager?.teamName?.trim() || null;
+}
+
+/** The years a form may be opened for: last year (an appraisal is written after its year ends) and this one. */
+export function repDevelopmentYears(todayIso: string): number[] {
+  const current = Number(todayIso.slice(0, 4));
+  return [current - 1, current].filter((year) => year >= REP_DEVELOPMENT_FIRST_YEAR);
+}
+
+export function parseRepDevelopmentYear(value: unknown, todayIso: string = currentCairoDateOnlyIso()): number {
+  const years = repDevelopmentYears(todayIso);
+  const asked = typeof value === "number" ? value : Number(typeof value === "string" ? value : Number.NaN);
+  return years.includes(asked) ? asked : (years[years.length - 1] ?? Number(todayIso.slice(0, 4)));
+}
+
+// ─── Status ───────────────────────────────────────────────────────────────────
+
+function reportStatus(row: Pick<ReportDbRow, "shared_at" | "rep_acknowledged_at">): RepDevelopmentStatusKey {
+  if (row.rep_acknowledged_at) return "acknowledged";
+  return row.shared_at ? "shared" : "draft";
+}
+
+function surveyStatus(row: SurveyDbRow | null): RepDevelopmentStatusKey {
+  if (!row) return "notStarted";
+  const self = Boolean(row.self_submitted_at);
+  const manager = Boolean(row.manager_submitted_at);
+  if (self && manager) return row.rep_acknowledged_at && row.manager_acknowledged_at ? "agreed" : "readyToMeet";
+  if (self) return "waitingForManager";
+  if (manager) return "waitingForRep";
+  return "notStarted";
+}
+
+function appraisalStatus(row: AppraisalDbRow | null): RepDevelopmentStatusKey {
+  if (!row) return "notStarted";
+  if (row.employee_acknowledged_at) return "acknowledged";
+  return row.shared_at ? "shared" : "draft";
+}
+
+// ─── Building what a screen is sent ───────────────────────────────────────────
+
+function toVisitType(value: string | null | undefined): FieldCoachingVisitType {
+  return value && value in fieldCoachingVisitTypes ? (value as FieldCoachingVisitType) : "coaching";
+}
+
+function toReportView(
+  row: ReportDbRow,
+  directory: readonly EmployeeDirectoryRow[],
+  viewer: { hrId: string | null | undefined; isRep: boolean; canFill: boolean },
+): FieldCoachingReportView {
+  const scores = normalizeRatings(row.scores, fieldCoachingSkillKeys);
+  const acknowledged = Boolean(row.rep_acknowledged_at);
+  return {
+    actionPlan: normalizePlanRows(row.action_plan, actionPlanFields, 6),
+    callsObserved: row.calls_observed,
+    canComment: viewer.isRep && Boolean(row.shared_at) && !acknowledged,
+    canEdit: viewer.canFill && !acknowledged && hrIdsMatch(row.coach_hr_id, viewer.hrId),
+    coachName: personName(findPerson(directory, row.coach_hr_id)) ?? "Former employee",
+    followUpFocus: row.follow_up_focus ?? "",
+    id: row.id,
+    keyStrengths: row.key_strengths ?? "",
+    lineName: row.line_name ?? "",
+    nextVisitDate: row.next_visit_date,
+    observations: normalizeTexts(row.observations, sectionKeys, 1200),
+    priorityAreas: row.priority_areas ?? "",
+    repAcknowledgedAt: row.rep_acknowledged_at,
+    repComments: row.rep_comments ?? "",
+    scores,
+    sharedAt: row.shared_at,
+    specialties: row.specialties ?? "",
+    status: reportStatus(row),
+    summary: summarizeFieldCoaching(scores),
+    territory: row.territory ?? "",
+    updatedAt: row.updated_at,
+    visitDate: row.visit_date,
+    visitType: toVisitType(row.visit_type),
+  };
+}
+
+function readTopPriorities(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((entry) => (typeof entry === "string" ? entry.trim().slice(0, 200) : ""))
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
+function toSurveyView(
+  row: SurveyDbRow | null,
+  cycleKey: string,
+  directory: readonly EmployeeDirectoryRow[],
+  rep: EmployeeDirectoryRow,
+  viewer: { isRep: boolean; canFill: boolean },
+): CompetencySurveyView {
+  const selfSubmitted = Boolean(row?.self_submitted_at);
+  const managerSubmitted = Boolean(row?.manager_submitted_at);
+  const both = selfSubmitted && managerSubmitted;
+  const visibility = competencyVisibility({ managerSubmitted, selfSubmitted, viewerIsRep: viewer.isRep });
+  const selfRatings = visibility.showSelf ? normalizeRatings(row?.self_ratings, competencyIds) : {};
+  const managerRatings = visibility.showManager ? normalizeRatings(row?.manager_ratings, competencyIds) : {};
+  const acknowledgedByViewer = viewer.isRep ? Boolean(row?.rep_acknowledged_at) : Boolean(row?.manager_acknowledged_at);
+  return {
+    assessmentDate: row?.assessment_date ?? null,
+    canAcknowledge: both && (viewer.isRep || viewer.canFill) && !acknowledgedByViewer,
+    canAgree: both && viewer.canFill && !row?.rep_acknowledged_at,
+    canEditManager: viewer.canFill && !managerSubmitted,
+    canEditSelf: viewer.isRep && !selfSubmitted,
+    cycleKey,
+    developmentActions: both ? normalizeTexts(row?.development_actions, competencyIds, 600) : {},
+    exists: Boolean(row),
+    managerAcknowledgedAt: row?.manager_acknowledged_at ?? null,
+    managerEvidence: visibility.showManager ? normalizeTexts(row?.manager_evidence, competencyIds, 600) : {},
+    managerName: personName(findPerson(directory, row?.manager_hr_id ?? rep.managerHrId)),
+    managerRatings,
+    managerSubmittedAt: row?.manager_submitted_at ?? null,
+    repAcknowledgedAt: row?.rep_acknowledged_at ?? null,
+    selfEvidence: visibility.showSelf ? normalizeTexts(row?.self_evidence, competencyIds, 600) : {},
+    selfRatings,
+    selfSubmittedAt: row?.self_submitted_at ?? null,
+    showManager: visibility.showManager,
+    showSelf: visibility.showSelf,
+    status: surveyStatus(row),
+    summary: both ? summarizeCompetencySurvey(selfRatings, managerRatings) : null,
+    topPriorities: both ? readTopPriorities(row?.top_priorities) : [],
+  };
+}
+
+function toAppraisalView(
+  row: AppraisalDbRow | null,
+  input: {
+    year: number;
+    today: string;
+    directory: readonly EmployeeDirectoryRow[];
+    rep: EmployeeDirectoryRow;
+    survey: SurveyDbRow | null;
+    viewer: { isRep: boolean; canFill: boolean; canHrSignOff: boolean };
+  },
+): AppraisalView {
+  const { viewer } = input;
+  // The rep is sent nothing of an appraisal his District Manager has not shared.
+  const hidden = viewer.isRep && !row?.shared_at;
+  const visible = hidden ? null : row;
+  const stored: StoredKpiFigures = readStoredKpiFigures(visible?.kpi_figures);
+  const figures = appraisalFiguresFromStored(stored);
+  const selfRatings = normalizeRatings(visible?.self_ratings, appraisalCompetencyKeys);
+  const managerRatings = normalizeRatings(visible?.manager_ratings, appraisalCompetencyKeys);
+  const compliance = normalizeCompliance(visible?.compliance);
+  const results = buildAppraisalResults(figures);
+  const competency = buildAppraisalCompetencies(selfRatings, managerRatings);
+  const surveyDone = Boolean(input.survey?.manager_submitted_at);
+  const employeeAcknowledged = Boolean(row?.employee_acknowledged_at);
+  const potential = visible?.potential && visible.potential in appraisalPotentials ? (visible.potential as AppraisalPotential) : null;
+  return {
+    canEdit: viewer.canFill && !employeeAcknowledged,
+    canHr: viewer.canHrSignOff && Boolean(row?.shared_at) && !row?.hr_acknowledged_at,
+    canSelf: viewer.isRep && Boolean(row?.shared_at) && !employeeAcknowledged,
+    competency,
+    compliance,
+    developmentAreas: normalizePlanRows(visible?.development_areas, strengthFields, 6),
+    employeeAcknowledgedAt: visible?.employee_acknowledged_at ?? null,
+    employeeComments: visible?.employee_comments ?? "",
+    evidence: normalizeTexts(visible?.evidence, appraisalCompetencyKeys, 600),
+    exists: Boolean(visible),
+    figureMonths: hidden
+      ? []
+      : appraisalCrmMonths(input.year, input.today).map((month) => ({
+          found: stored.crm[month]?.found ?? false,
+          month,
+          read: Boolean(stored.crm[month]),
+        })),
+    figures,
+    hidden,
+    hrAcknowledgedAt: visible?.hr_acknowledged_at ?? null,
+    hrAcknowledgedByName: visible?.hr_acknowledged_by ? personName(findPerson(input.directory, visible.hr_acknowledged_by)) : null,
+    hrComments: visible?.hr_comments ?? "",
+    idp: normalizePlanRows(visible?.idp, idpFields, 8),
+    kpiComments: normalizeTexts(visible?.kpi_comments, kpiKeys, 400),
+    managerAcknowledgedAt: visible?.manager_acknowledged_at ?? null,
+    managerComments: visible?.manager_comments ?? "",
+    managerName: personName(findPerson(input.directory, visible?.manager_hr_id ?? input.rep.managerHrId)),
+    managerRatings,
+    overall: buildAppraisalOverall(results, competency, compliance),
+    potential,
+    results,
+    reviewDate: visible?.review_date ?? null,
+    reviewYear: input.year,
+    salesReadAt: stored.sales?.readAt || null,
+    selfRatings,
+    sharedAt: visible?.shared_at ?? null,
+    status: hidden ? "notStarted" : appraisalStatus(row),
+    strengths: normalizePlanRows(visible?.strengths, strengthFields, 6),
+    // The survey's District Manager ratings are evidence for whoever rates — never sent to the rep
+    // before both survey sides are in, which the appraisal's own sharing does not prove.
+    surveyEvidence: surveyDone && !viewer.isRep ? appraisalEvidenceFromSurvey(normalizeRatings(input.survey?.manager_ratings, competencyIds)) : {},
+  };
+}
+
+// ─── Reads ────────────────────────────────────────────────────────────────────
+
+async function readReportsForRep(repHrId: string): Promise<ReportDbRow[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("rep_field_coaching_reports")
+    .select(reportColumns)
+    .eq("rep_hr_id", repHrId)
+    .order("visit_date", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(60);
+  if (error) throw error;
+  return (data ?? []) as ReportDbRow[];
+}
+
+async function readSurvey(repHrId: string, cycleKey: string): Promise<SurveyDbRow | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("rep_competency_surveys")
+    .select(surveyColumns)
+    .eq("rep_hr_id", repHrId)
+    .eq("cycle_key", cycleKey)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as SurveyDbRow | null) ?? null;
+}
+
+async function readAppraisal(repHrId: string, year: number): Promise<AppraisalDbRow | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("rep_performance_appraisals")
+    .select(appraisalColumns)
+    .eq("rep_hr_id", repHrId)
+    .eq("review_year", year)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as AppraisalDbRow | null) ?? null;
+}
+
+type LoadedRep = {
+  today: string;
+  year: number;
+  directory: EmployeeDirectoryRow[];
+  rep: EmployeeDirectoryRow;
+  viewerPerson: EmployeeDirectoryRow | null;
+  isRep: boolean;
+  canFill: boolean;
+  reports: ReportDbRow[];
+  survey: SurveyDbRow | null;
+  appraisal: AppraisalDbRow | null;
+};
+
+/** One rep's three forms for a year, after the question "may this viewer read them at all?". */
+async function loadRep(access: AccessContext, repHrId: string, yearInput: unknown): Promise<LoadedRep> {
+  if (!canOpenRepDevelopment(access)) forbidden(`${access.role} cannot open Rep Development.`);
+  const today = currentCairoDateOnlyIso();
+  const year = parseRepDevelopmentYear(yearInput, today);
+  const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+  const rep = findPerson(directory, repHrId);
+  if (!rep || !isRepDevelopmentRep(rep)) throw new RepDevelopmentError("This Medical Representative was not found.", 404);
+
+  const isRep = isRepDevelopmentSubject(access, rep.hrId);
+  const [reports, survey, appraisal] = await Promise.all([
+    readReportsForRep(rep.hrId),
+    readSurvey(rep.hrId, String(year)),
+    readAppraisal(rep.hrId, year),
+  ]);
+  if (!isRep) {
+    const filledByViewer =
+      reports.some((row) => hrIdsMatch(row.coach_hr_id, access.hrId)) ||
+      hrIdsMatch(survey?.manager_hr_id, access.hrId) ||
+      hrIdsMatch(appraisal?.manager_hr_id, access.hrId);
+    if (!canReadRepAsManager(access, rep, buildRepDevelopmentChainIndex(directory), filledByViewer)) {
+      forbidden("these forms belong to another team.");
+    }
+  }
+  return {
+    appraisal,
+    canFill: isActive(rep) && canFillForRep(access, rep),
+    directory,
+    isRep,
+    rep,
+    reports,
+    survey,
+    today,
+    viewerPerson: findPerson(directory, access.hrId),
+    year,
+  };
+}
+
+function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecord {
+  const { rep, directory, isRep, canFill, year, today } = loaded;
+  const manager = findPerson(directory, rep.managerHrId);
+  const viewer = { canFill, canHrSignOff: canGiveHrSignOff(access), hrId: access.hrId, isRep };
+  // The rep reads only the reports shared with him.
+  const readable = loaded.reports.filter((row) => !isRep || Boolean(row.shared_at));
+  const reports = readable.map((row) => toReportView(row, directory, viewer));
+  const yearPrefix = `${year}-`;
+  return {
+    appraisal: toAppraisalView(loaded.appraisal, { directory, rep, survey: loaded.survey, today, viewer, year }),
+    coaching: {
+      reports,
+      yearAverage: averageFieldCoachingSummaries(
+        reports.filter((report) => report.visitDate.startsWith(yearPrefix)).map((report) => report.summary),
+      ),
+    },
+    competency: toSurveyView(loaded.survey, String(year), directory, rep, viewer),
+    rep: {
+      active: isActive(rep),
+      districtName: districtFor(rep, manager),
+      hrId: rep.hrId,
+      lineName: rep.lineName ?? null,
+      managerName: personName(manager) ?? rep.managerName ?? null,
+      name: personName(rep) ?? "Medical Representative",
+      territory: rep.areaName ?? null,
+    },
+    today,
+    viewer: {
+      canFill,
+      canHrSignOff: viewer.canHrSignOff,
+      isRep,
+      name: personName(loaded.viewerPerson),
+      role: access.role,
+    },
+    year,
+    years: repDevelopmentYears(today),
+  };
+}
+
+/** One Medical Rep's three forms for a year, as this viewer may read them. */
+export async function getRepDevelopmentRecord(
+  access: AccessContext,
+  repHrId: string,
+  options: { year?: unknown } = {},
+): Promise<RepDevelopmentRecord> {
+  return toRecord(access, await loadRep(access, repHrId, options.year));
+}
+
+/** The list a manager or company reader opens: every rep he may read, with where each form stands. */
+export async function getRepDevelopmentWorkspace(
+  access: AccessContext,
+  options: { year?: unknown } = {},
+): Promise<RepDevelopmentWorkspace> {
+  if (!canOpenRepDevelopment(access)) forbidden(`${access.role} cannot open Rep Development.`);
+  const today = currentCairoDateOnlyIso();
+  const year = parseRepDevelopmentYear(options.year, today);
+  const directory = await getEmployeeDirectoryRows({ includeInactive: true });
+  const viewerPerson = findPerson(directory, access.hrId);
+  const base = {
+    today,
+    viewer: {
+      canFill: false,
+      isRep: false,
+      name: personName(viewerPerson),
+      ownHrId: null as string | null,
+      role: access.role,
+    },
+    year,
+    years: repDevelopmentYears(today),
+  };
+
+  // A Medical Rep has no list: his page is his own record.
+  if (!canOpenRepDevelopmentTeam(access)) {
+    const own = viewerPerson && isRepDevelopmentRep(viewerPerson) ? viewerPerson.hrId : null;
+    return { ...base, reps: [], teamTna: { repsRated: 0, rows: buildTeamTna([]) }, viewer: { ...base.viewer, isRep: true, ownHrId: own } };
+  }
+
+  const chainIndex = buildRepDevelopmentChainIndex(directory);
+  const reps = directory.filter(
+    (person) => isActive(person) && isRepDevelopmentRep(person) && canReadRepAsManager(access, person, chainIndex),
+  );
+  const repKeys = new Set(reps.map((person) => keyOf(person.hrId)).filter(Boolean));
+  const inScope = (hrId: string) => repKeys.has(keyOf(hrId));
+
+  const supabase = getSupabaseAdmin();
+  const [reportRows, surveyRows, appraisalRows] = await Promise.all([
+    fetchAllRows<Pick<ReportDbRow, "rep_hr_id" | "visit_date" | "scores">>(
+      () =>
+        supabase
+          .from("rep_field_coaching_reports")
+          .select("rep_hr_id,visit_date,scores")
+          .gte("visit_date", `${year}-01-01`)
+          .lte("visit_date", `${year}-12-31`),
+      "id",
+    ),
+    fetchAllRows<SurveyDbRow>(() => supabase.from("rep_competency_surveys").select(surveyColumns).eq("cycle_key", String(year)), "id"),
+    fetchAllRows<AppraisalDbRow>(
+      () => supabase.from("rep_performance_appraisals").select(appraisalColumns).eq("review_year", year),
+      "id",
+    ),
+  ]);
+
+  const reportsByRep = new Map<string, Array<Pick<ReportDbRow, "rep_hr_id" | "visit_date" | "scores">>>();
+  for (const row of reportRows) {
+    if (!inScope(row.rep_hr_id)) continue;
+    const key = keyOf(row.rep_hr_id);
+    reportsByRep.set(key, [...(reportsByRep.get(key) ?? []), row]);
+  }
+  const surveyByRep = new Map(surveyRows.filter((row) => inScope(row.rep_hr_id)).map((row) => [keyOf(row.rep_hr_id), row] as const));
+  const appraisalByRep = new Map(
+    appraisalRows.filter((row) => inScope(row.rep_hr_id)).map((row) => [keyOf(row.rep_hr_id), row] as const),
+  );
+
+  const rows: RepDevelopmentRepRow[] = reps
+    .map((rep) => {
+      const key = keyOf(rep.hrId);
+      const manager = findPerson(directory, rep.managerHrId);
+      const repReports = reportsByRep.get(key) ?? [];
+      const average = averageFieldCoachingSummaries(
+        repReports.map((row) => summarizeFieldCoaching(normalizeRatings(row.scores, fieldCoachingSkillKeys))),
+      );
+      const appraisal = appraisalByRep.get(key) ?? null;
+      const overall = appraisal
+        ? toAppraisalView(appraisal, {
+            directory,
+            rep,
+            survey: null,
+            today,
+            viewer: { canFill: false, canHrSignOff: false, isRep: false },
+            year,
+          }).overall
+        : null;
+      return {
+        appraisal: {
+          finalRating: overall?.finalRating ?? null,
+          provisional: overall?.provisional ?? false,
+          rating: overall?.rating ?? null,
+          status: appraisalStatus(appraisal),
+        },
+        canFill: canFillForRep(access, rep),
+        coaching: {
+          average: average.overallAverage,
+          count: repReports.length,
+          lastVisitDate: repReports.map((row) => row.visit_date).sort().at(-1) ?? null,
+        },
+        competency: surveyStatus(surveyByRep.get(key) ?? null),
+        districtName: districtFor(rep, manager),
+        hrId: rep.hrId,
+        lineName: rep.lineName ?? null,
+        managerName: personName(manager) ?? rep.managerName ?? null,
+        name: personName(rep) ?? "Medical Representative",
+      };
+    })
+    .sort((left, right) => left.name.localeCompare(right.name));
+
+  const handedIn = [...surveyByRep.values()].filter((row) => row.manager_submitted_at);
+  return {
+    ...base,
+    reps: rows,
+    teamTna: {
+      repsRated: handedIn.length,
+      rows: buildTeamTna(handedIn.map((row) => normalizeRatings(row.manager_ratings, competencyIds))),
+    },
+    viewer: { ...base.viewer, canFill: rows.some((row) => row.canFill) },
+  };
+}
+
+// ─── Writes ───────────────────────────────────────────────────────────────────
+
+export type RepDevelopmentSaveInput = {
+  form: string;
+  action: string;
+  repHrId: string;
+  year?: unknown;
+  payload: Record<string, unknown>;
+};
+
+function requireFiller(loaded: LoadedRep): EmployeeDirectoryRow {
+  if (!loaded.canFill || !loaded.viewerPerson) {
+    forbidden("only the Medical Representative's own District Manager fills this.");
+  }
+  return loaded.viewerPerson;
+}
+
+function requireRep(loaded: LoadedRep) {
+  if (!loaded.isRep) forbidden("only the Medical Representative fills this.");
+  if (!isActive(loaded.rep)) forbidden("this record is closed.");
+}
+
+async function saveCoaching(access: AccessContext, loaded: LoadedRep, action: string, payload: Record<string, unknown>) {
+  const supabase = getSupabaseAdmin();
+  const now = new Date().toISOString();
+  const actor = hrIdForStorage(access.hrId);
+  const reportId = typeof payload.reportId === "string" && payload.reportId ? payload.reportId : null;
+  const existing = reportId ? (loaded.reports.find((row) => row.id === reportId) ?? null) : null;
+  if (reportId && !existing) throw new RepDevelopmentError("This report was not found.", 404);
+
+  if (action === "rep-comment") {
+    requireRep(loaded);
+    if (!existing?.shared_at) forbidden("this report has not been shared with you.");
+    if (existing.rep_acknowledged_at) throw new RepDevelopmentError("You have already acknowledged this report.", 409);
+    const { error } = await supabase
+      .from("rep_field_coaching_reports")
+      .update({
+        rep_acknowledged_at: payload.acknowledge === true ? now : null,
+        rep_comments: normalizeText(payload.repComments, 2000) || null,
+        updated_at: now,
+        updated_by: actor,
+      })
+      .eq("id", existing.id);
+    if (error) throw error;
+    return;
+  }
+
+  if (action !== "save") throw new RepDevelopmentError("Unknown action.");
+  const coach = requireFiller(loaded);
+  if (existing) {
+    if (!hrIdsMatch(existing.coach_hr_id, coach.hrId)) forbidden("another District Manager wrote this report.");
+    if (existing.rep_acknowledged_at) {
+      throw new RepDevelopmentError("The Medical Representative has acknowledged this report. It can no longer be changed.", 409);
+    }
+  }
+  const visitDate = normalizeDateOnly(payload.visitDate);
+  if (!visitDate) throw new RepDevelopmentError("Enter the date of the visit.");
+  if (visitDate > loaded.today) throw new RepDevelopmentError("The date of the visit cannot be in the future.");
+  const nextVisitDate = normalizeDateOnly(payload.nextVisitDate);
+  const scores = normalizeRatings(payload.scores, fieldCoachingSkillKeys);
+  const share = payload.share === true;
+  if (share && Object.keys(scores).length === 0) {
+    throw new RepDevelopmentError("Rate at least one skill before sharing the report.");
+  }
+  const calls = typeof payload.callsObserved === "number" ? payload.callsObserved : Number.NaN;
+  const callsObserved = Number.isInteger(calls) && calls >= 0 && calls <= 60 ? calls : null;
+  const visitType = toVisitType(typeof payload.visitType === "string" ? payload.visitType : null);
+
+  const row = {
+    action_plan: normalizePlanRows(payload.actionPlan, actionPlanFields, 6),
+    calls_observed: callsObserved,
+    follow_up_focus: normalizeText(payload.followUpFocus, 600) || null,
+    key_strengths: normalizeText(payload.keyStrengths, 2000) || null,
+    line_name: loaded.rep.lineName ?? null,
+    next_visit_date: nextVisitDate,
+    observations: normalizeTexts(payload.observations, sectionKeys, 1200),
+    priority_areas: normalizeText(payload.priorityAreas, 2000) || null,
+    scores,
+    shared_at: existing?.shared_at ?? (share ? now : null),
+    specialties: normalizeText(payload.specialties, 300) || null,
+    territory: normalizeText(payload.territory, 200) || loaded.rep.areaName || null,
+    updated_at: now,
+    updated_by: actor,
+    visit_date: visitDate,
+    visit_type: visitType,
+  };
+  const result = existing
+    ? await supabase.from("rep_field_coaching_reports").update(row).eq("id", existing.id)
+    : await supabase.from("rep_field_coaching_reports").insert({
+        ...row,
+        coach_hr_id: coach.hrId,
+        coach_role: access.role,
+        created_by: actor,
+        rep_hr_id: loaded.rep.hrId,
+      });
+  if (result.error) throw result.error;
+}
+
+async function saveCompetency(access: AccessContext, loaded: LoadedRep, action: string, payload: Record<string, unknown>) {
+  const supabase = getSupabaseAdmin();
+  const now = new Date().toISOString();
+  const actor = hrIdForStorage(access.hrId);
+  const existing = loaded.survey;
+  const cycleKey = String(loaded.year);
+
+  const write = async (patch: Record<string, unknown>) => {
+    const row = { ...patch, updated_at: now, updated_by: actor };
+    const result = existing
+      ? await supabase.from("rep_competency_surveys").update(row).eq("id", existing.id)
+      : await supabase.from("rep_competency_surveys").insert({
+          manager_hr_id: findPerson(loaded.directory, loaded.rep.managerHrId)?.hrId ?? null,
+          ...row,
+          created_by: actor,
+          cycle_key: cycleKey,
+          rep_hr_id: loaded.rep.hrId,
+        });
+    if (result.error) throw result.error;
+  };
+
+  const submit = payload.submit === true;
+  if (action === "save-self") {
+    requireRep(loaded);
+    if (existing?.self_submitted_at) throw new RepDevelopmentError("You have already handed in your self-assessment.", 409);
+    const ratings = normalizeRatings(payload.ratings, competencyIds);
+    if (submit && !competencyRatingsComplete(ratings)) {
+      throw new RepDevelopmentError("Rate every competency before you hand in the survey.");
+    }
+    await write({
+      self_evidence: normalizeTexts(payload.evidence, competencyIds, 600),
+      self_ratings: ratings,
+      self_submitted_at: submit ? now : null,
+    });
+    return;
+  }
+
+  if (action === "save-manager") {
+    const manager = requireFiller(loaded);
+    if (existing?.manager_submitted_at) throw new RepDevelopmentError("You have already handed in your ratings.", 409);
+    const ratings = normalizeRatings(payload.ratings, competencyIds);
+    if (submit && !competencyRatingsComplete(ratings)) {
+      throw new RepDevelopmentError("Rate every competency before you hand in the survey.");
+    }
+    await write({
+      assessment_date: submit ? loaded.today : (existing?.assessment_date ?? null),
+      manager_evidence: normalizeTexts(payload.evidence, competencyIds, 600),
+      manager_hr_id: manager.hrId,
+      manager_ratings: ratings,
+      manager_submitted_at: submit ? now : null,
+    });
+    return;
+  }
+
+  const both = Boolean(existing?.self_submitted_at && existing?.manager_submitted_at);
+  if (action === "agree") {
+    requireFiller(loaded);
+    if (!existing || !both) throw new RepDevelopmentError("Both sides hand in their ratings before the actions are agreed.", 409);
+    if (existing.rep_acknowledged_at) {
+      throw new RepDevelopmentError("The Medical Representative has acknowledged this survey. It can no longer be changed.", 409);
+    }
+    await write({
+      development_actions: normalizeTexts(payload.developmentActions, competencyIds, 600),
+      top_priorities: readTopPriorities(payload.topPriorities),
+    });
+    return;
+  }
+
+  if (action === "acknowledge") {
+    if (!existing || !both) throw new RepDevelopmentError("Both sides hand in their ratings before the survey is acknowledged.", 409);
+    if (loaded.isRep) {
+      requireRep(loaded);
+      await write({ rep_acknowledged_at: existing.rep_acknowledged_at ?? now });
+      return;
+    }
+    requireFiller(loaded);
+    await write({ manager_acknowledged_at: existing.manager_acknowledged_at ?? now });
+    return;
+  }
+
+  throw new RepDevelopmentError("Unknown action.");
+}
+
+async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: string, payload: Record<string, unknown>) {
+  const supabase = getSupabaseAdmin();
+  const now = new Date().toISOString();
+  const actor = hrIdForStorage(access.hrId);
+  const existing = loaded.appraisal;
+
+  const update = async (patch: Record<string, unknown>) => {
+    if (!existing) throw new RepDevelopmentError("This appraisal has not been started.", 409);
+    const { error } = await supabase
+      .from("rep_performance_appraisals")
+      .update({ ...patch, updated_at: now, updated_by: actor })
+      .eq("id", existing.id);
+    if (error) throw error;
+  };
+
+  if (action === "self") {
+    requireRep(loaded);
+    if (!existing?.shared_at) forbidden("this appraisal has not been shared with you.");
+    if (existing.employee_acknowledged_at) throw new RepDevelopmentError("You have already acknowledged this appraisal.", 409);
+    await update({
+      employee_acknowledged_at: payload.acknowledge === true ? now : null,
+      employee_comments: normalizeText(payload.employeeComments, 2000) || null,
+      self_ratings: normalizeRatings(payload.selfRatings, appraisalCompetencyKeys),
+    });
+    return;
+  }
+
+  if (action === "hr") {
+    if (!canGiveHrSignOff(access)) forbidden("only the Training Manager signs for HR / L&D.");
+    if (!existing?.shared_at) throw new RepDevelopmentError("The District Manager shares the appraisal before HR / L&D signs it.", 409);
+    if (existing.hr_acknowledged_at) throw new RepDevelopmentError("HR / L&D has already signed this appraisal.", 409);
+    const acknowledge = payload.acknowledge === true;
+    await update({
+      hr_acknowledged_at: acknowledge ? now : null,
+      hr_acknowledged_by: acknowledge ? (loaded.viewerPerson?.hrId ?? actor) : null,
+      hr_comments: normalizeText(payload.hrComments, 2000) || null,
+    });
+    return;
+  }
+
+  // Everything below is the District Manager's.
+  const manager = requireFiller(loaded);
+  if (existing?.employee_acknowledged_at) {
+    throw new RepDevelopmentError("The Medical Representative has acknowledged this appraisal. It can no longer be changed.", 409);
+  }
+  const write = async (patch: Record<string, unknown>) => {
+    const row = { ...patch, manager_hr_id: manager.hrId, updated_at: now, updated_by: actor };
+    const result = existing
+      ? await supabase.from("rep_performance_appraisals").update(row).eq("id", existing.id)
+      : await supabase.from("rep_performance_appraisals").insert({
+          ...row,
+          created_by: actor,
+          rep_hr_id: loaded.rep.hrId,
+          review_year: loaded.year,
+        });
+    if (result.error) throw result.error;
+  };
+
+  if (action === "read-figures") {
+    const stored = readStoredKpiFigures(existing?.kpi_figures);
+    const target = typeof payload.target === "string" ? payload.target : "";
+    if (target === "sales") {
+      stored.sales = await readAppraisalSales(access, loaded.rep.hrId, loaded.year);
+    } else if (appraisalCrmMonths(loaded.year, loaded.today).includes(target)) {
+      stored.crm[target] = await readAppraisalCrmMonth(access, loaded.rep.hrId, target, loaded.today);
+    } else {
+      throw new RepDevelopmentError("Choose the figures to read.");
+    }
+    await write({ kpi_figures: stored });
+    return;
+  }
+
+  if (action !== "save") throw new RepDevelopmentError("Unknown action.");
+  const share = payload.share === true;
+  const managerRatings = normalizeRatings(payload.managerRatings, appraisalCompetencyKeys);
+  if (share && Object.keys(managerRatings).length < appraisalCompetencyKeys.size) {
+    throw new RepDevelopmentError("Rate every competency before sharing the appraisal.");
+  }
+  const potential = typeof payload.potential === "string" && payload.potential in appraisalPotentials ? payload.potential : null;
+  await write({
+    compliance: normalizeCompliance(payload.compliance),
+    development_areas: normalizePlanRows(payload.developmentAreas, strengthFields, 6),
+    evidence: normalizeTexts(payload.evidence, appraisalCompetencyKeys, 600),
+    idp: normalizePlanRows(payload.idp, idpFields, 8),
+    kpi_comments: normalizeTexts(payload.kpiComments, kpiKeys, 400),
+    manager_acknowledged_at: existing?.manager_acknowledged_at ?? (payload.acknowledge === true ? now : null),
+    manager_comments: normalizeText(payload.managerComments, 2000) || null,
+    manager_ratings: managerRatings,
+    potential,
+    review_date: normalizeDateOnly(payload.reviewDate),
+    shared_at: existing?.shared_at ?? (share ? now : null),
+    strengths: normalizePlanRows(payload.strengths, strengthFields, 6),
+  });
+}
+
+/** Every save of the three forms. Returns the rep's record as the viewer now reads it. */
+export async function saveRepDevelopment(access: AccessContext, input: RepDevelopmentSaveInput): Promise<RepDevelopmentRecord> {
+  await assertTestAccountWriteIsDryRun(access);
+  const loaded = await loadRep(access, input.repHrId, input.year);
+  if (input.form === "coaching") await saveCoaching(access, loaded, input.action, input.payload);
+  else if (input.form === "competency") await saveCompetency(access, loaded, input.action, input.payload);
+  else if (input.form === "appraisal") await saveAppraisal(access, loaded, input.action, input.payload);
+  else throw new RepDevelopmentError("Unknown form.");
+  return getRepDevelopmentRecord(access, input.repHrId, { year: loaded.year });
+}

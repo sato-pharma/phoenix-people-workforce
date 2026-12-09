@@ -220,6 +220,10 @@ export type PermissionResource =
   // coaching matrix skills; the Training Manager owns the settings and the skills list. NEVER the
   // person rated — capped in `hardBoundaryAllowedActions`, and the service refuses a self-read.
   | "coaching_skills_survey"
+  // Rep Development (owner, 9 Dec 2026, Salma Labib's three forms): the Field Coaching Report, the
+  // MR Competency Survey and the MR Performance Appraisal. The District Manager fills, the Medical Rep
+  // fills his own side and acknowledges, the chain reads. Fine rules: src/lib/coaching/rep-development/access.ts.
+  | "rep_development"
   | "communication"
   | "hr_calendar"
   // HR Reminders (owner, 2026-10-17): the HR team's shared notes, reminders and calendar. `read`
@@ -389,6 +393,7 @@ export const permissionResources: PermissionResource[] = [
   "contracts",
   "coaching",
   "coaching_skills_survey",
+  "rep_development",
   "communication",
   "user_admin",
   "permission_admin",
@@ -838,6 +843,17 @@ function hardBoundaryAllowedActions(role: PhoenixRole, resource: PermissionResou
         return ["read"];
       }
       return [];
+    case "rep_development":
+      // The owner, 9 Dec 2026: the District Manager fills the three forms, the Medical Rep fills his own
+      // side and acknowledges, the Training Manager and the Super Admin give the HR / L&D sign-off
+      // (all `update`); the chain above, the CEO and the SFE Manager read. Nobody else, by any override.
+      if (role === "Super Admin" || role === "District Manager" || role === "Training Manager" || role === "Medical Rep") {
+        return ["read", "update"];
+      }
+      if (role === "CEO" || role === "SFE Manager" || role === "National Sales Manager" || role === "Regional Manager") {
+        return ["read"];
+      }
+      return [];
     case "marketing_roi_refresh":
       return role === "Super Admin" || role === "CEO" ? ["read", "update"] : [];
     case "field_absence":
@@ -1151,6 +1167,7 @@ const defaultPermissionMatrix: PermissionMap = {
     contracts: allActions,
     coaching: allActions,
     coaching_skills_survey: ["read", "create", "update"],
+    rep_development: ["read", "update"],
     employee_documents: allActions,
     employee_profile: allActions,
     employees: allActions,
@@ -1251,6 +1268,7 @@ const defaultPermissionMatrix: PermissionMap = {
     contracts: ["read", "export"],
     coaching: ["read"],
     coaching_skills_survey: ["read"],
+    rep_development: ["read"],
     employee_profile: ["read", "update", "export"],
     // NOTE: hard boundary (hardBoundaryAllowedActions → "employees" → Super Admin only) removes
     // these actions at runtime. CEO sees only their own employee record via canSeeEmployee().
@@ -1483,6 +1501,9 @@ const defaultPermissionMatrix: PermissionMap = {
     report_it: ["read", "create"],
   },
   "Medical Rep": {
+    // Rep Development (owner, 9 Dec 2026): his OWN three forms only — his self-assessment, his comments
+    // and his acknowledgement. The service refuses anybody else's.
+    rep_development: ["read", "update"],
     attendance: ["read"],
     crm_visits: ["read"],
     // Native visit entry — his OWN visits only, and only while his line is the pilot line.
@@ -1556,6 +1577,7 @@ const defaultPermissionMatrix: PermissionMap = {
     leave: ["read", "create", "approve", "export"],
     coaching: ["read"],
     coaching_skills_survey: ["read", "create", "update"],
+    rep_development: ["read", "update"],
     organogram: ["read"],
     payroll: ["read", "export"],
     payslips: ["read", "export"],
@@ -1610,6 +1632,7 @@ const defaultPermissionMatrix: PermissionMap = {
     leave: ["read", "create", "approve", "export"],
     coaching: ["read"],
     coaching_skills_survey: ["read"],
+    rep_development: ["read"],
     organogram: ["read"],
     payroll: ["read", "export"],
     payslips: ["read", "export"],
@@ -1670,6 +1693,7 @@ const defaultPermissionMatrix: PermissionMap = {
     leave: ["read", "create", "approve", "export"],
     coaching: ["read"],
     coaching_skills_survey: ["read"],
+    rep_development: ["read"],
     probation: ["read", "export"],
     payroll: ["read", "export"],
     payslips: ["read", "export"],
@@ -1805,6 +1829,7 @@ const defaultPermissionMatrix: PermissionMap = {
     leave: allActions,
     coaching: ["read"],
     coaching_skills_survey: ["read"],
+    rep_development: ["read"],
     // SFE Manager submits the (data-driven) SFE probation assessment. probation:read admits them
     // through the coarse route/middleware gate; the fine boundary (canSubmitSfeAssessment) still
     // restricts writes to SFE Manager / probation admin.
@@ -1837,6 +1862,7 @@ const defaultPermissionMatrix: PermissionMap = {
     leave: ["read", "create", "approve", "export"],
     coaching: ["read", "create", "update"],
     coaching_skills_survey: ["read", "update"],
+    rep_development: ["read", "update"],
     payroll: ["read", "export"],
     payslips: ["read", "export"],
     probation: ["read", "export"],

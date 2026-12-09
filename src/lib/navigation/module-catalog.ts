@@ -70,6 +70,7 @@ export const MODULE_LABELS: Record<PermissionResource, string> = {
   double_visit_analytics: "Double Visit Analytics",
   rep_product_achievement: "Rep Achievement by Product",
   coaching_skills_survey: "Team Coaching Skills Survey",
+  rep_development: "Rep Development",
   early_birds: "Early Birds",
   field_absence: "Field Absence Calendar",
   employee_documents: "Employee Documents",
