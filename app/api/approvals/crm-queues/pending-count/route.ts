@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // Badge counts for the Super Admin's own Phoenix CRM rows — Place Checks, SFE Recommendations, Camera
-// Reviews, Late Visits and Visit Recording (owner, 27 Nov 2026). The sidebar reads these through the
+// Reviews and Visit Recording (owner, 27 Nov 2026). The sidebar reads these through the
 // batched pulse (BATCH_KEY_BY_SRC in src/lib/nav-badge-store.ts); this route answers one queue at a time
 // for any non-batched consumer, in the same {count} shape as its siblings.
 //
@@ -18,7 +18,6 @@ const QUEUE_SLOT: Record<string, keyof SuperAdminCrmQueueBadges> = {
   "place-checks": "placeChecks",
   "sfe-recommended-checks": "sfeRecommendedChecks",
   "camera-reviews": "cameraReviews",
-  "late-visits": "lateVisits",
   "recorded-visits": "recordedVisits",
 };
 

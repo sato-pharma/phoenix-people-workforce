@@ -1,6 +1,9 @@
 /**
- * Phoenix CRM — the filters on Visits held for SFE (owner, 23 Nov 2026: "in the held visits make me advanced
+ * Phoenix CRM — the filters on Far visits held (owner, 23 Nov 2026: "in the held visits make me advanced
  * filters top, to be able to filter instead of passing by all visits to find what I want"). No I/O.
+ *
+ * Since 9 Dec 2026 every far visit kept here is refused as it is saved and nobody approves one, so the page
+ * shows attempts only; `waiting` and `approved` are rows from before that day.
  *
  * The page lists every held visit still waiting and those decided in the last 14 days — 96 on production that
  * day, from 18 reps, 83 of them logged before the customer had a place — so finding one rep's or one
@@ -48,8 +51,8 @@ export type FarVisitHoldFilter = {
 };
 
 export const HOLD_STATUS_LABELS: Record<HoldStatusChoice, string> = {
-  waiting: "Waiting for SFE",
-  approved: "Approved",
+  waiting: "Left waiting before 9 Dec 2026",
+  approved: "Approved before 9 Dec 2026",
   refused: "Refused",
 };
 
@@ -66,7 +69,7 @@ export const HOLD_DISTANCE_LABELS: Record<HoldDistanceBand, string> = {
 };
 
 export const HOLD_SORT_LABELS: Record<HoldSort, string> = {
-  waiting_newest: "Waiting first, newest held first",
+  waiting_newest: "Newest attempt first",
   visit_newest: "Newest visit first",
   visit_oldest: "Oldest visit first",
   farthest: "Farthest from the saved place first",

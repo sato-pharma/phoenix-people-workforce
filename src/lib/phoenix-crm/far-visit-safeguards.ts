@@ -16,8 +16,10 @@
  *   B · ALERT ON A STUCK REP — five far refusals from one tight spot on one customer inside seven days, spread
  *       over at least two minutes (23 Nov 2026), tell the
  *       Super Admin and the SFE Manager, once, in-app and on Telegram, never by email.
- *   C · HOLD, DON'T REFUSE — after those five, the next visit from the same spot is SAVED and held for the
- *       SFE: it counts in nothing until the SFE approves it. This bends his 2026-10-20 refuse rule.
+ *   C · KEEP THE ATTEMPT — after those five, the next visit from the same spot is SAVED as a refused attempt:
+ *       it never counts, nobody approves it, and its map is read on the far-visits page (owner, 9 Dec 2026:
+ *       "It is by default refused … no option to approve … the screen is only showing me their trials").
+ *       From 10 Nov to 9 Dec 2026 it waited for the SFE, who could approve it.
  *   D · A WIDER LINE FOR AN ACCOUNT — a hospital or pharmacy account (AM) refuses a visit only past 500 m;
  *       a doctor's clinic (PM) stays at the settings' 300 m.
  *
@@ -256,7 +258,7 @@ export function stuckAtOneSpot(tries: readonly FarTry[]): StuckVerdict {
 }
 
 /**
- * C · is THIS visit saved and held instead of refused? Only when the tries BEFORE it already make him
+ * C · is THIS visit saved as a refused attempt instead of turned away at the door? Only when the tries BEFORE it already make him
  * stuck, and this reading is itself sharp and at the same spot — a rep who walks off somewhere else is
  * refused as before.
  */
@@ -277,8 +279,8 @@ export function holdInsteadOfRefuse(earlierTries: readonly FarTry[], reading: Fa
  * where it was taken — measured on production that day, 45 rep visits since 20 October sat past the line
  * of the place the customer was later validated at, and every one of them counted.
  *
- * It is HELD for the SFE, exactly as C holds one — never refused and never deleted: the rep may have stood
- * at the right door with the place then saved at the wrong one, and only a person can tell. Only the visit
+ * It is kept as a refused attempt, exactly as C keeps one, and never deleted (owner, 9 Dec 2026: refused by
+ * default, nobody approves it; until that day it waited for the SFE). Only the visit
  * the save itself would have refused: the rep's own entry, on or after the far rule's first day, never a
  * copied old visit and never an archived one.
  */
@@ -315,16 +317,39 @@ export const RECHECK_MIN_TRIES = 3;
 /** A place with this many measured visits and not one of them inside the line is on the list. */
 export const RECHECK_MIN_FAR_VISITS = 2;
 
-/** What the rep reads on a held visit: it is saved, and when it counts. Never why, never a distance. */
-export const FAR_VISIT_HELD_NOTE = "Saved. This visit counts once SFE approves it.";
+/**
+ * 🔴 A FAR VISIT KEPT ON THE BOARD IS REFUSED THE MOMENT IT IS KEPT, AND NOBODY APPROVES IT (owner, 9 Dec 2026:
+ * "it is by default refused because it is not meeting the requirement … No option to approve … The screen is only
+ * showing me their trials"). From 10 Nov to 9 Dec 2026 such a visit waited (`sfe_pending`) for the SFE Manager or
+ * the Super Admin, who could approve it into the counts. Now the row is written `refused` by the system: the page
+ * and its map stay as a record of who tried, and no door changes a row's state.
+ */
+export const FAR_VISIT_REFUSED_BY_RULE_ACTOR = "SYSTEM";
+
+/** Why, kept on the row itself. */
+export const FAR_VISIT_REFUSED_BY_RULE_NOTE = "Refused by rule: a visit submitted away from the customer's place does not count.";
+
+/** What the page reads in place of a person's name on a row the rule refused. */
+export const FAR_VISIT_REFUSED_BY_RULE_LABEL = "By rule";
+
+/** The four columns every new hold is written with. The table's own CHECK pairs a decided state with who and when. */
+export function farVisitRefusedByRule(now: Date): { status: "refused"; decided_by_hr_id: string; decided_at: string; decision_note: string } {
+  return {
+    status: "refused",
+    decided_by_hr_id: FAR_VISIT_REFUSED_BY_RULE_ACTOR,
+    decided_at: now.toISOString(),
+    decision_note: FAR_VISIT_REFUSED_BY_RULE_NOTE,
+  };
+}
 
 /**
- * 🔴 A HELD VISIT THE SFE REFUSED IS SHOWN TO THE REP AS REJECTED, WITH THE MAP (owner, 28 Nov 2026: "reject the
+ * 🔴 A REFUSED FAR VISIT IS SHOWN TO THE REP AS REJECTED, WITH THE MAP (owner, 28 Nov 2026: "reject the
  * visit and show the rep that the visit is rejected … show him what I am seeing in here, the map. He submitted the
  * visit here, and the doctor is here, so it is rejected … But of course, read only"). A FIFTH exception to Golden
  * Rule #1, on his word, for this one case only: his own refused visit, on his own day, read-only — 1 where he
  * submitted it, 2 the customer's saved place, 3 the reading captured with the place's photo. Nothing else he sees
- * moves: no accuracy, no check named, and a visit still waiting or approved shows nothing new.
+ * moves: no accuracy, no check named. Since 9 Dec 2026 every kept far visit is refused as it is saved, so he reads
+ * this from the save on; a row approved before that day shows nothing new.
  */
 export const FAR_VISIT_REJECTED_LABEL = "Rejected";
 
@@ -338,7 +363,7 @@ export const FAR_VISIT_REJECTED_POINT_LABELS = {
   photo: "Where the place's photo was captured",
 } as const;
 
-/** The SFE's decision on a held visit, and the hold's own state. */
+/** The hold's own state. Every hold written since 9 Dec 2026 is `refused`; the other two are rows from before. */
 export type FarVisitHoldStatus = "sfe_pending" | "approved" | "refused";
 
 export function parseFarVisitHoldStatus(value: unknown): FarVisitHoldStatus | null {

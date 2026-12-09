@@ -328,12 +328,14 @@ export function FarVisitWeekReportView({
 
       <WeekFilters reading={reading} report={report} today={today} />
 
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {/* Nothing waits for anybody since 9 Dec 2026 (owner: a far visit is refused by default), so the fourth
+          figure is drawn only for a week that still holds a row left waiting from before. */}
+      <dl className={`grid grid-cols-2 gap-2 ${totals.waiting > 0 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
         {[
           { label: "Reps", value: totals.reps },
           { label: "Reps with a rejection", value: totals.repsWithRejections },
           { label: "Rejected visits", value: rejected },
-          { label: "Waiting for the SFE", value: totals.waiting },
+          ...(totals.waiting > 0 ? [{ label: FAR_VISIT_WEEK_KIND_LABELS.waiting, value: totals.waiting }] : []),
         ].map((fact) => (
           <div className="border border-slate-200 bg-white px-3 py-2" key={fact.label}>
             <dt className="break-words text-xs font-black uppercase tracking-wide text-slate-500">{fact.label}</dt>

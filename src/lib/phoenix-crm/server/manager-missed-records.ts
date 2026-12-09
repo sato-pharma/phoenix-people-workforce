@@ -231,7 +231,7 @@ export async function loadManagerMissedRecordForm(
 export type EnteredManagerMissedVisit = { customerName: string; planned: boolean; duplicate: boolean };
 
 /**
- * Who went with him, when the entry names them — a late visit's body carries the people his phone ticked.
+ * Who went with him, when the entry names them.
  *
  * 🔴 CHECKED AGAINST HIS OWN OFFERS, AND AN UNKNOWN ONE REFUSES THE ENTRY (owner, 24 Nov 2026: "build the three
  * follow-ups"). The same people his own visit form offers (`loadCompanionOffers`); somebody no longer among them is

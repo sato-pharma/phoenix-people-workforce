@@ -93,7 +93,7 @@ export function ownRepSeats(viewer: PhoenixCrmViewer, hrId: string): OrgSeat[] {
   return ownTerritories(viewer.org, hrId).filter((seat) => personKey(seat.occupantHrId) === key);
 }
 
-/** The key the manager door takes: his manager seat, or his product-manager row (`late-visits.ts`'s rule). */
+/** The key the manager door takes: his manager seat, or his product-manager row. */
 function managerKeyOf(viewer: PhoenixCrmViewer, hrId: string): string {
   const key = personKey(hrId);
   const seat = managersInScope(viewer.org, viewer.hrId, viewer.basis).find((member) => personKey(member.hrId) === key)?.seat.seatId;
