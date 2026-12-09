@@ -214,7 +214,8 @@ export const API_PAGE_MAP: Readonly<Record<string, ApiPageTargets>> = {
 
   // ── Field force: Phoenix CRM, field work, outstation ──────────────────────────────────────────
   "/api/phoenix-crm": { admin: "/admin/field-crm", portal: "/employee-portals/field-crm" },
-  // Phoenix Support's "Get help" button, on the rep's own validation screens (never the admin shell).
+  // Phoenix Support's "Get help" button, on the rep's own validation screens (never the admin shell); the
+  // portal's Phoenix Support page (/employee-portals/phoenix-support) asks the same address.
   "/api/support-bot/help-link": { portal: "/employee-portals/field-crm" },
   "/api/phoenix-crm/double-visit-requests": {
     admin: "/admin/phoenix-crm/double-visit-requests",

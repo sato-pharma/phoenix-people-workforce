@@ -103,6 +103,9 @@ export type EmployeePortalNavVisibility = {
   // Monthly Plan submission link can be removed for a role while keeping this one.
   showPlanningCalendarTab?: boolean;
   showSupportTab?: boolean;
+  // Phoenix Support, the employees' Telegram help desk (owner, 9 Dec 2026: "Phoenix Support in the menu").
+  // Every portal role: its page is gated by internal_messages read, which every active role holds.
+  showPhoenixSupportTab?: boolean;
   // Recruitment & Hiring group (Recruitment, CV Database, Hiring Documents) plus HR
   // Support Requests (which lives in the "HR Support" section) — Talent Acquisition's
   // portal mirror of the admin-shell hrAuthorityNavigationRoles tools. See
@@ -970,6 +973,7 @@ export function resolveEmployeePortalNavVisibility(
       isTrainingManager ||
       isPortalHrOfficeStaff,
     showSupportTab: true,
+    showPhoenixSupportTab: true,
     showRecruitmentHiringTab: isPortalHrOfficeStaff,
     showPeopleManagementTab: isPortalHrOfficeStaff,
     showPrivateCalendarTab: true,
