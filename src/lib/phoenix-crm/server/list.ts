@@ -87,6 +87,7 @@ import {
   WITH_REP_LABEL,
   type ListSection,
 } from "@/lib/phoenix-crm/list-request-rules";
+import { type PlaceHold, type PlaceHoldReader, placeHoldSentence } from "@/lib/phoenix-crm/place-hold-words";
 import { planWeekdays, type PlanWeekday } from "@/lib/phoenix-crm/plan-pattern";
 import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { PHOENIX_CRM_ADMINISTRATOR_HR_ID } from "@/lib/phoenix-crm/plan-edit-rules";
@@ -639,10 +640,16 @@ export type ListRequest = {
   canReturn: boolean;
   /**
    * SFE's step of an add or a bring-back whose customer's place is still with Place checks: the sentence
-   * the card shows in place of Approve, which the server would refuse (`withPlaceCheckHolds`). Null for
-   * everyone who does not decide that step — never the rep (Golden Rule #1).
+   * the card shows in place of Approve, which the server would refuse (`withPlaceCheckHolds`). It names
+   * what held the place (`place-hold-words.ts`). Null for everyone who does not decide that step — never
+   * the rep (Golden Rule #1).
    */
   placeCheckHold: string | null;
+  /**
+   * The same hold, worded for the Administrator, who approves through it: read by the card that draws his
+   * buttons (`canOverride`) beside its Approve. Null for everyone else, and on a request that is not held.
+   */
+  placeCheckHoldAsAdministrator: string | null;
   /**
    * A waiting add the viewer decides, whose name key (`customerNameKey` = `phoenix_crm_fold_name`) matches another
    * customer of the same kind on the territory: those customers' names, for the card (`withSameNameMatches`).
@@ -1550,6 +1557,7 @@ export function mapRequestRow(row: Row, names: ReadonlyMap<string, string>): Lis
     repliedAt: text(row.replied_at),
     canReturn: false,
     placeCheckHold: null,
+    placeCheckHoldAsAdministrator: null,
     sameNameOnSeat: null,
   };
 }
@@ -1591,12 +1599,16 @@ export function awaitsPlaceCheck(request: { kind: PhoenixCrmRequestKind; stage: 
  * before the press. The SFE Manager pressed Approve on seventeen held adds between 25 and 29 Oct and was
  * refused each time (System Audit, 2026-10-31). Only whoever decides the step reads it, never the rep
  * (Golden Rule #1). A failed read leaves every card as it was: the server still refuses.
+ *
+ * The sentence names what held the place, read from the review itself (owner, 9 Dec 2026: every card said
+ * "Google Maps could not confirm" on a night Google had held none of them). The Administrator's card reads
+ * its own wording of the same hold, `placeCheckHoldAsAdministrator`, because it keeps its Approve.
  */
 export async function withPlaceCheckHolds<T extends ListRequest>(viewer: PhoenixCrmViewer, isTest: boolean, requests: T[]): Promise<T[]> {
   const override = canOverrideDecision(viewer, isTest);
   const asked = requests.filter((request) => request.status === "pending" && !request.withRep && (request.canDecide || override) && awaitsPlaceCheck(request));
   if (asked.length === 0) return requests;
-  let held: Set<string>;
+  let held: Map<string, PlaceHold>;
   try {
     held = await pendingLocationReviewCustomers(asked.map((request) => request.customerId as string));
   } catch (error) {
@@ -1604,9 +1616,25 @@ export async function withPlaceCheckHolds<T extends ListRequest>(viewer: Phoenix
     return requests;
   }
   if (held.size === 0) return requests;
-  const message = placeCheckHoldMessage(canDecideValidationReviews(viewer));
+  const reader = placeHoldReader(viewer);
   const askedSet = new Set<T>(asked);
-  return requests.map((request) => (askedSet.has(request) && held.has(request.customerId as string) ? { ...request, placeCheckHold: message } : request));
+  return requests.map((request) => {
+    const hold = askedSet.has(request) ? held.get(request.customerId as string) : undefined;
+    if (!hold) return request;
+    return {
+      ...request,
+      placeCheckHold: placeHoldSentence(hold, reader),
+      placeCheckHoldAsAdministrator: override ? placeHoldSentence(hold, "administrator") : null,
+    };
+  });
+}
+
+/**
+ * Who the hold is worded for at the step itself: whoever may decide the place is sent to the Place checks
+ * page by name; anyone else is told the request waits for that decision.
+ */
+function placeHoldReader(viewer: PhoenixCrmViewer): PlaceHoldReader {
+  return canDecideValidationReviews(viewer) ? "decides_place" : "waits";
 }
 
 /**
@@ -3987,17 +4015,6 @@ export async function answerReturnedRequest(
 }
 
 /**
- * Why SFE cannot yet admit a customer whose place Google Maps could not confirm. Read only by the
- * approver above the rep, never by the rep (golden rule #1). Whoever may decide the hold is sent to the
- * Place checks page by name; anyone else is told the request waits for that decision.
- */
-export function placeCheckHoldMessage(decidesPlaceChecks: boolean): string {
-  return decidesPlaceChecks
-    ? "Google Maps could not confirm this customer's place, so it is waiting on Place Checks. Approve or reject the place there first, then approve this request."
-    : "Google Maps could not confirm this customer's place, so it is waiting for a Place Checks decision. This request can be approved once the place is decided.";
-}
-
-/**
  * A decision on a list request. Refusing needs a note for the rep.
  *
  * A grade change is the district manager's alone. A drop, an add or a bring-back takes two steps — the
@@ -4078,16 +4095,18 @@ export async function decideListRequest(
   // request with the rep is at the stored stage 'rep', whatever step the card named.
   const stage = withRep ? "rep" : isRequestStage(body.stage) ? body.stage : rowStage;
   // SFE's step admits him to the list. While his place is still with the Super Admin it waits: only the
-  // Super Admin approves or rejects a place the Google check could not confirm (owner, 2026-10-03), and
-  // the SFE Manager since 2026-10-19. The Google check itself is long FINISHED by now — it runs at the
+  // Super Admin approves or rejects a place the system could not confirm (owner, 2026-10-03), and
+  // the SFE Manager since 2026-10-19. The check itself is long FINISHED by now — it runs at the
   // save — so the refusal says what it is waiting on and, to someone who can decide it, where: the
   // old "still being checked … once the check is finished" read as a lookup still running and sent
   // Khaled Bedair back to wait on a decision that was his own (production, 2026-10-24).
   const customerId = text(request.customer_id);
   // One rule with the card's `withPlaceCheckHolds`, so a card never offers the Approve this refuses. The
   // Administrator, who decides Place checks himself, approves through the hold (owner, 2026-11-27).
-  if (decision === "approve" && !asAdministrator && customerId && awaitsPlaceCheck({ kind, stage: rowStage, customerId }) && (await pendingLocationReview(customerId))) {
-    throw validationError(placeCheckHoldMessage(canDecideValidationReviews(viewer)));
+  if (decision === "approve" && !asAdministrator && customerId && awaitsPlaceCheck({ kind, stage: rowStage, customerId })) {
+    // The card's own sentence: what held the place, worded for whether he decides it (owner, 9 Dec 2026).
+    const hold = await pendingLocationReview(customerId);
+    if (hold) throw validationError(placeHoldSentence(hold, placeHoldReader(viewer)));
   }
 
   const result = await callPhoenixCrm<Row>("phoenix_crm_decide_request", {

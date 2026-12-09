@@ -63,7 +63,11 @@ export function runPhoenixCrmTeamReadRoundsTests(): void {
       /await Promise\.all\(\[\s*withPlaceCheckHolds\(viewer, isTest, drafts\),\s*withSameNameMatches\(viewer, isTest, \(request\) => request\.seatId, drafts\),\s*\]\)/,
       "the two run together",
     );
-    assert.match(marks, /placeCheckHold: request\.placeCheckHold, sameNameOnSeat: matched\[index\]\.sameNameOnSeat/, "each keeps its own mark");
+    assert.match(
+      marks,
+      /placeCheckHold: request\.placeCheckHold,\s*placeCheckHoldAsAdministrator: request\.placeCheckHoldAsAdministrator,\s*sameNameOnSeat: matched\[index\]\.sameNameOnSeat/,
+      "each keeps its own mark",
+    );
   }
 
   // ── 4. The cards ────────────────────────────────────────────────────────────────────────────────
