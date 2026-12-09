@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 
+import { repDevelopmentHref, type RepDevelopmentModuleLink } from "@/lib/coaching/rep-development/links";
 import { repDevelopmentClosedToRepsNotice } from "@/lib/coaching/rep-development/rollout";
 import type { RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import { repDevelopmentTabOrder, repDevelopmentTabs, type RepDevelopmentTab } from "@/lib/coaching/rep-development/vocabulary";
@@ -12,19 +13,26 @@ import { cn } from "@/lib/utils";
 import { CompetencySurveyForm } from "./competency-survey-form";
 import { FieldCoachingReportForm } from "./field-coaching-report-form";
 import { PerformanceAppraisalForm } from "./performance-appraisal-form";
-import { StatusText } from "./rep-development-parts";
-import { YearLinks, repDevelopmentHref } from "./rep-development-workspace";
+import { RepSwitcher } from "./rep-development-finder";
+import { ModuleLinks, StatusText } from "./rep-development-parts";
+import { YearLinks } from "./rep-development-workspace";
 
 export function RepDevelopmentRecordView({
   record,
   tab,
   baseHref,
+  listHref,
+  links = [],
   variant,
 }: {
   record: RepDevelopmentRecord;
   tab: RepDevelopmentTab;
   /** This rep's own address, e.g. /employee-portals/rep-development/CN-0013. */
   baseHref: string;
+  /** The list's address. With it a manager gets the way to another rep; the rep himself has no list. */
+  listHref?: string;
+  /** This rep's doors onto the related modules (getRepDevelopmentModuleLinks). */
+  links?: readonly RepDevelopmentModuleLink[];
   variant: "portal" | "admin";
 }) {
   const latestYear = record.years[record.years.length - 1] ?? record.year;
@@ -33,6 +41,11 @@ export function RepDevelopmentRecordView({
 
   return (
     <div className="min-w-0 space-y-4">
+      {listHref && !record.viewer.isRep ? (
+        <RepSwitcher currentHrId={record.rep.hrId} listHref={listHref} reps={record.reps} tab={tab} year={year} />
+      ) : null}
+      <ModuleLinks links={links} title={`More about ${record.rep.name}`} />
+
       <div className="flex flex-col gap-3 border border-slate-200 bg-white lg:flex-row lg:items-stretch lg:justify-between">
         <nav aria-label="Forms" className="grid grid-cols-3">
           {repDevelopmentTabOrder.map((key) => {

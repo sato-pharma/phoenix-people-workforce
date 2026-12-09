@@ -5,8 +5,11 @@
 // component) and the three client forms can both import it (tests/rsc-client-function-props.test.ts).
 
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 
 import { formatScore } from "@/lib/coaching/rep-development/calculations";
+import type { RepDevelopmentModuleLink } from "@/lib/coaching/rep-development/links";
 import type { RepDevelopmentStatusKey } from "@/lib/coaching/rep-development/service";
 import { repDevelopmentStatus } from "@/lib/coaching/rep-development/vocabulary";
 import { cn } from "@/lib/utils";
@@ -69,5 +72,31 @@ export function RailNote({ tone = "slate", children }: { tone?: "slate" | "orang
   const rail = tone === "orange" ? "border-l-orange-500" : tone === "emerald" ? "border-l-emerald-600" : "border-l-slate-400";
   return (
     <p className={cn("border border-l-4 border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700", rail)}>{children}</p>
+  );
+}
+
+/**
+ * The doors onto the modules around Rep Development (links.ts decides which this viewer is offered).
+ * Nothing is drawn when there is none, so a viewer never sees an empty strip.
+ */
+export function ModuleLinks({ links, title = "Related modules" }: { links: readonly RepDevelopmentModuleLink[]; title?: string }) {
+  if (links.length === 0) return null;
+  return (
+    <nav aria-label={title} className="min-w-0">
+      <p className="mb-1.5 text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">{title}</p>
+      <ul className="grid grid-cols-1 gap-px border border-slate-200 bg-slate-200 sm:grid-cols-2 xl:grid-cols-4">
+        {links.map((link) => (
+          <li className="min-w-0 bg-white" key={link.key}>
+            <Link className="flex h-full items-start justify-between gap-3 px-4 py-3 transition hover:bg-orange-50" href={link.href}>
+              <span className="min-w-0">
+                <span className="block break-words text-sm font-black text-slate-900">{link.label}</span>
+                <span className="mt-0.5 block break-words text-xs leading-relaxed text-slate-500">{link.note}</span>
+              </span>
+              <ArrowUpRight aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

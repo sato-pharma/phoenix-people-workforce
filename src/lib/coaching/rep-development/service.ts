@@ -9,7 +9,7 @@
 //   * nothing here sends an email, a bell or a Telegram message — who is told is the owner's and
 //     the Training Manager's decision, not made yet.
 
-import { normalizeHrId, type AccessContext } from "@/lib/auth/permissions";
+import { canAccess, normalizeHrId, resolveNavigationMode, type AccessContext } from "@/lib/auth/permissions";
 import { assertTestAccountWriteIsDryRun } from "@/lib/auth/test-dry-run";
 import { getEmployeeDirectoryRows, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { hrIdForStorage, hrIdsMatch } from "@/lib/hr-id";
@@ -71,6 +71,7 @@ import {
   type TeamTnaRow,
   type TextMap,
 } from "@/lib/coaching/rep-development/calculations";
+import { repDevelopmentModuleLinks, type RepDevelopmentModuleLink } from "@/lib/coaching/rep-development/links";
 import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import {
   appraisalKpis,
@@ -315,7 +316,12 @@ export type RepDevelopmentRecord = {
   };
   competency: CompetencySurveyView;
   appraisal: AppraisalView;
+  /** The reps this viewer may read, A to Z, for the record's switcher. Empty for the rep himself. */
+  reps: RepDevelopmentRepOption[];
 };
+
+/** One Medical Rep in the record's switcher. */
+export type RepDevelopmentRepOption = { hrId: string; name: string; detail: string };
 
 export type RepDevelopmentRepRow = {
   hrId: string;
@@ -649,6 +655,43 @@ async function loadRep(access: AccessContext, repHrId: string, yearInput: unknow
   };
 }
 
+/** The active Medical Reps this viewer may read as a manager or company reader, A to Z. */
+function readableRepOptions(access: AccessContext, directory: readonly EmployeeDirectoryRow[]): RepDevelopmentRepOption[] {
+  if (!canOpenRepDevelopmentTeam(access)) return [];
+  const chainIndex = buildRepDevelopmentChainIndex(directory);
+  return directory
+    .filter((person) => isActive(person) && isRepDevelopmentRep(person) && canReadRepAsManager(access, person, chainIndex))
+    .map((person) => ({
+      detail: [person.lineName, districtFor(person, findPerson(directory, person.managerHrId))].filter(Boolean).join(" · "),
+      hrId: person.hrId,
+      name: personName(person) ?? "Medical Representative",
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/**
+ * The related modules this viewer is offered beside Rep Development (links.ts holds the rule). His
+ * own grants are asked here; each destination page still asks its own gate.
+ */
+export async function getRepDevelopmentModuleLinks(
+  access: AccessContext,
+  options: { repHrId?: string | null } = {},
+): Promise<RepDevelopmentModuleLink[]> {
+  const [employeeProfile, skillsSurvey, kpis, coaching] = await Promise.all([
+    canAccess(access, "employee_profile", "read"),
+    canAccess(access, "coaching_skills_survey", "read"),
+    canAccess(access, "crm_visits", "read"),
+    canAccess(access, "coaching", "read"),
+  ]);
+  return repDevelopmentModuleLinks({
+    grants: { coaching, employeeProfile, kpis, skillsSurvey },
+    isRep: !canOpenRepDevelopmentTeam(access) || isRepDevelopmentSubject(access, options.repHrId),
+    repHrId: options.repHrId ?? null,
+    role: access.role,
+    variant: resolveNavigationMode(access) === "employee-portal" ? "portal" : "admin",
+  });
+}
+
 function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecord {
   const { rep, directory, isRep, canFill, year, today } = loaded;
   const manager = findPerson(directory, rep.managerHrId);
@@ -675,6 +718,7 @@ function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecor
       name: personName(rep) ?? "Medical Representative",
       territory: rep.areaName ?? null,
     },
+    reps: isRep ? [] : readableRepOptions(access, directory),
     today,
     viewer: {
       canFill,

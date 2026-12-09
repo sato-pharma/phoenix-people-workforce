@@ -1,15 +1,17 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
 
 import { RepDevelopmentRecordView } from "@/components/coaching/rep-development/rep-development-record";
 import { EmployeePortalEmptyState, EmployeePortalPageShell } from "@/components/employee-portal/enterprise-shell";
-import { phxButtonGhostClassName } from "@/components/ui/form-kit";
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canOpenRepDevelopment } from "@/lib/coaching/rep-development/access";
 import { repDevelopmentUnavailableMessage } from "@/lib/coaching/rep-development/rollout";
-import { getRepDevelopmentRecord, RepDevelopmentError, type RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
+import {
+  getRepDevelopmentModuleLinks,
+  getRepDevelopmentRecord,
+  RepDevelopmentError,
+  type RepDevelopmentRecord,
+} from "@/lib/coaching/rep-development/service";
 import { parseRepDevelopmentTab, repDevelopmentTitle } from "@/lib/coaching/rep-development/vocabulary";
 
 export const runtime = "nodejs";
@@ -70,6 +72,8 @@ export default async function RepDevelopmentRecordPortalPage({ params, searchPar
     throw error;
   }
 
+  const links = await getRepDevelopmentModuleLinks(access, { repHrId: record.rep.hrId });
+
   return (
     <EmployeePortalPageShell
       badge="Field Coaching"
@@ -78,14 +82,10 @@ export default async function RepDevelopmentRecordPortalPage({ params, searchPar
       title={repDevelopmentTitle}
     >
       <div className="space-y-4">
-        {record.viewer.isRep ? null : (
-          <Link className={phxButtonGhostClassName} href={listHref}>
-            <ChevronLeft className="h-4 w-4" />
-            All Medical Representatives
-          </Link>
-        )}
         <RepDevelopmentRecordView
           baseHref={`${listHref}/${encodeURIComponent(record.rep.hrId)}`}
+          links={links}
+          listHref={listHref}
           record={record}
           tab={tab}
           variant="portal"
