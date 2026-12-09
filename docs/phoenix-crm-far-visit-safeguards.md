@@ -224,7 +224,13 @@ counting; nothing re-decides them.
 - **It is no longer a queue.** Its row left his queue shortcuts (six now, with no number for it) and sits under CRM
   Data Quality as "Far Visits Held". The stuck-rep alert still opens it.
 - **The rep is told it was rejected, at the save.** He no longer reads "Saved. This visit counts once SFE approves
-  it."; he reads the 28 November rejected note and his own read-only map from the moment the visit is kept.
+  it."; he reads the 28 November rejected note and his own read-only map from the moment the visit is kept. The
+  note itself is headed "Visit rejected" in red (`visits-tab.tsx`), never a green "Visit saved" above a sentence
+  that says the visit does not count.
+- **The Far-Visit Week names no person either.** A kept far visit reads "Rejected, kept as a refused attempt"
+  (it read "Rejected by the SFE"), and the "Waiting for the SFE" figure is drawn only for a week that still holds a
+  row left waiting from before 9 December, under "Left waiting before 9 Dec 2026". The counts and their keys are
+  unchanged (`FAR_VISIT_WEEK_KIND_LABELS`, pinned by `tests/phoenix-crm-far-visit-week.test.ts`).
 - **A wrong place is still fixed**, from Places to re-check, which moves the place and changes no visit. A visit
   refused before the place was moved stays refused; the rep logs the next one from the right door.
 - **`canDecideFarVisitHolds` keeps its name** (four tests pin it) and is only the gate on who reads the page: the

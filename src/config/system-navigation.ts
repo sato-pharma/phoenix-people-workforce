@@ -4955,7 +4955,7 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     href: "/admin/phoenix-crm/far-visit-week",
     icon: CalendarRange,
     label: "Far-Visit Week",
-    description: "Every rep's week, day by day: clean, rejected for where the visit was logged, or waiting for the SFE. Open a red day for each visit and its map; download the week as Excel. Shown to no rep.",
+    description: "Every rep's week, day by day: clean, or rejected for where the visit was logged. Open a red day for each visit and its map; download the week as Excel. Shown to no rep.",
     permissions: [{ resource: "phoenix_crm", action: "read" }],
     roles: ["Super Admin", "SFE Manager"],
   },

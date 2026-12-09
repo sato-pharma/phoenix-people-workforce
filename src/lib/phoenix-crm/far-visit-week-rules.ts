@@ -6,8 +6,9 @@
  * One row per rep, one cell per day of the company week (Saturday to Friday, the week every plan is filed for), and
  * a cell is one of four standings:
  *   - `clean`    — visits logged and nothing refused or held: green, and nothing to open;
- *   - `rejected` — at least one visit refused for where it was logged, at the door or by the SFE: red, it opens;
- *   - `waiting`  — no refusal but a far visit still waiting for the SFE: amber, it opens;
+ *   - `rejected` — at least one visit refused for where it was logged, at the door or kept as a refused attempt: red, it opens;
+ *   - `waiting`  — no refusal but a far visit left waiting from before 9 Dec 2026: amber, it opens. Nothing is
+ *                  written waiting since that day (owner: a far visit is refused by default, nobody approves one);
  *   - `none`     — no visit and nothing refused: a plain dash (a day off, a leave, a Friday).
  *
  * 🔴 A far try is REJECTED AT ONCE AND NEVER ACCEPTED (owner, 28 Nov 2026: "It is not rejected after it is submitted …
@@ -43,9 +44,9 @@ export type FarVisitWeekCellCounts = {
   visits: number;
   /** Customers whose visit was refused when saved, for being away from their place (one per customer per day). */
   doorRejected: number;
-  /** Far visits the SFE refused. */
+  /** Far visits kept as refused attempts: by rule since 9 Dec 2026, by the SFE or the Super Admin before. */
   sfeRejected: number;
-  /** Far visits still waiting for the SFE. */
+  /** Far visits left waiting from before 9 Dec 2026. None is written waiting any more. */
   waiting: number;
 };
 
@@ -107,8 +108,9 @@ export function farVisitWeekCellText(cell: FarVisitWeekCellCounts): { head: stri
 /** How a detail line came to be, in words. */
 export const FAR_VISIT_WEEK_KIND_LABELS = {
   door: "Rejected when saved",
-  sfe: "Rejected by the SFE",
-  waiting: "Waiting for the SFE",
+  // 🔴 NO PERSON REJECTS OR IS WAITED ON (owner, 9 Dec 2026): a kept far visit is refused by rule as it is saved.
+  sfe: "Rejected, kept as a refused attempt",
+  waiting: "Left waiting before 9 Dec 2026",
 } as const;
 
 export type FarVisitWeekKind = keyof typeof FAR_VISIT_WEEK_KIND_LABELS;

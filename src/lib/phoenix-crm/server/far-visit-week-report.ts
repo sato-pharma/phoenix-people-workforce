@@ -15,8 +15,9 @@
  *     per customer per day however many times he pressed save, and ALWAYS rejected: a far try is refused the moment
  *     save is pressed and never accepted (owner, 28 Nov 2026); a visit to that customer that met the rule later the
  *     same day is a separate, accepted visit, named beside it (`loggedLater`);
- *   - the far visits held for the SFE (`phoenix_crm_far_visit_holds`): refused is rejected, sfe_pending is waiting,
- *     approved counts as an ordinary visit.
+ *   - the far visits kept on the board (`phoenix_crm_far_visit_holds`): refused is rejected (by rule since 9 Dec
+ *     2026, when the owner made a far visit refused by default), sfe_pending is a row left waiting from before
+ *     that day, approved (before that day only) counts as an ordinary visit.
  * Test entries never appear. Managers read the DISTANCE and nothing about the reading behind it (owner, 2026-10-02).
  */
 import { buildCaseMap, type CaseMap } from "@/lib/crm-integrity/integrity-case-map";

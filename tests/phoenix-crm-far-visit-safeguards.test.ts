@@ -273,6 +273,10 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
 
     const tab = read("src/components/phoenix-crm/visits-tab.tsx");
     assert.match(tab, /\{visit\.farHoldNote \? <span className="mt-1 block">\{visit\.farHoldNote\}<\/span> : null\}/, "the rep's save screen shows the note");
+    assert.ok(
+      tab.includes('<CrmNote title={`${visit.farHoldNote ? "Visit rejected" : "Visit saved"} · ${cairoClock(visit.capturedAt)}`} tone={visit.farHoldNote ? "bad" : "good"}>'),
+      "🔴 a far visit kept as refused is told as rejected, in red: never a green Visit saved above a sentence that says it does not count",
+    );
 
     // 🔴 NO DOOR AND NO BUTTON APPROVES ONE: the decide route and the row's buttons are gone, and the page only shows.
     for (const gone of ["app/api/phoenix-crm/far-visit-holds/decide/route.ts", "src/components/admin/far-visit-hold-actions.tsx"]) {

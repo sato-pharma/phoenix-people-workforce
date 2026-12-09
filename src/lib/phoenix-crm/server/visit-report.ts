@@ -737,7 +737,7 @@ export async function loadVisitReport(viewer: PhoenixCrmViewer, input: LoadVisit
       ? selectByIds<Row>("phoenix_crm_visit_edits", "id, visit_id, edited_at", "visit_id", visitIds, byIds)
       : Promise.resolve<Row[]>([]),
     needsDay ? selectByIds<Row>("phoenix_crm_visit_asks", "id, visit_id, kind, status", "visit_id", visitIds, byIds) : Promise.resolve<Row[]>([]),
-    // Always, as the off-plan approval above: a visit held for the SFE counts in nothing until he approves it
+    // Always, as the off-plan approval above: a far visit kept on the board counts in nothing (refused by default since 9 Dec 2026)
     // (owner, 2026-11-10), and the tiles count only what the KPIs count. One small read for the whole period.
     visits.length > 0 ? loadUncountedFarVisitHolds({ from: period.from, to: period.to }) : Promise.resolve(new Map<string, FarVisitHoldStatus>()),
   ]);

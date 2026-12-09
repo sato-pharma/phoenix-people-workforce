@@ -92,6 +92,11 @@ function rulesOfTheWeek() {
   assert.deepEqual(farVisitWeekCellText({ visits: 4, doorRejected: 5, sfeRejected: 3, waiting: 0 }), { head: "8 rejected", foot: "4 visits" }, "his words: \"8 rejected\"");
   assert.deepEqual(farVisitWeekCellText({ visits: 1, doorRejected: 1, sfeRejected: 0, waiting: 2 }), { head: "1 rejected", foot: "1 visit · 2 waiting" });
   assert.deepEqual(farVisitWeekCellText({ visits: 0, doorRejected: 0, sfeRejected: 0, waiting: 0 }), { head: "—", foot: "" });
+  // 🔴 NO PERSON REJECTS A FAR VISIT OR IS WAITED ON (owner, 9 Dec 2026: "it is by default refused … No option to
+  // approve"): the week never says a kept far visit was rejected by, or waits for, the SFE.
+  assert.doesNotMatch(Object.values(FAR_VISIT_WEEK_KIND_LABELS).join(" | "), /SFE|approv/i, "🔴 no line names a person who decides a far visit");
+  assert.equal(FAR_VISIT_WEEK_KIND_LABELS.sfe, "Rejected, kept as a refused attempt");
+  assert.doesNotMatch(readFileSync("src/components/phoenix-crm/far-visit-week-report-view.tsx", "utf8"), /Waiting for the SFE|Rejected by the SFE/, "🔴 and no card on the week does either");
   assert.equal(farVisitWeekDayLabel("2026-11-24"), "Tue 24 Nov");
 }
 

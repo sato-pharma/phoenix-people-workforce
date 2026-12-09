@@ -272,7 +272,7 @@ export type VisitRow = {
    */
   recordingReview?: RecordingReviewStatus;
   /**
-   * A far visit held for the SFE and REFUSED by him (owner, 28 Nov 2026): "Rejected", why, and the read-only map —
+   * A far visit kept as a REFUSED attempt (owner, 28 Nov 2026; every one since 9 Dec 2026): "Rejected", why, and the read-only map —
    * 1 where it was submitted, 2 the customer's saved place, 3 the place's photo reading. Absent on every other visit.
    */
   farVisitRejection?: FarVisitRejection;
@@ -677,7 +677,7 @@ export async function loadVisitDay(viewer: PhoenixCrmViewer, raw: { seatId: unkn
     ownSeat ? loadDayActivityOn(ownSeat.seatId, isTest, date) : Promise.resolve(null),
     productManagerRolesFor(viewer.org, seat.seatId),
     loadDayStartOn(seat.seatId, isTest, date),
-    // A visit held for the SFE (owner, 2026-11-10) counts in nothing until he approves it, as the views
+    // A far visit kept on the board (owner, 2026-11-10; refused by default since 9 Dec 2026) counts in nothing, as the views
     // say. It needs only the date, so it starts beside the rows with the other early reads.
     loadUncountedFarVisitHolds({ from: date, to: date }),
     // A held visit the SFE REFUSED is shown as rejected, with its read-only map (owner, 28 Nov 2026). A failed
