@@ -432,13 +432,20 @@ async function loadTeamRequestMarks(
   viewer: PhoenixCrmViewer,
   isTest: boolean,
   drafts: TeamRequest[],
-): Promise<Map<string, Pick<TeamRequest, "placeCheckHold" | "sameNameOnSeat">>> {
+): Promise<Map<string, Pick<TeamRequest, "placeCheckHold" | "placeCheckHoldAsAdministrator" | "sameNameOnSeat">>> {
   const [heldRequests, matched] = await Promise.all([
     withPlaceCheckHolds(viewer, isTest, drafts),
     withSameNameMatches(viewer, isTest, (request) => request.seatId, drafts),
   ]);
   return new Map(
-    heldRequests.map((request, index) => [request.requestId, { placeCheckHold: request.placeCheckHold, sameNameOnSeat: matched[index].sameNameOnSeat }]),
+    heldRequests.map((request, index) => [
+      request.requestId,
+      {
+        placeCheckHold: request.placeCheckHold,
+        placeCheckHoldAsAdministrator: request.placeCheckHoldAsAdministrator,
+        sameNameOnSeat: matched[index].sameNameOnSeat,
+      },
+    ]),
   );
 }
 
