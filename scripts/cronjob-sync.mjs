@@ -156,8 +156,9 @@ const JOBS = {
   "satoslim-daily-report": {
     title: "Phoenix — Satoslim daily email",
     path: "/api/cron/satoslim-daily-report",
-    // 09:00 Cairo, yesterday's orders and returns (owner, 6 Dec 2026), matching JOB_SCHEDULES.
-    schedule: { hours: [9], minutes: [0], mdays: [-1], months: [-1], wdays: [-1] },
+    // 08:30 Cairo, yesterday's orders and returns (owner, 6 Dec 2026; moved from 09:00 on 10 Dec 2026), matching
+    // JOB_SCHEDULES. A changed schedule is NOT re-armed by cron-autoarm: patch it with --job satoslim-daily-report --apply.
+    schedule: { hours: [8], minutes: [30], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
   "satoslim-meta-health": {

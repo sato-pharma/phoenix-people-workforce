@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { SatoslimDashboard, satoslimRangeOf } from "@/components/admin/satoslim/satoslim-dashboard";
+import { SatoslimDashboard, satoslimPeriodFromParams } from "@/components/admin/satoslim/satoslim-dashboard";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canViewSatoslimDashboard } from "@/lib/satoslim-orders/access";
 
@@ -19,5 +19,5 @@ export default async function SatoslimDashboardPage({
   const access = await resolveAccessContextFromPage();
   if (!canViewSatoslimDashboard(access.role, access.hrId)) redirect("/admin");
   const params = await searchParams;
-  return <SatoslimDashboard role={access.role} hrId={access.hrId} range={satoslimRangeOf(params.range)} basePath="/admin/satoslim" />;
+  return <SatoslimDashboard role={access.role} hrId={access.hrId} period={satoslimPeriodFromParams(params)} basePath="/admin/satoslim" />;
 }
