@@ -23,11 +23,12 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 
 export const SUPPORT_AI_SWITCH_SETTING = "ai_switch";
-export const SUPPORT_AI_PURPOSES = ["understanding", "draft", "picture", "voice"] as const;
+export const SUPPORT_AI_PURPOSES = ["understanding", "draft", "picture", "voice", "assistant"] as const;
 export type SupportAiPurpose = (typeof SUPPORT_AI_PURPOSES)[number];
 
 /** What each kind of reading is, in the owner's words. */
 export const SUPPORT_AI_PURPOSE_LABELS: Record<SupportAiPurpose, string> = {
+  assistant: "Step-by-step replies written for employees",
   draft: "Replies drafted for you",
   picture: "Pictures and screenshots read",
   understanding: "Messages understood",

@@ -4,6 +4,7 @@
 import { logError } from "@/lib/observability/log";
 import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-limit";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { liveSupportAssistant } from "@/lib/support-bot/assistant-live";
 import { handleSupportOwnerUpdate, liveSupportConsolePorts } from "@/lib/support-bot/console";
 import { handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskOutcome, type SupportDeskPorts } from "@/lib/support-bot/desk";
 import { notifySupportOwner, supportNowIsNight } from "@/lib/support-bot/handover";
@@ -68,6 +69,7 @@ export function liveSupportDeskPorts(): SupportDeskPorts {
     outageTap: pressSupportOutageButton,
   };
   return {
+    assistant: liveSupportAssistant(),
     answerTap: (callbackQueryId) => answerSupportBotTap(callbackQueryId),
     claimThrottle,
     connectUrl: () => supportBotPhoenixUrl(SUPPORT_BOT_CONNECT_PATH),

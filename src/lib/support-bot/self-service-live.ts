@@ -20,7 +20,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { createAccessContext } from "@/lib/auth/permissions";
+import { createAccessContext, type AccessContext } from "@/lib/auth/permissions";
 import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";
 import { resolveEmployeeDisplayName } from "@/lib/employees/display-name";
 import { HR_ID_LOOKUP_CHUNK } from "@/lib/employees/names-by-hr-id";
@@ -87,6 +87,17 @@ async function loadSupportAccount(hrId: string): Promise<SupportAccount | null> 
   const { data, error } = await getSupabaseAdmin().from("app_auth_users").select(SUPPORT_ACCOUNT_COLUMNS).in("hr_id", keys);
   if (error) throw error;
   return supportAccountFrom((data ?? []) as Row[]);
+}
+
+/**
+ * The person's own access, built exactly as their own Phoenix pages build it: their account's role and sign-in,
+ * marked as a system read (the scope comes from the role, never from the source). Null when they have no account
+ * the bot may serve. Throws on a failed read — the caller says "could not be read", never "none".
+ */
+export async function loadSupportAccessContext(hrId: string): Promise<AccessContext | null> {
+  const account = await loadSupportAccount(hrId);
+  if (!account) return null;
+  return createAccessContext({ hrId, loginId: account.loginId, role: account.role, source: "system" });
 }
 
 // ── The person's own requests ───────────────────────────────────────────────────────────────────

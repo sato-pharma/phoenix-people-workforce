@@ -75456,7 +75456,7 @@ CREATE TABLE public.support_bot_ai_usage (
     CONSTRAINT support_bot_ai_usage_model_check CHECK (((model IS NULL) OR (length(model) <= 80))),
     CONSTRAINT support_bot_ai_usage_output_tokens_check CHECK (((output_tokens IS NULL) OR (output_tokens >= 0))),
     CONSTRAINT support_bot_ai_usage_provider_check CHECK (((provider IS NULL) OR (length(provider) <= 40))),
-    CONSTRAINT support_bot_ai_usage_purpose_check CHECK ((purpose = ANY (ARRAY['understanding'::text, 'draft'::text, 'picture'::text, 'voice'::text])))
+    CONSTRAINT support_bot_ai_usage_purpose_check CHECK ((purpose = ANY (ARRAY['understanding'::text, 'draft'::text, 'picture'::text, 'voice'::text, 'assistant'::text])))
 );
 
 ALTER TABLE public.support_bot_ai_usage OWNER TO postgres;

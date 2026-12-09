@@ -1364,3 +1364,58 @@ also breaks each guard and watches its own assertion fire.
 `{"fingerprint":"50010f89b2de8189","maxPeople":130,"approvedAt":"<time>"}`, then read `notification_events` for event
 keys starting `phoenix_support_announcement:50010f89b2de8189:` and their `notification_deliveries`. At 15 a fire and
 four fires an hour, 127 people take about two working hours.
+
+## The assistant (9 Dec 2026)
+
+**His words, about 19:15 Cairo:** "he must identify who is talking to him. Tell him who are you, or your HR ID … the
+bot ask him what the problem you are facing. The rep tell him, for example, I cannot validate Dr. Muhammad Morsi …
+and then the bot go with him step by step, click by click, with links until he helps him in validation. I want you
+to help me make data analysis for my closing."
+
+**His four answers (multiple choice, the same session):**
+
+| Question | His pick |
+| --- | --- |
+| How the bot knows who is writing | HR ID + quick check: a Telegram whose notification links already name that HR ID is accepted at once; anybody else gets the six-digit code at that person's work address |
+| May the bot look the customer up | Yes, his own List only — status and the Validate again reason, never distance or flags |
+| Who writes the replies | Claude, from the approved validation steps |
+| Who may ask about the closing | Also managers — the owner, district and regional managers, each in his own scope |
+
+Those answers changed three locked rules in `.claude/rules/support-bot.md` in the same PR: who is writing, the
+label-only rule, and "the bot reads no CRM data".
+
+### How a conversation runs
+
+1. **Greeting.** A stranger is asked for the HR ID first (`welcome_unknown`); a known person is asked "What problem
+   are you facing?" (`welcome`, `connected`).
+2. **Opening.** The first message is still labelled by the label step. A `validation_*` label, a Get help press, or —
+   for somebody `canAskClosing` says is a manager — a message with closing words (`supportAsksAboutClosing`) moves
+   the ticket to stage `assistant`. A private matter, asking for the owner, sign-in, payslip, leave, requests, a
+   patient's reaction and a record correction never move: they keep their fixed texts.
+3. **Each message after that** goes straight to Claude with the thread (16 lines at most) and the facts Phoenix
+   reads for it at that moment: the matching customers of the rep's OWN List (`loadTerritoryList`, the List's own
+   status words and its `?validate=` hand-off link), the owner's validation texts (wording groups validation, steps,
+   reasons, no_sign), or the manager's published closing (`loadPublishedClosingRowsForViewer` → `supportClosingLines`,
+   newest three published months per line; units only per product).
+4. **The checks before anything is sent** (`parseSupportAssistantAnswer`): every link must be one Phoenix handed it
+   in that call, the reply passes `supportForbiddenTextProblems` (the rep's-app golden rule and the password rule),
+   and it is 1,500 characters at most. Anything else is no answer.
+5. **The end.** Claude marks it solved (the ticket closes, solved by the person), or asks for a hand-over with a
+   reason. The desk saves the hand-over FIRST, then sends the fixed `handover_done` text (or
+   `handover_done_customer` for the no-sign reasons). No answer it may send is `assistant_no_reply`; past 14 replies
+   the owner takes it as `still_stuck` (validation) or `other_topic` (closing). A button pressed mid-conversation
+   leaves it for the menus.
+
+### Cost
+
+Model `claude-sonnet-5-5` (OpenAI `gpt-5.4-mini` as the door's fallback), 30 seconds, 3,000 output tokens. Each
+reply counts against the same 250-a-day ceiling as the label step (`consumeSupportAiRead`) and is metered under its
+own purpose, `assistant` — migration `20261209193055_support_bot_ai_usage_assistant_purpose.sql` widened the
+`support_bot_ai_usage.purpose` check, applied to staging and then production on 9 Dec 2026 before the merge.
+
+### What pins it
+
+`tests/support-bot-assistant.test.ts` (the answer checks, the thread, the prompt, the customer match in both
+scripts, the List's own status words and links, the closing lines) and five desk tests in
+`tests/support-bot-desk.test.ts` (a whole walk, every hand-over path, the lanes it never enters, Get help, the HR ID
+among the linked ones). Both were broken on purpose and watched failing before the PR.

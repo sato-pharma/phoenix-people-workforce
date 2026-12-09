@@ -929,10 +929,10 @@ function testTheCostMeter() {
   assert.equal(parseSupportAiSwitch({ off: true }).off, true);
 
   // The four readings the desk pays for each ask the switch and write their use down.
-  for (const file of ["understanding", "draft", "picture-reader", "voice"]) {
+  for (const file of ["understanding", "draft", "picture-reader", "voice", "assistant-reader"]) {
     const code = stripComments(readFileSync(`src/lib/support-bot/${file}.ts`, "utf8"));
     // The draft goes through the label step's own gate, which asks the switch first (checked just below).
-    assert.match(code, file === "draft" ? /if \(!\(await consumeSupportAiRead\(\)\)\) return null;/ : /if \(await supportAiIsOff\(\)\) return false;/, `🔴 HEADLINE H: ${file}.ts asks the off-switch before it pays for a reading`);
+    assert.match(code, file === "draft" || file === "assistant-reader" ? /if \(!\(await consumeSupportAiRead\(\)\)\) return null;/ : /if \(await supportAiIsOff\(\)\) return false;/, `🔴 HEADLINE H: ${file}.ts asks the off-switch before it pays for a reading`);
     assert.match(code, /recordSupportAiUse\(/, `${file}.ts writes its reading down for the meter`);
   }
   assert.match(
