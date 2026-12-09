@@ -6,19 +6,23 @@
 //     other side's ratings until both are handed in;
 //   * a Medical Rep is sent his own Field Coaching Reports and appraisal only once his District
 //     Manager shares them;
-//   * nothing here sends an email, a bell or a Telegram message — who is told is the owner's and
-//     the Training Manager's decision, not made yet.
+//   * this file sends nothing itself. A save returns what just happened (./waiting.ts) and the route
+//     hands that to the sender AFTER the reply; the weekly list is read here and sent by its own job.
+//     Who is told, and on which channel, is ./notify.ts and the Settings tab (owner, 9 Dec 2026).
 
-import { normalizeHrId, type AccessContext } from "@/lib/auth/permissions";
+import { canAccess, normalizeHrId, resolveNavigationMode, type AccessContext } from "@/lib/auth/permissions";
 import { assertTestAccountWriteIsDryRun } from "@/lib/auth/test-dry-run";
 import { getEmployeeDirectoryRows, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { hrIdForStorage, hrIdsMatch } from "@/lib/hr-id";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
+import { logError } from "@/lib/observability/log";
+import { loadProductNameMap, loadTargetableProducts } from "@/lib/sales/monthly-targets";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
   appraisalClosedToManagerBy,
   buildRepDevelopmentChainIndex,
+  canChangeRepDevelopmentSettings,
   canFillForRep,
   canGiveHrSignOff,
   coachingReportLacksAScore,
@@ -27,6 +31,7 @@ import {
   canReadRepAsManager,
   competencySummaryVisible,
   competencyVisibility,
+  isRepDevelopmentFiller,
   isRepDevelopmentRep,
   isRepDevelopmentSubject,
   repMayAcknowledgeSurvey,
@@ -41,7 +46,6 @@ import {
   buildAppraisalCompetencies,
   buildAppraisalOverall,
   buildAppraisalResults,
-  buildTeamTna,
   competencyIds,
   competencyRatingsComplete,
   fieldCoachingSkillKeys,
@@ -68,10 +72,39 @@ import {
   type PlanRow,
   type RatingMap,
   type StoredKpiFigures,
-  type TeamTnaRow,
   type TextMap,
 } from "@/lib/coaching/rep-development/calculations";
+import { repDevelopmentModuleLinks, type RepDevelopmentModuleLink } from "@/lib/coaching/rep-development/links";
+import {
+  repDevelopmentNextStep,
+  repDevelopmentSteps,
+  type RepDevelopmentNextStep,
+  type RepDevelopmentStepFacts,
+} from "@/lib/coaching/rep-development/next-step";
 import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
+import {
+  coachingOverdue,
+  normalizeRepDevelopmentSettings,
+  repDevelopmentLineCode,
+  repDevelopmentLines,
+  repDevelopmentSettingsDefaults,
+  repDevelopmentSettingsProblems,
+  type CoachingOverdue,
+  type RepDevelopmentLineCode,
+  type RepDevelopmentSettings,
+} from "@/lib/coaching/rep-development/settings";
+import {
+  readRepDevelopmentSettings,
+  readRepDevelopmentSettingsRow,
+  writeRepDevelopmentSettings,
+} from "@/lib/coaching/rep-development/settings-store";
+import {
+  groupRepDevelopmentWaiting,
+  type RepDevelopmentSaveEvent,
+  type RepDevelopmentSaveEventKind,
+  type RepDevelopmentWaitingItem,
+  type RepDevelopmentWaitingList,
+} from "@/lib/coaching/rep-development/waiting";
 import {
   appraisalKpis,
   appraisalPotentials,
@@ -312,10 +345,24 @@ export type RepDevelopmentRecord = {
     reports: FieldCoachingReportView[];
     /** The year's reports this viewer may read, averaged — evidence for the survey and the appraisal. */
     yearAverage: ReturnType<typeof averageFieldCoachingSummaries>;
+    /**
+     * Whether his last field coaching visit is overdue, by the days set in Settings. Always "not
+     * overdue" for the rep himself, for a rep who has left and for a year that is not this one.
+     */
+    overdue: CoachingOverdue;
+    /** The days that make a visit overdue; null when the flag is off. */
+    overdueDays: number | null;
   };
   competency: CompetencySurveyView;
   appraisal: AppraisalView;
+  /** The reps this viewer may read, A to Z, for the record's switcher. Empty for the rep himself. */
+  reps: RepDevelopmentRepOption[];
+  /** What is to be done next for this rep (next-step.ts). Always null for the rep himself. */
+  next: RepDevelopmentNextStep | null;
 };
+
+/** One Medical Rep in the record's switcher. */
+export type RepDevelopmentRepOption = { hrId: string; name: string; detail: string };
 
 export type RepDevelopmentRepRow = {
   hrId: string;
@@ -324,19 +371,42 @@ export type RepDevelopmentRepRow = {
   districtName: string | null;
   managerName: string | null;
   canFill: boolean;
-  coaching: { count: number; lastVisitDate: string | null; average: number | null };
+  coaching: {
+    count: number;
+    lastVisitDate: string | null;
+    average: number | null;
+    /** His last visit is older than the days set in Settings; never true in a year that is not this one. */
+    overdue: boolean;
+    /** Days since his last visit in any year; null when he has had none, or the year is not this one. */
+    daysSinceVisit: number | null;
+  };
   competency: RepDevelopmentStatusKey;
   appraisal: { status: RepDevelopmentStatusKey; finalRating: number | null; rating: string | null; provisional: boolean };
+  /** What is to be done next for this rep and whose it is (next-step.ts); null when nothing is waiting. */
+  next: RepDevelopmentNextStep | null;
+  /**
+   * His District Manager's Competency Survey ratings once handed in, else null. The Team TNA is worked
+   * out from these over the reps that are showing, so it follows the list's filters (teamTnaFor).
+   */
+  tnaRatings: RatingMap | null;
 };
 
 export type RepDevelopmentWorkspace = {
   today: string;
   year: number;
   years: number[];
-  viewer: { name: string | null; role: string; isRep: boolean; canFill: boolean; ownHrId: string | null };
+  viewer: {
+    name: string | null;
+    role: string;
+    isRep: boolean;
+    canFill: boolean;
+    ownHrId: string | null;
+    /** The Training Manager and the Super Admin: they are shown the Settings tab. */
+    canChangeSettings: boolean;
+  };
   reps: RepDevelopmentRepRow[];
-  /** The Team Training Needs Analysis over the District Manager ratings handed in this year. */
-  teamTna: { rows: TeamTnaRow[]; repsRated: number };
+  /** The days without a visit that make a rep overdue; null when the flag is off or the year is not this one. */
+  overdueDays: number | null;
 };
 
 // ─── People ───────────────────────────────────────────────────────────────────
@@ -392,6 +462,83 @@ function appraisalStatus(row: AppraisalDbRow | null): RepDevelopmentStatusKey {
   if (!row) return "notStarted";
   if (row.employee_acknowledged_at) return "acknowledged";
   return row.shared_at ? "shared" : "draft";
+}
+
+/** The report columns the list reads: enough to count, average and tell a draft from a shared report. */
+type ListReportRow = Pick<ReportDbRow, "rep_hr_id" | "coach_hr_id" | "visit_date" | "scores" | "shared_at">;
+
+/** Where one rep's three forms stand, as the facts the next-step rule reads. */
+function stepFacts(
+  reports: ReadonlyArray<Pick<ReportDbRow, "coach_hr_id" | "shared_at">>,
+  survey: SurveyDbRow | null,
+  appraisal: AppraisalDbRow | null,
+  viewerHrId: string | null | undefined,
+  overdue: boolean,
+): RepDevelopmentStepFacts {
+  const drafts = reports.filter((row) => !row.shared_at);
+  return {
+    appraisal: {
+      hrSigned: Boolean(appraisal?.hr_acknowledged_at),
+      repAcknowledged: Boolean(appraisal?.employee_acknowledged_at),
+      shared: Boolean(appraisal?.shared_at),
+      started: Boolean(appraisal),
+    },
+    coaching: {
+      count: reports.length,
+      drafts: drafts.length,
+      overdue,
+      ownDrafts: drafts.filter((row) => hrIdsMatch(row.coach_hr_id, viewerHrId)).length,
+    },
+    survey: {
+      managerConfirmed: Boolean(survey?.manager_acknowledged_at),
+      managerHandedIn: Boolean(survey?.manager_submitted_at),
+      selfHandedIn: Boolean(survey?.self_submitted_at),
+    },
+  };
+}
+
+// ─── Settings and overdue ─────────────────────────────────────────────────────
+
+/**
+ * The rules of the Settings tab for a screen. When the row cannot be read the screen still opens:
+ * nothing is flagged overdue by guess and the two measures read as not set. A reminder never uses
+ * this — it reads the row itself and sends nothing when it cannot (./notify.ts).
+ */
+async function settingsForScreen(): Promise<RepDevelopmentSettings> {
+  try {
+    return await readRepDevelopmentSettings();
+  } catch (error) {
+    logError("Rep Development settings could not be read; nothing is flagged overdue", {
+      error,
+      labels: { event: "rep_development_settings_unreadable" },
+    });
+    return { ...repDevelopmentSettingsDefaults, coachingOverdueDays: null };
+  }
+}
+
+const notOverdue: CoachingOverdue = { daysSinceVisit: null, overdue: false };
+
+/** Overdue is a fact about TODAY: a year that is not this one carries no flag. */
+function overdueFor(
+  rep: Pick<EmployeeDirectoryRow, "hireDate">,
+  lastVisitDate: string | null,
+  year: number,
+  today: string,
+  settings: RepDevelopmentSettings,
+): CoachingOverdue {
+  if (String(year) !== today.slice(0, 4)) return notOverdue;
+  return coachingOverdue({
+    hireDate: rep.hireDate ?? null,
+    lastVisitDate,
+    overdueDays: settings.coachingOverdueDays,
+    todayIso: today,
+  });
+}
+
+function latestDate(dates: ReadonlyArray<string | null | undefined>): string | null {
+  let latest: string | null = null;
+  for (const date of dates) if (date && (latest === null || date > latest)) latest = date;
+  return latest;
 }
 
 // ─── Building what a screen is sent ───────────────────────────────────────────
@@ -609,6 +756,7 @@ type LoadedRep = {
   reports: ReportDbRow[];
   survey: SurveyDbRow | null;
   appraisal: AppraisalDbRow | null;
+  settings: RepDevelopmentSettings;
 };
 
 /** One rep's three forms for a year, after the question "may this viewer read them at all?". */
@@ -621,10 +769,11 @@ async function loadRep(access: AccessContext, repHrId: string, yearInput: unknow
   if (!rep || !isRepDevelopmentRep(rep)) throw new RepDevelopmentError("This Medical Representative was not found.", 404);
 
   const isRep = isRepDevelopmentSubject(access, rep.hrId);
-  const [reports, survey, appraisal] = await Promise.all([
+  const [reports, survey, appraisal, settings] = await Promise.all([
     readReportsForRep(rep.hrId),
     readSurvey(rep.hrId, String(year)),
     readAppraisal(rep.hrId, year),
+    settingsForScreen(),
   ]);
   if (!isRep) {
     const filledByViewer =
@@ -642,11 +791,49 @@ async function loadRep(access: AccessContext, repHrId: string, yearInput: unknow
     isRep,
     rep,
     reports,
+    settings,
     survey,
     today,
     viewerPerson: findPerson(directory, access.hrId),
     year,
   };
+}
+
+/** The active Medical Reps this viewer may read as a manager or company reader, A to Z. */
+function readableRepOptions(access: AccessContext, directory: readonly EmployeeDirectoryRow[]): RepDevelopmentRepOption[] {
+  if (!canOpenRepDevelopmentTeam(access)) return [];
+  const chainIndex = buildRepDevelopmentChainIndex(directory);
+  return directory
+    .filter((person) => isActive(person) && isRepDevelopmentRep(person) && canReadRepAsManager(access, person, chainIndex))
+    .map((person) => ({
+      detail: [person.lineName, districtFor(person, findPerson(directory, person.managerHrId))].filter(Boolean).join(" · "),
+      hrId: person.hrId,
+      name: personName(person) ?? "Medical Representative",
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+/**
+ * The related modules this viewer is offered beside Rep Development (links.ts holds the rule). His
+ * own grants are asked here; each destination page still asks its own gate.
+ */
+export async function getRepDevelopmentModuleLinks(
+  access: AccessContext,
+  options: { repHrId?: string | null } = {},
+): Promise<RepDevelopmentModuleLink[]> {
+  const [employeeProfile, skillsSurvey, kpis, coaching] = await Promise.all([
+    canAccess(access, "employee_profile", "read"),
+    canAccess(access, "coaching_skills_survey", "read"),
+    canAccess(access, "crm_visits", "read"),
+    canAccess(access, "coaching", "read"),
+  ]);
+  return repDevelopmentModuleLinks({
+    grants: { coaching, employeeProfile, kpis, skillsSurvey },
+    isRep: !canOpenRepDevelopmentTeam(access) || isRepDevelopmentSubject(access, options.repHrId),
+    repHrId: options.repHrId ?? null,
+    role: access.role,
+    variant: resolveNavigationMode(access) === "employee-portal" ? "portal" : "admin",
+  });
 }
 
 function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecord {
@@ -657,15 +844,37 @@ function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecor
   const readable = loaded.reports.filter((row) => !isRep || Boolean(row.shared_at));
   const reports = readable.map((row) => toReportView(row, directory, viewer));
   const yearPrefix = `${year}-`;
+  // A visit counts from the day it was made, shared or not, in any year. Nothing is flagged for the
+  // rep himself or for a rep who has left.
+  const overdue =
+    isRep || !isActive(rep)
+      ? notOverdue
+      : overdueFor(rep, latestDate(loaded.reports.map((row) => row.visit_date)), year, today, loaded.settings);
   return {
     appraisal: toAppraisalView(loaded.appraisal, { directory, rep, survey: loaded.survey, today, viewer, year }),
     coaching: {
+      overdue,
+      overdueDays: isRep ? null : loaded.settings.coachingOverdueDays,
       reports,
       yearAverage: averageFieldCoachingSummaries(
         reports.filter((report) => report.visitDate.startsWith(yearPrefix)).map((report) => report.summary),
       ),
     },
     competency: toSurveyView(loaded.survey, String(year), directory, rep, viewer),
+    // No step for the rep himself, and none for a rep who has left: his forms are kept to read.
+    next:
+      isRep || !isActive(rep)
+        ? null
+        : repDevelopmentNextStep(
+            stepFacts(
+              loaded.reports.filter((row) => row.visit_date.startsWith(yearPrefix)),
+              loaded.survey,
+              loaded.appraisal,
+              access.hrId,
+              overdue.overdue,
+            ),
+            { canFill, canHrSignOff: viewer.canHrSignOff, isRep },
+          ),
     rep: {
       active: isActive(rep),
       districtName: districtFor(rep, manager),
@@ -675,6 +884,7 @@ function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecor
       name: personName(rep) ?? "Medical Representative",
       territory: rep.areaName ?? null,
     },
+    reps: isRep ? [] : readableRepOptions(access, directory),
     today,
     viewer: {
       canFill,
@@ -710,7 +920,9 @@ export async function getRepDevelopmentWorkspace(
   const viewerPerson = findPerson(directory, access.hrId);
   const base = {
     today,
+    overdueDays: null as number | null,
     viewer: {
+      canChangeSettings: canChangeRepDevelopmentSettings(access),
       canFill: false,
       isRep: false,
       name: personName(viewerPerson),
@@ -724,54 +936,29 @@ export async function getRepDevelopmentWorkspace(
   // A Medical Rep has no list: his page is his own record.
   if (!canOpenRepDevelopmentTeam(access)) {
     const own = viewerPerson && isRepDevelopmentRep(viewerPerson) ? viewerPerson.hrId : null;
-    return { ...base, reps: [], teamTna: { repsRated: 0, rows: buildTeamTna([]) }, viewer: { ...base.viewer, isRep: true, ownHrId: own } };
+    return { ...base, reps: [], viewer: { ...base.viewer, isRep: true, ownHrId: own } };
   }
 
   const chainIndex = buildRepDevelopmentChainIndex(directory);
   const reps = directory.filter(
     (person) => isActive(person) && isRepDevelopmentRep(person) && canReadRepAsManager(access, person, chainIndex),
   );
-  const repKeys = new Set(reps.map((person) => keyOf(person.hrId)).filter(Boolean));
-  const inScope = (hrId: string) => repKeys.has(keyOf(hrId));
-
-  const supabase = getSupabaseAdmin();
-  const [reportRows, surveyRows, appraisalRows] = await Promise.all([
-    fetchAllRows<Pick<ReportDbRow, "rep_hr_id" | "visit_date" | "scores">>(
-      () =>
-        supabase
-          .from("rep_field_coaching_reports")
-          .select("rep_hr_id,visit_date,scores")
-          .gte("visit_date", `${year}-01-01`)
-          .lte("visit_date", `${year}-12-31`),
-      "id",
-    ),
-    fetchAllRows<SurveyDbRow>(() => supabase.from("rep_competency_surveys").select(surveyColumns).eq("cycle_key", String(year)), "id"),
-    fetchAllRows<AppraisalDbRow>(
-      () => supabase.from("rep_performance_appraisals").select(appraisalColumns).eq("review_year", year),
-      "id",
-    ),
-  ]);
-
-  const reportsByRep = new Map<string, Array<Pick<ReportDbRow, "rep_hr_id" | "visit_date" | "scores">>>();
-  for (const row of reportRows) {
-    if (!inScope(row.rep_hr_id)) continue;
-    const key = keyOf(row.rep_hr_id);
-    reportsByRep.set(key, [...(reportsByRep.get(key) ?? []), row]);
-  }
-  const surveyByRep = new Map(surveyRows.filter((row) => inScope(row.rep_hr_id)).map((row) => [keyOf(row.rep_hr_id), row] as const));
-  const appraisalByRep = new Map(
-    appraisalRows.filter((row) => inScope(row.rep_hr_id)).map((row) => [keyOf(row.rep_hr_id), row] as const),
-  );
+  const canHrSignOff = canGiveHrSignOff(access);
+  const [forms, settings] = await Promise.all([loadYearForms(year, today), settingsForScreen()]);
+  const { reportsByRep, surveyByRep, appraisalByRep } = forms;
 
   const rows: RepDevelopmentRepRow[] = reps
     .map((rep) => {
       const key = keyOf(rep.hrId);
       const manager = findPerson(directory, rep.managerHrId);
       const repReports = reportsByRep.get(key) ?? [];
+      const overdue = overdueFor(rep, lastVisitOf(forms, key), year, today, settings);
       const average = averageFieldCoachingSummaries(
         repReports.map((row) => summarizeFieldCoaching(normalizeRatings(row.scores, fieldCoachingSkillKeys))),
       );
       const appraisal = appraisalByRep.get(key) ?? null;
+      const survey = surveyByRep.get(key) ?? null;
+      const canFill = canFillForRep(access, rep);
       const overall = appraisal
         ? toAppraisalView(appraisal, {
             directory,
@@ -789,32 +976,233 @@ export async function getRepDevelopmentWorkspace(
           rating: overall?.rating ?? null,
           status: appraisalStatus(appraisal),
         },
-        canFill: canFillForRep(access, rep),
+        canFill,
         coaching: {
           average: average.overallAverage,
           count: repReports.length,
-          lastVisitDate: repReports.map((row) => row.visit_date).sort().at(-1) ?? null,
+          daysSinceVisit: overdue.daysSinceVisit,
+          lastVisitDate: latestDate(repReports.map((row) => row.visit_date)),
+          overdue: overdue.overdue,
         },
-        competency: surveyStatus(surveyByRep.get(key) ?? null),
+        competency: surveyStatus(survey),
         districtName: districtFor(rep, manager),
         hrId: rep.hrId,
         lineName: rep.lineName ?? null,
         managerName: personName(manager) ?? rep.managerName ?? null,
         name: personName(rep) ?? "Medical Representative",
+        next: repDevelopmentNextStep(stepFacts(repReports, survey, appraisal, access.hrId, overdue.overdue), {
+          canFill,
+          canHrSignOff,
+          isRep: false,
+        }),
+        tnaRatings: survey?.manager_submitted_at ? normalizeRatings(survey.manager_ratings, competencyIds) : null,
       };
     })
     .sort((left, right) => left.name.localeCompare(right.name));
 
-  const handedIn = [...surveyByRep.values()].filter((row) => row.manager_submitted_at);
   return {
     ...base,
+    overdueDays: String(year) === today.slice(0, 4) ? settings.coachingOverdueDays : null,
     reps: rows,
-    teamTna: {
-      repsRated: handedIn.length,
-      rows: buildTeamTna(handedIn.map((row) => normalizeRatings(row.manager_ratings, competencyIds))),
-    },
     viewer: { ...base.viewer, canFill: rows.some((row) => row.canFill) },
   };
+}
+
+/** A year's three forms for every rep, keyed by rep, and each rep's last visit in an earlier year. */
+type YearForms = {
+  reportsByRep: Map<string, ListReportRow[]>;
+  surveyByRep: Map<string, SurveyDbRow>;
+  appraisalByRep: Map<string, AppraisalDbRow>;
+  /** Read only for this year: overdue is a fact about today. */
+  earlierVisitByRep: Map<string, string>;
+};
+
+async function loadYearForms(year: number, today: string): Promise<YearForms> {
+  const supabase = getSupabaseAdmin();
+  const isThisYear = String(year) === today.slice(0, 4);
+  const [reportRows, surveyRows, appraisalRows, earlierRows] = await Promise.all([
+    fetchAllRows<ListReportRow>(
+      () =>
+        supabase
+          .from("rep_field_coaching_reports")
+          .select("rep_hr_id,coach_hr_id,visit_date,scores,shared_at")
+          .gte("visit_date", `${year}-01-01`)
+          .lte("visit_date", `${year}-12-31`),
+      "id",
+    ),
+    fetchAllRows<SurveyDbRow>(() => supabase.from("rep_competency_surveys").select(surveyColumns).eq("cycle_key", String(year)), "id"),
+    fetchAllRows<AppraisalDbRow>(
+      () => supabase.from("rep_performance_appraisals").select(appraisalColumns).eq("review_year", year),
+      "id",
+    ),
+    // A rep coached in December is not overdue on 2 January: the visits before this year count too.
+    isThisYear
+      ? fetchAllRows<Pick<ReportDbRow, "rep_hr_id" | "visit_date">>(
+          () => supabase.from("rep_field_coaching_reports").select("rep_hr_id,visit_date").lt("visit_date", `${year}-01-01`),
+          "id",
+        )
+      : Promise.resolve([]),
+  ]);
+  const reportsByRep = new Map<string, ListReportRow[]>();
+  for (const row of reportRows) {
+    const key = keyOf(row.rep_hr_id);
+    if (key) reportsByRep.set(key, [...(reportsByRep.get(key) ?? []), row]);
+  }
+  const earlierVisitByRep = new Map<string, string>();
+  for (const row of earlierRows) {
+    const key = keyOf(row.rep_hr_id);
+    if (key && row.visit_date > (earlierVisitByRep.get(key) ?? "")) earlierVisitByRep.set(key, row.visit_date);
+  }
+  return {
+    appraisalByRep: new Map(appraisalRows.map((row) => [keyOf(row.rep_hr_id), row] as const)),
+    earlierVisitByRep,
+    reportsByRep,
+    surveyByRep: new Map(surveyRows.map((row) => [keyOf(row.rep_hr_id), row] as const)),
+  };
+}
+
+/** A rep's last field coaching visit in any year the forms were read for. */
+function lastVisitOf(forms: YearForms, repKey: string): string | null {
+  return latestDate([...(forms.reportsByRep.get(repKey) ?? []).map((row) => row.visit_date), forms.earlierVisitByRep.get(repKey)]);
+}
+
+/**
+ * Every step waiting on a District Manager or on HR / L&D today, for the weekly list (./notify.ts).
+ * A system read with no viewer: each step is worked out as the rep's own District Manager reads it,
+ * and a rep whose seat has no District Manager on it is in nobody's list. Reads the Settings row
+ * itself and THROWS when it cannot: a reminder is never sent on a guess.
+ */
+export async function getRepDevelopmentWaitingList(): Promise<RepDevelopmentWaitingList> {
+  const today = currentCairoDateOnlyIso();
+  const year = parseRepDevelopmentYear(Number(today.slice(0, 4)), today);
+  const supabase = getSupabaseAdmin();
+  const [directory, settings, forms, earlierUnsigned] = await Promise.all([
+    getEmployeeDirectoryRows({ includeInactive: true }),
+    readRepDevelopmentSettings(),
+    loadYearForms(year, today),
+    // An appraisal is often shared around the turn of the year: one shared in an earlier year and not
+    // yet signed stays on the HR / L&D list after 1 January, until it is signed.
+    fetchAllRows<Pick<AppraisalDbRow, "rep_hr_id" | "review_year">>(
+      () =>
+        supabase
+          .from("rep_performance_appraisals")
+          .select("rep_hr_id,review_year")
+          .lt("review_year", year)
+          .not("shared_at", "is", null)
+          .is("hr_acknowledged_at", null),
+      "id",
+    ),
+  ]);
+  const earlierUnsignedByRep = new Map<string, number[]>();
+  for (const row of earlierUnsigned) {
+    const key = keyOf(row.rep_hr_id);
+    if (key) earlierUnsignedByRep.set(key, [...(earlierUnsignedByRep.get(key) ?? []), Number(row.review_year)].sort());
+  }
+  const managerSteps: Array<{ managerHrId: string | null; managerName: string | null; item: RepDevelopmentWaitingItem }> = [];
+  const hrSteps: RepDevelopmentWaitingItem[] = [];
+  for (const rep of directory) {
+    if (!isActive(rep) || !isRepDevelopmentRep(rep)) continue;
+    const key = keyOf(rep.hrId);
+    const manager = findPerson(directory, rep.managerHrId);
+    const filler = manager && isActive(manager) && isRepDevelopmentFiller(manager) ? manager : null;
+    const overdue = overdueFor(rep, lastVisitOf(forms, key), year, today, settings);
+    const facts = stepFacts(
+      forms.reportsByRep.get(key) ?? [],
+      forms.surveyByRep.get(key) ?? null,
+      forms.appraisalByRep.get(key) ?? null,
+      filler?.hrId ?? null,
+      overdue.overdue,
+    );
+    const base = { lineName: rep.lineName ?? null, repHrId: rep.hrId, repName: personName(rep) ?? "Medical Representative" };
+    const step = filler ? repDevelopmentNextStep(facts, { canFill: true, canHrSignOff: false, isRep: false }) : null;
+    if (filler && step?.mine) {
+      const aboutVisit = step.key === "coachAgain" || step.key === "firstCoaching";
+      managerSteps.push({
+        item: {
+          ...base,
+          detail: !aboutVisit
+            ? null
+            : overdue.daysSinceVisit === null
+              ? "No visit yet"
+              : `Last visit ${overdue.daysSinceVisit} ${overdue.daysSinceVisit === 1 ? "day" : "days"} ago`,
+          report: step.report ?? null,
+          step: step.label,
+          tab: step.tab,
+        },
+        managerHrId: filler.hrId,
+        managerName: personName(filler),
+      });
+    }
+    const sign = repDevelopmentSteps.hrSignAppraisal;
+    for (const earlierYear of earlierUnsignedByRep.get(key) ?? []) {
+      hrSteps.push({ ...base, detail: `Review year ${earlierYear}`, report: null, step: sign.label, tab: sign.tab });
+    }
+    if (facts.appraisal.shared && !facts.appraisal.hrSigned) {
+      hrSteps.push({ ...base, detail: null, report: null, step: sign.label, tab: sign.tab });
+    }
+  }
+  return groupRepDevelopmentWaiting({ hrSteps, managerSteps, today, year });
+}
+
+// ─── The Settings tab ─────────────────────────────────────────────────────────
+
+export type RepDevelopmentSettingsView = {
+  settings: RepDevelopmentSettings;
+  /** Null until somebody saves the tab: the rules shown are then the starting ones. */
+  updatedAt: string | null;
+  updatedByName: string | null;
+  /** The three lines with the products a focus measure can name, A to Z. */
+  lines: Array<{ code: RepDevelopmentLineCode; name: string; products: Array<{ code: string; name: string }> }>;
+};
+
+async function buildSettingsView(): Promise<RepDevelopmentSettingsView> {
+  const [row, directory, names, lineProducts] = await Promise.all([
+    readRepDevelopmentSettingsRow(),
+    getEmployeeDirectoryRows({ includeInactive: true }),
+    loadProductNameMap(),
+    Promise.all(repDevelopmentLines.map((line) => loadTargetableProducts(line.code, null))),
+  ]);
+  return {
+    lines: repDevelopmentLines.map((line, index) => {
+      const products = (lineProducts[index] ?? []).map((product) => ({ code: product.productCode, name: product.productName }));
+      const listed = new Set(products.map((product) => product.code));
+      // A focus product that has since left the line's list is still shown, by name, so it can be taken off.
+      for (const code of row.settings.focusProducts[line.code].productCodes) {
+        if (!listed.has(code)) products.push({ code, name: names.get(code) ?? "A product no longer on the list" });
+      }
+      return { code: line.code, name: line.name, products: products.sort((left, right) => left.name.localeCompare(right.name)) };
+    }),
+    settings: row.settings,
+    updatedAt: row.updatedAt,
+    updatedByName: personName(findPerson(directory, row.updatedBy)),
+  };
+}
+
+/** The Settings tab, for the Training Manager and the Super Admin only. */
+export async function getRepDevelopmentSettingsView(access: AccessContext): Promise<RepDevelopmentSettingsView> {
+  if (!canChangeRepDevelopmentSettings(access)) forbidden("only the Training Manager and the Administrator open the settings.");
+  return buildSettingsView();
+}
+
+/** One save of the Settings tab: the whole set of rules, refused whole when any of it does not fit. */
+export async function saveRepDevelopmentSettings(access: AccessContext, input: unknown): Promise<RepDevelopmentSettingsView> {
+  await assertTestAccountWriteIsDryRun(access);
+  if (!canChangeRepDevelopmentSettings(access)) forbidden("only the Training Manager and the Administrator change the settings.");
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length === 0) {
+    throw new RepDevelopmentError("Nothing to save: send the whole set of rules.");
+  }
+  const problems = repDevelopmentSettingsProblems(input);
+  if (problems.length > 0) throw new RepDevelopmentError(problems.join(" "));
+  const next = normalizeRepDevelopmentSettings(input);
+  const current = await buildSettingsView();
+  for (const line of current.lines) {
+    const offered = new Set(line.products.map((product) => product.code));
+    if (next.focusProducts[line.code].productCodes.some((code) => !offered.has(code))) {
+      throw new RepDevelopmentError(`${line.name}: choose the focus products from the list.`);
+    }
+  }
+  await writeRepDevelopmentSettings(next, hrIdForStorage(access.hrId));
+  return buildSettingsView();
 }
 
 // ─── Writes ───────────────────────────────────────────────────────────────────
@@ -844,7 +1232,12 @@ function requireRep(loaded: LoadedRep) {
   if (!isActive(loaded.rep)) forbidden("this record is closed.");
 }
 
-async function saveCoaching(access: AccessContext, loaded: LoadedRep, action: string, payload: Record<string, unknown>) {
+async function saveCoaching(
+  access: AccessContext,
+  loaded: LoadedRep,
+  action: string,
+  payload: Record<string, unknown>,
+): Promise<{ kind: RepDevelopmentSaveEventKind; report: string } | null> {
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
   const actor = hrIdForStorage(access.hrId);
@@ -866,7 +1259,7 @@ async function saveCoaching(access: AccessContext, loaded: LoadedRep, action: st
       })
       .eq("id", existing.id);
     if (error) throw error;
-    return;
+    return null;
   }
 
   if (action !== "save") throw new RepDevelopmentError("Unknown action.");
@@ -912,18 +1305,31 @@ async function saveCoaching(access: AccessContext, loaded: LoadedRep, action: st
     visit_type: visitType,
   };
   const result = existing
-    ? await supabase.from("rep_field_coaching_reports").update(row).eq("id", existing.id)
-    : await supabase.from("rep_field_coaching_reports").insert({
-        ...row,
-        coach_hr_id: coach.hrId,
-        coach_role: access.role,
-        created_by: actor,
-        rep_hr_id: loaded.rep.hrId,
-      });
+    ? await supabase.from("rep_field_coaching_reports").update(row).eq("id", existing.id).select("id").single()
+    : await supabase
+        .from("rep_field_coaching_reports")
+        .insert({
+          ...row,
+          coach_hr_id: coach.hrId,
+          coach_role: access.role,
+          created_by: actor,
+          rep_hr_id: loaded.rep.hrId,
+        })
+        .select("id")
+        .single();
   if (result.error) throw result.error;
+  // Told once: on the save that shares it, never on a later save of a report already shared. The
+  // notice opens that very report, not whichever is newest.
+  const savedId = String((result.data as { id?: string | null } | null)?.id ?? existing?.id ?? "");
+  return share && !alreadyShared && savedId ? { kind: "coachingShared", report: savedId } : null;
 }
 
-async function saveCompetency(access: AccessContext, loaded: LoadedRep, action: string, payload: Record<string, unknown>) {
+async function saveCompetency(
+  access: AccessContext,
+  loaded: LoadedRep,
+  action: string,
+  payload: Record<string, unknown>,
+): Promise<RepDevelopmentSaveEventKind | null> {
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
   const actor = hrIdForStorage(access.hrId);
@@ -958,7 +1364,7 @@ async function saveCompetency(access: AccessContext, loaded: LoadedRep, action: 
       self_ratings: ratings,
       self_submitted_at: submit ? now : null,
     });
-    return;
+    return submit ? "surveySelfHandedIn" : null;
   }
 
   if (action === "save-manager") {
@@ -975,7 +1381,7 @@ async function saveCompetency(access: AccessContext, loaded: LoadedRep, action: 
       manager_ratings: ratings,
       manager_submitted_at: submit ? now : null,
     });
-    return;
+    return submit ? "surveyManagerHandedIn" : null;
   }
 
   const both = Boolean(existing?.self_submitted_at && existing?.manager_submitted_at);
@@ -989,7 +1395,7 @@ async function saveCompetency(access: AccessContext, loaded: LoadedRep, action: 
       development_actions: normalizeTexts(payload.developmentActions, competencyIds, 600),
       top_priorities: readTopPriorities(payload.topPriorities),
     });
-    return;
+    return null;
   }
 
   if (action === "acknowledge") {
@@ -1000,17 +1406,22 @@ async function saveCompetency(access: AccessContext, loaded: LoadedRep, action: 
         throw new RepDevelopmentError("Your District Manager confirms the agreed actions first. Then you acknowledge the survey.", 409);
       }
       await write({ rep_acknowledged_at: existing.rep_acknowledged_at ?? now });
-      return;
+      return null;
     }
     requireFiller(loaded);
     await write({ manager_acknowledged_at: existing.manager_acknowledged_at ?? now });
-    return;
+    return null;
   }
 
   throw new RepDevelopmentError("Unknown action.");
 }
 
-async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: string, payload: Record<string, unknown>) {
+async function saveAppraisal(
+  access: AccessContext,
+  loaded: LoadedRep,
+  action: string,
+  payload: Record<string, unknown>,
+): Promise<RepDevelopmentSaveEventKind | null> {
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
   const actor = hrIdForStorage(access.hrId);
@@ -1034,7 +1445,7 @@ async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: s
       employee_comments: normalizeText(payload.employeeComments, 2000) || null,
       self_ratings: normalizeRatings(payload.selfRatings, appraisalCompetencyKeys),
     });
-    return;
+    return null;
   }
 
   if (action === "hr") {
@@ -1047,7 +1458,7 @@ async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: s
       hr_acknowledged_by: acknowledge ? (loaded.viewerPerson?.hrId ?? actor) : null,
       hr_comments: normalizeText(payload.hrComments, 2000) || null,
     });
-    return;
+    return acknowledge ? "appraisalSigned" : null;
   }
 
   // Everything below is the District Manager's.
@@ -1078,10 +1489,17 @@ async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: s
 
   if (action === "read-figures") {
     const target = typeof payload.target === "string" ? payload.target : "";
-    const sales = target === "sales" ? await readAppraisalSales(access, loaded.rep.hrId, loaded.year) : null;
+    // The measures are read from the Settings row itself, never from the screen's fallback: a read
+    // stored with "measure not set" must mean it really is not set.
+    const settings = await readRepDevelopmentSettings();
+    const line = repDevelopmentLineCode(loaded.rep.lineName);
+    const sales =
+      target === "sales"
+        ? await readAppraisalSales(access, loaded.rep.hrId, loaded.year, line ? settings.focusProducts[line] : null)
+        : null;
     const crmMonth =
       !sales && appraisalCrmMonths(loaded.year, loaded.today).includes(target)
-        ? await readAppraisalCrmMonth(access, loaded.rep.hrId, target, loaded.today)
+        ? await readAppraisalCrmMonth(access, loaded.rep.hrId, target, loaded.today, settings.pharmacyCallsPerDay)
         : null;
     if (!sales && !crmMonth) throw new RepDevelopmentError("Choose the figures to read.");
     // The read above takes seconds. Merge it into the figures as they are stored NOW, so another read
@@ -1091,7 +1509,7 @@ async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: s
     if (sales) stored.sales = sales;
     if (crmMonth) stored.crm[target] = crmMonth;
     await write({ kpi_figures: stored });
-    return;
+    return null;
   }
 
   if (action !== "save") throw new RepDevelopmentError("Unknown action.");
@@ -1115,15 +1533,73 @@ async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: s
     shared_at: existing?.shared_at ?? (share ? now : null),
     strengths: normalizePlanRows(payload.strengths, strengthFields, 6),
   });
+  return share && !existing?.shared_at ? "appraisalShared" : null;
 }
 
-/** Every save of the three forms. Returns the rep's record as the viewer now reads it. */
-export async function saveRepDevelopment(access: AccessContext, input: RepDevelopmentSaveInput): Promise<RepDevelopmentRecord> {
+const eventTabs: Record<RepDevelopmentSaveEventKind, RepDevelopmentSaveEvent["tab"]> = {
+  appraisalShared: "appraisal",
+  appraisalSigned: "appraisal",
+  coachingShared: "coaching",
+  surveyManagerHandedIn: "competency",
+  surveySelfHandedIn: "competency",
+};
+
+/**
+ * Every save of the three forms. Returns the rep's record as the viewer now reads it, and what just
+ * happened when somebody else is to be told of it (./waiting.ts) — the route hands that to the
+ * sender after the reply. This function sends nothing.
+ */
+export async function saveRepDevelopment(
+  access: AccessContext,
+  input: RepDevelopmentSaveInput,
+): Promise<{ record: RepDevelopmentRecord | null; event: RepDevelopmentSaveEvent | null }> {
   await assertTestAccountWriteIsDryRun(access);
   const loaded = await loadRep(access, input.repHrId, input.year);
-  if (input.form === "coaching") await saveCoaching(access, loaded, input.action, input.payload);
-  else if (input.form === "competency") await saveCompetency(access, loaded, input.action, input.payload);
-  else if (input.form === "appraisal") await saveAppraisal(access, loaded, input.action, input.payload);
+  let saved: { kind: RepDevelopmentSaveEventKind; report: string | null } | null;
+  if (input.form === "coaching") saved = await saveCoaching(access, loaded, input.action, input.payload);
+  else if (input.form === "competency") saved = withoutReport(await saveCompetency(access, loaded, input.action, input.payload));
+  else if (input.form === "appraisal") saved = withoutReport(await saveAppraisal(access, loaded, input.action, input.payload));
   else throw new RepDevelopmentError("Unknown form.");
-  return getRepDevelopmentRecord(access, input.repHrId, { year: loaded.year });
+  const event = saved ? saveEvent(access, loaded, saved.kind, saved.report) : null;
+  // The write has landed. A read-back that fails must not lose the notice: the route still tells
+  // whoever is to be told, and says the form could not be read back.
+  try {
+    return { event, record: await getRepDevelopmentRecord(access, input.repHrId, { year: loaded.year }) };
+  } catch (error) {
+    logError("A Rep Development save landed but the record could not be read back", {
+      error,
+      labels: { event: "rep_development_read_back_failed" },
+    });
+    return { event, record: null };
+  }
+}
+
+function withoutReport(kind: RepDevelopmentSaveEventKind | null): { kind: RepDevelopmentSaveEventKind; report: null } | null {
+  return kind ? { kind, report: null } : null;
+}
+
+/** What just happened, from the forms as they were loaded for the save. */
+function saveEvent(
+  access: AccessContext,
+  loaded: LoadedRep,
+  kind: RepDevelopmentSaveEventKind,
+  report: string | null,
+): RepDevelopmentSaveEvent {
+  // An appraisal's signature is told to whoever wrote it; everything else to the seat's manager today.
+  const manager =
+    findPerson(loaded.directory, kind === "appraisalSigned" ? loaded.appraisal?.manager_hr_id : null) ??
+    findPerson(loaded.directory, loaded.rep.managerHrId);
+  return {
+    actorHrId: loaded.viewerPerson?.hrId ?? access.hrId ?? null,
+    actorName: personName(loaded.viewerPerson),
+    kind,
+    lineName: loaded.rep.lineName ?? null,
+    managerHrId: manager?.hrId ?? null,
+    managerName: personName(manager),
+    repHrId: loaded.rep.hrId,
+    repName: personName(loaded.rep) ?? "Medical Representative",
+    report,
+    tab: eventTabs[kind],
+    year: loaded.year,
+  };
 }

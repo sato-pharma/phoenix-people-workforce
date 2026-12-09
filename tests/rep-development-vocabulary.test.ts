@@ -11,6 +11,7 @@ import {
   appraisalKpiSources,
   appraisalKpis,
   appraisalParties,
+  appraisalProvisionalNote,
   appraisalSubtitle,
   appraisalTitle,
   appraisalWorkedExample,
@@ -165,15 +166,23 @@ function runPerformanceAppraisal() {
   assert.deepEqual(Object.keys(appraisalKpiSources).sort(), appraisalKpis.map((kpi) => kpi.key).sort());
   assert.deepEqual(
     appraisalKpis.filter((kpi) => appraisalKpiSources[kpi.key].scored).map((kpi) => kpi.key),
-    ["sales_achievement", "coverage_target_doctors"],
-    "a KPI is scored only where Phoenix holds one figure that means what the paper's line says",
+    ["sales_achievement", "focus_products_share", "call_rate", "coverage_target_doctors", "a_class_frequency", "pharmacy_coverage"],
+    "six KPIs have a measure (owner, 9 Dec 2026); CRM data quality has none and is never scored",
   );
   for (const kpi of appraisalKpis) {
     const { scored, source } = appraisalKpiSources[kpi.key];
     assert.equal(source.startsWith("Not scored yet:"), !scored, `${kpi.key}: an unscored KPI says so and says why`);
   }
   assert.match(appraisalKpiSources.sales_achievement.source, /^Published Monthly Closing:/, "sales come from the published closing");
-  assert.match(appraisalKpiSources.call_rate.source, /never blends them into one rate/);
+  assert.match(
+    appraisalKpiSources.call_rate.source,
+    /AM calls against the AM target and PM calls against the PM target.*Two halves, half the weight each, never blended into one rate\./,
+    "the call rate is two halves, never one rate",
+  );
+  assert.match(appraisalKpiSources.a_class_frequency.source, /Every doctor on the plan: Phoenix holds no class on a doctor\./, "it says plainly that it is not A-class only");
+  assert.match(appraisalKpiSources.focus_products_share.source, /against the target share set in Settings\.$/);
+  assert.match(appraisalKpiSources.pharmacy_coverage.source, /the visits a day set in Settings\)\. Stock checks are not measured\.$/);
+  assert.match(appraisalProvisionalNote, /CRM data quality has no agreed measure yet\.$/, "the score stays provisional, and it says which KPI keeps it so");
 
   assert.equal(appraisalCompetencies.length, 12);
   assert.equal(new Set(appraisalCompetencies.map((entry) => entry.key)).size, 12);
@@ -277,9 +286,50 @@ function runTheTablesAreServiceRoleOnly() {
   );
 }
 
+// The Settings tab's one row (owner, 9 Dec 2026: "make a settings tab to control such rules"). The
+// same boundary as the three forms: the app's own role and nobody else, one row for ever, and only
+// one file that names the table.
+function runTheSettingsTableIsServiceRoleOnly() {
+  const sql = stripSqlComments(
+    readFileSync(new URL("../supabase/migrations/20261209044557_rep_development_settings.sql", import.meta.url), "utf8"),
+  );
+  const table = "rep_development_settings";
+  assert.deepEqual([...sql.matchAll(/create table if not exists public\.(\w+)/g)].map((match) => match[1]), [table], "one table and nothing else");
+  assert.ok(sql.includes(`alter table public.${table} enable row level security;`), "row level security on");
+  assert.ok(sql.includes(`revoke all on table public.${table} from public, anon, authenticated;`), "nothing for the browser roles");
+  assert.ok(sql.includes(`grant all on table public.${table} to service_role;`), "the app's own role");
+  assert.match(
+    sql,
+    new RegExp(`create policy ${table}_service_role on public\\.${table}\\s+for all to service_role using \\(true\\) with check \\(true\\);`),
+    "its one policy is the service role's",
+  );
+  assert.deepEqual(
+    [...sql.matchAll(/\bgrant\b[^;]*;/g)].map((match) => match[0]).filter((grant) => /\b(anon|authenticated|public)\s*;/.test(grant)),
+    [],
+    "no grant to anon, authenticated or public",
+  );
+  assert.match(sql, /constraint rep_development_settings_one_row check \(id = 1\)/, "one row, for ever");
+  assert.match(sql, /constraint rep_development_settings_rules_object check \(jsonb_typeof\(rules\) = 'object'\)/, "the rules are one object");
+  assert.match(
+    sql,
+    /insert into public\.rep_development_settings \(id\) values \(1\) on conflict \(id\) do nothing;/,
+    "seeded empty, so every rule starts at the code's default; a second run changes nothing",
+  );
+  assert.doesNotMatch(sql, /\b(drop table|truncate|delete from|update public\.)/i, "additive only");
+
+  const read = (path: string) => stripComments(readFileSync(new URL(path, import.meta.url), "utf8"));
+  const store = read("../src/lib/coaching/rep-development/settings-store.ts");
+  assert.deepEqual([...new Set([...store.matchAll(/\.from\("(\w+)"\)/g)].map((match) => match[1]))], [table], "the store reads and writes that one table");
+  assert.match(store, /\.upsert\(\{ id: 1, rules: settings, /, "a save writes the whole set of rules onto the one row");
+  for (const other of ["service.ts", "notify.ts", "appraisal-figures.ts"]) {
+    assert.doesNotMatch(read(`../src/lib/coaching/rep-development/${other}`), /\.from\("rep_development_settings"\)/,`${other} goes through the store`);
+  }
+}
+
 export function runRepDevelopmentVocabularyTests() {
   runFieldCoachingReport();
   runCompetencySurvey();
   runPerformanceAppraisal();
   runTheTablesAreServiceRoleOnly();
+  runTheSettingsTableIsServiceRoleOnly();
 }

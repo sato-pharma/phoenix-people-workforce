@@ -826,6 +826,7 @@ policy):
    | `phoenix-crm-visit-rollup` | `49 * * * *` | 1h | cron-job.org job `8580289` · **in-house only** |
    | `phoenix-crm-fraud-scan` | `0 7 * * 4` | 2h | cron-job.org job `(set on first --apply)` · **in-house only** |
    | `private-calendar-gap-notice` | `9 8 * * 6` | 2h | cron-job.org job `8602203` · **in-house only** |
+   | `rep-development-weekly-list` | `37 9 * * 6` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-rep-ranks` | `17 4 * * *` | 3h | cron-job.org job `(set on first --apply)` · **in-house only** |
    | `phoenix-retention-risk-sweep` | `40 7 * * *` | 1h | cron-job.org job `8397172` · **in-house only** |
    | `phoenix-retention-risk-pre-payroll` | `45 7 25 * *` | 2h | cron-job.org job `8397174` · **in-house only** |
@@ -971,6 +972,7 @@ policy):
    | `phoenix-crm-visit-rollup` | `crm in-house-only` | Phoenix CRM's hourly rollup of the routine planned visits submitted in the previous completed clock hour, one batched message per in-scope manager. A red means an hour of field work was never reported upward. |
    | `phoenix-crm-fraud-scan` | `crm in-house-only` | Phoenix CRM's Thursday 07:00 visit-fraud summary for the completed Saturday-to-Wednesday week, to the Super Admin and the SFE Managers. It judges nothing itself — it summarises flags the detectors already wrote. |
    | `private-calendar-gap-notice` | `hr in-house-only silent-when-clean` | The employee's own Saturday 08:09 notice that a day in their Private Calendar has nothing recorded on it, in-app and push. A red means a week of unexplained days went unasked. |
+   | `rep-development-weekly-list` | `hr in-house-only silent-when-clean` | Rep Development's Saturday 09:37 list of the steps waiting on each District Manager and of the appraisals waiting for the HR / L&D signature, on the channels its Settings tab switches on. A week with nothing waiting sends nothing. A red means the list was not sent. |
    | `phoenix-rep-ranks` | `crm in-house-only` | Phoenix Ranks' nightly 04:17 scoring run over Phoenix CRM's own territories, visits, lists and plans. A red means the ranks every manager reads are a day or more stale. |
    | `phoenix-retention-risk-sweep` | `hr in-house-only silent-when-clean` | The daily 07:40 sweep for five or more consecutive working days of recorded leave, and for a Medical Rep with five or more and no CRM entry at all. A red means HR was not warned before the money moves. |
    | `phoenix-retention-risk-pre-payroll` | `hr in-house-only` | The "take care, HR" notice on the 25th, listing every employee currently flagged, several working days before Part 1 pays. It fires once a month, so a red is a whole month with nobody warned. |

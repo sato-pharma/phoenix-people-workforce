@@ -263,6 +263,16 @@ export function buildTeamTna(managerRatingsByRep: readonly RatingMap[]): TeamTna
   });
 }
 
+/**
+ * The Team TNA over the reps that are SHOWING (owner, 9 Dec 2026: "training needs follow the filters").
+ * Each entry is one rep's District Manager ratings once handed in, or null while they are not: a rep
+ * whose survey is not handed in is in no count, exactly as on the paper.
+ */
+export function teamTnaFor(managerRatingsByRep: ReadonlyArray<RatingMap | null | undefined>): { rows: TeamTnaRow[]; repsRated: number } {
+  const handedIn = managerRatingsByRep.filter((entry): entry is RatingMap => Boolean(entry));
+  return { repsRated: handedIn.length, rows: buildTeamTna(handedIn) };
+}
+
 // ─── 3. Performance Appraisal ─────────────────────────────────────────────────
 
 export const appraisalCompetencyKeys: ReadonlySet<string> = new Set(appraisalCompetencies.map((entry) => entry.key));
@@ -290,12 +300,40 @@ export function achievementPct(actual: number | null | undefined, target: number
 export type AppraisalKpiFigure = {
   actual: number | null;
   target: number | null;
-  /** How the two numbers are written: money, a count of doctors, or a percent. */
-  unit: "value" | "doctors" | "percent";
+  /** How the two numbers are written: money, a count of doctors, a count of calls, or a percent. */
+  unit: "value" | "doctors" | "calls" | "percent";
   /** The months the figure covers, in words. */
   covers: string | null;
   /** A related figure Phoenix does measure, shown as evidence beside a KPI that is not scored. */
   evidence?: string | null;
+  /**
+   * Why this KPI cannot be scored for this rep yet although Phoenix can score it — its measure is
+   * not set in Settings, or the stored read is older than the measure. The row then reads
+   * "Not scored yet" with these words, and carries no weight.
+   */
+  unscored?: string | null;
+  /**
+   * A KPI scored as SEPARATE halves, each on its own target and each carrying its share of the weight.
+   * The call rate is the one: AM against the AM target, PM against the PM target, never one rate
+   * (owner, 2026-09-04: "don't never get average"; 9 Dec 2026: "half the weight each").
+   */
+  parts?: AppraisalKpiFigurePart[];
+};
+
+export type AppraisalKpiFigurePart = {
+  label: string;
+  /** This part's share of the KPI's weight, 0 to 1. The shares of a KPI's parts add up to 1. */
+  share: number;
+  actual: number | null;
+  target: number | null;
+  unit: AppraisalKpiFigure["unit"];
+};
+
+export type AppraisalKpiRowPart = AppraisalKpiFigurePart & {
+  weight: number;
+  achievementPct: number | null;
+  score: number | null;
+  weightedScore: number | null;
 };
 
 export type AppraisalKpiRow = {
@@ -303,10 +341,16 @@ export type AppraisalKpiRow = {
   weight: number;
   scored: boolean;
   figure: AppraisalKpiFigure | null;
+  /** Null on a KPI scored in parts: its halves are never put into one percentage. */
   achievementPct: number | null;
+  /** Null on a KPI scored in parts: each part carries its own score. */
   score: number | null;
-  /** weight × score, on the 1–5 scale (30% × 4 = 1.20). */
+  /** weight × score, on the 1–5 scale (30% × 4 = 1.20). For a KPI in parts, the sum of its parts'. */
   weightedScore: number | null;
+  /** The halves of a KPI scored in parts; empty for every other KPI. */
+  parts: AppraisalKpiRowPart[];
+  /** How much of this row's weight carries a score, 0 to its weight. */
+  scoredWeight: number;
 };
 
 export type AppraisalResults = {
@@ -324,22 +368,49 @@ export type AppraisalResults = {
 export function buildAppraisalResults(figures: Partial<Record<AppraisalKpiKey, AppraisalKpiFigure | null>>): AppraisalResults {
   const rows: AppraisalKpiRow[] = appraisalKpis.map((kpi) => {
     const figure = figures[kpi.key] ?? null;
-    const scored = appraisalKpiSources[kpi.key].scored;
+    // Scored only where Phoenix has a measure AND this rep's figure does not say its measure is missing.
+    const scored = appraisalKpiSources[kpi.key].scored && !figure?.unscored;
+    if (scored && figure?.parts?.length) {
+      const parts: AppraisalKpiRowPart[] = figure.parts.map((part) => {
+        const weight = round(kpi.weight * part.share, 2);
+        const pct = achievementPct(part.actual, part.target);
+        const score = achievementScore(pct);
+        return { ...part, achievementPct: pct, score, weight, weightedScore: score === null ? null : round((weight / 100) * score, 2) };
+      });
+      const scoredParts = parts.filter((part) => part.score !== null);
+      return {
+        achievementPct: null,
+        figure,
+        key: kpi.key,
+        parts,
+        score: null,
+        scored,
+        scoredWeight: round(scoredParts.reduce((sum, part) => sum + part.weight, 0), 2),
+        weight: kpi.weight,
+        weightedScore:
+          scoredParts.length === 0 ? null : round(scoredParts.reduce((sum, part) => sum + (part.weight / 100) * (part.score ?? 0), 0), 2),
+      };
+    }
     const pct = scored && figure ? achievementPct(figure.actual, figure.target) : null;
     const score = achievementScore(pct);
     return {
       achievementPct: pct,
       figure,
       key: kpi.key,
+      parts: [],
       score,
       scored,
+      scoredWeight: score === null ? 0 : kpi.weight,
       weight: kpi.weight,
       weightedScore: score === null ? null : round((kpi.weight / 100) * score, 2),
     };
   });
-  const scoredRows = rows.filter((row) => row.score !== null);
-  const scoredWeight = scoredRows.reduce((sum, row) => sum + row.weight, 0);
-  const weighted = scoredRows.reduce((sum, row) => sum + (row.weight / 100) * (row.score ?? 0), 0);
+  const scoredWeight = round(rows.reduce((sum, row) => sum + row.scoredWeight, 0), 2);
+  // Summed from the unrounded products, so two halves of 7.5% never lose a cent to rounding.
+  const weighted = rows.reduce((sum, row) => {
+    if (row.parts.length > 0) return sum + row.parts.reduce((inner, part) => inner + (part.score === null ? 0 : (part.weight / 100) * part.score), 0);
+    return sum + (row.score === null ? 0 : (row.weight / 100) * row.score);
+  }, 0);
   return {
     provisional: scoredWeight < 100,
     resultsScore: scoredWeight === 0 ? null : round(weighted / (scoredWeight / 100), 2),
@@ -518,7 +589,19 @@ export function normalizeText(value: unknown, maxLength: number): string {
 
 export type StoredSalesMonth = { month: string; sales: number; target: number };
 
-export type StoredSales = { readAt: string; readable: boolean; months: StoredSalesMonth[] };
+/**
+ * The focus products' share, as read with the sales: per published month the sales value of the
+ * focus products and of everything, and the MEASURE that was in Settings when it was read. The
+ * measure is stored with the read on purpose — changing Settings later never moves an appraisal
+ * that was already shared or signed; pressing "Read sales again" takes the new measure.
+ */
+export type StoredFocus = {
+  months: Array<{ month: string; focusValue: number; totalValue: number }>;
+  productCodes: string[];
+  targetSharePct: number | null;
+};
+
+export type StoredSales = { readAt: string; readable: boolean; months: StoredSalesMonth[]; focus: StoredFocus | null };
 
 export type StoredCrmMonth = {
   readAt: string;
@@ -530,6 +613,19 @@ export type StoredCrmMonth = {
   amAttainmentPct: number | null;
   pmAttainmentPct: number | null;
   pharmacyAttainmentPct: number | null;
+  // What the scored halves are summed from. Null on a month read before 9 Dec 2026's measures:
+  // such a month is in no scored figure until it is read again.
+  /** Planned doctors visited at their planned frequency. */
+  onPlanDoctors: number | null;
+  workingDays: number | null;
+  amVerified: number | null;
+  pmVerified: number | null;
+  pharmacyVerified: number | null;
+  /** The AM and PM calls a working day asked for when the month was read. */
+  amTarget: number | null;
+  pmTarget: number | null;
+  /** The pharmacy visits a working day asked for in Settings when the month was read; null = not set. */
+  pharmacyTarget: number | null;
 };
 
 export type StoredKpiFigures = { sales: StoredSales | null; crm: Record<string, StoredCrmMonth> };
@@ -539,6 +635,26 @@ function finite(value: unknown): number | null {
 }
 
 const MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function readStoredFocus(input: unknown): StoredFocus | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const entry = input as Record<string, unknown>;
+  const months: StoredFocus["months"] = [];
+  for (const raw of Array.isArray(entry.months) ? entry.months : []) {
+    if (!raw || typeof raw !== "object") continue;
+    const month = (raw as Record<string, unknown>).month;
+    const focusValue = finite((raw as Record<string, unknown>).focusValue);
+    const totalValue = finite((raw as Record<string, unknown>).totalValue);
+    if (typeof month === "string" && MONTH_KEY.test(month) && focusValue !== null && totalValue !== null) {
+      months.push({ focusValue, month, totalValue });
+    }
+  }
+  return {
+    months,
+    productCodes: Array.isArray(entry.productCodes) ? entry.productCodes.filter((code): code is string => typeof code === "string") : [],
+    targetSharePct: finite(entry.targetSharePct),
+  };
+}
 
 /** Read the stored jsonb back, dropping anything that is not the shape this file wrote. */
 export function readStoredKpiFigures(input: unknown): StoredKpiFigures {
@@ -557,7 +673,12 @@ export function readStoredKpiFigures(input: unknown): StoredKpiFigures {
         months.push({ month, sales: amount, target });
       }
     }
-    sales = { months, readAt: typeof entry.readAt === "string" ? entry.readAt : "", readable: entry.readable !== false };
+    sales = {
+      focus: readStoredFocus(entry.focus),
+      months,
+      readAt: typeof entry.readAt === "string" ? entry.readAt : "",
+      readable: entry.readable !== false,
+    };
   }
   const crm: Record<string, StoredCrmMonth> = {};
   const rawCrm = source.crm;
@@ -567,13 +688,21 @@ export function readStoredKpiFigures(input: unknown): StoredKpiFigures {
       const entry = raw as Record<string, unknown>;
       crm[month] = {
         amAttainmentPct: finite(entry.amAttainmentPct),
+        amTarget: finite(entry.amTarget),
+        amVerified: finite(entry.amVerified),
         found: entry.found === true,
         frequencyPct: finite(entry.frequencyPct),
+        onPlanDoctors: finite(entry.onPlanDoctors),
         pharmacyAttainmentPct: finite(entry.pharmacyAttainmentPct),
+        pharmacyTarget: finite(entry.pharmacyTarget),
+        pharmacyVerified: finite(entry.pharmacyVerified),
         plannedDoctors: finite(entry.plannedDoctors) ?? 0,
         pmAttainmentPct: finite(entry.pmAttainmentPct),
+        pmTarget: finite(entry.pmTarget),
+        pmVerified: finite(entry.pmVerified),
         readAt: typeof entry.readAt === "string" ? entry.readAt : "",
         visitedDoctors: finite(entry.visitedDoctors) ?? 0,
+        workingDays: finite(entry.workingDays),
       };
     }
   }
@@ -608,15 +737,51 @@ export function appraisalFigureMonths(reviewYear: number, todayIso: string, floo
   return months;
 }
 
-function averageOf(values: Array<number | null>): number | null {
-  const average = mean(values.filter((value): value is number => value !== null));
-  return average === null ? null : round(average, 1);
+/** What a KPI says while its measure is missing, or its stored read is older than the measure. */
+export const appraisalUnscoredReasons = {
+  focusNotSet:
+    "Not scored yet: the focus products of this rep's line and their target share are not set. The Training Manager or the Administrator sets them in Settings, then the sales are read again.",
+  focusOldRead: "Not scored yet: read the sales again to read the focus products' share.",
+  pharmacyNotSet:
+    "Not scored yet: the pharmacy visits a working day asks for are not set. The Training Manager or the Administrator sets them in Settings, then the months are read again.",
+  crmOldRead: "Not scored yet: read the Phoenix CRM months again to score this.",
+} as const;
+
+type CrmEntry = [month: string, entry: StoredCrmMonth];
+
+/** One half of a KPI in parts: Σ calls made ÷ Σ (working days × the calls a day asked for), over the months that carry both. */
+function callsPart(
+  label: string,
+  months: readonly CrmEntry[],
+  made: (entry: StoredCrmMonth) => number | null,
+  asked: (entry: StoredCrmMonth) => number | null,
+): AppraisalKpiFigurePart & { months: string[] } {
+  const counted = months.filter(([, entry]) => {
+    const perDay = asked(entry);
+    return made(entry) !== null && entry.workingDays !== null && entry.workingDays > 0 && perDay !== null && perDay > 0;
+  });
+  if (counted.length === 0) return { actual: null, label, months: [], share: 0.5, target: null, unit: "calls" };
+  return {
+    actual: counted.reduce((sum, [, entry]) => sum + (made(entry) ?? 0), 0),
+    label,
+    months: counted.map(([month]) => month),
+    share: 0.5,
+    target: round(counted.reduce((sum, [, entry]) => sum + (entry.workingDays ?? 0) * (asked(entry) ?? 0), 0), 1),
+    unit: "calls",
+  };
 }
 
 /**
- * Turn the stored reads into the seven KPI rows' figures. Two are scored (./vocabulary.ts,
- * `appraisalKpiSources`): sales achievement over the published months that carry a target, and
- * doctor coverage over the months that carry a plan. The rest carry evidence only.
+ * Turn the stored reads into the seven KPI rows' figures (./vocabulary.ts, `appraisalKpiSources`).
+ *
+ *   sales achievement     published sales ÷ target over the months that carry a target
+ *   focus products share  focus products' sales value ÷ all sales value, against the line's target share
+ *   call rate             TWO halves, AM against its target and PM against its own — never one rate
+ *   doctor coverage       planned doctors visited ÷ planned doctors
+ *   A-class frequency     planned doctors visited at their planned frequency ÷ planned doctors, every
+ *                         class (Phoenix holds no class on a doctor)
+ *   pharmacy coverage     pharmacy visits ÷ (working days × the visits a day set in Settings)
+ *   CRM data quality      no measure: never a figure
  */
 export function appraisalFiguresFromStored(stored: StoredKpiFigures): Partial<Record<AppraisalKpiKey, AppraisalKpiFigure | null>> {
   const figures: Partial<Record<AppraisalKpiKey, AppraisalKpiFigure | null>> = {};
@@ -632,9 +797,31 @@ export function appraisalFiguresFromStored(stored: StoredKpiFigures): Partial<Re
             target: round(targeted.reduce((sum, entry) => sum + entry.target, 0), 2),
             unit: "value",
           };
+
+    const focus = stored.sales.focus;
+    const empty = { actual: null, covers: null, target: null, unit: "percent" as const };
+    if (!focus) {
+      figures.focus_products_share = { ...empty, unscored: appraisalUnscoredReasons.focusOldRead };
+    } else if (focus.productCodes.length === 0 || focus.targetSharePct === null) {
+      figures.focus_products_share = { ...empty, unscored: appraisalUnscoredReasons.focusNotSet };
+    } else {
+      const total = focus.months.reduce((sum, entry) => sum + entry.totalValue, 0);
+      const focusValue = focus.months.reduce((sum, entry) => sum + entry.focusValue, 0);
+      // Returns can leave a period's value at or below zero: a share of nothing is no figure.
+      figures.focus_products_share =
+        !stored.sales.readable || !(total > 0)
+          ? empty
+          : {
+              actual: round((focusValue / total) * 100, 1),
+              covers: describeMonths(focus.months.map((entry) => entry.month)),
+              evidence: `Focus products: ${Math.round(focusValue).toLocaleString("en-US")} of ${Math.round(total).toLocaleString("en-US")} in sales value. ${focus.productCodes.length} focus ${focus.productCodes.length === 1 ? "product" : "products"}.`,
+              target: focus.targetSharePct,
+              unit: "percent",
+            };
+    }
   }
 
-  const crmMonths = Object.entries(stored.crm).filter(([, entry]) => entry.found);
+  const crmMonths: CrmEntry[] = Object.entries(stored.crm).filter(([, entry]) => entry.found);
   if (Object.keys(stored.crm).length > 0) {
     const planned = crmMonths.filter(([, entry]) => entry.plannedDoctors > 0);
     figures.coverage_target_doctors =
@@ -646,33 +833,57 @@ export function appraisalFiguresFromStored(stored: StoredKpiFigures): Partial<Re
             target: planned.reduce((sum, [, entry]) => sum + entry.plannedDoctors, 0),
             unit: "doctors",
           };
+
     const covers = describeMonths(crmMonths.map(([month]) => month));
-    const am = averageOf(crmMonths.map(([, entry]) => entry.amAttainmentPct));
-    const pm = averageOf(crmMonths.map(([, entry]) => entry.pmAttainmentPct));
-    const frequency = averageOf(planned.map(([, entry]) => entry.frequencyPct));
-    const pharmacy = averageOf(crmMonths.map(([, entry]) => entry.pharmacyAttainmentPct));
-    const pctText = (value: number | null) => (value === null ? "no figure" : `${formatScore(value, 1)}%`);
+    // A month read before the measures existed carries none of the counts the halves are summed from.
+    // One such month is enough: scoring the rest alone would quietly drop it, so all are read again.
+    const oldRead = crmMonths.some(([, entry]) => entry.workingDays === null);
+
+    const am = callsPart("AM calls", crmMonths, (entry) => entry.amVerified, (entry) => entry.amTarget);
+    const pm = callsPart("PM calls", crmMonths, (entry) => entry.pmVerified, (entry) => entry.pmTarget);
     figures.call_rate = {
       actual: null,
-      covers,
-      evidence: `AM calls: ${pctText(am)} of their target. PM calls: ${pctText(pm)} of their target. Monthly average.`,
+      covers: describeMonths([...am.months, ...pm.months]) ?? covers,
+      parts: oldRead ? undefined : [am, pm].map(({ months: _months, ...part }) => part),
       target: null,
-      unit: "percent",
+      unit: "calls",
+      unscored: oldRead ? appraisalUnscoredReasons.crmOldRead : null,
     };
-    figures.a_class_frequency = {
-      actual: null,
-      covers,
-      evidence: `Doctors visited at their planned frequency, all classes: ${pctText(frequency)}. Monthly average.`,
-      target: null,
-      unit: "percent",
-    };
-    figures.pharmacy_coverage = {
-      actual: null,
-      covers,
-      evidence: `Pharmacy visits: ${pctText(pharmacy)} of their daily target. Monthly average.`,
-      target: null,
-      unit: "percent",
-    };
+
+    const onPlan = planned.filter(([, entry]) => entry.onPlanDoctors !== null);
+    figures.a_class_frequency =
+      oldRead || (planned.length > 0 && onPlan.length === 0)
+        ? { actual: null, covers, target: null, unit: "doctors", unscored: appraisalUnscoredReasons.crmOldRead }
+        : onPlan.length === 0
+          ? { actual: null, covers: null, target: null, unit: "doctors" }
+          : {
+              actual: onPlan.reduce((sum, [, entry]) => sum + (entry.onPlanDoctors ?? 0), 0),
+              covers: describeMonths(onPlan.map(([month]) => month)),
+              target: onPlan.reduce((sum, [, entry]) => sum + entry.plannedDoctors, 0),
+              unit: "doctors",
+            };
+
+    const pharmacy = callsPart("Pharmacy visits", crmMonths, (entry) => entry.pharmacyVerified, (entry) => entry.pharmacyTarget);
+    const pharmacyVisits = crmMonths.reduce((sum, [, entry]) => sum + (entry.pharmacyVerified ?? 0), 0);
+    if (oldRead) {
+      figures.pharmacy_coverage = { actual: null, covers, target: null, unit: "calls", unscored: appraisalUnscoredReasons.crmOldRead };
+    } else if (crmMonths.length > 0 && crmMonths.every(([, entry]) => entry.pharmacyTarget === null)) {
+      figures.pharmacy_coverage = {
+        actual: null,
+        covers,
+        evidence: `Pharmacy visits in the months read: ${pharmacyVisits.toLocaleString("en-US")}.`,
+        target: null,
+        unit: "calls",
+        unscored: appraisalUnscoredReasons.pharmacyNotSet,
+      };
+    } else {
+      figures.pharmacy_coverage = {
+        actual: pharmacy.actual,
+        covers: describeMonths(pharmacy.months),
+        target: pharmacy.target,
+        unit: "calls",
+      };
+    }
   }
   return figures;
 }

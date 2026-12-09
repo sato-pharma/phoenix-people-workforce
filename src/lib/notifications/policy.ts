@@ -349,6 +349,11 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   // hard guarantee is phoenix-crm-channel-guard.ts — this row is the intent, that filter is the
   // enforcement.
   "phoenix_crm.*": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  // Rep Development (owner, 9 Dec 2026: reminders on "all three" — the bell, Telegram and email).
+  // The sender names its own recipients, one person a notice, and its own channels from the Settings
+  // tab's three switches (src/lib/coaching/rep-development/notify.ts), hence "cc". This row is the
+  // widest it may ever go; a switch that is off takes its channel out, and all three off sends nothing.
+  "rep_development.*": { actionUrlRequired: true, channels: ["in_app", "telegram", "email"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "probation.reminder_due": { actionUrlRequired: true, channels: ["in_app", "email", "telegram", "push"], permissionResource: null, priority: "high", recipientStrategy: ["direct_manager", "workflow_step_approver"], telegramAllowed: true },
   "probation.*": { channels: ["in_app", "email", "telegram", "push"], permissionResource: "probation", priority: "high", recipientStrategy: ["direct_manager", "permission_based"], telegramAllowed: true },
   // Owner request 2026-08-15: the "new CV received" notice must never be emailed — in-app and
