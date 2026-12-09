@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContext, jsonError } from "@/lib/deductions/http.ts";
+import { loadFieldDayEntries, type FieldDayEntry } from "@/lib/deductions/field-day-entries.ts";
 import { assertDeductionsReadActor } from "@/lib/deductions/permissions.ts";
 import { loadLiveLeaveBalanceCharges } from "@/lib/deductions/leave-balance-ledger.ts";
 import { loadActivePushedLineIdByCandidate } from "@/lib/deductions/pushed-lines.ts";
@@ -46,6 +47,18 @@ export async function GET(request: Request) {
     // "show that this day is disputed and the dispute is approved or rejected", on this same screen).
     // A failed read is SAID (`disputesUnavailable`), never left as rows that look undisputed, and it
     // does not take the list down with it: the deductions themselves were read.
+    // Also joined: what was entered in Phoenix CRM on each FLAGGED day — the kind of day activity, whole
+    // or half day, and the comment written on it (owner, 2026-12-09: "show me the type of the admin work
+    // they entered and if their a comment also show me"). Started here so it runs beside the disputes
+    // read; no flagged day on the tab means no read at all. A failed read is SAID
+    // (`dayEntriesUnavailable`) — an entry that could not be read must never look like "no comment".
+    const dayEntriesRead = loadFieldDayEntries(candidates).then(
+      (entries) => ({ entries, failed: false as const }),
+      (error: unknown) => {
+        logError("deductions_field_day_entries_unreadable", { error, labels: { monthKey, route: "admin/deductions/candidates" } });
+        return { entries: new Map<string, FieldDayEntry[]>(), failed: true as const };
+      },
+    );
     let rowDisputes = new Map<string, DeductionRowDispute[]>();
     let disputesUnavailable = false;
     try {
@@ -65,13 +78,20 @@ export async function GET(request: Request) {
       disputesUnavailable = true;
       logError("deductions_row_disputes_unreadable", { error, labels: { monthKey, route: "admin/deductions/candidates" } });
     }
+    const dayEntries = await dayEntriesRead;
     const withPushState = candidates.map((candidate) => ({
       ...candidate,
       pushedLineId: pushedLineByCandidate.get(candidate.id) ?? null,
       leaveBalanceCharge: leaveBalanceCharges.get(candidate.id) ?? null,
       disputes: rowDisputes.get(candidate.id) ?? [],
+      dayEntries: dayEntries.entries.get(candidate.id) ?? [],
     }));
-    return NextResponse.json({ success: true, candidates: withPushState, disputesUnavailable });
+    return NextResponse.json({
+      success: true,
+      candidates: withPushState,
+      disputesUnavailable,
+      dayEntriesUnavailable: dayEntries.failed,
+    });
   } catch (error) {
     return jsonError(error, "Failed to load deduction candidates.");
   }
