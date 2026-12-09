@@ -91,6 +91,14 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "birthday", eventType: "birthday_today", label: "Happy birthday", sentFrom: ["app/api/notifications/birthdays/route.ts"] },
   { module: "holiday_confirmation", eventType: "holiday_confirmation_reminder", label: "Confirm the date of a coming national holiday", sentFrom: ["app/api/notifications/holiday-confirmation/route.ts"] },
   { module: "coaching", eventType: "report_submitted", label: "A new coaching report was submitted", sentFrom: ["app/api/coaching/reports/[id]/submit/route.ts"] },
+  // Rep Development (owner, 9 Dec 2026): on the channels its own Settings tab switches on. The two
+  // notices written for the Medical Rep are sent only once Rep Development is opened to reps.
+  { module: "rep_development", eventType: "coaching_shared", label: "A Field Coaching Report was shared with you", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  { module: "rep_development", eventType: "survey_manager_handed_in", label: "Your Competency Survey is waiting for your self-assessment", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  { module: "rep_development", eventType: "survey_self_handed_in", label: "A Medical Rep handed in the Competency Survey self-assessment", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  { module: "rep_development", eventType: "appraisal_shared", label: "A Performance Appraisal was shared and is waiting for the HR / L&D signature", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  { module: "rep_development", eventType: "appraisal_signed", label: "A Performance Appraisal was signed by HR / L&D", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  { module: "rep_development", eventType: "weekly_waiting_list", label: "The weekly list of Rep Development steps waiting on you", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "business_card_requests", eventType: "business_card_request_created", label: "A new business card request", sentFrom: ["src/lib/business-cards/request-service.ts"] },
   { module: "support_requests", eventType: "support_request_created", label: "A new support request", sentFrom: ["src/lib/support-requests/service.ts"] },
   // Phoenix Support, the Telegram support bot (docs/phoenix-support.md): to the Super Admin alone, on the bell,

@@ -12,7 +12,18 @@
 
 import type { PhoenixRole } from "@/lib/auth/permissions";
 
-import { isRepDevelopmentStepKey } from "@/lib/coaching/rep-development/next-step";
+import {
+  isRepDevelopmentStepKey,
+  repDevelopmentStepOwners,
+  repDevelopmentSteps,
+  type RepDevelopmentStepOwner,
+} from "@/lib/coaching/rep-development/next-step";
+import {
+  competencySurveyTitle,
+  fieldCoachingTitle,
+  repDevelopmentStatus,
+  repDevelopmentTabs,
+} from "@/lib/coaching/rep-development/vocabulary";
 
 export type RepDevelopmentLinkGrants = {
   /** employee_profile:read */
@@ -118,8 +129,8 @@ export type RepDevelopmentListFilters = {
   line?: string;
   manager?: string;
   district?: string;
-  /** "with" a Field Coaching Report this year, or "without" one. */
-  coaching?: "with" | "without";
+  /** "with" a Field Coaching Report this year, "without" one, or "overdue" for a visit (./settings.ts). */
+  coaching?: "with" | "without" | "overdue";
   /** A status key of the Competency Survey. */
   competency?: string;
   /** A status key of the appraisal. */
@@ -136,7 +147,7 @@ export type RepDevelopmentFilterRow = {
   lineName: string | null;
   managerName: string | null;
   districtName: string | null;
-  coaching: { count: number };
+  coaching: { count: number; overdue?: boolean };
   competency: string;
   appraisal: { status: string };
   next: { key: string; mine: boolean } | null;
@@ -149,7 +160,7 @@ export function parseRepDevelopmentFilters(read: (key: string) => string | null 
     const value = (read(key) ?? "").trim();
     if (!value) continue;
     if (key === "coaching") {
-      if (value === "with" || value === "without") filters.coaching = value;
+      if (value === "with" || value === "without" || value === "overdue") filters.coaching = value;
       continue;
     }
     if (key === "action") {
@@ -167,6 +178,7 @@ export function repDevelopmentRowMatches(row: RepDevelopmentFilterRow, filters: 
   if (filters.district && row.districtName !== filters.district) return false;
   if (filters.coaching === "with" && row.coaching.count === 0) return false;
   if (filters.coaching === "without" && row.coaching.count > 0) return false;
+  if (filters.coaching === "overdue" && !row.coaching.overdue) return false;
   if (filters.competency && row.competency !== filters.competency) return false;
   if (filters.appraisal && row.appraisal.status !== filters.appraisal) return false;
   if (filters.action === "mine" && !row.next?.mine) return false;
@@ -194,6 +206,86 @@ export function repDevelopmentFilterQuery(filters: RepDevelopmentListFilters, ye
     if (value) params.set(key, value);
   }
   return params.toString();
+}
+
+function statusWords(key: string): string {
+  return Object.hasOwn(repDevelopmentStatus, key) ? repDevelopmentStatus[key as keyof typeof repDevelopmentStatus] : key;
+}
+
+/**
+ * The filters in words, for the sheet a filtered list is saved as: a file that is silent about its
+ * filter is one somebody later reads as the whole team. With no filter it says so.
+ */
+export function describeRepDevelopmentFilters(filters: RepDevelopmentListFilters, year: number): string {
+  const parts: string[] = [];
+  if (filters.line) parts.push(`Line: ${filters.line}`);
+  if (filters.manager) parts.push(`District Manager: ${filters.manager}`);
+  if (filters.district) parts.push(`District: ${filters.district}`);
+  if (filters.coaching === "with") parts.push(`${fieldCoachingTitle}: with a report in ${year}`);
+  if (filters.coaching === "without") parts.push(`${fieldCoachingTitle}: no report yet in ${year}`);
+  if (filters.coaching === "overdue") parts.push(`${fieldCoachingTitle}: visit overdue`);
+  if (filters.competency) parts.push(`${competencySurveyTitle}: ${statusWords(filters.competency)}`);
+  if (filters.appraisal) parts.push(`${repDevelopmentTabs.appraisal}: ${statusWords(filters.appraisal)}`);
+  if (filters.action === "mine") parts.push("Next step: waiting for the person who saved this file");
+  else if (filters.action === "none") parts.push("Next step: nothing waiting");
+  else if (filters.action && isRepDevelopmentStepKey(filters.action)) parts.push(`Next step: ${repDevelopmentSteps[filters.action].label}`);
+  return parts.length === 0 ? "No filter: every Medical Representative the reader can open" : `Filters: ${parts.join("; ")}`;
+}
+
+// ─── The list as an Excel sheet ───────────────────────────────────────────────
+// What is saved is what is showing: the same rows, in the same order. An average, a rating and a
+// count of days are never added down the rows.
+
+export const repDevelopmentExportColumns: Array<{ key: string; label: string; numeric?: boolean; excludeFromTotal?: boolean; width?: number }> = [
+  { key: "name", label: "Medical Representative", width: 30 },
+  { key: "line", label: "Line", width: 16 },
+  { key: "district", label: "District", width: 22 },
+  { key: "manager", label: "District Manager", width: 28 },
+  { key: "reports", label: "Coaching reports", numeric: true, width: 16 },
+  { key: "average", label: "Coaching average", numeric: true, excludeFromTotal: true, width: 16 },
+  { key: "lastVisit", label: "Last visit", width: 14 },
+  { key: "daysSinceVisit", label: "Days since last visit", numeric: true, excludeFromTotal: true, width: 18 },
+  { key: "overdue", label: "Coaching overdue", width: 16 },
+  { key: "competency", label: competencySurveyTitle, width: 28 },
+  { key: "appraisal", label: repDevelopmentTabs.appraisal, width: 28 },
+  { key: "finalRating", label: "Final rating", numeric: true, excludeFromTotal: true, width: 12 },
+  { key: "rating", label: "Rating", width: 24 },
+  { key: "nextStep", label: "Next step", width: 44 },
+];
+
+/** The slice of a list row the sheet reads. */
+export type RepDevelopmentExportSource = {
+  name: string;
+  lineName: string | null;
+  districtName: string | null;
+  managerName: string | null;
+  coaching: { count: number; average: number | null; lastVisitDate: string | null; overdue?: boolean; daysSinceVisit?: number | null };
+  competency: string;
+  appraisal: { status: string; finalRating: number | null; rating: string | null; provisional: boolean };
+  next: { label: string; owner: RepDevelopmentStepOwner } | null;
+};
+
+/**
+ * One rep as a row of the sheet. A figure that does not exist is an empty cell, never a zero. The
+ * next step always names whose it is — "waiting for you" means nothing once the file is passed on.
+ */
+export function repDevelopmentExportRow(rep: RepDevelopmentExportSource): Record<string, string | number | null> {
+  return {
+    appraisal: statusWords(rep.appraisal.status),
+    average: rep.coaching.average,
+    competency: statusWords(rep.competency),
+    daysSinceVisit: rep.coaching.daysSinceVisit ?? null,
+    district: rep.districtName ?? "",
+    finalRating: rep.appraisal.finalRating,
+    lastVisit: rep.coaching.lastVisitDate ?? "",
+    line: rep.lineName ?? "",
+    manager: rep.managerName ?? "",
+    name: rep.name,
+    nextStep: rep.next ? `${repDevelopmentStepOwners[rep.next.owner]}: ${rep.next.label}` : "Nothing waiting",
+    overdue: rep.coaching.overdue ? "Overdue" : "",
+    rating: rep.appraisal.rating ? `${rep.appraisal.rating}${rep.appraisal.provisional ? " (provisional)" : ""}` : "",
+    reports: rep.coaching.count,
+  };
 }
 
 // ─── The list's order ─────────────────────────────────────────────────────────

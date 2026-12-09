@@ -33,7 +33,7 @@ type Overrides = {
 function facts(overrides: Overrides = {}): RepDevelopmentStepFacts {
   return {
     appraisal: { hrSigned: false, repAcknowledged: false, shared: false, started: false, ...overrides.appraisal },
-    coaching: { count: 0, drafts: 0, ownDrafts: 0, ...overrides.coaching },
+    coaching: { count: 0, drafts: 0, overdue: false, ownDrafts: 0, ...overrides.coaching },
     survey: { managerConfirmed: false, managerHandedIn: false, selfHandedIn: false, ...overrides.survey },
   };
 }
@@ -45,7 +45,7 @@ const surveyAgreed = { managerConfirmed: true, managerHandedIn: true, selfHanded
 function runTheStepsInOrder() {
   assert.deepEqual(
     repDevelopmentStepOrder,
-    ["shareCoaching", "firstCoaching", "rateSurvey", "agreeSurvey", "writeAppraisal", "shareAppraisal", "hrSignAppraisal"],
+    ["shareCoaching", "firstCoaching", "coachAgain", "rateSurvey", "agreeSurvey", "writeAppraisal", "shareAppraisal", "hrSignAppraisal"],
     "the forms' own order: the coaching report, the survey, the appraisal",
   );
   for (const key of repDevelopmentStepOrder) {
@@ -77,6 +77,34 @@ function runTheStepsInOrder() {
   assert.equal(key(facts({ coaching: { count: 1, drafts: 1, ownDrafts: 0 } }), reader), "shareCoaching", "a reader is told a draft is still unshared");
 
   assert.equal(key(facts({ coaching: coached })), "rateSurvey");
+
+  // A VISIT OVERDUE BY THE DAYS SET IN SETTINGS (owner, 9 Dec 2026). It comes after his own draft and
+  // the first report, before the survey — and it does not end when the appraisal is signed.
+  const overdue = { ...coached, overdue: true };
+  assert.deepEqual(
+    repDevelopmentNextStep(facts({ coaching: overdue }), districtManager),
+    { key: "coachAgain", label: "Write the next coaching report", mine: true, owner: "manager", report: "new", tab: "coaching" },
+    "an overdue visit is the District Manager's step, and the link opens a new report",
+  );
+  assert.equal(key(facts({ coaching: { ...overdue, drafts: 1, ownDrafts: 1 } })), "shareCoaching", "his unshared draft still comes first");
+  assert.equal(key(facts({ coaching: { count: 0, overdue: true } })), "firstCoaching", "a rep never coached is asked for the first report, not the next");
+  assert.equal(
+    key(facts({ appraisal: { hrSigned: true, shared: true, started: true }, coaching: overdue, survey: surveyAgreed })),
+    "coachAgain",
+    "a signed appraisal does not end the coaching visits",
+  );
+  const overdueAndShared = facts({ appraisal: { shared: true, started: true }, coaching: overdue, survey: surveyAgreed });
+  assert.deepEqual(
+    [repDevelopmentNextStep(overdueAndShared, trainingManager)?.key, repDevelopmentNextStep(overdueAndShared, trainingManager)?.mine],
+    ["hrSignAppraisal", true],
+    "the Training Manager's own signature still comes first for her",
+  );
+  assert.deepEqual(
+    [repDevelopmentNextStep(overdueAndShared, reader)?.key, repDevelopmentNextStep(overdueAndShared, reader)?.mine],
+    ["coachAgain", false],
+    "a reader is told the visit is overdue, as the District Manager's step",
+  );
+  assert.equal(repDevelopmentNextStep(facts({ coaching: overdue }), theRep), null, "the Medical Rep is never told his own visit is overdue");
   assert.equal(key(facts({ coaching: coached, survey: surveyRated })), "writeAppraisal", "the rep's own half of the survey is never somebody else's step");
   assert.equal(key(facts({ coaching: coached, survey: { managerHandedIn: true, selfHandedIn: true } })), "agreeSurvey");
   assert.equal(key(facts({ coaching: coached, survey: { managerHandedIn: false, selfHandedIn: true } })), "rateSurvey", "nothing is agreed before he rates");
@@ -194,8 +222,18 @@ function runTheScreensUseTheRule() {
   const service = read("../src/lib/coaching/rep-development/service.ts");
   assert.match(
     service,
-    /next: repDevelopmentNextStep\(stepFacts\(repReports, survey, appraisal, access\.hrId\), \{ canFill, canHrSignOff, isRep: false \}\),/,
-    "the list's next step is the pure rule over that rep's own rows",
+    /next: repDevelopmentNextStep\(stepFacts\(repReports, survey, appraisal, access\.hrId, overdue\.overdue\), \{\s+canFill,\s+canHrSignOff,\s+isRep: false,?\s+\}\),/,
+    "the list's next step is the pure rule over that rep's own rows and whether his visit is overdue",
+  );
+  assert.match(
+    service,
+    /function overdueFor\([\s\S]*?if \(String\(year\) !== today\.slice\(0, 4\)\) return notOverdue;\s+return coachingOverdue\(/,
+    "overdue is a fact about today: a year that is not this one carries no flag",
+  );
+  assert.match(
+    service,
+    /return \{ \.\.\.repDevelopmentSettingsDefaults, coachingOverdueDays: null \};/,
+    "when the Settings row cannot be read nobody is flagged overdue by guess",
   );
   assert.match(service, /next:\s+isRep \|\| !isActive\(rep\)\s+\? null\s+: repDevelopmentNextStep\(/, "no step for the rep himself or for a rep who has left");
   assert.match(service, /\.select\("rep_hr_id,coach_hr_id,visit_date,scores,shared_at"\)/, "the list reads who wrote a report and whether it is shared");

@@ -36,6 +36,11 @@ const defaultTelegramPolicies: TelegramModulePolicy[] = [
   // generic-only by default so the unknown-module fail-safe never silently leaks them.
   { enabled: false, genericOnly: false, module: "offers", notes: "Disabled by default; offer/candidate data is sensitive.", optional: false },
   { enabled: true, genericOnly: true, module: "coaching", notes: "Generic only; coaching feedback is sensitive performance data.", optional: false },
+  // Rep Development (owner, 9 Dec 2026: reminders on the bell, Telegram and email). Not genericOnly,
+  // unlike the coaching row above: a notice names the Medical Rep, the form and the step that is
+  // waiting — what a manager has to know to act — and never a score, a rating or a comment
+  // (src/lib/coaching/rep-development/notify.ts builds every word of it).
+  { enabled: true, genericOnly: false, module: "rep_development", notes: "Rep Development reminders: a form shared, handed in or signed, and the weekly list of waiting steps. Names and steps only, never a score.", optional: false },
   { enabled: true, genericOnly: false, module: "excuse", notes: "Allowed for governed excuse/leave workflows.", optional: false },
   // "excuses" (plural) has no real caller under the current codebase (verified 2026-07-11 —
   // every excuses/service.ts call uses singular "excuse"), but an existing test

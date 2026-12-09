@@ -6,6 +6,7 @@ import {
   appraisalEvidenceFromSurvey,
   appraisalFigureMonths,
   appraisalFiguresFromStored,
+  appraisalUnscoredReasons,
   buildAppraisalCompetencies,
   buildAppraisalOverall,
   buildAppraisalResults,
@@ -196,8 +197,19 @@ function runAppraisalResults() {
   assert.equal(none.rows.reduce((sum, row) => sum + row.weight, 0), 100, "the seven weights make 100%");
 
   // The Rating Guide's example: "Sales achievement 110% → score 4 (weight 30% = 1.20)."
+  // The call rate is TWO halves (owner, 2026-09-04: "don't never get average"; 9 Dec 2026: AM on its
+  // own target, PM on its own, half the 15% weight each). AM 90 of 100, PM 44 of 40.
   const results = buildAppraisalResults({
-    call_rate: { actual: 90, covers: null, target: 100, unit: "percent" },
+    call_rate: {
+      actual: null,
+      covers: "Jul 2026",
+      parts: [
+        { actual: 90, label: "AM calls", share: 0.5, target: 100, unit: "calls" },
+        { actual: 44, label: "PM calls", share: 0.5, target: 40, unit: "calls" },
+      ],
+      target: null,
+      unit: "calls",
+    },
     coverage_target_doctors: { actual: 96, covers: "Jul 2026", target: 100, unit: "doctors" },
     sales_achievement: { actual: 110, covers: "Jul 2026", target: 100, unit: "value" },
   });
@@ -210,17 +222,70 @@ function runAppraisalResults() {
   const callRate = results.rows.find((row) => row.key === "call_rate");
   assert.deepEqual(
     { achievementPct: callRate?.achievementPct, score: callRate?.score, scored: callRate?.scored },
-    { achievementPct: null, score: null, scored: false },
-    "a KPI Phoenix holds no single figure for is not scored, even when numbers are handed in",
+    { achievementPct: null, score: null, scored: true },
+    "the call rate is scored, and its two halves are never put into one percentage or one score",
   );
   assert.deepEqual(
-    results.rows.filter((row) => row.scored).map((row) => row.key),
-    ["sales_achievement", "coverage_target_doctors"],
-    "two KPIs are scored today",
+    callRate?.parts.map((part) => [part.label, part.weight, part.achievementPct, part.score, part.weightedScore]),
+    [
+      ["AM calls", 7.5, 90, 2, 0.15],
+      ["PM calls", 7.5, 110, 4, 0.3],
+    ],
+    "AM against the AM target and PM against the PM target, half the 15% weight each",
   );
-  assert.equal(results.scoredWeight, 45);
-  assert.equal(results.resultsScore, 3.67, "(0.30 × 4 + 0.15 × 3) over the 45% that is scored");
+  assert.deepEqual(
+    { scoredWeight: callRate?.scoredWeight, weightedScore: callRate?.weightedScore },
+    { scoredWeight: 15, weightedScore: 0.45 },
+    "the row's weighted score is the sum of its halves'",
+  );
+  assert.deepEqual(
+    results.rows.filter((row) => row.scoredWeight > 0).map((row) => row.key),
+    ["sales_achievement", "call_rate", "coverage_target_doctors"],
+    "a KPI carries weight only where a figure was read for it",
+  );
+  assert.equal(results.scoredWeight, 60);
+  assert.equal(results.resultsScore, 3.5, "(0.30 × 4 + 0.075 × 2 + 0.075 × 4 + 0.15 × 3) over the 60% that is scored");
   assert.equal(results.provisional, true, "and it says so until every KPI has a measure");
+
+  // A half with no figure carries no weight; the other half still counts on its own.
+  const amOnly = buildAppraisalResults({
+    call_rate: {
+      actual: null,
+      covers: null,
+      parts: [
+        { actual: 90, label: "AM calls", share: 0.5, target: 100, unit: "calls" },
+        { actual: null, label: "PM calls", share: 0.5, target: null, unit: "calls" },
+      ],
+      target: null,
+      unit: "calls",
+    },
+  });
+  assert.deepEqual(
+    { resultsScore: amOnly.resultsScore, scoredWeight: amOnly.scoredWeight },
+    { resultsScore: 2, scoredWeight: 7.5 },
+    "a half that was not read is never scored as a zero",
+  );
+  assert.equal(amOnly.rows.find((row) => row.key === "call_rate")?.parts[1]?.score, null);
+
+  // A KPI whose measure is not set in Settings, and the one KPI with no measure at all.
+  const unscored = buildAppraisalResults({
+    crm_data_quality: { actual: 90, covers: null, target: 100, unit: "percent" },
+    focus_products_share: { actual: 30, covers: null, target: 25, unit: "percent", unscored: appraisalUnscoredReasons.focusNotSet },
+  });
+  for (const key of ["focus_products_share", "crm_data_quality"] as const) {
+    const row = unscored.rows.find((entry) => entry.key === key);
+    assert.deepEqual(
+      { achievementPct: row?.achievementPct, score: row?.score, scored: row?.scored, scoredWeight: row?.scoredWeight },
+      { achievementPct: null, score: null, scored: false, scoredWeight: 0 },
+      `${key}: not scored, even when numbers are handed in`,
+    );
+  }
+  assert.equal(unscored.resultsScore, null);
+  assert.deepEqual(
+    results.rows.filter((row) => row.scored).map((row) => row.key),
+    ["sales_achievement", "focus_products_share", "call_rate", "coverage_target_doctors", "a_class_frequency", "pharmacy_coverage"],
+    "six of the seven KPIs have a measure; CRM data quality has none",
+  );
 }
 
 function runAppraisalCompetencies() {
@@ -341,9 +406,103 @@ function runStoredFigures() {
     { actual: 90, covers: "Jul 2026", target: 100, unit: "doctors" },
     "a month whose board had no row for the rep is in no total",
   );
+  // These months were read before 9 Dec 2026's measures: they carry none of the counts the halves are
+  // summed from, so each of those KPIs asks for the months to be read again and carries no weight.
   assert.equal(figures.call_rate?.actual, null, "AM and PM are never blended into one call rate");
-  assert.match(figures.call_rate?.evidence ?? "", /AM calls: 80\.0% of their target\. PM calls: 90\.0% of their target\./);
-  assert.equal(figures.focus_products_share, undefined, "a KPI with no measure gets no figure at all");
+  assert.equal(figures.call_rate?.parts, undefined);
+  for (const key of ["call_rate", "a_class_frequency", "pharmacy_coverage"] as const) {
+    assert.equal(figures[key]?.unscored, appraisalUnscoredReasons.crmOldRead, `${key}: an old read says "read the months again"`);
+  }
+  assert.equal(figures.focus_products_share?.unscored, appraisalUnscoredReasons.focusOldRead, "sales read before the focus measure existed");
+  assert.equal(figures.crm_data_quality, undefined, "the KPI with no measure gets no figure at all");
+  assert.equal(buildAppraisalResults(figures).scoredWeight, 45, "an appraisal read before today keeps the two KPIs it had");
+
+  // The same rep read again with the measures set. July: 20 working days at 2 AM and 9 PM calls a day
+  // and 3 pharmacy visits a day. August: he logged nothing, so he has no call rate and is in neither half.
+  const month = { amTarget: 2, found: true, pharmacyTarget: 3, pmTarget: 9, readAt: "x" };
+  const reread = readStoredKpiFigures({
+    crm: {
+      "2026-07": { ...month, amVerified: 30, frequencyPct: 60, onPlanDoctors: 60, pharmacyVerified: 50, plannedDoctors: 100, pmVerified: 200, visitedDoctors: 90, workingDays: 20 },
+      "2026-08": { ...month, amVerified: null, onPlanDoctors: null, pharmacyVerified: null, plannedDoctors: 0, pmVerified: null, visitedDoctors: 0, workingDays: 22 },
+      "2026-09": { found: false, plannedDoctors: 50, visitedDoctors: 50 },
+    },
+    sales: {
+      focus: {
+        months: [
+          { focusValue: 30, month: "2026-07", totalValue: 100 },
+          { focusValue: 20, month: "2026-08", totalValue: 100 },
+          { focusValue: "9", month: "2026-09", totalValue: 100 },
+        ],
+        productCodes: ["AA1", "BB2"],
+        targetSharePct: 20,
+      },
+      months: [
+        { month: "2026-07", sales: 100, target: 100 },
+        { month: "2026-08", sales: 120, target: 100 },
+      ],
+      readAt: "2026-12-09T00:00:00Z",
+    },
+  });
+  assert.equal(reread.sales?.focus?.months.length, 2, "a focus month whose figure is not a number is dropped");
+  const scored = appraisalFiguresFromStored(reread);
+  assert.deepEqual(
+    scored.call_rate?.parts,
+    [
+      { actual: 30, label: "AM calls", share: 0.5, target: 40, unit: "calls" },
+      { actual: 200, label: "PM calls", share: 0.5, target: 180, unit: "calls" },
+    ],
+    "calls made over working days × the calls a day asked for; a month with no call rate is in neither half",
+  );
+  assert.deepEqual(
+    [scored.call_rate?.actual, scored.call_rate?.target, scored.call_rate?.covers, scored.call_rate?.unscored],
+    [null, null, "Jul 2026", null],
+    "the row itself carries no single rate",
+  );
+  assert.deepEqual(
+    scored.a_class_frequency,
+    { actual: 60, covers: "Jul 2026", target: 100, unit: "doctors" },
+    "planned doctors visited at their planned frequency, over every doctor on the plan",
+  );
+  assert.deepEqual(scored.pharmacy_coverage, { actual: 50, covers: "Jul 2026", target: 60, unit: "calls" });
+  assert.deepEqual(
+    scored.focus_products_share,
+    {
+      actual: 25,
+      covers: "Jul 2026 and Aug 2026",
+      evidence: "Focus products: 50 of 200 in sales value. 2 focus products.",
+      target: 20,
+      unit: "percent",
+    },
+    "the focus products' value over everything he sold, against the share set in Settings",
+  );
+  const whole = buildAppraisalResults(scored);
+  assert.deepEqual(
+    { resultsScore: whole.resultsScore, scoredWeight: whole.scoredWeight, provisional: whole.provisional },
+    { provisional: true, resultsScore: 2.86, scoredWeight: 90 },
+    "six KPIs scored: 2.575 weighted over the 90% that carries a score; CRM data quality keeps it provisional",
+  );
+
+  // A measure that is not set leaves its KPI unscored and says who sets it.
+  const noMeasures = appraisalFiguresFromStored(
+    readStoredKpiFigures({
+      crm: { "2026-07": { ...month, amVerified: 30, onPlanDoctors: 60, pharmacyTarget: null, pharmacyVerified: 50, plannedDoctors: 100, pmVerified: 200, visitedDoctors: 90, workingDays: 20 } },
+      sales: { focus: { months: [{ focusValue: 30, month: "2026-07", totalValue: 100 }], productCodes: [], targetSharePct: null }, months: [] },
+    }),
+  );
+  assert.equal(noMeasures.focus_products_share?.unscored, appraisalUnscoredReasons.focusNotSet);
+  assert.equal(noMeasures.pharmacy_coverage?.unscored, appraisalUnscoredReasons.pharmacyNotSet);
+  assert.equal(noMeasures.pharmacy_coverage?.evidence, "Pharmacy visits in the months read: 50.", "the visits are still shown beside it");
+  assert.equal(noMeasures.pharmacy_coverage?.actual, null);
+  for (const reason of Object.values(appraisalUnscoredReasons)) assert.ok(reason.startsWith("Not scored yet:"), reason);
+
+  const returnsOnly = appraisalFiguresFromStored(
+    readStoredKpiFigures({ sales: { focus: { months: [{ focusValue: -5, month: "2026-07", totalValue: 0 }], productCodes: ["AA1"], targetSharePct: 20 }, months: [] } }),
+  );
+  assert.deepEqual(
+    returnsOnly.focus_products_share,
+    { actual: null, covers: null, target: null, unit: "percent" },
+    "a share of no sales value is no figure, never a zero or an infinity",
+  );
 
   const unread = appraisalFiguresFromStored(readStoredKpiFigures({ sales: { months: [], readable: false } }));
   assert.deepEqual(

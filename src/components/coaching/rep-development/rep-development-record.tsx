@@ -66,6 +66,16 @@ export function RepDevelopmentRecordView({
           </Link>
         </div>
       ) : null}
+      {/* Overdue by the days set on the Settings tab; never sent to the rep himself (service.ts). */}
+      {record.coaching.overdue.overdue ? (
+        <p className="border border-l-4 border-slate-200 border-l-rose-600 bg-white px-4 py-3 text-sm text-slate-700">
+          <span className="font-bold text-rose-700">Field coaching overdue.</span>{" "}
+          {record.coaching.overdue.daysSinceVisit === null
+            ? `${record.rep.name} has had no field coaching visit yet.`
+            : `${record.coaching.overdue.daysSinceVisit} ${record.coaching.overdue.daysSinceVisit === 1 ? "day" : "days"} since the last visit.`}
+          {record.coaching.overdueDays !== null ? ` A visit is due every ${record.coaching.overdueDays} days.` : ""}
+        </p>
+      ) : null}
       <ModuleLinks links={links} title={`More about ${record.rep.name}`} />
 
       <div className="flex flex-col gap-3 border border-slate-200 bg-white lg:flex-row lg:items-stretch lg:justify-between">

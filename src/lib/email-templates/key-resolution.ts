@@ -68,6 +68,7 @@ export const emailTemplateKeys = [
   "satoslim_daily_report",
   "production_planning_reorder",
   "production_planning_expiry",
+  "rep_development_reminder",
 ] as const;
 
 export type EmailTemplateKey = (typeof emailTemplateKeys)[number];

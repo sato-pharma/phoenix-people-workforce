@@ -91,6 +91,7 @@ export const EMAIL_TEMPLATE_KEYS = {
   SATOSLIM_DAILY_REPORT: "satoslim_daily_report",
   PRODUCTION_PLANNING_REORDER: "production_planning_reorder",
   PRODUCTION_PLANNING_EXPIRY: "production_planning_expiry",
+  REP_DEVELOPMENT_REMINDER: "rep_development_reminder",
 } as const satisfies Record<string, EmailTemplateKey>;
 
 export const emailTemplateRecipientRoleOptions = [
@@ -521,6 +522,10 @@ const defaultRules: Record<EmailTemplateKey, EmailTemplateRecipientRules> = {
     toRoles: [],
     toStaticEmails: ["sahar.khalil@satopharma.com"],
   },
+  // Addressed by the sender, one person an email (src/lib/coaching/rep-development/notify.ts): the
+  // District Manager, the Training Manager, and a Medical Rep only once Rep Development is opened to
+  // reps. The template adds nobody.
+  rep_development_reminder: emptyRules([], []),
   contract_renewal: emptyRules(["manager_chain"], ["hr"]),
   general: emptyRules(["admin"], ["hr"]),
   marketing_request: emptyRules(["admin"], ["hr"]),
@@ -875,6 +880,24 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     subject: "{{subject}}",
     templateKey: "production_planning_expiry",
     templateName: "Production Expiry Warning",
+  },
+  // Rep Development's reminders (owner, 9 Dec 2026: the bell, Telegram and email). One body for a
+  // single notice and for the weekly list: the sentence, then the zebra table the sender builds
+  // (src/lib/coaching/rep-development/notify.ts) — never more than four columns. It carries names,
+  // the form and the step; a score or a comment never travels in it. Whether it goes out at all is
+  // the Settings tab's email switch, so the template itself ships active.
+  rep_development_reminder: {
+    bodyHtml: "<p>{{summary}}</p>{{detailsTable}}",
+    bodyText: "{{summary}}\n\n{{detailsTable}}",
+    closingText: "Open Rep Development in Phoenix Workforce to read it and act on it.",
+    description:
+      "Rep Development reminders: a form shared, handed in or signed, and the weekly list of the steps waiting on a District Manager or on the HR / L&D signature. Sent to that one person; the Settings tab in Rep Development switches the email on and off.",
+    greeting: "Dear {{honorific}}{{recipientName}},",
+    isActive: true,
+    previewText: "Rep Development in Phoenix Workforce.",
+    subject: "{{subject}}",
+    templateKey: "rep_development_reminder",
+    templateName: "Rep Development Reminder",
   },
   general: {
     bodyHtml: "<p>{{summary}}</p><p>{{status}}</p>",
@@ -1341,6 +1364,7 @@ const templateCategories: Record<EmailTemplateKey, EmailTemplateCategory> = {
   satoslim_daily_report: "Sales",
   production_planning_reorder: "Production",
   production_planning_expiry: "Production",
+  rep_development_reminder: "Coaching",
 };
 
 export const emailTemplateCategories = [

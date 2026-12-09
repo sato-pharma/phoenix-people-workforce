@@ -3,8 +3,11 @@ import { existsSync, readFileSync } from "node:fs";
 
 import type { PhoenixRole } from "../src/lib/auth/permissions.ts";
 import {
+  describeRepDevelopmentFilters,
   parseRepDevelopmentFilters,
   parseRepDevelopmentSort,
+  repDevelopmentExportColumns,
+  repDevelopmentExportRow,
   repDevelopmentFilterQuery,
   repDevelopmentFilterValues,
   repDevelopmentHref,
@@ -112,6 +115,13 @@ function runFilters() {
   assert.equal(repDevelopmentRowMatches(pedia, { appraisal: "draft" }), false);
   assert.equal(repDevelopmentRowMatches(cns, { district: "Giza" }), false);
 
+  // Overdue for a visit, by the days set in Settings: the row carries the flag, the filter reads it.
+  const late = { ...pedia, coaching: { count: 2, overdue: true } };
+  assert.equal(repDevelopmentRowMatches(late, { coaching: "overdue" }), true);
+  assert.equal(repDevelopmentRowMatches(pedia, { coaching: "overdue" }), false, "a row with no flag is not overdue");
+  assert.equal(repDevelopmentRowMatches(late, { coaching: "overdue", line: "CNS" }), false, "it narrows with the other filters");
+  assert.deepEqual(parseRepDevelopmentFilters((key) => new URLSearchParams("coaching=overdue").get(key)), { coaching: "overdue" });
+
   const address = new URLSearchParams("line=CNS&coaching=sometimes&manager=%20&appraisal=shared&page=3");
   assert.deepEqual(
     parseRepDevelopmentFilters((key) => address.get(key)),
@@ -163,6 +173,97 @@ function runOrderAndNeighbours() {
   assert.equal(repDevelopmentHref("/x/CN-1", { tab: "coaching" }), "/x/CN-1");
 }
 
+// THE LIST AS AN EXCEL SHEET (owner, 9 Dec 2026: "export filtered list to Excel"). What is saved is
+// what is showing, the sheet says which filters made it, and a figure that does not exist is an empty
+// cell, never a zero.
+function runTheSheet() {
+  assert.equal(describeRepDevelopmentFilters({}, 2026), "No filter: every Medical Representative the reader can open");
+  assert.equal(
+    describeRepDevelopmentFilters({ action: "mine", appraisal: "shared", coaching: "overdue", line: "CNS", manager: "Mona" }, 2026),
+    "Filters: Line: CNS; District Manager: Mona; Field Coaching Report: visit overdue; Performance Appraisal: Shared with the rep; Next step: waiting for the person who saved this file",
+    "every filter in words, statuses as the screen writes them, and 'waiting for you' as whose it was",
+  );
+  assert.match(describeRepDevelopmentFilters({ coaching: "without" }, 2026), /no report yet in 2026$/);
+  assert.match(describeRepDevelopmentFilters({ action: "rateSurvey" }, 2026), /^Filters: Next step: Rate the /);
+  assert.match(describeRepDevelopmentFilters({ action: "none" }, 2026), /Next step: nothing waiting$/);
+
+  const keys = repDevelopmentExportColumns.map((column) => column.key);
+  assert.deepEqual(keys, [
+    "name",
+    "line",
+    "district",
+    "manager",
+    "reports",
+    "average",
+    "lastVisit",
+    "daysSinceVisit",
+    "overdue",
+    "competency",
+    "appraisal",
+    "finalRating",
+    "rating",
+    "nextStep",
+  ]);
+  assert.deepEqual(
+    repDevelopmentExportColumns.filter((column) => column.numeric && !column.excludeFromTotal).map((column) => column.key),
+    ["reports"],
+    "an average, a rating and a count of days are never added down the rows; only the reports are",
+  );
+
+  const full = repDevelopmentExportRow({
+    appraisal: { finalRating: 3.4, provisional: true, rating: "Meets expectations", status: "shared" },
+    coaching: { average: 3.25, count: 2, daysSinceVisit: 45, lastVisitDate: "2026-10-25", overdue: true },
+    competency: "waitingForRep",
+    districtName: "Cairo",
+    lineName: "CNS",
+    managerName: "Mona",
+    name: "Rami",
+    next: { label: "Write the next coaching report", owner: "manager" },
+  });
+  assert.deepEqual(Object.keys(full).sort(), [...keys].sort(), "a row has exactly the sheet's columns");
+  assert.deepEqual(full, {
+    appraisal: "Shared with the rep",
+    average: 3.25,
+    competency: "Waiting for the rep",
+    daysSinceVisit: 45,
+    district: "Cairo",
+    finalRating: 3.4,
+    lastVisit: "2026-10-25",
+    line: "CNS",
+    manager: "Mona",
+    name: "Rami",
+    nextStep: "District Manager: Write the next coaching report",
+    overdue: "Overdue",
+    rating: "Meets expectations (provisional)",
+    reports: 2,
+  });
+  const empty = repDevelopmentExportRow({
+    appraisal: { finalRating: null, provisional: false, rating: null, status: "notStarted" },
+    coaching: { average: null, count: 0, lastVisitDate: null },
+    competency: "notStarted",
+    districtName: null,
+    lineName: null,
+    managerName: null,
+    name: "Nour",
+    next: null,
+  });
+  assert.deepEqual(
+    [empty.average, empty.daysSinceVisit, empty.finalRating, empty.overdue, empty.rating, empty.nextStep, empty.reports],
+    [null, null, null, "", "", "Nothing waiting", 0],
+    "a figure that does not exist is an empty cell, never a zero; the count of reports is a real zero",
+  );
+
+  const finder = readFileSync(new URL("../src/components/coaching/rep-development/rep-development-finder.tsx", import.meta.url), "utf8");
+  assert.match(finder, /rows: visible\.map\(\(rep\) => repDevelopmentExportRow\(rep\)\),/, "the sheet is the rows showing, in the order showing");
+  assert.match(finder, /describeRepDevelopmentFilters\(filters, year\),/, "and it says which filters made it");
+  assert.match(finder, /await downloadXlsxExport\(\{\s+columns: repDevelopmentExportColumns,/, "through the house Excel export");
+  assert.match(
+    finder,
+    /\{overdueDays !== null \? <option value="overdue">/,
+    "the overdue filter is offered only while the flag is on in Settings",
+  );
+}
+
 function runTheScreensUseTheRules() {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
   const service = read("../src/lib/coaching/rep-development/service.ts");
@@ -206,5 +307,6 @@ export function runRepDevelopmentLinksTests() {
   runDoors();
   runFilters();
   runOrderAndNeighbours();
+  runTheSheet();
   runTheScreensUseTheRules();
 }

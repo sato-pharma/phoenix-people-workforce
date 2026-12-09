@@ -6,13 +6,16 @@
 // then the Performance Appraisal — and each one is a thing the screens already let that person do:
 //
 //   District Manager   share a coaching report he left as a draft · write the first coaching report ·
-//                      rate the Competency Survey · confirm the agreed actions once both sides are in ·
-//                      write the appraisal · share it (sharing is his signature)
+//                      write the next one when the last visit is overdue · rate the Competency Survey ·
+//                      confirm the agreed actions once both sides are in · write the appraisal ·
+//                      share it (sharing is his signature)
 //   HR / L&D           sign a shared appraisal (the Training Manager or the Super Admin)
 //
 // Nothing here waits on the Medical Rep: his own side is his, and it is never shown as somebody
-// else's step. No step is invented that the forms do not have, and no step is "overdue" — how often a
-// rep must be coached is a number nobody has given.
+// else's step. No step is invented that the forms do not have. "Overdue" is one number, the days
+// without a field coaching visit that the Training Manager and the Super Admin set on the Settings
+// tab (owner, 9 Dec 2026: "make a settings tab to control such rules"; ./settings.ts holds the rule).
+// This file is told only whether a rep is overdue, never how many days that is.
 //
 // PURE: no database, no session. Pinned by tests/rep-development-next-step.test.ts.
 
@@ -30,6 +33,7 @@ type StepDefinition = { label: string; owner: RepDevelopmentStepOwner; tab: RepD
 export const repDevelopmentSteps = {
   shareCoaching: { label: "Share the coaching report", owner: "manager", report: "draft", tab: "coaching" },
   firstCoaching: { label: "Write the first coaching report", owner: "manager", report: "new", tab: "coaching" },
+  coachAgain: { label: "Write the next coaching report", owner: "manager", report: "new", tab: "coaching" },
   rateSurvey: { label: `Rate the ${competencySurveyTitle}`, owner: "manager", tab: "competency" },
   agreeSurvey: { label: "Confirm the agreed actions", owner: "manager", tab: "competency" },
   writeAppraisal: { label: `Write the ${repDevelopmentTabs.appraisal}`, owner: "manager", tab: "appraisal" },
@@ -63,6 +67,8 @@ export type RepDevelopmentStepFacts = {
     drafts: number;
     /** Of those, the ones the viewer wrote himself: only he can finish them. */
     ownDrafts: number;
+    /** The last field coaching visit is older than the days set in Settings (./settings.ts). */
+    overdue: boolean;
   };
   survey: { managerHandedIn: boolean; selfHandedIn: boolean; managerConfirmed: boolean };
   appraisal: {
@@ -88,6 +94,7 @@ function managerStep(facts: RepDevelopmentStepFacts, viewer: RepDevelopmentStepV
   const drafts = viewer.canFill ? facts.coaching.ownDrafts : facts.coaching.drafts;
   if (drafts > 0) return "shareCoaching";
   if (facts.coaching.count === 0) return "firstCoaching";
+  if (facts.coaching.overdue) return "coachAgain";
   if (!facts.survey.managerHandedIn) return "rateSurvey";
   if (facts.survey.selfHandedIn && !facts.survey.managerConfirmed) return "agreeSurvey";
   // HR / L&D's signature and the rep's acknowledgement both close the appraisal to the District Manager.

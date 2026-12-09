@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { notifyRepDevelopmentEvent } from "@/lib/coaching/rep-development/notify";
 import {
   getRepDevelopmentRecord,
   getRepDevelopmentWorkspace,
   RepDevelopmentError,
   saveRepDevelopment,
 } from "@/lib/coaching/rep-development/service";
+import { afterResponse } from "@/lib/http/after-response";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
@@ -18,7 +20,13 @@ export const dynamic = "force-dynamic";
 // Appraisal (owner, 9 Dec 2026, Salma Labib's three forms). GET: the list this viewer may read, or
 // one rep's three forms with `?rep=`. POST: one save, named by `form` and `action`. The permission
 // here is the coarse gate; who may fill, read and sign what is decided again inside the service
-// (src/lib/coaching/rep-development/access.ts). Nothing here sends an email, a bell or a Telegram.
+// (src/lib/coaching/rep-development/access.ts).
+//
+// A save that somebody else has to act on or should know about (a form shared, handed in or signed)
+// comes back from the service with an `event`. It is told AFTER the reply has gone, so the person
+// who pressed Save never waits for a bell, a Telegram or an email, and a notice that fails never
+// fails the save. Who is told, and on which of the three channels, is
+// src/lib/coaching/rep-development/notify.ts — never this file.
 
 function failure(error: unknown, fallback: string) {
   if (isForbiddenError(error)) {
@@ -68,13 +76,16 @@ export async function POST(request: Request) {
       body.payload && typeof body.payload === "object" && !Array.isArray(body.payload)
         ? (body.payload as Record<string, unknown>)
         : {};
-    const record = await saveRepDevelopment(access, {
+    const { record, event } = await saveRepDevelopment(access, {
       action: body.action,
       form: body.form,
       payload,
       repHrId: body.repHrId.trim(),
       year: body.year,
     });
+    if (event) {
+      await afterResponse("rep-development-notice", () => notifyRepDevelopmentEvent(event));
+    }
     return NextResponse.json({ data: record, message: "Saved." });
   } catch (error) {
     return failure(error, "The form could not be saved.");

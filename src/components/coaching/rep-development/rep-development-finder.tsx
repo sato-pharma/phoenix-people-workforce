@@ -5,6 +5,9 @@
 //
 //   RepDevelopmentRepList  the list page: a "go to" box that opens a rep by name, six filters, an
 //                          order, the figures for what is showing, and the table or cards under them.
+//   RepDevelopmentTeamTna  the Team Training Needs Analysis under the list, worked out over the reps
+//                          that are SHOWING, so it follows the same filters (owner, 9 Dec 2026).
+//   RepDevelopmentListScope holds the filters and the order for both, so they can never disagree.
 //   RepSwitcher            the record page: jump to another rep, or step to the previous or next one,
 //                          keeping the open form and the year.
 //
@@ -17,11 +20,16 @@
 // for the District Manager who writes it, the survey and the appraisal open on their own tab, and the
 // last column is the next step for that rep and whose it is (next-step.ts). The four figures above the
 // list are quick filters: press one to see only those reps, press it again to see everybody.
+//
+// OVERDUE (owner, 9 Dec 2026): a rep whose last field coaching visit is older than the days set on the
+// Settings tab carries "Overdue" in his coaching cell, has his own filter and his own quick filter.
+// EXCEL: "Download as Excel" saves exactly the reps that are showing, in the order showing, with the
+// filters written on the sheet — the house table export, so nothing is asked of the server but the file.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { createContext, useContext, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 
 import {
   CardField,
@@ -32,9 +40,13 @@ import {
 } from "@/components/coaching/skills-survey/skills-survey-parts";
 import { FormField, phxButtonAccentClassName, phxButtonGhostClassName } from "@/components/ui/form-kit";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { formatScore } from "@/lib/coaching/rep-development/calculations";
+import { formatScore, teamTnaFor } from "@/lib/coaching/rep-development/calculations";
+import { downloadXlsxExport } from "@/lib/export/download-xlsx-client";
 import {
+  describeRepDevelopmentFilters,
   parseRepDevelopmentSort,
+  repDevelopmentExportColumns,
+  repDevelopmentExportRow,
   repDevelopmentFilterKeys,
   repDevelopmentFilterQuery,
   repDevelopmentFilterValues,
@@ -54,17 +66,63 @@ import {
 } from "@/lib/coaching/rep-development/next-step";
 import type { RepDevelopmentRepOption, RepDevelopmentRepRow, RepDevelopmentStatusKey } from "@/lib/coaching/rep-development/service";
 import {
+  competencies,
+  competencyLabels,
   competencySurveyTitle,
+  competencyTrainingOwner,
   fieldCoachingTitle,
   repDevelopmentStatus,
   repDevelopmentTabs,
+  teamTnaLabels,
+  teamTnaPriorities,
   type RepDevelopmentTab,
+  type TeamTnaPriority,
 } from "@/lib/coaching/rep-development/vocabulary";
 import { cn } from "@/lib/utils";
 
 import { Score, StatusText, formatFormDate } from "./rep-development-parts";
 
 const statusOrder = Object.keys(repDevelopmentStatus) as RepDevelopmentStatusKey[];
+
+// ─── The filters and the order, held once for the list and the Team TNA under it ──────────────
+
+type ListState = {
+  filters: RepDevelopmentListFilters;
+  sort: RepDevelopmentSort;
+  setFilters: Dispatch<SetStateAction<RepDevelopmentListFilters>>;
+  setSort: Dispatch<SetStateAction<RepDevelopmentSort>>;
+};
+
+const ListStateContext = createContext<ListState | null>(null);
+
+/** Wraps the list and the Team TNA: one set of filters, read by both. */
+export function RepDevelopmentListScope({
+  initialFilters,
+  initialSort,
+  children,
+}: {
+  initialFilters: RepDevelopmentListFilters;
+  initialSort: string | null;
+  children: ReactNode;
+}) {
+  const [filters, setFilters] = useState<RepDevelopmentListFilters>(initialFilters);
+  const [sort, setSort] = useState<RepDevelopmentSort>(parseRepDevelopmentSort(initialSort));
+  const value = useMemo(() => ({ filters, setFilters, setSort, sort }), [filters, sort]);
+  return <ListStateContext.Provider value={value}>{children}</ListStateContext.Provider>;
+}
+
+function useListState(): ListState {
+  const state = useContext(ListStateContext);
+  if (!state) throw new Error("RepDevelopmentListScope is missing around the Rep Development list.");
+  return state;
+}
+
+const tnaTone: Record<TeamTnaPriority, string> = {
+  [teamTnaPriorities.high]: "text-rose-700",
+  [teamTnaPriorities.medium]: "text-amber-800",
+  [teamTnaPriorities.low]: "text-emerald-700",
+  [teamTnaPriorities.noData]: "text-slate-400",
+};
 
 /** A cell that is a link: the whole cell opens that form, and its first line is underlined to say so. */
 const cellLinkClassName =
@@ -89,6 +147,7 @@ function CoachingCell({ rep, href }: { rep: RepDevelopmentRepRow; href: string }
           {rep.canFill ? "Write the first report" : "No report yet"}
         </span>
         {rep.canFill ? <span className="mt-0.5 block text-slate-500">No report yet</span> : null}
+        <OverdueLine rep={rep} />
       </Link>
     );
   }
@@ -98,7 +157,19 @@ function CoachingCell({ rep, href }: { rep: RepDevelopmentRepRow; href: string }
         {rep.coaching.count} {rep.coaching.count === 1 ? "report" : "reports"} · <Score value={rep.coaching.average} />
       </span>
       <span className="mt-0.5 block text-slate-500">Last visit {formatFormDate(rep.coaching.lastVisitDate)}</span>
+      <OverdueLine rep={rep} />
     </Link>
+  );
+}
+
+/** "Overdue: 45 days since the last visit", in the coaching cell of a rep who is. */
+function OverdueLine({ rep }: { rep: RepDevelopmentRepRow }) {
+  if (!rep.coaching.overdue) return null;
+  const days = rep.coaching.daysSinceVisit;
+  return (
+    <span className="mt-0.5 block font-bold text-rose-700">
+      {days === null ? "Overdue: no visit yet" : `Overdue: ${days} ${days === 1 ? "day" : "days"} since the last visit`}
+    </span>
   );
 }
 
@@ -151,19 +222,19 @@ export function RepDevelopmentRepList({
   hrefBase,
   year,
   latestYear,
-  initialFilters,
-  initialSort,
+  overdueDays,
 }: {
   reps: RepDevelopmentRepRow[];
   hrefBase: string;
   year: number;
   latestYear: number;
-  initialFilters: RepDevelopmentListFilters;
-  initialSort: string | null;
+  /** The days without a visit that make a rep overdue; null when the mark is off or the year is not this one. */
+  overdueDays: number | null;
 }) {
   const router = useRouter();
-  const [filters, setFilters] = useState<RepDevelopmentListFilters>(initialFilters);
-  const [sort, setSort] = useState<RepDevelopmentSort>(parseRepDevelopmentSort(initialSort));
+  const { filters, setFilters, setSort, sort } = useListState();
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const carriedYear = year === latestYear ? undefined : year;
   const repHref = (hrId: string, query: { tab?: RepDevelopmentTab; report?: string } = {}) =>
     repDevelopmentHref(`${hrefBase}/${encodeURIComponent(hrId)}`, { ...query, year: carriedYear });
@@ -214,6 +285,30 @@ export function RepDevelopmentRepList({
   const filtered = repDevelopmentFilterKeys.some((key) => Boolean(filters[key]));
   const waitingForViewer = visible.filter((rep) => rep.next?.mine).length;
   const withoutReport = visible.filter((rep) => rep.coaching.count === 0).length;
+  const overdue = visible.filter((rep) => rep.coaching.overdue).length;
+
+  /** The reps showing, in the order showing, as one Excel sheet that says which filters made it. */
+  const exportList = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      await downloadXlsxExport({
+        columns: repDevelopmentExportColumns,
+        rows: visible.map((rep) => repDevelopmentExportRow(rep)),
+        sheetName: "Rep Development",
+        subtitle: [
+          `${visible.length} of ${reps.length} Medical Representatives`,
+          describeRepDevelopmentFilters(filters, year),
+          `Order: ${repDevelopmentSorts[sort]}`,
+        ].join(" · "),
+        title: `Rep Development · ${year}`,
+      });
+    } catch (cause) {
+      setExportError(cause instanceof Error ? cause.message : "The Excel file could not be made. Please try again.");
+    } finally {
+      setExporting(false);
+    }
+  };
   const surveyNotStarted = visible.filter((rep) => rep.competency === "notStarted").length;
   const appraisalNotStarted = visible.filter((rep) => rep.appraisal.status === "notStarted").length;
 
@@ -336,6 +431,7 @@ export function RepDevelopmentRepList({
             <option value="">With or without a report</option>
             <option value="with">With a report in {year}</option>
             <option value="without">No report yet in {year}</option>
+            {overdueDays !== null ? <option value="overdue">Overdue: no visit for over {overdueDays} days</option> : null}
           </SearchableSelect>
         </FormField>
         <FormField label={competencySurveyTitle}>
@@ -395,15 +491,31 @@ export function RepDevelopmentRepList({
           <span className="font-black tabular-nums text-slate-900">{reps.length}</span>{" "}
           {reps.length === 1 ? "Medical Representative" : "Medical Representatives"}
         </p>
-        {filtered || sort !== "name" ? (
-          <button className={phxButtonGhostClassName} onClick={clear} type="button">
-            <X className="h-4 w-4" />
-            Clear filters
+        <div className="flex flex-wrap items-center gap-2">
+          {filtered || sort !== "name" ? (
+            <button className={phxButtonGhostClassName} onClick={clear} type="button">
+              <X className="h-4 w-4" />
+              Clear filters
+            </button>
+          ) : null}
+          <button className={phxButtonGhostClassName} disabled={exporting || visible.length === 0} onClick={() => void exportList()} type="button">
+            <Download className="h-4 w-4" />
+            {exporting ? "Making the file" : "Download as Excel"}
           </button>
-        ) : null}
+        </div>
       </div>
+      {exportError ? (
+        <p className="border border-l-4 border-slate-200 border-l-rose-600 bg-white px-4 py-3 text-sm text-slate-700" role="alert">
+          {exportError}
+        </p>
+      ) : null}
 
-      <div className="grid grid-cols-1 gap-px border border-slate-200 bg-slate-200 @min-[460px]:grid-cols-2 @min-[980px]:grid-cols-4">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-px border border-slate-200 bg-slate-200 @min-[460px]:grid-cols-2",
+          overdueDays !== null ? "@min-[1100px]:grid-cols-5" : "@min-[980px]:grid-cols-4",
+        )}
+      >
         {options.mine ? (
           <QuickFilter
             count={waitingForViewer}
@@ -423,6 +535,14 @@ export function RepDevelopmentRepList({
           onPress={() => toggle("coaching", "without")}
           pressed={filters.coaching === "without"}
         />
+        {overdueDays !== null ? (
+          <QuickFilter
+            count={overdue}
+            label={`Coaching overdue: over ${overdueDays} days`}
+            onPress={() => toggle("coaching", "overdue")}
+            pressed={filters.coaching === "overdue"}
+          />
+        ) : null}
         <QuickFilter
           count={surveyNotStarted}
           label="Survey not started"
@@ -515,6 +635,118 @@ export function RepDevelopmentRepList({
           </ul>
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * The Competency Survey's last page, over the reps that are showing. Filter the list to one line or
+ * one District Manager and this is that line's or that team's training needs; with no filter it is
+ * everybody the viewer may read. A rep whose survey is not handed in is in no count.
+ */
+export function RepDevelopmentTeamTna({ reps, year }: { reps: RepDevelopmentRepRow[]; year: number }) {
+  const { filters } = useListState();
+  const showing = useMemo(() => reps.filter((rep) => repDevelopmentRowMatches(rep, filters)), [reps, filters]);
+  const tna = useMemo(() => teamTnaFor(showing.map((rep) => rep.tnaRatings)), [showing]);
+  const competencyName = useMemo(() => new Map(competencies.map((entry) => [entry.id, entry.name])), []);
+  const filtered = showing.length !== reps.length;
+
+  const scope = (
+    <p aria-live="polite" className="mb-3 text-sm text-slate-600">
+      {filtered ? "Following the filters above: " : "Everybody you can open: "}
+      <span className="font-black tabular-nums text-slate-900">{showing.length}</span>{" "}
+      {showing.length === 1 ? "Medical Representative" : "Medical Representatives"} · {teamTnaLabels.repsRated}:{" "}
+      <span className="font-black tabular-nums text-slate-900">{tna.repsRated}</span>
+    </p>
+  );
+
+  if (tna.repsRated === 0) {
+    return (
+      <div className="min-w-0">
+        {scope}
+        <p className="text-sm text-slate-600">
+          {filtered
+            ? `No District Manager has handed in a Competency Survey for ${year} for the Medical Representatives showing. Clear the filters to see the whole team.`
+            : `No District Manager has handed in a Competency Survey for ${year} yet. The team's training needs appear here as they do.`}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="@container min-w-0">
+      {scope}
+      <table className="hidden w-full table-fixed border-collapse text-xs @min-[820px]:table">
+        <colgroup>
+          <col className="w-[34%]" />
+          <col className="w-[9%]" />
+          <col className="w-[11%]" />
+          <col className="w-[12%]" />
+          <col className="w-[10%]" />
+          <col className="w-[10%]" />
+          <col className="w-[14%]" />
+        </colgroup>
+        <thead>
+          <tr className={surveyHeadRow}>
+            <th className={surveyHeadCell} scope="col">{competencyLabels.competency}</th>
+            <th className={surveyHeadCell} scope="col">{competencyLabels.target}</th>
+            <th className={surveyHeadCell} scope="col">{teamTnaLabels.teamAverage}</th>
+            <th className={surveyHeadCell} scope="col">{teamTnaLabels.belowTarget}</th>
+            <th className={surveyHeadCell} scope="col">{teamTnaLabels.percentBelow}</th>
+            <th className={surveyHeadCell} scope="col">{teamTnaLabels.priority}</th>
+            <th className={surveyHeadCell} scope="col">{teamTnaLabels.trainingOwner}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tna.rows.map((row) => (
+            <tr className={surveyBodyRow} key={row.id}>
+              <td className={surveyBodyCell}>
+                <span className="tabular-nums text-slate-400">{row.id}</span>{" "}
+                <span className="font-bold text-slate-900">{competencyName.get(row.id)}</span>
+              </td>
+              <td className={cn(surveyBodyCell, "tabular-nums")}>{row.target}</td>
+              <td className={cn(surveyBodyCell, "font-bold text-slate-900")}>
+                <Score value={row.teamAverage} />
+              </td>
+              <td className={cn(surveyBodyCell, "tabular-nums")}>
+                {row.belowTarget} of {row.repsRated}
+              </td>
+              <td className={cn(surveyBodyCell, "tabular-nums")}>
+                {row.percentBelow === null ? <span className="text-slate-400">-</span> : `${formatScore(row.percentBelow, 1)}%`}
+              </td>
+              <td className={cn(surveyBodyCell, "font-bold", tnaTone[row.priority])}>{row.priority}</td>
+              <td className={surveyBodyCell}>{competencyTrainingOwner(row.id)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <ul className="space-y-2 @min-[820px]:hidden">
+        {tna.rows.map((row) => (
+          <li className="border border-slate-200 bg-white p-3 text-xs" key={row.id}>
+            <div className="flex items-start justify-between gap-3">
+              <p className="min-w-0 break-words text-sm font-black text-slate-900">
+                <span className="tabular-nums text-slate-400">{row.id}</span> {competencyName.get(row.id)}
+              </p>
+              <p className={cn("shrink-0 font-bold", tnaTone[row.priority])}>{row.priority}</p>
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-2 @min-[460px]:grid-cols-4">
+              <CardField label={competencyLabels.target}>
+                <span className="tabular-nums">{row.target}</span>
+              </CardField>
+              <CardField label={teamTnaLabels.teamAverage}>
+                <Score value={row.teamAverage} />
+              </CardField>
+              <CardField label={teamTnaLabels.percentBelow}>
+                <span className="tabular-nums">
+                  {row.percentBelow === null ? "-" : `${formatScore(row.percentBelow, 1)}%`} ({row.belowTarget} of {row.repsRated})
+                </span>
+              </CardField>
+              <CardField label={teamTnaLabels.trainingOwner}>{competencyTrainingOwner(row.id)}</CardField>
+            </dl>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
