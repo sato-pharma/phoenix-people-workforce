@@ -1429,9 +1429,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/camera-reviews/decide", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/camera-reviews/cap", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/camera-reviews/day-allowance", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
-  // A held visit that missed its window: the phone files it (`create`, as logging a visit), and the Super Admin alone decides it (owner, 24 Nov 2026).
+  // RETIRED 9 Dec 2026 (owner: "retire this module visists must meet requirmeents to be approved"): the door files nothing and answers "Not filed." to a screen loaded before that day. Its decide route is gone.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/late-visits", permission: { resource: "phoenix_crm", action: "create" }, guard: "assert-permission", csrfRequired: true }),
-  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/late-visits/decide", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/photos/upload-slot", permission: { resource: "phoenix_crm", action: "create" }, guard: "assert-permission", csrfRequired: true }),
   // The native app's live photo: it sends the stamped JPEG as a base64 data URL and the server does the
   // PUT the browser makes to the slot directly (React Native cannot PUT binary to a signed URL). Same
@@ -3058,7 +3057,7 @@ export const accessRegistry = [
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/excuse/pending-count", permission: { resource: "leave", action: "read" } }),
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/plan/pending-count", permission: { resource: "weekly_plans", action: "read" } }),
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/direct-orders/pending-count", permission: { resource: "direct_orders", action: "read" } }),
-  // The Super Admin's own Phoenix CRM queues (Place Checks, SFE Recommendations, Camera Reviews, Late Visits,
+  // The Super Admin's own Phoenix CRM queues (Place Checks, SFE Recommendations, Camera Reviews,
   // Visit Recording) as badge counts. The domain helper answers zeros to anyone but the Super Admin and asks
   // each count under the deciding page's own gate.
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/crm-queues/pending-count", permission: { resource: "phoenix_crm", action: "read" }, guard: "domain-helper" }),

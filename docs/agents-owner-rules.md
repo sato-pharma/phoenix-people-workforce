@@ -9627,39 +9627,41 @@ Asked how to treat a case Phoenix cannot tell apart from a forged wait, he chose
 **Pinned by** `tests/phoenix-crm-visit-resend-rules.test.ts`, `tests/phoenix-crm-visit-outbox.test.ts` and
 `tests/phoenix-crm-queued-evidence.test.ts`.
 
-### A late visit is filed for the Super Admin, never lost — owner, 24 Nov 2026
+### Late Visits is retired: a visit meets the save's rules or it does not count — owner, 9 Dec 2026
 
-His words, after the manager retry: "make all things to never any visit to be lost from either a rep or from for the
-manager. Must any fucking visit to be saved anywhere." Asked what should happen to a visit held past its two hours or
-across 02:00, he chose: "SUPER ADMIN APPROVE IT ONLY SUPER ADMIN".
+His words, 9 Dec 2026, after asking what could bring a visit onto the Late Visits screen and how one with no location
+could ever be accepted: "retire this module visists must meet requirmeents to be approved". Asked about a visit that
+arrived late but DID carry its location, he chose "Retire those too". Asked about the eight then waiting, he chose
+"Reject all 8".
 
-- **The phone files it whole.** When the runner finds a held visit past its window, it posts the very body the press
-  would have sent to `POST /api/phoenix-crm/late-visits` (`create`, the gate logging a visit takes), under the visit's
-  own id (a territory visit's `id`, a manager's single visit's `client_ref`; `parseLateVisitFiling` refuses any other).
-  The person comes from the session. Filing the same visit twice answers the same; an id another person filed answers
-  "not filed". Offline, or a server error, and the visit simply keeps waiting on the phone and tries again; a plain
-  refusal (the switch off, a test login) leaves it "Not sent in time" exactly as before.
-- **It counts in nothing.** `phoenix_crm_late_visits` (migration `20261124213044`, service role only) is read by no
-  figure, board or notice. The phone shows "Sent for approval" with an OK that clears it, and no word about a check.
-- **Only the Super Admin decides**, on `/admin/field-crm/late-visits` (`canEnterMissedRecords`, on the page and in the
-  service; `late-visits/decide` is `update` at the door). Approve enters it on the day it was PRESSED, at the phone's
-  press time when the phone's clock agrees with that day (`cairoPressTime`, else none), through the missed-record doors
-  (`enterMissedVisit`, `enterManagerMissedVisit`), so every rule they keep holds: one visit a customer a day, a
-  leaver's day, the line's products, an off-plan visit raising its manager-then-SFE approval. A refusal is that door's
-  own sentence, shown on the row, and the row stays waiting. The same id means approving twice is one visit.
-- **A visit pressed with no reading is filed too** (owner, 24 Nov 2026: "build the three follow-ups"). When the phone
-  ALLOWS location (`silentFixAllowed`, the permission reads `granted`) and still gives no reading, indoors or with
-  GPS lost, the form keeps the press on the phone with no reading in it, and the sending pass files it at once, inside
-  its window or not (`pressedWithNoLocation`): sent, the server could only refuse it. The Super Admin's row reads
-  "No location". The phone reads "Sent for approval" and "This visit is kept, and it counts once it is approved."
-  Location switched off, or a prompt never answered, is still refused at the press with `NO_FIX_FOR_A_VISIT`. A
-  manager's own single visit reads no location, so it is never filed for that.
-- **A manager's single visit keeps who went with him.** `managerApprovalBody` carries the phone's `companionHrIds`,
-  and `enterManagerMissedVisit` checks each against his own offers (`loadCompanionOffers`), refuses the entry with
-  a sentence when one is no longer among them (never drops one), and saves them with the visit as one save.
+This reverses his own rule of 24 Nov 2026 ("make all things to never any visit to be lost from either a rep or from for
+the manager", and "SUPER ADMIN APPROVE IT ONLY SUPER ADMIN"), and with it the 27 Nov 2026 rule that closed copies by
+itself. From 24 Nov to 9 Dec 2026 a phone filed a held visit that missed its two hours or crossed 02:00, or one pressed
+with no reading while the phone allowed location, and the Super Admin's Approve entered it by hand onto the day it was
+pressed, with no coordinates on it. That is what he retired: an approved visit had met none of the save's rules.
 
-**Pinned by** `tests/phoenix-crm-late-visits.test.ts` and `tests/phoenix-crm-visit-outbox.test.ts`
-(`checkALateVisitIsFiled`).
+- **Nothing is filed for anybody's approval.** A held visit past its window is never sent, and it is the person's to
+  log again: the phone reads "Not sent in time" with Log it again, exactly as before 24 Nov 2026
+  (`drainVisitOutbox`).
+- **A press with no reading is refused at the press** with `NO_FIX_FOR_A_VISIT`, whether the phone allows location or
+  not, and nothing is kept on the phone. One an older screen kept is never sent (`heldWithNoReading`). A manager's own
+  single visit reads no location, so it is sent as ever.
+- **The module is gone:** the page `/admin/field-crm/late-visits`, its sidebar row and its number, the decide route,
+  the copy-closer, the rules and the service.
+- **The filing door stays, and files nothing.** `POST /api/phoenix-crm/late-visits` answers "Not filed." to a phone
+  still running a screen loaded before that day, which that screen shows as "Not sent in time". It reads no body and
+  writes no row. Remove it once no such screen can be left open.
+- **The table stays as history.** `phoenix_crm_late_visits` (migration `20261124213044`) is written by nothing. On 9
+  Dec 2026 its eight waiting rows were rejected in his name with the reason "Late Visits was retired on 9 Dec 2026: a
+  visit must meet its requirements to count, so this one was rejected with the module."; every row in it is rejected,
+  none was deleted, and none of them counts anywhere.
+- **A missed visit is still entered by hand** through the missed-record doors (`enterMissedVisit`,
+  `enterManagerMissedVisit`), which are his alone and keep their own rules. A manager's entry keeps who went with him:
+  each is checked against his own offers (`loadCompanionOffers`) and refused with a sentence when one is no longer
+  among them.
+- **Never rebuild a queue that approves a visit which did not meet the save's rules.**
+
+**Pinned by** `tests/phoenix-crm-visit-outbox.test.ts` (`checkNothingIsFiledForApproval`).
 
 ## The approval reminders on WhatsApp — owner, 3 Nov 2026
 
