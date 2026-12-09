@@ -240,11 +240,9 @@ export function navBadgeSrc(navBadge: NavigationSectionItem["navBadge"]): string
       return "/api/approvals/crm-queues/pending-count?queue=camera-reviews";
     case "recorded-visits-pending":
       return "/api/approvals/crm-queues/pending-count?queue=recorded-visits";
-    // The owner's seven queue shortcuts (27 Nov 2026), one batched slot each.
+    // The owner's queue shortcuts (27 Nov 2026), one batched slot each.
     case "owner-list-adds":
       return "/api/approvals/owner-queues/pending-count?queue=list-adds";
-    case "owner-far-visit-holds":
-      return "/api/approvals/owner-queues/pending-count?queue=far-visit-holds";
     case "owner-double-visit-requests":
       return "/api/approvals/owner-queues/pending-count?queue=double-visit-requests";
     case "owner-visit-asks":

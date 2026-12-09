@@ -65,7 +65,7 @@ import {
 } from "@/lib/phoenix-crm/entry-rules";
 import { checkVisitLocation } from "@/lib/phoenix-crm/geo";
 import { customerKindMissing } from "@/lib/phoenix-crm/speciality-list";
-import { FAR_VISIT_HELD_NOTE, farRefusalLineFor } from "@/lib/phoenix-crm/far-visit-safeguards";
+import { FAR_VISIT_REJECTED_NOTE, farRefusalLineFor } from "@/lib/phoenix-crm/far-visit-safeguards";
 import { BLIND_LOCATION, visitLocationFor, type VisitLocationFlag } from "@/lib/phoenix-crm/visit-location-words";
 import { pickLastVisitProducts, type LastVisitProducts } from "@/lib/phoenix-crm/last-visit-products";
 import { isEnteredForRep } from "@/lib/phoenix-crm/missed-records";
@@ -1499,8 +1499,8 @@ export type SavedVisit = {
   /** A recorded visit's own line (owner, 2026-10-16): it counts once it is approved. Null otherwise. */
   recordingNote: string | null;
   /**
-   * A visit saved and HELD for the SFE instead of refused, after five far refusals from one spot (owner,
-   * 2026-11-10, `holdInsteadOfRefuse`): it counts once SFE approves it. Null for every other visit.
+   * A visit saved as a REFUSED attempt after five far refusals from one spot (owner, 2026-11-10,
+   * `holdInsteadOfRefuse`; refused by default since 9 Dec 2026): it does not count. Null for every other visit.
    */
   farHoldNote: string | null;
   /**
@@ -1875,9 +1875,10 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // day is the day the visit was CAPTURED, as the save itself will date it — the offline anchor, else the
   // photo slot, else now — so a visit taken before the rule existed and arriving after it is never refused.
   const captureDay = cairoBusinessDay(new Date(offlineCapturedAt ?? issuedAt ?? Date.now()));
-  // 🔴 HELD, NOT REFUSED, AFTER FIVE FAR REFUSALS FROM ONE SPOT (owner, 2026-11-10, far-visit-safeguards.ts):
-  // the place is then almost certainly wrong, so the visit saves and waits for the SFE, counted in nothing.
-  let heldForSfe = false;
+  // 🔴 KEPT AS A REFUSED ATTEMPT AFTER FIVE FAR REFUSALS FROM ONE SPOT (owner, 2026-11-10; refused by default
+  // since 9 Dec 2026, far-visit-safeguards.ts): the visit saves already refused, counted in nothing, and nobody
+  // approves it. The page shows who tried and where.
+  let keptAsRefused = false;
   // 🔴 AN ACCOUNT (AM — a hospital, a big building) IS REFUSED ONLY PAST 500 m; a clinic keeps the
   // settings' line (owner, 2026-11-10: "500 m"). The refusal alone: the flag below keeps the settings' line.
   const visitedListType = unvalidatedCustomer ? (unvalidatedCustomer.data as Row | null)?.list_type : null;
@@ -1914,7 +1915,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
         captureDay,
       });
       if (!outcome.hold) throw validationError(VISIT_AWAY_FROM_PLACE);
-      heldForSfe = true;
+      keptAsRefused = true;
     }
   }
   const check = checkVisitLocation({
@@ -2110,7 +2111,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   }
 
   // A held visit's hold carries the day the save just gave the visit — the day every reader finds it by.
-  if (heldForSfe) await stampFarVisitHoldDay(visitId, String(result.visit_date));
+  if (keptAsRefused) await stampFarVisitHoldDay(visitId, String(result.visit_date));
 
   const isUnplanned = result.is_unplanned === true;
   const unplannedKind: UnplannedKind | null = isUnplanned ? (isUnplannedKind(result.unplanned_kind) ? result.unplanned_kind : "out_of_plan") : null;
@@ -2233,7 +2234,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
     // Every recorded visit, of every type, waits for approval before it counts. Said once, plainly,
     // with no person and no check named (Golden Rule #1).
     recordingNote: recorded ? RECORDED_VISIT_REP_NOTE : null,
-    farHoldNote: heldForSfe ? FAR_VISIT_HELD_NOTE : null,
+    farHoldNote: keptAsRefused ? FAR_VISIT_REJECTED_NOTE : null,
     visitAskNote: visitAskSavedNote(visitAsk),
     doubleVisitNote: doubleVisitSavedNote(doubleVisit),
     pharmacyNote: savedPharmacyNote(result),

@@ -527,9 +527,6 @@ const ROUTE_GATES: RouteGate[] = [
   // A mutation, since it writes a row, but never REQUIRED in the audit — the row IS the record, and
   // an audit entry beside it would be a second copy of the same fact.
   { route: "refused-readings", method: "POST", action: "read", audit: "mutation", auditRequired: false },
-  // The SFE's answer on a visit held for him after five far refusals from one spot (owner, 2026-11-10);
-  // the service asks canDecideFarVisitHolds again — the Super Admin and the SFE Manager only.
-  post("far-visit-holds/decide", "approve"),
   // The pulsing "new" badge clearing (owner, 2026-10-08): the viewer has a module on screen, so his OWN
   // unread notices that open it are marked read. `read` — a manager who only reads the module has
   // notices too — and a mutation that is not REQUIRED in the audit, since it is one flag on rows that

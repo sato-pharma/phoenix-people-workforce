@@ -172,7 +172,7 @@ export type NavigationSectionItem = {
    * shortcuts carry his exact wording here (27 Nov 2026).
    */
   fullLabel?: string;
-  navBadge?: "direct-orders-needs-action" | "direct-orders-approvals-pending" | "direct-orders-unbooked" | "approvals-hub-pending" | "vacation-approvals-pending" | "excuse-approvals-pending" | "plan-approvals-pending" | "marketing-approvals-pending" | "market-awareness-approvals-pending" | "calendar-disputes-pending" | "deduction-disputes-pending" | "place-checks-pending" | "sfe-recommended-checks-pending" | "camera-reviews-pending" | "recorded-visits-pending" | "owner-list-adds" | "owner-far-visit-holds" | "owner-double-visit-requests" | "owner-visit-asks" | "owner-probation" | "owner-contract-renewals" | "owner-held-emails";
+  navBadge?: "direct-orders-needs-action" | "direct-orders-approvals-pending" | "direct-orders-unbooked" | "approvals-hub-pending" | "vacation-approvals-pending" | "excuse-approvals-pending" | "plan-approvals-pending" | "marketing-approvals-pending" | "market-awareness-approvals-pending" | "calendar-disputes-pending" | "deduction-disputes-pending" | "place-checks-pending" | "sfe-recommended-checks-pending" | "camera-reviews-pending" | "recorded-visits-pending" | "owner-list-adds" | "owner-double-visit-requests" | "owner-visit-asks" | "owner-probation" | "owner-contract-renewals" | "owner-held-emails";
 };
 
 export type NavigationSection = {
@@ -368,7 +368,7 @@ export const adminNavigationSectionSeeds = [
     label: "Command Center",
   },
   // ── The owner's queue shortcuts (27 Nov 2026) ────────────────────────────────────────────────
-  // His seven labels, word for word in `fullLabel` (shown on hover): shortcuts that show how many items wait
+  // His labels, word for word in `fullLabel` (shown on hover): shortcuts that show how many items wait
   // in each queue, so he works them from the sidebar. The rail label is the short form of his words because
   // the rail never wraps and never cuts a label (tests/sidebar-label-width.test.ts, 125px beside a number).
   //
@@ -384,7 +384,6 @@ export const adminNavigationSectionSeeds = [
     id: "owner-queues",
     items: [
       { href: "/admin/field-crm?tab=team&from=queues", activeTab: "team", icon: ListPlus, label: "Add to List", fullLabel: "Add a customer to the list", roles: ["Super Admin"], navBadge: "owner-list-adds" },
-      { href: "/admin/phoenix-crm/far-visit-holds?from=queues", icon: MapPinned, label: "Far Visits Held", fullLabel: "Visits held for SFE (far visits)", roles: ["Super Admin"], navBadge: "owner-far-visit-holds" },
       { href: "/admin/phoenix-crm/double-visit-requests?from=queues", icon: UsersRound, label: "Double Visits", fullLabel: "Double-visit request (up to 3 days)", roles: ["Super Admin"], navBadge: "owner-double-visit-requests" },
       { href: "/admin/field-crm?tab=team&from=queues&queue=visit-asks", activeTab: "team", icon: MessageSquareQuote, label: "Visit Asks", fullLabel: "Visit ask: double, product manager or chain", roles: ["Super Admin"], navBadge: "owner-visit-asks" },
       { href: "/probation?from=queues", icon: Hourglass, label: "Probation Due", fullLabel: "Probation", roles: ["Super Admin"], navBadge: "owner-probation" },
@@ -4990,15 +4989,17 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
-    // A rep's visit SAVED and held for the SFE instead of refused, after five far refusals from one tight
-    // spot on one customer in one day (owner, 2026-11-10, after Momen Fathy was refused 51 times at Dr. Doria
-    // Darraz's door). The SFE approves or refuses it, and can move the customer's place to where the rep
-    // stood. The enforcing gate is `canDecideFarVisitHolds` inside the page, the service and the route; this
-    // card only draws the link. The stuck-rep alert opens it too.
+    // A rep's visit submitted away from the customer's saved place and KEPT AS A REFUSED ATTEMPT: after five far
+    // refusals from one tight spot (owner, 2026-11-10, after Momen Fathy was refused 51 times at Dr. Doria
+    // Darraz's door), or logged before the customer had a place. 🔴 REFUSED BY DEFAULT, NOBODY APPROVES ONE
+    // (owner, 9 Dec 2026: "No option to approve … the screen is only showing me their trials"): the page shows who
+    // tried and the map, and it left his queue shortcuts that day because nothing on it waits. The enforcing gate
+    // is `canDecideFarVisitHolds` inside the page and the service; this card only draws the link. The stuck-rep
+    // alert opens it too.
     href: "/admin/phoenix-crm/far-visit-holds",
-    icon: Hourglass,
-    label: "Visits Held for SFE",
-    description: "Visits saved and waiting for the SFE because the rep was refused five times from one spot — the customer's saved place is probably wrong. Approve, refuse, or move the place to where the rep stood.",
+    icon: MapPinned,
+    label: "Far Visits Held",
+    description: "Visits a rep submitted away from the customer's saved place. Each one is refused and does not count; the map shows where the rep stood beside the saved place. Nothing here is approved.",
     permissions: [{ resource: "phoenix_crm", action: "read" }],
     roles: ["Super Admin", "SFE Manager"],
   },
@@ -5774,7 +5775,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/phoenix-crm/refused-readings",
           // Each rep's list, validated or still waiting: the same housekeeping band as the refused tries it counts.
           "/admin/phoenix-crm/validation-progress",
-          // A visit held for the SFE after five far refusals from one spot: the same stuck rep, the same band.
+          // A far visit kept as a refused attempt (nobody approves one since 9 Dec 2026): the same stuck rep, the same band.
           "/admin/phoenix-crm/far-visit-holds",
           // The old CRM's visits Phoenix did not take over as visits: a record kept, read-only, same band.
           "/admin/phoenix-crm/visits-archive",
