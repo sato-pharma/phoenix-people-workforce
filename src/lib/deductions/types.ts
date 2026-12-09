@@ -526,4 +526,11 @@ export type AdminDeductionCommentThread = {
   comments: DeductionsComment[];
   /** The newest comment's createdAt — threads sort by this, most recent first. */
   latestCommentAt: string;
+  /**
+   * When the dispute was last settled by a decision that still stands (accept, reduce, reject, or a
+   * declined reopen) — null while nobody has decided it, while it is reopened and while a reopen
+   * request waits. A decision writes no line in the conversation, so without this a rejected dispute
+   * read as "Waiting for reply" for ever (owner, 2026-12-09; `deductionDisputeAwaitsHr`).
+   */
+  settledAt?: string | null;
 };
