@@ -1,0 +1,73 @@
+// The small parts every Rep Development screen shares: where a form stands, in words and colour;
+// a figure tile; a date. Square edges, flat colour, nothing cut with an ellipsis — every cell wraps.
+//
+// Deliberately NOT "use client": nothing here holds state or handles an event, so the list (a server
+// component) and the three client forms can both import it (tests/rsc-client-function-props.test.ts).
+
+import type { ReactNode } from "react";
+
+import { formatScore } from "@/lib/coaching/rep-development/calculations";
+import type { RepDevelopmentStatusKey } from "@/lib/coaching/rep-development/service";
+import { repDevelopmentStatus } from "@/lib/coaching/rep-development/vocabulary";
+import { cn } from "@/lib/utils";
+
+const statusTone: Record<RepDevelopmentStatusKey, string> = {
+  acknowledged: "text-emerald-700",
+  agreed: "text-emerald-700",
+  draft: "text-slate-600",
+  notStarted: "text-slate-400",
+  readyToMeet: "text-orange-700",
+  shared: "text-sky-800",
+  waitingForManager: "text-amber-800",
+  waitingForRep: "text-amber-800",
+};
+
+export function StatusText({ status, className }: { status: RepDevelopmentStatusKey; className?: string }) {
+  return <span className={cn("font-bold", statusTone[status], className)}>{repDevelopmentStatus[status]}</span>;
+}
+
+/** A score, or a dash when there is none. */
+export function Score({ value, digits = 2 }: { value: number | null | undefined; digits?: number }) {
+  const text = formatScore(value, digits);
+  return text ? <span className="tabular-nums">{text}</span> : <span className="text-slate-400">-</span>;
+}
+
+/** "2026-12-09" (or a timestamp) as "9 Dec 2026". */
+export function formatFormDate(iso: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ""));
+  if (!match) return "";
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${Number(match[3])} ${months[Number(match[2]) - 1]} ${match[1]}`;
+}
+
+/** A timestamp as its Cairo calendar day, "9 Dec 2026". */
+export function formatSignedDay(timestamp: string | null | undefined): string {
+  if (!timestamp) return "";
+  const parsed = new Date(timestamp);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(parsed);
+  return formatFormDate(day);
+}
+
+/** A strip of figures under a form's header. */
+export function FigureStrip({ children, className }: { children: ReactNode; className?: string }) {
+  return <dl className={cn("grid grid-cols-2 gap-px border border-slate-200 bg-slate-200 sm:grid-cols-4", className)}>{children}</dl>;
+}
+
+export function Figure({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) {
+  return (
+    <div className="min-w-0 bg-white px-4 py-3">
+      <dt className="break-words text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">{label}</dt>
+      <dd className="mt-1 break-words text-xl font-black tabular-nums text-slate-900">{children}</dd>
+      {note ? <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-500">{note}</p> : null}
+    </div>
+  );
+}
+
+/** A plain note with a coloured rail, never a tinted box. */
+export function RailNote({ tone = "slate", children }: { tone?: "slate" | "orange" | "emerald"; children: ReactNode }) {
+  const rail = tone === "orange" ? "border-l-orange-500" : tone === "emerald" ? "border-l-emerald-600" : "border-l-slate-400";
+  return (
+    <p className={cn("border border-l-4 border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700", rail)}>{children}</p>
+  );
+}

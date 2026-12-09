@@ -121,6 +121,7 @@ import type { LucideIcon } from "lucide-react";
 // 🔴 TYPES ONLY from permissions.ts, never a value: it pulls a database client in, and this file must
 // load without one so the sidebar-label snapshot gate can run in `check-contracts` (26 Oct 2026).
 import { adminShellEmployeeRoles } from "@/lib/auth/admin-shell-roles";
+import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import type {
   NavigationMode,
   PermissionAction,
@@ -219,6 +220,10 @@ export type NavigationSection = {
 // which should read as an empty string.
 
 type NavigationSectionSeed = NavigationSection;
+
+// Rep Development names the Medical Rep only while the one switch says the reps are in (rollout.ts):
+// a role the permission matrix refuses must not be written on a row.
+const repDevelopmentRepNavigationRoles: readonly PhoenixRole[] = REP_DEVELOPMENT_OPEN_TO_REPS ? ["Medical Rep"] : [];
 
 // Both HR bundles, because every entry using this list ALSO carries a `permissions:` requirement
 // and the sidebar filter applies both — so the recruitment tools reach HR Advisory (which holds
@@ -1348,6 +1353,7 @@ export const adminNavigationSectionSeeds = [
           { resource: "coaching" },
           { resource: "coaching", action: "create" },
           { resource: "coaching_skills_survey", action: "read" },
+          { resource: "rep_development", action: "read" },
           { resource: "double_visit_analytics", action: "read" },
         ],
       },
@@ -1808,6 +1814,10 @@ const employeePortalNavigationSectionSeeds = [
       { href: "/employee-portals/training-manager", icon: ChartColumnBig, label: "Coaching Dashboard", permissions: [{ resource: "coaching" }], roles: ["Training Manager"] },
       // The Team Coaching Skills Survey (owner, 2026-10-31) replaced "Create Coaching Report" here.
       { href: "/employee-portals/coaching-skills-survey", icon: ListChecks, label: "Coaching Skills Survey", permissions: [{ resource: "coaching_skills_survey", action: "read" }], roles: ["District Manager", "Regional Manager", "National Sales Manager", "Training Manager"] },
+      // Rep Development (owner, 9 Dec 2026) — the Field Coaching Report, the MR Competency Survey and the
+      // MR Performance Appraisal. A Medical Rep opens his own three forms from the same row ONLY once it is
+      // opened to the reps: his `rep_development` permission follows the one switch (rollout.ts).
+      { href: "/employee-portals/rep-development", icon: ClipboardList, label: "Rep Development", permissions: [{ resource: "rep_development", action: "read" }], roles: [...repDevelopmentRepNavigationRoles, "District Manager", "Regional Manager", "National Sales Manager", "Training Manager"] },
       { href: "/employee-portals/training-manager/field-coaching", icon: ClipboardCheck, label: "Field Coaching", permissions: [{ resource: "coaching" }], roles: ["Training Manager"] },
       // Every rep's published achievement % per product — month, quarter, semester (owner, 2026-10-26).
       { href: "/employee-portals/training-manager/rep-achievement", icon: Trophy, label: "Rep Achievement", permissions: [{ resource: "rep_product_achievement", action: "read" }], roles: ["Training Manager"] },
@@ -4570,6 +4580,15 @@ export const fieldCoachingPageItems: readonly AdminToolsPageItem[] = [
     label: "Coaching Skills Survey",
     description: "Each District Manager rates their team's coaching skills once a quarter. Ranking and analysis are automatic.",
     permissions: [{ resource: "coaching_skills_survey", action: "read" }],
+  },
+  // Rep Development (owner, 9 Dec 2026, Salma Labib's three forms). Read only in this shell; the
+  // District Managers fill the forms in the employee portal.
+  {
+    href: "/coaching/rep-development",
+    icon: ClipboardList,
+    label: "Rep Development",
+    description: "Each Medical Rep's Field Coaching Reports, MR Competency Survey and MR Performance Appraisal, with the team's training needs.",
+    permissions: [{ resource: "rep_development", action: "read" }],
   },
   {
     href: "/coaching",

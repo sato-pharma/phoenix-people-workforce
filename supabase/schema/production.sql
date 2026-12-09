@@ -73498,6 +73498,144 @@ ALTER TABLE public.release_gates OWNER TO postgres;
 COMMENT ON TABLE public.release_gates IS 'One row per commit on main whose required checks (validate, checks) all passed. A production container answers /api/readyz 503 until its own commit is here, so a build that finishes before CI does cannot take traffic early. Never pruned.';
 
 --
+-- Name: rep_competency_surveys; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.rep_competency_surveys (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    rep_hr_id text NOT NULL,
+    manager_hr_id text,
+    cycle_key text NOT NULL,
+    assessment_date date,
+    self_ratings jsonb DEFAULT '{}'::jsonb NOT NULL,
+    self_evidence jsonb DEFAULT '{}'::jsonb NOT NULL,
+    self_submitted_at timestamp with time zone,
+    manager_ratings jsonb DEFAULT '{}'::jsonb NOT NULL,
+    manager_evidence jsonb DEFAULT '{}'::jsonb NOT NULL,
+    manager_submitted_at timestamp with time zone,
+    development_actions jsonb DEFAULT '{}'::jsonb NOT NULL,
+    top_priorities jsonb DEFAULT '[]'::jsonb NOT NULL,
+    rep_acknowledged_at timestamp with time zone,
+    manager_acknowledged_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by text,
+    CONSTRAINT rep_competency_surveys_actions_object CHECK ((jsonb_typeof(development_actions) = 'object'::text)),
+    CONSTRAINT rep_competency_surveys_cycle_shape CHECK ((cycle_key ~ '^[0-9]{4}(-H[12])?$'::text)),
+    CONSTRAINT rep_competency_surveys_manager_evidence_object CHECK ((jsonb_typeof(manager_evidence) = 'object'::text)),
+    CONSTRAINT rep_competency_surveys_manager_object CHECK ((jsonb_typeof(manager_ratings) = 'object'::text)),
+    CONSTRAINT rep_competency_surveys_priorities_array CHECK ((jsonb_typeof(top_priorities) = 'array'::text)),
+    CONSTRAINT rep_competency_surveys_self_evidence_object CHECK ((jsonb_typeof(self_evidence) = 'object'::text)),
+    CONSTRAINT rep_competency_surveys_self_object CHECK ((jsonb_typeof(self_ratings) = 'object'::text))
+);
+
+ALTER TABLE public.rep_competency_surveys OWNER TO postgres;
+
+--
+-- Name: TABLE rep_competency_surveys; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.rep_competency_surveys IS 'Rep Development: the MR Competency Survey (Training Needs Analysis). One row per rep per cycle; the Self and the District Manager ratings are handed in apart and the app shows neither side the other until both are in.';
+
+--
+-- Name: rep_field_coaching_reports; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.rep_field_coaching_reports (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    rep_hr_id text NOT NULL,
+    coach_hr_id text NOT NULL,
+    coach_role text NOT NULL,
+    visit_date date NOT NULL,
+    visit_type text DEFAULT 'coaching'::text NOT NULL,
+    territory text,
+    line_name text,
+    calls_observed integer,
+    specialties text,
+    scores jsonb DEFAULT '{}'::jsonb NOT NULL,
+    observations jsonb DEFAULT '{}'::jsonb NOT NULL,
+    key_strengths text,
+    priority_areas text,
+    action_plan jsonb DEFAULT '[]'::jsonb NOT NULL,
+    next_visit_date date,
+    follow_up_focus text,
+    shared_at timestamp with time zone,
+    rep_comments text,
+    rep_acknowledged_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by text,
+    CONSTRAINT rep_field_coaching_reports_action_plan_array CHECK ((jsonb_typeof(action_plan) = 'array'::text)),
+    CONSTRAINT rep_field_coaching_reports_calls CHECK (((calls_observed IS NULL) OR ((calls_observed >= 0) AND (calls_observed <= 60)))),
+    CONSTRAINT rep_field_coaching_reports_observations_object CHECK ((jsonb_typeof(observations) = 'object'::text)),
+    CONSTRAINT rep_field_coaching_reports_scores_object CHECK ((jsonb_typeof(scores) = 'object'::text)),
+    CONSTRAINT rep_field_coaching_reports_visit_type CHECK ((visit_type = ANY (ARRAY['coaching'::text, 'evaluation'::text])))
+);
+
+ALTER TABLE public.rep_field_coaching_reports OWNER TO postgres;
+
+--
+-- Name: TABLE rep_field_coaching_reports; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.rep_field_coaching_reports IS 'Rep Development: the Field Coaching Report. One row per coaching visit; scores holds 1-4 per skill key, a missing key = not observed. Read and written only through the app (service role).';
+
+--
+-- Name: rep_performance_appraisals; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.rep_performance_appraisals (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    rep_hr_id text NOT NULL,
+    manager_hr_id text NOT NULL,
+    review_year integer NOT NULL,
+    review_date date,
+    potential text,
+    kpi_figures jsonb DEFAULT '{}'::jsonb NOT NULL,
+    kpi_comments jsonb DEFAULT '{}'::jsonb NOT NULL,
+    self_ratings jsonb DEFAULT '{}'::jsonb NOT NULL,
+    manager_ratings jsonb DEFAULT '{}'::jsonb NOT NULL,
+    evidence jsonb DEFAULT '{}'::jsonb NOT NULL,
+    compliance jsonb DEFAULT '{}'::jsonb NOT NULL,
+    strengths jsonb DEFAULT '[]'::jsonb NOT NULL,
+    development_areas jsonb DEFAULT '[]'::jsonb NOT NULL,
+    idp jsonb DEFAULT '[]'::jsonb NOT NULL,
+    manager_comments text,
+    employee_comments text,
+    hr_comments text,
+    shared_at timestamp with time zone,
+    manager_acknowledged_at timestamp with time zone,
+    employee_acknowledged_at timestamp with time zone,
+    hr_acknowledged_at timestamp with time zone,
+    hr_acknowledged_by text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    created_by text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by text,
+    CONSTRAINT rep_performance_appraisals_areas_array CHECK ((jsonb_typeof(development_areas) = 'array'::text)),
+    CONSTRAINT rep_performance_appraisals_compliance_object CHECK ((jsonb_typeof(compliance) = 'object'::text)),
+    CONSTRAINT rep_performance_appraisals_evidence_object CHECK ((jsonb_typeof(evidence) = 'object'::text)),
+    CONSTRAINT rep_performance_appraisals_figures_object CHECK ((jsonb_typeof(kpi_figures) = 'object'::text)),
+    CONSTRAINT rep_performance_appraisals_idp_array CHECK ((jsonb_typeof(idp) = 'array'::text)),
+    CONSTRAINT rep_performance_appraisals_kpi_comments_object CHECK ((jsonb_typeof(kpi_comments) = 'object'::text)),
+    CONSTRAINT rep_performance_appraisals_manager_object CHECK ((jsonb_typeof(manager_ratings) = 'object'::text)),
+    CONSTRAINT rep_performance_appraisals_potential CHECK (((potential IS NULL) OR (potential = ANY (ARRAY['high'::text, 'medium'::text, 'low'::text])))),
+    CONSTRAINT rep_performance_appraisals_self_object CHECK ((jsonb_typeof(self_ratings) = 'object'::text)),
+    CONSTRAINT rep_performance_appraisals_strengths_array CHECK ((jsonb_typeof(strengths) = 'array'::text)),
+    CONSTRAINT rep_performance_appraisals_year CHECK (((review_year >= 2026) AND (review_year <= 2100)))
+);
+
+ALTER TABLE public.rep_performance_appraisals OWNER TO postgres;
+
+--
+-- Name: TABLE rep_performance_appraisals; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.rep_performance_appraisals IS 'Rep Development: the Medical Representative Performance Appraisal. One row per rep per review year; kpi_figures holds what the system read (published closing, Phoenix CRM KPIs), never a typed target or actual.';
+
+--
 -- Name: rep_rank_standings; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -82892,6 +83030,41 @@ ALTER TABLE ONLY public.release_gates
     ADD CONSTRAINT release_gates_pkey PRIMARY KEY (sha);
 
 --
+-- Name: rep_competency_surveys rep_competency_surveys_one_per_cycle; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_competency_surveys
+    ADD CONSTRAINT rep_competency_surveys_one_per_cycle UNIQUE (rep_hr_id, cycle_key);
+
+--
+-- Name: rep_competency_surveys rep_competency_surveys_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_competency_surveys
+    ADD CONSTRAINT rep_competency_surveys_pkey PRIMARY KEY (id);
+
+--
+-- Name: rep_field_coaching_reports rep_field_coaching_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_field_coaching_reports
+    ADD CONSTRAINT rep_field_coaching_reports_pkey PRIMARY KEY (id);
+
+--
+-- Name: rep_performance_appraisals rep_performance_appraisals_one_per_year; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_performance_appraisals
+    ADD CONSTRAINT rep_performance_appraisals_one_per_year UNIQUE (rep_hr_id, review_year);
+
+--
+-- Name: rep_performance_appraisals rep_performance_appraisals_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_performance_appraisals
+    ADD CONSTRAINT rep_performance_appraisals_pkey PRIMARY KEY (id);
+
+--
 -- Name: rep_rank_standings rep_rank_standings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -91277,6 +91450,48 @@ CREATE INDEX recruitment_requisitions_status_idx ON public.ats_requisitions USIN
 CREATE INDEX recruitment_requisitions_vacancy_id_idx ON public.ats_requisitions USING btree (vacancy_id);
 
 --
+-- Name: rep_competency_surveys_cycle_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX rep_competency_surveys_cycle_idx ON public.rep_competency_surveys USING btree (cycle_key);
+
+--
+-- Name: rep_competency_surveys_manager_hr_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX rep_competency_surveys_manager_hr_id_fk_idx ON public.rep_competency_surveys USING btree (manager_hr_id);
+
+--
+-- Name: rep_field_coaching_reports_coach_hr_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX rep_field_coaching_reports_coach_hr_id_fk_idx ON public.rep_field_coaching_reports USING btree (coach_hr_id);
+
+--
+-- Name: rep_field_coaching_reports_rep_hr_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX rep_field_coaching_reports_rep_hr_id_fk_idx ON public.rep_field_coaching_reports USING btree (rep_hr_id);
+
+--
+-- Name: rep_field_coaching_reports_visit_date_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX rep_field_coaching_reports_visit_date_idx ON public.rep_field_coaching_reports USING btree (visit_date);
+
+--
+-- Name: rep_performance_appraisals_manager_hr_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX rep_performance_appraisals_manager_hr_id_fk_idx ON public.rep_performance_appraisals USING btree (manager_hr_id);
+
+--
+-- Name: rep_performance_appraisals_year_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX rep_performance_appraisals_year_idx ON public.rep_performance_appraisals USING btree (review_year);
+
+--
 -- Name: rep_rank_standings_rep_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -97554,6 +97769,48 @@ ALTER TABLE ONLY public.ats_requisitions
 
 ALTER TABLE ONLY public.ats_requisitions
     ADD CONSTRAINT recruitment_requisitions_vacancy_id_fkey FOREIGN KEY (vacancy_id) REFERENCES public.position_vacancies(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+--
+-- Name: rep_competency_surveys rep_competency_surveys_phx_manager_employee_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_competency_surveys
+    ADD CONSTRAINT rep_competency_surveys_phx_manager_employee_fkey FOREIGN KEY (manager_hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+--
+-- Name: rep_competency_surveys rep_competency_surveys_phx_rep_employee_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_competency_surveys
+    ADD CONSTRAINT rep_competency_surveys_phx_rep_employee_fkey FOREIGN KEY (rep_hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+--
+-- Name: rep_field_coaching_reports rep_field_coaching_reports_phx_coach_employee_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_field_coaching_reports
+    ADD CONSTRAINT rep_field_coaching_reports_phx_coach_employee_fkey FOREIGN KEY (coach_hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+--
+-- Name: rep_field_coaching_reports rep_field_coaching_reports_phx_rep_employee_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_field_coaching_reports
+    ADD CONSTRAINT rep_field_coaching_reports_phx_rep_employee_fkey FOREIGN KEY (rep_hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+--
+-- Name: rep_performance_appraisals rep_performance_appraisals_phx_manager_employee_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_performance_appraisals
+    ADD CONSTRAINT rep_performance_appraisals_phx_manager_employee_fkey FOREIGN KEY (manager_hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+--
+-- Name: rep_performance_appraisals rep_performance_appraisals_phx_rep_employee_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_performance_appraisals
+    ADD CONSTRAINT rep_performance_appraisals_phx_rep_employee_fkey FOREIGN KEY (rep_hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE RESTRICT;
 
 --
 -- Name: report_it_audit_logs report_it_audit_logs_report_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -103850,6 +104107,42 @@ ALTER TABLE public.record_conversation_comments ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.release_gates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: rep_competency_surveys; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.rep_competency_surveys ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: rep_competency_surveys rep_competency_surveys_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY rep_competency_surveys_service_role ON public.rep_competency_surveys TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: rep_field_coaching_reports; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.rep_field_coaching_reports ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: rep_field_coaching_reports rep_field_coaching_reports_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY rep_field_coaching_reports_service_role ON public.rep_field_coaching_reports TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: rep_performance_appraisals; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.rep_performance_appraisals ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: rep_performance_appraisals rep_performance_appraisals_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY rep_performance_appraisals_service_role ON public.rep_performance_appraisals TO service_role USING (true) WITH CHECK (true);
 
 --
 -- Name: rep_rank_standings; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -114175,6 +114468,24 @@ GRANT ALL ON TABLE public.record_conversation_comments TO service_role;
 
 GRANT ALL ON TABLE public.release_gates TO service_role;
 GRANT SELECT,INSERT ON TABLE public.release_gates TO release_gate_writer;
+
+--
+-- Name: TABLE rep_competency_surveys; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.rep_competency_surveys TO service_role;
+
+--
+-- Name: TABLE rep_field_coaching_reports; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.rep_field_coaching_reports TO service_role;
+
+--
+-- Name: TABLE rep_performance_appraisals; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.rep_performance_appraisals TO service_role;
 
 --
 -- Name: TABLE rep_rank_standings; Type: ACL; Schema: public; Owner: postgres

@@ -1,0 +1,94 @@
+// ONE MEDICAL REP'S THREE FORMS — the Field Coaching Report, the MR Competency Survey and the
+// Performance Appraisal as three tabs (owner, 9 Dec 2026). A server component: the tab and the year
+// are links, so the address always says which form is open; the form under them is the client part.
+
+import Link from "next/link";
+
+import { repDevelopmentClosedToRepsNotice } from "@/lib/coaching/rep-development/rollout";
+import type { RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
+import { repDevelopmentTabOrder, repDevelopmentTabs, type RepDevelopmentTab } from "@/lib/coaching/rep-development/vocabulary";
+import { cn } from "@/lib/utils";
+
+import { CompetencySurveyForm } from "./competency-survey-form";
+import { FieldCoachingReportForm } from "./field-coaching-report-form";
+import { PerformanceAppraisalForm } from "./performance-appraisal-form";
+import { StatusText } from "./rep-development-parts";
+import { YearLinks, repDevelopmentHref } from "./rep-development-workspace";
+
+export function RepDevelopmentRecordView({
+  record,
+  tab,
+  baseHref,
+  variant,
+}: {
+  record: RepDevelopmentRecord;
+  tab: RepDevelopmentTab;
+  /** This rep's own address, e.g. /employee-portals/rep-development/CN-0013. */
+  baseHref: string;
+  variant: "portal" | "admin";
+}) {
+  const latestYear = record.years[record.years.length - 1] ?? record.year;
+  const year = record.year === latestYear ? undefined : record.year;
+  const latestReport = record.coaching.reports[0];
+
+  return (
+    <div className="min-w-0 space-y-4">
+      <div className="flex flex-col gap-3 border border-slate-200 bg-white lg:flex-row lg:items-stretch lg:justify-between">
+        <nav aria-label="Forms" className="grid grid-cols-3">
+          {repDevelopmentTabOrder.map((key) => {
+            const active = key === tab;
+            return (
+              <Link
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative flex flex-col items-center justify-center gap-0.5 px-2 py-3 text-center transition sm:px-6",
+                  active ? "bg-orange-50 text-slate-900" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800",
+                )}
+                href={repDevelopmentHref(baseHref, { tab: key, year })}
+                key={key}
+                scroll={false}
+              >
+                {active ? <span aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-orange-500" /> : null}
+                <span className="break-words text-phx-xs font-black uppercase tracking-wide">{repDevelopmentTabs[key]}</span>
+                <span className="text-phx-2xs">
+                  {key === "coaching" ? (
+                    latestReport ? (
+                      <StatusText status={latestReport.status} />
+                    ) : (
+                      <StatusText status="notStarted" />
+                    )
+                  ) : (
+                    <StatusText status={key === "competency" ? record.competency.status : record.appraisal.status} />
+                  )}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+        {record.years.length > 1 ? (
+          <div className="flex items-center border-t border-slate-200 px-3 py-2 lg:border-l lg:border-t-0">
+            <YearLinks baseHref={baseHref} tab={tab} year={record.year} years={record.years} />
+          </div>
+        ) : null}
+      </div>
+
+      {/* Managers first, reps later (owner, 9 Dec 2026): say plainly that nothing shared reaches the rep yet. */}
+      {record.viewer.repsCanOpen === false && !record.viewer.isRep ? (
+        <p className="border border-l-4 border-slate-200 border-l-slate-400 bg-white px-4 py-3 text-sm text-slate-700">
+          {repDevelopmentClosedToRepsNotice}
+        </p>
+      ) : null}
+
+      {!record.rep.active ? (
+        <p className="border border-l-4 border-slate-200 border-l-slate-400 bg-white px-4 py-3 text-sm text-slate-700">
+          {record.rep.name} is no longer active. The forms are kept to read.
+        </p>
+      ) : null}
+
+      {/* The year is the key: opening another year starts each form from that year's own record. */}
+      {tab === "coaching" && <FieldCoachingReportForm key={record.year} record={record} variant={variant} />}
+      {tab === "competency" && <CompetencySurveyForm key={record.year} record={record} variant={variant} />}
+      {tab === "appraisal" && <PerformanceAppraisalForm key={record.year} record={record} variant={variant} />}
+    </div>
+  );
+}

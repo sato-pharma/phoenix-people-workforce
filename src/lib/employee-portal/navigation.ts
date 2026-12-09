@@ -1,5 +1,6 @@
 import { parseRoleStrict, permissionMatrix, type PhoenixRole } from "@/lib/auth/permissions";
 import { canonicalHrIdKey } from "@/lib/hr-id";
+import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import { resolveJobFunctionRole } from "@/lib/employees/job-function";
 import { DOCTOR_COVERAGE_PORTAL_ROLES } from "@/lib/crm/doctor-coverage-roles";
 import { DOCTOR_LIST_PORTAL_ROLES } from "@/lib/crm/doctor-list-roles";
@@ -131,6 +132,14 @@ export type EmployeePortalNavVisibility = {
    * Mirrors canOpenSkillsSurvey (src/lib/coaching/skills-survey/access.ts); the page enforces it.
    */
   showCoachingSkillsSurveyTab?: boolean;
+  /**
+   * Rep Development (owner, 9 Dec 2026, Salma Labib's three forms): the Field Coaching Report, the MR
+   * Competency Survey and the MR Performance Appraisal. The District Manager fills them; the Regional
+   * Manager, the National Sales Manager and the Training Manager read; a Medical Rep opens his OWN
+   * three forms from the same row once it is opened to the reps (rollout.ts). Mirrors canOpenRepDevelopment
+   * (src/lib/coaching/rep-development/access.ts); the page enforces it.
+   */
+  showRepDevelopmentTab?: boolean;
   showReportItTab?: boolean;
   showReportItDashboardTab?: boolean;
   showFingerprintReportTab?: boolean;
@@ -982,6 +991,14 @@ export function resolveEmployeePortalNavVisibility(
     // isDistrictManager: the Head-Office "Manager" rung rates no Medical Reps.
     showCoachingSkillsSurveyTab:
       resolvedRole === "District Manager" || isRegionalManager || isNationalSalesManager || isTrainingManager,
+    // Rep Development (owner, 9 Dec 2026). The same managers, and the Medical Rep for his own forms
+    // once it is opened to the reps ("Managers first, reps later": rollout.ts holds the switch).
+    showRepDevelopmentTab:
+      resolvedRole === "District Manager" ||
+      isRegionalManager ||
+      isNationalSalesManager ||
+      isTrainingManager ||
+      (isMedicalRep && REP_DEVELOPMENT_OPEN_TO_REPS),
     // Regional Manager included: getEmployeePortalVacancies already has an RM branch that bounds
     // open seats to the RM's own line AND the regions in their management subtree, so the data was
     // there — the missing `vacancies` grant (added to defaultPermissionMatrix) and this flag were

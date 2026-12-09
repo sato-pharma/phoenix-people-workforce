@@ -29,6 +29,7 @@ const employeePortalStaticRoutes = [
   "/employee-portals/team-performance",
   "/employee-portals/training-manager",
   "/employee-portals/coaching-skills-survey",
+  "/employee-portals/rep-development",
   "/employee-portals/training-manager/field-coaching",
   "/employee-portals/vacancies",
 ];
