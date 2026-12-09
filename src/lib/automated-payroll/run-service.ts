@@ -146,6 +146,7 @@ import {
   loadEnteredHeld,
   previousPublishedRun,
   frozenPart1ForRun,
+  part1RecordedUnpaidForRun,
   recordHeldReleases,
   recordPart1Corrections,
 } from "./held-settlements.ts";
@@ -1924,8 +1925,9 @@ export async function confirmPart1(
     employeeHrId: member.employee.hrId,
     firstPartFrozen: frozen.get(member.compact)?.firstPart ?? 0,
     settledInPart1: isSettledInPart1(member, lookupSource(sources, member.employee.hrId)),
-    // Held now means the Part 1 bank files leave them out: their first instalment is NOT paid, and
-    // stays owed even if Part 2 releases the hold (owner, 2026-10-26). Set under the claim below.
+    // Held now means the Part 1 bank files leave them out: their first instalment is NOT paid. If the
+    // hold comes off before Part 2 is confirmed, Part 2 pays the whole month (owner, 2026-12-09); if it
+    // stays, publish records the Part 1 as withheld (owner, 2026-10-26). Set under the claim below.
     part1Withheld: false,
     editedBy: actorId(access),
     writeReason: "part1_confirmed",
@@ -2637,8 +2639,13 @@ async function assembleForRun(run: MonthlySalaryRun): Promise<{
   draftRows: DraftRow[];
 }> {
   const period: PayrollPeriod = { month: run.month, year: run.year };
-  const [{ members, sources, draftRows, releaseOnlyMembers }, carryForwardByCompact, statutoryConfig, insuranceWages] =
-    await Promise.all([
+  const [
+    { members, sources, draftRows, releaseOnlyMembers },
+    carryForwardByCompact,
+    statutoryConfig,
+    insuranceWages,
+    part1RecordedUnpaid,
+  ] = await Promise.all([
       loadRunContext(period, run.id),
       // Overpayments from PREVIOUS runs that this run recovers (owner rule
       // 2026-07-25). Loaded on every assemble so the figure HR reviews, the
@@ -2652,6 +2659,9 @@ async function assembleForRun(run: MonthlySalaryRun): Promise<{
       // ceiling is revised most years and a re-assembled old month must file at its own.
       getStatutoryConfigForPeriod(period),
       loadInsuranceWages(),
+      // A month published before 2026-12-09 recorded a held-then-released Part 1 as owed later; its
+      // re-built sheets must keep saying what its bank files and payslips said (assemble.ts).
+      run.phase === "published" ? part1RecordedUnpaidForRun(run.id) : Promise.resolve(new Set<string>()),
     ]);
   const rows = assembleRows({
     members,
@@ -2664,6 +2674,7 @@ async function assembleForRun(run: MonthlySalaryRun): Promise<{
     // joined the run after the freeze — they must not have one recomputed for
     // them, because that silently moves a total finance already paid.
     part1Confirmed: run.part1ConfirmedAt != null,
+    part1RecordedUnpaid,
     // Leavers paid only an earlier month's held salary (Held Salary Release, 2026-10-26).
     releaseOnlyMembers,
   });
@@ -3018,7 +3029,9 @@ export type PublishResult = {
  * What a publishing month pays LATER, for the published audit row (owner, 2026-10-26). Pure.
  *
  * - part1Unpaid: paid this month's Part 2 but NOT its Part 1 — held when Part 1 was confirmed, released
- *   by Part 2. Owed to them, and the next month's Held Salary Release offers it.
+ *   by Part 2. EMPTY SINCE 2026-12-09 (owner): such a row's Part 2 now pays the whole month, so its
+ *   First Part is 0 and nothing is left owed (assemble.ts part1UnpaidAndReleased). The list stays in the
+ *   record, and Held Salary Release still reads it, so a month that ever lists one is still paid.
  * - deferred: pay moved off this month's Part 1 or Part 2 by Defer Pay, owed again in the month HR
  *   chose for it. Part 1's is owed even on a row held at Part 2: Part 1 was paid without it either way.
  *
