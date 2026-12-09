@@ -2341,6 +2341,7 @@ import { runPhoenixCrmVisitTimesTests } from "./phoenix-crm-visit-times.test.ts"
 import { runPhoenixCrmManagerPlanTests } from "./phoenix-crm-manager-plan.test.ts";
 import { runPhoenixCrmManagerPlanSourceTests } from "./phoenix-crm-manager-plan-source.test.ts";
 import { runPhoenixCrmManagerPlanDmDayTests } from "./phoenix-crm-manager-plan-dm-day.test.ts";
+import { runPhoenixCrmManagerAdminWorkTests } from "./phoenix-crm-manager-admin-work.test.ts";
 import { runPhoenixCrmManagerWeekGlanceTests } from "./phoenix-crm-manager-week-glance.test.ts";
 import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-manager-plan.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
@@ -9171,6 +9172,11 @@ await runTest(
 await runTest(
   "Phoenix CRM's With a district manager half-day shows that district manager's own day (owner, 2026-11-08): each half he planned — a double visit and its rep, a single visit, Admin — with its area and the doctors he ticked, only that date, AM first, a draft marked not sent; a district manager's and the Training Manager's board read no other week, and a failed read is said",
   runPhoenixCrmManagerPlanDmDayTests,
+);
+
+await runTest(
+  "A district manager's admin work days (owner, 2026-12-09): one a week and two a calendar month at most, each straddling day in its own month, an acting district manager included and no other planner capped; every admin work day carries a paragraph of at least 150 characters that is not a placeholder; refused at the half-day save and again at the send, and shown in full on the reviewer's screen",
+  runPhoenixCrmManagerAdminWorkTests,
 );
 
 await runTest(

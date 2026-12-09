@@ -170,7 +170,7 @@ function WeekDays({ detail }: { detail: ManagerHubPlanDetail }) {
                       {line}
                     </p>
                   ))}
-                  {slot.kind === "admin" && slot.note ? <p className="mt-1 break-words text-xs text-slate-600">{slot.note}</p> : null}
+                  {slot.kind === "admin" && slot.note ? <p className="mt-1 whitespace-pre-line break-words text-xs text-slate-600" dir="auto">{slot.note}</p> : null}
                   {slot.kind !== "admin" && slot.note ? <p className="mt-1 break-words text-xs text-slate-600">Note: {slot.note}</p> : null}
                   {slot.customers.length > 0 ? (
                     <ul className="mt-1.5 flex flex-wrap gap-1.5">
