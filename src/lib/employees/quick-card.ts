@@ -18,6 +18,7 @@ import { deskCalendarShortDate } from "@/lib/desk-calendar/month-grid";
 import { deskDateDifference, deskDifferenceLabel } from "@/lib/desk-calendar/working-days";
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { canonicalHrIdForDisplay } from "@/lib/hr-id";
+import { toDialableLocalMobile } from "@/lib/reports/organogram-whatsapp";
 
 export const QUICK_CARD_LIMIT = 8;
 export const QUICK_CARD_MIN_QUERY = 2;
@@ -58,9 +59,13 @@ export type EmployeeQuickCard = {
   hrId: string;
   jobTitle: string | null;
   managerName: string | null;
-  /** The mobile as it is on record, or null when it holds no number. */
+  /**
+   * An Egyptian mobile in the form a person dials — `01280955558`, its lost leading 0 put back (owner,
+   * 9 Dec 2026: seven in ten were stored as `1280955558` by a spreadsheet import). Any other number as
+   * it is on record. Null when the field holds no number.
+   */
   mobile: string | null;
-  /** `tel:` with the spaces and dashes taken out, so a phone dials it; null with `mobile`. */
+  /** `tel:` for `mobile`, spaces and dashes out, so a phone dials it; null with `mobile`. */
   mobileHref: string | null;
   /** Department · line · area, whichever of the three are on record. */
   placeLabel: string | null;
@@ -143,7 +148,10 @@ export function toQuickCard(row: EmployeeQuickCardSource, todayIso: string): Emp
   const place = [row.departmentName, row.lineName, row.areaName].map((part) => part?.trim()).filter(Boolean);
   const shownId = canonicalHrIdForDisplay(row.hrId) ?? row.hrId;
   const email = contactEmail(row.workEmail);
-  const dial = dialable(row.mobileNumber);
+  // The repair every other reader of this column uses (WhatsApp, password links, the organogram);
+  // a number it cannot read with confidence is shown as stored, never "repaired" by a guess.
+  const localMobile = toDialableLocalMobile(row.mobileNumber);
+  const dial = localMobile ?? dialable(row.mobileNumber);
   return {
     current,
     displayName: row.displayName?.trim() || row.fullName,
@@ -153,7 +161,7 @@ export function toQuickCard(row: EmployeeQuickCardSource, todayIso: string): Emp
     hrId: shownId,
     jobTitle: row.jobTitle?.trim() || null,
     managerName: row.managerName?.trim() || null,
-    mobile: dial ? (row.mobileNumber ?? "").trim() : null,
+    mobile: dial ? (localMobile ?? (row.mobileNumber ?? "").trim()) : null,
     mobileHref: dial ? `tel:${dial}` : null,
     placeLabel: place.length ? place.join(" · ") : null,
     probationLabel: current && probationEnd && probationEnd >= todayIso ? `Probation ends ${deskCalendarShortDate(probationEnd)}` : null,
