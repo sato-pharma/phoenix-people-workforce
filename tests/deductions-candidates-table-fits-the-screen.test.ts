@@ -12,7 +12,8 @@ import { stripComments } from "./support/comment-strip.ts";
  * was 1,455px inside a card 893px wide, so Amount, Reason, Status and Action fell off the right edge
  * and the page grew a scrollbar. It was ten columns of `whitespace-nowrap` cells, and the Dates cell
  * listed up to a month of day numbers on one line. Since 2026-12-09 each day is written in full, one
- * to a line (section 7b), and so is the day in the Holiday bridge cell (section 7c).
+ * to a line (section 7b), and so is the day in the Holiday bridge cell (section 7c) and each day of
+ * the same-day pill (section 7d).
  *
  * `CategoryTab` is the ONE component behind every candidate tab — CRM, Fingerprint, Half Day (CRM),
  * Unpaid Vacation, Insufficient Balance Vacation, Loan and Other — so this one table is the whole
@@ -41,7 +42,12 @@ const CAPS_11PX = 9.6;
 const FIGURE_14PX = 7.7;
 /** A 10px black capital in the status pill, with the pill's own 2 x 8px of padding. */
 const STATUS_PILL_WORD_PX = 8 * 8 + 16;
-/** The longest word of the red "Same day on another row" pill that sits in the Reason cell: "ANOTHER", measured at 69px. */
+/**
+ * The longest word of the red "Same day on another row" pill that sits in the Reason cell: "ANOTHER",
+ * measured at 69px. The pill's days are written in full under that label, in the Holiday bridge
+ * cell's own 11px bold text and NOT in the label's spaced capitals, so their widest word
+ * ("Wednesday", WIDEST_BRIDGE_DATE_WORD_PX) stays narrower than "ANOTHER" — section 7d holds that.
+ */
 const SAME_DAY_PILL_WORD_PX = 72;
 
 /**
@@ -291,6 +297,37 @@ export function runDeductionsCandidatesTableFitsTheScreenTests() {
     /<span className="block break-words [^"]*" key=\{`\$\{bridge\.date\}:\$\{bridge\.adjacentTo\}`\}>\s*<span className="block[^"]*">\{deductedDayLabel\(bridge\.date\)\}<\/span>\s*<span className="block">/,
     `${WORKSPACE}: a holiday bridge must be a "block break-words" entry holding the day on its own line and the ` +
       `holiday on the next, so a full date wraps inside its narrow cell instead of widening it.`,
+  );
+
+  // 7d. The same-day pill writes each shared day in full too (owner, 2026-12-09: "write the Same day
+  //     pill days in full too"), one to a line under its label. The days are not capitals: the label
+  //     is 11px black capitals with tracking, and "WEDNESDAY" in that type is wider than the Reason
+  //     column at the floor — a single word cannot wrap, so it would push out of its cell. In the
+  //     Holiday bridge cell's type the widest word is narrower than the label's own "ANOTHER", so
+  //     the column needs nothing more than it already had.
+  const sameDayBadge = functionBody(source, "function SameDayBadge(");
+  assert.match(
+    sameDayBadge,
+    /\{deductedDayLabel\(date\)\}/,
+    `${WORKSPACE}: the same-day pill no longer writes its days through deductedDayLabel. A bare day number ("14") is ` +
+      `what the owner asked to be replaced by the weekday and the full date, here as in the dates list.`,
+  );
+  assert.doesNotMatch(
+    sameDayBadge,
+    /rowDayLabel\(|dayOfMonth\(|dayWithMonth\(/,
+    `${WORKSPACE}: the same-day pill is back to a day number or a day-and-month. Each shared day is written in full.`,
+  );
+  assert.match(
+    sameDayBadge,
+    /<span className="block">Same day on another row<\/span>\s*\{overlap\.dates\.map\(\(date\) => \(\s*<span className="block text-phx-xs font-bold normal-case tracking-normal[^"]*" key=\{date\}>\s*\{deductedDayLabel\(date\)\}\s*<\/span>/,
+    `${WORKSPACE}: the same-day pill must hold its label on one "block" line and each shared day on its own "block" ` +
+      `line in "text-phx-xs font-bold normal-case tracking-normal" — the Holiday bridge cell's type. In the label's ` +
+      `spaced capitals "WEDNESDAY" cannot wrap and is wider than the Reason column at the ${FLOOR_PX}px floor.`,
+  );
+  assert.ok(
+    WIDEST_BRIDGE_DATE_WORD_PX <= SAME_DAY_PILL_WORD_PX,
+    `the widest word of a day written in full (${WIDEST_BRIDGE_DATE_WORD_PX}px) must stay within the same-day pill's ` +
+      `own widest word (${SAME_DAY_PILL_WORD_PX}px), or the Reason column's need in section 5 is understated.`,
   );
 
   assert.doesNotMatch(

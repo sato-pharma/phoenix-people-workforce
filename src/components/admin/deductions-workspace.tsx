@@ -133,9 +133,9 @@ type CandidateApiRow = {
 };
 
 /**
- * The day-of-month number for an ISO date — what the day editor's calendar cells and the same-day
- * pill show. The "Days and dates deducted" list and the Holiday bridge cell do NOT use it: there
- * each day is written in full by `deductedDayLabel` (owner, 2026-12-09).
+ * The day-of-month number for an ISO date — what the day editor's calendar cells show. The "Days and
+ * dates deducted" list, the Holiday bridge cell and the same-day pill do NOT use it: there each day
+ * is written in full by `deductedDayLabel` (owner, 2026-12-09).
  */
 function dayOfMonth(date: string): number {
   return Number(String(date).slice(8, 10));
@@ -1362,13 +1362,26 @@ const BULK_DECIDE_CONCURRENCY = 3;
  * stops the others, and only the rows that succeeded are un-ticked, so the failures stay selected
  * for a retry.
  */
-/** Two rows charging one employee on one day — see lib/deductions/day-overlap.ts. */
+/**
+ * Two rows charging one employee on one day — see lib/deductions/day-overlap.ts.
+ *
+ * Each shared day is written in full on its own line under the label — "Saturday 14 Nov 2026" —
+ * like the dates list and the Holiday bridge cell (owner, 2026-12-09: "write the Same day pill days
+ * in full too"). A bare "14" did not say which row's day to clear on a Head Office cycle row, whose
+ * days run across two months. The dates are NOT capitals: in the label's own spaced capitals
+ * "WEDNESDAY" would be wider than the Reason column at the table's floor, and a single word cannot
+ * wrap. In the Holiday bridge cell's type the widest word is narrower than the label's "ANOTHER".
+ */
 function SameDayBadge({ overlap }: { overlap: SameDayOverlap | undefined }) {
   if (!overlap) return null;
-  const days = overlap.dates.map((date) => dayOfMonth(date)).join(", ");
   return (
-    <span className="mb-1 mr-1.5 inline-block rounded-sm border border-red-300 bg-red-50 px-2 py-0.5 text-phx-sm font-black uppercase tracking-[0.08em] text-red-700">
-      Same day on another row · {days}
+    <span className="mb-1 mr-1.5 inline-block break-words rounded-sm border border-red-300 bg-red-50 px-2 py-0.5 text-phx-sm font-black uppercase tracking-[0.08em] text-red-700">
+      <span className="block">Same day on another row</span>
+      {overlap.dates.map((date) => (
+        <span className="block text-phx-xs font-bold normal-case tracking-normal tabular-nums" key={date}>
+          {deductedDayLabel(date)}
+        </span>
+      ))}
     </span>
   );
 }
