@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { deductionDisputeAwaitsHr } from "../src/lib/deductions/dispute-waiting.ts";
 import { groupDeductionCommentThreads } from "../src/lib/deductions/portal.ts";
+import { settledAtByEvents, type DisputeEventStamp } from "../src/lib/dispute-center/state.ts";
 import type { DeductionsComment, DeductionsPortalLine } from "../src/lib/deductions/types.ts";
 
 /**
@@ -174,5 +176,103 @@ export function runDeductionsDisputeThreadsTests() {
       "utf8",
     );
     assert.match(source, /<DisputesTab canReply=\{canDecide\}/, "the reply box must be gated on canDecide (Super Admin)");
+  }
+
+  // 7. A DECISION ANSWERS A DISPUTE (owner, 2026-12-09: "in deduction disputes I responded and is
+  //    still appearing the dispute"). He had REJECTED Toka Zaki's November dispute from the card at
+  //    01:58 Cairo; accept, reduce and reject write a `dispute_case_events` row and no line in the
+  //    conversation, and both the tab and the sidebar badge judged "waiting" from the conversation
+  //    alone — so the card stayed under "Waiting for reply" and the badge stayed lit. A second dispute
+  //    he had rejected 17 days earlier was still there too.
+  {
+    const asked = "2026-12-08T22:14:01.000Z"; // the employee's line
+    const decided = "2026-12-08T23:58:18.000Z"; // his rejection
+
+    // 7a. The rule the tab and the badge share.
+    assert.equal(
+      deductionDisputeAwaitsHr({ newestLineAt: asked, newestLineFromEmployee: true, settledAt: null }),
+      true,
+      "an employee's line nobody has answered is waiting",
+    );
+    assert.equal(
+      deductionDisputeAwaitsHr({ newestLineAt: asked, newestLineFromEmployee: true, settledAt: decided }),
+      false,
+      "RED a dispute he decided AFTER the employee's newest line is answered — it must not read as waiting for a reply",
+    );
+    assert.equal(
+      deductionDisputeAwaitsHr({ newestLineAt: "2026-12-09T08:00:00.000Z", newestLineFromEmployee: true, settledAt: decided }),
+      true,
+      "a line the employee writes after the decision is a new word nobody has answered",
+    );
+    assert.equal(
+      deductionDisputeAwaitsHr({ newestLineAt: asked, newestLineFromEmployee: false, settledAt: null }),
+      false,
+      "a thread HR spoke last on is answered, decision or not",
+    );
+    assert.equal(
+      deductionDisputeAwaitsHr({ newestLineAt: "not a time", newestLineFromEmployee: true, settledAt: decided }),
+      true,
+      "a line with no readable time is never hidden behind a decision",
+    );
+
+    // 7b. When a decision still stands, read off the events alone.
+    const stamp = (eventType: DisputeEventStamp["eventType"], createdAt: string): DisputeEventStamp => ({ createdAt, eventType });
+    const later = "2026-12-09T09:00:00.000Z";
+    const latest = "2026-12-09T10:00:00.000Z";
+    assert.equal(settledAtByEvents([]), null, "no decision, nothing settled");
+    assert.equal(settledAtByEvents([stamp("decided", decided)]), decided, "a decision with nothing after it stands, at its own time");
+    assert.equal(
+      settledAtByEvents([stamp("refund_recommended", decided), stamp("decided", decided)]),
+      decided,
+      "an accept writes its refund beside the decision — still settled",
+    );
+    assert.equal(
+      settledAtByEvents([stamp("decided", decided), stamp("reopened", later)]),
+      null,
+      "a reopened case is open again, so it waits",
+    );
+    assert.equal(
+      settledAtByEvents([stamp("decided", decided), stamp("reopen_requested", later)]),
+      null,
+      "a reopen request is the employee asking again — it waits for his answer",
+    );
+    assert.equal(
+      settledAtByEvents([stamp("decided", decided), stamp("reopen_requested", later), stamp("reopen_declined", latest)]),
+      latest,
+      "a declined request settles it again, at the time he declined",
+    );
+    assert.equal(
+      settledAtByEvents([stamp("decided", decided), stamp("reopened", later), stamp("decided", latest)]),
+      latest,
+      "a second decision after a reopen settles it at the second decision",
+    );
+    assert.equal(
+      settledAtByEvents([stamp("decided", decided), stamp("decision_interrupted", later)]),
+      null,
+      "a half-finished decision needs attention — never read as settled",
+    );
+
+    // 7c. Both readers ask that one rule, and the tab's thread carries the time.
+    const tab = readFileSync(new URL("../src/components/admin/deductions-disputes-tab.tsx", import.meta.url), "utf8");
+    const waitingBody = tab.slice(tab.indexOf("function isWaiting("), tab.indexOf("function wholeDaysSince("));
+    assert.match(waitingBody, /deductionDisputeAwaitsHr\(/, "the tab's waiting test is the shared rule");
+    assert.match(waitingBody, /settledAt: thread\.settledAt/, "RED the tab must hand the rule the decision's time, or a rejected dispute waits for ever");
+
+    const comments = readFileSync(new URL("../src/lib/deductions/comments.ts", import.meta.url), "utf8");
+    const badge = comments.slice(comments.indexOf("export async function countOpenDeductionsDisputes("));
+    assert.match(badge, /listCaseSettledAt\("deduction"/, "RED the badge must read which disputes a decision answered");
+    assert.match(badge, /deductionDisputeAwaitsHr\(/, "the badge's waiting test is the shared rule");
+
+    const portal = readFileSync(new URL("../src/lib/deductions/portal.ts", import.meta.url), "utf8");
+    assert.match(portal, /listCaseSettledAt\("deduction", candidateIds\)/, "the inbox read loads each dispute's standing decision");
+    assert.match(portal, /settledAt: settledAtByCandidate\.get\(thread\.candidateId\) \?\? null/, "and puts it on the thread the tab reads");
+
+    // 7d. The tab opens on what is waiting — never on everything because nothing is waiting, which is
+    //     how a decided dispute was the first thing he met again.
+    assert.match(
+      tab,
+      /const activeFilter: Filter = filter \?\? \(highlightCandidateId \? "all" : "waiting"\);/,
+      "the default view is the waiting one; a deep link alone opens on everything",
+    );
   }
 }

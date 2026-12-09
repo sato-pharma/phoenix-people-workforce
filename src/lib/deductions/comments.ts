@@ -12,6 +12,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { compactDeductionsHrId } from "./candidate-key.ts";
 import { assertDeductionsDecisionActor, isDeductionsDecisionActor } from "./permissions.ts";
 import { deductionOpenForDispute } from "./dispute-open.ts";
+import { deductionDisputeAwaitsHr } from "./dispute-waiting.ts";
+import { listCaseSettledAt } from "@/lib/dispute-center/events.ts";
 import type { CheckedDisputeImage } from "./comment-attachment-rules.ts";
 import { attachCommentAttachments, discardDisputeComment, removeCommentPictures, storeDisputeAttachments } from "./comment-attachments.ts";
 import { loadTelegramReach, resolveDisputeAudience } from "./dispute-audience.ts";
@@ -599,6 +601,11 @@ async function notifyDeductionsComment(input: {
  * gets wrong: the owner is himself B-10, and a thread where HE spoke last IS answered, whichever
  * side of it he was writing from.
  *
+ * A DECISION ANSWERS IT TOO (owner, 2026-12-09: "I responded and is still appearing the dispute").
+ * Accept, reduce and reject write a `dispute_case_events` row and no line in the thread, so a dispute
+ * he had rejected kept the badge lit. The one rule is `deductionDisputeAwaitsHr`, which the tab asks
+ * too: a thread whose newest line is older than a decision that still stands is not waiting.
+ *
  * ONE read, no hydration. The inbox read (`listPublishedDeductionCommentThreads`) also loads every
  * publication line and resolves every author's name, which is right for a screen and far too much
  * for a number polled every 30 seconds. It reads the whole history page by page: a single read is
@@ -610,7 +617,11 @@ async function notifyDeductionsComment(input: {
  */
 export async function countOpenDeductionsDisputes(): Promise<number> {
   // `id` descending too, so two lines written in the same instant still arrive newest first.
-  const data = await fetchAllRows<{ author_role?: string | null; candidate_id?: string | null }>(
+  const data = await fetchAllRows<{
+    author_role?: string | null;
+    candidate_id?: string | null;
+    created_at?: string | null;
+  }>(
     () =>
       getSupabaseAdmin()
         .from("deductions_comments")
@@ -621,11 +632,13 @@ export async function countOpenDeductionsDisputes(): Promise<number> {
   );
 
   const newestByCandidate = new Map<string, string | null>();
+  const newestAtByCandidate = new Map<string, string | null>();
   for (const row of data) {
     const candidateId = String(row.candidate_id ?? "");
     // Rows arrive newest first, so the FIRST sighting of a candidate is its newest line.
     if (!candidateId || newestByCandidate.has(candidateId)) continue;
     newestByCandidate.set(candidateId, row.author_role ?? null);
+    newestAtByCandidate.set(candidateId, row.created_at ?? null);
   }
 
   const awaitingHr: string[] = [];
@@ -640,7 +653,7 @@ export async function countOpenDeductionsDisputes(): Promise<number> {
   // Only a deduction still ACTIVE on the payslip is a dispute (owner, 2026-10-08): one set to
   // "Do Not Take Action" has its line withdrawn, deducts nothing, and is not listed in the tab, so
   // it must not hold the badge up either. The same filter as loadPublishedLinesByCandidate.
-  let waiting = 0;
+  const stillCharged = new Set<string>();
   for (let i = 0; i < awaitingHr.length; i += 100) {
     const { data: lines, error: linesError } = await getSupabaseAdmin()
       .from("deductions_publication_lines")
@@ -648,7 +661,20 @@ export async function countOpenDeductionsDisputes(): Promise<number> {
       .in("candidate_id", awaitingHr.slice(i, i + 100))
       .eq("line_status", "active");
     if (linesError) throw linesError;
-    waiting += new Set((lines ?? []).map((line: { candidate_id: string }) => line.candidate_id)).size;
+    for (const line of (lines ?? []) as Array<{ candidate_id: string }>) stillCharged.add(line.candidate_id);
+  }
+  if (stillCharged.size === 0) return 0;
+
+  // A dispute a decision already answered is not waiting, unless the employee has written since.
+  const settledAt = await listCaseSettledAt("deduction", Array.from(stillCharged));
+  let waiting = 0;
+  for (const candidateId of stillCharged) {
+    const stillWaiting = deductionDisputeAwaitsHr({
+      newestLineAt: newestAtByCandidate.get(candidateId) ?? null,
+      newestLineFromEmployee: true,
+      settledAt: settledAt.get(candidateId) ?? null,
+    });
+    if (stillWaiting) waiting += 1;
   }
   return waiting;
 }
