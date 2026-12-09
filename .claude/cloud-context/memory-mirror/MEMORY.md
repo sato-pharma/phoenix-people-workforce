@@ -32,8 +32,6 @@
 
 
 ## Inbox — new notes land here
-- 🔴 [a trusted point on ROUNDED old-CRM coordinates is not a door](a-trusted-point-on-rounded-old-crm-coordinates-is-not-a-door.md) - two-decimal check-ins fake "spread 0"; never validate on it (Salma Sabry, Menoufia 1, 8 Dec).
-- 🔴 [a reply to an employee's complaint is ONE BOX PER CASE](a-dispute-reply-email-is-one-box-per-case.md) - short English, system photo beside the emailed photo, Egyptian Arabic "الخلاصة" under it, violations after; delivered as an unsent .eml (Weaam's October expenses, 8 Dec).
 
 
 
