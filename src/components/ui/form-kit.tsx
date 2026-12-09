@@ -194,6 +194,20 @@ export type RatingScaleOption = {
   title?: string;
 };
 
+// The grid a scale lays its tiles on, by how many scores it has. Whole class names, so Tailwind sees them.
+const ratingScaleGrids = {
+  4: {
+    plain: "grid-cols-4",
+    withEmpty: "grid-cols-4 sm:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,2fr)]",
+    emptyTile: "col-span-4 sm:col-span-1",
+  },
+  6: {
+    plain: "grid-cols-6",
+    withEmpty: "grid-cols-6 sm:grid-cols-[repeat(6,minmax(0,1fr))_minmax(0,2fr)]",
+    emptyTile: "col-span-6 sm:col-span-1",
+  },
+} as const;
+
 /**
  * A row of score tiles in the CheckTile skin — a 0 to 5 rating, with an optional "not rated" tile
  * for a score that may be left empty (the Team Coaching Skills Survey's "Not observed"). One tap is
@@ -204,6 +218,7 @@ export function RatingScale({
   value,
   onChange,
   emptyLabel,
+  columns = 6,
   disabled,
   ariaLabel,
   className,
@@ -213,21 +228,18 @@ export function RatingScale({
   onChange: (next: number | null) => void;
   /** When given, an extra tile that clears the score. */
   emptyLabel?: string;
+  /** How many score tiles sit on one row: 6 for a 0 to 5 scale (the default), 4 for a 1 to 4 scale. */
+  columns?: 4 | 6;
   disabled?: boolean;
   ariaLabel: string;
   className?: string;
 }) {
+  const grid = ratingScaleGrids[columns];
   return (
     <div
       role="group"
       aria-label={ariaLabel}
-      className={cn(
-        "grid gap-1.5",
-        emptyLabel
-          ? "grid-cols-6 sm:grid-cols-[repeat(6,minmax(0,1fr))_minmax(0,2fr)]"
-          : "grid-cols-6",
-        className,
-      )}
+      className={cn("grid gap-1.5", emptyLabel ? grid.withEmpty : grid.plain, className)}
     >
       {options.map((option) => {
         const checked = value === option.value;
@@ -259,7 +271,8 @@ export function RatingScale({
           onClick={() => onChange(null)}
           className={cn(
             phxCheckTileClassName(value === null),
-            "col-span-6 justify-center sm:col-span-1",
+            grid.emptyTile,
+            "justify-center",
             disabled && "cursor-default opacity-70",
           )}
         >

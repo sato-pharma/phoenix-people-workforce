@@ -175,6 +175,9 @@ const TWIN_RULES: readonly TwinRule[] = [
   // form's create and import pages now land on the survey, for every role.
   { from: "/coaching/skills-survey", to: "/employee-portals/coaching-skills-survey", carryQuery: ["quarter", "tab"] },
   { from: "/coaching/skills-survey/:hrId", to: "/employee-portals/coaching-skills-survey/:hrId", carryQuery: ["quarter"] },
+  // Rep Development (owner, 9 Dec 2026) — ahead of `/coaching/:id` for the same reason.
+  { from: "/coaching/rep-development", to: "/employee-portals/rep-development", carryQuery: ["year"] },
+  { from: "/coaching/rep-development/:hrId", to: "/employee-portals/rep-development/:hrId", carryQuery: ["year", "tab"] },
   { from: "/coaching/new", to: "/employee-portals/coaching-skills-survey" },
   { from: "/coaching/import", to: "/employee-portals/coaching-skills-survey" },
 

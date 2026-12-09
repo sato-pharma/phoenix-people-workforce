@@ -1961,9 +1961,9 @@ export const MODULES = [
     globs: [
       "src/lib/{coaching,visual-aids}/**",
       "src/components/{coaching,visual-aids}/**",
-      "app/**/{coaching,coaching-analytics,coaching-skills-survey,field-coaching,training-manager,visual-aids}/**",
-      "tests/*{coaching,visual-aid,training}*",
-      "supabase/migrations/*{coaching,visual_aid,training}*",
+      "app/**/{coaching,coaching-analytics,coaching-skills-survey,field-coaching,rep-development,training-manager,visual-aids}/**",
+      "tests/*{coaching,visual-aid,training,rep-development}*",
+      "supabase/migrations/*{coaching,visual_aid,training,rep_development}*",
     ],
     keywords: ["coaching", "visual aid", "visual aids", "training manager"],
     tables: ["coaching", "visual_aid", "training"],

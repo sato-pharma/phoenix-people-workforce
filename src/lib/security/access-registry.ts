@@ -769,6 +769,10 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "export", required: true }, methods: readOnly, pattern: "/api/business-review/pack", permission: null, guard: "domain-helper" }),
 
   sessionApi({ methods: allMethods, pattern: "/api/coaching/**", permission: { resource: "coaching", action: "read" }, guard: "domain-helper" }),
+  // Rep Development (owner, 9 Dec 2026, Salma Labib's three forms) — its own resource. Who may fill,
+  // read and sign which form is src/lib/coaching/rep-development/access.ts, asked in the service.
+  sessionApi({ methods: readOnly, pattern: "/api/coaching/rep-development", permission: { resource: "rep_development", action: "read" } }),
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/coaching/rep-development", permission: { resource: "rep_development", action: "update" }, csrfRequired: true }),
   // The Team Coaching Skills Survey (owner, 2026-10-31) — its own resource, never the old coaching
   // form's. The fine scope (the District Manager's own team; never the person rated) is in
   // src/lib/coaching/skills-survey/access.ts.

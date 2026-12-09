@@ -35,7 +35,8 @@ import {
 // 112 since 14 Nov 2026: public.incentive_shown_figures.hr_id (20261114055944, REC-066).
 // 113 since 24 Nov 2026: public.automated_payroll_standing_transfers (20261124075155).
 // 114 since 27 Nov 2026: public.employee_id_card_names.hr_id (20261127163011).
-const MIN_EMPLOYEE_KEYS = 114;
+// 120 since 9 Dec 2026: the three Rep Development tables, two person columns each (20261209021611).
+const MIN_EMPLOYEE_KEYS = 120;
 
 // The money, leave and attendance keys REC-037 is about (its three migrations), as schema.table.column.
 const REQUIRED = [

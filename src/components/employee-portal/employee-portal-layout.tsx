@@ -395,6 +395,7 @@ function buildEmployeePortalSections({
   showTrainingManagerFieldCoachingTab = false,
   showTrainingManagerWeeklyPlanTab = false,
   showCoachingSkillsSurveyTab = false,
+  showRepDevelopmentTab = false,
   showReportItTab = false,
   showReportItDashboardTab = false,
   showRoiIntelligenceTab = false,
@@ -604,6 +605,10 @@ function buildEmployeePortalSections({
         // The Team Coaching Skills Survey (owner, 2026-10-31) — managers only, never the person rated.
         // It replaced the Training Manager's "Create Coaching Report" row.
         ...(showCoachingSkillsSurveyTab ? [{ href: "/employee-portals/coaching-skills-survey", label: "Coaching Skills Survey", icon: ListChecks }] : []),
+        // Rep Development (owner, 9 Dec 2026) — the Field Coaching Report, the MR Competency Survey and
+        // the MR Performance Appraisal. A Medical Rep opens his own three forms from the same row once it
+        // is opened to the reps (rollout.ts holds the one switch; showRepDevelopmentTab reads it).
+        ...(showRepDevelopmentTab ? [{ href: "/employee-portals/rep-development", label: "Rep Development", icon: ClipboardList }] : []),
       ],
     },
     {

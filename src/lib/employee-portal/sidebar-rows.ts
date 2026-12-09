@@ -78,6 +78,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/incentive", label: "Incentive", section: "Performance" },
   { href: "/employee-portals/probation", label: "Probation Tracker", section: "Performance" },
   { href: "/employee-portals/coaching-skills-survey", label: "Coaching Skills Survey", section: "Performance" },
+  { href: "/employee-portals/rep-development", label: "Rep Development", section: "Performance" },
 
   { href: "/employee-portals/make-it-happen", label: "Make It Happen", section: "Forecast & Target" },
   { href: "/employee-portals/field-crm/forecast", label: "Daily Forecast", section: "Forecast & Target" },

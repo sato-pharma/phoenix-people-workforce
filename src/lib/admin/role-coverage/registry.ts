@@ -298,6 +298,19 @@ export const ROLE_COVERAGE_MODULES: readonly RoleCoverageModule[] = [
     },
   },
   {
+    id: "rep-development-reps",
+    label: "Rep Development · Medical Representatives",
+    href: "/coaching/rep-development",
+    population: "The Medical Representatives whose Field Coaching Reports, MR Competency Survey and MR Performance Appraisal the page lists.",
+    source: "getRepDevelopmentWorkspace → reps",
+    applies: ["Medical Rep"],
+    async probe({ access }) {
+      const { getRepDevelopmentWorkspace } = await import("@/lib/coaching/rep-development/service");
+      const workspace = await getRepDevelopmentWorkspace(access);
+      return workspace.reps.map((rep) => rep.hrId);
+    },
+  },
+  {
     id: "phoenix-crm-visit-report-managers",
     label: "Phoenix CRM Visit Report · manager choice",
     href: "/admin/phoenix-crm/visit-report",
