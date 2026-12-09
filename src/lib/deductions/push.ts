@@ -7,6 +7,13 @@
 // the employee + manager-chain notification (notify-deduction.ts); withdraw pulls
 // the line back and frees the candidate to be edited and re-pushed.
 //
+// 🔴 APPROVED FIRST, THEN PUSHED (owner, 2026-12-09: "No, approve first"). A push is
+// accepted only for a deduction "Approved for Payroll" (isEligibleForPush) — a
+// no-field-work day used to be pushable while Pending, and the employee was told of
+// a deduction payroll was not charging. A PUSHED deduction is still decided from its
+// row ("Yes, directly"): decide-pushed.ts takes the line back, records the decision
+// and puts the line back with SILENT_PUSH when it is an approval.
+//
 // 🔴 A PUSH NO LONGER DECIDES PAY (owner, 2026-10-07). From 2026-09-22 to
 // 2026-10-07 it did — payroll counted only pushed lines — and September 2026
 // lost 17 approved deductions to it. Automated Payroll now reads the DECISION
@@ -22,7 +29,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import {
-  isEligibleForPublish,
+  isEligibleForPush,
   resolveAppliedDeductionDates,
   resolvePublishedAppliedAmount,
   resolvePublishedAppliedValue,
@@ -69,6 +76,15 @@ type PushDeps = {
 };
 
 /**
+ * A push that sends no notice of its own — for putting a line BACK after a decision on a deduction the
+ * employee was already told about (decide-pushed.ts). Two notices for one deduction is how a person
+ * reads "a deduction was added" a second time for the same day.
+ */
+export const SILENT_PUSH: PushDeps = {
+  notify: async () => ({ ccHrIds: [], employeeNotified: false, status: "skipped" as const }),
+};
+
+/**
  * Build the `p_line` jsonb for `phx_push_deduction` — byte-for-byte the shape
  * publishMonth builds, so a pushed line is indistinguishable from a wholesale one
  * except for its status/push columns. `applied_amount` is frozen here via the
@@ -99,7 +115,8 @@ function reasonNotPushable(candidate: DeductionsCandidateWithDecision): string |
   if (candidate.supersededAt) {
     return "Validation: this candidate was superseded by a re-collect and can no longer be pushed.";
   }
-  if (!isEligibleForPublish(candidate)) {
+  // Approved first, then pushed — every category (owner, 2026-12-09). See isEligibleForPush.
+  if (!isEligibleForPush(candidate)) {
     return 'Validation: this deduction is not approved for payroll — mark it "Approved for Payroll" first.';
   }
   if (resolvePublishedAppliedAmount(candidate) == null) {

@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, ChevronRight, Clock3, Download, PlayCircle
 import {
   DEDUCTIONS_CATEGORY_CONFIG,
   daysForTickedDates,
+  isEligibleForPush,
   resolveAppliedDeductionDates,
   scaleDeductionAmountToDays,
   scaleDeductionAmountToKeptDates,
@@ -94,9 +95,10 @@ type CandidateApiRow = {
   } | null;
   /**
    * The id of this candidate's ACTIVE pushed line, or null when it has not been
-   * pushed. A pushed candidate is released to the employee's portal and to
-   * payroll and is locked against edits; withdrawing its line (this id) frees it
-   * again. Loaded by the candidates route from the active publication lines.
+   * pushed. A pushed candidate is released to the employee's portal. It is still
+   * decided from this screen (owner, 2026-12-09): the server takes the line back,
+   * saves the decision and puts the line back when it is an approval, and answers
+   * the line it is on now. Loaded by the candidates route from the active lines.
    */
   pushedLineId?: string | null;
   /**
@@ -311,10 +313,12 @@ function DeductionDaysEditor({
   row,
   onSaved,
   onClose,
+  onPushState,
 }: {
   row: CandidateApiRow;
   onSaved: (candidateId: string, decision: CandidateApiRow["decision"]) => void;
   onClose: () => void;
+  onPushState?: PushStateHandler;
 }) {
   const detected = useMemo(() => sortedDates(row.dates), [row.dates]);
   // A FLAGGED DAY (field day review) is valued by a typed day value alone — 0.25, 0.5, 0.75 or 1 of its
@@ -404,9 +408,7 @@ function DeductionDaysEditor({
       // days, not the verdict — re-sending the status and reason keeps a row
       // that was already "Approved for Payroll" approved, and keeps its comment.
       const status = row.decision?.decisionStatus ?? "Pending";
-      const payload = await fetchJson<{
-        decision: CandidateApiRow["decision"] & { payrollNotices?: string[] };
-      }>("/api/admin/deductions/decisions", {
+      const payload = await fetchJson<{ decision: DecisionSaved }>("/api/admin/deductions/decisions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -419,7 +421,7 @@ function DeductionDaysEditor({
           ...expectedRevision(row),
         }),
       });
-      const notices = payload.decision?.payrollNotices ?? [];
+      const notices = decisionNotices(payload.decision);
       onSaved(row.id, payload.decision);
       if (notices.length > 0) {
         setPayrollNotice(notices.join(" "));
@@ -427,6 +429,7 @@ function DeductionDaysEditor({
       }
       onClose();
     } catch (saveError) {
+      reportPushedLineAfterRefusal(saveError, row.id, onPushState);
       setError(saveError instanceof Error ? saveError.message : "Unable to save these days.");
     } finally {
       setSaving(false);
@@ -711,9 +714,46 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.success === false) {
-    throw new Error(payload?.error || payload?.message || `Request failed (${response.status})`);
+    // The refusal's own body rides on the error: a decision refused after a pushed line came off
+    // says where that line stands now (pushedLineAfterRefusal).
+    throw Object.assign(new Error(payload?.error || payload?.message || `Request failed (${response.status})`), { payload });
   }
   return payload;
+}
+
+/**
+ * What the decisions route answers: the decision, the payroll notices, and — only for a deduction
+ * that was PUSHED when it was decided — the line it is on now (null: no longer pushed) with one
+ * sentence when the line did not go back.
+ */
+type DecisionSaved = CandidateApiRow["decision"] & {
+  payrollNotices?: string[];
+  pushedLineId?: string | null;
+  pushNotice?: string | null;
+};
+
+/** Every sentence a saved decision came back with, for the row's amber notice. */
+function decisionNotices(decision: DecisionSaved | null | undefined): string[] {
+  return [...(decision?.payrollNotices ?? []), ...(decision?.pushNotice ? [decision.pushNotice] : [])];
+}
+
+/**
+ * A REFUSED decision on a pushed deduction: where its line stands now, or `undefined` when the refusal
+ * said nothing about it (the line was never touched). The server takes the line back before it saves,
+ * so a save that then fails can leave the row no longer pushed — the row must show that, not the old badge.
+ */
+function pushedLineAfterRefusal(error: unknown): string | null | undefined {
+  const payload = (error as { payload?: { pushedLineId?: unknown } } | null)?.payload;
+  if (!payload || !("pushedLineId" in payload)) return undefined;
+  return typeof payload.pushedLineId === "string" && payload.pushedLineId ? payload.pushedLineId : null;
+}
+
+type PushStateHandler = (candidateId: string, pushedLineId: string | null) => void;
+
+/** Tell the tab where a pushed row's line stands after a refused decision. Nothing to tell: nothing called. */
+function reportPushedLineAfterRefusal(error: unknown, candidateId: string, onPushState: PushStateHandler | undefined) {
+  const after = pushedLineAfterRefusal(error);
+  if (after !== undefined) onPushState?.(candidateId, after);
 }
 
 // Each collection request runs one company-wide scan. Give it the platform's own
@@ -787,10 +827,12 @@ function CandidateDecideRow({
   row,
   canDecide,
   onDecided,
+  onPushState,
 }: {
   row: CandidateApiRow;
   canDecide: boolean;
   onDecided: (candidateId: string, decision: CandidateApiRow["decision"]) => void;
+  onPushState?: PushStateHandler;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState(row.decision?.decisionReason ?? "");
@@ -809,18 +851,17 @@ function CandidateDecideRow({
     setError(null);
     setPayrollNotice(null);
     try {
-      const payload = await fetchJson<{
-        decision: CandidateApiRow["decision"] & { payrollNotices?: string[] };
-      }>("/api/admin/deductions/decisions", {
+      const payload = await fetchJson<{ decision: DecisionSaved }>("/api/admin/deductions/decisions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ candidateId: row.id, decisionStatus: status, decisionReason: effectiveReason, ...expectedRevision(row) }),
       });
       onDecided(row.id, payload.decision);
-      const notices = payload.decision?.payrollNotices ?? [];
+      const notices = decisionNotices(payload.decision);
       setPayrollNotice(notices.length > 0 ? notices.join(" ") : null);
       setOpen(false);
     } catch (decideError) {
+      reportPushedLineAfterRefusal(decideError, row.id, onPushState);
       setError(decideError instanceof Error ? decideError.message : "Unable to record this decision.");
     } finally {
       setSubmitting(false);
@@ -1120,8 +1161,8 @@ const BULK_DECIDE_CONCURRENCY = 3;
  *
  * It posts to the same `/api/admin/deductions/decisions` route the single Decide button uses, one
  * candidate per request, so every rule that route carries — the permission, the reason requirement,
- * the locked-line refusal, the payroll resync on a decision made after a step was confirmed — applies
- * to each row exactly as it does one at a time. No days are sent: a reviewer's saved day selection
+ * a pushed line taken back and put back around the decision, the payroll resync on a decision made
+ * after a step was confirmed — applies to each row exactly as it does one at a time. No days are sent: a reviewer's saved day selection
  * on a row is left as it is, and the amount is still derived server-side. A failure on one row never
  * stops the others, and only the rows that succeeded are un-ticked, so the failures stay selected
  * for a retry.
@@ -1142,11 +1183,13 @@ function BulkDecideBar({
   overlaps,
   onDecided,
   onFinished,
+  onPushState,
 }: {
   selectedRows: CandidateApiRow[];
   overlaps: ReadonlyMap<string, SameDayOverlap>;
   onDecided: (candidateId: string, decision: CandidateApiRow["decision"]) => void;
   onFinished: (succeededIds: string[]) => void;
+  onPushState?: PushStateHandler;
 }) {
   const [reason, setReason] = useState("");
   const [pendingStatus, setPendingStatus] = useState<(typeof DECISION_STATUSES)[number] | null>(null);
@@ -1184,9 +1227,7 @@ function BulkDecideBar({
       while (cursor < rows.length) {
         const row = rows[cursor++];
         try {
-          const payload = await fetchJson<{
-            decision: CandidateApiRow["decision"] & { payrollNotices?: string[] };
-          }>("/api/admin/deductions/decisions", {
+          const payload = await fetchJson<{ decision: DecisionSaved }>("/api/admin/deductions/decisions", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ candidateId: row.id, decisionStatus: status, decisionReason: effectiveReason, ...expectedRevision(row) }),
@@ -1195,6 +1236,7 @@ function BulkDecideBar({
           succeeded.push(row.id);
           notices += (payload.decision?.payrollNotices ?? []).length > 0 ? 1 : 0;
         } catch (decideError) {
+          reportPushedLineAfterRefusal(decideError, row.id, onPushState);
           failed.push({
             name: employeeLabel(row),
             message: decideError instanceof Error ? decideError.message : "Unable to record this decision.",
@@ -1298,20 +1340,14 @@ function BulkDecideBar({
 }
 
 /**
- * Would the server accept a PUSH for this row right now? Mirrors
- * isEligibleForPublish (calculations.ts): a category that requires approval needs
- * an explicit "Approved for Payroll"; a mandatory-unless-cleared category needs
- * only that it was not marked "Do Not Take Action". The `dsm_no_record`
- * source-system override is not represented on the client row — the server
- * refuses those and PushControl surfaces the reason inline — so this stays a
- * best-effort gate on when to OFFER the button, never the authority on the write.
+ * Would the server accept a PUSH for this row right now? The server's own rule, isEligibleForPush
+ * (calculations.ts): ONLY a deduction "Approved for Payroll", whatever its category (owner,
+ * 2026-12-09 — "No, approve first"). Until then a no-field-work day offered Push while still
+ * Pending, so the rep was told of a deduction payroll was not charging. This decides when to OFFER
+ * the button; the server refuses the write on the same rule.
  */
 function eligibleForPush(row: CandidateApiRow): boolean {
-  const status = row.decision?.decisionStatus ?? "Pending";
-  if (DEDUCTIONS_CATEGORY_CONFIG[row.category].requiresApproval) {
-    return status === "Approved for Payroll";
-  }
-  return status !== "Do Not Take Action";
+  return isEligibleForPush(row);
 }
 
 /**
@@ -1320,9 +1356,9 @@ function eligibleForPush(row: CandidateApiRow): boolean {
  *
  * A pushed line is the SINGLE gate for pay and for the employee's portal, and it
  * fires the employee + manager-chain notification. So this is money: it shows a
- * plain "Push" only where the row is eligible AND has a computable amount, and
+ * plain "Push" only where the row is approved AND has a computable amount, and
  * once pushed it shows a "Pushed" badge with a "Withdraw" that pulls the line
- * back (freeing the candidate to be edited and re-pushed). No amount or category
+ * back. A pushed row is still decided beside it — see handleDecided. No amount or category
  * is ever spoken by the notification — that lives behind the self-only portal.
  *
  * It talks to the API directly (not fetchJson) so a no-op withdraw — the line was
@@ -1888,8 +1924,15 @@ function CategoryTab({
   }, [category, monthKey, reloadToken]);
 
   function handleDecided(candidateId: string, decision: CandidateApiRow["decision"]) {
-    setAllRows((current) => current.map((row) => (row.id === candidateId ? { ...row, decision } : row)));
-    const notices = (decision as { payrollNotices?: string[] } | null)?.payrollNotices ?? [];
+    // A decision on a PUSHED row comes back with the line it is on now — put back for an approval,
+    // null for anything else (owner, 2026-12-09). Absent for a row that was not pushed: its push
+    // state did not move, so it is left exactly as it is.
+    const saved = decision as DecisionSaved | null;
+    const pushState = saved && "pushedLineId" in saved ? { pushedLineId: saved.pushedLineId ?? null } : {};
+    setAllRows((current) => current.map((row) => (row.id === candidateId ? { ...row, decision, ...pushState } : row)));
+    // A row whose save came back with something to read — a payroll notice, or a line that did not
+    // go back on — stays on screen under "Hide decided" until a toggle is pressed again.
+    const notices = decisionNotices(saved);
     if (notices.length > 0) setNoticeIds((current) => new Set(current).add(candidateId));
   }
 
@@ -1907,8 +1950,9 @@ function CategoryTab({
 
   const config = DEDUCTIONS_CATEGORY_CONFIG[category];
 
-  // A pushed line is locked against edits, so it can be neither ticked nor decided in bulk.
-  const selectableRows = canDecide ? rows.filter((row) => !row.pushedLineId && !row.leaveBalanceCharge) : [];
+  // A pushed row is ticked and decided like any other (owner, 2026-12-09) — the decisions route takes
+  // its line back and puts it back around the decision. A leave-balance charge still cannot be.
+  const selectableRows = canDecide ? rows.filter((row) => !row.leaveBalanceCharge) : [];
   const selectedRows = selectableRows.filter((row) => selectedIds.has(row.id));
   const allSelected = selectableRows.length > 0 && selectedRows.length === selectableRows.length;
   const pendingRows = selectableRows.filter((row) => (row.decision?.decisionStatus ?? "Pending") === "Pending");
@@ -2108,7 +2152,7 @@ function CategoryTab({
         </div>
       ) : null}
       {canDecide ? (
-        <BulkDecideBar onDecided={handleDecided} onFinished={handleBulkFinished} overlaps={overlaps} selectedRows={selectedRows} />
+        <BulkDecideBar onDecided={handleDecided} onFinished={handleBulkFinished} onPushState={handlePushChange} overlaps={overlaps} selectedRows={selectedRows} />
       ) : null}
 
       {!loading && rows.length === 0 ? (
@@ -2206,7 +2250,7 @@ function CategoryTab({
                               aria-label={`Select ${employeeLabel(row)}`}
                               checked={selectedIds.has(row.id)}
                               className="h-3.5 w-3.5 accent-orange-500"
-                              disabled={Boolean(row.pushedLineId)}
+                              disabled={Boolean(row.leaveBalanceCharge)}
                               onChange={() => toggleSelected(row.id)}
                               type="checkbox"
                             />
@@ -2291,11 +2335,16 @@ function CategoryTab({
                           <StatusBadge status={row.decision?.decisionStatus ?? null} />
                           {canDecide ? (
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {/* A pushed line is LOCKED — editing days or changing the
-                                  decision would be refused server-side. Hide those and
-                                  offer only Withdraw until it is pulled back. */}
-                              {row.pushedLineId ? null : row.leaveBalanceCharge ? (
-                                <LeaveBalanceControl onChanged={() => setReloadToken((token) => token + 1)} row={row} />
+                              {/* A PUSHED row keeps Edit days and Decide (owner, 2026-12-09: "Yes,
+                                  directly") — the decisions route takes the line back, saves, and
+                                  puts it back when the answer is an approval, with no second notice.
+                                  Only the leave-balance button stays off a pushed row: that charge
+                                  moves the days off salary, and its own route still asks for an
+                                  unpushed deduction. */}
+                              {row.leaveBalanceCharge ? (
+                                row.pushedLineId ? null : (
+                                  <LeaveBalanceControl onChanged={() => setReloadToken((token) => token + 1)} row={row} />
+                                )
                               ) : (
                                 <>
                                   <button
@@ -2306,8 +2355,10 @@ function CategoryTab({
                                   >
                                     {editingId === row.id ? "Close days" : awaitsReviewerDays(row) ? "Enter days" : "Edit days"}
                                   </button>
-                                  <CandidateDecideRow canDecide={canDecide} onDecided={handleDecided} row={row} />
-                                  <LeaveBalanceControl onChanged={() => setReloadToken((token) => token + 1)} row={row} />
+                                  <CandidateDecideRow canDecide={canDecide} onDecided={handleDecided} onPushState={handlePushChange} row={row} />
+                                  {row.pushedLineId ? null : (
+                                    <LeaveBalanceControl onChanged={() => setReloadToken((token) => token + 1)} row={row} />
+                                  )}
                                 </>
                               )}
                               <PushControl onPushChange={handlePushChange} row={row} />
@@ -2317,7 +2368,7 @@ function CategoryTab({
                       </tr>
                       {canDecide && editingId === row.id ? (
                         <TableRowDetail colSpan={canDecide ? 7 : 6} id={`deduction-days-${row.id}`}>
-                          <DeductionDaysEditor onClose={() => setEditingId(null)} onSaved={handleDecided} row={row} />
+                          <DeductionDaysEditor onClose={() => setEditingId(null)} onPushState={handlePushChange} onSaved={handleDecided} row={row} />
                         </TableRowDetail>
                       ) : null}
                     </Fragment>
@@ -2340,7 +2391,7 @@ function CategoryTab({
                           aria-label={`Select ${employeeLabel(row)}`}
                           checked={selectedIds.has(row.id)}
                           className="h-4 w-4 shrink-0 accent-orange-500"
-                          disabled={Boolean(row.pushedLineId)}
+                          disabled={Boolean(row.leaveBalanceCharge)}
                           onChange={() => toggleSelected(row.id)}
                           type="checkbox"
                         />
@@ -2376,9 +2427,9 @@ function CategoryTab({
                     </p>
                   ) : null}
                   {row.reason ? <p className="mt-1 text-xs text-slate-600">{row.reason}</p> : null}
-                  {/* A pushed line is LOCKED — hide Edit days + Decide, offer only
-                      Withdraw, until it is pulled back. */}
-                  {canDecide && !row.pushedLineId && !row.leaveBalanceCharge ? (
+                  {/* A pushed row keeps Edit days and Decide, as on the desktop table; only the
+                      leave-balance button stays off it. */}
+                  {canDecide && !row.leaveBalanceCharge ? (
                     <button
                       className="mt-1.5 whitespace-nowrap border border-slate-300 px-2 py-1 text-phx-sm font-black uppercase tracking-[0.08em] text-slate-700 transition hover:border-orange-400 hover:text-orange-600"
                       onClick={() => setEditingId(editingId === row.id ? null : row.id)}
@@ -2387,13 +2438,13 @@ function CategoryTab({
                       {editingId === row.id ? "Close days" : awaitsReviewerDays(row) ? "Enter days" : "Edit days"}
                     </button>
                   ) : null}
-                  {canDecide && !row.pushedLineId && editingId === row.id ? (
+                  {canDecide && !row.leaveBalanceCharge && editingId === row.id ? (
                     <div className="mt-2">
-                      <DeductionDaysEditor onClose={() => setEditingId(null)} onSaved={handleDecided} row={row} />
+                      <DeductionDaysEditor onClose={() => setEditingId(null)} onPushState={handlePushChange} onSaved={handleDecided} row={row} />
                     </div>
                   ) : null}
-                  {canDecide && !row.pushedLineId && !row.leaveBalanceCharge ? (
-                    <CandidateDecideRow canDecide={canDecide} onDecided={handleDecided} row={row} />
+                  {canDecide && !row.leaveBalanceCharge ? (
+                    <CandidateDecideRow canDecide={canDecide} onDecided={handleDecided} onPushState={handlePushChange} row={row} />
                   ) : null}
                   {canDecide && !row.pushedLineId ? (
                     <LeaveBalanceControl onChanged={() => setReloadToken((token) => token + 1)} row={row} />
