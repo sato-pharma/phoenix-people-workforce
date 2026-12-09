@@ -14,15 +14,23 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpDown,
+  BadgeCheck,
   CalendarDays,
+  CalendarX2,
   ChevronDown,
+  CircleSlash2,
+  ClipboardList,
+  Clock,
   Download,
   FileText,
   Filter,
+  Hourglass,
   Plus,
   Printer,
   Search,
   Table2,
+  Users,
+  X,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -37,6 +45,36 @@ import { WorkspaceErrorBoundary } from "@/components/ui/workspace-error-boundary
 import { PageContainer } from "@/components/layout/page-container";
 import { VacationAttachmentHistory } from "@/components/vacation/vacation-attachment-history";
 import { ReturnedRequestPanel, type ReturnedRequestEdits } from "@/components/vacation/returned-request-panel";
+import {
+  ReportDrawerSection,
+  ReportEmptyState,
+  ReportFact,
+  ReportFigureStrip,
+  ReportKpiSkeleton,
+  ReportKpiStrip,
+  ReportPanel,
+  ReportSegmentBar,
+  ReportUsedMeter,
+  reportBandAccentActionClassName,
+  reportBandActionClassName,
+  reportBandClassName,
+  reportCardSurfaceClassName,
+  reportDecideLinkClassName,
+  reportFilledControlDepthClassName,
+  reportMeterFillClassName,
+  reportMeterInkClassName,
+  reportMeterTone,
+  reportPanelSurfaceClassName,
+  reportQuietActionClassName,
+  reportTabSelectedClassName,
+  reportTableCellClassName,
+  reportTableDenseCellClassName,
+  reportTableDenseHeadCellClassName,
+  reportTableHeadCellClassName,
+  reportTableHeadClassName,
+  reportTableRowClassName,
+  reportTraySurfaceClassName,
+} from "@/components/vacation/vacation-report-kit";
 import {
   vacationDayPartLabel,
   vacationRequestStatusLabel,
@@ -217,7 +255,7 @@ function VacationAttachmentLinks({
     <div className="mt-1.5 flex flex-wrap gap-1">
       {attachments.map((attachment) => (
         <a
-          className="inline-flex items-center gap-1 rounded-sm border border-sky-200 bg-sky-50 px-2 py-1 text-phx-2xs font-bold text-sky-700 transition hover:border-sky-300 hover:bg-sky-100"
+          className={cn(reportQuietActionClassName, "border-sky-200 bg-sky-50 text-sky-700 hover:border-sky-300 hover:bg-sky-100 hover:text-sky-800")}
           href={attachment.href}
           key={attachment.href}
           rel="noreferrer"
@@ -405,7 +443,7 @@ function SortableHeader<K extends string>({
 }) {
   return (
     <th
-      className={cn("cursor-pointer select-none border-b border-r border-slate-100 px-3 py-2.5 transition hover:bg-slate-100", cls)}
+      className={cn("cursor-pointer select-none border-b border-r border-slate-100 px-4 py-2.5 transition-colors hover:bg-slate-100", cls)}
       onClick={() => onSort(sortKey)}
     >
       <span className="inline-flex items-center gap-1">
@@ -431,267 +469,6 @@ function SortableHeader<K extends string>({
 const selectClass  = phxSelectClassName;
 
 const labelClass = phxLabelTextClassName;
-
-/* ═══════════════════════════════════════════════════════════════════ */
-/* ─── Skeleton Loaders ─────────────────────────────────────────────── */
-/* ═══════════════════════════════════════════════════════════════════ */
-
-function MetricCardSkeleton() {
-  return (
-    <div className="animate-pulse rounded-sm border border-slate-200 bg-white p-4">
-      <div className="h-2.5 w-16 rounded-sm bg-slate-200" />
-      <div className="mt-3 h-7 w-12 rounded-sm bg-slate-200" />
-      <div className="mt-2 h-2 w-32 rounded-sm bg-slate-100" />
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════════ */
-/* ─── Metric Card ──────────────────────────────────────────────────── */
-/* ═══════════════════════════════════════════════════════════════════ */
-
-function MetricCard({
-  description,
-  label,
-  tone,
-  value,
-}: {
-  description: string;
-  label: string;
-  tone: "blue" | "emerald" | "orange" | "rose" | "violet";
-  value: number | string;
-}) {
-  const toneMap = {
-    blue: {
-      bg: "bg-sky-50",
-      border: "border-sky-100",
-      label: "text-sky-600",
-      value: "text-sky-900",
-    },
-    emerald: {
-      bg: "bg-emerald-50",
-      border: "border-emerald-100",
-      label: "text-emerald-600",
-      value: "text-emerald-900",
-    },
-    orange: {
-      bg: "bg-orange-50",
-      border: "border-orange-100",
-      label: "text-orange-600",
-      value: "text-orange-900",
-    },
-    rose: {
-      bg: "bg-rose-50",
-      border: "border-rose-100",
-      label: "text-rose-600",
-      value: "text-rose-900",
-    },
-    violet: {
-      bg: "bg-violet-50",
-      border: "border-violet-100",
-      label: "text-violet-600",
-      value: "text-violet-900",
-    },
-  };
-
-  const t = toneMap[tone];
-
-  return (
-    <div className={cn("rounded-sm border p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]", t.border, t.bg)}>
-      <p className={cn("text-phx-2xs font-bold uppercase tracking-[0.12em]", t.label)}>
-        {label}
-      </p>
-      <p className={cn("mt-1.5 text-[1.75rem] font-extrabold leading-none tracking-[-0.04em]", t.value)}>
-        {value}
-      </p>
-      <p className="mt-2 text-phx-xs font-medium leading-4 text-slate-500">{description}</p>
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════════ */
-/* ─── Status Distribution Bar ──────────────────────────────────────── */
-/* ═══════════════════════════════════════════════════════════════════ */
-
-function StatusDistributionBar({
-  approved,
-  pending,
-  rejected,
-  total,
-}: {
-  approved: number;
-  pending: number;
-  rejected: number;
-  total: number;
-}) {
-  if (total === 0) return null;
-
-  const approvedPct = (approved / total) * 100;
-  const pendingPct = (pending / total) * 100;
-  const rejectedPct = (rejected / total) * 100;
-
-  return (
-    <div className="rounded-sm border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-      <div className="flex items-center justify-between">
-        <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Request status distribution</p>
-        <p className="text-phx-xs font-bold text-slate-400">{total} total</p>
-      </div>
-      <div className="mt-2.5 flex h-3 w-full overflow-hidden rounded-sm bg-slate-100">
-        {approvedPct > 0 ? (
-          <div
-            className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500"
-            style={{ width: `${approvedPct}%` }}
-            title={`Approved: ${approved}`}
-          />
-        ) : null}
-        {pendingPct > 0 ? (
-          <div
-            className="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-500"
-            style={{ width: `${pendingPct}%` }}
-            title={`Pending: ${pending}`}
-          />
-        ) : null}
-        {rejectedPct > 0 ? (
-          <div
-            className="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-500"
-            style={{ width: `${rejectedPct}%` }}
-            title={`Rejected: ${rejected}`}
-          />
-        ) : null}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-phx-2xs font-bold uppercase tracking-[0.08em]">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-emerald-500" />
-          <span className="text-emerald-700">Approved {approved}</span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-amber-500" />
-          <span className="text-amber-700">Pending {pending}</span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-rose-500" />
-          <span className="text-rose-700">Rejected {rejected}</span>
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════════ */
-/* ─── Balance Distribution Bar ─────────────────────────────────────── */
-/* ═══════════════════════════════════════════════════════════════════ */
-
-function EligibilityDistributionBar({
-  eligible,
-  firstSixMonths,
-  missingHireDate,
-  total,
-}: {
-  eligible: number;
-  firstSixMonths: number;
-  missingHireDate: number;
-  total: number;
-}) {
-  if (total === 0) return null;
-
-  const eligiblePct = (eligible / total) * 100;
-  const sixMonthPct = (firstSixMonths / total) * 100;
-  const missingPct = (missingHireDate / total) * 100;
-
-  return (
-    <div className="rounded-sm border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-      <div className="flex items-center justify-between">
-        <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Eligibility distribution</p>
-        <p className="text-phx-xs font-bold text-slate-400">{total} employees</p>
-      </div>
-      <div className="mt-2.5 flex h-3 w-full overflow-hidden rounded-sm bg-slate-100">
-        {eligiblePct > 0 ? (
-          <div
-            className="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-500"
-            style={{ width: `${eligiblePct}%` }}
-            title={`Eligible: ${eligible}`}
-          />
-        ) : null}
-        {sixMonthPct > 0 ? (
-          <div
-            className="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-500"
-            style={{ width: `${sixMonthPct}%` }}
-            title={`First 6 months: ${firstSixMonths}`}
-          />
-        ) : null}
-        {missingPct > 0 ? (
-          <div
-            className="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-500"
-            style={{ width: `${missingPct}%` }}
-            title={`Missing hire date: ${missingHireDate}`}
-          />
-        ) : null}
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-phx-2xs font-bold uppercase tracking-[0.08em]">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-emerald-500" />
-          <span className="text-emerald-700">Eligible {eligible}</span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-amber-500" />
-          <span className="text-amber-700">First 6 months {firstSixMonths}</span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-rose-500" />
-          <span className="text-rose-700">Missing data {missingHireDate}</span>
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/* ═══════════════════════════════════════════════════════════════════ */
-/* ─── Paid vs Unpaid Days Bar ──────────────────────────────────────── */
-/* ═══════════════════════════════════════════════════════════════════ */
-
-function PaidUnpaidBar({
-  paidDays,
-  unpaidDays,
-}: {
-  paidDays: number;
-  unpaidDays: number;
-}) {
-  const total = paidDays + unpaidDays;
-  if (total === 0) return null;
-
-  const paidPct = (paidDays / total) * 100;
-
-  return (
-    <div className="rounded-sm border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-      <div className="flex items-center justify-between">
-        <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Paid vs Unpaid days</p>
-        <p className="text-phx-xs font-bold text-slate-400">{formatDays(total)} total</p>
-      </div>
-      <div className="mt-2.5 flex h-3 w-full overflow-hidden rounded-sm bg-slate-100">
-        <div
-          className="h-full bg-gradient-to-r from-emerald-600 to-emerald-300 transition-all duration-500"
-          style={{ width: `${paidPct}%` }}
-          title={`Paid: ${formatDays(paidDays)}`}
-        />
-        <div
-          className="h-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-500"
-          style={{ width: `${100 - paidPct}%` }}
-          title={`Unpaid: ${formatDays(unpaidDays)}`}
-        />
-      </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-phx-2xs font-bold uppercase tracking-[0.08em]">
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-emerald-500" />
-          <span className="text-emerald-700">Paid {vacationDaysLabel(paidDays)}</span>
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="inline-block h-2 w-2 rounded-sm bg-amber-500" />
-          <span className="text-amber-700">Unpaid {vacationDaysLabel(unpaidDays)}</span>
-        </span>
-      </div>
-    </div>
-  );
-}
 
 /* ═══════════════════════════════════════════════════════════════════ */
 /* ─── Collapsible Filter Panel ─────────────────────────────────────── */
@@ -744,16 +521,18 @@ function FilterPanel({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open]);
 
+  // A recessed tray, the same one the tabs sit in: the filters are a tool of the page, not a card on
+  // it. Closed, it prints as nothing; open, the chosen filters print with the report.
   return (
-    <div ref={panelRef} className="rounded-sm border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+    <div ref={panelRef} className={cn(reportTraySurfaceClassName, open ? null : "print:hidden")}>
       <button
-        className="flex w-full items-center justify-between px-4 py-3 text-left transition hover:bg-slate-50"
+        className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-white/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400"
         onClick={() => setOpen((c) => !c)}
         type="button"
         aria-expanded={open}
       >
-        <div className="flex items-center gap-2">
-          <Filter className="h-3.5 w-3.5 text-slate-400" />
+        <div className="flex flex-wrap items-center gap-2">
+          <Filter className="h-3.5 w-3.5 text-slate-500" />
           <span className="text-phx-md font-bold text-slate-800">Filters</span>
           {filterCount > 0 ? (
             <Badge className="border border-orange-200 bg-orange-50 px-1.5 py-0.5 text-phx-2xs font-bold text-orange-700">
@@ -761,16 +540,16 @@ function FilterPanel({
             </Badge>
           ) : null}
         </div>
-        <ChevronDown className={cn("h-3.5 w-3.5 text-slate-400 transition-transform duration-200", open ? "rotate-180" : "")} />
+        <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-slate-500 transition-transform duration-200", open ? "rotate-180" : "")} />
       </button>
       {open ? (
-        <div className="border-t border-slate-100 px-4 py-3">
+        <div className="border-t border-slate-200 bg-white px-4 py-4">
           <div className="grid gap-3 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
             {children}
           </div>
-          <div className="mt-3 flex items-center justify-end gap-2">
+          <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
             <Button
-              className="h-9 gap-2 rounded-sm bg-orange-500 px-4 text-phx-sm font-bold text-white hover:bg-orange-600"
+              className={cn("h-9 gap-2 bg-orange-500 px-4 text-phx-sm font-bold text-white hover:bg-orange-600", reportFilledControlDepthClassName)}
               onClick={() => {
                 onApply();
                 setOpen(false);
@@ -792,23 +571,12 @@ function FilterPanel({
 /* ═══════════════════════════════════════════════════════════════════ */
 
 function EntitlementCard({ row }: { row: VacationEmployeeEligibilityRow }) {
-  const usedPct = row.annualEntitlementDays > 0
-    ? Math.min((row.annualUsedDays / row.annualEntitlementDays) * 100, 100)
-    : 0;
-  const remainPct = 100 - usedPct;
-  const barColor =
-    remainPct >= 60
-      ? "from-emerald-600 to-emerald-300"
-      : remainPct >= 30
-        ? "from-amber-500 to-amber-300"
-        : "from-rose-600 to-rose-300";
-
   return (
-    <div className="rounded-sm border border-slate-200 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+    <div className={cn("flex flex-col p-3.5", reportCardSurfaceClassName)}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-phx-md font-bold text-slate-900">{row.displayName}</p>
-          <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
+          <p className="break-words text-phx-md font-bold text-slate-900">{row.displayName}</p>
+          <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">
             {[row.departmentName, row.lineName].filter(Boolean).join(" / ") || "-"}
           </p>
         </div>
@@ -817,46 +585,35 @@ function EntitlementCard({ row }: { row: VacationEmployeeEligibilityRow }) {
         </Badge>
       </div>
 
-      <div className="mt-2.5 grid grid-cols-3 gap-2">
-        <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Hire date</p>
-          <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{formatDate(row.hireDate)}</p>
-        </div>
-        <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Since hire</p>
-          <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{row.daysSinceHire == null ? "-" : vacationDaysLabel(row.daysSinceHire)}</p>
-        </div>
-        <div>
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">6-mo date</p>
-          <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{formatDate(row.sixMonthAnniversary)}</p>
-        </div>
-      </div>
-
-      {/* Balance bar */}
-      <div className="mt-2.5">
-        <div className="flex items-center justify-between text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">
+      {/* The balance leads: it is the figure the card is opened for. The meter is decoration beside
+          the words, never instead of them. */}
+      <div className="mt-3 border-t border-slate-100 pt-3">
+        <p className={cn("text-phx-lg font-black tabular-nums", row.annualBalanceDays < 0 ? "text-rose-700" : "text-slate-900")}>
+          {annualBalanceLabel(row.annualBalanceDays, "remaining")}
+        </p>
+        <ReportUsedMeter className="mt-1.5" entitlementDays={row.annualEntitlementDays} usedDays={row.annualUsedDays} />
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">
           <span>Used {formatDays(row.annualUsedDays)}</span>
           <span>of {formatDays(row.annualEntitlementDays)}</span>
         </div>
-        <div className="mt-1 h-2 w-full overflow-hidden rounded-sm bg-slate-100">
-          <div
-            className={cn("h-full bg-gradient-to-r transition-all duration-500", barColor)}
-            style={{ width: `${usedPct}%` }}
-          />
-        </div>
-        <p className="mt-1 text-phx-sm font-extrabold text-slate-900">{annualBalanceLabel(row.annualBalanceDays, "remaining")}</p>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <ReportFact label="Hire date">{formatDate(row.hireDate)}</ReportFact>
+        <ReportFact label="Since hire">{row.daysSinceHire == null ? "-" : vacationDaysLabel(row.daysSinceHire)}</ReportFact>
+        <ReportFact label="6-mo date">{formatDate(row.sixMonthAnniversary)}</ReportFact>
       </div>
 
       {row.eligibilityStatus === "first_six_months" && (row.daysUntilEligibility ?? 0) > 0 ? (
-        <p className="mt-1.5 text-phx-xs font-bold text-amber-700">{vacationDaysLabel(row.daysUntilEligibility ?? 0)} until eligible</p>
+        <p className="mt-2 text-phx-xs font-bold text-amber-700">{vacationDaysLabel(row.daysUntilEligibility ?? 0)} until eligible</p>
       ) : null}
 
       {row.managerName ? (
-        <p className="mt-1.5 text-phx-xs font-medium text-slate-500">Manager: {row.managerName}</p>
+        <p className="mt-2 break-words text-phx-xs font-medium text-slate-500">Manager: {row.managerName}</p>
       ) : null}
 
       {row.reviewFlags.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="mt-2.5 flex flex-wrap gap-1 border-t border-slate-100 pt-2.5">
           {row.reviewFlags.map((flag) => (
             <Badge key={flag} variant="warning">{flag}</Badge>
           ))}
@@ -879,10 +636,17 @@ function SelfLeaveFact({ label, value, tone }: { label: string; value: string; t
   );
 }
 
+/** How many charges the list opens with. The rest are one press away, and always printed. */
+const LEAVE_BALANCE_DEDUCTIONS_SHOWN_FIRST = 10;
+
 /**
  * Deductions the Super Admin took from annual leave instead of salary (Deductions → "Deduct from leave
  * balance", owner 2026-10-09), each with the comment he wrote — shown exactly as written. These days are
  * already inside "Used" above. A failed read says so rather than printing an empty list.
+ *
+ * On a wide screen each charge is one row of columns (who, the day, the days, the comment) instead of
+ * a run-on line, and the list opens with its first ten: before 9 Dec 2026 it printed every charge in
+ * full ahead of the register and pushed the register 2,300 pixels down the page.
  */
 function LeaveBalanceDeductionsPanel({
   data,
@@ -891,44 +655,78 @@ function LeaveBalanceDeductionsPanel({
   data: NonNullable<VacationReportData["leaveBalanceDeductions"]>;
   isSelfView: boolean;
 }) {
+  const [showAll, setShowAll] = useState(false);
   if (!data.failed && data.rows.length === 0) return null;
+
+  const firstRows = data.rows.slice(0, LEAVE_BALANCE_DEDUCTIONS_SHOWN_FIRST);
+  const laterRows = data.rows.slice(LEAVE_BALANCE_DEDUCTIONS_SHOWN_FIRST);
+  const renderRow = (row: (typeof data.rows)[number]) => (
+    <li
+      className={cn(
+        "grid gap-x-5 gap-y-1 px-4 py-3 sm:px-5",
+        isSelfView ? "lg:grid-cols-[7.5rem_11rem_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,15rem)_7.5rem_11rem_minmax(0,1fr)]",
+      )}
+      key={`${row.employeeHrId}-${row.workDate}-${row.chargedAt}`}
+    >
+      {isSelfView ? null : (
+        <div className="min-w-0">
+          <p className="break-words text-phx-sm font-bold text-slate-900">{row.employeeName}</p>
+          {/*
+            Said beside the NAME, because that is what it is about. Not in the self view: a
+            leaver cannot sign in anyway, and "you have left the company" is not something to
+            print in somebody's own report. Both dates are date-only and read "23 Sept 2026",
+            the same formatDate the rest of the report uses.
+          */}
+          {!isSelfView && row.employeeHasLeft ? (
+            <p className="mt-0.5 break-words text-phx-xs font-semibold text-amber-700">
+              left the company{row.lastWorkingDate ? ` ${formatDate(row.lastWorkingDate)}` : ""}
+            </p>
+          ) : null}
+        </div>
+      )}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 lg:contents">
+        <p className="text-phx-sm font-semibold tabular-nums text-slate-600">{formatDate(row.workDate)}</p>
+        <p className="text-phx-sm font-bold text-slate-900">
+          {vacationDaysLabel(row.days)} from annual leave
+        </p>
+      </div>
+      <p className="min-w-0 whitespace-pre-wrap break-words text-phx-sm leading-5 text-slate-700">{row.comment}</p>
+    </li>
+  );
+
   return (
-    <section className="mt-2 min-w-0 rounded-sm border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-5">
-      <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
-        {isSelfView ? "Taken from your annual leave" : "Deductions taken from annual leave"}
-      </p>
+    <ReportPanel
+      count={data.failed ? undefined : data.rows.length}
+      title={isSelfView ? "Taken from your annual leave" : "Deductions taken from annual leave"}
+    >
       {data.failed ? (
-        <p className="mt-2 text-phx-sm font-semibold text-amber-700">
+        <p className="px-4 py-4 text-phx-sm font-semibold text-amber-700 sm:px-5">
           The deductions taken from annual leave could not be read right now. Reload the page to try again.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-slate-100">
-          {data.rows.map((row) => (
-            <li className="py-3 first:pt-0 last:pb-0" key={`${row.employeeHrId}-${row.workDate}-${row.chargedAt}`}>
-              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-phx-sm font-bold text-slate-900">
-                {isSelfView ? null : <span>{row.employeeName}</span>}
-                {/*
-                  Said beside the NAME, because that is what it is about. Not in the self view: a
-                  leaver cannot sign in anyway, and "you have left the company" is not something to
-                  print in somebody's own report. Both dates are date-only and read "23 Sept 2026",
-                  the same formatDate the rest of the report uses.
-                */}
-                {!isSelfView && row.employeeHasLeft ? (
-                  <span className="font-semibold text-amber-700">
-                    left the company{row.lastWorkingDate ? ` ${formatDate(row.lastWorkingDate)}` : ""}
-                  </span>
-                ) : null}
-                <span className="tabular-nums text-slate-600">{formatDate(row.workDate)}</span>
-                <span className="text-sky-800">
-                  {vacationDaysLabel(row.days)} from annual leave
-                </span>
-              </p>
-              <p className="mt-1 whitespace-pre-wrap break-words text-phx-sm leading-5 text-slate-700">{row.comment}</p>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="divide-y divide-slate-100">{firstRows.map(renderRow)}</ul>
+          {laterRows.length > 0 ? (
+            <>
+              <ul className={cn("divide-y divide-slate-100 border-t border-slate-100", showAll ? null : "hidden print:block")}>
+                {laterRows.map(renderRow)}
+              </ul>
+              <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 sm:px-5 print:hidden">
+                <button
+                  aria-expanded={showAll}
+                  className={cn(reportQuietActionClassName, "min-h-8 px-3 text-phx-xs")}
+                  onClick={() => setShowAll((current) => !current)}
+                  type="button"
+                >
+                  {showAll ? `Show the first ${LEAVE_BALANCE_DEDUCTIONS_SHOWN_FIRST}` : `Show all ${data.rows.length}`}
+                  <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", showAll ? "rotate-180" : "")} />
+                </button>
+              </div>
+            </>
+          ) : null}
+        </>
       )}
-    </section>
+    </ReportPanel>
   );
 }
 
@@ -951,36 +749,28 @@ function SelfLeaveBalancePanel({
 }) {
   if (!row) {
     return (
-      <div className="rounded-sm border border-slate-200 bg-white px-4 py-8 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <CalendarDays className="mx-auto h-6 w-6 text-slate-300" />
-        <p className="mt-3 text-phx-md font-bold text-slate-900">Your leave balance is not available yet</p>
-        <p className="mx-auto mt-1 max-w-md text-phx-sm font-medium leading-5 text-slate-500">
-          HR needs your employee record complete before it can be calculated. Ask them through Request Support.
-        </p>
+      <div className={reportPanelSurfaceClassName}>
+        <ReportEmptyState icon={<CalendarDays className="h-5 w-5" />}>
+          <span className="block font-bold text-slate-900">Your leave balance is not available yet</span>
+          <span className="mx-auto mt-1 block max-w-md text-phx-sm font-medium leading-5 text-slate-500">
+            HR needs your employee record complete before it can be calculated. Ask them through Request Support.
+          </span>
+        </ReportEmptyState>
       </div>
     );
   }
 
-  const hasEntitlement = row.annualEntitlementDays > 0;
-  const usedPct = hasEntitlement ? Math.min((row.annualUsedDays / row.annualEntitlementDays) * 100, 100) : 0;
-  const remainPct = 100 - usedPct;
-  const tone = !hasEntitlement
-    ? { bar: "from-slate-400 to-slate-300", rail: "bg-slate-300", text: "text-slate-700" }
-    : remainPct >= 60
-      ? { bar: "from-emerald-600 to-emerald-300", rail: "bg-emerald-500", text: "text-emerald-700" }
-      : remainPct >= 30
-        ? { bar: "from-amber-500 to-amber-300", rail: "bg-amber-500", text: "text-amber-700" }
-        : { bar: "from-rose-600 to-rose-300", rail: "bg-rose-500", text: "text-rose-700" };
+  const meterTone = reportMeterTone(row.annualEntitlementDays, row.annualUsedDays);
   const daysUntilEligible = row.eligibilityStatus === "first_six_months" ? (row.daysUntilEligibility ?? 0) : 0;
 
   return (
-    <div className="grid gap-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-      <section className="min-w-0 rounded-sm border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div aria-hidden="true" className={cn("h-0.5 w-full", tone.rail)} />
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+      <section className={reportPanelSurfaceClassName}>
+        <div aria-hidden="true" className={cn("h-1 w-full", reportMeterFillClassName[meterTone])} />
         <div className="p-4 sm:p-5">
           <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Annual leave left</p>
           <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-            <span className={cn("text-phx-3xl font-extrabold leading-none tracking-[-0.04em] tabular-nums", tone.text)}>
+            <span className={cn("text-phx-3xl font-extrabold leading-none tracking-[-0.04em] tabular-nums", reportMeterInkClassName[meterTone])}>
               {formatDays(Math.abs(row.annualBalanceDays))}
             </span>
             <span className="text-phx-md font-bold text-slate-500">
@@ -993,20 +783,21 @@ function SelfLeaveBalancePanel({
               <span>Used {formatDays(row.annualUsedDays)}</span>
               <span>of {formatDays(row.annualEntitlementDays)} this leave year</span>
             </div>
-            <div className="mt-1 h-2 w-full overflow-hidden rounded-sm bg-slate-100">
-              <div className={cn("h-full bg-gradient-to-r transition-all duration-500", tone.bar)} style={{ width: `${usedPct}%` }} />
-            </div>
+            <ReportUsedMeter className="mt-1 h-2" entitlementDays={row.annualEntitlementDays} usedDays={row.annualUsedDays} />
           </div>
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <div className="mt-5 grid gap-2 sm:grid-cols-2">
             <Link
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-sm bg-orange-500 px-4 text-phx-sm font-bold text-white transition hover:bg-orange-600"
+              className={cn(
+                "inline-flex min-h-11 items-center justify-center gap-2 bg-orange-500 px-4 text-phx-sm font-bold text-white transition hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1",
+                reportFilledControlDepthClassName,
+              )}
               href={requestHref}
             >
               <CalendarDays className="h-3.5 w-3.5" />
               Request vacation
             </Link>
             <Link
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-sm border border-slate-200 bg-white px-4 text-phx-sm font-bold text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700"
+              className={cn(reportQuietActionClassName, "min-h-11 justify-center gap-2 px-4 text-phx-sm text-slate-700 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700")}
               href={requestsHref}
             >
               My requests
@@ -1016,7 +807,7 @@ function SelfLeaveBalancePanel({
         </div>
       </section>
 
-      <section className="min-w-0 rounded-sm border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-5">
+      <section className={cn("p-4 sm:p-5", reportPanelSurfaceClassName)}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Eligibility</p>
           <Badge variant={eligibilityBadgeVariant(row.eligibilityStatus)}>
@@ -1028,7 +819,7 @@ function SelfLeaveBalancePanel({
             {daysUntilEligible} {daysUntilEligible === 1 ? "day" : "days"} until you can take paid annual leave
           </p>
         ) : null}
-        <dl className="mt-3 grid grid-cols-2 gap-px border border-slate-100 bg-slate-100">
+        <dl className="mt-3 grid grid-cols-2 gap-px border border-slate-200 bg-slate-200">
           <SelfLeaveFact label="Hire date" value={formatDate(row.hireDate)} />
           <SelfLeaveFact label="Six months on" value={formatDate(row.sixMonthAnniversary)} />
           <SelfLeaveFact label="Days since hire" value={row.daysSinceHire != null ? String(row.daysSinceHire) : "-"} />
@@ -1078,24 +869,25 @@ function RequestCard({
   row: VacationRequestRecord;
 }) {
   const dateRange = row.startDate === row.endDate ? formatDate(row.startDate) : `${formatDate(row.startDate)} to ${formatDate(row.endDate)}`;
+  const timelineLabel = row.vacationType === "sick" || row.vacationType === "compensatory" ? "Documents & timeline" : "Timeline";
   return (
-    <div className="rounded-sm border border-slate-200 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+    <div className={cn("flex flex-col p-3.5", reportCardSurfaceClassName)}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           {selfView ? (
             <>
-              <p className="text-phx-md font-bold text-slate-900">{dateRange}</p>
-              <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
+              <p className="break-words text-phx-md font-bold text-slate-900">{dateRange}</p>
+              <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">
                 {vacationTypeLabel(row.vacationType)} · {vacationDayPartLabel(row.dayPart)} · {row.requestCode}
               </p>
             </>
           ) : (
             <>
-              <p className="text-phx-md font-bold text-slate-900">{row.employeeName}</p>
-              <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
+              <p className="break-words text-phx-md font-bold text-slate-900">{row.employeeName}</p>
+              <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">
                 {[row.departmentName, row.lineName].filter(Boolean).join(" / ") || "-"}
               </p>
-              <p className="mt-0.5 text-phx-2xs font-medium text-slate-400">{row.requestCode}</p>
+              <p className="mt-0.5 text-phx-2xs font-medium tabular-nums text-slate-400">{row.requestCode}</p>
             </>
           )}
         </div>
@@ -1106,82 +898,59 @@ function RequestCard({
       </div>
 
       {selfView ? (
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <div>
-            <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Duration</p>
-            <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">
+        <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+          <ReportFact label="Duration">
+            <span className="font-extrabold text-slate-900">
               {formatDays(row.durationDays)} {row.durationDays === 1 ? "day" : "days"}
-            </p>
-          </div>
-          <div>
-            <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Balance</p>
-            <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">
-              {formatDays(row.balanceBeforeDays)} <span className="text-slate-400">&rarr;</span>{" "}
-              <span className="font-bold text-slate-900">{formatDays(row.balanceAfterDays)}</span>
-            </p>
-          </div>
-        </div>
-      ) : (
-        <>
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <div>
-              <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Type</p>
-              <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{vacationTypeLabel(row.vacationType)}</p>
-              <p className="text-phx-xs font-medium text-slate-500">{vacationDayPartLabel(row.dayPart)}</p>
-            </div>
-            <div>
-              <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Duration</p>
-              <p className="mt-0.5 text-phx-sm font-extrabold text-slate-900">{vacationDaysLabel(row.durationDays)}</p>
-            </div>
-          </div>
-
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <div>
-              <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">From</p>
-              <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{formatDate(row.startDate)}</p>
-            </div>
-            <div>
-              <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">To</p>
-              <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">{formatDate(row.endDate)}</p>
-            </div>
-          </div>
-        </>
-      )}
-
-      {selfView ? null : (
-        <div className="mt-2">
-          <p className="text-phx-2xs font-bold uppercase tracking-[0.08em] text-slate-400">Balance</p>
-          <p className="mt-0.5 text-phx-sm font-semibold text-slate-700">
+            </span>
+          </ReportFact>
+          <ReportFact label="Balance">
             {formatDays(row.balanceBeforeDays)} <span className="text-slate-400">&rarr;</span>{" "}
             <span className="font-bold text-slate-900">{formatDays(row.balanceAfterDays)}</span>
-          </p>
+          </ReportFact>
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-2.5 border-t border-slate-100 pt-3">
+          <ReportFact label="Type">
+            {vacationTypeLabel(row.vacationType)}
+            <span className="block text-phx-xs font-medium text-slate-500">{vacationDayPartLabel(row.dayPart)}</span>
+          </ReportFact>
+          <ReportFact label="Duration">
+            <span className="font-extrabold text-slate-900">{vacationDaysLabel(row.durationDays)}</span>
+          </ReportFact>
+          <ReportFact label="From">{formatDate(row.startDate)}</ReportFact>
+          <ReportFact label="To">{formatDate(row.endDate)}</ReportFact>
+          <ReportFact className="col-span-2" label="Balance">
+            {formatDays(row.balanceBeforeDays)} <span className="text-slate-400">&rarr;</span>{" "}
+            <span className="font-bold text-slate-900">{formatDays(row.balanceAfterDays)}</span>
+          </ReportFact>
         </div>
       )}
 
       {row.paymentStatus === "partial" ? (
-        <p className="mt-1.5 text-phx-xs font-bold text-amber-700">
+        <p className="mt-2 text-phx-xs font-bold text-amber-700">
           {formatDays(row.paidDurationDays)} paid / {formatDays(row.unpaidDurationDays)} unpaid
         </p>
       ) : null}
       {row.unpaidReason ? <p className="mt-1 text-phx-xs font-bold text-amber-700">{vacationUnpaidReasonLabel(row.unpaidReason)}</p> : null}
 
       {row.vacationType === "compensatory" ? (
-        <div className="mt-2 rounded-sm border border-orange-100 bg-orange-50/70 px-2.5 py-2 text-phx-xs font-semibold leading-4 text-orange-900">
-          <p>{row.compensatoryEventName ?? "Compensatory event"}</p>
-          <p className="text-orange-700">{[row.compensatoryEventDate, row.compensatoryEventLocation].filter(Boolean).join(" / ")}</p>
+        <div className="mt-2.5 border border-orange-100 bg-orange-50/70 px-2.5 py-2 text-phx-xs font-semibold leading-4 text-orange-900">
+          <p className="break-words">{row.compensatoryEventName ?? "Compensatory event"}</p>
+          <p className="break-words text-orange-700">{[row.compensatoryEventDate, row.compensatoryEventLocation].filter(Boolean).join(" / ")}</p>
           <RowEvidence canReviewAttachments={canReviewAttachments} row={row} />
         </div>
       ) : null}
       {row.vacationType === "sick" ? <RowEvidence canReviewAttachments={canReviewAttachments} row={row} /> : null}
       {row.vacationType === "other" && row.notes ? (
-        <p className="mt-2 rounded-sm border border-amber-100 bg-amber-50/70 px-2.5 py-2 text-phx-xs font-semibold leading-4 text-amber-900">
+        <p className="mt-2.5 break-words border border-amber-100 bg-amber-50/70 px-2.5 py-2 text-phx-xs font-semibold leading-4 text-amber-900">
           {row.notes}
         </p>
       ) : null}
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-phx-xs font-medium text-slate-500">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-phx-xs font-medium text-slate-500">
         <span>Submitted {formatDateTime(row.createdAt)}</span>
-        {row.managerName ? <span>Manager: {row.managerName}</span> : null}
+        {row.managerName ? <span className="break-words">Manager: {row.managerName}</span> : null}
       </div>
       {(row.slaStatus.isOverdue || row.overlapWarnings.length > 0) ? (
         <div className="mt-2 flex flex-wrap gap-1">
@@ -1191,14 +960,13 @@ function RequestCard({
       ) : null}
       {!canAdminManage ? (
         <button
-          className="mt-2 flex items-center gap-1 text-phx-xs font-bold text-slate-500 transition hover:text-slate-700"
+          className={cn(reportQuietActionClassName, "mt-2.5 min-h-8 w-fit px-2.5 text-phx-xs")}
           onClick={() => onReview(row)}
           type="button"
         >
           {/* For a sick or compensatory request the drawer also holds the dated documents and the
               button that adds more to them, so the label has to say so or the employee never finds it. */}
-          <FileText className="h-3 w-3" />{" "}
-          {row.vacationType === "sick" || row.vacationType === "compensatory" ? "Documents & timeline" : "Timeline"}
+          <FileText className="h-3 w-3" /> {timelineLabel}
         </button>
       ) : null}
 
@@ -1210,13 +978,13 @@ function RequestCard({
       {/* Decision info or action buttons */}
       {row.canDecide ? (
         <Link
-          className="mt-2.5 flex items-center justify-center gap-1.5 rounded-sm border border-orange-300 bg-white px-3 py-1.5 text-phx-xs font-bold text-orange-700 transition hover:bg-orange-50"
+          className={cn(reportDecideLinkClassName, "mt-3 min-h-9 justify-center gap-1.5 px-3 text-phx-xs")}
           href={`${approvalsBase}/${encodeURIComponent(row.id)}`}
         >
           <ArrowRight className="h-3 w-3" /> Decide in Leave Approvals
         </Link>
       ) : (
-        <div className="mt-2 text-phx-xs text-slate-500">
+        <div className="mt-2 break-words text-phx-xs text-slate-500">
           {row.hrDecisionAt ? <p>HR: {formatDateTime(row.hrDecisionAt)}</p> : null}
           {row.managerDecisionAt ? <p>Manager: {formatDateTime(row.managerDecisionAt)}</p> : null}
           {row.managerDecisionComment ? <p className="text-slate-600">{row.managerDecisionComment}</p> : null}
@@ -1225,14 +993,13 @@ function RequestCard({
       )}
 
       {canAdminManage ? (
-        <div className="mt-2 flex gap-2 border-t border-slate-100 pt-2">
+        <div className="mt-2.5 flex gap-2 border-t border-slate-100 pt-2.5">
           <button
-            className="flex items-center gap-1 text-phx-xs font-bold text-slate-500 transition hover:text-slate-700"
+            className={cn(reportQuietActionClassName, "min-h-8 px-2.5 text-phx-xs")}
             onClick={() => onReview(row)}
             type="button"
           >
-            <FileText className="h-3 w-3" />{" "}
-            {row.vacationType === "sick" || row.vacationType === "compensatory" ? "Documents & timeline" : "Timeline"}
+            <FileText className="h-3 w-3" /> {timelineLabel}
           </button>
         </div>
       ) : null}
@@ -1572,7 +1339,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
           nav, header, footer, aside { display: none !important; }
         }
       `}</style>
-      <div className="space-y-3" dir="auto">
+      <div className="space-y-4" dir="auto">
         {showHero ? (
           <AdminPageHero
             description="Employee leave entitlements and request tracking in one admin workspace."
@@ -1604,9 +1371,10 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
 
         {/* Two equal columns on a phone, never a sideways-scrolling strip: `overflow-x-auto` over
             nowrap tabs is the pattern the fits-the-screen rule names. A label that outgrows its half
-            wraps inside the tab. From `sm` the strip is the content-width row it always was. */}
+            wraps inside the tab. From `sm` the strip is the content-width row it always was. The tray
+            is recessed; the chosen tab is the white segment lifted out of it, the accent on its foot. */}
         <div
-          className="grid w-full grid-cols-2 gap-0.5 rounded-sm border border-slate-200 bg-slate-50 p-0.5 sm:flex"
+          className={cn("grid w-full grid-cols-2 gap-1 p-1 sm:flex", reportTraySurfaceClassName)}
           role="tablist"
           aria-label="Vacation report tabs"
         >
@@ -1616,8 +1384,8 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
               <button
                 aria-selected={active}
                 className={cn(
-                  "flex min-h-9 items-center justify-center gap-2 rounded-sm px-3 py-1 text-center text-phx-md font-bold leading-tight transition sm:shrink-0 sm:whitespace-nowrap",
-                  active ? "bg-white text-orange-600 shadow-sm" : "text-slate-500 hover:bg-white/70 hover:text-slate-700",
+                  "relative flex min-h-11 items-center justify-center gap-2 px-4 py-1.5 text-center text-phx-md font-bold leading-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 sm:min-h-10 sm:shrink-0 sm:whitespace-nowrap",
+                  active ? reportTabSelectedClassName : "text-slate-500 hover:bg-white/70 hover:text-slate-800",
                 )}
                 key={tab.value}
                 role="tab"
@@ -1627,12 +1395,13 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                 {tab.label}
                 {tab.count !== null ? (
                   <span className={cn(
-                    "inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-phx-2xs font-bold",
-                    active ? "bg-orange-100 text-orange-700" : "bg-slate-200 text-slate-600",
+                    "inline-flex h-5 min-w-5 items-center justify-center px-1 text-phx-2xs font-black tabular-nums",
+                    active ? "bg-orange-500 text-white" : "bg-slate-200 text-slate-600",
                   )}>
                     {tab.count}
                   </span>
                 ) : null}
+                {active ? <span aria-hidden="true" className="absolute inset-x-2 bottom-0 h-0.5 bg-orange-500" /> : null}
               </button>
             );
           })}
@@ -1742,7 +1511,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                 <div className="flex flex-wrap gap-1.5">
                   {DATE_PRESETS.map((preset) => (
                     <button
-                      className="rounded-sm border border-slate-200 bg-white px-3 py-1.5 text-phx-xs font-bold text-slate-700 transition hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700"
+                      className={cn(reportQuietActionClassName, "min-h-8 px-3 text-phx-xs text-slate-700 hover:border-orange-300 hover:bg-orange-50 hover:text-orange-700")}
                       key={preset.value}
                       onClick={() => applyDatePreset(preset.value)}
                       type="button"
@@ -1769,99 +1538,117 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
           />
         ) : null}
 
-        {showEntitlementsTab && initialData?.leaveBalanceDeductions ? (
+        {/* Someone reading their own leave gets the days taken from it straight under the balance. A
+            team reads the register first and the charges after it (below). */}
+        {showEntitlementsTab && isSelfView && initialData?.leaveBalanceDeductions ? (
           <LeaveBalanceDeductionsPanel data={initialData.leaveBalanceDeductions} isSelfView={isSelfView} />
         ) : null}
 
         {showEntitlementsTab && !isSelfView ? (
-          <div className="space-y-3">
-            {/* Metric cards */}
+          <div className="space-y-4">
+            {/* Counters */}
             {!initialData ? (
-              <div className="grid gap-2 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-                {[0, 1, 2, 3, 4].map((i) => <MetricCardSkeleton key={i} />)}
-              </div>
+              <ReportKpiSkeleton count={5} />
             ) : (
-              <div className="grid gap-2 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-                <MetricCard
-                  description="Active employees in your visible review scope."
-                  label="Active employees"
-                  tone="blue"
-                  value={employeeEligibilitySummary?.activeEmployees ?? 0}
-                />
-                <MetricCard
-                  description="Completed 6 months, can use paid annual leave."
-                  label="Eligible now"
-                  tone="emerald"
-                  value={employeeEligibilitySummary?.eligibleNow ?? 0}
-                />
-                <MetricCard
-                  description="Still inside the first 6 months of service."
-                  label="First 6 months"
-                  tone="orange"
-                  value={employeeEligibilitySummary?.inFirstSixMonths ?? 0}
-                />
-                <MetricCard
-                  description="Need HR data correction before eligibility."
-                  label="Missing hire date"
-                  tone="rose"
-                  value={employeeEligibilitySummary?.missingHireDate ?? 0}
-                />
-                <MetricCard
-                  description="Eligible employees with no paid balance left."
-                  label="Zero balance"
-                  tone="violet"
-                  value={employeeEligibilitySummary?.zeroBalance ?? 0}
-                />
-              </div>
+              <ReportKpiStrip
+                items={[
+                  {
+                    description: "Active employees in your visible review scope.",
+                    icon: <Users className="h-4 w-4" />,
+                    label: "Active employees",
+                    tone: "blue",
+                    value: employeeEligibilitySummary?.activeEmployees ?? 0,
+                  },
+                  {
+                    description: "Completed 6 months, can use paid annual leave.",
+                    icon: <BadgeCheck className="h-4 w-4" />,
+                    label: "Eligible now",
+                    tone: "emerald",
+                    value: employeeEligibilitySummary?.eligibleNow ?? 0,
+                  },
+                  {
+                    description: "Still inside the first 6 months of service.",
+                    icon: <Hourglass className="h-4 w-4" />,
+                    label: "First 6 months",
+                    tone: "orange",
+                    value: employeeEligibilitySummary?.inFirstSixMonths ?? 0,
+                  },
+                  {
+                    description: "Need HR data correction before eligibility.",
+                    icon: <CalendarX2 className="h-4 w-4" />,
+                    label: "Missing hire date",
+                    tone: "rose",
+                    value: employeeEligibilitySummary?.missingHireDate ?? 0,
+                  },
+                  {
+                    description: "Eligible employees with no paid balance left.",
+                    icon: <CircleSlash2 className="h-4 w-4" />,
+                    label: "Zero balance",
+                    tone: "violet",
+                    value: employeeEligibilitySummary?.zeroBalance ?? 0,
+                  },
+                ]}
+              />
             )}
 
-            {/* Eligibility distribution bar */}
+            {/* Eligibility distribution: each share is of the active headcount, the first counter. */}
             {employeeEligibilitySummary ? (
-              <EligibilityDistributionBar
-                eligible={employeeEligibilitySummary.eligibleNow}
-                firstSixMonths={employeeEligibilitySummary.inFirstSixMonths}
-                missingHireDate={employeeEligibilitySummary.missingHireDate}
+              <ReportSegmentBar
+                segments={[
+                  {
+                    hint: `Eligible: ${employeeEligibilitySummary.eligibleNow}`,
+                    key: "eligible",
+                    legend: `Eligible ${employeeEligibilitySummary.eligibleNow}`,
+                    tone: "emerald",
+                    value: employeeEligibilitySummary.eligibleNow,
+                  },
+                  {
+                    hint: `First 6 months: ${employeeEligibilitySummary.inFirstSixMonths}`,
+                    key: "first-six-months",
+                    legend: `First 6 months ${employeeEligibilitySummary.inFirstSixMonths}`,
+                    tone: "amber",
+                    value: employeeEligibilitySummary.inFirstSixMonths,
+                  },
+                  {
+                    hint: `Missing hire date: ${employeeEligibilitySummary.missingHireDate}`,
+                    key: "missing-hire-date",
+                    legend: `Missing data ${employeeEligibilitySummary.missingHireDate}`,
+                    tone: "rose",
+                    value: employeeEligibilitySummary.missingHireDate,
+                  },
+                ]}
+                title="Eligibility distribution"
                 total={employeeEligibilitySummary.activeEmployees}
+                totalLabel={`${employeeEligibilitySummary.activeEmployees} employees`}
               />
             ) : null}
 
-            {/* Table header */}
-            <div className="rounded-sm border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-              <div className="border-b border-slate-100 px-4 py-3">
-                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-emerald-600">
-                      {canAdminManage ? "All entitlements" : "Visible scope review"}
-                    </p>
-                    <h3 className="mt-1 text-base font-extrabold text-slate-900">Employee leave entitlements</h3>
-                    <p className="mt-0.5 text-phx-sm font-medium leading-5 text-slate-500">
-                      Tracks visible employees against the 6-month rule and current annual leave balance.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge className="w-fit border border-slate-200 bg-slate-50 px-2.5 py-1 text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-600">
-                      {employeeEligibility.length} records
-                    </Badge>
-                    <button
-                      className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-2.5 text-phx-2xs font-bold text-slate-600 transition hover:bg-slate-50 print:hidden"
-                      onClick={() => exportEntitlementsCSV(sortedEntitlements)}
-                      title="Export to CSV"
-                      type="button"
-                    >
-                      <Download className="h-3 w-3" /> CSV
-                    </button>
-                    <button
-                      className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-2.5 text-phx-2xs font-bold text-slate-600 transition hover:bg-slate-50 print:hidden"
-                      onClick={() => window.print()}
-                      title="Print report"
-                      type="button"
-                    >
-                      <Printer className="h-3 w-3" /> Print
-                    </button>
-                  </div>
-                </div>
-              </div>
-
+            {/* The register */}
+            <ReportPanel
+              actions={
+                <>
+                  <button
+                    className={reportBandActionClassName}
+                    onClick={() => exportEntitlementsCSV(sortedEntitlements)}
+                    title="Export to CSV"
+                    type="button"
+                  >
+                    <Download className="h-3 w-3" /> CSV
+                  </button>
+                  <button
+                    className={reportBandActionClassName}
+                    onClick={() => window.print()}
+                    title="Print report"
+                    type="button"
+                  >
+                    <Printer className="h-3 w-3" /> Print
+                  </button>
+                </>
+              }
+              count={`${employeeEligibility.length} records`}
+              description="Tracks visible employees against the 6-month rule and current annual leave balance."
+              title="Employee leave entitlements"
+            >
               {/* Desktop table (xl+). table-fixed + colgroup so every column shares the
                   available width and the table never scrolls sideways — cards carry every
                   narrower viewport below. Columns are MERGED, not shrunk, and raw HR IDs are
@@ -1869,37 +1656,37 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
               <div className="hidden xl:block">
                 <table className="w-full table-fixed border-collapse text-left text-phx-sm">
                   <colgroup>
-                    <col className="w-[26%]" />
-                    <col className="w-[17%]" />
-                    <col className="w-[15%]" />
+                    <col className="w-[25%]" />
                     <col className="w-[16%]" />
                     <col className="w-[14%]" />
-                    <col className="w-[12%]" />
+                    <col className="w-[18%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[13%]" />
                   </colgroup>
-                  <thead className="bg-slate-50 text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-500">
+                  <thead className={reportTableHeadClassName}>
                     <tr>
                       <SortableHeader active={entitlementSort === "fullName"} direction={entitlementSortDir} sortKey="fullName" onSort={toggleEntitlementSort}>Employee</SortableHeader>
                       <SortableHeader active={entitlementSort === "daysSinceHire"} direction={entitlementSortDir} sortKey="daysSinceHire" onSort={toggleEntitlementSort}>Hire &amp; tenure</SortableHeader>
-                      <th className="border-b border-r border-slate-100 px-3 py-2.5">Eligibility</th>
+                      <th className={reportTableHeadCellClassName}>Eligibility</th>
                       <SortableHeader active={entitlementSort === "annualBalanceDays"} direction={entitlementSortDir} sortKey="annualBalanceDays" onSort={toggleEntitlementSort}>Balance</SortableHeader>
-                      <th className="border-b border-r border-slate-100 px-3 py-2.5">Manager</th>
-                      <th className="border-b border-slate-100 px-3 py-2.5">Review</th>
+                      <th className={reportTableHeadCellClassName}>Manager</th>
+                      <th className="border-b border-slate-100 px-4 py-2.5">Review</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {paginatedEntitlements.map((row) => (
-                      <tr key={row.hrId} className="bg-white align-top transition hover:bg-emerald-50/30">
-                        <td className="border-r border-slate-100 px-3 py-2.5">
+                      <tr key={row.hrId} className={reportTableRowClassName}>
+                        <td className={reportTableCellClassName}>
                           <p className="break-words font-bold text-slate-900">{row.displayName}</p>
                           <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">{[row.departmentName, row.lineName].filter(Boolean).join(" / ") || "—"}</p>
                           <p className="text-phx-xs text-slate-400">{employmentStatusLabel(row.employmentStatus) || "—"}</p>
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
-                          <p className="font-semibold text-slate-700">{formatDate(row.hireDate)}</p>
+                        <td className={reportTableCellClassName}>
+                          <p className="font-semibold tabular-nums text-slate-700">{formatDate(row.hireDate)}</p>
                           <p className="mt-0.5 text-phx-xs font-medium text-slate-500">{row.daysSinceHire == null ? "—" : vacationDaysLabel(row.daysSinceHire)} since hire</p>
                           <p className="text-phx-xs text-slate-400">6-mo: {formatDate(row.sixMonthAnniversary)}</p>
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
+                        <td className={reportTableCellClassName}>
                           <Badge variant={eligibilityBadgeVariant(row.eligibilityStatus)}>
                             {eligibilityStatusLabel(row.eligibilityStatus)}
                           </Badge>
@@ -1907,20 +1694,21 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                             <p className="mt-1 text-phx-xs font-bold text-amber-700">{vacationDaysLabel(row.daysUntilEligibility ?? 0)} left</p>
                           ) : null}
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
-                          <p className="font-bold text-slate-900">
-                            {row.annualBalanceDays < 0
-                              ? `${formatDays(Math.abs(row.annualBalanceDays))} below zero`
-                              : `${formatDays(row.annualBalanceDays)} left`}
+                        <td className={reportTableCellClassName}>
+                          {/* The same words the cards and the CSV carry, from the one function: a balance
+                              below zero reads "2 days below zero", never a minus figure. */}
+                          <p className={cn("font-bold tabular-nums", row.annualBalanceDays < 0 ? "text-rose-700" : "text-slate-900")}>
+                            {annualBalanceLabel(row.annualBalanceDays, "left")}
                           </p>
-                          <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
+                          <ReportUsedMeter className="mt-1.5" entitlementDays={row.annualEntitlementDays} usedDays={row.annualUsedDays} />
+                          <p className="mt-1 text-phx-xs font-medium tabular-nums text-slate-500">
                             {formatDays(row.annualEntitlementDays)} total / {formatDays(row.annualUsedDays)} used
                           </p>
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
+                        <td className={reportTableCellClassName}>
                           <p className="break-words font-semibold text-slate-700">{row.managerName ?? "—"}</p>
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-4 py-3">
                           {row.reviewFlags.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {row.reviewFlags.map((flag) => (
@@ -1928,14 +1716,14 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                               ))}
                             </div>
                           ) : (
-                            <span className="text-phx-xs font-bold text-emerald-600">No issue</span>
+                            <span className="text-phx-xs font-bold text-emerald-700">No issue</span>
                           )}
                         </td>
                       </tr>
                     ))}
                     {paginatedEntitlements.length === 0 ? (
                       <tr>
-                        <td className="border-b border-slate-100 px-4 py-8 text-center text-phx-md font-medium text-slate-500" colSpan={6}>
+                        <td className="border-b border-slate-100 px-4 py-10 text-center text-phx-md font-medium text-slate-500" colSpan={6}>
                           No active employees matched the current filters.
                         </td>
                       </tr>
@@ -1945,20 +1733,26 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                 <PaginationControls page={entitlementPage} pageSize={PAGE_SIZE} total={sortedEntitlements.length} onPageChange={setEntitlementPage} />
               </div>
 
-              {/* Card view (< xl) */}
-              <div className="block xl:hidden space-y-2 p-3">
+              {/* Card view (< xl): one column on a phone, two from a tablet. */}
+              <div className="block xl:hidden bg-slate-50/60 p-3">
                 {paginatedEntitlements.length === 0 ? (
-                  <p className="py-6 text-center text-phx-md font-medium text-slate-500">
-                    No active employees matched the current filters.
-                  </p>
+                  <ReportEmptyState icon={<Users className="h-5 w-5" />}>No active employees matched the current filters.</ReportEmptyState>
                 ) : (
-                  paginatedEntitlements.map((row) => (
-                    <EntitlementCard key={row.hrId} row={row} />
-                  ))
+                  <div className="grid gap-2.5 md:grid-cols-2">
+                    {paginatedEntitlements.map((row) => (
+                      <EntitlementCard key={row.hrId} row={row} />
+                    ))}
+                  </div>
                 )}
                 <PaginationControls page={entitlementPage} pageSize={PAGE_SIZE} total={sortedEntitlements.length} onPageChange={setEntitlementPage} />
               </div>
-            </div>
+            </ReportPanel>
+
+            {/* The days taken from annual leave for a deduction, AFTER the register they explain. They
+                were printed in full above it, which pushed the register far down the page. */}
+            {initialData?.leaveBalanceDeductions ? (
+              <LeaveBalanceDeductionsPanel data={initialData.leaveBalanceDeductions} isSelfView={isSelfView} />
+            ) : null}
           </div>
         ) : null}
 
@@ -1967,242 +1761,253 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
         {/* ══════════════════════════════════════════════════════════ */}
 
         {showRequestsTab ? (
-          <div className="space-y-3">
-            {/* Metric cards */}
+          <div className="space-y-4">
+            {/* Counters */}
             {!initialData ? (
-              <div className="grid gap-2 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-                {[0, 1, 2, 3, 4].map((i) => <MetricCardSkeleton key={i} />)}
-              </div>
+              <ReportKpiSkeleton count={5} />
             ) : isSelfView ? (
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-                <MetricCard
-                  description="Waiting on your manager or HR."
-                  label="Pending"
-                  tone="orange"
-                  value={summary?.pending ?? 0}
-                />
-                <MetricCard
-                  description="Approved by HR."
-                  label="Approved"
-                  tone="emerald"
-                  value={summary?.approved ?? 0}
-                />
-                <MetricCard
-                  description="Rejected by your manager or HR."
-                  label="Rejected"
-                  tone="rose"
-                  value={summary?.rejected ?? 0}
-                />
-                <MetricCard
-                  description={`${formatDays(summary?.paidDays ?? 0)} paid · ${formatDays(summary?.unpaidDays ?? 0)} unpaid`}
-                  label="Days requested"
-                  tone="violet"
-                  value={formatDays((summary?.paidDays ?? 0) + (summary?.unpaidDays ?? 0))}
-                />
-              </div>
+              <ReportKpiStrip
+                items={[
+                  {
+                    description: "Waiting on your manager or HR.",
+                    icon: <Clock className="h-4 w-4" />,
+                    label: "Pending",
+                    tone: "orange",
+                    value: summary?.pending ?? 0,
+                  },
+                  {
+                    description: "Approved by HR.",
+                    icon: <BadgeCheck className="h-4 w-4" />,
+                    label: "Approved",
+                    tone: "emerald",
+                    value: summary?.approved ?? 0,
+                  },
+                  {
+                    description: "Rejected by your manager or HR.",
+                    icon: <XCircle className="h-4 w-4" />,
+                    label: "Rejected",
+                    tone: "rose",
+                    value: summary?.rejected ?? 0,
+                  },
+                  {
+                    description: `${formatDays(summary?.paidDays ?? 0)} paid · ${formatDays(summary?.unpaidDays ?? 0)} unpaid`,
+                    icon: <CalendarDays className="h-4 w-4" />,
+                    label: "Days requested",
+                    tone: "violet",
+                    value: formatDays((summary?.paidDays ?? 0) + (summary?.unpaidDays ?? 0)),
+                  },
+                ]}
+              />
             ) : (
-              <div className="grid gap-2 xs:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-                <MetricCard
-                  description="Visible requests after applied filters."
-                  label="Total"
-                  tone="blue"
-                  value={summary?.total ?? 0}
-                />
-                <MetricCard
-                  description="Awaiting manager or HR decision."
-                  label="Pending"
-                  tone="orange"
-                  value={summary?.pending ?? 0}
-                />
-                <MetricCard
-                  description="Approved by HR final review."
-                  label="Approved"
-                  tone="emerald"
-                  value={summary?.approved ?? 0}
-                />
-                <MetricCard
-                  description="Rejected by HR final review."
-                  label="Rejected"
-                  tone="rose"
-                  value={summary?.rejected ?? 0}
-                />
-                <MetricCard
-                  description={`${formatDays(summary?.paidDays ?? 0)} paid / ${formatDays(summary?.unpaidDays ?? 0)} unpaid days.`}
-                  label="Days"
-                  tone="violet"
-                  value={`${formatDays((summary?.paidDays ?? 0) + (summary?.unpaidDays ?? 0))}`}
-                />
-              </div>
+              <ReportKpiStrip
+                items={[
+                  {
+                    description: "Visible requests after applied filters.",
+                    icon: <ClipboardList className="h-4 w-4" />,
+                    label: "Total",
+                    tone: "blue",
+                    value: summary?.total ?? 0,
+                  },
+                  {
+                    description: "Awaiting manager or HR decision.",
+                    icon: <Clock className="h-4 w-4" />,
+                    label: "Pending",
+                    tone: "orange",
+                    value: summary?.pending ?? 0,
+                  },
+                  {
+                    description: "Approved by HR final review.",
+                    icon: <BadgeCheck className="h-4 w-4" />,
+                    label: "Approved",
+                    tone: "emerald",
+                    value: summary?.approved ?? 0,
+                  },
+                  {
+                    description: "Rejected by HR final review.",
+                    icon: <XCircle className="h-4 w-4" />,
+                    label: "Rejected",
+                    tone: "rose",
+                    value: summary?.rejected ?? 0,
+                  },
+                  {
+                    description: `${formatDays(summary?.paidDays ?? 0)} paid / ${formatDays(summary?.unpaidDays ?? 0)} unpaid days.`,
+                    icon: <CalendarDays className="h-4 w-4" />,
+                    label: "Days",
+                    tone: "violet",
+                    value: `${formatDays((summary?.paidDays ?? 0) + (summary?.unpaidDays ?? 0))}`,
+                  },
+                ]}
+              />
             )}
 
             {/* HR's operating view (queue by stage, SLA breaches, evidence backlog, the daily SLA
                 run). None of it is about the viewer's own requests, so an own-leave viewer skips it. */}
             {dashboard && !isSelfView ? (
-              <div className={cn("grid gap-2", showsDailySlaRunCard({ canAdminManage, isSelfView }) ? "md:grid-cols-4" : "md:grid-cols-3")}>
-                <div className="rounded-sm border border-slate-200 bg-white p-3">
-                  <p className="text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-500">Pending by stage</p>
-                  <p className="mt-1 text-xl font-black text-slate-900">{dashboard.pendingByStage.total}</p>
-                  <p className="text-phx-xs font-semibold text-slate-500">Manager {dashboard.pendingByStage.manager} / HR {dashboard.pendingByStage.hr}</p>
-                </div>
-                <div className="rounded-sm border border-slate-200 bg-white p-3">
-                  <p className="text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-500">Overdue SLA</p>
-                  <p className="mt-1 text-xl font-black text-rose-700">{dashboard.overdueBySla.total}</p>
-                  <p className="text-phx-xs font-semibold text-slate-500">Manager {dashboard.overdueBySla.manager} / HR {dashboard.overdueBySla.hr}</p>
-                </div>
-                <div className="rounded-sm border border-slate-200 bg-white p-3">
-                  <p className="text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-500">Evidence review</p>
-                  <p className="mt-1 text-xl font-black text-slate-900">{dashboard.evidence.pending + dashboard.evidence.needsFollowUp + dashboard.evidence.rejected}</p>
-                  <p className="text-phx-xs font-semibold text-slate-500">Pending {dashboard.evidence.pending} / rejected {dashboard.evidence.rejected}</p>
-                </div>
-                {/* The background job's last run is an HR operations fact — Super Admin and HR only. */}
-                {showsDailySlaRunCard({ canAdminManage, isSelfView }) ? (
-                  <div className="rounded-sm border border-slate-200 bg-white p-3">
-                    <p className="text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-500">Daily SLA run</p>
-                    <p className="mt-1 text-xl font-black text-slate-900">{dashboard.dailyEscalationRunStatus.status}</p>
-                    <p className="text-phx-xs font-semibold text-slate-500">{dashboard.dailyEscalationRunStatus.runDate ? formatDate(dashboard.dailyEscalationRunStatus.runDate) : "No run recorded"}</p>
-                  </div>
-                ) : null}
-              </div>
+              <ReportFigureStrip
+                figures={[
+                  {
+                    key: "pending-by-stage",
+                    label: "Pending by stage",
+                    note: `Manager ${dashboard.pendingByStage.manager} / HR ${dashboard.pendingByStage.hr}`,
+                    value: dashboard.pendingByStage.total,
+                  },
+                  {
+                    key: "overdue-sla",
+                    label: "Overdue SLA",
+                    note: `Manager ${dashboard.overdueBySla.manager} / HR ${dashboard.overdueBySla.hr}`,
+                    value: dashboard.overdueBySla.total,
+                    valueClassName: "text-rose-700",
+                  },
+                  {
+                    key: "evidence-review",
+                    label: "Evidence review",
+                    note: `Pending ${dashboard.evidence.pending} / rejected ${dashboard.evidence.rejected}`,
+                    value: dashboard.evidence.pending + dashboard.evidence.needsFollowUp + dashboard.evidence.rejected,
+                  },
+                  /* The background job's last run is an HR operations fact — Super Admin and HR only. */
+                  ...(showsDailySlaRunCard({ canAdminManage, isSelfView }) ? (
+                    [
+                      {
+                        key: "daily-sla-run",
+                        label: "Daily SLA run",
+                        note: dashboard.dailyEscalationRunStatus.runDate ? formatDate(dashboard.dailyEscalationRunStatus.runDate) : "No run recorded",
+                        value: dashboard.dailyEscalationRunStatus.status,
+                      },
+                    ]
+                  ) : []),
+                ]}
+              />
             ) : null}
 
             {/* Distribution bars */}
             {summary && !isSelfView ? (
-              <div className="grid gap-2 md:grid-cols-2">
-                <StatusDistributionBar
-                  approved={summary.approved}
-                  pending={summary.pending}
-                  rejected={summary.rejected}
+              <div className="grid gap-4 md:grid-cols-2">
+                <ReportSegmentBar
+                  segments={[
+                    { hint: `Approved: ${summary.approved}`, key: "approved", legend: `Approved ${summary.approved}`, tone: "emerald", value: summary.approved },
+                    { hint: `Pending: ${summary.pending}`, key: "pending", legend: `Pending ${summary.pending}`, tone: "amber", value: summary.pending },
+                    { hint: `Rejected: ${summary.rejected}`, key: "rejected", legend: `Rejected ${summary.rejected}`, tone: "rose", value: summary.rejected },
+                  ]}
+                  title="Request status distribution"
                   total={summary.total}
+                  totalLabel={`${summary.total} total`}
                 />
-                <PaidUnpaidBar
-                  paidDays={summary.paidDays}
-                  unpaidDays={summary.unpaidDays}
+                <ReportSegmentBar
+                  segments={[
+                    { hint: `Paid: ${formatDays(summary.paidDays)}`, key: "paid", legend: `Paid ${vacationDaysLabel(summary.paidDays)}`, tone: "emerald", value: summary.paidDays },
+                    { hint: `Unpaid: ${formatDays(summary.unpaidDays)}`, key: "unpaid", legend: `Unpaid ${vacationDaysLabel(summary.unpaidDays)}`, tone: "amber", value: summary.unpaidDays },
+                  ]}
+                  title="Paid vs Unpaid days"
+                  total={summary.paidDays + summary.unpaidDays}
+                  totalLabel={`${formatDays(summary.paidDays + summary.unpaidDays)} total`}
                 />
               </div>
             ) : null}
 
-            {/* Admin controls */}
-            {canAdminManage ? (
-              <div className="rounded-sm border border-slate-200 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-orange-600">Admin controls</p>
-                    <h3 className="mt-1 text-base font-extrabold text-slate-900">Employee master requests</h3>
-                  </div>
-                  <Button
-                    className="gap-2 rounded-sm bg-orange-500 px-4 py-2 text-phx-sm font-bold text-white hover:bg-orange-600"
-                    onClick={startAdminAdd}
+            {/* The requests. Recording a new vacation sits on the panel's own band (HR and the Super
+                Admin only), and its form opens in a tray under the band, above the rows it adds to. */}
+            <ReportPanel
+              actions={
+                <>
+                  {canAdminManage ? (
+                    <Button
+                      className={cn("h-9 gap-1.5 bg-orange-500 px-3 text-phx-xs font-bold text-white hover:bg-orange-600 sm:h-8 print:hidden", reportFilledControlDepthClassName)}
+                      onClick={startAdminAdd}
+                      type="button"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add Vacation
+                    </Button>
+                  ) : null}
+                  <button
+                    className={reportBandActionClassName}
+                    onClick={() => exportRequestsCSV(sortedRequests)}
+                    title="Export to CSV"
                     type="button"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Vacation
-                  </Button>
-                </div>
-
-                {adminMode ? (
-                  <div className="mt-4 grid gap-3 rounded-sm border border-orange-100 bg-orange-50/40 p-3 xs:grid-cols-2 xl:grid-cols-4">
-                    <label className="space-y-1.5 xs:col-span-2">
-                      <span className={labelClass}>Employee</span>
-                      <SearchableSelect className={selectClass} value={adminForm.employeeHrId} onChange={(event) => updateAdminForm("employeeHrId", event.target.value)}>
-                        <option value="">Select employee</option>
-                        {(options?.employees ?? []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                      </SearchableSelect>
-                    </label>
-                    <label className="space-y-1.5">
-                      <span className={labelClass}>Type</span>
-                      <SearchableSelect className={selectClass} value={adminForm.vacationType} onChange={(event) => updateAdminForm("vacationType", event.target.value)}>
-                        {addVacationTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                      </SearchableSelect>
-                    </label>
-                    <label className="space-y-1.5">
-                      <span className={labelClass}>Status</span>
-                      <SearchableSelect className={selectClass} value={adminForm.status} onChange={(event) => updateAdminForm("status", event.target.value)}>
-                        {VACATION_STATUSES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                      </SearchableSelect>
-                    </label>
-                    <label className="space-y-1.5">
-                      <span className={labelClass}>Day part</span>
-                      <SearchableSelect className={selectClass} value={adminForm.dayPart} onChange={(event) => updateAdminForm("dayPart", event.target.value)}>
-                        {VACATION_DAY_PARTS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                      </SearchableSelect>
-                    </label>
-                    <label className="space-y-1.5">
-                      <span className={labelClass}>From</span>
-                      <Input type="date" value={adminForm.startDate} onChange={(event) => updateAdminForm("startDate", event.target.value)} />
-                    </label>
-                    <label className="space-y-1.5">
-                      <span className={labelClass}>To</span>
-                      <Input type="date" value={adminForm.endDate} onChange={(event) => updateAdminForm("endDate", event.target.value)} />
-                    </label>
-                    <label className="space-y-1.5 xs:col-span-2">
-                      <span className={labelClass}>Admin note</span>
-                      <Input value={adminForm.notes} onChange={(event) => updateAdminForm("notes", event.target.value)} />
-                    </label>
-                    <div className="flex items-end gap-2 xs:col-span-2">
-                      <Button
-                        className="h-9 flex-1 rounded-sm bg-orange-500 text-phx-sm font-bold text-white hover:bg-orange-600"
-                        disabled={Boolean(actingId)}
-                        onClick={submitAdminForm}
-                        type="button"
-                      >
-                        Create Vacation
-                      </Button>
-                      <Button
-                        className="h-9 rounded-sm border border-slate-200 bg-white text-phx-sm font-bold text-slate-700 hover:bg-slate-50"
-                        disabled={Boolean(actingId)}
-                        onClick={() => setAdminMode(null)}
-                        type="button"
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-
-            {/* Requests table */}
-            <div className="rounded-sm border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-              <div className="border-b border-slate-100 px-4 py-3">
-                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-orange-600">
-                      {canAdminManage ? "All requests" : "Request history"}
-                    </p>
-                    <h3 className="mt-1 text-base font-extrabold text-slate-900">{isSelfView ? "My vacation requests" : "Vacation requests"}</h3>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge className="w-fit border border-slate-200 bg-slate-50 px-2.5 py-1 text-phx-2xs font-bold uppercase tracking-[0.12em] text-slate-600">
-                      {rows.length} requests
-                    </Badge>
-                    <button
-                      className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-2.5 text-phx-2xs font-bold text-slate-600 transition hover:bg-slate-50 print:hidden"
-                      onClick={() => exportRequestsCSV(sortedRequests)}
-                      title="Export to CSV"
+                    <Download className="h-3 w-3" /> CSV
+                  </button>
+                  {canExport ? (
+                    <a
+                      className={reportBandAccentActionClassName}
+                      href={auditExportHref}
+                      title="Audit-grade XLSX export"
+                    >
+                      <Download className="h-3 w-3" /> Audit XLSX
+                    </a>
+                  ) : null}
+                  <button
+                    className={reportBandActionClassName}
+                    onClick={() => window.print()}
+                    title="Print report"
+                    type="button"
+                  >
+                    <Printer className="h-3 w-3" /> Print
+                  </button>
+                </>
+              }
+              count={`${rows.length} requests`}
+              title={isSelfView ? "My vacation requests" : "Vacation requests"}
+            >
+              {canAdminManage && adminMode ? (
+                <div className={cn("m-3 grid gap-3 p-3 xs:grid-cols-2 xl:grid-cols-4 print:hidden", reportTraySurfaceClassName)}>
+                  <label className="space-y-1.5 xs:col-span-2">
+                    <span className={labelClass}>Employee</span>
+                    <SearchableSelect className={selectClass} value={adminForm.employeeHrId} onChange={(event) => updateAdminForm("employeeHrId", event.target.value)}>
+                      <option value="">Select employee</option>
+                      {(options?.employees ?? []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </SearchableSelect>
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className={labelClass}>Type</span>
+                    <SearchableSelect className={selectClass} value={adminForm.vacationType} onChange={(event) => updateAdminForm("vacationType", event.target.value)}>
+                      {addVacationTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </SearchableSelect>
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className={labelClass}>Status</span>
+                    <SearchableSelect className={selectClass} value={adminForm.status} onChange={(event) => updateAdminForm("status", event.target.value)}>
+                      {VACATION_STATUSES.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </SearchableSelect>
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className={labelClass}>Day part</span>
+                    <SearchableSelect className={selectClass} value={adminForm.dayPart} onChange={(event) => updateAdminForm("dayPart", event.target.value)}>
+                      {VACATION_DAY_PARTS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </SearchableSelect>
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className={labelClass}>From</span>
+                    <Input type="date" value={adminForm.startDate} onChange={(event) => updateAdminForm("startDate", event.target.value)} />
+                  </label>
+                  <label className="space-y-1.5">
+                    <span className={labelClass}>To</span>
+                    <Input type="date" value={adminForm.endDate} onChange={(event) => updateAdminForm("endDate", event.target.value)} />
+                  </label>
+                  <label className="space-y-1.5 xs:col-span-2">
+                    <span className={labelClass}>Admin note</span>
+                    <Input value={adminForm.notes} onChange={(event) => updateAdminForm("notes", event.target.value)} />
+                  </label>
+                  <div className="flex items-end gap-2 xs:col-span-2">
+                    <Button
+                      className={cn("h-9 flex-1 bg-orange-500 text-phx-sm font-bold text-white hover:bg-orange-600", reportFilledControlDepthClassName)}
+                      disabled={Boolean(actingId)}
+                      onClick={submitAdminForm}
                       type="button"
                     >
-                      <Download className="h-3 w-3" /> CSV
-                    </button>
-                    {canExport ? (
-                      <a
-                        className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-orange-200 bg-orange-50 px-2.5 text-phx-2xs font-bold text-orange-700 transition hover:bg-orange-100 print:hidden"
-                        href={auditExportHref}
-                        title="Audit-grade XLSX export"
-                      >
-                        <Download className="h-3 w-3" /> Audit XLSX
-                      </a>
-                    ) : null}
-                    <button
-                      className="inline-flex h-7 items-center gap-1.5 rounded-sm border border-slate-200 bg-white px-2.5 text-phx-2xs font-bold text-slate-600 transition hover:bg-slate-50 print:hidden"
-                      onClick={() => window.print()}
-                      title="Print report"
+                      Create Vacation
+                    </Button>
+                    <Button
+                      className="h-9 border border-slate-200 bg-white text-phx-sm font-bold text-slate-700 hover:bg-slate-50"
+                      disabled={Boolean(actingId)}
+                      onClick={() => setAdminMode(null)}
                       type="button"
                     >
-                      <Printer className="h-3 w-3" /> Print
-                    </button>
+                      Cancel
+                    </Button>
                   </div>
                 </div>
-              </div>
+              ) : null}
 
               {/* Desktop table (xl+). An own-leave viewer never gets it: its Employee and Manager
                   columns name the same two people on every row — the cards below serve every width.
@@ -2223,34 +2028,34 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                     <col className="w-[9%]" />
                     <col className="w-[14%]" />
                   </colgroup>
-                  <thead className="bg-slate-50 text-phx-2xs font-bold uppercase tracking-[0.10em] text-slate-500">
+                  <thead className={reportTableHeadClassName}>
                     <tr>
-                      <SortableHeader active={requestSort === "employeeName"} direction={requestSortDir} sortKey="employeeName" onSort={toggleRequestSort}>Employee</SortableHeader>
-                      <SortableHeader active={requestSort === "createdAt"} direction={requestSortDir} sortKey="createdAt" onSort={toggleRequestSort}>Submitted</SortableHeader>
-                      <th className="border-b border-r border-slate-100 px-3 py-2.5">Type</th>
-                      <SortableHeader active={requestSort === "startDate"} direction={requestSortDir} sortKey="startDate" onSort={toggleRequestSort}>Dates</SortableHeader>
-                      <th className="border-b border-r border-slate-100 px-3 py-2.5">Balance &amp; pay</th>
-                      <SortableHeader active={requestSort === "status"} direction={requestSortDir} sortKey="status" onSort={toggleRequestSort}>Status</SortableHeader>
-                      <th className="border-b border-r border-slate-100 px-3 py-2.5">Manager</th>
+                      <SortableHeader active={requestSort === "employeeName"} className="px-3" direction={requestSortDir} sortKey="employeeName" onSort={toggleRequestSort}>Employee</SortableHeader>
+                      <SortableHeader active={requestSort === "createdAt"} className="px-3" direction={requestSortDir} sortKey="createdAt" onSort={toggleRequestSort}>Submitted</SortableHeader>
+                      <th className={reportTableDenseHeadCellClassName}>Type</th>
+                      <SortableHeader active={requestSort === "startDate"} className="px-3" direction={requestSortDir} sortKey="startDate" onSort={toggleRequestSort}>Dates</SortableHeader>
+                      <th className={reportTableDenseHeadCellClassName}>Balance &amp; pay</th>
+                      <SortableHeader active={requestSort === "status"} className="px-3" direction={requestSortDir} sortKey="status" onSort={toggleRequestSort}>Status</SortableHeader>
+                      <th className={reportTableDenseHeadCellClassName}>Manager</th>
                       <th className="border-b border-slate-100 px-3 py-2.5">{canAdminManage ? "Decision / Admin" : "Decision"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {paginatedRequests.map((row) => (
-                      <tr key={row.id} className="bg-white align-top transition hover:bg-orange-50/30">
-                        <td className="border-r border-slate-100 px-3 py-2.5">
+                      <tr key={row.id} className={reportTableRowClassName}>
+                        <td className={reportTableDenseCellClassName}>
                           <p className="break-words font-bold text-slate-900">{row.employeeName}</p>
                           <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">{[row.departmentName, row.lineName].filter(Boolean).join(" / ") || "—"}</p>
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
-                          <p className="break-words text-phx-xs font-semibold text-slate-700">{formatDateTime(row.createdAt)}</p>
-                          <p className="mt-0.5 break-words text-phx-2xs font-medium text-slate-400" title={row.id}>{row.requestCode}</p>
+                        <td className={reportTableDenseCellClassName}>
+                          <p className="break-words text-phx-xs font-semibold tabular-nums text-slate-700">{formatDateTime(row.createdAt)}</p>
+                          <p className="mt-0.5 break-words text-phx-2xs font-medium tabular-nums text-slate-400" title={row.id}>{row.requestCode}</p>
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
+                        <td className={reportTableDenseCellClassName}>
                           <p className="break-words font-semibold text-slate-800">{vacationTypeLabel(row.vacationType)}</p>
                           <p className="text-phx-xs text-slate-500">{vacationDayPartLabel(row.dayPart)}</p>
                           {row.vacationType === "compensatory" ? (
-                            <div className="mt-1.5 rounded-sm border border-orange-100 bg-orange-50/70 px-2 py-1.5 text-phx-2xs font-semibold leading-4 text-orange-900">
+                            <div className="mt-1.5 border border-orange-100 bg-orange-50/70 px-2 py-1.5 text-phx-2xs font-semibold leading-4 text-orange-900">
                               <p className="break-words">{row.compensatoryEventName ?? "Event"}</p>
                               <p className="break-words text-orange-700">{[row.compensatoryEventDate, row.compensatoryEventLocation].filter(Boolean).join(" / ")}</p>
                               <RowEvidence canReviewAttachments={canReviewAttachments} row={row} />
@@ -2258,16 +2063,16 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                           ) : null}
                           {row.vacationType === "sick" ? <RowEvidence canReviewAttachments={canReviewAttachments} row={row} /> : null}
                           {row.vacationType === "other" && row.notes ? (
-                            <p className="mt-1.5 break-words rounded-sm border border-amber-100 bg-amber-50/70 px-2 py-1.5 text-phx-2xs font-semibold leading-4 text-amber-900">{row.notes}</p>
+                            <p className="mt-1.5 break-words border border-amber-100 bg-amber-50/70 px-2 py-1.5 text-phx-2xs font-semibold leading-4 text-amber-900">{row.notes}</p>
                           ) : null}
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
-                          <p className="font-semibold text-slate-700">{formatDate(row.startDate)}</p>
-                          <p className="text-phx-xs text-slate-400">to {formatDate(row.endDate)}</p>
+                        <td className={reportTableDenseCellClassName}>
+                          <p className="font-semibold tabular-nums text-slate-700">{formatDate(row.startDate)}</p>
+                          <p className="text-phx-xs tabular-nums text-slate-400">to {formatDate(row.endDate)}</p>
                           <p className="mt-0.5 text-phx-sm font-bold text-slate-900">{vacationDaysLabel(row.durationDays)}</p>
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
-                          <p className="break-words text-slate-700">
+                        <td className={reportTableDenseCellClassName}>
+                          <p className="break-words tabular-nums text-slate-700">
                             <span className="font-semibold">{formatDays(row.balanceBeforeDays)}</span>
                             <span className="mx-1 text-slate-400">&rarr;</span>
                             <span className="font-bold text-slate-900">{formatDays(row.balanceAfterDays)}</span>
@@ -2284,7 +2089,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                           ) : null}
                           {row.unpaidReason ? <p className="mt-1 text-phx-2xs font-bold text-amber-700">{vacationUnpaidReasonLabel(row.unpaidReason)}</p> : null}
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
+                        <td className={reportTableDenseCellClassName}>
                           <Badge variant={statusBadgeVariant(row.status)}>{vacationReportStatusLabel(row)}</Badge>
                           {row.slaStatus.isOverdue ? (
                             <p className="mt-1 text-phx-2xs font-bold text-rose-700">SLA overdue</p>
@@ -2293,13 +2098,13 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                             <p className="mt-1 text-phx-2xs font-bold text-amber-700">{overlapWarningsLabel(row.overlapWarnings.length)}</p>
                           ) : null}
                         </td>
-                        <td className="border-r border-slate-100 px-3 py-2.5">
+                        <td className={reportTableDenseCellClassName}>
                           <p className="break-words font-semibold text-slate-700">{row.managerName ?? "—"}</p>
                           {row.managerOfManagerName ? <p className="mt-0.5 break-words text-phx-2xs text-slate-400">MoM: {row.managerOfManagerName}</p> : null}
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-3 py-3">
                           <button
-                            className="mb-2 flex items-center gap-1 rounded-sm border border-slate-200 bg-white px-2 py-1 text-phx-2xs font-bold text-slate-600 transition hover:bg-slate-50"
+                            className={cn(reportQuietActionClassName, "mb-2")}
                             onClick={() => openRequestReview(row)}
                             type="button"
                           >
@@ -2308,14 +2113,14 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                           </button>
                           {row.canDecide ? (
                             <Link
-                              className="flex items-center gap-1 rounded-sm border border-orange-300 bg-white px-2 py-1 text-phx-2xs font-bold text-orange-700 transition hover:bg-orange-50"
+                              className={cn(reportDecideLinkClassName, "flex")}
                               href={`${approvalsBase}/${encodeURIComponent(row.id)}`}
                             >
-                              <ArrowRight className="h-3 w-3" /> Decide in Leave Approvals
+                              <ArrowRight className="h-3 w-3 shrink-0" /> Decide in Leave Approvals
                             </Link>
                           ) : (
-                            <div className="text-phx-xs">
-                              <p className="font-medium text-slate-600">{row.hrDecisionAt ? formatDateTime(row.hrDecisionAt) : row.managerDecisionAt ? formatDateTime(row.managerDecisionAt) : "—"}</p>
+                            <div className="break-words text-phx-xs">
+                              <p className="font-medium tabular-nums text-slate-600">{row.hrDecisionAt ? formatDateTime(row.hrDecisionAt) : row.managerDecisionAt ? formatDateTime(row.managerDecisionAt) : "—"}</p>
                               {row.managerDecisionComment ? <p className="mt-0.5 leading-4 text-slate-500">{row.managerDecisionComment}</p> : null}
                               {row.hrDecisionComment ? <p className="mt-0.5 leading-4 text-slate-500">{row.hrDecisionComment}</p> : null}
                             </div>
@@ -2325,7 +2130,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                     ))}
                     {paginatedRequests.length === 0 ? (
                       <tr>
-                        <td className="border-b border-slate-100 px-4 py-8 text-center text-phx-md font-medium text-slate-500" colSpan={8}>
+                        <td className="border-b border-slate-100 px-4 py-10 text-center text-phx-md font-medium text-slate-500" colSpan={8}>
                           No vacation requests found.
                         </td>
                       </tr>
@@ -2338,59 +2143,63 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
 
               {/* Card view (< xl) — and every width for an own-leave viewer, two cards a row from
                   `lg` so a laptop is not one long column. */}
-              <div className={isSelfView ? "grid gap-2 p-3 lg:grid-cols-2" : "block xl:hidden space-y-2 p-3"}>
+              <div className={cn("bg-slate-50/60 p-3", isSelfView ? null : "block xl:hidden")}>
                 {paginatedRequests.length === 0 ? (
-                  <p className="py-6 text-center text-phx-md font-medium text-slate-500 lg:col-span-2">
+                  <ReportEmptyState icon={<CalendarDays className="h-5 w-5" />}>
                     {isSelfView ? "You have no vacation requests yet." : "No vacation requests found."}
-                  </p>
+                  </ReportEmptyState>
                 ) : (
-                  paginatedRequests.map((row) => (
-                    <RequestCard
-                      key={row.id}
-                      actingId={actingId}
-                      canAdminManage={canAdminManage}
-                      canReviewAttachments={canReviewAttachments}
-                      selfView={isSelfView}
-                      viewerHrId={viewerHrId}
-                      approvalsBase={approvalsBase}
-                      onResubmit={resubmit}
-                      onReview={openRequestReview}
-                      row={row}
-                    />
-                  ))
+                  <div className={cn("grid gap-2.5", isSelfView ? "lg:grid-cols-2" : "md:grid-cols-2")}>
+                    {paginatedRequests.map((row) => (
+                      <RequestCard
+                        key={row.id}
+                        actingId={actingId}
+                        canAdminManage={canAdminManage}
+                        canReviewAttachments={canReviewAttachments}
+                        selfView={isSelfView}
+                        viewerHrId={viewerHrId}
+                        approvalsBase={approvalsBase}
+                        onResubmit={resubmit}
+                        onReview={openRequestReview}
+                        row={row}
+                      />
+                    ))}
+                  </div>
                 )}
-                <div className={isSelfView ? "lg:col-span-2" : undefined}>
-                  <PaginationControls page={requestPage} pageSize={PAGE_SIZE} total={sortedRequests.length} onPageChange={setRequestPage} />
-                </div>
+                <PaginationControls page={requestPage} pageSize={PAGE_SIZE} total={sortedRequests.length} onPageChange={setRequestPage} />
               </div>
-            </div>
+            </ReportPanel>
           </div>
         ) : null}
       </div>
 
       {selectedRequest ? (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/40 p-3 print:hidden" role="dialog" aria-modal="true">
-          <div className="flex h-full w-full max-w-xl flex-col overflow-hidden rounded-sm bg-white shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-4">
-              <div>
-                <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-orange-600">Request review</p>
-                <h3 className="mt-1 font-mono text-lg font-black text-slate-900">{selectedRequest.requestCode}</h3>
-                <p className="text-phx-sm font-semibold text-slate-500">{selectedRequest.employeeName} / {vacationReportStatusLabel(selectedRequest)}</p>
+        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 sm:p-3 print:hidden" role="dialog" aria-modal="true">
+          <div className="flex h-full w-full max-w-xl flex-col overflow-hidden border border-slate-200 bg-slate-50 shadow-2xl">
+            <div className={cn("flex items-start justify-between gap-3 px-4 py-3.5", reportBandClassName)}>
+              <div className="min-w-0">
+                <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-orange-300">Request review</p>
+                <h3 className="mt-1 break-words font-mono text-lg font-black text-white">{selectedRequest.requestCode}</h3>
+                <p className="break-words text-phx-sm font-semibold text-slate-300">{selectedRequest.employeeName} / {vacationReportStatusLabel(selectedRequest)}</p>
               </div>
-              <button className="rounded-sm p-2 text-slate-500 hover:bg-slate-100" onClick={() => setSelectedRequest(null)} type="button">
-                <XCircle className="h-4 w-4" />
+              <button
+                aria-label="Close request review"
+                className="shrink-0 border border-white/20 bg-white/10 p-2 text-slate-100 transition hover:border-orange-300/60 hover:bg-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                onClick={() => setSelectedRequest(null)}
+                type="button"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
+            <div className="flex-1 space-y-3 overflow-y-auto p-4">
               {selectedRequest.overlapWarnings.length > 0 ? (
-                <div className="rounded-sm border border-amber-200 bg-amber-50 p-3">
-                  <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-amber-700">Overlap intelligence</p>
+                <ReportDrawerSection title="Overlap intelligence" tone="warning">
                   <div className="mt-2 space-y-1.5">
                     {selectedRequest.overlapWarnings.map((warning) => (
-                      <p className="text-phx-sm font-semibold text-amber-900" key={`${warning.code}-${warning.relatedRequestIds.join("-")}`}>{warning.message}</p>
+                      <p className="break-words text-phx-sm font-semibold text-amber-900" key={`${warning.code}-${warning.relatedRequestIds.join("-")}`}>{warning.message}</p>
                     ))}
                   </div>
-                </div>
+                </ReportDrawerSection>
               ) : null}
 
               {/* THE DATED DOCUMENT HISTORY. Every file with the date it arrived — the owner's
@@ -2401,10 +2210,7 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                   is HR/Super Admin only. */}
               {(selectedRequest.vacationType === "sick" || selectedRequest.vacationType === "compensatory") &&
               (canReviewAttachments || isOwnSelectedRequest) ? (
-                <div className="rounded-sm border border-slate-200 p-3">
-                  <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">
-                    Documents{selectedRequest.attachments.length > 0 ? ` (${selectedRequest.attachments.length})` : ""}
-                  </p>
+                <ReportDrawerSection title={`Documents${selectedRequest.attachments.length > 0 ? ` (${selectedRequest.attachments.length})` : ""}`}>
                   <div className="mt-2">
                     <VacationAttachmentHistory
                       attachments={selectedRequest.attachments}
@@ -2413,21 +2219,16 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                       requestId={selectedRequest.id}
                     />
                   </div>
-                </div>
+                </ReportDrawerSection>
               ) : null}
 
+              {/* The files themselves are the dated Documents block directly above — repeating the
+                  chip here only duplicated the first one. */}
               {(selectedRequest.vacationType === "sick" || selectedRequest.vacationType === "compensatory") && canReviewAttachments ? (
-                <div className="rounded-sm border border-slate-200 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Evidence review</p>
-                      <p className="mt-1 text-phx-sm font-semibold text-slate-600">
-                        Current: {selectedRequest.evidenceReviews[0]?.status ?? "pending"}
-                      </p>
-                    </div>
-                    {/* The files themselves are the dated Documents block directly above — repeating
-                        the chip here only duplicated the first one. */}
-                  </div>
+                <ReportDrawerSection title="Evidence review">
+                  <p className="mt-1 text-phx-sm font-semibold text-slate-600">
+                    Current: {selectedRequest.evidenceReviews[0]?.status ?? "pending"}
+                  </p>
                   <textarea
                     className={cn(phxTextareaClassName, "mt-3 min-h-20")}
                     onChange={(event) => setEvidenceReviewNote(event.target.value)}
@@ -2436,28 +2237,27 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                   />
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button className={cn(phxButtonApproveDenseClassName, "h-8 text-phx-xs font-bold")} disabled={actingId === selectedRequest.id} onClick={() => submitEvidenceReview("accepted")} type="button">Accept</Button>
-                    <Button className="h-8 rounded-sm bg-amber-500 text-phx-xs font-bold text-white hover:bg-amber-600" disabled={actingId === selectedRequest.id} onClick={() => submitEvidenceReview("needs_follow_up")} type="button">Needs follow-up</Button>
+                    <Button className="h-8 bg-amber-500 text-phx-xs font-bold text-white hover:bg-amber-600" disabled={actingId === selectedRequest.id} onClick={() => submitEvidenceReview("needs_follow_up")} type="button">Needs follow-up</Button>
                     <Button className={cn(phxButtonDangerDenseClassName, "h-8 text-phx-xs font-bold")} disabled={actingId === selectedRequest.id} onClick={() => submitEvidenceReview("rejected")} type="button">Reject</Button>
                   </div>
-                </div>
+                </ReportDrawerSection>
               ) : null}
 
-              <div className="rounded-sm border border-slate-200 p-3">
-                <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Approval timeline</p>
+              <ReportDrawerSection title="Approval timeline">
                 {timelineLoading ? (
                   <p className="mt-3 text-sm font-semibold text-slate-500">Loading timeline...</p>
                 ) : (
                   <div className="mt-3 space-y-3">
                     {timeline.map((event) => (
-                      <div className="border-l-2 border-orange-200 pl-3" key={event.id}>
-                        <p className="text-phx-sm font-black text-slate-900">{event.message}</p>
+                      <div className="border-l-2 border-orange-300 pl-3" key={event.id}>
+                        <p className="break-words text-phx-sm font-black text-slate-900">{event.message}</p>
                         <p className="mt-0.5 text-phx-xs font-semibold text-slate-500">{formatDateTime(event.createdAt)} · {timelineEventLabel(event.eventType)}</p>
                       </div>
                     ))}
                     {timeline.length === 0 ? <p className="text-sm font-semibold text-slate-500">No timeline events recorded yet.</p> : null}
                   </div>
                 )}
-              </div>
+              </ReportDrawerSection>
             </div>
           </div>
         </div>
