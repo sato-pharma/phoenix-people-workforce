@@ -26,6 +26,7 @@ import {
   isSplitCycleMonth,
   type DeductionCycle,
 } from "@/lib/deductions/cycle.ts";
+import { deductedDayLabel } from "@/lib/deductions/day-label.ts";
 import { findSameDayOverlaps, type SameDayOverlap } from "@/lib/deductions/day-overlap.ts";
 import {
   canBulkTakeFromLeaveBalance,
@@ -35,6 +36,8 @@ import {
 } from "@/lib/deductions/leave-balance-bulk.ts";
 // Type only: the loader beside it reads the database and must never reach the browser bundle.
 import type { DeductionRowDispute } from "@/lib/dispute-center/row-disputes.ts";
+// Type only, for the same reason: the loader in that file reads Phoenix CRM.
+import type { FieldDayEntry } from "@/lib/deductions/field-day-entries.ts";
 import {
   applyDeductionDecisionViewFilters,
   isAnyDeductionDecisionViewFilterOn,
@@ -121,15 +124,18 @@ type CandidateApiRow = {
    * disputed it. Read by the candidates route through `loadDeductionRowDisputes`.
    */
   disputes?: DeductionRowDispute[];
+  /**
+   * What was entered in Phoenix CRM on a FLAGGED day (owner, 2026-12-09): the kind of day activity,
+   * whole or half day, and the comment written on it. Empty for every other deduction, and for a
+   * flagged day nothing was recorded on. Read live by the candidates route (`loadFieldDayEntries`).
+   */
+  dayEntries?: FieldDayEntry[];
 };
 
 /**
- * The day-of-month number for an ISO date.
- *
- * Day numbers rather than full ISO dates because the workspace is already scoped to a
- * single month, so "2026-07-" on every entry is pure repetition — and a 19-day CRM
- * candidate rendered as full dates cannot fit on one line, which would force either a
- * wrap or an ellipsis. Both are barred by the admin-shell rules.
+ * The day-of-month number for an ISO date — what the day editor's calendar cells and the same-day
+ * pill show. The "Days and dates deducted" list and the Holiday bridge cell do NOT use it: there
+ * each day is written in full by `deductedDayLabel` (owner, 2026-12-09).
  */
 function dayOfMonth(date: string): number {
   return Number(String(date).slice(8, 10));
@@ -220,18 +226,26 @@ function buildMonthGrid(monthKey: string, dates: readonly string[] = []): Array<
 }
 
 /**
- * "6 Oct · before" — which governmental holiday this row's day touches, and on
- * which side. Named because "flagged" alone leaves the reviewer to work out
- * WHY, and the reason is the entire justification for the deduction.
+ * "Thursday 5 Nov 2026" over "before Revolution Day" — which governmental holiday this row's day
+ * touches, and on which side. Named because "flagged" alone leaves the reviewer to work out WHY, and
+ * the reason is the entire justification for the deduction.
+ *
+ * The day is written in full, like the dates list beside it (owner, 2026-12-09: "write the Holiday
+ * bridge days in full too"): a bare "5" could not be checked against the calendar the holiday sits
+ * in. The day has its own line and the holiday the next, each wrapping between its own words — the
+ * column is narrower than a full date at the table's floor, so the date takes two lines there.
  */
 function HolidayBridgeCell({ row }: { row: CandidateApiRow }) {
   const bridges = row.holidayBridges ?? [];
   if (bridges.length === 0) return <span className="text-slate-300">—</span>;
   return (
-    <span className="flex flex-col gap-0.5">
+    <span className="flex flex-col gap-1">
       {bridges.map((bridge) => (
-        <span className="break-words text-phx-xs font-bold text-orange-700" key={`${bridge.date}:${bridge.adjacentTo}`}>
-          {rowDayLabel(row, bridge.date)} {bridge.adjacentTo === "before" ? "before" : "after"} {bridge.holidayName}
+        <span className="block break-words text-phx-xs font-bold text-orange-700" key={`${bridge.date}:${bridge.adjacentTo}`}>
+          <span className="block tabular-nums">{deductedDayLabel(bridge.date)}</span>
+          <span className="block">
+            {bridge.adjacentTo === "before" ? "before" : "after"} {bridge.holidayName}
+          </span>
         </span>
       ))}
     </span>
@@ -248,21 +262,24 @@ function appliedDatesOf(row: CandidateApiRow): string[] {
 }
 
 /**
- * Detected days on one line, with the ones the reviewer removed struck through
- * rather than deleted. "14 detected, 12 charged, and these are the 2 I dropped"
- * is the sentence a reviewer needs; silently rendering only the survivors makes
- * a narrowed row indistinguishable from one that never had those days at all.
+ * The detected days, each written in full on its own line — "Saturday 14 Nov 2026" (owner,
+ * 2026-12-09: "do not just show 14"). A bare day number could not be checked against a calendar
+ * without working out the weekday by hand. One day a line, so a date is never split from its
+ * neighbour by a comma mid-wrap; a line wider than its cell wraps between its own words.
+ *
+ * The ones the reviewer removed are struck through rather than deleted. "14 detected, 12 charged,
+ * and these are the 2 I dropped" is the sentence a reviewer needs; silently rendering only the
+ * survivors makes a narrowed row indistinguishable from one that never had those days at all.
  */
 function DayList({ row }: { row: CandidateApiRow }) {
   const detected = sortedDates(row.dates);
   if (detected.length === 0) return <span className="text-slate-400">—</span>;
   const applied = new Set(appliedDatesOf(row));
   return (
-    <span className="tabular-nums">
-      {detected.map((date, index) => (
-        <span className={applied.has(date) ? "text-slate-700" : "text-slate-400 line-through"} key={date}>
-          {rowDayLabel(row, date)}
-          {index < detected.length - 1 ? ", " : ""}
+    <span className="block tabular-nums">
+      {detected.map((date) => (
+        <span className={cn("block break-words", applied.has(date) ? "text-slate-700" : "text-slate-400 line-through")} key={date}>
+          {deductedDayLabel(date)}
         </span>
       ))}
     </span>
@@ -885,6 +902,57 @@ function RowDisputeNote({ row }: { row: CandidateApiRow }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * WHAT WAS ENTERED ON A FLAGGED DAY (owner, 2026-12-09: "in deduction module in others show me the type
+ * of the admin work they entered and if their a comment also show me"). The reason above it says a day
+ * activity was recorded; this says WHICH one, for how much of the day, and the words written under it —
+ * the thing the day value is decided on. It rides in the row's own Reason cell, never a second row
+ * (owner, 2026-10-28, "Fold in").
+ *
+ * The comment is the person's own typing, often Arabic and often several lines, so each line takes its
+ * own direction (`dir="auto"` per line — a block-level one breaks the English half of a mixed note) and
+ * wraps; nothing is cut. "No comment written" is said out loud, because an admin day with no
+ * explanation is itself what he is looking for — and it must not read like a comment that failed to
+ * load, which has its own line.
+ */
+function RowDayEntries({ row, unavailable }: { row: CandidateApiRow; unavailable: boolean }) {
+  if (!isFieldDayReviewRow(row)) return null;
+  const entries = row.dayEntries ?? [];
+  if (entries.length === 0) {
+    return unavailable ? (
+      <p className="mt-1.5 break-words text-phx-xs font-semibold text-amber-800" data-row-day-entries="unavailable">
+        What was entered in Phoenix CRM could not be read just now. Reload the page.
+      </p>
+    ) : null;
+  }
+  return (
+    <div className="mt-1.5 space-y-1.5" data-row-day-entries="">
+      {entries.map((entry, index) => (
+        <div className="min-w-0 border-l-2 border-slate-300 pl-2" key={`${entry.date}:${entry.activity}:${index}`}>
+          <p className="break-words text-phx-xs font-black uppercase tracking-[0.08em] text-slate-500">Entered in Phoenix CRM</p>
+          <p className="break-words font-semibold text-slate-900">
+            {entry.activity} · {entry.recordedFor}
+          </p>
+          {entry.comment ? (
+            <>
+              <p className="mt-1 break-words text-phx-xs font-black uppercase tracking-[0.08em] text-slate-500">Comment</p>
+              <p className="break-words text-slate-800">
+                {entry.comment.split(/\r?\n/).map((line, lineIndex) => (
+                  <span className="block min-h-[0.5em]" dir="auto" key={lineIndex}>
+                    {line}
+                  </span>
+                ))}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 break-words text-slate-500">No comment written.</p>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -2203,6 +2271,7 @@ function CategoryTab({
   // True when the rows were read but their disputes could not be: said on the tab, because a row with
   // no dispute badge would otherwise read as "nobody disputed this".
   const [disputesUnavailable, setDisputesUnavailable] = useState(false);
+  const [dayEntriesUnavailable, setDayEntriesUnavailable] = useState(false);
   // One open editor at a time. A month can carry hundreds of candidates, each
   // with up to ~19 days — rendering every checkbox at once would put thousands
   // of live inputs on the page for no benefit.
@@ -2272,13 +2341,14 @@ function CategoryTab({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
-    fetchJson<{ candidates: CandidateApiRow[]; disputesUnavailable?: boolean }>(
+    fetchJson<{ candidates: CandidateApiRow[]; disputesUnavailable?: boolean; dayEntriesUnavailable?: boolean }>(
       `/api/admin/deductions/candidates?monthKey=${monthKey}&category=${category}`,
     )
       .then((payload) => {
         if (cancelled) return;
         setAllRows(payload.candidates);
         setDisputesUnavailable(Boolean(payload.disputesUnavailable));
+        setDayEntriesUnavailable(Boolean(payload.dayEntriesUnavailable));
       })
       .catch((loadError) => {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load candidates.");
@@ -2585,11 +2655,11 @@ function CategoryTab({
                   <>
                     <col className="w-[5%]" />
                     <col className="w-[15%]" />
-                    <col className="w-[20%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[22%]" />
+                    <col className="w-[13%]" />
                     <col className="w-[12%]" />
                     <col className="w-[14%]" />
-                    <col className="w-[20%]" />
+                    <col className="w-[19%]" />
                   </>
                 ) : (
                   <>
@@ -2663,11 +2733,10 @@ function CategoryTab({
                             WHICH days, not just how many. The candidate has always carried
                             the exact dates; the table simply never showed them, so a
                             reviewer could see "14 days" with no way to tell which 14 or to
-                            check one against a calendar. Day numbers only — the whole view
-                            is already scoped to one month, so the year/month would be
-                            repetition. The list WRAPS at its commas: it used to be held on
-                            one line, and a long month of dates then pushed every column
-                            after it off the card. */}
+                            check one against a calendar. Each day is written in full —
+                            "Saturday 14 Nov 2026" (owner, 2026-12-09) — one to a line, and a
+                            line wraps inside its cell: held on one line, a long month of
+                            dates pushed every column after it off the card. */}
                         <td className="px-3 py-2.5 align-top tabular-nums text-slate-700">
                           {awaitsReviewerDays(row) ? (
                             <p className="font-black text-orange-600">Enter days</p>
@@ -2715,6 +2784,7 @@ function CategoryTab({
                           ) : null}
                           <SameDayBadge overlap={overlaps.get(row.id)} />
                           {row.reason ?? "—"}
+                          <RowDayEntries row={row} unavailable={dayEntriesUnavailable} />
                         </td>
                         {/* Status and the decision controls share one cell — Action was its own
                             column until the table had to fit a 1024px window. The controls
@@ -2816,6 +2886,9 @@ function CategoryTab({
                     </p>
                   ) : null}
                   {row.reason ? <p className="mt-1 text-xs text-slate-600">{row.reason}</p> : null}
+                  <div className="text-xs">
+                    <RowDayEntries row={row} unavailable={dayEntriesUnavailable} />
+                  </div>
                   <RowDisputeNote row={row} />
                   {/* A pushed row keeps Edit days and Decide, as on the desktop table; only the
                       leave-balance button stays off it. */}

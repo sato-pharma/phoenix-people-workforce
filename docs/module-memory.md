@@ -119,6 +119,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `phoenix-crm-manager-ride-alongs` — Phoenix CRM — a manager's half-day with another manager | `src/lib/phoenix-crm/manager-plan-rules.ts` and 12 more |
 | `phoenix-crm-manager-plan-conversation` — Phoenix CRM — the conversation on a manager's week | `src/lib/phoenix-crm/server/manager-plan-conversation.ts` and 4 more |
 | `phoenix-crm-manager-plan-training-manager` — Phoenix CRM — the Training Manager's weekly plan | `src/lib/phoenix-crm/manager-plan-rules.ts` and 6 more |
+| `phoenix-crm-manager-plan-admin-work` — Phoenix CRM — a district manager's admin work days | `src/lib/phoenix-crm/manager-plan-rules.ts` and 4 more |
 | `phoenix-crm-manager-week-glance` — Phoenix CRM — a manager's week at a glance and its Excel file | `src/lib/phoenix-crm/manager-week-glance.ts` and 6 more |
 | `phoenix-crm-validation` — Phoenix CRM — validating a place: the signboard, the refusal, the merge | `src/lib/phoenix-crm/{signboard-rules,schedule-rules,shared-place-rules,shared-place-groups,place-match-groups,validation-feedback,duplicate-merge-rules,validation-review-filters,place-photo-size,photo-reading-rules,pm-name-rules,trusted-point-rules,line-twins,line-lookalikes}.ts` and 18 more |
 | `phoenix-crm-place-checks` — Phoenix CRM — the Place checks page: groups, the same-place comparison and the decisions | `src/lib/phoenix-crm/{shared-place-groups,place-match-groups,customer-match-groups,validation-review-filters,place-checks-on-demand,place-checks-board-sets,waiting-rules}.ts` and 18 more |
@@ -165,6 +166,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `time-off` — Vacations, attendance and calendars | `src/lib/{vacation,attendance,excuses,early-birds,hr-calendar,private-calendar,calendar}/**` and 7 more |
 | `private-calendar` — Private calendar — its sources, tiles, timeline and disputes | `src/lib/private-calendar/**` and 3 more |
 | `national-holidays` — National holidays — the Google source, the confirmed dates and the readers that share them | `src/lib/vacation/{national-holidays,holiday-override-store,holiday-confirmation,company-holidays,employee-holiday-list}.ts` and 6 more |
+| `leave-balance` — Leave balance — how it is worked out, charged and shown on the Vacation Report | `src/lib/vacation/{calculations,report-display,service,types}.ts` and 4 more |
 | `expenses` — Expenses and outstation trips | `src/lib/outstation/**` and 5 more |
 | `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps}/**` and 4 more |
 | `portal` — Employee portal, dashboards and command centres | `src/lib/{employee-portal,navigation,overview,dashboard,action-center,needs-you,ceo,company-activity-report,support-requests,workspace,reports,activity}/**` and 5 more |

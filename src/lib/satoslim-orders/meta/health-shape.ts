@@ -23,23 +23,41 @@ export type SatoslimMetaAdAccount = {
   name: string;
   /** What Sato uses it for, in plain words, shown beside the name. */
   use: string;
-  /** True for the one account the ads run from: only its trouble is raised as a red notice. */
+  /** True for an account the ads run from: only such an account's trouble is raised as a red notice. */
   inUse: boolean;
+  /** True for the one MAIN account: the red notice and the warnings note call it that. */
+  main?: true;
 };
 
 /**
  * Satoslim's three ad accounts, read on 7 Dec 2026 in the business account "Satoslim" (1042841721095801).
  *
  * 🔒 "Satoslim" is THE MAIN account (owner, 8 Dec 2026: "the main and the most important and must be fixed"). Its
- * label says so and never "not used". Meta restricted it in November 2026, so no ad runs from it and `inUse` stays
- * false: a permanent red notice would say nothing new. A change in its status still reaches him by Telegram, because
- * the alerts cover all three accounts.
+ * label says so and never "not used". Meta restricted it on 24 Nov 2026 and RESTORED it on 9 Dec 2026 (owner, 9 Dec
+ * 2026: "update the Satoslim Meta health page for the restored main account"): ads run from it again, so it is
+ * `inUse` beside "Satoslim new" and a new restriction of either is a red notice. Its label names the dated event and
+ * never a status: the Status column beside it is what Meta says today, so the label cannot go stale again.
  */
 export const SATOSLIM_META_AD_ACCOUNTS: readonly SatoslimMetaAdAccount[] = [
-  { id: "1374579301100593", inUse: true, name: "Satoslim new", use: "The account the ads run from" },
-  { id: "2588071191546915", inUse: false, name: "Satoslim", use: "The main account, restricted by Meta in November 2026" },
+  { id: "1374579301100593", inUse: true, name: "Satoslim new", use: "Ads run from it" },
+  { id: "2588071191546915", inUse: true, main: true, name: "Satoslim", use: "The main account, restored by Meta on 9 Dec 2026. Ads run from it" },
   { id: "2250779439208036", inUse: false, name: "Satoslim3", use: "Not used" },
 ];
+
+/**
+ * 🔒 THE MAIN ACCOUNT CAME BACK NEAR RESTRICTION (read on Meta's Business Support Home, 9 Dec 2026). The three
+ * warnings Meta gave it on 22, 23 and 24 Nov 2026 stayed on it, and Meta's support answered in writing that they
+ * cannot be removed early: they end by themselves on 20, 21 and 22 Feb 2027. Until then Meta's page says "One more
+ * warning may cause your account to be restricted from advertising".
+ *
+ * Meta's API gives Phoenix no reading of warnings (the account reads "Active"), so this is a DATED NOTE and never a
+ * reading: the page says so, and the note leaves by itself once 22 Feb 2027 has ended in Cairo (UTC+2 in February).
+ */
+export const SATOSLIM_META_MAIN_WARNINGS_END_MS = Date.parse("2027-02-22T22:00:00.000Z");
+export const SATOSLIM_META_MAIN_WARNINGS_NOTE =
+  "the three warnings Meta gave it in November 2026 end on 20, 21 and 22 Feb 2027, and Meta's support cannot remove them earlier. " +
+  "Until the last one ends, one more warning may restrict the account again. " +
+  "Phoenix cannot read warnings from Meta: this note is from Meta's own page on 9 Dec 2026.";
 
 /** The Satoslim Facebook page; its linked Instagram account (satoslim.eg) is read through it. */
 export const SATOSLIM_META_PAGE_ID = "566743586531810";
@@ -590,10 +608,17 @@ export function metaHealthView(input: { row: MetaHealthRow | null; tokenPresent:
     const watched = SATOSLIM_META_AD_ACCOUNTS.find((entry) => entry.id === account.id);
     if (watched?.inUse && account.statusCode !== null && !metaAccountIsRunning(account.statusCode)) {
       notices.push({
-        text: `${account.name}, the account the ads run from, is ${quoted(metaAccountStatusLine(account.statusCode, account.disableReasonCode))} on Meta. Its ads are not running.`,
+        text: `${account.name}, ${watched.main ? "the main account" : "an account the ads run from"}, is ${quoted(metaAccountStatusLine(account.statusCode, account.disableReasonCode))} on Meta. Its ads are not running.`,
         tone: "danger",
       });
     }
+  }
+
+  // The dated note about the main account's warnings: under whatever Meta's reading says, until its last end date.
+  const main = SATOSLIM_META_AD_ACCOUNTS.find((entry) => entry.main);
+  if (main && now < SATOSLIM_META_MAIN_WARNINGS_END_MS) {
+    const name = snapshot.accounts.find((account) => account.id === main.id)?.name ?? main.name;
+    notices.push({ text: `${name}, the main account, is near restriction on Meta: ${SATOSLIM_META_MAIN_WARNINGS_NOTE}`, tone: "warning" });
   }
 
   return {

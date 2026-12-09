@@ -717,6 +717,23 @@ export const MODULES = [
     keywords: ["training manager plan", "training manager's plan", "training manager week", "with an area", "region scope"],
     tables: [],
   },
+  // 🔴 SPLIT, 2026-12-09, WHEN `phoenix-crm-manager-plan` CROSSED THE POINTER MARGIN AGAIN (4,159 bytes against the
+  // 4,000 margin) with the district manager's admin work limits. The cap reader and its test are their own files; the
+  // rules, the save and the board still match `phoenix-crm-manager-plan`'s globs, so a file here loads the pair.
+  {
+    id: "phoenix-crm-manager-plan-admin-work",
+    title: "Phoenix CRM — a district manager's admin work days",
+    scope: "A district manager's Admin work days on his weekly plan: one a week and two a calendar month at most, each with a written paragraph of what he will do, checked at the half-day save and again at the send.",
+    globs: [
+      "src/lib/phoenix-crm/manager-plan-rules.ts",
+      "src/lib/phoenix-crm/server/manager-admin-work-cap.ts",
+      "src/lib/phoenix-crm/server/manager-plans.ts",
+      "src/components/phoenix-crm/manager-plan-board.tsx",
+      "tests/phoenix-crm-manager-admin-work*",
+    ],
+    keywords: ["admin work day", "admin work days", "admin day", "admin work paragraph", "admin work limit"],
+    tables: [],
+  },
   // 🔴 SPLIT, 2026-11-09, WHEN `phoenix-crm-manager-plan` CROSSED THE POINTER MARGIN A FOURTH TIME: the week at a
   // glance and its Excel file (the premium pass of Plan your week in Phoenix CRM) measured the injected pointer at
   // 4,076 bytes against the 4,000 margin. The glance is its own pure module, panel, workbook and route; the board
@@ -1689,6 +1706,27 @@ export const MODULES = [
     ],
     keywords: ["national holiday", "national holidays", "public holiday", "holiday override", "observed date", "holiday calendar", "confirmed holidays"],
     tables: ["attendance_holiday_overrides"],
+  },
+  // 🔴 SPLIT 9 Dec 2026, THE THIRD TIME `time-off` HAS HIT THE POINTER MARGIN: the rule that a debt left at a
+  // leave-period rollover comes off the Vacation Report's Balance took its pointer to 4,123 bytes against the
+  // 4,000 `tests/module-memory.test.ts` holds. THE LEAVE BALANCE is the clean cut: how a person's annual balance
+  // is worked out (recomputed, from the first hire date, across leave periods), the deduction days charged to it,
+  // and what the Vacation Report's Balance column and the portal tile show — one family, none of it an approval
+  // chain, a punch or a calendar. `time-off` KEEPS EVERY GLOB IT HAD, so a vacation file loads the PAIR and
+  // nothing that used to arrive stops arriving. Account: `docs/module-memory.md`, "Limits".
+  {
+    id: "leave-balance",
+    title: "Leave balance — how it is worked out, charged and shown on the Vacation Report",
+    scope: "A person's annual leave balance: the leave periods and the debt carried across a rollover, continuous service for a re-hire, the deduction days charged to the balance from Deductions, and what the Vacation Report's Balance column and the portal's Annual leave left tile show.",
+    globs: [
+      "src/lib/vacation/{calculations,report-display,service,types}.ts",
+      "src/lib/deductions/leave-balance*.ts",
+      "src/components/vacation/vacation-report.tsx",
+      "app/**/vacation-report/**",
+      "tests/{deductions-leave-balance,vacation-balance-reserves-pending,continuous-service}*",
+    ],
+    keywords: ["leave balance", "annual balance", "vacation balance", "balance column", "carried debt", "leave period", "below zero", "annual leave left", "رصيد الاجازات", "رصيد الإجازات"],
+    tables: ["attendance_annual_balance_charges"],
   },
   {
     id: "expenses",

@@ -77,6 +77,7 @@ import { runErrorMonitorUserAttemptsTests } from "./error-monitor-user-attempts.
 import { runMailboxComplianceMonitorTests } from "./mailbox-compliance-monitor.test.ts";
 import { runCalculatorEngineTests } from "./calculator-engine.test.ts";
 import { runTopbarLazyPanelsTests } from "./topbar-lazy-panels.test.ts";
+import { runDeskCalendarTests } from "./desk-calendar.test.ts";
 import { runNavigationActivePathTests } from "./navigation-active-path.test.ts";
 import { runCommandPaletteItemsTests } from "./command-palette-items.test.ts";
 import { runNavSingleGateNoBypassTests } from "./nav-single-gate-no-bypass.test.ts";
@@ -2344,6 +2345,7 @@ import { runPhoenixCrmVisitTimesTests } from "./phoenix-crm-visit-times.test.ts"
 import { runPhoenixCrmManagerPlanTests } from "./phoenix-crm-manager-plan.test.ts";
 import { runPhoenixCrmManagerPlanSourceTests } from "./phoenix-crm-manager-plan-source.test.ts";
 import { runPhoenixCrmManagerPlanDmDayTests } from "./phoenix-crm-manager-plan-dm-day.test.ts";
+import { runPhoenixCrmManagerAdminWorkTests } from "./phoenix-crm-manager-admin-work.test.ts";
 import { runPhoenixCrmManagerWeekGlanceTests } from "./phoenix-crm-manager-week-glance.test.ts";
 import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-manager-plan.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
@@ -3446,6 +3448,7 @@ import { runCredentialEmailQuietHoursTests } from "./credential-email-quiet-hour
 import { runPhoenixCrmPharmacyDetailsTests } from "./phoenix-crm-pharmacy-details.test.ts";
 import { runPerformanceRecordTests } from "./performance-record.test.ts";
 import { runDeductionsFieldDayReviewTests } from "./deductions-field-day-review.test.ts";
+import { runDeductionsFieldDayEntriesTests } from "./deductions-field-day-entries.test.ts";
 import { runDeductionRowDisputeStateTests } from "./deduction-row-dispute-state.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
@@ -9181,6 +9184,11 @@ await runTest(
 );
 
 await runTest(
+  "A district manager's admin work days (owner, 2026-12-09): one a week and two a calendar month at most, each straddling day in its own month, an acting district manager included and no other planner capped; every admin work day carries a paragraph of at least 150 characters that is not a placeholder; refused at the half-day save and again at the send, and shown in full on the reviewer's screen",
+  runPhoenixCrmManagerAdminWorkTests,
+);
+
+await runTest(
   "Plan your week in Phoenix CRM, the premium pass (owner, 2026-11-09): the week at a glance counts every field half-day once — planned, still to plan, passed with nothing planned — leaves a holiday out, counts a customer once however many half-days tick it, a bar that adds up to 100, the districts the week goes to and the ones it does not; the district manager's day says where that week stands without saying it twice, a returned week is not sent; the Excel file reads the screen's arithmetic through the board's own door, audited",
   runPhoenixCrmManagerWeekGlanceTests,
 );
@@ -10140,10 +10148,16 @@ await runTest(
   runCalculatorEngineTests,
 );
 await runTest(
-  "topbar panels load on first use (the notifications, messages and calculator bodies are fetched by "
+  "topbar panels load on first use (the notifications, messages, calculator and calendar bodies are fetched by "
     + "next/dynamic when the page is idle, on hover or on the click, never imported statically; a failed load "
     + "shows a reload inside the panel, never the page error; the unread counts stay with the page)",
   runTopbarLazyPanelsTests,
+);
+await runTest(
+  "topbar desk calendar (a month's page is six Sunday-first weeks, today is Cairo's date from the shipped "
+    + "offset table, and the pin contract: kept in localStorage and read by the button, no document listener "
+    + "while pinned, a popover that closes on an outside press or Escape while not, beside the calculator)",
+  runDeskCalendarTests,
 );
 await runTest("expense claims mirror refresh (an interlock refusal is never success; parity read is bounded)", runExpenseClaimsRefreshTests);
 await runTest(
@@ -13489,6 +13503,7 @@ await runTest("a credential email is never held for quiet hours: the five accoun
 await runTest("Phoenix CRM: a pharmacy's details are all or nothing (owner, 6 Dec 2026): the pharmacy stays optional, but anything entered about one needs its name, its Pharma Overseas or Ibn Sina code and its captured location; nothing a pharmacy already holds is asked twice; refused before the write, filed after it", runPhoenixCrmPharmacyDetailsTests);
 await runTest("Performance Record (owner, 6 Dec 2026): one district or national sales manager over a chosen period, as one PDF — a total is the sum of its own printed rows, \"fell\" is printed only over what fell, a month whose line target is incomplete is left out of the comparison, a section the system could not read is named and never a zero, the pronoun is the employee record's or neutral, a period is refused rather than narrowed, and only the Super Admin reaches the page, the route and its audited download", runPerformanceRecordTests);
 await runTest("the field day review (owner, 8 Dec 2026): a rep's admin day, fewer than three PM visits, a rep's meeting off a Thursday, a manager's admin day and a rejected leave taken anyway are FLAGGED and charge nothing; a flagged day cannot be approved, published, paid or shown to the employee until a day value is typed, a tick never stands in for one, 0.5 day prices at half the one-day figure, and the connector runs last on its own source", runDeductionsFieldDayReviewTests);
+await runTest("a flagged day shows what was entered (owner, 9 Dec 2026): the Other tab prints, under a flagged day's reason, the kind of day activity recorded in Phoenix CRM, whole or half day, and the comment exactly as typed — found by person and day, only for a flagged day, read live by the screen's own route with no read when the tab holds none, a failed read said and never shown as no comment, on the desktop row and the phone card, and deciding nothing", runDeductionsFieldDayEntriesTests);
 await runTest("a deduction row shows its dispute (owner, 9 Dec 2026): the employee's dispute on a deduction and its answer — not decided yet, accepted, rejected, reduced, reopened — read on the deduction's own row exactly as the Dispute Center reads it, a dispute on a released daily deduction reads on the month row that holds its day and no other, a failed read is said and never shown as no dispute, and the tab draws it on the desktop row and the phone card", runDeductionRowDisputeStateTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
