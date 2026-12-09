@@ -18,6 +18,7 @@ import type { DisputeCase } from "@/lib/dispute-center/types.ts";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
 import { deductionsCategoryLabel } from "@/lib/deductions/calculations.ts";
 import { disputeDateLabel } from "@/lib/deductions/dispute-basis.ts";
+import { deductionDisputeAwaitsHr } from "@/lib/deductions/dispute-waiting.ts";
 import type {
   AdminDeductionCommentThread,
   DeductionDisputeBasis,
@@ -126,11 +127,20 @@ function commentAuthor(
   return { isEmployee, name };
 }
 
-/** A dispute is WAITING when the newest line came from the employee's side — nobody answered since. */
+/**
+ * A dispute is WAITING when the newest line came from the employee's side and no decision has answered
+ * it since (owner, 2026-12-09: a dispute he had rejected still read "Waiting for reply", because accept,
+ * reduce and reject write no line in the conversation). The rule is `deductionDisputeAwaitsHr`, the
+ * sidebar badge's own.
+ */
 function isWaiting(thread: AdminDeductionCommentThread): boolean {
   const newest = thread.comments[0];
   if (!newest) return false;
-  return commentAuthor(newest, thread.line).isEmployee;
+  return deductionDisputeAwaitsHr({
+    newestLineAt: newest.createdAt,
+    newestLineFromEmployee: commentAuthor(newest, thread.line).isEmployee,
+    settledAt: thread.settledAt ?? null,
+  });
 }
 
 function wholeDaysSince(iso: string | null | undefined): number {
@@ -450,6 +460,9 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   const [notice, setNotice] = useState<Record<string, ReplyNotice>>({});
   const [delivered, setDelivered] = useState<Record<string, DeductionDisputeDelivery>>({});
   const [withdrawn, setWithdrawn] = useState<Record<string, boolean>>({});
+  // Disputes decided in this visit stay on screen, in whichever view is open, until a view button is
+  // pressed — so the sentence the decision returned can be read before the card leaves "Waiting".
+  const [justDecided, setJustDecided] = useState<Record<string, boolean>>({});
   const highlightRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -472,6 +485,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   // dispute's line is withdrawn, so the list no longer carries it — its card stays where it is, marked
   // as off the payslip, so the sentence the decision returned is still there to read.
   async function refreshAfterDecision(candidateId: string) {
+    setJustDecided((current) => ({ ...current, [candidateId]: true }));
     try {
       const payload = await fetchJson<{ threads: AdminDeductionCommentThread[] }>("/api/admin/deductions/comments");
       const fresh = payload.threads ?? [];
@@ -504,19 +518,23 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
     };
   }, [threads]);
 
-  // The default view is the work: what is waiting. A deep link opens on everything, so the one it
-  // names is always on screen even when it was answered in the meantime.
-  const activeFilter: Filter = filter ?? (highlightCandidateId ? "all" : counts.waiting > 0 ? "waiting" : "all");
+  // The default view is the work: what is waiting — and only that, so a dispute he has answered or
+  // decided is not the first thing he meets again (owner, 2026-12-09). The answered ones are one press
+  // away. A deep link opens on everything, so the one it names is always on screen even when it was
+  // answered in the meantime.
+  const activeFilter: Filter = filter ?? (highlightCandidateId ? "all" : "waiting");
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return (threads ?? []).filter((thread) => {
-      if (activeFilter === "waiting" && !isWaiting(thread)) return false;
-      if (activeFilter === "answered" && isWaiting(thread)) return false;
+      if (!justDecided[thread.candidateId]) {
+        if (activeFilter === "waiting" && !isWaiting(thread)) return false;
+        if (activeFilter === "answered" && isWaiting(thread)) return false;
+      }
       if (!needle) return true;
       return String(thread.line?.employeeName ?? "").toLowerCase().includes(needle);
     });
-  }, [threads, activeFilter, query]);
+  }, [threads, activeFilter, query, justDecided]);
 
   async function submitReply(candidateId: string) {
     const body = String(drafts[candidateId] ?? "").trim();
@@ -655,7 +673,10 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
                   : "border-slate-300 bg-white text-slate-600 hover:border-orange-500 hover:text-orange-600",
               )}
               key={button.key}
-              onClick={() => setFilter(button.key)}
+              onClick={() => {
+                setJustDecided({});
+                setFilter(button.key);
+              }}
               type="button"
             >
               {button.label}
@@ -678,8 +699,14 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
 
       {visible.length === 0 ? (
         <div className="border border-slate-200 bg-white px-4 py-8 text-center">
-          <p className="text-sm font-black text-slate-900">Nothing here</p>
-          <p className="mt-1 text-sm font-semibold text-slate-500">No dispute matches this view.</p>
+          <p className="text-sm font-black text-slate-900">
+            {activeFilter === "waiting" && !query.trim() ? "Nothing is waiting for you" : "Nothing here"}
+          </p>
+          <p className="mt-1 text-sm font-semibold text-slate-500">
+            {activeFilter === "waiting" && !query.trim()
+              ? `Every dispute has a reply or a decision. The ${counts.answered} answered ${counts.answered === 1 ? "one is" : "ones are"} under Answered.`
+              : "No dispute matches this view."}
+          </p>
         </div>
       ) : null}
 
@@ -716,7 +743,7 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
                   ) : (
                     <Chip tone="emerald">
                       <CheckCircle2 aria-hidden className="mr-1 h-3 w-3" />
-                      Answered
+                      {thread.settledAt ? "Decided" : "Answered"}
                     </Chip>
                   )}
                 </div>

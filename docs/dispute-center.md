@@ -45,6 +45,31 @@ panel on every card — the same case, the same route, the same accept / reduce 
 so what the money becomes is still decided in one place. The calendar inbox shows Accept and Reject
 on every card instead of behind a "Review" button.
 
+**A decision answers a dispute** (owner, 9 December 2026: "in deduction disputes I responded and is
+still appearing the dispute"). He had rejected a dispute from the card; accept, reduce and reject
+write a `dispute_case_events` row and no line in the conversation, and both the tab's "Waiting for
+reply" and the Deduction Disputes sidebar badge read the conversation alone — "the newest line came
+from the employee's side". So a rejected dispute stayed waiting on both, for ever. Read on production
+that night with the tab's own list: two disputes listed, both called waiting, both already rejected
+(Toka Zaki's November unpaid vacation, rejected 01:58 Cairo that night; Mahmoud Eldaly's October one,
+rejected 22 November), and a badge of 1. With the fix the same read gives none waiting and a badge
+of 0.
+
+The one rule is `deductionDisputeAwaitsHr` (`src/lib/deductions/dispute-waiting.ts`), asked by the tab
+in the browser and by `countOpenDeductionsDisputes` on the server: a dispute waits when its newest line
+is the employee's **and** that line is newer than a decision that still stands. "Still stands" is
+`settledAtByEvents` (`state.ts`) — the newest decision, or a reopen request declined after it; nothing
+while the case is reopened, while a reopen request waits for its answer, or while a half-finished
+decision is on it. So an employee who writes again after the decision is waiting again. The thread
+carries that time as `settledAt`, read by the light `listCaseSettledAt` (kind and time of each event,
+no names, no notes).
+
+The tab opens on the waiting view alone — before, it fell back to "All" whenever nothing was waiting,
+which put a decided dispute in front of him again. Nothing is dropped: a decided dispute that is not
+cleared stays listed under Answered, marked **Decided**, and a card decided in the visit stays on
+screen until a view button is pressed, so the sentence the decision returned can be read. Pinned by
+`tests/deductions-dispute-threads.test.ts`, section 7.
+
 ## Nothing is stored that can go stale
 
 The state — waiting on the reviewer, waiting on the employee, reopen requested, decided — is
