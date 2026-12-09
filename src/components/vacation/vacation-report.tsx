@@ -573,16 +573,22 @@ function FilterPanel({
 function EntitlementCard({ row }: { row: VacationEmployeeEligibilityRow }) {
   return (
     <div className={cn("flex flex-col p-3.5", reportCardSurfaceClassName)}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
+      {/*
+        The name keeps at least 10rem; a badge that would leave it less drops to its own line instead
+        of squeezing the name to one letter a line (seen at 375px, 9 Dec 2026).
+      */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-[1_1_10rem]">
           <p className="break-words text-phx-md font-bold text-slate-900">{row.displayName}</p>
           <p className="mt-0.5 break-words text-phx-xs font-medium text-slate-500">
             {[row.departmentName, row.lineName].filter(Boolean).join(" / ") || "-"}
           </p>
         </div>
-        <Badge variant={eligibilityBadgeVariant(row.eligibilityStatus)}>
-          {eligibilityStatusLabel(row.eligibilityStatus)}
-        </Badge>
+        <div className="max-w-full">
+          <Badge variant={eligibilityBadgeVariant(row.eligibilityStatus)}>
+            {eligibilityStatusLabel(row.eligibilityStatus)}
+          </Badge>
+        </div>
       </div>
 
       {/* The balance leads: it is the figure the card is opened for. The meter is decoration beside
@@ -874,8 +880,13 @@ function RequestCard({
   const timelineLabel = row.vacationType === "sick" || row.vacationType === "compensatory" ? "Documents & timeline" : "Timeline";
   return (
     <div className={cn("flex flex-col p-3.5", reportCardSurfaceClassName)}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
+      {/*
+        The name keeps at least 10rem. A long status ("Waiting for Saad Salama approval") used to sit
+        beside it at full width and squeeze it to one letter a line on a phone (9 Dec 2026); the badges
+        now drop to their own line when they would leave the name less.
+      */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 flex-[1_1_10rem]">
           {selfView ? (
             <>
               <p className="break-words text-phx-md font-bold text-slate-900">{dateRange}</p>
@@ -893,7 +904,7 @@ function RequestCard({
             </>
           )}
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
+        <div className="flex max-w-full flex-wrap items-start gap-1">
           <Badge variant={statusBadgeVariant(row.status)}>{vacationReportStatusLabel(row)}</Badge>
           <Badge variant={paymentBadgeVariant(row.paymentStatus)}>{paymentStatusLabel(row.paymentStatus)}</Badge>
         </div>
