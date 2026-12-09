@@ -48,6 +48,15 @@ export function annualBalanceLabel(days: number, tail: "remaining" | "left"): st
   return days < 0 ? `${vacationDaysLabel(Math.abs(days))} below zero` : `${vacationDaysLabel(days)} ${tail}`;
 }
 
+/**
+ * The line a row carries when part of its balance went to a debt from an EARLIER leave period —
+ * "2 days owed from an earlier leave period" — and nothing when there is none. "Owed", never
+ * "carried": carried leave reads as unused days brought forward, the opposite of this.
+ */
+export function carriedLeaveDebtLabel(days: number): string | null {
+  return days > 0 ? `${vacationDaysLabel(days)} owed from an earlier leave period` : null;
+}
+
 /** "1 warning", "2 warnings" — never "1 warning(s)". */
 export function overlapWarningsLabel(count: number): string {
   return `${count} ${count === 1 ? "warning" : "warnings"}`;

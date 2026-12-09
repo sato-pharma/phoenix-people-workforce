@@ -1,6 +1,6 @@
 # Taking a deduction from the annual leave balance
 
-The account behind the module rule in `.claude/rules/time-off.md` ("A DEDUCTION COUNTED IN DAYS CAN
+The account behind the module rule in `.claude/rules/leave-balance.md` (split out of `time-off.md` on 9 Dec 2026) ("A DEDUCTION COUNTED IN DAYS CAN
 BE TAKEN FROM ANNUAL LEAVE INSTEAD OF SALARY"). The rule is the cue; this file is the evidence.
 
 ## What the owner asked for, 2026-10-09
@@ -171,9 +171,8 @@ it — the mechanism existed before this change, for payroll's `defer_to_balance
 
 **Two things this change does not do — stated, not hidden**
 
-- The Vacation Report's Balance column does not carry a debt from an EARLIER period. The deferred
-  debt feeds request pricing only, so the first day of a new period the column reads the new
-  period's full figure while a request is still priced against the debt.
+- ~~The Vacation Report's Balance column does not carry a debt from an EARLIER period.~~ **Closed
+  the same day — see "A debt left at a rollover reaches the Balance column" below.**
 - **The column is Entitlement − Used for every pool together**, not for the Deductions button alone.
   Anyone whose used days already exceeded the entitlement through the weekly attendance review or a
   payroll settlement now reads below zero where the column used to show 0. The row builder is handed
@@ -255,10 +254,73 @@ re-opening the step in Automated Payroll. The screen only stops being silent abo
   were when Confirm was pressed.
 - The header comment of migration `20261009200000` still says the rest stays on salary. It is a
   comment; the function never held that rule, so no migration was needed.
-- **The Vacation Report's Balance column does not carry a debt from an earlier leave period.**
-  Request pricing does (`getDeferredDebtFromPreviousPeriods`); the column shows the new period's own
-  figure. Until that is built, a balance left below zero at a rollover shows only in what the next
-  request is priced against.
+- **A debt from an earlier leave period is counted from the rows the report already holds**, not
+  from a fresh database read per person (see the next section). The two readers are the same days
+  by construction and are pinned to agree in the suite. A request the viewer's own access scope
+  leaves out of the report's set is not counted, for an earlier period exactly as for the current
+  one — the limit Used has always had. HR and the Super Admin read every row.
+
+## A debt left at a rollover reaches the Balance column — 2026-12-09
+
+The gap the below-zero change left open, closed in its own PR the same day.
+
+**What was wrong.** Request pricing has always carried an annual-leave debt across a leave-period
+rollover: `calculatePaymentForRequest` adds `getDeferredDebtFromPreviousPeriods` to the period's used
+days. The report's Balance column never read it. Someone left 2 days below zero when their leave
+year ended read "21 days left" the next morning, and their next request was priced against 19 — two
+answers for one person, on two screens.
+
+**What the column shows now.** Entitlement − Used − the days still owed from earlier periods.
+
+| | Before | Now |
+| --- | --- | --- |
+| Left 2 below zero last period, 3 days taken since | 18 left | 16 left |
+| Left 25 below zero last period, nothing taken since | 21 left | 4 days below zero |
+| No earlier period overdrawn | unchanged | unchanged |
+
+- **Used does not move.** It stays the days taken in THIS period; a debt is not a day taken this
+  year. The row carries it apart (`annualCarriedDebtDays`) and says it in a review flag —
+  *"2 days owed from an earlier leave period"* (`carriedLeaveDebtLabel`) — which already reaches the
+  table, both cards and the CSV. Without the line, Entitlement − Used stops adding up to Balance
+  with nothing on the row to say why. "Owed", never "carried": carried leave reads as unused days
+  brought forward, the opposite.
+- **Below zero is said the way it already was** — `annualBalanceLabel`, "4 days below zero" — for
+  HR's table and for the employee's own row.
+- **The portal's "Annual leave left" tile keeps its floor.** `requestableAnnualLeaveDays` is
+  unchanged: with a debt it reads what a request would actually be priced against, and never below 0.
+- **The Deductions dialog already agreed.** `readLeaveBalance` reads the balance off the pricing
+  snapshot, debt included, so the dialog's "before" and the report's Balance are now one figure.
+
+**What the debt is — measured from the function, not assumed.** `getDeferredDebtFromPreviousPeriods`
+walks every balance period from the hire date up to the current one (never more than 50), oldest
+first, and folds `max(0, debt + used − entitlement)`:
+
+- *used* is `approvedPaidDaysInPeriod` for the annual pool: approved annual AND emergency requests
+  by start date, payroll's balance settlements (`balance`, `partial_balance`, `defer_to_balance`,
+  not superseded), and every row of `attendance_annual_balance_charges` with no `source` filter —
+  so **a leave-balance charge from the Deductions module counts**, and a return to salary (a
+  negative row) nets it out;
+- *entitlement* is the full figure a finished period earned — 15 for a first year, 21 after — not
+  the month-by-month accrual. So a first-year employee who reads below zero in March does not
+  necessarily carry a debt: only the days past 15 by the anniversary are carried;
+- a later period that spends less than it earns pays the debt down before anything is "left".
+
+**One copy of the arithmetic.** The walk costs three database reads per past period per person. A
+request prices one person; the report prices everyone on it, on every load. So the dates and the
+fold moved to `src/lib/vacation/calculations.ts` — `pastVacationBalancePeriods` and
+`carriedVacationDebtDays` — and both callers go through them: the pricing walk hands the fold each
+period's days as read from the database, exactly as before; `buildEmployeeEligibilityRows` hands it
+the same days counted from the request rows and the ledger rows it already holds for the current
+period. Nothing about what a request is priced against changed.
+
+**Measured on production the night it was written (9 Dec 2026, read-only).** 233 people have a hire
+date; 48 have at least one finished leave period (22 of them active), 125 finished periods in all.
+**Nobody holds a carried debt, and no finished period was ever overdrawn**, so no row moved the day
+this shipped. Nobody's current period is past its full entitlement either; the nearest is exactly
+at it (21 of 21). The first row that can move is whoever is past their full entitlement on their
+next anniversary.
+
+**No migration, and no money moves.** A display figure on the report, and the tile's ceiling.
 
 ## A cleared row can be charged — and the trap inside that
 
@@ -345,7 +407,7 @@ read”** in every row's review flags instead.
 month-BOUNDARY crossings: `(y2-y1)*12 + (m2-m1)` made 30 Sep → 01 Oct a whole month, so a joiner carried
 1.25 days after ONE day of service while one hired on the 1st carried 0 after thirty. It counts COMPLETED
 months now — the month lands when the hire day-of-month comes round, and on the last day of a shorter
-month when it cannot (31 Jan completes 28 Feb) — which is the rule `.claude/rules/time-off.md` always
+month when it cannot (31 Jan completes 28 Feb) — which is the rule the module memory (now `.claude/rules/leave-balance.md`) always
 stated. Date-string arithmetic, because parsing to `Date` and reading `getMonth()` puts a UTC midnight
 into Cairo's own day.
 
@@ -638,3 +700,35 @@ machine was off the network that night. The whole suite's verdict is the pull re
 **Not seen in a browser before the pull request was opened.** The page server was the same machine,
 and the laptop was under its free-memory line, so neither the single dialog nor the ticked-rows panel
 was looked at on screen at desktop or 375px.
+
+### The carried debt, 2026-12-09 — what was proven, and what was not
+
+Section 11 of `tests/deductions-leave-balance.test.ts`. The report row and the pricing walk are
+handed ONE set of days — the row builder its in-memory rows, `getDeferredDebtFromPreviousPeriods`
+the same days through the shared in-memory PostgREST (`tests/support/postgrest-stand-in.ts`) — and
+are pinned to answer the same debt for three people: 2 (one overdrawn year), 10 (every pool, three
+periods) and 2 (a debt partly paid down).
+
+Seven breaks, each made on its own, the suite run alone after it, and the file restored from a copy:
+
+| Break | What fired |
+| --- | --- |
+| the Balance reads the new period's own figure again | *a debt left at the rollover comes off the new period's balance: 21 − 3 used − 2 owed, never the period's own 18* |
+| the row no longer says the debt | *and the row says so, or Entitlement − Used stops adding up to Balance with nothing to explain it* |
+| Used swallows the debt | *Used stays the days taken in THIS period — a debt is not a day taken this year* |
+| the portal tile loses its floor | *what the employee may REQUEST is never a negative number* (section 10's, which runs first) |
+| a finished first year is given the standard 21 | *the hand-computed debt, from the pricing walk* |
+| the debt is not floored at zero between periods | `78 !== 21` on an earlier section's Balance: unused days of finished years came back as leave |
+| the service keeps a debt step of its own | *the debt step lives in calculations.ts alone — a copy in the service is how the two figures come apart* |
+
+The suite passes again once each is restored. It was run alone on the laptop, the test machine
+being off the network; the whole suite, the typecheck and the lint are the pull request's own CI.
+
+**Not seen in a browser.** No page server was started (the laptop's own rule that night), so the
+column and the new line under it were not looked at on screen at desktop or 375px. The figure goes
+through `annualBalanceLabel` and the line through `reviewFlags`, both of which the table, the two
+cards and the CSV already print; no component changed.
+
+**Module memory.** The rule took `time-off`'s injected pointer past its 4,000-byte margin, so the
+leave-balance family — how the balance is worked out, charged and shown — moved, word for word, to
+`.claude/rules/leave-balance.md`. `time-off` keeps every glob it had.

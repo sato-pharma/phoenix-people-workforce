@@ -382,7 +382,10 @@ export type VacationReportFilters = {
 export type VacationEligibilityStatus = "eligible" | "first_six_months" | "missing_hire_date";
 
 export type VacationEmployeeEligibilityRow = {
+  /** Entitlement − Used − annualCarriedDebtDays; below zero when more was spent than is held. */
   annualBalanceDays: number;
+  /** Annual days still owed from EARLIER leave periods, already taken out of annualBalanceDays. */
+  annualCarriedDebtDays: number;
   annualEntitlementDays: number;
   annualUsedDays: number;
   daysSinceHire: number | null;

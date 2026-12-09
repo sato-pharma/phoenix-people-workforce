@@ -52,9 +52,8 @@ import { getConfirmedNationalHolidays, getConfirmedNationalHolidaysForPeriods, t
 import {
   calculateVacationDurationDays,
   calculateVacationPayment,
-  compareDateOnly,
+  carriedVacationDebtDays,
   getAnnualVacationMinimumStartDate,
-  getCompletedVacationPeriodEntitlementDays,
   getVacationPolicyToday,
   getVacationPolicyWarnings,
   getVacationBalancePeriod,
@@ -62,10 +61,12 @@ import {
   normalizeVacationPaymentStatus,
   normalizeVacationRequestStatus,
   normalizeVacationType,
+  pastVacationBalancePeriods,
   roundDays,
   vacationTypeLabel,
 } from "@/lib/vacation/calculations";
 import { summarizeVacationRequests } from "@/lib/vacation/metrics";
+import { carriedLeaveDebtLabel } from "@/lib/vacation/report-display";
 import {
   assertLeaveWorkflowTransition,
   vacationDecisionAction,
@@ -901,25 +902,48 @@ export function buildEmployeeEligibilityRows(input: {
         hireDate: employee.hireDate,
         referenceDate: input.today,
       });
-      const leaveChargedDays = (input.balanceCharges ?? [])
-        .filter(
-          (charge) =>
-            Boolean(period) &&
-            hrIdsMatch(charge.employeeHrId, employee.hrId) &&
-            charge.workDate >= (period?.periodStart ?? "") &&
-            charge.workDate < (period?.periodEnd ?? ""),
-        )
-        .reduce((sum, charge) => sum + charge.days, 0);
-      const usedPaidDays =
+      // The paid annual days spent inside one balance period: approved requests plus every
+      // annual-balance ledger day. Asked for the current period, and for each EARLIER one below.
+      const usedPaidDaysIn = (window: { periodEnd: string; periodStart: string } | null) =>
         approvedPaidDaysFromRows({
           employeeHrId: employee.hrId,
-          periodEnd: period?.periodEnd ?? null,
-          periodStart: period?.periodStart ?? null,
+          periodEnd: window?.periodEnd ?? null,
+          periodStart: window?.periodStart ?? null,
           rows: input.allScopedRows,
           vacationType: "annual",
-        }) + leaveChargedDays;
+        }) +
+        (input.balanceCharges ?? [])
+          .filter(
+            (charge) =>
+              Boolean(window) &&
+              hrIdsMatch(charge.employeeHrId, employee.hrId) &&
+              charge.workDate >= (window?.periodStart ?? "") &&
+              charge.workDate < (window?.periodEnd ?? ""),
+          )
+          .reduce((sum, charge) => sum + charge.days, 0);
+      const usedPaidDays = usedPaidDaysIn(period);
+      // 🔴 A DEBT LEFT AT A ROLLOVER COMES INTO THIS PERIOD (2026-12-09, the gap the below-zero change
+      // left open). calculatePaymentForRequest has always priced a request against it — used days
+      // PLUS the debt carried from earlier periods — while this column read the new period's own
+      // figure, so the day after an anniversary the report said "21 days left" about someone whose
+      // next request was priced against 19. It is the SAME fold (carriedVacationDebtDays), asked of
+      // the rows this function already holds instead of three database reads per past period per
+      // person; never a second copy of the max(0, debt + used − entitlement) step. The same two
+      // conditions as the pricing path: a period to hang it on, and a hire date to walk from.
+      const carriedDebtDays = period && employee.hireDate
+        ? carriedVacationDebtDays({
+            employeeHrId: employee.hrId,
+            hireDate: employee.hireDate,
+            periods: pastVacationBalancePeriods({
+              currentPeriodStart: period.periodStart,
+              employeeHrId: employee.hrId,
+              hireDate: employee.hireDate,
+            }),
+            usedPaidDaysOf: usedPaidDaysIn,
+          })
+        : 0;
       const annualBalance = calculateVacationPayment({
-        approvedPaidDaysInPeriod: usedPaidDays,
+        approvedPaidDaysInPeriod: usedPaidDays + carriedDebtDays,
         durationDays: 0,
         employeeHrId: employee.hrId,
         hireDate: employee.hireDate,
@@ -957,6 +981,9 @@ export function buildEmployeeEligibilityRows(input: {
       // would pass Entitlement while Balance sat on 0. The calculator's own balanceBeforeDays keeps
       // its floor - it PRICES A REQUEST, and a request is never paid out of a debt - so the signed
       // figure is read off the same two snapshot fields and used only once it is below zero.
+      //
+      // The snapshot's usedPaidDays is this period's days PLUS the carried debt (above), exactly as
+      // a request is priced, so both figures below already have the debt taken out of them.
       const signedBalanceDays = roundDays(annualBalance.entitlementDays - annualBalance.usedPaidDays);
       const flooredBalanceDays = annualBalance.unpaidReason === "first_six_months"
         ? roundDays(Math.max(0, annualBalance.entitlementDays - annualBalance.usedPaidDays))
@@ -991,6 +1018,10 @@ export function buildEmployeeEligibilityRows(input: {
           ? `${daysUntilEligibility} days until paid eligibility`
           : null,
         employee.managerHrId ? null : "Missing direct manager",
+        // Said on the row, or Entitlement − Used stops adding up to Balance with nothing to say why.
+        // A review flag for the reason the leaver line above is one: it already reaches the table,
+        // both cards and the CSV.
+        carriedLeaveDebtLabel(carriedDebtDays),
         annualBalance.paymentStatus === "paid" && annualBalance.balanceBeforeDays <= 0
           ? "No paid annual balance remaining"
           : null,
@@ -998,8 +1029,11 @@ export function buildEmployeeEligibilityRows(input: {
 
       return {
         annualBalanceDays,
+        annualCarriedDebtDays: roundDays(carriedDebtDays),
         annualEntitlementDays: annualBalance.entitlementDays,
-        annualUsedDays: annualBalance.usedPaidDays,
+        // THIS period's own days. The snapshot's figure also holds the carried debt, which is not a
+        // day taken this year; it is named apart (annualCarriedDebtDays) and said in a review flag.
+        annualUsedDays: roundDays(usedPaidDays),
         daysSinceHire,
         daysUntilEligibility: eligibilityStatus === "first_six_months" ? daysUntilEligibility : 0,
         departmentName: employee.departmentName,
@@ -3236,8 +3270,6 @@ export async function getDeferredDebtFromPreviousPeriods(input: {
   currentPeriodStart: string;
   failClosedLedgerRead?: boolean;
 }, client?: VacationBalanceReadClient): Promise<number> {
-  if (compareDateOnly(input.currentPeriodStart, input.hireDate) <= 0) return 0;
-
   // THE PERIODS FIRST, THEN THEIR READS TOGETHER (2026-10-01, "slow to transfer between page and
   // page"). Which periods the walk visits is decided by dates alone — the same loop and the same
   // 50-period cap as before — never by what a period's read returned, so the list is built up front.
@@ -3245,16 +3277,11 @@ export async function getDeferredDebtFromPreviousPeriods(input: {
   // in period order with the same max(0, debt + used − entitlement) step, so the figure is the same
   // to the last digit. A failed read throws only when the fold reaches it, so the error is the one
   // the one-at-a-time walk met first; once a batch holds a failure, no later batch is started.
-  const periods: Array<NonNullable<ReturnType<typeof getVacationBalancePeriod>>> = [];
-  let periodStart = input.hireDate;
-  let iterations = 0;
-  while (compareDateOnly(periodStart, input.currentPeriodStart) < 0 && iterations < 50) {
-    iterations++;
-    const period = getVacationBalancePeriod({ employeeHrId: input.employeeHrId, hireDate: input.hireDate, referenceDate: periodStart });
-    if (!period) break;
-    periods.push(period);
-    periodStart = period.periodEnd;
-  }
+  //
+  // WHICH periods, and the fold itself, live in calculations.ts (pastVacationBalancePeriods,
+  // carriedVacationDebtDays) since 2026-12-09, because the Vacation Report's Balance column carries
+  // the same debt from rows it already holds. This function only adds the READS.
+  const periods = pastVacationBalancePeriods(input);
 
   const usedPaidDaysReads: Array<PromiseSettledResult<number>> = [];
   for (let first = 0; first < periods.length; first += DEFERRED_DEBT_PERIODS_READ_TOGETHER) {
@@ -3273,20 +3300,14 @@ export async function getDeferredDebtFromPreviousPeriods(input: {
     if (batch.some((read) => read.status === "rejected")) break;
   }
 
-  let currentDebt = 0;
-  for (let index = 0; index < usedPaidDaysReads.length; index += 1) {
-    const period = periods[index];
-    const usedPaidDays = settledValueOrThrow(usedPaidDaysReads[index]);
-
-    const entitlementDays = getCompletedVacationPeriodEntitlementDays({
-      employeeHrId: input.employeeHrId,
-      hireDate: input.hireDate,
-      period,
-    });
-    currentDebt = Math.max(0, currentDebt + usedPaidDays - entitlementDays);
-  }
-
-  return currentDebt;
+  // Only the periods that were read: a batch holding a failure stops the reads, and the fold throws
+  // that failure when it reaches it.
+  return carriedVacationDebtDays({
+    employeeHrId: input.employeeHrId,
+    hireDate: input.hireDate,
+    periods: periods.slice(0, usedPaidDaysReads.length),
+    usedPaidDaysOf: (_period, index) => settledValueOrThrow(usedPaidDaysReads[index]),
+  });
 }
 
 /**
