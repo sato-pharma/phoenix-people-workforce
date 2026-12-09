@@ -109,7 +109,7 @@ export function runEmployeeQuickCardTests() {
     hrId: "CN-0013",
     jobTitle: "Medical Representative",
     managerName: "Ahmed Samir",
-    mobile: "010 0123 4567",
+    mobile: "01001234567",
     mobileHref: "tel:01001234567",
     placeLabel: "Sales · CNS · Heliopolis",
     probationLabel: "Probation ends 3 January 2027",
@@ -118,9 +118,17 @@ export function runEmployeeQuickCardTests() {
     statusLabel: "Active",
   });
 
-  // The mobile dials with the spaces and dashes out and a leading + kept; a value with too few digits
-  // to be a number, or an email that is not an address, shows nothing rather than a dead link.
-  assert.equal(toQuickCard(row({ fullName: "A", hrId: "A-1", mobileNumber: "+20 100-123-4567" }), TODAY).mobileHref, "tel:+201001234567");
+  // An Egyptian mobile is shown and dialled the way a person dials it, 01…: the leading 0 a spreadsheet
+  // import ate (owner, 9 Dec 2026 — 71 of 127 active staff were stored as 1280955558) is put back, and
+  // +20 or 0020 becomes 0. Another country's number keeps its + and is dialled as stored. A value with
+  // too few digits to be a number, or an email that is not an address, shows nothing, not a dead link.
+  const lostZero = toQuickCard(row({ fullName: "Z", hrId: "Z-1", mobileNumber: "1280955558" }), TODAY);
+  assert.equal(lostZero.mobile, "01280955558", "the lost leading 0 is put back on the card");
+  assert.equal(lostZero.mobileHref, "tel:01280955558", "and the call link dials it");
+  assert.equal(toQuickCard(row({ fullName: "A", hrId: "A-1", mobileNumber: "+20 100-123-4567" }), TODAY).mobileHref, "tel:01001234567");
+  const abroad = toQuickCard(row({ fullName: "F", hrId: "F-1", mobileNumber: "+44 20 7946 0958" }), TODAY);
+  assert.equal(abroad.mobile, "+44 20 7946 0958");
+  assert.equal(abroad.mobileHref, "tel:+442079460958");
   const junk = toQuickCard(row({ fullName: "B", hrId: "B-1", mobileNumber: "n/a", workEmail: "not an email" }), TODAY);
   assert.equal(junk.mobile, null);
   assert.equal(junk.mobileHref, null);

@@ -57,6 +57,8 @@ The calendar has three tabs: **Month · Count days · Add days**. The arithmetic
   No pay, bank or national ID is copied. The work email and the mobile are (owner, 9 Dec 2026: "show
   email and mobile number clickable") — a `mailto:` and a `tel:` link, built on the server; the
   personal email never is.
+- An Egyptian mobile shows and dials as `01…`: `toDialableLocalMobile` (`src/lib/reports/organogram-whatsapp.ts`)
+  puts back a leading 0 a spreadsheet import ate. A number it cannot read is shown as stored.
 - Search matches an HR ID however it is typed (`b10`, `B 10`), any part of a name (accents and dashes
   ignored), and the start of each word. At the same score, current staff come before leavers.
 - A leaver's service runs to the last working day. A `historical_payroll_record`, `declined_offer` or
