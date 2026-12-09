@@ -74,6 +74,8 @@ export function supportAnswerLabel(wordingKey: string | null | undefined): strin
   if (!key) return null;
   const answer = ANSWER_LABELS.get(key);
   if (answer) return answer;
+  // The assistant's own replies (owner, 9 Dec 2026): one line for all of them, as each is written for its chat.
+  if (key === "assistant") return "Step-by-step help the bot wrote";
   const guide = key.startsWith("guide_") ? findSupportGuide(key.slice("guide_".length)) : null;
   return guide ? `Guide page — ${guide.title.en}` : null;
 }

@@ -19,6 +19,18 @@
 
 import { hrIdsMatch } from "@/lib/hr-id";
 import {
+  SUPPORT_ASSISTANT_TURNS_MAX,
+  initialSupportAssistant,
+  supportAssistantRemember,
+  supportValidationGuide,
+  type SupportAssistantFacts,
+  type SupportAssistantHandoverReason,
+  type SupportAssistantMode,
+  type SupportAssistantPorts,
+  type SupportAssistantState,
+} from "@/lib/support-bot/assistant";
+import { supportAsksAboutClosing } from "@/lib/support-bot/assistant-closing";
+import {
   SUPPORT_MAIN_MENU,
   coachFixResolve,
   coachResolve,
@@ -106,6 +118,12 @@ export type SupportFixProposal = {
 export type SupportDeskAnswer = { answerText: string; id: string; question: string; timesSent: number };
 
 export type SupportDeskPorts = {
+  /**
+   * The assistant (owner, 9 Dec 2026): Claude writes the replies of a validation walk or a manager's closing
+   * question, from what Phoenix reads for it. Optional so a desk with nothing behind it (an older test) keeps the
+   * coach's fixed texts.
+   */
+  assistant?: SupportAssistantPorts;
   /** Stops the spinner on a pressed button. Never throws. */
   answerTap(callbackQueryId: string): Promise<void>;
   /** False when this chat has written more than a person plausibly would; the update is then dropped. */
@@ -370,7 +388,10 @@ async function ticketWithOwner(turn: Turn): Promise<SupportConversation | null> 
 
 /** Runs one coach step on a ticket: saves where it now stands, sends the replies, tells the owner. */
 async function step(turn: Turn, conversation: SupportConversation, event: CoachEvent, heard: { preview: string | null; said: string | null }): Promise<SupportDeskOutcome> {
-  let outcome = coachStep(conversation.coach, event);
+  // A button, a command or a wordless photo in the middle of the assistant's conversation leaves it: the coach
+  // answers from a plain chatting state, and the assistant's thread is dropped with it (coach.ts, `settle`).
+  const from: CoachState = conversation.coach.stage === "assistant" ? { ...conversation.coach, assistant: null, stage: "chatting" } : conversation.coach;
+  let outcome = coachStep(from, event);
   // An answer that needs a fact: read it, then ask the coach what to say (it may hand the chat over).
   if (outcome.effect?.type === "lookup") outcome = coachResolve(outcome.state, await lookUpFacts(turn, outcome.effect.lookup));
   // A correction to their own record: saved for the owner FIRST, and only then is the person told it was
@@ -467,6 +488,132 @@ async function answerFix(turn: Turn, conversation: SupportConversation, heard: H
   return step(turn, conversation, { kind: "fix_answer", typed: true, value }, { preview: SUPPORT_FIX_ANSWERED_LINE, said: null });
 }
 
+// ── The assistant: a real conversation (owner, 9 Dec 2026) ──
+//
+// "The bot ask him what the problem you are facing … I cannot validate Dr. Muhammad Morsi … and then the bot go
+// with him step by step, click by click, with links." Once a message is about validating a customer — or is a
+// manager's question about the published closing — the ticket moves into the assistant's conversation, and every
+// message after it is answered by Claude from what Phoenix reads for it at that moment (assistant.ts). The checks
+// on what it may say live there. A hand-over is still the desk's: saved first, then the fixed text.
+
+/** The assistant's reasons, as the owner's list names them. */
+function assistantHandoverReason(reason: SupportAssistantHandoverReason | "no_reply", mode: SupportAssistantMode): SupportHandoverReason {
+  switch (reason) {
+    case "no_reply":
+      return "assistant_no_reply";
+    case "unsolved":
+      return mode === "validation" ? "still_stuck" : "other_topic";
+    default:
+      return reason;
+  }
+}
+
+/** Which conversation, if any, a message opens. Only a chat that is just chatting can move into one. */
+async function assistantModeFor(turn: Turn, conversation: SupportConversation, words: string, understanding: SupportUnderstanding | null): Promise<SupportAssistantMode | null> {
+  const assistant = turn.ports.assistant;
+  if (!assistant || conversation.coach.stage !== "chatting" || !understanding) return null;
+  if (understanding.intent.startsWith("validation_")) return "validation";
+  // A private matter, a person, a sign-in and the person's own pay or leave stay with the coach's fixed texts.
+  const kept: ReadonlySet<SupportUnderstanding["intent"]> = new Set(["private_matter", "talk_to_owner", "sign_in", "payslip", "leave_balance", "request_status", "adverse_reaction", "record_detail"]);
+  if (kept.has(understanding.intent) || !supportAsksAboutClosing(words)) return null;
+  return (await assistant.canAskClosing(turn.person.hrId)) ? "closing" : null;
+}
+
+/** Hands an assistant's chat to the owner: saved first, then the fixed text, then his alert. */
+async function assistantHandover(turn: Turn, conversation: SupportConversation, state: SupportAssistantState, reason: SupportHandoverReason, said: string | null): Promise<SupportDeskOutcome> {
+  const at = turn.now.toISOString();
+  const coach: CoachState = { ...conversation.coach, assistant: null, customerId: state.customerId ?? conversation.coach.customerId, customerName: state.customerName ?? conversation.coach.customerName, heard: true, stage: "chatting" };
+  const summary = supportHandoverSummary({ customerName: coach.customerName, reason, said });
+  const night = await turn.ports.isNight(turn.now);
+  await turn.ports.updateConversation(conversation, {
+    coach,
+    handedOverAt: at,
+    handoverReason: reason,
+    language: turn.language,
+    lastMessageAt: at,
+    lastMessagePreview: preview(said) ?? conversation.lastMessagePreview,
+    lastSaid: said ?? conversation.lastSaid,
+    ownerNoticeAt: at,
+    status: "handed_over",
+    summary,
+    topic: coach.topic,
+    unreadForOwner: 1,
+  });
+  const now = { ...conversation, coach };
+  const key = handoverLeavesCustomerWithOwner(reason) ? "handover_done_customer" : night ? "handover_done_night" : "handover_done";
+  await say(turn, now, { key });
+  await turn.ports.notifyOwner({ conversationId: conversation.id, hrId: conversation.hrId, kind: "handover", personName: conversation.personName, reason, summary, ticketNumber: conversation.ticketNumber });
+  return "handed_over";
+}
+
+/** Sends one reply Claude wrote (already checked by assistant.ts) and keeps it on the thread. */
+async function sayWritten(turn: Turn, conversation: SupportConversation, text: string): Promise<void> {
+  const sent = await turn.ports.send({ buttons: null, chatId: turn.chatId, text });
+  const resend = supportResendPlan(sent, { buttons: null, kind: "turn", text }, turn.now);
+  await turn.ports.recordMessage({
+    author: "bot",
+    body: text,
+    conversationId: conversation.id,
+    direction: "out",
+    kind: "text",
+    ...(resend ? { resend } : {}),
+    sendError: sent.ok ? null : sent.error,
+    telegramMessageId: sent.ok ? sent.messageId : null,
+    wordingKey: "assistant",
+  });
+}
+
+/**
+ * One turn of the assistant's conversation. `line` is what the person said, in words (a photo as what it shows,
+ * a Get help press as a sentence naming the customer). Returns null when the assistant could not even start —
+ * the caller then answers with the coach as before.
+ */
+async function converse(turn: Turn, conversation: SupportConversation, start: SupportAssistantState, line: string, said: string | null): Promise<SupportDeskOutcome | null> {
+  const assistant = turn.ports.assistant;
+  if (!assistant) return null;
+  let state = supportAssistantRemember(start, { text: line, who: "person" });
+  const hrId = turn.person.hrId;
+  await turn.ports.typing(turn.chatId);
+  const facts: SupportAssistantFacts =
+    state.mode === "validation"
+      ? { customers: await assistant.findCustomers(hrId, line, state.customerId), guide: supportValidationGuide(turn.wording), mode: "validation", validationLink: assistant.validationLink() }
+      : { closing: await assistant.closingFacts(hrId), mode: "closing" };
+  const answer = await assistant.write({ facts, firstName: turn.firstName, language: turn.language, state });
+  if (answer?.customerId && facts.mode === "validation") {
+    const named = facts.customers?.matches.find((customer) => customer.id === answer.customerId);
+    if (named) state = { ...state, customerId: named.id, customerName: named.name };
+  }
+  if (!answer || answer.kind === "handover") return assistantHandover(turn, conversation, state, assistantHandoverReason(answer ? answer.reason : "no_reply", state.mode), said ?? line);
+  state = { ...supportAssistantRemember(state, { text: answer.text, who: "bot" }), turns: state.turns + 1 };
+  // A walk that has not ended is not going to: the owner takes it, with the whole chat.
+  if (!answer.solved && state.turns > SUPPORT_ASSISTANT_TURNS_MAX) return assistantHandover(turn, conversation, state, assistantHandoverReason("unsolved", state.mode), said ?? line);
+
+  const at = turn.now.toISOString();
+  const coach: CoachState = answer.solved
+    ? { ...conversation.coach, assistant: null, customerId: state.customerId, customerName: state.customerName, heard: true, stage: "chatting", topic: state.mode === "validation" ? "validation" : "other" }
+    : { ...conversation.coach, assistant: state, customerId: state.customerId, customerName: state.customerName, heard: true, stage: "assistant", topic: state.mode === "validation" ? "validation" : "other" };
+  await turn.ports.updateConversation(conversation, {
+    coach,
+    language: turn.language,
+    lastMessageAt: at,
+    lastMessagePreview: preview(said ?? line) ?? conversation.lastMessagePreview,
+    lastSaid: said ?? conversation.lastSaid,
+    topic: coach.topic,
+    ...(answer.solved ? { closedAt: at, closedBy: "person" as const, solved: true, status: "closed" as const } : {}),
+  });
+  await sayWritten(turn, { ...conversation, coach }, answer.text);
+  return answer.solved ? "closed" : "answered";
+}
+
+/** What a Get help press says to the assistant, as a sentence: the customer, the step and the reason the screen showed. */
+export function supportHelpLine(context: SupportHelpContext): string {
+  const parts = [`I pressed Get help on ${context.customerName ?? "a customer"}${context.listType ? ` (${context.listType} list)` : ""}.`];
+  if (context.step) parts.push(`I am at the step "${context.step}".`);
+  if (context.reason) parts.push(`The screen gave the reason "${context.reason}".`);
+  parts.push("Please help me validate this customer.");
+  return parts.join(" ");
+}
+
 /** Words, a voice note or a photo from the person. */
 async function listen(turn: Turn, open: SupportConversation | null, heard: Heard): Promise<SupportDeskOutcome> {
   let conversation = open;
@@ -499,10 +646,23 @@ async function listen(turn: Turn, open: SupportConversation | null, heard: Heard
   // person's own question after "Something else" or "Still not working" is read like their first message, so
   // the bot can still answer it (`supportDetailsAreLabelled`). A voice note is still written out and a picture
   // still read, so the ticket shows both in words.
+  // Already in the assistant's conversation: Claude answers every message until it is solved or handed over.
+  if (conversation.coach.stage === "assistant" && conversation.coach.assistant) {
+    const answered = await converse(turn, conversation, conversation.coach.assistant, words, said);
+    if (answered) return answered;
+  }
+
   let understanding: SupportUnderstanding | null = null;
   if (!awaited || supportDetailsAreLabelled(conversation.coach)) {
     await turn.ports.typing(turn.chatId);
     understanding = await turn.ports.understand(words, conversation.coach.topic, await offeredPages(turn));
+  }
+  // A customer that will not validate, or a manager's question about the closing: the assistant's conversation.
+  const mode = awaited ? null : await assistantModeFor(turn, conversation, words, understanding);
+  if (mode) {
+    const customer = conversation.coach.customerId && conversation.coach.customerName ? { id: conversation.coach.customerId, name: conversation.coach.customerName } : null;
+    const answered = await converse(turn, conversation, initialSupportAssistant(mode, mode === "validation" ? customer : null), words, said);
+    if (answered) return answered;
   }
   return step(turn, conversation, { kind: "said", understanding }, { preview: said, said });
 }
@@ -609,6 +769,12 @@ async function command(turn: Turn, open: SupportConversation | null, name: Suppo
       const conversation = await openTicket(turn, initialCoachState(context));
       const about = context.customerName ? ` — ${context.customerName}` : "";
       await hear(turn, conversation, { body: `Pressed Get help${about}`, kind: "command" });
+      // The assistant walks them through this customer from the first message (owner, 9 Dec 2026).
+      if (turn.ports.assistant) {
+        const customer = context.customerId && context.customerName ? { id: context.customerId, name: context.customerName } : null;
+        const answered = await converse(turn, conversation, initialSupportAssistant("validation", customer), supportHelpLine(context), null);
+        if (answered) return answered;
+      }
       return step(turn, conversation, { context, kind: "open" }, { preview: `Get help${about}`, said: null });
     }
   }
@@ -697,7 +863,7 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
   let identity = saved;
   let context: SupportHelpContext | null = null;
   let connectedNow = false;
-  /** True when this very message was the emailed code: it proved who they are and is not their question. */
+  /** True when this very message was the proof (the emailed code, or an HR ID one of this Telegram's links names): it is not their question. */
   let provedByCode = false;
 
   if (linkToken) {
@@ -715,8 +881,14 @@ export async function handleSupportBotUpdate(update: SupportBotUpdate, ports: Su
 
   if (!identity) {
     const hrIds = await ports.findNotificationHrIds(update.chatId);
-    if (hrIds.length === 1) {
-      identity = { chatId: update.chatId, hrId: hrIds[0]!, language: null, linkedVia: "notification_connection", loginId: null };
+    // A Telegram linked to several people, and the HR ID typed is one of them: that Telegram is already proved
+    // to belong to it, so it is accepted at once (owner, 9 Dec 2026: "HR ID + quick check"). Anybody else, and
+    // an HR ID that is not one of them, still gets the emailed code.
+    const claimed = hrIds.length > 1 && update.kind === "text" ? parseSupportIdentityClaim(update.text) : null;
+    const linked = claimed?.kind === "identifier" ? hrIds.find((hrId) => hrIdsMatch(hrId, claimed.identifier)) : undefined;
+    if (hrIds.length === 1 || linked) {
+      identity = { chatId: update.chatId, hrId: linked ?? hrIds[0]!, language: null, linkedVia: "notification_connection", loginId: null };
+      if (linked) provedByCode = true;
     } else {
       const answered = await unidentified(update, ports, wording, hrIds.length > 1);
       if (typeof answered === "string") return answered;

@@ -574,12 +574,15 @@ export const SUPPORT_HANDOVER_REASONS = [
   "record_detail",
   // Owner, 8 Dec 2026: pay amounts, deductions, penalties, resigning or being dismissed are never answered.
   "private_matter",
+  // Owner, 9 Dec 2026: the assistant writes the replies; a reply it could not write, or one that failed the checks.
+  "assistant_no_reply",
 ] as const;
 export type SupportHandoverReason = (typeof SUPPORT_HANDOVER_REASONS)[number];
 
 /** The owner's own words for each reason, on his list and in his alert. Never shown to the employee. */
 const HANDOVER_LABELS: Record<SupportHandoverReason, string> = {
   asked_for_owner: "Asked to talk to you",
+  assistant_no_reply: "The bot could not write a reply it was allowed to send",
   bot_error: "The bot failed while answering",
   building_no_sign: "The building has no sign",
   cannot_sign_in: "Cannot sign in, and the bot's steps did not solve it",

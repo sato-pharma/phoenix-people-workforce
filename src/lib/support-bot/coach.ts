@@ -59,6 +59,7 @@ import {
   type ValidationStepKey,
 } from "@/lib/support-bot/rules";
 import { SUPPORT_SELF_SERVICE_PATHS, supportManagerLines, type SupportRequestsReading } from "@/lib/support-bot/self-service";
+import { parseSupportAssistantState, type SupportAssistantState } from "@/lib/support-bot/assistant";
 import type { SupportWordingKey } from "@/lib/support-bot/wording";
 
 // ── What the understanding hands the coach ──
@@ -153,6 +154,11 @@ export type SupportFacts =
 export type CoachFix = { area: string | null; city: string | null; field: SupportFixField; step: SupportFixStep; tries: number };
 
 export type CoachState = {
+  /**
+   * The assistant's conversation (assistant.ts), only while `stage` is `assistant`: Claude writes the replies from
+   * the facts Phoenix hands it, one step at a time (owner, 9 Dec 2026). Optional so a state saved before it reads as none.
+   */
+  assistant?: SupportAssistantState | null;
   customerId: string | null;
   customerName: string | null;
   /** Only while `stage` is `await_fix`; null at every other moment (`settle`). */
@@ -175,7 +181,7 @@ export type CoachState = {
    * `pendingReason` is one of `SUPPORT_LABELLED_DETAILS`, and answered only when that reading is sure.
    * `await_fix`: the next thing they type is the detail the bot asked for, read by its shape alone.
    */
-  stage: "chatting" | "await_details" | "await_fix";
+  stage: "chatting" | "await_details" | "await_fix" | "assistant";
   /** The last thing the bot answered by itself, so "Still not working" says what did not work. */
   service: SupportService | null;
   step: ValidationStepKey | null;
@@ -185,6 +191,7 @@ export type CoachState = {
 
 export function initialCoachState(context: SupportHelpContext | null = null): CoachState {
   return {
+    assistant: null,
     customerId: context?.customerId ?? null,
     customerName: context?.customerName ?? null,
     fix: null,
@@ -208,7 +215,9 @@ export function parseCoachState(raw: unknown): CoachState {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   const record = raw as Partial<Record<keyof CoachState, unknown>>;
   const fix = parseCoachFix(record.fix);
+  const assistant = parseSupportAssistantState(record.assistant);
   return {
+    assistant: record.stage === "assistant" ? assistant : null,
     customerId: typeof record.customerId === "string" ? record.customerId : null,
     customerName: typeof record.customerName === "string" ? record.customerName : null,
     fix: record.stage === "await_fix" ? fix : null,
@@ -220,7 +229,7 @@ export function parseCoachState(raw: unknown): CoachState {
     reason: VALIDATION_REFUSAL_REASON_KEYS.find((key) => key === record.reason) ?? null,
     service: SUPPORT_SERVICES.find((service) => service === record.service) ?? null,
     // A chat said to be waiting for a detail with nothing saying which is just a chat.
-    stage: record.stage === "await_details" ? "await_details" : record.stage === "await_fix" && fix ? "await_fix" : "chatting",
+    stage: record.stage === "await_details" ? "await_details" : record.stage === "await_fix" && fix ? "await_fix" : record.stage === "assistant" && assistant ? "assistant" : "chatting",
     step: typeof record.step === "string" ? (record.step as ValidationStepKey) : null,
     topic: record.topic === "validation" || record.topic === "other" ? record.topic : null,
     unclearCount: typeof record.unclearCount === "number" && record.unclearCount > 0 ? Math.trunc(record.unclearCount) : 0,
@@ -745,7 +754,10 @@ function resolveFacts(state: CoachState, facts: SupportFacts): CoachOutcome {
 
 /** The answers typed so far for a detail are kept only while the bot is still asking for it. */
 function settle(outcome: CoachOutcome): CoachOutcome {
-  return outcome.state.stage === "await_fix" || outcome.state.fix === null ? outcome : { ...outcome, state: { ...outcome.state, fix: null } };
+  let state = outcome.state.stage === "await_fix" || outcome.state.fix === null ? outcome.state : { ...outcome.state, fix: null };
+  // A chat the coach answered has left the assistant's conversation: a button pressed on an old message ends it.
+  if (state.stage !== "assistant" && state.assistant) state = { ...state, assistant: null };
+  return state === outcome.state ? outcome : { ...outcome, state };
 }
 
 export function coachStep(state: CoachState, event: CoachEvent): CoachOutcome {
