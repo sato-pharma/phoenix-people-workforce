@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { MISSED_VISITS_MAX_PER_RUN, parseHiringFactsBody, parseMissedVisitsBody, parseOwnerOpsArgs } from "../scripts/lib/owner-ops-args.ts";
+import { MISSED_VISITS_MAX_PER_RUN, parseHiringFactsBody, parseMissedVisitsBody, parseOwnerOpsArgs, writesOverAnotherFigure } from "../scripts/lib/owner-ops-args.ts";
 import { installOwnerOpsDryRunFence, type FencedWrite } from "../scripts/lib/owner-ops-fence.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -562,8 +562,62 @@ function theRemovePushedDayJobIsTheAppsOwnRetire() {
   assert.match(source, /plan\.job === "remove-pushed-day"\) outcome = await runRemovePushedDay\(plan, owner\.access\)/, "dispatched");
 }
 
+// "implement this calculation for her" (owner, 9 Dec 2026) — a Medical Rep's November sick leave, typed
+// on Part 2's "Any more deductions?" through the grid's own save instead of a hand-written row.
+function thePayrollDeductionJobIsTheGridsOwnSave() {
+  const flags = ["payroll-deduction", "--month", "2026-11", "--employee", "pd-0043", "--amount", "1750", "--reason", "Sick Leave"];
+  assert.deepEqual(
+    plan(flags),
+    { amount: 1750, apply: false, hrId: "PD-0043", job: "payroll-deduction", month: 11, reason: "Sick Leave", year: 2026 },
+    "it names the month, one person, the figure and its reason; a dry run until --apply",
+  );
+  assert.equal((plan([...flags, "--apply"]) as { apply: boolean }).apply, true);
+  assert.equal((plan(["payroll-deduction", "--month", "2026-11", "--employee", "PD-0043", "--amount", "1750.5", "--reason", "Sick Leave"]) as { amount: number }).amount, 1750.5, "piastres are kept");
+  const without = (flag: string) => flags.filter((_, index) => flags[index] !== flag && flags[index - 1] !== flag);
+  refused(without("--month"), "the month is named, never guessed as the current one");
+  refused(without("--employee"), "a deduction is never aimed at everyone");
+  refused(without("--amount"), "the figure is named");
+  refused(without("--reason"), "a typed deduction always carries its reason");
+  const swapped = (flag: string, value: string) => flags.map((token, index) => (flags[index - 1] === flag ? value : token));
+  refused(swapped("--month", "11-2026"), "the month as YYYY-MM");
+  refused(swapped("--month", "2026-13"), "a month that does not exist");
+  refused(swapped("--employee", "Ghada Mohamed"), "an HR id, never a name");
+  refused(swapped("--employee", "PD-0043,PD-0044"), "one person a run");
+  refused(swapped("--amount", "1,750"), "a thousands comma would be read as 1");
+  refused(swapped("--amount", "0"), "zero is no deduction");
+  refused(swapped("--amount", "-1750"), "a deduction is never negative");
+  refused(swapped("--amount", "1750.555"), "money stops at the piastre");
+  refused(swapped("--amount", "1e3"), "no exponent");
+  refused(swapped("--reason", "x"), "a one-letter reason says nothing");
+  refused([...flags, "--date", "2026-11-15"], "a flag of another job is refused");
+  refused(["remove-pushed-day", "--employee", "B-189", "--date", "2026-11-07", "--amount", "1750"], "and the amount is no flag of another job");
+
+  // The job's own refusal, called: the amount is her whole figure on the step, never laid over another.
+  assert.equal(writesOverAnotherFigure(0, 1750), false, "an empty cell takes the figure");
+  assert.equal(writesOverAnotherFigure(undefined, 1750), false, "a cell the step shows nothing for takes it too");
+  assert.equal(writesOverAnotherFigure(1750, 1750), false, "the very figure already there is a re-run, not an overwrite");
+  assert.equal(writesOverAnotherFigure(1750.004, 1750), false, "the same figure to the piastre");
+  assert.equal(writesOverAnotherFigure(1500, 1750), true, "a figure from the Deductions module or a typed one is never written over");
+  assert.equal(writesOverAnotherFigure(0.01, 1750), true, "even one piastre is a figure somebody put there");
+
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runPayrollDeduction(");
+  assert.ok(jobAt > 0, "the payroll-deduction job is found");
+  const job = source.slice(jobAt, source.indexOf("\n}\n", jobAt));
+  assert.match(job, /await payroll\.getStepRecommendation\(owner, run\.id, STEP\)/, "the step is read as the grid reads it");
+  assert.match(job, /expectedRevision: view\.revision/, "and the save carries that reading's revision, so a step that moved since is refused");
+  assert.match(job, /recommended: before\.recommended/, "with the proposal the step showed, as the grid sends it");
+  assert.ok(job.indexOf("if (writesOverAnotherFigure(shown, plan.amount))") > 0, "the overwrite refusal is asked");
+  assert.ok(job.indexOf("if (writesOverAnotherFigure(shown, plan.amount))") < job.indexOf("await payroll.saveStep("), "before the save");
+  assert.match(job, /await payroll\.saveStep\(\s*owner,\s*run\.id,\s*STEP,/, "the app's own save");
+  assert.doesNotMatch(job, /confirmStep|confirmPart2|publishToPayslips/, "it confirms and publishes nothing");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.match(source, /plan\.job === "payroll-deduction"\) outcome = await runPayrollDeduction\(plan, owner\.access\)/, "dispatched");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
+  thePayrollDeductionJobIsTheGridsOwnSave();
   theRemovePushedDayJobIsTheAppsOwnRetire();
   theVenueCodesJobIsTheRegistrysOwnEdit();
   theRequestVisitsJobListsAndEntersOnlyTheTicked();
