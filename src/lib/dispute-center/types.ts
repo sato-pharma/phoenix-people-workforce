@@ -187,3 +187,36 @@ export type DisputeCase = {
    *  still write after a decision (to explain), the employee asks to reopen instead. */
   canReply: boolean;
 };
+
+/**
+ * One deduction dispute that stands ACCEPTED, as the Deductions module's Disputes tab lists it (owner,
+ * 2026-12-09: "in deductions module show these"). Built by `accepted-deduction-disputes.ts`.
+ */
+export type AcceptedDeductionDispute = {
+  /** `deduction` is a month-end deduction; `daily` is a released daily line. */
+  kind: "deduction" | "daily";
+  /** The Dispute Center's own reference for the case — the candidate id, or the daily dispute's id. */
+  ref: string;
+  /** Groups a person's rows. Never shown. */
+  employeeKey: string;
+  employeeName: string;
+  /** The deduction's type in words: "Half Day (CRM)", "Unpaid Vacation"… */
+  categoryLabel: string;
+  /** What the deduction said it found. */
+  reason: string | null;
+  /** The days the deduction charged, oldest first. */
+  dates: string[];
+  /** How many days it charged; null when the deduction is an amount, not days. */
+  days: number | null;
+  /** What the deduction was worth; null when it was never priced. */
+  amount: number | null;
+  /** The employee's opening words. */
+  claim: string | null;
+  acceptedAt: string | null;
+  acceptedByName: string | null;
+  note: string | null;
+  /** The refund recommended for it, when its month had already been paid. */
+  refund: { amount: number; targetMonthKey: string } | null;
+  /** True when a later collection retired the deduction's row. */
+  retired: boolean;
+};

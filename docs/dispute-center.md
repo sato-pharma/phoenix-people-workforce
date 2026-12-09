@@ -624,10 +624,45 @@ applied to staging and production on 5 Dec 2026): one row per visit, the offline
 network*, *Something else* carrying words, one customer once per request, row security on with no policy and no
 browser grant.
 
+## The Accepted view on the Deductions Disputes tab (9 December 2026)
+
+Owner, 9 December 2026, after reading the accepted deduction disputes out of the database: *"in deductions
+module show these"*. Accepting a dispute clears its deduction (Do Not Take Action), and a cleared deduction
+leaves the Disputes tab's inbox — so the module that raised a deduction had no screen that could say which of
+its days an employee argued with and won. The case never disappeared (it stays in the Dispute Center); the
+Deductions module simply could not list it.
+
+The Disputes tab on `/admin/deductions` now has a fourth filter, **Accepted**, beside Waiting for reply,
+Answered and All. It lists every deduction dispute that stands accepted — month-end and released daily in one
+list, newest acceptance first — with the employee, the day, the deduction and what it found, the employee's own
+opening words, what the deduction was worth, any refund still recommended, and when and by whom it was
+accepted. Three tiles above it count the disputes, the employees and the money cancelled, from the rows on
+screen (the name search narrows them). A table when the tab is wide, cards when it is narrow.
+
+**What "stands accepted" means.** A month-end dispute by the calendar's own three-part rule
+(`accepted-deduction-days.ts`): its newest decision is an accept, nothing reopened it since, and the module's
+decision still reads "Do Not Take Action" — so a deduction HR put back, a reduce and a reject are never listed.
+A released daily dispute while its own status is `accepted`; a granted reopen puts it back to `open`. A
+deduction whose row a later collection retired is **kept and marked**, because the dispute was accepted and
+hiding it would make the list disagree with the Dispute Center.
+
+**It is read only.** Each row links to its case in the Dispute Center, where a decision is made and reopened;
+the view has no button that changes anything. The read is `listAcceptedDeductionDisputes`
+(`src/lib/dispute-center/accepted-deduction-disputes.ts`) and it rides on the tab's own
+`GET /api/admin/deductions/comments`, behind the same gate (`deductions:read` and the module's read actors).
+It is a second, independent read, so a failure hands the tab `accepted: null` and the inbox still loads — and
+the view then says the list could not be loaded, never "no accepted disputes". Unlike the calendar's
+best-effort read of the same events, the loader throws: a list that silently came back short would read as
+"nobody else won a dispute".
+
+Measured on production the day it was built: 19 standing accepted disputes (13 month-end, 6 daily) for 13
+employees, 9,335.49 EGP of deductions, 8 refunds still recommended.
+
 ## What it is pinned by
 
 | Test | What it refuses |
 | --- | --- |
+| `tests/deductions-accepted-disputes-list.test.ts` | a rejected, reduced or reopened dispute listed as accepted, one whose deduction HR put back, an HR reply shown as the employee's claim, an open daily dispute, a cancelled refund, a retired row dropped or unmarked, an unpriced deduction shown as 0, a failed read shown as an empty list or taking the inbox down, a table that can scroll sideways |
 | `tests/private-calendar-named-visits.test.ts` | a name matched on one short word or to two people, a request read for Training or Meeting or over several days, an accept that enters a visit, a tick not checked again on the server or entered on a request not accepted, a box that starts ticked, a browser file importing the server half, an entry that is unplanned, tells anyone or writes a Phoenix table by hand, a rejection with no take-back, a take-back that could remove a visit the request did not enter |
 | `tests/private-calendar-unlogged-visits.test.ts` | an answer list other than his four and four, an answer saying a logged visit did not show, No network without the offline question, Something else without words, the reason on a deduction box or over several days, a confirmer for it, a day-level decision while a visit waits, a day that closes before its last visit or the wrong way, a picked visit not taken back on a whole-day rejection, the table without its checks or with a browser grant, a decision route that reads the body before the Super Admin check, a Send button that does not wait for every answer |
 | `tests/dispute-explanations.test.ts` | a device-problem or leave reason, a named reason with no confirmer, "Something else" in a few words, a calendar explanation over 14 days or in the future, a confirmer told by email, a day explained in two modules, an inbox that calls the day wrong or bulk-accepts an unconfirmed or free-text request |
