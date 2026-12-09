@@ -125,9 +125,9 @@ type CandidateApiRow = {
 };
 
 /**
- * The day-of-month number for an ISO date — what the day editor's calendar cells and the short
- * labels (holiday bridge, same-day pill) show. The "Days and dates deducted" list does NOT use it:
- * there each day is written in full by `deductedDayLabel` (owner, 2026-12-09).
+ * The day-of-month number for an ISO date — what the day editor's calendar cells and the same-day
+ * pill show. The "Days and dates deducted" list and the Holiday bridge cell do NOT use it: there
+ * each day is written in full by `deductedDayLabel` (owner, 2026-12-09).
  */
 function dayOfMonth(date: string): number {
   return Number(String(date).slice(8, 10));
@@ -218,18 +218,26 @@ function buildMonthGrid(monthKey: string, dates: readonly string[] = []): Array<
 }
 
 /**
- * "6 Oct · before" — which governmental holiday this row's day touches, and on
- * which side. Named because "flagged" alone leaves the reviewer to work out
- * WHY, and the reason is the entire justification for the deduction.
+ * "Thursday 5 Nov 2026" over "before Revolution Day" — which governmental holiday this row's day
+ * touches, and on which side. Named because "flagged" alone leaves the reviewer to work out WHY, and
+ * the reason is the entire justification for the deduction.
+ *
+ * The day is written in full, like the dates list beside it (owner, 2026-12-09: "write the Holiday
+ * bridge days in full too"): a bare "5" could not be checked against the calendar the holiday sits
+ * in. The day has its own line and the holiday the next, each wrapping between its own words — the
+ * column is narrower than a full date at the table's floor, so the date takes two lines there.
  */
 function HolidayBridgeCell({ row }: { row: CandidateApiRow }) {
   const bridges = row.holidayBridges ?? [];
   if (bridges.length === 0) return <span className="text-slate-300">—</span>;
   return (
-    <span className="flex flex-col gap-0.5">
+    <span className="flex flex-col gap-1">
       {bridges.map((bridge) => (
-        <span className="break-words text-phx-xs font-bold text-orange-700" key={`${bridge.date}:${bridge.adjacentTo}`}>
-          {rowDayLabel(row, bridge.date)} {bridge.adjacentTo === "before" ? "before" : "after"} {bridge.holidayName}
+        <span className="block break-words text-phx-xs font-bold text-orange-700" key={`${bridge.date}:${bridge.adjacentTo}`}>
+          <span className="block tabular-nums">{deductedDayLabel(bridge.date)}</span>
+          <span className="block">
+            {bridge.adjacentTo === "before" ? "before" : "after"} {bridge.holidayName}
+          </span>
         </span>
       ))}
     </span>
