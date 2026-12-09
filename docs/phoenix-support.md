@@ -1319,3 +1319,48 @@ the chat.
 
 **Still not built, his to ask for.** A reply to somebody with no ticket; a note to him when a late try arrives,
 or when one of the bot's own messages is given up.
+
+## Reaching every employee (9 Dec 2026)
+
+His question, 9 Dec 2026: "how can the reps reach the support". His answer to the three options offered: all three
+— "Add the START line", "Phoenix Support in the menu" and "Release the announcement".
+
+**What production showed that morning.** Four reps pressed Get help between 6 and 8 Dec 2026 and none of them
+reached the bot: Telegram opened on the bot's page, and the bot can say nothing until the person presses START.
+Of the 127 active employees who are not test accounts, all 127 have a work email and 43 are connected to the
+notification bot on Telegram. Get help sat on one screen only (the List module) and behind the dial.
+
+**1 · The START line.** Under the Get help button, once the link is made or Telegram has opened, two lines: "In
+Telegram, press START to send your question." and what to do with no Telegram on the phone. The words live in
+`src/lib/support-bot/help-words.ts`, so the button and the menu page say the same thing.
+
+**2 · Phoenix Support in the menu.** `/employee-portals/phoenix-support`, in the portal's "Other" section, for
+every portal user who may read internal messages (`internal_messages:read`, the same permission the help-link route
+asks). It is outside the dial: the dial still decides only where the Get help button shows in the List module. The
+page shows three steps (press the button, press START, write the question) and one square "Open Phoenix Support"
+button that asks the existing `/api/support-bot/help-link` route with no screen context, so the bot opens on its
+main menu already knowing who is writing. A seat view, a test account and a dev-header session are refused in words
+before the button shows (`supportLinkCaller`), and with no support key the page says it is not available.
+
+**3 · The announcement.** One message, Arabic and English, telling every employee that Phoenix Support is open and
+how to reach it, sent once each by the watch job. It is a bulk send, and the owner's standing rule is never to send
+anyone anything in bulk: this one is his named exception, and it still goes to nobody until he approves the exact
+text in the database.
+
+| Part | Where | Rule |
+| --- | --- | --- |
+| The text | `SUPPORT_ANNOUNCEMENT` in `announcement.ts` | No address, no word "bot" or "AI", none of the bot's forbidden words; the test pins its fingerprint `50010f89b2de8189` |
+| The switch | `support_bot_settings` row `announcement` = `{fingerprint, maxPeople, approvedAt}` | Off unless the row names the text's own fingerprint and a whole-number ceiling; a rewritten text is off until approved again; `finishedAt` ends it for good |
+| Who | `app_auth_users` active with an HR ID, not a test persona, joined to an employee who has not left | More people than `maxPeople` sends to NOBODY and logs `support_bot_announcement_over_ceiling` |
+| When | Every watch fire (:07, :17, :29, :47), 09:00 to 17:00 Cairo, never a Friday | 15 people a fire, the rest on the next fire; three failed sends end the fire |
+| How | `createSystemNotification`: the bell, the phone, the Telegram notification bot and the work email | Never the HR inbox (`includeHrInbox: false`); the link opens the menu page |
+| Once each | `metadata.idempotencyKey` = `phoenix_support_announcement:<fingerprint>:<HR ID>` | The key becomes the notification's event key, so a second fire skips everyone already sent |
+
+The whole rule is `runSupportAnnouncement` (`announcement-live.ts`); the pure half is `announcement.ts`. A dry run
+of the watch reads who would be sent and sends nothing. Pinned by `tests/support-bot-announcement.test.ts`, which
+also breaks each guard and watches its own assertion fire.
+
+**Releasing it** (after the PR is live, on his word): write the row with SQL on production, for example
+`{"fingerprint":"50010f89b2de8189","maxPeople":130,"approvedAt":"<time>"}`, then read `notification_events` for event
+keys starting `phoenix_support_announcement:50010f89b2de8189:` and their `notification_deliveries`. At 15 a fire and
+four fires an hour, 127 people take about two working hours.

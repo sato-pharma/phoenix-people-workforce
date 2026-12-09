@@ -446,6 +446,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "system", eventType: "telegram_connection_linked", label: "Telegram is now connected to your Phoenix account", sentFrom: ["src/lib/notifications/settings.ts"] },
   { module: "system", eventType: "telegram_test", label: "A Telegram test message", sentFrom: ["app/api/integrations/telegram/test/route.ts"] },
   { module: "system", eventType: "push_test", label: "A phone push test message", sentFrom: ["app/api/notifications/push/test/route.ts"] },
+  { module: "system", eventType: "announcement", label: "Phoenix Support is open (the one-time announcement to every employee)", sentFrom: ["src/lib/support-bot/announcement-live.ts"] },
 
   // ── Weekly plans ────────────────────────────────────────────────────────────────────────────
   { module: "weekly_plans", eventType: "plan_submitted", label: "A weekly plan is waiting for manager review", sentFrom: [WEEKLY_PLANS] },

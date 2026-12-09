@@ -17,6 +17,9 @@
 //      a new joiner's page, an outage notice and "it works again" (resend-outreach.ts; owner, 8 Dec 2026:
 //      "make Phoenix Support send its own lost messages again too"). It runs right after the lost replies
 //      and shares their limit of three failures a fire, so a Telegram still unwell is not asked twice over.
+//   7. EVERY fire — the one announcement that tells every employee the bot exists (owner, 9 Dec 2026:
+//      "Release the announcement"; announcement-live.ts). Off until the owner approved its exact text; then a
+//      few people a fire, in working hours, each once, until everyone has it.
 // The hour is claimed in `watch_state` BEFORE its work starts, so a second fire in the same hour, or two
 // fires that overlap, do the hourly work once. Each part fails on its own: an outage look that throws does
 // not cost the hour its reminders, and the route reports which part failed.
@@ -26,6 +29,7 @@
 import { cairoHourMinute } from "@/lib/crm/dates";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { logError } from "@/lib/observability/log";
+import { runSupportAnnouncement, type SupportAnnouncementResult } from "@/lib/support-bot/announcement-live";
 import { wipeDueSupportFixValues } from "@/lib/support-bot/fix-store";
 import { supportLoggable } from "@/lib/support-bot/loggable";
 import { liveSupportOutagePorts, runSupportOutageWatch, type SupportOutageWatchResult } from "@/lib/support-bot/outage";
@@ -40,6 +44,8 @@ export const SUPPORT_WATCH_JOB_SLUG = "phoenix-support-watch";
 export const SUPPORT_WATCH_STATE_SETTING = "watch_state";
 
 export type SupportWatchResult = {
+  /** The announcement this fire. Null when that part failed. */
+  announcement: SupportAnnouncementResult | null;
   dryRun: boolean;
   /** The parts that failed this fire, by name. Empty when all of them ran. */
   failed: string[];
@@ -72,13 +78,14 @@ async function part<T>(name: string, failed: string[], run: () => Promise<T>): P
 export async function runSupportWatch(options: { dryRun?: boolean; now?: Date } = {}): Promise<SupportWatchResult> {
   const dryRun = options.dryRun === true;
   const now = options.now ?? new Date();
-  const result: SupportWatchResult = { dryRun, failed: [], fixesWiped: null, hourly: null, outages: null, resend: null, resendOwn: null };
+  const result: SupportWatchResult = { announcement: null, dryRun, failed: [], fixesWiped: null, hourly: null, outages: null, resend: null, resendOwn: null };
 
   result.outages = await part("outage", result.failed, () => runSupportOutageWatch({ dryRun, now }, liveSupportOutagePorts()));
   result.fixesWiped = await part("fixes", result.failed, async () => (dryRun ? 0 : wipeDueSupportFixValues(now)));
   result.resend = await part("resend", result.failed, () => runSupportResend({ dryRun, now }));
   // What Telegram did not take a moment ago counts against these too: one limit for the fire.
   result.resendOwn = await part("resend-own", result.failed, () => runSupportOwnResend({ dryRun, failedAlready: result.resend?.stillOwed ?? 0, now }));
+  result.announcement = await part("announcement", result.failed, () => runSupportAnnouncement({ dryRun, now }));
 
   const stamp = supportWatchHourStamp(now);
   const firstOfHour = await part("hour", result.failed, async () => {

@@ -190,6 +190,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   // ── Other ─────────────────────────────────────────────────────────────────────────────────────
   "/employee-portals/report-it": { icon: "medkit-outline", section: "Other" },
   "/employee-portals/contact-hr-support": { icon: "headset-outline", section: "Other" },
+  "/employee-portals/phoenix-support": { icon: "paper-plane-outline", section: "Other" },
 };
 
 /** What the app renders for one module. */

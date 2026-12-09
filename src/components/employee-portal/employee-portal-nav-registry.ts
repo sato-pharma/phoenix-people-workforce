@@ -25,6 +25,7 @@ import {
   IdCard,
   Mail,
   Inbox,
+  LifeBuoy,
   ListChecks,
   type LucideIcon,
   Map as MapIcon,
@@ -291,6 +292,7 @@ export const PORTAL_NAV_REGISTRY: PortalNavEntry[] = [
   { label: "Submit exp", fullLabel: "Submit Expense", href: "/employee-portals/submit-expense", icon: Send, flags: ["showExpenseActionTab"], permission: { resource: "outstation", action: "create" } },
   // Support
   { label: "Support", fullLabel: "Request Support", href: "/employee-portals/contact-hr-support", icon: Headphones, flags: ["showSupportTab"], permission: { resource: "support_requests", action: "create" } },
+  { label: "Phoenix Support", fullLabel: "Phoenix Support", href: "/employee-portals/phoenix-support", icon: LifeBuoy, flags: ["showPhoenixSupportTab"], permission: { resource: "internal_messages", action: "read" } },
 ];
 
 /** Fixed anchors of the bottom nav — always present, not user-removable. */
