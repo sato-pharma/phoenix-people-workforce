@@ -32,8 +32,6 @@
 
 
 ## Inbox — new notes land here
-- [Satoslim's own folder is F:\Satoslim Management](satoslim-project-folder-is-f-satoslim-management.md) - every Satoslim record goes there since 9 Dec; its CLAUDE.md holds the rules; F:\Satoslim is the old tracker, left alone.
-- [Rep Development Settings: save as B-10 from the code](rep-development-settings-save-recipe.md) - access from his app_auth_users row, whole-input save through the service, prove by the row; `location.reload()` to show it (a same-URL #hash navigation keeps the old read).
 
 
 
