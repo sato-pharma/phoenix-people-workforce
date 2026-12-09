@@ -1513,7 +1513,7 @@ const LIST_LINK = `${PHOENIX}/employee-portals/field-crm/list`;
 const MORSI = { appSays: null, id: "cust-morsi", link: `${LIST_LINK}?validate=42&name=Dr.%20Mohamed%20Morsi`, listType: "AM" as const, name: "Dr. Mohamed Morsi", status: "Not validated yet (under To validate)", where: "Doctor" };
 
 /** Gives the desk an assistant that answers from `answers`, in order; null = it could not write one. */
-function withAssistant(world: World, answers: Array<SupportAssistantAnswer | null>, options: { listReadable?: boolean; manager?: boolean } = {}): SupportAssistantInput[] {
+function withAssistant(world: World, answers: Array<SupportAssistantAnswer | null>, options: { listReadable?: boolean; manager?: boolean; rep?: boolean } = {}): SupportAssistantInput[] {
   const asked: SupportAssistantInput[] = [];
   world.ports.assistant = {
     async canAskClosing(hrId) {
@@ -1529,6 +1529,11 @@ function withAssistant(world: World, answers: Array<SupportAssistantAnswer | nul
       return options.listReadable === false ? { matches: [], readable: false } : { matches: [MORSI], readable: true };
     },
     validationLink: () => LIST_LINK,
+    async canUseGuide(hrId) {
+      world.log.push(`guide?:${hrId}`);
+      return options.rep === true;
+    },
+    pageLink: (path) => `${PHOENIX}${path}`,
     async write(input) {
       world.log.push("assistant:write");
       asked.push(structuredClone(input));
@@ -1656,6 +1661,74 @@ async function testTheAssistantStaysInItsLane() {
   assert.ok(!unread.log.includes("assistant:write"));
 }
 
+// "Either you answer him, or you help him, or you guide him, and the last thing, you make him talk to Omar Gawish."
+async function testTheAssistantGuidesARepThroughAnyPage() {
+  const plan = findSupportGuide("crm_plan")!;
+  const approve = (world: World, key: string) => {
+    const guide = findSupportGuide(key)!;
+    world.approvals.set(key, { bodyAr: null, bodyEn: null, fingerprint: supportGuideFingerprint(guide) });
+  };
+
+  // A rep's "how do I …": walked through the approved page, one step at a time, with its link.
+  const world = makeWorld();
+  approve(world, "crm_plan");
+  approve(world, "vacancies"); // a manager's page: never handed to the assistant for a rep
+  const planLink = `${PHOENIX}${plan.path}`;
+  const asked = withAssistant(world, [{ customerId: null, kind: "reply", solved: false, text: `Open your Plan here:
+${planLink}
+Which week do you see at the top?` }], { rep: true });
+  world.understanding = { confident: true, intent: "how_to", page: { key: "crm_plan", kind: "guide" }, reason: null };
+  assert.equal(await handleSupportBotUpdate(said("How do I send my plan for next week?"), world.ports), "answered");
+  assert.ok(world.log.includes("guide?:E-1"));
+  assert.equal(asked[0]!.facts.mode, "guide");
+  const pages = asked[0]!.facts.mode === "guide" ? asked[0]!.facts.pages : [];
+  assert.deepEqual(pages.map((page) => page.key), ["crm_plan"], "🔴 only the pages the owner approved for a rep — never a manager's page, never one waiting for him");
+  assert.equal(pages[0]!.link, planLink);
+  assert.ok(pages[0]!.page.includes(planLink), "the page is handed over with its address filled in");
+  assert.equal(world.conversations[0]!.coach.stage, "assistant", "the next message is answered by the guide too");
+  assert.ok(lastSent(world).text.includes(planLink));
+
+  // A page that cannot answer it: Omar Gawish, saved first, then the fixed text.
+  const stuck = makeWorld();
+  approve(stuck, "crm_plan");
+  withAssistant(stuck, [{ customerId: null, kind: "handover", reason: "unsolved" }], { rep: true });
+  stuck.understanding = { confident: true, intent: "other", reason: null };
+  await handleSupportBotUpdate(said("My tablet screen is cracked, what do I do?"), stuck.ports);
+  assert.equal(stuck.conversations[0]!.status, "handed_over");
+  assert.equal(stuck.conversations[0]!.handoverReason, "other_topic");
+
+  // A validation question asked as a general one: the validation walk takes it, with the rep's own List.
+  const validate = makeWorld();
+  approve(validate, "crm_list");
+  const walked = withAssistant(validate, [{ customerId: null, kind: "handover", reason: "start_validation" }, { customerId: "cust-morsi", kind: "reply", solved: false, text: "I found Dr. Mohamed Morsi on your List. Are you at the clinic now?" }], { rep: true });
+  validate.understanding = { confident: true, intent: "other", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("Morsi's clinic won't go through"), validate.ports), "answered");
+  assert.deepEqual(walked.map((input) => input.facts.mode), ["guide", "validation"]);
+  assert.ok(validate.log.includes("read:list:E-1"));
+  assert.equal(lastSent(validate).text, "I found Dr. Mohamed Morsi on your List. Are you at the clinic now?");
+
+  // Not a rep, or no page approved for a rep: the fixed texts as before, and nothing is written.
+  const manager = makeWorld();
+  approve(manager, "crm_plan");
+  withAssistant(manager, [{ customerId: null, kind: "reply", solved: false, text: "should never be sent" }]);
+  manager.understanding = { confident: true, intent: "how_to", reason: null };
+  await handleSupportBotUpdate(said("How do I plan my week?"), manager.ports);
+  assert.ok(!manager.log.includes("assistant:write"), "a person who is not a rep keeps the fixed texts");
+  const none = makeWorld();
+  withAssistant(none, [{ customerId: null, kind: "reply", solved: false, text: "should never be sent" }], { rep: true });
+  none.understanding = { confident: true, intent: "how_to", reason: null };
+  await handleSupportBotUpdate(said("How do I plan my week?"), none.ports);
+  assert.ok(!none.log.includes("assistant:write"), "🔴 with no approved page there is nothing the assistant may say");
+
+  // An answer the owner saved himself is sent as he wrote it.
+  const saved = makeWorld();
+  approve(saved, "crm_plan");
+  withAssistant(saved, [{ customerId: null, kind: "reply", solved: false, text: "should never be sent" }], { rep: true });
+  saved.understanding = { confident: true, intent: "other", page: { id: "answer-1", kind: "answer" }, reason: null };
+  await handleSupportBotUpdate(said("Where is the new car policy?"), saved.ports);
+  assert.ok(!saved.log.includes("assistant:write"), "the owner's own saved answer wins");
+}
+
 async function testGetHelpOpensTheAssistant() {
   const world = makeWorld();
   const asked = withAssistant(world, [{ customerId: "cust-morsi", kind: "reply", solved: false, text: "Let's validate Dr. Mohamed Morsi together. Are you at the clinic now?" }]);
@@ -1689,6 +1762,7 @@ export async function runSupportBotDeskTests(): Promise<void> {
   await testTheAssistantWalksAValidation();
   await testTheAssistantHandsOverThroughTheDesk();
   await testTheAssistantStaysInItsLane();
+  await testTheAssistantGuidesARepThroughAnyPage();
   await testGetHelpOpensTheAssistant();
   await testAnHrIdAmongTheLinkedOnesIsAccepted();
   await testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed();

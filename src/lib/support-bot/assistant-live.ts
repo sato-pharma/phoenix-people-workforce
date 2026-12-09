@@ -118,6 +118,18 @@ export function liveSupportAssistant(): SupportAssistantPorts {
 
     validationLink: () => supportBotPhoenixUrl("/employee-portals/field-crm/list"),
 
+    async canUseGuide(hrId) {
+      try {
+        const access = await loadSupportAccessContext(hrId);
+        return access?.role === "Medical Rep";
+      } catch (error) {
+        logError("Phoenix Support could not tell whether a person is a medical rep — answering with the fixed texts.", { error: supportLoggable(error), labels: { event: "support_bot_guide_role_failed" } });
+        return false;
+      }
+    },
+
+    pageLink: (path) => supportBotPhoenixUrl(path),
+
     write: writeSupportAssistantReply,
   };
 }

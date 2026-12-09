@@ -30,6 +30,7 @@ import {
   type SupportAssistantState,
 } from "@/lib/support-bot/assistant";
 import { supportAsksAboutClosing } from "@/lib/support-bot/assistant-closing";
+import { supportRepGuideFacts } from "@/lib/support-bot/assistant-guide";
 import {
   SUPPORT_MAIN_MENU,
   coachFixResolve,
@@ -502,6 +503,7 @@ function assistantHandoverReason(reason: SupportAssistantHandoverReason | "no_re
     case "no_reply":
       return "assistant_no_reply";
     case "unsolved":
+    case "start_validation":
       return mode === "validation" ? "still_stuck" : "other_topic";
     default:
       return reason;
@@ -515,8 +517,14 @@ async function assistantModeFor(turn: Turn, conversation: SupportConversation, w
   if (understanding.intent.startsWith("validation_")) return "validation";
   // A private matter, a person, a sign-in and the person's own pay or leave stay with the coach's fixed texts.
   const kept: ReadonlySet<SupportUnderstanding["intent"]> = new Set(["private_matter", "talk_to_owner", "sign_in", "payslip", "leave_balance", "request_status", "adverse_reaction", "record_detail"]);
-  if (kept.has(understanding.intent) || !supportAsksAboutClosing(words)) return null;
-  return (await assistant.canAskClosing(turn.person.hrId)) ? "closing" : null;
+  if (kept.has(understanding.intent)) return null;
+  if (supportAsksAboutClosing(words) && (await assistant.canAskClosing(turn.person.hrId))) return "closing";
+  // Any other question a medical rep asks about Phoenix: the guide mode, from the pages the owner approved (owner,
+  // 9 Dec 2026). A greeting and a product question keep their fixed texts, and an answer the owner saved himself
+  // is sent as he wrote it.
+  if (understanding.intent !== "how_to" && understanding.intent !== "other") return null;
+  if (understanding.page?.kind === "answer") return null;
+  return (await assistant.canUseGuide(turn.person.hrId)) ? "guide" : null;
 }
 
 /** Hands an assistant's chat to the owner: saved first, then the fixed text, then his alert. */
@@ -577,8 +585,16 @@ async function converse(turn: Turn, conversation: SupportConversation, start: Su
   const facts: SupportAssistantFacts =
     state.mode === "validation"
       ? { customers: await assistant.findCustomers(hrId, line, state.customerId), guide: supportValidationGuide(turn.wording), mode: "validation", validationLink: assistant.validationLink() }
-      : { closing: await assistant.closingFacts(hrId), mode: "closing" };
+      : state.mode === "guide"
+        ? { mode: "guide", pages: supportRepGuideFacts(await turn.ports.guideApprovals(), (path) => assistant.pageLink(path)) }
+        : { closing: await assistant.closingFacts(hrId), mode: "closing" };
+  // No page the owner has approved for a rep: nothing to walk him through, and the coach answers as before.
+  if (facts.mode === "guide" && facts.pages.length === 0) return null;
   const answer = await assistant.write({ facts, firstName: turn.firstName, language: turn.language, state });
+  // A question about validating a customer, asked in the guide mode: the validation walk takes it from here.
+  if (answer?.kind === "handover" && answer.reason === "start_validation" && state.mode === "guide") {
+    return converse(turn, conversation, initialSupportAssistant("validation", null), line, said);
+  }
   if (answer?.customerId && facts.mode === "validation") {
     const named = facts.customers?.matches.find((customer) => customer.id === answer.customerId);
     if (named) state = { ...state, customerId: named.id, customerName: named.name };
