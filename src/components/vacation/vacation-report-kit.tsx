@@ -139,27 +139,46 @@ export type ReportKpi = {
   value: ReactNode;
 };
 
+/**
+ * Five counters sit on a six-track grid from a tablet up, so the row of three and the row of two both
+ * fill the width (three cells of two tracks, then two cells of three) and no empty cell is left showing.
+ */
 const KPI_WIDE_COLUMNS: Record<number, string> = {
   3: "lg:grid-cols-3",
   4: "lg:grid-cols-4",
-  5: "md:grid-cols-3 xl:grid-cols-5",
+  5: "md:grid-cols-6 xl:grid-cols-5",
 };
+
+/**
+ * The room one counter takes. Two across on a phone, where the last of an odd number takes the full
+ * row; the grid stretches the card inside to the cell's height, so a row of counters ends level.
+ */
+function reportKpiCellClassName(count: number, index: number) {
+  const isLast = index === count - 1;
+  if (count === 5) {
+    if (index < 3) return "grid min-w-0 md:col-span-2 xl:col-span-1";
+    return isLast ? "grid min-w-0 col-span-2 md:col-span-3 xl:col-span-1" : "grid min-w-0 md:col-span-3 xl:col-span-1";
+  }
+  if (count === 3 && isLast) return "grid min-w-0 col-span-2 lg:col-span-1";
+  return "grid min-w-0";
+}
 
 /** A row of counters: two across on a phone, the whole row on one line on a wide screen. */
 export function ReportKpiStrip({ items }: { items: readonly ReportKpi[] }) {
   if (items.length === 0) return null;
   return (
     <div className={cn("grid grid-cols-2 gap-3", KPI_WIDE_COLUMNS[items.length] ?? "md:grid-cols-3 xl:grid-cols-4")}>
-      {items.map((item) => (
-        <AdminStatCard
-          description={item.description}
-          icon={item.icon}
-          key={item.label}
-          label={item.label}
-          size="compact"
-          tone={item.tone}
-          value={item.value}
-        />
+      {items.map((item, index) => (
+        <div className={reportKpiCellClassName(items.length, index)} key={item.label}>
+          <AdminStatCard
+            description={item.description}
+            icon={item.icon}
+            label={item.label}
+            size="compact"
+            tone={item.tone}
+            value={item.value}
+          />
+        </div>
       ))}
     </div>
   );
@@ -170,10 +189,12 @@ export function ReportKpiSkeleton({ count }: { count: number }) {
   return (
     <div className={cn("grid grid-cols-2 gap-3", KPI_WIDE_COLUMNS[count] ?? "md:grid-cols-3 xl:grid-cols-4")}>
       {Array.from({ length: count }, (_, index) => (
-        <div className={cn("animate-pulse p-4", reportCardSurfaceClassName)} key={index}>
-          <div className="h-2.5 w-16 bg-slate-200" />
-          <div className="mt-3 h-6 w-12 bg-slate-200" />
-          <div className="mt-3 h-2 w-28 bg-slate-100" />
+        <div className={reportKpiCellClassName(count, index)} key={index}>
+          <div className={cn("animate-pulse p-4", reportCardSurfaceClassName)}>
+            <div className="h-2.5 w-16 bg-slate-200" />
+            <div className="mt-3 h-6 w-12 bg-slate-200" />
+            <div className="mt-3 h-2 w-28 bg-slate-100" />
+          </div>
         </div>
       ))}
     </div>

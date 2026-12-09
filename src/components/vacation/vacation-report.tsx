@@ -664,7 +664,9 @@ function LeaveBalanceDeductionsPanel({
     <li
       className={cn(
         "grid gap-x-5 gap-y-1 px-4 py-3 sm:px-5",
-        isSelfView ? "lg:grid-cols-[7.5rem_11rem_minmax(0,1fr)]" : "lg:grid-cols-[minmax(0,15rem)_7.5rem_11rem_minmax(0,1fr)]",
+        // Columns from `xl`, not `lg`: the admin sidebar arrives at `lg`, and between 1024 and 1279
+        // pixels the three fixed columns would leave the comment a sliver some 70 pixels wide.
+        isSelfView ? "xl:grid-cols-[7.5rem_11rem_minmax(0,1fr)]" : "xl:grid-cols-[minmax(0,15rem)_7.5rem_11rem_minmax(0,1fr)]",
       )}
       key={`${row.employeeHrId}-${row.workDate}-${row.chargedAt}`}
     >
@@ -684,7 +686,7 @@ function LeaveBalanceDeductionsPanel({
           ) : null}
         </div>
       )}
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 lg:contents">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 xl:contents">
         <p className="text-phx-sm font-semibold tabular-nums text-slate-600">{formatDate(row.workDate)}</p>
         <p className="text-phx-sm font-bold text-slate-900">
           {vacationDaysLabel(row.days)} from annual leave
