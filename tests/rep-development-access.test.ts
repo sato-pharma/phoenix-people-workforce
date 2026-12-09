@@ -12,9 +12,11 @@ import {
   canOpenRepDevelopmentTeam,
   canReadRepAsManager,
   coachingReportLacksAScore,
+  competencySummaryVisible,
   competencyVisibility,
   isRepDevelopmentRep,
   isRepDevelopmentSubject,
+  repMayAcknowledgeSurvey,
 } from "../src/lib/coaching/rep-development/access.ts";
 import { REP_DEVELOPMENT_OPEN_TO_REPS } from "../src/lib/coaching/rep-development/rollout.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -369,6 +371,67 @@ function runWhatASignatureCloses() {
   assert.match(service, /const UNIQUE_VIOLATION = "23505";/, "the unique key's own error code");
 }
 
+// WHAT THE SURVEY WAITS FOR (code review, 9 Dec 2026, second round). While the reps are closed a
+// District Manager who handed in his ratings saw no gaps at all, because the summary waited for a
+// self-assessment that could not arrive; a rep could acknowledge the survey before any action was
+// agreed; two figure reads at once wrote over each other; and the portal row named a role the
+// permission matrix refuses.
+function runWhatTheSurveyWaitsFor() {
+  const sent = (viewerIsRep: boolean, selfSubmitted: boolean, managerSubmitted: boolean) =>
+    competencySummaryVisible({ managerSubmitted, selfSubmitted, viewerIsRep });
+  assert.equal(sent(false, false, true), true, "a manager-side reader gets the gaps once the District Manager has handed in");
+  assert.equal(sent(false, false, false), false, "nothing to work a gap out from before the District Manager hands in");
+  assert.equal(sent(false, true, false), false);
+  assert.equal(sent(true, false, true), false, "the rep is never sent the gaps before both halves are in: they give away his manager's ratings");
+  assert.equal(sent(true, true, false), false);
+  assert.equal(sent(true, true, true), true);
+  assert.equal(sent(false, true, true), true);
+
+  assert.equal(repMayAcknowledgeSurvey({ bothHandedIn: true, managerConfirmed: false }), false, "the rep does not acknowledge before his manager confirmed the agreed actions");
+  assert.equal(repMayAcknowledgeSurvey({ bothHandedIn: false, managerConfirmed: true }), false);
+  assert.equal(repMayAcknowledgeSurvey({ bothHandedIn: true, managerConfirmed: true }), true);
+
+  const service = source("../src/lib/coaching/rep-development/service.ts");
+  const view = functionBody(service, "function toSurveyView(");
+  assert.match(
+    view,
+    /summary: competencySummaryVisible\(\{ managerSubmitted, selfSubmitted, viewerIsRep: viewer\.isRep \}\)/,
+    "the view sends the summary by the one rule",
+  );
+  assert.match(
+    view,
+    /viewer\.isRep\s*\? repMayAcknowledgeSurvey\(\{ bothHandedIn: both, managerConfirmed: Boolean\(row\?\.manager_acknowledged_at\) \}\)/,
+    "the screen offers the rep his acknowledgement by the same rule the save uses",
+  );
+  assert.match(
+    functionBody(service, "async function saveCompetency("),
+    /if \(!repMayAcknowledgeSurvey\(\{ bothHandedIn: both, managerConfirmed: Boolean\(existing\.manager_acknowledged_at\) \}\)\) \{\s*throw new RepDevelopmentError\(/,
+    "a rep's acknowledgement before his manager's is refused on the server",
+  );
+
+  const appraisal = functionBody(service, "async function saveAppraisal(");
+  const slowRead = appraisal.indexOf("readAppraisalCrmMonth(");
+  const fresh = appraisal.indexOf("const latest = await readAppraisal(loaded.rep.hrId, loaded.year);");
+  const figuresWrite = appraisal.indexOf("await write({ kpi_figures: stored });");
+  assert.ok(
+    slowRead >= 0 && slowRead < fresh && fresh < figuresWrite,
+    "the stored figures are read again AFTER the slow read and before the write, so two reads at once do not write over each other",
+  );
+  assert.match(appraisal, /readStoredKpiFigures\(\(latest \?\? existing\)\?\.kpi_figures\)/, "the one new figure is merged into the freshly read ones");
+
+  const navigation = source("../src/config/system-navigation.ts");
+  assert.match(
+    navigation,
+    /const repDevelopmentRepNavigationRoles: readonly PhoenixRole\[\] = REP_DEVELOPMENT_OPEN_TO_REPS \? \["Medical Rep"\] : \[\];/,
+    "the portal row's Medical Rep comes from the one switch",
+  );
+  assert.match(
+    navigation,
+    /label: "Rep Development", permissions: \[\{ resource: "rep_development", action: "read" \}\], roles: \[\.\.\.repDevelopmentRepNavigationRoles, "District Manager"/,
+    "the row never names the Medical Rep by hand: a role the matrix refuses is not written on a row",
+  );
+}
+
 export function runRepDevelopmentAccessTests() {
   runWhoFills();
   runWhoReads();
@@ -377,4 +440,5 @@ export function runRepDevelopmentAccessTests() {
   runNobodyIsTold();
   runSignOffAndPermissions();
   runWhatASignatureCloses();
+  runWhatTheSurveyWaitsFor();
 }

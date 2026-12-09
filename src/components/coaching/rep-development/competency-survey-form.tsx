@@ -114,6 +114,8 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
   const rated = useMemo(() => competencies.filter((entry) => typeof ratings[entry.id] === "number").length, [ratings]);
   const summaryRows = useMemo(() => new Map<string, CompetencyRow>((survey.summary?.rows ?? []).map((row) => [row.id, row])), [survey.summary]);
   const discussion = survey.summary?.rows.filter((row) => row.discussionPoint !== null) ?? [];
+  // A manager-side reader has the gaps as soon as the manager hands in; what needs BOTH halves waits.
+  const bothIn = survey.showSelf && survey.showManager;
 
   const changeStep = (next: number) => {
     setError(null);
@@ -270,9 +272,9 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
                   value={actions[competency.id] ?? ""}
                 />
               </FormField>
-            ) : (
+            ) : bothIn ? (
               <ReadOnlyText label={competencyLabels.developmentAction} value={survey.developmentActions[competency.id] ?? ""} />
-            )
+            ) : null
           ) : null}
         </div>
       </div>
@@ -289,7 +291,7 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
       : side === "manager" && survey.managerSubmittedAt && !survey.showSelf
         ? viewer.repsCanOpen
           ? "Your ratings are handed in. The Medical Representative's self-assessment appears here once it is handed in too."
-          : "Your ratings are handed in and count in the team's training needs. This rep's gaps, priorities and agreed actions open once Rep Development is opened to the Medical Representatives and the self-assessment is handed in."
+          : "Your ratings are handed in, and the gaps and priorities are worked out from them. The self-assessment, the discussion points and the agreed actions open once Rep Development is opened to the Medical Representatives."
         : null;
 
   return (
@@ -308,7 +310,7 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
           <span className="text-base font-bold text-slate-400"> / {competencies.length}</span>
         </Figure>
         <Figure label={competencyLabels.highPriorityGaps}>{survey.summary ? survey.summary.highPriorityGaps : "-"}</Figure>
-        <Figure label={competencyLabels.selfVsDmGaps}>{survey.summary ? survey.summary.selfVsManagerGaps : "-"}</Figure>
+        <Figure label={competencyLabels.selfVsDmGaps}>{survey.summary && bothIn ? survey.summary.selfVsManagerGaps : "-"}</Figure>
         <Figure label={competencySurveyHeaderLabels.assessmentDate}>{formatFormDate(survey.assessmentDate) || "-"}</Figure>
       </FigureStrip>
       <FormWizard
@@ -412,7 +414,7 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
                       <tr className={surveyBodyRow}>
                         <td className={surveyBodyCell}>{competencyLabels.selfVsDmGaps}</td>
                         <td className={surveyBodyCell} aria-hidden="true" />
-                        <td className={cn(surveyBodyCell, "text-right font-black tabular-nums")}>{survey.summary.selfVsManagerGaps}</td>
+                        <td className={cn(surveyBodyCell, "text-right font-black tabular-nums")}>{bothIn ? survey.summary.selfVsManagerGaps : "-"}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -440,6 +442,7 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
                     </ul>
                   </div>
                 ) : null}
+                {bothIn ? (
                 <div className="border border-slate-200">
                   <FormBlockHeader label={competencyLabels.topPriorities} />
                   <div className="space-y-3 p-4">
@@ -462,6 +465,7 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
                     )}
                   </div>
                 </div>
+                ) : null}
               </>
             ) : (
               <RailNote>
@@ -503,6 +507,9 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
             ) : null}
             {survey.canAcknowledge ? (
               <RailNote tone="orange">{viewer.isRep ? repDevelopmentAcknowledge.rep : repDevelopmentAcknowledge.manager}</RailNote>
+            ) : null}
+            {viewer.isRep && bothIn && !survey.repAcknowledgedAt && !survey.managerAcknowledgedAt ? (
+              <RailNote>You acknowledge the survey once your District Manager has confirmed the agreed actions.</RailNote>
             ) : null}
           </div>
         )}

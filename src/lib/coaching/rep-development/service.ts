@@ -25,9 +25,11 @@ import {
   canOpenRepDevelopment,
   canOpenRepDevelopmentTeam,
   canReadRepAsManager,
+  competencySummaryVisible,
   competencyVisibility,
   isRepDevelopmentRep,
   isRepDevelopmentSubject,
+  repMayAcknowledgeSurvey,
 } from "@/lib/coaching/rep-development/access";
 import { appraisalCrmMonths, readAppraisalCrmMonth, readAppraisalSales } from "@/lib/coaching/rep-development/appraisal-figures";
 import {
@@ -51,6 +53,8 @@ import {
   normalizeText,
   normalizeTexts,
   readStoredKpiFigures,
+  REP_DEVELOPMENT_FIRST_YEAR,
+  repDevelopmentYears,
   strengthFields,
   summarizeCompetencySurvey,
   summarizeFieldCoaching,
@@ -94,8 +98,7 @@ function forbidden(message: string): never {
   throw new RepDevelopmentError(`Forbidden: ${message}`, 403);
 }
 
-/** The first year these forms exist for (the tables' own check). */
-export const REP_DEVELOPMENT_FIRST_YEAR = 2026;
+export { REP_DEVELOPMENT_FIRST_YEAR, repDevelopmentYears };
 
 const sectionKeys: ReadonlySet<string> = new Set(fieldCoachingSections.map((section) => section.key));
 const kpiKeys: ReadonlySet<string> = new Set(appraisalKpis.map((kpi) => kpi.key));
@@ -362,12 +365,6 @@ function districtFor(rep: EmployeeDirectoryRow, manager: EmployeeDirectoryRow | 
   return manager?.regionName?.trim() || rep.regionName?.trim() || rep.teamName?.trim() || manager?.teamName?.trim() || null;
 }
 
-/** The years a form may be opened for: last year (an appraisal is written after its year ends) and this one. */
-export function repDevelopmentYears(todayIso: string): number[] {
-  const current = Number(todayIso.slice(0, 4));
-  return [current - 1, current].filter((year) => year >= REP_DEVELOPMENT_FIRST_YEAR);
-}
-
 export function parseRepDevelopmentYear(value: unknown, todayIso: string = currentCairoDateOnlyIso()): number {
   const years = repDevelopmentYears(todayIso);
   const asked = typeof value === "number" ? value : Number(typeof value === "string" ? value : Number.NaN);
@@ -461,7 +458,11 @@ function toSurveyView(
   const acknowledgedByViewer = viewer.isRep ? Boolean(row?.rep_acknowledged_at) : Boolean(row?.manager_acknowledged_at);
   return {
     assessmentDate: row?.assessment_date ?? null,
-    canAcknowledge: both && (viewer.isRep || viewer.canFill) && !acknowledgedByViewer,
+    canAcknowledge:
+      !acknowledgedByViewer &&
+      (viewer.isRep
+        ? repMayAcknowledgeSurvey({ bothHandedIn: both, managerConfirmed: Boolean(row?.manager_acknowledged_at) })
+        : both && viewer.canFill),
     canAgree: both && viewer.canFill && !row?.rep_acknowledged_at,
     canEditManager: viewer.canFill && !managerSubmitted,
     canEditSelf: viewer.isRep && !selfSubmitted,
@@ -480,7 +481,10 @@ function toSurveyView(
     showManager: visibility.showManager,
     showSelf: visibility.showSelf,
     status: surveyStatus(row),
-    summary: both ? summarizeCompetencySurvey(selfRatings, managerRatings) : null,
+    // The gaps are the target minus the DISTRICT MANAGER's rating; `selfRatings` is already masked above.
+    summary: competencySummaryVisible({ managerSubmitted, selfSubmitted, viewerIsRep: viewer.isRep })
+      ? summarizeCompetencySurvey(selfRatings, managerRatings)
+      : null,
     topPriorities: both ? readTopPriorities(row?.top_priorities) : [],
   };
 }
@@ -992,6 +996,9 @@ async function saveCompetency(access: AccessContext, loaded: LoadedRep, action: 
     if (!existing || !both) throw new RepDevelopmentError("Both sides hand in their ratings before the survey is acknowledged.", 409);
     if (loaded.isRep) {
       requireRep(loaded);
+      if (!repMayAcknowledgeSurvey({ bothHandedIn: both, managerConfirmed: Boolean(existing.manager_acknowledged_at) })) {
+        throw new RepDevelopmentError("Your District Manager confirms the agreed actions first. Then you acknowledge the survey.", 409);
+      }
       await write({ rep_acknowledged_at: existing.rep_acknowledged_at ?? now });
       return;
     }
@@ -1070,15 +1077,19 @@ async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: s
   };
 
   if (action === "read-figures") {
-    const stored = readStoredKpiFigures(existing?.kpi_figures);
     const target = typeof payload.target === "string" ? payload.target : "";
-    if (target === "sales") {
-      stored.sales = await readAppraisalSales(access, loaded.rep.hrId, loaded.year);
-    } else if (appraisalCrmMonths(loaded.year, loaded.today).includes(target)) {
-      stored.crm[target] = await readAppraisalCrmMonth(access, loaded.rep.hrId, target, loaded.today);
-    } else {
-      throw new RepDevelopmentError("Choose the figures to read.");
-    }
+    const sales = target === "sales" ? await readAppraisalSales(access, loaded.rep.hrId, loaded.year) : null;
+    const crmMonth =
+      !sales && appraisalCrmMonths(loaded.year, loaded.today).includes(target)
+        ? await readAppraisalCrmMonth(access, loaded.rep.hrId, target, loaded.today)
+        : null;
+    if (!sales && !crmMonth) throw new RepDevelopmentError("Choose the figures to read.");
+    // The read above takes seconds. Merge it into the figures as they are stored NOW, so another read
+    // that finished meanwhile (a second tab, another month) is not written over with this request's copy.
+    const latest = await readAppraisal(loaded.rep.hrId, loaded.year);
+    const stored = readStoredKpiFigures((latest ?? existing)?.kpi_figures);
+    if (sales) stored.sales = sales;
+    if (crmMonth) stored.crm[target] = crmMonth;
     await write({ kpi_figures: stored });
     return;
   }

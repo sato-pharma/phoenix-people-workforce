@@ -69,7 +69,7 @@ export function YearLinks({
   // The latest year is the address with no query, so a shared link opens on this year.
   const latest = years[years.length - 1];
   return (
-    <nav aria-label="Year" className="flex shrink-0 items-stretch border border-slate-200 bg-white">
+    <nav aria-label="Year" className="flex min-w-0 flex-wrap items-stretch border border-slate-200 bg-white">
       {years.map((entry) => {
         const active = entry === year;
         return (

@@ -158,6 +158,28 @@ export function competencyVisibility(input: {
 }
 
 /**
+ * Whether a viewer is sent the survey's gaps and priorities. A gap is the target minus the DISTRICT
+ * MANAGER's rating, so a manager-side reader has everything it needs once the manager has handed
+ * in; the rep would read his manager's ratings off the gaps, so he waits for both halves. PURE.
+ */
+export function competencySummaryVisible(input: {
+  viewerIsRep: boolean;
+  selfSubmitted: boolean;
+  managerSubmitted: boolean;
+}): boolean {
+  if (input.selfSubmitted && input.managerSubmitted) return true;
+  return !input.viewerIsRep && input.managerSubmitted;
+}
+
+/**
+ * The rep acknowledges the survey only after his District Manager has confirmed the agreed actions:
+ * his acknowledgement closes them, so it must never come before they are written. PURE.
+ */
+export function repMayAcknowledgeSurvey(input: { bothHandedIn: boolean; managerConfirmed: boolean }): boolean {
+  return input.bothHandedIn && input.managerConfirmed;
+}
+
+/**
  * Who has closed an appraisal to the District Manager, if anyone. The rep's acknowledgement closes
  * it, and so does the HR / L&D signature: nothing a signature covers may change under it. While the
  * reps cannot open Rep Development the HR / L&D signature is the only one that can close it. PURE.

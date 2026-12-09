@@ -121,6 +121,7 @@ import type { LucideIcon } from "lucide-react";
 // 🔴 TYPES ONLY from permissions.ts, never a value: it pulls a database client in, and this file must
 // load without one so the sidebar-label snapshot gate can run in `check-contracts` (26 Oct 2026).
 import { adminShellEmployeeRoles } from "@/lib/auth/admin-shell-roles";
+import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import type {
   NavigationMode,
   PermissionAction,
@@ -219,6 +220,10 @@ export type NavigationSection = {
 // which should read as an empty string.
 
 type NavigationSectionSeed = NavigationSection;
+
+// Rep Development names the Medical Rep only while the one switch says the reps are in (rollout.ts):
+// a role the permission matrix refuses must not be written on a row.
+const repDevelopmentRepNavigationRoles: readonly PhoenixRole[] = REP_DEVELOPMENT_OPEN_TO_REPS ? ["Medical Rep"] : [];
 
 // Both HR bundles, because every entry using this list ALSO carries a `permissions:` requirement
 // and the sidebar filter applies both — so the recruitment tools reach HR Advisory (which holds
@@ -1812,7 +1817,7 @@ const employeePortalNavigationSectionSeeds = [
       // Rep Development (owner, 9 Dec 2026) — the Field Coaching Report, the MR Competency Survey and the
       // MR Performance Appraisal. A Medical Rep opens his own three forms from the same row ONLY once it is
       // opened to the reps: his `rep_development` permission follows the one switch (rollout.ts).
-      { href: "/employee-portals/rep-development", icon: ClipboardList, label: "Rep Development", permissions: [{ resource: "rep_development", action: "read" }], roles: ["Medical Rep", "District Manager", "Regional Manager", "National Sales Manager", "Training Manager"] },
+      { href: "/employee-portals/rep-development", icon: ClipboardList, label: "Rep Development", permissions: [{ resource: "rep_development", action: "read" }], roles: [...repDevelopmentRepNavigationRoles, "District Manager", "Regional Manager", "National Sales Manager", "Training Manager"] },
       { href: "/employee-portals/training-manager/field-coaching", icon: ClipboardCheck, label: "Field Coaching", permissions: [{ resource: "coaching" }], roles: ["Training Manager"] },
       // Every rep's published achievement % per product — month, quarter, semester (owner, 2026-10-26).
       { href: "/employee-portals/training-manager/rep-achievement", icon: Trophy, label: "Rep Achievement", permissions: [{ resource: "rep_product_achievement", action: "read" }], roles: ["Training Manager"] },

@@ -23,6 +23,7 @@ import {
   normalizePlanRows,
   normalizeRatings,
   readStoredKpiFigures,
+  repDevelopmentYears,
   summarizeCompetencySurvey,
   summarizeFieldCoaching,
   type RatingMap,
@@ -390,7 +391,16 @@ function runTypedRows() {
   assert.equal(normalizeDateOnly(20261209), null);
 }
 
+// Every year since the first one can be opened (code review, 9 Dec 2026): the list used to be last
+// year and this one, so from January 2028 a 2026 appraisal could no longer be read.
+function runTheYearsAForm() {
+  assert.deepEqual(repDevelopmentYears("2026-12-09"), [2026], "the first year alone, never a year before the forms existed");
+  assert.deepEqual(repDevelopmentYears("2027-01-02"), [2026, 2027]);
+  assert.deepEqual(repDevelopmentYears("2028-01-02"), [2026, 2027, 2028], "a 2026 record is still within reach in 2028");
+}
+
 export function runRepDevelopmentCalculationsTests() {
+  runTheYearsAForm();
   runFieldCoachingAverages();
   runCompetencyGapAndPriority();
   runTeamTna();

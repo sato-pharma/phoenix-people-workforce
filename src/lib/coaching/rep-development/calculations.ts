@@ -178,6 +178,17 @@ export type CompetencySummary = {
   selfVsManagerGaps: number;
 };
 
+/** The first year these forms exist for (the tables' own check). */
+export const REP_DEVELOPMENT_FIRST_YEAR = 2026;
+
+/** The years a form may be opened for: every year since the first one, oldest first. A kept record is never out of reach. PURE. */
+export function repDevelopmentYears(todayIso: string): number[] {
+  const current = Number(todayIso.slice(0, 4));
+  const years: number[] = [];
+  for (let year = REP_DEVELOPMENT_FIRST_YEAR; year <= current; year += 1) years.push(year);
+  return years;
+}
+
 export function summarizeCompetencySurvey(selfRatings: RatingMap, managerRatings: RatingMap): CompetencySummary {
   const rows: CompetencyRow[] = competencies.map((competency) => {
     const self = selfRatings[competency.id] ?? null;
