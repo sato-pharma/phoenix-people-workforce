@@ -2,11 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { assertPermission } from "@/lib/auth/permissions";
+import { DEDUCTIONS_CATEGORY_CONFIG } from "@/lib/deductions/calculations.ts";
 import { checkDisputeImage, DISPUTE_ATTACHMENT_MAX_FILES, type CheckedDisputeImage } from "@/lib/deductions/comment-attachment-rules.ts";
 import { addDeductionsReply } from "@/lib/deductions/comments.ts";
 import { resolveAccessContext, jsonError } from "@/lib/deductions/http.ts";
 import { assertDeductionsDecisionActor, assertDeductionsReadActor } from "@/lib/deductions/permissions.ts";
 import { listPublishedDeductionCommentThreads } from "@/lib/deductions/portal.ts";
+import type { DeductionsCategory } from "@/lib/deductions/types.ts";
+import { listAcceptedDeductionDisputes } from "@/lib/dispute-center/accepted-deduction-disputes.ts";
 import { parseFormBody, parseJsonBody } from "@/lib/http/request-body";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 
@@ -33,6 +36,11 @@ const ReplyFormBodySchema = z.object({
   images: z.union([ReplyFormEntry, z.array(ReplyFormEntry)]).optional(),
 });
 
+/** The module's own short name for a deduction type; an unknown one is named plainly, never shown as a code. */
+function acceptedCategoryLabel(category: string): string {
+  return DEDUCTIONS_CATEGORY_CONFIG[category as DeductionsCategory]?.label ?? "Deduction";
+}
+
 // The admin Disputes inbox: every employee comment on a published deduction, company-wide and
 // month-independent. A deduction comment mails HR a link that lands here, so this is the read
 // behind that destination. Company-wide data, admin audience only — the same gate as every other
@@ -43,8 +51,15 @@ export async function GET(request: Request) {
     await assertPermission(access, "deductions", "read");
     assertDeductionsReadActor(access);
 
-    const threads = await listPublishedDeductionCommentThreads();
-    return NextResponse.json({ success: true, threads });
+    // The Accepted view rides on the same read (owner, 2026-12-09: "in deductions module show these"):
+    // every dispute that stands accepted, month-end and daily. It is a second, independent read, so
+    // its failure must not take the inbox down — `accepted: null` tells the tab the list is UNKNOWN,
+    // which it says in words and never renders as "none".
+    const [threads, accepted] = await Promise.all([
+      listPublishedDeductionCommentThreads(),
+      listAcceptedDeductionDisputes({ categoryLabel: acceptedCategoryLabel }).catch(() => null),
+    ]);
+    return NextResponse.json({ accepted, success: true, threads });
   } catch (error) {
     return jsonError(error, "Failed to load deduction comments.");
   }
