@@ -127,6 +127,13 @@
 //                 the half day of 7 November pushed to six reps of one district, on the owner's "remove
 //                 the deduction i put" — he had already set each to "Do Not Take Action", which stops the
 //                 charge and leaves the row showing.
+//   payroll-deduction saveStep on "p2_manual_deductions"   (PUT /api/automated-payroll/runs/<id>/steps/<step>,
+//                 the grid's Save on Part 2's "Any more deductions?"). One employee's whole figure on that
+//                 step with its reason, sent with the step's own revision and the proposal the step showed,
+//                 so the save's every check runs (the run hold, the stale-screen refusal, "nothing
+//                 negative"). Refused when the step already shows another figure for her. First used
+//                 9 Dec 2026 for a Medical Rep's November sick leave (15 days at 25% of base), on the
+//                 owner's "implement this calculation for her".
 //
 // 🔴 A DRY RUN UNLESS `--apply` IS ON THE COMMAND LINE. The dry run is the app's own test-account fence
 // (scripts/lib/owner-ops-fence.ts): the job runs fully, every write it tries is listed and answered
@@ -144,7 +151,7 @@
 
 import fs from "node:fs";
 
-import { OWNER_OPS_FLAGS, OWNER_OPS_USAGE, parseHiringFactsBody, parseMissedVisitsBody, parseOwnerOpsArgs, type OwnerOpsPlan } from "./lib/owner-ops-args.ts";
+import { OWNER_OPS_FLAGS, OWNER_OPS_USAGE, parseHiringFactsBody, parseMissedVisitsBody, parseOwnerOpsArgs, writesOverAnotherFigure, type OwnerOpsPlan } from "./lib/owner-ops-args.ts";
 import { installOwnerOpsDryRunFence, type FencedWrite } from "./lib/owner-ops-fence.ts";
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
@@ -1723,6 +1730,71 @@ PROOF — hand-pushed days still live for these people on ${plan.date}${plan.app
   return { employees: [], focus: {}, proofDone: true };
 }
 
+/** "1,750.00" — money as the payroll screens print it. */
+function egp(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) ? value.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 }) : "nothing";
+}
+
+async function runPayrollDeduction(plan: Extract<OwnerOpsPlan, { job: "payroll-deduction" }>, owner: AccessContext) {
+  const payroll = await import("@/lib/automated-payroll/run-service");
+  const STEP = "p2_manual_deductions" as const;
+  const FIELD = "manualOtherDeductions";
+  const period = { month: plan.month, year: plan.year };
+  const label = `${plan.year}-${String(plan.month).padStart(2, "0")}`;
+  const run = await payroll.getRunForPeriod(owner, period);
+  if (!run) throw new Error(`there is no payroll run for ${label} — nothing was saved`);
+  console.log(`  Run ${run.id} for ${label}, phase "${run.phase}"`);
+
+  // Read as the grid reads it: the row, what the step proposes for her, and the revision the save carries.
+  const view = await payroll.getStepRecommendation(owner, run.id, STEP);
+  const rowOf = (rows: typeof view.rows) => rows.find((row) => row.hrId.toUpperCase() === plan.hrId);
+  const before = rowOf(view.rows);
+  if (!before) {
+    const addable = view.candidates.some((candidate) => candidate.hrId.toUpperCase() === plan.hrId);
+    throw new Error(
+      addable
+        ? `${plan.hrId} is not on "Any more deductions?" yet, only on its Add employee list — add her on the screen first; nothing was saved`
+        : `${plan.hrId} is not on "Any more deductions?" of this run — nothing was saved`,
+    );
+  }
+  if (before.readOnly) throw new Error(`${before.fullName}'s row on this step is read-only (${before.readOnlyNote ?? "no note"}) — nothing was saved`);
+  const shown = before.values[FIELD] ?? 0;
+  console.log(`  ${before.fullName} (${before.hrId}) — the step shows EGP ${egp(shown)}, proposes EGP ${egp(before.recommended[FIELD] ?? 0)}, reason: ${before.reason?.trim() || "none"}`);
+  // The amount is her WHOLE figure on the step: never written over another one (writesOverAnotherFigure).
+  if (writesOverAnotherFigure(shown, plan.amount)) {
+    throw new Error(`the step already shows EGP ${egp(shown)} for ${before.fullName}; this job never writes over a figure — nothing was saved`);
+  }
+  console.log(`  ${plan.apply ? "Saving" : "Would save"} EGP ${egp(plan.amount)}, reason "${plan.reason}"`);
+  await payroll.saveStep(
+    owner,
+    run.id,
+    STEP,
+    [{ hrId: before.hrId, reason: plan.reason, recommended: before.recommended, values: { [FIELD]: plan.amount } }],
+    "inline",
+    { expectedRevision: view.revision, revisionSource: "screen" },
+  );
+
+  console.log(`\nPROOF — as the run reads now${plan.apply ? "" : " (the dry run changed nothing)"}:`);
+  try {
+    const after = rowOf((await payroll.getStepRecommendation(owner, run.id, STEP)).rows);
+    console.log(`  the step: EGP ${egp(after?.values[FIELD])}, reason: ${after?.reason?.trim() || "none"}`);
+    const history = (await payroll.getDraftCellHistory(owner, run.id, before.hrId)).filter((change) => change.stepKey === STEP);
+    for (const change of history.slice(-4)) {
+      console.log(`  history: ${change.column} ${change.oldValue ?? "empty"} -> ${change.newValue ?? "empty"} by ${change.changedByName ?? change.changedBy ?? "unknown"} (${change.writeReason ?? "no reason"}) at ${change.changedAt}`);
+    }
+    const assembled = (await payroll.previewAssembledRowsForPeriod(owner, period)).find((entry) => entry.row.hrId.toUpperCase() === plan.hrId);
+    if (!assembled) console.log("  the month's assembled rows do not carry her");
+    else {
+      const row = assembled.row;
+      console.log(`  the month: salary EGP ${egp(row.monthSalary)} = Part 1 EGP ${egp(row.firstPart)} + Part 2 EGP ${egp(row.secondPart)}; other deductions EGP ${egp(row.otherDeductions)}, total deductions EGP ${egp(row.totalDeductions)}${assembled.onHold ? " · ON HOLD" : ""}`);
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [], focus: {}, proofDone: true };
+}
+
 /** The content types the hiring-documents bucket takes, by file extension (file-storage.ts). */
 const HIRING_FILE_TYPES: Record<string, string> = {
   ".jpeg": "image/jpeg",
@@ -1976,6 +2048,7 @@ async function main() {
     else if (plan.job === "reinstate-insurance-cover") outcome = await runReinstateInsuranceCover(plan, owner.access);
     else if (plan.job === "reject-expense") outcome = await runRejectExpense(plan, owner.access);
     else if (plan.job === "remove-pushed-day") outcome = await runRemovePushedDay(plan, owner.access);
+    else if (plan.job === "payroll-deduction") outcome = await runPayrollDeduction(plan, owner.access);
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
