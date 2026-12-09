@@ -5,6 +5,8 @@ import {
   GOOGLE_MATCH_METERS,
   GOOGLE_STALE_PIN_METERS,
   MISMATCH_REFUSALS_BEFORE_HOLD,
+  NEW_CUSTOMER_REFUSAL_LOOKBACK_DAYS,
+  NEW_CUSTOMER_REFUSAL_RADIUS_METERS,
   LOCATION_CHECKING_PILL,
   LOCATION_CHECKING_TEXT,
   LOCATION_CHECKING_TITLE,
@@ -14,6 +16,7 @@ import {
   judgeGooglePlace,
   listingIsAccount,
   mismatchIsHeld,
+  refusalsAtSamePlace,
   type GoogleListing,
 } from "../src/lib/phoenix-crm/google-place-rules.ts";
 import { listRowAction } from "../src/lib/phoenix-crm/list-request-rules.ts";
@@ -173,7 +176,10 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
   assert.ok(helper.includes("throw validationError(googleMismatchMessage(subject.name));"), "and it is refused at the door with his own message");
   assert.equal((helper.match(/throw /g) ?? []).length, 1, "and nothing else is — a far pin, no listing and a failed lookup are all held");
   // The second mismatch on the same account is HELD, so the refusal is reachable only through the count.
-  assert.ok(helper.includes("const priorRefusals = await countOffListingRefusals({ ...who, customerId: subject.customerId });"), "the count comes first");
+  assert.ok(
+    helper.includes("const priorRefusals = await countOffListingRefusals({ ...who, customerId: subject.customerId, point: { lat: place.lat, lon: place.lon } });"),
+    "the count comes first, and carries the recorded pin so a NEW customer's earlier refusals can be found",
+  );
   assert.ok(helper.includes("if (!mismatchIsHeld(priorRefusals)) {"), "and only a mismatch that is NOT held refuses");
   assert.ok(
     helper.indexOf("await recordOffListingRefusal(") < helper.indexOf("throw validationError(googleMismatchMessage("),
@@ -359,6 +365,34 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
   assert.ok(counted.includes("return 0;"), "a failed count answers zero, so the rep is refused as before rather than held on a number nobody has");
   assert.ok(counted.includes('.eq("reason", "off_listing")') && counted.includes('.eq("subject_kind", "place")'), "and it counts only this kind of refusal");
   assert.ok(counted.includes("input.repHrId.toUpperCase()"), "HR ids are mixed case in this database; the recorder upper-cases what it writes");
+
+  // ── §11b. A NEW customer has no row, so his refusals are found by where the rep stood ──
+  //
+  // 9 Dec 2026: Aya Ibrahim Mohamed Salam stood under El Araby Hospital's own signboard (Abu Raqaba,
+  // Ashmoun) at ±4 m and was refused FOUR times in 36 seconds — Google's pin sits 211 m inside the
+  // grounds, and the count above keyed on customer_id, which an "Add new customer" never has, so it
+  // read 0 for ever and the second-try hold never fired. About eleven reps had hit the same wall.
+  assert.equal(NEW_CUSTOMER_REFUSAL_RADIUS_METERS, GOOGLE_MATCH_METERS, "the same spot is the match line itself");
+  assert.equal(NEW_CUSTOMER_REFUSAL_LOOKBACK_DAYS, 30);
+  const aya = { lat: 30.273019, lon: 31.0286068 };
+  assert.equal(refusalsAtSamePlace(aya, []), 0, "her FIRST try is still refused — the wrong-door catch stays");
+  assert.equal(refusalsAtSamePlace(aya, [{ lat: 30.273019, lon: 31.0286068 }]), 1, "her second try finds the first one");
+  assert.equal(mismatchIsHeld(refusalsAtSamePlace(aya, [aya])), true, "so it is HELD for the Super Admin, never refused again");
+  assert.equal(
+    refusalsAtSamePlace(aya, [{ lat: 30.271135, lon: 31.028851 }]),
+    0,
+    "a refusal 211 m away (Google's own pin) is another spot, not this one",
+  );
+  assert.equal(refusalsAtSamePlace(aya, [{ lat: 30.2735, lon: 31.0291 }]), 1, "within 150 m it is the same spot");
+  const counter = /export async function countOffListingRefusals\([\s\S]*?\n\}/.exec(refused)?.[0] ?? "";
+  assert.ok(!counter.includes("if (!input.customerId) return 0;"), "a customer with no row is never answered a flat zero again");
+  assert.ok(counter.includes("if (!input.customerId) return countNewCustomerRefusalsHere(input);"), "it is counted by where he stands");
+  const here = /async function countNewCustomerRefusalsHere\([\s\S]*?\n\}/.exec(refused)?.[0] ?? "";
+  assert.ok(here.includes('.is("customer_id", null)'), "only refusals tied to no customer");
+  assert.ok(here.includes('.eq("reason", "off_listing")') && here.includes('.eq("subject_kind", "place")'), "only this kind of refusal");
+  assert.ok(here.includes("input.repHrId.toUpperCase()") && here.includes('.eq("seat_id", input.seatId)'), "the same rep on the same seat");
+  assert.ok(here.includes("refusalsAtSamePlace(input.point, earlier)"), "measured exactly by the shared rule");
+  assert.ok(here.includes("return 0;"), "and a failed read still refuses as before");
 
   // The rep learns nothing new: a hold reads as the system checking, exactly as a no-listing hold does.
   assert.equal(LOCATION_CHECKING_TITLE.includes("system"), true, "the hold is the system's, never a person's");

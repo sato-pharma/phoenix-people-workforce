@@ -28,6 +28,8 @@ import { addDaysIso } from "@/lib/crm/dates";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import { PLACE_MAX_ACCURACY_METERS, refusedReadingOf, type PlaceDraft, type VisitDraft } from "@/lib/phoenix-crm/entry-rules";
 import { type FarTry } from "@/lib/phoenix-crm/far-visit-safeguards";
+import { type GeoPoint } from "@/lib/phoenix-crm/geo";
+import { NEW_CUSTOMER_REFUSAL_LOOKBACK_DAYS, NEW_CUSTOMER_REFUSAL_RADIUS_METERS, refusalsAtSamePlace } from "@/lib/phoenix-crm/google-place-rules";
 import { type BlockedPermission } from "@/lib/phoenix-crm/refused-readings-rules";
 import { type ScheduleRetakeReason } from "@/lib/phoenix-crm/schedule-rules";
 import { type SeatingReading } from "@/lib/phoenix-crm/shared-place-rules";
@@ -279,11 +281,12 @@ export async function recordSeatingAwayRefusal(input: SeatingAwayRefusalInput): 
 
 /**
  * How many times this rep has already been refused on this customer for standing off its Google
- * listing. Zero for a customer with no row to count against (a brand-new one), and zero on any error:
- * a read that fails must refuse the rep as before, never hold on a count it does not have.
+ * listing. A customer with no row yet (a brand-new one, or met outside the list) is counted by where
+ * the rep stands (`countNewCustomerRefusalsHere`). Zero on any error: a read that fails must refuse the
+ * rep as before, never hold on a count it does not have.
  */
-export async function countOffListingRefusals(input: { seatId: string; repHrId: string; customerId: string | null; isTest: boolean }): Promise<number> {
-  if (!input.customerId) return 0;
+export async function countOffListingRefusals(input: { seatId: string; repHrId: string; customerId: string | null; isTest: boolean; point: GeoPoint }): Promise<number> {
+  if (!input.customerId) return countNewCustomerRefusalsHere(input);
   try {
     const { count, error } = await getSupabaseAdmin()
       .from("phoenix_crm_refused_readings")
@@ -302,6 +305,49 @@ export async function countOffListingRefusals(input: { seatId: string; repHrId: 
     return count ?? 0;
   } catch (error) {
     console.error("[phoenix-crm] off-listing refusal count failed", { seatId: input.seatId, error });
+    return 0;
+  }
+}
+
+/**
+ * The same count for a customer with no row (google-place-rules.ts, NEW_CUSTOMER_REFUSAL_RADIUS_METERS):
+ * this rep's off-listing refusals on this seat with no customer, inside the look-back, read in a small
+ * box around the point and then measured exactly. Zero on any error, as above.
+ */
+async function countNewCustomerRefusalsHere(input: { seatId: string; repHrId: string; isTest: boolean; point: GeoPoint }): Promise<number> {
+  const { lat, lon } = input.point;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return 0;
+  try {
+    // Degrees of latitude are ~111 km everywhere; longitude shrinks with cos(latitude). The box is
+    // padded by half again and the exact distance decides.
+    const pad = (NEW_CUSTOMER_REFUSAL_RADIUS_METERS * 1.5) / 111_320;
+    const lonPad = pad / Math.max(Math.cos((lat * Math.PI) / 180), 0.1);
+    const since = new Date(Date.now() - NEW_CUSTOMER_REFUSAL_LOOKBACK_DAYS * 86_400_000).toISOString();
+    const { data, error } = await getSupabaseAdmin()
+      .from("phoenix_crm_refused_readings")
+      .select("lat, lon")
+      .eq("seat_id", input.seatId)
+      .is("customer_id", null)
+      .eq("subject_kind", "place")
+      .eq("reason", "off_listing")
+      .eq("is_test", input.isTest)
+      .eq("rep_hr_id", input.repHrId.toUpperCase())
+      .gte("refused_at", since)
+      .gte("lat", lat - pad)
+      .lte("lat", lat + pad)
+      .gte("lon", lon - lonPad)
+      .lte("lon", lon + lonPad)
+      .limit(50);
+    if (error) {
+      console.error("[phoenix-crm] new-customer off-listing count failed", { seatId: input.seatId, message: error.message });
+      return 0;
+    }
+    const earlier = ((data ?? []) as Array<{ lat: unknown; lon: unknown }>)
+      .map((row) => ({ lat: Number(row.lat), lon: Number(row.lon) }))
+      .filter((row) => Number.isFinite(row.lat) && Number.isFinite(row.lon));
+    return refusalsAtSamePlace(input.point, earlier);
+  } catch (error) {
+    console.error("[phoenix-crm] new-customer off-listing count failed", { seatId: input.seatId, error });
     return 0;
   }
 }
