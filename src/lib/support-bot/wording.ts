@@ -112,13 +112,15 @@ const ENTRIES = [
     when: "A Telegram the bot does not know yet",
     en: text(
       "This is Phoenix Support, for Sato Pharma employees.",
-      "First I need to confirm who you are. Press the button below: it opens Phoenix, and brings you back here connected.",
-      "If you cannot open Phoenix at all, press “I cannot open Phoenix”.",
+      "First, who are you? Send me your HR ID (it looks like AB-1234). If I cannot confirm it straight away, I will email a six-digit code to your work address.",
+      "Or press the button below: it opens Phoenix, and brings you back here connected.",
+      "Please never send a password here.",
     ),
     ar: text(
       "هذا دعم فينيكس لموظفي ساتو فارما.",
-      "أولاً أحتاج أن أتأكد من هويتك. اضغط الزر بالأسفل: سيفتح فينيكس ثم يعيدك إلى هنا وأنت متصل.",
-      "إذا كنت لا تستطيع فتح فينيكس إطلاقاً، اضغط «لا أستطيع فتح فينيكس».",
+      "أولاً، من أنت؟ أرسل لي رقمك الوظيفي (HR ID، وشكله مثل AB-1234). إذا لم أستطع التأكد منه مباشرة سأرسل رمزاً من ستة أرقام إلى بريد العمل الخاص بك.",
+      "أو اضغط الزر بالأسفل: سيفتح فينيكس ثم يعيدك إلى هنا وأنت متصل.",
+      "برجاء عدم إرسال أي كلمة سر هنا أبداً.",
     ),
   },
   {
@@ -132,8 +134,8 @@ const ENTRIES = [
     key: "identity_shared",
     group: "start",
     when: "A Telegram connected to two Phoenix accounts",
-    en: "This Telegram is connected to more than one Phoenix account, so I cannot tell who is writing. Press the button below to confirm in Phoenix.",
-    ar: "هذا التليجرام مرتبط بأكثر من حساب على فينيكس، فلا أستطيع معرفة من يكتب. اضغط الزر بالأسفل للتأكيد من داخل فينيكس.",
+    en: "This Telegram is connected to more than one Phoenix account. Who is writing? Send me your HR ID (it looks like AB-1234), or press the button below to confirm in Phoenix.",
+    ar: "هذا التليجرام مرتبط بأكثر من حساب على فينيكس. من يكتب؟ أرسل لي رقمك الوظيفي (HR ID، وشكله مثل AB-1234)، أو اضغط الزر بالأسفل للتأكيد من داخل فينيكس.",
   },
   {
     key: "account_inactive",
@@ -146,8 +148,8 @@ const ENTRIES = [
     key: "connected",
     group: "start",
     when: "Right after Get help connected the person",
-    en: "Thank you, {firstName}. You are connected to Phoenix Support.",
-    ar: "شكراً يا {firstName}. أنت الآن متصل بدعم فينيكس.",
+    en: "Thank you, {firstName}. You are connected to Phoenix Support. What problem are you facing? Write it or send a voice note.",
+    ar: "شكراً يا {firstName}. أنت الآن متصل بدعم فينيكس. ما المشكلة التي تواجهك؟ اكتبها أو أرسل رسالة صوتية.",
   },
   {
     key: "identity_ask",
@@ -195,8 +197,8 @@ const ENTRIES = [
     key: "welcome",
     group: "start",
     when: "A known person starts a chat",
-    en: text("Hello {firstName}. This is Phoenix Support.", "Tell me what you need — write it or send a voice note — or choose below."),
-    ar: text("أهلاً يا {firstName}. هذا دعم فينيكس.", "قل لي ما تحتاجه — اكتبه أو أرسل رسالة صوتية — أو اختر من الأسفل."),
+    en: text("Hello {firstName}. This is Phoenix Support.", "What problem are you facing? Write it — for example “I cannot validate Dr. Mohamed Morsi” — or send a voice note, or choose below."),
+    ar: text("أهلاً يا {firstName}. هذا دعم فينيكس.", "ما المشكلة التي تواجهك؟ اكتبها — مثلاً «مش قادر أوثق د. محمد مرسي» — أو أرسل رسالة صوتية، أو اختر من الأسفل."),
   },
   {
     key: "hello_customer",

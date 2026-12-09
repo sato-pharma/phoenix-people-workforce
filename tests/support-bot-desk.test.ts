@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
+import type { SupportAssistantAnswer, SupportAssistantInput } from "../src/lib/support-bot/assistant.ts";
 import type { SupportUnderstanding } from "../src/lib/support-bot/coach.ts";
-import { SUPPORT_FIX_ANSWERED_LINE, handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportFixProposal, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
+import { SUPPORT_FIX_ANSWERED_LINE, supportHelpLine, handleSupportBotFailure, handleSupportBotUpdate, type SupportDeskAnswer, type SupportDeskPorts, type SupportFixProposal, type SupportOwnerNotice } from "../src/lib/support-bot/desk.ts";
 import { SUPPORT_GUIDES, findSupportGuide, renderSupportGuide, supportGuideFingerprint, type SupportGuideApproval } from "../src/lib/support-bot/guides.ts";
 import type { SupportPictureReading } from "../src/lib/support-bot/picture.ts";
 import {
@@ -1504,7 +1505,192 @@ async function testALostReplyIsKeptAsItWasOffered() {
   assert.ok(!("resend" in arrived.kept[0]!), "a reply that arrived owes nothing");
 }
 
+// ── The assistant (owner, 9 Dec 2026) ──
+// "The bot ask him what the problem you are facing … I cannot validate Dr. Muhammad Morsi … and then the bot go
+// with him step by step, click by click, with links." And "Also for managers": the published closing.
+
+const LIST_LINK = `${PHOENIX}/employee-portals/field-crm/list`;
+const MORSI = { appSays: null, id: "cust-morsi", link: `${LIST_LINK}?validate=42&name=Dr.%20Mohamed%20Morsi`, listType: "AM" as const, name: "Dr. Mohamed Morsi", status: "Not validated yet (under To validate)", where: "Doctor" };
+
+/** Gives the desk an assistant that answers from `answers`, in order; null = it could not write one. */
+function withAssistant(world: World, answers: Array<SupportAssistantAnswer | null>, options: { listReadable?: boolean; manager?: boolean } = {}): SupportAssistantInput[] {
+  const asked: SupportAssistantInput[] = [];
+  world.ports.assistant = {
+    async canAskClosing(hrId) {
+      world.log.push(`closing?:${hrId}`);
+      return options.manager === true;
+    },
+    async closingFacts(hrId) {
+      world.log.push(`read:closing:${hrId}`);
+      return { lines: ["CNS · November 2026 · total: sales EGP 1,000, target EGP 2,000, achievement 50.0%"], link: `${PHOENIX}/employee-portals/monthly-closing`, readable: true, scope: "your own team's areas" };
+    },
+    async findCustomers(hrId) {
+      world.log.push(`read:list:${hrId}`);
+      return options.listReadable === false ? { matches: [], readable: false } : { matches: [MORSI], readable: true };
+    },
+    validationLink: () => LIST_LINK,
+    async write(input) {
+      world.log.push("assistant:write");
+      asked.push(structuredClone(input));
+      return answers.length > 0 ? answers.shift()! : null;
+    },
+  };
+  return asked;
+}
+
+async function testTheAssistantWalksAValidation() {
+  const world = makeWorld();
+  const asked = withAssistant(world, [
+    { customerId: "cust-morsi", kind: "reply", solved: false, text: `I found Dr. Mohamed Morsi on your List. Open him here: ${MORSI.link} — what do you see on the screen?` },
+    { customerId: null, kind: "reply", solved: false, text: "Good. Now press “Take photo” and take the clinic's sign." },
+    { customerId: null, kind: "reply", solved: true, text: "Done — he shows Validated now." },
+  ]);
+  world.understanding = { confident: true, intent: "validation_other", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("I cannot validate Dr. Muhammad Morsi"), world.ports), "answered");
+  assert.equal(world.understood.length, 1, "the first message is still labelled: that is how the desk knows it is about validating");
+  assert.ok(world.log.includes("read:list:E-1"), "the rep's OWN list is read, by the HR ID the desk proved — never one typed");
+  assert.equal(lastSent(world).text, asked[0] && `I found Dr. Mohamed Morsi on your List. Open him here: ${MORSI.link} — what do you see on the screen?`, "Claude's checked reply is what the rep reads");
+  assert.equal(lastSent(world).buttons, null);
+  assert.equal(botKeys(world).at(-1), "assistant", "kept on the thread under its own key");
+  const open = world.conversations[0]!;
+  assert.equal(open.coach.stage, "assistant");
+  assert.equal(open.coach.customerName, "Dr. Mohamed Morsi", "the customer it found is the ticket's customer");
+  assert.equal(asked[0]!.state.history.at(-1)?.text, "I cannot validate Dr. Muhammad Morsi");
+  assert.equal(asked[0]!.facts.mode, "validation");
+  assert.ok(!JSON.stringify(asked[0]).includes("E-1"), "no HR ID reaches the model");
+
+  assert.equal(await handleSupportBotUpdate(said("it says Not validated yet"), world.ports), "answered");
+  assert.equal(world.understood.length, 1, "inside the conversation the label step is not asked again: Claude reads it with the thread");
+  assert.deepEqual(asked[1]!.state.history.map((line) => line.who), ["person", "bot", "person"], "the whole thread goes with each message");
+  assert.equal(asked[1]!.state.customerId, "cust-morsi");
+
+  assert.equal(await handleSupportBotUpdate(said("done, it worked"), world.ports), "closed");
+  assert.equal(world.conversations[0]!.status, "closed");
+  assert.equal(world.conversations[0]!.solved, true, "solved by the rep's own word, through Claude");
+  assert.equal(world.notices.length, 0, "the owner is not disturbed by a walk that worked");
+}
+
+async function testTheAssistantHandsOverThroughTheDesk() {
+  // A private matter: saved as the owner's FIRST, then the fixed text — never Claude's own sentence.
+  const pay = makeWorld();
+  withAssistant(pay, [{ customerId: null, kind: "handover", reason: "private_matter" }]);
+  pay.understanding = { confident: true, intent: "validation_other", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("I cannot validate and they took money from my salary"), pay.ports), "handed_over");
+  const saved = pay.log.indexOf("update:handed_over");
+  const told = pay.log.lastIndexOf("send");
+  assert.ok(saved >= 0 && saved < told, "🔴 the hand-over is saved before the person is told");
+  assert.equal(pay.conversations[0]!.handoverReason, "private_matter");
+  assert.equal(botKeys(pay).at(-1), "handover_done", "the fixed text says it is with the owner");
+  assert.deepEqual(pay.notices.map((notice) => notice.reason), ["private_matter"]);
+
+  // No answer it was allowed to send: the owner, under its own reason.
+  const silent = makeWorld();
+  withAssistant(silent, [null]);
+  silent.understanding = { confident: true, intent: "validation_again", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("validate again keeps coming back"), silent.ports), "handed_over");
+  assert.equal(silent.conversations[0]!.handoverReason, "assistant_no_reply");
+  assert.ok(!silent.messages.some((message) => message.wordingKey === "assistant"), "nothing Claude wrote was sent");
+
+  // A building with no sign: the owner's own reason, and the customer stays his.
+  const noSign = makeWorld();
+  withAssistant(noSign, [{ customerId: "cust-morsi", kind: "handover", reason: "building_no_sign" }]);
+  noSign.understanding = { confident: true, intent: "validation_nosign", reason: null };
+  await handleSupportBotUpdate(said("Dr Mohamed Morsi's building has no sign"), noSign.ports);
+  assert.equal(noSign.conversations[0]!.handoverReason, "building_no_sign");
+  assert.equal(noSign.conversations[0]!.coach.customerName, "Dr. Mohamed Morsi");
+  assert.equal(botKeys(noSign).at(-1), "handover_done_customer");
+
+  // A walk that never ends goes to the owner whole.
+  const long = makeWorld();
+  withAssistant(long, Array.from({ length: 20 }, () => ({ customerId: null, kind: "reply" as const, solved: false, text: "Try the next step." })));
+  long.understanding = { confident: true, intent: "validation_steps", reason: null };
+  let outcome = await handleSupportBotUpdate(said("how do I validate"), long.ports);
+  for (let index = 0; index < 20 && outcome !== "handed_over"; index += 1) outcome = await handleSupportBotUpdate(said("still not working"), long.ports);
+  assert.equal(outcome, "handed_over");
+  assert.equal(long.conversations[0]!.handoverReason, "still_stuck");
+  assert.equal(long.messages.filter((message) => message.wordingKey === "assistant").length, 14, "fourteen replies, then the owner");
+
+  // A button in the middle of the conversation leaves it for the coach's menus.
+  const tap = makeWorld();
+  withAssistant(tap, [{ customerId: null, kind: "reply", solved: false, text: "Which customer is it?" }]);
+  tap.understanding = { confident: true, intent: "validation_other", reason: null };
+  await handleSupportBotUpdate(said("validation problem"), tap.ports);
+  await handleSupportBotUpdate(tapped(encodeSupportTap({ item: "validation", kind: "menu" })), tap.ports);
+  assert.equal(tap.conversations[0]!.coach.stage, "chatting");
+  assert.equal(tap.conversations[0]!.coach.assistant, null);
+}
+
+async function testTheAssistantStaysInItsLane() {
+  // A private matter, a person and the person's own pay stay with the fixed texts — the assistant is never asked.
+  for (const intent of ["private_matter", "talk_to_owner", "payslip"] as const) {
+    const world = makeWorld();
+    withAssistant(world, [{ customerId: null, kind: "reply", solved: false, text: "should never be sent" }], { manager: true });
+    world.understanding = { confident: true, intent, reason: null };
+    await handleSupportBotUpdate(said("What were my sales and my salary deduction?"), world.ports);
+    assert.ok(!world.log.includes("assistant:write"), `${intent} never reaches the assistant`);
+  }
+
+  // A closing question from somebody who is not a manager: the old answer, and no figure is read.
+  const rep = makeWorld();
+  withAssistant(rep, [{ customerId: null, kind: "reply", solved: false, text: "should never be sent" }]);
+  rep.understanding = { confident: true, intent: "how_to", reason: null };
+  await handleSupportBotUpdate(said("What were the sales in November?"), rep.ports);
+  assert.ok(rep.log.includes("closing?:E-1"));
+  assert.ok(!rep.log.some((entry) => entry.startsWith("read:closing")), "🔴 a rep's question reads no closing at all");
+  assert.ok(!rep.log.includes("assistant:write"));
+
+  // A manager: answered from his own published closing.
+  const manager = makeWorld();
+  const asked = withAssistant(manager, [{ customerId: null, kind: "reply", solved: false, text: `Your team reached 50.0% in November 2026. More: ${PHOENIX}/employee-portals/monthly-closing` }], { manager: true });
+  manager.understanding = { confident: true, intent: "how_to", reason: null };
+  assert.equal(await handleSupportBotUpdate(said("What was my team's achievement in November?"), manager.ports), "answered");
+  assert.ok(manager.log.includes("read:closing:E-1"));
+  assert.equal(asked[0]!.facts.mode, "closing");
+  assert.ok(lastSent(manager).text.includes("50.0%"));
+
+  // Words about validating with no label step behind them (it failed): the coach as before.
+  const unread = makeWorld();
+  withAssistant(unread, [{ customerId: null, kind: "reply", solved: false, text: "should never be sent" }]);
+  unread.understanding = null;
+  await handleSupportBotUpdate(said("validation"), unread.ports);
+  assert.ok(!unread.log.includes("assistant:write"));
+}
+
+async function testGetHelpOpensTheAssistant() {
+  const world = makeWorld();
+  const asked = withAssistant(world, [{ customerId: "cust-morsi", kind: "reply", solved: false, text: "Let's validate Dr. Mohamed Morsi together. Are you at the clinic now?" }]);
+  const context: SupportHelpContext = { customerId: "cust-morsi", customerName: "Dr. Mohamed Morsi", listType: "AM", reason: "no_signboard", step: null, topic: "validation" };
+  world.links.set("help", { context, hrId: "E-1", loginId: "mona" });
+  assert.equal(await handleSupportBotUpdate(commanded("start", "help"), world.ports), "answered");
+  assert.equal(asked[0]!.state.history[0]!.text, supportHelpLine(context), "the press is told to Claude as a sentence naming the customer and the notice");
+  assert.ok(supportHelpLine(context).includes("Dr. Mohamed Morsi") && supportHelpLine(context).includes("no_signboard"));
+  assert.equal(world.conversations[0]!.coach.stage, "assistant");
+  assert.equal(lastSent(world).text, "Let's validate Dr. Mohamed Morsi together. Are you at the clinic now?");
+}
+
+async function testAnHrIdAmongTheLinkedOnesIsAccepted() {
+  // "HR ID + quick check": a Telegram two people linked, and the HR ID typed is one of them.
+  const shared = makeWorld({ known: false });
+  shared.notificationHrIds.set(CHAT, ["E-1", "E-2"]);
+  assert.equal(await handleSupportBotUpdate(said("e1"), shared.ports), "answered");
+  assert.equal(shared.identities.get(CHAT)?.hrId, "E-1", "the HR ID typed picks one of the two this Telegram already proved");
+  assert.equal(lastSent(shared).text, english("connected", { firstName: "Mona" }), "greeted, and asked what the problem is");
+  assert.ok(!shared.log.some((entry) => entry.startsWith("code:")), "no code was needed");
+
+  // One that is NOT linked to this Telegram proves nothing: the emailed code.
+  const other = makeWorld({ known: false });
+  other.notificationHrIds.set(CHAT, ["E-1", "E-2"]);
+  assert.equal(await handleSupportBotUpdate(said("E-9"), other.ports), "unidentified");
+  assert.equal(other.identities.size, 0);
+  assert.deepEqual(other.codes.asked, [{ chatId: CHAT, identifier: "E-9" }], "it only chooses which mailbox gets a code");
+}
+
 export async function runSupportBotDeskTests(): Promise<void> {
+  await testTheAssistantWalksAValidation();
+  await testTheAssistantHandsOverThroughTheDesk();
+  await testTheAssistantStaysInItsLane();
+  await testGetHelpOpensTheAssistant();
+  await testAnHrIdAmongTheLinkedOnesIsAccepted();
   await testTheOwnersQuestionsAreAnsweredWhenTheirPageIsNamed();
   await testTheTwoSalesPagesOfferEachOther();
   await testGroupsAndThrottle();

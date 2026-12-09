@@ -179,6 +179,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `support-bot-owner-desk` — Phoenix Support — the owner's desk (screen, Telegram console, alerts, reminders, stand-in) | `src/lib/support-bot/{admin,all-chats,owner-admin,owner-store,console,digest,draft,handover}.ts` and 4 more |
 | `support-bot-reaching-out` — Phoenix Support — what the bot starts itself (outage notice, reminders, new-joiner pages, weekly report, AI cost) | `src/lib/support-bot/{outage,outreach,outreach-store,report,report-admin,cost,watch,guides-joiner,resend,resend-store,resend-outreach,announcement,announcement-live}.ts` and 7 more |
 | `support-bot-fixes` — Phoenix Support — Claude fixes (a person's own mobile number and home address, and Claude sessions from a ticket) | `src/lib/support-bot/{fix-rules,fix-store,fixes,fix-session,fixes-admin}.ts` and 5 more |
+| `support-bot-assistant` — Phoenix Support — the assistant (Claude walks a rep through a validation, and answers a manager about the closing) | `src/lib/support-bot/assistant*.ts` and 2 more |
 | `turbify` — Turbify mailbox console — the shared browser driver | `src/lib/turbify/**` and 3 more |
 | `turbify-provisioning` — Turbify provisioning — creating a mailbox, its invitation and its app password | `src/lib/new-hire-mailbox/**` and 5 more |
 | `coaching` — Coaching, training and visual aids | `src/lib/{coaching,visual-aids}/**` and 4 more |

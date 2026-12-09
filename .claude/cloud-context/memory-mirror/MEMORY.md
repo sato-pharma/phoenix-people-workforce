@@ -32,7 +32,8 @@
 
 
 ## Inbox — new notes land here
-- [PR 1054 rides in the next Satoslim PR](satoslim-1054-rides-in-the-next-satoslim-pr.md) - draft; cherry-pick d5df82435 into the next Satoslim PR, then close 1054 as carried
+- [Satoslim's own folder is F:\Satoslim Management](satoslim-project-folder-is-f-satoslim-management.md) - every Satoslim record goes there since 9 Dec; its CLAUDE.md holds the rules; F:\Satoslim is the old tracker, left alone.
+- [Rep Development Settings: save as B-10 from the code](rep-development-settings-save-recipe.md) - access from his app_auth_users row, whole-input save through the service, prove by the row; `location.reload()` to show it (a same-URL #hash navigation keeps the old read).
 
 
 

@@ -1941,6 +1941,22 @@ export const MODULES = [
     keywords: ["support correction", "correct my mobile number", "home address correction", "support fix", "ask claude to look", "claude session", "claude code routine", "fix sessions"],
     tables: [],
   },
+  // ── Phoenix Support's assistant (owner, 9 Dec 2026) is its own module ──
+  //
+  // Its rule pushed `support-bot`'s pointer to 4,075 bytes, over the 4,000 margin, so it was SPLIT here as the
+  // owner desk, reaching out and Claude fixes were before. `support-bot` keeps every glob it had, so desk.ts loads both.
+  {
+    id: "support-bot-assistant",
+    title: "Phoenix Support — the assistant (Claude walks a rep through a validation, and answers a manager about the closing)",
+    scope: "The conversation Claude writes inside Phoenix Support: a validation walk step by step with links from the rep's own List, and a manager's question about his own published closing; what it is handed, the checks before a reply is sent, and how it hands over.",
+    globs: [
+      "src/lib/support-bot/assistant*.ts",
+      "tests/support-bot-assistant*",
+      "supabase/migrations/*support_bot_ai_usage_assistant_purpose*",
+    ],
+    keywords: ["support assistant", "step by step validation", "click by click", "closing question", "data analysis for my closing", "cannot validate dr"],
+    tables: [],
+  },
   // ── The Turbify console is ONE console driven by TWO robots, so it gets its own module ──
   //
   // Found 2026-10-02: `src/lib/turbify/**` was claimed by NO module, so the four files holding the
