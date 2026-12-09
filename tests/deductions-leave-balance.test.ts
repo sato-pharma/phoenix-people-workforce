@@ -12,6 +12,7 @@ import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directo
 import { calculateVacationPayment, isWithinFirstSixMonths } from "../src/lib/vacation/calculations.ts";
 import { DEPARTED_EMPLOYMENT_STATUSES, hasDepartedEmployment } from "../src/lib/auth/session-lifecycle.ts";
 import { annualBalanceLedgerDays, buildEmployeeEligibilityRows, requestableAnnualLeaveDays } from "../src/lib/vacation/service.ts";
+import { annualBalanceLabel } from "../src/lib/vacation/report-display.ts";
 
 /**
  * Deductions → "Deduct from leave balance" / "Return to salary" (owner, 2026-10-09).
@@ -22,6 +23,10 @@ import { annualBalanceLedgerDays, buildEmployeeEligibilityRows, requestableAnnua
  *
  * His answers: annual balance only · take what is there and leave the rest on salary · the comment is
  * required and the employee reads it as written · it can be undone.
+ *
+ * 🔴 The second answer was REPLACED on 2026-12-09, in his words: "even if employee have no balance
+ * make his balance negative if i chose this option". The whole deduction now comes off the balance,
+ * which may go below zero, and nothing is left on salary. Section 10 pins it.
  *
  * Widened hours later, same day, on his word — "also show the deduct from balance in unpaid and
  * insufficient" — to Unpaid Vacation and Insufficient Balance Vacation. Section 0 pins the list and
@@ -43,6 +48,9 @@ import { annualBalanceLedgerDays, buildEmployeeEligibilityRows, requestableAnnua
  *      the charge still goes through, in both views, and the already-charged view actually reads it.
  *   9. a leaver whose balance has actually been spent GETS A ROW on the Entitlements tab, saying so,
  *      without widening request visibility and without moving the active-workforce totals.
+ *  10. an EMPTY or short balance is charged anyway and goes BELOW ZERO — on the dialog, in the
+ *      Vacation Report and in the audit line — while a balance that cannot be WORKED OUT still
+ *      refuses, and what the employee may request never reads below zero.
  */
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -133,15 +141,48 @@ export async function runDeductionsLeaveBalanceTests() {
     assert.match(sql, /grant execute on function public\.phx_deductions_charge_leave_balance\([^)]*\) to service_role;/);
   }
 
-  // 1a. THE SPLIT. Enough balance takes the whole deduction; a short balance takes what is there and
-  // the rest stays on salary; an empty or unreadable balance takes nothing.
+  // 1a. THE CHARGE. The WHOLE deduction comes off the balance, whatever it holds (owner, 2026-12-09:
+  // "even if employee have no balance make his balance negative if i chose this option"). Until then
+  // a short balance took what was there and left the rest on salary, and an empty one took nothing.
   {
-    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 1, coverableDays: 5 }), { chargeDays: 1, salaryDays: 0 });
-    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 3, coverableDays: 1.5 }), { chargeDays: 1.5, salaryDays: 1.5 });
-    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 0.5, coverableDays: 0.5 }), { chargeDays: 0.5, salaryDays: 0 });
-    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 2, coverableDays: 0 }), { chargeDays: 0, salaryDays: 2 });
-    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 2, coverableDays: null }), { chargeDays: 0, salaryDays: 2 });
-    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 0, coverableDays: 4 }), { chargeDays: 0, salaryDays: 0 });
+    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 1, balanceDays: 5 }), {
+      chargeDays: 1,
+      salaryDays: 0,
+      overdrawnDays: 0,
+      balanceAfterDays: 4,
+    });
+    assert.deepEqual(
+      planLeaveBalanceCharge({ dueDays: 3, balanceDays: 1.5 }),
+      { chargeDays: 3, salaryDays: 0, overdrawnDays: 1.5, balanceAfterDays: -1.5 },
+      "a short balance is charged the whole deduction and goes below zero — nothing stays on salary",
+    );
+    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 0.5, balanceDays: 0.5 }), {
+      chargeDays: 0.5,
+      salaryDays: 0,
+      overdrawnDays: 0,
+      balanceAfterDays: 0,
+    });
+    assert.deepEqual(
+      planLeaveBalanceCharge({ dueDays: 2, balanceDays: 0 }),
+      { chargeDays: 2, salaryDays: 0, overdrawnDays: 2, balanceAfterDays: -2 },
+      "an EMPTY balance is charged — the refusal he read is gone",
+    );
+    assert.deepEqual(
+      planLeaveBalanceCharge({ dueDays: 1, balanceDays: -2 }),
+      { chargeDays: 1, salaryDays: 0, overdrawnDays: 1, balanceAfterDays: -3 },
+      "someone already below zero goes further below, and only THIS charge's days count as overdrawn by it",
+    );
+    assert.deepEqual(
+      planLeaveBalanceCharge({ dueDays: 2, balanceDays: null }),
+      { chargeDays: 2, salaryDays: 0, overdrawnDays: 0, balanceAfterDays: null },
+      "an unknown balance promises nothing about the balance — the caller refuses on the read's own refusal",
+    );
+    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 0, balanceDays: 4 }), {
+      chargeDays: 0,
+      salaryDays: 0,
+      overdrawnDays: 0,
+      balanceAfterDays: 4,
+    });
   }
 
   // 1b. THE DECISION. Fully covered → cleared with nothing left on salary; part covered → approved for
@@ -310,13 +351,14 @@ export async function runDeductionsLeaveBalanceTests() {
     assert.equal(asCharged.balanceBeforeDays, 1.25);
     assert.equal(asCharged.paidDurationDays, 1);
     assert.deepEqual(
-      planLeaveBalanceCharge({ dueDays: 1, coverableDays: asCharged.paidDurationDays }),
-      { chargeDays: 1, salaryDays: 0 },
+      planLeaveBalanceCharge({ dueDays: 1, balanceDays: asCharged.entitlementDays - asCharged.usedPaidDays }),
+      { chargeDays: 1, salaryDays: 0, overdrawnDays: 0, balanceAfterDays: 0.25 },
       "a first-six-months day with enough accrued comes wholly off leave",
     );
 
-    // A joiner with no completed month has accrued nothing, so the override changes nothing for him:
-    // the dialog still refuses and the day stays on salary.
+    // A joiner with no completed month has accrued nothing. Until 2026-12-09 the dialog refused and
+    // the day stayed on salary; the day is charged now and the balance goes below zero, to be paid
+    // back by the first month that completes.
     const brandNew = calculateVacationPayment({
       allowFirstSixMonths: true,
       approvedPaidDaysInPeriod: 0,
@@ -328,9 +370,14 @@ export async function runDeductionsLeaveBalanceTests() {
     });
     assert.equal(brandNew.entitlementDays, 0);
     assert.equal(brandNew.paidDurationDays, 0);
-    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 1, coverableDays: brandNew.paidDurationDays }), { chargeDays: 0, salaryDays: 1 });
+    assert.deepEqual(planLeaveBalanceCharge({ dueDays: 1, balanceDays: brandNew.entitlementDays - brandNew.usedPaidDays }), {
+      chargeDays: 1,
+      salaryDays: 0,
+      overdrawnDays: 1,
+      balanceAfterDays: -1,
+    });
 
-    // And the partial rule he set for CRM holds here too: 3 days against 1.25 accrued.
+    // The partial rule he set for CRM is REPLACED (2026-12-09): 3 days against 1.25 accrued takes all 3.
     const shortBalance = calculateVacationPayment({
       allowFirstSixMonths: true,
       approvedPaidDaysInPeriod: 0,
@@ -341,8 +388,8 @@ export async function runDeductionsLeaveBalanceTests() {
       vacationType: "annual",
     });
     assert.deepEqual(
-      planLeaveBalanceCharge({ dueDays: 3, coverableDays: shortBalance.paidDurationDays }),
-      { chargeDays: 1.25, salaryDays: 1.75 },
+      planLeaveBalanceCharge({ dueDays: 3, balanceDays: shortBalance.entitlementDays - shortBalance.usedPaidDays }),
+      { chargeDays: 3, salaryDays: 0, overdrawnDays: 1.75, balanceAfterDays: -1.75 },
     );
 
     // THE WIRING. Only the deductions charge passes the flag, and the read no longer refuses the reason.
@@ -516,9 +563,11 @@ export async function runDeductionsLeaveBalanceTests() {
     assert.equal(priced.unpaidReason, "first_six_months", "without the flag the six-month block must still answer");
     assert.equal(priced.balanceBeforeDays, 0, "and still price the request against an empty balance");
 
-    // Half a day decreases it by half a day; a charge past the accrual floors at 0, never below.
+    // Half a day decreases it by half a day. A charge past the accrual floored at 0 here until
+    // 2026-12-09; it reads BELOW ZERO now, because the button charges the whole deduction whatever
+    // the balance holds and a floor would hide the days he chose to charge (section 10).
     assert.equal(rows([{ employeeHrId: "MR-9", workDate: "2026-09-10", days: 0.5 }])[0]?.annualBalanceDays, 0.75);
-    assert.equal(rows([{ employeeHrId: "MR-9", workDate: "2026-09-10", days: 3 }])[0]?.annualBalanceDays, 0);
+    assert.equal(rows([{ employeeHrId: "MR-9", workDate: "2026-09-10", days: 3 }])[0]?.annualBalanceDays, -1.75);
 
     // A charge dated outside this balance period belongs to another leave year and must not touch it —
     // the row reads exactly what it reads with no charge at all.
@@ -591,7 +640,9 @@ export async function runDeductionsLeaveBalanceTests() {
         today: JOINER_TODAY,
       })[0];
       assert.equal(charged?.annualUsedDays, 2.5, "all four ledger rows reach Used, in any HR_ID casing");
-      assert.equal(charged?.annualBalanceDays, 0, "and the accrued 1.25 is spent, floored at 0");
+      // Floored at 0 until 2026-12-09. The column is Entitlement − Used for every pool together now,
+      // so 2.5 days spent against 1.25 accrued reads as the 1.25 days owed, whichever pool spent them.
+      assert.equal(charged?.annualBalanceDays, -1.25, "and the accrued 1.25 is overspent: the balance reads the days owed");
 
       // No ceiling: a ledger past one page (and past any fixed limit) comes back whole, because a
       // balance that forgot days already spent says more is left than there is.
@@ -950,5 +1001,140 @@ export async function runDeductionsLeaveBalanceTests() {
       reportUi.includes("left the company{row.lastWorkingDate ?"),
       "in plain words, with the date only when there is one",
     );
+  }
+
+  // 🔴 10. AN EMPTY BALANCE IS CHARGED AND GOES BELOW ZERO (owner, 2026-12-09, after he pressed the
+  // button and read "The employee has no annual leave balance left to take this from": "even if
+  // employee have no balance make his balance negative if i chose this option"). Section 1a pins the
+  // arithmetic; this pins everything that has to move with it, and the one refusal that must NOT.
+  {
+    const charge = read("src/lib/deductions/leave-balance.ts");
+
+    // (a) The refusal he read is gone — from the words and from the read that produced it.
+    assert.ok(
+      !charge.includes("has no annual leave balance left"),
+      "the empty-balance refusal must be gone: an empty balance is charged, not refused",
+    );
+    assert.ok(!/"no_balance"/.test(charge), "nothing may answer no_balance any more — that reason no longer exists");
+
+    // (b) The balance the charge reads is SIGNED. The calculator's balanceBeforeDays is floored at 0
+    // for pricing a request, so a second charge on someone already below zero would read 0 again and
+    // the dialog would promise −1 when the truth is −3.
+    assert.match(
+      charge,
+      /availableDays: roundDays\(snapshot\.entitlementDays - snapshot\.usedPaidDays\),/,
+      "the balance must be read signed off the snapshot, never through a floor",
+    );
+    assert.match(charge, /planLeaveBalanceCharge\(\{ dueDays, balanceDays: balance\.availableDays \}\)/);
+
+    // (c) 🔴 FAIL CLOSED. An unreadable balance used to refuse by accident — nothing coverable, so
+    // nothing charged. Now that everything is charged, the read's own refusal is the only gate, and
+    // it must sit BEFORE the database call.
+    const chargeFn = charge.slice(charge.indexOf("export async function chargeDeductionToLeaveBalance("));
+    const gate = chargeFn.indexOf("if (balance.refusal || !balance.periodStart || !balance.periodEnd) {");
+    const write = chargeFn.indexOf('.rpc("phx_deductions_charge_leave_balance"');
+    assert.ok(gate > 0, "the charge must refuse on the read's own refusal — an unreadable balance is never charged blind");
+    assert.ok(write > gate, "and that refusal must come before the ledger write");
+    const previewFn = charge.slice(charge.indexOf("export async function previewLeaveBalanceCharge("), charge.indexOf("function rethrowRpcError("));
+    assert.match(
+      previewFn,
+      /let refusal = balance\.refusal\s*\? refusalText\(balance\.refusal\)/,
+      "the dialog must refuse the same balance the save refuses, or it offers a charge the save then throws back",
+    );
+    assert.ok(charge.includes('if (!period) return unreadable("missing_hire_date");'), "no hire date still means no period to charge");
+    assert.ok(charge.includes('return unreadable("balance_unreadable");'), "and a ledger that cannot be read still refuses");
+
+    // (d) The dialog says what is left, and says it when that is below zero.
+    const workspace = read("src/components/admin/deductions-workspace.tsx");
+    assert.match(previewFn, /balanceAfterDays: plan\.balanceAfterDays,/);
+    assert.match(previewFn, /overdrawnDays: plan\.overdrawnDays,/);
+    assert.ok(
+      workspace.includes("{preview.overdrawnDays > 0 ? <BalanceBelowZeroNotice overdrawnDays={preview.overdrawnDays} /> : null}"),
+      "the single dialog must say when the charge takes the balance below zero",
+    );
+    assert.ok(workspace.includes("so it goes below zero. Nothing stays on salary"), "in plain words");
+
+    // (d2) 🔴 THE SAVE'S PAYROLL NOTICE REACHES THE SCREEN. Every charge clears the row for payroll
+    // now, not only one the balance fully covered; on a month whose sheet is already confirmed the
+    // salary figure stays on the sheet, and the server's sentence saying so is the only warning there is.
+    const control = workspace.slice(workspace.indexOf("function LeaveBalanceControl("), workspace.indexOf("function BulkDecideBar("));
+    assert.ok(control.length > 0, "the single button's component must be found");
+    assert.match(
+      control,
+      /const notices = decisionNotices\(payload\.decision\);\s*setPayrollNotice\(notices\.length > 0 \? notices\.join\(" "\) : null\);/,
+      "the single button must read the payroll notices its save came back with",
+    );
+    assert.ok(
+      (control.match(/\{payrollNotice \? </g) ?? []).length >= 2,
+      "and show them on the charged row AND on a row returned to salary",
+    );
+    assert.match(control, /onChanged\(notices\.length > 0\);/);
+    assert.ok(
+      workspace.includes("if (noticed) setNoticeIds((current) => new Set(current).add(candidateId));"),
+      "a charged row with a notice must stay on screen under Hide decided, as a decided one does",
+    );
+
+    // (e) THE VACATION REPORT SHOWS THE NEGATIVE FIGURE. A floor of 0 there hides exactly the days he
+    // chose to charge: Used passes Entitlement while Balance sits on 0.
+    const senior = buildEmployeeEligibilityRows({
+      allScopedRows: [],
+      balanceCharges: [{ employeeHrId: "MR-12", workDate: "2026-02-01", days: 23 }],
+      employees: [employee("MR-12")],
+      filters: {},
+      today: "2026-06-15",
+    })[0];
+    assert.equal(senior?.annualEntitlementDays, 21);
+    assert.equal(senior?.annualUsedDays, 23);
+    assert.equal(senior?.annualBalanceDays, -2, "an overdrawn balance must read below zero on the report, not 0");
+    assert.equal(senior?.eligibilityStatus, "eligible", "and going below zero changes nothing about eligibility");
+    assert.equal(requestableAnnualLeaveDays(senior!), 0, "what the employee may REQUEST is never a negative number");
+
+    const joiner = { ...employee("MR-13"), hireDate: "2026-08-02" } as EmployeeDirectoryRow;
+    const overdrawnJoiner = buildEmployeeEligibilityRows({
+      allScopedRows: [],
+      balanceCharges: [{ employeeHrId: "MR-13", workDate: "2026-09-20", days: 3 }],
+      employees: [joiner],
+      filters: {},
+      today: "2026-09-26",
+    })[0];
+    assert.equal(overdrawnJoiner?.annualEntitlementDays, 1.25);
+    assert.equal(overdrawnJoiner?.annualBalanceDays, -1.75, "a first-six-months row goes below zero the same way");
+    assert.equal(overdrawnJoiner?.eligibilityStatus, "first_six_months");
+    assert.equal(requestableAnnualLeaveDays(overdrawnJoiner!), 0);
+
+    // A balance that is NOT overdrawn is read exactly as before — the signed figure is used only below zero.
+    const exact = buildEmployeeEligibilityRows({
+      allScopedRows: [],
+      balanceCharges: [{ employeeHrId: "MR-14", workDate: "2026-02-01", days: 21 }],
+      employees: [employee("MR-14")],
+      filters: {},
+      today: "2026-06-15",
+    })[0];
+    assert.equal(exact?.annualBalanceDays, 0);
+
+    // (e2) The report SAYS a balance below zero in words. "-2 days remaining" is what a bare number
+    // printed, to HR and to the employee reading their own row.
+    assert.equal(annualBalanceLabel(-2, "remaining"), "2 days below zero");
+    assert.equal(annualBalanceLabel(-1, "left"), "1 day below zero");
+    assert.equal(annualBalanceLabel(0, "remaining"), "0 days remaining");
+    assert.equal(annualBalanceLabel(1, "left"), "1 day left");
+    const reportScreen = read("src/components/vacation/vacation-report.tsx");
+    assert.ok(
+      // JSX's own `{…}` only: the same call inside a template literal (`${…}`) is the at-or-above-zero
+      // arm of a ternary that has already said "below zero".
+      !/(?<!\$)\{(?:formatDays|vacationDaysLabel)\(row\.annualBalanceDays\)\}/.test(reportScreen),
+      "the report must never print the balance as a bare figure — below zero it would read as a minus number of days",
+    );
+    assert.ok(reportScreen.includes('{annualBalanceLabel(row.annualBalanceDays, "remaining")}'));
+
+    // (f) And someone with no hire date has no balance to go below zero.
+    const noHireDate = buildEmployeeEligibilityRows({
+      allScopedRows: [],
+      balanceCharges: [{ employeeHrId: "MR-15", workDate: "2026-02-01", days: 3 }],
+      employees: [{ ...employee("MR-15"), hireDate: null } as unknown as EmployeeDirectoryRow],
+      filters: {},
+      today: "2026-06-15",
+    })[0];
+    assert.equal(noHireDate?.annualBalanceDays, 0, "a missing hire date stays 'not worked out', never a negative figure");
   }
 }

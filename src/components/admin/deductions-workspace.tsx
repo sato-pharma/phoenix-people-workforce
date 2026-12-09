@@ -27,6 +27,12 @@ import {
   type DeductionCycle,
 } from "@/lib/deductions/cycle.ts";
 import { findSameDayOverlaps, type SameDayOverlap } from "@/lib/deductions/day-overlap.ts";
+import {
+  canBulkTakeFromLeaveBalance,
+  planBulkLeaveBalanceCharge,
+  type BulkLeaveBalancePlan,
+  type BulkLeaveBalancePreview,
+} from "@/lib/deductions/leave-balance-bulk.ts";
 // Type only: the loader beside it reads the database and must never reach the browser bundle.
 import type { DeductionRowDispute } from "@/lib/dispute-center/row-disputes.ts";
 import {
@@ -996,10 +1002,17 @@ function CandidateDecideRow({
 
 /** What the server says taking one deduction from annual leave would do (GET /api/admin/deductions/leave-balance). */
 type LeaveBalancePreviewApi = {
+  employeeHrId: string;
   dueDays: number;
+  /** Annual leave left before the charge — below zero for someone already overdrawn. */
   availableDays: number | null;
   chargeDays: number;
   salaryDays: number;
+  /** Annual leave left after the charge, below zero when the balance does not hold it. */
+  balanceAfterDays: number | null;
+  /** How many of the charged days the balance does not hold. */
+  overdrawnDays: number;
+  periodStart: string | null;
   refusal: string | null;
   alreadyCleared: boolean;
   uncollectedDays: number;
@@ -1019,6 +1032,26 @@ function canTakeFromLeaveBalance(row: CandidateApiRow): boolean {
 
 function daysText(days: number): string {
   return `${days} day${days === 1 ? "" : "s"}`;
+}
+
+/** A balance figure, which can be below zero: a real minus sign, never a hyphen that reads as a dash. */
+function balanceText(days: number): string {
+  const shown = Math.round(Math.abs(days) * 1000) / 1000;
+  return `${days < 0 ? "−" : ""}${shown} day${shown === 1 ? "" : "s"}`;
+}
+
+/**
+ * Said whenever a charge takes the balance below zero (owner, 2026-12-09: "even if employee have no
+ * balance make his balance negative if i chose this option"). It never blocks — that is the point of
+ * the ruling — but a balance going negative is the one thing about the charge the row cannot show.
+ */
+function BalanceBelowZeroNotice({ overdrawnDays }: { overdrawnDays: number }) {
+  return (
+    <p className="text-phx-xs font-semibold text-amber-800">
+      The balance does not hold {daysText(overdrawnDays)} of this, so it goes below zero. Nothing stays on salary, and the
+      leave earned next pays those days back first.
+    </p>
+  );
 }
 
 /**
@@ -1046,11 +1079,23 @@ function EmployeeHasLeftNotice({ lastWorkingDate }: { lastWorkingDate: string | 
 /**
  * "Deduct from leave balance" and "Return to salary" (owner, 2026-10-09). The comment is required: it
  * is what the employee reads, as written, in their Vacation Report. The confirmation shows what the
- * server worked out — how much annual leave there is, how many days come off it and how many stay on
- * salary — before anything is saved.
+ * server worked out — how much annual leave there is, how many days come off it and what is left,
+ * below zero when the balance does not hold them (owner, 2026-12-09) — before anything is saved.
  */
-function LeaveBalanceControl({ row, onChanged }: { row: CandidateApiRow; onChanged: () => void }) {
+function LeaveBalanceControl({
+  row,
+  onChanged,
+}: {
+  row: CandidateApiRow;
+  /** `noticed`: the save came back with something to read, so the row must stay on screen. */
+  onChanged: (noticed: boolean) => void;
+}) {
   const [open, setOpen] = useState(false);
+  // 🔴 A charge clears the row for payroll. When that month's sheet was already confirmed the salary
+  // figure stays on it, and the server answers with a sentence saying so. Dropped, the day comes off
+  // leave AND off salary with nothing said — and since 2026-12-09 EVERY charge clears the row, not
+  // only one the balance fully covered.
+  const [payrollNotice, setPayrollNotice] = useState<string | null>(null);
   const [preview, setPreview] = useState<LeaveBalancePreviewApi | null>(null);
   const [comment, setComment] = useState("");
   const [loading, setLoading] = useState(false);
@@ -1101,14 +1146,16 @@ function LeaveBalanceControl({ row, onChanged }: { row: CandidateApiRow; onChang
     setBusy(true);
     setError(null);
     try {
-      await fetchJson("/api/admin/deductions/leave-balance", {
+      const payload = await fetchJson<{ decision?: DecisionSaved | null }>("/api/admin/deductions/leave-balance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ candidateId: row.id, ...body }),
       });
+      const notices = decisionNotices(payload.decision);
+      setPayrollNotice(notices.length > 0 ? notices.join(" ") : null);
       setOpen(false);
       setComment("");
-      onChanged();
+      onChanged(notices.length > 0);
     } catch (sendError) {
       setError(sendError instanceof Error ? sendError.message : "Unable to change the leave balance.");
     } finally {
@@ -1132,6 +1179,7 @@ function LeaveBalanceControl({ row, onChanged }: { row: CandidateApiRow; onChang
           {busy ? "Returning…" : "Return to salary"}
         </button>
         {preview?.employeeHasLeft ? <EmployeeHasLeftNotice lastWorkingDate={preview.lastWorkingDate} /> : null}
+        {payrollNotice ? <p className="break-words text-phx-xs font-semibold text-amber-800">{payrollNotice}</p> : null}
         {error ? <p className="text-phx-xs font-semibold text-red-700">{error}</p> : null}
       </div>
     );
@@ -1139,7 +1187,7 @@ function LeaveBalanceControl({ row, onChanged }: { row: CandidateApiRow; onChang
 
   if (!open) {
     return (
-      <div className="mt-1.5">
+      <div className="mt-1.5 space-y-1">
         <button
           className="border border-sky-300 px-2 py-1 text-left text-phx-sm font-black uppercase tracking-[0.08em] text-sky-800 transition hover:border-sky-500 hover:bg-sky-50"
           onClick={openDialog}
@@ -1147,6 +1195,7 @@ function LeaveBalanceControl({ row, onChanged }: { row: CandidateApiRow; onChang
         >
           Deduct from leave balance
         </button>
+        {payrollNotice ? <p className="break-words text-phx-xs font-semibold text-amber-800">{payrollNotice}</p> : null}
       </div>
     );
   }
@@ -1160,8 +1209,13 @@ function LeaveBalanceControl({ row, onChanged }: { row: CandidateApiRow; onChang
         ) : (
           <>
             <p className="text-phx-xs text-slate-700">
-              Annual leave left: {preview.availableDays == null ? "unknown" : daysText(preview.availableDays)}. This takes{" "}
+              Annual leave left: {preview.availableDays == null ? "unknown" : balanceText(preview.availableDays)}. This takes{" "}
               <span className="font-black">{daysText(preview.chargeDays)}</span> from leave
+              {preview.balanceAfterDays != null ? (
+                <>
+                  , leaving <span className="font-black">{balanceText(preview.balanceAfterDays)}</span>
+                </>
+              ) : null}
               {preview.salaryDays > 0 ? (
                 <>
                   {" "}
@@ -1176,6 +1230,7 @@ function LeaveBalanceControl({ row, onChanged }: { row: CandidateApiRow; onChang
               ) : null}
               .
             </p>
+            {preview.overdrawnDays > 0 ? <BalanceBelowZeroNotice overdrawnDays={preview.overdrawnDays} /> : null}
             {preview.alreadyCleared ? (
               <p className="text-phx-xs font-semibold text-amber-800">
                 This row is already cleared, so nothing is on salary — the charge only takes the day off the leave balance,
@@ -1256,22 +1311,152 @@ function BulkDecideBar({
   onDecided,
   onFinished,
   onPushState,
+  onReload,
 }: {
   selectedRows: CandidateApiRow[];
   overlaps: ReadonlyMap<string, SameDayOverlap>;
   onDecided: (candidateId: string, decision: CandidateApiRow["decision"]) => void;
   onFinished: (succeededIds: string[]) => void;
   onPushState?: PushStateHandler;
+  /** Re-read the tab: a leave-balance charge changes the row's badge, which only the server can say. */
+  onReload: () => void;
 }) {
   const [reason, setReason] = useState("");
   const [pendingStatus, setPendingStatus] = useState<(typeof DECISION_STATUSES)[number] | null>(null);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [summary, setSummary] = useState<{ ok: number; failed: Array<{ name: string; message: string }>; notices: number } | null>(
-    null,
-  );
+  const [summary, setSummary] = useState<{
+    ok: number;
+    failed: Array<{ name: string; message: string }>;
+    notices: number;
+    /** What was done, in the words the result line prints. */
+    done?: string;
+    /** Leave-balance charges whose save came back with a payroll notice — said in full, by name. */
+    noticeLines?: Array<{ name: string; message: string }>;
+  } | null>(null);
+  // "Deduct from leave balance" on the ticked rows (owner, 2026-12-09). `loading` while each row's
+  // preview is read; the plan is what the confirmation shows and what the save sends.
+  const [leaveState, setLeaveState] = useState<{ key: string; plan: BulkLeaveBalancePlan | "loading" } | null>(null);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
 
   const count = selectedRows.length;
+  const leaveRows = selectedRows.filter(canBulkTakeFromLeaveBalance);
+  // The plan belongs to the ticks it was read for. Ticking or unticking a row drops it, so a
+  // confirmation can never be pressed on a list the screen is no longer showing.
+  const leaveKey = leaveRows.map((row) => row.id).join(",");
+  const leavePlan = leaveState && leaveState.key === leaveKey ? leaveState.plan : null;
+
+  async function readLeavePlan() {
+    const rows = leaveRows;
+    const key = leaveKey;
+    setPendingStatus(null);
+    setSummary(null);
+    setLeaveError(null);
+    setLeaveState({ key, plan: "loading" });
+    setProgress(0);
+    const previews: BulkLeaveBalancePreview[] = [];
+    let cursor = 0;
+    async function worker() {
+      while (cursor < rows.length) {
+        const row = rows[cursor++];
+        try {
+          const payload = await fetchJson<{ preview: LeaveBalancePreviewApi }>(
+            `/api/admin/deductions/leave-balance?candidateId=${encodeURIComponent(row.id)}`,
+          );
+          previews.push({
+            candidateId: row.id,
+            employeeHrId: payload.preview.employeeHrId,
+            employeeName: employeeLabel(row),
+            chargeDays: payload.preview.chargeDays,
+            availableDays: payload.preview.availableDays,
+            periodStart: payload.preview.periodStart,
+            refusal: payload.preview.refusal,
+            alreadyCleared: payload.preview.alreadyCleared,
+            withinFirstSixMonths: payload.preview.withinFirstSixMonths,
+            employeeHasLeft: payload.preview.employeeHasLeft,
+          });
+        } catch (previewError) {
+          // A row whose balance could not be read is listed with the reason and is not sent.
+          previews.push({
+            candidateId: row.id,
+            employeeHrId: "",
+            employeeName: employeeLabel(row),
+            chargeDays: 0,
+            availableDays: null,
+            periodStart: null,
+            refusal: previewError instanceof Error ? previewError.message : "Unable to read the leave balance.",
+            alreadyCleared: false,
+            withinFirstSixMonths: false,
+            employeeHasLeft: false,
+          });
+        }
+        setProgress((current) => current + 1);
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(BULK_DECIDE_CONCURRENCY, rows.length) }, () => worker()));
+    // Rows come back in the order the reads finished; the plan is built in the order they are shown.
+    const order = new Map(rows.map((row, index) => [row.id, index]));
+    previews.sort((left, right) => (order.get(left.candidateId) ?? 0) - (order.get(right.candidateId) ?? 0));
+    setLeaveState({ key, plan: planBulkLeaveBalanceCharge(previews) });
+  }
+
+  async function applyLeave(plan: BulkLeaveBalancePlan) {
+    const comment = reason.trim();
+    if (!comment) {
+      setLeaveError("Write the comment the employees will read.");
+      return;
+    }
+    const nameById = new Map(selectedRows.map((row) => [row.id, employeeLabel(row)]));
+    setRunning(true);
+    setLeaveError(null);
+    setSummary(null);
+    setProgress(0);
+    const succeeded: string[] = [];
+    const failed: Array<{ name: string; message: string }> = [];
+    // 🔴 Read, never dropped: a charge on a row whose month's payroll sheet is already confirmed
+    // leaves the salary figure on the sheet, and this is the only place the batch can say so.
+    const noticed: Array<{ name: string; message: string }> = [];
+    let cursor = 0;
+
+    // One employee's rows are saved one after another — each charge re-reads the balance, and the
+    // database refuses a save whose figures moved underneath it. Different employees run side by side.
+    async function worker() {
+      while (cursor < plan.queues.length) {
+        const queue = plan.queues[cursor++];
+        for (const candidateId of queue) {
+          try {
+            const payload = await fetchJson<{ decision?: DecisionSaved | null }>("/api/admin/deductions/leave-balance", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ candidateId, action: "charge", comment }),
+            });
+            succeeded.push(candidateId);
+            const notices = decisionNotices(payload.decision);
+            if (notices.length > 0) {
+              noticed.push({ name: nameById.get(candidateId) ?? "Name unavailable", message: notices.join(" ") });
+            }
+          } catch (chargeError) {
+            failed.push({
+              name: nameById.get(candidateId) ?? "Name unavailable",
+              message: chargeError instanceof Error ? chargeError.message : "Unable to change the leave balance.",
+            });
+          }
+          setProgress((current) => current + 1);
+        }
+      }
+    }
+
+    await Promise.all(Array.from({ length: Math.min(BULK_DECIDE_CONCURRENCY, plan.queues.length) }, () => worker()));
+    setRunning(false);
+    setLeaveState(null);
+    setSummary({ ok: succeeded.length, failed, notices: 0, noticeLines: noticed, done: "Taken from the annual leave balance on" });
+    if (failed.length === 0) setReason("");
+    onFinished(succeeded);
+    if (succeeded.length > 0) onReload();
+  }
+
+  const leavePlanReady = leavePlan && leavePlan !== "loading" ? leavePlan : null;
+  const leaveOpen = leavePlan !== null;
   const totalAmount = selectedRows.reduce((sum, row) => sum + (appliedAmountOf(row) ?? 0), 0);
   // Employees for whom BOTH rows of a same-day pair are ticked: approving them together double-charges.
   const selectedIdSet = new Set(selectedRows.map((row) => row.id));
@@ -1342,7 +1527,94 @@ function BulkDecideBar({
             placeholder="Comment (optional, applied to all selected)"
             value={reason}
           />
-          {pendingStatus ? (
+          {leaveOpen ? (
+            <div className="space-y-1.5 border border-slate-300 bg-white p-2">
+              {leavePlan === "loading" ? (
+                <p className="text-xs font-semibold text-slate-600">
+                  Reading the annual leave balance — {progress} of {leaveRows.length}
+                </p>
+              ) : null}
+              {leavePlanReady ? (
+                <>
+                  <p className="text-xs font-semibold text-slate-800">
+                    {leavePlanReady.totalRows > 0
+                      ? `Take ${leavePlanReady.totalRows} deduction${leavePlanReady.totalRows === 1 ? "" : "s"} (${daysText(leavePlanReady.totalDays)}) from the annual leave balance? Nothing stays on salary.`
+                      : "None of the selected deductions can be taken from the annual leave balance."}
+                  </p>
+                  {count > leaveRows.length ? (
+                    <p className="text-xs font-semibold text-slate-600">
+                      {count - leaveRows.length} of the selected row{count - leaveRows.length === 1 ? " is" : "s are"} left as{" "}
+                      {count - leaveRows.length === 1 ? "it is" : "they are"} — another kind of deduction, or already released to the
+                      employee.
+                    </p>
+                  ) : null}
+                  {leavePlanReady.belowZeroLines > 0 ? (
+                    <p className="text-xs font-semibold text-amber-800">
+                      {leavePlanReady.belowZeroLines} balance{leavePlanReady.belowZeroLines === 1 ? "" : "s"} will go below zero, marked
+                      below. The leave earned next pays those days back first.
+                    </p>
+                  ) : null}
+                  {leavePlanReady.alreadyClearedRows > 0 ? (
+                    <p className="text-xs font-semibold text-amber-800">
+                      {leavePlanReady.alreadyClearedRows} of them {leavePlanReady.alreadyClearedRows === 1 ? "is" : "are"} already cleared, so
+                      nothing is on salary — the charge only takes the leave day, and the row stays cleared.
+                    </p>
+                  ) : null}
+                  {leavePlanReady.lines.length > 0 ? (
+                    <ul className="space-y-0.5">
+                      {leavePlanReady.lines.map((line) => (
+                        <li className="break-words text-xs text-slate-700" key={line.key}>
+                          <span className="font-semibold text-slate-900">{line.employeeName}</span> · {daysText(line.chargeDays)}
+                          {line.balanceBeforeDays != null && line.balanceAfterDays != null ? (
+                            <>
+                              {" "}
+                              · balance {balanceText(line.balanceBeforeDays)} →{" "}
+                              <span className={cn("font-black", line.balanceAfterDays < 0 ? "text-amber-800" : "text-slate-900")}>
+                                {balanceText(line.balanceAfterDays)}
+                              </span>
+                            </>
+                          ) : null}
+                          {line.withinFirstSixMonths ? " · first six months" : ""}
+                          {line.employeeHasLeft ? " · has left the company" : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {leavePlanReady.refused.map((entry) => (
+                    <p className="break-words text-xs font-semibold text-red-700" key={entry.candidateId}>
+                      {entry.employeeName}: {entry.reason} Left as it is.
+                    </p>
+                  ))}
+                </>
+              ) : null}
+              {leavePlanReady && leavePlanReady.totalRows > 0 && !reason.trim() ? (
+                <p className="text-xs font-semibold text-slate-700">
+                  Write the comment in the box above first — it is required here, and each employee reads it exactly as written.
+                </p>
+              ) : null}
+              {leaveError ? <p className="text-xs font-semibold text-red-700">{leaveError}</p> : null}
+              <div className="flex flex-wrap gap-1.5">
+                {leavePlanReady && leavePlanReady.totalRows > 0 ? (
+                  <button
+                    className="rounded-sm bg-slate-900 px-2 py-1 text-phx-sm font-black uppercase tracking-[0.08em] text-white transition hover:bg-slate-700 disabled:opacity-50"
+                    disabled={running || !reason.trim()}
+                    onClick={() => applyLeave(leavePlanReady)}
+                    type="button"
+                  >
+                    {running ? `Saving ${progress} of ${leavePlanReady.totalRows}` : "Confirm — deduct from leave"}
+                  </button>
+                ) : null}
+                <button
+                  className="rounded-sm px-2 py-1 text-phx-sm font-black uppercase tracking-[0.08em] text-slate-500"
+                  disabled={running}
+                  onClick={() => setLeaveState(null)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : pendingStatus ? (
             <div className="space-y-1.5 border border-slate-300 bg-white p-2">
               <p className="text-xs font-semibold text-slate-800">
                 Record “{pendingStatus}” on {count} deduction{count === 1 ? "" : "s"} ({money(totalAmount)} EGP)?
@@ -1384,6 +1656,18 @@ function BulkDecideBar({
                   {status}
                 </button>
               ))}
+              {/* Shown only when a ticked row can take it: one of the four leave-balance kinds, counted
+                  in days, not released and not charged already (canBulkTakeFromLeaveBalance). */}
+              {leaveRows.length > 0 ? (
+                <button
+                  className="border border-sky-300 bg-white px-2 py-1 text-phx-sm font-black uppercase tracking-[0.08em] text-sky-800 transition hover:border-sky-500 hover:bg-sky-50 disabled:opacity-50"
+                  disabled={running}
+                  onClick={readLeavePlan}
+                  type="button"
+                >
+                  Deduct from leave balance
+                </button>
+              ) : null}
             </div>
           )}
         </>
@@ -1392,7 +1676,7 @@ function BulkDecideBar({
         <div className="space-y-1">
           {summary.ok > 0 ? (
             <p className="text-xs font-semibold text-emerald-800">
-              Decision recorded on {summary.ok} deduction{summary.ok === 1 ? "" : "s"}.
+              {summary.done ?? "Decision recorded on"} {summary.ok} deduction{summary.ok === 1 ? "" : "s"}.
             </p>
           ) : null}
           {summary.notices > 0 ? (
@@ -1400,6 +1684,11 @@ function BulkDecideBar({
               {summary.notices} of them could not reach Automated Payroll — open the row to read why.
             </p>
           ) : null}
+          {(summary.noticeLines ?? []).map((entry, index) => (
+            <p className="break-words text-xs font-semibold text-amber-800" key={`notice-${entry.name}-${index}`}>
+              {entry.name}: {entry.message}
+            </p>
+          ))}
           {summary.failed.map((entry, index) => (
             <p className="text-xs font-semibold text-red-700" key={`${entry.name}-${index}`}>
               {entry.name}: {entry.message}
@@ -2020,6 +2309,14 @@ function CategoryTab({
     if (notices.length > 0) setNoticeIds((current) => new Set(current).add(candidateId));
   }
 
+  // A leave-balance charge or return changes the row's badge, which only the server can say, so the
+  // tab is re-read. A row whose save came back with a payroll notice is kept on screen the same way
+  // a decided one is: the charge clears it, and "Hide decided" would take the notice away with it.
+  function handleLeaveBalanceChanged(candidateId: string, noticed: boolean) {
+    if (noticed) setNoticeIds((current) => new Set(current).add(candidateId));
+    setReloadToken((token) => token + 1);
+  }
+
   // Pressing a toggle is a fresh look at the list, so the rows kept for their notice are let go.
   function changeDecisionView(key: keyof DeductionDecisionViewFilters, on: boolean) {
     setNoticeIds(new Set());
@@ -2243,7 +2540,7 @@ function CategoryTab({
         </div>
       ) : null}
       {canDecide ? (
-        <BulkDecideBar onDecided={handleDecided} onFinished={handleBulkFinished} onPushState={handlePushChange} overlaps={overlaps} selectedRows={selectedRows} />
+        <BulkDecideBar onDecided={handleDecided} onFinished={handleBulkFinished} onPushState={handlePushChange} onReload={() => setReloadToken((token) => token + 1)} overlaps={overlaps} selectedRows={selectedRows} />
       ) : null}
 
       {!loading && rows.length === 0 ? (
@@ -2435,7 +2732,7 @@ function CategoryTab({
                                   unpushed deduction. */}
                               {row.leaveBalanceCharge ? (
                                 row.pushedLineId ? null : (
-                                  <LeaveBalanceControl onChanged={() => setReloadToken((token) => token + 1)} row={row} />
+                                  <LeaveBalanceControl onChanged={(noticed) => handleLeaveBalanceChanged(row.id, noticed)} row={row} />
                                 )
                               ) : (
                                 <>
@@ -2449,7 +2746,7 @@ function CategoryTab({
                                   </button>
                                   <CandidateDecideRow canDecide={canDecide} onDecided={handleDecided} onPushState={handlePushChange} row={row} />
                                   {row.pushedLineId ? null : (
-                                    <LeaveBalanceControl onChanged={() => setReloadToken((token) => token + 1)} row={row} />
+                                    <LeaveBalanceControl onChanged={(noticed) => handleLeaveBalanceChanged(row.id, noticed)} row={row} />
                                   )}
                                 </>
                               )}
@@ -2540,7 +2837,7 @@ function CategoryTab({
                     <CandidateDecideRow canDecide={canDecide} onDecided={handleDecided} onPushState={handlePushChange} row={row} />
                   ) : null}
                   {canDecide && !row.pushedLineId ? (
-                    <LeaveBalanceControl onChanged={() => setReloadToken((token) => token + 1)} row={row} />
+                    <LeaveBalanceControl onChanged={(noticed) => handleLeaveBalanceChanged(row.id, noticed)} row={row} />
                   ) : null}
                   {canDecide ? (
                     <div className="mt-1.5">

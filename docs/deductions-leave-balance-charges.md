@@ -15,7 +15,7 @@ actually charged:
 | Question | His answer |
 | --- | --- |
 | Which balance | **Annual only** |
-| Balance shorter than the deduction | **Take what is there, the rest from salary** |
+| Balance shorter than the deduction | ~~Take what is there, the rest from salary~~ — **replaced 2026-12-09: the whole deduction, and the balance goes below zero** (see "The balance may go below zero") |
 | The comment | **Required, shown to the employee exactly as written** (no notification) |
 | Undo | **Yes — a "Return to salary" button** |
 
@@ -47,10 +47,11 @@ balance could **not** pay for — that is why it became a deduction candidate �
 lands once, in `attendance_annual_balance_charges`. The day is in the leave ledger, but not as a day
 the balance paid for, so taking it from the balance now consumes it exactly once.
 
-`insufficient_balance_vacation` exists precisely because the balance was short, so `readLeaveBalance`
-usually answers `no_balance` there and the dialog says "The employee has no annual leave balance left
-to take this from." That is the right answer on that tab, not a defect; the button becomes usable
-when the balance is there again — a new annual period, or days given back.
+`insufficient_balance_vacation` exists precisely because the balance was short. Until 2026-12-09
+`readLeaveBalance` usually answered `no_balance` there and the dialog said "The employee has no
+annual leave balance left to take this from." — and that was the refusal he read on the day he asked
+for it to go. Since then the day is charged and the balance goes below zero (see "The balance may go
+below zero").
 
 ## The first-six-months override — without it the widening was decoration
 
@@ -96,20 +97,168 @@ over the first draft of that sentence, naming the file and the line.
 charged, **Return to salary**. The employee reads the comment in the Vacation Report under "Taken
 from your annual leave", rendered `whitespace-pre-wrap break-words` so his own line breaks survive.
 
-## The split when the balance is short
+## The split when the balance is short — retired 2026-12-09
 
-`planLeaveBalanceCharge({ dueDays, coverableDays })` and
-`decisionAfterLeaveBalanceCharge(…)` in `src/lib/deductions/leave-balance.ts`:
+From 2026-10-09 to 2026-12-09 `planLeaveBalanceCharge({ dueDays, coverableDays })` split a deduction:
+a balance that covered it took it whole, a short one took what it held and left the rest on salary as
+an `Approved for Payroll` decision, and an empty one refused. **None of that is true any more.** The
+plan is `planLeaveBalanceCharge({ dueDays, balanceDays })` and it always answers the whole deduction
+with `salaryDays: 0`, so the decision is always `Do Not Take Action` with `appliedValue: null`:
+nothing reaches payroll.
 
-- **Fully covered** → the decision becomes `Do Not Take Action` with `appliedValue: null`. Nothing
-  reaches payroll; the whole deduction is paid out of leave.
-- **Partly covered** → the leave takes `coverableDays` and the decision becomes
-  `Approved for Payroll` for the remaining salary days only.
-- **Partly covered on a row that was ALREADY cleared** → the leave takes `coverableDays` and the row
-  **stays `Do Not Take Action`** with `appliedValue: null`. The remainder reaches no salary.
+`decisionAfterLeaveBalanceCharge(…)` was left exactly as it was. Its part-covered branch can no longer
+be reached from the charge, and it is kept because Return to salary and the decision guard read the
+same function; a row that was ALREADY cleared still charges and **stays `Do Not Take Action`**.
+
+## The balance may go below zero — owner, 2026-12-09
+
+He pressed the button on someone with nothing left and read *"The employee has no annual leave
+balance left to take this from."* His words: *"in deductions module even if employee have no balance
+make his balance negative if i chose this option"*.
+
+**What changed**
+
+| Before | Now |
+| --- | --- |
+| An empty balance refused the charge | It is charged; the balance reads below zero |
+| A short balance took what it held, the rest stayed on salary | The whole deduction comes off the balance; nothing stays on salary |
+| The dialog showed the balance before | It shows the balance before and after, and says so when the after is below zero |
+| The Vacation Report floored Balance at 0 | Balance reads the negative figure |
+
+The second row is a reading of his words, not a quote: he spoke of an EMPTY balance. A zero balance
+charged in full while a part balance still split would have been two rules for one button, so the
+split went with the refusal.
+
+**The balance is read signed.** `calculateVacationPayment` floors `balanceBeforeDays` at 0,
+which is right for pricing a request and wrong here: a second charge on someone already at −2 would
+read 0 and the dialog would promise −1 when the truth is −3. `readLeaveBalance` therefore answers
+`entitlementDays − usedPaidDays` off the same snapshot. `usedPaidDays` already carries a debt from an
+earlier period, so someone overdrawn last year reads below zero before this charge is added.
+
+**What still refuses.** A balance that cannot be WORKED OUT — no hire date to hang a period on, or a
+ledger that could not be read — and a row already released to the employee. Until this change an
+unreadable balance refused by accident (nothing coverable, so nothing charged). Now that everything is
+charged, `chargeDeductionToLeaveBalance` gates on `balance.refusal` explicitly, before the database
+call, and the dialog refuses on the same field.
+
+**No migration.** `phx_deductions_charge_leave_balance` never held a balance floor: both of its
+definitions (`20261009200000`, `20261009210000`) only compare the three figures the screen saw
+against the row as it stands and insert. The floor lived in TypeScript alone.
+
+**Where the negative figure shows, and where it does not**
+
+- The dialog: "leaving −1.75 days" and a notice naming how many days the balance does not hold.
+- The Vacation Report's Balance column: `buildEmployeeEligibilityRows` takes the signed figure, and
+  only when it is below zero — a balance at or above zero is read exactly as before, and a row with no
+  hire date stays "not worked out", never a negative number.
+- The audit line: `balanceBeforeDays`, `balanceAfterDays`, `overdrawnDays`, and a summary that says
+  how many of the days were below zero.
+- **Not** the employee portal's "Annual leave left" tile: `requestableAnnualLeaveDays` floors at 0,
+  because that tile answers "how many days may I take" and the answer is never a negative number.
+- The employee's OWN row of the Vacation Report does show it — the same row that already shows the
+  charge and the comment written for them. It is said in words, "2 days below zero", never
+  "-2 days remaining": `annualBalanceLabel` in `src/lib/vacation/report-display.ts`, used by the
+  card, the self view and the table.
+
+Two existing assertions pinned the old floor and were changed with it, not worked around: a charge of
+3 days against 1.25 accrued read 0 and reads −1.75, and 2.5 days spent across every pool against 1.25
+read 0 and reads −1.25.
+
+**How the debt is paid back.** Inside a leave period the entitlement accrues over it (a first-year
+employee by completed month). Across periods, `getDeferredDebtFromPreviousPeriods` already carries
+`max(0, debt + used − entitlement)` into the next period's used days for every request priced after
+it — the mechanism existed before this change, for payroll's `defer_to_balance`.
+
+**Two things this change does not do — stated, not hidden**
+
+- The Vacation Report's Balance column does not carry a debt from an EARLIER period. The deferred
+  debt feeds request pricing only, so the first day of a new period the column reads the new
+  period's full figure while a request is still priced against the debt.
+- **The column is Entitlement − Used for every pool together**, not for the Deductions button alone.
+  Anyone whose used days already exceeded the entitlement through the weekly attendance review or a
+  payroll settlement now reads below zero where the column used to show 0. The row builder is handed
+  one ledger with no source on it, so the two cannot be told apart there; it is the same fact shown
+  truthfully. Measured on production the night it was written (9 Dec 2026): the whole ledger holds
+  net days above zero for 12 people, 12.75 days — 12.25 of them from this button, 0.5 from one
+  payroll settlement, none from the weekly review — and every one of those charges was capped at the
+  balance when it was taken, so the 12 is a ceiling on who COULD read below zero the day this ships,
+  not a count of who does.
+
+## Several rows at once — owner, 2026-12-09
+
+His words: *"make me able to multiple select and dedct from leave balanvce"*. The Deductions tab's
+tick boxes already drove the bulk decision bar; the bar gained **Deduct from leave balance**.
+
+It is the single button pressed once per ticked row — the same preview read and the same charge
+route (`/api/admin/deductions/leave-balance`), one deduction per request — so the Super Admin gate,
+the required comment, the released-row refusal and the database's "the figures moved, reload" check
+apply to each row exactly as they do one at a time. There is no bulk route and no second set of rules.
+`src/lib/deductions/leave-balance-bulk.ts` holds only what a list needs and one row never did:
+
+- **Which ticked rows it can take** — `canBulkTakeFromLeaveBalance`: one of the four categories,
+  counted in days, not released, not charged already. The button shows only when at least one ticked
+  row passes, and the rest are left as they are and counted on screen.
+- **One line per employee, with the balance carried across that person's rows** —
+  `planBulkLeaveBalanceCharge`. Each row's preview is read on its own, so three ticked days for one
+  person each answer "balance 1.25"; the confirmation would have promised 0.25 left three times when
+  the truth is −1.75.
+- **The order to save in** — one person's rows one after another, different people side by side.
+  Each charge re-reads the balance and the database refuses a save whose figures moved, so two of
+  one person's rows saved together refuse each other.
+
+One comment is typed for the batch and every employee reads it on their own row. Only the rows that
+were charged are un-ticked; a refused row stays ticked with the server's own words.
 
 The comment is **required**: the table's own check constraint refuses a blank or whitespace-only one,
 so a charge cannot exist without the words the employee will read.
+
+### The payroll notice both buttons were dropping
+
+Found by the money review of this change, before it was pushed. A charge clears the row for payroll
+(`Do Not Take Action`). When the row was **Approved for Payroll** and that month's payroll step is
+already confirmed, the salary figure is already on the sheet; the save answers with a sentence saying
+the step must be re-opened and re-confirmed (`decisionNotices`, the same sentence a plain decision
+shows). **Neither leave-balance save read it.** The single button called the route and threw the
+answer away, and the new ticked-rows button would have done the same many rows per press — the day
+off the leave balance AND still on the salary sheet, with nothing said.
+
+It mattered less before this change, because only a charge the balance fully covered cleared the row.
+Since 2026-12-09 **every** charge clears it, so every charge on an approved row in a confirmed month
+can meet this.
+
+What the screen does now:
+
+- **The single button** keeps the sentence and prints it in amber on the charged row, and again on a
+  row returned to salary. A row whose save came back with one stays on screen under **Hide decided**
+  the way a decided row with a notice does (`handleLeaveBalanceChanged` adds it to `noticeIds`) —
+  otherwise the charge would clear the row and the toggle would take the warning away with it.
+- **The ticked-rows button** collects them and prints each one under the result line, by employee
+  name.
+
+Nothing is refused and no figure is changed by this: the sheet is corrected where it always was, by
+re-opening the step in Automated Payroll. The screen only stops being silent about it.
+
+### Known limits, left as they are
+
+- **Someone who has left can be taken below zero.** The 2026-10-09 ruling stands — the charge is
+  allowed and the screen says he has left — and a balance below zero for a leaver is a debt nobody can
+  work off. Whether a leaver should be refused past zero is the owner's decision; nothing here decides
+  it.
+- **Return to salary** puts the balance back exactly, and the decision back to Pending at the full
+  days — not to what it was before the charge, which is recorded nowhere.
+- **The queue is keyed by HR id.** A re-hired person holding two ids could have two queues run side by
+  side; the database refuses the second save as stale, so no wrong figure is written — one row reads
+  "reload" and is pressed again.
+- **A person's line spanning two leave periods** shows the first period's "before" figure for both.
+  Display only; each row is charged against its own period.
+- **Un-ticking a row while the batch runs** does not stop it. The batch works from the rows as they
+  were when Confirm was pressed.
+- The header comment of migration `20261009200000` still says the rest stays on salary. It is a
+  comment; the function never held that rule, so no migration was needed.
+- **The Vacation Report's Balance column does not carry a debt from an earlier leave period.**
+  Request pricing does (`getDeferredDebtFromPreviousPeriods`); the column shows the new period's own
+  figure. Until that is built, a balance left below zero at a rollover shows only in what the next
+  request is priced against.
 
 ## A cleared row can be charged — and the trap inside that
 
@@ -439,3 +588,53 @@ each firing on its own:
 
 The override needs **no migration**: `phx_deductions_charge_leave_balance` re-checks the three figures
 a concurrent writer could move, and has never held a six-month rule of its own.
+
+### The 2026-12-09 change — what was proven, and what was not
+
+Section 10 of `tests/deductions-leave-balance.test.ts` covers the balance below zero; the ticked-rows
+button is covered in `tests/deductions-bulk-decide.test.ts`.
+
+The ticked-rows plan, each break made on its own, run, and restored from a copy:
+
+| Break | What fired |
+| --- | --- |
+| one line per row, so no balance is carried across a person's rows | *three rows for one person are ONE line, matched whatever the HR id's case* |
+| one queue per row, so a person's rows are saved side by side | *one queue per employee, in the order shown — never two of one person's rows side by side* |
+| offer a released row to the button | *a released deduction is withdrawn first* |
+| send a row the server would refuse | *three rows for one person are ONE line…* (the refused row became a third line) |
+| let the save go without the comment check | *the comment is what each employee reads — a bulk charge must not be sent without one* |
+
+Section 10's source pins were read against the charge service and the screen as they stood before
+the change: 11 of them fire there and none on the new code — the two refusals gone, the signed read,
+the explicit `balance.refusal` gate ahead of the ledger write, the dialog refusing on the same field,
+and the below-zero notice.
+
+The balance below zero, the same way — six breaks, each firing its own assertion, the suite run alone
+after every one and passing again once restored:
+
+| Break | What fired |
+| --- | --- |
+| the Vacation Report floors the balance at 0 again | `0 !== -1.75` on the row charged past its accrual |
+| the portal tile reads the balance without its floor | *what the employee may REQUEST is never a negative number* |
+| the plan takes only what the balance holds (the old split) | *a short balance is charged the whole deduction and goes below zero — nothing stays on salary* |
+| the charge reads the balance through a floor | *the balance must be read signed off the snapshot, never through a floor* |
+| the charge no longer refuses on `balance.refusal` | *the charge must refuse on the read's own refusal — an unreadable balance is never charged blind* |
+| a balance below zero printed as a bare number | `annualBalanceLabel(-2, "remaining")` no longer answered "2 days below zero" |
+
+The payroll notice, the same way — three breaks, three assertions, both suites passing once restored:
+
+| Break | What fired |
+| --- | --- |
+| the single button no longer keeps the save's notice | *the single button must read the payroll notices its save came back with* |
+| a row with a notice is not kept on screen | *a charged row with a notice must stay on screen under Hide decided, as a decided one does* |
+| the ticked-rows save drops the notices | *a bulk leave-balance charge must read each save's payroll notices and say them by name* |
+
+These three are pins on the screen's source, not a click: they prove the sentence is read and
+printed, not how it looks.
+
+Both suites were run alone on the laptop (about 167 MB each), not through the whole suite: the test
+machine was off the network that night. The whole suite's verdict is the pull request's own CI.
+
+**Not seen in a browser before the pull request was opened.** The page server was the same machine,
+and the laptop was under its free-memory line, so neither the single dialog nor the ticked-rows panel
+was looked at on screen at desktop or 375px.

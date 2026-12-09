@@ -5,7 +5,13 @@
 // deduct from balance in unpaid and insufficient" — to Unpaid Vacation and Insufficient Balance
 // Vacation; `LEAVE_BALANCE_CATEGORIES` in types.ts is the list all four gates read. His rulings:
 //   - annual balance only
-//   - when the balance is shorter than the deduction: take what is there, the rest stays on salary
+//   - THE WHOLE DEDUCTION COMES OFF THE BALANCE, AND THE BALANCE MAY GO BELOW ZERO (owner,
+//     2026-12-09: "even if employee have no balance make his balance negative if i chose this
+//     option"). It replaces his 2026-10-09 ruling — take what is there, the rest stays on salary —
+//     so pressing the button never leaves a part on salary and is never refused for an empty
+//     balance. The days below zero are a debt the leave earned next pays back: inside a first year
+//     the accrual grows over them, and getDeferredDebtFromPreviousPeriods carries what is left into
+//     the next period for every request priced after it.
 //   - the comment is required and the employee reads it exactly as written (no notification)
 //   - it can be undone with "Return to salary": the days go back and the row returns to Pending
 //   - IT CHARGES THE ACCRUED DAYS EVEN INSIDE THE FIRST SIX MONTHS (owner, 2026-10-09, after the
@@ -52,17 +58,33 @@ function roundDays(value: number): number {
 }
 
 /**
- * Pure: how a deduction splits between annual leave and salary. `coverableDays` is how many of the
- * `dueDays` the balance can pay (null or zero when it cannot be worked out or is empty).
+ * Pure: what a deduction takes from annual leave. THE WHOLE DEDUCTION, whatever the balance holds
+ * (owner, 2026-12-09) — `salaryDays` is therefore always 0 and is kept only because the decision
+ * and the dialog still read it. `balanceDays` is the balance before the charge, SIGNED: someone
+ * already below zero goes further below. Null when it could not be worked out, and then nothing
+ * about the balance is promised — the caller refuses on the read's own refusal, never on this.
+ *
+ * `overdrawnDays` is how many of the charged days the balance did not hold; `balanceAfterDays` is
+ * the balance once it is saved, AS OF THE DEDUCTION'S OWN DAY. The Vacation Report reads the balance
+ * as of today, so inside a first year — where leave accrues month by month — the report can already
+ * show more than this figure for a deduction dated some months back.
  */
-export function planLeaveBalanceCharge(input: { dueDays: number; coverableDays: number | null }): {
+export function planLeaveBalanceCharge(input: { dueDays: number; balanceDays: number | null }): {
   chargeDays: number;
   salaryDays: number;
+  overdrawnDays: number;
+  balanceAfterDays: number | null;
 } {
   const due = Number.isFinite(input.dueDays) && input.dueDays > 0 ? input.dueDays : 0;
-  const coverable = input.coverableDays != null && Number.isFinite(input.coverableDays) ? Math.max(0, input.coverableDays) : 0;
-  const chargeDays = roundDays(Math.min(due, coverable));
-  return { chargeDays, salaryDays: roundDays(due - chargeDays) };
+  const chargeDays = roundDays(due);
+  const balance = input.balanceDays != null && Number.isFinite(input.balanceDays) ? input.balanceDays : null;
+  if (balance == null) return { chargeDays, salaryDays: 0, overdrawnDays: 0, balanceAfterDays: null };
+  return {
+    chargeDays,
+    salaryDays: 0,
+    overdrawnDays: roundDays(Math.max(0, chargeDays - Math.max(0, balance))),
+    balanceAfterDays: roundDays(balance - chargeDays),
+  };
 }
 
 /**
@@ -123,15 +145,17 @@ function refusalText(reason: string | null): string {
       return "The employee is in the first six months of employment, when annual balance cannot be used.";
     case "balance_unreadable":
       return "The annual balance could not be fully read right now. Try again shortly.";
-    case "no_balance":
-      return "The employee has no annual leave balance left to take this from.";
+    // There is NO "no balance" refusal any more (owner, 2026-12-09): an empty balance is charged and
+    // goes below zero. What still refuses is a balance that cannot be WORKED OUT — no hire date to
+    // hang a period on, or a ledger that could not be read — because a debt nobody can measure is
+    // not a debt, it is a guess.
     default:
       return "The annual balance cannot be used for this deduction.";
   }
 }
 
 type BalanceRead = {
-  coverableDays: number;
+  /** Annual leave left before this charge, SIGNED — below zero for someone already overdrawn. Null when unreadable. */
   availableDays: number | null;
   refusal: string | null;
   /** Still inside the first six months, so these are days accrued but not yet available to request. */
@@ -164,7 +188,6 @@ async function readLeaveBalance(input: { employeeHrId: string; hireDate: string 
   const seen = period ? await readBalanceInputs(input.employeeHrId, period.periodStart, period.periodEnd) : null;
   const withinFirstSixMonths = isWithinFirstSixMonths({ employeeHrId: input.employeeHrId, hireDate: input.hireDate, referenceDate: input.workDate });
   const unreadable = (refusal: string): BalanceRead => ({
-    coverableDays: 0,
     availableDays: null,
     refusal,
     withinFirstSixMonths,
@@ -204,16 +227,18 @@ async function readLeaveBalance(input: { employeeHrId: string; hireDate: string 
   const samePeriod = snapshot.periodStart === period.periodStart && snapshot.periodEnd === period.periodEnd;
   if (!readComplete || !samePeriod) return unreadable("balance_unreadable");
   // `first_six_months` is NOT refused here any more — `allowFirstSixMonths` above means the snapshot
-  // prices such a day against the accrued entitlement, and someone with nothing accrued yet falls
-  // through to `no_balance` below like anyone else whose balance is empty.
+  // prices such a day against the accrued entitlement, and someone with nothing accrued yet is
+  // charged like anyone else whose balance is empty: below zero (owner, 2026-12-09).
   if (snapshot.unpaidReason === "missing_hire_date") {
     return { ...unreadable(snapshot.unpaidReason), availableDays: null };
   }
-  const coverableDays = roundDays(Math.max(0, snapshot.paidDurationDays));
   return {
-    coverableDays,
-    availableDays: roundDays(Math.max(0, snapshot.balanceBeforeDays)),
-    refusal: coverableDays <= DAYS_EPSILON ? "no_balance" : null,
+    // SIGNED, and read off the snapshot's own two figures rather than its balanceBeforeDays, which
+    // the calculator floors at 0 because that is the right answer when PRICING A REQUEST. usedPaidDays
+    // already carries any debt from earlier periods, so someone overdrawn last year reads below zero
+    // here before this charge is added.
+    availableDays: roundDays(snapshot.entitlementDays - snapshot.usedPaidDays),
+    refusal: null,
     withinFirstSixMonths,
     periodStart: period.periodStart,
     periodEnd: period.periodEnd,
@@ -338,12 +363,18 @@ export type LeaveBalancePreview = {
   employeeHrId: string;
   /** Days this deduction currently costs. */
   dueDays: number;
-  /** Annual leave left before this deduction, null when it could not be worked out. */
+  /** Annual leave left before this deduction — below zero for someone already overdrawn — null when it could not be worked out. */
   availableDays: number | null;
-  /** Days that would come off annual leave. */
+  /** Days that would come off annual leave: the whole deduction (owner, 2026-12-09). */
   chargeDays: number;
-  /** Days that would stay on salary. Always 0 on an already-cleared row — see `alreadyCleared`. */
+  /** Days that would stay on salary. Always 0 since the whole deduction comes off leave. */
   salaryDays: number;
+  /** Annual leave left AFTER this deduction, below zero when the balance does not hold it. Null when unknown. */
+  balanceAfterDays: number | null;
+  /** How many of the charged days the balance does not hold — what the dialog warns about. */
+  overdrawnDays: number;
+  /** The balance period the charge lands in, so a screen adding several rows up keeps one period's rows together. */
+  periodStart: string | null;
   /** Plain-words reason the button cannot be used, null when it can. */
   refusal: string | null;
   /**
@@ -381,7 +412,7 @@ async function previewFor(candidate: CandidateForCharge, preloaded?: EmployeeFor
     workDate: anchorDate(candidate),
     days: dueDays,
   });
-  const plan = planLeaveBalanceCharge({ dueDays, coverableDays: balance.coverableDays });
+  const plan = planLeaveBalanceCharge({ dueDays, balanceDays: balance.availableDays });
   return { dueDays, balance, plan, employee };
 }
 
@@ -404,6 +435,9 @@ export async function previewLeaveBalanceCharge(input: {
       availableDays: null,
       chargeDays: charged.days,
       salaryDays: candidate.appliedValue ?? 0,
+      balanceAfterDays: null,
+      overdrawnDays: 0,
+      periodStart: null,
       refusal: null,
       alreadyCleared: false,
       uncollectedDays: 0,
@@ -419,7 +453,13 @@ export async function previewLeaveBalanceCharge(input: {
   const pushed = await loadActivePushedLineIdByCandidate(candidate.monthKey);
   const { dueDays, balance, plan } = await previewFor(candidate, employee);
   const alreadyCleared = candidate.decisionStatus === "Do Not Take Action";
-  let refusal = plan.chargeDays > DAYS_EPSILON ? null : refusalText(balance.refusal ?? "no_balance");
+  // An empty balance no longer refuses (owner, 2026-12-09). A balance that could not be WORKED OUT
+  // still does, and so does a deduction with no days on it.
+  let refusal = balance.refusal
+    ? refusalText(balance.refusal)
+    : plan.chargeDays > DAYS_EPSILON
+      ? null
+      : "This deduction has no days on it to take from the leave balance.";
   if (pushed.get(candidate.id)) {
     refusal = "This deduction was already released to the employee — withdraw it first, then take it from the leave balance.";
   }
@@ -431,6 +471,9 @@ export async function previewLeaveBalanceCharge(input: {
     chargeDays: plan.chargeDays,
     // A cleared row has nothing on salary and the charge must not put anything there.
     salaryDays: alreadyCleared ? 0 : plan.salaryDays,
+    balanceAfterDays: plan.balanceAfterDays,
+    overdrawnDays: plan.overdrawnDays,
+    periodStart: balance.periodStart,
     refusal,
     alreadyCleared,
     uncollectedDays: alreadyCleared ? plan.salaryDays : 0,
@@ -456,7 +499,14 @@ export async function chargeDeductionToLeaveBalance(input: {
   actor: Pick<AccessContext, "role" | "hrId" | "loginId">;
   candidateId: string;
   comment: string;
-}): Promise<{ chargedDays: number; salaryDays: number; decisionStatus: string; decision: DeductionsDecision }> {
+}): Promise<{
+  chargedDays: number;
+  salaryDays: number;
+  overdrawnDays: number;
+  balanceAfterDays: number | null;
+  decisionStatus: string;
+  decision: DeductionsDecision;
+}> {
   assertDeductionsDecisionActor(input.actor);
   const comment = String(input.comment ?? "").trim();
   if (!comment) throw new Error("Validation: write the comment the employee will read.");
@@ -476,8 +526,15 @@ export async function chargeDeductionToLeaveBalance(input: {
   }
 
   const { dueDays, balance, plan } = await previewFor(candidate);
-  if (plan.chargeDays <= DAYS_EPSILON || !balance.periodStart || !balance.periodEnd) {
-    throw new Error(`Conflict: ${refusalText(balance.refusal ?? "no_balance")}`);
+  // 🔴 FAIL CLOSED ON THE READ ITSELF. Until 2026-12-09 an unreadable balance refused by accident:
+  // it counted as nothing coverable, so nothing was charged. The whole deduction is charged now
+  // whatever the balance holds, so the read's own refusal is the ONLY thing standing between a
+  // ledger that could not be read and a charge written against it.
+  if (balance.refusal || !balance.periodStart || !balance.periodEnd) {
+    throw new Error(`Conflict: ${refusalText(balance.refusal)}`);
+  }
+  if (plan.chargeDays <= DAYS_EPSILON) {
+    throw new Error("Validation: this deduction has no days on it to take from the leave balance.");
   }
 
   const actorHrId = input.actor.hrId ?? input.actor.loginId ?? null;
@@ -524,10 +581,22 @@ export async function chargeDeductionToLeaveBalance(input: {
     actorLoginId: input.actor.loginId ?? input.actor.hrId ?? "unknown",
     entityId: candidate.id,
     entityType: "deductions_decision",
-    newValues: { chargedDays: plan.chargeDays, salaryDays: after.appliedValue ?? 0, alreadyCleared, comment } as unknown as Record<string, unknown>,
-    summary: `Deduction taken from the annual leave balance: ${plan.chargeDays} day(s)`,
+    newValues: {
+      chargedDays: plan.chargeDays,
+      salaryDays: after.appliedValue ?? 0,
+      alreadyCleared,
+      comment,
+      balanceBeforeDays: balance.availableDays,
+      balanceAfterDays: plan.balanceAfterDays,
+      overdrawnDays: plan.overdrawnDays,
+    } as unknown as Record<string, unknown>,
+    summary:
+      plan.overdrawnDays > DAYS_EPSILON
+        ? `Deduction taken from the annual leave balance: ${plan.chargeDays} day(s), ${plan.overdrawnDays} of them below zero`
+        : `Deduction taken from the annual leave balance: ${plan.chargeDays} day(s)`,
   });
-  return { chargedDays: plan.chargeDays, salaryDays: after.appliedValue ?? 0, decisionStatus: after.status, decision };
+  const overdraw = { overdrawnDays: plan.overdrawnDays, balanceAfterDays: plan.balanceAfterDays };
+  return { chargedDays: plan.chargeDays, salaryDays: after.appliedValue ?? 0, ...overdraw, decisionStatus: after.status, decision };
 }
 
 /** Undo a leave balance charge: the days go back and the deduction returns to Pending. Super Admin only. */

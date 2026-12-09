@@ -96,9 +96,9 @@ export function deductionCategoryName(category: string | null | undefined): stri
  * them is exactly the drift this constant exists to prevent.
  *
  * An unpaid or insufficient-balance vacation day is, by definition, a day the annual balance could
- * NOT pay for — so on most of those rows the button answers "no annual leave balance left", and that
- * is the correct answer rather than a fault. It becomes usable once the balance is there again: a new
- * annual period, or days given back. Charging one consumes the balance exactly once, because
+ * NOT pay for — so on most of those rows the balance is empty. Until 2026-12-09 the button refused
+ * such a row; on the owner's word it now takes the day anyway and the balance goes BELOW ZERO
+ * (leave-balance.ts, the file header). Charging one consumes the balance exactly once, because
  * `phx_attendance_balance_inputs` counts an approved request by its `paid_duration_days`, which for
  * an unpaid day is zero — the day sits in the leave ledger, but not as a day the balance paid for.
  */
