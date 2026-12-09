@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import {
   normalizeDocumentRead,
   planEmployeeFill,
+  READABLE_DOCUMENT_SLOTS,
   storableFields,
+  textFormatForSlot,
   toDocumentReadView,
   westernDigits,
 } from "@/lib/hiring-documents/document-reader";
@@ -129,6 +131,20 @@ export function runHiringDocumentReaderTests() {
   });
   assert.deepEqual(filledView?.filled, ["Kaab Elamaal number"]);
   assert.equal(toDocumentReadView({ fields: {}, filled: [], mismatches: [], read_at: "", slot: "contract", status: "read" }), null);
+
+  // 11b. ONE SMALL SCHEMA PER PAPER: each slot asks only for its own fields, every field nullable, no enum
+  // (a single 15-field schema was refused by Claude's JSON outputs and Haiku answered with the schema).
+  const graduationSchema = textFormatForSlot("graduation_certificate").format.schema;
+  assert.deepEqual(Object.keys(graduationSchema.properties).sort(), ["college_major", "graduation_year", "is_expected_document", "qualification", "university_name"]);
+  assert.deepEqual([...graduationSchema.required].sort(), Object.keys(graduationSchema.properties).sort());
+  for (const slot of READABLE_DOCUMENT_SLOTS) {
+    const { format } = textFormatForSlot(slot);
+    const properties = Object.values(format.schema.properties) as Array<Record<string, unknown>>;
+    assert.ok(properties.length <= 5, `${slot} asks for ${properties.length} fields — keep each paper's schema small`);
+    assert.equal(properties.some((p) => "enum" in p), false, `${slot} carries an enum`);
+    assert.equal(format.name, `hiring_document_read_${slot}`);
+  }
+  assert.equal("qualification" in textFormatForSlot("insurance_print").format.schema.properties, false);
 
   // 12. The write admits only a field still NULL, names the reader as the actor, and skips a file already read.
   const reader = code("src/lib/hiring-documents/document-reader.ts");
