@@ -950,9 +950,19 @@ export function buildEmployeeEligibilityRows(input: {
       // the snapshot already, identical with the flag and without it, so a second call with a copy of
       // the same six arguments only created two argument lists to keep in lockstep. `allowFirstSixMonths`
       // is left to the Deductions balance read alone, which is the one caller the flag was added for.
-      const annualBalanceDays = annualBalance.unpaidReason === "first_six_months"
+      //
+      // 🔴 AND IT GOES BELOW ZERO (owner, 2026-12-09: "even if employee have no balance make his
+      // balance negative"). "Deduct from leave balance" now takes the whole deduction whatever the
+      // balance holds, so a floor of 0 here would hide exactly the days he chose to charge: Used
+      // would pass Entitlement while Balance sat on 0. The calculator's own balanceBeforeDays keeps
+      // its floor - it PRICES A REQUEST, and a request is never paid out of a debt - so the signed
+      // figure is read off the same two snapshot fields and used only once it is below zero.
+      const signedBalanceDays = roundDays(annualBalance.entitlementDays - annualBalance.usedPaidDays);
+      const flooredBalanceDays = annualBalance.unpaidReason === "first_six_months"
         ? roundDays(Math.max(0, annualBalance.entitlementDays - annualBalance.usedPaidDays))
         : annualBalance.balanceBeforeDays;
+      const annualBalanceDays =
+        annualBalance.unpaidReason !== "missing_hire_date" && signedBalanceDays < 0 ? signedBalanceDays : flooredBalanceDays;
       // Counted from the person's unbroken service when an earlier record of theirs is linked
       // (src/lib/employees/continuous-service.ts), the same date the balance above counts from.
       const serviceStartDate = continuousServiceStartDate(employee.hrId, employee.hireDate);
@@ -1024,12 +1034,14 @@ export function buildEmployeeEligibilityRows(input: {
  * refuses every paid request from that employee — calculatePaymentForRequest is never passed
  * `allowFirstSixMonths` — so offering those days to the employee as leave they have left would
  * promise a day the request screen then prices unpaid, on two screens one click apart. 0 is the
- * honest answer until they are eligible. For an eligible employee the two figures are one number.
+ * honest answer until they are eligible. For an eligible employee the two figures are one number —
+ * until the balance is BELOW ZERO (a deduction taken from leave past what it held, owner 2026-12-09):
+ * the report shows the debt, and what the employee may take is still 0, never a negative number.
  */
 export function requestableAnnualLeaveDays(
   row: Pick<VacationEmployeeEligibilityRow, "annualBalanceDays" | "eligibleForAnnualPaidLeave">,
 ): number {
-  return row.eligibleForAnnualPaidLeave ? row.annualBalanceDays : 0;
+  return row.eligibleForAnnualPaidLeave ? Math.max(0, row.annualBalanceDays) : 0;
 }
 
 function buildEmployeeEligibilitySummary(

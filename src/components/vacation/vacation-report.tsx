@@ -54,7 +54,7 @@ import type {
 import { VACATION_DAY_PARTS, VACATION_PAYMENT_STATUSES, VACATION_STATUSES, VACATION_TYPES } from "@/lib/vacation/types";
 import { cn } from "@/lib/utils";
 import { cairoDateTime12h, utcDate } from "@/lib/format/cairo-datetime";
-import { overlapWarningsLabel, showsDailySlaRunCard, vacationDaysLabel, vacationReportStatusLabel } from "@/lib/vacation/report-display";
+import { annualBalanceLabel, overlapWarningsLabel, showsDailySlaRunCard, vacationDaysLabel, vacationReportStatusLabel } from "@/lib/vacation/report-display";
 import { CSV_BOM, csvLine } from "@/lib/export/spreadsheet-safe";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
@@ -844,7 +844,7 @@ function EntitlementCard({ row }: { row: VacationEmployeeEligibilityRow }) {
             style={{ width: `${usedPct}%` }}
           />
         </div>
-        <p className="mt-1 text-phx-sm font-extrabold text-slate-900">{vacationDaysLabel(row.annualBalanceDays)} remaining</p>
+        <p className="mt-1 text-phx-sm font-extrabold text-slate-900">{annualBalanceLabel(row.annualBalanceDays, "remaining")}</p>
       </div>
 
       {row.eligibilityStatus === "first_six_months" && (row.daysUntilEligibility ?? 0) > 0 ? (
@@ -981,10 +981,11 @@ function SelfLeaveBalancePanel({
           <p className="text-phx-xs font-bold uppercase tracking-[0.12em] text-slate-500">Annual leave left</p>
           <p className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className={cn("text-phx-3xl font-extrabold leading-none tracking-[-0.04em] tabular-nums", tone.text)}>
-              {formatDays(row.annualBalanceDays)}
+              {formatDays(Math.abs(row.annualBalanceDays))}
             </span>
             <span className="text-phx-md font-bold text-slate-500">
-              {row.annualBalanceDays === 1 ? "day" : "days"}
+              {Math.abs(row.annualBalanceDays) === 1 ? "day" : "days"}
+              {row.annualBalanceDays < 0 ? " below zero" : ""}
             </span>
           </p>
           <div className="mt-4">
@@ -1907,7 +1908,11 @@ function VacationReportInner({ initialData, initialError, showHero = true }: Vac
                           ) : null}
                         </td>
                         <td className="border-r border-slate-100 px-3 py-2.5">
-                          <p className="font-bold text-slate-900">{formatDays(row.annualBalanceDays)} left</p>
+                          <p className="font-bold text-slate-900">
+                            {row.annualBalanceDays < 0
+                              ? `${formatDays(Math.abs(row.annualBalanceDays))} below zero`
+                              : `${formatDays(row.annualBalanceDays)} left`}
+                          </p>
                           <p className="mt-0.5 text-phx-xs font-medium text-slate-500">
                             {formatDays(row.annualEntitlementDays)} total / {formatDays(row.annualUsedDays)} used
                           </p>
