@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { loadEmployeeDocumentReads } from "@/lib/hiring-documents/document-reader";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import {
   filterHiringDocumentsForAccess,
@@ -59,7 +60,11 @@ export async function GET(request: Request) {
     const hrId = new URL(request.url).searchParams.get("hrId");
     if (!hrId) return NextResponse.json(filterHiringDocumentsForAccess(dashboard, access));
 
-    return NextResponse.json(selectHiringDocumentEmployee(dashboard, access, hrId));
+    // The one person's row, and what was read off their papers (owner, 10 Dec 2026) — only when the viewer may see
+    // that person, so the reads never widen the scope the row already enforces.
+    const selected = selectHiringDocumentEmployee(dashboard, access, hrId);
+    const reads = selected.employee ? await loadEmployeeDocumentReads(selected.employee.hrId) : [];
+    return NextResponse.json({ ...selected, reads });
   } catch (error) {
     const { message, status } = apiError(error);
     return NextResponse.json({ error: "hiring_documents_load_failed", message }, { status });

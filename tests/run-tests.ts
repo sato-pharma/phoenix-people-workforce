@@ -1515,6 +1515,7 @@ import { runOfferDatesTests } from "./offer-dates.test.ts";
 import { runOfferDraftCheckTests } from "./offer-draft-checks.test.ts";
 import { runOfferCopyRecipientsTests } from "./offer-copy-recipients.test.ts";
 import { runOfferCopyPickerTests } from "./offer-copy-picker.test.ts";
+import { runHiringDocumentReaderTests } from "./hiring-document-reader.test.ts";
 import { runNewJoinerAnnouncementTests } from "./offer-new-joiner-announcement.test.ts";
 import { runOffersPagePolishTests } from "./offers-page-polish.test.ts";
 import { runOfferOutstationClauseTests } from "./offer-outstation-clause.test.ts";
@@ -6625,6 +6626,10 @@ await runTest(
 await runTest(
   "job offers: CC and BCC picked from Line → Region → Area lists (the area's District, Regional and National Sales Managers) and the HR team, with typing kept",
   runOfferCopyPickerTests,
+);
+await runTest(
+  "hiring documents: the papers a joiner or HR files are read and fill only the record's blank fields (education, birth place, Kaab Elamaal, insurance number); a paper that disagrees about the national ID or birth date is flagged, never written, and neither is stored on the read",
+  runHiringDocumentReaderTests,
 );
 await runTest(
   "new joiner announcement: when a new hire accepts through the joining form, every active Head Office employee (the line plus the marketers reporting into it, never the field force or the hire) gets one email with the line, area and hiring date, once per offer, past the response",

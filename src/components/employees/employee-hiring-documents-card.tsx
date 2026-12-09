@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import type { EmployeeDocumentReadView } from "@/lib/hiring-documents/document-reader";
 import type {
   HiringDocumentDefinition,
   HiringDocumentEmployeeRow,
@@ -31,6 +32,14 @@ type Props = { hrId: string };
 type Payload = {
   documents?: HiringDocumentDefinition[];
   employee?: HiringDocumentEmployeeRow | null;
+  /** What was read off the papers (owner, 10 Dec 2026), newest read of each paper. */
+  reads?: EmployeeDocumentReadView[];
+};
+
+const READ_STATUS_NOTE: Record<EmployeeDocumentReadView["status"], string | null> = {
+  read: null,
+  unreadable: "Could not be read — the record's fields for it stay for HR to type.",
+  wrong_document: "The file filed here does not look like this paper.",
 };
 
 /** The words the checklist itself uses — never invent a third vocabulary for the same three states. */
@@ -94,6 +103,7 @@ export function EmployeeHiringDocumentsCard({ hrId }: Props) {
 
   const documents = payload?.documents ?? [];
   const employee = payload?.employee ?? null;
+  const reads = payload?.reads ?? [];
   // The checklist tracks the people Phoenix currently employs, so a leaver has no row. Rendering
   // "Missing" against every document for somebody nobody is chasing papers from would be a wall of
   // red that means nothing — the same reason the workbook leaves those cells blank.
@@ -139,6 +149,42 @@ export function EmployeeHiringDocumentsCard({ hrId }: Props) {
           );
         })}
       </dl>
+      {reads.length > 0 ? (
+        <div className="mt-4 border-t border-phx-line pt-3">
+          <h4 className="text-phx-xs font-bold uppercase tracking-widest text-phx-ink-2">Read from the papers</h4>
+          <p className="mt-1 text-phx-xs text-phx-ink-soft">
+            Filled into the record only where it was blank. Nothing already on the record was changed.
+          </p>
+          <ul className="mt-2 space-y-3">
+            {reads.map((read) => (
+              <li className="border-l-2 border-phx-line pl-3" key={read.documentLabel}>
+                <p className="text-sm font-semibold text-phx-ink">{read.documentLabel}</p>
+                {READ_STATUS_NOTE[read.status] ? (
+                  <p className="text-phx-xs text-phx-ink-soft">{READ_STATUS_NOTE[read.status]}</p>
+                ) : null}
+                {read.fields.length > 0 ? (
+                  <dl className="mt-1 space-y-0.5">
+                    {read.fields.map((field) => (
+                      <div className="flex flex-wrap gap-x-2 text-sm" key={field.label}>
+                        <dt className="text-phx-ink-soft">{field.label}</dt>
+                        <dd className="min-w-0 break-words text-phx-ink">{field.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
+                {read.filled.length > 0 ? (
+                  <p className="mt-1 text-phx-xs text-[#15803D]">Filled on the record: {read.filled.join(", ")}</p>
+                ) : null}
+                {read.mismatches.map((mismatch) => (
+                  <p className="mt-1 text-phx-xs font-semibold text-[#B91C1C]" key={mismatch}>
+                    {mismatch}
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }
