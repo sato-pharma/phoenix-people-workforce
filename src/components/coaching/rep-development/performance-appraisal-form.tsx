@@ -123,9 +123,9 @@ function signedGap(gap: number | null): string {
   return gap > 0 ? `+${gap}` : String(gap);
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <div className="min-w-0 bg-white px-3 py-2">
+    <div className={cn("min-w-0 bg-white px-3 py-2", className)}>
       <dt className="break-words text-phx-2xs font-black uppercase tracking-[0.12em] text-slate-500">{label}</dt>
       <dd className="mt-0.5 break-words text-sm font-black tabular-nums text-slate-900">{children}</dd>
     </div>
@@ -195,7 +195,11 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
   };
 
   const setComplianceEntry = (key: string, patch: Partial<{ answer: ComplianceAnswer | null; comment: string }>) => {
-    setCompliance((current) => ({ ...current, [key]: { answer: null, comment: "", ...current[key], ...patch } }));
+    setCompliance((current) => {
+      // An item nobody has answered yet has no entry, whatever the record's type says.
+      const previous = (current as Partial<typeof current>)[key] ?? { answer: null, comment: "" };
+      return { ...current, [key]: { ...previous, ...patch } };
+    });
   };
 
   const saveManager = async (share: boolean) => {
@@ -461,23 +465,26 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                     Nothing in this section is typed. Read the sales from the published Monthly Closing, then the Phoenix CRM figures one month
                     at a time. A month can be read again when its figures change.
                   </p>
-                  <div className="flex flex-wrap gap-2">
-                    <button className={phxButtonGhostClassName} disabled={busy} onClick={() => void readFigures("sales")} type="button">
-                      <RefreshCw className={cn("h-4 w-4", reading === "sales" && "animate-spin")} />
-                      {appraisal.salesReadAt ? "Read sales again" : "Read sales"}
-                    </button>
+                  <button className={phxButtonGhostClassName} disabled={busy} onClick={() => void readFigures("sales")} type="button">
+                    <RefreshCw className={cn("h-4 w-4", reading === "sales" && "animate-spin")} />
+                    {appraisal.salesReadAt ? "Read sales again" : "Read sales"}
+                  </button>
+                  {/* One equal tile per month, so twelve of them read as a calendar and not a ragged column. */}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
                     {appraisal.figureMonths.map((entry) => (
                       <button
                         key={entry.month}
-                        className={phxButtonGhostClassName}
+                        className={cn(phxButtonGhostClassName, "w-full min-w-0 px-3 text-left")}
                         disabled={busy}
                         onClick={() => void readFigures(entry.month)}
                         type="button"
                       >
-                        <RefreshCw className={cn("h-4 w-4", reading === entry.month && "animate-spin")} />
-                        {monthLabel(entry.month)}
-                        <span className={cn("text-phx-2xs font-black uppercase", entry.read ? (entry.found ? "text-emerald-700" : "text-amber-800") : "text-slate-400")}>
-                          {entry.read ? (entry.found ? "Read" : "No CRM row") : "Not read"}
+                        <RefreshCw className={cn("h-4 w-4 shrink-0", reading === entry.month && "animate-spin")} />
+                        <span className="flex min-w-0 flex-col leading-tight">
+                          <span className="break-words">{monthLabel(entry.month)}</span>
+                          <span className={cn("text-phx-2xs font-black uppercase", entry.read ? (entry.found ? "text-emerald-700" : "text-amber-800") : "text-slate-400")}>
+                            {entry.read ? (entry.found ? "Read" : "No CRM row") : "Not read"}
+                          </span>
                         </span>
                       </button>
                     ))}
@@ -510,7 +517,10 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                         {row.achievementPct === null ? "-" : `${formatScore(row.achievementPct, 1)}%`}
                       </Fact>
                       <Fact label={appraisalResultsLabels.score}>{row.score ?? "-"}</Fact>
-                      <Fact label={appraisalResultsLabels.weightedScore}>{formatScore(row.weightedScore) || "-"}</Fact>
+                      {/* The fifth cell takes the whole row on a phone, so the two-column grid leaves no empty grey cell. */}
+                      <Fact className="col-span-2 sm:col-span-1" label={appraisalResultsLabels.weightedScore}>
+                        {formatScore(row.weightedScore) || "-"}
+                      </Fact>
                     </dl>
                   ) : null}
                   <div className="space-y-3 p-4">

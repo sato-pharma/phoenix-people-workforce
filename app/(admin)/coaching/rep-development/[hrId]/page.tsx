@@ -28,22 +28,29 @@ function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+/** The form and the year the viewer asked for, carried onto the portal twin. */
+function preservedQuery(query: Record<string, string | string[] | undefined>) {
+  const carried = new URLSearchParams();
+  const tab = parseRepDevelopmentTab(first(query.tab));
+  if (tab !== "coaching") carried.set("tab", tab);
+  const year = first(query.year)?.trim();
+  if (year) carried.set("year", year);
+  const text = carried.toString();
+  return text ? `?${text}` : "";
+}
+
 export default async function RepDevelopmentRecordAdminPage({ params, searchParams }: PageProps) {
   const access = await resolveAccessContextFromPage();
   if (!access.loginId && !access.hrId) redirect("/login");
   const { hrId: rawHrId } = await params;
-  const repHrId = decodeURIComponent(rawHrId);
+  const hrId = decodeURIComponent(rawHrId);
   const query = await searchParams;
   const year = first(query.year);
   const tab = parseRepDevelopmentTab(first(query.tab));
   // The admin layout forwards a portal viewer before this runs (src/lib/navigation/portal-twins.ts);
   // this line is the page's own declaration of that twin.
   if (resolveNavigationMode(access) === "employee-portal") {
-    const carried = new URLSearchParams();
-    if (tab !== "coaching") carried.set("tab", tab);
-    if (year) carried.set("year", year);
-    const text = carried.toString();
-    redirect(`/employee-portals/rep-development/${encodeURIComponent(repHrId)}${text ? `?${text}` : ""}`);
+    redirect(`/employee-portals/rep-development/${encodeURIComponent(hrId)}${preservedQuery(query)}`);
   }
   if (!canOpenRepDevelopmentTeam(access) || !(await canAccess(access, "rep_development", "read"))) {
     redirect("/admin/access");
@@ -51,7 +58,7 @@ export default async function RepDevelopmentRecordAdminPage({ params, searchPara
 
   let record: RepDevelopmentRecord;
   try {
-    record = await getRepDevelopmentRecord(access, repHrId, { year });
+    record = await getRepDevelopmentRecord(access, hrId, { year });
   } catch (error) {
     if (isForbiddenError(error) || error instanceof RepDevelopmentError) redirect(listHref);
     throw error;

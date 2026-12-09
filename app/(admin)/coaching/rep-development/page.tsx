@@ -23,6 +23,12 @@ function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+/** The year the viewer asked for, carried onto the portal twin. */
+function preservedQuery(params: Record<string, string | string[] | undefined>) {
+  const year = first(params.year)?.trim();
+  return year ? `?${new URLSearchParams({ year }).toString()}` : "";
+}
+
 export default async function RepDevelopmentAdminPage({ searchParams }: PageProps) {
   const access = await resolveAccessContextFromPage();
   if (!access.loginId && !access.hrId) redirect("/login");
@@ -31,7 +37,7 @@ export default async function RepDevelopmentAdminPage({ searchParams }: PageProp
   // The admin layout forwards a portal viewer before this runs (src/lib/navigation/portal-twins.ts);
   // this line is the page's own declaration of that twin.
   if (resolveNavigationMode(access) === "employee-portal") {
-    redirect(`/employee-portals/rep-development${year ? `?year=${encodeURIComponent(year)}` : ""}`);
+    redirect(`/employee-portals/rep-development${preservedQuery(params)}`);
   }
   if (!canOpenRepDevelopmentTeam(access) || !(await canAccess(access, "rep_development", "read"))) {
     redirect("/admin/access");

@@ -77,11 +77,13 @@ import {
 } from "@/lib/coaching/rep-development/vocabulary";
 
 export class RepDevelopmentError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number = 400,
-  ) {
+  // A plain field, not a constructor parameter property: the test runner strips types only, and a
+  // parameter property is code it cannot strip, so this file could not be loaded by a test.
+  readonly status: number;
+
+  constructor(message: string, status = 400) {
     super(message);
+    this.status = status;
   }
 }
 
