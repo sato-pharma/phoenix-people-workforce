@@ -1419,3 +1419,35 @@ own purpose, `assistant` — migration `20261209193055_support_bot_ai_usage_assi
 scripts, the List's own status words and links, the closing lines) and five desk tests in
 `tests/support-bot-desk.test.ts` (a whole walk, every hand-over path, the lanes it never enters, Get help, the HR ID
 among the linked ones). Both were broken on purpose and watched failing before the PR.
+
+### Any question a medical rep asks (9 Dec 2026, later)
+
+**His words, about 20:40 Cairo (Arabic, here in English):** "train yourself on all the modules a medical rep has, so
+whatever the rep asks you, you either answer him, or help him, or guide him, and the last thing, make him talk to
+Omar Gawish." Then: "a real medical rep, not an empty account". The rep's menu was read from a medical rep's real
+portal, through the test persona that shows a real rep's data and saves nothing as him.
+
+**The rule.** A medical rep's first message labelled `how_to` or `other` (and not one of the owner's saved answers)
+moves the ticket into the assistant's third mode, `guide` (`assistantModeFor` in `desk.ts`; the role is read by
+`canUseGuide`). Claude is handed only the approved guide pages about a rep's own menu (`supportRepGuideFacts` in
+`assistant-guide.ts`: `SUPPORT_REP_GUIDE_KEYS` through `liveSupportGuides`, his own edits laid over them), each with
+its link. It answers in the rep's language from them, walks him through step by step, or hands him to Omar Gawish
+when no page answers. A question about validating a customer restarts the conversation in the validation walk
+(`start_validation`). A private matter, sign-in, pay, leave, requests and a patient's reaction keep their fixed texts,
+as before. With no approved rep page at all, nothing changes: the fixed texts answer.
+
+**17 new pages, `guides-rep-portal.ts`,** one for every row of a rep's menu the earlier pages did not cover: Command
+Center · Business Review · Private Calendar · Spotlight · Phoenix CRM's Focus list, Calendar, Directory and Reports ·
+My Visits (read-back only: the two visit tabs, never how visits are checked) · Source of Sales · Weekly Stock · Sales
+Drilldown · Area Direct Orders · Make It Happen · Targets · Customer Validation · Report It. Each was written from the
+screen's own code and its quoted names are checked against it by `tests/support-bot-guides.test.ts`. **Like every
+page, none reaches a rep until he approves its exact text on his Guides tab**, so the guide mode answers about these
+screens only from then.
+
+**Left out on purpose:** Payroll and Incentive (money is never in a chat), and the ROI Tracker, whose name and
+address both carry a word the bot never says. A rep asking about them is handed to Omar Gawish.
+
+**What pins it:** `testTheGuideModeUsesOnlyApprovedRepPages` (`tests/support-bot-assistant.test.ts`: every key names a
+page, a waiting page is never handed over, his edit is what Claude reads) and `testTheAssistantGuidesARepThroughAnyPage`
+(`tests/support-bot-desk.test.ts`: a rep's question reaches the guide mode, a manager's does not, a validation
+question moves to the walk).
