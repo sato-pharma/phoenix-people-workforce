@@ -1048,6 +1048,27 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **What it never shows:** the buyer's phone, full name or address (the first name only), or any message outside that
   order's window (`chatMessageWindow`): a job applicant who also bought Satoslim never shows his job messages.
 
+## Employees
+
+### Correct employees' mobile numbers ("fix the stored numbers", "put back the 0")
+
+- **Not a runner job yet.** Call `setEmployeeMobileNumber({ hrId, mobileNumber }, { actorHrId: "B-10" })`
+  (`src/lib/employees/employee-directory.ts`) from a short script run with the runner's own command line above. It
+  PATCHes that one column, the same write as a mobile correction approved in Phoenix Support. Never `upsertEmployee`,
+  which rewrites the whole row. Compute the new value with `toDialableLocalMobile`
+  (`src/lib/reports/organogram-whatsapp.ts`), the repair WhatsApp, the password links and the organogram already use,
+  and change only rows whose stored digits are exactly one 10-digit Egyptian mobile (`1[0125]` + 8 digits) and whose
+  repair is `0` + those digits. Leave a field with two numbers or a foreign number alone.
+- 🔴 **Save the old values first, outside the database.** `employee_change_log` lists `mobile_number` in
+  `masked_fields`, so it records that the mobile changed and who changed it, never the number. Write the plan
+  (HR ID, from, to) to a file outside the repository before `--apply`, because it is the only copy of the old values.
+- Proof read: re-read every planned row and require the new value, then count active rows whose digits still match
+  `^1[0125]\d{8}$` (want 0).
+- First done 9 Dec 2026 (owner's "Both"): 71 of 127 active employees went from `1xxxxxxxxx` to `01xxxxxxxxx`. All 71
+  read back correct, and 71 change-log rows were written under B-10 through the API. The old values are in
+  `F:\Phoenix Workforce\data-repair-backups\2026-12-09-employee-mobile-leading-zero-before.json`. Two active rows hold
+  some other shape and were left alone.
+
 ## Attendance
 
 ### Switch off a leaver's fingerprint ID ("turn off the fingerprint IDs of the leavers")
