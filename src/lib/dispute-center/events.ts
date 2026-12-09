@@ -3,6 +3,7 @@ import { canonicalHrIdKey } from "@/lib/hr-id";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
+import { settledAtByEvents, type DisputeEventStamp } from "./state.ts";
 import type { DisputeCaseEvent, DisputeCaseEventType, DisputeCaseKind } from "./types.ts";
 
 // The history of a dispute — every decision, every reopen request and reopening, every refund — in
@@ -166,4 +167,48 @@ export async function listCaseEvents(kind: DisputeCaseKind, refs: string[]): Pro
   // moment the "decided" event last — it is the one a decision writes after its refunds.
   for (const list of byRef.values()) list.sort(compareEventsOldestFirst);
   return byRef;
+}
+
+/**
+ * When each of these cases was last settled by its reviewer, where that still stands
+ * (`settledAtByEvents`) — keyed by case ref; a case with no standing decision has no entry.
+ *
+ * The LIGHT read for a list or a count: the kind and the time of each event and nothing else, so no
+ * name is resolved and no note or detail leaves the database. The deductions Disputes tab and its
+ * sidebar badge both ask it, to tell a dispute nobody answered from one answered by a decision
+ * (owner, 2026-12-09). A table not yet migrated reads as no history, like `listCaseEvents`.
+ */
+export async function listCaseSettledAt(kind: DisputeCaseKind, refs: string[]): Promise<Map<string, string>> {
+  const settled = new Map<string, string>();
+  const ids = Array.from(new Set(refs.filter(Boolean)));
+  if (ids.length === 0) return settled;
+  const byRef = new Map<string, DisputeEventStamp[]>();
+  for (let i = 0; i < ids.length; i += 200) {
+    let rows: Array<{ case_ref: string; created_at: string; event_type: DisputeCaseEventType }>;
+    try {
+      rows = await fetchAllRows<{ case_ref: string; created_at: string; event_type: DisputeCaseEventType }>(
+        () =>
+          getSupabaseAdmin()
+            .from("dispute_case_events")
+            .select("id, case_ref, event_type, created_at")
+            .eq("case_kind", kind)
+            .in("case_ref", ids.slice(i, i + 200))
+            .order("created_at", { ascending: true }),
+        "id",
+      );
+    } catch (error) {
+      if (isMissingTable(error)) return settled;
+      throw error;
+    }
+    for (const row of rows) {
+      const list = byRef.get(row.case_ref) ?? [];
+      list.push({ createdAt: row.created_at, eventType: row.event_type });
+      byRef.set(row.case_ref, list);
+    }
+  }
+  for (const [ref, events] of byRef) {
+    const at = settledAtByEvents(events);
+    if (at) settled.set(ref, at);
+  }
+  return settled;
 }
