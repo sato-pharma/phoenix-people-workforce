@@ -2,7 +2,7 @@
  * The words and figures of the Satoslim daily email (owner, 6 Dec 2026: "a daily email to the CEO, CC Ahmad
  * Al-Marawi, CC Hussam Rida, of the daily orders and the murtajat"). Pure: no server import, so the tests load it.
  *
- * Sent at 09:00 Cairo about YESTERDAY, with the month so far beside it. Returns come from the agency's daily
+ * Sent at 08:30 Cairo about YESTERDAY, with the month so far beside it. Returns come from the agency's daily
  * sheet loaded on the Satoslim page — Easy Orders itself records none — so a day with no returns says so in
  * words that also cover "the sheet was not loaded", never as a bare zero.
  */

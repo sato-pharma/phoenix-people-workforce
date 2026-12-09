@@ -333,7 +333,7 @@ export const MODULES = [
   {
     id: "satoslim-orders",
     title: "Satoslim online orders",
-    scope: "Satoslim's online orders from the agency's Easy Orders store: the two-minute sync, the dashboard, the returns sheet, the 09:00 email and the buyer's WhatsApp confirmation.",
+    scope: "Satoslim's online orders from the agency's Easy Orders store: the two-minute sync, the dashboard, the returns sheet, the 08:30 email and the buyer's WhatsApp confirmation.",
     globs: [
       "src/lib/satoslim-orders/**",
       "src/components/admin/satoslim/**",
