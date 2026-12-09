@@ -41,6 +41,7 @@ const en = {
   },
   card: {
     contract: "Contract",
+    documentsDue: "Documents due by",
     hrId: "HR ID",
     netMonthly: "Net monthly",
     position: "Position",
@@ -108,7 +109,7 @@ const en = {
     rights: (year: number) => `© ${year} Sato Pharma · Human Resources`,
   },
   hiring: {
-    awaitingBody: (date: string) => `Your joining form is received and your offer is accepted. Your hiring is postponed to ${date}, and it is completed only once every required document below is uploaded.`,
+    awaitingBody: (date: string) => `Your joining form is received and your offer is accepted. Please upload the required documents below by ${date}. Your hiring date is the day the last one is uploaded, never before the start date in your offer.`,
     awaitingDone: "Every required document is uploaded.",
     awaitingEyebrow: "Hiring documents",
     awaitingHeading: "Upload your remaining hiring documents",
@@ -254,6 +255,7 @@ const ar: JoiningCopy = {
   },
   card: {
     contract: "نوع العقد",
+    documentsDue: "آخر موعد لرفع المسوغات",
     hrId: "الرقم الوظيفي",
     netMonthly: "صافي الراتب الشهري",
     position: "الوظيفة",
@@ -321,7 +323,7 @@ const ar: JoiningCopy = {
     rights: (year: number) => `© ${year} ساتو فارما · الموارد البشرية`,
   },
   hiring: {
-    awaitingBody: (date: string) => `تم استلام نموذج الالتحاق وقبول العرض. تم تأجيل التعيين إلى ${date}، ولا يُستكمل إلا بعد رفع جميع المسوغات المطلوبة أدناه.`,
+    awaitingBody: (date: string) => `تم استلام نموذج الالتحاق وقبول العرض. يُرجى رفع المسوغات المطلوبة أدناه في موعد أقصاه ${date}. ويكون تاريخ التعيين هو يوم رفع آخر مستند منها، ولا يسبق تاريخ بدء العمل المذكور في العرض.`,
     awaitingDone: "تم رفع جميع المسوغات المطلوبة.",
     awaitingEyebrow: "مسوغات التعيين",
     awaitingHeading: "رفع باقي مسوغات التعيين",

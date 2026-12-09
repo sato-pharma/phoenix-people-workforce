@@ -29,7 +29,12 @@ export type OfferCopyPerson = {
 };
 
 type OfferCopyArea = { code: string; name: string; people: OfferCopyPerson[] };
-type OfferCopyRegion = { areas: OfferCopyArea[]; code: string; name: string };
+/**
+ * A region is a District Manager's district (Delta (2), Giza): its `people` are the managers ABOVE that
+ * district — the Regional and National Sales Managers — which is who an offer to a manager copies
+ * (owner, 2026-12-10: "the area is for the rep, the region is for the manager").
+ */
+type OfferCopyRegion = { areas: OfferCopyArea[]; code: string; name: string; people: OfferCopyPerson[] };
 type OfferCopyLine = { code: string; name: string; regions: OfferCopyRegion[] };
 
 export type OfferCopyDirectory = { hrTeam: OfferCopyPerson[]; lines: OfferCopyLine[] };
@@ -122,6 +127,53 @@ function areaPeople(
   return out;
 }
 
+/**
+ * The managers above a district: every non-District-Manager seat its areas climb to, nearest first, each
+ * person once. The District Manager seat is the one a manager's offer fills, so it is left out.
+ */
+function managersAboveDistrict(areas: readonly OfferCopyArea[]): OfferCopyPerson[] {
+  const out: OfferCopyPerson[] = [];
+  const seen = new Set<string>();
+  for (const area of areas) {
+    for (const person of area.people) {
+      if (person.role === "District Manager") continue;
+      const key = `${person.role}|${person.email ?? person.name ?? "vacant"}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(person);
+    }
+  }
+  const rank = (role: string) => (role === "Regional Manager" ? 0 : role === "National Sales Manager" ? 1 : 2);
+  return out.sort((left, right) => rank(left.role) - rank(right.role));
+}
+
+/** How far the picker goes: to the area for a rep's offer, to the region (the district) for a manager's. */
+export type OfferCopyLevel = "area" | "region";
+
+/** The seat an offer is for, by the names the vacancy carries. */
+export type OfferCopySeat = { areaName: string | null; lineName: string | null; regionName: string | null };
+
+const nameKey = (value: string | null | undefined) => String(value ?? "").toLowerCase().replace(/[^a-z0-9؀-ۿ]+/g, "");
+
+/**
+ * The line, region and area the picker opens on for the offer's seat, matched by name. A manager's
+ * seat stops at the region; anything that does not match is left for HR to choose, never guessed.
+ */
+export function offerCopySelectionForSeat(
+  directory: OfferCopyDirectory,
+  seat: OfferCopySeat | null,
+  level: OfferCopyLevel,
+): { areaCode: string; lineCode: string; regionCode: string } {
+  const none = { areaCode: "", lineCode: "", regionCode: "" };
+  if (!seat || !nameKey(seat.lineName)) return none;
+  const line = directory.lines.find((entry) => nameKey(entry.name) === nameKey(seat.lineName) || nameKey(entry.code) === nameKey(seat.lineName));
+  if (!line) return none;
+  const region = nameKey(seat.regionName) ? line.regions.find((entry) => nameKey(entry.name) === nameKey(seat.regionName)) : undefined;
+  if (!region) return { ...none, lineCode: line.code };
+  const area = level === "area" && nameKey(seat.areaName) ? region.areas.find((entry) => nameKey(entry.name) === nameKey(seat.areaName)) : undefined;
+  return { areaCode: area?.code ?? "", lineCode: line.code, regionCode: region.code };
+}
+
 /** The pure half: no database. Lines, regions and areas in name order; people nearest the area first. */
 export function buildOfferCopyDirectory(input: {
   hrTeam: ReadonlyArray<{ hrId: string; role: string }>;
@@ -147,7 +199,7 @@ export function buildOfferCopyDirectory(input: {
     lines.set(lineCode, line);
     let region = line.regions.find((entry) => entry.code === regionCode);
     if (!region) {
-      region = { areas: [], code: regionCode, name: input.regionNames.get(regionCode) ?? regionCode };
+      region = { areas: [], code: regionCode, name: input.regionNames.get(regionCode) ?? regionCode, people: [] };
       line.regions.push(region);
     }
     if (region.areas.some((entry) => entry.code === areaCode)) continue;
@@ -161,7 +213,10 @@ export function buildOfferCopyDirectory(input: {
   const byName = <T extends { name: string }>(left: T, right: T) => left.name.localeCompare(right.name);
   const sortedLines = [...lines.values()].sort(byName).map((line) => ({
     ...line,
-    regions: [...line.regions].sort(byName).map((region) => ({ ...region, areas: [...region.areas].sort(byName) })),
+    regions: [...line.regions].sort(byName).map((region) => {
+      const areas = [...region.areas].sort(byName);
+      return { ...region, areas, people: managersAboveDistrict(areas) };
+    }),
   }));
 
   const hrTeam: OfferCopyPerson[] = [];
