@@ -686,7 +686,7 @@ async function run() {
   // the acceptance moment and the insurance answer; the document slots light on Submit.
   const hireDraftRoute = flat("app/api/offers/[id]/hire-draft/route.ts");
   assert.match(hireDraftRoute, /const documentsDueOn = !offer\.employeeHrId \? await joiningDocumentsDueOn\(offer\.id\) : null; if \(documentsDueOn\) \{/, "Add Employee is refused while the hiring documents are due");
-  assert.ok(hireDraftRoute.indexOf("joiningDocumentsDueOn(offer.id)") < hireDraftRoute.indexOf("Re-read live"), "before any draft is built");
+  assert.ok(hireDraftRoute.indexOf("joiningDocumentsDueOn(offer.id)") < hireDraftRoute.indexOf("buildOfferHireDraft({ offer, vacancy })"), "before any draft is built");
   const composer = flat("src/components/offers/offer-composer.tsx");
   assert.equal((composer.match(/\) : offer\.joiningDocumentsDueOn \? \( <span[^>]*>\{documentsPendingLabel\(offer\.joiningDocumentsDueOn\)\}<\/span> \) : canManage && offer\.status === "accepted" \? \(/g) ?? []).length, 2, "both Offers lists show the wait instead of Add employee");
   const offerService = flat("src/lib/offers/service.ts");
