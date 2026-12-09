@@ -1,19 +1,26 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { assembleRows } from "../src/lib/automated-payroll/assemble.ts";
+import { assembleRows, part1UnpaidAndReleased } from "../src/lib/automated-payroll/assemble.ts";
 import { heldForScope } from "../src/lib/automated-payroll/exports/bank-coverage.ts";
 import {
+  frozenPart1ForRun,
   heldBalancesForRun,
   monthKeyAfter,
   notYetDue,
+  part1MarkableAsUnpaid,
+  part1RecordedUnpaidCompacts,
+  part1RecordedUnpaidForRun,
+  recordPart1Corrections,
   type HeldSettlement,
 } from "../src/lib/automated-payroll/held-settlements.ts";
 import type { PopulationMember } from "../src/lib/automated-payroll/recommend.ts";
+import { reconcile } from "../src/lib/automated-payroll/reconcile.ts";
 import type { DraftRow, PayrollPeriod } from "../src/lib/automated-payroll/types.ts";
 import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directory.ts";
 import type { PayrollSalarySource } from "../src/lib/payroll/salary-source-model.ts";
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, writesTo, writtenRow, type Row } from "./support/postgrest-stand-in.ts";
 
 /**
  * DEFER PAY AND THE UNPAID PART 1 (owner, 2026-10-26).
@@ -27,6 +34,8 @@ import { stripComments } from "./support/comment-strip.ts";
  *      nothing (its whole month is already withheld);
  *   2. someone held when Part 1 was confirmed is left out of the Part 1 bank files even after Part 2
  *      releases them — and a run confirmed before that was recorded keeps reading the live hold;
+ *   2b. that released person's Part 2 pays the whole month, the unpaid Part 1 included (owner,
+ *      2026-12-09), and a Part 1 the bank never paid is never recovered as an overpayment;
  *   3. a published month owes its Part 2 withheld, its Part 1 withheld, its deferred pay and whatever
  *      HR entered as "Part 1 Not Paid" — one balance per person, the two reports of one unpaid Part 1
  *      never added together;
@@ -145,7 +154,7 @@ function assembleOne(patch: Partial<DraftRow>) {
   return entry;
 }
 
-export function runAutomatedPayrollPayDeferralTests() {
+export async function runAutomatedPayrollPayDeferralTests() {
   // ---- 1. A DEFERRAL COMES OFF PART 2 ONLY, CAPPED AT IT ------------------------------------------
   const plain = assembleOne({});
   assert.equal(plain.payDeferralApplied, 0, "nothing is deferred unless HR types an amount");
@@ -179,6 +188,110 @@ export function runAutomatedPayrollPayDeferralTests() {
   const beforeTheColumn = assembleOne({ onHold: true, holdReason: "Pending clearance" });
   assert.equal(beforeTheColumn.part1Withheld, undefined);
   assert.equal(heldForScope(beforeTheColumn, "part1"), true, "a run confirmed before the stamp reads the live hold, as before");
+
+  // ---- 2b. RELEASED AFTER A PART 1 HOLD: PART 2 PAYS THE WHOLE MONTH (owner, 2026-12-09) -------------
+  // Salim Gomaa, November 2026: held when Part 1 was confirmed, so the Part 1 file never paid his
+  // 19,600; the hold came off before Part 2 and the full sheet still left the 19,600 out of Part 2.
+  assert.equal(part1UnpaidAndReleased(draft("B-1", { part1Withheld: true, onHold: false })), true);
+  assert.equal(releasedAtPart2.row.firstPart, 0, "the Part 1 file paid nothing, so the First Part is 0, never the frozen figure");
+  assert.equal(
+    releasedAtPart2.row.secondPart,
+    plain.row.firstPart + plain.row.secondPart,
+    "the unpaid Part 1 is added to Part 2: the Part 2 file pays the whole month",
+  );
+  assert.equal(releasedAtPart2.row.monthSalary, plain.row.monthSalary, "the month is the same money, paid in one instalment");
+  assert.equal(releasedAtPart2.totalPayable, plain.totalPayable);
+  assert.deepEqual(reconcile([releasedAtPart2]).splitMismatches, [], "and the two parts still foot to the month");
+
+  // A month that comes to less than the frozen First Part: nothing was paid, so nothing is overpaid.
+  const paidThenShort = assembleOne({ part1Withheld: false, manualOtherDeductions: 20000 });
+  assert.equal(paidThenShort.overpaidResidual, 3500, "a Part 1 the bank DID pay above the month is an overpayment");
+  const releasedThenShort = assembleOne({ part1Withheld: true, onHold: false, manualOtherDeductions: 20000 });
+  assert.equal(releasedThenShort.overpaidResidual, 0, "a Part 1 the bank never paid is never recovered as an overpayment");
+  assert.equal(releasedThenShort.row.firstPart, 0);
+  assert.equal(releasedThenShort.row.secondPart, 11500, "Part 2 pays what the month comes to");
+
+  // Still held, or never stamped: the frozen First Part stands, exactly as before.
+  const heldAtBothParts = assembleOne({ part1Withheld: true, onHold: true, holdReason: "Pending clearance" });
+  assert.equal(part1UnpaidAndReleased(draft("B-1", { part1Withheld: true, onHold: true })), false);
+  assert.equal(heldAtBothParts.row.firstPart, 15000, "still on hold: publish records this figure as the Part 1 withheld");
+  assert.equal(heldAtBothParts.row.secondPart, plain.row.secondPart);
+  assert.equal(heldAtPart2Only.row.firstPart, 15000, "held at Part 2 only: their Part 1 was paid and stays paid");
+  assert.equal(assembleOne({ onHold: false }).row.firstPart, 15000, "no stamp and no hold: an ordinary paid Part 1");
+  assert.equal(
+    part1UnpaidAndReleased(draft("B-1", { onHold: false })),
+    false,
+    "a run confirmed before the stamp cannot say whose Part 1 the bank left out, so nothing is moved",
+  );
+
+  // ---- 2c. THAT PART 1 IS NEVER PAID A SECOND TIME, AND A PUBLISHED MONTH IS NEVER RESTATED -----------
+  // A month ALREADY PUBLISHED with the Part 1 recorded as owed later paid Part 2 without it; its bank
+  // files and payslips say so, and its re-built sheets keep the frozen First Part.
+  const [publishedBeforeTheRule] = assembleRows({
+    members: [member("B-1")],
+    sources: sourcesFor("B-1"),
+    period: OCTOBER,
+    draftRows: [draft("B-1", { firstPartFrozen: 15000, part1Withheld: true, onHold: false })],
+    part1Confirmed: true,
+    part1RecordedUnpaid: new Set([member("B-1").compact]),
+  });
+  assert.equal(publishedBeforeTheRule.row.firstPart, 15000, "a published month that recorded the Part 1 as owed is read as it was published");
+  assert.equal(publishedBeforeTheRule.row.secondPart, plain.row.secondPart);
+  assert.deepEqual(
+    [...part1RecordedUnpaidCompacts({ part1Unpaid: [{ hrId: "B-76", name: "S", amount: 19600 }, { hrId: "B-2", amount: 0 }] })],
+    ["b76"],
+    "the published record's own list, amounts above zero only",
+  );
+  assert.equal(part1RecordedUnpaidCompacts({}).size, 0, "a record with no list names nobody");
+
+  // "Part 1 Not Paid" (Held Salary Release) never offers or accepts a Part 1 that month's Part 2 paid.
+  assert.equal(part1MarkableAsUnpaid({ first_part_frozen: 19600, part1_withheld: true, on_hold: false }), 0);
+  assert.equal(part1MarkableAsUnpaid({ first_part_frozen: 12000, part1_withheld: true, on_hold: true }), 12000);
+  assert.equal(part1MarkableAsUnpaid({ first_part_frozen: 15000, part1_withheld: false, on_hold: false }), 15000);
+  assert.equal(part1MarkableAsUnpaid({ first_part_frozen: 15000, part1_withheld: null, on_hold: false }), 15000);
+  const UNPAID_TABLE = "automated_payroll_held_part1_unpaid";
+  const novemberDrafts: Row[] = [
+    { run_id: "run-nov", employee_hr_id_compact: "b76", first_part_frozen: 19600, part1_withheld: true, on_hold: false },
+    { run_id: "run-nov", employee_hr_id_compact: "b2", first_part_frozen: 15000, part1_withheld: false, on_hold: false },
+    { run_id: "run-nov", employee_hr_id_compact: "b3", first_part_frozen: 12000, part1_withheld: true, on_hold: true },
+  ];
+  const tables: Record<string, Row[]> = {
+    automated_payroll_draft_rows: novemberDrafts,
+    [UNPAID_TABLE]: [],
+    automated_payroll_audit: [
+      { run_id: "run-oct", action: "published", created_at: "2026-11-05T10:00:00Z", detail: { part1Unpaid: [{ hrId: "B-9", amount: 5000 }] } },
+      { run_id: "run-nov", action: "part2_confirmed", created_at: "2026-12-09T03:26:00Z", detail: {} },
+    ],
+  };
+  await withPostgrestStandIn({ tables }, async (seen) => {
+    assert.deepEqual(
+      [...(await frozenPart1ForRun("run-nov"))].sort(),
+      [["b2", 15000], ["b3", 12000]],
+      "the picker offers a paid or still-held Part 1, never one held and then released",
+    );
+    await assert.rejects(
+      recordPart1Corrections({
+        heldRunId: "run-nov",
+        recordedInRunId: "run-dec",
+        actorHrId: "B-10",
+        entries: [{ hrId: "B-76", name: "Released After Part 1", amount: 19600 }],
+      }),
+      /already paid or recorded it/,
+      "HEADLINE: the Part 1 that month's Part 2 paid cannot be marked unpaid and released a second time",
+    );
+    assert.deepEqual(writesTo(seen, UNPAID_TABLE), [], "and the refusal writes nothing");
+    await recordPart1Corrections({
+      heldRunId: "run-nov",
+      recordedInRunId: "run-dec",
+      actorHrId: "B-10",
+      entries: [{ hrId: "B-2", name: "Paid Part 1", amount: 15000 }],
+    });
+    const recorded = writesTo(seen, UNPAID_TABLE);
+    assert.equal(recorded.length, 1, "an ordinary Part 1 is still recorded, up to its frozen figure");
+    assert.equal(writtenRow(recorded[0]).employee_hr_id_compact, "b2");
+    assert.deepEqual([...(await part1RecordedUnpaidForRun("run-oct"))], ["b9"], "a published month's record is read by its own run");
+    assert.equal((await part1RecordedUnpaidForRun("run-nov")).size, 0, "a month with no published record names nobody");
+  });
 
   // ---- 3. WHAT A PUBLISHED MONTH STILL OWES ---------------------------------------------------------
   const balances = heldBalancesForRun({

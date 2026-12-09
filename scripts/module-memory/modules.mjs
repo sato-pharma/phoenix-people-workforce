@@ -1721,7 +1721,7 @@ export const MODULES = [
     globs: [
       "src/lib/vacation/{calculations,report-display,service,types}.ts",
       "src/lib/deductions/leave-balance*.ts",
-      "src/components/vacation/vacation-report.tsx",
+      "src/components/vacation/vacation-report{,-kit}.tsx",
       "app/**/vacation-report/**",
       "tests/{deductions-leave-balance,vacation-balance-reserves-pending,continuous-service}*",
     ],

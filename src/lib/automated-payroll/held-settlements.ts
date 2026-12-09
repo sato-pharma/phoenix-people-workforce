@@ -652,17 +652,68 @@ export async function previousPublishedRun(period: {
   return null;
 }
 
-/** The Part 1 one run confirmed per person (first_part_frozen above 0), by compact HR id. */
+/**
+ * The Part 1 of one draft row that HR may still record as "Part 1 Not Paid". Pure.
+ *
+ * Nothing for a row held when Part 1 was confirmed and released since (owner, 2026-12-09): that month's
+ * Part 2 already paid the whole month (assemble.ts part1UnpaidAndReleased), or, on a month published
+ * before that rule, its published record already lists the Part 1 as owed. Marking it unpaid as well
+ * would pay the same Part 1 a second time.
+ */
+export function part1MarkableAsUnpaid(row: {
+  first_part_frozen?: unknown;
+  part1_withheld?: unknown;
+  on_hold?: unknown;
+}): number {
+  if (row.part1_withheld === true && row.on_hold !== true) return 0;
+  return Math.max(0, roundCurrency(num(row.first_part_frozen)));
+}
+
+/** The Part 1 one run confirmed per person that can still be marked unpaid, by compact HR id. */
 export async function frozenPart1ForRun(runId: string): Promise<Map<string, number>> {
   const { data, error } = await getSupabaseAdmin()
     .from("automated_payroll_draft_rows")
-    .select("employee_hr_id_compact,first_part_frozen")
+    .select("employee_hr_id_compact,first_part_frozen,part1_withheld,on_hold")
     .eq("run_id", runId)
     .gt("first_part_frozen", 0);
   if (error) throw error;
   return new Map(
-    ((data ?? []) as Row[]).map((row) => [String(row.employee_hr_id_compact ?? ""), roundCurrency(num(row.first_part_frozen))]),
+    ((data ?? []) as Row[])
+      .map((row): [string, number] => [String(row.employee_hr_id_compact ?? ""), part1MarkableAsUnpaid(row)])
+      .filter(([, amount]) => amount > 0),
   );
+}
+
+/**
+ * Who a PUBLISHED run recorded as owed their Part 1 later (its `published` row's part1Unpaid list), by
+ * compact HR id. Empty for a month published since 2026-12-09, whose Part 2 paid such a person whole.
+ *
+ * A month published BEFORE that rule paid these people Part 2 without their Part 1, and its payslips
+ * and bank files say so. Re-building its sheets must keep reading the frozen First Part for them, or a
+ * re-downloaded Part 2 file would show money the bank was never sent (assemble.ts).
+ */
+export async function part1RecordedUnpaidForRun(runId: string): Promise<Set<string>> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("automated_payroll_audit")
+    .select("detail,created_at")
+    .eq("run_id", runId)
+    .eq("action", "published")
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) throw error;
+  const detail = (((data ?? []) as Row[])[0]?.detail ?? {}) as PublishedHoldDetail;
+  return part1RecordedUnpaidCompacts(detail);
+}
+
+/** The compact HR ids on one published record's part1Unpaid list, amounts above zero only. Pure. */
+export function part1RecordedUnpaidCompacts(detail: PublishedHoldDetail): Set<string> {
+  const compacts = new Set<string>();
+  const entries = Array.isArray(detail.part1Unpaid) ? (detail.part1Unpaid as PublishedPart1UnpaidEntry[]) : [];
+  for (const entry of entries) {
+    const compact = compactHrKey(String(entry.hrId ?? ""));
+    if (compact && num(entry.amount) > 0) compacts.add(compact);
+  }
+  return compacts;
 }
 
 /** What HR has entered as "Part 1 Not Paid" against one run, by compact HR id. */
@@ -692,12 +743,14 @@ export async function recordPart1Corrections(input: {
   const compacts = input.entries.map((entry) => compactHrKey(entry.hrId)).filter(Boolean);
   const { data: drafts, error: draftError } = await admin
     .from("automated_payroll_draft_rows")
-    .select("employee_hr_id_compact,first_part_frozen")
+    .select("employee_hr_id_compact,first_part_frozen,part1_withheld,on_hold")
     .eq("run_id", input.heldRunId)
     .in("employee_hr_id_compact", compacts);
   if (draftError) throw draftError;
+  const draftByCompact = new Map(((drafts ?? []) as Row[]).map((row) => [String(row.employee_hr_id_compact ?? ""), row]));
+  // What can still be marked unpaid: nothing for a Part 1 that month's Part 2 already paid or recorded.
   const frozenByCompact = new Map(
-    ((drafts ?? []) as Row[]).map((row) => [String(row.employee_hr_id_compact ?? ""), num(row.first_part_frozen)]),
+    [...draftByCompact].map(([compact, row]): [string, number] => [compact, part1MarkableAsUnpaid(row)]),
   );
   const problems: string[] = [];
   const upserts: Record<string, unknown>[] = [];
@@ -716,10 +769,13 @@ export async function recordPart1Corrections(input: {
     }
     const frozen = roundCurrency(frozenByCompact.get(compact) ?? 0);
     if (amount > frozen) {
+      const heldThenReleased = frozen === 0 && num(draftByCompact.get(compact)?.first_part_frozen) > 0;
       problems.push(
-        frozen === 0
-          ? `${entry.name || entry.hrId} was not paid a Part 1 last month, so there is no Part 1 to mark unpaid — remove the row and add them again with For set to the month the pay was held`
-          : `${entry.name || entry.hrId}: ${amount.toFixed(2)} is more than the ${frozen.toFixed(2)} Part 1 that month confirmed`,
+        heldThenReleased
+          ? `${entry.name || entry.hrId}: their Part 1 was held that month and the hold came off before Part 2, so that month's Part 2 already paid or recorded it — there is no Part 1 to mark unpaid`
+          : frozen === 0
+            ? `${entry.name || entry.hrId} was not paid a Part 1 last month, so there is no Part 1 to mark unpaid — remove the row and add them again with For set to the month the pay was held`
+            : `${entry.name || entry.hrId}: ${amount.toFixed(2)} is more than the ${frozen.toFixed(2)} Part 1 that month confirmed`,
       );
       continue;
     }

@@ -317,6 +317,19 @@ function part1WithheldFor(draft: DraftRow | undefined): boolean {
   return Boolean(draft?.part1Withheld ?? draft?.onHold);
 }
 
+/**
+ * Held when Part 1 was confirmed and released since: the Part 1 bank files paid this person nothing
+ * and the hold is off, so this month's Part 2 pays the whole month (owner, 2026-12-09, of Salim
+ * Gomaa's November 19,600: the held Part 1 "should be added in the Part 2").
+ *
+ * Only the recorded stamp counts, never the fallback to the live hold: a run confirmed before the
+ * stamp existed cannot say whose Part 1 the bank left out. A row still on hold keeps its frozen First
+ * Part, because publish records that figure as the Part 1 it withheld.
+ */
+export function part1UnpaidAndReleased(draft: DraftRow | undefined): boolean {
+  return draft?.part1Withheld === true && !draft.onHold;
+}
+
 /** Part 1's Held Salary Release figure for this row, never negative; nothing when withheld at Part 1. */
 function heldReleasePart1Amount(draft: DraftRow | undefined): number {
   return part1WithheldFor(draft) ? 0 : Math.max(0, roundCurrency(num(draft?.heldReleaseP1Value)));
@@ -486,6 +499,13 @@ export function assembleRows(input: {
    */
   part1Confirmed?: boolean;
   /**
+   * PUBLISHED runs only: who this run's published record lists as owed their Part 1 later
+   * (held-settlements.ts part1RecordedUnpaidForRun), by compact HR id. A month published before
+   * 2026-12-09 paid these people Part 2 without their Part 1 and recorded the Part 1 as owed, so its
+   * re-built sheets keep the frozen First Part for them. Empty or omitted everywhere else.
+   */
+  part1RecordedUnpaid?: ReadonlySet<string>;
+  /**
    * The statutory parameters plus every employee's insurance wage, keyed by compact HR id.
    *
    * Optional so a caller that only needs this month's payable figures — none of which depend on a
@@ -548,8 +568,18 @@ export function assembleRows(input: {
     // Part 1's Held Salary Release and Defer Pay (owner, 2026-10-26) are inside the First Part. After
     // Part 1 confirm they are what was stored with it — Part 1 confirm writes the capped deferral back
     // — and nothing at all for someone who entered after the freeze, since Part 1 paid them nothing.
-    const part1: Part1Freeze =
-      draft?.firstPartFrozen != null
+    //
+    // HELD AT PART 1 AND RELEASED SINCE (owner, 2026-12-09) is the same answer for the same reason: the
+    // Part 1 bank files left them out, so the frozen figure never left the bank. Their First Part is 0
+    // and `secondPart = totalPayable - 0` pays the whole month in Part 2. Reading the frozen figure as
+    // paid left it out of Part 2 for a month, and where the month came to less than it, recorded the
+    // difference as an overpayment to recover from someone who had been paid nothing.
+    //
+    // The one exception is a month ALREADY PUBLISHED with that Part 1 recorded as owed later: its bank
+    // files and payslips carried the frozen figure, so it is read as it was published.
+    const part1: Part1Freeze = part1UnpaidAndReleased(draft) && !input.part1RecordedUnpaid?.has(member.compact)
+      ? { firstPart: 0, heldReleaseApplied: 0, payDeferralApplied: 0 }
+      : draft?.firstPartFrozen != null
         ? {
             firstPart: draft.firstPartFrozen,
             heldReleaseApplied: heldReleasePart1Amount(draft),
