@@ -2458,7 +2458,9 @@ async function googleCheckForSave(
   const check = await checkPlaceOnGoogle({ customerName: subject.name, listType: subject.listType, point });
   if (!check) return null;
   if (check.verdict.kind === "mismatch") {
-    const priorRefusals = await countOffListingRefusals({ ...who, customerId: subject.customerId });
+    // A new customer has no row, so his earlier refusals are found where they were RECORDED — the
+    // capture's own pin, the same pair `recordOffListingRefusal` writes (google-place-rules.ts).
+    const priorRefusals = await countOffListingRefusals({ ...who, customerId: subject.customerId, point: { lat: place.lat, lon: place.lon } });
     if (!mismatchIsHeld(priorRefusals)) {
       // Recorded BEFORE the refusal is thrown, and awaited: an unawaited insert can die with the
       // serverless invocation, and this row is what lets his next attempt through.

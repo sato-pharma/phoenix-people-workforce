@@ -69,6 +69,24 @@ export function mismatchIsHeld(priorOffListingRefusals: number): boolean {
   return priorOffListingRefusals >= MISMATCH_REFUSALS_BEFORE_HOLD;
 }
 
+/**
+ * 🔴 A NEW CUSTOMER HAS NO ROW, SO HIS EARLIER REFUSALS ARE FOUND BY WHERE THE REP STOOD (9 Dec 2026).
+ * "Add new customer" and someone met outside the list are validated before any customer row exists,
+ * so the count by `customer_id` above always read 0 for them and the second-try hold never fired:
+ * Aya Ibrahim Mohamed Salam, under El Araby Hospital's own signboard in Abu Raqaba (Ashmoun) at ±4 m,
+ * was refused four times in 36 seconds because Google's pin sits 211 m inside the grounds — and about
+ * eleven reps had hit the same wall since October, one ten times in four minutes. For a customer with
+ * no row, an earlier off-listing refusal by the same rep on the same seat, within this distance of
+ * where he stands now and inside the look-back, is the same account refused before.
+ */
+export const NEW_CUSTOMER_REFUSAL_RADIUS_METERS = GOOGLE_MATCH_METERS;
+export const NEW_CUSTOMER_REFUSAL_LOOKBACK_DAYS = 30;
+
+/** How many earlier refusals (each a point) stand at the same spot as this capture. */
+export function refusalsAtSamePlace(point: GeoPoint, earlier: readonly GeoPoint[]): number {
+  return earlier.filter((other) => distanceMeters(point, other) <= NEW_CUSTOMER_REFUSAL_RADIUS_METERS).length;
+}
+
 /** Which customers get the check. */
 export function googleCheckApplies(listType: PhoenixCrmListType): boolean {
   return listType === "AM";
