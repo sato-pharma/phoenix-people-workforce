@@ -910,3 +910,33 @@ The owner: "group product manager can optional choose customers or can only choo
 **AM only or PM only.** Send already accepted this: the database refuses only a week with no half-days at all. Three things changed on the screen. Next no longer warns on an empty morning with its afternoon still ahead (this one applies to every planner, `managerNextHold`'s `leavesTheDay`). The day list turns green on one half planned. The optional planners see a line saying each half is optional and a neutral note at Send in place of the warning.
 
 **The migration.** `20261101132835_phoenix_crm_manager_plan_optional_customers.sql` restates the save with that one condition changed. Pinned by the last section of `tests/phoenix-crm-manager-plan.test.ts`.
+
+## Admin work days
+
+Owner, 9 December 2026: *"The District Manager can maximum put in the weekly plan 1 admin work day and in the month
+maximum 2 admin work days."* and *"And must put in a paragraph to tell exactly in details what he will do in the admin
+day he is planning."*
+
+**Who.** The district manager kind (`'dm'`): a DM or acting DM seat holder (`managerPlanSeats`), whatever his HR title.
+Regional, national, product and training managers, and every rep, are untouched (`adminWorkLimitsBind`).
+
+**What counts.** A date holding an Admin half-day whose activity is Admin work (`isAdminWorkHalf`). A half day is one
+day, and both halves of one date are still one day. Every week of his counts, in any state (draft, sent, approved,
+returned; the plan has no cancelled or rejected state). The month is the calendar month of the day's own date, so a
+week that straddles two months counts each day in its own month. The test world never counts against the real one.
+
+**The paragraph.** The half-day's own `note` column (already capped at 500 by `phoenix_crm_manager_plan_slots_note`),
+so no migration. Trimmed and whitespace-collapsed, at least `DM_ADMIN_WORK_PARAGRAPH_MIN` (150) characters, any
+language, and never a placeholder: one repeated character, or one repeated word (`isPlaceholderParagraph`).
+
+**Where it is enforced.** `server/manager-admin-work-cap.ts`: `assertAdminWorkHalfFits` in `saveManagerPlanSlot`
+before the write, and `assertAdminWorkWeekSends` in `transitionManagerPlan`'s send before the week moves (the same
+re-check at send that a rep's PM / AM caps get). A failed read throws. Each refusal is one sentence and the cap
+refusals name the dates already used ("Sunday 13 December 2026").
+
+**The screen.** Choosing Admin work on a district manager's board turns the note into "What you will do (required)"
+with a live count toward 150; a short or placeholder paragraph keeps the half-day unsaved with the reason, and a day
+that breaks a cap shows the server's refusal. The reviewer's Approvals Hub card prints the paragraph in full, wrapped.
+
+**Left alone.** Weeks already over the cap or without a paragraph are not rewritten or flagged; only a new save or
+send is refused. Pinned by `tests/phoenix-crm-manager-admin-work.test.ts`.

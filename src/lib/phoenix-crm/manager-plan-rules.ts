@@ -1765,3 +1765,153 @@ export function sameCustomerName(left: string | null | undefined, right: string 
   const key = normalizeContactName(left);
   return key.length > 0 && key === normalizeContactName(right);
 }
+
+// ── A district manager's Admin work days (owner, 2026-12-09) ─────────────────────────────────────
+
+/**
+ * 🔴 A DISTRICT MANAGER PLANS ONE ADMIN WORK DAY A WEEK AT MOST AND TWO A CALENDAR MONTH AT MOST, AND EVERY ONE
+ * CARRIES A PARAGRAPH SAYING EXACTLY WHAT HE WILL DO (owner, 2026-12-09: "The District Manager can maximum put in
+ * the weekly plan 1 admin work day and in the month maximum 2 admin work days … And must put in a paragraph to
+ * tell exactly in details what he will do in the admin day he is planning").
+ *
+ *   - Who: the district manager kind (`'dm'`) — a DM or acting DM seat holder (`managerPlanSeats`), whatever his
+ *     HR title. Every other planner, and every rep, is untouched.
+ *   - What counts: a DATE that holds an Admin half-day whose activity is Admin work; a half day is one day and both
+ *     halves of one date are still one day. Every week of his counts — draft, sent, approved or returned (the
+ *     plan has no cancelled or rejected state); the month is the calendar month of the day's own date, so a week
+ *     that straddles two months counts each day in its own.
+ *   - The paragraph is the half-day's own note (the column already caps it at `MANAGER_PLAN_NOTE_MAX`): trimmed,
+ *     whitespace collapsed, at least `DM_ADMIN_WORK_PARAGRAPH_MIN` characters, any language, and never a
+ *     placeholder (one repeated character, or one repeated word).
+ *   - Asked at the half-day save AND again at the week's send; existing weeks are never rewritten or flagged.
+ */
+export const DM_ADMIN_WORK_DAYS_PER_WEEK_MAX = 1;
+export const DM_ADMIN_WORK_DAYS_PER_MONTH_MAX = 2;
+export const DM_ADMIN_WORK_PARAGRAPH_MIN = 150;
+
+/** The day activity the two limits count. */
+export const ADMIN_WORK_ACTIVITY = "admin_work";
+
+/** Whether a half-day is an Admin work half-day — Admin, with the Admin work activity. */
+export function isAdminWorkHalf(slot: { kind: ManagerSlotKind | null; activityType: string | null }): boolean {
+  return slot.kind === "admin" && slot.activityType === ADMIN_WORK_ACTIVITY;
+}
+
+/** Whether the two limits and the paragraph bind this planner: the district manager kind only. */
+export function adminWorkLimitsBind(kind: ManagerPlannerKind): boolean {
+  return kind === "dm";
+}
+
+/** The paragraph as it is stored and measured: trimmed, every run of whitespace one space. */
+export function adminWorkParagraphText(value: string | null | undefined): string {
+  return typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+}
+
+/**
+ * A placeholder rather than a paragraph: nothing but one character repeated ("..........", "aaaa aaaa"), or one
+ * word repeated ("admin admin admin"). Punctuation and digits are ignored when reading the characters; Arabic
+ * reads as any other script.
+ */
+export function isPlaceholderParagraph(value: string | null | undefined): boolean {
+  const text = adminWorkParagraphText(value).toLowerCase();
+  if (!text) return true;
+  const letters = [...text.replace(/[\s\p{P}\p{S}\p{N}]/gu, "")];
+  if (new Set(letters).size <= 1) return true;
+  const words = text.split(/[\s\p{P}\p{S}]+/u).filter(Boolean);
+  return new Set(words).size <= 1;
+}
+
+/** The words the planner shows under the box: how far the paragraph is toward the minimum. */
+export function adminWorkParagraphCountLine(value: string | null | undefined): string {
+  const length = adminWorkParagraphText(value).length;
+  if (length >= DM_ADMIN_WORK_PARAGRAPH_MIN) return `${length} characters · enough detail.`;
+  return `${length} of at least ${DM_ADMIN_WORK_PARAGRAPH_MIN} characters.`;
+}
+
+/** Null when the paragraph stands, else the one sentence he is shown. `day` names the day on a send. */
+export function adminWorkParagraphError(value: string | null | undefined, day?: string): string | null {
+  const text = adminWorkParagraphText(value);
+  const on = day ? ` for ${adminWorkDayName(day)}` : "";
+  if (!text) return `Write a paragraph${on} saying exactly what you will do on this admin work day.`;
+  if (isPlaceholderParagraph(text)) return `Write a real paragraph${on} saying exactly what you will do on this admin work day, not repeated letters or words.`;
+  if (text.length < DM_ADMIN_WORK_PARAGRAPH_MIN) {
+    return `Write at least ${DM_ADMIN_WORK_PARAGRAPH_MIN} characters${on} saying exactly what you will do on this admin work day; it has ${text.length}.`;
+  }
+  return null;
+}
+
+const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
+
+/** "Saturday 12 December 2026" — a plan date is already a Cairo day, so it is read as written, never shifted. */
+export function adminWorkDayName(isoDay: string): string {
+  const [year, month, day] = isoDay.split("-").map(Number);
+  if (!year || !month || !day) return isoDay;
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return `${WEEKDAY_NAMES[weekday]} ${day} ${MONTH_NAMES[month - 1]} ${year}`;
+}
+
+/** "2026-12" — the calendar month a day counts in. */
+export function adminWorkMonthOf(isoDay: string): string {
+  return isoDay.slice(0, 7);
+}
+
+function adminWorkMonthName(isoDay: string): string {
+  const month = Number(isoDay.slice(5, 7));
+  return `${MONTH_NAMES[month - 1] ?? ""} ${isoDay.slice(0, 4)}`.trim();
+}
+
+function joinDayNames(days: ReadonlyArray<string>): string {
+  return joinPeopleNames([...days].sort().map(adminWorkDayName));
+}
+
+/** One admin work date he holds already, and the week it is planned in. */
+export type AdminWorkDay = { date: string; weekStart: string };
+
+/**
+ * Whether one more admin work day on `date` fits. `held` is every admin work date his weeks hold now, the week
+ * being saved included, with the half-day being saved left out (the save replaces it). The date itself already
+ * held is no new day. Null when it fits, else the one sentence he is shown, naming the dates already used.
+ */
+export function dmAdminWorkCapError(input: { date: string; weekStart: string; held: ReadonlyArray<AdminWorkDay> }): string | null {
+  const others = input.held.filter((entry) => entry.date !== input.date);
+  const inWeek = [...new Set(others.filter((entry) => entry.weekStart === input.weekStart).map((entry) => entry.date))];
+  if (inWeek.length >= DM_ADMIN_WORK_DAYS_PER_WEEK_MAX) {
+    return `A district manager plans one admin work day a week at most, and this week already holds ${joinDayNames(inWeek)}.`;
+  }
+  const month = adminWorkMonthOf(input.date);
+  const inMonth = [...new Set(others.filter((entry) => adminWorkMonthOf(entry.date) === month).map((entry) => entry.date))];
+  if (inMonth.length >= DM_ADMIN_WORK_DAYS_PER_MONTH_MAX) {
+    return `A district manager plans two admin work days a month at most, and ${adminWorkMonthName(input.date)} already holds ${joinDayNames(inMonth)}.`;
+  }
+  return null;
+}
+
+/**
+ * The same three rules read again when he sends the week: its own admin work half-days (each with its paragraph),
+ * against the admin work dates his OTHER weeks hold. Null when the week may go, else the first thing wrong.
+ */
+export function dmAdminWorkSendError(input: {
+  weekStart: string;
+  halves: ReadonlyArray<{ date: string; kind: ManagerSlotKind | null; activityType: string | null; note: string | null }>;
+  otherWeeks: ReadonlyArray<AdminWorkDay>;
+}): string | null {
+  const own = input.halves.filter(isAdminWorkHalf).sort((left, right) => left.date.localeCompare(right.date));
+  for (const half of own) {
+    const error = adminWorkParagraphError(half.note, half.date);
+    if (error) return error;
+  }
+  const days = [...new Set(own.map((half) => half.date))];
+  if (days.length > DM_ADMIN_WORK_DAYS_PER_WEEK_MAX) {
+    return `A district manager plans one admin work day a week at most, and this week holds ${joinDayNames(days)}. Change all but one before you send it.`;
+  }
+  const others = input.otherWeeks.filter((entry) => entry.weekStart !== input.weekStart);
+  for (const day of days) {
+    const month = adminWorkMonthOf(day);
+    const inMonth = [...new Set(others.filter((entry) => adminWorkMonthOf(entry.date) === month).map((entry) => entry.date))];
+    if (inMonth.length + 1 > DM_ADMIN_WORK_DAYS_PER_MONTH_MAX) {
+      return `A district manager plans two admin work days a month at most, and ${adminWorkMonthName(day)} already holds ${joinDayNames(inMonth)}, so ${adminWorkDayName(day)} cannot be one. Change it before you send the week.`;
+    }
+  }
+  return null;
+}
