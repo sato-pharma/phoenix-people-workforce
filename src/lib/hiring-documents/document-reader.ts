@@ -398,7 +398,23 @@ export async function readAndApplyHiringDocuments(hrId: string, readBy: string, 
         const plan = planEmployeeFill(read.fields, employee.data as unknown as EmployeeDocumentFacts);
         mismatches = plan.mismatches;
         if (Object.keys(plan.fill).length > 0) {
-          let update = db.from("employees").update(plan.fill).eq("hr_id", hrId);
+          // Every column spelled out, so the select census can check each one; a key the plan did not fill is
+          // undefined and JSON drops it, so only the planned columns are written.
+          const fill = plan.fill;
+          let update = db
+            .from("employees")
+            .update({
+              birth_place: fill.birth_place,
+              college_major: fill.college_major,
+              kaab_elamaal_issue_date: fill.kaab_elamaal_issue_date,
+              kaab_elamaal_issuer: fill.kaab_elamaal_issuer,
+              kaab_elamaal_number: fill.kaab_elamaal_number,
+              qualification: fill.qualification,
+              senior_year: fill.senior_year,
+              social_insurance_number: fill.social_insurance_number,
+              university_name: fill.university_name,
+            })
+            .eq("hr_id", hrId);
           // Only into a field still blank at the moment of the write: an HR save in between wins.
           for (const column of Object.keys(plan.fill)) update = update.is(column, null);
           const written = await update.setHeader("x-phoenix-actor-login-id", DOCUMENT_READER_ACTOR).select("hr_id");
