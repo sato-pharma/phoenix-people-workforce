@@ -14,9 +14,10 @@ import { stripComments } from "./support/comment-strip.ts";
 //
 //   1. IT FINDS THE RIGHT PERSON — by HR ID however it is typed, by any part of the name, current
 //      staff ahead of leavers — and says how long they have served without guessing.
-//   2. IT CARRIES NO PAY AND NO PRIVATE NUMBER. A directory row holds salaries, the bank account,
-//      the national ID and the mobile; a card is built field by field, and a field that is not in
-//      the list below never reaches the browser.
+//   2. IT CARRIES NO PAY AND NO ID NUMBER. A directory row holds salaries, the bank account and
+//      the national ID; a card is built field by field, and a field that is not in the list below
+//      never reaches the browser. The work email and the mobile ARE on it, as links (owner, 9 Dec
+//      2026: "show email and mobile number clickable"); the personal email is not.
 
 const SOURCE_ROOT = new URL("../", import.meta.url);
 
@@ -37,9 +38,11 @@ function row(overrides: Partial<EmployeeQuickCardSource> & { hrId: string; fullN
     lastWorkingDate: null,
     lineName: null,
     managerName: null,
+    mobileNumber: null,
     nickname: null,
     probationEndDate: null,
     resignationDate: null,
+    workEmail: null,
     ...overrides,
   };
 }
@@ -51,7 +54,6 @@ export function runEmployeeQuickCardTests() {
   const secret = {
     bankAccount: "EG380019000500000000263180002",
     basicSalary: 41_250,
-    mobile: "01001234567",
     nationalId: "29001011234567",
     netSalary: 37_900,
     personalEmail: "someone@example.com",
@@ -67,8 +69,10 @@ export function runEmployeeQuickCardTests() {
       jobTitle: "Medical Representative",
       lineName: "CNS",
       managerName: "Ahmed Samir",
+      mobileNumber: "010 0123 4567",
       nickname: "Mohamed Ali",
       probationEndDate: "2027-01-03",
+      workEmail: "mohamed.ali@satopharma.com",
     }),
     displayName: "Mohamed Ali",
     ...secret,
@@ -77,16 +81,20 @@ export function runEmployeeQuickCardTests() {
   assert.deepEqual(Object.keys(card).sort(), [
     "current",
     "displayName",
+    "email",
+    "emailHref",
     "hiredLabel",
     "hrId",
     "jobTitle",
     "managerName",
+    "mobile",
+    "mobileHref",
     "placeLabel",
     "probationLabel",
     "profileHref",
     "serviceLabel",
     "statusLabel",
-  ], "a card is these eleven fields — a new one is added here on purpose, never carried along with the row");
+  ], "a card is these fifteen fields — a new one is added here on purpose, never carried along with the row");
   const sent = JSON.stringify(card);
   for (const [field, value] of Object.entries(secret)) {
     assert.ok(!sent.includes(String(value)), `${field} never leaves the server on a quick card`);
@@ -95,16 +103,30 @@ export function runEmployeeQuickCardTests() {
   assert.deepEqual(card, {
     current: true,
     displayName: "Mohamed Ali",
+    email: "mohamed.ali@satopharma.com",
+    emailHref: "mailto:mohamed.ali@satopharma.com",
     hiredLabel: "Hired 12 March 2024",
     hrId: "CN-0013",
     jobTitle: "Medical Representative",
     managerName: "Ahmed Samir",
+    mobile: "010 0123 4567",
+    mobileHref: "tel:01001234567",
     placeLabel: "Sales · CNS · Heliopolis",
     probationLabel: "Probation ends 3 January 2027",
     profileHref: "/employee-360/CN-0013",
     serviceLabel: "2 years 8 months",
     statusLabel: "Active",
   });
+
+  // The mobile dials with the spaces and dashes out and a leading + kept; a value with too few digits
+  // to be a number, or an email that is not an address, shows nothing rather than a dead link.
+  assert.equal(toQuickCard(row({ fullName: "A", hrId: "A-1", mobileNumber: "+20 100-123-4567" }), TODAY).mobileHref, "tel:+201001234567");
+  const junk = toQuickCard(row({ fullName: "B", hrId: "B-1", mobileNumber: "n/a", workEmail: "not an email" }), TODAY);
+  assert.equal(junk.mobile, null);
+  assert.equal(junk.mobileHref, null);
+  assert.equal(junk.email, null);
+  assert.equal(junk.emailHref, null);
+  assert.equal(toQuickCard(row({ fullName: "C", hrId: "C-1", workEmail: "  c@satopharma.com " }), TODAY).emailHref, "mailto:c@satopharma.com");
 
   // A leaver's service runs to the last working day, never to today; a past probation is not shown.
   const leaver = toQuickCard(
@@ -158,5 +180,7 @@ export function runEmployeeQuickCardTests() {
   const panel = source("src/components/layout/employee-quick-card-panel.tsx");
   assert.match(panel, /fetch\(`\/api\/employees\/quick-card\?q=\$\{encodeURIComponent\(trimmed\)\}`/);
   assert.doesNotMatch(panel, /["'`]\/api\/employees["'`?]/, "the panel never asks for the full directory, which carries pay");
+  assert.match(panel, /href=\{card\.emailHref\}/, "the email is a link that opens the mail app");
+  assert.match(panel, /href=\{card\.mobileHref\}/, "the mobile is a link a phone dials");
   assert.match(panel, /controller\.abort\(\);/, "a newer keystroke cancels the older search, so an old answer never lands over a new one");
 }
