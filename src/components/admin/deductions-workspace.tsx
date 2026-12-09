@@ -26,6 +26,7 @@ import {
   isSplitCycleMonth,
   type DeductionCycle,
 } from "@/lib/deductions/cycle.ts";
+import { deductedDayLabel } from "@/lib/deductions/day-label.ts";
 import { findSameDayOverlaps, type SameDayOverlap } from "@/lib/deductions/day-overlap.ts";
 import {
   canBulkTakeFromLeaveBalance,
@@ -132,12 +133,9 @@ type CandidateApiRow = {
 };
 
 /**
- * The day-of-month number for an ISO date.
- *
- * Day numbers rather than full ISO dates because the workspace is already scoped to a
- * single month, so "2026-07-" on every entry is pure repetition — and a 19-day CRM
- * candidate rendered as full dates cannot fit on one line, which would force either a
- * wrap or an ellipsis. Both are barred by the admin-shell rules.
+ * The day-of-month number for an ISO date — what the day editor's calendar cells and the short
+ * labels (holiday bridge, same-day pill) show. The "Days and dates deducted" list does NOT use it:
+ * there each day is written in full by `deductedDayLabel` (owner, 2026-12-09).
  */
 function dayOfMonth(date: string): number {
   return Number(String(date).slice(8, 10));
@@ -256,21 +254,24 @@ function appliedDatesOf(row: CandidateApiRow): string[] {
 }
 
 /**
- * Detected days on one line, with the ones the reviewer removed struck through
- * rather than deleted. "14 detected, 12 charged, and these are the 2 I dropped"
- * is the sentence a reviewer needs; silently rendering only the survivors makes
- * a narrowed row indistinguishable from one that never had those days at all.
+ * The detected days, each written in full on its own line — "Saturday 14 Nov 2026" (owner,
+ * 2026-12-09: "do not just show 14"). A bare day number could not be checked against a calendar
+ * without working out the weekday by hand. One day a line, so a date is never split from its
+ * neighbour by a comma mid-wrap; a line wider than its cell wraps between its own words.
+ *
+ * The ones the reviewer removed are struck through rather than deleted. "14 detected, 12 charged,
+ * and these are the 2 I dropped" is the sentence a reviewer needs; silently rendering only the
+ * survivors makes a narrowed row indistinguishable from one that never had those days at all.
  */
 function DayList({ row }: { row: CandidateApiRow }) {
   const detected = sortedDates(row.dates);
   if (detected.length === 0) return <span className="text-slate-400">—</span>;
   const applied = new Set(appliedDatesOf(row));
   return (
-    <span className="tabular-nums">
-      {detected.map((date, index) => (
-        <span className={applied.has(date) ? "text-slate-700" : "text-slate-400 line-through"} key={date}>
-          {rowDayLabel(row, date)}
-          {index < detected.length - 1 ? ", " : ""}
+    <span className="block tabular-nums">
+      {detected.map((date) => (
+        <span className={cn("block break-words", applied.has(date) ? "text-slate-700" : "text-slate-400 line-through")} key={date}>
+          {deductedDayLabel(date)}
         </span>
       ))}
     </span>
@@ -2646,11 +2647,11 @@ function CategoryTab({
                   <>
                     <col className="w-[5%]" />
                     <col className="w-[15%]" />
-                    <col className="w-[20%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[22%]" />
+                    <col className="w-[13%]" />
                     <col className="w-[12%]" />
                     <col className="w-[14%]" />
-                    <col className="w-[20%]" />
+                    <col className="w-[19%]" />
                   </>
                 ) : (
                   <>
@@ -2724,11 +2725,10 @@ function CategoryTab({
                             WHICH days, not just how many. The candidate has always carried
                             the exact dates; the table simply never showed them, so a
                             reviewer could see "14 days" with no way to tell which 14 or to
-                            check one against a calendar. Day numbers only — the whole view
-                            is already scoped to one month, so the year/month would be
-                            repetition. The list WRAPS at its commas: it used to be held on
-                            one line, and a long month of dates then pushed every column
-                            after it off the card. */}
+                            check one against a calendar. Each day is written in full —
+                            "Saturday 14 Nov 2026" (owner, 2026-12-09) — one to a line, and a
+                            line wraps inside its cell: held on one line, a long month of
+                            dates pushed every column after it off the card. */}
                         <td className="px-3 py-2.5 align-top tabular-nums text-slate-700">
                           {awaitsReviewerDays(row) ? (
                             <p className="font-black text-orange-600">Enter days</p>

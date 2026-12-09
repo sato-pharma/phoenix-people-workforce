@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 
 import { CalculatorWidget } from "@/components/layout/calculator-widget";
+import { CalendarWidget } from "@/components/layout/calendar-widget";
 import { COMMAND_PALETTE_EVENT } from "@/components/layout/command-palette";
 import { DisplayScaleControl } from "@/components/layout/display-scale-control";
 import { InAppNotificationsBell } from "@/components/layout/in-app-notifications-bell";
@@ -160,6 +161,9 @@ export function Topbar({
           {/* Admin chrome only, which is where the owner asked for it. The panel it opens is a
               portal, not a dropdown — see calculator-widget.tsx for why that matters here. */}
           {isAdminMode ? <CalculatorWidget isAdminMode={isAdminMode} /> : null}
+          {/* Beside the calculator, and the same kind of floating panel; this one can be pinned
+              open, which is kept in calendar-widget.tsx. */}
+          {isAdminMode ? <CalendarWidget isAdminMode={isAdminMode} /> : null}
           <DisplayScaleControl isAdminMode={isAdminMode} />
           <InAppNotificationsBell isAdminMode={isAdminMode} />
           <InternalMessagesMenu isAdminMode={isAdminMode} mailboxConnected={mailboxConnected} />
