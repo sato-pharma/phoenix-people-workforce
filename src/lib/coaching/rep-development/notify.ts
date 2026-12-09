@@ -35,6 +35,7 @@ import type {
   RepDevelopmentWaitingItem,
   RepDevelopmentWaitingList,
 } from "@/lib/coaching/rep-development/waiting";
+import { canonicalHrIdForDisplay } from "@/lib/hr-id";
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { resolveHrIdsForRole } from "@/lib/notifications/role-recipients";
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
@@ -68,8 +69,9 @@ export function repDevelopmentReminderChannels(
 
 // ─── The people ───────────────────────────────────────────────────────────────
 
+/** The one HR id shape (src/lib/hr-id.ts): trimmed, the legacy alias folded, upper-case. Empty when there is none. */
 function hrKey(value: string | null | undefined): string {
-  return String(value ?? "").trim().toUpperCase();
+  return canonicalHrIdForDisplay(value) ?? "";
 }
 
 /** Each HR id once, upper-case, none empty, in the order given. */
