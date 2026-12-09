@@ -1690,6 +1690,27 @@ export const MODULES = [
     keywords: ["national holiday", "national holidays", "public holiday", "holiday override", "observed date", "holiday calendar", "confirmed holidays"],
     tables: ["attendance_holiday_overrides"],
   },
+  // 🔴 SPLIT 9 Dec 2026, THE THIRD TIME `time-off` HAS HIT THE POINTER MARGIN: the rule that a debt left at a
+  // leave-period rollover comes off the Vacation Report's Balance took its pointer to 4,123 bytes against the
+  // 4,000 `tests/module-memory.test.ts` holds. THE LEAVE BALANCE is the clean cut: how a person's annual balance
+  // is worked out (recomputed, from the first hire date, across leave periods), the deduction days charged to it,
+  // and what the Vacation Report's Balance column and the portal tile show — one family, none of it an approval
+  // chain, a punch or a calendar. `time-off` KEEPS EVERY GLOB IT HAD, so a vacation file loads the PAIR and
+  // nothing that used to arrive stops arriving. Account: `docs/module-memory.md`, "Limits".
+  {
+    id: "leave-balance",
+    title: "Leave balance — how it is worked out, charged and shown on the Vacation Report",
+    scope: "A person's annual leave balance: the leave periods and the debt carried across a rollover, continuous service for a re-hire, the deduction days charged to the balance from Deductions, and what the Vacation Report's Balance column and the portal's Annual leave left tile show.",
+    globs: [
+      "src/lib/vacation/{calculations,report-display,service,types}.ts",
+      "src/lib/deductions/leave-balance*.ts",
+      "src/components/vacation/vacation-report.tsx",
+      "app/**/vacation-report/**",
+      "tests/{deductions-leave-balance,vacation-balance-reserves-pending,continuous-service}*",
+    ],
+    keywords: ["leave balance", "annual balance", "vacation balance", "balance column", "carried debt", "leave period", "below zero", "annual leave left", "رصيد الاجازات", "رصيد الإجازات"],
+    tables: ["attendance_annual_balance_charges"],
+  },
   {
     id: "expenses",
     title: "Expenses and outstation trips",
