@@ -105,6 +105,7 @@ import {
   seniorPlanSeatOf,
   type ManagerPlanDeciderRole,
 } from "@/lib/phoenix-crm/server/manager-plan-reach";
+import { assertAdminWorkHalfFits, assertAdminWorkWeekSends } from "@/lib/phoenix-crm/server/manager-admin-work-cap";
 import { assertSingleVisitPlanFits, loadLoggedSingleVisitHalves, plannedSingleVisitHalves } from "@/lib/phoenix-crm/server/manager-single-visit-cap";
 import { managerApproversFor, managerWriterScopes } from "@/lib/phoenix-crm/server/manager-plan-writers";
 import { districtManagerDayOn, loadDistrictManagerWeeks, mergeDistrictManagerWeeks, type DistrictManagerDay, type DistrictManagerWeek } from "@/lib/phoenix-crm/server/manager-dm-day";
@@ -1307,6 +1308,19 @@ export async function saveManagerPlanSlot(viewer: PhoenixCrmViewer, raw: unknown
     await assertSingleVisitPlanFits({ managerHrId: viewer.hrId, weekStart: fieldWeekStart(draft.date), date: draft.date, half: draft.half, isTest });
   }
 
+  // A district manager's admin work: one day a week, two a calendar month, each with its paragraph (owner, 2026-12-09).
+  await assertAdminWorkHalfFits({
+    plannerKind: writer.kind,
+    managerHrId: viewer.hrId,
+    weekStart: fieldWeekStart(draft.date),
+    date: draft.date,
+    half: draft.half,
+    kind: draft.kind,
+    activityType: draft.activityType,
+    note: draft.note,
+    isTest,
+  });
+
   const saved = record(await callPhoenixCrm<Row>("phoenix_crm_save_manager_plan_slot", {
     p: {
       manager_hr_id: viewer.hrId,
@@ -1440,6 +1454,8 @@ export async function transitionManagerPlan(
     const writer = assertManagerPlanWriter(viewer);
     await assertPlansHere(viewer, writer);
     if (plan.managerHrId !== viewer.hrId) throw forbiddenError("Only the manager who owns this week can send it.");
+    // The admin work limits and paragraphs are read again at the send, as the PM / AM caps are for a rep (owner, 2026-12-09).
+    await assertAdminWorkWeekSends({ plannerKind: writer.kind, managerHrId: viewer.hrId, planId: plan.planId, weekStart: plan.weekStart, isTest });
     const approvers = await managerApproversFor(viewer.org, writer);
     const result = record(
       await callPhoenixCrm<Row>("phoenix_crm_manager_plan_transition", {

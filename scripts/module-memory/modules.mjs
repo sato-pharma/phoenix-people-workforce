@@ -717,6 +717,23 @@ export const MODULES = [
     keywords: ["training manager plan", "training manager's plan", "training manager week", "with an area", "region scope"],
     tables: [],
   },
+  // 🔴 SPLIT, 2026-12-09, WHEN `phoenix-crm-manager-plan` CROSSED THE POINTER MARGIN AGAIN (4,159 bytes against the
+  // 4,000 margin) with the district manager's admin work limits. The cap reader and its test are their own files; the
+  // rules, the save and the board still match `phoenix-crm-manager-plan`'s globs, so a file here loads the pair.
+  {
+    id: "phoenix-crm-manager-plan-admin-work",
+    title: "Phoenix CRM — a district manager's admin work days",
+    scope: "A district manager's Admin work days on his weekly plan: one a week and two a calendar month at most, each with a written paragraph of what he will do, checked at the half-day save and again at the send.",
+    globs: [
+      "src/lib/phoenix-crm/manager-plan-rules.ts",
+      "src/lib/phoenix-crm/server/manager-admin-work-cap.ts",
+      "src/lib/phoenix-crm/server/manager-plans.ts",
+      "src/components/phoenix-crm/manager-plan-board.tsx",
+      "tests/phoenix-crm-manager-admin-work*",
+    ],
+    keywords: ["admin work day", "admin work days", "admin day", "admin work paragraph", "admin work limit"],
+    tables: [],
+  },
   // 🔴 SPLIT, 2026-11-09, WHEN `phoenix-crm-manager-plan` CROSSED THE POINTER MARGIN A FOURTH TIME: the week at a
   // glance and its Excel file (the premium pass of Plan your week in Phoenix CRM) measured the injected pointer at
   // 4,076 bytes against the 4,000 margin. The glance is its own pure module, panel, workbook and route; the board

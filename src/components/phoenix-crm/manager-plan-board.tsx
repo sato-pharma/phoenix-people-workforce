@@ -69,7 +69,13 @@ import {
   type PillTone,
 } from "@/components/phoenix-crm/ui";
 import {
+  adminWorkLimitsBind,
+  adminWorkParagraphCountLine,
+  adminWorkParagraphText,
+  DM_ADMIN_WORK_PARAGRAPH_MIN,
   DM_SINGLE_VISIT_HALF_DAYS_MAX,
+  isAdminWorkHalf,
+  isPlaceholderParagraph,
   dmSingleVisitLimitLine,
   managerNextHold,
   managerPlanDaysLabel,
@@ -192,8 +198,13 @@ function plansARegion(view: ManagerPlanBoardView | null): boolean {
   return view?.writer?.kind === "tm";
 }
 
+/** A district manager's admin work day needs its paragraph (owner, 2026-12-09); nobody else's does. */
+function adminParagraphRequired(view: ManagerPlanBoardView | null): boolean {
+  return view?.writer ? adminWorkLimitsBind(view.writer.kind) : false;
+}
+
 /** What a half-day still lacks before it can be saved, or null when it can. */
-function draftProblem(draft: HalfDraft, choosesDistrict: boolean, byRegion: boolean, customersOptional: boolean): string | null {
+function draftProblem(draft: HalfDraft, choosesDistrict: boolean, byRegion: boolean, customersOptional: boolean, adminParagraph: boolean): string | null {
   if (choosesDistrict && namesADistrict(draft.kind) && !draft.scope) return byRegion ? "choose the region" : "choose the district manager";
   if (draft.kind === "with_rep") {
     if (!draft.repSeatId) return "choose the rep you go with";
@@ -210,6 +221,12 @@ function draftProblem(draft: HalfDraft, choosesDistrict: boolean, byRegion: bool
     if (draft.areaSeatIds.length === 0) return "tick at least one area";
   }
   if (draft.kind === "admin" && !draft.activityType) return "choose the activity";
+  // A district manager's admin work day carries its paragraph (owner, 2026-12-09); the server refuses it too.
+  if (adminParagraph && isAdminWorkHalf(draft)) {
+    const length = adminWorkParagraphText(draft.note).length;
+    if (length < DM_ADMIN_WORK_PARAGRAPH_MIN) return `write at least ${DM_ADMIN_WORK_PARAGRAPH_MIN} characters on what you will do (${length} so far)`;
+    if (isPlaceholderParagraph(draft.note)) return "write a real paragraph on what you will do, not repeated letters or words";
+  }
   if (draft.kind === "single_visit") {
     if (!draft.areaSeatId) return "choose the area";
     if (!customersOptional && draft.customers.length === 0) return "choose at least one customer";
@@ -358,7 +375,7 @@ export function ManagerPlanBoard({
 
   /** What a half-day on the page still lacks. A cleared one lacks nothing. */
   function problemOf(waiting: HalfDraft): string | null {
-    return waiting.kind === null ? null : draftProblem(waiting, choosesDistrict, byRegion, view?.customersOptional === true);
+    return waiting.kind === null ? null : draftProblem(waiting, choosesDistrict, byRegion, view?.customersOptional === true, adminParagraphRequired(view));
   }
 
   const waitingProblems: WaitingProblem[] = Object.entries(drafts).flatMap(([waitingKey, waiting]) => {
@@ -484,7 +501,7 @@ export function ManagerPlanBoard({
           continue;
         }
         // 🔴 The same answer the screen gave (owner look, 2026-11-01): told nothing here, a half-day naming the rep or the area alone read "Saving soon…" and never went.
-        const problem = draftProblem(waiting, choosesADistrict(viewRef.current), plansARegion(viewRef.current), viewRef.current?.customersOptional === true);
+        const problem = draftProblem(waiting, choosesADistrict(viewRef.current), plansARegion(viewRef.current), viewRef.current?.customersOptional === true, adminParagraphRequired(viewRef.current));
         if (problem) {
           allSaved = false;
           continue;
@@ -1941,6 +1958,9 @@ function AdminPart({
   view: ManagerPlanBoardView;
 }) {
   const options: Array<CrmChoiceOption<string>> = view.activities.map((entry) => ({ value: entry.key, label: entry.label, disabled: !canEdit }));
+  // A district manager's admin work day: one a week, two a month, and a paragraph on exactly what he will do.
+  const paragraph = adminParagraphRequired(view) && isAdminWorkHalf(draft);
+  const short = paragraph && adminWorkParagraphText(draft.note).length < DM_ADMIN_WORK_PARAGRAPH_MIN;
   return (
     <div className="grid min-w-0 gap-4">
       {/* Ten activities, eleven with Office (everyone but a district manager): rows of four, never wider —
@@ -1953,17 +1973,24 @@ function AdminPart({
         value={draft.activityType}
       />
       <label className="grid min-w-0 gap-1.5" htmlFor={`${idPrefix}-admin-note`}>
-        <span className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Note</span>
+        <span className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">{paragraph ? "What you will do (required)" : "Note"}</span>
         <textarea
+          aria-describedby={paragraph ? `${idPrefix}-admin-note-count` : undefined}
           className={crmTextareaClassName}
           dir="auto"
           disabled={!canEdit}
           id={`${idPrefix}-admin-note`}
           maxLength={MANAGER_PLAN_NOTE_MAX}
           onChange={(event) => onDraft({ ...draft, note: event.target.value })}
-          placeholder="Where, with whom, what for"
+          placeholder={paragraph ? "Say exactly what you will do on this admin work day: the tasks, the reports, who you meet and why" : "Where, with whom, what for"}
+          rows={paragraph ? 5 : undefined}
           value={draft.note}
         />
+        {paragraph ? (
+          <span className={`text-xs font-semibold ${short ? "text-amber-800" : "text-slate-600"}`} id={`${idPrefix}-admin-note-count`}>
+            {`${adminWorkParagraphCountLine(draft.note)} One admin work day a week and two a month at most.`}
+          </span>
+        ) : null}
       </label>
     </div>
   );
