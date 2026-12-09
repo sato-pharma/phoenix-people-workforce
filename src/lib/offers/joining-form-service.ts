@@ -17,6 +17,7 @@ import {
   removeHiringDocumentFiles,
   uploadHiringDocumentFile,
 } from "@/lib/hiring-documents/file-storage";
+import { readAndApplyHiringDocuments } from "@/lib/hiring-documents/document-reader";
 import { attachHiringDocumentFiles } from "@/lib/hiring-documents/service";
 import { joiningFormMailboxAddress } from "@/lib/new-hire-mailbox/address";
 import { openAndAnnounceNewHireMailboxes } from "@/lib/new-hire-mailbox/notify";
@@ -1312,6 +1313,12 @@ async function hireFromJoiningForm(input: {
   // The hiring documents he uploaded, each into its own slot (owner, 2026-12-09), then the staged copies
   // of the ID photos a postponed Submit kept — the record now holds them.
   const documentsOutcome = await fileJoiningDocuments(offer.id, hrId, staged);
+  // Then each paper is read (owner, 10 Dec 2026): what the record still lacks — birth place, qualification,
+  // university, major, graduation year, the Kaab Elamaal and the insurance number — is filled from them, blanks only,
+  // once the reply has gone (src/lib/hiring-documents/document-reader.ts). A paper that cannot be read costs nothing.
+  if (documentsOutcome.filed.length > 0) {
+    await afterResponse("joining_form_document_reads", () => readAndApplyHiringDocuments(hrId, "joining-form"));
+  }
   const keptPhotos = staged.filter((doc) => !isJoiningDocumentField(doc.field));
   if (keptPhotos.length > 0 && idPhotosFiled) {
     try {

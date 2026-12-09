@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContext } from "@/lib/auth/server";
+import { readAndApplyHiringDocuments } from "@/lib/hiring-documents/document-reader";
 import { isHiringDocumentScanMode } from "@/lib/hiring-documents/document-scan";
 import {
   attachHiringDocumentFiles,
@@ -9,6 +10,7 @@ import {
   isHiringDocumentsSchemaMissing,
   listHiringDocumentFiles,
 } from "@/lib/hiring-documents/service";
+import { afterResponse } from "@/lib/http/after-response";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import type { HiringDocumentFileSource } from "@/lib/hiring-documents/types";
 
@@ -108,6 +110,13 @@ export async function POST(request: Request) {
       scanMode,
       uploadedByHrId: access.hrId ?? null,
     });
+
+    // The paper is read once the reply has gone (owner, 10 Dec 2026): a graduation certificate, birth certificate,
+    // Kaab Elamaal, insurance print, military certificate or criminal record fills the record's blank fields from
+    // itself. Any other slot is answered by one read of the checklist and nothing more. Never throws.
+    await afterResponse("hiring_document_read", () =>
+      readAndApplyHiringDocuments(employeeHrId, access.loginId ?? access.hrId ?? "hiring-documents", { documentId }),
+    );
 
     return NextResponse.json({ files }, { status: 201 });
   } catch (error) {

@@ -62505,6 +62505,32 @@ ALTER SEQUENCE public.employee_contracts_id_seq OWNER TO postgres;
 ALTER SEQUENCE public.employee_contracts_id_seq OWNED BY public.employee_contracts.id;
 
 --
+-- Name: employee_document_reads; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.employee_document_reads (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    hr_id text NOT NULL,
+    slot text NOT NULL,
+    source_file_id uuid,
+    status text NOT NULL,
+    fields jsonb DEFAULT '{}'::jsonb NOT NULL,
+    filled text[] DEFAULT '{}'::text[] NOT NULL,
+    mismatches text[] DEFAULT '{}'::text[] NOT NULL,
+    read_by text NOT NULL,
+    read_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT employee_document_reads_status_check CHECK ((status = ANY (ARRAY['read'::text, 'unreadable'::text, 'wrong_document'::text])))
+);
+
+ALTER TABLE public.employee_document_reads OWNER TO postgres;
+
+--
+-- Name: TABLE employee_document_reads; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.employee_document_reads IS 'What the document reader read off each hiring-document file (graduation, birth certificate, Kaab Elamaal, insurance print, military, criminal record), the blank employee fields it filled, and the fields that disagree with the record (named only). Written by src/lib/hiring-documents/document-reader.ts only.';
+
+--
 -- Name: employee_documents; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -80225,6 +80251,13 @@ ALTER TABLE ONLY public.employee_contracts
     ADD CONSTRAINT employee_contracts_pkey PRIMARY KEY (id);
 
 --
+-- Name: employee_document_reads employee_document_reads_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_document_reads
+    ADD CONSTRAINT employee_document_reads_pkey PRIMARY KEY (id);
+
+--
 -- Name: employee_documents employee_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -86946,6 +86979,18 @@ CREATE INDEX employee_contracts_hr_id_idx ON public.employee_contracts USING btr
 --
 
 CREATE INDEX employee_contracts_renewal_date_idx ON public.employee_contracts USING btree (contract_renewal_date);
+
+--
+-- Name: employee_document_reads_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX employee_document_reads_hr_id_idx ON public.employee_document_reads USING btree (hr_id, read_at DESC);
+
+--
+-- Name: employee_document_reads_source_file_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX employee_document_reads_source_file_key ON public.employee_document_reads USING btree (source_file_id);
 
 --
 -- Name: employee_documents_employee_hr_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95658,6 +95703,20 @@ ALTER TABLE ONLY public.employee_contracts
     ADD CONSTRAINT employee_contracts_hr_id_fkey FOREIGN KEY (hr_id) REFERENCES public.employees(hr_id);
 
 --
+-- Name: employee_document_reads employee_document_reads_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_document_reads
+    ADD CONSTRAINT employee_document_reads_hr_id_fkey FOREIGN KEY (hr_id) REFERENCES public.employees(hr_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+--
+-- Name: employee_document_reads employee_document_reads_source_file_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_document_reads
+    ADD CONSTRAINT employee_document_reads_source_file_id_fkey FOREIGN KEY (source_file_id) REFERENCES public.hiring_document_files(id) ON DELETE SET NULL;
+
+--
 -- Name: employee_documents employee_documents_employee_hr_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -100499,6 +100558,12 @@ CREATE POLICY employee_compensation_update_payroll ON public.employee_compensati
 --
 
 ALTER TABLE public.employee_contracts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: employee_document_reads; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.employee_document_reads ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: employee_documents; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -112568,6 +112633,12 @@ GRANT ALL ON TABLE public.employee_contracts TO service_role;
 GRANT ALL ON SEQUENCE public.employee_contracts_id_seq TO anon;
 GRANT ALL ON SEQUENCE public.employee_contracts_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.employee_contracts_id_seq TO service_role;
+
+--
+-- Name: TABLE employee_document_reads; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.employee_document_reads TO service_role;
 
 --
 -- Name: TABLE employee_documents; Type: ACL; Schema: public; Owner: postgres
