@@ -44,7 +44,7 @@ import {
   toLetterDate,
 } from "@/lib/offers/dates";
 import { OFFER_COPY_MAX, appendOfferCopyAddress, planOfferCopies } from "@/lib/offers/copy-recipients";
-import type { OfferCopyDirectory } from "@/lib/offers/copy-directory";
+import type { OfferCopyDirectory, OfferCopyLevel } from "@/lib/offers/copy-directory";
 import { OfferCopyPicker } from "@/components/offers/offer-copy-picker";
 import { offerDraftWarnings, offerWarningsFor, type OfferDraftWarning } from "@/lib/offers/draft-checks";
 import { deriveOfferPay } from "@/lib/offers/pay";
@@ -65,7 +65,12 @@ import {
 import { cn } from "@/lib/utils";
 import { formatOfferVacancyLabel } from "@/lib/offers/vacancy-label";
 import { reportsToChoicesForTitle } from "@/lib/offers/reports-to-choices";
-import { OFFER_SEAT_REQUIRED_MESSAGE, OFFER_START_DATE_REQUIRED_MESSAGE, offerRequiresSeat } from "@/lib/offers/joining-form";
+import {
+  OFFER_SEAT_REQUIRED_MESSAGE,
+  OFFER_START_DATE_REQUIRED_MESSAGE,
+  isDistrictManagerOfferTitle,
+  offerRequiresSeat,
+} from "@/lib/offers/joining-form";
 import { offerCanBeWithdrawn, offerStatusLabel } from "@/lib/offers/approval-rules";
 import {
   OFFER_LIST_PAGE,
@@ -602,6 +607,14 @@ export function OfferComposer({
     if (chosen && !matching.includes(chosen)) return [chosen, ...matching];
     return matching;
   }, [draft.title, draft.vacancyId, vacancies]);
+
+  // Who to copy follows the seat (owner, 2026-12-10): the picker opens on the offer's seat, and a District
+  // Manager's offer stops at the region — his district — listing the managers above it, never an area.
+  const copySeatVacancy = vacancies.find((vacancy) => String(vacancy.vacancyId) === draft.vacancyId) ?? null;
+  const copyLevel: OfferCopyLevel =
+    isDistrictManagerOfferTitle(draft.title) || isDistrictManagerOfferTitle(copySeatVacancy?.jobTitle ?? copySeatVacancy?.positionTitle)
+      ? "region"
+      : "area";
 
   const template = templates.find((t) => t.id === draft.templateId) ?? templates[0] ?? null;
 
@@ -1510,7 +1523,10 @@ export function OfferComposer({
             cc={draft.cc}
             directory={copyDirectory}
             disabled={!canManage}
+            key={`${draft.vacancyId}|${copyLevel}`}
+            level={copyLevel}
             onAdd={(key, email) => setDraft((current) => ({ ...current, [key]: appendOfferCopyAddress(current[key], email) }))}
+            seat={copySeatVacancy}
           />
           {/* One address as the example, not two: measured on production at 375px the pair was cut
               off at "hr@sa" in a 275px box. The hint underneath is what says several may go. */}

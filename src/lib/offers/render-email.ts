@@ -521,6 +521,7 @@ export const OFFER_HIRING_DOCUMENTS: ReadonlyArray<{ ar: string; en: string }> =
   { ar: "شهادة الميلاد", en: "Birth certificate" },
   { ar: "صورة بطاقة الرقم القومي (الوجهان)", en: "National ID card (both sides)" },
   { ar: "كعب العمل", en: "Work record (Kaab El Amal)" },
+  { ar: "صحيفة الحالة الجنائية", en: "Criminal record certificate" },
   { ar: "شهادة الموقف من التجنيد (للذكور)", en: "Military service certificate (men)" },
 ];
 export const OFFER_HIRING_DOCUMENTS_POSTPONE = {

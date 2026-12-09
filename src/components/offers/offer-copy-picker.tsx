@@ -5,7 +5,13 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { offerHintClassName, offerInputClassName, offerLabelClassName } from "@/components/offers/offer-ui";
 import { splitOfferCopyAddresses } from "@/lib/offers/copy-recipients";
-import type { OfferCopyDirectory, OfferCopyPerson } from "@/lib/offers/copy-directory";
+import {
+  offerCopySelectionForSeat,
+  type OfferCopyDirectory,
+  type OfferCopyLevel,
+  type OfferCopyPerson,
+  type OfferCopySeat,
+} from "@/lib/offers/copy-directory";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,6 +21,11 @@ import { cn } from "@/lib/utils";
  * "Add to CC" and an "Add to BCC" button that writes their work email into that box — the boxes stay
  * typeable (he chose "Keep typing too"), and every check on them still applies.
  *
+ * Smarter since 10 Dec 2026 (owner: "the area is for the rep, the region is for the manager"): it opens on
+ * the offer's own seat, and a District Manager's offer stops at the region — his district — listing the
+ * managers above it instead of asking for an area. The composer remounts it (`key`) when the seat or the
+ * level changes, so the opening choice follows the seat while HR can still change it.
+ *
  * Native <select>s, like the Vacant seat picker: the option text wraps in the browser's own panel, so no
  * name is ever cut off, and they work the same at 375px as on a desktop.
  */
@@ -23,17 +34,26 @@ export function OfferCopyPicker({
   cc,
   directory,
   disabled,
+  level = "area",
   onAdd,
+  seat = null,
 }: {
   bcc: string;
   cc: string;
   directory: OfferCopyDirectory;
   disabled: boolean;
+  /** "region" for a District Manager's offer: no area, the managers above his district. */
+  level?: OfferCopyLevel;
   onAdd: (key: "bcc" | "cc", email: string) => void;
+  /** The offer's seat, so the lists open on it. */
+  seat?: OfferCopySeat | null;
 }) {
-  const [lineCode, setLineCode] = useState("");
-  const [regionCode, setRegionCode] = useState("");
-  const [areaCode, setAreaCode] = useState("");
+  const [opening] = useState(() => offerCopySelectionForSeat(directory, seat, level));
+  const [lineCode, setLineCode] = useState(opening.lineCode);
+  const [regionCode, setRegionCode] = useState(opening.regionCode);
+  const [areaCode, setAreaCode] = useState(opening.areaCode);
+  const managerOffer = level === "region";
+  const fromSeat = Boolean(opening.regionCode);
 
   const line = directory.lines.find((entry) => entry.code === lineCode) ?? null;
   const region = line?.regions.find((entry) => entry.code === regionCode) ?? null;
@@ -98,7 +118,17 @@ export function OfferCopyPicker({
   return (
     <div className="md:col-span-2 xl:col-span-3">
       <p className={offerLabelClassName}>Pick who to copy</p>
-      <div className="grid gap-3 sm:grid-cols-3">
+      {managerOffer || fromSeat ? (
+        <p className={cn(offerHintClassName, "mt-0 mb-2")}>
+          {[
+            fromSeat ? "Opened on the offer's seat." : null,
+            managerOffer ? "A manager's offer: the region is the district being filled, so there is no area to choose." : null,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </p>
+      ) : null}
+      <div className={cn("grid gap-3", managerOffer ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
         <div>
           <label className={offerLabelClassName} htmlFor="offer-copy-line">Line</label>
           <select
@@ -119,7 +149,7 @@ export function OfferCopyPicker({
           </select>
         </div>
         <div>
-          <label className={offerLabelClassName} htmlFor="offer-copy-region">Region</label>
+          <label className={offerLabelClassName} htmlFor="offer-copy-region">{managerOffer ? "Region (the district)" : "Region"}</label>
           <select
             className={offerInputClassName}
             disabled={disabled || !line}
@@ -136,6 +166,7 @@ export function OfferCopyPicker({
             ))}
           </select>
         </div>
+        {managerOffer ? null : (
         <div>
           <label className={offerLabelClassName} htmlFor="offer-copy-area">Area</label>
           <select
@@ -151,10 +182,30 @@ export function OfferCopyPicker({
             ))}
           </select>
         </div>
+        )}
       </div>
 
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         <div className="border border-phx-line bg-white px-3 py-1 shadow-none">
+          {managerOffer ? (
+            <>
+              <p className="pt-2 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">
+                {region ? `Managers above ${region.name}` : "Managers above the district"}
+              </p>
+              {region ? (
+                region.people.length > 0 ? (
+                  <ul>{region.people.map(person)}</ul>
+                ) : (
+                  <p className={cn(offerHintClassName, "pb-2")}>No manager seat is mapped above this district.</p>
+                )
+              ) : (
+                <p className={cn(offerHintClassName, "pb-2")}>
+                  Choose a line and a region to list the Regional and National Sales Managers above that district.
+                </p>
+              )}
+            </>
+          ) : (
+          <>
           <p className="pt-2 text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">
             {area ? `${area.name} managers` : "Area managers"}
           </p>
@@ -169,6 +220,8 @@ export function OfferCopyPicker({
               Choose a line, a region and an area to list its District Manager, Regional Manager and National Sales
               Manager.
             </p>
+          )}
+          </>
           )}
         </div>
         <div className="border border-phx-line bg-white px-3 py-1 shadow-none">

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { buildOfferCopyDirectory, type OfferCopyPersonRecord, type OfferCopySeatRow } from "@/lib/offers/copy-directory";
+import {
+  buildOfferCopyDirectory,
+  offerCopySelectionForSeat,
+  type OfferCopyPersonRecord,
+  type OfferCopySeatRow,
+} from "@/lib/offers/copy-directory";
+import { isDistrictManagerOfferTitle } from "@/lib/offers/joining-form";
 import { appendOfferCopyAddress } from "@/lib/offers/copy-recipients";
 
 /**
@@ -79,6 +85,36 @@ export function runOfferCopyPickerTests() {
   // The "Others" bucket is not a person's seat: it is skipped and the climb carries on.
   assert.deepEqual(cns.regions[0].areas[1].people.map((person) => person.role), ["National Sales Manager"]);
 
+  // ── A region is a District Manager's district: its people are the managers ABOVE it (owner, 2026-12-10:
+  //    "the area is for the rep, the region is for the manager"), never the District Manager seat itself ──
+  const cairoEast = directory.lines[1].regions[0];
+  assert.deepEqual(
+    cairoEast.people.map((person) => [person.role, person.name]),
+    [["Regional Manager", "Rami Regional"], ["National Sales Manager", "Nadia National"]],
+    "a manager's offer copies the Regional and National Sales Managers",
+  );
+  assert.deepEqual(cns.regions[0].people.map((person) => person.role), ["National Sales Manager"], "each person once across the district's areas");
+
+  // ── The picker opens on the offer's seat, matched by name; a manager's seat stops at the region ──
+  assert.deepEqual(
+    offerCopySelectionForSeat(directory, { areaName: "Nasr City", lineName: "Pedia", regionName: "Cairo East" }, "area"),
+    { areaCode: "a1", lineCode: "pedia", regionCode: "r1" },
+    "a rep's seat opens on its line, district and area",
+  );
+  assert.deepEqual(
+    offerCopySelectionForSeat(directory, { areaName: "Cairo East", lineName: "pedia", regionName: "cairo  east" }, "region"),
+    { areaCode: "", lineCode: "pedia", regionCode: "r1" },
+    "a District Manager's seat opens on the district, with no area",
+  );
+  assert.deepEqual(
+    offerCopySelectionForSeat(directory, { areaName: null, lineName: "Pedia", regionName: "Nowhere" }, "area"),
+    { areaCode: "", lineCode: "pedia", regionCode: "" },
+    "what does not match is left for HR to choose, never guessed",
+  );
+  assert.deepEqual(offerCopySelectionForSeat(directory, null, "area"), { areaCode: "", lineCode: "", regionCode: "" }, "no seat, no opening choice");
+  assert.ok(isDistrictManagerOfferTitle("District Sales Manager") && isDistrictManagerOfferTitle("DSM"), "a District Manager's offer is a manager's offer");
+  assert.ok(!isDistrictManagerOfferTitle("Medical Representative") && !isDistrictManagerOfferTitle("HR Specialist"), "a rep's or an office offer is not");
+
   // ── The HR team: the HR Manager first, by job title, never twice ──
   assert.deepEqual(
     directory.hrTeam.map((person) => [person.role, person.name]),
@@ -97,10 +133,13 @@ export function runOfferCopyPickerTests() {
   const composer = readFileSync("src/components/offers/offer-composer.tsx", "utf8");
   assert.match(composer, /<OfferCopyPicker/);
   assert.match(composer, /appendOfferCopyAddress\(current\[key\], email\)/);
+  assert.match(composer, /key=\{`\$\{draft\.vacancyId\}\|\$\{copyLevel\}`\}\s+level=\{copyLevel\}/, "the picker follows the seat and the level");
+  assert.match(composer, /isDistrictManagerOfferTitle\(draft\.title\) \|\| isDistrictManagerOfferTitle\(copySeatVacancy/, "a manager's title or seat makes it a manager's offer");
+  assert.match(composer, /seat=\{copySeatVacancy\}/);
   assert.match(composer, /id=\{`offer-\$\{key\}`\}[\s\S]{0,200}value=\{draft\[key\]\}/, "the CC and BCC boxes stay typeable");
   const picker = readFileSync("src/components/offers/offer-copy-picker.tsx", "utf8");
   assert.doesNotMatch(picker, /from "@\/lib\/offers\/copy-directory-loader"/, "the browser never imports the database read");
-  assert.match(picker, /import type \{ OfferCopyDirectory, OfferCopyPerson \} from "@\/lib\/offers\/copy-directory"/);
+  assert.match(picker, /type OfferCopyPerson,[\s\S]{0,80}\} from "@\/lib\/offers\/copy-directory"/);
   const loader = readFileSync("src/lib/offers/copy-directory-loader.ts", "utf8");
   assert.match(loader, /\.in\("seat_tier", \["DM", "ACTING_DM", "RSM", "NSM", "CEO"\]\)/, "rep seats are never read");
 }

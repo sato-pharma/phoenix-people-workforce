@@ -34,6 +34,11 @@ import type { OfferStatus } from "@/lib/offers/types";
 /** Sales offers must name their organogram seat (owner, 2026-10-08: "for sales team only, medical reps or district managers, seat is required"). */
 const DISTRICT_MANAGER_TITLE = /\bdistrict\s+(sales\s+)?manager\b|\bdsm\b|\bdistrict\s+manager\b/i;
 
+/** A District Manager's offer (District Sales Manager, DSM): his seat is a district, not an area. */
+export function isDistrictManagerOfferTitle(title: string | null | undefined): boolean {
+  return DISTRICT_MANAGER_TITLE.test(String(title ?? "").trim());
+}
+
 export function offerRequiresSeat(title: string | null | undefined): boolean {
   const value = String(title ?? "").trim();
   if (!value) return false;
@@ -488,8 +493,9 @@ export const JOINING_FORM_DOCUMENTS = [
   { field: "graduation", required: "all", slot: "graduation_certificate" },
   { field: "birthCertificate", required: "all", slot: "birth_certificate" },
   { field: "workRecord", required: "all", slot: "work_record" },
+  // Required from everyone since 10 Dec 2026 (owner: "Criminal record certificate required").
+  { field: "criminalRecord", required: "all", slot: "criminal_record" },
   { field: "military", required: "male", slot: "military_status" },
-  { field: "criminalRecord", required: "optional", slot: "criminal_record" },
   { field: "previousEmployerClearance", required: "optional", slot: "previous_employer_clearance" },
   { field: "insurancePrint", required: "optional", slot: "insurance_print" },
   { field: "medicalCheck", required: "optional", slot: "medical_check" },
