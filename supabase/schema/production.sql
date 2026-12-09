@@ -63789,7 +63789,7 @@ CREATE TABLE public.hiring_document_definitions (
     joining_form_upload text,
     CONSTRAINT hiring_document_definitions_document_group_check CHECK ((document_group = ANY (ARRAY['required'::text, 'onboarding'::text, 'offboarding'::text]))),
     CONSTRAINT hiring_document_definitions_hiring_pack_document_known CHECK (((hiring_pack_document IS NULL) OR (hiring_pack_document = ANY (ARRAY['contract'::text, 'form1'::text, 'nda'::text, 'form6'::text, 'resignation'::text, 'mutualTermination'::text, 'clearanceEmployee'::text, 'clearanceCompany'::text])))),
-    CONSTRAINT hiring_document_definitions_joining_form_upload_known CHECK (((joining_form_upload IS NULL) OR (joining_form_upload = ANY (ARRAY['national_id'::text, 'photo'::text]))))
+    CONSTRAINT hiring_document_definitions_joining_form_upload_known CHECK (((joining_form_upload IS NULL) OR (joining_form_upload = ANY (ARRAY['national_id'::text, 'photo'::text, 'graduation_certificate'::text, 'birth_certificate'::text, 'work_record'::text, 'military_status'::text, 'criminal_record'::text, 'previous_employer_clearance'::text, 'insurance_print'::text, 'medical_check'::text]))))
 );
 
 ALTER TABLE public.hiring_document_definitions OWNER TO postgres;
@@ -63822,7 +63822,7 @@ COMMENT ON COLUMN public.hiring_document_definitions.sheet_header IS 'What the E
 -- Name: COLUMN hiring_document_definitions.joining_form_upload; Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON COLUMN public.hiring_document_definitions.joining_form_upload IS 'Which candidate upload on the offer joining form is filed into this slot: national_id (ticks it) or photo (filed, never ticks). NULL means nothing from the joining form files here. A column rather than a match on `name`, which is admin-editable free text.';
+COMMENT ON COLUMN public.hiring_document_definitions.joining_form_upload IS 'Which candidate upload on the offer joining form is filed into this slot: national_id (ticks it), photo (filed, never ticks), or one of the hiring documents (ticks it). NULL means nothing from the joining form files here. A column rather than a match on `name`, which is admin-editable free text.';
 
 --
 -- Name: hiring_document_employee_notes; Type: TABLE; Schema: public; Owner: postgres
@@ -67992,6 +67992,56 @@ COMMENT ON COLUMN public.offer_job_titles.template_id IS 'The letter design new 
 --
 
 COMMENT ON COLUMN public.offer_job_titles.role_summary IS 'What the offer letter says this job IS - the paragraph after the greeting, reaching the letter as {{roleSummary}}. NULL means nobody has worded this position yet and the role-neutral standard sentence prints instead (src/lib/offers/role-summary.ts). Plain text, not HTML: it is escaped on the way into the letter, so write a real em dash, never &mdash;. {{territory}} and the other offer tokens DO work inside it.';
+
+--
+-- Name: offer_joining_documents; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.offer_joining_documents (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    offer_id uuid NOT NULL,
+    field text NOT NULL,
+    storage_path text NOT NULL,
+    content_type text NOT NULL,
+    size_bytes integer NOT NULL,
+    file_name text NOT NULL,
+    uploaded_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT offer_joining_documents_field_known CHECK ((field = ANY (ARRAY['graduation'::text, 'birthCertificate'::text, 'workRecord'::text, 'military'::text, 'criminalRecord'::text, 'previousEmployerClearance'::text, 'insurancePrint'::text, 'medicalCheck'::text, 'idFront'::text, 'idBack'::text, 'photo'::text]))),
+    CONSTRAINT offer_joining_documents_size_bytes_check CHECK ((size_bytes > 0))
+);
+
+ALTER TABLE public.offer_joining_documents OWNER TO postgres;
+
+--
+-- Name: TABLE offer_joining_documents; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.offer_joining_documents IS 'Hiring documents a candidate uploaded on the offer joining form, held in the private hiring-documents bucket until his employee record exists; then filed into the slot hiring_document_definitions.joining_form_upload marks, and removed from here. Written only by the service role.';
+
+--
+-- Name: offer_joining_pending; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.offer_joining_pending (
+    offer_id uuid NOT NULL,
+    answers jsonb NOT NULL,
+    postpone_days integer NOT NULL,
+    postponed_until date NOT NULL,
+    medical_insurance boolean NOT NULL,
+    submitted_at timestamp with time zone DEFAULT now() NOT NULL,
+    completed_at timestamp with time zone,
+    employee_hr_id text,
+    ip_hash text,
+    CONSTRAINT offer_joining_pending_postpone_days_check CHECK (((postpone_days >= 1) AND (postpone_days <= 60)))
+);
+
+ALTER TABLE public.offer_joining_pending OWNER TO postgres;
+
+--
+-- Name: TABLE offer_joining_pending; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.offer_joining_pending IS 'A joining form submitted with a required hiring document missing (owner, 2026-12-09): the answers, the days the candidate chose to postpone his hire and the date that gives. The employee record is made when the last required document arrives (completed_at, employee_hr_id). Written only by the service role.';
 
 --
 -- Name: offer_templates; Type: TABLE; Schema: public; Owner: postgres
@@ -81656,6 +81706,34 @@ ALTER TABLE ONLY public.offer_acceptances
 
 ALTER TABLE ONLY public.offer_job_titles
     ADD CONSTRAINT offer_job_titles_pkey PRIMARY KEY (id);
+
+--
+-- Name: offer_joining_documents offer_joining_documents_one_per_field; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_joining_documents
+    ADD CONSTRAINT offer_joining_documents_one_per_field UNIQUE (offer_id, field);
+
+--
+-- Name: offer_joining_documents offer_joining_documents_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_joining_documents
+    ADD CONSTRAINT offer_joining_documents_pkey PRIMARY KEY (id);
+
+--
+-- Name: offer_joining_documents offer_joining_documents_storage_path_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_joining_documents
+    ADD CONSTRAINT offer_joining_documents_storage_path_key UNIQUE (storage_path);
+
+--
+-- Name: offer_joining_pending offer_joining_pending_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_joining_pending
+    ADD CONSTRAINT offer_joining_pending_pkey PRIMARY KEY (offer_id);
 
 --
 -- Name: offer_templates offer_templates_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -96798,6 +96876,20 @@ ALTER TABLE ONLY public.offer_job_titles
     ADD CONSTRAINT offer_job_titles_template_id_fkey FOREIGN KEY (template_id) REFERENCES public.offer_templates(id) ON DELETE SET NULL;
 
 --
+-- Name: offer_joining_documents offer_joining_documents_offer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_joining_documents
+    ADD CONSTRAINT offer_joining_documents_offer_id_fkey FOREIGN KEY (offer_id) REFERENCES public.offers(id) ON DELETE CASCADE;
+
+--
+-- Name: offer_joining_pending offer_joining_pending_offer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.offer_joining_pending
+    ADD CONSTRAINT offer_joining_pending_offer_id_fkey FOREIGN KEY (offer_id) REFERENCES public.offers(id) ON DELETE CASCADE;
+
+--
 -- Name: offers offers_template_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -101781,6 +101873,18 @@ ALTER TABLE public.offer_acceptances ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.offer_job_titles ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: offer_joining_documents; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.offer_joining_documents ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: offer_joining_pending; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.offer_joining_pending ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: offer_templates; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -113588,6 +113692,18 @@ GRANT ALL ON TABLE public.offer_acceptances TO service_role;
 --
 
 GRANT ALL ON TABLE public.offer_job_titles TO service_role;
+
+--
+-- Name: TABLE offer_joining_documents; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.offer_joining_documents TO service_role;
+
+--
+-- Name: TABLE offer_joining_pending; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.offer_joining_pending TO service_role;
 
 --
 -- Name: TABLE offer_templates; Type: ACL; Schema: public; Owner: postgres

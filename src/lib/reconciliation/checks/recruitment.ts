@@ -72,6 +72,16 @@ const acceptedOfferMustProduceAHire: ReconciliationCheck = {
     if (offersRead.error) throw new Error(`Accepted-offer read failed: ${offersRead.error.message}`);
     if (openVacanciesRead.error) throw new Error(`Open-vacancy read failed: ${openVacanciesRead.error.message}`);
 
+    // Joining forms still waiting for their hiring documents: due on the date the candidate chose.
+    const pendingRead = await supabase
+      .from("offer_joining_pending")
+      .select("offer_id,postponed_until")
+      .is("completed_at", null);
+    if (pendingRead.error) throw new Error(`Postponed joining read failed: ${pendingRead.error.message}`);
+    const postponedUntil = new Map(
+      ((pendingRead.data ?? []) as Array<{ offer_id: string; postponed_until: string | null }>).map((row) => [String(row.offer_id), row.postponed_until]),
+    );
+
     const offers: AcceptedOfferForHireCheck[] = ((offersRead.data ?? []) as AcceptedOfferRow[]).map((row) => ({
       id: String(row.id),
       candidateName: String(row.candidate_name ?? "").trim() || "(unnamed candidate)",
@@ -79,6 +89,7 @@ const acceptedOfferMustProduceAHire: ReconciliationCheck = {
       title: row.title?.trim() || null,
       startDate: row.start_date,
       vacancyId: row.vacancy_id == null ? null : Number(row.vacancy_id),
+      postponedUntil: postponedUntil.get(String(row.id)) ?? null,
     }));
 
     const openVacancyIds = new Set(

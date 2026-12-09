@@ -71,6 +71,8 @@ export const hireHandoffStepProblems: Record<HireHandoffStep, string> = {
 
 /** The ids a retry may need. Anything else handed to the ledger is dropped before it is stored. */
 export type HireHandoffContext = {
+  /** A joiner who finished his hiring documents later keeps the moment he first accepted the offer. */
+  acceptedAt?: string | null;
   actorHrId?: string | null;
   /** The role of whoever ran the door — the login retry replays the same authority, never more. */
   actorRole?: string | null;
@@ -80,12 +82,16 @@ export type HireHandoffContext = {
   cvDraftId?: string | null;
   idPhotosFiled?: boolean | null;
   mailboxSource?: "manual_add" | "employee_import" | null;
+  /** His joining-form answer to the medical insurance question, and whether a "no" was recorded. */
+  medicalInsurance?: boolean | null;
+  medicalInsuranceRecorded?: boolean | null;
   offerId?: string | null;
   seated?: boolean | null;
   workEmail?: string | null;
 };
 
 const CONTEXT_STRING_KEYS = [
+  "acceptedAt",
   "actorHrId",
   "actorRole",
   "applicationId",
@@ -96,7 +102,7 @@ const CONTEXT_STRING_KEYS = [
   "offerId",
   "workEmail",
 ] as const;
-const CONTEXT_BOOLEAN_KEYS = ["idPhotosFiled", "seated"] as const;
+const CONTEXT_BOOLEAN_KEYS = ["idPhotosFiled", "medicalInsurance", "medicalInsuranceRecorded", "seated"] as const;
 
 /**
  * Keep only the whitelisted keys, as short strings or booleans. A key that is not on the list — a

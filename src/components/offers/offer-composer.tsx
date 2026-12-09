@@ -95,6 +95,15 @@ import type {
  * An offer the candidate answered through the joining form (2026-10-08): the record is already made,
  * so the row says so instead of offering "Add employee" a second time.
  */
+/**
+ * Accepted on the joining form with a required hiring document missing (owner, 2026-12-09): no record
+ * yet, and none from Add Employee either — it is made when the last document arrives.
+ */
+function documentsPendingLabel(dueOn: string): string {
+  const when = toLetterDate(dueOn);
+  return `Accepted via joining form — waiting for hiring documents${when ? ` (due by ${when})` : ""}`;
+}
+
 function joinedLabel(offer: OfferRecord): string {
   const when = offer.acceptedAt ? ` · ${offerWhen(offer.acceptedAt)}` : "";
   return `Accepted via joining form — on the Employee Master${when}`;
@@ -2108,6 +2117,8 @@ export function OfferComposer({
                       ) : null}
                       {offer.employeeHrId ? (
                         <span className="text-xs font-semibold text-emerald-700">{joinedLabel(offer)}</span>
+                      ) : offer.joiningDocumentsDueOn ? (
+                        <span className="text-xs font-semibold text-amber-700">{documentsPendingLabel(offer.joiningDocumentsDueOn)}</span>
                       ) : canManage && offer.status === "accepted" ? (
                         <Button asChild size="sm" type="button">
                           <a href={`${addEmployeeHref}?fromOffer=${encodeURIComponent(offer.id)}`}>
@@ -2327,6 +2338,8 @@ export function OfferComposer({
                 ) : null}
                 {offer.employeeHrId ? (
                   <span className="text-xs font-semibold text-emerald-700">{joinedLabel(offer)}</span>
+                ) : offer.joiningDocumentsDueOn ? (
+                  <span className="text-xs font-semibold text-amber-700">{documentsPendingLabel(offer.joiningDocumentsDueOn)}</span>
                 ) : canManage && offer.status === "accepted" ? (
                   <Button asChild size="sm" type="button">
                     <a href={`${addEmployeeHref}?fromOffer=${encodeURIComponent(offer.id)}`}>

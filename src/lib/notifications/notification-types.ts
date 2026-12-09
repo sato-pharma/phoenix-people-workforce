@@ -250,6 +250,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "offers", eventType: "offer_accepted", label: "A candidate accepted a job offer", sentFrom: [OFFERS_ACCEPTED] },
   { module: "offers", eventType: "offer_accepted_team", label: "A new colleague is joining your team", sentFrom: [OFFERS_ACCEPTED] },
   { module: "offers", eventType: "offer_joining_form_blocked", label: "A new hire's joining form needs HR", sentFrom: [OFFERS_ACCEPTED] },
+  { module: "offers", eventType: "offer_joining_documents_pending", label: "A new hire accepted but their hiring documents are still missing", sentFrom: [OFFERS_ACCEPTED] },
   { module: "offers", eventType: "offer_letter", label: "Your job offer letter (to the candidate)", sentFrom: [OFFERS_SEND], delivery: "direct_email" },
   { module: "offers", eventType: "offer_expired", label: "Your job offer has expired (to the candidate)", sentFrom: [OFFERS_SEND], delivery: "direct_email" },
   { module: "offers", eventType: "new_joiner_announcement", label: "A new joiner accepted their offer (to Head Office and their managers)", sentFrom: [OFFERS_NEW_JOINER], delivery: "direct_email" },

@@ -88,9 +88,23 @@ function joinedOfferTitle(offer: Pick<OfferRecord, "candidateName">): string {
   return `Offer accepted — joining form completed: ${stated(offer.candidateName)}`;
 }
 
+/** What the joining form filed and recorded, for the alert (owner, 2026-12-09). Each part optional. */
+export type JoinedHireFacts = {
+  /** Hiring documents filed on Hiring Documents, and those the store refused — by their English names. */
+  documents?: { failed: string[]; filed: string[] };
+  hrId: string;
+  idPhotosFiled?: boolean;
+  /** His answer to the medical insurance question: true wants it, false declined it. */
+  medicalInsurance?: boolean;
+  /** Whether a "no" was recorded as a keep-off exception on the policy in force. */
+  medicalInsuranceRecorded?: boolean;
+  seated?: boolean;
+  workEmail: string | null;
+};
+
 export function joinedOfferMessage(
   offer: Pick<OfferRecord, "candidateName" | "title" | "startDate">,
-  hire: { hrId: string; idPhotosFiled?: boolean; seated?: boolean; workEmail: string | null },
+  hire: JoinedHireFacts,
 ): string {
   const start = String(offer.startDate ?? "").trim();
   const starts = start ? `, starting ${start}` : "";
@@ -109,7 +123,76 @@ export function joinedOfferMessage(
     : hire.idPhotosFiled === false
       ? " The national ID photos could NOT be filed — ask for them and add them on Hiring Documents."
       : "";
-  return `${stated(offer.candidateName)} accepted the offer for ${stated(offer.title)}${starts} and completed the joining form. Their employee record ${hire.hrId}${seat}${email}${idPhotos} Bank and insurance details are still HR's to add.`;
+  const filed = hire.documents?.filed ?? [];
+  const failed = hire.documents?.failed ?? [];
+  const documents = `${filed.length > 0 ? ` Hiring documents filed: ${filed.join(", ")}.` : ""}${
+    failed.length > 0 ? ` These could NOT be filed — ask for them: ${failed.join(", ")}.` : ""
+  }`;
+  // His insurance answer (owner, 2026-12-09): yes keeps him on the Add list from his joining date; no
+  // keeps him off — and when that could not be recorded, HR is told to exclude him by hand.
+  const insurance = hire.medicalInsurance === true
+    ? " Medical insurance: wants it — on the Medical Insurance add list."
+    : hire.medicalInsurance === false
+      ? hire.medicalInsuranceRecorded === false
+        ? " Medical insurance: does NOT want it, but the exclusion could not be recorded — exclude them on Medical Insurance."
+        : " Medical insurance: does not want it — excluded on Medical Insurance."
+      : "";
+  return `${stated(offer.candidateName)} accepted the offer for ${stated(offer.title)}${starts} and completed the joining form. Their employee record ${hire.hrId}${seat}${email}${idPhotos}${documents}${insurance} Bank details are still HR's to add.`;
+}
+
+/**
+ * The candidate submitted the joining form but a required hiring document is missing (owner,
+ * 2026-12-09): the offer is accepted, NO record is made, and he chose how long to postpone his hire.
+ * HR hears who, until when, and what is missing — the record is made on its own when the last one is
+ * uploaded. Same audience and channels as the acceptance, never email, once per offer.
+ */
+export function joiningDocumentsPendingMessage(
+  offer: Pick<OfferRecord, "candidateName" | "title">,
+  pending: { missing: string[]; postponedUntil: string },
+): string {
+  return `${stated(offer.candidateName)} accepted the offer for ${stated(offer.title)} on the joining form, but has not uploaded every required hiring document. They chose to postpone their hiring to ${pending.postponedUntil}. Still missing: ${pending.missing.join(", ")}. No employee record is made yet — it is made on its own when the last document is uploaded.`;
+}
+
+export async function announceJoiningDocumentsPending(
+  offer: Pick<OfferRecord, "candidateName" | "id" | "reference" | "startDate" | "title">,
+  pending: { missing: string[]; postponedUntil: string },
+): Promise<void> {
+  const offerId = String(offer?.id ?? "").trim();
+  if (!offerId) return;
+  try {
+    const audience = await resolveNotificationPersonRecipients(ACCEPTED_OFFER_AUDIENCE, "Joining documents pending — recipients");
+    if (audience.recipients.length === 0) {
+      logError("A joining form is waiting for hiring documents but the accepted-offer alert audience resolved to nobody", {
+        error: new Error(`offer ${offerId}`),
+        labels: { event: "joining_documents_pending_no_recipient" },
+      });
+      return;
+    }
+    await createSystemNotificationForRecipients(
+      {
+        actionUrl: "/offers",
+        actorId: null,
+        channels: [...ACCEPTED_OFFER_CHANNELS],
+        eventType: "offer_joining_documents_pending",
+        message: joiningDocumentsPendingMessage(offer, pending),
+        metadata: {
+          authorizedRecipient: true,
+          details: [
+            ...acceptedOfferDetails(offer),
+            { label: "Hiring postponed to", value: pending.postponedUntil },
+            { label: "Documents missing", value: pending.missing.join(", ") },
+          ],
+          idempotencyKey: `joining-documents-pending:${offerId}`,
+        },
+        module: ACCEPTED_OFFER_MODULE,
+        priority: "high",
+        title: `Offer accepted — hiring documents pending: ${stated(offer.candidateName)}`,
+      },
+      audience.recipients.map((recipient) => recipient.hrId),
+    );
+  } catch (error) {
+    logNotificationSendFailure("acceptedOffer.announceJoiningDocumentsPending", error);
+  }
 }
 
 /**
@@ -293,7 +376,7 @@ export async function announceAcceptedOfferToTeam(
  */
 export async function announceAcceptedOffer(
   offer: OfferRecord,
-  hire?: { hrId: string; idPhotosFiled?: boolean; seated?: boolean; workEmail: string | null },
+  hire?: JoinedHireFacts,
 ): Promise<AcceptedOfferAnnounceResult> {
   const warnings: string[] = [];
   const offerId = String(offer?.id ?? "").trim();

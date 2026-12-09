@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { JoiningFormPage, SatoNotice } from "@/components/offers/joining-form-page";
+import { JoiningDocumentsPage, JoiningFormPage, SatoNotice } from "@/components/offers/joining-form-page";
 import { loadJoiningForm } from "@/lib/offers/joining-form-service";
 
 export const dynamic = "force-dynamic";
@@ -23,12 +23,16 @@ export const metadata: Metadata = {
  *
  * Opening the page changes nothing — a mail scanner that follows the link creates no employee. Only
  * the Submit POST (/api/public/offer-acceptance/[token]) accepts the offer.
+ *
+ * A Submit made with a required hiring document missing (owner, 2026-12-09) accepts the offer and
+ * postpones the hire: from then on this link opens the documents page until the last one arrives.
  */
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const view = await loadJoiningForm(token);
 
   if (view.kind === "open") return <JoiningFormPage token={token} view={view} />;
+  if (view.kind === "documents") return <JoiningDocumentsPage token={token} view={view} />;
 
   const title = view.kind === "invalid" ? "This link is not valid" : view.title;
   const body =

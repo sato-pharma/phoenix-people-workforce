@@ -16,8 +16,19 @@ import type { OfferStatus } from "@/lib/offers/types";
  * ── What he types, and what he only reads ──
  * He READS what the offer and its seat already settle: name, HR ID, job, department, line, area,
  * region, manager, hiring date, contract type, Sato email and the salary lines. He TYPES only what
- * nobody at the company can know: mobile, private email, national ID, gender, date of birth,
- * education and where he lives. Declining is not on the page at all — the email tells him to reply.
+ * nobody at the company can know: mobile, private email, national ID, date of birth, education and
+ * where he lives. Declining is not on the page at all — the email tells him to reply.
+ *
+ * ── Gender is READ from the national ID, never asked (owner, 2026-12-09) ──
+ * The 13th digit of an Egyptian ID is odd for a man and even for a woman, so the form no longer asks.
+ * It decides which hiring documents are required: a man also uploads his military service certificate.
+ *
+ * ── The hiring documents, the postponement and the insurance answer (owner, 2026-12-09) ──
+ * Every joiner uploads his original qualification certificate, birth certificate, both sides of the
+ * national ID and his work record (كعب العمل); a man also his military service certificate. The rest
+ * of `JOINING_FORM_DOCUMENTS` is optional. A joiner missing a required one still submits, but chooses
+ * himself how long to postpone his hire (2 days, 5 days, a week, or a number he types) and is NOT
+ * hired until the last one arrives. Last, he answers whether he wants the medical insurance.
  */
 
 /** Sales offers must name their organogram seat (owner, 2026-10-08: "for sales team only, medical reps or district managers, seat is required"). */
@@ -59,7 +70,9 @@ export type JoiningFormState =
   | "being_updated"
   | "seat_unavailable"
   | "seat_unread"
-  | "start_date_pending";
+  | "start_date_pending"
+  /** Submitted, but a required hiring document is still missing: no record until it arrives (owner, 2026-12-09). */
+  | "awaiting_documents";
 
 /**
  * Whether the form may be filled. The token only says the link is genuine; this is the authority.
@@ -67,6 +80,8 @@ export type JoiningFormState =
  * until a record has been made from it.
  */
 export function joiningFormState(input: {
+  /** A pending joining waits for its hiring documents (`offer_joining_pending`, not completed). */
+  awaitingDocuments?: boolean;
   employeeHrId: string | null;
   requiresSeat: boolean;
   /** Above 0 once HR has updated the offer (owner, 2026-11-10). Absent reads as never updated. */
@@ -92,10 +107,15 @@ export function joiningFormState(input: {
   }
   if (input.seatUnread) return "seat_unread";
   if (input.requiresSeat && !input.seatOpen) return "seat_unavailable";
-  return "open";
+  return input.awaitingDocuments ? "awaiting_documents" : "open";
 }
 
 export const JOINING_FORM_STATE_MESSAGE: Record<Exclude<JoiningFormState, "open">, { body: string; title: string }> = {
+  // Shown where the documents page cannot be (a second Submit): the page itself lists what is missing.
+  awaiting_documents: {
+    body: "Your joining form is received. Your hiring will be completed as soon as the remaining hiring documents are uploaded on this page.",
+    title: "Your hiring documents are still needed",
+  },
   declined: {
     body: "This offer was recorded as declined. If that is not right, please reply to the offer email and our HR team will help.",
     title: "This offer was declined",
@@ -160,10 +180,17 @@ export type JoiningFormAnswers = {
   educationOther: string;
   fullName: string;
   fullNameAr: string;
+  /** No longer asked (owner, 2026-12-09): read from the national ID. Kept so an old page's answer still parses. */
   gender: string;
+  /** "yes" or "no" — the medical insurance question, the form's last. */
+  medicalInsurance: string;
   mobileNumber: string;
   nationalId: string;
   personalEmail: string;
+  /** Only when a required hiring document is missing: "2", "5", "7" or "other". */
+  postponeChoice: string;
+  /** The days he typed for "other", 8 to 60. */
+  postponeDaysOther: string;
   residenceAddress: string;
   residenceArea: string;
   residenceAreaOther: string;
@@ -179,6 +206,8 @@ export type JoiningFormClean = {
   /** The name in Arabic as the national ID writes it — the name every hiring paper prints. */
   fullNameAr: string;
   gender: "female" | "male";
+  /** Yes: he stays on the Add list of the policy. No: he is kept off it (`recordJoiningFormInsuranceChoice`). */
+  medicalInsurance: boolean;
   mobileNumber: string;
   nationalId: string;
   personalEmail: string;
@@ -284,9 +313,9 @@ export function validateJoiningForm(
   const fromId = readEgyptianNationalId(nationalIdDigits);
   if (!fromId) errors.nationalId = "Please write your 14-digit national ID number exactly as it is on your card.";
 
-  const gender = text(raw.gender, 10).toLowerCase();
-  if (gender !== "male" && gender !== "female") errors.gender = "Please choose your gender.";
-  else if (fromId && fromId.gender !== gender) errors.gender = "This does not match your national ID number. Please check both.";
+  // Gender is the ID's, whatever an old page sent (owner, 2026-12-09: "detect male or female from the
+  // national ID"). A bad ID already carries its own message, so there is nothing to say here.
+  const gender = fromId?.gender ?? null;
 
   const birthDate = text(raw.birthDate, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || !Number.isFinite(Date.parse(`${birthDate}T00:00:00Z`))) {
@@ -331,7 +360,10 @@ export function validateJoiningForm(
   const residenceAddress = text(raw.residenceAddress, 300);
   if (residenceAddress.length < 5) errors.residenceAddress = "Please write your home address.";
 
-  if (Object.keys(errors).length > 0) return { errors, value: null };
+  const insurance = text(raw.medicalInsurance, 5).toLowerCase();
+  if (insurance !== "yes" && insurance !== "no") errors.medicalInsurance = "Please choose whether you want the medical insurance.";
+
+  if (Object.keys(errors).length > 0 || !gender) return { errors, value: null };
   return {
     errors,
     value: {
@@ -339,7 +371,8 @@ export function validateJoiningForm(
       education,
       fullName,
       fullNameAr,
-      gender: gender as "female" | "male",
+      gender,
+      medicalInsurance: insurance === "yes",
       mobileNumber: mobileNumber as string,
       nationalId: nationalIdDigits,
       personalEmail,
@@ -439,4 +472,123 @@ export function validateJoiningIdPhotos(
 /** The optional photo: nothing to say when there is none, the same checks as the ID when there is. */
 export function validateJoiningFacePhoto(photo: PhotoFacts | null | undefined): string | undefined {
   return !photo || photo.size <= 0 ? undefined : photoProblem(photo);
+}
+
+// ── The hiring documents (owner, 2026-12-09) ───────────────────────────────────────────────────────
+// "Every candidate, male or female, must upload: the original qualification certificate, the birth
+// certificate, the national ID photo and the work record; a man also his military service
+// certificate. Everything else is optional, if he has it." The national ID is the two photos above.
+//
+// Each document is uploaded ON ITS OWN, the moment it is chosen (POST …/documents): a PDF cannot be
+// shrunk on the phone, and five of them in one Submit would pass the proxy's 10 MB cut. They wait in
+// `offer_joining_documents` and are filed into the new record's Hiring Documents slot — the one whose
+// `joining_form_upload` names `slot`, never matched on its admin-editable name — once the record exists.
+
+export const JOINING_FORM_DOCUMENTS = [
+  { field: "graduation", required: "all", slot: "graduation_certificate" },
+  { field: "birthCertificate", required: "all", slot: "birth_certificate" },
+  { field: "workRecord", required: "all", slot: "work_record" },
+  { field: "military", required: "male", slot: "military_status" },
+  { field: "criminalRecord", required: "optional", slot: "criminal_record" },
+  { field: "previousEmployerClearance", required: "optional", slot: "previous_employer_clearance" },
+  { field: "insurancePrint", required: "optional", slot: "insurance_print" },
+  { field: "medicalCheck", required: "optional", slot: "medical_check" },
+] as const;
+
+export type JoiningDocumentField = (typeof JOINING_FORM_DOCUMENTS)[number]["field"];
+
+/** The names HR reads in the alerts and the audit row. The page carries its own English and Arabic. */
+export const JOINING_DOCUMENT_LABELS: Record<JoiningDocumentField, string> = {
+  birthCertificate: "Birth certificate",
+  criminalRecord: "Criminal record",
+  graduation: "Original qualification certificate",
+  insurancePrint: "Social insurance print",
+  medicalCheck: "Medical check (S 111)",
+  military: "Military service certificate",
+  previousEmployerClearance: "Clearance from the last employer (S6)",
+  workRecord: "Work record (Kaab El Amal)",
+};
+
+export const JOINING_DOCUMENT_FIELDS: readonly JoiningDocumentField[] = JOINING_FORM_DOCUMENTS.map((d) => d.field);
+
+export function isJoiningDocumentField(value: unknown): value is JoiningDocumentField {
+  return typeof value === "string" && (JOINING_DOCUMENT_FIELDS as readonly string[]).includes(value);
+}
+
+/** The documents he must upload — the military certificate for a man only. Unknown gender asks for it too. */
+export function requiredJoiningDocuments(gender: "female" | "male" | null): JoiningDocumentField[] {
+  return JOINING_FORM_DOCUMENTS.filter((d) => d.required === "all" || (d.required === "male" && gender !== "female")).map((d) => d.field);
+}
+
+/** The required documents not uploaded yet, in the page's order. */
+export function missingRequiredDocuments(gender: "female" | "male" | null, uploaded: Iterable<string>): JoiningDocumentField[] {
+  const have = new Set(uploaded);
+  return requiredJoiningDocuments(gender).filter((field) => !have.has(field));
+}
+
+/** Under the proxy's 10 MB body with room to spare, and under the store's own 15 MB. */
+export const JOINING_DOCUMENT_MAX_BYTES = 5 * 1024 * 1024;
+
+export const JOINING_DOCUMENT_TYPES: readonly string[] = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+
+/** A photo or a PDF, and small enough — or what is wrong with it. */
+export function validateJoiningDocument(file: PhotoFacts | null | undefined): string | undefined {
+  if (!file || file.size <= 0) return "Please choose a file to upload.";
+  if (!JOINING_DOCUMENT_TYPES.includes(file.contentType.trim().toLowerCase())) {
+    return "Please choose a photo or a PDF — a JPG, PNG, WEBP or PDF file.";
+  }
+  if (file.size > JOINING_DOCUMENT_MAX_BYTES) return "This file is larger than 5 MB. Please choose a smaller one.";
+  return undefined;
+}
+
+// ── The postponement (owner, 2026-12-09) ─────────────────────────────────────────────────────────
+// "If any required document is missing, he chooses himself to postpone the hire by 2 days, 5 days, a
+// week, or more — and if more, he types how long. He is not hired until he uploads those documents."
+
+export const JOINING_POSTPONE_CHOICES = ["2", "5", "7", "other"] as const;
+
+export const JOINING_POSTPONE_OTHER_MIN = 8;
+export const JOINING_POSTPONE_MAX = 60;
+
+/**
+ * How many days he postpones his hire, or what is wrong with his answer. Asked only while a required
+ * document is missing: with none missing there is nothing to postpone, whatever the page sent.
+ */
+export function validateJoiningPostponement(
+  raw: Partial<Record<JoiningFormField, unknown>>,
+  missingCount: number,
+): { days: number | null; errors: Partial<Record<JoiningFormField, string>> } {
+  const errors: Partial<Record<JoiningFormField, string>> = {};
+  if (missingCount <= 0) return { days: null, errors };
+  const choice = text(raw.postponeChoice, 10);
+  if (!(JOINING_POSTPONE_CHOICES as readonly string[]).includes(choice)) {
+    errors.postponeChoice = "Please choose how long to postpone your hiring until the documents are ready.";
+    return { days: null, errors };
+  }
+  if (choice !== "other") return { days: Number(choice), errors };
+  const typed = asciiDigits(text(raw.postponeDaysOther, 10));
+  const days = /^\d{1,3}$/.test(typed) ? Number(typed) : NaN;
+  if (!Number.isInteger(days) || days < JOINING_POSTPONE_OTHER_MIN || days > JOINING_POSTPONE_MAX) {
+    errors.postponeDaysOther = "Please write the number of days, from 8 to 60.";
+    return { days: null, errors };
+  }
+  return { days, errors };
+}
+
+/** A YYYY-MM-DD date moved on by whole days, read and written as a calendar date (no clock, no zone). */
+export function addCalendarDays(iso: string, days: number): string {
+  const at = Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(at)) return iso;
+  return new Date(at + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * The first day of a joiner who postponed his hire for missing documents (owner, 2026-12-09: "the
+ * hiring date, and the date the salary is calculated from, is the day he fulfils the required hiring
+ * documents"). The day the last required document arrived — but never before the offer's own start
+ * date: documents in early do not start him before the day the letter gives. The postponed date he
+ * chose is only when the hire falls due (the overdue check), never his first day.
+ */
+export function joiningHireDateAfterDocuments(letterStart: string, completedOn: string): string {
+  return completedOn >= letterStart ? completedOn : letterStart;
 }

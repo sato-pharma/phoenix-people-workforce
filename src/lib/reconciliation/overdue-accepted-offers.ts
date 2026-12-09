@@ -27,6 +27,12 @@ import { offerHireDate } from "@/lib/offers/hire-draft";
  * first day is today is not yet overdue — HR may still add them during the day — and flagging them
  * would page on every fresh hire. "Starts yesterday or earlier and still has no seat" cannot be
  * explained by a same-day lag, which is the owner's own bar: 1 October means in by 1 October.
+ *
+ * ── A hire the candidate postponed (owner, 2026-12-09) ──
+ * A joining form submitted with a required hiring document missing is accepted with NO record yet:
+ * the candidate chose how long to postpone his hire, and the record is made when the last document
+ * arrives. Such an offer is due on the date he chose (`postponedUntil`) when that is later than the
+ * letter's start date, so it pages only once that date too has passed and he is still not in.
  */
 
 /** One accepted offer, as read from the `offers` table (its own fields, no candidate/ATS join). */
@@ -39,6 +45,8 @@ export type AcceptedOfferForHireCheck = {
   startDate: string | null;
   /** The seat the offer points at; null for the pre-vacancy-pointer letter era. */
   vacancyId: number | null;
+  /** ISO date a joining form postponed this hire to, while its hiring documents are awaited. */
+  postponedUntil?: string | null;
 };
 
 export type OverdueAcceptedOffer = {
@@ -69,8 +77,11 @@ export function findOverdueAcceptedOffers(input: {
     if (!openVacancyIds.has(offer.vacancyId)) continue;
 
     // Read the date the same way the hire form does; an unreadable date is skipped, never guessed.
-    const startDateIso = offerHireDate(offer.startDate);
-    if (!startDateIso) continue;
+    const letterStart = offerHireDate(offer.startDate);
+    if (!letterStart) continue;
+    // Postponed by the candidate while his documents are awaited: due on the later of the two dates.
+    const postponed = /^\d{4}-\d{2}-\d{2}$/.test(String(offer.postponedUntil ?? "")) ? String(offer.postponedUntil) : null;
+    const startDateIso = postponed && postponed > letterStart ? postponed : letterStart;
 
     // today − start. Positive means the start date is in the past; >= 1 means it was yesterday or
     // earlier, which is the one-day grace (see header). daysBetween answers null on a bad date.

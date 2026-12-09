@@ -9,13 +9,15 @@
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
 import { writeRequiredAuditLog } from "@/lib/admin/audit";
-import { assertPermission, normalizeHrId } from "@/lib/auth/permissions";
+import { assertPermission, normalizeHrId, systemAccessContext } from "@/lib/auth/permissions";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { todayInCairo } from "@/lib/date-only";
 import { hrIdForStorage } from "@/lib/hr-id";
 import { formatLeftDay } from "@/lib/employees/left-flag";
 import { employeeExitDay, getEmployeeDirectoryRows, invalidateEmployeeDirectoryCache, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { logError } from "@/lib/observability/log";
+import { DECLINED_REASON } from "./view";
 
 import { compareInvoiceToPlan, invoiceDatesProblem, MEDICAL_INSURANCE_INVOICE_KINDS, type InvoiceComparison, type MedicalInsuranceInvoiceKind } from "./compare";
 import {
@@ -2015,4 +2017,34 @@ export async function syncEmployeeMasterFromMedicalInsurance(access: AccessConte
   }
   if (updated.length > 0) invalidateEmployeeDirectoryCache();
   return { costMonth: window.month, differences: plan.differences, failed, policyNumber: policy.policyNumber, unmatched: amounts.unmatched, unpriced: amounts.unpriced, updated };
+}
+
+// ── The joining form's insurance answer (owner, 2026-12-09) ─────────────────────────────────────────
+
+/**
+ * The last question on the offer joining form: does the new hire want the medical insurance?
+ *
+ * YES writes nothing: everyone is on the policy from their joining date, so the new record already
+ * appears on the Add list for HR to enter. NO is the Exclude HR would press — a keep-off exception on
+ * the policy in force, with the standard reason and the new hire himself as the one who decided — so
+ * he never reaches the Add list. It runs after the record exists and NEVER throws: a failure (no
+ * policy set up, a read that failed) is logged and returned as false, and the acceptance alert then
+ * tells HR to exclude him by hand.
+ */
+export async function recordJoiningFormInsuranceChoice(hrId: string, wantsInsurance: boolean): Promise<boolean> {
+  if (wantsInsurance) return true;
+  try {
+    await addMedicalInsuranceException(
+      { ...systemAccessContext, hrId, loginId: "joining-form" },
+      { decision: "keep_out", hrId, reason: DECLINED_REASON },
+    );
+    return true;
+  } catch (error) {
+    logError("The joining form could not record a new hire's no to the medical insurance", {
+      context: { hrId },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "joining_form_insurance_choice_failed" },
+    });
+    return false;
+  }
 }

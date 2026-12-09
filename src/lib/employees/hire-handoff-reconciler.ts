@@ -109,7 +109,15 @@ export type HireHandoffRetryDeps = {
   recordHireFromOfferLetter: typeof recordHireFromOfferLetter;
   stampOfferAcceptedByJoiningForm(
     offerId: string,
-    hire: { hrId: string; idPhotosFiled?: boolean; seated?: boolean; workEmail: string | null },
+    hire: {
+      acceptedAt?: string | null;
+      hrId: string;
+      idPhotosFiled?: boolean;
+      medicalInsurance?: boolean;
+      medicalInsuranceRecorded?: boolean;
+      seated?: boolean;
+      workEmail: string | null;
+    },
   ): Promise<unknown>;
 };
 
@@ -264,8 +272,12 @@ export async function retryHireHandoffStep(
           throw new HandoffNotRetryableError(`The offer letter is now ${offer.status || "in another state"}, so it was not marked accepted.`);
         }
         await deps.stampOfferAcceptedByJoiningForm(offerId, {
+          // A postponed joiner keeps the moment he first accepted, and HR's alert keeps his insurance answer.
+          acceptedAt: context.acceptedAt ?? null,
           hrId,
           idPhotosFiled: context.idPhotosFiled ?? undefined,
+          medicalInsurance: context.medicalInsurance ?? undefined,
+          medicalInsuranceRecorded: context.medicalInsuranceRecorded ?? undefined,
           seated: context.seated ?? undefined,
           workEmail: context.workEmail ?? null,
         });
