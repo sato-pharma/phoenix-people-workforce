@@ -11,8 +11,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * The Satoslim daily email — 09:00 Cairo, yesterday's online orders and returns with the month so far, to the
- * CEO, copied to the Finance and Admin Manager and the Marketing Manager (owner, 6 Dec 2026). One email a day:
+ * The Satoslim daily email — 08:30 Cairo, yesterday's online orders and returns with the month so far, to the
+ * CEO, copied to the Finance and Admin Manager, the Marketing Manager, Ahmed Amin and the HR Manager (owner, 6 and
+ * 10 Dec 2026). One email a day:
  * the send carries the idempotency key satoslim-daily-report:<date>. See src/lib/satoslim-orders/daily-report.ts.
  */
 export async function GET(request: Request) {

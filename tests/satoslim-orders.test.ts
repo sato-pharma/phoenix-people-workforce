@@ -24,7 +24,7 @@ import { buildSatoslimReturnsExport, buildSatoslimReturnsTemplate, sheetRowsOf }
 import ExcelJS from "exceljs";
 
 import { buildSatoslimOrdersExport, localPhoneOf, SATOSLIM_ORDERS_DETAILS_PENDING, type SatoslimOrderExportRow } from "../src/lib/satoslim-orders/orders-workbook.ts";
-import { parseSummary, rangeDates, SATOSLIM_STORE_FLOOR } from "../src/lib/satoslim-orders/summary-shape.ts";
+import { calendarDayOf, parseSummary, rangeDates, SATOSLIM_STORE_FLOOR, satoslimPeriodOf } from "../src/lib/satoslim-orders/summary-shape.ts";
 import { offerPickedLabel, whatsAppStateLabel } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
 import { runSatoslimOrdersSync } from "../src/lib/satoslim-orders/sync.ts";
 import { backfillComplete, backfillNumbers, DETAILS_READS_PER_RUN, detailsReadsFor } from "../src/lib/satoslim-orders/sync-plan.ts";
@@ -33,7 +33,7 @@ import { withPostgrestStandIn, type StandIn } from "./support/postgrest-stand-in
 /**
  * SATOSLIM ONLINE ORDERS (owner, 6 Dec 2026): the agency's Easy Orders store copied into Phoenix every two minutes,
  * a dashboard for the CEO, the Finance Manager and the Marketing Manager, the agency's returns sheet, and a
- * 09:00 email to the CEO copied to the Finance and Admin Manager and the Marketing Manager.
+ * 08:30 email to the CEO copied to the Finance and Admin Manager, the Marketing Manager, Ahmed Amin and the HR Manager.
  *
  * What this pins, because each fails quietly:
  *   - the buyer's phone is read in every way Egyptians type it, or the WhatsApp confirmation never goes;
@@ -209,6 +209,24 @@ export async function runSatoslimOrdersTests() {
   assert.equal(parseSummary(null).totals.orders, 0);
   assert.equal(SATOSLIM_STORE_FLOOR, "2025-01-01");
   assert.deepEqual(rangeDates("all", "2026-12-08"), { from: "2025-01-01", to: "2026-12-08" }, "since the store opened");
+
+  // ── A period the viewer chooses (owner, 10 Dec 2026: "from 8 December to 9 December, and the export") ──────────
+  const ask = (from: string, to: string, range = "") => satoslimPeriodOf({ range, from, to }, "2026-12-10");
+  assert.deepEqual(ask("2026-12-08", "2026-12-09"), { range: "custom", from: "2026-12-08", to: "2026-12-09" }, "8 to 9 December, as asked");
+  assert.deepEqual(ask("2026-12-08", "2026-12-09", "7d"), { range: "custom", from: "2026-12-08", to: "2026-12-09" }, "chosen days outrank ?range=");
+  assert.deepEqual(ask("2026-12-09", "2026-12-08"), { range: "custom", from: "2026-12-08", to: "2026-12-09" }, "backwards days are swapped");
+  assert.deepEqual(ask("2026-12-08", ""), { range: "custom", from: "2026-12-08", to: "2026-12-10" }, "no end: up to today");
+  assert.deepEqual(ask("", "2026-12-05"), { range: "custom", from: "2026-12-05", to: "2026-12-05" }, "no start: that one day");
+  assert.deepEqual(ask("2024-06-01", "2030-01-01"), { range: "custom", from: SATOSLIM_STORE_FLOOR, to: "2026-12-10" }, "held between the floor and today");
+  assert.deepEqual(ask("2027-01-01", ""), { range: "custom", from: "2026-12-10", to: "2026-12-10" }, "a day still to come is today");
+  assert.deepEqual(ask("", "", "yesterday"), { range: "yesterday", from: "2026-12-09", to: "2026-12-09" }, "no days: the named range");
+  assert.deepEqual(ask("rubbish", "2026-02-30", "nonsense"), { range: "month", from: "2026-12-01", to: "2026-12-10" }, "nothing real: This month");
+  assert.equal(calendarDayOf("2026-02-30"), null);
+  assert.equal(calendarDayOf("2026-12-08"), "2026-12-08");
+  const dashboard = readFileSync("src/components/admin/satoslim/satoslim-dashboard.tsx", "utf8");
+  assert.match(dashboard, /<input name="from" type="date"/, "the dashboard offers a From day");
+  assert.match(dashboard, /<input name="to" type="date"/, "the dashboard offers a To day");
+  assert.ok(dashboard.includes("/api/admin/satoslim/orders/export?from=${from}&to=${to}"), "the export follows the chosen days");
   const exportRoute = readFileSync("app/api/admin/satoslim/orders/export/route.ts", "utf8");
   assert.ok(!/MAX_DAYS/.test(exportRoute), "🔒 no day cap: \"Since the store opened\" (about 707 days) exports again");
   assert.match(exportRoute, /from < SATOSLIM_STORE_FLOOR/, "only a period before the store opened is refused");
@@ -241,7 +259,9 @@ export async function runSatoslimOrdersTests() {
   // ── The email goes to the three people he named, read live, once a day ─────────────────────
   const sender = readFileSync("src/lib/satoslim-orders/daily-report.ts", "utf8");
   assert.match(sender, /SATOSLIM_DAILY_REPORT_TO_HR_IDS = \["AA"\]/, "To: the CEO");
-  assert.match(sender, /SATOSLIM_DAILY_REPORT_CC_HR_IDS = \["B-185", "A-9"\]/, "CC: the Finance and Admin Manager and the Marketing Manager");
+  assert.ok(sender.includes('SATOSLIM_DAILY_REPORT_CC_HR_IDS = ["B-185", "A-9", "OF-0001", "B-10"]'), "CC: the Finance and Admin Manager, the Marketing Manager, Ahmed Amin and the HR Manager (10 Dec 2026)");
+  assert.ok(readFileSync("src/lib/observability/job-schedule.ts", "utf8").includes('{ slug: "phoenix-satoslim-daily-report", kind: "cron", schedule: "30 8 * * *"'), "the email is due at 08:30 Cairo");
+  assert.ok(readFileSync("scripts/cronjob-sync.mjs", "utf8").includes("schedule: { hours: [8], minutes: [30], mdays: [-1], months: [-1], wdays: [-1] }"), "cron-job.org fires it at 08:30");
   assert.match(sender, /replaceRecipients: true/, "no routing rule may widen the audience of a confidential figure");
   assert.match(sender, /throw new Error\("The Satoslim orders could not be read/, "a failed read is never mailed as no orders");
   assert.ok(!/customer_phone|customer_first_name/.test(sender), "the email never carries the buyer's name or phone");
