@@ -2874,6 +2874,7 @@ import { runSatoslimBotFollowupsTests } from "./satoslim-bot-followups.test.ts";
 import { runSatoslimEasyOrdersWritesTests } from "./satoslim-easy-orders-writes.test.ts";
 import { runSatoslimMetaHealthTests } from "./satoslim-meta-health.test.ts";
 import { runSatoslimOrdersTests } from "./satoslim-orders.test.ts";
+import { runSatoslimDailyEmailTests } from "./satoslim-daily-email.test.ts";
 import { runSatoslimSmartBotTests } from "./satoslim-smart-bot.test.ts";
 import { runSatoslimWhatsAppChatsTests } from "./satoslim-whatsapp-chats.test.ts";
 import { runSatoslimWhatsAppTests } from "./satoslim-whatsapp.test.ts";
@@ -11184,8 +11185,13 @@ await runTest(
 );
 
 await runTest(
-  "Satoslim online orders: every Egyptian phone form is read, units of another product are never added, the Arabic returns sheet is read and a bad row reported, the backfill stops at order 1, four seats and Ahmed Amin only, the returns template and export load back through the reader, the orders export carries the buyer, phone, address and items with a filter and SUBTOTAL totals, and the 09:00 email goes to the three named people once with no bare zero",
+  "Satoslim online orders: every Egyptian phone form is read, units of another product are never added, the Arabic returns sheet is read and a bad row reported, the backfill stops at order 1, four seats and Ahmed Amin only, the returns template and export load back through the reader, the orders export carries the buyer, phone, address and items with a filter and SUBTOTAL totals, and the 08:30 email goes to the five named people once with no bare zero",
   runSatoslimOrdersTests,
+);
+
+await runTest(
+  "the Satoslim daily email wears Satoslim's own identity: four headline figures and zebra tables that come through the real sanitizer with every stripe, rule and colour, the box in the masthead, flat colour and square edges, and no buyer's details",
+  runSatoslimDailyEmailTests,
 );
 
 await runTest(

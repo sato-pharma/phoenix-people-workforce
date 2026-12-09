@@ -15,6 +15,7 @@ import {
   renderClosingLedger,
   renderClosingPublishedEmailHtml,
 } from "@/emails/closing-published-email";
+import { renderSatoslimDailyEmailHtml, renderSatoslimReportBlocks } from "@/emails/satoslim-daily-email";
 import { summarizeEmailTemplateReadiness } from "@/lib/communication/metrics";
 import { sanitizeEmailTemplateHtml } from "@/lib/email/email-safety";
 import { listEmailCustomVariables, resolveEmailCustomVariables, sampleEmailCustomVariables } from "./custom-variables";
@@ -842,7 +843,7 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     bodyHtml: "<p>{{summary}}</p>{{detailsTable}}<p>Returns come from the agency's daily returns sheet, loaded on the Satoslim page in Phoenix; Easy Orders itself records none.</p>",
     bodyText: "{{summary}}\n\n{{detailsTable}}\n\nReturns come from the agency's daily returns sheet, loaded on the Satoslim page in Phoenix; Easy Orders itself records none.",
     closingText: "The full picture, by day, governorate and source, is on the Satoslim dashboard.",
-    description: "The 09:00 daily email of yesterday's Satoslim online orders and returns, with the month so far.",
+    description: "The 08:30 daily email of yesterday's Satoslim online orders and returns, with the month so far, in Satoslim's own identity.",
     greeting: "Dear Dr. Anwar,",
     isActive: true,
     previewText: "Satoslim online orders for {{periodLabel}}: {{amount}}.",
@@ -2523,9 +2524,23 @@ export function renderEmailTemplate(
       subject,
     })
     : null;
+  // The Satoslim daily email wears Satoslim's own identity (owner, 10 Dec 2026: "a new identity for the
+  // Satoslim … very premium polished, and of course any table is a zebra table"). Same wording and tokens;
+  // its figures and zebra tables come in {{detailsTable}} from src/emails/satoslim-daily-email.ts.
+  const satoslimHtml = !html && template.templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_DAILY_REPORT
+    ? renderSatoslimDailyEmailHtml({
+      action,
+      bodyHtml: bodyHtml.trim() ? bodyHtml : renderEmailParagraphs(bodyText),
+      closingText,
+      greeting,
+      periodLabel: text(variables.periodLabel) || subject,
+      previewText,
+      subject,
+    })
+    : null;
 
   return {
-    html: html ?? renderPhoenixEmailHtml({
+    html: html ?? satoslimHtml ?? renderPhoenixEmailHtml({
       action,
       bodyHtml: bodyHtml.trim() ? bodyHtml : renderEmailParagraphs(bodyText),
       closingText,
@@ -2546,6 +2561,40 @@ export function renderEmailTemplate(
       heroStat: options.heroStat ?? undefined,
       title: subject,
     }),
+  };
+}
+
+/** The admin preview of the Satoslim daily email: made-up figures in the real figures-and-zebra-tables shape,
+ * so the preview shows the identity a real send carries. */
+function sampleSatoslimDailyContext(): Partial<EmailTemplateContext> {
+  return {
+    amount: "9,405 EGP",
+    ctaLabel: "Open the Satoslim dashboard",
+    ctaUrl: "https://phoenix-hr.satopharma.com/admin/satoslim?range=yesterday",
+    detailsTable: renderSatoslimReportBlocks({
+      figures: [
+        { label: "Orders", value: "19", note: "Placed on the store" },
+        { label: "Units", value: "31", note: "1.6 boxes per order" },
+        { label: "Sales value", value: "9,405", note: "EGP · products, without shipping" },
+        { label: "Returns", value: "2", note: "3 boxes · 825 EGP" },
+      ],
+      tables: [
+        {
+          title: "Where the buyers are",
+          columns: [
+            { label: "Governorate", width: "44%", align: "left" },
+            { label: "Orders", width: "17%", align: "right" },
+            { label: "Units", width: "16%", align: "right" },
+            { label: "EGP", width: "23%", align: "right" },
+          ],
+          rows: [["Cairo", "8", "13", "3,960"], ["Giza", "6", "10", "3,135"], ["Alexandria", "5", "8", "2,310"]],
+          total: ["All governorates", "19", "31", "9,405"],
+        },
+      ],
+    }),
+    periodLabel: "Wednesday, 9 December 2026",
+    subject: "Satoslim online orders · Wednesday, 9 December 2026: 19 orders, 9,405 EGP",
+    summary: "On Wednesday, 9 December 2026, 19 Satoslim online orders came in through the agency's store: 31 units, worth 9,405 EGP.",
   };
 }
 
@@ -2683,7 +2732,8 @@ export async function previewTemplate(templateKey: string, input: {
   } else if (templateKey === EMAIL_TEMPLATE_KEYS.MARKETING_REQUEST && !text(input.context?.productsTable).includes("<table")) {
     context = { ...sampleMarketingContext(), ...input.context };
   } else if (templateKey === EMAIL_TEMPLATE_KEYS.MONTHLY_CLOSING_PUBLISHED && !closingEmailDressFor(input.context?.line)) {
-    context = { ...input.context, ...sampleClosingPublishedContext() };
+    context = { ...input.context, ...sampleClosingPublishedContext() };  } else if (templateKey === EMAIL_TEMPLATE_KEYS.SATOSLIM_DAILY_REPORT && !text(input.context?.detailsTable).includes("<table")) {
+    context = { ...sampleSatoslimDailyContext(), ...input.context, detailsTable: sampleSatoslimDailyContext().detailsTable };
   }
   // Use the real employee's values when the admin supplied a sample HR ID, otherwise show
   // representative samples so a custom token never previews as a blank gap.

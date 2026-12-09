@@ -1,5 +1,6 @@
 import { systemDeployment } from "@/config/system-settings";
-import { renderPhoenixMetadataTable, renderPhoenixMetadataTableText } from "@/emails/phoenix-email-layout";
+import { renderPhoenixMetadataTableText } from "@/emails/phoenix-email-layout";
+import { renderSatoslimReportBlocks } from "@/emails/satoslim-daily-email";
 import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";
 import { sendTemplatedEmail } from "@/lib/email-templates/service";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -65,7 +66,9 @@ export async function sendSatoslimDailyReport(now: Date = new Date()): Promise<S
       amount: content.amount,
       ctaLabel: "Open the Satoslim dashboard",
       ctaUrl: `${systemDeployment.productionUrl}/admin/satoslim?range=yesterday`,
-      detailsTable: renderPhoenixMetadataTable(content.rows),
+      // The headline figures and zebra tables of Satoslim's own identity (src/emails/satoslim-daily-email.ts);
+      // the plain-text part keeps the label/value lines.
+      detailsTable: renderSatoslimReportBlocks(content),
       detailsTableText: renderPhoenixMetadataTableText(content.rows),
       periodLabel: content.periodLabel,
       subject: content.subject,

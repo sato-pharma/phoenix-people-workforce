@@ -11,13 +11,133 @@ import { formatCount, formatEgp, type SatoslimSummary } from "./summary-shape";
 
 export type DailyReportRow = { label: string; value: string };
 
+/** One of the four headline figures at the top of the email (src/emails/satoslim-daily-email.ts). */
+export type DailyReportFigure = { label: string; value: string; note: string };
+
+/** One zebra table of the email: its columns, its rows and, where it adds up, its total line. */
+export type DailyReportTable = {
+  title: string;
+  columns: Array<{ label: string; width: string; align: "left" | "right" }>;
+  rows: string[][];
+  total?: string[];
+};
+
 export type DailyReportContent = {
   subject: string;
   summary: string;
   periodLabel: string;
   amount: string;
   rows: DailyReportRow[];
+  /** Yesterday's four headline figures: orders, units, sales value, returns (owner, 10 Dec 2026: the Satoslim identity). */
+  figures: DailyReportFigure[];
+  /** The zebra tables, in reading order; a day with no orders keeps only the month so far. */
+  tables: DailyReportTable[];
 };
+
+/** The first `keep` groups, and the rest folded into one "Other …" line, so a long tail never runs the email long. */
+function headAndRest<T extends { orders: number; units: number; value: number }>(
+  groups: T[],
+  keep: number,
+): { head: T[]; rest: { count: number; orders: number; units: number; value: number } | null } {
+  const head = groups.slice(0, keep);
+  const tail = groups.slice(keep);
+  if (tail.length === 0) return { head, rest: null };
+  return {
+    head,
+    rest: tail.reduce((sum, g) => ({ count: sum.count + 1, orders: sum.orders + g.orders, units: sum.units + g.units, value: sum.value + g.value }), {
+      count: 0,
+      orders: 0,
+      units: 0,
+      value: 0,
+    }),
+  };
+}
+
+const share = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "");
+
+function reportFigures(yesterday: SatoslimSummary): DailyReportFigure[] {
+  const t = yesterday.totals;
+  const r = yesterday.returns;
+  return [
+    { label: "Orders", value: formatCount(t.orders), note: t.orders === 0 ? "No orders came in" : "Placed on the store" },
+    {
+      label: "Units",
+      value: formatCount(t.units),
+      note: t.orders > 0 ? `${(t.units / t.orders).toFixed(1)} boxes per order` : "Satoslim boxes",
+    },
+    { label: "Sales value", value: formatCount(t.value), note: "EGP · products, without shipping" },
+    r.orders === 0
+      ? { label: "Returns", value: "None", note: "Recorded, or the day's sheet is not loaded yet" }
+      : { label: "Returns", value: formatCount(r.orders), note: `${plural(r.units, "box", "boxes")} · ${formatEgp(r.value)}` },
+  ];
+}
+
+function reportTables(yesterday: SatoslimSummary, monthToDate: SatoslimSummary, month: string): DailyReportTable[] {
+  const tables: DailyReportTable[] = [];
+  const t = yesterday.totals;
+  if (t.orders > 0 && yesterday.governorates.length > 0) {
+    const { head, rest } = headAndRest(yesterday.governorates, 6);
+    tables.push({
+      title: "Where the buyers are",
+      columns: [
+        { label: "Governorate", width: "44%", align: "left" },
+        { label: "Orders", width: "17%", align: "right" },
+        { label: "Units", width: "16%", align: "right" },
+        { label: "EGP", width: "23%", align: "right" },
+      ],
+      rows: [
+        ...head.map((g) => [g.governorate, formatCount(g.orders), formatCount(g.units), formatCount(g.value)]),
+        ...(rest ? [[`Other governorates (${rest.count})`, formatCount(rest.orders), formatCount(rest.units), formatCount(rest.value)]] : []),
+      ],
+      total: ["All governorates", formatCount(t.orders), formatCount(t.units), formatCount(t.value)],
+    });
+  }
+  if (t.orders > 0 && yesterday.sources.length > 0) {
+    const { head, rest } = headAndRest(yesterday.sources, 5);
+    tables.push({
+      title: "Where the orders came from",
+      columns: [
+        { label: "Source", width: "44%", align: "left" },
+        { label: "Orders", width: "17%", align: "right" },
+        { label: "Share", width: "16%", align: "right" },
+        { label: "EGP", width: "23%", align: "right" },
+      ],
+      rows: [
+        ...head.map((s) => [s.source, formatCount(s.orders), share(s.orders, t.orders), formatCount(s.value)]),
+        ...(rest ? [[`Other sources (${rest.count})`, formatCount(rest.orders), share(rest.orders, t.orders), formatCount(rest.value)]] : []),
+      ],
+    });
+  }
+  if (t.orders > 0 && yesterday.bundles.length > 0) {
+    tables.push({
+      title: "Boxes per order",
+      columns: [
+        { label: "Boxes in the order", width: "52%", align: "left" },
+        { label: "Orders", width: "24%", align: "right" },
+        { label: "Share", width: "24%", align: "right" },
+      ],
+      rows: yesterday.bundles.map((b) => [b.units === 1 ? "1 box" : `${formatCount(b.units)} boxes`, formatCount(b.orders), share(b.orders, t.orders)]),
+    });
+  }
+  const m = monthToDate.totals;
+  const mr = monthToDate.returns;
+  tables.push({
+    title: `${month} so far`,
+    columns: [
+      { label: "Measure", width: "52%", align: "left" },
+      { label: "Figure", width: "48%", align: "right" },
+    ],
+    rows: [
+      ["Orders", formatCount(m.orders)],
+      ["Units", formatCount(m.units)],
+      ["Sales value", formatEgp(m.value)],
+      ["Average order", m.orders > 0 ? formatEgp(m.value / m.orders) : "No orders yet"],
+      ["Returns", mr.orders > 0 ? `${plural(mr.orders, "order", "orders")} · ${plural(mr.units, "box", "boxes")}` : "None recorded so far"],
+    ],
+    total: ["Value less returns", formatEgp(Math.max(0, m.value - mr.value))],
+  });
+  return tables;
+}
 
 /** "Friday 5 December 2026" for a YYYY-MM-DD date (calendar date, no time zone involved). */
 export function longDate(day: string): string {
@@ -118,5 +238,7 @@ export function buildDailyReportContent(input: {
     periodLabel: dateText,
     amount: formatEgp(y.value),
     rows,
+    figures: reportFigures(yesterday),
+    tables: reportTables(yesterday, monthToDate, month),
   };
 }
