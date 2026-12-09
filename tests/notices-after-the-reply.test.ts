@@ -219,6 +219,12 @@ export const NOTICE_PINS: Array<{ file: string; specs: NoticePinSpec[] }> = [
     file: "../src/lib/daily-deductions/day-review-service.ts",
     specs: [{ fn: "pushDayReviewDeduction", calls: ["notifyDeductionPushed"] }],
   },
+  {
+    // Rep Development (owner, 9 Dec 2026): a form shared, handed in or signed tells its people on the
+    // bell, Telegram and email, after the Save has answered. Also fails when the call is removed.
+    file: "../app/api/coaching/rep-development/route.ts",
+    specs: [{ fn: "POST", calls: ["notifyRepDevelopmentEvent"] }],
+  },
 ];
 
 export async function runNoticesAfterTheReplyTests() {

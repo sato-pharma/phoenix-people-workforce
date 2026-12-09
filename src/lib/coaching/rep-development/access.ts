@@ -92,8 +92,26 @@ export function canFillRepDevelopment(viewer: RepDevelopmentViewer): boolean {
   return fillerRoles.has(viewer.role) && Boolean(normalizeHrId(viewer.hrId));
 }
 
+/**
+ * Is this PERSON, read off the directory with no session, someone who fills the forms — a District
+ * Manager by job title? The weekly list asks it: a rep whose seat reports to anybody else (a vacant
+ * district held by a Regional Manager) is in nobody's list, because that person cannot fill.
+ */
+export function isRepDevelopmentFiller(person: Pick<EmployeeDirectoryRow, "jobTitle" | "positionTitle">): boolean {
+  return fillerRoles.has(resolveJobFunctionRole(person.jobTitle)) || fillerRoles.has(resolveJobFunctionRole(person.positionTitle));
+}
+
 export function canGiveHrSignOff(viewer: RepDevelopmentViewer): boolean {
   return hrSignOffRoles.has(viewer.role);
+}
+
+/**
+ * Who changes the rules on the Settings tab — the overdue days, the reminder channels, the focus
+ * products and the pharmacy visits a day (owner, 9 Dec 2026: "setting page for administrator and
+ * Salma"): the Training Manager and the Super Admin, and nobody else reads the tab.
+ */
+export function canChangeRepDevelopmentSettings(viewer: RepDevelopmentViewer): boolean {
+  return viewer.role === "Super Admin" || viewer.role === "Training Manager";
 }
 
 export function buildRepDevelopmentChainIndex(

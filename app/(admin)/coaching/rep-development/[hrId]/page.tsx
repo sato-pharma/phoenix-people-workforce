@@ -1,14 +1,17 @@
-import Link from "next/link";
-import { ChevronLeft, ClipboardList } from "lucide-react";
+import { ClipboardList } from "lucide-react";
 import { redirect } from "next/navigation";
 
 import { AdminPageHero } from "@/components/admin/admin-design-system";
 import { RepDevelopmentRecordView } from "@/components/coaching/rep-development/rep-development-record";
-import { phxButtonGhostClassName } from "@/components/ui/form-kit";
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canOpenRepDevelopmentTeam } from "@/lib/coaching/rep-development/access";
-import { getRepDevelopmentRecord, RepDevelopmentError, type RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
+import {
+  getRepDevelopmentModuleLinks,
+  getRepDevelopmentRecord,
+  RepDevelopmentError,
+  type RepDevelopmentRecord,
+} from "@/lib/coaching/rep-development/service";
 import { parseRepDevelopmentTab, repDevelopmentTitle } from "@/lib/coaching/rep-development/vocabulary";
 
 export const runtime = "nodejs";
@@ -35,6 +38,8 @@ function preservedQuery(query: Record<string, string | string[] | undefined>) {
   if (tab !== "coaching") carried.set("tab", tab);
   const year = first(query.year)?.trim();
   if (year) carried.set("year", year);
+  const report = first(query.report)?.trim().slice(0, 64);
+  if (report && tab === "coaching") carried.set("report", report);
   const text = carried.toString();
   return text ? `?${text}` : "";
 }
@@ -64,6 +69,8 @@ export default async function RepDevelopmentRecordAdminPage({ params, searchPara
     throw error;
   }
 
+  const links = await getRepDevelopmentModuleLinks(access, { repHrId: record.rep.hrId });
+
   return (
     <div className="space-y-6">
       <AdminPageHero
@@ -72,12 +79,10 @@ export default async function RepDevelopmentRecordAdminPage({ params, searchPara
         icon={<ClipboardList className="h-3.5 w-3.5" />}
         title={repDevelopmentTitle}
       />
-      <Link className={phxButtonGhostClassName} href={listHref}>
-        <ChevronLeft className="h-4 w-4" />
-        All Medical Representatives
-      </Link>
       <RepDevelopmentRecordView
         baseHref={`${listHref}/${encodeURIComponent(record.rep.hrId)}`}
+        links={links}
+        listHref={listHref}
         record={record}
         tab={tab}
         variant="admin"

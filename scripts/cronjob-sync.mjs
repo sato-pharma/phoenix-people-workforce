@@ -438,6 +438,19 @@ const JOBS = {
     schedule: { hours: [8], minutes: [9], mdays: [-1], months: [-1], wdays: [6] },
     requestTimeout: 300,
   },
+  "rep-development-weekly-list": {
+    title: "Phoenix — Rep Development weekly list",
+    path: "/api/cron/rep-development-weekly-list",
+    // 09:37 Cairo on Saturday (owner, 9 Dec 2026: Rep Development reminders on the bell, Telegram and
+    // email). Weekly, the first morning of the working week: each District Manager with a step of
+    // their own waiting gets one list, and every Training Manager one list of the appraisals waiting
+    // for the HR / L&D signature. On wday 6 (Saturday — cron-job.org counts 0=Sunday, matching the
+    // `37 9 * * 6` in JOB_SCHEDULES and docs/observability.md). The Settings tab can switch the list
+    // off, and a week with nothing waiting sends nothing. The key is per person per ISO week, so a
+    // second fire tells nobody twice. One read of the year's forms, then one notice per person.
+    schedule: { hours: [9], minutes: [37], mdays: [-1], months: [-1], wdays: [6] },
+    requestTimeout: 300,
+  },
   "job-heartbeat-sweep": {
     title: "Phoenix — job heartbeat sweep",
     path: "/api/cron/job-heartbeat-sweep",

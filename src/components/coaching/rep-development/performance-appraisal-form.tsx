@@ -509,7 +509,26 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                     }
                     label={<span className="break-words">{kpi?.name}</span>}
                   />
-                  {row.scored ? (
+                  {row.parts.length > 0 ? (
+                    // A KPI scored in halves, each on its own target and each with its own share of the
+                    // weight: the two are never put into one percentage (owner, 2026-09-04 and 9 Dec 2026).
+                    row.parts.map((part) => (
+                      <dl className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 sm:grid-cols-6" key={part.label}>
+                        <Fact className="col-span-2 sm:col-span-1" label={`${formatScore(part.weight, 1)}% of the weight`}>
+                          {part.label}
+                        </Fact>
+                        <Fact label={appraisalResultsLabels.target}>{figureText(part.target, part.unit) || "-"}</Fact>
+                        <Fact label={appraisalResultsLabels.actual}>{figureText(part.actual, part.unit) || "-"}</Fact>
+                        <Fact label={appraisalResultsLabels.achievement}>
+                          {part.achievementPct === null ? "-" : `${formatScore(part.achievementPct, 1)}%`}
+                        </Fact>
+                        <Fact label={appraisalResultsLabels.score}>{part.score ?? "-"}</Fact>
+                        <Fact className="col-span-2 sm:col-span-1" label={appraisalResultsLabels.weightedScore}>
+                          {formatScore(part.weightedScore) || "-"}
+                        </Fact>
+                      </dl>
+                    ))
+                  ) : row.scored ? (
                     <dl className="grid grid-cols-2 gap-px border-b border-slate-200 bg-slate-200 sm:grid-cols-5">
                       <Fact label={appraisalResultsLabels.target}>{figureText(figure?.target, figure?.unit ?? "value") || "-"}</Fact>
                       <Fact label={appraisalResultsLabels.actual}>{figureText(figure?.actual, figure?.unit ?? "value") || "-"}</Fact>
@@ -525,10 +544,10 @@ export function PerformanceAppraisalForm({ record, variant = "portal" }: { recor
                   ) : null}
                   <div className="space-y-3 p-4">
                     <p className="text-xs leading-relaxed text-slate-600">
-                      {appraisalKpiSources[row.key].source}
+                      {figure?.unscored ?? appraisalKpiSources[row.key].source}
                       {figure?.covers ? ` Covers ${figure.covers}.` : ""}
                       {row.scored && !figure ? " Not read yet." : ""}
-                      {row.scored && figure && figure.actual === null ? " Phoenix holds no figure for this rep in the months read." : ""}
+                      {row.scored && figure && row.scoredWeight === 0 ? " Phoenix holds no figure for this rep in the months read." : ""}
                     </p>
                     {figure?.evidence ? <p className="border-l-4 border-slate-300 pl-3 text-sm leading-6 text-slate-800">{figure.evidence}</p> : null}
                     {canEdit ? (

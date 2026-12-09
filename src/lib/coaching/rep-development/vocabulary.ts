@@ -658,24 +658,28 @@ export const appraisalKpiSources: Record<AppraisalKpiKey, { scored: boolean; sou
     source: "Published Monthly Closing: sales ÷ target over the months of the review year that carry a target.",
   },
   focus_products_share: {
-    scored: false,
-    source: "Not scored yet: the list of focus products and their target share is not defined in Phoenix.",
+    scored: true,
+    source:
+      "Published Monthly Closing: the sales value of the line's focus products ÷ the value of everything the rep sold, against the target share set in Settings.",
   },
   call_rate: {
-    scored: false,
-    source: "Not scored yet: Phoenix measures AM calls against their target and PM calls against theirs, and never blends them into one rate. Both are shown.",
+    scored: true,
+    source:
+      "Phoenix CRM KPIs: AM calls against the AM target and PM calls against the PM target, each over the rep's own working days. Two halves, half the weight each, never blended into one rate.",
   },
   coverage_target_doctors: {
     scored: true,
     source: "Phoenix CRM KPIs: planned doctors visited ÷ planned doctors, month by month.",
   },
   a_class_frequency: {
-    scored: false,
-    source: "Not scored yet: Phoenix measures planned frequency for every doctor on the plan, not for A-class doctors alone. That figure is shown.",
+    scored: true,
+    source:
+      "Phoenix CRM KPIs: planned doctors visited at their planned frequency ÷ planned doctors. Every doctor on the plan: Phoenix holds no class on a doctor.",
   },
   pharmacy_coverage: {
-    scored: false,
-    source: "Not scored yet: Phoenix measures pharmacy visits against their daily target, not pharmacy coverage or stock checks. That figure is shown.",
+    scored: true,
+    source:
+      "Phoenix CRM KPIs: pharmacy visits ÷ (the rep's working days × the visits a day set in Settings). Stock checks are not measured.",
   },
   crm_data_quality: {
     scored: false,
@@ -684,7 +688,7 @@ export const appraisalKpiSources: Record<AppraisalKpiKey, { scored: boolean; sou
 };
 
 export const appraisalProvisionalNote =
-  "Provisional: the Results score uses only the KPIs Phoenix can read today. It is final once every KPI has an agreed measure.";
+  "Provisional: the Results score uses only the KPIs that carry a figure today. It is final once every KPI is scored — CRM data quality has no agreed measure yet.";
 
 export const repDevelopmentStatus = {
   notStarted: "Not started",

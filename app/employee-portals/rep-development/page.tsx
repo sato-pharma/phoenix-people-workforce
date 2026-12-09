@@ -6,7 +6,8 @@ import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canOpenRepDevelopment } from "@/lib/coaching/rep-development/access";
 import { repDevelopmentUnavailableMessage } from "@/lib/coaching/rep-development/rollout";
-import { getRepDevelopmentWorkspace } from "@/lib/coaching/rep-development/service";
+import { parseRepDevelopmentFilters } from "@/lib/coaching/rep-development/links";
+import { getRepDevelopmentModuleLinks, getRepDevelopmentWorkspace } from "@/lib/coaching/rep-development/service";
 import { repDevelopmentLead, repDevelopmentTitle } from "@/lib/coaching/rep-development/vocabulary";
 
 export const runtime = "nodejs";
@@ -46,7 +47,7 @@ export default async function RepDevelopmentPortalPage({ searchParams }: PagePro
     );
   }
 
-  const data = await getRepDevelopmentWorkspace(access, { year });
+  const [data, links] = await Promise.all([getRepDevelopmentWorkspace(access, { year }), getRepDevelopmentModuleLinks(access)]);
   if (data.viewer.isRep) {
     if (data.viewer.ownHrId) redirect(`${listHref}/${encodeURIComponent(data.viewer.ownHrId)}`);
     return <EmployeePortalEmptyState message="Your employee record could not be found." title="Rep Development unavailable" />;
@@ -59,7 +60,13 @@ export default async function RepDevelopmentPortalPage({ searchParams }: PagePro
       errorBoundaryTitle="Rep Development is unavailable"
       title={repDevelopmentTitle}
     >
-      <RepDevelopmentWorkspace data={data} hrefBase={listHref} />
+      <RepDevelopmentWorkspace
+        data={data}
+        hrefBase={listHref}
+        filters={parseRepDevelopmentFilters((key) => first(params[key]))}
+        links={links}
+        sort={first(params.sort) ?? null}
+      />
     </EmployeePortalPageShell>
   );
 }

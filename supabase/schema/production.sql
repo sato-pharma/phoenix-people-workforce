@@ -73539,6 +73539,27 @@ ALTER TABLE public.rep_competency_surveys OWNER TO postgres;
 COMMENT ON TABLE public.rep_competency_surveys IS 'Rep Development: the MR Competency Survey (Training Needs Analysis). One row per rep per cycle; the Self and the District Manager ratings are handed in apart and the app shows neither side the other until both are in.';
 
 --
+-- Name: rep_development_settings; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.rep_development_settings (
+    id integer DEFAULT 1 NOT NULL,
+    rules jsonb DEFAULT '{}'::jsonb NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_by text,
+    CONSTRAINT rep_development_settings_one_row CHECK ((id = 1)),
+    CONSTRAINT rep_development_settings_rules_object CHECK ((jsonb_typeof(rules) = 'object'::text))
+);
+
+ALTER TABLE public.rep_development_settings OWNER TO postgres;
+
+--
+-- Name: TABLE rep_development_settings; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.rep_development_settings IS 'Rep Development: the one row of rules its Settings tab holds (overdue days, reminder channels, the focus products and pharmacy measures of the appraisal). Read and written whole by the app.';
+
+--
 -- Name: rep_field_coaching_reports; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -83042,6 +83063,13 @@ ALTER TABLE ONLY public.rep_competency_surveys
 
 ALTER TABLE ONLY public.rep_competency_surveys
     ADD CONSTRAINT rep_competency_surveys_pkey PRIMARY KEY (id);
+
+--
+-- Name: rep_development_settings rep_development_settings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.rep_development_settings
+    ADD CONSTRAINT rep_development_settings_pkey PRIMARY KEY (id);
 
 --
 -- Name: rep_field_coaching_reports rep_field_coaching_reports_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -104121,6 +104149,18 @@ ALTER TABLE public.rep_competency_surveys ENABLE ROW LEVEL SECURITY;
 CREATE POLICY rep_competency_surveys_service_role ON public.rep_competency_surveys TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: rep_development_settings; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.rep_development_settings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: rep_development_settings rep_development_settings_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY rep_development_settings_service_role ON public.rep_development_settings TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: rep_field_coaching_reports; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -114474,6 +114514,12 @@ GRANT SELECT,INSERT ON TABLE public.release_gates TO release_gate_writer;
 --
 
 GRANT ALL ON TABLE public.rep_competency_surveys TO service_role;
+
+--
+-- Name: TABLE rep_development_settings; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.rep_development_settings TO service_role;
 
 --
 -- Name: TABLE rep_field_coaching_reports; Type: ACL; Schema: public; Owner: postgres

@@ -6,7 +6,8 @@ import { RepDevelopmentWorkspace } from "@/components/coaching/rep-development/r
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canOpenRepDevelopmentTeam } from "@/lib/coaching/rep-development/access";
-import { getRepDevelopmentWorkspace } from "@/lib/coaching/rep-development/service";
+import { parseRepDevelopmentFilters } from "@/lib/coaching/rep-development/links";
+import { getRepDevelopmentModuleLinks, getRepDevelopmentWorkspace } from "@/lib/coaching/rep-development/service";
 import { repDevelopmentLead, repDevelopmentTitle } from "@/lib/coaching/rep-development/vocabulary";
 
 export const runtime = "nodejs";
@@ -43,7 +44,7 @@ export default async function RepDevelopmentAdminPage({ searchParams }: PageProp
     redirect("/admin/access");
   }
 
-  const data = await getRepDevelopmentWorkspace(access, { year });
+  const [data, links] = await Promise.all([getRepDevelopmentWorkspace(access, { year }), getRepDevelopmentModuleLinks(access)]);
 
   return (
     <div className="space-y-6">
@@ -59,7 +60,13 @@ export default async function RepDevelopmentAdminPage({ searchParams }: PageProp
         icon={<ClipboardList className="h-3.5 w-3.5" />}
         title={repDevelopmentTitle}
       />
-      <RepDevelopmentWorkspace data={data} hrefBase="/coaching/rep-development" />
+      <RepDevelopmentWorkspace
+        data={data}
+        hrefBase="/coaching/rep-development"
+        filters={parseRepDevelopmentFilters((key) => first(params[key]))}
+        links={links}
+        sort={first(params.sort) ?? null}
+      />
     </div>
   );
 }
