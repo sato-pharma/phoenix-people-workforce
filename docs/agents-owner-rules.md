@@ -9817,3 +9817,50 @@ filed from the build on (`dm_work_allowance` stamped at submit); the claims alre
 Later the same day, for everyone: "the weekly meetings are only accepted on Thursday. No any other meeting will
 be accepted not on Thursday" — asked whether that is everyone or District Managers only, he picked everyone. A
 new claim is refused at submit; the desk's flag stays for claims already stored.
+
+## A Part 1 held and then released is paid in Part 2 — owner, 9 Dec 2026
+
+His words: "Salim Goma salary was held in November 1st for an automated payroll, and it's not paid outside
+Phoenix. Then when I exported the full November payroll, should be the part of the part 1 be added in the
+part 2."
+
+What production showed. Salim Salim Abdo Ibrahim Gomaa (B-76) was put on hold on the Part 1 Holds step on 24 Nov
+2026 09:43 Cairo; Part 1 was confirmed at 11:27 with his row stamped `part1_withheld = true` and
+`first_part_frozen = 19600.00`, so the Part 1 bank files left him out. The hold came off on the Part 2 Holds
+step on 9 Dec 05:17. The full sheet still showed 19,600.00 under First Part and paid only the rest in Part 2:
+the design of 26 Oct 2026 parked the unpaid Part 1 in the published record (`part1Unpaid`) for the NEXT
+month's Held Salary Release, whose box starts at 0. November was the first month anybody was released this
+way — October's five people stamped at Part 1 were all still on hold at publish.
+
+The same reading did a second thing. Where the month came to less than the frozen figure, the difference was
+recorded as an overpayment to recover: the Part 2 confirm of 9 Dec 05:26 wrote three such rows to
+`automated_payroll_carry_forward` (10,533.33, 5,550.00 and 4,800.00) against three leavers the Part 1 files
+had paid nothing.
+
+The rule now (`part1UnpaidAndReleased` in `src/lib/automated-payroll/assemble.ts`): a row stamped
+`part1_withheld = true` whose hold is off has a First Part of 0, so `secondPart = totalPayable − 0` and the
+Part 2 bank file pays the whole month. Nothing is left owed and no overpayment is recorded. A row still on
+hold keeps its frozen First Part, which publish records as the Part 1 it withheld. A run confirmed before the
+stamp existed (`part1_withheld` NULL) is not moved. Someone whose Part 1 was paid outside Phoenix is kept on
+hold, as before, and settled on "Paid outside payroll" the month after.
+
+Two guards go with it, both from the money review of the change on the same day.
+
+- **That Part 1 is never paid a second time.** Next month's Held Salary Release lets HR add a person and type
+  "Part 1 Not Paid" up to the frozen Part 1 of the month before. For a row held at Part 1 and released since,
+  that would pay the same Part 1 again, because the published record no longer lists it as owed and nothing
+  collapses the two. `part1MarkableAsUnpaid` (`held-settlements.ts`) answers 0 for such a row: the picker
+  (`frozenPart1ForRun`) does not offer the person and `recordPart1Corrections` refuses the entry in words.
+- **A month already published is never restated.** A month published before this rule paid Part 2 without
+  the Part 1 and recorded it under `part1Unpaid`; its payslips and bank files say so. When such a run is
+  assembled again (a re-downloaded sheet or bank file), `assembleForRun` reads that record
+  (`part1RecordedUnpaidForRun`) and keeps the frozen First Part for the people on it. No published month
+  held such a row when this shipped; the guard is for a month published in between.
+
+Not changed: a Part 1 Defer Pay or a Part 1 Held Salary Release typed on a row held at Part 1 was already not
+applied, and still is not — it is typed again on the Part 2 step.
+
+A run whose Part 2 was confirmed before this shipped no longer matches its Part 2 stamp, so its Part 2 files
+and publish refuse until Part 2 is reopened and confirmed again — the re-confirm also takes the three false
+carry-forward rows back (`recordOverpaidCarryForward` drops a run's unapplied rows that are no longer
+overpaid). Pinned by `tests/automated-payroll-pay-deferral.test.ts`, sections 2b and 2c.
