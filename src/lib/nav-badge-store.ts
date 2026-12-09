@@ -66,10 +66,8 @@ type BatchKey =
   | "placeChecks"
   | "sfeRecommendedChecks"
   | "cameraReviews"
-  | "lateVisits"
   | "recordedVisits"
   | "ownerListAdds"
-  | "ownerFarVisitHolds"
   | "ownerDoubleVisitRequests"
   | "ownerVisitAsks"
   | "ownerProbation"
@@ -107,16 +105,14 @@ const BATCH_KEY_BY_SRC: Record<string, BatchKey> = {
   // "hub" has never counted a deduction comment either.
   "/api/deductions/disputes/pending-count": "deductionDisputes",
   // The Super Admin's own Phoenix CRM queues (owner, 27 Nov 2026), one slot each so every row carries its
-  // own number. One route answers all five by `queue`, for a consumer outside the batch.
+  // own number. One route answers all four by `queue`, for a consumer outside the batch.
   "/api/approvals/crm-queues/pending-count?queue=place-checks": "placeChecks",
   "/api/approvals/crm-queues/pending-count?queue=sfe-recommended-checks": "sfeRecommendedChecks",
   "/api/approvals/crm-queues/pending-count?queue=camera-reviews": "cameraReviews",
-  "/api/approvals/crm-queues/pending-count?queue=late-visits": "lateVisits",
   "/api/approvals/crm-queues/pending-count?queue=recorded-visits": "recordedVisits",
-  // The owner's seven queue shortcuts (27 Nov 2026). Each slot may carry `unavailable: true` — a count the
+  // The owner's queue shortcuts (27 Nov 2026). Each slot may carry `unavailable: true` — a count the
   // server could not read — which the badge draws as a dash, never as an empty queue.
   "/api/approvals/owner-queues/pending-count?queue=list-adds": "ownerListAdds",
-  "/api/approvals/owner-queues/pending-count?queue=far-visit-holds": "ownerFarVisitHolds",
   "/api/approvals/owner-queues/pending-count?queue=double-visit-requests": "ownerDoubleVisitRequests",
   "/api/approvals/owner-queues/pending-count?queue=visit-asks": "ownerVisitAsks",
   "/api/approvals/owner-queues/pending-count?queue=probation": "ownerProbation",

@@ -8,13 +8,14 @@
  *       reached from his own visit saved minutes earlier is refused (the pin) or dropped (the photo).
  *   B · `farVisitOutcome` → `notifyStuckRep` — the fifth far refusal from one tight spot on one customer in
  *       one day tells the Super Admin and the SFE Manager, once, in-app, on Telegram and the phone.
- *   C · `farVisitOutcome` → a hold row — the next visit from that spot is saved and held for the SFE, and
- *       `decideFarVisitHold` is the SFE's answer. The two countable views leave a held visit out until then.
+ *   C · `farVisitOutcome` → a hold row — the next visit from that spot is saved as a refused attempt
+ *       (`farVisitRefusedByRule`; owner, 9 Dec 2026: refused by default, nobody approves it). The two
+ *       countable views leave it out, and the page only shows it.
  *   D · the 500 m line of an account is applied by the caller (`farRefusalLineFor`), before any of this.
  *   E · `refuseReadingsApart` — a capture whose pin and photo reading cannot both be the door is refused
  *       (owner, 2026-11-11), for a place and for a building alike.
  *   F · `holdVisitsBeforePlace` — a rep's visits logged before the customer had a place, found past the
- *       line of the place he was then validated at, are held for the SFE exactly as C holds one.
+ *       line of the place he was then validated at, are kept as refused attempts exactly as C keeps one.
  *
  * 🔴 EVERY READ HERE FAILS OPEN TOWARDS THE RULE THAT WAS ALREADY THERE. A read that fails gives no anchor
  * (no impossible refusal), no tries (no hold, no alert) — the rep meets exactly the door he met before
@@ -22,15 +23,17 @@
  */
 
 import { buildCaseMap, type CaseMap } from "@/lib/crm-integrity/integrity-case-map";
-import { forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
+import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import { phoenixCrmChannels } from "@/lib/notifications/phoenix-crm-channel-guard";
 import { resolveHrIdsForRole } from "@/lib/notifications/role-recipients";
 import { createSystemNotificationForRecipients } from "@/lib/notifications/system";
 import { logError } from "@/lib/observability/log";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
-import { cleanText, type PlaceDraft, type VisitDraft } from "@/lib/phoenix-crm/entry-rules";
+import { type PlaceDraft, type VisitDraft } from "@/lib/phoenix-crm/entry-rules";
 import { distanceMeters, isUsableFix } from "@/lib/phoenix-crm/geo";
 import {
+  FAR_VISIT_REFUSED_BY_RULE_ACTOR,
+  FAR_VISIT_REFUSED_BY_RULE_LABEL,
   FAR_VISIT_REJECTED_LABEL,
   FAR_VISIT_REJECTED_NOTE,
   FAR_VISIT_REJECTED_POINT_LABELS,
@@ -39,6 +42,7 @@ import {
   IMPOSSIBLE_TRAVEL_LOOKBACK_MINUTES,
   READINGS_APART_REFUSED,
   STUCK_LOOKBACK_DAYS,
+  farVisitRefusedByRule,
   holdInsteadOfRefuse,
   impossibleLocationApplies,
   judgeImpossibleLocation,
@@ -51,7 +55,6 @@ import {
   type TimedReading,
   type TwoReadings,
 } from "@/lib/phoenix-crm/far-visit-safeguards";
-import { isUuid } from "@/lib/phoenix-crm/plan-rules";
 import { personKey, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { numberOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
@@ -63,15 +66,18 @@ import {
   recordFarVisitRefusal,
   recordImpossibleTravelRefusal,
 } from "@/lib/phoenix-crm/server/refused-readings";
-import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
 
-/** The page the stuck-rep alert opens, and where the SFE decides a held visit. */
+/** The page the stuck-rep alert opens: the far visits kept as refused attempts, each with its map. */
 const FAR_VISIT_HOLDS_PATH = "/admin/phoenix-crm/far-visit-holds";
 
-/** Who may read the held visits and decide them: the Super Admin and the SFE Manager, nobody else. */
+/**
+ * Who may read the far visits kept as refused attempts, and the places to re-check under them: the Super Admin
+ * and the SFE Manager, nobody else. Named for the decision it gated until 9 Dec 2026; nobody decides a hold now
+ * (owner: "No option to approve … the screen is only showing me their trials").
+ */
 export function canDecideFarVisitHolds(viewer: PhoenixCrmViewer): boolean {
   return viewer.isSuperAdmin || viewer.isSfeManager;
 }
@@ -235,9 +241,10 @@ async function dropImpossibleReadings(input: {
 export type FarVisitOutcome = { hold: false } | { hold: true; tries: number };
 
 /**
- * A rep's visit is past the far line. Either it is HELD (C: the tries before it already put him at one
- * tight spot and this reading is at that spot) — the hold row is written now, before the save, so the
- * visit is never counted for an instant — or it is REFUSED exactly as before, its reading filed, and the
+ * A rep's visit is past the far line. Either it is KEPT AS A REFUSED ATTEMPT (C: the tries before it already
+ * put him at one tight spot and this reading is at that spot) — the hold row is written now, already refused,
+ * before the save, so the visit is never counted for an instant — or it is REFUSED at the door as before, its
+ * reading filed, and the
  * try that makes him stuck tells the Super Admin and the SFE Manager (B). The caller throws the refusal.
  *
  * 🔴 A HOLD THAT CANNOT BE WRITTEN REFUSES AS BEFORE: a visit saved without its hold would count.
@@ -346,6 +353,8 @@ async function writeHold(input: {
           spot_lon: input.spot?.lon ?? null,
           visit_date: input.visitDate,
           is_test: input.isTest,
+          // 🔴 REFUSED AS IT IS WRITTEN (owner, 9 Dec 2026): nobody approves a far visit.
+          ...farVisitRefusedByRule(new Date()),
         },
         { onConflict: "visit_id", ignoreDuplicates: true },
       );
@@ -400,14 +409,14 @@ async function notifyStuckRep(input: {
         eventType: "far_visit_stuck",
         message:
           `${rep} (${territoryName(input.seat)}) has had ${input.tries} visits to ${customerName} refused in the last ${STUCK_LOOKBACK_DAYS} days, every one from the same spot, ` +
-          `${away} the place saved for this customer. The saved place is probably wrong. Their next visit from that spot is saved and held for SFE approval. ` +
-          `Open Visits held for SFE to see the spot on the map and move the place there if it is right.`,
+          `${away} the place saved for this customer. The saved place may be wrong. Their next visit from that spot is kept as a refused attempt and does not count. ` +
+          `Open Far visits held to see the spot on the map, and move the place from Places to re-check there if the spot is the right door.`,
         metadata: { idempotencyKey: `phoenix_crm:far_visit_stuck:${personKey(input.repHrId)}:${input.customerId}:${input.visitDate}`, seatId: input.seat.seatId },
         module: PHOENIX_CRM_NOTIFICATION_MODULE,
         priority: "normal",
         recordId: input.customerId,
         subjectHrId: input.repHrId,
-        telegram: { ctaLabel: "Open visits held for SFE", ctaUrl: FAR_VISIT_HOLDS_PATH },
+        telegram: { ctaLabel: "Open far visits held", ctaUrl: FAR_VISIT_HOLDS_PATH },
         title: `Rep stuck at one spot: ${rep}, ${customerName}`,
       },
       recipients,
@@ -431,8 +440,9 @@ export type VisitBeforePlace = {
 };
 
 /**
- * F · hold the rep's earlier visits that the place now shows were taken past the line (`visitHeldBeforePlace`
- * chose them). `tries` is 0: nobody was refused. A visit already held keeps its hold and its decision.
+ * F · keep, as refused attempts, the rep's earlier visits that the place now shows were taken past the line
+ * (`visitHeldBeforePlace` chose them). `tries` is 0: nobody was turned away at the door. A visit already held
+ * keeps its row as it stands.
  *
  * 🔴 IT THROWS, unlike the hold of a visit being saved: the caller writes these BEFORE it re-stamps the
  * visits, so a hold that cannot be written leaves the visit `no_place` — counted in nothing new, and found
@@ -445,6 +455,7 @@ export async function holdVisitsBeforePlace(input: {
   visits: readonly VisitBeforePlace[];
 }): Promise<number> {
   if (input.visits.length === 0) return 0;
+  const refusedByRule = farVisitRefusedByRule(new Date());
   const { error } = await getSupabaseAdmin()
     .from("phoenix_crm_far_visit_holds")
     .upsert(
@@ -462,6 +473,8 @@ export async function holdVisitsBeforePlace(input: {
         spot_lon: visit.spot.lon,
         visit_date: visit.visitDate,
         is_test: input.isTest,
+        // 🔴 REFUSED AS IT IS WRITTEN (owner, 9 Dec 2026): nobody approves a far visit.
+        ...refusedByRule,
       })),
       { onConflict: "visit_id", ignoreDuplicates: true },
     );
@@ -469,12 +482,12 @@ export async function holdVisitsBeforePlace(input: {
   return input.visits.length;
 }
 
-// ── C · the SFE's decision, and the readers that must know a visit is held ──────────────────────
+// ── C · the readers that must know a visit is held ──────────────────────────────────────────────
 
 /**
- * The holds still waiting for the SFE, or refused by him, on visits dated `from` to `to` (Cairo visit days),
- * by visit id — what a screen reading the RAW visits needs to say what the countable views say. An approved
- * hold counts, so it is never read. One read, whatever the number of visits: the table holds only these
+ * The holds that do not count, on visits dated `from` to `to` (Cairo visit days), by visit id — what a screen
+ * reading the RAW visits needs to say what the countable views say. Every hold since 9 Dec 2026 is refused; a row
+ * approved before that day counts, so it is never read, and one left waiting from before does not count either. One read, whatever the number of visits: the table holds only these
  * holds. A failed read throws — a reader must never count a held visit.
  */
 export async function loadUncountedFarVisitHolds(range: { from: string; to: string }): Promise<Map<string, FarVisitHoldStatus>> {
@@ -515,40 +528,6 @@ export async function stampFarVisitHoldDay(visitId: string, visitDate: string): 
   }
 }
 
-export type FarVisitHoldDecision = { visitId: string; status: FarVisitHoldStatus; decidedAt: string };
-
-/**
- * The SFE's answer on a held visit: approve (it counts, from its own day) or refuse (it never counts).
- * The Super Admin and the SFE Manager only. A second press of the same answer is the answer already
- * given, never an error; the opposite answer on a decided visit is refused — it was decided.
- */
-export async function decideFarVisitHold(viewer: PhoenixCrmViewer, raw: unknown): Promise<FarVisitHoldDecision> {
-  if (!canDecideFarVisitHolds(viewer)) throw forbiddenError("Only the SFE Manager or the Super Admin decides a held visit.");
-  const body = (raw && typeof raw === "object" ? raw : {}) as Row;
-  if (!isUuid(body.visitId)) throw validationError("Choose the held visit to decide.");
-  const visitId = String(body.visitId).toLowerCase();
-  const decision = body.decision === "approve" ? "approved" : body.decision === "refuse" ? "refused" : null;
-  if (!decision) throw validationError("Choose Approve or Refuse.");
-  const note = cleanText(body.note, 500);
-  const supabase = getSupabaseAdmin();
-  const decidedAt = new Date().toISOString();
-  const { data, error } = await supabase
-    .from("phoenix_crm_far_visit_holds")
-    .update({ status: decision, decided_by_hr_id: viewer.hrId.toUpperCase(), decided_at: decidedAt, decision_note: note })
-    .eq("visit_id", visitId)
-    .eq("status", "sfe_pending")
-    .select("visit_id, status, decided_at")
-    .maybeSingle();
-  throwIfError(error);
-  if (data) return { visitId, status: decision, decidedAt: String((data as Row).decided_at) };
-  const { data: current, error: readError } = await supabase.from("phoenix_crm_far_visit_holds").select("status, decided_at").eq("visit_id", visitId).maybeSingle();
-  throwIfError(readError);
-  if (!current) throw notFoundError("This held visit is no longer on the list. Reload the page.");
-  const status = parseFarVisitHoldStatus((current as Row).status);
-  if (status === decision) return { visitId, status, decidedAt: String((current as Row).decided_at) };
-  throw validationError("This held visit was already decided. Reload the page.");
-}
-
 export type FarVisitHoldRow = {
   visitId: string;
   status: FarVisitHoldStatus;
@@ -578,12 +557,13 @@ const HOLD_SPOT_LABEL = "Where the rep stood";
 const HOLD_PLACE_LABEL = "Customer's saved place";
 const HOLD_MAP_SIZE = { width: 256, height: 256, padding: 32 };
 
-/** The days of decided holds the page keeps beside the waiting ones. */
+/** The days of refused attempts the page shows. */
 export const FAR_VISIT_HOLDS_DECIDED_DAYS = 14;
 
 /**
- * The held visits for the page: every one still waiting, and those decided in the last 14 days. A hold
- * whose visit never saved (the save failed after the hold was written) names no visit and is left out.
+ * The far visits kept for the page: those refused in the last 14 days (and any row still waiting from before
+ * 9 Dec 2026). Read-only: nothing here changes a row. A hold whose visit never saved (the save failed after the
+ * hold was written) names no visit and is left out.
  */
 export async function loadFarVisitHolds(viewer: PhoenixCrmViewer): Promise<FarVisitHoldRow[]> {
   if (!canDecideFarVisitHolds(viewer)) throw forbiddenError("Only the SFE Manager or the Super Admin reads the held visits.");
@@ -605,7 +585,10 @@ export async function loadFarVisitHolds(viewer: PhoenixCrmViewer): Promise<FarVi
     supabase.from("phoenix_crm_visits").select("id").in("id", visitIds).is("imported_from_ireports360_at", null),
     supabase.from("phoenix_crm_customers").select("id, name").in("id", customerIds),
     placeIds.length > 0 ? supabase.from("phoenix_crm_places").select("id, lat, lon, address").in("id", placeIds) : Promise.resolve({ data: [], error: null }),
-    loadPeopleNames([...holds.map((row) => String(row.rep_hr_id)), ...holds.map((row) => (row.decided_by_hr_id ? String(row.decided_by_hr_id) : "")).filter(Boolean)]),
+    loadPeopleNames([
+      ...holds.map((row) => String(row.rep_hr_id)),
+      ...holds.map((row) => (row.decided_by_hr_id ? String(row.decided_by_hr_id) : "")).filter((hrId) => hrId !== "" && hrId !== FAR_VISIT_REFUSED_BY_RULE_ACTOR),
+    ]),
   ]);
   throwIfError(visits.error);
   throwIfError(customers.error);
@@ -654,37 +637,17 @@ export async function loadFarVisitHolds(viewer: PhoenixCrmViewer): Promise<FarVi
       spot,
       place,
       map,
-      decidedBy: row.decided_by_hr_id ? nameOf(people, String(row.decided_by_hr_id)) || null : null,
+      // A row the rule refused names no person: the page reads "By rule".
+      decidedBy: !row.decided_by_hr_id
+        ? null
+        : String(row.decided_by_hr_id) === FAR_VISIT_REFUSED_BY_RULE_ACTOR
+          ? FAR_VISIT_REFUSED_BY_RULE_LABEL
+          : nameOf(people, String(row.decided_by_hr_id)) || null,
       decidedAt: typeof row.decided_at === "string" ? row.decided_at : null,
       isTest: row.is_test === true,
     });
   }
   return out;
-}
-
-/**
- * The page's own "Waiting" figure, without building the page (owner's sidebar shortcut "Visits held for
- * SFE", 27 Nov 2026): every hold still `sfe_pending` whose visit saved and was not brought in from
- * iReports360 — the same two filters `loadFarVisitHolds` applies, test and real together as the page
- * counts them. Asked under the page's own gate. Throws on a failed read, never answers 0 for one.
- */
-export async function countFarVisitHoldsWaiting(viewer: PhoenixCrmViewer): Promise<number> {
-  if (!canDecideFarVisitHolds(viewer)) throw forbiddenError("Only the SFE Manager or the Super Admin reads the held visits.");
-  const supabase = getSupabaseAdmin();
-  // Paged: a read that grows with the field lies at 1,000 rows (Phoenix CRM rule).
-  const holds = await fetchAllRowsKeyset<Row>(
-    () => supabase.from("phoenix_crm_far_visit_holds").select("visit_id").eq("status", "sfe_pending"),
-    { cursorColumn: "visit_id", cursorOf: (row) => String(row.visit_id) },
-  );
-  const visitIds = [...new Set(holds.map((row) => String(row.visit_id)))];
-  let saved = 0;
-  for (let start = 0; start < visitIds.length; start += 200) {
-    const part = visitIds.slice(start, start + 200);
-    const visits = await supabase.from("phoenix_crm_visits").select("id", { count: "exact", head: true }).in("id", part).is("imported_from_ireports360_at", null);
-    throwIfError(visits.error);
-    saved += visits.count ?? 0;
-  }
-  return saved;
 }
 
 // ── The rep's own rejected visit (owner, 28 Nov 2026) ─────────────────────────────────────────────

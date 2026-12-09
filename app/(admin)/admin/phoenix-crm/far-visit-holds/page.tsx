@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CheckCircle2, Hourglass, MapPinned, XCircle } from "lucide-react";
+import { MapPinned, Users, XCircle } from "lucide-react";
 
 import { AdminCallout, AdminPageHero, AdminStatCard, AdminTableShell } from "@/components/admin/admin-design-system";
-import { FarVisitHoldActions } from "@/components/admin/far-visit-hold-actions";
 import { PlaceRecheckActions } from "@/components/admin/place-recheck-actions";
 import { TryLocationsMap } from "@/components/admin/refused-try-map";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxFieldClassName, phxLabelClassName, phxSelectClassName } from "@/components/ui/form-tokens";
@@ -18,7 +17,6 @@ import {
   HOLD_BASIS_LABELS,
   HOLD_DISTANCE_LABELS,
   HOLD_SORT_LABELS,
-  HOLD_STATUS_LABELS,
   parseFarVisitHoldFilter,
   type FarVisitHoldFilter,
 } from "@/lib/phoenix-crm/far-visit-hold-filter-rules";
@@ -35,24 +33,31 @@ import { loadPlacesToRecheck, PLACES_TO_RECHECK_SHOWN, type PlaceToRecheckRow } 
 export const dynamic = "force-dynamic";
 
 /**
- * Visits held for SFE — a rep's visit SAVED and waiting for the SFE instead of refused, after five far
- * refusals from one tight spot on one customer in one day (owner, 2026-11-10: "how to avoid these issues so
- * they never happen again?", answer C). Five refusals from one spot mean the customer's saved PLACE is
- * almost certainly wrong — Momen Fathy was refused 51 times at Dr. Doria Darraz's door because her place
- * was saved 8.3 km away from an indoor Wi-Fi guess.
+ * Far visits held — a rep's visit submitted away from the customer's saved place and KEPT AS A REFUSED ATTEMPT,
+ * after five far refusals from one tight spot on one customer (owner, 2026-11-10: "how to avoid these issues so
+ * they never happen again?", answer C). Five refusals from one spot can mean the customer's saved PLACE is
+ * wrong — Momen Fathy was refused 51 times at Dr. Doria Darraz's door because her place was saved 8.3 km away
+ * from an indoor Wi-Fi guess.
+ *
+ * 🔴 THIS PAGE DECIDES NOTHING (owner, 9 Dec 2026: "it is by default refused because it is not meeting the
+ * requirement. But you will also keep the same screen and the same map to know who failed trying to submit our
+ * visits … No option to approve … The screen is only showing me their trials"). From 10 Nov to 9 Dec 2026 a visit
+ * waited here for the SFE, who could approve it into the counts. Now every row is refused as it is saved; there
+ * is no Approve, no Refuse and no door that changes a row. Never bring one back.
  *
  * Since 2026-11-11 (owner: "Build all six fixes") the tries are read SEVEN days back, a visit logged before
  * the customer had a place and found past the line of it is held here too, and the page ends with the places
  * worth a second look — two readings that disagree, refusals from one spot, visits never inside the line —
  * so a wrong place is seen before it has refused anybody five times.
  *
- * The Super Admin and the SFE Manager only (`canDecideFarVisitHolds`, asked here, in the service and in the
- * route). A held visit counts in nothing until the SFE approves it; a refused one never counts. The map is
- * the refused-readings board's own: where the rep stood beside the customer's saved place.
+ * The Super Admin and the SFE Manager only (`canDecideFarVisitHolds`, asked here and in the service; the name
+ * is from the days they decided). No row here counts, bar one approved before 9 Dec 2026. The map is the
+ * refused-readings board's own: where the rep stood beside the customer's saved place. A wrong place is moved
+ * under Places to re-check, which changes the place and no visit.
  *
  * Since 23 Nov 2026 (owner: "make me advanced filters top") a GET form above the held visits narrows and
- * orders them — status, why held, rep, territory, visit days, distance, a name search — through
- * `far-visit-hold-filter-rules.ts`. It reads nothing new; the cards still count the whole queue.
+ * orders them — why held, rep, territory, visit days, distance, a name search — through
+ * `far-visit-hold-filter-rules.ts`. It reads nothing new; the cards still count every attempt.
  */
 function cairo(value: string): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -75,9 +80,12 @@ function distanceWords(entry: FarVisitHoldRow): string {
   return `${away} from the saved place; a visit is refused past ${entry.farMeters} m.`;
 }
 
-function Status({ entry }: { entry: FarVisitHoldRow }) {
-  if (entry.status === "sfe_pending") return <span className="text-sm font-semibold text-slate-900">Waiting for SFE</span>;
-  const verb = entry.status === "approved" ? "Approved — it counts" : "Refused — it does not count";
+/**
+ * What became of the attempt. Read-only: nothing on this page changes a row (owner, 9 Dec 2026). A row left
+ * waiting from before that day reads as refused too, because it counts in nothing and nobody can approve it.
+ */
+function Outcome({ entry }: { entry: FarVisitHoldRow }) {
+  const verb = entry.status === "approved" ? "Approved before 9 Dec 2026. It counts." : "Refused. It does not count.";
   return (
     <span className="text-sm text-slate-700">
       <span className="font-semibold text-slate-900">{verb}</span>
@@ -95,8 +103,8 @@ function What({ entry }: { entry: FarVisitHoldRow }) {
     <>
       <p className="text-sm leading-6 text-slate-700">
         {entry.basis === "before_place"
-          ? "Logged before this customer had a place. Measured against the place the customer was then validated at, it is past the line, so it is held. "
-          : `Refused ${entry.tries} ${entry.tries === 1 ? "time" : "times"} from the same spot in the ${STUCK_LOOKBACK_DAYS} days up to this visit, then this visit was saved and held. `}
+          ? "Logged before this customer had a place. Measured against the place the customer was then validated at, it is past the line, so it does not count. "
+          : `Refused ${entry.tries} ${entry.tries === 1 ? "time" : "times"} from the same spot in the ${STUCK_LOOKBACK_DAYS} days up to this visit, then this visit was kept as a refused attempt. `}
         {distanceWords(entry)}
       </p>
       <div className="mt-3">
@@ -121,11 +129,6 @@ function Recheck({ entry }: { entry: PlaceToRecheckRow }) {
       ) : null}
     </>
   );
-}
-
-function Decide({ entry }: { entry: FarVisitHoldRow }) {
-  if (entry.status !== "sfe_pending") return <Status entry={entry} />;
-  return <FarVisitHoldActions isTest={entry.isTest} placeId={entry.placeId} seatId={entry.seatId} spot={entry.spot} visitId={entry.visitId} />;
 }
 
 function entries<K extends string>(labels: Record<K, string>): Array<[K, string]> {
@@ -158,7 +161,6 @@ function HoldFilters({ filter, reps, territories }: { filter: FarVisitHoldFilter
         <span className={phxLabelClassName}>Find a name</span>
         <input type="search" name="q" defaultValue={filter.q ?? ""} placeholder="Rep, customer or territory" className={phxFieldClassName} />
       </label>
-      <Choice name="status" label="Status" value={filter.status} any="Every status" options={entries(HOLD_STATUS_LABELS)} />
       <Choice name="basis" label="Why held" value={filter.basis} any="Every reason" options={entries(HOLD_BASIS_LABELS)} />
       <Choice name="rep" label="Rep" value={filter.rep} any="Every rep" options={reps} />
       <Choice name="territory" label="Territory" value={filter.territory} any="Every territory" options={territories} />
@@ -208,10 +210,10 @@ export default async function PhoenixCrmFarVisitHoldsPage({
   if (!viewer || !canDecideFarVisitHolds(viewer)) redirect("/admin");
 
   const [holds, recheck, params] = await Promise.all([loadFarVisitHolds(viewer), loadPlacesToRecheck(viewer), searchParams]);
-  const waiting = holds.filter((entry) => entry.status === "sfe_pending");
-  const decided = holds.filter((entry) => entry.status !== "sfe_pending");
-  const approved = decided.filter((entry) => entry.status === "approved").length;
-  // The cards above count the whole queue; the filter narrows only the rows drawn below them.
+  // An attempt is every row that does not count: refused by rule, or left waiting from before 9 Dec 2026.
+  const attempts = holds.filter((entry) => entry.status !== "approved");
+  const repsWhoTried = new Set(attempts.map((entry) => entry.repName)).size;
+  // The cards above count every attempt; the filter narrows only the rows drawn below them.
   const filter = parseFarVisitHoldFilter(params);
   const options = farVisitHoldFilterOptions(holds);
   const shown = filterFarVisitHolds(holds, filter);
@@ -221,21 +223,20 @@ export default async function PhoenixCrmFarVisitHoldsPage({
     <div className="space-y-5">
       <AdminPageHero
         eyebrow="CRM"
-        title="Visits held for SFE"
-        description={`A rep refused five times within ${STUCK_LOOKBACK_DAYS} days from the same spot at one customer is almost certainly standing at the right door with the customer's place saved in the wrong one. Their next visit from that spot is saved and held here instead of refused. A visit logged before the customer had a place, and found past the line of it, is held here too. A held visit counts in nothing until SFE approves it. If the spot on the map is the customer's real place, move the place there. Decided visits stay on the page for ${FAR_VISIT_HOLDS_DECIDED_DAYS} days.`}
-        icon={<Hourglass className="h-3.5 w-3.5" />}
+        title="Far visits held"
+        description={`A visit submitted away from the customer's saved place does not meet the requirement, so it is refused and does not count. Nothing on this page is approved. It shows who tried: after five refusals within ${STUCK_LOOKBACK_DAYS} days from the same spot at one customer, the rep's next visit from that spot is kept here, and so is a visit logged before the customer had a place and found past the line of it. Each map shows where the rep stood beside the saved place. If a saved place is wrong, move it under Places to re-check. An attempt stays on the page for ${FAR_VISIT_HOLDS_DECIDED_DAYS} days.`}
+        icon={<MapPinned className="h-3.5 w-3.5" />}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <AdminStatCard icon={<Hourglass className="h-5 w-5" />} label="Waiting" value={waiting.length} description="Saved and held, counting in nothing yet" tone="orange" size="compact" />
-        <AdminStatCard icon={<CheckCircle2 className="h-5 w-5" />} label="Approved" value={approved} description={`In the last ${FAR_VISIT_HOLDS_DECIDED_DAYS} days`} tone="blue" size="compact" />
-        <AdminStatCard icon={<XCircle className="h-5 w-5" />} label="Refused" value={decided.length - approved} description={`In the last ${FAR_VISIT_HOLDS_DECIDED_DAYS} days`} tone="rose" size="compact" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <AdminStatCard icon={<XCircle className="h-5 w-5" />} label="Refused attempts" value={attempts.length} description={`In the last ${FAR_VISIT_HOLDS_DECIDED_DAYS} days. None of them counts`} tone="rose" size="compact" />
+        <AdminStatCard icon={<Users className="h-5 w-5" />} label="Reps who tried" value={repsWhoTried} description={`In the last ${FAR_VISIT_HOLDS_DECIDED_DAYS} days`} tone="orange" size="compact" />
         <AdminStatCard icon={<MapPinned className="h-5 w-5" />} label="Places to re-check" value={recheck.total} description={`From the last ${RECHECK_LOOKBACK_DAYS} days' readings`} tone="blue" size="compact" />
       </div>
 
       {holds.length === 0 ? (
         <AdminCallout tone="success">
-          <span>No visit is held, and none was decided in the last {FAR_VISIT_HOLDS_DECIDED_DAYS} days.</span>
+          <span>No far visit was kept in the last {FAR_VISIT_HOLDS_DECIDED_DAYS} days.</span>
         </AdminCallout>
       ) : null}
 
@@ -244,9 +245,9 @@ export default async function PhoenixCrmFarVisitHoldsPage({
       {holds.length > 0 && shown.length === 0 ? (
         <AdminCallout tone="neutral">
           <span>
-            No held visit matches this choice.{" "}
+            No attempt matches this choice.{" "}
             <Link href={FAR_VISIT_HOLDS_PATH} className="font-semibold text-slate-900 underline underline-offset-2">
-              Show every held visit
+              Show every attempt
             </Link>
           </span>
         </AdminCallout>
@@ -254,8 +255,8 @@ export default async function PhoenixCrmFarVisitHoldsPage({
 
       {shown.length > 0 ? (
         <AdminTableShell
-          title={narrowed ? `Held visits · ${shown.length} of ${holds.length}` : `Held visits · ${holds.length}`}
-          description={`${HOLD_SORT_LABELS[filter.sort]}. Each row's map shows where the rep stood beside the customer's saved place.`}
+          title={narrowed ? `Far visits kept · ${shown.length} of ${holds.length}` : `Far visits kept · ${holds.length}`}
+          description={`${HOLD_SORT_LABELS[filter.sort]}. Each row's map shows where the rep stood beside the customer's saved place. Nothing here is decided.`}
         >
           {/* Desktop: the full table. `table-fixed` with a colgroup, never a min-width in a scroller. */}
           <div className="hidden lg:block">
@@ -269,7 +270,7 @@ export default async function PhoenixCrmFarVisitHoldsPage({
                 <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-3">Rep and customer</th>
                   <th className="px-5 py-3">What happened</th>
-                  <th className="px-5 py-3">Decision</th>
+                  <th className="px-5 py-3">Outcome</th>
                 </tr>
               </thead>
               <tbody>
@@ -287,7 +288,7 @@ export default async function PhoenixCrmFarVisitHoldsPage({
                       <What entry={entry} />
                     </td>
                     <td className="px-5 py-4">
-                      <Decide entry={entry} />
+                      <Outcome entry={entry} />
                     </td>
                   </tr>
                 ))}
@@ -310,7 +311,7 @@ export default async function PhoenixCrmFarVisitHoldsPage({
                   <What entry={entry} />
                 </div>
                 <div className="mt-3 border-t border-slate-100 pt-3">
-                  <Decide entry={entry} />
+                  <Outcome entry={entry} />
                 </div>
               </div>
             ))}

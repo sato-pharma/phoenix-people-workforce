@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import {
   ACCOUNT_FAR_LINE_METERS,
-  FAR_VISIT_HELD_NOTE,
+  FAR_VISIT_REFUSED_BY_RULE_ACTOR,
+  FAR_VISIT_REFUSED_BY_RULE_NOTE,
   FAR_VISIT_REJECTED_LABEL,
   FAR_VISIT_REJECTED_NOTE,
   FAR_VISIT_REJECTED_POINT_LABELS,
@@ -16,6 +17,7 @@ import {
   STUCK_LOOKBACK_DAYS,
   STUCK_MIN_SPAN_SECONDS,
   farRefusalLineFor,
+  farVisitRefusedByRule,
   holdInsteadOfRefuse,
   impossibleLocationApplies,
   judgeImpossibleLocation,
@@ -184,19 +186,30 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.ok(preferStuck.centre && distanceMeters(preferStuck.centre, north(310)) < 1, "and the centre is the stuck spot's");
 
     const hold = holdInsteadOfRefuse(five, at(12));
-    assert.equal(hold.hold, true, "🔴 the next visit from the same spot is SAVED and held, not refused");
+    assert.equal(hold.hold, true, "🔴 the next visit from the same spot is SAVED, kept as a refused attempt");
     assert.equal(holdInsteadOfRefuse(five, at(250)).hold, false, "a rep who walks off somewhere else is refused as before");
     assert.equal(holdInsteadOfRefuse(five, at(12, 45)).hold, false, "and so is a rough reading at the spot");
     assert.equal(holdInsteadOfRefuse(four, at(12)).hold, false, "the hold needs five refusals BEFORE it");
 
-    assert.doesNotMatch(FAR_VISIT_HELD_NOTE, /\d|metre|km|away|far|place/i, "the rep reads that it is saved and when it counts — never why");
-    assert.match(FAR_VISIT_HELD_NOTE, /counts once SFE approves it/);
+    // 🔴 REFUSED AS IT IS KEPT, AND NOBODY APPROVES IT (owner, 9 Dec 2026: "it is by default refused because it is
+    // not meeting the requirement … No option to approve … The screen is only showing me their trials").
+    const byRule = farVisitRefusedByRule(new Date("2026-12-09T01:20:00.000Z"));
+    assert.deepEqual(
+      byRule,
+      { status: "refused", decided_by_hr_id: FAR_VISIT_REFUSED_BY_RULE_ACTOR, decided_at: "2026-12-09T01:20:00.000Z", decision_note: FAR_VISIT_REFUSED_BY_RULE_NOTE },
+      "🔴 a far visit is written refused, with who and when: the table's own CHECK refuses a decided row without them",
+    );
+    assert.equal(FAR_VISIT_REFUSED_BY_RULE_ACTOR, "SYSTEM", "no person decided it");
+    assert.match(FAR_VISIT_REFUSED_BY_RULE_NOTE, /^Refused by rule: /, "the row says the rule refused it");
+    assert.doesNotMatch(FAR_VISIT_REJECTED_NOTE, /approv|SFE|counts once/i, "🔴 the rep is never told an approval is coming");
     assert.equal(parseFarVisitHoldStatus("sfe_pending"), "sfe_pending");
     assert.equal(parseFarVisitHoldStatus("pending"), null);
 
-    // A held visit counts in nothing until the SFE approves it — the countable views' own clause.
+    // A far visit kept on the board counts in nothing — the countable views' own clause. Rows approved or left
+    // waiting before 9 Dec 2026 keep reading as they did.
     const base = { isUnplanned: false, unplannedKind: null, unplannedStatus: null, customerValidated: true } as const;
-    assert.equal(visitCountsInKpi({ ...base, farHoldStatus: "sfe_pending" }), false, "a held visit waiting for the SFE counts in nothing");
+    assert.equal(visitCountsInKpi({ ...base, farHoldStatus: byRule.status }), false, "🔴 a far visit refused by rule never counts");
+    assert.equal(visitCountsInKpi({ ...base, farHoldStatus: "sfe_pending" }), false, "a row left waiting from before counts in nothing");
     assert.equal(visitCountsInKpi({ ...base, farHoldStatus: "refused" }), false, "a refused one never counts");
     assert.equal(visitCountsInKpi({ ...base, farHoldStatus: "approved" }), true, "an approved one counts like any visit");
     assert.equal(visitCountsInKpi({ ...base, farHoldStatus: null }), true, "no hold, nothing changes");
@@ -229,9 +242,15 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.match(notify, /sfeManagerHrIds\(\)/, "and the SFE Managers");
     assert.match(notify, /idempotencyKey: `phoenix_crm:far_visit_stuck:\$\{personKey\(input\.repHrId\)\}:\$\{input\.customerId\}:\$\{input\.visitDate\}`/, "once per rep, customer and day");
 
-    const decide = functionBody(server, /export async function decideFarVisitHold\(/);
-    assert.match(decide, /if \(!canDecideFarVisitHolds\(viewer\)\) throw forbiddenError/, "only the Super Admin and the SFE Manager decide");
-    assert.match(decide, /\.eq\("status", "sfe_pending"\)/, "and only a hold still waiting moves");
+    // 🔴 EVERY HOLD IS WRITTEN REFUSED, AND NOTHING CHANGES ITS STATE AFTERWARDS (owner, 9 Dec 2026).
+    assert.match(functionBody(server, /async function writeHold\(/), /\.\.\.farVisitRefusedByRule\(new Date\(\)\),/, "🔴 the sixth visit from the spot is kept already refused");
+    const beforePlace = functionBody(server, /export async function holdVisitsBeforePlace\(/);
+    assert.match(beforePlace, /const refusedByRule = farVisitRefusedByRule\(new Date\(\)\);/);
+    assert.match(beforePlace, /\.\.\.refusedByRule,/, "🔴 and so is a visit logged before the place and found past its line");
+    assert.doesNotMatch(server, /decideFarVisitHold|FarVisitHoldDecision|countFarVisitHoldsWaiting/, "🔴 no function decides a far visit, and none counts ones waiting");
+    assert.doesNotMatch(server, /status: "approved"|status: "sfe_pending"|status: input\.decision/, "🔴 nothing writes a far visit as approved or as waiting");
+    assert.equal((server.match(/from\("phoenix_crm_far_visit_holds"\)\s*\.update\(/g) ?? []).length, 1, "the one update left is the visit's own day");
+    assert.match(functionBody(server, /export async function stampFarVisitHoldDay\(/), /\.update\(\{ visit_date: visitDate \}\)/, "and it moves no state");
 
     const visits = stripComments(read("src/lib/phoenix-crm/server/visits.ts"));
     const saveVisit = functionBody(visits, /export async function saveVisit\(/);
@@ -239,8 +258,8 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.ok(outcomeAt > 0, "saveVisit asks farVisitOutcome");
     assert.ok(saveVisit.indexOf("claimRequiredRecording(") > outcomeAt, "before a required recording is claimed");
     assert.ok(saveVisit.indexOf('"phoenix_crm_save_visit"') > outcomeAt, "🔴 and the hold row is written BEFORE the visit — it is never counted for an instant");
-    assert.match(saveVisit, /farHoldNote: heldForSfe \? FAR_VISIT_HELD_NOTE : null,/, "the rep reads that his held visit is saved");
-    assert.match(saveVisit, /if \(heldForSfe\) await stampFarVisitHoldDay\(visitId, String\(result\.visit_date\)\);/, "and the hold carries the visit's own day");
+    assert.match(saveVisit, /farHoldNote: keptAsRefused \? FAR_VISIT_REJECTED_NOTE : null,/, "🔴 the rep reads that the visit was rejected, never that an approval is coming");
+    assert.match(saveVisit, /if \(keptAsRefused\) await stampFarVisitHoldDay\(visitId, String\(result\.visit_date\)\);/, "and the hold carries the visit's own day");
 
     const day = functionBody(visits, /export async function loadVisitDay\(/);
     assert.match(day, /farHolds\.has\(mapped\.visitId\) \? \{ \.\.\.mapped, countsInKpi: false \} : mapped/, "the visit list says a held visit counts in nothing, as the views do");
@@ -253,16 +272,28 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.match(addPlace, /place = await guardPlaceReadings\(\{/, "and a second clinic is judged as the first");
 
     const tab = read("src/components/phoenix-crm/visits-tab.tsx");
-    assert.match(tab, /\{visit\.farHoldNote \? <span className="mt-1 block">\{visit\.farHoldNote\}<\/span> : null\}/, "the rep's save screen shows the held note");
+    assert.match(tab, /\{visit\.farHoldNote \? <span className="mt-1 block">\{visit\.farHoldNote\}<\/span> : null\}/, "the rep's save screen shows the note");
+    assert.ok(
+      tab.includes('<CrmNote title={`${visit.farHoldNote ? "Visit rejected" : "Visit saved"} · ${cairoClock(visit.capturedAt)}`} tone={visit.farHoldNote ? "bad" : "good"}>'),
+      "🔴 a far visit kept as refused is told as rejected, in red: never a green Visit saved above a sentence that says it does not count",
+    );
 
-    const route = read("app/api/phoenix-crm/far-visit-holds/decide/route.ts");
-    assert.ok(route.indexOf("assertSameOriginMutation(request)") < route.indexOf("decideFarVisitHold("), "the decide route checks the origin first");
-    assert.match(route, /await assertPermission\(access, "phoenix_crm", "approve"\);/, "and asks approve before the service");
+    // 🔴 NO DOOR AND NO BUTTON APPROVES ONE: the decide route and the row's buttons are gone, and the page only shows.
+    for (const gone of ["app/api/phoenix-crm/far-visit-holds/decide/route.ts", "src/components/admin/far-visit-hold-actions.tsx"]) {
+      assert.equal(existsSync(gone), false, `🔴 ${gone} is retired: nobody approves a far visit`);
+    }
+    assert.doesNotMatch(read("src/lib/security/access-registry.ts"), /far-visit-holds\/decide/, "the registry names no decide door");
+    const shown = stripComments(read("app/(admin)/admin/phoenix-crm/far-visit-holds/page.tsx"));
+    assert.doesNotMatch(shown, /FarVisitHoldActions|far-visit-holds\/decide|\bApprove\b|\bRefuse\b|Waiting for SFE|sfe_pending/, "🔴 the page offers no approval and reads no row as waiting");
+    assert.match(shown, /<TryLocationsMap map=\{entry\.map\} savedPlace=\{entry\.place\} tryPoint=\{entry\.spot\} \/>/, "🔴 and it keeps the same map: where the rep stood beside the saved place");
+    assert.match(shown, /"Refused\. It does not count\."/, "each attempt reads as refused");
+    const queueBand = stripComments(read("src/config/system-navigation.ts"));
+    assert.doesNotMatch(queueBand, /far-visit-holds\?from=queues|owner-far-visit-holds/, "🔴 it left the queue shortcuts: nothing on it waits for anybody");
 
     const page = read("app/(admin)/admin/phoenix-crm/far-visit-holds/page.tsx");
     const gate = page.indexOf('canAccess(access, "phoenix_crm", "read")');
     assert.ok(gate > 0 && gate < page.indexOf("resolvePhoenixCrmViewer("), "the page asks gate one before the organogram");
-    assert.match(page, /!canDecideFarVisitHolds\(viewer\)\) redirect\("\/admin"\)/, "and lets only the two deciders in");
+    assert.match(page, /!canDecideFarVisitHolds\(viewer\)\) redirect\("\/admin"\)/, "and lets only the Super Admin and the SFE Manager in");
   }
 
   // ── The database ────────────────────────────────────────────────────────────────────────────────
@@ -271,7 +302,7 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     const held = "and v.id not in ( select h.visit_id from public.phoenix_crm_far_visit_holds h where h.status <> 'approved' )";
     const countable = sql.slice(sql.indexOf("create or replace view public.phoenix_crm_countable_visits with"), sql.indexOf("revoke all on table public.phoenix_crm_countable_visits from"));
     const history = sql.slice(sql.indexOf("create or replace view public.phoenix_crm_countable_visits_with_history"), sql.indexOf("revoke all on table public.phoenix_crm_countable_visits_with_history"));
-    assert.ok(countable.includes(held), "🔴 the countable view leaves a held visit out until the SFE approves it");
+    assert.ok(countable.includes(held), "🔴 the countable view leaves out every far visit that is not approved, so one refused by rule never counts");
     assert.ok(history.includes(held), "🔴 and so does the history view");
     assert.ok(countable.includes("with (security_invoker = true)") && history.includes("with (security_invoker = true)"), "both keep security_invoker");
     assert.match(sql, /visit_id uuid primary key/, "one hold per visit — and the primary key keeps NULL out of the NOT IN");
@@ -347,7 +378,7 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.match(functionBody(server, /async function writeHold\(/), /basis: "stuck",/, "the first rule's holds keep their own basis");
 
     const page = read("app/(admin)/admin/phoenix-crm/far-visit-holds/page.tsx");
-    assert.match(page, /entry\.basis === "before_place"\s+\? "Logged before this customer had a place\./, "the SFE reads why this visit waits");
+    assert.match(page, /entry\.basis === "before_place"\s+\? "Logged before this customer had a place\./, "the page says why this visit was kept");
   }
 
   // ── G · a week of tries, and the places worth a second look ─────────────────────────────────────

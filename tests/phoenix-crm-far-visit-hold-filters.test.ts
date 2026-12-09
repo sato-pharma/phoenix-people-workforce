@@ -14,7 +14,7 @@ import {
 } from "../src/lib/phoenix-crm/far-visit-hold-filter-rules.ts";
 
 /**
- * The advanced filters on Visits held for SFE (owner, 23 Nov 2026: "in the held visits make me advanced filters
+ * The advanced filters on Far visits held (called Visits held for SFE until 9 Dec 2026; owner, 23 Nov 2026: "in the held visits make me advanced filters
  * top to be able to filter instead of passing by all visits to find what I want"). 96 held visits from 18 reps
  * were one long list; the filter narrows and orders them, and never changes who may open the page.
  */
@@ -69,7 +69,7 @@ export function runPhoenixCrmFarVisitHoldFiltersTests() {
   // ── Each filter ─────────────────────────────────────────────────────────────────────────────────
   {
     const by = (params: Record<string, string>) => ids(filterFarVisitHolds(HOLDS, parseFarVisitHoldFilter(params)));
-    assert.equal(by({ status: "waiting" }), "e,a,c", "Waiting for SFE is the sfe_pending rows only");
+    assert.equal(by({ status: "waiting" }), "e,a,c", "a row left waiting before 9 Dec 2026 is the sfe_pending rows only");
     assert.equal(by({ status: "approved" }), "b");
     assert.equal(by({ status: "refused" }), "d");
     assert.equal(by({ basis: "stuck" }), "c", "why it was held");
@@ -125,9 +125,10 @@ export function runPhoenixCrmFarVisitHoldFiltersTests() {
     assert.match(page, /const shown = filterFarVisitHolds\(holds, filter\);/, "the page narrows its own rows through the rule");
     assert.equal((page.match(/\{shown\.map\(\(entry\) => \(/g) ?? []).length, 2, "🔴 the desktop table AND the phone cards both draw the filtered rows");
     assert.doesNotMatch(page, /\[\.\.\.waiting, \.\.\.decided\]\.map/, "no list still draws the whole queue");
-    assert.match(page, /value=\{waiting\.length\}/, "the cards still count the whole queue");
+    assert.match(page, /value=\{attempts\.length\}/, "the cards still count every attempt");
+    assert.doesNotMatch(page, /name="status"/, "🔴 no status to choose: every attempt is refused (owner, 9 Dec 2026)");
     assert.match(page, /<form action=\{FAR_VISIT_HOLDS_PATH\} method="get"/, "a plain GET form — the choice lives in the address");
     assert.ok(page.indexOf('canAccess(access, "phoenix_crm", "read")') < page.indexOf("parseFarVisitHoldFilter(params)"), "🔴 the gate is asked before anything the address says");
-    assert.match(page, /No held visit matches this choice\./, "an empty result says so, never a blank page");
+    assert.match(page, /No attempt matches this choice\./, "an empty result says so, never a blank page");
   }
 }
