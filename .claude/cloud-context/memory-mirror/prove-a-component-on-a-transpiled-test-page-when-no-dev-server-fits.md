@@ -30,3 +30,21 @@ the box on a tick, focus kept on Pick all, the box again after a run).
 the page's pixels are not the app's; take pixel figures from the live page's own elements instead
 ([[his-screen-is-2390-css-px-wide-measure-there]]). It never replaces opening the branch in the real app when
 a server can run. This is my own reading of what was useful, not an instruction from the owner.
+
+**A more faithful version, used 9 Dec 2026 for pull request 1031 (the Accepted view on the Deductions Disputes
+tab) — no CDN at all, so the page wears the app's real React and real stylesheet:**
+- React 19 has no UMD build. Bundle it yourself: a ~60-line script that transpiles each `.ts`/`.tsx` with
+  `jsx: ReactJSX` (the app uses the automatic runtime — `jsx: React` fails with "React is not defined"), reads
+  `node_modules` CommonJS files as they are, follows every `require("…")`, and writes one file of
+  `__m[id] = [function (module, exports, require) {…}, deps]` plus `var process = {env:{NODE_ENV:"development"}}`.
+  35–40 modules for one admin tab; lucide, clsx and tailwind-merge come along untouched.
+- A default-export stand-in (`next/link`) must set `exports.__esModule = true`, or `esModuleInterop` wraps it and
+  React reports "Element type is invalid … got: object".
+- The app's own CSS: `compile()` from `@tailwindcss/node` on `app/globals.css`, candidates from `Scanner`
+  (`@tailwindcss/oxide`) over `src` and `app`. Resolve both through
+  `createRequire(realpathSync(<worktree>/node_modules/@tailwindcss/postcss/package.json))` — through the
+  worktree's junction they are not found.
+- Serve the tab's own API path from a JSON file written by calling the real `src/lib` loaders against production
+  (read only), so the rows are the real rows.
+- In the built-in browser `resize_window` DID change `innerWidth` this time (1440 and the mobile preset), so no
+  iframe was needed.
