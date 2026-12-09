@@ -38,6 +38,7 @@ import {
   parseMetaHealthAlerts,
   parseMetaHealthSnapshot,
   SATOSLIM_META_AD_ACCOUNTS,
+  SATOSLIM_META_MAIN_WARNINGS_END_MS,
   SATOSLIM_META_PAGE_ID,
   SATOSLIM_META_TOKEN_ENV,
   type MetaAccountReading,
@@ -50,7 +51,7 @@ import {
 
 // Built at run time so no token-shaped text sits in the repository.
 const TOKEN = ["EAA", "phoenixtesttoken".repeat(3)].join("");
-const [IN_USE, RESTRICTED, SPARE] = SATOSLIM_META_AD_ACCOUNTS.map((account) => account.id);
+const [IN_USE, MAIN, SPARE] = SATOSLIM_META_AD_ACCOUNTS.map((account) => account.id);
 const T1 = "2026-12-07T19:57:00.000Z"; // 21:57 Cairo
 const T2 = "2026-12-07T20:57:00.000Z";
 const T3 = "2026-12-07T21:57:00.000Z";
@@ -70,14 +71,34 @@ function account(id: string, status: number, reason = 0, ads: MetaRejectedAd[] =
   return { ads: ok({ ads, more: false }), id, status: ok({ disableReasonCode: reason, name: null, statusCode: status }) };
 }
 
-/** What Meta answers on a quiet hour: the account in use running, the restricted one disabled with one old rejected ad. */
+/**
+ * What Meta answered on a quiet hour while the main account was restricted (24 Nov to 9 Dec 2026): "Satoslim new"
+ * running, the main account disabled with one old rejected ad. The change rules are tested on it: a disabled account
+ * that was already there is the baseline case.
+ */
 function quiet(): MetaHealthReadings {
   return {
-    accounts: [account(IN_USE, 1), account(RESTRICTED, 2, 1, [AD]), account(SPARE, 1)],
+    accounts: [account(IN_USE, 1), account(MAIN, 2, 1, [AD]), account(SPARE, 1)],
     instagram: ok({ followers: 3400, name: "satoslim.eg" }),
     page: ok({ followers: 12000, name: "Satoslim" }),
   };
 }
+
+/** A quiet hour since Meta restored the main account (9 Dec 2026): it runs again, its one old rejected ad still held. */
+function restored(): MetaHealthReadings {
+  const readings = quiet();
+  readings.accounts[1] = account(MAIN, 1, 0, [AD]);
+  return readings;
+}
+
+/** The dated note about the main account's three warnings, word for word as the dashboard says it. */
+const WARNINGS_NOTE = {
+  text:
+    "Satoslim, the main account, is near restriction on Meta: the three warnings Meta gave it in November 2026 end on 20, 21 and 22 Feb 2027, " +
+    "and Meta's support cannot remove them earlier. Until the last one ends, one more warning may restrict the account again. " +
+    "Phoenix cannot read warnings from Meta: this note is from Meta's own page on 9 Dec 2026.",
+  tone: "warning",
+} as const;
 
 function everyReading(reading: { ok: false; reason: string; refused: boolean }): MetaHealthReadings {
   return {
@@ -150,7 +171,7 @@ function metaAnswers(url: string): Answer {
   if (url.includes("instagram_business_account")) return { body: { id: SATOSLIM_META_PAGE_ID, instagram_business_account: { followers_count: 3400, id: "178", username: "satoslim.eg" } } };
   if (url.includes(`/${SATOSLIM_META_PAGE_ID}?`)) return { body: { fan_count: 11900, followers_count: 12000, id: SATOSLIM_META_PAGE_ID, name: "Satoslim" } };
   if (url.includes("/ads?")) {
-    if (!url.includes(`act_${RESTRICTED}/`)) return { body: { data: [] } };
+    if (!url.includes(`act_${MAIN}/`)) return { body: { data: [] } };
     return {
       body: {
         data: [
@@ -163,7 +184,7 @@ function metaAnswers(url: string): Answer {
       },
     };
   }
-  if (url.includes(`act_${RESTRICTED}?`)) return { body: { account_status: 2, disable_reason: 1, id: `act_${RESTRICTED}`, name: "Satoslim" } };
+  if (url.includes(`act_${MAIN}?`)) return { body: { account_status: 2, disable_reason: 1, id: `act_${MAIN}`, name: "Satoslim" } };
   return { body: { account_status: 1, disable_reason: 0, id: "act", name: url.includes(`act_${IN_USE}?`) ? "Satoslim new" : "Satoslim3" } };
 }
 
@@ -183,7 +204,7 @@ async function theReadIsReadOnlyAndKeepsTheTokenInTheHeader() {
   assert.equal(adCalls.length, 3);
   for (const url of adCalls) assert.ok(url.includes('effective_status=["DISAPPROVED"]'), "only the rejected ads are asked for");
 
-  const restricted = readings.accounts.find((entry) => entry.id === RESTRICTED);
+  const restricted = readings.accounts.find((entry) => entry.id === MAIN);
   assert.ok(restricted?.status.ok && restricted.ads.ok);
   assert.deepEqual(restricted.status.value, { disableReasonCode: 1, name: "Satoslim", statusCode: 2 });
   assert.deepEqual(
@@ -295,7 +316,7 @@ function onlyAChangeAlerts() {
   const fresh: MetaRejectedAd = { campaign: null, id: "950", name: "Before and after", reasons: [], updatedAt: null };
   const moreRejected = quiet();
   moreRejected.accounts[0] = account(IN_USE, 1, 0, [{ ...AD, id: "940" }]);
-  moreRejected.accounts[1] = account(RESTRICTED, 2, 1, [AD, fresh]);
+  moreRejected.accounts[1] = account(MAIN, 2, 1, [AD, fresh]);
   const afterRejection = applyMetaHealthReadings({ at: T2, previous: first.snapshot, previousConnection: "ok", readings: moreRejected });
   assert.deepEqual(afterRejection.alerts, [
     { at: T2, key: "ad:940", text: "Meta rejected an ad on Satoslim new: “Three boxes offer” (campaign “December offers”). Meta's reason: Health claims: Ads must not promise a result" },
@@ -538,9 +559,9 @@ function theSavedRowIsNeverTrusted() {
   assert.deepEqual(parseMetaHealthSnapshot(JSON.parse(JSON.stringify(first.snapshot))), first.snapshot, "a saved snapshot comes back as it was written");
   for (const junk of [null, undefined, "x", 7, [], {}, { accounts: "no" }]) assert.equal(parseMetaHealthSnapshot(junk), null);
 
-  const odd = parseMetaHealthSnapshot({ accounts: [{ id: RESTRICTED, rejectedAds: [{ name: "no id" }, { id: "5" }], statusCode: "2" }, { id: "999", statusCode: 1 }], page: { followers: "12000" } });
+  const odd = parseMetaHealthSnapshot({ accounts: [{ id: MAIN, rejectedAds: [{ name: "no id" }, { id: "5" }], statusCode: "2" }, { id: "999", statusCode: 1 }], page: { followers: "12000" } });
   assert.ok(odd);
-  assert.deepEqual(odd.accounts.map((entry) => entry.id), [IN_USE, RESTRICTED, SPARE], "always the three watched accounts, in their own order");
+  assert.deepEqual(odd.accounts.map((entry) => entry.id), [IN_USE, MAIN, SPARE], "always the three watched accounts, in their own order");
   assert.equal(odd.accounts[0].statusCode, null, "an account the saved row does not hold is 'not read yet', never Active");
   assert.equal(odd.accounts[0].rejectedAds, null);
   assert.equal(odd.accounts[1].statusCode, 2);
@@ -557,7 +578,7 @@ function theSavedRowIsNeverTrusted() {
 
 function theDashboardNeverShowsAnUnreadThingAsAValue() {
   const now = Date.parse(T1) + 60_000;
-  const first = applyMetaHealthReadings({ at: T1, previous: null, previousConnection: "never", readings: quiet() });
+  const first = applyMetaHealthReadings({ at: T1, previous: null, previousConnection: "never", readings: restored() });
   const connected: MetaHealthRow = { ...EMPTY_ROW, connection: "ok", lastReadAt: T1, lastRunAt: T1, snapshot: first.snapshot };
 
   // Phoenix's own row unreadable.
@@ -579,18 +600,33 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
   // The token in place, no reading yet.
   assert.match(metaHealthView({ forSuperAdmin: true, now, production: true, row: EMPTY_ROW, tokenPresent: true }).notices[0].text, /The first reading arrives with the next hourly check/);
 
-  // Connected and quiet: no notice, every figure with its words.
+  // Connected and quiet: every figure with its words, and no notice but the dated one about the main account's warnings.
   const quietView = metaHealthView({ forSuperAdmin: true, now, production: true, row: connected, tokenPresent: true });
-  assert.deepEqual(quietView.notices, [], "a disabled account that is NOT the one in use raises no red notice");
+  assert.deepEqual(quietView.notices, [WARNINGS_NOTE], "🔒 a quiet reading raises no red notice; the main account's warnings are said as a dated note");
   // The owner, 8 Dec 2026: "the main Satoslim ad account is still restricted this is the main and the most important".
   const mainAccountLabel = quietView.accounts.find((row) => row[0] === "Satoslim")?.[1] ?? "";
   assert.ok(
     /^The main account\b/.test(mainAccountLabel) && !/not used/i.test(mainAccountLabel),
     `🔒 the "Satoslim" account is the MAIN one in the owner's words; its label says so and never "not used" (it read "${mainAccountLabel}")`,
   );
+  // The owner, 9 Dec 2026: "update the Satoslim Meta health page for the restored main account". The label said
+  // "restricted by Meta in November 2026" for hours after Meta restored it: a label names a dated event, never a status.
+  assert.ok(
+    !/restricted|disabled|active/i.test(mainAccountLabel) && mainAccountLabel.includes("restored by Meta on 9 Dec 2026"),
+    `🔒 the main account's label never states a status, the Status column does (it read "${mainAccountLabel}")`,
+  );
+  assert.deepEqual(
+    SATOSLIM_META_AD_ACCOUNTS.map((entry) => [entry.name, entry.inUse, entry.main === true]),
+    [
+      ["Satoslim new", true, false],
+      ["Satoslim", true, true],
+      ["Satoslim3", false, false],
+    ],
+    "🔒 ads run from the main account again, so it is watched like the other account in use",
+  );
   assert.deepEqual(quietView.accounts, [
-    ["Satoslim new", "The account the ads run from", "Active", "None"],
-    ["Satoslim", "The main account, restricted by Meta in November 2026", "Disabled — Advertising policy (ads integrity)", "1"],
+    ["Satoslim new", "Ads run from it", "Active", "None"],
+    ["Satoslim", "The main account, restored by Meta on 9 Dec 2026. Ads run from it", "Active", "1"],
     ["Satoslim3", "Not used", "Active", "None"],
   ]);
   assert.deepEqual(quietView.rejectedAds, [["Three boxes offer", "December offers, in Satoslim", "Health claims: Ads must not promise a result"]]);
@@ -603,31 +639,74 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
     for (const cell of row) assert.ok(!/\d{12,}/.test(cell), `"${cell}" shows a name, never Meta's account number`);
   }
 
-  // The account the ads run from is disabled: said in red.
-  const down = quiet();
-  down.accounts[0] = account(IN_USE, 2, 1);
-  const downRow: MetaHealthRow = { ...connected, snapshot: applyMetaHealthReadings({ at: T1, previous: null, previousConnection: "never", readings: down }).snapshot };
-  assert.deepEqual(metaHealthView({ forSuperAdmin: true, now, production: true, row: downRow, tokenPresent: true }).notices, [
-    { text: "Satoslim new, the account the ads run from, is “Disabled — Advertising policy (ads integrity)” on Meta. Its ads are not running.", tone: "danger" },
-  ]);
+  // An account the ads run from is disabled: said in red, each by what it is. The account not in use never is.
+  const noticesWhen = (change: (readings: MetaHealthReadings) => void) => {
+    const readings = restored();
+    change(readings);
+    const snapshot = applyMetaHealthReadings({ at: T1, previous: null, previousConnection: "never", readings }).snapshot;
+    return metaHealthView({ forSuperAdmin: true, now, production: true, row: { ...connected, snapshot }, tokenPresent: true }).notices;
+  };
+  const secondDown = { text: "Satoslim new, an account the ads run from, is “Disabled — Advertising policy (ads integrity)” on Meta. Its ads are not running.", tone: "danger" };
+  const mainDown = { text: "Satoslim, the main account, is “Disabled — Advertising policy (ads integrity)” on Meta. Its ads are not running.", tone: "danger" };
+  assert.deepEqual(
+    noticesWhen((readings) => {
+      readings.accounts[0] = account(IN_USE, 2, 1);
+    }),
+    [secondDown, WARNINGS_NOTE],
+  );
+  assert.deepEqual(
+    noticesWhen((readings) => {
+      readings.accounts[1] = account(MAIN, 2, 1, [AD]);
+    }),
+    [mainDown, WARNINGS_NOTE],
+    "🔒 Meta restricting the MAIN account again is a red notice: it was unwatched while its label still said restricted",
+  );
+  assert.deepEqual(
+    noticesWhen((readings) => {
+      readings.accounts[0] = account(IN_USE, 2, 1);
+      readings.accounts[1] = account(MAIN, 2, 1, [AD]);
+    }),
+    [secondDown, mainDown, WARNINGS_NOTE],
+  );
+  assert.deepEqual(
+    noticesWhen((readings) => {
+      readings.accounts[2] = account(SPARE, 2, 9);
+    }),
+    [WARNINGS_NOTE],
+    "a disabled account that is NOT in use raises no red notice",
+  );
+
+  // The warnings note is dated: it stands until 22 Feb 2027 has ended in Cairo, then leaves by itself.
+  assert.equal(new Date(SATOSLIM_META_MAIN_WARNINGS_END_MS).toISOString(), "2027-02-22T22:00:00.000Z", "midnight after 22 Feb 2027 in Cairo (UTC+2 in February)");
+  const lastDay: MetaHealthRow = { ...connected, lastReadAt: new Date(SATOSLIM_META_MAIN_WARNINGS_END_MS - 60_000).toISOString() };
+  assert.deepEqual(
+    metaHealthView({ forSuperAdmin: true, now: SATOSLIM_META_MAIN_WARNINGS_END_MS - 1, production: true, row: lastDay, tokenPresent: true }).notices,
+    [WARNINGS_NOTE],
+    "the note is still said in the last minute of 22 Feb 2027",
+  );
+  assert.deepEqual(
+    metaHealthView({ forSuperAdmin: true, now: SATOSLIM_META_MAIN_WARNINGS_END_MS, production: true, row: lastDay, tokenPresent: true }).notices,
+    [],
+    "🔒 once the last warning's end date has passed the note is gone: a dated note never outlives its date",
+  );
 
   // Failed reads: the last value with its time and the reason; a thing never read says so.
   const partly = quiet();
   partly.accounts[0] = { ads: failed("Meta did not answer in time."), id: IN_USE, status: failed("Meta could not be reached.") };
   partly.accounts[2] = { ads: failed("Meta could not be reached."), id: SPARE, status: failed("Meta could not be reached.") };
-  partly.accounts[1] = account(RESTRICTED, 2, 1);
+  partly.accounts[1] = account(MAIN, 2, 1);
   partly.page = failed("Meta could not be reached.");
   partly.instagram = failed("Meta shows no Instagram account linked to the Satoslim page.");
   const neverSpare = quiet();
   neverSpare.accounts[2] = partly.accounts[2];
-  neverSpare.accounts[1] = account(RESTRICTED, 2, 1);
+  neverSpare.accounts[1] = account(MAIN, 2, 1);
   neverSpare.instagram = failed("Meta shows no Instagram account linked to the Satoslim page.");
   const base = applyMetaHealthReadings({ at: T1, previous: null, previousConnection: "never", readings: neverSpare });
   const after = applyMetaHealthReadings({ at: T2, previous: base.snapshot, previousConnection: "ok", readings: partly });
   const partView = metaHealthView({ forSuperAdmin: true, now, production: true, row: { ...connected, lastReadAt: T2, snapshot: after.snapshot }, tokenPresent: true });
   assert.deepEqual(partView.accounts, [
-    ["Satoslim new", "The account the ads run from", "Active (read 07 Dec 2026 · 21:57; the newest read failed: Meta could not be reached.)", "None (read 07 Dec 2026 · 21:57; the newest read failed: Meta did not answer in time.)"],
-    ["Satoslim", "The main account, restricted by Meta in November 2026", "Disabled — Advertising policy (ads integrity)", "None"],
+    ["Satoslim new", "Ads run from it", "Active (read 07 Dec 2026 · 21:57; the newest read failed: Meta could not be reached.)", "None (read 07 Dec 2026 · 21:57; the newest read failed: Meta did not answer in time.)"],
+    ["Satoslim", "The main account, restored by Meta on 9 Dec 2026. Ads run from it", "Disabled — Advertising policy (ads integrity)", "None"],
     ["Satoslim3", "Not used", "Could not be read: Meta could not be reached.", "Could not be read: Meta could not be reached."],
   ]);
   assert.equal(partView.rejectedAds.length, 0);
@@ -649,10 +728,13 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
 
   // An old reading, a refused token and a removed token are each said above the last reading.
   const stale = metaHealthView({ forSuperAdmin: true, now: Date.parse(T1) + META_HEALTH_STALE_MS + 1, production: true, row: connected, tokenPresent: true });
-  assert.deepEqual(stale.notices, [{ text: "The last reading Meta answered is from 07 Dec 2026 · 21:57. What is below may be out of date.", tone: "warning" }]);
-  assert.deepEqual(metaHealthView({ forSuperAdmin: true, now: Date.parse(T1) + META_HEALTH_STALE_MS, production: true, row: connected, tokenPresent: true }).notices, []);
+  assert.deepEqual(stale.notices, [{ text: "The last reading Meta answered is from 07 Dec 2026 · 21:57. What is below may be out of date.", tone: "warning" }, WARNINGS_NOTE]);
+  assert.deepEqual(metaHealthView({ forSuperAdmin: true, now: Date.parse(T1) + META_HEALTH_STALE_MS, production: true, row: connected, tokenPresent: true }).notices, [WARNINGS_NOTE]);
   const refused = metaHealthView({ forSuperAdmin: true, now, production: true, row: { ...connected, connection: "refused", connectionDetail: "The session has expired." }, tokenPresent: true });
-  assert.deepEqual(refused.notices, [{ text: "Meta is refusing the Phoenix Marketing token: The session has expired. What is below is the last reading, not today's.", tone: "danger" }]);
+  assert.deepEqual(refused.notices, [
+    { text: "Meta is refusing the Phoenix Marketing token: The session has expired. What is below is the last reading, not today's.", tone: "danger" },
+    WARNINGS_NOTE,
+  ]);
   assert.equal(refused.empty, false, "the last reading stays on screen while Meta refuses");
   const removed = metaHealthView({ forSuperAdmin: false, now, production: true, row: connected, tokenPresent: false });
   assert.equal(removed.notices[0].text, "Not connected: the Meta token is no longer in place, so nothing new is being read. The Super Admin connects it.");
@@ -663,7 +745,7 @@ function theDashboardNeverShowsAnUnreadThingAsAValue() {
   const copy = metaHealthView({ forSuperAdmin: true, now, production: false, row: connected, tokenPresent: false });
   assert.deepEqual(
     copy.notices,
-    [],
+    quietView.notices,
     `🔒 a server that is not production never says "Not connected" over production's saved reading (it said "${copy.notices[0]?.text ?? ""}")`,
   );
   assert.deepEqual([copy.accounts, copy.rejectedAds, copy.followers], [quietView.accounts, quietView.rejectedAds, quietView.followers], "the copy shows the reading production shows");
