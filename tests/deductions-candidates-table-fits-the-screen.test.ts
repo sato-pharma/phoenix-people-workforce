@@ -12,7 +12,7 @@ import { stripComments } from "./support/comment-strip.ts";
  * was 1,455px inside a card 893px wide, so Amount, Reason, Status and Action fell off the right edge
  * and the page grew a scrollbar. It was ten columns of `whitespace-nowrap` cells, and the Dates cell
  * listed up to a month of day numbers on one line. Since 2026-12-09 each day is written in full, one
- * to a line (section 7b).
+ * to a line (section 7b), and so is the day in the Holiday bridge cell (section 7c).
  *
  * `CategoryTab` is the ONE component behind every candidate tab — CRM, Fingerprint, Half Day (CRM),
  * Unpaid Vacation, Insufficient Balance Vacation, Loan and Other — so this one table is the whole
@@ -53,6 +53,14 @@ const SAME_DAY_PILL_WORD_PX = 72;
  */
 const WIDEST_FULL_DATE_PX = 133;
 
+/**
+ * The Holiday bridge cell writes its day in full too, in its own 11px bold text. Its column is
+ * narrower than a whole date, so the date wraps between its words there — what the column must hold
+ * is the widest single word, which cannot wrap. Measured in a browser on 9 Dec 2026 across the seven
+ * weekdays: "Wednesday" is the widest at 59.6px (the year is 25.3px).
+ */
+const WIDEST_BRIDGE_DATE_WORD_PX = 60;
+
 type Need = { px: number; what: string };
 
 function caps(word: string): number {
@@ -64,7 +72,10 @@ const CAN_DECIDE_NEEDS: Need[] = [
   { px: 14, what: "the 14px row checkbox" },
   { px: caps("EMPLOYEE"), what: 'the "Employee" header' },
   { px: Math.max(caps("DEDUCTED"), WIDEST_FULL_DATE_PX), what: 'the widest full date, "Wednesday 20 May 2026", on one line' },
-  { px: caps("HOLIDAY"), what: 'the "Holiday" word of the Holiday bridge header' },
+  {
+    px: Math.max(caps("HOLIDAY"), WIDEST_BRIDGE_DATE_WORD_PX),
+    what: 'the "Holiday" word of the Holiday bridge header, or "Wednesday" in a bridge day written in full',
+  },
   { px: Math.round(9 * FIGURE_14PX * 10) / 10, what: 'a nine-character amount such as "12,345.67"' },
   { px: Math.max(caps("REASON"), SAME_DAY_PILL_WORD_PX), what: 'the word "ANOTHER" in the same-day pill, or the "Reason" header' },
   { px: STATUS_PILL_WORD_PX, what: 'the word "APPROVED" in the status pill' },
@@ -258,6 +269,30 @@ export function runDeductionsCandidatesTableFitsTheScreenTests() {
     `${WORKSPACE}: each deducted day must be its own "block break-words" line, so a full date wraps inside its cell ` +
       `instead of widening it.`,
   );
+
+  // 7c. The Holiday bridge cell writes its day in full as well (owner, 2026-12-09: "write the Holiday
+  //     bridge days in full too"). The day has its own line and the holiday the next; both wrap between
+  //     their words, because the column is narrower than a whole date at the floor (section 5 holds it
+  //     wide enough for the widest word).
+  const bridgeCell = functionBody(source, "function HolidayBridgeCell(");
+  assert.match(
+    bridgeCell,
+    /\{deductedDayLabel\(bridge\.date\)\}/,
+    `${WORKSPACE}: the holiday bridge no longer writes its day through deductedDayLabel. A bare day number ("5") is ` +
+      `what the owner asked to be replaced by the weekday and the full date, here as in the dates list.`,
+  );
+  assert.doesNotMatch(
+    bridgeCell,
+    /rowDayLabel\(|dayOfMonth\(|dayWithMonth\(/,
+    `${WORKSPACE}: the holiday bridge is back to a day number or a day-and-month. Its day is written in full.`,
+  );
+  assert.match(
+    bridgeCell,
+    /<span className="block break-words [^"]*" key=\{`\$\{bridge\.date\}:\$\{bridge\.adjacentTo\}`\}>\s*<span className="block[^"]*">\{deductedDayLabel\(bridge\.date\)\}<\/span>\s*<span className="block">/,
+    `${WORKSPACE}: a holiday bridge must be a "block break-words" entry holding the day on its own line and the ` +
+      `holiday on the next, so a full date wraps inside its narrow cell instead of widening it.`,
+  );
+
   assert.doesNotMatch(
     stripComments(readFileSync(DAY_LABEL, "utf8")),
     /\bIntl\b|toLocale|getDay\(\)|getDate\(\)|getMonth\(\)|getFullYear\(\)/,
