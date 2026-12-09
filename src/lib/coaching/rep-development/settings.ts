@@ -150,7 +150,8 @@ export function repDevelopmentSettingsProblems(typed: unknown): string[] {
   const filled = (value: unknown) => value !== null && value !== undefined && String(value).trim() !== "";
   if (
     filled(source.coachingOverdueDays) &&
-    numberIn(source.coachingOverdueDays, COACHING_OVERDUE_DAYS_MIN, COACHING_OVERDUE_DAYS_MAX, 0) === null
+    (numberIn(source.coachingOverdueDays, COACHING_OVERDUE_DAYS_MIN, COACHING_OVERDUE_DAYS_MAX, 0) === null ||
+      !Number.isInteger(Number(source.coachingOverdueDays)))
   ) {
     problems.push(`Overdue days must be a whole number from ${COACHING_OVERDUE_DAYS_MIN} to ${COACHING_OVERDUE_DAYS_MAX}, or empty for no flag.`);
   }
@@ -162,6 +163,10 @@ export function repDevelopmentSettingsProblems(typed: unknown): string[] {
     const entry = record(focus[line.code]);
     const codes = normalizeProductCodes(entry.productCodes);
     const share = numberIn(entry.targetSharePct, 1, 100, 1);
+    const chosen = Array.isArray(entry.productCodes)
+      ? new Set(entry.productCodes.filter((code): code is string => typeof code === "string" && code.trim() !== "").map((code) => code.trim().toUpperCase())).size
+      : 0;
+    if (chosen > FOCUS_PRODUCTS_MAX) problems.push(`${line.name}: choose at most ${FOCUS_PRODUCTS_MAX} focus products.`);
     if (filled(entry.targetSharePct) && share === null) problems.push(`${line.name}: the target share must be from 1 to 100.`);
     else if (codes.length > 0 && share === null) problems.push(`${line.name}: give the target share for its focus products.`);
     else if (codes.length === 0 && share !== null) problems.push(`${line.name}: choose the focus products for its target share.`);

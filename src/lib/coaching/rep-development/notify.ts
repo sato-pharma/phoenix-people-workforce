@@ -241,7 +241,8 @@ export function repDevelopmentEventNotices(
       columns: repDevelopmentEventColumns,
       ctaLabel: `Open the ${formName(event.tab)}`,
       eventType: repDevelopmentEventTypes[event.kind],
-      idempotencyKey: `rep-development:${repDevelopmentEventTypes[event.kind]}:${hrKey(event.repHrId)}:${event.year}:${options.today}:${recipientHrId}`,
+      // A coaching report's own id is in the key: a second report shared the same day is its own notice.
+      idempotencyKey: `rep-development:${repDevelopmentEventTypes[event.kind]}:${hrKey(event.repHrId)}:${event.year}:${options.today}${event.report ? `:${event.report}` : ""}:${recipientHrId}`,
       message: words.message,
       recipientHrId,
       rows: [[event.repName.trim() || "Not on file", lineText(event.lineName), formName(event.tab), words.happened]],

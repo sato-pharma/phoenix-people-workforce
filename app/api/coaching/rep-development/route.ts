@@ -86,6 +86,9 @@ export async function POST(request: Request) {
     if (event) {
       await afterResponse("rep-development-notice", () => notifyRepDevelopmentEvent(event));
     }
+    if (!record) {
+      return NextResponse.json({ error: "Saved, but the form could not be read back. Reload the page to see it." }, { status: 500 });
+    }
     return NextResponse.json({ data: record, message: "Saved." });
   } catch (error) {
     return failure(error, "The form could not be saved.");

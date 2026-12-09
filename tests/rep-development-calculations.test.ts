@@ -444,6 +444,10 @@ function runStoredFigures() {
     },
   });
   assert.equal(reread.sales?.focus?.months.length, 2, "a focus month whose figure is not a number is dropped");
+  const mixed = appraisalFiguresFromStored({ ...reread, crm: { ...reread.crm, "2026-08": { ...reread.crm["2026-08"], workingDays: null } } });
+  for (const key of ["call_rate", "a_class_frequency", "pharmacy_coverage"] as const) {
+    assert.equal(mixed[key]?.unscored, appraisalUnscoredReasons.crmOldRead, `${key}: ONE month read before the measures asks for all of them again, never scores the rest alone`);
+  }
   const scored = appraisalFiguresFromStored(reread);
   assert.deepEqual(
     scored.call_rate?.parts,

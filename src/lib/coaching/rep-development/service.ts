@@ -1075,11 +1075,29 @@ function lastVisitOf(forms: YearForms, repKey: string): string | null {
 export async function getRepDevelopmentWaitingList(): Promise<RepDevelopmentWaitingList> {
   const today = currentCairoDateOnlyIso();
   const year = parseRepDevelopmentYear(Number(today.slice(0, 4)), today);
-  const [directory, settings, forms] = await Promise.all([
+  const supabase = getSupabaseAdmin();
+  const [directory, settings, forms, earlierUnsigned] = await Promise.all([
     getEmployeeDirectoryRows({ includeInactive: true }),
     readRepDevelopmentSettings(),
     loadYearForms(year, today),
+    // An appraisal is often shared around the turn of the year: one shared in an earlier year and not
+    // yet signed stays on the HR / L&D list after 1 January, until it is signed.
+    fetchAllRows<Pick<AppraisalDbRow, "rep_hr_id" | "review_year">>(
+      () =>
+        supabase
+          .from("rep_performance_appraisals")
+          .select("rep_hr_id,review_year")
+          .lt("review_year", year)
+          .not("shared_at", "is", null)
+          .is("hr_acknowledged_at", null),
+      "id",
+    ),
   ]);
+  const earlierUnsignedByRep = new Map<string, number[]>();
+  for (const row of earlierUnsigned) {
+    const key = keyOf(row.rep_hr_id);
+    if (key) earlierUnsignedByRep.set(key, [...(earlierUnsignedByRep.get(key) ?? []), Number(row.review_year)].sort());
+  }
   const managerSteps: Array<{ managerHrId: string | null; managerName: string | null; item: RepDevelopmentWaitingItem }> = [];
   const hrSteps: RepDevelopmentWaitingItem[] = [];
   for (const rep of directory) {
@@ -1115,8 +1133,11 @@ export async function getRepDevelopmentWaitingList(): Promise<RepDevelopmentWait
         managerName: personName(filler),
       });
     }
+    const sign = repDevelopmentSteps.hrSignAppraisal;
+    for (const earlierYear of earlierUnsignedByRep.get(key) ?? []) {
+      hrSteps.push({ ...base, detail: `Review year ${earlierYear}`, report: null, step: sign.label, tab: sign.tab });
+    }
     if (facts.appraisal.shared && !facts.appraisal.hrSigned) {
-      const sign = repDevelopmentSteps.hrSignAppraisal;
       hrSteps.push({ ...base, detail: null, report: null, step: sign.label, tab: sign.tab });
     }
   }
@@ -1167,6 +1188,9 @@ export async function getRepDevelopmentSettingsView(access: AccessContext): Prom
 export async function saveRepDevelopmentSettings(access: AccessContext, input: unknown): Promise<RepDevelopmentSettingsView> {
   await assertTestAccountWriteIsDryRun(access);
   if (!canChangeRepDevelopmentSettings(access)) forbidden("only the Training Manager and the Administrator change the settings.");
+  if (!input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).length === 0) {
+    throw new RepDevelopmentError("Nothing to save: send the whole set of rules.");
+  }
   const problems = repDevelopmentSettingsProblems(input);
   if (problems.length > 0) throw new RepDevelopmentError(problems.join(" "));
   const next = normalizeRepDevelopmentSettings(input);
@@ -1213,7 +1237,7 @@ async function saveCoaching(
   loaded: LoadedRep,
   action: string,
   payload: Record<string, unknown>,
-): Promise<RepDevelopmentSaveEventKind | null> {
+): Promise<{ kind: RepDevelopmentSaveEventKind; report: string } | null> {
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
   const actor = hrIdForStorage(access.hrId);
@@ -1281,17 +1305,23 @@ async function saveCoaching(
     visit_type: visitType,
   };
   const result = existing
-    ? await supabase.from("rep_field_coaching_reports").update(row).eq("id", existing.id)
-    : await supabase.from("rep_field_coaching_reports").insert({
-        ...row,
-        coach_hr_id: coach.hrId,
-        coach_role: access.role,
-        created_by: actor,
-        rep_hr_id: loaded.rep.hrId,
-      });
+    ? await supabase.from("rep_field_coaching_reports").update(row).eq("id", existing.id).select("id").single()
+    : await supabase
+        .from("rep_field_coaching_reports")
+        .insert({
+          ...row,
+          coach_hr_id: coach.hrId,
+          coach_role: access.role,
+          created_by: actor,
+          rep_hr_id: loaded.rep.hrId,
+        })
+        .select("id")
+        .single();
   if (result.error) throw result.error;
-  // Told once: on the save that shares it, never on a later save of a report already shared.
-  return share && !alreadyShared ? "coachingShared" : null;
+  // Told once: on the save that shares it, never on a later save of a report already shared. The
+  // notice opens that very report, not whichever is newest.
+  const savedId = String((result.data as { id?: string | null } | null)?.id ?? existing?.id ?? "");
+  return share && !alreadyShared && savedId ? { kind: "coachingShared", report: savedId } : null;
 }
 
 async function saveCompetency(
@@ -1522,34 +1552,54 @@ const eventTabs: Record<RepDevelopmentSaveEventKind, RepDevelopmentSaveEvent["ta
 export async function saveRepDevelopment(
   access: AccessContext,
   input: RepDevelopmentSaveInput,
-): Promise<{ record: RepDevelopmentRecord; event: RepDevelopmentSaveEvent | null }> {
+): Promise<{ record: RepDevelopmentRecord | null; event: RepDevelopmentSaveEvent | null }> {
   await assertTestAccountWriteIsDryRun(access);
   const loaded = await loadRep(access, input.repHrId, input.year);
-  let kind: RepDevelopmentSaveEventKind | null;
-  if (input.form === "coaching") kind = await saveCoaching(access, loaded, input.action, input.payload);
-  else if (input.form === "competency") kind = await saveCompetency(access, loaded, input.action, input.payload);
-  else if (input.form === "appraisal") kind = await saveAppraisal(access, loaded, input.action, input.payload);
+  let saved: { kind: RepDevelopmentSaveEventKind; report: string | null } | null;
+  if (input.form === "coaching") saved = await saveCoaching(access, loaded, input.action, input.payload);
+  else if (input.form === "competency") saved = withoutReport(await saveCompetency(access, loaded, input.action, input.payload));
+  else if (input.form === "appraisal") saved = withoutReport(await saveAppraisal(access, loaded, input.action, input.payload));
   else throw new RepDevelopmentError("Unknown form.");
-  const record = await getRepDevelopmentRecord(access, input.repHrId, { year: loaded.year });
-  if (!kind) return { event: null, record };
+  const event = saved ? saveEvent(access, loaded, saved.kind, saved.report) : null;
+  // The write has landed. A read-back that fails must not lose the notice: the route still tells
+  // whoever is to be told, and says the form could not be read back.
+  try {
+    return { event, record: await getRepDevelopmentRecord(access, input.repHrId, { year: loaded.year }) };
+  } catch (error) {
+    logError("A Rep Development save landed but the record could not be read back", {
+      error,
+      labels: { event: "rep_development_read_back_failed" },
+    });
+    return { event, record: null };
+  }
+}
+
+function withoutReport(kind: RepDevelopmentSaveEventKind | null): { kind: RepDevelopmentSaveEventKind; report: null } | null {
+  return kind ? { kind, report: null } : null;
+}
+
+/** What just happened, from the forms as they were loaded for the save. */
+function saveEvent(
+  access: AccessContext,
+  loaded: LoadedRep,
+  kind: RepDevelopmentSaveEventKind,
+  report: string | null,
+): RepDevelopmentSaveEvent {
   // An appraisal's signature is told to whoever wrote it; everything else to the seat's manager today.
   const manager =
     findPerson(loaded.directory, kind === "appraisalSigned" ? loaded.appraisal?.manager_hr_id : null) ??
     findPerson(loaded.directory, loaded.rep.managerHrId);
   return {
-    event: {
-      actorHrId: loaded.viewerPerson?.hrId ?? access.hrId ?? null,
-      actorName: personName(loaded.viewerPerson),
-      kind,
-      lineName: loaded.rep.lineName ?? null,
-      managerHrId: manager?.hrId ?? null,
-      managerName: personName(manager),
-      repHrId: loaded.rep.hrId,
-      repName: personName(loaded.rep) ?? "Medical Representative",
-      report: kind === "coachingShared" ? "latest" : null,
-      tab: eventTabs[kind],
-      year: loaded.year,
-    },
-    record,
+    actorHrId: loaded.viewerPerson?.hrId ?? access.hrId ?? null,
+    actorName: personName(loaded.viewerPerson),
+    kind,
+    lineName: loaded.rep.lineName ?? null,
+    managerHrId: manager?.hrId ?? null,
+    managerName: personName(manager),
+    repHrId: loaded.rep.hrId,
+    repName: personName(loaded.rep) ?? "Medical Representative",
+    report,
+    tab: eventTabs[kind],
+    year: loaded.year,
   };
 }

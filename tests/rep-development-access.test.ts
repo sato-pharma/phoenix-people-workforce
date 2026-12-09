@@ -308,6 +308,24 @@ function runOnlyOneFileTells() {
     "a save is told about only after it succeeded, and after the reply has gone",
   );
   assert.match(route, /NextResponse\.json\(\{ data: record, /, "the reply carries the record, never the event");
+  const save = functionBody(service, "export async function saveRepDevelopment(");
+  assert.ok(
+    save.indexOf("saveEvent(access, loaded") >= 0 && save.indexOf("saveEvent(access, loaded") < save.indexOf("getRepDevelopmentRecord("),
+    "the event is built before the record is read back",
+  );
+  assert.match(save, /catch \(error\) \{[\s\S]*?return \{ event, record: null \};/, "a read-back that fails keeps the event, so the notice still goes");
+  assert.match(
+    route,
+    /notifyRepDevelopmentEvent\(event\)\);\s*\}\s*if \(!record\) \{\s*return NextResponse\.json\(\{ error: [^}]*\}, \{ status: 500 \}\);/,
+    "the notice is handed over first; then a save with no record says it went through and to reload",
+  );
+  const waiting = functionBody(service, "export async function getRepDevelopmentWaitingList(");
+  assert.match(
+    waiting,
+    /\.from\("rep_performance_appraisals"\)[\s\S]*?\.lt\("review_year", year\)[\s\S]*?\.not\("shared_at", "is", null\)[\s\S]*?\.is\("hr_acknowledged_at", null\)/,
+    "the weekly list also reads an earlier year's shared, unsigned appraisal, so 1 January never drops it",
+  );
+  assert.match(waiting, /detail: `Review year \$\{earlierYear\}`/, "and names the year it is for");
 }
 
 // WHO CHANGES THE SETTINGS, AND WHO IS A FILLER ON THE DIRECTORY (owner, 9 Dec 2026: "setting page for
@@ -339,6 +357,12 @@ function runSettingsAndTheWeeklyListsPeople() {
   assert.ok(order.every((at) => at >= 0), "the save asks the dry run, the gate and the problems, then writes");
   assert.deepEqual([...order].sort((left, right) => left - right), order, "in that order: nothing is written before it is allowed and fits");
   assert.match(save, /if \(problems\.length > 0\) throw new RepDevelopmentError\(/, "a rule that does not fit refuses the whole save");
+  assert.match(
+    save,
+    /Object\.keys\(input\)\.length === 0\) \{\s*throw new RepDevelopmentError\("Nothing to save/,
+    "a save with no rules in it is refused, never read as every rule back to its start",
+  );
+  assert.ok(save.indexOf("Nothing to save") < save.indexOf("writeRepDevelopmentSettings("), "and refused before anything is written");
   assert.match(save, /some\(\(code\) => !offered\.has\(code\)\)/, "a focus product must be one the line really sells");
 
   const route = source("../app/api/coaching/rep-development/settings/route.ts");

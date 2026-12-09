@@ -123,6 +123,22 @@ function runWhatASaveIsRefusedFor() {
     "Overdue days must be a whole number from 7 to 365, or empty for no flag.",
   ]);
   assert.deepEqual(repDevelopmentSettingsProblems({ coachingOverdueDays: "soon" }).length, 1, "a number typed wrong is refused, never read as empty");
+  assert.deepEqual(
+    repDevelopmentSettingsProblems({ coachingOverdueDays: 14.5 }),
+    ["Overdue days must be a whole number from 7 to 365, or empty for no flag."],
+    "a fraction of a day is refused, never rounded and saved as another number",
+  );
+  const tooMany = Array.from({ length: 41 }, (_, index) => `P${index + 1}`);
+  assert.deepEqual(
+    repDevelopmentSettingsProblems({ focusProducts: { cns: { productCodes: tooMany, targetSharePct: 40 } } }),
+    ["CNS: choose at most 40 focus products."],
+    "a 41st focus product is refused, never dropped without a word",
+  );
+  assert.deepEqual(
+    repDevelopmentSettingsProblems({ focusProducts: { cns: { productCodes: [...tooMany.slice(0, 40), "p1", " P2 "], targetSharePct: 40 } } }),
+    [],
+    "the same product twice counts once",
+  );
   assert.deepEqual(repDevelopmentSettingsProblems({ pharmacyCallsPerDay: 40 }), [
     "Pharmacy visits a day must be a number up to 20, or empty to leave the KPI unscored.",
   ]);

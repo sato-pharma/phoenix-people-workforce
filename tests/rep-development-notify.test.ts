@@ -167,6 +167,12 @@ export async function runRepDevelopmentNotifyTests() {
   assert.equal(shared[0].actionUrl, "/employee-portals/rep-development/CN-0900?tab=appraisal&year=2026", "the notice opens that rep's appraisal");
   assert.notEqual(shared[0].idempotencyKey, shared[1].idempotencyKey, "each reader has a key of their own, so one never overwrites the other");
   assert.equal(shared[0].idempotencyKey, "rep-development:appraisal_shared:CN-0900:2026:2026-12-12:TM-0001");
+  const firstReport = repDevelopmentEventNotices(event("coachingShared", { report: "report-1", tab: "coaching" }), { openToReps: true, today: "2026-12-12", trainingManagerHrIds: [] });
+  const secondReport = repDevelopmentEventNotices(event("coachingShared", { report: "report-2", tab: "coaching" }), { openToReps: true, today: "2026-12-12", trainingManagerHrIds: [] });
+  assert.ok(firstReport.length > 0 && firstReport.length === secondReport.length);
+  assert.match(firstReport[0].actionUrl ?? "", /[?&]report=report-1(&|$)/, "the notice opens the report that was shared, never the newest");
+  assert.match(firstReport[0].idempotencyKey, /:2026-12-12:report-1:/, "the report's id is in the key");
+  assert.notEqual(firstReport[0].idempotencyKey, secondReport[0].idempotencyKey, "a second report shared the same day is a notice of its own");
   for (const kind of repDevelopmentSaveEventKinds) {
     const notices = repDevelopmentEventNotices(event(kind), { openToReps: true, today: "2026-12-12", trainingManagerHrIds: [TRAINING] });
     assert.ok(notices.length > 0, `${kind}: somebody is told once reps are open`);

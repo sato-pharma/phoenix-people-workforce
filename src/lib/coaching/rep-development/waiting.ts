@@ -40,9 +40,9 @@ export type RepDevelopmentSaveEvent = {
   /** Who pressed the button. */
   actorHrId: string | null;
   actorName: string | null;
-  /** The form the notice opens, and the coaching report if it is one. */
+  /** The form the notice opens, and the coaching report if it is one: its id, so the notice opens that very report. */
   tab: RepDevelopmentTab;
-  report?: RepDevelopmentReportRequest | null;
+  report?: RepDevelopmentReportRequest | string | null;
 };
 
 /** One waiting step, as a line of the weekly list. */

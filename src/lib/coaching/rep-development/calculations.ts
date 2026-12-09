@@ -836,7 +836,8 @@ export function appraisalFiguresFromStored(stored: StoredKpiFigures): Partial<Re
 
     const covers = describeMonths(crmMonths.map(([month]) => month));
     // A month read before the measures existed carries none of the counts the halves are summed from.
-    const oldRead = crmMonths.length > 0 && crmMonths.every(([, entry]) => entry.workingDays === null);
+    // One such month is enough: scoring the rest alone would quietly drop it, so all are read again.
+    const oldRead = crmMonths.some(([, entry]) => entry.workingDays === null);
 
     const am = callsPart("AM calls", crmMonths, (entry) => entry.amVerified, (entry) => entry.amTarget);
     const pm = callsPart("PM calls", crmMonths, (entry) => entry.pmVerified, (entry) => entry.pmTarget);
