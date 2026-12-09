@@ -14,6 +14,7 @@ import {
   isRepDevelopmentRep,
   isRepDevelopmentSubject,
 } from "../src/lib/coaching/rep-development/access.ts";
+import { REP_DEVELOPMENT_OPEN_TO_REPS } from "../src/lib/coaching/rep-development/rollout.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // WHO FILLS, READS AND SIGNS THE THREE REP DEVELOPMENT FORMS (owner, 9 Dec 2026, Salma Labib's
@@ -127,8 +128,44 @@ function runWhoReads() {
 }
 
 function runTheRepReadsHisOwn() {
-  assert.equal(canOpenRepDevelopment(viewer("Medical Rep", "R-1")), true, "a Medical Rep opens his own forms");
-  assert.equal(canOpenRepDevelopment(viewer("Medical Rep", null)), false, "a Medical Rep with no HR id has no forms to open");
+  // MANAGERS FIRST, REPS LATER (owner, 9 Dec 2026: asked who sees it at go-live, he chose "Managers
+  // first, reps later"). One switch, and it is CLOSED. Opening it is his word, in the PR that flips it.
+  assert.equal(
+    REP_DEVELOPMENT_OPEN_TO_REPS,
+    false,
+    "Rep Development is closed to Medical Reps until the owner says to open it — never flip rollout.ts without his word",
+  );
+  assert.equal(canOpenRepDevelopment(viewer("Medical Rep", "R-1")), false, "while it is closed a Medical Rep has no door at all");
+  assert.equal(canOpenRepDevelopment(viewer("Medical Rep", "R-1"), false), false, "closed means closed for a Medical Rep");
+  assert.equal(canOpenRepDevelopment(viewer("Medical Rep", "R-1"), true), true, "once opened, a Medical Rep opens his own forms");
+  assert.equal(canOpenRepDevelopment(viewer("Medical Rep", null), true), false, "a Medical Rep with no HR id has no forms to open");
+  for (const role of ["District Manager", "Regional Manager", "National Sales Manager", "Training Manager", "SFE Manager", "CEO", "Super Admin"] as const) {
+    assert.equal(canOpenRepDevelopment(viewer(role, "X-1"), false), true, `the switch closes nobody but the Medical Rep — ${role} still opens it`);
+  }
+  for (const role of ["Employee", "Marketing Manager", "Product Manager", "Manager", "HR Operations"] as const) {
+    assert.equal(canOpenRepDevelopment(viewer(role, "X-1"), true), false, `opening it to the reps opens it to nobody else — ${role}`);
+  }
+  // The three readers of the switch: the matrix, the door, the portal row. None may hold its own copy.
+  assert.ok(
+    stripComments(source("../src/lib/auth/permissions.ts")).includes(
+      'if (role === "Medical Rep") return REP_DEVELOPMENT_OPEN_TO_REPS ? ["read", "update"] : [];',
+    ),
+    "the permission matrix empties the Medical Rep's rep_development grant while the switch is closed",
+  );
+  assert.deepEqual(
+    [...(permissionMatrix["Medical Rep"].rep_development ?? [])],
+    [],
+    "while it is closed a Medical Rep holds no rep_development action, so the API answers 403 before the service is asked",
+  );
+  assert.ok(
+    stripComments(source("../src/lib/employee-portal/navigation.ts")).includes("isMedicalRep && REP_DEVELOPMENT_OPEN_TO_REPS"),
+    "the portal row is offered to a Medical Rep only through the switch",
+  );
+  assert.equal(
+    stripComments(source("../src/lib/coaching/rep-development/rollout.ts")).includes("import "),
+    false,
+    "rollout.ts imports nothing: permissions.ts reads it, and a cycle there breaks every page",
+  );
   assert.equal(isRepDevelopmentSubject(viewer("Medical Rep", "r-1"), "R-1"), true, "HR ids match whatever their case");
   assert.equal(isRepDevelopmentSubject(viewer("Medical Rep", "R-2"), "R-1"), false, "never another rep's forms");
   assert.equal(isRepDevelopmentSubject(viewer("CEO", null), "R-1"), false);
@@ -257,7 +294,7 @@ function runSignOffAndPermissions() {
   const expected: Partial<Record<PhoenixRole, string[]>> = {
     CEO: ["read"],
     "District Manager": ["read", "update"],
-    "Medical Rep": ["read", "update"],
+    "Medical Rep": REP_DEVELOPMENT_OPEN_TO_REPS ? ["read", "update"] : [],
     "National Sales Manager": ["read"],
     "Regional Manager": ["read"],
     "SFE Manager": ["read"],

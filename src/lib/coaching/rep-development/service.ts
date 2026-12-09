@@ -65,6 +65,7 @@ import {
   type TeamTnaRow,
   type TextMap,
 } from "@/lib/coaching/rep-development/calculations";
+import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import {
   appraisalKpis,
   appraisalPotentials,
@@ -189,6 +190,8 @@ export type RepDevelopmentViewer = {
   /** The viewer fills the District Manager's side for this rep. */
   canFill: boolean;
   canHrSignOff: boolean;
+  /** False while Rep Development is closed to Medical Reps (rollout.ts): what is shared waits for them. */
+  repsCanOpen: boolean;
 };
 
 export type FieldCoachingReportView = {
@@ -669,6 +672,7 @@ function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecor
       canHrSignOff: viewer.canHrSignOff,
       isRep,
       name: personName(loaded.viewerPerson),
+      repsCanOpen: REP_DEVELOPMENT_OPEN_TO_REPS,
       role: access.role,
     },
     year,

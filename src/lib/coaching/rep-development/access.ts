@@ -16,6 +16,8 @@
 //             self-rating" — so neither side is sent the other's ratings until both are handed in.
 //             The masking is done in the service, on the server, never by hiding a column.
 //   HR / L&D  the appraisal's third signature: the Training Manager or the Super Admin.
+//   closed    MANAGERS FIRST, REPS LATER (owner, 9 Dec 2026): until he opens it, a Medical Rep has no
+//             door at all — rollout.ts holds the one switch, and the matrix and the portal row read it.
 //
 // THIS IS NOT THE TEAM COACHING SKILLS SURVEY. That quarterly survey is never shown to the person
 // rated (owner and Salma Labib, 2026-10-31) and none of its rules or data are touched here.
@@ -25,6 +27,7 @@ import { normalizeHrId, type AccessContext, type PhoenixRole } from "@/lib/auth/
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { resolveJobFunctionRole } from "@/lib/employees/job-function";
 import { hrIdsMatch } from "@/lib/hr-id";
+import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import {
   isWithinManagerHierarchy,
   reportsToManagerSeat,
@@ -72,9 +75,17 @@ export function canOpenRepDevelopmentTeam(viewer: RepDevelopmentViewer): boolean
   return companyReaders.has(viewer.role) || chainReaders.has(viewer.role);
 }
 
-/** Anyone the page opens for at all: the team view's readers, and a Medical Rep for his own forms. */
-export function canOpenRepDevelopment(viewer: RepDevelopmentViewer): boolean {
-  return canOpenRepDevelopmentTeam(viewer) || (viewer.role === "Medical Rep" && Boolean(normalizeHrId(viewer.hrId)));
+/**
+ * Anyone the page opens for at all: the team view's readers, and a Medical Rep for his own forms —
+ * but only once Rep Development is opened to the reps (owner, 9 Dec 2026: "Managers first, reps
+ * later"; the switch is rollout.ts). `openToReps` is a parameter so the test can ask both answers.
+ */
+export function canOpenRepDevelopment(
+  viewer: RepDevelopmentViewer,
+  openToReps: boolean = REP_DEVELOPMENT_OPEN_TO_REPS,
+): boolean {
+  if (canOpenRepDevelopmentTeam(viewer)) return true;
+  return openToReps && viewer.role === "Medical Rep" && Boolean(normalizeHrId(viewer.hrId));
 }
 
 export function canFillRepDevelopment(viewer: RepDevelopmentViewer): boolean {

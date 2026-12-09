@@ -4,6 +4,7 @@
 
 import Link from "next/link";
 
+import { repDevelopmentClosedToRepsNotice } from "@/lib/coaching/rep-development/rollout";
 import type { RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import { repDevelopmentTabOrder, repDevelopmentTabs, type RepDevelopmentTab } from "@/lib/coaching/rep-development/vocabulary";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,13 @@ export function RepDevelopmentRecordView({
           </div>
         ) : null}
       </div>
+
+      {/* Managers first, reps later (owner, 9 Dec 2026): say plainly that nothing shared reaches the rep yet. */}
+      {record.viewer.repsCanOpen === false && !record.viewer.isRep ? (
+        <p className="border border-l-4 border-slate-200 border-l-slate-400 bg-white px-4 py-3 text-sm text-slate-700">
+          {repDevelopmentClosedToRepsNotice}
+        </p>
+      ) : null}
 
       {!record.rep.active ? (
         <p className="border border-l-4 border-slate-200 border-l-slate-400 bg-white px-4 py-3 text-sm text-slate-700">

@@ -8,6 +8,7 @@ import { phxButtonGhostClassName } from "@/components/ui/form-kit";
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { isForbiddenError, resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canOpenRepDevelopment } from "@/lib/coaching/rep-development/access";
+import { repDevelopmentUnavailableMessage } from "@/lib/coaching/rep-development/rollout";
 import { getRepDevelopmentRecord, RepDevelopmentError, type RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import { parseRepDevelopmentTab, repDevelopmentTitle } from "@/lib/coaching/rep-development/vocabulary";
 
@@ -48,7 +49,7 @@ export default async function RepDevelopmentRecordPortalPage({ params, searchPar
   if (!canOpenRepDevelopment(access) || !(await canAccess(access, "rep_development", "read"))) {
     return (
       <EmployeePortalEmptyState
-        message="These forms are for Medical Representatives, their managers and the Training Manager."
+        message={repDevelopmentUnavailableMessage}
         title="Rep Development unavailable"
       />
     );

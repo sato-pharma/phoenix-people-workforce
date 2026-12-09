@@ -20,6 +20,8 @@ import { SignedOutRefusal } from "@/lib/auth/signed-out-refusal";
 import { adminShellEmployeeRoles } from "@/lib/auth/admin-shell-roles";
 // The one portal-role list, shared with the landing path. It imports only a TYPE back from here.
 import { isPortalShellRole } from "@/lib/auth/portal-shell-roles";
+// The one switch that keeps Rep Development closed to Medical Reps. The file imports nothing.
+import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 
 export const phoenixRoles = [
   "Employee",
@@ -847,7 +849,10 @@ function hardBoundaryAllowedActions(role: PhoenixRole, resource: PermissionResou
       // The owner, 9 Dec 2026: the District Manager fills the three forms, the Medical Rep fills his own
       // side and acknowledges, the Training Manager and the Super Admin give the HR / L&D sign-off
       // (all `update`); the chain above, the CEO and the SFE Manager read. Nobody else, by any override.
-      if (role === "Super Admin" || role === "District Manager" || role === "Training Manager" || role === "Medical Rep") {
+      // MANAGERS FIRST, REPS LATER (owner, 9 Dec 2026): a Medical Rep holds nothing here until the
+      // one switch in src/lib/coaching/rep-development/rollout.ts is opened on his word.
+      if (role === "Medical Rep") return REP_DEVELOPMENT_OPEN_TO_REPS ? ["read", "update"] : [];
+      if (role === "Super Admin" || role === "District Manager" || role === "Training Manager") {
         return ["read", "update"];
       }
       if (role === "CEO" || role === "SFE Manager" || role === "National Sales Manager" || role === "Regional Manager") {
@@ -1502,7 +1507,9 @@ const defaultPermissionMatrix: PermissionMap = {
   },
   "Medical Rep": {
     // Rep Development (owner, 9 Dec 2026): his OWN three forms only — his self-assessment, his comments
-    // and his acknowledgement. The service refuses anybody else's.
+    // and his acknowledgement. The service refuses anybody else's. CLOSED to him until the owner opens
+    // it ("Managers first, reps later"): the hard boundary below empties this while
+    // REP_DEVELOPMENT_OPEN_TO_REPS is false, so the grant is written once and opens with one switch.
     rep_development: ["read", "update"],
     attendance: ["read"],
     crm_visits: ["read"],

@@ -170,8 +170,9 @@ export function runEmployeePortalNavigationTests() {
   assert.equal(medicalRep.showTeamCoachingTab, false, "Medical Rep should not see Team Coaching Reports");
   // The Team Coaching Skills Survey replaced the old form (owner, 2026-10-31): never shown to the person rated.
   assert.equal(medicalRep.showCoachingSkillsSurveyTab, false, "Medical Rep must never see the Coaching Skills Survey");
-  // Rep Development (owner, 9 Dec 2026) is the opposite: its three forms are discussed with him and signed by him.
-  assert.equal(medicalRep.showRepDevelopmentTab, true, "Medical Rep opens his own three Rep Development forms");
+  // Rep Development (owner, 9 Dec 2026): its three forms are discussed with him and signed by him, but it is
+  // CLOSED to Medical Reps until the owner opens it ("Managers first, reps later"; src/lib/coaching/rep-development/rollout.ts).
+  assert.equal(medicalRep.showRepDevelopmentTab, false, "Medical Rep has no Rep Development row until the owner opens it to the reps");
 
   // The APP ACCESS role is authoritative and now takes precedence over the job title in
   // resolvePortalRole (fix 2026-08-15; see tests/portal-nav-acting-dm-uses-app-role.test.ts for the

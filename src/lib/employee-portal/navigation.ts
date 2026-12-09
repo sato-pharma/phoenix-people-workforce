@@ -1,5 +1,6 @@
 import { parseRoleStrict, permissionMatrix, type PhoenixRole } from "@/lib/auth/permissions";
 import { canonicalHrIdKey } from "@/lib/hr-id";
+import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import { resolveJobFunctionRole } from "@/lib/employees/job-function";
 import { DOCTOR_COVERAGE_PORTAL_ROLES } from "@/lib/crm/doctor-coverage-roles";
 import { DOCTOR_LIST_PORTAL_ROLES } from "@/lib/crm/doctor-list-roles";
@@ -990,13 +991,14 @@ export function resolveEmployeePortalNavVisibility(
     // isDistrictManager: the Head-Office "Manager" rung rates no Medical Reps.
     showCoachingSkillsSurveyTab:
       resolvedRole === "District Manager" || isRegionalManager || isNationalSalesManager || isTrainingManager,
-    // Rep Development (owner, 9 Dec 2026). The same managers, and the Medical Rep for his own forms.
+    // Rep Development (owner, 9 Dec 2026). The same managers, and the Medical Rep for his own forms
+    // once it is opened to the reps ("Managers first, reps later": rollout.ts holds the switch).
     showRepDevelopmentTab:
       resolvedRole === "District Manager" ||
       isRegionalManager ||
       isNationalSalesManager ||
       isTrainingManager ||
-      isMedicalRep,
+      (isMedicalRep && REP_DEVELOPMENT_OPEN_TO_REPS),
     // Regional Manager included: getEmployeePortalVacancies already has an RM branch that bounds
     // open seats to the RM's own line AND the regions in their management subtree, so the data was
     // there — the missing `vacancies` grant (added to defaultPermissionMatrix) and this flag were

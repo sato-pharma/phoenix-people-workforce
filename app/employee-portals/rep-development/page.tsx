@@ -5,6 +5,7 @@ import { EmployeePortalEmptyState, EmployeePortalPageShell } from "@/components/
 import { canAccess, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { canOpenRepDevelopment } from "@/lib/coaching/rep-development/access";
+import { repDevelopmentUnavailableMessage } from "@/lib/coaching/rep-development/rollout";
 import { getRepDevelopmentWorkspace } from "@/lib/coaching/rep-development/service";
 import { repDevelopmentLead, repDevelopmentTitle } from "@/lib/coaching/rep-development/vocabulary";
 
@@ -39,7 +40,7 @@ export default async function RepDevelopmentPortalPage({ searchParams }: PagePro
   if (!canOpenRepDevelopment(access) || !(await canAccess(access, "rep_development", "read"))) {
     return (
       <EmployeePortalEmptyState
-        message="These forms are for Medical Representatives, their managers and the Training Manager."
+        message={repDevelopmentUnavailableMessage}
         title="Rep Development unavailable"
       />
     );
