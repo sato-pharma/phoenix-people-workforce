@@ -246,6 +246,12 @@ export type OfferRecord = OfferFields & {
   acceptedVia?: "candidate_form" | "hr" | null;
   /** The employee record the joining form created. Null until he submits, and for a hand-recorded acceptance. */
   employeeHrId?: string | null;
+  /**
+   * Accepted on the joining form with a required hiring document still missing (owner, 2026-12-09):
+   * the date the candidate postponed his hire to. The record is made on its own when the last document
+   * arrives, so the Offers screen offers no "Add employee" while this is set. Null otherwise.
+   */
+  joiningDocumentsDueOn?: string | null;
   /** Who was secretly copied (BCC) when it was sent. Empty for a draft, and for an offer sent to the candidate alone. */
   bccRecipients: string[];
   /** Who was openly copied (CC) when it was sent. Empty for a draft, and for an offer sent to the candidate alone. */

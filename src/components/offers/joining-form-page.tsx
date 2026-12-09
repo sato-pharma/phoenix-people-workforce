@@ -12,6 +12,7 @@ import {
   type JoiningLang,
 } from "@/components/offers/joining-form-copy";
 import {
+  JOINING_FORM_DOCUMENTS,
   JOINING_FORM_EDUCATION_OPTIONS,
   JOINING_FORM_FACE_PHOTO_FIELD,
   JOINING_FORM_GENDER_OPTIONS,
@@ -20,10 +21,15 @@ import {
   JOINING_FORM_PHOTO_FIELDS,
   JOINING_FORM_PHOTO_TYPES,
   JOINING_FORM_PHOTO_UNREADABLE,
+  JOINING_POSTPONE_CHOICES,
+  missingRequiredDocuments,
   readEgyptianNationalId,
+  validateJoiningDocument,
   validateJoiningFacePhoto,
   validateJoiningForm,
   validateJoiningIdPhotos,
+  validateJoiningPostponement,
+  type JoiningDocumentField,
   type JoiningFormAnswers,
   type JoiningFormField,
   type JoiningFormUploadField,
@@ -53,11 +59,20 @@ import type { JoiningFormView } from "@/lib/offers/joining-form-service";
  * THE PHOTO (owner, 2026-10-08) — optional, labelled just "Photo". Shrunk the same way; Submit makes it
  * the new record's profile photo and files it beside "(6) personal photos" without ticking that slot.
  *
+ * THE HIRING DOCUMENTS, THE POSTPONEMENT AND THE INSURANCE ANSWER (owner, 2026-12-09). The gender is
+ * read from the national ID, never asked. Each hiring document uploads the moment it is chosen; the
+ * qualification certificate, birth certificate and work record are required from everyone and the
+ * military certificate from men, the rest only if he has them. With a required one missing he chooses
+ * how long to postpone his hire (2 days, 5 days, a week, or a number he types), Submit accepts the offer
+ * without making the record, and the page becomes the documents page until the last one arrives. Last,
+ * he answers whether he wants the GlobeMed medical insurance.
+ *
  * Mobile first: the candidate opens it from a phone's mail app. One column at 375px, the step rail
  * only from 1024px, nothing that scrolls sideways, and nothing cut with an ellipsis.
  */
 
 type OpenView = Extract<JoiningFormView, { kind: "open" }>;
+type DocumentsView = Extract<JoiningFormView, { kind: "documents" }>;
 type Done = { hrId: string; satoEmail: string | null; satoEmailReason: string | null };
 type FieldKey = JoiningFormField | JoiningFormUploadField;
 type Photo = { file: File; url: string };
@@ -831,13 +846,209 @@ function selectStyle(lang: JoiningLang): React.CSSProperties {
 }
 
 /** The fields Submit needs, in page order — what the progress rail counts and Submit focuses. */
-function requiredFields(answers: JoiningFormAnswers, hasAreaList: boolean): FieldKey[] {
-  const fields: FieldKey[] = ["fullName", "fullNameAr", "nationalId", "gender", "birthDate", ...JOINING_FORM_PHOTO_FIELDS, "mobileNumber", "personalEmail", "education"];
+function requiredFields(answers: JoiningFormAnswers, hasAreaList: boolean, missingDocuments: number): FieldKey[] {
+  const fields: FieldKey[] = ["fullName", "fullNameAr", "nationalId", "birthDate", ...JOINING_FORM_PHOTO_FIELDS, "mobileNumber", "personalEmail", "education"];
   if (answers.education === "Other") fields.push("educationOther");
   fields.push("residenceArea");
   if (hasAreaList && answers.residenceArea === JOINING_FORM_OTHER_AREA) fields.push("residenceAreaOther");
   fields.push("residenceCity", "residenceAddress");
+  // A required hiring document missing asks how long to postpone the hire; the insurance answer is last.
+  if (missingDocuments > 0) {
+    fields.push("postponeChoice");
+    if (answers.postponeChoice === "other") fields.push("postponeDaysOther");
+  }
+  fields.push("medicalInsurance");
   return fields;
+}
+
+// ── The hiring documents (owner, 2026-12-09) ─────────────────────────────────────────────────────
+
+type DocumentState = { error?: string; fileName?: string; uploading?: boolean };
+type DocumentNeed = "optional" | "required" | "requiredMen";
+
+const DOCUMENTS_FAILED = "We could not upload this file just now. Please try again.";
+
+/**
+ * The hiring documents uploaded from this link: each goes to the server the moment it is chosen (a
+ * photo shrunk first, exactly like the ID photos; a PDF as it is), so a reload — or a postponed hire
+ * finished days later — keeps what was sent. Messages are kept in English and shown translated.
+ */
+function useJoiningDocuments(token: string, initial: Array<{ field: JoiningDocumentField; fileName: string }>) {
+  const [docs, setDocs] = useState<Partial<Record<JoiningDocumentField, DocumentState>>>(() =>
+    Object.fromEntries(initial.map((doc) => [doc.field, { fileName: doc.fileName }])),
+  );
+  const patch = (field: JoiningDocumentField, next: DocumentState) => setDocs((current) => ({ ...current, [field]: { ...current[field], ...next } }));
+
+  async function upload(field: JoiningDocumentField, picked: File): Promise<{ missing: JoiningDocumentField[] | null } | null> {
+    patch(field, { error: undefined, uploading: true });
+    const stem = picked.name.replace(/\.[A-Za-z0-9]{1,5}$/, "") || field;
+    const prepared = await preparePhoto(picked, stem);
+    if (!("file" in prepared)) {
+      patch(field, { error: JOINING_FORM_PHOTO_UNREADABLE, uploading: false });
+      return null;
+    }
+    const problem = validateJoiningDocument({ contentType: prepared.file.type, size: prepared.file.size });
+    if (problem) {
+      patch(field, { error: problem, uploading: false });
+      return null;
+    }
+    try {
+      const body = new FormData();
+      body.append("field", field);
+      body.append("file", prepared.file);
+      const response = await fetch(`/api/public/offer-acceptance/${encodeURIComponent(token)}/documents`, { body, method: "POST" });
+      const payload = (await response.json().catch(() => ({}))) as { fileName?: string; message?: string; missing?: JoiningDocumentField[] | null; ok?: boolean };
+      if (response.ok && payload.ok) {
+        patch(field, { error: undefined, fileName: payload.fileName ?? prepared.file.name, uploading: false });
+        return { missing: payload.missing ?? null };
+      }
+      patch(field, { error: payload.message ?? DOCUMENTS_FAILED, uploading: false });
+    } catch {
+      patch(field, { error: DOCUMENTS_FAILED, uploading: false });
+    }
+    return null;
+  }
+
+  const uploaded = (Object.keys(docs) as JoiningDocumentField[]).filter((field) => Boolean(docs[field]?.fileName));
+  return { docs, upload, uploaded };
+}
+
+function documentNeed(required: "all" | "male" | "optional", gender: "female" | "male" | null): DocumentNeed {
+  if (required === "all") return "required";
+  if (required === "male") return gender === "male" ? "required" : "requiredMen";
+  return "optional";
+}
+
+/**
+ * One hiring document: its name and whether it is needed, what was uploaded, and a button that is
+ * the file input's label — a photo or a PDF, from the camera, the gallery or the files. A second,
+ * smaller control opens the camera straight away. Wraps on a phone; never scrolls sideways.
+ */
+function DocumentRow({
+  field,
+  highlight,
+  label,
+  need,
+  onPick,
+  state,
+}: {
+  field: JoiningDocumentField;
+  highlight: boolean;
+  label: string;
+  need: DocumentNeed;
+  onPick: (file: File) => void;
+  state: DocumentState | undefined;
+}) {
+  const { lang, t } = useCopy();
+  const id = `jf-doc-${field}`;
+  const take = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) onPick(file);
+  };
+  const missing = need === "required" && !state?.fileName;
+  const tag = need === "required" ? t.hiring.required : need === "requiredMen" ? t.hiring.requiredMen : t.hiring.optional;
+  const action =
+    "relative inline-flex min-h-[44px] cursor-pointer items-center border px-4 text-[13px] font-bold leading-snug transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#111820]";
+  return (
+    <li className={`border-b border-s-[3px] border-b-[#e9eef1] py-4 pe-5 ps-4 sm:pe-7 sm:ps-6 ${state?.error || (highlight && missing) ? "border-s-[#b91c1c]" : state?.fileName ? "border-s-[#0879b8]" : "border-s-transparent"}`}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1 basis-[220px]">
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="text-[15px] font-bold leading-snug text-[#111820]">{label}</span>
+            <Tag>{tag}</Tag>
+          </p>
+          <p className={`mt-1 text-[13px] leading-snug [overflow-wrap:anywhere] ${state?.fileName ? "text-[#06628f]" : "text-[#69757e]"}`}>
+            {state?.uploading ? t.hiring.uploading : state?.fileName ? `${t.hiring.uploaded} · ${state.fileName}` : "—"}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label className={`${action} ${state?.fileName ? "border-[#cdd6dc] text-[#111820] hover:border-[#0879b8]" : "border-[#0879b8] text-[#0879b8] hover:bg-[#0879b8] hover:text-white"}`} htmlFor={id}>
+            {state?.uploading ? t.hiring.uploading : state?.fileName ? t.hiring.replace : t.hiring.file}
+            <input
+              accept="image/*,application/pdf"
+              aria-describedby={state?.error ? `${id}-message` : undefined}
+              aria-invalid={state?.error ? true : undefined}
+              aria-label={label}
+              className="sr-only"
+              disabled={state?.uploading}
+              id={id}
+              onChange={take}
+              type="file"
+            />
+          </label>
+          <label className={`${action} border-[#cdd6dc] text-[#45515a] hover:border-[#0879b8]`} htmlFor={`${id}-camera`}>
+            {t.hiring.camera}
+            <input accept="image/*" capture="environment" className="sr-only" disabled={state?.uploading} id={`${id}-camera`} onChange={take} type="file" />
+          </label>
+        </div>
+      </div>
+      <Message error={state?.error ? translateMessage(lang, state.error) : undefined} id={id} />
+    </li>
+  );
+}
+
+/** The documents, in the order HR files them. A woman is never shown the military certificate. */
+function DocumentList({
+  docs,
+  gender,
+  highlight,
+  onPick,
+}: {
+  docs: Partial<Record<JoiningDocumentField, DocumentState>>;
+  gender: "female" | "male" | null;
+  highlight: boolean;
+  onPick: (field: JoiningDocumentField, file: File) => void;
+}) {
+  const { t } = useCopy();
+  const shown = JOINING_FORM_DOCUMENTS.filter((doc) => !(doc.required === "male" && gender === "female"));
+  return (
+    <ul className="-mx-5 border-t border-[#e9eef1] sm:-mx-7">
+      {shown.map((doc) => (
+        <DocumentRow
+          field={doc.field}
+          highlight={highlight}
+          key={doc.field}
+          label={t.hiring.labels[doc.field]}
+          need={documentNeed(doc.required, gender)}
+          onPick={(file) => onPick(doc.field, file)}
+          state={docs[doc.field]}
+        />
+      ))}
+    </ul>
+  );
+}
+
+/** A square choice — never the browser's round radio (the square-edge rule reaches native controls). */
+function ChoiceOption({
+  checked,
+  id,
+  label,
+  name,
+  onChange,
+  value,
+}: {
+  checked: boolean;
+  id?: string;
+  label: string;
+  name: string;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  return (
+    <label className={`flex min-h-[52px] cursor-pointer items-center gap-3 border px-4 py-3 text-[15px] leading-snug transition-colors ${checked ? "border-[#0879b8] bg-[#f3f9fc] text-[#111820]" : "border-[#cdd6dc] bg-white hover:border-[#8a959d]"}`}>
+      <input
+        checked={checked}
+        className="h-5 w-5 shrink-0 cursor-pointer appearance-none rounded-none border border-[#8a959d] bg-white checked:border-[#0879b8] checked:bg-[#0879b8] checked:shadow-[inset_0_0_0_3px_#fff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111820]"
+        id={id}
+        name={name}
+        onChange={() => onChange(value)}
+        type="radio"
+        value={value}
+      />
+      <span className="min-w-0">{label}</span>
+    </label>
+  );
 }
 
 type RailStep = { index: string; state: "done" | "active" | "waiting"; status: string; title: string };
@@ -984,6 +1195,150 @@ function JoiningFormDone({ done, view }: { done: Done; view: OpenView }) {
   );
 }
 
+/**
+ * The documents page (owner, 2026-12-09): the offer is accepted, the hire is postponed to the day he
+ * chose, and the record is made only once every required document is here. Each upload goes at once;
+ * the last required one completes the hire by itself, and the button does the same by hand.
+ */
+export function JoiningDocumentsPage({ token, view }: { token: string; view: DocumentsView }) {
+  return (
+    <SatoShell>
+      <JoiningDocuments token={token} view={view} />
+    </SatoShell>
+  );
+}
+
+function JoiningDocuments({ token, view }: { token: string; view: DocumentsView }) {
+  const { lang, t } = useCopy();
+  const documents = useJoiningDocuments(token, view.uploaded);
+  const missing = missingRequiredDocuments(view.gender, documents.uploaded);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [done, setDone] = useState<{ hrId: string; satoEmail: string | null } | null>(null);
+
+  async function complete() {
+    setBusy(true);
+    setFailure(null);
+    try {
+      const body = new FormData();
+      body.append("action", "complete");
+      const response = await fetch(`/api/public/offer-acceptance/${encodeURIComponent(token)}/documents`, { body, method: "POST" });
+      const payload = (await response.json().catch(() => ({}))) as { hrId?: string; message?: string; ok?: boolean; satoEmail?: string | null };
+      if (response.ok && payload.ok && payload.hrId) {
+        setDone({ hrId: payload.hrId, satoEmail: payload.satoEmail ?? null });
+        window.scrollTo({ behavior: "smooth", top: 0 });
+        return;
+      }
+      setFailure(payload.message ? translateMessage(lang, payload.message) : t.failure.server);
+    } catch {
+      setFailure(t.failure.network);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pick(field: JoiningDocumentField, file: File) {
+    const result = await documents.upload(field, file);
+    // The last required document completes the hire by itself — he never has to find a button.
+    if (result?.missing && result.missing.length === 0) await complete();
+  }
+
+  const card: BandCard = {
+    meta: view.reference,
+    rows: [
+      { label: t.card.position, value: view.jobTitle || t.pending },
+      { label: t.card.startDate, value: letterDate(view.postponedUntil, lang, "short") },
+    ],
+    title: t.card.yourOffer,
+  };
+
+  if (done) {
+    return (
+      <>
+        <SatoBand card={card} eyebrow={t.done.eyebrow} subtitle={t.hiring.doneSubtitle} tag={t.band.received} title={t.band.welcome(view.salutationName)} />
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-8 lg:py-14">
+          <section className="jf-rise relative mx-auto max-w-3xl border border-[#111820] bg-white" style={delay(200)}>
+            <FrameTicks />
+            <div className="flex items-start gap-5 border-b border-[#dde4e8] px-5 py-7 sm:px-7">
+              <SealCheck />
+              <div className="min-w-0">
+                <Eyebrow>{t.done.recorded}</Eyebrow>
+                <h2 className="mt-3 text-[24px] font-bold leading-[1.15] tracking-[-0.015em] text-[#111820] sm:text-[30px] rtl:leading-[1.35] rtl:tracking-normal">{t.hiring.doneHeading}</h2>
+              </div>
+            </div>
+            <div className="px-5 pb-0 pt-6 sm:px-7">
+              <DataTable
+                caption={t.done.yourRecord}
+                groups={[
+                  {
+                    rows: [
+                      { label: t.done.yourHrId, value: <span className="text-[24px] font-bold tabular-nums">{done.hrId}</span> },
+                      { label: t.done.yourSatoEmail, ltr: Boolean(done.satoEmail), value: done.satoEmail ?? t.position.satoEmailPending(null) },
+                      { label: t.position.jobPosition, value: view.jobTitle },
+                    ],
+                    title: t.done.yourRecord,
+                  },
+                ]}
+              />
+            </div>
+          </section>
+        </main>
+        <SatoFooter />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <SatoBand card={card} eyebrow={t.hiring.awaitingEyebrow} subtitle={t.hiring.awaitingSubtitle} title={t.band.welcome(view.salutationName)} />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-8 lg:py-14">
+        <section className="jf-rise relative mx-auto max-w-3xl border border-[#111820] bg-white" style={delay(200)}>
+          <FrameTicks />
+          <header className="border-b border-[#dde4e8] px-5 pb-5 pt-6 sm:px-7 sm:pt-7">
+            <Eyebrow>{t.hiring.title}</Eyebrow>
+            <h2 className="mt-3 text-[24px] font-bold leading-[1.15] tracking-[-0.015em] text-[#111820] sm:text-[30px] rtl:leading-[1.35] rtl:tracking-normal">{t.hiring.awaitingHeading}</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-[#45515a]">{t.hiring.awaitingBody(letterDate(view.postponedUntil, lang))}</p>
+          </header>
+          <div className="px-5 pt-5 sm:px-7">
+            <p className={`flex items-start gap-2 text-[14px] font-semibold leading-snug ${missing.length ? "text-[#b91c1c]" : "text-[#06628f]"}`} role="status">
+              <span aria-hidden className={`mt-[6px] h-1.5 w-1.5 shrink-0 ${missing.length ? "bg-[#b91c1c]" : "bg-[#0879b8]"}`} />
+              <span className="min-w-0">
+                {missing.length
+                  ? `${t.hiring.awaitingStill(missing.length)} ${t.hiring.missingList}: ${missing.map((field) => t.hiring.labels[field]).join(lang === "ar" ? "، " : ", ")}.`
+                  : t.hiring.awaitingDone}
+              </span>
+            </p>
+            <p className="mt-3 text-[13px] leading-relaxed text-[#69757e]">{t.hiring.hint}</p>
+          </div>
+          <div className="mt-5 px-5 sm:px-7">
+            <DocumentList docs={documents.docs} gender={view.gender} highlight onPick={(field, file) => void pick(field, file)} />
+          </div>
+          <div className="px-5 pb-7 pt-6 sm:px-7">
+            {failure ? (
+              <p className="mb-5 flex items-start gap-3 border border-[#b91c1c] bg-white px-4 py-3 text-sm leading-relaxed text-[#b91c1c]" role="alert">
+                <span aria-hidden className="mt-[6px] h-1.5 w-1.5 shrink-0 bg-[#b91c1c]" />
+                <span className="min-w-0">{failure}</span>
+              </p>
+            ) : null}
+            <button
+              className="jf-no-print flex h-14 w-full items-center justify-between gap-4 rounded-none border border-[#0879b8] bg-[#0879b8] px-6 text-start text-[11.5px] font-bold uppercase tracking-[0.2em] text-white transition-colors hover:bg-white hover:text-[#0879b8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111820] disabled:cursor-not-allowed disabled:border-[#cdd6dc] disabled:bg-[#e1e7eb] disabled:text-[#69757e] rtl:text-[15px] rtl:normal-case rtl:tracking-normal"
+              disabled={busy || missing.length > 0}
+              onClick={() => void complete()}
+              type="button"
+            >
+              <span className="min-w-0">{busy ? t.hiring.completing : t.hiring.complete}</span>
+              <span aria-hidden className="shrink-0 text-lg">
+                {lang === "ar" ? "←" : "→"}
+              </span>
+            </button>
+          </div>
+        </section>
+      </main>
+      <SatoFooter />
+    </>
+  );
+}
+
 export function JoiningFormPage({ token, view }: { token: string; view: OpenView }) {
   return (
     <SatoShell>
@@ -1004,9 +1359,12 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
     fullName: offer.candidateName,
     fullNameAr: "",
     gender: "",
+    medicalInsurance: "",
     mobileNumber: "",
     nationalId: "",
     personalEmail: offer.candidateEmail,
+    postponeChoice: "",
+    postponeDaysOther: "",
     residenceAddress: "",
     residenceArea: "",
     residenceAreaOther: "",
@@ -1016,16 +1374,25 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
   const [preparing, setPreparing] = useState<Partial<Record<JoiningFormUploadField, boolean>>>({});
   const [serverErrors, setServerErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
+  // Set by the first press of Submit: the hiring-document slots light up then, not when the insurance
+  // question happens to be touched.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [fromId, setFromId] = useState<{ birthDate: boolean; gender: boolean }>({ birthDate: false, gender: false });
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
+  const documents = useJoiningDocuments(token, view.documents.uploaded);
 
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   // The page's own check, run on every keystroke — shown for a field once it has been left, and for
   // every field once Submit is pressed. The server runs the same functions and has the last word.
-  const live = useMemo(() => {
+  const recognised = readEgyptianNationalId(answers.nationalId);
+  // Which required hiring documents are still missing follows the gender the ID gives — a man also owes
+  // his military certificate (until the ID is read it is counted, as the server would).
+  const missingDocuments = missingRequiredDocuments(recognised?.gender ?? null, documents.uploaded);
+  const missingCount = missingDocuments.length;
+  const formErrors = useMemo(() => {
     const answerErrors = validateJoiningForm(answers, { residenceAreaOptions: residence.areaOptions, todayIso: today }).errors;
     const photoErrors = validateJoiningIdPhotos({
       idBack: photos.idBack ? { contentType: photos.idBack.file.type, size: photos.idBack.file.size } : null,
@@ -1034,14 +1401,16 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
     const facePhotoError = validateJoiningFacePhoto(photos.photo ? { contentType: photos.photo.file.type, size: photos.photo.file.size } : null);
     return { ...answerErrors, ...photoErrors, ...(facePhotoError ? { photo: facePhotoError } : {}) } as Partial<Record<FieldKey, string>>;
   }, [answers, photos, residence.areaOptions, today]);
-  const required = requiredFields(answers, hasAreaList);
+  // How long to postpone is asked only while a required document is missing — outside the memo, since
+  // it follows the uploads as well as the answers.
+  const live: Partial<Record<FieldKey, string>> = { ...formErrors, ...validateJoiningPostponement(answers, missingCount).errors };
+  const required = requiredFields(answers, hasAreaList, missingCount);
   const filled = (field: FieldKey) =>
     field === "idFront" || field === "idBack" || field === JOINING_FORM_FACE_PHOTO_FIELD
       ? Boolean(photos[field])
       : Boolean(String(answers[field] ?? "").trim());
   const complete = required.filter((field) => filled(field) && !live[field]).length;
   const percent = Math.round((complete / required.length) * 100);
-  const recognised = readEgyptianNationalId(answers.nationalId);
 
   function errorFor(field: FieldKey): string | undefined {
     const message = serverErrors[field] ?? (touched[field] ? live[field] : undefined);
@@ -1070,7 +1439,8 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
     setAnswers((current) => ({
       ...current,
       birthDate: current.birthDate || read.birthDate,
-      gender: current.gender || read.gender,
+      // Never asked any more (owner, 2026-12-09): the ID's gender, always.
+      gender: read.gender,
       nationalId: raw,
     }));
   }
@@ -1100,6 +1470,7 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setFailure(null);
+    setSubmitAttempted(true);
     // The optional photo never blocks by being absent — only by being the wrong kind of file.
     const checked: FieldKey[] = live.photo ? [JOINING_FORM_FACE_PHOTO_FIELD, ...required] : required;
     if (checked.some((field) => live[field] || (field !== JOINING_FORM_FACE_PHOTO_FIELD && !filled(field)))) {
@@ -1124,9 +1495,15 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
         hrId?: string;
         message?: string;
         ok?: boolean;
+        pending?: boolean;
         satoEmail?: string | null;
         satoEmailReason?: string | null;
       };
+      if (response.ok && payload.ok && payload.pending) {
+        // Accepted with a document missing: the server now serves the documents page for this link.
+        window.location.reload();
+        return;
+      }
       if (response.ok && payload.ok && payload.hrId) {
         setDone({ hrId: payload.hrId, satoEmail: payload.satoEmail ?? null, satoEmailReason: payload.satoEmailReason ?? null });
         window.scrollTo({ behavior: "smooth", top: 0 });
@@ -1160,8 +1537,11 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
     ...(pay ? [{ label: t.card.netMonthly, value: money(pay.netSalary, lang) }] : []),
     { label: t.card.contract, value: job.contractType || t.pending },
   ];
-  const detailsIndex = pay ? "03" : "02";
-  const acceptIndex = pay ? "04" : "03";
+  const first = pay ? 3 : 2;
+  const detailsIndex = String(first).padStart(2, "0");
+  const documentsIndex = String(first + 1).padStart(2, "0");
+  const insuranceIndex = String(first + 2).padStart(2, "0");
+  const acceptIndex = String(first + 3).padStart(2, "0");
   const detailsDone = complete === required.length;
   const steps: RailStep[] = [
     { index: "01", state: "done", status: t.rail.setByOffer, title: t.position.title },
@@ -1171,6 +1551,18 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
       state: detailsDone ? "done" : "active",
       status: t.rail.complete(complete, required.length),
       title: t.details.title,
+    },
+    {
+      index: documentsIndex,
+      state: missingDocuments.length ? "active" : "done",
+      status: missingDocuments.length ? t.hiring.awaitingStill(missingDocuments.length) : t.hiring.awaitingDone,
+      title: t.hiring.title,
+    },
+    {
+      index: insuranceIndex,
+      state: answers.medicalInsurance ? "done" : "active",
+      status: answers.medicalInsurance ? t.insurance.answered : t.insurance.notAnswered,
+      title: t.insurance.title,
     },
     {
       index: acceptIndex,
@@ -1345,16 +1737,16 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
                         />
                       </Field>
                       <div className="grid gap-5 sm:grid-cols-2">
-                        <Field error={errorFor("gender")} htmlFor={ref("gender")} label={t.details.gender} tag={fromId.gender && answers.gender ? t.details.fromId : undefined}>
-                          <select className={controlClass(Boolean(errorFor("gender")), "pe-10")} onChange={(e) => set("gender", e.target.value)} style={selectStyle(lang)} value={answers.gender} {...aria("gender", Boolean(errorFor("gender")))}>
-                            <option value="">{t.details.choose}</option>
-                            {JOINING_FORM_GENDER_OPTIONS.map((option) => (
-                              <option key={option.value} value={option.value}>
-                                {genderLabel(option.value, lang)}
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
+                        {/* The gender is read from the national ID, never asked (owner, 2026-12-09). */}
+                        <div className="min-w-0">
+                          <div className="flex items-center justify-between gap-3">
+                            <p className={`${micro} block text-[#111820]`}>{t.details.gender}</p>
+                            {recognised ? <Tag>{t.details.fromId}</Tag> : null}
+                          </div>
+                          <p className={`mt-2 flex min-h-12 items-center border border-[#e1e7eb] bg-[#f7f9fa] px-4 text-[15px] leading-snug ${recognised ? "font-semibold text-[#111820]" : "text-[#8a959d]"}`}>
+                            {recognised ? genderLabel(recognised.gender, lang) : t.details.genderFromId}
+                          </p>
+                        </div>
                         <Field error={errorFor("birthDate")} htmlFor={ref("birthDate")} label={t.details.birthDate} tag={fromId.birthDate && answers.birthDate ? t.details.fromId : undefined}>
                           <input className={controlClass(Boolean(errorFor("birthDate")), LTR_INPUT)} dir="ltr" max={today} onChange={(e) => set("birthDate", e.target.value)} type="date" value={answers.birthDate} {...aria("birthDate", Boolean(errorFor("birthDate")))} />
                         </Field>
@@ -1476,7 +1868,75 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
                   </div>
                 </Section>
 
+                <Section delay={390} index={documentsIndex} note={t.hiring.note} title={t.hiring.title}>
+                  <p className="text-[13px] leading-relaxed text-[#69757e]">{t.hiring.hint}</p>
+                  <p className="mt-2 text-[13px] leading-relaxed text-[#69757e]">{t.hiring.idPhotosNote}</p>
+                  <div className="mt-5">
+                    <DocumentList
+                      docs={documents.docs}
+                      gender={recognised?.gender ?? null}
+                      highlight={submitAttempted}
+                      onPick={(field, file) => void documents.upload(field, file)}
+                    />
+                  </div>
+                  {missingDocuments.length > 0 ? (
+                    <div className="mt-7 space-y-4">
+                      <GroupLabel>{t.hiring.postponeTitle}</GroupLabel>
+                      <p className="text-[14px] leading-relaxed text-[#45515a]">
+                        {t.hiring.postponeHint}{" "}
+                        <span className="font-semibold text-[#b91c1c]">
+                          {t.hiring.missingList}: {missingDocuments.map((field) => t.hiring.labels[field]).join(lang === "ar" ? "، " : ", ")}.
+                        </span>
+                      </p>
+                      <div aria-describedby={errorFor("postponeChoice") ? `${ref("postponeChoice")}-message` : undefined} className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+                        {JOINING_POSTPONE_CHOICES.map((choice, index) => (
+                          <ChoiceOption
+                            checked={answers.postponeChoice === choice}
+                            id={index === 0 ? ref("postponeChoice") : undefined}
+                            key={choice}
+                            label={choice === "2" ? t.hiring.postponeTwo : choice === "5" ? t.hiring.postponeFive : choice === "7" ? t.hiring.postponeWeek : t.hiring.postponeOther}
+                            name="postponeChoice"
+                            onChange={(value) => {
+                              set("postponeChoice", value);
+                              leave("postponeChoice");
+                            }}
+                            value={choice}
+                          />
+                        ))}
+                      </div>
+                      <Message error={errorFor("postponeChoice")} id={ref("postponeChoice")} />
+                      {answers.postponeChoice === "other" ? (
+                        <Field error={errorFor("postponeDaysOther")} htmlFor={ref("postponeDaysOther")} label={t.hiring.postponeOtherLabel}>
+                          <input className={controlClass(Boolean(errorFor("postponeDaysOther")), `tabular-nums ${LTR_INPUT}`)} dir="ltr" inputMode="numeric" maxLength={2} onChange={(e) => set("postponeDaysOther", e.target.value)} value={answers.postponeDaysOther} {...aria("postponeDaysOther", Boolean(errorFor("postponeDaysOther")))} />
+                        </Field>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </Section>
+
+                <Section delay={405} index={insuranceIndex} note={t.insurance.hint} title={t.insurance.title}>
+                  <p className={`${micro} text-[#111820]`}>{t.insurance.question}</p>
+                  <div aria-describedby={errorFor("medicalInsurance") ? `${ref("medicalInsurance")}-message` : undefined} className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup">
+                    {(["yes", "no"] as const).map((choice, index) => (
+                      <ChoiceOption
+                        checked={answers.medicalInsurance === choice}
+                        id={index === 0 ? ref("medicalInsurance") : undefined}
+                        key={choice}
+                        label={choice === "yes" ? t.insurance.yes : t.insurance.no}
+                        name="medicalInsurance"
+                        onChange={(value) => {
+                          set("medicalInsurance", value);
+                          leave("medicalInsurance");
+                        }}
+                        value={choice}
+                      />
+                    ))}
+                  </div>
+                  <Message error={errorFor("medicalInsurance")} id={ref("medicalInsurance")} />
+                </Section>
+
                 <Section delay={420} framed index={acceptIndex} title={t.accept.title}>
+
                   <DataTable caption={t.accept.caption} groups={[{ rows: offerRows, title: t.accept.caption }]} />
                   <p className="mt-6 text-[15px] leading-relaxed">{t.accept.confirm}</p>
 

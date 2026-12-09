@@ -506,6 +506,68 @@ export const OFFER_ACCEPT_LEAD = "To accept this offer, press the button below a
 export const OFFER_DECLINE_LINE = "If you wish to decline the offer, simply reply to this email.";
 
 /**
+ * The hiring documents (owner, 2026-12-09: "the email explains it in English and Arabic — short, very
+ * professional, decent, clear and simple"). The joining form asks for them; the email tells him
+ * beforehand, so he has them ready. One English–Arabic pair per document, in the order the form asks.
+ * The Arabic is written to be read by a man or a woman alike. Shown only with the Accept button.
+ */
+export const OFFER_HIRING_DOCUMENTS_TITLE = { ar: "مسوغات التعيين", en: "Your hiring documents" } as const;
+export const OFFER_HIRING_DOCUMENTS_LEAD = {
+  ar: "يُرجى تجهيز المستندات التالية لرفعها في نموذج الالتحاق، ويمكن إضافة أي مستندات أخرى متوفرة.",
+  en: "Please have these documents ready to upload in your joining form. Any other papers you have are welcome too.",
+} as const;
+export const OFFER_HIRING_DOCUMENTS: ReadonlyArray<{ ar: string; en: string }> = [
+  { ar: "أصل المؤهل الدراسي", en: "Original qualification certificate" },
+  { ar: "شهادة الميلاد", en: "Birth certificate" },
+  { ar: "صورة بطاقة الرقم القومي (الوجهان)", en: "National ID card (both sides)" },
+  { ar: "كعب العمل", en: "Work record (Kaab El Amal)" },
+  { ar: "شهادة الموقف من التجنيد (للذكور)", en: "Military service certificate (men)" },
+];
+export const OFFER_HIRING_DOCUMENTS_POSTPONE = {
+  ar: "إذا لم يكن أحد المستندات جاهزًا بعد، يمكن اختيار تأجيل موعد التعيين من داخل النموذج: يومين أو خمسة أيام أو أسبوعًا أو مدة أطول. ويكتمل التعيين فور رفع المستندات المطلوبة.",
+  en: "If a document is not ready yet, you can choose in the form to postpone your start by 2 days, 5 days, a week or longer. Your hiring is completed as soon as the required documents are uploaded.",
+} as const;
+
+/**
+ * The documents panel inside the answer block: English on the left, Arabic on the right (`dir="rtl"`
+ * on its own cells), one row per document. Plain tables, `px` only, no images — Outlook-safe; on a
+ * phone each column simply wraps.
+ */
+function renderHiringDocuments(theme: Required<OfferTheme>): string {
+  const ar = `dir="rtl" lang="ar" align="right"`;
+  const en = `style="width:50%;padding:7px 10px 7px 0;vertical-align:top;font-size:13px;line-height:1.5;color:${theme.ink};border-top:1px solid ${theme["tint-line"]}"`;
+  const arCell = `style="width:50%;padding:7px 0 7px 10px;vertical-align:top;font-size:13px;line-height:1.7;color:${theme.ink};text-align:right;border-top:1px solid ${theme["tint-line"]}"`;
+  const note = (text: string, rtl: boolean) =>
+    `<td ${rtl ? `${ar} ` : ""}style="width:50%;padding:${rtl ? "8px 0 0 10px" : "8px 10px 0 0"};vertical-align:top;font-size:12px;line-height:${rtl ? "1.8" : "1.6"};color:${theme.body}${rtl ? ";text-align:right" : ""}">${escapeHtml(text)}</td>`;
+  return (
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse;margin-top:14px;border-top:2px solid ${theme.brand}">` +
+    `<tr><td style="width:50%;padding:10px 10px 4px 0;vertical-align:top;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;font-weight:bold;color:${theme.brand}">${escapeHtml(OFFER_HIRING_DOCUMENTS_TITLE.en)}</td>` +
+    `<td ${ar} style="width:50%;padding:10px 0 4px 10px;vertical-align:top;font-size:13px;font-weight:bold;color:${theme.brand};text-align:right">${escapeHtml(OFFER_HIRING_DOCUMENTS_TITLE.ar)}</td></tr>` +
+    `<tr>${note(OFFER_HIRING_DOCUMENTS_LEAD.en, false)}${note(OFFER_HIRING_DOCUMENTS_LEAD.ar, true)}</tr>` +
+    `<tr><td colspan="2" style="padding:8px 0 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;border-collapse:collapse">` +
+    OFFER_HIRING_DOCUMENTS.map((doc) => `<tr><td ${en}>${escapeHtml(doc.en)}</td><td ${ar} ${arCell}>${escapeHtml(doc.ar)}</td></tr>`).join("") +
+    `</table></td></tr>` +
+    `<tr>${note(OFFER_HIRING_DOCUMENTS_POSTPONE.en, false)}${note(OFFER_HIRING_DOCUMENTS_POSTPONE.ar, true)}</tr>` +
+    `</table>`
+  );
+}
+
+/** The same panel for the plain-text part: English first, then Arabic, no markup. */
+function hiringDocumentsText(): string[] {
+  return [
+    "",
+    `${OFFER_HIRING_DOCUMENTS_TITLE.en.toUpperCase()} · ${OFFER_HIRING_DOCUMENTS_TITLE.ar}`,
+    OFFER_HIRING_DOCUMENTS_LEAD.en,
+    ...OFFER_HIRING_DOCUMENTS.map((doc) => `- ${doc.en}`),
+    OFFER_HIRING_DOCUMENTS_POSTPONE.en,
+    "",
+    OFFER_HIRING_DOCUMENTS_LEAD.ar,
+    ...OFFER_HIRING_DOCUMENTS.map((doc) => `- ${doc.ar}`),
+    OFFER_HIRING_DOCUMENTS_POSTPONE.ar,
+  ];
+}
+
+/**
  * The answer block (owner, 2026-10-08: "if you accept the offer, press here; and if you decline the
  * offer, reply on the email"). ONE button — there is deliberately no decline button: a mail scanner
  * opens every link in a message, and declining stays a reply a person reads.
@@ -522,7 +584,8 @@ function renderAcceptBlock(acceptUrl: string, theme: Required<OfferTheme>): stri
     `<div style="font-size:10px;letter-spacing:1.7px;text-transform:uppercase;font-weight:bold;color:#ffffff">Your answer</div></td></tr>` +
     `<tr><td style="padding:16px 16px 18px;background:#ffffff">` +
     `<div style="font-size:14px;line-height:1.6;color:${theme.body}">${escapeHtml(OFFER_ACCEPT_LEAD)}</div>` +
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:12px"><tr>` +
+    renderHiringDocuments(theme) +
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:16px"><tr>` +
     // The padding sits on the CELL: Word ignores it on the link and would draw a text-high strip.
     `<td bgcolor="${theme.brand}" style="background:${theme.brand};padding:13px 22px">` +
     `<a href="${href}" target="_blank" style="display:block;font-size:14px;font-weight:bold;color:#ffffff;text-decoration:none">${escapeHtml(OFFER_ACCEPT_BUTTON_LABEL)}</a>` +
@@ -658,7 +721,7 @@ function buildPlainText(
   if (coverAt >= blocks.length) lines.push(...cover);
 
   if (acceptUrl) {
-    lines.push("", "YOUR ANSWER", OFFER_ACCEPT_LEAD, `${OFFER_ACCEPT_BUTTON_LABEL}: ${acceptUrl}`, OFFER_DECLINE_LINE);
+    lines.push("", "YOUR ANSWER", OFFER_ACCEPT_LEAD, ...hiringDocumentsText(), "", `${OFFER_ACCEPT_BUTTON_LABEL}: ${acceptUrl}`, OFFER_DECLINE_LINE);
   }
   lines.push("", "The signed offer letter is attached as a PDF.");
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();

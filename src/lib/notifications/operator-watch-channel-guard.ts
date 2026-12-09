@@ -85,6 +85,7 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "offer_accepted",
   "offer_accepted_team",
   "offer_joining_form_blocked",
+  "offer_joining_documents_pending",
   "retention_risk_flagged",
   "retention_risk_pre_payroll",
 ]);
