@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock3, Download, PlayCircle, RotateCcw, Search, UserMinus, UserPlus, XCircle } from "lucide-react";
 
 import {
@@ -26,6 +27,8 @@ import {
   type DeductionCycle,
 } from "@/lib/deductions/cycle.ts";
 import { findSameDayOverlaps, type SameDayOverlap } from "@/lib/deductions/day-overlap.ts";
+// Type only: the loader beside it reads the database and must never reach the browser bundle.
+import type { DeductionRowDispute } from "@/lib/dispute-center/row-disputes.ts";
 import {
   applyDeductionDecisionViewFilters,
   isAnyDeductionDecisionViewFilterOn,
@@ -106,6 +109,12 @@ type CandidateApiRow = {
    * 2026-10-09): the net days charged and the comment the employee reads. Null when paid from salary.
    */
   leaveBalanceCharge?: { days: number; comment: string; chargedAt: string } | null;
+  /**
+   * The employee's dispute on this deduction and what was answered (owner, 2026-12-09): the dispute on
+   * the deduction itself, and any on a daily deduction released for the same days. Empty when nobody
+   * disputed it. Read by the candidates route through `loadDeductionRowDisputes`.
+   */
+  disputes?: DeductionRowDispute[];
 };
 
 /**
@@ -808,6 +817,69 @@ function StatusBadge({ status }: { status: string | null }) {
     <span className={["inline-block rounded-full px-2 py-0.5 text-phx-sm font-black uppercase tracking-[0.1em]", tone].join(" ")}>
       {label}
     </span>
+  );
+}
+
+/** Accepted favours the employee (green), rejected keeps the deduction (red), the rest still need a look. */
+function rowDisputeTone(standing: DeductionRowDispute["standing"]): string {
+  if (standing === "accepted") return "bg-emerald-100 text-emerald-800";
+  if (standing === "rejected" || standing === "needs_attention") return "bg-red-100 text-red-700";
+  if (standing === "reduced") return "bg-amber-100 text-amber-800";
+  return "bg-orange-100 text-orange-700";
+}
+
+/**
+ * THE EMPLOYEE'S DISPUTE, ON THE DEDUCTION'S OWN ROW (owner, 2026-12-09: "if a deduction is appeared and
+ * it was disputed show this and show the approval on the dispute either approval or refuse … in the same
+ * screen"). The status badge above it says what the MODULE decided; this says whether the employee argued
+ * with it and what was answered — accepted, rejected, reduced, or not decided yet — with when and by whom,
+ * and a link to the case. It only reports: the decision is made on the Disputes tab or in the Dispute
+ * Center, never here. Words and standing come from `src/lib/dispute-center/row-disputes.ts`.
+ */
+function RowDisputeNote({ row }: { row: CandidateApiRow }) {
+  const disputes = row.disputes ?? [];
+  if (disputes.length === 0) return null;
+  return (
+    <div className="mt-1.5 space-y-1.5" data-row-disputes="">
+      {disputes.map((dispute) => {
+        const decided = dispute.standing === "accepted" || dispute.standing === "rejected" || dispute.standing === "reduced";
+        const when = decided ? dispute.decidedAt : dispute.openedAt;
+        return (
+          <div className="min-w-0" key={`${dispute.kind}:${dispute.ref}`}>
+            <span
+              className={[
+                "inline-block px-2 py-0.5 text-phx-sm font-black uppercase tracking-[0.1em]",
+                rowDisputeTone(dispute.standing),
+              ].join(" ")}
+            >
+              {dispute.label}
+            </span>
+            {dispute.kind === "daily" ? (
+              <p className="mt-0.5 break-words text-phx-xs text-slate-600">
+                On the daily deduction released for {dispute.dates.length === 1 ? "day" : "days"}{" "}
+                {dispute.dates.map((date) => rowDayLabel(row, date)).join(", ")}
+              </p>
+            ) : null}
+            {when ? (
+              <p className="mt-0.5 break-words text-phx-xs text-slate-600">
+                {decided ? "Decided" : "Opened"} {cairoInstant(when)}
+                {decided && dispute.decidedByName ? ` by ${dispute.decidedByName}` : ""}
+              </p>
+            ) : null}
+            {dispute.reopenRequested ? (
+              <p className="mt-0.5 break-words text-phx-xs font-semibold text-orange-700">The employee asked to reopen it.</p>
+            ) : null}
+            {dispute.note ? <p className="mt-0.5 break-words text-phx-xs text-slate-600">Note: {dispute.note}</p> : null}
+            <Link
+              className="mt-0.5 inline-block text-phx-xs font-black uppercase tracking-[0.08em] text-slate-700 underline underline-offset-2 transition hover:text-orange-600"
+              href={`/admin/disputes?kind=${dispute.kind}&case=${encodeURIComponent(dispute.ref)}`}
+            >
+              Open the dispute
+            </Link>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1839,6 +1911,9 @@ function CategoryTab({
   const [allRows, setAllRows] = useState<CandidateApiRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // True when the rows were read but their disputes could not be: said on the tab, because a row with
+  // no dispute badge would otherwise read as "nobody disputed this".
+  const [disputesUnavailable, setDisputesUnavailable] = useState(false);
   // One open editor at a time. A month can carry hundreds of candidates, each
   // with up to ~19 days — rendering every checkbox at once would put thousands
   // of live inputs on the page for no benefit.
@@ -1908,9 +1983,13 @@ function CategoryTab({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
-    fetchJson<{ candidates: CandidateApiRow[] }>(`/api/admin/deductions/candidates?monthKey=${monthKey}&category=${category}`)
+    fetchJson<{ candidates: CandidateApiRow[]; disputesUnavailable?: boolean }>(
+      `/api/admin/deductions/candidates?monthKey=${monthKey}&category=${category}`,
+    )
       .then((payload) => {
-        if (!cancelled) setAllRows(payload.candidates);
+        if (cancelled) return;
+        setAllRows(payload.candidates);
+        setDisputesUnavailable(Boolean(payload.disputesUnavailable));
       })
       .catch((loadError) => {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load candidates.");
@@ -1930,6 +2009,11 @@ function CategoryTab({
     const saved = decision as DecisionSaved | null;
     const pushState = saved && "pushedLineId" in saved ? { pushedLineId: saved.pushedLineId ?? null } : {};
     setAllRows((current) => current.map((row) => (row.id === candidateId ? { ...row, decision, ...pushState } : row)));
+    // A deduction decided before any dispute event was recorded reads its dispute from the decision
+    // itself, so a decision on a disputed row re-reads the list rather than leave the old words up.
+    if (allRows.some((row) => row.id === candidateId && (row.disputes ?? []).some((dispute) => dispute.kind === "deduction"))) {
+      setReloadToken((token) => token + 1);
+    }
     // A row whose save came back with something to read — a payroll notice, or a line that did not
     // go back on — stays on screen under "Hide decided" until a toggle is pressed again.
     const notices = decisionNotices(saved);
@@ -2087,6 +2171,13 @@ function CategoryTab({
             </button>
           ) : null}
         </div>
+      ) : null}
+
+      {!loading && disputesUnavailable && allRows.length > 0 ? (
+        <p className="border-b border-slate-100 border-l-2 border-l-amber-500 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-900" role="status">
+          The disputes on these deductions could not be read just now, so no row shows one. Reload the page before
+          deciding a row on the strength of it.
+        </p>
       ) : null}
 
       {/* Show or hide by decision (owner, 2026-12-08). A VIEW toggle: the totals above keep counting
@@ -2333,6 +2424,7 @@ function CategoryTab({
                             wrap under the badge, one per line when the cell is narrow. */}
                         <td className="px-3 py-2.5 align-top">
                           <StatusBadge status={row.decision?.decisionStatus ?? null} />
+                          <RowDisputeNote row={row} />
                           {canDecide ? (
                             <div className="flex flex-wrap items-center gap-1.5">
                               {/* A PUSHED row keeps Edit days and Decide (owner, 2026-12-09: "Yes,
@@ -2427,6 +2519,7 @@ function CategoryTab({
                     </p>
                   ) : null}
                   {row.reason ? <p className="mt-1 text-xs text-slate-600">{row.reason}</p> : null}
+                  <RowDisputeNote row={row} />
                   {/* A pushed row keeps Edit days and Decide, as on the desktop table; only the
                       leave-balance button stays off it. */}
                   {canDecide && !row.leaveBalanceCharge ? (

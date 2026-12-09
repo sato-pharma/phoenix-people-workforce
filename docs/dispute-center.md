@@ -337,6 +337,58 @@ month's Automated Payroll run, and its figures recompute from the restored decis
 
 Pinned by `tests/dispute-and-deduction-atomic.test.ts`.
 
+## The dispute, on the deduction's own row (9 December 2026)
+
+His words, looking at the CRM tab of the Deductions module: *"if a deduction is appeared and it was disputed
+show this and show the approval on the dispute either approval or refuse … in the same screen I am opening on
+it, show that this day is disputed and the disputed is approved. Not me or rejected or anything, show me."*
+
+Until then a category tab said only what the **module** decided — Pending, Approved for Payroll, Do Not Take
+Action. Whether the employee had argued with the deduction, and what he was answered, lived on the Disputes tab
+and in the Dispute Center. So a row reading "Do Not Take Action" could be a deduction cleared outright or one
+whose dispute was accepted, and the tab could not tell the two apart. The row he pointed at was exactly that:
+Ahmed Farag's CRM day of 19 November 2026 carried two dispute messages and an accept decided on 22 November
+at 22:58 Cairo, and the tab showed none of it.
+
+**What a row shows now.** Under its status badge, on the desktop table and on the phone card alike:
+
+| On the row | When |
+| --- | --- |
+| **Disputed — not decided yet** | the employee opened a dispute and nothing answers it, or it was reopened |
+| **Dispute accepted** | the newest decision on it is an accept |
+| **Dispute rejected** | the newest decision on it is a reject |
+| **Dispute reduced to N days** (or an amount) | the newest decision is a reduce, with the figure it was reduced to |
+| **Dispute needs attention** | a decision on it stopped half-way (the all-or-nothing section above) |
+
+and beneath it: "Decided" or "Opened" with the Cairo time, who decided it, "The employee asked to reopen it."
+when he has and nobody answered, the note written with the decision, and **Open the dispute** — a link to the
+case in the Dispute Center. A row nobody disputed shows nothing extra.
+
+**Two kinds of dispute can sit on one month deduction, and a row shows both:**
+
+- **The deduction's own dispute** (kind `deduction`, its comment thread). Where it stands is read exactly as
+  the Dispute Center reads it — decided when the newest `decided` event is newer than the newest `reopened`,
+  plus the old case of a cancelled deduction decided before events were recorded — and the outcome is the
+  decision event's own `outcome`, never guessed from the module's status. That is what separates "accepted"
+  from a deduction simply set to Do Not Take Action.
+- **A dispute on a daily deduction released during the month** (kind `daily`), for the same person, the same
+  type and at least one of the row's days. Its line names which of the row's days it is about. A daily dispute
+  about another day of the same person is not drawn on this row.
+
+Calendar disputes and weekly-review disputes are **not** on the row: neither is a dispute of this deduction.
+
+**It reports; it never decides.** Nothing on the row accepts, rejects, charges, refunds or notifies, and no
+figure moves. The decision is still made on the Disputes tab or in the Dispute Center, by the one rule.
+
+**A failed read is said.** `loadDeductionRowDisputes` throws when a read fails; the candidates route then
+returns the deductions with `disputesUnavailable: true` and the tab prints a notice that the dispute status
+could not be read. A row with no badge would otherwise read as "nobody disputed this".
+
+Where it lives: `src/lib/dispute-center/row-disputes.ts` (`monthRowDispute`, `dailyRowDispute`,
+`selectRowDisputes`, `loadDeductionRowDisputes`), joined onto each row by
+`app/api/admin/deductions/candidates/route.ts`, drawn by `RowDisputeNote` in
+`src/components/admin/deductions-workspace.tsx`. Pinned by `tests/deduction-row-dispute-state.test.ts`.
+
 ## The case briefing
 
 Super Admin only (`assertAssistActor`). It reads the case's own records — the day's calendar
@@ -620,6 +672,7 @@ employees, 9,335.49 EGP of deductions, 8 refunds still recommended.
 | `tests/dispute-center-assist-accuracy.test.ts` | a statement with no citation, or with a figure the cited records do not hold; a stale briefing read as current |
 | `tests/dispute-center-digest-revision.test.ts` | a reader of a settled day that answers from the first decision for ever; the day's cost read off the payslip line instead of the decision, a candidate read missing the columns that rule needs, and a line helper carrying a money figure again |
 | `tests/dispute-center-refunds.test.ts` | a refund paid twice, a cancelled refund paid, a published month rewritten, a storage key carrying a file name — and every one of the six money faults above: a charge read off the payslip line, a reduce measured against the detected figure, a reject that records nothing, a second decision with no reopen, a refund recommended over one already paid, a frozen 0.00 in Other Additions |
+| `tests/deduction-row-dispute-state.test.ts` | a disputed deduction whose row shows no dispute, an outcome read off the module's status instead of the decision, a reopened dispute still reading decided, a daily dispute drawn on a row that does not hold its day, a failed read shown as "no dispute", the note missing from the desktop row or the phone card |
 
 ## The migration
 
