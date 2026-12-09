@@ -54,7 +54,9 @@ The calendar has three tabs: **Month · Count days · Add days**. The arithmetic
 - `toQuickCard` (`src/lib/employees/quick-card.ts`) copies the card's fields by name: the display name
   (never the legal full name), the HR ID, the title, the department, line and area, the manager, the
   status, the hire date with length of service, a probation end still ahead, and an Employee 360 link.
-  No pay, bank, national ID or phone is copied.
+  No pay, bank or national ID is copied. The work email and the mobile are (owner, 9 Dec 2026: "show
+  email and mobile number clickable") — a `mailto:` and a `tel:` link, built on the server; the
+  personal email never is.
 - Search matches an HR ID however it is typed (`b10`, `B 10`), any part of a name (accents and dashes
   ignored), and the start of each word. At the same score, current staff come before leavers.
 - A leaver's service runs to the last working day. A `historical_payroll_record`, `declined_offer` or

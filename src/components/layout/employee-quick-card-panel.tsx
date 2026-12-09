@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, Mail, Phone, Search } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
  *
  * It asks `GET /api/employees/quick-card`, never the full `/api/employees` directory — that one
  * carries pay, the bank account and the national ID, and this is a glance from every admin page.
+ * The work email and the mobile are links (mailto:, tel:) built on the server: a click opens the
+ * mail app, a tap on a phone dials.
  * What a card may hold is decided on the server, in src/lib/employees/quick-card.ts.
  */
 
@@ -142,6 +144,32 @@ export function EmployeeQuickCardPanel({ isAdminMode, onClose, onTogglePin, pinn
                         <dd className="min-w-0">
                           {card.hiredLabel}
                           {card.serviceLabel ? <span className={tone.muted}> · {card.serviceLabel}</span> : null}
+                        </dd>
+                      </div>
+                    ) : null}
+                    {card.emailHref ? (
+                      <div className="flex items-center gap-1.5">
+                        <dt>
+                          <Mail aria-hidden className={cn("h-3 w-3", tone.muted)} />
+                          <span className="sr-only">Email</span>
+                        </dt>
+                        <dd className="min-w-0 break-all">
+                          <a className={cn("font-semibold underline-offset-2 hover:underline", tone.accentText)} dir="ltr" href={card.emailHref}>
+                            {card.email}
+                          </a>
+                        </dd>
+                      </div>
+                    ) : null}
+                    {card.mobileHref ? (
+                      <div className="flex items-center gap-1.5">
+                        <dt>
+                          <Phone aria-hidden className={cn("h-3 w-3", tone.muted)} />
+                          <span className="sr-only">Mobile</span>
+                        </dt>
+                        <dd className="min-w-0">
+                          <a className={cn("font-semibold underline-offset-2 hover:underline", tone.accentText)} dir="ltr" href={card.mobileHref}>
+                            {card.mobile}
+                          </a>
                         </dd>
                       </div>
                     ) : null}
