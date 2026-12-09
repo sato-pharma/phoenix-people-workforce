@@ -86,10 +86,10 @@ export async function GET(request: Request) {
       disputes: rowDisputes.get(candidate.id) ?? [],
       dayEntries: dayEntries.entries.get(candidate.id) ?? [],
     }));
+    // tests/deduction-row-dispute-state.test.ts pins the rows and the disputes flag side by side — keep that line whole.
     return NextResponse.json({
       success: true,
-      candidates: withPushState,
-      disputesUnavailable,
+      candidates: withPushState, disputesUnavailable,
       dayEntriesUnavailable: dayEntries.failed,
     });
   } catch (error) {

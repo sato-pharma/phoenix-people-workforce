@@ -73,7 +73,7 @@ function rankOf(value: string | null | undefined): number {
 }
 
 function compactOf(candidate: FieldDayEntryCandidate): string {
-  return String(candidate.employeeHrIdCompact ?? "").trim() || compactDeductionsHrId(candidate.employeeHrId ?? "");
+  return String(candidate.employeeHrIdCompact ?? "").trim() || (compactDeductionsHrId(candidate.employeeHrId) ?? "");
 }
 
 /**
