@@ -515,6 +515,7 @@ import { runDeductionsDisputeBasisTests } from "./deductions-dispute-basis.test.
 import { runDeductionsReplyRecipientTests } from "./deductions-reply-recipient.test.ts";
 import { runDeductionsDisputePicturesTests } from "./deductions-dispute-pictures.test.ts";
 import { runDeductionsPerLinePushTests } from "./deductions-per-line-push.test.ts";
+import { runDeductionsDecidePushedTests } from "./deductions-decide-pushed.test.ts";
 import { runDeductionsSupersedeCarriesDecisionTests } from "./deductions-supersede-carries-decision.test.ts";
 import { runDeductionsManualDayLedgerSkipTests } from "./deductions-manual-day-ledger-skip.test.ts";
 import { runDeductionsSourceScopedSelfClaimTests } from "./deductions-source-scoped-self-claim.test.ts";
@@ -12165,6 +12166,10 @@ await runTest("master workbook: a failed row-count or batch-id read fails the ex
 await runTest(
   "deductions per-line push: a rep's deduction CCs DM+RSM+NSM and a DM's CCs RSM+NSM (never the CEO, never self, RSM only if occupied, else the flat manager); from the 2026-09 cutover PUSH not approval releases pay and the frozen line amount equals what payroll charges; push and withdraw are Super Admin only",
   runDeductionsPerLinePushTests,
+);
+await runTest(
+  "deductions: a pushed deduction is decided directly (line off, decision, line back on only for an approval, with no second notice; a stale screen is refused before the line is touched), and Push accepts only a deduction approved for payroll",
+  runDeductionsDecidePushedTests,
 );
 await runTest(
   "territory shared-pin guard: bricks sharing one coordinate are unlocated, not drawn as confident pins nor fed to the residence search; a unanimously hand-placed point is exempt and an already-demoted pin implicates nobody",
