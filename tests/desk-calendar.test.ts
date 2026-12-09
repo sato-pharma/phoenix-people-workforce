@@ -15,7 +15,8 @@ import {
 import { stripComments } from "./support/comment-strip.ts";
 
 // The topbar desk calendar (owner, 9 Dec 2026: "in admin account beside the calculator add a
-// calendar that can be pinned opened"). Two promises, and this file pins both.
+// calendar that can be pinned opened"), and the notes pad and employee quick card that open and
+// pin the same way (same day). Two promises, and this file pins both.
 //
 //   1. IT SHOWS THE RIGHT DAY. A calendar that puts the 1st under the wrong weekday, or calls
 //      yesterday "today" for the two or three hours Cairo is ahead of UTC, is worse than none.
@@ -100,47 +101,73 @@ export function runDeskCalendarTests() {
   assert.match(grid, /cairoWallClock\(now\)/, "today comes from the offset table that ships with the code");
 
   // ── 5. THE PIN ──────────────────────────────────────────────────────────────────────────────
+  // Since the notes pad and the employee quick card joined it (9 Dec 2026) the pin is one shared
+  // piece, desk-tool.tsx, and the frame is another, desk-panel-frame.tsx. Every promise below is
+  // read from those, and each tool's own files are held to using them.
+  const pinSource = source("components/layout/desk-tool.tsx");
+  const frame = source("components/layout/desk-panel-frame.tsx");
   const widget = source("components/layout/calendar-widget.tsx");
   const panel = source("components/layout/calendar-panel.tsx");
 
   // It is the BUTTON that knows the pin, because a pinned calendar has to open with the page —
-  // before the panel's own code has been fetched.
-  assert.match(widget, /const PIN_STORAGE_KEY = "phoenix\.calendar\.pinned";/);
-  assert.match(widget, /window\.localStorage\.getItem\(PIN_STORAGE_KEY\) === "1"/, "the pin is read back from this browser's storage, so it survives a reload");
-  assert.match(widget, /window\.localStorage\.setItem\(PIN_STORAGE_KEY, "1"\)/);
-  assert.match(widget, /const pinned = useSyncExternalStore\(subscribePinned, readPinned, pinnedOnServer\);/,
+  // before the panel's own code has been fetched. Its key is the one it shipped with, so a
+  // calendar pinned before the refactor is still pinned after it.
+  assert.match(widget, /const calendarPin = createDeskPin\("calendar"\);/);
+  assert.match(widget, /useDeskTool\(calendarPin\)/);
+  assert.match(pinSource, /const PIN_STORAGE_KEY = `phoenix\.\$\{tool\}\.pinned`;/, "each tool keeps its own pin: phoenix.calendar.pinned, phoenix.notes.pinned …");
+  assert.match(pinSource, /window\.localStorage\.getItem\(PIN_STORAGE_KEY\) === "1"/, "the pin is read back from this browser's storage, so it survives a reload");
+  assert.match(pinSource, /window\.localStorage\.setItem\(PIN_STORAGE_KEY, "1"\)/);
+  assert.match(pinSource, /const pinned = useSyncExternalStore\(pin\.subscribe, pin\.read, pinnedOnServer\);/,
     "the pin is read through useSyncExternalStore: the server renders it closed and the browser opens it on hydrate, with no mismatch");
-  assert.match(widget, /const open = pinned \|\| openedByHand;/, "pinned is open — on every page, with nothing clicked");
-  assert.match(widget, /function pinnedOnServer\(\): boolean \{\s*return false;\s*\}/);
-  assert.doesNotMatch(panel, /PIN_STORAGE_KEY|phoenix\.calendar\.pinned/, "the panel is told the pin; it never keeps a second copy of it");
+  assert.match(pinSource, /const open = pinned \|\| openedByHand;/, "pinned is open — on every page, with nothing clicked");
+  assert.match(pinSource, /function pinnedOnServer\(\): boolean \{\s*return false;\s*\}/);
+  for (const [name, text] of [["calendar-panel", panel], ["desk-panel-frame", frame]] as const) {
+    assert.doesNotMatch(text, /PIN_STORAGE_KEY|\.pinned/, `${name}: the panel is told the pin; it never keeps a second copy of it`);
+  }
 
-  // Closing a pinned calendar takes the pin out — or the next page would open it again.
-  assert.match(widget, /const close = useCallback\(\(\) => \{\s*setOpenedByHand\(false\);\s*if \(readPinned\(\)\) writePinned\(false\);\s*\}, \[\]\);/);
+  // Closing a pinned tool takes the pin out — or the next page would open it again.
+  assert.match(pinSource, /const close = useCallback\(\(\) => \{\s*setOpenedByHand\(false\);\s*if \(pin\.read\(\)\) pin\.write\(false\);\s*\}, \[pin\]\);/);
   // Taking the pin out leaves it open, as a popover.
-  assert.match(widget, /if \(!next\) setOpenedByHand\(true\);/, "unpinning must not shut a calendar that only the pin was holding open");
+  assert.match(pinSource, /if \(!next\) setOpenedByHand\(true\);/, "unpinning must not shut a tool that only the pin was holding open");
 
   // Pinned: nothing listens on the document. The effect's FIRST line is the way out.
-  assert.match(panel, /useEffect\(\(\) => \{\s*if \(pinned\) return;\s*function handlePress\(/,
-    "while pinned the calendar puts no listener on the document, so nothing typed or clicked behind it can close it");
-  assert.equal([...panel.matchAll(/document\.addEventListener\(/g)].length, 2, "exactly the outside press and Escape, both inside the unpinned effect");
-  // Unpinned: a popover. The press is watched, never stopped, and the topbar button is left alone.
-  assert.match(panel, /document\.addEventListener\("pointerdown", handlePress, true\);/);
-  assert.match(panel, /if \(event\.key === "Escape"\) onClose\(\);/);
-  assert.match(panel, /if \(panelRef\.current\?\.contains\(target\)\) return;/, "a press inside the calendar never closes it");
-  assert.match(panel, /target\.closest\("\[data-desk-calendar-trigger\]"\)\) return;/,
-    "a press on the topbar button is left to that button — closing first would have its click reopen the calendar");
-  assert.match(widget, /data-desk-calendar-trigger=""/);
-  assert.doesNotMatch(panel, /preventDefault\(\);\s*onClose|stopPropagation/, "the outside press still lands on whatever was under it");
+  assert.match(frame, /useEffect\(\(\) => \{\s*if \(pinned\) return;\s*function handlePress\(/,
+    "while pinned a desk tool puts no listener on the document, so nothing typed or clicked behind it can close it");
+  assert.equal([...frame.matchAll(/document\.addEventListener\(/g)].length, 2, "exactly the outside press and Escape, both inside the unpinned effect");
+  // Unpinned: a popover. The press is watched, never stopped, and the tool's own button is left alone.
+  assert.match(frame, /document\.addEventListener\("pointerdown", handlePress, true\);/);
+  assert.match(frame, /if \(event\.key === "Escape"\) onClose\(\);/);
+  assert.match(frame, /if \(panelRef\.current\?\.contains\(target\)\) return;/, "a press inside the panel never closes it");
+  assert.match(frame, /target\.closest\(`\[data-desk-tool-trigger="\$\{tool\}"\]`\)\) return;/,
+    "a press on the tool's own topbar button is left to that button — closing first would have its click reopen the panel");
+  assert.match(widget, /data-desk-tool-trigger="calendar"/);
+  assert.doesNotMatch(frame, /preventDefault\(\);\s*onClose|stopPropagation/, "the outside press still lands on whatever was under it");
+  // The calendar, the notes pad and the quick card all sit in that frame and that pin.
+  for (const [trigger, body, tool] of [
+    ["calendar-widget", "calendar-panel", "calendar"],
+    ["desk-notes-widget", "desk-notes-panel", "notes"],
+    ["employee-quick-card-widget", "employee-quick-card-panel", "employee-card"],
+  ] as const) {
+    const triggerText = source(`components/layout/${trigger}.tsx`);
+    const bodyText = source(`components/layout/${body}.tsx`);
+    assert.match(triggerText, new RegExp(`createDeskPin\\("${tool}"\\)`), `${trigger}: its own pin, under its own key`);
+    assert.match(triggerText, new RegExp(`data-desk-tool-trigger="${tool}"`), `${trigger}: the frame can tell a press on this button from a press outside`);
+    assert.match(bodyText, new RegExp(`<DeskPanelFrame[\\s\\S]*?tool="${tool}"`), `${body}: inside the shared frame, under the same tool name`);
+    assert.doesNotMatch(bodyText, /document\.addEventListener\(|createPortal\(/, `${body}: the frame alone listens and portals, so the pin rules cannot drift between tools`);
+  }
 
   // ── 6. It floats like the calculator ────────────────────────────────────────────────────────
-  assert.ok(panel.includes("createPortal(") && panel.includes("document.body"),
-    "the panel mounts through a portal to document.body: the topbar's backdrop-blur would trap a fixed panel inside the chrome");
-  assert.doesNotMatch(`${widget}\n${panel}`, /className=\{?["'`][^"'`]*inset-0/, "no full-screen backdrop — every pixel outside the calendar belongs to the page");
-  assert.match(panel, /handleDragStart[\s\S]{0,700}?closest\("button"\)\) return;/,
+  assert.ok(frame.includes("createPortal(") && frame.includes("document.body"),
+    "the frame mounts through a portal to document.body: the topbar's backdrop-blur would trap a fixed panel inside the chrome");
+  assert.doesNotMatch(`${widget}\n${panel}\n${frame}`, /className=\{?["'`][^"'`]*inset-0/, "no full-screen backdrop — every pixel outside the panel belongs to the page");
+  assert.match(frame, /handleDragStart[\s\S]{0,700}?closest\("button"\)\) return;/,
     "a press that began on the pin or the close button must not start a drag, or pointer capture eats that button's click");
-  assert.match(panel, /const POSITION_STORAGE_KEY = "phoenix\.calendar\.position";/, "where he left it is remembered, apart from the calculator's own place");
-  assert.doesNotMatch(`${widget}\n${panel}`, /\brounded(-[a-z0-9[\]]+)?\b/, "square edges: the panel is portalled outside the admin shell, where rounded-full would stay round");
-  assert.match(panel, /aria-pressed=\{pinned\}/, "the pin button says which state it is in");
+  assert.match(frame, /const POSITION_STORAGE_KEY = `phoenix\.\$\{tool\}\.position`;/, "where each tool was left is remembered under its own key — phoenix.calendar.position for the calendar, as before");
+  for (const file of ["calendar-widget", "calendar-panel", "desk-panel-frame", "desk-tool", "desk-date-tools", "desk-notes-widget", "desk-notes-panel", "employee-quick-card-widget", "employee-quick-card-panel"]) {
+    assert.doesNotMatch(source(`components/layout/${file}.tsx`), /\brounded(-[a-z0-9[\]]+)?\b/, `${file}: square edges — the panels are portalled outside the admin shell, where rounded-full would stay round`);
+  }
+  assert.match(frame, /aria-pressed=\{pinned\}/, "the pin button says which state it is in");
+  assert.match(panel, /slot=\{1\}/, "the calendar still lands one panel to the left of the calculator");
 
   // ── 7. It is actually mounted, beside the calculator, in the admin chrome only ──────────────
   const topbar = source("components/layout/topbar.tsx");
@@ -151,4 +178,14 @@ export function runDeskCalendarTests() {
   const scaleAt = topbar.indexOf("<DisplayScaleControl");
   assert.ok(calculatorAt > 0 && calculatorAt < calendarAt && calendarAt < scaleAt, "the calendar is the very next control after the calculator");
   assert.doesNotMatch(topbar.slice(calculatorAt, calendarAt), /<(?!CalculatorWidget)[A-Z]\w+/, "nothing sits between the calculator and the calendar");
+  // The notes pad and the quick card follow the calendar, admin chrome only, and hide on a phone.
+  assert.match(topbar, /isAdminMode \? <DeskNotesWidget isAdminMode=\{isAdminMode\} \/> : null/);
+  assert.match(topbar, /isAdminMode \? <EmployeeQuickCardWidget isAdminMode=\{isAdminMode\} \/> : null/);
+  const notesAt = topbar.indexOf("<DeskNotesWidget");
+  const cardAt = topbar.indexOf("<EmployeeQuickCardWidget");
+  assert.ok(calendarAt < notesAt && notesAt < cardAt && cardAt < scaleAt, "calculator, calendar, notes, employee card, then the zoom control");
+  for (const trigger of ["desk-notes-widget", "employee-quick-card-widget"]) {
+    assert.match(source(`components/layout/${trigger}.tsx`), /className=\{cn\("hidden sm:inline-flex", deskToolButtonClassName/,
+      `${trigger}: hidden below 640px — the admin topbar already fills a 375px phone, and one more button is a sideways scroll`);
+  }
 }

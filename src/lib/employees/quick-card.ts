@@ -1,0 +1,181 @@
+// The admin topbar's EMPLOYEE QUICK CARD (owner, 9 Dec 2026, picked from "what can i add beside
+// calendar and calc"): type part of a name or an HR ID, see who it is — title, where they sit, who
+// they report to, when they joined — and open their Employee 360.
+//
+// THE CARD CARRIES NO PAY AND NO PRIVATE NUMBER. The full directory row holds salaries, the bank
+// account, the national ID and the mobile; the quick card is a GLANCE, read from a topbar on every
+// admin page, so `toQuickCard` copies the fields below by name and nothing else leaves the server.
+// A new field reaches the browser only by being written into `EmployeeQuickCard` here — pinned by
+// tests/employee-quick-card.test.ts, which fails if a pay, bank, national-ID or phone field appears.
+//
+// Who may search whom is decided before this file is called, by the employees API's own read check
+// and `filterEmployeeDirectoryForAccess` (app/api/employees/quick-card/route.ts).
+
+import { deskCalendarShortDate } from "@/lib/desk-calendar/month-grid";
+import { deskDateDifference, deskDifferenceLabel } from "@/lib/desk-calendar/working-days";
+import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
+import { canonicalHrIdForDisplay } from "@/lib/hr-id";
+
+export const QUICK_CARD_LIMIT = 8;
+export const QUICK_CARD_MIN_QUERY = 2;
+/** A query longer than any name or HR ID is cut, never searched whole. */
+export const QUICK_CARD_MAX_QUERY = 80;
+
+export type EmployeeQuickCardSource = Pick<
+  EmployeeDirectoryRow,
+  | "areaName"
+  | "departmentName"
+  | "displayName"
+  | "employmentStatus"
+  | "fullName"
+  | "hireDate"
+  | "hrId"
+  | "jobTitle"
+  | "lastWorkingDate"
+  | "lineName"
+  | "managerName"
+  | "nickname"
+  | "probationEndDate"
+  | "resignationDate"
+>;
+
+export type EmployeeQuickCard = {
+  /** False for a resigned, terminated or never-joined record: shown, but after the current staff. */
+  current: boolean;
+  /** Nickname-aware, the way every live screen shows a person — never the legal full name. */
+  displayName: string;
+  /** "Hired 12 March 2024", or null when no hire date is on record. */
+  hiredLabel: string | null;
+  hrId: string;
+  jobTitle: string | null;
+  managerName: string | null;
+  /** Department · line · area, whichever of the three are on record. */
+  placeLabel: string | null;
+  /** "Probation ends 3 January 2027", only while that date is still ahead. */
+  probationLabel: string | null;
+  profileHref: string;
+  /** "2 years 9 months" — to today for current staff, to the last working day for a leaver. */
+  serviceLabel: string | null;
+  statusLabel: string;
+};
+
+const NOT_CURRENT = new Set(["declined_offer", "historical_payroll_record", "resigned", "system_placeholder", "terminated"]);
+
+const STATUS_LABELS: Record<string, string> = {
+  active: "Active",
+  declined_offer: "Declined the offer",
+  historical_payroll_record: "Past payroll record",
+  resigned: "Resigned",
+  system_placeholder: "System record",
+  terminated: "Terminated",
+};
+
+function statusLabel(status: string | null): string {
+  if (!status) return "Status not on record";
+  const known = STATUS_LABELS[status];
+  if (known) return known;
+  const words = status.replace(/_/g, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : "Status not on record";
+}
+
+/** Lower case, accents off, punctuation to spaces: "Abdel-Rahman" finds "abdel rahman". */
+function fold(text: string | null | undefined): string {
+  return (text ?? "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** "B-10", "b10" and "B 10" are one HR ID. */
+function compactId(text: string | null | undefined): string {
+  return (text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function isoDay(value: string | null | undefined): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(value ?? "");
+  return match ? match[1] : null;
+}
+
+function serviceLabel(fromIso: string, toIso: string): string | null {
+  if (toIso < fromIso) return null;
+  const difference = deskDateDifference(fromIso, toIso);
+  if (!difference) return null;
+  // Days only matter in the first month; after that "2 years 9 months" is what a person says.
+  return deskDifferenceLabel(difference.years || difference.months ? { ...difference, days: 0 } : difference);
+}
+
+/** The one place a directory row becomes what the browser is sent. Fields are copied by name. */
+export function toQuickCard(row: EmployeeQuickCardSource, todayIso: string): EmployeeQuickCard {
+  const current = !NOT_CURRENT.has(row.employmentStatus ?? "");
+  const hire = isoDay(row.hireDate);
+  const leftOn = isoDay(row.lastWorkingDate) ?? isoDay(row.resignationDate);
+  const serviceEnd = current ? todayIso : leftOn;
+  const probationEnd = isoDay(row.probationEndDate);
+  const place = [row.departmentName, row.lineName, row.areaName].map((part) => part?.trim()).filter(Boolean);
+  const shownId = canonicalHrIdForDisplay(row.hrId) ?? row.hrId;
+  return {
+    current,
+    displayName: row.displayName?.trim() || row.fullName,
+    hiredLabel: hire ? `Hired ${deskCalendarShortDate(hire)}` : null,
+    hrId: shownId,
+    jobTitle: row.jobTitle?.trim() || null,
+    managerName: row.managerName?.trim() || null,
+    placeLabel: place.length ? place.join(" · ") : null,
+    probationLabel: current && probationEnd && probationEnd >= todayIso ? `Probation ends ${deskCalendarShortDate(probationEnd)}` : null,
+    profileHref: `/employee-360/${encodeURIComponent(shownId)}`,
+    serviceLabel: hire && serviceEnd ? serviceLabel(hire, serviceEnd) : null,
+    statusLabel: statusLabel(row.employmentStatus),
+  };
+}
+
+/**
+ * How well a row answers the query, lower is better; null for no match.
+ *   0 — the HR ID exactly ("b10" finds B-10)
+ *   1 — the start of an HR ID, when the query has a digit in it ("cn-00" finds CN-0013)
+ *   2 — the name starts with the query
+ *   3 — every word of the query starts a word of the name ("moh ali")
+ *   4 — every word of the query is somewhere in the name
+ */
+function matchScore(row: EmployeeQuickCardSource, foldedQuery: string, idQuery: string, hasDigit: boolean): number | null {
+  const id = compactId(row.hrId);
+  if (idQuery && id === idQuery) return 0;
+  if (hasDigit && idQuery.length >= 2 && id.startsWith(idQuery)) return 1;
+  if (!foldedQuery) return null;
+  const names = [row.displayName, row.fullName, row.nickname].map(fold).filter(Boolean);
+  if (names.some((name) => name.startsWith(foldedQuery))) return 2;
+  const terms = foldedQuery.split(" ");
+  const words = names.join(" ").split(" ");
+  if (terms.every((term) => words.some((word) => word.startsWith(term)))) return 3;
+  const haystack = names.join(" ");
+  if (terms.every((term) => haystack.includes(term))) return 4;
+  return null;
+}
+
+/** The best matches for a query, current staff ahead of leavers at the same score, at most `limit`. */
+export function findEmployeeQuickCards(
+  rows: readonly EmployeeQuickCardSource[],
+  query: string,
+  todayIso: string,
+  limit: number = QUICK_CARD_LIMIT,
+): EmployeeQuickCard[] {
+  const trimmed = query.slice(0, QUICK_CARD_MAX_QUERY).trim();
+  if (trimmed.length < QUICK_CARD_MIN_QUERY) return [];
+  const foldedQuery = fold(trimmed);
+  const idQuery = compactId(trimmed);
+  const hasDigit = /\d/.test(trimmed);
+  const scored: Array<{ card: EmployeeQuickCard; score: number }> = [];
+  for (const row of rows) {
+    const score = matchScore(row, foldedQuery, idQuery, hasDigit);
+    if (score === null) continue;
+    scored.push({ card: toQuickCard(row, todayIso), score });
+  }
+  scored.sort(
+    (left, right) =>
+      left.score - right.score ||
+      Number(right.card.current) - Number(left.card.current) ||
+      left.card.displayName.localeCompare(right.card.displayName, "en"),
+  );
+  return scored.slice(0, Math.max(0, limit)).map((entry) => entry.card);
+}

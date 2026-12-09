@@ -110,3 +110,10 @@ export function deskCalendarLongDate(iso: string): string {
   const weekday = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
   return `${WEEKDAY_NAMES[weekday]} ${parts.day} ${MONTH_NAMES[parts.month - 1]} ${parts.year}`;
 }
+
+/** "9 December 2026" — for a date that is a fact on a record, where the weekday is noise. */
+export function deskCalendarShortDate(iso: string): string {
+  const parts = partsOfIso(iso);
+  if (!parts) return iso;
+  return `${parts.day} ${MONTH_NAMES[parts.month - 1]} ${parts.year}`;
+}
