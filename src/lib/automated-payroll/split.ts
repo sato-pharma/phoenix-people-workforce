@@ -338,6 +338,11 @@ export function assembleParts(input: {
   effective: EffectiveSalary;
   paymentMode: PayrollPaymentMode | string | null;
   firstPartFrozen: number;
+  /**
+   * The person was on hold when Part 1 was confirmed, so the Part 1 bank files paid them NOTHING
+   * (draft `part1_withheld`). Their frozen First Part is owed, not paid. Default false.
+   */
+  firstPartWithheld?: boolean;
   additions: PartsAdditions;
   deductions: PartsDeductions;
 }): AssembledParts {
@@ -381,10 +386,18 @@ export function assembleParts(input: {
   );
   const owedBeyondMonth = totalPayable > 0 ? 0 : roundCurrency(Math.max(0, -uncappedPayable));
 
-  const firstPart = roundCurrency(Math.max(0, input.firstPartFrozen));
+  let firstPart = roundCurrency(Math.max(0, input.firstPartFrozen));
   let secondPart = roundCurrency(Math.max(0, totalPayable - firstPart));
   let overpaidResidual = 0;
-  if (totalPayable + 0.001 < firstPart || owedBeyondMonth > 0) {
+  if (input.firstPartWithheld === true && totalPayable + 0.001 < firstPart) {
+    // A FIRST PART THAT WAS NEVER PAID CANNOT HAVE BEEN OVERPAID (owner, 2026-12-09). Held at Part 1,
+    // the bank files left this person out, so the month's deductions come off the unpaid First Part —
+    // the amount still owed to them shrinks to what the month pays — and no debt is recorded. Only
+    // what lies beyond the whole month (the part the engine's floor hid) is still owed by them.
+    firstPart = roundCurrency(Math.max(0, totalPayable));
+    secondPart = 0;
+    overpaidResidual = owedBeyondMonth;
+  } else if (totalPayable + 0.001 < firstPart || owedBeyondMonth > 0) {
     // Part-2 deductions exceeded the already-paid first installment — and, when they exceeded the
     // whole month, by the part the floor hid as well.
     overpaidResidual = roundCurrency(Math.max(0, firstPart - totalPayable) + owedBeyondMonth);

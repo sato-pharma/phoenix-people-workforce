@@ -433,6 +433,56 @@ export function runAutomatedPayrollSplitTests() {
   });
   assert.equal(nothingPaid.overpaidResidual, 500, "500 beyond a month nobody was paid for is carried");
 
+  // ---- a First Part HELD at Part 1 was never paid, so it can never be overpaid (owner, 2026-12-09) ----
+  // November 2026: three leavers held at Part 1 had their whole month deducted in Part 2, and the
+  // confirm recorded their unpaid First Parts — 20,883.33 — as money the company had overpaid.
+  const heldAtPart1 = (otherDeductions: number) =>
+    assembleParts({
+      effective: regular,
+      paymentMode: "two_parts",
+      firstPartFrozen: BASIC, // 21000 frozen, but the Part 1 bank files left them out
+      firstPartWithheld: true,
+      additions: { ...noAdditions },
+      deductions: { ...noDeductions, otherDeductions },
+    });
+  const heldPartly = heldAtPart1(25000);
+  assert.equal(heldPartly.totalPayable, 6500);
+  assert.equal(
+    heldPartly.overpaidResidual,
+    0,
+    "HEADLINE: a withheld First Part is not money paid, so a deduction above Part 2 records no debt",
+  );
+  assert.equal(heldPartly.firstPart, 6500, "the deduction comes off the unpaid First Part: 6500 is still owed");
+  assert.equal(heldPartly.secondPart, 0);
+  assert.equal(heldPartly.monthSalary, 6500, "the month pays what the engine says it owes, never the frozen 21000");
+  assert.equal(
+    Math.round((heldPartly.firstPart + heldPartly.secondPart - heldPartly.overpaidResidual) * 100) / 100,
+    heldPartly.totalPayable,
+    "the split identity reconcile enforces still holds",
+  );
+  const heldZeroed = heldAtPart1(NET);
+  assert.equal(heldZeroed.firstPart, 0, "the whole month deducted: nothing is owed to them");
+  assert.equal(heldZeroed.overpaidResidual, 0, "and nothing is owed by them");
+  const heldBeyond = heldAtPart1(32000);
+  assert.equal(heldBeyond.firstPart, 0);
+  assert.equal(heldBeyond.overpaidResidual, 500, "only what lies beyond the whole month is still carried");
+  const heldWithinPart2 = heldAtPart1(5000);
+  assert.equal(heldWithinPart2.firstPart, BASIC, "a deduction Part 2 can absorb leaves the withheld First Part whole");
+  assert.equal(heldWithinPart2.secondPart, 5500);
+  assert.equal(heldWithinPart2.overpaidResidual, 0);
+  // The paid First Part keeps its old reading exactly (the 14500 case above): only a withheld one moves.
+  assert.equal(
+    assembleParts({
+      effective: regular,
+      paymentMode: "two_parts",
+      firstPartFrozen: BASIC,
+      firstPartWithheld: false,
+      additions: { ...noAdditions },
+      deductions: { ...noDeductions, otherDeductions: 25000 },
+    }).overpaidResidual,
+    14500,
+  );
+
   // ---- owner rule 2026-07-24: one-part medical insurance comes out of Part 1 -
   // (they have no Second Part to net it against). Two-part employees are unaffected
   // — medical insurance stays netted against Second Part only, exactly as before.
