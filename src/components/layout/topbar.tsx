@@ -8,7 +8,9 @@ import { useRef, useState } from "react";
 import { CalculatorWidget } from "@/components/layout/calculator-widget";
 import { CalendarWidget } from "@/components/layout/calendar-widget";
 import { COMMAND_PALETTE_EVENT } from "@/components/layout/command-palette";
+import { DeskNotesWidget } from "@/components/layout/desk-notes-widget";
 import { DisplayScaleControl } from "@/components/layout/display-scale-control";
+import { EmployeeQuickCardWidget } from "@/components/layout/employee-quick-card-widget";
 import { InAppNotificationsBell } from "@/components/layout/in-app-notifications-bell";
 import { InternalMessagesMenu } from "@/components/layout/internal-messages-menu";
 import { MobileSidebar } from "@/components/layout/sidebar";
@@ -162,8 +164,12 @@ export function Topbar({
               portal, not a dropdown — see calculator-widget.tsx for why that matters here. */}
           {isAdminMode ? <CalculatorWidget isAdminMode={isAdminMode} /> : null}
           {/* Beside the calculator, and the same kind of floating panel; this one can be pinned
-              open, which is kept in calendar-widget.tsx. */}
+              open, which is kept in desk-tool.tsx. */}
           {isAdminMode ? <CalendarWidget isAdminMode={isAdminMode} /> : null}
+          {/* The notes pad and the employee quick card open and pin the same way (desk-tool.tsx).
+              Both buttons hide themselves below 640px: a phone's admin topbar has no room left. */}
+          {isAdminMode ? <DeskNotesWidget isAdminMode={isAdminMode} /> : null}
+          {isAdminMode ? <EmployeeQuickCardWidget isAdminMode={isAdminMode} /> : null}
           <DisplayScaleControl isAdminMode={isAdminMode} />
           <InAppNotificationsBell isAdminMode={isAdminMode} />
           <InternalMessagesMenu isAdminMode={isAdminMode} mailboxConnected={mailboxConnected} />
