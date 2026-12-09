@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CheckCircle2,
@@ -14,7 +15,7 @@ import {
 
 import { PicturePicker, PictureStrip } from "@/components/deductions/dispute-pictures";
 import { DisputeDecisionPanel } from "@/components/disputes/dispute-decision-panel";
-import type { DisputeCase } from "@/lib/dispute-center/types.ts";
+import type { AcceptedDeductionDispute, DisputeCase } from "@/lib/dispute-center/types.ts";
 import { compactDeductionsHrId } from "@/lib/deductions/candidate-key.ts";
 import { deductionsCategoryLabel } from "@/lib/deductions/calculations.ts";
 import { disputeDateLabel } from "@/lib/deductions/dispute-basis.ts";
@@ -56,10 +57,18 @@ import { cn } from "@/lib/utils";
  * The layout rules apply: no horizontal scroll at any width, square edges, names and never codes,
  * nothing truncated. The two halves sit side by side only when the CARD is wide enough
  * (`@container` + `@min-[…]`), not when the viewport is — the tab can live in a narrow column.
+ *
+ * THE ACCEPTED VIEW (owner, 2026-12-09: "in deductions module show these"). An accepted dispute
+ * clears its deduction, and a cleared deduction leaves the inbox above — so this module could not say
+ * which of its days were disputed and accepted. The fourth filter lists every dispute that stands
+ * accepted, month-end and released daily: the employee, the day, the deduction, what they said, what
+ * it was worth and when it was accepted. It is READ ONLY — the case itself opens in the Dispute
+ * Center, where a decision is made and reopened. A table when the tab is wide, cards when it is not.
  */
 
 type ReplyNotice = { tone: "success" | "error"; text: string };
-type Filter = "waiting" | "answered" | "all";
+type Filter = "waiting" | "answered" | "all" | "accepted";
+type DisputesPayload = { accepted?: AcceptedDeductionDispute[] | null; threads: AdminDeductionCommentThread[] };
 
 const REPLY_LIMIT = 2000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
@@ -103,6 +112,14 @@ function dayChipLabel(iso: string): string {
 function formatDays(value: number): string {
   const text = Number.isInteger(value) ? String(value) : String(Math.round(value * 100) / 100);
   return `${text} ${value === 1 ? "day" : "days"}`;
+}
+
+/** "2026-09-07" -> "Mon 7 Sept 2026". The accepted list spans months and years, so the year stays. */
+function dayWithYear(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const weekday = WEEKDAYS[new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay()];
+  return `${weekday} ${disputeDateLabel(iso)}`;
 }
 
 function payrollColumnLabel(column: string): string {
@@ -438,8 +455,226 @@ function CaseDecision({ candidateId, onDecided }: { candidateId: string; onDecid
   );
 }
 
+function AcceptedEmployee({ row }: { row: AcceptedDeductionDispute }) {
+  return (
+    <div className="min-w-0">
+      <p className="break-words text-sm font-black text-slate-950">{row.employeeName}</p>
+      <div className="mt-1.5">
+        <Chip tone="slate">{row.kind === "daily" ? "Daily deduction" : "Month deduction"}</Chip>
+      </div>
+    </div>
+  );
+}
+
+function AcceptedDeduction({ row }: { row: AcceptedDeductionDispute }) {
+  return (
+    <div className="min-w-0">
+      {row.dates.length > 0 ? (
+        <ul className="flex flex-wrap gap-1.5">
+          {row.dates.map((day) => (
+            <li className="border border-slate-300 bg-white px-2 py-1 text-xs font-bold text-slate-800" key={day}>
+              {dayWithYear(day)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-xs font-semibold text-slate-500">No day is recorded on this deduction.</p>
+      )}
+      <p className="mt-1.5 break-words text-sm font-bold text-slate-900">
+        {row.categoryLabel}
+        {row.days !== null ? `, ${formatDays(row.days)}` : ""}
+      </p>
+      {row.reason ? <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600">{row.reason}</p> : null}
+      {row.retired ? (
+        <p className="mt-1 break-words text-xs font-semibold text-amber-700">A later collection replaced this deduction&rsquo;s row.</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The employee's own words. One paragraph per line, each with its own direction — Arabic and English mix here. */
+function AcceptedClaim({ claim }: { claim: string | null }) {
+  const lines = String(claim ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return <p className="text-xs font-semibold text-slate-500">No words were recorded.</p>;
+  return (
+    <div className="min-w-0 space-y-1">
+      {lines.map((line, index) => (
+        <p className="break-words text-sm leading-relaxed text-slate-800" dir="auto" key={index}>
+          {line}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function AcceptedMoney({ row }: { row: AcceptedDeductionDispute }) {
+  return (
+    <div className="min-w-0">
+      <p className="break-words text-sm font-black text-slate-900">{row.amount !== null ? formatMoney(row.amount) : "Not priced"}</p>
+      <p className="mt-0.5 break-words text-xs font-semibold text-slate-600">
+        {row.refund
+          ? `Refund of ${formatMoney(row.refund.amount)} recommended for ${monthLabel(row.refund.targetMonthKey)}`
+          : "No refund recorded"}
+      </p>
+    </div>
+  );
+}
+
+function AcceptedWhen({ row }: { row: AcceptedDeductionDispute }) {
+  return (
+    <div className="min-w-0">
+      <p className="break-words text-sm font-semibold text-slate-800">
+        {row.acceptedAt ? cairoDateTime(row.acceptedAt) : "Time not recorded"}
+      </p>
+      {row.acceptedByName ? <p className="break-words text-xs font-semibold text-slate-500">by {row.acceptedByName}</p> : null}
+      {row.note ? (
+        <p className="mt-1 break-words text-xs text-slate-600" dir="auto">
+          {row.note}
+        </p>
+      ) : null}
+      <Link
+        className="mt-1.5 inline-flex text-phx-xs font-black uppercase tracking-[0.08em] text-orange-600 transition hover:text-orange-700"
+        href={`/admin/disputes?kind=${row.kind}&case=${encodeURIComponent(row.ref)}`}
+      >
+        Open the case
+      </Link>
+    </div>
+  );
+}
+
+const acceptedHeadClassName = "px-3 py-2 text-left text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500";
+
+/**
+ * Every dispute that stands accepted. `rows` is null when the read failed — said in words, never
+ * shown as an empty list. Read only: a decision is made, and reopened, in the Dispute Center.
+ */
+function AcceptedDisputes({ query, rows }: { query: string; rows: AcceptedDeductionDispute[] | null }) {
+  if (rows === null) {
+    return (
+      <div className="flex items-center gap-2 border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" role="alert">
+        <XCircle aria-hidden className="h-4 w-4 shrink-0" />
+        The accepted disputes could not be loaded. Reload the page to read them again.
+      </div>
+    );
+  }
+  if (rows.length === 0) {
+    return (
+      <div className="border border-slate-200 bg-white px-4 py-8 text-center">
+        <p className="text-sm font-black text-slate-900">{query ? "Nothing here" : "No accepted disputes"}</p>
+        <p className="mt-1 text-sm font-semibold text-slate-500">
+          {query ? "No accepted dispute matches this name." : "A dispute you accept is listed here with its day and its deduction."}
+        </p>
+      </div>
+    );
+  }
+
+  const keyOf = (row: AcceptedDeductionDispute) => `${row.kind}:${row.ref}`;
+  const employees = new Set(rows.map((row) => row.employeeKey)).size;
+  const cancelled = rows.reduce((sum, row) => sum + (row.amount ?? 0), 0);
+
+  return (
+    <div className="space-y-3">
+      <dl className="grid grid-cols-1 divide-y divide-slate-100 border border-slate-200 bg-white @min-[640px]:grid-cols-3 @min-[640px]:divide-x @min-[640px]:divide-y-0">
+        <div className="px-4 py-3">
+          <dt className="text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">Accepted disputes</dt>
+          <dd className="mt-1 text-2xl font-black text-slate-900">{rows.length}</dd>
+        </div>
+        <div className="px-4 py-3">
+          <dt className="text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">Employees</dt>
+          <dd className="mt-1 text-2xl font-black text-slate-900">{employees}</dd>
+        </div>
+        <div className="px-4 py-3">
+          <dt className="text-phx-xs font-black uppercase tracking-[0.12em] text-slate-500">Deductions cancelled</dt>
+          <dd className="mt-1 break-words text-2xl font-black text-slate-900">{formatMoney(cancelled)}</dd>
+        </div>
+      </dl>
+
+      {/* Wide: the full table. Five columns of a fixed share each, so it can never push the page sideways. */}
+      <div className="hidden border border-slate-200 bg-white @min-[900px]:block">
+        <table className="w-full table-fixed border-collapse">
+          <colgroup>
+            <col className="w-[18%]" />
+            <col className="w-[27%]" />
+            <col className="w-[27%]" />
+            <col className="w-[13%]" />
+            <col className="w-[15%]" />
+          </colgroup>
+          <thead>
+            <tr className="border-b border-slate-200 bg-slate-50">
+              <th className={acceptedHeadClassName} scope="col">
+                Employee
+              </th>
+              <th className={acceptedHeadClassName} scope="col">
+                Day and deduction
+              </th>
+              <th className={acceptedHeadClassName} scope="col">
+                What they said
+              </th>
+              <th className={acceptedHeadClassName} scope="col">
+                Deduction
+              </th>
+              <th className={acceptedHeadClassName} scope="col">
+                Accepted
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr className="border-b border-slate-100 align-top last:border-b-0" key={keyOf(row)}>
+                <td className="px-3 py-3">
+                  <AcceptedEmployee row={row} />
+                </td>
+                <td className="px-3 py-3">
+                  <AcceptedDeduction row={row} />
+                </td>
+                <td className="px-3 py-3">
+                  <AcceptedClaim claim={row.claim} />
+                </td>
+                <td className="px-3 py-3">
+                  <AcceptedMoney row={row} />
+                </td>
+                <td className="px-3 py-3">
+                  <AcceptedWhen row={row} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Narrow: one card per dispute, the same five facts under their own labels. */}
+      <ul className="space-y-3 @min-[900px]:hidden">
+        {rows.map((row) => (
+          <li className="border border-slate-200 bg-white" key={keyOf(row)}>
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-3">
+              <AcceptedEmployee row={row} />
+            </div>
+            <Section title="Day and deduction">
+              <AcceptedDeduction row={row} />
+            </Section>
+            <Section title="What they said">
+              <AcceptedClaim claim={row.claim} />
+            </Section>
+            <Section title="Deduction">
+              <AcceptedMoney row={row} />
+            </Section>
+            <Section title="Accepted">
+              <AcceptedWhen row={row} />
+            </Section>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function DisputesTab({ canReply, highlightCandidateId }: { canReply: boolean; highlightCandidateId?: string }) {
   const [threads, setThreads] = useState<AdminDeductionCommentThread[] | null>(null);
+  // null: the accepted list could not be read. It arrives with the threads, in the same answer.
+  const [accepted, setAccepted] = useState<AcceptedDeductionDispute[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter | null>(null);
   const [query, setQuery] = useState("");
@@ -456,9 +691,11 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
     let cancelled = false;
     setThreads(null);
     setError(null);
-    fetchJson<{ threads: AdminDeductionCommentThread[] }>("/api/admin/deductions/comments")
+    fetchJson<DisputesPayload>("/api/admin/deductions/comments")
       .then((payload) => {
-        if (!cancelled) setThreads(payload.threads ?? []);
+        if (cancelled) return;
+        setAccepted(payload.accepted ?? null);
+        setThreads(payload.threads ?? []);
       })
       .catch((caught: unknown) => {
         if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not load disputes.");
@@ -473,7 +710,9 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   // as off the payslip, so the sentence the decision returned is still there to read.
   async function refreshAfterDecision(candidateId: string) {
     try {
-      const payload = await fetchJson<{ threads: AdminDeductionCommentThread[] }>("/api/admin/deductions/comments");
+      const payload = await fetchJson<DisputesPayload>("/api/admin/deductions/comments");
+      // A dispute accepted a moment ago joins the Accepted view without a reload.
+      setAccepted(payload.accepted ?? null);
       const fresh = payload.threads ?? [];
       const freshIds = new Set(fresh.map((thread) => thread.candidateId));
       const kept = (threads ?? []).filter(
@@ -511,12 +750,20 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return (threads ?? []).filter((thread) => {
+      // The Accepted view is its own list; none of the inbox cards belong under it.
+      if (activeFilter === "accepted") return false;
       if (activeFilter === "waiting" && !isWaiting(thread)) return false;
       if (activeFilter === "answered" && isWaiting(thread)) return false;
       if (!needle) return true;
       return String(thread.line?.employeeName ?? "").toLowerCase().includes(needle);
     });
   }, [threads, activeFilter, query]);
+
+  const visibleAccepted = useMemo(() => {
+    if (accepted === null) return null;
+    const needle = query.trim().toLowerCase();
+    return needle ? accepted.filter((row) => row.employeeName.toLowerCase().includes(needle)) : accepted;
+  }, [accepted, query]);
 
   async function submitReply(candidateId: string) {
     const body = String(drafts[candidateId] ?? "").trim();
@@ -597,23 +844,26 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
     return <p className="px-1 py-6 text-sm font-semibold text-slate-500">Loading disputes</p>;
   }
 
-  if (threads.length === 0) {
-    return (
-      <div className="border border-slate-200 bg-white px-4 py-10 text-center">
-        <MessageSquare aria-hidden className="mx-auto h-8 w-8 text-slate-300" />
-        <p className="mt-3 text-sm font-black text-slate-900">No disputes</p>
-        <p className="mx-auto mt-1 max-w-md text-sm font-semibold text-slate-500">
-          When an employee comments on a deduction that is on their payslip, their message appears here with the
-          full reason behind the deduction{canReply ? " and you can reply." : "."}
-        </p>
-      </div>
-    );
-  }
+  // An empty inbox still leaves the Accepted view to read, so the filters stay on screen whenever
+  // there is an accepted dispute (or the accepted list could not be read, which the view must say).
+  const emptyInbox = (
+    <div className="border border-slate-200 bg-white px-4 py-10 text-center">
+      <MessageSquare aria-hidden className="mx-auto h-8 w-8 text-slate-300" />
+      <p className="mt-3 text-sm font-black text-slate-900">No disputes</p>
+      <p className="mx-auto mt-1 max-w-md text-sm font-semibold text-slate-500">
+        When an employee comments on a deduction that is on their payslip, their message appears here with the
+        full reason behind the deduction{canReply ? " and you can reply." : "."}
+      </p>
+    </div>
+  );
+  if (threads.length === 0 && accepted !== null && accepted.length === 0) return emptyInbox;
 
-  const filterButtons: Array<{ key: Filter; label: string; count: number }> = [
+  // A count that could not be read is left off the button, never printed as 0.
+  const filterButtons: Array<{ key: Filter; label: string; count: number | null }> = [
     { count: counts.waiting, key: "waiting", label: "Waiting for reply" },
     { count: counts.answered, key: "answered", label: "Answered" },
     { count: counts.all, key: "all", label: "All" },
+    { count: accepted === null ? null : accepted.length, key: "accepted", label: "Accepted" },
   ];
 
   return (
@@ -659,7 +909,9 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
               type="button"
             >
               {button.label}
-              <span className={activeFilter === button.key ? "text-orange-300" : "text-slate-400"}>{button.count}</span>
+              {button.count !== null ? (
+                <span className={activeFilter === button.key ? "text-orange-300" : "text-slate-400"}>{button.count}</span>
+              ) : null}
             </button>
           ))}
         </div>
@@ -676,7 +928,11 @@ export function DisputesTab({ canReply, highlightCandidateId }: { canReply: bool
         </label>
       </div>
 
-      {visible.length === 0 ? (
+      {activeFilter === "accepted" ? (
+        <AcceptedDisputes query={query.trim()} rows={visibleAccepted} />
+      ) : threads.length === 0 ? (
+        emptyInbox
+      ) : visible.length === 0 ? (
         <div className="border border-slate-200 bg-white px-4 py-8 text-center">
           <p className="text-sm font-black text-slate-900">Nothing here</p>
           <p className="mt-1 text-sm font-semibold text-slate-500">No dispute matches this view.</p>
