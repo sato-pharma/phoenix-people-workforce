@@ -14,9 +14,15 @@ function time(iso: string | null | undefined): number {
   return Number.isFinite(value) ? value : 0;
 }
 
+/** What the state rules read off an event: its kind and its time. A list read may carry only these. */
+export type DisputeEventStamp = Pick<DisputeCaseEvent, "createdAt" | "eventType">;
+
 /** The newest of the given events, or null. Ties go to the later one in the list. */
-function newest(events: DisputeCaseEvent[], types: ReadonlyArray<DisputeCaseEvent["eventType"]>) {
-  let found: DisputeCaseEvent | null = null;
+function newest<Stamp extends DisputeEventStamp>(
+  events: ReadonlyArray<Stamp>,
+  types: ReadonlyArray<DisputeCaseEvent["eventType"]>,
+): Stamp | null {
+  let found: Stamp | null = null;
   for (const event of events) {
     if (!types.includes(event.eventType)) continue;
     if (!found || time(event.createdAt) >= time(found.createdAt)) found = event;
@@ -28,7 +34,7 @@ function newest(events: DisputeCaseEvent[], types: ReadonlyArray<DisputeCaseEven
  * For a module that keeps no status of its own (a deduction dispute is a comment thread): decided
  * when the newest "decided" is later than the newest "reopened".
  */
-export function isDecidedByEvents(events: DisputeCaseEvent[]): boolean {
+export function isDecidedByEvents(events: ReadonlyArray<DisputeEventStamp>): boolean {
   const decided = newest(events, ["decided"]);
   if (!decided) return false;
   const reopened = newest(events, ["reopened"]);
@@ -50,11 +56,28 @@ export function reopenedSince(events: DisputeCaseEvent[], decidedAt: string | nu
  * A decision that stopped half-way and could not be put back (F-PAY-005): its "decision_interrupted"
  * event is newer than the newest "decided". Cleared by the next decision that completes.
  */
-export function needsAttentionByEvents(events: DisputeCaseEvent[]): boolean {
+export function needsAttentionByEvents(events: ReadonlyArray<DisputeEventStamp>): boolean {
   const interrupted = newest(events, ["decision_interrupted"]);
   if (!interrupted) return false;
   const decided = newest(events, ["decided"]);
   return !decided || time(interrupted.createdAt) > time(decided.createdAt);
+}
+
+/**
+ * WHEN THE REVIEWER LAST SETTLED THE CASE, IF THAT STILL STANDS — the time of the newest decision, or
+ * of a reopen request declined after it. Null while nothing is decided, while the case is reopened,
+ * while a reopen request is waiting for its answer, and while a half-finished decision is on it.
+ *
+ * It is what lets a comment thread tell "nobody has answered" from "the answer was a decision" (owner,
+ * 2026-12-09: "I responded and is still appearing the dispute"): accept, reduce and reject write an
+ * event here and no line in the conversation, so a list that read the conversation alone kept a
+ * rejected dispute as waiting for a reply for ever.
+ */
+export function settledAtByEvents(events: ReadonlyArray<DisputeEventStamp>): string | null {
+  if (needsAttentionByEvents(events) || !isDecidedByEvents(events)) return null;
+  const latest = newest(events, ["reopen_requested", "reopen_declined", "reopened", "decided"]);
+  if (!latest || latest.eventType === "reopen_requested") return null;
+  return latest.createdAt;
 }
 
 export function deriveDisputeCaseState(input: {
