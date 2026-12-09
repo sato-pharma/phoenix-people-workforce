@@ -256,7 +256,7 @@ export async function runDeductionsLeaveBalanceTests() {
     assert.match(workspace, /Deduct from leave balance/);
     assert.match(workspace, /Return to salary/);
     assert.match(workspace, /disabled=\{busy \|\| loading \|\| !preview \|\| Boolean\(preview\.refusal\) \|\| !comment\.trim\(\)\}/, "no save without a comment");
-    assert.match(workspace, /!row\.pushedLineId && !row\.leaveBalanceCharge\) : \[\]/, "a charged row cannot be bulk-decided");
+    assert.match(workspace, /rows\.filter\(\(row\) => !row\.leaveBalanceCharge\) : \[\]/, "a charged row cannot be bulk-decided");
     const report = read("src/components/vacation/vacation-report.tsx");
     assert.match(report, /whitespace-pre-wrap break-words[^"]*">\{row\.comment\}</, "the comment is shown exactly as written");
     const service = read("src/lib/vacation/service.ts");
