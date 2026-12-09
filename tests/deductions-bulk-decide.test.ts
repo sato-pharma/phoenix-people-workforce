@@ -16,6 +16,12 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import {
+  canBulkTakeFromLeaveBalance,
+  planBulkLeaveBalanceCharge,
+  type BulkLeaveBalancePreview,
+} from "../src/lib/deductions/leave-balance-bulk.ts";
+
 const ROOT = path.resolve(import.meta.dirname, "..");
 const WORKSPACE = "src/components/admin/deductions-workspace.tsx";
 
@@ -31,7 +37,9 @@ export function runDeductionsBulkDecideTests() {
     bar.includes('"/api/admin/deductions/decisions"'),
     `${WORKSPACE}: the bulk bar no longer posts to the single-decision route, so it would need rules of its own.`,
   );
-  const body = /body:\s*JSON\.stringify\(\{([^}]*)\}\)/.exec(bar);
+  // The DECISION request — the bar also sends the leave-balance charge (below), with a body of its own.
+  const decide = bar.slice(bar.indexOf('"/api/admin/deductions/decisions"'));
+  const body = /body:\s*JSON\.stringify\(\{([^}]*)\}\)/.exec(decide);
   assert.ok(body, `${WORKSPACE}: could not find the bulk request body.`);
   assert.ok(
     /candidateId:\s*row\.id/.test(body[1]) && /decisionStatus:\s*status/.test(body[1]),
@@ -74,4 +82,127 @@ export function runDeductionsBulkDecideTests() {
     (tab.match(/type="checkbox"/g) ?? []).length >= 4,
     `${WORKSPACE}: a row checkbox is missing from the table, the mobile card, the header or the toolbar.`,
   );
+
+  // ── "DEDUCT FROM LEAVE BALANCE" ON THE TICKED ROWS (owner, 2026-12-09: "make me able to multiple
+  // select and dedct from leave balanvce"). The single button pressed once per ticked row — the same
+  // route, one deduction per request — so nothing about a charge gets a second set of rules.
+  {
+    const leave = bar.slice(bar.indexOf("async function applyLeave("), bar.indexOf("const leavePlanReady"));
+    assert.ok(leave.length > 0, `${WORKSPACE}: the bulk leave-balance save is gone.`);
+    assert.ok(
+      /fetchJson(?:<[^>]*>)?\("\/api\/admin\/deductions\/leave-balance"/.test(leave) &&
+        /body:\s*JSON\.stringify\(\{ candidateId, action: "charge", comment \}\)/.test(leave),
+      `${WORKSPACE}: the bulk charge must post to the single button's own route, one deduction per request.`,
+    );
+    assert.ok(
+      /const comment = reason\.trim\(\);\s*if \(!comment\) \{/.test(leave),
+      `${WORKSPACE}: the comment is what each employee reads — a bulk charge must not be sent without one.`,
+    );
+    assert.ok(
+      /for \(const candidateId of queue\) \{/.test(leave),
+      `${WORKSPACE}: one employee's rows must be saved one after another. Each charge re-reads the balance and the database refuses a save whose figures moved, so two of one person's rows saved side by side refuse each other.`,
+    );
+    assert.ok(
+      /succeeded\.push\(candidateId\)/.test(leave) && /onFinished\(succeeded\)/.test(leave) && /onReload\(\)/.test(leave),
+      `${WORKSPACE}: only the rows that were charged are un-ticked, and the tab is re-read so they show their leave-balance badge.`,
+    );
+    // 🔴 A charge clears the row for payroll. When that month's sheet is already confirmed the salary
+    // figure stays on it and the server answers with a sentence saying so; a batch that drops it takes
+    // the day from leave AND from salary, many rows per press, with nothing said.
+    assert.ok(
+      /const notices = decisionNotices\(payload\.decision\);\s*if \(notices\.length > 0\) \{\s*noticed\.push\(/.test(leave) &&
+        /noticeLines: noticed/.test(leave) &&
+        bar.includes("(summary.noticeLines ?? []).map("),
+      `${WORKSPACE}: a bulk leave-balance charge must read each save's payroll notices and say them by name.`,
+    );
+    assert.ok(
+      bar.includes("const leaveRows = selectedRows.filter(canBulkTakeFromLeaveBalance);") &&
+        bar.includes("{leaveRows.length > 0 ? ("),
+      `${WORKSPACE}: the bulk button must be offered only when a ticked row can take it.`,
+    );
+    assert.ok(
+      bar.includes("leaveState.key === leaveKey") && bar.includes("Confirm — deduct from leave"),
+      `${WORKSPACE}: the bulk charge must confirm first, on the plan read for the rows that are ticked NOW.`,
+    );
+    assert.ok(
+      bar.includes("will go below zero"),
+      `${WORKSPACE}: the confirmation must say which balances go below zero before anything is saved.`,
+    );
+
+    // WHICH ROWS. The single button's rule, and the two states its own route refuses.
+    const row = { id: "c1", category: "crm", unit: "days", pushedLineId: null, leaveBalanceCharge: null };
+    assert.equal(canBulkTakeFromLeaveBalance(row), true);
+    assert.equal(canBulkTakeFromLeaveBalance({ ...row, category: "unpaid_vacation" }), true);
+    assert.equal(canBulkTakeFromLeaveBalance({ ...row, category: "fingerprint" }), false, "only the four leave-balance kinds");
+    assert.equal(canBulkTakeFromLeaveBalance({ ...row, unit: "egp" }), false, "only a deduction counted in days");
+    assert.equal(canBulkTakeFromLeaveBalance({ ...row, pushedLineId: "line-1" }), false, "a released deduction is withdrawn first");
+    assert.equal(canBulkTakeFromLeaveBalance({ ...row, leaveBalanceCharge: { days: 1 } }), false, "a charged row is not charged twice");
+
+    // THE PLAN. One line per employee, with the balance carried ACROSS that person's rows.
+    const preview = (over: Partial<BulkLeaveBalancePreview> & Pick<BulkLeaveBalancePreview, "candidateId">): BulkLeaveBalancePreview => ({
+      employeeHrId: "MR-1",
+      employeeName: "Rep One",
+      chargeDays: 1,
+      availableDays: 1.25,
+      periodStart: "2026-08-02",
+      refusal: null,
+      alreadyCleared: false,
+      withinFirstSixMonths: false,
+      employeeHasLeft: false,
+      ...over,
+    });
+    const plan = planBulkLeaveBalanceCharge([
+      preview({ candidateId: "a" }),
+      preview({ candidateId: "b", employeeHrId: "mr-1", alreadyCleared: true }),
+      preview({ candidateId: "c", chargeDays: 0.5, withinFirstSixMonths: true }),
+      preview({ candidateId: "d", employeeHrId: "MR-2", employeeName: "Rep Two", availableDays: 5, employeeHasLeft: true }),
+      preview({ candidateId: "e", employeeHrId: "MR-3", employeeName: "Rep Three", refusal: "The employee's hire date is not on file." }),
+      preview({ candidateId: "f", employeeHrId: "MR-4", employeeName: "Rep Four", chargeDays: 0 }),
+    ]);
+    assert.equal(plan.lines.length, 2, "three rows for one person are ONE line, matched whatever the HR id's case");
+    const one = plan.lines.find((line) => line.employeeName === "Rep One");
+    assert.deepEqual(one?.candidateIds, ["a", "b", "c"]);
+    assert.equal(one?.chargeDays, 2.5);
+    assert.equal(one?.balanceBeforeDays, 1.25);
+    assert.equal(
+      one?.balanceAfterDays,
+      -1.25,
+      "each row's own preview says 0.25 left — the line must carry the balance across all three rows",
+    );
+    assert.equal(one?.overdrawnDays, 1.25);
+    assert.equal(one?.withinFirstSixMonths, true);
+    const two = plan.lines.find((line) => line.employeeName === "Rep Two");
+    assert.equal(two?.balanceAfterDays, 4);
+    assert.equal(two?.overdrawnDays, 0);
+    assert.equal(two?.employeeHasLeft, true);
+    assert.equal(plan.belowZeroLines, 1);
+    assert.equal(plan.alreadyClearedRows, 1);
+    assert.equal(plan.totalRows, 4);
+    assert.equal(plan.totalDays, 3.5);
+    assert.deepEqual(
+      plan.refused.map((entry) => entry.candidateId),
+      ["e", "f"],
+      "a row the server would refuse, or one with no days, is named and NOT sent",
+    );
+    assert.deepEqual(
+      plan.queues,
+      [["a", "b", "c"], ["d"]],
+      "one queue per employee, in the order shown — never two of one person's rows side by side",
+    );
+
+    // Two balance periods of one person are two lines (each has its own balance) but still ONE queue.
+    const split = planBulkLeaveBalanceCharge([
+      preview({ candidateId: "x", periodStart: "2025-08-02", availableDays: 3 }),
+      preview({ candidateId: "y", periodStart: "2026-08-02", availableDays: 0 }),
+    ]);
+    assert.equal(split.lines.length, 2);
+    assert.deepEqual(split.queues, [["x", "y"]]);
+    assert.equal(split.belowZeroLines, 1);
+
+    // An unknown balance promises nothing about the balance, and is still sent.
+    const unknown = planBulkLeaveBalanceCharge([preview({ candidateId: "z", availableDays: null })]);
+    assert.equal(unknown.lines[0]?.balanceAfterDays, null);
+    assert.equal(unknown.belowZeroLines, 0);
+    assert.deepEqual(unknown.queues, [["z"]]);
+  }
 }

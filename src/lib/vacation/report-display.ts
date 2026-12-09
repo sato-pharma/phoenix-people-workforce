@@ -39,6 +39,15 @@ export function vacationDaysLabel(days: number): string {
   return `${shown} ${Number(shown) === 1 ? "day" : "days"}`;
 }
 
+/**
+ * The annual balance in words. A balance BELOW ZERO is said as the days it is below — "2 days below
+ * zero", never "-2 days remaining" (owner, 2026-12-09: a deduction taken from leave may take the
+ * balance negative). `tail` is the word the screen already used for a balance at or above zero.
+ */
+export function annualBalanceLabel(days: number, tail: "remaining" | "left"): string {
+  return days < 0 ? `${vacationDaysLabel(Math.abs(days))} below zero` : `${vacationDaysLabel(days)} ${tail}`;
+}
+
 /** "1 warning", "2 warnings" — never "1 warning(s)". */
 export function overlapWarningsLabel(count: number): string {
   return `${count} ${count === 1 ? "warning" : "warnings"}`;
