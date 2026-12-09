@@ -126,7 +126,7 @@ const tnaTone: Record<TeamTnaPriority, string> = {
 
 /** A cell that is a link: the whole cell opens that form, and its first line is underlined to say so. */
 const cellLinkClassName =
-  "group -m-1 block p-1 transition hover:bg-orange-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500";
+  "group -my-1 block py-1 transition hover:bg-orange-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500";
 const cellLinkLineClassName = "underline decoration-slate-300 underline-offset-2 group-hover:decoration-orange-500";
 
 /** The report a rep's coaching cell opens: the latest one, a new one for whoever writes it, or the empty tab. */
