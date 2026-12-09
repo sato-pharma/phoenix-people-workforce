@@ -1270,9 +1270,6 @@ export const accessRegistry = [
   // Moving or removing a validated place: the Super Admin and the SFE Manager only (owner, 2026-09-29),
   // `approve` at the route and the movers' own check in the service.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/list/places/move", permission: { resource: "phoenix_crm", action: "approve" }, guard: "assert-permission", csrfRequired: true }),
-  // The SFE's answer on a visit held for him after five far refusals from one spot (owner, 2026-11-10):
-  // `approve` at the route, `canDecideFarVisitHolds` (the Super Admin and the SFE Manager) in the service.
-  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/far-visit-holds/decide", permission: { resource: "phoenix_crm", action: "approve" }, guard: "assert-permission", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/list/places/seat", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
   // Validating a customer on a trusted point (owner, 2026-11-10): the Super Admin alone — `update` at the route,
   // `canPlaceOnTrustedPoint` in the service. GET is the preview, POST writes the place.
@@ -1429,9 +1426,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/camera-reviews/decide", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/camera-reviews/cap", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/camera-reviews/day-allowance", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
-  // A held visit that missed its window: the phone files it (`create`, as logging a visit), and the Super Admin alone decides it (owner, 24 Nov 2026).
+  // RETIRED 9 Dec 2026 (owner: "retire this module visists must meet requirmeents to be approved"): the door files nothing and answers "Not filed." to a screen loaded before that day. Its decide route is gone.
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/late-visits", permission: { resource: "phoenix_crm", action: "create" }, guard: "assert-permission", csrfRequired: true }),
-  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/late-visits/decide", permission: { resource: "phoenix_crm", action: "update" }, guard: "assert-permission", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/phoenix-crm/photos/upload-slot", permission: { resource: "phoenix_crm", action: "create" }, guard: "assert-permission", csrfRequired: true }),
   // The native app's live photo: it sends the stamped JPEG as a base64 data URL and the server does the
   // PUT the browser makes to the slot directly (React Native cannot PUT binary to a signed URL). Same
@@ -3058,7 +3054,7 @@ export const accessRegistry = [
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/excuse/pending-count", permission: { resource: "leave", action: "read" } }),
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/plan/pending-count", permission: { resource: "weekly_plans", action: "read" } }),
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/direct-orders/pending-count", permission: { resource: "direct_orders", action: "read" } }),
-  // The Super Admin's own Phoenix CRM queues (Place Checks, SFE Recommendations, Camera Reviews, Late Visits,
+  // The Super Admin's own Phoenix CRM queues (Place Checks, SFE Recommendations, Camera Reviews,
   // Visit Recording) as badge counts. The domain helper answers zeros to anyone but the Super Admin and asks
   // each count under the deciding page's own gate.
   sessionApi({ methods: ["GET"], pattern: "/api/approvals/crm-queues/pending-count", permission: { resource: "phoenix_crm", action: "read" }, guard: "domain-helper" }),

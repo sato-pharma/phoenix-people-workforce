@@ -2227,7 +2227,6 @@ import { runPhoenixCrmOfflineClockTests } from "./phoenix-crm-offline-clock.test
 import { runPhoenixCrmVisitDatingTests } from "./phoenix-crm-visit-dating.test.ts";
 import { runPhoenixCrmVisitResendRulesTests } from "./phoenix-crm-visit-resend-rules.test.ts";
 import { runPhoenixCrmVisitOutboxTests } from "./phoenix-crm-visit-outbox.test.ts";
-import { runPhoenixCrmLateVisitsTests } from "./phoenix-crm-late-visits.test.ts";
 import { runPhoenixCrmQueuedEvidenceTests } from "./phoenix-crm-queued-evidence.test.ts";
 import { runPhoenixCrmOfflineWireTests } from "./phoenix-crm-offline-wire.test.ts";
 import { runPhoenixCrmRefusalMessagesTests } from "./phoenix-crm-refusal-messages.test.ts";
@@ -8282,11 +8281,6 @@ await runTest(
 );
 
 await runTest(
-  "Phoenix CRM: a held visit past its window is filed whole, and only the Super Admin approves it onto the day it was pressed",
-  runPhoenixCrmLateVisitsTests,
-);
-
-await runTest(
   "Phoenix CRM: how long a phone held a visit never dates it and never reads as an impossible trip",
   runPhoenixCrmQueuedEvidenceTests,
 );
@@ -8569,12 +8563,12 @@ await runTest(
 );
 
 await runTest(
-  "the four safeguards around a Phoenix CRM customer's place (owner, 2026-11-10: \"how to avoid these issues so they never happen again?\", after Momen Fathy's Dr. Doria Darraz was saved 8.3 km off from an indoor Wi-Fi guess and every visit to her was refused at her door). Pinned: a place reading the rep could not have reached from his own visit saved in the last hour (3 km and 80 km/h) is refused, and the same point again for six hours, never reaching back before 10 November; five far refusals from one tight spot tell the Super Admin and the SFE Manager once, never by email; the next visit from that spot is SAVED and held, written before the visit, counting in no view, list or report until the SFE approves it; an account is refused only past 500 m; and the rep reads only his own way out",
+  "the four safeguards around a Phoenix CRM customer's place (owner, 2026-11-10: \"how to avoid these issues so they never happen again?\", after Momen Fathy's Dr. Doria Darraz was saved 8.3 km off from an indoor Wi-Fi guess and every visit to her was refused at her door). Pinned: a place reading the rep could not have reached from his own visit saved in the last hour (3 km and 80 km/h) is refused, and the same point again for six hours, never reaching back before 10 November; five far refusals from one tight spot tell the Super Admin and the SFE Manager once, never by email; the next visit from that spot is SAVED as a refused attempt, written before the visit, counting in no view, list or report, with no door, button or function that approves it (owner, 9 Dec 2026: \"No option to approve … the screen is only showing me their trials\"); an account is refused only past 500 m; and the rep reads only his own way out",
   runPhoenixCrmFarVisitSafeguardsTests,
 );
 
 await runTest(
-  "the advanced filters on Visits held for SFE (owner, 23 Nov 2026: \"in the held visits make me advanced filters top to be able to filter instead of passing by all visits to find what I want\"). Pinned: status, why held, rep, territory, visit days, distance and a name search narrow the rows and five orders sort them; a value that does not parse is not applied and days typed backwards are swapped; an unmeasured distance falls in no band; Arabic names are found whatever their hamza; the desktop table and the phone cards both draw the filtered rows while the cards above count the whole queue; and the page gate is asked before anything the address says",
+  "the advanced filters on Far visits held (owner, 23 Nov 2026: \"in the held visits make me advanced filters top to be able to filter instead of passing by all visits to find what I want\"). Pinned: why held, rep, territory, visit days, distance and a name search narrow the rows and five orders sort them; a value that does not parse is not applied and days typed backwards are swapped; an unmeasured distance falls in no band; Arabic names are found whatever their hamza; the desktop table and the phone cards both draw the filtered rows while the cards above count every attempt; and the page gate is asked before anything the address says",
   runPhoenixCrmFarVisitHoldFiltersTests,
 );
 

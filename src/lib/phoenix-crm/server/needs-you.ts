@@ -61,7 +61,6 @@ import {
   type PhoenixCrmViewer,
 } from "@/lib/phoenix-crm/server/access";
 import { countCameraItemsWaiting } from "@/lib/phoenix-crm/server/camera-items";
-import { countLateVisitsWaiting } from "@/lib/phoenix-crm/server/late-visits";
 import {
   countPhoenixCrmListRequestsWaitingForYou,
   countPhoenixCrmOffPlanVisitsWaitingForYou,
@@ -197,12 +196,11 @@ export async function loadPhoenixCrmDecisionCounts(viewer: PhoenixCrmViewer): Pr
   };
 }
 
-/** The five Phoenix CRM queues that wait on the Super Admin alone, as sidebar badge slots. */
+/** The four Phoenix CRM queues that wait on the Super Admin alone, as sidebar badge slots (Late Visits was the fifth until it was retired on 9 Dec 2026). */
 export type SuperAdminCrmQueueBadges = {
   placeChecks: { count: number };
   sfeRecommendedChecks: { count: number };
   cameraReviews: { count: number };
-  lateVisits: { count: number };
   recordedVisits: { count: number };
 };
 
@@ -210,15 +208,14 @@ const NO_CRM_QUEUE_BADGES: SuperAdminCrmQueueBadges = {
   placeChecks: { count: 0 },
   sfeRecommendedChecks: { count: 0 },
   cameraReviews: { count: 0 },
-  lateVisits: { count: 0 },
   recordedVisits: { count: 0 },
 };
 
 /**
- * The numbers on the Super Admin's own Phoenix CRM rows — Place Checks, SFE Recommendations, Camera Reviews,
- * Late Visits and Visit Recording (owner, 27 Nov 2026: "are there things that are mine that are not showing?").
- * Each of those queues is decided by him alone, and until this none of the five rows carried a number, so a
- * held place or a late visit waited with nothing on the rail to say so.
+ * The numbers on the Super Admin's own Phoenix CRM rows — Place Checks, SFE Recommendations, Camera Reviews
+ * and Visit Recording (owner, 27 Nov 2026: "are there things that are mine that are not showing?").
+ * Each of those queues is decided by him alone, and until this none of the rows carried a number, so a
+ * held place or a camera photo waited with nothing on the rail to say so.
  *
  * Every count is asked under the SAME gate as the page that decides it (`canDecideValidationReviews`,
  * `canEnterMissedRecords`, `canAdminister`), so the number is only ever drawn for the person who can clear it
@@ -231,18 +228,16 @@ export async function loadSuperAdminCrmQueueBadges(access: AccessContext): Promi
   if (access.role !== "Super Admin") return NO_CRM_QUEUE_BADGES;
   const viewer = await resolvePhoenixCrmViewer(access);
   const decidesPlaces = canDecideValidationReviews(viewer);
-  const decidesLateAndCamera = canEnterMissedRecords(viewer);
-  const [places, camera, late, recorded] = await Promise.all([
+  const decidesCamera = canEnterMissedRecords(viewer);
+  const [places, camera, recorded] = await Promise.all([
     decidesPlaces ? countValidationReviewsWaiting() : Promise.resolve({ count: 0, oldestAt: null, sfeRecommended: { count: 0, oldestAt: null } }),
-    decidesLateAndCamera ? countCameraItemsWaiting() : Promise.resolve({ count: 0, oldestAt: null }),
-    decidesLateAndCamera ? countLateVisitsWaiting() : Promise.resolve(0),
+    decidesCamera ? countCameraItemsWaiting() : Promise.resolve({ count: 0, oldestAt: null }),
     canAdminister(viewer) ? countRecordedVisitsWaiting() : Promise.resolve({ count: 0, oldestAt: null }),
   ]);
   return {
     placeChecks: { count: places.count },
     sfeRecommendedChecks: { count: places.sfeRecommended.count },
     cameraReviews: { count: camera.count },
-    lateVisits: { count: late },
     recordedVisits: { count: recorded.count },
   };
 }

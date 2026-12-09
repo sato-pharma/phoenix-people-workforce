@@ -157,7 +157,6 @@ export async function loadBadgeCounts(
         placeChecks: crmQueues.status === "fulfilled" ? crmQueues.value.placeChecks : { count: 0 },
         sfeRecommendedChecks: crmQueues.status === "fulfilled" ? crmQueues.value.sfeRecommendedChecks : { count: 0 },
         cameraReviews: crmQueues.status === "fulfilled" ? crmQueues.value.cameraReviews : { count: 0 },
-        lateVisits: crmQueues.status === "fulfilled" ? crmQueues.value.lateVisits : { count: 0 },
         recordedVisits: crmQueues.status === "fulfilled" ? crmQueues.value.recordedVisits : { count: 0 },
         ...ownerQueues,
       },
@@ -194,7 +193,6 @@ export function emptyBadgeCounts() {
     placeChecks: { count: 0 },
     sfeRecommendedChecks: { count: 0 },
     cameraReviews: { count: 0 },
-    lateVisits: { count: 0 },
     recordedVisits: { count: 0 },
     // A failed poll cannot say how many wait in the owner's seven queues, so they say "unavailable".
     ...ownerQueueSlots(unavailableOwnerQueueBadges()),

@@ -565,7 +565,9 @@ function SavedNote({ onOpenList, saved }: { onOpenList?: () => void; saved: Save
     );
   }
   return (
-    <CrmNote title={`Visit saved · ${cairoClock(visit.capturedAt)}`} tone="good">
+    // 🔴 A far visit kept as a refused attempt (owner, 9 Dec 2026) is told as REJECTED, in the pill's own red: never a
+    // green "Visit saved" above a sentence that says it does not count.
+    <CrmNote title={`${visit.farHoldNote ? "Visit rejected" : "Visit saved"} · ${cairoClock(visit.capturedAt)}`} tone={visit.farHoldNote ? "bad" : "good"}>
       <span className="block break-words">{customerName}</span>
       {/* A district manager's own visit on a VACANT territory went into his own single visits, not this
           territory's (owner, 2026-10-19) — so he is told where to look for it. */}
@@ -575,7 +577,7 @@ function SavedNote({ onOpenList, saved }: { onOpenList?: () => void; saved: Save
       {visit.unplannedNote ? <span className="mt-1 block">{visit.unplannedNote}</span> : null}
       {/* A recorded visit counts once it is approved (owner, 2026-10-16). An off-plan one already says so above. */}
       {visit.recordingNote && visit.unplannedKind !== "out_of_plan" ? <span className="mt-1 block">{visit.recordingNote}</span> : null}
-      {/* A visit held for the SFE instead of refused (owner, 2026-11-10): saved, and counts once approved. */}
+      {/* A far visit kept as a refused attempt (owner, 9 Dec 2026: refused by default): it does not count. */}
       {visit.farHoldNote ? <span className="mt-1 block">{visit.farHoldNote}</span> : null}
       {/* "Arrange a double visit" asked his manager by itself (owner, 2026-10-02) — his own request. */}
       {visit.visitAskNote ? <span className="mt-1 block break-words">{visit.visitAskNote}</span> : null}

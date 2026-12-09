@@ -11,23 +11,23 @@ import { buildPermissionLookup, permissionMatrix, type PhoenixRole } from "../sr
 import { subscribeNavBadge, _resetNavBadgeChannels } from "../src/lib/nav-badge-store.ts";
 
 /**
- * The owner's seven queue shortcuts (27 Nov 2026): "Add a customer to the list", "Visits held for SFE (far
- * visits)", "Double-visit request (up to 3 days)", "Visit ask: double, product manager or chain", "Probation",
- * "Contract renewal" and "Held emails (a check stopped the send)" — sidebar rows that show how many items wait
- * in each.
+ * The owner's queue shortcuts (27 Nov 2026): "Add a customer to the list", "Double-visit request (up to 3
+ * days)", "Visit ask: double, product manager or chain", "Probation", "Contract renewal" and "Held emails (a
+ * check stopped the send)" — sidebar rows that show how many items wait in each. There were seven until 9 Dec
+ * 2026: "Visits held for SFE (far visits)" left the band when he made a far visit refused by default with nobody
+ * to approve it ("No option to approve … the screen is only showing me their trials"), so nothing there waits.
  *
  * Pins, by behaviour:
  *   1. each slot is the count its reader returned; a failed read is UNAVAILABLE (never a bare 0) and keeps the
  *      answer out of the batched poll's memory; a refusal is an empty slot, never "unavailable";
  *   2. nobody but the Super Admin pays a single read;
  *   3. the badge store hands `unavailable` to the badge, so it can draw a dash instead of nothing;
- *   4. the seven rows reach the Super Admin's rail, under the Approvals Hub door, carry his exact words, are
+ *   4. the six rows reach the Super Admin's rail, under the Approvals Hub door, carry his exact words, are
  *      his alone, and leave the five rows that already open those pages where they were.
  */
 
-const SEVEN_FULL_LABELS = [
+const SIX_FULL_LABELS = [
   "Add a customer to the list",
-  "Visits held for SFE (far visits)",
   "Double-visit request (up to 3 days)",
   "Visit ask: double, product manager or chain",
   "Probation",
@@ -42,7 +42,7 @@ const asAccess = (role: string) => ({ role, hrId: "B-10", loginId: "test", scope
 export async function runOwnerQueueShortcutsTests() {
   // ── 1. counts, unavailable, refusals ────────────────────────────────────────────────────────────────
   {
-    const counts = [27, 98, 4, 1, 3, 1, 0];
+    const counts = [27, 4, 1, 3, 1, 0];
     const readers = Object.fromEntries(OWNER_QUEUE_KEYS.map((key, index) => [key, async () => counts[index]])) as unknown as Parameters<typeof loadOwnerQueueBadges>[1];
     const badges = await loadOwnerQueueBadges(asAccess("Super Admin"), readers);
     OWNER_QUEUE_KEYS.forEach((key, index) => assert.deepEqual(badges[key], { count: counts[index] }, `1a: ${key} carries its reader's count`));
@@ -50,7 +50,7 @@ export async function runOwnerQueueShortcutsTests() {
   }
   {
     const readers = Object.fromEntries(OWNER_QUEUE_KEYS.map((key) => [key, async () => 5])) as unknown as NonNullable<Parameters<typeof loadOwnerQueueBadges>[1]>;
-    readers.ownerFarVisitHolds = async () => {
+    readers.ownerVisitAsks = async () => {
       throw new Error("canceling statement due to statement timeout");
     };
     readers.ownerHeldEmails = async () => {
@@ -60,7 +60,7 @@ export async function runOwnerQueueShortcutsTests() {
       throw new Error("Forbidden: Super Admin cannot read probation.");
     };
     const badges = await loadOwnerQueueBadges(asAccess("Super Admin"), readers);
-    assert.deepEqual(badges.ownerFarVisitHolds, { count: 0, unavailable: true }, "1b: a failed read is UNAVAILABLE, never a bare 0");
+    assert.deepEqual(badges.ownerVisitAsks, { count: 0, unavailable: true }, "1b: a failed read is UNAVAILABLE, never a bare 0");
     assert.equal(badges.available, false, "1b: a failed read keeps the answer out of the 20 s memory");
     assert.deepEqual(badges.ownerHeldEmails, { count: 0 }, "1b: a 403 refusal is an empty slot, not 'unavailable'");
     assert.deepEqual(badges.ownerProbation, { count: 0 }, "1b: a 'Forbidden:' refusal is an empty slot, not 'unavailable'");
@@ -69,7 +69,7 @@ export async function runOwnerQueueShortcutsTests() {
   assert.deepEqual(
     Object.values(OWNER_QUEUE_SLOT_BY_NAME).sort(),
     [...OWNER_QUEUE_KEYS].sort(),
-    "1c: the route's ?queue= names cover exactly the seven slots",
+    "1c: the route's ?queue= names cover exactly the six slots",
   );
 
   // ── 2. nobody else pays a read ───────────────────────────────────────────────────────────────────────
@@ -123,7 +123,9 @@ export async function runOwnerQueueShortcutsTests() {
   // ── 4. the rows ──────────────────────────────────────────────────────────────────────────────────────
   const band = adminNavigationSections.find((section) => section.id === "owner-queues");
   assert.ok(band, "4: the owner-queues band exists");
-  assert.deepEqual(band.items.map((item) => item.fullLabel), SEVEN_FULL_LABELS, "4: the seven rows carry his exact words, in his order");
+  assert.deepEqual(band.items.map((item) => item.fullLabel), SIX_FULL_LABELS, "4: the six rows carry his exact words, in his order");
+  assert.equal(OWNER_QUEUE_KEYS.length, 6, "4: six slots, one a row");
+  assert.equal(band.items.some((item) => item.href.includes("far-visit-holds")), false, "🔴 4: far visits are refused by default, so that page is no queue and carries no number");
   for (const item of band.items) {
     assert.deepEqual(item.roles, ["Super Admin"], `4: ${item.label} is the Super Admin's alone`);
     assert.equal(item.permissions, undefined, `4: ${item.label} has no OR-ed permissions list to widen it`);
@@ -146,6 +148,6 @@ export async function runOwnerQueueShortcutsTests() {
   }
   for (const role of ["CEO", "SFE Manager", "HR Operations", "Finance Manager"] as PhoenixRole[]) {
     const theirs = getSections(adminNavigationSections, "admin", lookupForRole(role), role).flatMap((section) => section.items);
-    assert.equal(theirs.filter((item) => item.navBadge?.startsWith("owner-")).length, 0, `4: ${role} sees none of the seven shortcuts`);
+    assert.equal(theirs.filter((item) => item.navBadge?.startsWith("owner-")).length, 0, `4: ${role} sees none of the shortcuts`);
   }
 }

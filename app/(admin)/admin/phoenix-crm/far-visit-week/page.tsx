@@ -33,7 +33,7 @@ export default async function PhoenixCrmFarVisitWeekPage({ searchParams }: { sea
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="Every rep's week, a day at a time: clean, rejected for where the visit was logged, or waiting for the SFE. Open a red day to see each visit and the map behind it; the Excel file holds the same week."
+        description="Every rep's week, a day at a time: clean, or rejected for where the visit was logged. Open a red day to see each visit and the map behind it; the Excel file holds the same week."
         eyebrow="CRM"
         icon={<CalendarRange className="h-3.5 w-3.5" />}
         title="Far-visit week"

@@ -187,6 +187,14 @@ export const API_REACHABILITY_BACKLOG: readonly ApiReachabilityGap[] = [
       "The district manager's double-visit planner, replaced on 2026-10-16 by his weekly plan in Phoenix CRM (the owner's ruling: it REPLACES the old district-manager plan). Its screen, src/components/phoenix-crm/double-visit-plan-section.tsx, was deleted in that change; POST now answers 410 and GET stays so the one week already filed can still be read. The Visit report reads those rows server-side (readDoubleVisitPlansForReport in src/lib/phoenix-crm/server/double-visit-plans.ts, called from visit-report.ts), never through this route.",
     recorded: "2026-10-17",
   },
+  {
+    route: "/api/phoenix-crm/late-visits",
+    authMode: "session",
+    kind: "delisted-by-ruling",
+    reason:
+      "Late Visits, retired by the owner on 9 Dec 2026 (his words: a visit must meet its requirements to be approved). No screen files a visit for approval any more; the handler writes nothing and stays only to answer \"Not filed.\" to a phone still running a screen loaded before that day, which that screen shows as Not sent in time. docs/agents-owner-rules.md, \"Late Visits is retired\". Remove it once no such screen can be left open.",
+    recorded: "2026-12-09",
+  },
 
   // ── a GET beside a server page that imports the very same service ────────────────────────────
   {

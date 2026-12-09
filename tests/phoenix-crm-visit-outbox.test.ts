@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -13,8 +13,7 @@ import {
   waitingCustomerIds,
   type OutboxDeps,
 } from "../src/lib/phoenix-crm/visit-outbox.ts";
-import { MANAGER_SINGLE_VISIT, VISIT_OUTBOX_MAX_ENTRIES, VISIT_RESEND_GAP_MS, type QueuedVisit } from "../src/lib/phoenix-crm/visit-resend-rules.ts";
-import { pressedWithNoLocation } from "../src/lib/phoenix-crm/late-visit-rules.ts";
+import { heldWithNoReading, MANAGER_SINGLE_VISIT, VISIT_OUTBOX_MAX_ENTRIES, VISIT_RESEND_GAP_MS, type QueuedVisit } from "../src/lib/phoenix-crm/visit-resend-rules.ts";
 import { markVisitsCanBeHeld, visitsCanBeHeldNow } from "../src/components/phoenix-crm/visit-hold-signal.ts";
 
 /**
@@ -66,7 +65,7 @@ function entry(overrides: Partial<QueuedVisit> = {}): QueuedVisit {
     status: "waiting",
     refusalCode: null,
     refusalMessage: null,
-    // A real press carries the reading; one without it is the no-location press, filed at once (24 Nov 2026).
+    // A real press carries the reading: the form refuses one without it, so nothing is held with none.
     body: { id: visitId, comment: "Saw the doctor", lat: 30.0444, lon: 31.2357 },
     ...overrides,
   };
@@ -95,8 +94,6 @@ function harness(options: {
   personHrId?: string;
   statusFails?: boolean | (() => boolean);
   send?: OutboxDeps["send"];
-  /** Files a late visit; absent, the phone has no filing (as before 24 Nov 2026). */
-  fileLate?: OutboxDeps["fileLate"];
 } = {}): Harness {
   const storage = new FakeStorage();
   for (const held of options.entries ?? []) keepQueuedVisit(storage, ME, held);
@@ -122,7 +119,6 @@ function harness(options: {
       sentEntries.push(held);
       return options.send ? options.send(body, held) : { duplicate: false };
     },
-    ...(options.fileLate ? { fileLate: options.fileLate } : {}),
     report: (held, outcome, queuedSeconds) => {
       reports.push({ visitId: held.visitId, outcome, queuedSeconds });
       reportedCodes.push(held.refusalCode);
@@ -151,112 +147,77 @@ export async function runPhoenixCrmVisitOutboxTests(): Promise<void> {
   await checkAnotherPersonSignedIn();
   await checkTheCloseIsStrict();
   await checkAManagersOwnSingleVisit();
-  await checkALateVisitIsFiled();
+  await checkNothingIsFiledForApproval();
 }
 
 /**
- * A visit past its window is FILED whole for the Super Admin, never sent and never left for the person to remember
- * (owner, 24 Nov 2026: "never any visit to be lost", then "SUPER ADMIN APPROVE IT ONLY SUPER ADMIN").
+ * 🔴 NOTHING IS FILED FOR ANYBODY'S APPROVAL (owner, 9 Dec 2026: "retire this module visists must meet requirmeents to
+ * be approved"). From 24 Nov to 9 Dec 2026 a visit past its window, or one pressed with no reading, was filed for the
+ * Super Admin, whose Approve entered it by hand with no location on it. A visit now counts only by passing the save's
+ * own rules: late, or with no reading, it is the person's to log again.
  */
-async function checkALateVisitIsFiled(): Promise<void> {
-  const filedEntries: QueuedVisit[] = [];
-  const late = harness({ entries: [entry()], nowMs: START + 121 * 60_000, fileLate: async (held) => void filedEntries.push(held) });
+async function checkNothingIsFiledForApproval(): Promise<void> {
+  // Late, with its reading: never sent, and left for the person to log again.
+  const late = harness({ entries: [entry()], nowMs: START + 121 * 60_000 });
   assert.equal(await drainVisitOutbox(late.deps), 0);
   assert.equal(late.sent.length, 0, "🔴 a late visit is never SENT: it would be dated on arrival");
-  assert.equal(filedEntries.length, 1, "🔴 it is filed for the Super Admin");
-  assert.equal(filedEntries[0]?.body.comment, "Saw the doctor", "whole, the very body of the press");
-  assert.equal(late.held()[0]?.status, "filed", "and the phone says it was sent for approval");
-  assert.equal(late.reports[0]?.outcome, "timed_out");
+  assert.equal(late.held()[0]?.status, "too_late", "🔴 and it is the person's to log again, never anybody's to approve");
 
-  // Across 02:00 too.
-  const crossed = harness({
-    entries: [entry()],
-    nowMs: START + 20 * 60_000,
-    serverNowMs: Date.parse("2026-11-03T00:10:00.000Z"),
-    fileLate: async () => undefined,
-  });
-  await drainVisitOutbox(crossed.deps);
-  assert.equal(crossed.held()[0]?.status, "filed");
-
-  // No signal while filing: nothing is decided, it waits for the next pass.
-  const offline = harness({
-    entries: [entry(), entry({ visitId: "visit-2", pressedAtMs: START + 60_000 })],
-    nowMs: START + 125 * 60_000,
-    fileLate: async () => {
-      throw { code: "offline", message: "No connection." };
-    },
-  });
-  assert.equal(await drainVisitOutbox(offline.deps), 2, "🔴 both still waiting: a dropped signal decides nothing");
-  assert.equal(offline.reports.length, 0);
-
-  // 🔴 A server error is not a refusal: the visit keeps waiting and is filed on a later pass, never left to be lost.
-  const serverDown = harness({
-    entries: [entry()],
-    nowMs: START + 121 * 60_000,
-    fileLate: async () => {
-      throw { code: "failed", message: "Could not save this visit.", status: 503 };
-    },
-  });
-  assert.equal(await drainVisitOutbox(serverDown.deps), 1, "🔴 a server error leaves it waiting");
-  assert.equal(serverDown.held()[0]?.status, "waiting");
-
-  // Refused (a test persona, the switch flipped between reads): the person logs it again, as before filing existed.
-  const refused = harness({
-    entries: [entry()],
-    nowMs: START + 121 * 60_000,
-    fileLate: async () => {
-      throw { code: "late_visit_not_filed", message: "Not filed." };
-    },
-  });
-  await drainVisitOutbox(refused.deps);
-  assert.equal(refused.held()[0]?.status, "too_late");
-
-  // Switched off: never filed, never sent.
-  let filedWhileOff = 0;
-  const off = harness({ entries: [entry()], enabled: false, fileLate: async () => void (filedWhileOff += 1) });
-  await drainVisitOutbox(off.deps);
-  assert.equal(filedWhileOff, 0, "switched off, nothing is filed either");
-  assert.equal(off.held()[0]?.status, "too_late");
-
-  // A filed visit is safe off the phone, so it gives up its place to a new press on a full phone.
-  const full = new FakeStorage();
-  for (let index = 0; index < VISIT_OUTBOX_MAX_ENTRIES; index += 1) {
-    keepQueuedVisit(full, ME, entry({ visitId: `full-${index}`, status: index === 3 ? "filed" : "waiting", pressedAtMs: START + index }));
-  }
-  assert.equal(keepQueuedVisit(full, ME, entry({ visitId: "new-press" })), true, "🔴 a new press is kept on a full phone holding a filed visit");
-  assert.equal(readQueuedVisits(full, ME).some((held) => held.visitId === "full-3"), false, "the filed one went");
-  assert.equal(keepQueuedVisit(full, ME, entry({ visitId: "another-press" })), false, "with nothing filed left, a full phone still refuses");
-  assert.equal(readQueuedVisits(full, ME).length, VISIT_OUTBOX_MAX_ENTRIES);
-
-  // 🔴 A PRESS WITH NO READING IS FILED AT ONCE, never sent and never lost (owner, 24 Nov 2026: "build the three
-  // follow-ups"). Sent, the server could only refuse it; filed, the Super Admin decides it.
-  const noReadingFiled: QueuedVisit[] = [];
-  const noReading = harness({
-    entries: [entry({ body: { id: "visit-1", comment: "Saw the doctor" } })],
-    nowMs: START + 60_000,
-    fileLate: async (held) => void noReadingFiled.push(held),
-  });
+  // A press an older screen kept with NO reading: never sent, inside its window or not.
+  const noReading = harness({ entries: [entry({ body: { id: "visit-1", comment: "Saw the doctor" } })], nowMs: START + 60_000 });
   assert.equal(await drainVisitOutbox(noReading.deps), 0);
   assert.equal(noReading.sent.length, 0, "🔴 a press with no reading is never sent as a visit");
-  assert.equal(noReadingFiled.length, 1, "🔴 it is filed for the Super Admin, inside its window");
-  assert.equal(noReading.held()[0]?.status, "filed", "and the phone says it was sent for approval");
-  assert.equal(pressedWithNoLocation(undefined, { lat: 30, lon: 31 }), false, "a press with its reading is a visit");
-  assert.equal(pressedWithNoLocation(undefined, { lat: Number.NaN, lon: 31 }), true, "a reading that is not a number is none");
-  assert.equal(pressedWithNoLocation(MANAGER_SINGLE_VISIT, {}), false, "🔴 a manager's own single visit reads no location, so it is sent as ever");
+  assert.equal(noReading.held()[0]?.status, "too_late", "🔴 and it reads as not sent, with Log it again");
+  assert.deepEqual(noReading.reports.map((report) => report.outcome), ["timed_out"]);
+  assert.equal(heldWithNoReading({ body: { lat: 30, lon: 31 } }), false, "a press with its reading is a visit");
+  assert.equal(heldWithNoReading({ body: { lat: Number.NaN, lon: 31 } }), true, "a reading that is not a number is none");
+  assert.equal(heldWithNoReading({ body: { lat: "30", lon: "31" } }), true, "and neither is one sent as text");
+  assert.equal(heldWithNoReading({ kind: MANAGER_SINGLE_VISIT, body: {} }), false, "🔴 a manager's own single visit reads no location, so it is sent as ever");
 
   // With a reading, inside its window, it is sent as before.
-  const withReading = harness({ entries: [entry()], nowMs: START + 60_000, fileLate: async () => assert.fail("never filed") });
+  const withReading = harness({ entries: [entry()], nowMs: START + 60_000 });
   await drainVisitOutbox(withReading.deps);
   assert.equal(withReading.sent.length, 1, "a press with its reading is sent");
 
-  // The form holds an empty press only when location is ALLOWED; switched off, the server's own sentence still asks for it.
+  // An entry an older screen left as "filed" is not read: no row, no pill, and it holds no place on the phone.
+  const leftover = new FakeStorage();
+  leftover.setItem(ownerScopedStorageKey(VISIT_OUTBOX_KEY_BASE, ME) ?? "", JSON.stringify([{ ...entry({ visitId: "old-filed" }), status: "filed" }, entry({ visitId: "still-waiting" })]));
+  assert.deepEqual(readQueuedVisits(leftover, ME).map((held) => held.visitId), ["still-waiting"], "🔴 a visit an older screen filed is not shown as anything");
+
+  // A full phone refuses a new press, as it did before filing existed: nothing gives up its place.
+  const full = new FakeStorage();
+  for (let index = 0; index < VISIT_OUTBOX_MAX_ENTRIES; index += 1) keepQueuedVisit(full, ME, entry({ visitId: `full-${index}`, pressedAtMs: START + index }));
+  assert.equal(keepQueuedVisit(full, ME, entry({ visitId: "new-press" })), false, "a full phone refuses a new press");
+  assert.equal(readQueuedVisits(full, ME).length, VISIT_OUTBOX_MAX_ENTRIES);
+
+  // 🔴 THE FORM REFUSES AN EMPTY PRESS AND KEEPS NOTHING. Between the reading and the body there is the refusal alone.
   const form = stripComments(readFileSync("src/components/phoenix-crm/visit-log-form.tsx", "utf8"));
   const empty = form.slice(form.indexOf("const fix = await readFix();"), form.indexOf("const body = { ...next.payload, ...silentFixPayload(fix, savedAt)"));
-  assert.ok(empty.includes("if (queueOwner !== null && (await silentFixAllowed())) {"), "🔴 only a phone that allows location files an empty press");
-  assert.ok(empty.includes("holdVisitPress({"), "🔴 the empty press is kept on the phone before anything else");
-  assert.ok(empty.indexOf("holdVisitPress({") < empty.indexOf("setProblem(NO_FIX_FOR_A_VISIT);"), "and the refusal is what is left when it cannot be kept");
-  const reader = stripComments(readFileSync("src/components/phoenix-crm/use-silent-fix.ts", "utf8"));
-  assert.ok(reader.includes('return answer.state === "granted";'), "🔴 allowed means granted, never a prompt still open");
+  assert.ok(empty.includes("setProblem(NO_FIX_FOR_A_VISIT);"), "🔴 a press with no reading is refused with the server's own sentence");
+  assert.equal(empty.includes("holdVisitPress("), false, "🔴 and it is never kept on the phone: there is nobody to approve it");
+
+  // 🔴 NO SCREEN FILES ONE, AND THE MODULE IS GONE: its page, its decide door, its rules and its sidebar row.
+  for (const file of [
+    "src/lib/phoenix-crm/visit-outbox.ts",
+    "src/components/phoenix-crm/visit-outbox-engine.ts",
+    "src/components/phoenix-crm/visit-outbox-note.tsx",
+    "src/components/phoenix-crm/visit-log-form.tsx",
+    "src/config/system-navigation.ts",
+  ]) {
+    assert.doesNotMatch(stripComments(readFileSync(file, "utf8")), /late-visits|fileLate|"filed"/, `🔴 ${file} files no visit for approval`);
+  }
+  for (const gone of [
+    "app/(admin)/admin/field-crm/late-visits/page.tsx",
+    "app/api/phoenix-crm/late-visits/decide/route.ts",
+    "src/lib/phoenix-crm/server/late-visits.ts",
+    "src/lib/phoenix-crm/late-visit-rules.ts",
+  ]) {
+    assert.equal(existsSync(gone), false, `🔴 ${gone} is retired: no door approves a visit that did not meet the save's rules`);
+  }
+  // The filing door stays only to answer a screen loaded before the retirement, and it keeps nothing.
+  const door = stripComments(readFileSync("app/api/phoenix-crm/late-visits/route.ts", "utf8"));
+  assert.match(door, /throw conflictError\("Not filed\.", "late_visit_not_filed"\);/, "the old door answers Not filed, which an older screen shows as Log it again");
+  assert.doesNotMatch(door, /getSupabaseAdmin|request\.json|\.from\(|\.rpc\(/, "🔴 and it reads no body and writes no row");
 }
 
 /**

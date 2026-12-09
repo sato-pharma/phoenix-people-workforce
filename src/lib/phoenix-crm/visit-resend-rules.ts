@@ -57,10 +57,12 @@ export function heldRefusalSentence(message: string | null): string | null {
 }
 
 /**
- * `filed`: it missed its window and is on file for the Super Admin's decision (`late-visit-rules.ts`). Nothing is left
- * for the person to do: the row says so and goes when they tap OK, or when the phone needs the room.
+ * 🔴 THERE IS NO `filed` STATUS (owner, 9 Dec 2026: "retire this module visists must meet requirmeents to be
+ * approved"). From 24 Nov to 9 Dec 2026 a visit that missed its window, or was pressed with no reading, was filed for
+ * the Super Admin to approve by hand. That is retired: a visit counts only by meeting the save's own rules, so one that
+ * cannot be sent is the person's to log again. An entry an older screen left as `filed` is not read at all.
  */
-type QueuedVisitStatus = "waiting" | "refused" | "too_late" | "filed";
+type QueuedVisitStatus = "waiting" | "refused" | "too_late";
 
 /**
  * A manager's own single visit ("My single visits"), held on his phone the same way a territory visit is (owner,
@@ -99,6 +101,17 @@ export type QueuedVisit = {
   /** What was held: a manager's own single visit, or (absent) a visit on a territory. */
   kind?: typeof MANAGER_SINGLE_VISIT;
 };
+
+/**
+ * A territory press held with no reading in it. The form refuses such a press at once (`NO_FIX_FOR_A_VISIT`), so only
+ * a screen loaded before 9 Dec 2026 can have kept one. It is never sent — the server could only refuse it — and reads
+ * as not sent, with Log it again, which reads the phone afresh. A manager's own single visit reads no location.
+ */
+export function heldWithNoReading(entry: Pick<QueuedVisit, "kind" | "body">): boolean {
+  if (isManagerSingleVisit(entry)) return false;
+  const { lat, lon } = entry.body;
+  return !(typeof lat === "number" && Number.isFinite(lat) && typeof lon === "number" && Number.isFinite(lon));
+}
 
 /** The duration a resend carries: bounded, whole, and never a date. Null when there is nothing to say. */
 export function queuedSecondsAt(entry: Pick<QueuedVisit, "pressedAtMs">, nowMs: number): number | null {

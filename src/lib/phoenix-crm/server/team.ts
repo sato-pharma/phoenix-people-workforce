@@ -181,7 +181,7 @@ export function teamTodayHoldBack(row: Row, farHoldStatus: FarVisitHoldStatus | 
 
 async function loadTeamToday(seatIds: ReadonlyArray<string>, isTest: boolean, date: string): Promise<Map<string, TeamTodayFigures>> {
   const supabase = getSupabaseAdmin();
-  // A visit held for the SFE (owner, 2026-11-10) counts in nothing until he approves it: one read for the day.
+  // A far visit kept on the board (owner, 2026-11-10; refused by default since 9 Dec 2026) counts in nothing: one read for the day.
   // It is needed only once the visits are in, so it runs BESIDE the first batch's reads, not before them
   // (23 Nov 2026: it was a whole round of the Team read on its own, ~450 ms).
   const farHoldsRead = loadUncountedFarVisitHolds({ from: date, to: date });

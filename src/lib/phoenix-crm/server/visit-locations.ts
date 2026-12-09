@@ -198,7 +198,8 @@ export async function restampVisitLocations(input: RestampInput): Promise<number
   if (places.length === 0 || visits.length === 0) return 0;
 
   // 🔴 HELD BEFORE THEY ARE MEASURED (owner, 2026-11-11): a visit logged before the customer had a place,
-  // and found past the line of it, waits for the SFE. The hold is written FIRST and it throws — a visit
+  // and found past the line of it, is kept as a refused attempt (refused by default since 9 Dec 2026; it
+  // waited for the SFE until then). The hold is written FIRST and it throws — a visit
   // re-stamped without its hold would start counting with nobody ever asked where it was taken.
   await holdVisitsBeforePlace({
     seatId: input.seatId,

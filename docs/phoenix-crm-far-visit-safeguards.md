@@ -24,7 +24,7 @@ afternoon (Dr. Doria Darraz and Dr. Suzan Hamed, to his 13:06 El Raml reading).
 | --- | --- | --- |
 | A | **An impossible reading is refused at validation.** A place reading 3 km or more from the rep's own sharp visit (accuracy 50 m or better) saved in the last hour, at more than 80 km/h, is refused. So is the exact point (the same coordinates to the last decimal) already refused that way in the last 6 hours, because a Wi-Fi guess repeats itself. The rep reads "Your location has not settled yet. Step outside the building…", never a distance or a speed. Filed on the refused-readings board as `impossible_travel`. A photo reading judged impossible beside a good pin is filed too, and the place is saved from the pin. Judged from 10 November 2026 only; no place validated earlier is re-judged. | `judgeImpossibleLocation`, `IMPOSSIBLE_LOCATION_FROM_DAY` |
 | B | **A stuck rep raises an alert.** The fifth sharp far refusal (accuracy 30 m or better) within 50 m of the same spot, on the same customer, inside seven visit days (since 11 November), the five spread over at least two minutes (since 23 November), tells the Super Admin and the SFE Manager once: in-app, on Telegram and the phone, never by email. Test seats raise nothing. | `stuckAtOneSpot`, `STUCK_MIN_SPAN_SECONDS`, `notifyStuckRep`, event `far_visit_stuck` |
-| C | **Hold, don't refuse.** After those five, the rep's next visit from the same spot is SAVED and held. It counts in nothing (both countable views, `visitCountsInKpi`, the team page, the visit report) until the SFE approves it on **Visits Held for SFE** (`/admin/phoenix-crm/far-visit-holds`, the Super Admin and the SFE Manager only). Refused, it never counts. The SFE can also move the customer's place to where the rep stood, through the ordinary place move (written reason, 10 characters or more). The rep reads "Saved. This visit counts once SFE approves it." A rep who walks somewhere else is refused as before. | `holdInsteadOfRefuse`, `phoenix_crm_far_visit_holds`, `decideFarVisitHold` |
+| C | **Keep the attempt.** After those five, the rep's next visit from the same spot is SAVED as a refused attempt. It counts in nothing (both countable views, `visitCountsInKpi`, the team page, the visit report) and nobody approves it: **Far Visits Held** (`/admin/phoenix-crm/far-visit-holds`, the Super Admin and the SFE Manager only) shows who tried and the map, and decides nothing. A wrong place is moved under Places to re-check on the same page, through the ordinary place move (written reason, 10 characters or more). The rep reads that the visit was rejected, with his own read-only map. A rep who walks somewhere else is refused as before. **Until 9 December 2026 this row read "Hold, don't refuse": the visit waited for the SFE, who could approve it. See "9 December 2026" below.** | `holdInsteadOfRefuse`, `farVisitRefusedByRule`, `phoenix_crm_far_visit_holds` |
 | D | **A wider line for an account.** An AM customer (a hospital or a pharmacy account) refuses a rep's visit only past 500 m; a PM doctor's clinic keeps the settings' 300 m. Only the refusal reads it: the visit's own location flag and every board keep 300 m, so nothing already measured moves. | `farRefusalLineFor`, `ACCOUNT_FAR_LINE_METERS` |
 
 C bends the owner's 2026-10-20 rule that a rep's visit past the line is refused; it was his own choice.
@@ -45,7 +45,8 @@ as an anchor would refuse every honest validation after it.
 ## The table and the views
 
 `phoenix_crm_far_visit_holds` holds one row per held visit: status `sfe_pending`, `approved` or `refused`,
-who decided and when, the try count and the spot. Service role only. The row is written before the visit
+who decided and when, the try count and the spot. Since 9 December 2026 every row is written `refused` by the
+system; `sfe_pending` and `approved` are rows from before that day. Service role only. The row is written before the visit
 itself, so a held visit is never counted for an instant. There is no foreign key to the visit for that
 reason.
 
@@ -107,8 +108,8 @@ The owner asked for every validation mistake in Phoenix CRM, its root cause and 
 - **The rep is told his location has not settled** (`READINGS_APART_REFUSED`): what is wrong with the
   capture, never the distance or the check's name, like every other capture refusal. It is not a fifth
   exception to the blind app.
-- **A before-place hold leaves the counts until SFE decides**, like every hold: the countable views drop
-  any hold that is not approved, whatever its basis. 12 of the 39 visits found on 11 November were double
+- **A before-place hold leaves the counts**, like every hold (and since 9 December 2026 for good, because
+  nobody approves one): the countable views drop any hold that is not approved, whatever its basis. 12 of the 39 visits found on 11 November were double
   visits the rep entered with his manager beside him.
 - **Pharmacies are exempt.** A pharmacy is validated by its own pin and holds no place row.
 - **Test customers are not a defect.** 1,026 customers marked `is_test` were validated before 21 October
@@ -194,3 +195,54 @@ and the loader reading `refused_at`.
 
 **Still open.** About 89 holds from other reps, and three more of Esraa's (17, 18 and 22 November), wait on
 **Visits Held for SFE**. They were held under the old rule, and nothing here re-decides them.
+
+## 9 December 2026 — a far visit is refused by default, and the page only shows who tried
+
+His words, 9 December 2026, about `/admin/phoenix-crm/far-visit-holds`, right after he retired Late Visits with
+"visists must meet requirmeents to be approved": "And this module, it is by default refused because it is not
+meeting the requirement. But you will also keep the same screen and the same map to know who failed trying to submit
+our visits. It is by default refused, but we will keep the same screen for me to know their trials. Got me? But by
+default refused. No option to approve. No, but no option to approve. It is refused. The screen is only showing me
+their trials."
+
+This ends safeguard C as he asked for it on 10 November ("Hold, don't refuse") and the 11 November before-place hold
+as a thing somebody decides. From 10 November to 9 December 2026 a held visit waited (`sfe_pending`) for the SFE
+Manager or the Super Admin, whose Approve put it into every count. Four visits were approved that way and keep
+counting; nothing re-decides them.
+
+- **A hold is refused as it is written.** `writeHold` (five far refusals from one spot, then the next visit from
+  it) and `holdVisitsBeforePlace` (a visit logged before the place and found past its line) both write the row with
+  `farVisitRefusedByRule`: status `refused`, decided by `SYSTEM`, decided now, and the note "Refused by rule: a
+  visit submitted away from the customer's place does not count." The table's own CHECK pairs a decided state with
+  who and when, so there is no migration. The page prints the decider as "By rule".
+- **Nothing approves one.** The decide route (`POST /api/phoenix-crm/far-visit-holds/decide`), `decideFarVisitHold`,
+  the row's Approve, Refuse and "Move the place here" buttons and the count of holds waiting are removed. The one
+  update left on the table is the visit's own day (`stampFarVisitHoldDay`).
+- **The screen and the map stay**, as he asked: the same rows, the same map of where the rep stood beside the saved
+  place, the same filters (the Status choice is gone, since every attempt is refused), and Places to re-check under
+  them. The cards read Refused attempts, Reps who tried and Places to re-check. The third column is the Outcome.
+- **It is no longer a queue.** Its row left his queue shortcuts (six now, with no number for it) and sits under CRM
+  Data Quality as "Far Visits Held". The stuck-rep alert still opens it.
+- **The rep is told it was rejected, at the save.** He no longer reads "Saved. This visit counts once SFE approves
+  it."; he reads the 28 November rejected note and his own read-only map from the moment the visit is kept. The
+  note itself is headed "Visit rejected" in red (`visits-tab.tsx`), never a green "Visit saved" above a sentence
+  that says the visit does not count.
+- **The Far-Visit Week names no person either.** A kept far visit reads "Rejected, kept as a refused attempt"
+  (it read "Rejected by the SFE"), and the "Waiting for the SFE" figure is drawn only for a week that still holds a
+  row left waiting from before 9 December, under "Left waiting before 9 Dec 2026". The counts and their keys are
+  unchanged (`FAR_VISIT_WEEK_KIND_LABELS`, pinned by `tests/phoenix-crm-far-visit-week.test.ts`).
+- **A wrong place is still fixed**, from Places to re-check, which moves the place and changes no visit. A visit
+  refused before the place was moved stays refused; the rep logs the next one from the right door.
+- **`canDecideFarVisitHolds` keeps its name** (four tests pin it) and is only the gate on who reads the page: the
+  Super Admin and the SFE Manager.
+- **Readers stay tolerant.** The countable views, `visitCountsInKpi`, the far-visit week and the system audit still
+  parse `sfe_pending` and `approved`, because rows from before that day carry them.
+- **Never rebuild an Approve for a far visit.**
+
+**The rows waiting that day.** 40 holds were still `sfe_pending` on production (37 before-place, 3 stuck, visits of
+20 October to 8 December 2026). They were set to refused by rule at 02:48 Cairo on 9 December 2026, none deleted. A
+second pass follows the deploy, for any hold the older code writes in between.
+
+**Pinned by** `tests/phoenix-crm-far-visit-safeguards.test.ts` (a hold is written refused; no decide function,
+route or button; the page keeps its map), `tests/owner-queue-shortcuts.test.ts` (six shortcuts) and
+`tests/phoenix-crm-far-visit-hold-filters.test.ts`.

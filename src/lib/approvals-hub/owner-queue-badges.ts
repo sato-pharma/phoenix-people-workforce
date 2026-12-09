@@ -1,8 +1,7 @@
-// Phoenix Workforce — the numbers on the owner's seven queue shortcuts (owner, 27 Nov 2026: shortcuts in
+// Phoenix Workforce — the numbers on the owner's six queue shortcuts (owner, 27 Nov 2026: shortcuts in
 // his sidebar "that show how many items are waiting in each, so he can work his queues from the sidebar").
 //
 //   Add to List          → "Add a customer to the list"                       countListAddRequestsWaiting
-//   Far Visits Held      → "Visits held for SFE (far visits)"                 countFarVisitHoldsWaiting
 //   Double Visits        → "Double-visit request (up to 3 days)"              countDoubleVisitRequestsWaiting
 //   Visit Asks           → "Visit ask: double, product manager or chain"      countVisitAsksWaiting
 //   Probation Due        → "Probation"                                        countProbationDecisionsDue
@@ -13,6 +12,9 @@
 // server-side gate as the page its row opens (assertPermission first, then the page's own check), so a
 // number is never computed for a page the viewer could not open. The rows themselves are the Super Admin's
 // alone, and anyone else returns empty slots before a single read.
+//
+// There were seven until 9 Dec 2026: "Visits held for SFE (far visits)" left the band that day, when the owner made
+// a far visit refused by default with nobody to approve it — nothing on that page waits, so it has no number.
 //
 // 🔴 A COUNT THAT CANNOT BE READ IS "UNAVAILABLE", NEVER 0 (owner, 27 Nov 2026). Each slot settles on its
 // own: a refusal (the viewer may not open that page) is an empty slot, any other failure is
@@ -28,7 +30,6 @@ import { logError } from "@/lib/observability/log";
 import { resolvePhoenixCrmViewer, doubleVisitReportAudience, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { countListAddRequestsWaiting } from "@/lib/phoenix-crm/server/decision-queues";
 import { countDoubleVisitRequestsWaiting } from "@/lib/phoenix-crm/server/double-visit-requests";
-import { countFarVisitHoldsWaiting } from "@/lib/phoenix-crm/server/far-visit-safeguards";
 import { countVisitAsksWaiting } from "@/lib/phoenix-crm/server/visit-asks";
 import { countProbationDecisionsDue } from "@/lib/probation/decisions-due";
 import { forbiddenError } from "@/lib/http/api-errors";
@@ -38,7 +39,6 @@ export type OwnerQueueSlot = { count: number; unavailable?: true };
 
 export const OWNER_QUEUE_KEYS = [
   "ownerListAdds",
-  "ownerFarVisitHolds",
   "ownerDoubleVisitRequests",
   "ownerVisitAsks",
   "ownerProbation",
@@ -56,7 +56,6 @@ export type OwnerQueueBadges = Record<OwnerQueueKey, OwnerQueueSlot> & {
 /** The `?queue=` name each slot answers to on /api/approvals/owner-queues/pending-count. */
 export const OWNER_QUEUE_SLOT_BY_NAME: Readonly<Record<string, OwnerQueueKey>> = {
   "list-adds": "ownerListAdds",
-  "far-visit-holds": "ownerFarVisitHolds",
   "double-visit-requests": "ownerDoubleVisitRequests",
   "visit-asks": "ownerVisitAsks",
   probation: "ownerProbation",
@@ -70,7 +69,7 @@ export function unavailableOwnerQueueBadges(): OwnerQueueBadges {
   return { ...slots, available: false };
 }
 
-/** The seven slots alone, as the badge payload carries them — without the `available` flag. */
+/** The slots alone, as the badge payload carries them — without the `available` flag. */
 export function ownerQueueSlots(badges: OwnerQueueBadges): Record<OwnerQueueKey, OwnerQueueSlot> {
   return Object.fromEntries(OWNER_QUEUE_KEYS.map((key) => [key, badges[key]])) as Record<OwnerQueueKey, OwnerQueueSlot>;
 }
@@ -88,11 +87,6 @@ const READERS: CountReaders = {
   ownerListAdds: async (access) => {
     await assertPermission(access, "phoenix_crm", "read");
     return countListAddRequestsWaiting();
-  },
-  // /admin/phoenix-crm/far-visit-holds — phoenix_crm:read, then canDecideFarVisitHolds (inside the count).
-  ownerFarVisitHolds: async (access, viewer) => {
-    await assertPermission(access, "phoenix_crm", "read");
-    return countFarVisitHoldsWaiting(await viewer());
   },
   // /admin/phoenix-crm/double-visit-requests — phoenix_crm:read, then doubleVisitReportAudience.
   ownerDoubleVisitRequests: async (access, viewer) => {
