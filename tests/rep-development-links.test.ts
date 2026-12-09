@@ -96,6 +96,7 @@ function runFilters() {
     districtName: "Cairo",
     lineName,
     managerName,
+    next: null,
   });
   const cns = row("CNS", "Mona", 0);
   const pedia = row("Pedia", "Hany", 2, "waitingForRep", "shared");
@@ -182,7 +183,7 @@ function runTheScreensUseTheRules() {
   assert.match(finder, /repDevelopmentRowMatches\(rep, filters\)/, "the list filters by the pure rule");
   assert.match(finder, /sortRepDevelopmentRows\(/, "and orders by the pure rule");
   assert.match(finder, /window\.history\.replaceState\(/, "a filter changes the address without asking the server for the page again");
-  assert.equal((finder.match(/<SearchableSelect/g) ?? []).length >= 8, true, "the finder, the order, six filters and the switcher are the house combo box");
+  assert.equal((finder.match(/<SearchableSelect/g) ?? []).length >= 9, true, "the finder, the order, seven filters and the switcher are the house combo box");
   assert.doesNotMatch(finder, /<select\b/, "never a bare select beside the house combo box");
   assert.doesNotMatch(finder, /overflow-x-auto|min-w-\[\d/, "the list fits its own width: no sideways scroll");
 

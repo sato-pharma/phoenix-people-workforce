@@ -44,6 +44,8 @@ export default async function RepDevelopmentRecordPortalPage({ params, searchPar
     const carried = new URLSearchParams();
     if (tab !== "coaching") carried.set("tab", tab);
     if (year) carried.set("year", year);
+    const report = first(query.report)?.trim().slice(0, 64);
+    if (report && tab === "coaching") carried.set("report", report);
     const text = carried.toString();
     redirect(`/coaching/rep-development/${encodeURIComponent(repHrId)}${text ? `?${text}` : ""}`);
   }

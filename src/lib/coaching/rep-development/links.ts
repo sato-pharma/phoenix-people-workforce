@@ -12,6 +12,8 @@
 
 import type { PhoenixRole } from "@/lib/auth/permissions";
 
+import { isRepDevelopmentStepKey } from "@/lib/coaching/rep-development/next-step";
+
 export type RepDevelopmentLinkGrants = {
   /** employee_profile:read */
   employeeProfile: boolean;
@@ -122,9 +124,11 @@ export type RepDevelopmentListFilters = {
   competency?: string;
   /** A status key of the appraisal. */
   appraisal?: string;
+  /** The next step: "mine" (the viewer's own), "none" (nothing waiting), or one step's key. */
+  action?: string;
 };
 
-export const repDevelopmentFilterKeys = ["line", "manager", "district", "coaching", "competency", "appraisal"] as const;
+export const repDevelopmentFilterKeys = ["line", "manager", "district", "coaching", "competency", "appraisal", "action"] as const;
 export type RepDevelopmentFilterKey = (typeof repDevelopmentFilterKeys)[number];
 
 /** The slice of a list row the filters read. */
@@ -135,6 +139,7 @@ export type RepDevelopmentFilterRow = {
   coaching: { count: number };
   competency: string;
   appraisal: { status: string };
+  next: { key: string; mine: boolean } | null;
 };
 
 /** The filters an address carries. An unknown or empty value is dropped, never guessed. */
@@ -145,6 +150,10 @@ export function parseRepDevelopmentFilters(read: (key: string) => string | null 
     if (!value) continue;
     if (key === "coaching") {
       if (value === "with" || value === "without") filters.coaching = value;
+      continue;
+    }
+    if (key === "action") {
+      if (value === "mine" || value === "none" || isRepDevelopmentStepKey(value)) filters.action = value;
       continue;
     }
     filters[key] = value;
@@ -160,6 +169,9 @@ export function repDevelopmentRowMatches(row: RepDevelopmentFilterRow, filters: 
   if (filters.coaching === "without" && row.coaching.count > 0) return false;
   if (filters.competency && row.competency !== filters.competency) return false;
   if (filters.appraisal && row.appraisal.status !== filters.appraisal) return false;
+  if (filters.action === "mine" && !row.next?.mine) return false;
+  if (filters.action === "none" && row.next !== null) return false;
+  if (filters.action && filters.action !== "mine" && filters.action !== "none" && row.next?.key !== filters.action) return false;
   return true;
 }
 
@@ -225,11 +237,17 @@ export function sortRepDevelopmentRows<T extends SortRow>(rows: readonly T[], so
 
 // ─── Addresses ────────────────────────────────────────────────────────────────
 
-/** An address with the tab and the year it carries; the first tab and the latest year are the bare address. */
-export function repDevelopmentHref(baseHref: string, query: { tab?: string; year?: number }): string {
+/**
+ * An address with the tab and the year it carries; the first tab and the latest year are the bare
+ * address. `report` names the coaching report to open ("new", "draft", "latest" or an id) and is
+ * carried only onto the Field Coaching tab, the one form that has reports.
+ */
+export function repDevelopmentHref(baseHref: string, query: { tab?: string; year?: number; report?: string }): string {
   const params = new URLSearchParams();
-  if (query.tab && query.tab !== "coaching") params.set("tab", query.tab);
+  const onCoaching = !query.tab || query.tab === "coaching";
+  if (!onCoaching && query.tab) params.set("tab", query.tab);
   if (query.year) params.set("year", String(query.year));
+  if (query.report && onCoaching) params.set("report", query.report);
   const text = params.toString();
   return text ? `${baseHref}?${text}` : baseHref;
 }

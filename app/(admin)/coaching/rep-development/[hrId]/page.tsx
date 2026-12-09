@@ -38,6 +38,8 @@ function preservedQuery(query: Record<string, string | string[] | undefined>) {
   if (tab !== "coaching") carried.set("tab", tab);
   const year = first(query.year)?.trim();
   if (year) carried.set("year", year);
+  const report = first(query.report)?.trim().slice(0, 64);
+  if (report && tab === "coaching") carried.set("report", report);
   const text = carried.toString();
   return text ? `?${text}` : "";
 }

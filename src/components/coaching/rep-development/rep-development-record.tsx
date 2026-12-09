@@ -3,8 +3,11 @@
 // are links, so the address always says which form is open; the form under them is the client part.
 
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 
+import { phxButtonAccentClassName, phxButtonGhostClassName } from "@/components/ui/form-tokens";
 import { repDevelopmentHref, type RepDevelopmentModuleLink } from "@/lib/coaching/rep-development/links";
+import { repDevelopmentStepLine } from "@/lib/coaching/rep-development/next-step";
 import { repDevelopmentClosedToRepsNotice } from "@/lib/coaching/rep-development/rollout";
 import type { RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import { repDevelopmentTabOrder, repDevelopmentTabs, type RepDevelopmentTab } from "@/lib/coaching/rep-development/vocabulary";
@@ -43,6 +46,25 @@ export function RepDevelopmentRecordView({
     <div className="min-w-0 space-y-4">
       {listHref && !record.viewer.isRep ? (
         <RepSwitcher currentHrId={record.rep.hrId} listHref={listHref} reps={record.reps} tab={tab} year={year} />
+      ) : null}
+      {/* The next step for this rep and whose it is; the link opens exactly that form (next-step.ts). */}
+      {record.next ? (
+        <div className="flex flex-col gap-3 border border-l-4 border-slate-200 border-l-orange-500 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0">
+            <span className="block break-words text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">
+              Next step for {record.rep.name}
+            </span>
+            <span className="mt-0.5 block break-words text-sm font-bold text-slate-900">{repDevelopmentStepLine(record.next)}</span>
+          </p>
+          <Link
+            className={cn(record.next.mine ? phxButtonAccentClassName : phxButtonGhostClassName, "shrink-0 justify-center")}
+            href={repDevelopmentHref(baseHref, { report: record.next.report, tab: record.next.tab, year })}
+            scroll={false}
+          >
+            Open it
+            <ChevronRight className="h-4 w-4" />
+          </Link>
+        </div>
       ) : null}
       <ModuleLinks links={links} title={`More about ${record.rep.name}`} />
 

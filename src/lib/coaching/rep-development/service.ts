@@ -72,6 +72,11 @@ import {
   type TextMap,
 } from "@/lib/coaching/rep-development/calculations";
 import { repDevelopmentModuleLinks, type RepDevelopmentModuleLink } from "@/lib/coaching/rep-development/links";
+import {
+  repDevelopmentNextStep,
+  type RepDevelopmentNextStep,
+  type RepDevelopmentStepFacts,
+} from "@/lib/coaching/rep-development/next-step";
 import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import {
   appraisalKpis,
@@ -318,6 +323,8 @@ export type RepDevelopmentRecord = {
   appraisal: AppraisalView;
   /** The reps this viewer may read, A to Z, for the record's switcher. Empty for the rep himself. */
   reps: RepDevelopmentRepOption[];
+  /** What is to be done next for this rep (next-step.ts). Always null for the rep himself. */
+  next: RepDevelopmentNextStep | null;
 };
 
 /** One Medical Rep in the record's switcher. */
@@ -333,6 +340,8 @@ export type RepDevelopmentRepRow = {
   coaching: { count: number; lastVisitDate: string | null; average: number | null };
   competency: RepDevelopmentStatusKey;
   appraisal: { status: RepDevelopmentStatusKey; finalRating: number | null; rating: string | null; provisional: boolean };
+  /** What is to be done next for this rep and whose it is (next-step.ts); null when nothing is waiting. */
+  next: RepDevelopmentNextStep | null;
 };
 
 export type RepDevelopmentWorkspace = {
@@ -398,6 +407,37 @@ function appraisalStatus(row: AppraisalDbRow | null): RepDevelopmentStatusKey {
   if (!row) return "notStarted";
   if (row.employee_acknowledged_at) return "acknowledged";
   return row.shared_at ? "shared" : "draft";
+}
+
+/** The report columns the list reads: enough to count, average and tell a draft from a shared report. */
+type ListReportRow = Pick<ReportDbRow, "rep_hr_id" | "coach_hr_id" | "visit_date" | "scores" | "shared_at">;
+
+/** Where one rep's three forms stand, as the facts the next-step rule reads. */
+function stepFacts(
+  reports: ReadonlyArray<Pick<ReportDbRow, "coach_hr_id" | "shared_at">>,
+  survey: SurveyDbRow | null,
+  appraisal: AppraisalDbRow | null,
+  viewerHrId: string | null | undefined,
+): RepDevelopmentStepFacts {
+  const drafts = reports.filter((row) => !row.shared_at);
+  return {
+    appraisal: {
+      hrSigned: Boolean(appraisal?.hr_acknowledged_at),
+      repAcknowledged: Boolean(appraisal?.employee_acknowledged_at),
+      shared: Boolean(appraisal?.shared_at),
+      started: Boolean(appraisal),
+    },
+    coaching: {
+      count: reports.length,
+      drafts: drafts.length,
+      ownDrafts: drafts.filter((row) => hrIdsMatch(row.coach_hr_id, viewerHrId)).length,
+    },
+    survey: {
+      managerConfirmed: Boolean(survey?.manager_acknowledged_at),
+      managerHandedIn: Boolean(survey?.manager_submitted_at),
+      selfHandedIn: Boolean(survey?.self_submitted_at),
+    },
+  };
 }
 
 // ─── Building what a screen is sent ───────────────────────────────────────────
@@ -709,6 +749,19 @@ function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecor
       ),
     },
     competency: toSurveyView(loaded.survey, String(year), directory, rep, viewer),
+    // No step for the rep himself, and none for a rep who has left: his forms are kept to read.
+    next:
+      isRep || !isActive(rep)
+        ? null
+        : repDevelopmentNextStep(
+            stepFacts(
+              loaded.reports.filter((row) => row.visit_date.startsWith(yearPrefix)),
+              loaded.survey,
+              loaded.appraisal,
+              access.hrId,
+            ),
+            { canFill, canHrSignOff: viewer.canHrSignOff, isRep },
+          ),
     rep: {
       active: isActive(rep),
       districtName: districtFor(rep, manager),
@@ -778,13 +831,14 @@ export async function getRepDevelopmentWorkspace(
   const repKeys = new Set(reps.map((person) => keyOf(person.hrId)).filter(Boolean));
   const inScope = (hrId: string) => repKeys.has(keyOf(hrId));
 
+  const canHrSignOff = canGiveHrSignOff(access);
   const supabase = getSupabaseAdmin();
   const [reportRows, surveyRows, appraisalRows] = await Promise.all([
-    fetchAllRows<Pick<ReportDbRow, "rep_hr_id" | "visit_date" | "scores">>(
+    fetchAllRows<ListReportRow>(
       () =>
         supabase
           .from("rep_field_coaching_reports")
-          .select("rep_hr_id,visit_date,scores")
+          .select("rep_hr_id,coach_hr_id,visit_date,scores,shared_at")
           .gte("visit_date", `${year}-01-01`)
           .lte("visit_date", `${year}-12-31`),
       "id",
@@ -796,7 +850,7 @@ export async function getRepDevelopmentWorkspace(
     ),
   ]);
 
-  const reportsByRep = new Map<string, Array<Pick<ReportDbRow, "rep_hr_id" | "visit_date" | "scores">>>();
+  const reportsByRep = new Map<string, ListReportRow[]>();
   for (const row of reportRows) {
     if (!inScope(row.rep_hr_id)) continue;
     const key = keyOf(row.rep_hr_id);
@@ -816,6 +870,8 @@ export async function getRepDevelopmentWorkspace(
         repReports.map((row) => summarizeFieldCoaching(normalizeRatings(row.scores, fieldCoachingSkillKeys))),
       );
       const appraisal = appraisalByRep.get(key) ?? null;
+      const survey = surveyByRep.get(key) ?? null;
+      const canFill = canFillForRep(access, rep);
       const overall = appraisal
         ? toAppraisalView(appraisal, {
             directory,
@@ -833,18 +889,19 @@ export async function getRepDevelopmentWorkspace(
           rating: overall?.rating ?? null,
           status: appraisalStatus(appraisal),
         },
-        canFill: canFillForRep(access, rep),
+        canFill,
         coaching: {
           average: average.overallAverage,
           count: repReports.length,
           lastVisitDate: repReports.map((row) => row.visit_date).sort().at(-1) ?? null,
         },
-        competency: surveyStatus(surveyByRep.get(key) ?? null),
+        competency: surveyStatus(survey),
         districtName: districtFor(rep, manager),
         hrId: rep.hrId,
         lineName: rep.lineName ?? null,
         managerName: personName(manager) ?? rep.managerName ?? null,
         name: personName(rep) ?? "Medical Representative",
+        next: repDevelopmentNextStep(stepFacts(repReports, survey, appraisal, access.hrId), { canFill, canHrSignOff, isRep: false }),
       };
     })
     .sort((left, right) => left.name.localeCompare(right.name));

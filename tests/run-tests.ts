@@ -773,6 +773,7 @@ import { runRepDevelopmentCalculationsTests } from "./rep-development-calculatio
 import { runRepDevelopmentAccessTests } from "./rep-development-access.test.ts";
 import { runRepDevelopmentVocabularyTests } from "./rep-development-vocabulary.test.ts";
 import { runRepDevelopmentLinksTests } from "./rep-development-links.test.ts";
+import { runRepDevelopmentNextStepTests } from "./rep-development-next-step.test.ts";
 import { runCoachingOldFormRetiredTests } from "./coaching-old-form-retired.test.ts";
 import { runSalesOthersBucketTests } from "./sales-others-bucket.test.ts";
 import { runSalesRoleMappingTests } from "./sales-role-mapping.test.ts";
@@ -5096,6 +5097,7 @@ await runTest("Rep Development works out every figure by its paper: the Field Co
 await runTest("Rep Development: a District Manager fills only for his own reps, the chain above reads, the rep reads his own shared forms, and neither half of the survey sees the other early", runRepDevelopmentAccessTests);
 await runTest("Rep Development speaks its three papers, and its three tables are service-role only", runRepDevelopmentVocabularyTests);
 await runTest("Rep Development: the list filters and orders by its pure rules, a door to a related module needs the permission and the role, the rep rated is offered none, and every door is a real page", runRepDevelopmentLinksTests);
+await runTest("Rep Development: each rep's next step follows the forms' order and says whose it is, the rep is shown none, and a link opens only a report the viewer was sent", runRepDevelopmentNextStepTests);
 await runTest("the old coaching form takes no new reports — create and import refuse with 410, acknowledging an old report still works", runCoachingOldFormRetiredTests);
 await runTest("rls gap closure", runRlsGapClosureTests);
 await runTest("sales others bucket", runSalesOthersBucketTests);

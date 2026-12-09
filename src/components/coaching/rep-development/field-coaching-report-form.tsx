@@ -9,6 +9,7 @@
 // Every word comes from vocabulary.ts. The shell is the one form design (FormWizard).
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CheckCircle2, FilePlus2, Lock } from "lucide-react";
 
 import {
@@ -28,6 +29,7 @@ import {
 import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { SurveyPanel, surveyBodyCell, surveyBodyRow, surveyHeadCell, surveyHeadRow } from "@/components/coaching/skills-survey/skills-survey-parts";
 import { summarizeFieldCoaching, type PlanRow, type RatingMap, type TextMap } from "@/lib/coaching/rep-development/calculations";
+import { repDevelopmentReportToOpen } from "@/lib/coaching/rep-development/next-step";
 import type { FieldCoachingReportView, RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import {
   fieldCoachingHeaderLabels,
@@ -521,10 +523,28 @@ function ReportEditor({
   );
 }
 
+/** Takes `report` out of the address once the report it named is closed, so a reload shows the list. */
+function clearReportRequest() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("report")) return;
+  url.searchParams.delete("report");
+  window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+}
+
 export function FieldCoachingReportForm({ record, variant = "portal" }: { record: RepDevelopmentRecord; variant?: "portal" | "admin" }) {
-  const [open, setOpen] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const reports = record.coaching.reports;
+  // THE ADDRESS CAN NAME THE REPORT TO OPEN (`?report=new`, `draft`, `latest` or a report's id): the
+  // list's coaching cell and every "next step" link land on the report itself, not on the list of them.
+  // Only a report this viewer was sent can be opened, and "new" only by somebody who fills.
+  const requested = useSearchParams().get("report");
+  const [open, setOpen] = useState<string | null>(() => repDevelopmentReportToOpen(requested, reports, record.viewer.canFill));
+  const [seenRequest, setSeenRequest] = useState(requested);
+  if (requested !== seenRequest) {
+    setSeenRequest(requested);
+    const asked = repDevelopmentReportToOpen(requested, reports, record.viewer.canFill);
+    if (asked) setOpen(asked);
+  }
+  const [notice, setNotice] = useState<string | null>(null);
   const average = record.coaching.yearAverage;
 
   if (open !== null) {
@@ -535,6 +555,7 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
         onClose={(message) => {
           setNotice(message ?? null);
           setOpen(null);
+          clearReportRequest();
         }}
         record={record}
         report={report}

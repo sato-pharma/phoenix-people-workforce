@@ -110,8 +110,8 @@ export function RepDevelopmentWorkspace({
         action={<YearLinks baseHref={hrefBase} year={data.year} years={data.years} />}
         lead={
           data.viewer.canFill
-            ? "Open a Medical Representative to write a Field Coaching Report, rate the Competency Survey or write the appraisal."
-            : "Where each Medical Representative's three forms stand. Open one to read it."
+            ? "Every cell opens its own form: the coaching figure opens the latest report, and the last column is the next step for that rep."
+            : "Where each Medical Representative's three forms stand. Every cell opens its own form, and the last column says what is waiting and on whom."
         }
         title={`Medical Representatives · ${data.year}`}
       >

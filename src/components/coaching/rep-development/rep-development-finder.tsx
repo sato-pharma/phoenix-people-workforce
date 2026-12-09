@@ -11,6 +11,12 @@
 // The filters live in the address (history.replaceState, no server round trip), so a filtered list
 // can be shared as a link and the browser's Back returns to it. Every rule the filters apply is the
 // pure one in src/lib/coaching/rep-development/links.ts.
+//
+// EVERY CELL IS A LINK TO ITS OWN FORM (owner, 9 Dec 2026: "add the link to redirect me to the coaching
+// report"): the coaching figure opens the latest Field Coaching Report, "no report yet" opens a new one
+// for the District Manager who writes it, the survey and the appraisal open on their own tab, and the
+// last column is the next step for that rep and whose it is (next-step.ts). The four figures above the
+// list are quick filters: press one to see only those reps, press it again to see everybody.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,42 +47,98 @@ import {
   type RepDevelopmentListFilters,
   type RepDevelopmentSort,
 } from "@/lib/coaching/rep-development/links";
+import {
+  repDevelopmentStepLine,
+  repDevelopmentStepOrder,
+  repDevelopmentSteps,
+} from "@/lib/coaching/rep-development/next-step";
 import type { RepDevelopmentRepOption, RepDevelopmentRepRow, RepDevelopmentStatusKey } from "@/lib/coaching/rep-development/service";
 import {
   competencySurveyTitle,
   fieldCoachingTitle,
   repDevelopmentStatus,
   repDevelopmentTabs,
+  type RepDevelopmentTab,
 } from "@/lib/coaching/rep-development/vocabulary";
 import { cn } from "@/lib/utils";
 
-import { Figure, FigureStrip, Score, StatusText, formatFormDate } from "./rep-development-parts";
+import { Score, StatusText, formatFormDate } from "./rep-development-parts";
 
 const statusOrder = Object.keys(repDevelopmentStatus) as RepDevelopmentStatusKey[];
 
-function CoachingCell({ rep }: { rep: RepDevelopmentRepRow }) {
-  if (rep.coaching.count === 0) return <span className="text-slate-400">No report yet</span>;
+/** A cell that is a link: the whole cell opens that form, and its first line is underlined to say so. */
+const cellLinkClassName =
+  "group -m-1 block p-1 transition hover:bg-orange-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500";
+const cellLinkLineClassName = "underline decoration-slate-300 underline-offset-2 group-hover:decoration-orange-500";
+
+/** The report a rep's coaching cell opens: the latest one, a new one for whoever writes it, or the empty tab. */
+function coachingReportRequest(rep: RepDevelopmentRepRow): string | undefined {
+  if (rep.coaching.count > 0) return "latest";
+  return rep.canFill ? "new" : undefined;
+}
+
+function CoachingCell({ rep, href }: { rep: RepDevelopmentRepRow; href: string }) {
+  if (rep.coaching.count === 0) {
+    return (
+      <Link
+        aria-label={`${rep.name}: ${rep.canFill ? "write the first" : "open the"} ${fieldCoachingTitle}`}
+        className={cellLinkClassName}
+        href={href}
+      >
+        <span className={cn("block font-bold", cellLinkLineClassName, rep.canFill ? "text-orange-700" : "text-slate-500")}>
+          {rep.canFill ? "Write the first report" : "No report yet"}
+        </span>
+        {rep.canFill ? <span className="mt-0.5 block text-slate-500">No report yet</span> : null}
+      </Link>
+    );
+  }
   return (
-    <>
-      <p className="font-bold text-slate-900">
+    <Link aria-label={`${rep.name}: open the latest ${fieldCoachingTitle}`} className={cellLinkClassName} href={href}>
+      <span className={cn("block font-bold text-slate-900", cellLinkLineClassName)}>
         {rep.coaching.count} {rep.coaching.count === 1 ? "report" : "reports"} · <Score value={rep.coaching.average} />
-      </p>
-      <p className="mt-0.5 text-slate-500">Last visit {formatFormDate(rep.coaching.lastVisitDate)}</p>
-    </>
+      </span>
+      <span className="mt-0.5 block text-slate-500">Last visit {formatFormDate(rep.coaching.lastVisitDate)}</span>
+    </Link>
   );
 }
 
-function AppraisalCell({ rep }: { rep: RepDevelopmentRepRow }) {
+function SurveyCell({ rep, href }: { rep: RepDevelopmentRepRow; href: string }) {
   return (
-    <>
-      <StatusText status={rep.appraisal.status} />
+    <Link aria-label={`${rep.name}: open the ${competencySurveyTitle}`} className={cellLinkClassName} href={href}>
+      <StatusText className={cn("block", cellLinkLineClassName)} status={rep.competency} />
+    </Link>
+  );
+}
+
+function AppraisalCell({ rep, href }: { rep: RepDevelopmentRepRow; href: string }) {
+  return (
+    <Link aria-label={`${rep.name}: open the ${repDevelopmentTabs.appraisal}`} className={cellLinkClassName} href={href}>
+      <StatusText className={cn("block", cellLinkLineClassName)} status={rep.appraisal.status} />
       {rep.appraisal.finalRating !== null ? (
-        <p className="mt-0.5 text-slate-600">
+        <span className="mt-0.5 block text-slate-600">
           <span className="font-bold tabular-nums text-slate-900">{formatScore(rep.appraisal.finalRating)}</span> {rep.appraisal.rating}
           {rep.appraisal.provisional ? " · provisional" : ""}
-        </p>
+        </span>
       ) : null}
-    </>
+    </Link>
+  );
+}
+
+/** One of the figures above the list, as a quick filter: press it to see only those reps. */
+function QuickFilter({ label, count, pressed, onPress }: { label: string; count: number; pressed: boolean; onPress: () => void }) {
+  return (
+    <button
+      aria-pressed={pressed}
+      className={cn("min-w-0 px-4 py-3 text-left transition", pressed ? "bg-orange-50" : "bg-white hover:bg-slate-50")}
+      onClick={onPress}
+      type="button"
+    >
+      <span className="block break-words text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">{label}</span>
+      <span className="mt-1 block text-xl font-black tabular-nums text-slate-900">{count}</span>
+      <span className="mt-0.5 block break-words text-xs leading-relaxed text-slate-500">
+        {pressed ? "Showing only these. Press to show everybody." : "Press to show only these."}
+      </span>
+    </button>
   );
 }
 
@@ -103,7 +165,8 @@ export function RepDevelopmentRepList({
   const [filters, setFilters] = useState<RepDevelopmentListFilters>(initialFilters);
   const [sort, setSort] = useState<RepDevelopmentSort>(parseRepDevelopmentSort(initialSort));
   const carriedYear = year === latestYear ? undefined : year;
-  const repHref = (hrId: string) => repDevelopmentHref(`${hrefBase}/${encodeURIComponent(hrId)}`, { year: carriedYear });
+  const repHref = (hrId: string, query: { tab?: RepDevelopmentTab; report?: string } = {}) =>
+    repDevelopmentHref(`${hrefBase}/${encodeURIComponent(hrId)}`, { ...query, year: carriedYear });
 
   /** Keep the address in step with what is showing, without asking the server for the page again. */
   const writeAddress = (nextFilters: RepDevelopmentListFilters, nextSort: RepDevelopmentSort) => {
@@ -121,6 +184,9 @@ export function RepDevelopmentRepList({
     writeAddress(next, sort);
   };
 
+  /** A quick filter: the same press that sets it takes it off again. */
+  const toggle = (key: RepDevelopmentFilterKey, value: string) => change(key, filters[key] === value ? "" : value);
+
   const clear = () => {
     setFilters({});
     setSort("name");
@@ -129,6 +195,9 @@ export function RepDevelopmentRepList({
 
   const options = useMemo(
     () => ({
+      action: repDevelopmentStepOrder.filter((key) => reps.some((rep) => rep.next?.key === key)),
+      mine: reps.some((rep) => rep.next?.mine),
+      nothingWaiting: reps.some((rep) => rep.next === null),
       appraisal: statusOrder.filter((status) => reps.some((rep) => rep.appraisal.status === status)),
       competency: statusOrder.filter((status) => reps.some((rep) => rep.competency === status)),
       district: repDevelopmentFilterValues(reps.map((rep) => rep.districtName)),
@@ -143,16 +212,33 @@ export function RepDevelopmentRepList({
     [reps, filters, sort],
   );
   const filtered = repDevelopmentFilterKeys.some((key) => Boolean(filters[key]));
-  const withReport = visible.filter((rep) => rep.coaching.count > 0).length;
-  const surveyStarted = visible.filter((rep) => rep.competency !== "notStarted").length;
-  const appraisalStarted = visible.filter((rep) => rep.appraisal.status !== "notStarted").length;
+  const waitingForViewer = visible.filter((rep) => rep.next?.mine).length;
+  const withoutReport = visible.filter((rep) => rep.coaching.count === 0).length;
+  const surveyNotStarted = visible.filter((rep) => rep.competency === "notStarted").length;
+  const appraisalNotStarted = visible.filter((rep) => rep.appraisal.status === "notStarted").length;
 
-  const openButton = (rep: RepDevelopmentRepRow) => (
-    <Link className={cn(rep.canFill ? phxButtonAccentClassName : phxButtonGhostClassName, "w-full justify-center")} href={repHref(rep.hrId)}>
-      Open
-      <ChevronRight className="h-4 w-4" />
-    </Link>
-  );
+  /** The last column: the next step for this rep, opening exactly that form; his own step is the orange one. */
+  const nextStepButton = (rep: RepDevelopmentRepRow) => {
+    if (!rep.next) {
+      return (
+        <Link className={cn(phxButtonGhostClassName, "w-full justify-between text-left")} href={repHref(rep.hrId)}>
+          <span className="min-w-0 break-words">Nothing waiting. Open</span>
+          <ChevronRight className="h-4 w-4 shrink-0" />
+        </Link>
+      );
+    }
+    return (
+      <Link
+        className={cn(rep.next.mine ? phxButtonAccentClassName : phxButtonGhostClassName, "w-full justify-between text-left")}
+        href={repHref(rep.hrId, { report: rep.next.report, tab: rep.next.tab })}
+      >
+        <span className="min-w-0 break-words">{repDevelopmentStepLine(rep.next)}</span>
+        <ChevronRight className="h-4 w-4 shrink-0" />
+      </Link>
+    );
+  };
+  const coachingHref = (rep: RepDevelopmentRepRow) => repHref(rep.hrId, { report: coachingReportRequest(rep) });
+  const nameLinkClassName = "font-bold text-slate-900 underline decoration-slate-300 underline-offset-2 hover:decoration-orange-500";
 
   return (
     <div className="@container min-w-0 space-y-4">
@@ -282,6 +368,25 @@ export function RepDevelopmentRepList({
             ))}
           </SearchableSelect>
         </FormField>
+        {options.action.length > 0 ? (
+          <FormField label="Next step">
+            <SearchableSelect
+              aria-label="Next step"
+              className="w-full"
+              onValueChange={(value) => change("action", value)}
+              value={filters.action ?? ""}
+            >
+              <option value="">Any next step</option>
+              {options.mine ? <option value="mine">Waiting for you</option> : null}
+              {options.action.map((key) => (
+                <option key={key} value={key}>
+                  {repDevelopmentSteps[key].label}
+                </option>
+              ))}
+              {options.nothingWaiting ? <option value="none">Nothing waiting</option> : null}
+            </SearchableSelect>
+          </FormField>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-2 @min-[620px]:flex-row @min-[620px]:items-center @min-[620px]:justify-between">
@@ -298,12 +403,39 @@ export function RepDevelopmentRepList({
         ) : null}
       </div>
 
-      <FigureStrip>
-        <Figure label="Medical Representatives">{visible.length}</Figure>
-        <Figure label="With a coaching report">{withReport}</Figure>
-        <Figure label="Survey started">{surveyStarted}</Figure>
-        <Figure label="Appraisal started">{appraisalStarted}</Figure>
-      </FigureStrip>
+      <div className="grid grid-cols-1 gap-px border border-slate-200 bg-slate-200 @min-[460px]:grid-cols-2 @min-[980px]:grid-cols-4">
+        {options.mine ? (
+          <QuickFilter
+            count={waitingForViewer}
+            label="Waiting for you"
+            onPress={() => toggle("action", "mine")}
+            pressed={filters.action === "mine"}
+          />
+        ) : (
+          <div className="min-w-0 bg-white px-4 py-3">
+            <span className="block break-words text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">Medical Representatives</span>
+            <span className="mt-1 block text-xl font-black tabular-nums text-slate-900">{visible.length}</span>
+          </div>
+        )}
+        <QuickFilter
+          count={withoutReport}
+          label={`No coaching report in ${year}`}
+          onPress={() => toggle("coaching", "without")}
+          pressed={filters.coaching === "without"}
+        />
+        <QuickFilter
+          count={surveyNotStarted}
+          label="Survey not started"
+          onPress={() => toggle("competency", "notStarted")}
+          pressed={filters.competency === "notStarted"}
+        />
+        <QuickFilter
+          count={appraisalNotStarted}
+          label="Appraisal not started"
+          onPress={() => toggle("appraisal", "notStarted")}
+          pressed={filters.appraisal === "notStarted"}
+        />
+      </div>
 
       {visible.length === 0 ? (
         <p className="border border-l-4 border-slate-200 border-l-slate-400 bg-white px-4 py-3 text-sm text-slate-700">
@@ -313,11 +445,11 @@ export function RepDevelopmentRepList({
         <>
           <table className="hidden w-full table-fixed border-collapse text-xs @min-[860px]:table">
             <colgroup>
-              <col className="w-[26%]" />
-              <col className="w-[20%]" />
-              <col className="w-[20%]" />
               <col className="w-[22%]" />
-              <col className="w-[12%]" />
+              <col className="w-[19%]" />
+              <col className="w-[16%]" />
+              <col className="w-[18%]" />
+              <col className="w-[25%]" />
             </colgroup>
             <thead>
               <tr className={surveyHeadRow}>
@@ -325,28 +457,30 @@ export function RepDevelopmentRepList({
                 <th className={surveyHeadCell} scope="col">{fieldCoachingTitle}</th>
                 <th className={surveyHeadCell} scope="col">{competencySurveyTitle}</th>
                 <th className={surveyHeadCell} scope="col">{repDevelopmentTabs.appraisal}</th>
-                <th className={surveyHeadCell} scope="col">
-                  <span className="sr-only">Action</span>
-                </th>
+                <th className={surveyHeadCell} scope="col">Next step</th>
               </tr>
             </thead>
             <tbody>
               {visible.map((rep) => (
                 <tr className={surveyBodyRow} key={rep.hrId}>
                   <td className={surveyBodyCell}>
-                    <p className="font-bold text-slate-900">{rep.name}</p>
+                    <p>
+                      <Link className={nameLinkClassName} href={repHref(rep.hrId)}>
+                        {rep.name}
+                      </Link>
+                    </p>
                     <p className="mt-0.5 text-slate-500">{repDetail(rep)}</p>
                   </td>
                   <td className={surveyBodyCell}>
-                    <CoachingCell rep={rep} />
+                    <CoachingCell href={coachingHref(rep)} rep={rep} />
                   </td>
                   <td className={surveyBodyCell}>
-                    <StatusText status={rep.competency} />
+                    <SurveyCell href={repHref(rep.hrId, { tab: "competency" })} rep={rep} />
                   </td>
                   <td className={surveyBodyCell}>
-                    <AppraisalCell rep={rep} />
+                    <AppraisalCell href={repHref(rep.hrId, { tab: "appraisal" })} rep={rep} />
                   </td>
-                  <td className={surveyBodyCell}>{openButton(rep)}</td>
+                  <td className={surveyBodyCell}>{nextStepButton(rep)}</td>
                 </tr>
               ))}
             </tbody>
@@ -355,20 +489,27 @@ export function RepDevelopmentRepList({
           <ul className="space-y-2 @min-[860px]:hidden">
             {visible.map((rep) => (
               <li className="border border-slate-200 bg-white p-3 text-xs" key={rep.hrId}>
-                <p className="break-words text-sm font-black text-slate-900">{rep.name}</p>
+                <p className="break-words text-sm">
+                  <Link className={nameLinkClassName} href={repHref(rep.hrId)}>
+                    {rep.name}
+                  </Link>
+                </p>
                 <p className="mt-0.5 break-words text-slate-500">{repDetail(rep)}</p>
                 <dl className="mt-3 grid grid-cols-1 gap-2 @min-[460px]:grid-cols-3">
                   <CardField label={fieldCoachingTitle}>
-                    <CoachingCell rep={rep} />
+                    <CoachingCell href={coachingHref(rep)} rep={rep} />
                   </CardField>
                   <CardField label={competencySurveyTitle}>
-                    <StatusText status={rep.competency} />
+                    <SurveyCell href={repHref(rep.hrId, { tab: "competency" })} rep={rep} />
                   </CardField>
                   <CardField label={repDevelopmentTabs.appraisal}>
-                    <AppraisalCell rep={rep} />
+                    <AppraisalCell href={repHref(rep.hrId, { tab: "appraisal" })} rep={rep} />
                   </CardField>
                 </dl>
-                <div className="mt-3">{openButton(rep)}</div>
+                <div className="mt-3">
+                  <p className="mb-1 text-phx-2xs font-bold uppercase text-slate-400">Next step</p>
+                  {nextStepButton(rep)}
+                </div>
               </li>
             ))}
           </ul>
