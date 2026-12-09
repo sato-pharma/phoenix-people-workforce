@@ -5,6 +5,7 @@
  */
 
 import type { LocationCheckState } from "@/lib/phoenix-crm/google-place-rules";
+import { type PlaceHold, placeHoldCause } from "@/lib/phoenix-crm/place-hold-words";
 import { parsePlaceRecommendation } from "@/lib/phoenix-crm/place-note-rules";
 import { selectByIds, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { readEveryPage } from "@/lib/phoenix-crm/server/paged-read";
@@ -90,49 +91,69 @@ export async function loadLocationChecks(seatId: string, isTest: boolean): Promi
   return checks;
 }
 
-/** Whether a customer's place is with the Super Admin right now. */
-export async function pendingLocationReview(customerId: string): Promise<boolean> {
-  // Phoenix CRM validation audit, 14 Nov 2026: this was a head count of every pending review, so a
-  // review left pending on a retired place held the customer's requests for ever. It reads the places
-  // the pending reviews are about and counts only the ones still in use (`activePlaceIds`).
-  const { data, error } = await getSupabaseAdmin()
-    .from("phoenix_crm_validation_reviews")
-    .select("place_id")
-    .eq("customer_id", customerId)
-    .eq("status", "pending");
-  throwIfError(error);
-  const waiting = ((data ?? []) as Row[]).map((row) => text(row.place_id));
-  if (waiting.length === 0) return false;
-  return (await activePlaceIds(waiting)).size > 0;
+/**
+ * What holds a customer's request on Place checks right now, or null when nothing does — the single form of
+ * `pendingLocationReviewCustomers`, so the refusal and the card can never read two different holds.
+ */
+export async function pendingLocationReview(customerId: string): Promise<PlaceHold | null> {
+  return (await pendingLocationReviewCustomers([customerId])).get(customerId) ?? null;
 }
 
 /**
- * Which of these customers' places are with the Super Admin right now — `pendingLocationReview` for a
- * whole page of request cards in one read per chunk, so a card can say a request waits on Place checks
- * before anyone presses an Approve the server would refuse. Throws on a failed read, like the single one.
+ * The three fields of a review's evidence record that say what held it, read as columns so a page of cards
+ * never carries the whole record (a sign reading holds every sign in the photo).
  */
-export async function pendingLocationReviewCustomers(customerIds: ReadonlyArray<string>): Promise<Set<string>> {
+const HOLD_COLUMNS = "id, customer_id, place_id, created_at, verdict:google->>verdict, reason:google->>reason, held_because:google->>heldBecause";
+
+/**
+ * Which of these customers' places are with the Super Admin right now, and what held each — in one read per
+ * chunk for a whole page of request cards, so a card can say a request waits on Place checks, and why,
+ * before anyone presses an Approve the server would refuse. A customer absent from the answer is not held.
+ * Throws on a failed read.
+ *
+ * 🔴 THE CAUSE COMES FROM THE REVIEW'S OWN RECORD (9 Dec 2026). This answered yes or no until then, and
+ * the card said "Google Maps could not confirm this customer's place" whatever had held it — on a night when
+ * Google had held 2 of the 17 places waiting (`place-hold-words.ts`).
+ */
+export async function pendingLocationReviewCustomers(customerIds: ReadonlyArray<string>): Promise<Map<string, PlaceHold>> {
   const unique = [...new Set(customerIds)];
-  const held = new Set<string>();
   // Four chunks at a time, merged in chunk order (2026-10-31, "fix the slowest five pages"): on a wide scope the chunks
   // were read one after another.
   const slices: string[][] = [];
   for (let start = 0; start < unique.length; start += 150) slices.push(unique.slice(start, start + 150));
   const answers = await mapWithConcurrency(slices, 4, async (slice) =>
-    getSupabaseAdmin().from("phoenix_crm_validation_reviews").select("customer_id, place_id").in("customer_id", slice).eq("status", "pending"),
+    getSupabaseAdmin().from("phoenix_crm_validation_reviews").select(HOLD_COLUMNS).in("customer_id", slice).eq("status", "pending"),
   );
   const waiting: Row[] = [];
   for (const { data, error } of answers) {
     throwIfError(error);
     waiting.push(...((data ?? []) as Row[]));
   }
-  // Phoenix CRM validation audit, 14 Nov 2026: the same test as the single check above. A pending
-  // review whose place is retired holds nobody, so a request card is not told to wait on it.
+  // Phoenix CRM validation audit, 14 Nov 2026: a pending review whose place is retired holds nobody, so a
+  // request card is not told to wait on it. It was a head count of every pending review before, which
+  // held a customer's requests for ever on a place nobody could decide.
   const inUse = await activePlaceIds(waiting.map((row) => text(row.place_id)));
-  for (const row of waiting) {
-    if (inUse.has(String(row.place_id))) held.add(String(row.customer_id));
+  // The place waiting longest speaks for the customer; a place has one review row for all time, so the
+  // rows are the places.
+  const oldestFirst = waiting.filter((row) => inUse.has(String(row.place_id))).sort(heldEarlier);
+  const held = new Map<string, PlaceHold>();
+  for (const row of oldestFirst) {
+    const customerId = String(row.customer_id);
+    const current = held.get(customerId);
+    held.set(
+      customerId,
+      current
+        ? { ...current, places: current.places + 1 }
+        : { cause: placeHoldCause({ verdict: text(row.verdict), reason: text(row.reason), heldBecause: text(row.held_because) }), places: 1 },
+    );
   }
   return held;
+}
+
+/** Oldest hold first, and a total order: two reviews of one instant keep the same place between two reloads. */
+function heldEarlier(left: Row, right: Row): number {
+  const byTime = (Date.parse(String(left.created_at)) || 0) - (Date.parse(String(right.created_at)) || 0);
+  return byTime !== 0 ? byTime : String(left.id).localeCompare(String(right.id));
 }
 
 /**

@@ -17,6 +17,7 @@ import {
   type GoogleListing,
 } from "../src/lib/phoenix-crm/google-place-rules.ts";
 import { listRowAction } from "../src/lib/phoenix-crm/list-request-rules.ts";
+import { type PlaceHoldCause, placeHoldCause, placeHoldSentence } from "../src/lib/phoenix-crm/place-hold-words.ts";
 import { stripComments } from "./support/comment-strip.ts";
 import { placeCheckListSource } from "./support/place-check-list-source.ts";
 import { placeCheckSplitSource } from "./support/place-check-split-source.ts";
@@ -187,11 +188,12 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
   // The refusal names the decision it waits on, never a check "still running" (production, 2026-10-24:
   // the SFE Manager was told to wait for a Google lookup long finished, on a hold that was his own).
   assert.ok(
-    decide.includes("throw validationError(placeCheckHoldMessage(canDecideValidationReviews(viewer)));"),
+    decide.includes("if (hold) throw validationError(placeHoldSentence(hold, placeHoldReader(viewer)));"),
     "the hold's refusal is worded for whether the approver can decide the place himself",
   );
-  const holdMessage = /export function placeCheckHoldMessage\([\s\S]*?\n\}/.exec(list)?.[0] ?? "";
-  assert.ok(holdMessage.includes("Approve or reject the place there first"), "a decider is sent to Place Checks");
+  const holdReader = /function placeHoldReader\([\s\S]*?\n\}/.exec(list)?.[0] ?? "";
+  assert.ok(holdReader.includes('return canDecideValidationReviews(viewer) ? "decides_place" : "waits";'), "whoever decides the place is told so; anyone else waits");
+  assert.ok(placeHoldSentence({ cause: "google", places: 1 }, "decides_place").includes("Approve or reject the place there first"), "a decider is sent to Place Checks");
   assert.doesNotMatch(list, /still being checked against Google Maps/, "nothing tells an approver the finished check is still running");
   // A decided request is answered before any step is read from it (production, 2026-10-24: its stage is
   // cleared when final, so a second Approve read as a grade change and the SFE Manager was told only the
@@ -217,9 +219,14 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
     holds.includes('request.status === "pending" && !request.withRep && (request.canDecide || override) && awaitsPlaceCheck(request)'),
     "only a waiting request the viewer decides is asked — the rep never reads a hold (Golden Rule #1)",
   );
-  assert.ok(holds.includes("placeCheckHoldMessage(canDecideValidationReviews(viewer))"), "and it reads the refusal's own words, worded for whether he decides the place");
+  assert.ok(holds.includes("const reader = placeHoldReader(viewer);"), "and it reads the refusal's own words, worded for whether he decides the place");
+  assert.ok(holds.includes("placeCheckHold: placeHoldSentence(hold, reader),"), "each card's sentence is built from what held ITS customer's place");
+  assert.ok(
+    holds.includes('placeCheckHoldAsAdministrator: override ? placeHoldSentence(hold, "administrator") : null,'),
+    "and the Administrator, who keeps his Approve, is handed his own wording of the same hold",
+  );
   assert.ok(/catch \(error\) \{\s*logError\([\s\S]*?return requests;/.test(holds), "a failed read leaves the cards as they were; the server still refuses");
-  assert.ok(list.includes("placeCheckHold: null,"), "every request starts without a hold");
+  assert.ok(list.includes("placeCheckHold: null,\n    placeCheckHoldAsAdministrator: null,"), "every request starts without a hold");
   assert.ok(list.includes("const heldRequests = await withPlaceCheckHolds("), "the List tab asks it");
   const team = stripComments(readFileSync("src/lib/phoenix-crm/server/team.ts", "utf8"));
   assert.ok(team.includes("withPlaceCheckHolds(viewer, isTest, drafts)"), "and so does the Team tab");
@@ -230,8 +237,74 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
   assert.ok(card.includes("const heldOnPlaceChecks = canOverride ? null : request.placeCheckHold;"), "the card reads the server's hold — for everyone but the Administrator (owner, 2026-11-27)");
   assert.match(card, /\{heldOnPlaceChecks \? null : \(\s*<CrmButton[\s\S]{0,200}?decide\("approve"\)/, "and draws no Approve while it holds");
   assert.ok(card.includes('<CrmNote tone="warn">{placeCheckNote}</CrmNote>'), "it says why instead");
-  assert.match(card, /const placeCheckNote = canOverride && request\.placeCheckHold\s*\?[\s\S]{0,250}?: heldOnPlaceChecks;/, "the Administrator reads that the place waits, beside his Approve");
+  assert.ok(
+    card.includes("const placeCheckNote = canOverride ? request.placeCheckHoldAsAdministrator : heldOnPlaceChecks;"),
+    "the Administrator reads that the place waits, beside his Approve — in the server's words",
+  );
+  assert.doesNotMatch(card, /Google Maps/, "the card holds no sentence of its own about what held a place");
   assert.match(card, /<CrmButton[\s\S]{0,200}?decide\("refuse"\)/, "and Refuse stays");
+
+  // ── The hold names what held the place (owner, 9 Dec 2026) ────────────────────
+  //
+  // He approved 22 adds at 01:51 Cairo and eight carried "Google Maps could not confirm this customer's
+  // place". Google had held none of their nine places. Each record below is one production wrote
+  // (`verdict`, `reason`, `heldBecause` of the review's evidence), beside the cause it must read as.
+  const causes: Array<[verdict: string | null, reason: string | null, heldBecause: string | null, cause: PlaceHoldCause]> = [
+    // 🔴 A screen photo is filed under `schedule_missing`: only `heldBecause` tells it from "no timetable".
+    ["schedule", "schedule_missing", "timetable_on_a_screen", "timetable_on_screen"],
+    ["schedule", "schedule_missing", "timetable_missing", "timetable_missing"],
+    ["schedule", "schedule_missing", null, "timetable_missing"],
+    ["schedule", "schedule_other_name", "name_not_on_timetable", "timetable_other_name"],
+    ["schedule", "schedule_other_name", null, "timetable_other_name"],
+    // 🔴 `unreadable` is written by BOTH readers: the detector decides which photo it is about.
+    ["schedule", "unreadable", "timetable_unreadable", "timetable_unread"],
+    ["schedule", "call_failed", "timetable_unreadable", "timetable_unread"],
+    ["signboard", "unreadable", null, "sign_unread"],
+    ["signboard", "call_failed", null, "sign_unread"],
+    ["signboard", "no_bytes", null, "sign_unread"],
+    ["signboard", "sign_other_name", null, "sign_other_name"],
+    ["signboard", "sign_no_name", null, "sign_no_name"],
+    ["signboard", "not_comparable", null, "sign_other_script"],
+    ["no_listing", "no_confident_listing", null, "google"],
+    ["far_listing", "listing_far", null, "google"],
+    ["mismatch", "listing_off", null, "google"],
+    [null, "no_confident_listing", null, "google"],
+    // A record nobody has written yet is never blamed on Google.
+    [null, null, null, "unknown"],
+    ["something_new", "something_new", null, "unknown"],
+  ];
+  for (const [verdict, reason, heldBecause, cause] of causes) {
+    assert.equal(placeHoldCause({ verdict, reason, heldBecause }), cause, `${verdict} / ${reason} / ${heldBecause}`);
+  }
+  const everyCause = [...new Set(causes.map((row) => row[3]))];
+  assert.equal(everyCause.length, 10, "every cause is reached by a record above");
+  for (const cause of everyCause) {
+    const sentence = placeHoldSentence({ cause, places: 1 }, "administrator");
+    assert.ok(sentence.startsWith("This customer's place is waiting on Place Checks because "), `${cause} says what is waiting first`);
+    assert.equal(sentence.includes("Google"), cause === "google", `${cause}: Google Maps is named only when Google held the place`);
+  }
+  assert.equal(
+    placeHoldSentence({ cause: "timetable_on_screen", places: 1 }, "administrator"),
+    "This customer's place is waiting on Place Checks because the timetable was photographed on a phone or computer screen, not in the building. You can approve this request now as the Administrator, or decide the place first.",
+    "the Administrator reads the cause and that he may approve through it",
+  );
+  assert.equal(
+    placeHoldSentence({ cause: "sign_unread", places: 1 }, "waits"),
+    "This customer's place is waiting on Place Checks because the system could not read the sign in the photo. This request can be approved once the place is decided.",
+    "an approver who does not decide places is told what he waits on",
+  );
+  assert.equal(
+    placeHoldSentence({ cause: "sign_no_name", places: 2 }, "decides_place"),
+    "This customer has 2 places waiting on Place Checks. The one waiting longest is held because no sign in the photo names this customer. Approve or reject the place there first, then approve this request.",
+    "two places waiting are counted, and the one waiting longest speaks",
+  );
+  const holdRead = /export async function pendingLocationReviewCustomers\([\s\S]*?\n\}/.exec(reviewsRead)?.[0] ?? "";
+  assert.ok(reviewsRead.includes("verdict:google->>verdict, reason:google->>reason, held_because:google->>heldBecause"), "the read takes the three fields that say what held the place");
+  assert.ok(
+    holdRead.includes("placeHoldCause({ verdict: text(row.verdict), reason: text(row.reason), heldBecause: text(row.held_because) })"),
+    "and the cause is worked out from all three",
+  );
+  assert.ok(holdRead.includes(".sort(heldEarlier)"), "the place waiting longest is read first");
 
   // ── Only the Super Admin and the SFE Manager decide ───────────────────────────
   //

@@ -146,14 +146,23 @@ export async function runPhoenixCrmValidationAuditReviewsTests(): Promise<void> 
     );
 
     const single = fn(reviews, "export async function pendingLocationReview(");
-    assert.ok(single.includes('.select("place_id")') && single.includes('.eq("status", "pending")'), "the single check reads the places its waiting reviews are about");
-    assert.ok(single.includes("return (await activePlaceIds(waiting)).size > 0;"), "🔴 and holds the customer only while one of them is still in use");
+    // 9 Dec 2026: the single check IS the batch, asked about one customer, so the refusal and the card
+    // can never read two different holds — and it answers with what held the place, not only that one is.
+    assert.ok(
+      single.includes("return (await pendingLocationReviewCustomers([customerId])).get(customerId) ?? null;"),
+      "the single check reads the places its waiting reviews are about, through the batch",
+    );
     assert.ok(!single.includes("head: true"), "a head count of every pending review is what held him for ever");
 
     const batch = fn(reviews, "export async function pendingLocationReviewCustomers(");
-    assert.ok(batch.includes('.select("customer_id, place_id")'), "the batch reads the place beside the customer");
+    assert.ok(batch.includes(".select(HOLD_COLUMNS)") && batch.includes('.eq("status", "pending")'), "the batch reads the waiting reviews");
+    assert.match(reviews, /const HOLD_COLUMNS = "id, customer_id, place_id, created_at, [^"]*";/, "with the place beside the customer");
     assert.ok(batch.includes("const inUse = await activePlaceIds(waiting.map((row) => text(row.place_id)));"), "asks the same question");
-    assert.ok(batch.includes("if (inUse.has(String(row.place_id))) held.add(String(row.customer_id));"), "🔴 and a review on a retired place holds no request card");
+    assert.ok(
+      batch.includes("const oldestFirst = waiting.filter((row) => inUse.has(String(row.place_id))).sort(heldEarlier);"),
+      "🔴 and a review on a retired place holds no request card",
+    );
+    assert.ok(batch.includes("for (const row of oldestFirst) {"), "only the places still in use are counted for a customer");
 
     const list = fn(reviews, "export async function loadLocationChecks(");
     assert.ok(list.includes('.select("id, customer_id, place_id, status, created_at, decided_at, refusal_reason")'), "the rep's list reads the place of each review");
