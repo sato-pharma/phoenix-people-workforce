@@ -647,11 +647,17 @@ export function assembleRows(input: {
     );
     const loans = part1LoanDeduction(draft);
 
+    // Held at Part 1 confirm, recorded on the row: the Part 1 bank files paid them nothing, so the
+    // frozen First Part is owed rather than paid, and a deduction above Part 2 comes off it instead of
+    // becoming an overpayment (split.ts). Read only from the recorded flag on a frozen row — a run
+    // confirmed before the flag existed keeps its old reading.
+    const firstPartWithheld = draft?.firstPartFrozen != null && draft.part1Withheld === true;
     const partsWith = (otherDeductions: number) =>
       assembleParts({
         effective,
         paymentMode,
         firstPartFrozen,
+        firstPartWithheld,
         additions: { expenses, incentive, overtime, bonus, otherAdditions: otherAdditionsTotal },
         deductions: {
           fingerprint,
