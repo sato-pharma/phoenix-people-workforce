@@ -6,10 +6,11 @@
 //
 // WHAT MUST STAY TRUE. A bulk decision is the single-row decision repeated, never a second code path
 // with its own rules: it posts to the existing decisions route one candidate per request, so the
-// permission check, the reason requirement, the locked-line refusal and the payroll resync all apply
-// to every row. It must never send an amount (the server derives it) or days (a reviewer's saved day
-// selection is not blanked), it must confirm before it writes, and a pushed — locked — line can never
-// be ticked.
+// permission check, the reason requirement, a pushed line taken back and put back around the decision
+// and the payroll resync all apply to every row. It must never send an amount (the server derives it)
+// or days (a reviewer's saved day selection is not blanked), and it must confirm before it writes.
+// A PUSHED row CAN be ticked (owner, 2026-12-09: "Yes, directly" — tests/deductions-decide-pushed.test.ts);
+// a row charged to the leave balance cannot.
 
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
@@ -51,11 +52,11 @@ export function runDeductionsBulkDecideTests() {
 
   const tabStart = source.indexOf("function CategoryTab(");
   const tab = source.slice(tabStart, source.indexOf("function PublicationPanel(", tabStart));
-  // Open-ended on purpose: more exclusions may join this filter (a leave-balance charge did on
-  // 2026-10-09), but `!row.pushedLineId` must stay the first of them.
+  // A pushed row is selectable since 2026-12-09 (the decisions route takes its line back and puts it
+  // back around the decision). Excluding it again greys out the tick box he asked about.
   assert.ok(
-    /selectableRows\s*=\s*canDecide \? rows\.filter\(\(row\) => !row\.pushedLineId\b/.test(tab),
-    `${WORKSPACE}: the selectable rows are no longer limited to unpushed ones. A pushed line is locked and the server refuses a decision on it.`,
+    !/selectableRows\s*=\s*canDecide \? rows\.filter\(\(row\) =>[^)]*!row\.pushedLineId/.test(tab),
+    `${WORKSPACE}: a pushed row cannot be ticked again. The owner decides a pushed day directly (2026-12-09); the server handles its line.`,
   );
   assert.ok(
     /selectableRows\s*=\s*canDecide \? rows\.filter\(\(row\) =>[^)]*!row\.leaveBalanceCharge/.test(tab),

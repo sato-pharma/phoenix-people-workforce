@@ -241,6 +241,25 @@ export function isEligibleForPublish(candidate: {
 }
 
 /**
+ * May this deduction be PUSHED to the employee's portal — the Push button and `pushDeduction`?
+ *
+ * ONLY ONCE IT IS "Approved for Payroll", whatever its category (owner, 2026-12-09: asked whether Push
+ * should work before he approves, he chose "No, approve first"). A push TELLS the employee and his
+ * manager chain, and payroll charges the decision alone (`isConfirmedForPayroll`), so a push of an
+ * undecided row announced a deduction nobody was charged: on 8 Dec 2026 four November no-field-work
+ * days (1,324.99 EGP) were pushed while Pending. `crm` is mandatory-unless-cleared for the month
+ * publish above, and that rule is untouched — this is the narrower question the per-line Push asks.
+ */
+export function isEligibleForPush(candidate: {
+  category: DeductionsCategory;
+  sourceSystem?: string | null;
+  decision?: { decisionStatus?: string | null; appliedValue?: number | null } | null;
+}): boolean {
+  if (!isEligibleForPublish(candidate)) return false;
+  return (candidate.decision?.decisionStatus ?? "Pending") === "Approved for Payroll";
+}
+
+/**
  * Owner rule (2026-07-25, corrected — supersedes an earlier same-day ÷30
  * decision): a deduction's day-rate is `Base Salary ÷ actual calendar days in
  * that month`, matching the proration engine's own universal principle
