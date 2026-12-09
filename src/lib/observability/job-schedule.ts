@@ -262,6 +262,12 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // scripts/cronjob-sync.mjs exactly. NO watchingSince: this is a NEW declaration, never a restored
   // one, so there is no stand-down window to exempt.
   { slug: "private-calendar-gap-notice", kind: "cron", schedule: "9 8 * * 6", graceSeconds: 2 * HOUR },
+  // 09:37 Cairo on Saturday (owner, 9 Dec 2026): Rep Development's weekly list of the steps waiting on
+  // each District Manager and on the HR / L&D signature. Weekly, so the heartbeat judges one fire a
+  // week. A week with nothing waiting, or with the list switched off in its Settings tab, sends
+  // nothing and still reports, so a stopped job and a quiet week never read alike. Must match
+  // scripts/cronjob-sync.mjs exactly, and lands in the SAME sitting as its cron job.
+  { slug: "rep-development-weekly-list", kind: "cron", schedule: "37 9 * * 6", graceSeconds: 2 * HOUR },
   { slug: "phoenix-retention-risk-sweep", kind: "cron", schedule: "40 7 * * *", graceSeconds: 1 * HOUR },
   // Day 25 only. The pre-payroll half of the same feature: Part 1 pays at the start of the month,
   // so the 25th leaves several working days to check on someone before any money moves. The other

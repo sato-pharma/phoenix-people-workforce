@@ -5,6 +5,7 @@ import { permissionMatrix, phoenixRoles, type PhoenixRole } from "../src/lib/aut
 import {
   appraisalClosedToManagerBy,
   buildRepDevelopmentChainIndex,
+  canChangeRepDevelopmentSettings,
   canFillForRep,
   canFillRepDevelopment,
   canGiveHrSignOff,
@@ -14,6 +15,7 @@ import {
   coachingReportLacksAScore,
   competencySummaryVisible,
   competencyVisibility,
+  isRepDevelopmentFiller,
   isRepDevelopmentRep,
   isRepDevelopmentSubject,
   repMayAcknowledgeSurvey,
@@ -25,7 +27,8 @@ import { stripComments } from "./support/comment-strip.ts";
 // forms). The District Manager fills them for his own Medical Reps; the rep reads HIS OWN, because
 // all three papers are discussed with him and carry his signature — a Field Coaching Report and an
 // appraisal once they are shared, and the District Manager's half of the Competency Survey only once
-// both halves are handed in. Nothing here sends an email, a bell or a Telegram.
+// both halves are handed in. Since 9 Dec 2026 a save may be followed by a reminder; who is told is
+// one file's business (notify.ts, tests/rep-development-notify.test.ts) and nothing else here sends.
 
 type Person = {
   hrId: string;
@@ -268,24 +271,108 @@ function runTheSavePathsAreGated() {
   assert.match(route, /assertSameOriginMutation\(/, "the save route refuses a cross-site post");
 }
 
-function runNobodyIsTold() {
+// ONE FILE TELLS PEOPLE (owner, 9 Dec 2026: reminders on "all three" channels). notify.ts decides who
+// is told and on which channel; every other file of the module, the save route included, imports no
+// sender, so a new path that reaches a person has to go through that one rule.
+function runOnlyOneFileTells() {
+  const imports = (path: string) =>
+    source(path)
+      .split("\n")
+      .filter((line) => /^\s*import\b|from\s+["']/.test(line))
+      .join("\n");
+  const sender = /notification|email|mail|telegram|resend|outbox|bell/i;
   for (const path of [
     "../src/lib/coaching/rep-development/service.ts",
     "../src/lib/coaching/rep-development/access.ts",
     "../src/lib/coaching/rep-development/appraisal-figures.ts",
     "../src/lib/coaching/rep-development/calculations.ts",
+    "../src/lib/coaching/rep-development/focus-share.ts",
+    "../src/lib/coaching/rep-development/links.ts",
+    "../src/lib/coaching/rep-development/next-step.ts",
+    "../src/lib/coaching/rep-development/settings.ts",
+    "../src/lib/coaching/rep-development/settings-store.ts",
+    "../src/lib/coaching/rep-development/waiting.ts",
     "../app/api/coaching/rep-development/route.ts",
+    "../app/api/coaching/rep-development/settings/route.ts",
   ]) {
-    const imports = source(path)
-      .split("\n")
-      .filter((line) => /^\s*import\b|from\s+["']/.test(line))
-      .join("\n");
-    assert.doesNotMatch(
-      imports,
-      /notification|email|mail|telegram|resend|outbox|bell/i,
-      `${path} must send nothing — who is told when a form is shared is not decided yet`,
+    assert.doesNotMatch(imports(path), sender, `${path} must send nothing itself: who is told is notify.ts's rule`);
+  }
+  assert.match(imports("../src/lib/coaching/rep-development/notify.ts"), sender, "notify.ts is the one file that reaches a sender");
+
+  const service = source("../src/lib/coaching/rep-development/service.ts");
+  assert.doesNotMatch(service, /notifyRepDevelopmentEvent|sendRepDevelopmentWeeklyList/, "the service hands back a plain event and tells nobody");
+  const route = source("../app/api/coaching/rep-development/route.ts");
+  assert.match(
+    route,
+    /const \{ record, event \} = await saveRepDevelopment\(access, \{[\s\S]*?if \(event\) \{\s*await afterResponse\("rep-development-notice", \(\) => notifyRepDevelopmentEvent\(event\)\);\s*\}/,
+    "a save is told about only after it succeeded, and after the reply has gone",
+  );
+  assert.match(route, /NextResponse\.json\(\{ data: record, /, "the reply carries the record, never the event");
+  const save = functionBody(service, "export async function saveRepDevelopment(");
+  assert.ok(
+    save.indexOf("saveEvent(access, loaded") >= 0 && save.indexOf("saveEvent(access, loaded") < save.indexOf("getRepDevelopmentRecord("),
+    "the event is built before the record is read back",
+  );
+  assert.match(save, /catch \(error\) \{[\s\S]*?return \{ event, record: null \};/, "a read-back that fails keeps the event, so the notice still goes");
+  assert.match(
+    route,
+    /notifyRepDevelopmentEvent\(event\)\);\s*\}\s*if \(!record\) \{\s*return NextResponse\.json\(\{ error: [^}]*\}, \{ status: 500 \}\);/,
+    "the notice is handed over first; then a save with no record says it went through and to reload",
+  );
+  const waiting = functionBody(service, "export async function getRepDevelopmentWaitingList(");
+  assert.match(
+    waiting,
+    /\.from\("rep_performance_appraisals"\)[\s\S]*?\.lt\("review_year", year\)[\s\S]*?\.not\("shared_at", "is", null\)[\s\S]*?\.is\("hr_acknowledged_at", null\)/,
+    "the weekly list also reads an earlier year's shared, unsigned appraisal, so 1 January never drops it",
+  );
+  assert.match(waiting, /detail: `Review year \$\{earlierYear\}`/, "and names the year it is for");
+}
+
+// WHO CHANGES THE SETTINGS, AND WHO IS A FILLER ON THE DIRECTORY (owner, 9 Dec 2026: "setting page for
+// administrator and Salma").
+function runSettingsAndTheWeeklyListsPeople() {
+  for (const role of phoenixRoles) {
+    assert.equal(
+      canChangeRepDevelopmentSettings(viewer(role, "X-1")),
+      role === "Super Admin" || role === "Training Manager",
+      `${role}: only the Training Manager and the Super Admin change the settings`,
     );
   }
+  assert.equal(isRepDevelopmentFiller(dm), true, "a District Manager by job title fills");
+  assert.equal(isRepDevelopmentFiller(person("D-9", "Something else", null, { positionTitle: "District Sales Manager" })), true, "or by position title");
+  for (const other of [rm, nsm, rep]) {
+    assert.equal(isRepDevelopmentFiller(other), false, `${other.jobTitle} cannot fill, so the weekly list is never theirs`);
+  }
+
+  const service = source("../src/lib/coaching/rep-development/service.ts");
+  assert.match(
+    functionBody(service, "export async function getRepDevelopmentSettingsView("),
+    /^[^\n]*\n\s*if \(!canChangeRepDevelopmentSettings\(access\)\) forbidden\(/,
+    "reading the settings is refused first to anybody else",
+  );
+  const save = functionBody(service, "export async function saveRepDevelopmentSettings(");
+  const order = ["assertTestAccountWriteIsDryRun(access)", "canChangeRepDevelopmentSettings(access)", "repDevelopmentSettingsProblems(input)", "writeRepDevelopmentSettings("].map(
+    (needle) => save.indexOf(needle),
+  );
+  assert.ok(order.every((at) => at >= 0), "the save asks the dry run, the gate and the problems, then writes");
+  assert.deepEqual([...order].sort((left, right) => left - right), order, "in that order: nothing is written before it is allowed and fits");
+  assert.match(save, /if \(problems\.length > 0\) throw new RepDevelopmentError\(/, "a rule that does not fit refuses the whole save");
+  assert.match(
+    save,
+    /Object\.keys\(input\)\.length === 0\) \{\s*throw new RepDevelopmentError\("Nothing to save/,
+    "a save with no rules in it is refused, never read as every rule back to its start",
+  );
+  assert.ok(save.indexOf("Nothing to save") < save.indexOf("writeRepDevelopmentSettings("), "and refused before anything is written");
+  assert.match(save, /some\(\(code\) => !offered\.has\(code\)\)/, "a focus product must be one the line really sells");
+
+  const route = source("../app/api/coaching/rep-development/settings/route.ts");
+  assert.match(route, /assertPermission\(access, "rep_development", "read"\)/);
+  assert.match(route, /assertPermission\(access, "rep_development", "update"\)/);
+  assert.match(
+    route,
+    /export async function PUT\([\s\S]*?const csrfError = assertSameOriginMutation\(request\);\s+if \(csrfError\) return csrfError;\s+const access = /,
+    "the save refuses a cross-site request before it reads who is asking",
+  );
 }
 
 function runSignOffAndPermissions() {
@@ -437,7 +524,8 @@ export function runRepDevelopmentAccessTests() {
   runWhoReads();
   runTheRepReadsHisOwn();
   runTheSavePathsAreGated();
-  runNobodyIsTold();
+  runOnlyOneFileTells();
+  runSettingsAndTheWeeklyListsPeople();
   runSignOffAndPermissions();
   runWhatASignatureCloses();
   runWhatTheSurveyWaitsFor();
