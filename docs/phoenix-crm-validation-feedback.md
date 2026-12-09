@@ -935,3 +935,44 @@ The owner, 20 November 2026: *"Also in direct orders and in marketing requests. 
 **Not covered here, and why.** Finance's month booking, "Correct the total" and removing a service-fee settlement move money, which is never decided in chat — they are the Finance officer's and his own screens, reported to him, not changed. A rep attaching a NEW licence file still resets the licence verdict, because his verdict was about the old document. Marketing request types and workflow steps record no author, so who last set them cannot be told without a schema change. The marketing approval chain itself needed nothing: its gate checks identity, so nobody acts at his rung and no later rung overrides him there.
 
 Pinned by `checkDirectOrdersAndMarketing` in the same test: each of the 17 checks was broken in turn and the test failed naming it.
+
+## The hold on a request card names what held the place (2026-12-09)
+
+SFE's step of an add or a bring-back waits while the customer's place is on Place checks. The card has said
+so in place of its Approve since the System Audit of 31 Oct 2026 (the SFE Manager had pressed Approve on
+seventeen held adds between 25 and 29 Oct and was refused each time), and beside the Administrator's Approve
+since 27 Nov 2026. Every wording of it opened "Google Maps could not confirm this customer's place", from the
+weeks in October 2026 when the Google listing was the only thing that could hold a place. The sign reader and
+the timetable reader hold on the same review row, and the sentence never followed them.
+
+**The owner's report, 9 Dec 2026 01:52 Cairo.** He approved 22 add requests as the Administrator at 01:51;
+eight of them carried the note. Production, read the same minute:
+
+| What held the place (the review's `verdict` / `reason` / `heldBecause`) | Places |
+| --- | --- |
+| A timetable photographed off a screen (`schedule` / `schedule_missing` / `timetable_on_a_screen`) | 2 |
+| No timetable in the photo (`schedule` / `schedule_missing` / `timetable_missing`) | 1 |
+| A timetable nobody could read (`schedule` / `unreadable` / `timetable_unreadable`) | 1 |
+| A timetable that does not name the doctor (`schedule` / `schedule_other_name`) | 1 |
+| A sign nobody could read (`signboard` / `unreadable`) | 2 |
+| A sign in another script (`signboard` / `not_comparable`) | 1 |
+| A sign with no name (`signboard` / `sign_no_name`) | 1 |
+| Google Maps | 0 |
+
+Company-wide that night 17 real places waited on 16 customers, and Google had held 2 of them.
+
+**What changed — words only.** `pendingLocationReviewCustomers` answered yes or no; it now answers, for each
+held customer, how many of his places wait and what held the one waiting longest, read as three columns of
+the review's evidence record. `placeHoldSentence` (`src/lib/phoenix-crm/place-hold-words.ts`) builds the one
+sentence for the card and for the refusal of an Approve pressed anyway, worded for its reader: the
+Administrator ("You can approve this request now as the Administrator, or decide the place first"), whoever
+decides Place checks, and an approver who waits. Who may approve, and that the approval leaves the place on
+Place checks, did not change: he was offered "my approval decides the place" and did not pick it.
+
+**Two traps in the record.** `unreadable` is written by the sign reader and the timetable reader alike (457
+and 266 reviews), so the detector is read with the reason; and a screen photo is filed under
+`schedule_missing`, so `heldBecause` is asked first. A record no rule names reads "the system could not
+confirm it" — never Google.
+
+Pinned by `tests/phoenix-crm-google-place-check.test.ts` ("The hold names what held the place"): every record
+production has written beside the cause it must read as, and Google named only where Google held the place.

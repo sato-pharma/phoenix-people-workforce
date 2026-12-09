@@ -30,6 +30,7 @@ import { salaryRecordsColumnForCategory } from "./calculations.ts";
 import { listDeductionsComments, listRecentDeductionsComments } from "./comments.ts";
 import { compactDeductionsHrId, normalizeMonthKey } from "./candidate-key.ts";
 import { resolveDisputeAudience, toDisputeAudience } from "./dispute-audience.ts";
+import { listCaseSettledAt } from "@/lib/dispute-center/events.ts";
 import { currentDeductionReason } from "./reason-text.ts";
 import { meaningfulHrText } from "./portal-ledger-filters.ts";
 import {
@@ -625,7 +626,7 @@ async function attachDisputeDetail(threads: AdminDeductionCommentThread[]): Prom
   const supabase = getSupabaseAdmin();
   const candidateIds = threads.map((thread) => thread.candidateId);
 
-  const [candidatesResult, decisionsResult, extrasResult] = await Promise.all([
+  const [candidatesResult, decisionsResult, extrasResult, settledAtByCandidate] = await Promise.all([
     supabase
       .from("deductions_candidates")
       .select("id, category, source_system, unit, raw_value, estimated_amount, calculation_status, severity, reason, evidence, dates")
@@ -640,6 +641,9 @@ async function attachDisputeDetail(threads: AdminDeductionCommentThread[]): Prom
       .select("candidate_id, pushed_at, pushed_by")
       .in("candidate_id", candidateIds)
       .eq("line_status", "active"),
+    // Which of these disputes a DECISION already answered (owner, 2026-12-09). Best-effort like the
+    // other parts: a failed read leaves every thread reading as its conversation alone says.
+    listCaseSettledAt("deduction", candidateIds).catch(() => new Map<string, string>()),
   ]);
 
   const candidates = new Map<string, DisputeCandidateRow>();
@@ -687,7 +691,7 @@ async function attachDisputeDetail(threads: AdminDeductionCommentThread[]): Prom
       const line = thread.line
         ? { ...thread.line, employeeName: nameFor(thread.line.employeeCode) ?? thread.line.employeeName }
         : thread.line;
-      return { ...thread, line, basis, replyAudience };
+      return { ...thread, line, basis, replyAudience, settledAt: settledAtByCandidate.get(thread.candidateId) ?? null };
     }),
   );
 }

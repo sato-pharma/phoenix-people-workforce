@@ -7,6 +7,8 @@ import { loadLiveLeaveBalanceCharges } from "@/lib/deductions/leave-balance-ledg
 import { loadActivePushedLineIdByCandidate } from "@/lib/deductions/pushed-lines.ts";
 import { listCandidatesForMonth } from "@/lib/deductions/service.ts";
 import { deductionsCategories, type DeductionsCategory } from "@/lib/deductions/types.ts";
+import { loadDeductionRowDisputes, type DeductionRowDispute } from "@/lib/dispute-center/row-disputes.ts";
+import { logError } from "@/lib/observability/log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,12 +42,36 @@ export async function GET(request: Request) {
       loadActivePushedLineIdByCandidate(monthKey),
       loadLiveLeaveBalanceCharges(),
     ]);
+    // Also joined: the employee's dispute on each deduction and what was answered (owner, 2026-12-09 —
+    // "show that this day is disputed and the dispute is approved or rejected", on this same screen).
+    // A failed read is SAID (`disputesUnavailable`), never left as rows that look undisputed, and it
+    // does not take the list down with it: the deductions themselves were read.
+    let rowDisputes = new Map<string, DeductionRowDispute[]>();
+    let disputesUnavailable = false;
+    try {
+      rowDisputes = await loadDeductionRowDisputes(
+        candidates.map((candidate) => ({
+          category: candidate.category,
+          dates: candidate.dates,
+          decisionDecidedAt: candidate.decision?.decidedAt ?? null,
+          decisionStatus: candidate.decision?.decisionStatus ?? null,
+          employeeHrId: candidate.employeeHrId,
+          hasActiveLine: pushedLineByCandidate.has(candidate.id),
+          id: candidate.id,
+          unit: candidate.unit,
+        })),
+      );
+    } catch (error) {
+      disputesUnavailable = true;
+      logError("deductions_row_disputes_unreadable", { error, labels: { monthKey, route: "admin/deductions/candidates" } });
+    }
     const withPushState = candidates.map((candidate) => ({
       ...candidate,
       pushedLineId: pushedLineByCandidate.get(candidate.id) ?? null,
       leaveBalanceCharge: leaveBalanceCharges.get(candidate.id) ?? null,
+      disputes: rowDisputes.get(candidate.id) ?? [],
     }));
-    return NextResponse.json({ success: true, candidates: withPushState });
+    return NextResponse.json({ success: true, candidates: withPushState, disputesUnavailable });
   } catch (error) {
     return jsonError(error, "Failed to load deduction candidates.");
   }

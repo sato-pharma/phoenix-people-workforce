@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContext, jsonError } from "@/lib/deductions/http.ts";
-import { recordDecision } from "@/lib/deductions/service.ts";
+import { decideDeduction, PushedDecisionError } from "@/lib/deductions/decide-pushed.ts";
 import { deductionsDecisionStatuses } from "@/lib/deductions/types.ts";
 import { parseJsonBody } from "@/lib/http/request-body";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
@@ -63,7 +63,10 @@ export async function POST(request: Request) {
       throw new Error("Validation: expectedUpdatedAt must be the decision's updated_at, or null.");
     }
 
-    const decision = await recordDecision({
+    // decideDeduction is recordDecision for a deduction that is not pushed. For a pushed one it takes
+    // the line back, records the decision and — when it is an approval — puts the line back with no
+    // second notice (owner, 2026-12-09), answering `pushedLineId` so the row shows where it stands.
+    const decision = await decideDeduction({
       actor: access,
       candidateId: body.candidateId,
       decisionStatus: body.decisionStatus,
@@ -80,6 +83,16 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, decision });
   } catch (error) {
+    // The decision failed AFTER the pushed line came off: the usual answer for the original error,
+    // plus where the line stands now, so the screen never shows a line that is gone.
+    if (error instanceof PushedDecisionError) {
+      const refused = jsonError(error.original, "Failed to record deduction decision.");
+      const body = (await refused.json()) as { error?: string };
+      return NextResponse.json(
+        { success: false, error: `${body.error ?? "Failed to record deduction decision."} ${error.aftermath}`, pushedLineId: error.pushedLineId },
+        { status: refused.status },
+      );
+    }
     return jsonError(error, "Failed to record deduction decision.");
   }
 }

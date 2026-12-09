@@ -509,11 +509,13 @@ import { runDeductionsModuleSafetyTests } from "./deductions-module-safety.test.
 import { runDeductionsReadGateTests } from "./deductions-read-gate.test.ts";
 import { runDeductionsDisputeThreadsTests } from "./deductions-dispute-threads.test.ts";
 import { runDeductionDisputeOutcomeTests } from "./deduction-dispute-outcome.test.ts";
+import { runDeductionsAcceptedDisputesListTests } from "./deductions-accepted-disputes-list.test.ts";
 import { runDisputeDecisionCopiesManagersTests } from "./dispute-decision-copies-managers.test.ts";
 import { runDeductionsDisputeBasisTests } from "./deductions-dispute-basis.test.ts";
 import { runDeductionsReplyRecipientTests } from "./deductions-reply-recipient.test.ts";
 import { runDeductionsDisputePicturesTests } from "./deductions-dispute-pictures.test.ts";
 import { runDeductionsPerLinePushTests } from "./deductions-per-line-push.test.ts";
+import { runDeductionsDecidePushedTests } from "./deductions-decide-pushed.test.ts";
 import { runDeductionsSupersedeCarriesDecisionTests } from "./deductions-supersede-carries-decision.test.ts";
 import { runDeductionsManualDayLedgerSkipTests } from "./deductions-manual-day-ledger-skip.test.ts";
 import { runDeductionsSourceScopedSelfClaimTests } from "./deductions-source-scoped-self-claim.test.ts";
@@ -3441,6 +3443,7 @@ import { runCredentialEmailQuietHoursTests } from "./credential-email-quiet-hour
 import { runPhoenixCrmPharmacyDetailsTests } from "./phoenix-crm-pharmacy-details.test.ts";
 import { runPerformanceRecordTests } from "./performance-record.test.ts";
 import { runDeductionsFieldDayReviewTests } from "./deductions-field-day-review.test.ts";
+import { runDeductionRowDisputeStateTests } from "./deduction-row-dispute-state.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -4654,6 +4657,7 @@ await runTest("deductions module safety guards (the 9 PR-1 defects — including
 await runTest("deductions read gate (company-wide reads are admin-only; portal deductions are self-only for every role)", runDeductionsReadGateTests);
 await runTest("deductions dispute inbox (employee comments group into reachable, deep-linked threads)", runDeductionsDisputeThreadsTests);
 await runTest("deduction dispute outcome (any open deduction can be disputed; reject deducts an undecided one; accept fixes the calendar)", runDeductionDisputeOutcomeTests);
+await runTest("the Deductions Disputes tab lists every dispute that stands accepted, month-end and daily, with its day and its deduction", runDeductionsAcceptedDisputesListTests);
 await runTest("a decided deduction dispute is emailed and sent on Telegram to the employee, CC the manager and the national sales manager", runDisputeDecisionCopiesManagersTests);
 await runTest("deductions dispute case file (why a deduction was made, in words and never a code) and the reply audience (employee To, managers and sender CC)", runDeductionsDisputeBasisTests);
 await runTest("an HR reply on an unpublished deduction dispute is still addressed to the employee (the deduction's own record, when no published line exists)", runDeductionsReplyRecipientTests);
@@ -12170,6 +12174,10 @@ await runTest(
   runDeductionsPerLinePushTests,
 );
 await runTest(
+  "deductions: a pushed deduction is decided directly (line off, decision, line back on only for an approval, with no second notice; a stale screen is refused before the line is touched), and Push accepts only a deduction approved for payroll",
+  runDeductionsDecidePushedTests,
+);
+await runTest(
   "territory shared-pin guard: bricks sharing one coordinate are unlocated, not drawn as confident pins nor fed to the residence search; a unanimously hand-placed point is exempt and an already-demoted pin implicates nobody",
   runTerritorySharedPinGuardTests,
 );
@@ -13479,6 +13487,7 @@ await runTest("a credential email is never held for quiet hours: the five accoun
 await runTest("Phoenix CRM: a pharmacy's details are all or nothing (owner, 6 Dec 2026): the pharmacy stays optional, but anything entered about one needs its name, its Pharma Overseas or Ibn Sina code and its captured location; nothing a pharmacy already holds is asked twice; refused before the write, filed after it", runPhoenixCrmPharmacyDetailsTests);
 await runTest("Performance Record (owner, 6 Dec 2026): one district or national sales manager over a chosen period, as one PDF — a total is the sum of its own printed rows, \"fell\" is printed only over what fell, a month whose line target is incomplete is left out of the comparison, a section the system could not read is named and never a zero, the pronoun is the employee record's or neutral, a period is refused rather than narrowed, and only the Super Admin reaches the page, the route and its audited download", runPerformanceRecordTests);
 await runTest("the field day review (owner, 8 Dec 2026): a rep's admin day, fewer than three PM visits, a rep's meeting off a Thursday, a manager's admin day and a rejected leave taken anyway are FLAGGED and charge nothing; a flagged day cannot be approved, published, paid or shown to the employee until a day value is typed, a tick never stands in for one, 0.5 day prices at half the one-day figure, and the connector runs last on its own source", runDeductionsFieldDayReviewTests);
+await runTest("a deduction row shows its dispute (owner, 9 Dec 2026): the employee's dispute on a deduction and its answer — not decided yet, accepted, rejected, reduced, reopened — read on the deduction's own row exactly as the Dispute Center reads it, a dispute on a released daily deduction reads on the month row that holds its day and no other, a failed read is said and never shown as no dispute, and the tab draws it on the desktop row and the phone card", runDeductionRowDisputeStateTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
