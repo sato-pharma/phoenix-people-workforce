@@ -78,6 +78,8 @@ import { runMailboxComplianceMonitorTests } from "./mailbox-compliance-monitor.t
 import { runCalculatorEngineTests } from "./calculator-engine.test.ts";
 import { runTopbarLazyPanelsTests } from "./topbar-lazy-panels.test.ts";
 import { runDeskCalendarTests } from "./desk-calendar.test.ts";
+import { runDeskWorkingDaysTests } from "./desk-working-days.test.ts";
+import { runEmployeeQuickCardTests } from "./employee-quick-card.test.ts";
 import { runNavigationActivePathTests } from "./navigation-active-path.test.ts";
 import { runCommandPaletteItemsTests } from "./command-palette-items.test.ts";
 import { runNavSingleGateNoBypassTests } from "./nav-single-gate-no-bypass.test.ts";
@@ -10150,6 +10152,17 @@ await runTest(
     + "offset table, and the pin contract: kept in localStorage and read by the button, no document listener "
     + "while pinned, a popover that closes on an outside press or Escape while not, beside the calculator)",
   runDeskCalendarTests,
+);
+await runTest(
+  "desk calendar day counter and date adder (both ends or the first day left out, a public holiday takes a "
+    + "working day off but never a Friday twice, working days step past weekends and holidays, months stop at a "
+    + "short month end, and a month whose holidays could not be read is said, never counted as working)",
+  runDeskWorkingDaysTests,
+);
+await runTest(
+  "employee quick card (finds by HR ID however typed and by any part of the name, current staff before leavers, "
+    + "service to today or to the last working day, and a card carries no pay, bank, national ID or phone)",
+  runEmployeeQuickCardTests,
 );
 await runTest("expense claims mirror refresh (an interlock refusal is never success; parity read is bounded)", runExpenseClaimsRefreshTests);
 await runTest(
