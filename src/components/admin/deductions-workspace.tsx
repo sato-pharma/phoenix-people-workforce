@@ -36,6 +36,8 @@ import {
 } from "@/lib/deductions/leave-balance-bulk.ts";
 // Type only: the loader beside it reads the database and must never reach the browser bundle.
 import type { DeductionRowDispute } from "@/lib/dispute-center/row-disputes.ts";
+// Type only, for the same reason: the loader in that file reads Phoenix CRM.
+import type { FieldDayEntry } from "@/lib/deductions/field-day-entries.ts";
 import {
   applyDeductionDecisionViewFilters,
   isAnyDeductionDecisionViewFilterOn,
@@ -122,6 +124,12 @@ type CandidateApiRow = {
    * disputed it. Read by the candidates route through `loadDeductionRowDisputes`.
    */
   disputes?: DeductionRowDispute[];
+  /**
+   * What was entered in Phoenix CRM on a FLAGGED day (owner, 2026-12-09): the kind of day activity,
+   * whole or half day, and the comment written on it. Empty for every other deduction, and for a
+   * flagged day nothing was recorded on. Read live by the candidates route (`loadFieldDayEntries`).
+   */
+  dayEntries?: FieldDayEntry[];
 };
 
 /**
@@ -894,6 +902,57 @@ function RowDisputeNote({ row }: { row: CandidateApiRow }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * WHAT WAS ENTERED ON A FLAGGED DAY (owner, 2026-12-09: "in deduction module in others show me the type
+ * of the admin work they entered and if their a comment also show me"). The reason above it says a day
+ * activity was recorded; this says WHICH one, for how much of the day, and the words written under it —
+ * the thing the day value is decided on. It rides in the row's own Reason cell, never a second row
+ * (owner, 2026-10-28, "Fold in").
+ *
+ * The comment is the person's own typing, often Arabic and often several lines, so each line takes its
+ * own direction (`dir="auto"` per line — a block-level one breaks the English half of a mixed note) and
+ * wraps; nothing is cut. "No comment written" is said out loud, because an admin day with no
+ * explanation is itself what he is looking for — and it must not read like a comment that failed to
+ * load, which has its own line.
+ */
+function RowDayEntries({ row, unavailable }: { row: CandidateApiRow; unavailable: boolean }) {
+  if (!isFieldDayReviewRow(row)) return null;
+  const entries = row.dayEntries ?? [];
+  if (entries.length === 0) {
+    return unavailable ? (
+      <p className="mt-1.5 break-words text-phx-xs font-semibold text-amber-800" data-row-day-entries="unavailable">
+        What was entered in Phoenix CRM could not be read just now. Reload the page.
+      </p>
+    ) : null;
+  }
+  return (
+    <div className="mt-1.5 space-y-1.5" data-row-day-entries="">
+      {entries.map((entry, index) => (
+        <div className="min-w-0 border-l-2 border-slate-300 pl-2" key={`${entry.date}:${entry.activity}:${index}`}>
+          <p className="break-words text-phx-xs font-black uppercase tracking-[0.08em] text-slate-500">Entered in Phoenix CRM</p>
+          <p className="break-words font-semibold text-slate-900">
+            {entry.activity} · {entry.recordedFor}
+          </p>
+          {entry.comment ? (
+            <>
+              <p className="mt-1 break-words text-phx-xs font-black uppercase tracking-[0.08em] text-slate-500">Comment</p>
+              <p className="break-words text-slate-800">
+                {entry.comment.split(/\r?\n/).map((line, lineIndex) => (
+                  <span className="block min-h-[0.5em]" dir="auto" key={lineIndex}>
+                    {line}
+                  </span>
+                ))}
+              </p>
+            </>
+          ) : (
+            <p className="mt-1 break-words text-slate-500">No comment written.</p>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -2212,6 +2271,7 @@ function CategoryTab({
   // True when the rows were read but their disputes could not be: said on the tab, because a row with
   // no dispute badge would otherwise read as "nobody disputed this".
   const [disputesUnavailable, setDisputesUnavailable] = useState(false);
+  const [dayEntriesUnavailable, setDayEntriesUnavailable] = useState(false);
   // One open editor at a time. A month can carry hundreds of candidates, each
   // with up to ~19 days — rendering every checkbox at once would put thousands
   // of live inputs on the page for no benefit.
@@ -2281,13 +2341,14 @@ function CategoryTab({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
-    fetchJson<{ candidates: CandidateApiRow[]; disputesUnavailable?: boolean }>(
+    fetchJson<{ candidates: CandidateApiRow[]; disputesUnavailable?: boolean; dayEntriesUnavailable?: boolean }>(
       `/api/admin/deductions/candidates?monthKey=${monthKey}&category=${category}`,
     )
       .then((payload) => {
         if (cancelled) return;
         setAllRows(payload.candidates);
         setDisputesUnavailable(Boolean(payload.disputesUnavailable));
+        setDayEntriesUnavailable(Boolean(payload.dayEntriesUnavailable));
       })
       .catch((loadError) => {
         if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Unable to load candidates.");
@@ -2723,6 +2784,7 @@ function CategoryTab({
                           ) : null}
                           <SameDayBadge overlap={overlaps.get(row.id)} />
                           {row.reason ?? "—"}
+                          <RowDayEntries row={row} unavailable={dayEntriesUnavailable} />
                         </td>
                         {/* Status and the decision controls share one cell — Action was its own
                             column until the table had to fit a 1024px window. The controls
@@ -2824,6 +2886,9 @@ function CategoryTab({
                     </p>
                   ) : null}
                   {row.reason ? <p className="mt-1 text-xs text-slate-600">{row.reason}</p> : null}
+                  <div className="text-xs">
+                    <RowDayEntries row={row} unavailable={dayEntriesUnavailable} />
+                  </div>
                   <RowDisputeNote row={row} />
                   {/* A pushed row keeps Edit days and Decide, as on the desktop table; only the
                       leave-balance button stays off it. */}

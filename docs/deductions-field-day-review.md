@@ -158,6 +158,49 @@ those connectors would not charge it; if the record behind a flag is later remov
 on that run and the charge appears on the next one. The push by hand is refused on a flagged day —
 value the flag instead.
 
+## What was entered on the flagged day
+
+Owner, 9 Dec 2026, reading the Other tab before valuing November's flagged days: *"in deduction module
+in others show me the type of the admin work they entered and if their a comment also show me"*.
+
+A flagged day's reason says only "Admin work recorded in Phoenix CRM for half a day (Monday)". Under it,
+in the same Reason cell (desktop row and phone card), the screen now prints what the person recorded in
+Phoenix CRM on that day:
+
+- **the kind** of day activity, by the name the person ticks it under (Admin work, Meeting, Group
+  meeting, Training …), and **Whole day** or **Half day**;
+- **the comment** typed on it, exactly as written, each line in its own direction so a mixed Arabic and
+  English note reads correctly; a day with none reads "No comment written."
+
+Phoenix CRM records no sub-type of admin work: a day activity is its kind, the half-day mark and one
+free comment (`phoenix_crm_day_activities.activity_type`, `half_day`, `note`). In November 2026, 37
+admin-work entries were recorded, 23 of them with a comment and 25 for half a day.
+
+**Read live, never stored.** A candidate's key is its source, person, month, category and days — not
+its reason or evidence — and a re-collect skips a key that already exists (`insertCandidateDrafts`). A
+comment written into the connector's evidence would therefore have appeared on new rows only and on none
+of the month already collected. So the screen's own route (`app/api/admin/deductions/candidates`) asks
+for the entries each time through `loadFieldDayEntries` (`src/lib/deductions/field-day-entries.ts`), the
+way it asks for the disputes: one read for the tab, real entries only, and no read at all when the tab
+holds no flagged day. `listCandidatesForMonth` — which publish, the exports and payroll also call — is
+untouched.
+
+**Display only.** The rule (`field-day-review.ts`) still reads the kind and the half-day mark and
+nothing else. A comment clears no flag and proposes no value; the day value is still typed by the Super
+Admin.
+
+**A failed read is said.** The route answers `dayEntriesUnavailable` and the row reads "What was
+entered in Phoenix CRM could not be read just now", so an entry that could not be read never looks like
+a day with no comment. The deductions themselves still load.
+
+A flag with no day activity behind it (fewer than three PM visits, a rejected leave taken) prints
+nothing extra. Pinned by `tests/deductions-field-day-entries.test.ts`, which calls the loader against the
+in-memory database; 13 parts of the change were broken in turn on 9 Dec 2026 and each one's own
+assertion watched to fire (test personas read, every deduction answered, a read with no flagged day, an
+empty comment kept as text, the half-day mark ignored, the person matched by the raw id, a failed read
+returned empty, the route's two fields, each screen placement, the block on every deduction, the
+missing "No comment written.", a comment cut to one line).
+
 ## Pinned by
 
 `tests/deductions-field-day-review.test.ts` — the rule and every exception, the locks, the real
