@@ -1,12 +1,15 @@
 // The admin topbar's EMPLOYEE QUICK CARD (owner, 9 Dec 2026, picked from "what can i add beside
 // calendar and calc"): type part of a name or an HR ID, see who it is — title, where they sit, who
-// they report to, when they joined — and open their Employee 360.
+// they report to, when they joined — reach them by email or phone with one tap (owner, 9 Dec 2026:
+// "show email and mobile number clickable") — and open their Employee 360.
 //
-// THE CARD CARRIES NO PAY AND NO PRIVATE NUMBER. The full directory row holds salaries, the bank
-// account, the national ID and the mobile; the quick card is a GLANCE, read from a topbar on every
-// admin page, so `toQuickCard` copies the fields below by name and nothing else leaves the server.
-// A new field reaches the browser only by being written into `EmployeeQuickCard` here — pinned by
-// tests/employee-quick-card.test.ts, which fails if a pay, bank, national-ID or phone field appears.
+// THE CARD CARRIES NO PAY AND NO ID NUMBER. The full directory row holds salaries, the bank account
+// and the national ID; the quick card is a GLANCE, read from a topbar on every admin page, so
+// `toQuickCard` copies the fields below by name and nothing else leaves the server. The work email
+// and the mobile are on it because he asked for them, and only for people the seat's own directory
+// already shows it. A new field reaches the browser only by being written into `EmployeeQuickCard`
+// here — pinned by tests/employee-quick-card.test.ts, which fails if a pay, bank or national-ID
+// field, or the personal email, appears.
 //
 // Who may search whom is decided before this file is called, by the employees API's own read check
 // and `filterEmployeeDirectoryForAccess` (app/api/employees/quick-card/route.ts).
@@ -34,9 +37,11 @@ export type EmployeeQuickCardSource = Pick<
   | "lastWorkingDate"
   | "lineName"
   | "managerName"
+  | "mobileNumber"
   | "nickname"
   | "probationEndDate"
   | "resignationDate"
+  | "workEmail"
 >;
 
 export type EmployeeQuickCard = {
@@ -44,11 +49,19 @@ export type EmployeeQuickCard = {
   current: boolean;
   /** Nickname-aware, the way every live screen shows a person — never the legal full name. */
   displayName: string;
+  /** The work email, or null when none is on record or it is not an address. */
+  email: string | null;
+  /** `mailto:` for `email`; null with it. */
+  emailHref: string | null;
   /** "Hired 12 March 2024", or null when no hire date is on record. */
   hiredLabel: string | null;
   hrId: string;
   jobTitle: string | null;
   managerName: string | null;
+  /** The mobile as it is on record, or null when it holds no number. */
+  mobile: string | null;
+  /** `tel:` with the spaces and dashes taken out, so a phone dials it; null with `mobile`. */
+  mobileHref: string | null;
   /** Department · line · area, whichever of the three are on record. */
   placeLabel: string | null;
   /** "Probation ends 3 January 2027", only while that date is still ahead. */
@@ -106,6 +119,20 @@ function serviceLabel(fromIso: string, toIso: string): string | null {
   return deskDifferenceLabel(difference.years || difference.months ? { ...difference, days: 0 } : difference);
 }
 
+/** A work email that a mail app can open: one @, something on both sides, no spaces. */
+function contactEmail(value: string | null | undefined): string | null {
+  const email = (value ?? "").trim();
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
+
+/** The digits a phone dials (a leading + kept), or null when fewer than six are on record. */
+function dialable(value: string | null | undefined): string | null {
+  const raw = (value ?? "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 6) return null;
+  return (raw.startsWith("+") ? "+" : "") + digits;
+}
+
 /** The one place a directory row becomes what the browser is sent. Fields are copied by name. */
 export function toQuickCard(row: EmployeeQuickCardSource, todayIso: string): EmployeeQuickCard {
   const current = !NOT_CURRENT.has(row.employmentStatus ?? "");
@@ -115,13 +142,19 @@ export function toQuickCard(row: EmployeeQuickCardSource, todayIso: string): Emp
   const probationEnd = isoDay(row.probationEndDate);
   const place = [row.departmentName, row.lineName, row.areaName].map((part) => part?.trim()).filter(Boolean);
   const shownId = canonicalHrIdForDisplay(row.hrId) ?? row.hrId;
+  const email = contactEmail(row.workEmail);
+  const dial = dialable(row.mobileNumber);
   return {
     current,
     displayName: row.displayName?.trim() || row.fullName,
+    email,
+    emailHref: email ? `mailto:${email}` : null,
     hiredLabel: hire ? `Hired ${deskCalendarShortDate(hire)}` : null,
     hrId: shownId,
     jobTitle: row.jobTitle?.trim() || null,
     managerName: row.managerName?.trim() || null,
+    mobile: dial ? (row.mobileNumber ?? "").trim() : null,
+    mobileHref: dial ? `tel:${dial}` : null,
     placeLabel: place.length ? place.join(" · ") : null,
     probationLabel: current && probationEnd && probationEnd >= todayIso ? `Probation ends ${deskCalendarShortDate(probationEnd)}` : null,
     profileHref: `/employee-360/${encodeURIComponent(shownId)}`,
