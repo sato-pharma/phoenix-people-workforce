@@ -7,7 +7,8 @@ import { join } from "node:path";
 //
 // The notifications list, the messages panel with "My email", and the desk calculator were
 // mounted with the topbar on every signed-in page, so every page view downloaded and parsed all
-// of them before anyone clicked. Each is now two files: the trigger, which stays with the page
+// of them before anyone clicked. Each is now two files (and the desk calendar, added 9 Dec 2026,
+// was built as two from the start): the trigger, which stays with the page
 // (the button, the unread count and the background checks behind it), and the panel body, which
 // is a separate chunk fetched when the page goes idle, on hover or focus, or on the click.
 //
@@ -44,6 +45,13 @@ const PANELS = [
     failure: "CalculatorLoadFailed",
     loader: "loadCalculatorPanel",
     trigger: "src/components/layout/calculator-widget.tsx",
+  },
+  {
+    body: "calendar-panel",
+    exportName: "CalendarPanel",
+    failure: "CalendarLoadFailed",
+    loader: "loadCalendarPanel",
+    trigger: "src/components/layout/calendar-widget.tsx",
   },
   {
     body: "in-app-notifications-panel",
