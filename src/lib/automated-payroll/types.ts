@@ -306,7 +306,9 @@ export type DraftRow = {
    * The Part 1 bank files leave a held person out, so a hold at Part 1 means the first instalment was
    * never paid. Publish used to record every held person's Part 1 as "already paid", and someone held
    * at Part 1 but released at Part 2 lost their Part 1 for good (owner, 2026-10-26: "I should be able
-   * to release their whole the previous salary"). NULL before Part 1 confirm, and on every run
+   * to release their whole the previous salary"). Since 2026-12-09 (owner) a person stamped true whose
+   * hold is off is paid the whole month in Part 2: assemble.ts reads their First Part as 0, never the
+   * frozen figure. NULL before Part 1 confirm, and on every run
    * confirmed before the column existed — readers then fall back to the live hold, as before.
    * Cleared by `unconfirmPart1`.
    */
