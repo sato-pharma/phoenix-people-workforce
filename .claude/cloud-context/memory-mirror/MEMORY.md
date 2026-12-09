@@ -32,6 +32,7 @@
 
 
 ## Inbox — new notes land here
+- [PR 1054 rides in the next Satoslim PR](satoslim-1054-rides-in-the-next-satoslim-pr.md) - draft; cherry-pick d5df82435 into the next Satoslim PR, then close 1054 as carried
 
 
 
