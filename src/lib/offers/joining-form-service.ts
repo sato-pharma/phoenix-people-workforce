@@ -545,7 +545,18 @@ export async function loadJoiningForm(token: string): Promise<JoiningFormView> {
   }
 
   const areaOptions = await residenceAreaOptions(seat?.areaCode ?? null);
-  const staged = await readStagedDocuments(offer.id);
+  // A failed read of what he already uploaded must not take the whole form down: he sees empty slots
+  // and uploads again (an upload overwrites its slot). The documents page and Submit still fail closed.
+  let staged: StagedDocument[] = [];
+  try {
+    staged = await readStagedDocuments(offer.id);
+  } catch (error) {
+    logError("The joining form could not read the hiring documents already uploaded", {
+      context: { offerId: offer.id },
+      error: error instanceof Error ? error : new Error(String(error)),
+      labels: { event: "offer_joining_form_staged_read_failed" },
+    });
+  }
   const defaultCity = governorateValue(resolveGovernorate(seat?.areaName ?? null) ?? resolveGovernorate(offer.territory));
   const cityByArea: Record<string, string> = {};
   for (const name of areaOptions) {
@@ -929,12 +940,17 @@ async function postponeJoiningForm(input: {
       postponedUntil: toLetterDate(postponedUntil),
     });
   } catch (error) {
-    // The pending row already holds the offer on the documents page; only the status write is lost.
-    logError("The joining form kept a postponed submit but could not stamp the offer accepted", {
-      context: { offerId: offer.id },
+    // A pending row with the offer still "sent" would hold him on the documents page while HR's screen
+    // shows an offer nobody answered, and no Telegram reached HR. Undo the row and let him submit again;
+    // the staged files stay and the next submit overwrites them.
+    const { error: undoError } = await getSupabaseAdmin().from("offer_joining_pending").delete().eq("offer_id", offer.id);
+    await releaseOfferJoiningClaim(offer.id);
+    logError("The joining form could not stamp a postponed submit accepted, so it was undone", {
+      context: { offerId: offer.id, undone: !undoError },
       error: error instanceof Error ? error : new Error(String(error)),
       labels: { event: "offer_joining_form_postpone_stamp_failed" },
     });
+    return { message: "We could not complete your joining form right now. Please try again in a few minutes.", ok: false, status: 500 };
   }
   await releaseOfferJoiningClaim(offer.id);
 
@@ -999,7 +1015,8 @@ export async function uploadJoiningDocument(
  * Finish — the hire of a joiner who postponed it, once the last required document is in (owner,
  * 2026-12-09). The same gates as Submit, in the same order: the offer's state, every required document
  * present, a start date, nobody already on file, the claim; then the record through the same chain,
- * from the answers he gave at Submit. His first day is the date he chose, or today when that has passed.
+ * from the answers he gave at Submit. His first day — and the day his salary counts from — is the day
+ * the last document arrived, never before the letter's start date (owner, 2026-12-09).
  */
 export async function completeJoiningDocuments(
   token: string,
@@ -1074,7 +1091,7 @@ export async function completeJoiningDocuments(
     };
   }
 
-  const hireDate = joiningHireDateAfterDocuments(pending.postponedUntil, todayInCairo());
+  const hireDate = joiningHireDateAfterDocuments(draft.hireDate, todayInCairo());
   const result = await hireFromJoiningForm({
     acceptedAt: offer.acceptedAt ?? null,
     draft,
@@ -1321,8 +1338,9 @@ async function hireFromJoiningForm(input: {
       seated: Boolean(seat?.lineId || seat?.departmentId),
       workEmail: satoEmail,
     };
-    await handoff.run("offer_stamp", { ...hire, offerId: offer.id }, () =>
-      stampOfferAcceptedByJoiningForm(offer.id, { ...hire, acceptedAt: input.acceptedAt ?? null }));
+    const acceptedAt = input.acceptedAt ?? null;
+    await handoff.run("offer_stamp", { ...hire, acceptedAt, offerId: offer.id }, () =>
+      stampOfferAcceptedByJoiningForm(offer.id, { ...hire, acceptedAt }));
   } catch (error) {
     logError("The joining form created an employee but could not stamp the offer", {
       error: error instanceof Error ? error : new Error(String(error)),

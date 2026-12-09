@@ -616,8 +616,11 @@ async function run() {
   assert.ok(form.validateJoiningPostponement({ postponeChoice: "other", postponeDaysOther: "3" }, 1).errors.postponeDaysOther, "more than a week means more than a week");
   assert.ok(form.validateJoiningPostponement({ postponeChoice: "other", postponeDaysOther: "90" }, 1).errors.postponeDaysOther, "and never past 60 days");
   assert.equal(form.addCalendarDays("2026-12-30", 5), "2027-01-04", "calendar days cross the year");
-  assert.equal(form.joiningHireDateAfterDocuments("2026-12-20", "2026-12-15"), "2026-12-20", "the hire date is the postponed day");
-  assert.equal(form.joiningHireDateAfterDocuments("2026-12-20", "2026-12-24"), "2026-12-24", "or today, when the documents came later");
+  //    The hire date — and the day the salary counts from — is the day the documents are complete (owner,
+  //    2026-12-09), never before the letter's start date; the postponed date is only when it falls due.
+  assert.equal(form.joiningHireDateAfterDocuments("2026-12-20", "2026-12-24"), "2026-12-24", "documents complete after the start: hired that day");
+  assert.equal(form.joiningHireDateAfterDocuments("2026-12-20", "2026-12-11"), "2026-12-20", "documents in early: hired on the letter's start date");
+  assert.match(flatService, /const hireDate = joiningHireDateAfterDocuments\(draft\.hireDate, todayInCairo\(\)\);/, "Finish dates the hire by the completion day, not the postponed date");
   const submitBody = flatService.slice(flatService.indexOf("export async function submitJoiningForm"), flatService.indexOf("async function postponeJoiningForm"));
   const postponeAt = submitBody.indexOf("postponeJoiningForm(");
   assert.ok(postponeAt > submitBody.indexOf("claimOfferForJoiningForm(offer.id)"), "the postponement holds the claim like a hire");
@@ -677,4 +680,30 @@ async function run() {
     !/(?:^|[\s«("])(?:اكتب|اختر|اضغط|راجع|أدخل|ارفع|جهز|اكتبي|اختاري|اضغطي|راجعي|أدخلي|ارفعي|جهزي)(?=[\s.،"]|$)/m.test(JSON.stringify(renderEmail.OFFER_HIRING_DOCUMENTS_POSTPONE) + JSON.stringify(renderEmail.OFFER_HIRING_DOCUMENTS_LEAD)),
     "the Arabic addresses nobody as a man or a woman",
   );
+
+  // 20. 🔴 THE REVIEW'S FIXES (9 Dec 2026). A postponed hire is never offered to Add Employee; a failed
+  // stamp undoes the pending row; a failed read of uploads never takes the form down; the retry keeps
+  // the acceptance moment and the insurance answer; the document slots light on Submit.
+  const hireDraftRoute = flat("app/api/offers/[id]/hire-draft/route.ts");
+  assert.match(hireDraftRoute, /const documentsDueOn = !offer\.employeeHrId \? await joiningDocumentsDueOn\(offer\.id\) : null; if \(documentsDueOn\) \{/, "Add Employee is refused while the hiring documents are due");
+  assert.ok(hireDraftRoute.indexOf("joiningDocumentsDueOn(offer.id)") < hireDraftRoute.indexOf("Re-read live"), "before any draft is built");
+  const composer = flat("src/components/offers/offer-composer.tsx");
+  assert.equal((composer.match(/\) : offer\.joiningDocumentsDueOn \? \( <span[^>]*>\{documentsPendingLabel\(offer\.joiningDocumentsDueOn\)\}<\/span> \) : canManage && offer\.status === "accepted" \? \(/g) ?? []).length, 2, "both Offers lists show the wait instead of Add employee");
+  const offerService = flat("src/lib/offers/service.ts");
+  assert.match(offerService, /export async function joiningDocumentsDueOn\(/, "the due date is read per offer");
+  const postponeFn = flatService.slice(flatService.indexOf("async function postponeJoiningForm("), flatService.indexOf("export type JoiningDocumentUploadResult"));
+  assert.match(postponeFn, /await getSupabaseAdmin\(\)\.from\("offer_joining_pending"\)\.delete\(\)\.eq\("offer_id", offer\.id\); await releaseOfferJoiningClaim\(offer\.id\);/, "a failed stamp undoes the pending row");
+  assert.match(postponeFn, /labels: \{ event: "offer_joining_form_postpone_stamp_failed" \}, \}\); return \{ message: [^}]*ok: false, status: 500 \};/, "and tells him to try again");
+  const openView = flatService.slice(flatService.indexOf("const areaOptions = await residenceAreaOptions("), flatService.indexOf("const defaultCity ="));
+  assert.match(openView, /let staged: StagedDocument\[\] = \[\]; try \{ staged = await readStagedDocuments\(offer\.id\); \} catch/, "the open form survives a failed read of the uploads");
+  assert.match(flatService, /await handoff\.run\("offer_stamp", \{ \.\.\.hire, acceptedAt, offerId: offer\.id \}/, "the ledger keeps the acceptance moment");
+  const { sanitizeHandoffContext } = await import("../src/lib/employees/hire-handoff.ts");
+  const kept = sanitizeHandoffContext({ acceptedAt: "2026-12-09T10:00:00.000Z", medicalInsurance: false, medicalInsuranceRecorded: true, offerId: "o-1" });
+  assert.equal(kept.acceptedAt, "2026-12-09T10:00:00.000Z", "the acceptance moment survives the whitelist");
+  assert.equal(kept.medicalInsurance, false, "so does the insurance answer");
+  assert.equal(kept.medicalInsuranceRecorded, true, "and whether a no was recorded");
+  const reconciler = flat("src/lib/employees/hire-handoff-reconciler.ts");
+  assert.match(reconciler, /stampOfferAcceptedByJoiningForm\(offerId, \{[^}]*acceptedAt: context\.acceptedAt \?\? null,[^}]*medicalInsurance: context\.medicalInsurance \?\? undefined,/, "the hourly retry passes them on");
+  assert.match(pageSource, /highlight=\{submitAttempted\}/, "the document slots light on Submit");
+  assert.match(pageSource, /setFailure\(null\); setSubmitAttempted\(true\);/, "set by pressing Submit");
 }

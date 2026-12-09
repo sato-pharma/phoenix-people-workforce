@@ -583,9 +583,12 @@ export function addCalendarDays(iso: string, days: number): string {
 }
 
 /**
- * The first day of a joiner who completes his documents late: the postponed date he chose, or the day
- * the last document arrived when that is later — never a day before he was able to join.
+ * The first day of a joiner who postponed his hire for missing documents (owner, 2026-12-09: "the
+ * hiring date, and the date the salary is calculated from, is the day he fulfils the required hiring
+ * documents"). The day the last required document arrived — but never before the offer's own start
+ * date: documents in early do not start him before the day the letter gives. The postponed date he
+ * chose is only when the hire falls due (the overdue check), never his first day.
  */
-export function joiningHireDateAfterDocuments(postponedUntil: string, todayIso: string): string {
-  return postponedUntil >= todayIso ? postponedUntil : todayIso;
+export function joiningHireDateAfterDocuments(letterStart: string, completedOn: string): string {
+  return completedOn >= letterStart ? completedOn : letterStart;
 }

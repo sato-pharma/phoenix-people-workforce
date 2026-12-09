@@ -1374,6 +1374,9 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
   const [preparing, setPreparing] = useState<Partial<Record<JoiningFormUploadField, boolean>>>({});
   const [serverErrors, setServerErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
+  // Set by the first press of Submit: the hiring-document slots light up then, not when the insurance
+  // question happens to be touched.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [fromId, setFromId] = useState<{ birthDate: boolean; gender: boolean }>({ birthDate: false, gender: false });
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -1467,6 +1470,7 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setFailure(null);
+    setSubmitAttempted(true);
     // The optional photo never blocks by being absent — only by being the wrong kind of file.
     const checked: FieldKey[] = live.photo ? [JOINING_FORM_FACE_PHOTO_FIELD, ...required] : required;
     if (checked.some((field) => live[field] || (field !== JOINING_FORM_FACE_PHOTO_FIELD && !filled(field)))) {
@@ -1871,7 +1875,7 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
                     <DocumentList
                       docs={documents.docs}
                       gender={recognised?.gender ?? null}
-                      highlight={Boolean(touched.medicalInsurance)}
+                      highlight={submitAttempted}
                       onPick={(field, file) => void documents.upload(field, file)}
                     />
                   </div>

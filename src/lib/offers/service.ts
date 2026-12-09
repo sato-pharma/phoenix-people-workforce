@@ -12,6 +12,7 @@ import { announceAcceptedOffer, announceJoiningDocumentsPending, type JoinedHire
 import { hrIdLookupKeys } from "@/lib/hr-id";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { logError } from "@/lib/observability/log";
 import type {
   OfferBlock,
   OfferBlockType,
@@ -730,7 +731,47 @@ export async function listOffers(limit = 200): Promise<OfferRecord[]> {
     .limit(limit);
 
   assertReadable(error, "offers");
-  return (data ?? []).map((row) => toOffer(row as OfferRow));
+  const offers = (data ?? []).map((row) => toOffer(row as OfferRow));
+  // Joining forms waiting for their hiring documents (owner, 2026-12-09): the row says so instead of
+  // offering "Add employee". A failed read leaves the list as it is — the hire-draft route refuses
+  // such an offer on its own read, so the button is only ever a courtesy here.
+  try {
+    const due = await joiningDocumentsDueOnByOffer();
+    for (const offer of offers) {
+      if (!offer.employeeHrId && due.has(offer.id)) offer.joiningDocumentsDueOn = due.get(offer.id) ?? null;
+    }
+  } catch (readError) {
+    logError("The Offers list could not read the joining forms waiting for hiring documents", {
+      error: readError instanceof Error ? readError : new Error(String(readError)),
+      labels: { event: "offers_joining_pending_unread" },
+    });
+  }
+  return offers;
+}
+
+/** Offer id → the date a joining form postponed its hire to, for every one still waiting for documents. */
+async function joiningDocumentsDueOnByOffer(): Promise<Map<string, string>> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("offer_joining_pending")
+    .select("offer_id,postponed_until")
+    .is("completed_at", null);
+  if (error) throw new Error(error.message);
+  return new Map(((data ?? []) as Array<{ offer_id: string; postponed_until: string }>).map((row) => [String(row.offer_id), String(row.postponed_until).slice(0, 10)]));
+}
+
+/**
+ * The date a joining form postponed this offer's hire to while it waits for hiring documents, or null.
+ * A failed read THROWS: "nothing pending" would let HR hire a candidate the form has not finished.
+ */
+export async function joiningDocumentsDueOn(offerId: string): Promise<string | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("offer_joining_pending")
+    .select("postponed_until")
+    .eq("offer_id", offerId)
+    .is("completed_at", null)
+    .maybeSingle();
+  if (error) throw new Error(`The joining form's pending hire could not be read: ${error.message}`);
+  return data ? String((data as { postponed_until: string }).postponed_until).slice(0, 10) : null;
 }
 
 /**

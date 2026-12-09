@@ -4,7 +4,8 @@ import { assertPermission, canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { buildOfferHireDraft } from "@/lib/offers/hire-draft";
 import { checkOfferVacancy, formatOfferVacancyLabel } from "@/lib/offers/vacancies";
-import { getOffer } from "@/lib/offers/service";
+import { toLetterDate } from "@/lib/offers/dates";
+import { getOffer, joiningDocumentsDueOn } from "@/lib/offers/service";
 import { offerJsonError } from "@/lib/offers/http";
 import { candidateForOfferLetter } from "@/lib/recruitment/candidate-offer-link";
 import { buildCvHireFacts, describeCvHireFacts, withCvHireFacts } from "@/lib/recruitment/cv-hire-facts";
@@ -51,6 +52,20 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
             offer.status === "sent"
               ? "This offer has not been answered yet. Record the candidate's acceptance first."
               : `This offer is ${offer.status}, so there is nobody to hire against it.`,
+          success: false,
+        },
+        { status: 409 },
+      );
+    }
+
+    // Accepted on the joining form with a required hiring document still missing (owner, 2026-12-09:
+    // "he is not hired until he uploads those documents"): the record is made on its own when the last
+    // one arrives, so HR's Add Employee is refused here rather than hire him without them.
+    const documentsDueOn = !offer.employeeHrId ? await joiningDocumentsDueOn(offer.id) : null;
+    if (documentsDueOn) {
+      return NextResponse.json(
+        {
+          message: `${offer.candidateName} accepted on the joining form but has not uploaded every required hiring document yet (due by ${toLetterDate(documentsDueOn)}). The employee record is made on its own when the last one arrives.`,
           success: false,
         },
         { status: 409 },

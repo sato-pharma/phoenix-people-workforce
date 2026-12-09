@@ -146,9 +146,10 @@ whether he wants the GlobeMed medical insurance.
   the offer is stamped awaiting documents, `offer_joining_pending` keeps the answers, the chosen days
   and the ID photos, and HR hears it on Telegram (`offer_joining_documents_pending`). The link then
   opens the documents page; the last required upload — or the "Complete my hiring" button
-  (`action=complete`) — runs `completeJoiningDocuments`, the same gates and chain as Submit, with
-  the hire date pushed to the postponed day or today, whichever is later
-  (`joiningHireDateAfterDocuments`).
+  (`action=complete`) — runs `completeJoiningDocuments`, the same gates and chain as Submit. **The
+  hire date — and the day the salary counts from — is the day the last required document arrived**
+  (owner, 2026-12-09), never before the letter's start date (`joiningHireDateAfterDocuments`). The
+  postponed date he chose is only when the hire falls due, never his first day.
 - **The overdue-accepted-offer check** waits for the postponed date before it reports such an offer.
 - **The insurance answer is required, last before Accept.** Yes or no goes through
   `recordJoiningFormInsuranceChoice` (`src/lib/medical-insurance/service.ts`): yes puts him on the
