@@ -203,7 +203,7 @@ export function calculateFirstYearVacationEntitlement(hireDate: string | null | 
  * 🔴 `(y2 - y1) * 12 + (m2 - m1)` counts the BOUNDARY, so 30 Sep -> 01 Oct read as a whole month:
  * a joiner had accrued 1.25 days after ONE day of service, while one hired on the 1st had accrued 0
  * after thirty. The rule this implements is "15/12 of a day per completed month from the hire date"
- * (.claude/rules/time-off.md), and the entitlement row now puts that figure in the Vacation Report's
+ * (.claude/rules/leave-balance.md), and the entitlement row now puts that figure in the Vacation Report's
  * Balance column for the whole first-six-months cohort, so the day of the month has to count.
  *
  * A month completes when the hire day-of-month comes round again, and on the LAST day of a shorter
@@ -296,6 +296,66 @@ export function getCompletedVacationPeriodEntitlementDays(input: {
 }) {
   if (usesCalendarYearVacationReset(input.employeeHrId)) return input.period.entitlementDays;
   return input.period.periodStart === input.hireDate ? firstYearAnnualEntitlementDays : input.period.entitlementDays;
+}
+
+/** One balance period, as getVacationBalancePeriod answers it. */
+export type VacationBalancePeriod = NonNullable<ReturnType<typeof getVacationBalancePeriod>>;
+
+/**
+ * The balance periods BEFORE the current one, oldest first — the periods an annual-leave debt is
+ * carried across. Decided by dates alone: from the hire date, one period after another, up to the
+ * current period's start and never more than 50. Nobody hired on or after that start has one.
+ */
+export function pastVacationBalancePeriods(input: {
+  currentPeriodStart: string;
+  employeeHrId: string;
+  hireDate: string;
+}): VacationBalancePeriod[] {
+  if (compareDateOnly(input.currentPeriodStart, input.hireDate) <= 0) return [];
+
+  const periods: VacationBalancePeriod[] = [];
+  let periodStart = input.hireDate;
+  let iterations = 0;
+  while (compareDateOnly(periodStart, input.currentPeriodStart) < 0 && iterations < 50) {
+    iterations++;
+    const period = getVacationBalancePeriod({ employeeHrId: input.employeeHrId, hireDate: input.hireDate, referenceDate: periodStart });
+    if (!period) break;
+    periods.push(period);
+    periodStart = period.periodEnd;
+  }
+  return periods;
+}
+
+/**
+ * THE CARRIED DEBT — the one copy of the arithmetic. A period that spent more paid annual days than
+ * it earned leaves the difference owed, and each later period's unspent entitlement pays it down:
+ * max(0, debt + used − entitlement), folded oldest period first.
+ *
+ * Two callers, one fold. Request pricing (getDeferredDebtFromPreviousPeriods in service.ts) hands it
+ * each period's used days as READ from the database; the Vacation Report's Balance column hands it
+ * the same days counted from the rows it already holds, because a report of every employee cannot
+ * afford three reads per past period per person. A second copy of this step is how the column and
+ * the price of the next request would come to disagree about one person.
+ *
+ * `usedPaidDaysOf` is asked in period order and may throw; the fold stops at the first throw.
+ */
+export function carriedVacationDebtDays(input: {
+  employeeHrId: string;
+  hireDate: string;
+  periods: ReadonlyArray<VacationBalancePeriod>;
+  usedPaidDaysOf: (period: VacationBalancePeriod, index: number) => number;
+}): number {
+  let currentDebt = 0;
+  input.periods.forEach((period, index) => {
+    const usedPaidDays = input.usedPaidDaysOf(period, index);
+    const entitlementDays = getCompletedVacationPeriodEntitlementDays({
+      employeeHrId: input.employeeHrId,
+      hireDate: input.hireDate,
+      period,
+    });
+    currentDebt = Math.max(0, currentDebt + usedPaidDays - entitlementDays);
+  });
+  return currentDebt;
 }
 
 export function getEmergencyVacationBalancePeriod(referenceDate: string) {
