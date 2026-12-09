@@ -12,11 +12,12 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "replace-venue-codes", "remove-pushed-day"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "replace-venue-codes", "remove-pushed-day", "payroll-deduction"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
 export const OWNER_OPS_FLAGS = [
+  "--amount",
   "--app",
   "--apply",
   "--body",
@@ -32,6 +33,7 @@ export const OWNER_OPS_FLAGS = [
   "--lat",
   "--lng",
   "--loser",
+  "--month",
   "--name",
   "--pharmacy",
   "--reason",
@@ -65,6 +67,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "reinstate-insurance-cover": ["--employee"],
   "reject-expense": ["--claim", "--reason"],
   "remove-pushed-day": ["--employee", "--date"],
+  "payroll-deduction": ["--month", "--employee", "--amount", "--reason"],
   "file-hiring-documents": ["--employee", "--body"],
   "hiring-facts": ["--employee", "--body"],
   "enter-missed-visits": ["--seat", "--body"],
@@ -115,6 +118,7 @@ export type OwnerOpsPlan =
   | { job: "reinstate-insurance-cover"; apply: boolean; hrIds: string[] }
   | { job: "reject-expense"; apply: boolean; requestId: number; reason: string }
   | { job: "remove-pushed-day"; apply: boolean; hrIds: string[]; date: string }
+  | { job: "payroll-deduction"; apply: boolean; month: number; year: number; hrId: string; amount: number; reason: string }
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
@@ -130,6 +134,17 @@ export type OwnerOpsPlan =
 const DISTRIBUTOR_CODE = /^[A-Za-z][A-Za-z0-9_-]{0,19}$/;
 /** One distributor customer code, kept EXACTLY as the distributor writes it — leading zeros are part of it. */
 const CUSTOMER_CODE = /^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/;
+
+/**
+ * payroll-deduction's own refusal: the amount is the employee's WHOLE figure on "Any more deductions?",
+ * so saving it over a different one would silently drop a deduction approved in the Deductions module
+ * (the step pre-fills those) or one somebody typed. Nothing shown, or the very figure asked for, is
+ * free to save. Money is kept to the piastre, so two figures within half of one are the same figure.
+ */
+export function writesOverAnotherFigure(shown: number | null | undefined, amount: number): boolean {
+  const current = typeof shown === "number" && Number.isFinite(shown) ? shown : 0;
+  return Math.abs(current) >= 0.005 && Math.abs(current - amount) >= 0.005;
+}
 
 /** The most visits one run enters — a week of a rep's paper sheets, never a bulk history load. */
 export const MISSED_VISITS_MAX_PER_RUN = 60;
@@ -311,6 +326,12 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       employee's own Deductions page. Refused for a row that is Approved for Payroll, already pushed to
       the employee from the Deductions screen, or locked in a published month — those are undone on the
       Deductions screen first. It tells nobody.
+  payroll-deduction --month <YYYY-MM> --employee <HR id> --amount <EGP> --reason "<why>"
+      Type one employee's figure on the payroll run's Part 2 step "Any more deductions?" exactly as
+      the grid's Save does (saveStep): the amount is her WHOLE figure on that step, with its reason.
+      Refused when the step already shows another figure for her (from the Deductions module or
+      typed), when the step is closed, or when she is not on it. The step goes back to "to confirm";
+      nothing is confirmed, nobody is told. One employee a run.
 
   file-hiring-documents --employee <HR id> --body <file.json>
       File an employee's hiring papers against her checklist exactly as Hiring Documents' Scan &
@@ -554,6 +575,26 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
       return { ok: false, error: `--date is the day that was deducted, as YYYY-MM-DD, got "${date}"` };
     }
     return { ok: true, plan: { job, apply, hrIds, date } };
+  }
+
+  if (job === "payroll-deduction") {
+    const month = need("--month");
+    if (typeof month !== "string") return { ok: false, ...month };
+    if (!/^20\d{2}-(?:0[1-9]|1[0-2])$/.test(month)) return { ok: false, error: `--month is the payroll month, as YYYY-MM, got "${month}"` };
+    const raw = need("--employee");
+    if (typeof raw !== "string") return { ok: false, ...raw };
+    if (!/^[A-Za-z]{1,4}-\d{1,5}$/.test(raw)) return { ok: false, error: `--employee takes one HR id like PD-0043, got "${raw}"` };
+    const amountText = need("--amount");
+    if (typeof amountText !== "string") return { ok: false, ...amountText };
+    // Pounds and piastres, written plainly: no sign, no thousands comma, no exponent. A figure with a
+    // comma would otherwise be read as its first group ("1,750" as 1).
+    if (!/^\d{1,6}(?:\.\d{1,2})?$/.test(amountText) || Number(amountText) <= 0) {
+      return { ok: false, error: `--amount is the deduction in EGP, above zero, like 1750 or 1750.50, got "${amountText}"` };
+    }
+    const reason = need("--reason");
+    if (typeof reason !== "string") return { ok: false, ...reason };
+    if (reason.length < 3 || reason.length > 200) return { ok: false, error: "--reason must be 3 to 200 characters: it is the reason kept beside the figure" };
+    return { ok: true, plan: { job, apply, month: Number(month.slice(5)), year: Number(month.slice(0, 4)), hrId: raw.toUpperCase(), amount: Number(amountText), reason } };
   }
 
   if (job === "reject-expense") {
