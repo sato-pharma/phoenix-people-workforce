@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { permissionMatrix, phoenixRoles, type PhoenixRole } from "../src/lib/auth/permissions.ts";
 import {
+  appraisalClosedToManagerBy,
   buildRepDevelopmentChainIndex,
   canFillForRep,
   canFillRepDevelopment,
@@ -10,6 +11,7 @@ import {
   canOpenRepDevelopment,
   canOpenRepDevelopmentTeam,
   canReadRepAsManager,
+  coachingReportLacksAScore,
   competencyVisibility,
   isRepDevelopmentRep,
   isRepDevelopmentSubject,
@@ -316,6 +318,57 @@ function runSignOffAndPermissions() {
   }
 }
 
+// WHAT A SIGNATURE CLOSES (code review, 9 Dec 2026). Three holes the first build left open: the
+// District Manager could change an appraisal after HR / L&D had signed it; a Field Coaching Report
+// already shared with the rep could be saved with every score removed; and two first saves of one
+// form at the same moment ended in a 500 for one of them.
+function runWhatASignatureCloses() {
+  assert.equal(appraisalClosedToManagerBy({ employeeAcknowledged: false, hrSigned: false }), null, "an unsigned appraisal is open to the District Manager");
+  assert.equal(
+    appraisalClosedToManagerBy({ employeeAcknowledged: false, hrSigned: true }),
+    "hr",
+    "the HR / L&D signature closes the appraisal to the District Manager, with or without the rep's acknowledgement",
+  );
+  assert.equal(appraisalClosedToManagerBy({ employeeAcknowledged: true, hrSigned: false }), "employee");
+  assert.equal(appraisalClosedToManagerBy({ employeeAcknowledged: true, hrSigned: true }), "employee");
+
+  const service = source("../src/lib/coaching/rep-development/service.ts");
+  const appraisal = functionBody(service, "async function saveAppraisal(");
+  const gate = appraisal.indexOf("appraisalClosedToManagerBy(");
+  const firstManagerWrite = appraisal.indexOf("const write = async");
+  assert.ok(gate >= 0 && gate < firstManagerWrite, "saveAppraisal asks who closed the appraisal before any District Manager write");
+  assert.match(appraisal, /hrSigned: Boolean\(existing\?\.hr_acknowledged_at\)/, "the save reads the HR / L&D signature off the stored row");
+  assert.match(appraisal, /if \(closedBy === "hr"\) \{\s*throw new RepDevelopmentError\(/, "a save after the HR / L&D signature is refused");
+  assert.match(
+    functionBody(service, "function toAppraisalView("),
+    /canEdit:\s*viewer\.canFill &&\s*appraisalClosedToManagerBy\(\{ employeeAcknowledged, hrSigned: Boolean\(row\?\.hr_acknowledged_at\) \}\) === null/,
+    "the screen offers no edit once the appraisal is closed, by the same rule the save uses",
+  );
+
+  assert.equal(coachingReportLacksAScore({ alreadyShared: false, scored: 0, share: false }), false, "a draft may be saved with nothing rated");
+  assert.equal(coachingReportLacksAScore({ alreadyShared: false, scored: 0, share: true }), true, "a report is not shared with nothing rated");
+  assert.equal(
+    coachingReportLacksAScore({ alreadyShared: true, scored: 0, share: false }),
+    true,
+    "a report the rep can already read is never saved with every score removed",
+  );
+  assert.equal(coachingReportLacksAScore({ alreadyShared: true, scored: 1, share: false }), false);
+  assert.match(
+    functionBody(service, "async function saveCoaching("),
+    /coachingReportLacksAScore\(\{ alreadyShared, scored: Object\.keys\(scores\)\.length, share \}\)/,
+    "saveCoaching applies the rule to a shared report as well as to the save that shares it",
+  );
+
+  for (const name of ["saveCompetency", "saveAppraisal"]) {
+    assert.match(
+      functionBody(service, `async function ${name}(`),
+      /if \(result\.error\?\.code === UNIQUE_VIOLATION\) throw new RepDevelopmentError\(savedAtTheSameMoment, 409\);\s*if \(result\.error\) throw result\.error;/,
+      `${name}: a second first save at the same moment is told to open the form again, never a 500`,
+    );
+  }
+  assert.match(service, /const UNIQUE_VIOLATION = "23505";/, "the unique key's own error code");
+}
+
 export function runRepDevelopmentAccessTests() {
   runWhoFills();
   runWhoReads();
@@ -323,4 +376,5 @@ export function runRepDevelopmentAccessTests() {
   runTheSavePathsAreGated();
   runNobodyIsTold();
   runSignOffAndPermissions();
+  runWhatASignatureCloses();
 }

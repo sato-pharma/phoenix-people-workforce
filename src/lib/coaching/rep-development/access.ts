@@ -156,3 +156,21 @@ export function competencyVisibility(input: {
   if (input.viewerIsRep) return { showManager: both, showSelf: true };
   return { showManager: true, showSelf: both };
 }
+
+/**
+ * Who has closed an appraisal to the District Manager, if anyone. The rep's acknowledgement closes
+ * it, and so does the HR / L&D signature: nothing a signature covers may change under it. While the
+ * reps cannot open Rep Development the HR / L&D signature is the only one that can close it. PURE.
+ */
+export function appraisalClosedToManagerBy(input: { employeeAcknowledged: boolean; hrSigned: boolean }): "employee" | "hr" | null {
+  if (input.employeeAcknowledged) return "employee";
+  return input.hrSigned ? "hr" : null;
+}
+
+/**
+ * A Field Coaching Report the rep can read is never left without a score: the rule holds on the
+ * save that shares it AND on every later save of a report that is already shared. PURE.
+ */
+export function coachingReportLacksAScore(input: { share: boolean; alreadyShared: boolean; scored: number }): boolean {
+  return (input.share || input.alreadyShared) && input.scored === 0;
+}

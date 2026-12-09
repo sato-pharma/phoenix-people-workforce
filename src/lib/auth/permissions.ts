@@ -1508,9 +1508,10 @@ const defaultPermissionMatrix: PermissionMap = {
   "Medical Rep": {
     // Rep Development (owner, 9 Dec 2026): his OWN three forms only — his self-assessment, his comments
     // and his acknowledgement. The service refuses anybody else's. CLOSED to him until the owner opens
-    // it ("Managers first, reps later"): the hard boundary below empties this while
-    // REP_DEVELOPMENT_OPEN_TO_REPS is false, so the grant is written once and opens with one switch.
-    rep_development: ["read", "update"],
+    // it ("Managers first, reps later"): the grant reads the same switch as the hard boundary, so while
+    // REP_DEVELOPMENT_OPEN_TO_REPS is false this block declares nothing the boundary strips
+    // (tests/ceo-account-contract.test.ts refuses a declared grant that never takes effect).
+    rep_development: REP_DEVELOPMENT_OPEN_TO_REPS ? ["read", "update"] : [],
     attendance: ["read"],
     crm_visits: ["read"],
     // Native visit entry — his OWN visits only, and only while his line is the pilot line.

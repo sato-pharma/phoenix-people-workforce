@@ -136,7 +136,7 @@ export type EmployeePortalNavVisibility = {
    * Rep Development (owner, 9 Dec 2026, Salma Labib's three forms): the Field Coaching Report, the MR
    * Competency Survey and the MR Performance Appraisal. The District Manager fills them; the Regional
    * Manager, the National Sales Manager and the Training Manager read; a Medical Rep opens his OWN
-   * three forms from the same row. Mirrors canOpenRepDevelopment
+   * three forms from the same row once it is opened to the reps (rollout.ts). Mirrors canOpenRepDevelopment
    * (src/lib/coaching/rep-development/access.ts); the page enforces it.
    */
   showRepDevelopmentTab?: boolean;

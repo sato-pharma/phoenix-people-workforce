@@ -287,7 +287,9 @@ export function CompetencySurveyForm({ record, variant = "portal" }: { record: R
     side === "self" && survey.selfSubmittedAt && !survey.showManager
       ? "Your self-assessment is handed in. Your District Manager's ratings appear here once they are handed in too."
       : side === "manager" && survey.managerSubmittedAt && !survey.showSelf
-        ? "Your ratings are handed in. The Medical Representative's self-assessment appears here once it is handed in too."
+        ? viewer.repsCanOpen
+          ? "Your ratings are handed in. The Medical Representative's self-assessment appears here once it is handed in too."
+          : "Your ratings are handed in and count in the team's training needs. This rep's gaps, priorities and agreed actions open once Rep Development is opened to the Medical Representatives and the self-assessment is handed in."
         : null;
 
   return (

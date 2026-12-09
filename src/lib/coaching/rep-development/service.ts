@@ -17,9 +17,11 @@ import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import {
+  appraisalClosedToManagerBy,
   buildRepDevelopmentChainIndex,
   canFillForRep,
   canGiveHrSignOff,
+  coachingReportLacksAScore,
   canOpenRepDevelopment,
   canOpenRepDevelopmentTeam,
   canReadRepAsManager,
@@ -509,7 +511,10 @@ function toAppraisalView(
   const employeeAcknowledged = Boolean(row?.employee_acknowledged_at);
   const potential = visible?.potential && visible.potential in appraisalPotentials ? (visible.potential as AppraisalPotential) : null;
   return {
-    canEdit: viewer.canFill && !employeeAcknowledged,
+    // The rep's acknowledgement closes it to the District Manager, and so does the HR / L&D signature.
+    canEdit:
+      viewer.canFill &&
+      appraisalClosedToManagerBy({ employeeAcknowledged, hrSigned: Boolean(row?.hr_acknowledged_at) }) === null,
     canHr: viewer.canHrSignOff && Boolean(row?.shared_at) && !row?.hr_acknowledged_at,
     canSelf: viewer.isRep && Boolean(row?.shared_at) && !employeeAcknowledged,
     competency,
@@ -562,7 +567,7 @@ async function readReportsForRep(repHrId: string): Promise<ReportDbRow[]> {
     .eq("rep_hr_id", repHrId)
     .order("visit_date", { ascending: false })
     .order("id", { ascending: false })
-    .limit(60);
+    .limit(500);
   if (error) throw error;
   return (data ?? []) as ReportDbRow[];
 }
@@ -818,6 +823,11 @@ export type RepDevelopmentSaveInput = {
   payload: Record<string, unknown>;
 };
 
+// One survey per rep and year, one appraisal per rep and year (the tables' unique keys). Two first
+// saves at the same moment both find no row and both insert; the second is told so, never a 500.
+const UNIQUE_VIOLATION = "23505";
+const savedAtTheSameMoment = "This form was saved by someone else at the same moment. Open it again, then save.";
+
 function requireFiller(loaded: LoadedRep): EmployeeDirectoryRow {
   if (!loaded.canFill || !loaded.viewerPerson) {
     forbidden("only the Medical Representative's own District Manager fills this.");
@@ -869,8 +879,11 @@ async function saveCoaching(access: AccessContext, loaded: LoadedRep, action: st
   const nextVisitDate = normalizeDateOnly(payload.nextVisitDate);
   const scores = normalizeRatings(payload.scores, fieldCoachingSkillKeys);
   const share = payload.share === true;
-  if (share && Object.keys(scores).length === 0) {
-    throw new RepDevelopmentError("Rate at least one skill before sharing the report.");
+  const alreadyShared = Boolean(existing?.shared_at);
+  if (coachingReportLacksAScore({ alreadyShared, scored: Object.keys(scores).length, share })) {
+    throw new RepDevelopmentError(
+      alreadyShared ? "This report is shared. Keep at least one skill rated." : "Rate at least one skill before sharing the report.",
+    );
   }
   const calls = typeof payload.callsObserved === "number" ? payload.callsObserved : Number.NaN;
   const callsObserved = Number.isInteger(calls) && calls >= 0 && calls <= 60 ? calls : null;
@@ -924,6 +937,7 @@ async function saveCompetency(access: AccessContext, loaded: LoadedRep, action: 
           cycle_key: cycleKey,
           rep_hr_id: loaded.rep.hrId,
         });
+    if (result.error?.code === UNIQUE_VIOLATION) throw new RepDevelopmentError(savedAtTheSameMoment, 409);
     if (result.error) throw result.error;
   };
 
@@ -1031,8 +1045,15 @@ async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: s
 
   // Everything below is the District Manager's.
   const manager = requireFiller(loaded);
-  if (existing?.employee_acknowledged_at) {
+  const closedBy = appraisalClosedToManagerBy({
+    employeeAcknowledged: Boolean(existing?.employee_acknowledged_at),
+    hrSigned: Boolean(existing?.hr_acknowledged_at),
+  });
+  if (closedBy === "employee") {
     throw new RepDevelopmentError("The Medical Representative has acknowledged this appraisal. It can no longer be changed.", 409);
+  }
+  if (closedBy === "hr") {
+    throw new RepDevelopmentError("HR / L&D has signed this appraisal. It can no longer be changed.", 409);
   }
   const write = async (patch: Record<string, unknown>) => {
     const row = { ...patch, manager_hr_id: manager.hrId, updated_at: now, updated_by: actor };
@@ -1044,6 +1065,7 @@ async function saveAppraisal(access: AccessContext, loaded: LoadedRep, action: s
           rep_hr_id: loaded.rep.hrId,
           review_year: loaded.year,
         });
+    if (result.error?.code === UNIQUE_VIOLATION) throw new RepDevelopmentError(savedAtTheSameMoment, 409);
     if (result.error) throw result.error;
   };
 
