@@ -1925,9 +1925,8 @@ export async function confirmPart1(
     employeeHrId: member.employee.hrId,
     firstPartFrozen: frozen.get(member.compact)?.firstPart ?? 0,
     settledInPart1: isSettledInPart1(member, lookupSource(sources, member.employee.hrId)),
-    // Held now means the Part 1 bank files leave them out: their first instalment is NOT paid. If the
-    // hold comes off before Part 2 is confirmed, Part 2 pays the whole month (owner, 2026-12-09); if it
-    // stays, publish records the Part 1 as withheld (owner, 2026-10-26). Set under the claim below.
+    // Held now = left out of the Part 1 bank files. Released before Part 2: Part 2 pays the whole
+    // month (2026-12-09); still held: publish records Part 1 withheld. Set under the claim below.
     part1Withheld: false,
     editedBy: actorId(access),
     writeReason: "part1_confirmed",
