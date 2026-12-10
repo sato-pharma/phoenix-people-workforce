@@ -893,6 +893,34 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   two. The stored file stays in storage, and its path stays in `removed_photo_path`. Only after that comes
   the take-back above, so the line copies are made without the photo. The point stays the photo's own reading.
 
+### Turn a rep's speciality rows into a polyclinic with its doctors validated ("change it to a polyclinic and put under it validated …")
+
+- **The usual route is the rep's own capture.** A building is born only from a live door photo
+  (`createSharedPlace` → `phoenix_crm_create_shared_place`, which spends a one-time photo slot), and a venue is
+  visible only to the seat that captured it. With no building on the rep's seat, nothing in the app validates her
+  doctors: put that to the owner as a choice first. These rows are the old CRM's speciality placeholders
+  (`عيادة الجمعية الشرعية باطنه`, `… انف واذن`, `… اطفال`).
+- **Always first, whatever he picks:** rename each placeholder to the doctor he names with `rename-crm-customer`
+  (above). The row keeps its old-CRM contact, so its check-in history stays with the doctor.
+- **His one-time exception (only on his word, as on 10 Dec 2026):** build the building on the rep's seat from the
+  door photo and timetable another line already holds for that door, and seat the doctors validated.
+  1. Copy each photo into the rep's own folder (`<rep seat>/<yyyy>/<mm>/place/<uuid>.jpg`, bucket
+     `phoenix-crm-photos`, `storage.copy`). 🔴 A path under another seat's folder blanks EVERY photo on her screens:
+     `photoReachOf` refuses the whole batch. The two photo columns of `phoenix_crm_shared_places` are unique, too.
+  2. Back up the customers (`phoenix_crm_backup_<yyyymmdd>.<rep>_polyclinic_customers`).
+  3. In ONE `do` block: insert the `phoenix_crm_shared_places` row (`status active`, `decided_by_hr_id B-10`,
+     `created_by_hr_id B-10`, the source's point, brick, area, `signboard_check` and timetable stamp, and the source
+     ids in `decision_note`); insert each seated `phoenix_crm_places` row as `phoenix_crm_seat_waiting_customers_in_venue`
+     does (the building's point, `photo_path` = its timetable, `point_source shared_place`, `session` = list type), with
+     `trusted_basis = { kind: "owner_exception_polyclinic", decided_by_hr_id, decided_on, reason, shared_place_id }`
+     (it satisfies the timings CHECK when the doctor has no hours); set the customer `active`, `validated_at now()`,
+     `validated_by_hr_id B-10`, `reopened_at null`; write a `place_seated` and a `customer_validated` event.
+- **Proof:** the building `active` by `B-10` with a timetable; each doctor `active`, his one active place seated in it.
+- First done 10 Dec 2026 15:20 Cairo for Hagar Abozid (Pedia, Cairo East 2, `SEAT-PED-REP-CA4`):
+  الجمعية الشرعية (from Anti Infective's approved building `1ace0cb7-…`) with محمد عطية, بسمة عقل and محمد كمال; and
+  اراب كلينك (her own 25 Nov door photo, CNS's timetable from building `f4c28765-…`) with محمد علاء يوسف and
+  مصطفى العدلى. Pre-image `phoenix_crm_backup_20261210.hagar_polyclinic_customers`.
+
 ## Satoslim
 
 ### Satoslim on Meta — connect the account health check ("connect Phoenix to Meta", "the Meta token is in Railway")
