@@ -24,10 +24,10 @@ const OCTOBER = OFFICE_OWNER_EXCEPTIONS.find((entry) => entry.line === "CNS" && 
 const NOVEMBER = OFFICE_OWNER_EXCEPTIONS.find((entry) => entry.line === "CNS" && entry.period === "2026-11");
 
 const AREAS = [
-  // the seventeen in the table, plus three that are in neither list
+  // October's seventeen, plus three in neither October list (November moves D12), plus D21 for November
   "UE4", "UE5", "CA1", "GZ5", "AB1",
   "CA3", "GZ2", "GZ7", "D25", "D23", "GZ4", "UE3", "GZ1", "D22", "D24", "D11", "UE1",
-  "AB2", "D12", "UE6",
+  "AB2", "D12", "UE6", "D21",
 ];
 
 function row(overrides: Partial<OfficeRespreadRow>): OfficeRespreadRow {
@@ -131,14 +131,20 @@ export function runOfficeOwnerExceptionTests() {
     }
   }
 
-  // 5. CNS NOVEMBER 2026 (owner, 2026-12-10): Assuit 2 gives exactly what puts its semester at 130%,
-  // and the two lowest take it — on the same synthetic month, each area moves by its approved amount.
+  // 5. CNS NOVEMBER 2026 (owner, 2026-12-10): the three highest semesters give part of their Office
+  // share and the five lowest take it — on the same synthetic month, each area moves by its approved amount.
   {
     assert.ok(NOVEMBER, "CNS 2026-11 carries the owner's exception");
     assert.deepEqual(
       Object.entries(NOVEMBER!.moves).sort(),
-      [["D25", 7_227.98], ["UE1", 25_771.32], ["UE4", -32_999.3]],
-      "Assuit 2 gives 32,999.30; Minia 1 and Sharkia 2 take it",
+      [["D12", 15_383.82], ["D21", -42_782.75], ["D22", 61_286.25], ["D24", 97_131.11], ["D25", 73_387.58], ["UE1", 101_211.24], ["UE4", -131_096.09], ["UE5", -174_521.16]],
+      "three highest semesters give 348,400.00; the five lowest take it",
+    );
+    const novTotal = Object.values(NOVEMBER!.moves).reduce((sum, egp) => sum + egp, 0);
+    assert.ok(Math.abs(novTotal) < 0.005, `the November moves sum to zero, got ${novTotal}`);
+    assert.ok(
+      Math.abs(Object.values(NOVEMBER!.moves).filter((egp) => egp > 0).reduce((sum, egp) => sum + egp, 0) - 348_400) < 0.005,
+      "348,400.00 EGP is moved",
     );
     const respread = buildOfficeRespread(monthRows("CNS"), "2026-11", "CNS");
     const byArea = valueByArea(respread.net);

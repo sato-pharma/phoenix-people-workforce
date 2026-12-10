@@ -92,26 +92,35 @@ export const OFFICE_OWNER_EXCEPTIONS: readonly OfficeOwnerException[] = [
     // OFFICE_WEIGHTS_FOLLOW_EVEN_SPLIT_FROM), so Cairo East 1 read 279.7% and Heliopolis 237.1%.
     // With both fixed they read 98.7% and 88.8%, and no CNS rep is above 124% for the month.
     //
-    // THEN THE CAPS, measured on the live CNS November closing with that fix on 2026-12-10, before
-    // publication, against the incentive policy's semester (Jul–Oct as published + November; each
-    // month to the seat holder at month end):
+    // THEN THE LEVELLING, measured on the live CNS November closing with that fix on 2026-12-10,
+    // before publication, against the incentive policy's semester (Jul–Oct as published + November;
+    // each month to the rep who held the seat that month). Shown a 120% semester cap that would drop
+    // Assuit 2 to 54.7% for November, he answered "not all the office share, only part of it … not
+    // from 95 to 54, but maybe in the seventies, 72/73 … so it is not too noticeable". So:
     //
-    //   Assuit 2 (Bishoy Bahaa) — Jul–Oct 1,911,041.23 on 1,350,382.64 (141.5%); November 455,934.04
-    //   on 444,983.49. A 130% semester allows 422,934.74 in November, so 32,999.30 is taken: semester
-    //   130.00%, November 95.05%. Nobody else breaks 124% for the month or 130% for the semester
-    //   (Sohag1, Marian Samir, is next at 129.72%).
+    //   GIVE — semester above 120% comes down to 120%, but no giver's November goes below 73%:
+    //     Sohag1 (Marian Samir)       129.7% → 120.0% semester, November 115.0% → 75.7%
+    //     Assuit 2 (Bishoy Bahaa)     131.8% → 124.5% semester, November 102.5% → 73.0% (floor)
+    //     Dakahlia 1 (Batool Rafiq)   122.1% → 120.0% semester, November 101.8% → 93.2%
+    //   GET — the 348,400.00 EGP freed lifts the five lowest semesters to one level, 51.17%:
+    //     Minia 1 (Sandy Mosheer) 25.2%, Sharkia 2 (Toka Zaki) 29.7%, Dakahlia 2 (Mohamed Salah)
+    //     42.2%, Sharkia 1 (Amr Mohamed) 47.6%, Menoufia 1 (Nada Saied) 50.4%.
     //
-    //   The 32,999.30 lifts the two lowest reps to one level, 31.79%: Minia 1 (Sandy Mosheer, 25.2%)
-    //   and Sharkia 2 (Toka Zaki, 29.7%), both in their first month.
+    // Nobody is above 124% for the month (Amr Gbr, Behira 1, 119.5%) or 130% for the semester.
     line: "CNS",
     period: "2026-11",
-    decided: "owner, 2026-12-10 — no rep above 124% for the month or 130% for the semester; the two lowest lifted to 31.79%",
+    decided: "owner, 2026-12-10 — semester above 120% brought to 120% (November never under 73%); the five lowest semesters lifted to 51.17%",
     moves: {
-      // Taken — the one rep over the semester ceiling.
-      UE4: -32_999.3, // Assuit 2
-      // Given — the two lowest.
-      UE1: 25_771.32, // Minia 1
-      D25: 7_227.98, // Sharkia 2
+      // Given up — the three highest semesters.
+      UE5: -174_521.16, // Sohag1
+      UE4: -131_096.09, // Assuit 2
+      D21: -42_782.75, // Dakahlia 1
+      // Taken — the five lowest semesters.
+      UE1: 101_211.24, // Minia 1
+      D24: 97_131.11, // Sharkia 1
+      D25: 73_387.58, // Sharkia 2
+      D22: 61_286.25, // Dakahlia 2
+      D12: 15_383.82, // Menoufia 1
     },
   },
 ];

@@ -8439,11 +8439,17 @@ formula are the same; only the area each base row stands on changed.
 375,811, Heliopolis 612,060 → 226,482, other regions unchanged, total Office 8,369,639. Ali Hassan
 279.7% → 98.7%, Mahmoud khaled 237.1% → 88.8%; the month's top became Amr Gbr at 119.5%.
 
-**Then his caps**, which are the one-month Office exception and not this rule: no CNS rep above
-124% for the month or 130% for semester 2 (Jul–Dec). Only Assuit 2 (Bishoy Bahaa) broke the
-semester ceiling, so 32,999.30 EGP moves from Assuit 2 to Minia 1 (Sandy Mosheer) and Sharkia 2
-(Toka Zaki), both lifted to 31.79% (`office-owner-exception.ts`, CNS 2026-11). He ordered the same
-semester levelling for closing 12, before December is published.
+**Then his levelling**, which is the one-month Office exception and not this rule. He first set no
+CNS rep above 124% for the month or 130–135% for semester 2 (Jul–Dec), then asked for more: "take
+from the people whose semester achievement is high … and give to the people whose semester
+achievement is low … play it with the Office distribution". Shown a 120% cap that took Assuit 2's
+November to 54.7%, he answered "not all the office share, only part of it … maybe in the seventies,
+72/73 … so it is not too noticeable". So: a semester above 120% comes down to 120%, but no giver's
+November goes below 73%. Sohag1 (Marian Samir, 129.7% → 120.0%, November 75.7%), Assuit 2 (Bishoy
+Bahaa, 131.8% → 124.5%, November 73.0%, the floor) and Dakahlia 1 (Batool Rafiq, 122.1% → 120.0%)
+give 348,400.00 EGP; Minia 1, Sharkia 2, Dakahlia 2, Sharkia 1 and Menoufia 1 rise to one semester
+level, 51.17% (`office-owner-exception.ts`, CNS 2026-11). A semester counts only the months a rep
+held the seat. He ordered the same levelling for closing 12, before December is published.
 
 ## The store-split rulings of 2026-10-09 — twelve more names, and the keywords behind all of them
 
