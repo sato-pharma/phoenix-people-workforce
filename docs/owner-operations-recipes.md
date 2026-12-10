@@ -918,7 +918,7 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **Proof:** the building `active` by `B-10` with a timetable; each doctor `active`, his one active place seated in it.
 - First done 10 Dec 2026 15:20 Cairo for Hagar Abozid (Pedia, Cairo East 2, `SEAT-PED-REP-CA4`):
   الجمعية الشرعية (from Anti Infective's approved building `1ace0cb7-…`) with محمد عطية, بسمة عقل and محمد كمال; and
-  اراب كلينك (her own 25 Nov door photo, CNS's timetable from building `f4c28765-…`) with محمد علاء يوسف and
+  عرب كلينك (her own 25 Nov door photo, CNS's timetable from building `f4c28765-…`) with محمد علاء يوسف and
   مصطفى العدلى. Pre-image `phoenix_crm_backup_20261210.hagar_polyclinic_customers`.
 
 ## Satoslim
