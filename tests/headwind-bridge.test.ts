@@ -3557,6 +3557,28 @@ function runOriginCertificateCheckTests() {
     "the production app's own hostname is covered — the same failure there is far more expensive than on the console",
   );
 
+  // 🔴 THE CONSOLE IS NEVER TOLD TO GO GREY (2026-12-10). Six daily alarms said "turn that record
+  // GREY". On mdm-console that switches Cloudflare Access off, and Access is the console's only second
+  // factor. The measured cause there was Access answering Let's Encrypt's
+  // /.well-known/acme-challenge/ request with a 302 to its sign-in page. So the remedy is per host:
+  // mdm-console carries the Access remedy (bypass the challenge path, SSL Full for that one host), and
+  // no alert text tells a reader to turn a record grey.
+  assert.match(
+    workflow,
+    /"mdm-console\.satopharma\.com\|[a-z0-9]+\.up\.railway\.app\|access"/,
+    "mdm-console is marked as the Access host, so its alert carries the bypass remedy rather than the grey one",
+  );
+  assert.match(
+    workflow,
+    /ACCESS_REMEDY="NEVER turn this record grey[^"]*\/\.well-known\/acme-challenge\/[^"]*Bypass[^"]*SSL to Full/,
+    "the console's remedy names the Access bypass on the challenge path and SSL Full, and forbids the grey flip",
+  );
+  assert.doesNotMatch(
+    workflow,
+    /turn(ing)? (it|that record) GREY/i,
+    "no alert text may tell a reader to turn a record grey: on mdm-console that removes Cloudflare Access",
+  );
+
   // The alarm has to reach a person: a schedule-triggered failure emails the run author, and a cron run
   // has none. Same secrets and same channel as deploy-drift-check.yml, never a new recipient.
   assert.match(

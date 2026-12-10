@@ -29,6 +29,20 @@ name: Origin Certificate Check
 # not half-hourly: a certificate has 90 days of life and this needs to notice a stalled renewal within
 # days, not minutes. Actions spend in this repo has frozen merges before, so this stays cheap.
 #
+# 🔴 ON mdm-console THE CAUSE IS CLOUDFLARE ACCESS, NOT THE ORANGE CLOUD, AND "TURN IT GREY" IS WRONG
+# THERE (measured 2026-12-10, after six daily alarms). Railway renews with Let's Encrypt, which fetches
+# http://<host>/.well-known/acme-challenge/<token>. Cloudflare's 301 to https is harmless; the Access
+# application on mdm-console answers that path with a 302 to curly-violet-4187.cloudflareaccess.com, so
+# Let's Encrypt reads a sign-in page and the renewal fails. Railway's own record agreed:
+# certificate.detailedStatus CERTIFICATE_STATUS_TYPE_DETAILED_FAILED, cdnProvider
+# DETECTED_CDN_PROVIDER_CLOUDFLARE, verification.verified true (the TXT record is fine; the empty CNAME
+# currentValue is cosmetic). The same path sent straight to Railway's edge is answered by railway-edge
+# itself, never by Tomcat. Grey WOULD let the renewal through, but it switches Access off, and Access is
+# the console's ONLY second factor (Headwind 2FA is hard-disabled upstream). So the advice is per host:
+# mdm-console's fix is an Access BYPASS on the challenge path, plus an SSL "Full" configuration rule
+# for that one hostname (Railway's docs: a proxied domain MUST be Full, and "Full (Strict) will not work
+# as intended"). Runbook: docs/devices/headwind-rustdesk.md §4.7.
+#
 # ALERTING. The same TELEGRAM_BOT_TOKEN / TELEGRAM_ALERT_CHAT_ID secrets and the same streak-age block
 # as deploy-drift-check.yml — the owner's existing channel, no new recipient. A schedule-triggered
 # failure notifies nobody by construction: GitHub emails the run author and a cron run has none.
@@ -113,10 +127,17 @@ jobs:
           # phoenix-hr's DNS no longer points at xok6ir4p (since 2026-10-31 it is the service's own
           # railway.app host, docs/deployment.md "Production Verification"), but Railway still holds
           # the domain's certificate on that edge target, so it is read there — never "fix" it.
+          #
+          # 🔴 THE THIRD FIELD IS THE REMEDY, AND IT IS PER HOST (2026-12-10). The two grey hosts renew
+          # on their own, so a failure there is not the proxy. mdm-console is orange ON PURPOSE, behind
+          # Cloudflare Access, and must never be told to go grey: that removes the console's only
+          # second factor.
+          GREY_REMEDY="This record is grey (DNS only), so the proxy is not the cause: read railway domain status <host> --json for certificate.errorMessage, then run railway domain certificate retry <host>."
+          ACCESS_REMEDY="NEVER turn this record grey: that switches Cloudflare Access off, the console's only second factor. The cause is Access answering Let's Encrypt's /.well-known/acme-challenge/ request with its sign-in page. In Cloudflare add a Zero Trust Access application for mdm-console.satopharma.com/.well-known/acme-challenge/ with a Bypass policy for Everyone, and a Configuration Rule setting SSL to Full for that one hostname; then run railway domain certificate retry mdm-console.satopharma.com -s phoenix-headwind. Runbook section 4.7."
           DOMAINS=(
-            "phoenix-hr.satopharma.com|xok6ir4p.up.railway.app"
-            "mdm.satopharma.com|iul4dp7h.up.railway.app"
-            "mdm-console.satopharma.com|6yo992ue.up.railway.app"
+            "phoenix-hr.satopharma.com|xok6ir4p.up.railway.app|grey"
+            "mdm.satopharma.com|iul4dp7h.up.railway.app|grey"
+            "mdm-console.satopharma.com|6yo992ue.up.railway.app|access"
           )
 
           # Let's Encrypt issues for 90 days and Railway renews around 30 days out. Under 21 days
@@ -129,7 +150,10 @@ jobs:
 
           for entry in "${DOMAINS[@]}"; do
             host="${entry%%|*}"
-            target="${entry##*|}"
+            rest="${entry#*|}"
+            target="${rest%%|*}"
+            kind="${rest##*|}"
+            if [ "${kind}" = "access" ]; then remedy="${ACCESS_REMEDY}"; else remedy="${GREY_REMEDY}"; fi
 
             # The origin certificate: connect to Railway's edge, ask for the custom hostname by SNI.
             origin_end=$(timeout 25 openssl s_client -connect "${target}:443" -servername "${host}" \
@@ -155,8 +179,8 @@ jobs:
             echo "${host}: origin ${origin_days}d left (${origin_end}), edge ${edge_days}d left (${edge_end:-unreadable})"
 
             if [ "${origin_days}" -lt "${WARN_DAYS}" ]; then
-              echo "::error::${host}: the ORIGIN certificate Railway holds expires in ${origin_days} days (${origin_end}). Railway renews around 30 days out, so this renewal has been failing for over a week. If that record is orange in Cloudflare, turn it GREY — Railway reads the CNAME's own value out of DNS to prove ownership and the proxy hides it, which is the measured cause. The browser is no help here: the edge certificate has ${edge_days} days left and looks fine."
-              SUMMARY=$(printf '%s\n%s: origin %sd left, edge %sd' "${SUMMARY}" "${host}" "${origin_days}" "${edge_days}")
+              echo "::error::${host}: the ORIGIN certificate Railway holds expires in ${origin_days} days (${origin_end}). Railway renews around 30 days out, so this renewal has been failing for over a week. ${remedy} The browser is no help here: the edge certificate has ${edge_days} days left and looks fine."
+              SUMMARY=$(printf '%s\n%s: origin %sd left, edge %sd\nFIX: %s' "${SUMMARY}" "${host}" "${origin_days}" "${edge_days}" "${remedy}")
               FAILED=1
             fi
           done
@@ -189,7 +213,7 @@ jobs:
             else
               printf 'No per-host summary was written, so the step failed before it could measure anything — read its log.\n\n'
             fi
-            printf 'The browser is no help here: once a Cloudflare record is orange the padlock is Cloudflare'"'"'s own certificate while the ORIGIN certificate expires behind it, and Full (strict) turns that into a 526 with no deploy to blame. Railway proves ownership by reading the CNAME value out of DNS and the proxy hides it, so turning that record GREY in Cloudflare is the measured fix.\n\n'
+            printf 'The browser is no help here: once a Cloudflare record is orange the padlock is Cloudflare'"'"'s own certificate while the ORIGIN certificate expires behind it, and Full (strict) turns that into a 526 with no deploy to blame. The fix differs per host and is printed under each one above. Never turn mdm-console grey: that switches Cloudflare Access off, the console'"'"'s only second factor.\n\n'
             printf 'This job concludes **success on purpose**. A failed or cancelled check suite on `main` HEAD makes Railway withhold that commit'"'"'s production deploy permanently — never `success`, seconds after the suite concludes, with `ci.yml` green — so an alarm that went red to announce a certificate 21 days from expiry would cost an immediate production deploy to do it. The finding is in the failed step above, in the annotation, and in the Telegram alert.\n'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -285,7 +309,7 @@ jobs:
           else
             HEADER='RAILWAY ORIGIN CERTIFICATE EXPIRING'
             [ -n "$STREAK_LINE" ] && HEADER=$(printf '%s\n%s' "$HEADER" "$STREAK_LINE")
-            TEXT=$(printf '%s\n\nA certificate Railway holds for one of our own hostnames is running out, and the browser will NOT show it — once a Cloudflare record is orange the padlock is Cloudflare own certificate while the origin one expires behind it. Full (strict) turns that into a 526 with no deploy to blame.\n\nThe measured cause is the orange cloud: Railway proves ownership by reading the CNAME value out of DNS and the proxy hides it. Turning that record GREY in Cloudflare is the fix.\n\n%s\n\n%s' "$HEADER" "$DETAIL" "$RUN_URL")
+            TEXT=$(printf '%s\n\nA certificate Railway holds for one of our own hostnames is running out, and the browser will NOT show it — once a Cloudflare record is orange the padlock is Cloudflare own certificate while the origin one expires behind it. Full (strict) turns that into a 526 with no deploy to blame.\n\nThe fix is printed under each host below. Never turn mdm-console grey: that switches Cloudflare Access off, the console only second lock.\n\n%s\n\n%s' "$HEADER" "$DETAIL" "$RUN_URL")
           fi
           HTTP=$(curl -sS --max-time 20 -X POST \
             "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
