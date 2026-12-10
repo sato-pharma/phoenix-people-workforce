@@ -62,7 +62,7 @@ export function runSatoslimDailyEmailTests() {
     value: 3000 - i * 300,
   }));
   const yesterday = parseSummary({
-    totals: { orders: 36, units: 60, value: 18600, shipping: 1800, low_quality: 0 },
+    totals: { orders: 36, units: 60, value: 18600, shipping: 1800, low_quality: 0, canceled: 3, canceled_units: 5 },
     returns: { orders: 0, units: 0, value: 0, unmatched: 0 },
     governorates,
     sources: [
@@ -97,6 +97,17 @@ export function runSatoslimDailyEmailTests() {
   const quiet = buildDailyReportContent({ day: "2026-12-09", yesterday: parseSummary({}), monthToDate: month, staleForHours: null });
   assert.deepEqual(quiet.tables.map((t) => t.title), ["December 2026 so far"], "a day with no orders keeps only the month so far");
   assert.equal(quiet.figures[0].note, "No orders came in");
+
+  // ── Live orders only (owner, 10 Dec 2026): the Orders note names the canceled orders the figures leave out ──────
+  assert.equal(content.figures[0].value, "36", "the figure is the live orders, canceled ones not added back");
+  assert.equal(content.figures[0].note, "Live on the store · 3 canceled orders left out");
+  const allCanceled = buildDailyReportContent({
+    day: "2026-12-09",
+    yesterday: parseSummary({ totals: { orders: 0, canceled: 1, canceled_units: 2 } }),
+    monthToDate: month,
+    staleForHours: null,
+  });
+  assert.equal(allCanceled.figures[0].note, "Live on the store · 1 canceled order left out", "a day whose only order was canceled says so, not \"no orders came in\"");
 
   // ── The blocks come through the real sanitizer with every stripe, rule and colour ─────────────────────
   const blocks = renderSatoslimReportBlocks(content);

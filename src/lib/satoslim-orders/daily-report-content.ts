@@ -7,7 +7,7 @@
  * words that also cover "the sheet was not loaded", never as a bare zero.
  */
 
-import { formatCount, formatEgp, type SatoslimSummary } from "./summary-shape";
+import { formatCount, formatEgp, liveOrdersNote, type SatoslimSummary } from "./summary-shape";
 
 export type DailyReportRow = { label: string; value: string };
 
@@ -59,7 +59,7 @@ function reportFigures(yesterday: SatoslimSummary): DailyReportFigure[] {
   const t = yesterday.totals;
   const r = yesterday.returns;
   return [
-    { label: "Orders", value: formatCount(t.orders), note: t.orders === 0 ? "No orders came in" : "Placed on the store" },
+    { label: "Orders", value: formatCount(t.orders), note: t.orders === 0 && t.canceled === 0 ? "No orders came in" : liveOrdersNote(t) },
     {
       label: "Units",
       value: formatCount(t.units),

@@ -24,7 +24,7 @@ import { buildSatoslimReturnsExport, buildSatoslimReturnsTemplate, sheetRowsOf }
 import ExcelJS from "exceljs";
 
 import { buildSatoslimOrdersExport, localPhoneOf, SATOSLIM_ORDERS_DETAILS_PENDING, type SatoslimOrderExportRow } from "../src/lib/satoslim-orders/orders-workbook.ts";
-import { calendarDayOf, parseSummary, rangeDates, SATOSLIM_STORE_FLOOR, satoslimPeriodOf } from "../src/lib/satoslim-orders/summary-shape.ts";
+import { calendarDayOf, liveOrdersNote, parseSummary, rangeDates, SATOSLIM_STORE_FLOOR, satoslimPeriodOf } from "../src/lib/satoslim-orders/summary-shape.ts";
 import { offerPickedLabel, whatsAppStateLabel } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
 import { runSatoslimOrdersSync } from "../src/lib/satoslim-orders/sync.ts";
 import { backfillComplete, backfillNumbers, DETAILS_READS_PER_RUN, detailsReadsFor } from "../src/lib/satoslim-orders/sync-plan.ts";
@@ -207,6 +207,19 @@ export async function runSatoslimOrdersTests() {
   assert.deepEqual(rangeDates("yesterday", "2026-12-01"), { from: "2026-11-30", to: "2026-11-30" });
   assert.deepEqual(rangeDates("last-month", "2026-12-06"), { from: "2026-11-01", to: "2026-11-30" });
   assert.equal(parseSummary(null).totals.orders, 0);
+  assert.equal(parseSummary(null).totals.canceled, 0);
+
+  // ── Live orders only (owner, 10 Dec 2026: "fix the system to what it should be doing") ──────────────────────
+  // The summary counts each buyer's LIVE order once: canceled orders apart, Phoenix's replacement on the buyer's day.
+  const live = parseSummary({ totals: { orders: 32, units: 68, canceled: 7, canceled_units: 11 } });
+  assert.deepEqual([live.totals.canceled, live.totals.canceled_units], [7, 11], "the canceled orders and their boxes are read apart");
+  assert.equal(liveOrdersNote(live.totals), "Live on the store · 7 canceled orders left out");
+  assert.equal(liveOrdersNote(parseSummary({ totals: { orders: 5 } }).totals), "Live on the store, none canceled");
+  const summarySql = readFileSync("supabase/migrations/20261210212024_satoslim_summary_live_orders.sql", "utf8");
+  assert.ok(summarySql.includes("o as (") && summarySql.includes("select * from all_o where not is_canceled"), "every figure but statuses reads the live orders");
+  assert.match(summarySql, /from all_o group by status/, "the status table still shows the store as it is, canceled included");
+  assert.match(summarySql, /answers->'easy_orders'->'replacement'->>'order_number'/, "a replacement is mapped to its buyer's order");
+  assert.ok(summarySql.includes("coalesce((buyer.ordered_at at time zone 'Africa/Cairo')::date"), "and counts on the buyer's own day");
   assert.equal(SATOSLIM_STORE_FLOOR, "2025-01-01");
   assert.deepEqual(rangeDates("all", "2026-12-08"), { from: "2025-01-01", to: "2026-12-08" }, "since the store opened");
 
