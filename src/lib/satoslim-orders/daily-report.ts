@@ -5,7 +5,14 @@ import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";
 import { sendTemplatedEmail } from "@/lib/email-templates/service";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
-import { buildDailyReportContent, staleHours } from "./daily-report-content";
+import {
+  buildDailyReportContent,
+  buildPeriodReportContent,
+  type DailyReportContent,
+  type SatoslimPeriodKind,
+  satoslimPeriodDue,
+  staleHours,
+} from "./daily-report-content";
 import { readSatoslimSummary } from "./summary";
 import { cairoToday, monthStart, shiftDay } from "./summary-shape";
 
@@ -18,6 +25,11 @@ import { cairoToday, monthStart, shiftDay } from "./summary-shape";
  * and Omar.Anwar in the CC").
  * They are held here by HR ID and their work emails are read live, so an address change reaches the email
  * without a code change. The wording is editable in /admin/email-templates under "Satoslim Daily Report".
+ *
+ * The same people get a WEEKLY email every Saturday about the week before (Saturday to Friday) and a MONTHLY one on
+ * the 1st about the month before, in the same dress and the same breakdown (owner, 10 Dec 2026: "daily, weekly and
+ * monthly, the three on the same concept … like a sales dashboard in the email, but not complicated and not big").
+ * All three go from the one 08:30 run (app/api/cron/satoslim-daily-report), each once by its own idempotency key.
  */
 
 export const SATOSLIM_DAILY_REPORT_TO_HR_IDS = ["AA"] as const;
@@ -61,25 +73,70 @@ export async function sendSatoslimDailyReport(now: Date = new Date()): Promise<S
     staleForHours: staleHours(yesterday.sync.lastSuccessAt, now),
   });
 
+  // One email per day, whatever the scheduler retries.
+  await sendSatoslimReportEmail(content, { to, cc, ctaUrl: `${systemDeployment.productionUrl}/admin/satoslim?range=yesterday`, idempotencyKey: `satoslim-daily-report:${day}` });
+  return { sent: true, day, orders: yesterday.summary.totals.orders, returns: yesterday.summary.returns.orders };
+}
+
+async function sendSatoslimReportEmail(
+  content: DailyReportContent,
+  options: { to: string[]; cc: string[]; ctaUrl: string; idempotencyKey: string },
+): Promise<void> {
   await sendTemplatedEmail({
     context: {
       amount: content.amount,
       ctaLabel: "Open the Satoslim dashboard",
-      ctaUrl: `${systemDeployment.productionUrl}/admin/satoslim?range=yesterday`,
+      ctaUrl: options.ctaUrl,
       // The headline figures and zebra tables of Satoslim's own identity (src/emails/satoslim-daily-email.ts);
       // the plain-text part keeps the label/value lines.
       detailsTable: renderSatoslimReportBlocks(content),
       detailsTableText: renderPhoenixMetadataTableText(content.rows),
       periodLabel: content.periodLabel,
+      reportName: content.reportName,
       subject: content.subject,
       summary: content.summary,
     },
-    fallbackTo: to,
-    // One email per day, whatever the scheduler retries.
-    idempotencyKey: `satoslim-daily-report:${day}`,
+    fallbackTo: options.to,
+    idempotencyKey: options.idempotencyKey,
     origin: { eventType: "satoslim_daily_report", module: "satoslim" },
-    overrides: { replaceRecipients: true, to, cc: cc.filter((email) => !to.includes(email)) },
+    overrides: { replaceRecipients: true, to: options.to, cc: options.cc.filter((email) => !options.to.includes(email)) },
     templateKey: "satoslim_daily_report",
   });
-  return { sent: true, day, orders: yesterday.summary.totals.orders, returns: yesterday.summary.returns.orders };
+}
+
+export type SatoslimPeriodReportResult =
+  | { sent: true; kind: SatoslimPeriodKind; from: string; to: string; orders: number }
+  | { sent: false; kind: SatoslimPeriodKind; reason: string };
+
+/** The weekly or monthly email, when it is due today (satoslimPeriodDue); otherwise nothing is read or sent. */
+export async function sendSatoslimPeriodReport(kind: SatoslimPeriodKind, now: Date = new Date()): Promise<SatoslimPeriodReportResult> {
+  const period = satoslimPeriodDue(kind, cairoToday(now));
+  if (!period) return { sent: false, kind, reason: "Not due today." };
+  const [current, previous] = await Promise.all([
+    readSatoslimSummary(period.from, period.to),
+    readSatoslimSummary(period.previousFrom, period.previousTo),
+  ]);
+  // A failed read is never mailed as "no orders" — the run fails, and the job monitor turns red.
+  if (!current.ok || !previous.ok) throw new Error(`The Satoslim orders could not be read, so the ${kind} email was not sent.`);
+  if (!current.sync?.lastSuccessAt) return { sent: false, kind, reason: "The Satoslim order copy has never run successfully." };
+
+  const [to, cc] = await Promise.all([workEmailsOf(SATOSLIM_DAILY_REPORT_TO_HR_IDS), workEmailsOf(SATOSLIM_DAILY_REPORT_CC_HR_IDS)]);
+  if (to.length === 0) return { sent: false, kind, reason: "The CEO's employee record has no work email." };
+
+  const content = buildPeriodReportContent({
+    kind,
+    from: period.from,
+    to: period.to,
+    current: current.summary,
+    previous: previous.summary,
+    staleForHours: staleHours(current.sync.lastSuccessAt, now),
+  });
+  await sendSatoslimReportEmail(content, {
+    to,
+    cc,
+    ctaUrl: `${systemDeployment.productionUrl}/admin/satoslim?from=${period.from}&to=${period.to}`,
+    // One email per week or month, whatever the scheduler retries.
+    idempotencyKey: kind === "weekly" ? `satoslim-weekly-report:${period.from}` : `satoslim-monthly-report:${period.from.slice(0, 7)}`,
+  });
+  return { sent: true, kind, from: period.from, to: period.to, orders: current.summary.totals.orders };
 }

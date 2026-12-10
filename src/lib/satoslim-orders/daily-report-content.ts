@@ -7,7 +7,7 @@
  * words that also cover "the sheet was not loaded", never as a bare zero.
  */
 
-import { formatCount, formatEgp, liveOrdersNote, type SatoslimSummary } from "./summary-shape";
+import { formatCount, formatEgp, liveOrdersNote, monthStart, type SatoslimSummary, shiftDay } from "./summary-shape";
 
 export type DailyReportRow = { label: string; value: string };
 
@@ -27,6 +27,8 @@ export type DailyReportContent = {
   summary: string;
   periodLabel: string;
   amount: string;
+  /** The line under the wordmark: "Daily online orders report", "Weekly …" or "Monthly …". */
+  reportName: string;
   rows: DailyReportRow[];
   /** Yesterday's four headline figures: orders, units, sales value, returns (owner, 10 Dec 2026: the Satoslim identity). */
   figures: DailyReportFigure[];
@@ -55,7 +57,7 @@ function headAndRest<T extends { orders: number; units: number; value: number }>
 
 const share = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "");
 
-function reportFigures(yesterday: SatoslimSummary): DailyReportFigure[] {
+function reportFigures(yesterday: SatoslimSummary, noun: "day" | "week" | "month" = "day"): DailyReportFigure[] {
   const t = yesterday.totals;
   const r = yesterday.returns;
   return [
@@ -67,33 +69,33 @@ function reportFigures(yesterday: SatoslimSummary): DailyReportFigure[] {
     },
     { label: "Sales value", value: formatCount(t.value), note: "EGP · products, without shipping" },
     r.orders === 0
-      ? { label: "Returns", value: "None", note: "Recorded, or the day's sheet is not loaded yet" }
+      ? { label: "Returns", value: "None", note: noun === "day" ? "Recorded, or the day's sheet is not loaded yet" : `Recorded, or the ${noun}'s sheets are not all loaded yet` }
       : { label: "Returns", value: formatCount(r.orders), note: `${plural(r.units, "box", "boxes")} · ${formatEgp(r.value)}` },
   ];
 }
 
-function reportTables(yesterday: SatoslimSummary, monthToDate: SatoslimSummary, month: string): DailyReportTable[] {
+/**
+ * The breakdown every one of the three emails carries: EVERY governorate with its orders (owner, 10 Dec 2026: "in Cairo
+ * how many orders, in Alexandria how many … break down the governorates"), where the orders came from, boxes per order.
+ */
+function breakdownTables(summary: SatoslimSummary): DailyReportTable[] {
   const tables: DailyReportTable[] = [];
-  const t = yesterday.totals;
-  if (t.orders > 0 && yesterday.governorates.length > 0) {
-    const { head, rest } = headAndRest(yesterday.governorates, 6);
+  const t = summary.totals;
+  if (t.orders > 0 && summary.governorates.length > 0) {
     tables.push({
-      title: "Where the buyers are",
+      title: "Orders by governorate",
       columns: [
         { label: "Governorate", width: "44%", align: "left" },
         { label: "Orders", width: "17%", align: "right" },
         { label: "Units", width: "16%", align: "right" },
         { label: "EGP", width: "23%", align: "right" },
       ],
-      rows: [
-        ...head.map((g) => [g.governorate, formatCount(g.orders), formatCount(g.units), formatCount(g.value)]),
-        ...(rest ? [[`Other governorates (${rest.count})`, formatCount(rest.orders), formatCount(rest.units), formatCount(rest.value)]] : []),
-      ],
-      total: ["All governorates", formatCount(t.orders), formatCount(t.units), formatCount(t.value)],
+      rows: summary.governorates.map((g) => [g.governorate, formatCount(g.orders), formatCount(g.units), formatCount(g.value)]),
+      total: [`All governorates (${formatCount(summary.governorates.length)})`, formatCount(t.orders), formatCount(t.units), formatCount(t.value)],
     });
   }
-  if (t.orders > 0 && yesterday.sources.length > 0) {
-    const { head, rest } = headAndRest(yesterday.sources, 5);
+  if (t.orders > 0 && summary.sources.length > 0) {
+    const { head, rest } = headAndRest(summary.sources, 5);
     tables.push({
       title: "Where the orders came from",
       columns: [
@@ -108,7 +110,7 @@ function reportTables(yesterday: SatoslimSummary, monthToDate: SatoslimSummary, 
       ],
     });
   }
-  if (t.orders > 0 && yesterday.bundles.length > 0) {
+  if (t.orders > 0 && summary.bundles.length > 0) {
     tables.push({
       title: "Boxes per order",
       columns: [
@@ -116,9 +118,14 @@ function reportTables(yesterday: SatoslimSummary, monthToDate: SatoslimSummary, 
         { label: "Orders", width: "24%", align: "right" },
         { label: "Share", width: "24%", align: "right" },
       ],
-      rows: yesterday.bundles.map((b) => [b.units === 1 ? "1 box" : `${formatCount(b.units)} boxes`, formatCount(b.orders), share(b.orders, t.orders)]),
+      rows: summary.bundles.map((b) => [b.units === 1 ? "1 box" : `${formatCount(b.units)} boxes`, formatCount(b.orders), share(b.orders, t.orders)]),
     });
   }
+  return tables;
+}
+
+function reportTables(yesterday: SatoslimSummary, monthToDate: SatoslimSummary, month: string): DailyReportTable[] {
+  const tables = breakdownTables(yesterday);
   const m = monthToDate.totals;
   const mr = monthToDate.returns;
   tables.push({
@@ -154,6 +161,12 @@ export function monthLabel(day: string): string {
 }
 
 const plural = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
+
+/** The plain-text line of every governorate and its orders. */
+function governorateRows(summary: SatoslimSummary): DailyReportRow[] {
+  if (summary.governorates.length === 0) return [];
+  return [{ label: "Orders by governorate", value: summary.governorates.map((g) => `${g.governorate} ${formatCount(g.orders)}`).join(" · ") }];
+}
 
 function ordersLine(t: { orders: number; units: number; value: number }): string {
   if (t.orders === 0) return "No orders";
@@ -206,15 +219,7 @@ export function buildDailyReportContent(input: {
     { label: "Returns", value: returnsLine(yesterday.returns) },
     { label: "Value less returns", value: formatEgp(net) },
   ];
-  if (yesterday.governorates.length > 0) {
-    rows.push({
-      label: "Top governorates",
-      value: yesterday.governorates
-        .slice(0, 3)
-        .map((g) => `${g.governorate} ${formatCount(g.orders)}`)
-        .join(" · "),
-    });
-  }
+  rows.push(...governorateRows(yesterday));
   if (yesterday.sources.length > 0) {
     rows.push({
       label: "Where orders came from",
@@ -237,8 +242,188 @@ export function buildDailyReportContent(input: {
     summary: summaryParts.join(" "),
     periodLabel: dateText,
     amount: formatEgp(y.value),
+    reportName: "Daily online orders report",
     rows,
     figures: reportFigures(yesterday),
     tables: reportTables(yesterday, monthToDate, month),
   };
+}
+
+// ── The weekly and monthly emails (owner, 10 Dec 2026: "daily, weekly and monthly, the three on the same concept … like
+// a sales dashboard in the email, but not complicated and not big") ─────────────────────────────────────────────────
+
+export type SatoslimPeriodKind = "weekly" | "monthly";
+
+/** "+12%", "-5%", "No change", or "New" when the period before had none. */
+export function changeText(current: number, previous: number): string {
+  if (previous === 0) return current === 0 ? "No change" : "New";
+  const pct = Math.round(((current - previous) / previous) * 100);
+  if (pct === 0) return "No change";
+  return `${pct > 0 ? "+" : ""}${pct}%`;
+}
+
+/** "22% more orders than", "15% fewer orders than", "the same number of orders as". */
+function comparedWith(current: number, previous: number): string {
+  const pct = Math.round(((current - previous) / previous) * 100);
+  if (pct === 0) return "the same number of orders as";
+  return `${Math.abs(pct)}% ${pct > 0 ? "more" : "fewer"} orders than`;
+}
+
+/** "Sat 5 Dec" for a YYYY-MM-DD date. */
+function shortDay(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/** "5 Dec" for a YYYY-MM-DD date. */
+function dayMonth(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/** Every day from `from` to `to`, a day with no orders included as zero. */
+function everyDay(summary: SatoslimSummary, from: string, to: string) {
+  const byDay = new Map(summary.days.map((d) => [d.day.slice(0, 10), d]));
+  const days: Array<{ day: string; orders: number; units: number; value: number }> = [];
+  for (let day = from; day <= to; day = shiftDay(day, 1)) {
+    const found = byDay.get(day);
+    days.push({ day, orders: found?.orders ?? 0, units: found?.units ?? 0, value: found?.value ?? 0 });
+  }
+  return days;
+}
+
+/** The month cut into 1–7, 8–14, 15–21, 22–28 and 29 to the end: plain calendar weeks, no week-start question. */
+function weeksOfMonth(summary: SatoslimSummary, from: string, to: string) {
+  const days = everyDay(summary, from, to);
+  const weeks: Array<{ label: string; orders: number; units: number; value: number }> = [];
+  for (let start = 0; start < days.length; start += 7) {
+    const slice = days.slice(start, start === 28 ? days.length : start + 7);
+    if (slice.length === 0) break;
+    weeks.push({
+      label: `${Number(slice[0].day.slice(8))} to ${dayMonth(slice[slice.length - 1].day)}`,
+      orders: slice.reduce((s, d) => s + d.orders, 0),
+      units: slice.reduce((s, d) => s + d.units, 0),
+      value: slice.reduce((s, d) => s + d.value, 0),
+    });
+    if (start === 28) break;
+  }
+  return weeks;
+}
+
+const ORDERS_COLUMNS = (first: string): DailyReportTable["columns"] => [
+  { label: first, width: "44%", align: "left" },
+  { label: "Orders", width: "17%", align: "right" },
+  { label: "Units", width: "16%", align: "right" },
+  { label: "EGP", width: "23%", align: "right" },
+];
+
+/** "Saturday, 5 December to Friday, 11 December 2026" — the week's headline. */
+export function weekLabel(from: string, to: string): string {
+  const full = longDate(to);
+  const start = longDate(from);
+  return from.slice(0, 4) === to.slice(0, 4) ? `${start.replace(/ \d{4}$/, "")} to ${full}` : `${start} to ${full}`;
+}
+
+export function buildPeriodReportContent(input: {
+  kind: SatoslimPeriodKind;
+  from: string;
+  to: string;
+  current: SatoslimSummary;
+  previous: SatoslimSummary;
+  staleForHours: number | null;
+}): DailyReportContent {
+  const { kind, from, to, current, previous } = input;
+  const t = current.totals;
+  const p = previous.totals;
+  const noun = kind === "weekly" ? "week" : "month";
+  const label = kind === "weekly" ? weekLabel(from, to) : monthLabel(from);
+  const previousName = kind === "weekly" ? "The week before" : monthLabel(shiftDay(from, -1));
+  const net = Math.max(0, t.value - current.returns.value);
+
+  const summaryParts = [
+    t.orders === 0
+      ? `No Satoslim online orders came in during ${label}.`
+      : `In ${kind === "weekly" ? "the week of " : ""}${label}, ${plural(t.orders, "Satoslim online order", "Satoslim online orders")} came in through the agency's store: ${plural(t.units, "unit", "units")}, worth ${formatEgp(t.value)}.`,
+    p.orders === 0
+      ? `There were no orders in the ${noun} before to compare with.`
+      : `That is ${comparedWith(t.orders, p.orders)} the ${noun} before (${plural(p.orders, "order", "orders")}).`,
+    current.returns.orders === 0
+      ? `No returns are recorded for the ${noun}.`
+      : `${plural(current.returns.orders, "order was", "orders were")} returned (${plural(current.returns.units, "unit", "units")}, ${formatEgp(current.returns.value)}).`,
+  ];
+  if (input.staleForHours !== null) {
+    summaryParts.push(`Note: the order copy last refreshed ${input.staleForHours} hours ago, so these figures may be missing the latest orders.`);
+  }
+
+  const tables: DailyReportTable[] = [];
+  tables.push({
+    title: kind === "weekly" ? "Compared with the week before" : `Compared with ${previousName}`,
+    columns: [
+      { label: "Measure", width: "34%", align: "left" },
+      { label: kind === "weekly" ? "This week" : monthLabel(from).split(" ")[0], width: "24%", align: "right" },
+      { label: kind === "weekly" ? "Week before" : previousName.split(" ")[0], width: "24%", align: "right" },
+      { label: "Change", width: "18%", align: "right" },
+    ],
+    rows: [
+      ["Orders", formatCount(t.orders), formatCount(p.orders), changeText(t.orders, p.orders)],
+      ["Units", formatCount(t.units), formatCount(p.units), changeText(t.units, p.units)],
+      ["Sales value (EGP)", formatCount(t.value), formatCount(p.value), changeText(t.value, p.value)],
+      ["Returns", formatCount(current.returns.orders), formatCount(previous.returns.orders), changeText(current.returns.orders, previous.returns.orders)],
+    ],
+  });
+  if (kind === "weekly") {
+    const days = everyDay(current, from, to);
+    tables.push({
+      title: "Day by day",
+      columns: ORDERS_COLUMNS("Day"),
+      rows: days.map((d) => [shortDay(d.day), formatCount(d.orders), formatCount(d.units), formatCount(d.value)]),
+      total: ["The week", formatCount(t.orders), formatCount(t.units), formatCount(t.value)],
+    });
+  } else {
+    tables.push({
+      title: "Week by week",
+      columns: ORDERS_COLUMNS("Days"),
+      rows: weeksOfMonth(current, from, to).map((w) => [w.label, formatCount(w.orders), formatCount(w.units), formatCount(w.value)]),
+      total: ["The month", formatCount(t.orders), formatCount(t.units), formatCount(t.value)],
+    });
+  }
+  tables.push(...breakdownTables(current));
+
+  return {
+    subject:
+      t.orders === 0
+        ? `Satoslim online orders · ${kind === "weekly" ? "week of " : ""}${label}: no orders`
+        : `Satoslim online orders · ${kind === "weekly" ? "week of " : ""}${label}: ${plural(t.orders, "order", "orders")}, ${formatEgp(t.value)}`,
+    summary: summaryParts.join(" "),
+    periodLabel: label,
+    amount: formatEgp(t.value),
+    reportName: kind === "weekly" ? "Weekly online orders report" : "Monthly online orders report",
+    rows: [
+      { label: "Orders", value: ordersLine(t) },
+      { label: `${previousName}`, value: ordersLine(p) },
+      { label: "Returns", value: returnsLine(current.returns).replace(" for this day", "") },
+      { label: "Value less returns", value: formatEgp(net) },
+      ...governorateRows(current),
+    ],
+    figures: reportFigures(current, noun),
+    tables,
+  };
+}
+
+/**
+ * The period a weekly or monthly email covers on a Cairo day, or null when that email is not due that day:
+ * weekly on a Saturday, about the Saturday-to-Friday week that just ended; monthly on the 1st, about the month before.
+ * Each with the period before it, for the comparison.
+ */
+export function satoslimPeriodDue(kind: SatoslimPeriodKind, today: string): { from: string; to: string; previousFrom: string; previousTo: string } | null {
+  const [y, m, d] = today.split("-").map(Number);
+  if (kind === "weekly") {
+    if (new Date(Date.UTC(y, m - 1, d)).getUTCDay() !== 6) return null;
+    return { from: shiftDay(today, -7), to: shiftDay(today, -1), previousFrom: shiftDay(today, -14), previousTo: shiftDay(today, -8) };
+  }
+  if (d !== 1) return null;
+  const to = shiftDay(today, -1);
+  const from = monthStart(to);
+  const previousTo = shiftDay(from, -1);
+  return { from, to, previousFrom: monthStart(previousTo), previousTo };
 }
