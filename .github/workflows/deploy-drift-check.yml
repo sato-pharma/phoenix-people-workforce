@@ -12,8 +12,8 @@ name: Deploy Drift Check
 # live state is. A branch-source misconfiguration produces exactly this failure mode again with
 # zero warning, since GitHub shows the merge as completely normal either way.
 #
-# WHAT IT CHECKS. On a schedule (not push/pull_request — this looks for drift that accumulates
-# AFTER merge, the same reasoning migration-drift-check.yml uses), compares `main`'s current HEAD
+# WHAT IT CHECKS. Every 30 minutes, dispatched from Phoenix (not push/pull_request — this looks for
+# drift that accumulates AFTER merge, the same reasoning migration-drift-check.yml uses), compares `main`'s current HEAD
 # SHA (read live from the GitHub API, not the trigger's own `github.sha` — correct regardless of
 # how the run was triggered, and needs no checkout) against the `revision` production's own
 # /api/healthz reports it is running.
@@ -58,8 +58,15 @@ name: Deploy Drift Check
 # email. The build stays out of the release gate (owner, 4 Nov 2026) — this alert is what notices a
 # build that never shipped. The mechanism is in the "Notify Telegram on failure" step.
 on:
-  schedule:
-    - cron: "9,39 * * * *" # every 30 min, offset from the shared :00/:15/:30/:45 firing minute
+  # ONE CLOCK, AND IT IS NOT THIS FILE (10 Dec 2026). This file used to carry `schedule:` every 30
+  # minutes, and GitHub honoured it 53 times between 20 Nov and 10 Dec instead of about 1,000: a median
+  # gap of 8.7 hours, the longest 25. The GitHub watch holds this check to 6 hours, so it raised
+  # "Deploy drift check overdue" again and again while every run that did start succeeded. Now
+  # cron-job.org's `phoenix-run-deploy-drift-check` calls /api/cron/run-deploy-drift-check at :09 and
+  # :39, which dispatches this workflow, the same way the synthetic journeys have run since 2026-10-14.
+  # 🔴 DO NOT ADD A `schedule:` BLOCK BACK: a second clock doubles the runs and keeps none of them on
+  # time. tests/scheduled-alarms-never-withhold.test.ts (DISPATCH_ONLY) fails one. The cadence lives in
+  # src/lib/observability/job-schedule.ts and scripts/cronjob-sync.mjs, changed together.
   workflow_dispatch:
     inputs:
       test_alert:

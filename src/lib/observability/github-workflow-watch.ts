@@ -1,7 +1,7 @@
 // THE WATCH ON THE CHECKS THAT RUN ON GITHUB (owner, 2026-11-03).
 //
-// Eight production checks live on GitHub Actions: seven on GitHub's own schedule and the synthetic
-// journeys through a dispatch from Phoenix. Nothing in the job register saw any of them, so a check
+// The production checks that live on GitHub Actions: most on GitHub's own schedule, and the two that
+// must keep time (the deploy drift check and the synthetic journeys) through a dispatch from Phoenix. Nothing in the job register saw any of them, so a check
 // GitHub stopped firing, or one failing every night, read exactly like a quiet night. This asks GitHub
 // when each one last SUCCEEDED and compares that with how old it may be.
 //
@@ -18,8 +18,9 @@
 //
 // Pure apart from `readGithubWorkflowRuns`, so every verdict is testable without GitHub.
 //
-// THE GAP, stated plainly: if production itself is down this stays silent. `deploy-drift-check` covers
-// that from the other side, which is why it holds the shortest limit here.
+// THE GAP, stated plainly: if production itself is down this stays silent, and so does the deploy drift
+// check, which Phoenix dispatches. Healthchecks.io covers that from outside: the synthetic journeys' and
+// the notification outbox's checks go red the same hour.
 
 const OWNER = "sato-pharma";
 const REPO = "phoenix-people-workforce";
@@ -39,12 +40,24 @@ export type GithubWorkflowWatch = {
 };
 
 /**
- * Every workflow with a `schedule:` block, plus the synthetic journeys, which cron-job.org dispatches
- * through Phoenix. tests/github-workflow-watch.test.ts refuses a scheduled workflow missing from here.
+ * THE WORST GAP GITHUB'S SCHEDULER LEAVES HERE, measured 10 Dec 2026 over 20 Nov to 10 Dec: 32 hours on
+ * migration-drift-check (daily), 31.5 on security-scan (daily), 25 on deploy-drift-check (declared every
+ * 30 minutes, started 53 times instead of about 1,000) and 22 on attendance-weekly-digest (twice a day; moved to cron-job.org the same day).
+ * How often a workflow is declared barely changes how often GitHub starts it. So a limit under this can
+ * hold only for a workflow Phoenix dispatches; on GitHub's schedule it raises "overdue" with nothing
+ * wrong, which is what "Deploy drift check overdue" was. tests/github-workflow-watch.test.ts holds it.
+ */
+export const GITHUB_SCHEDULER_WORST_GAP_HOURS = 32;
+
+/**
+ * Every workflow with a `schedule:` block, plus the two cron-job.org dispatches through Phoenix
+ * (deploy-drift-check.yml and synthetic-journeys.yml). tests/github-workflow-watch.test.ts refuses a scheduled workflow missing from here.
  * The limits are generous because GitHub's scheduler runs hours late here (measured 2026-08-05): 4.5 to 9
  * hours on a daily workflow.
  */
 export const GITHUB_WORKFLOW_WATCHES: readonly GithubWorkflowWatch[] = [
+  // Dispatched every 30 minutes by cron-job.org (/api/cron/run-deploy-drift-check) since 10 Dec 2026, so
+  // 6 hours is twelve missed dispatches. On GitHub's own schedule this limit alarmed most days.
   { file: "deploy-drift-check.yml", label: "Deploy drift check", maxAgeHours: 6 },
   // Dispatched 05:17-20:17 Cairo only, so the night leaves a 9-hour gap (20:17 -> 05:17). The old 8-hour
   // limit was shorter than that gap and raised "Synthetic journeys overdue" every morning at 04:21 with
