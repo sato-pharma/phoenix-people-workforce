@@ -8477,6 +8477,29 @@ semester or a December figure; moves sum to zero. If December puts Bishoy far ou
 put his case back to the owner as a question — "meet halfway" was his November answer. First freeze
 `sos_even_split_roster` for 2026-12 by hand; nothing freezes it.
 
+### The even-split roster weight — EZ's Giza share, CNS November and December 2026 — owner, 2026-12-10
+
+His words, the same evening: "IN NOVEMBER AND DECEMBER GIVE THE BIGGER EZ SHARE TO GIZA NOT CAIRO MINA
+FAROUK MUST NEVER EXCEED 90%", then "MUST NEVER EXCEED 89.8% IN SEMESTER". The frozen roster could only
+share a customer equally across its areas, so `sos_even_split_roster` gained a `weight` (numeric, not
+null, default 1, always above 0; migration `20261210222730_sos_even_split_roster_weight.sql`). An area
+takes weight / sum(weight) of the customer's month, in `phx_sos_rows_attributed` (the stored rows)
+and in `shareAcrossRoster` (`closing-office-respread.ts`, the Office spread at read time) alike. The
+rounding remainder still lands on the first area by code. With every weight 1 both return exactly what
+they did before: fingerprints of July, September and November production rows were identical before
+and after.
+
+**What is weighted:** EZ (1011654) only, CNS 2026-11 and 2026-12, weight 2 on the six areas of the Giza
+district (Down Town CA5, GZ1, GZ2, GZ4, GZ5, GZ7); the five Cairo-district areas and the Railways tender
+(404657) stay at 1. Measured on production data before shipping: Mina Farouk Nawar Rizkallah (Cairo
+district manager) November 93.78% → 88.87%, semester 86.67% → 85.51%; Sameh Shabaan El Hoseiny (Giza)
+November 89.46% → 94.08%, semester 69.37% → 70.45%; the other four CNS district managers unchanged;
+the line total unchanged. The November weights are set after the code that reads them is serving,
+then the RM batch is rebuilt (`refreshBatchRollups`). December was frozen on 2026-12-10 with the same
+weights and Mohamed Gamal Eldein Yousry on GZ1; re-check Mina's Jul–Dec semester on December's own
+data before it is published, and raise the Giza weight if it would pass 89.8%. Months before
+November keep weight 1 and are never changed.
+
 ## The store-split rulings of 2026-10-09 — twelve more names, and the keywords behind all of them
 
 He asked for the whole customer list, split the way the system splits it: *"give me xlsx 2 coloumns

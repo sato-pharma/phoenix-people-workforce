@@ -1102,6 +1102,13 @@ export type StoreSplitRow = {
    * invoice names. Never read by the city split, which leaves these rows alone entirely.
    */
   evenSplitAreas?: readonly string[];
+  /**
+   * The roster weight of each `evenSplitAreas` entry, in the same order: an area takes
+   * weight / sum(weight) of the row, as phx_sos_rows_attributed deals it. Absent (or the wrong
+   * length) means equal shares. The owner gave EZ's Giza areas the bigger share in CNS November and
+   * December 2026 (2026-12-10: "IN NOVEMBER AND DECEMBER GIVE THE BIGGER EZ SHARE TO GIZA NOT CAIRO").
+   */
+  evenSplitWeights?: readonly number[];
   officialLine: string;
   productCode: string;
   qty: number;

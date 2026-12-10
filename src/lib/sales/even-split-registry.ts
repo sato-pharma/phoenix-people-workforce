@@ -46,33 +46,53 @@ export function evenSplitKey(clientCode: unknown, officialLine: unknown): string
  * is far more expensive here than a page that says it is broken.
  */
 /**
- * The month's FROZEN even-split roster, as `evenSplitKey` → the area codes it shares the customer
- * across, sorted. A month with no frozen roster gives an empty map, and that is exactly the month
- * the database's own split (phx_sos_rows_attributed) leaves each row on its invoiced area too — so
- * a consumer that falls back to the raw area agrees with the rollup either way.
+ * One registered customer's frozen roster for a month: the areas it is shared across, sorted, and
+ * each area's `weight` at the same index. An area takes weight / sum(weight) of the customer —
+ * exactly what phx_sos_rows_attributed deals onto it. Weight 1 everywhere is the equal split; the
+ * owner gave EZ's Giza areas the bigger share in CNS November and December 2026 ("IN NOVEMBER AND
+ * DECEMBER GIVE THE BIGGER EZ SHARE TO GIZA NOT CAIRO", 2026-12-10).
+ */
+export type EvenSplitRosterShare = { areas: string[]; weights: number[] };
+
+/** A roster weight as the database holds it: a positive number, or the equal split's 1. */
+export function rosterWeight(value: unknown): number {
+  const weight = Number(value);
+  return Number.isFinite(weight) && weight > 0 ? weight : 1;
+}
+
+/**
+ * The month's FROZEN even-split roster, as `evenSplitKey` → its areas and their weights. A month with
+ * no frozen roster gives an empty map, and that is exactly the month the database's own split
+ * (phx_sos_rows_attributed) leaves each row on its invoiced area too — so a consumer that falls back
+ * to the raw area agrees with the rollup either way.
  *
  * Throws if the table cannot be read, for the same reason as loadEvenSplitCustomerKeys below: a
  * silently empty roster would put a registered customer's whole weight back on one area.
  */
-export async function loadEvenSplitRosterAreas(period: string | null | undefined): Promise<Map<string, string[]>> {
+export async function loadEvenSplitRosterAreas(period: string | null | undefined): Promise<Map<string, EvenSplitRosterShare>> {
   const month = String(period ?? "").trim();
   if (!/^\d{4}-\d{2}$/.test(month)) return new Map();
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("sos_even_split_roster")
-    .select("client_code,official_line,area_code")
+    .select("client_code,official_line,area_code,weight")
     .eq("period", month);
   if (error) throw error;
-  const byKey = new Map<string, Set<string>>();
+  const byKey = new Map<string, Map<string, number>>();
   for (const row of data ?? []) {
     const area = String(row?.area_code ?? "").trim().toUpperCase();
     if (!area) continue;
     const key = evenSplitKey(row?.client_code, row?.official_line);
-    const areas = byKey.get(key) ?? new Set<string>();
-    areas.add(area);
+    const areas = byKey.get(key) ?? new Map<string, number>();
+    areas.set(area, rosterWeight(row?.weight));
     byKey.set(key, areas);
   }
-  return new Map([...byKey].map(([key, areas]) => [key, [...areas].sort()]));
+  return new Map(
+    [...byKey].map(([key, areas]) => {
+      const sorted = [...areas.keys()].sort();
+      return [key, { areas: sorted, weights: sorted.map((area) => areas.get(area) ?? 1) }];
+    }),
+  );
 }
 
 export async function loadEvenSplitCustomerKeys(): Promise<Set<string>> {

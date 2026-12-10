@@ -166,6 +166,12 @@ export type ClosingDetailRow = {
    * StoreSplitRow.evenSplitAreas. Absent when the row is not registered or the month has no roster.
    */
   evenSplitAreas?: readonly string[];
+  /**
+   * The roster weight of each `evenSplitAreas` entry, same order — present only when the month's
+   * roster is NOT an equal split (owner, 2026-12-10: EZ's Giza areas take the bigger share in CNS
+   * November and December 2026). Absent means equal shares. See StoreSplitRow.evenSplitWeights.
+   */
+  evenSplitWeights?: readonly number[];
   /** Data quality, NOT an exclusion — the row still counts, it just has no traceable outlet. */
   missingClientCode: boolean;
   validationState: string;
@@ -850,7 +856,11 @@ export async function loadMonthlyClosingDetails(
     const clientCode = text(raw.client_code);
     const evenKey = evenSplitKey(clientCode, text(raw.official_line));
     const evenSplitApplied = evenSplitCustomers.has(evenKey);
-    const evenSplitAreas = evenSplitApplied ? evenSplitRoster.get(evenKey) : undefined;
+    const evenSplitShare = evenSplitApplied ? evenSplitRoster.get(evenKey) : undefined;
+    const evenSplitAreas = evenSplitShare?.areas;
+    const evenSplitWeights = evenSplitShare && evenSplitShare.weights.some((weight) => weight !== 1)
+      ? evenSplitShare.weights
+      : undefined;
     const isConfidential = isRestrictedProductCode(productCode);
     const invoicePeriod = text(raw.invoice_period);
     const sheetValue = num(raw.value);
@@ -922,6 +932,7 @@ export async function loadMonthlyClosingDetails(
       // reads has already shared it out. Nothing in the row itself shows that, so it is stamped here.
       evenSplitApplied,
       ...(evenSplitAreas && evenSplitAreas.length > 0 ? { evenSplitAreas } : {}),
+      ...(evenSplitAreas && evenSplitAreas.length > 0 && evenSplitWeights ? { evenSplitWeights } : {}),
       missingClientCode: !clientCode,
       validationState: text(raw.validation_state),
 
