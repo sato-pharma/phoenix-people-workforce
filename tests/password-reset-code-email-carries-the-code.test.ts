@@ -86,11 +86,7 @@ export function runPasswordResetCodeEmailCarriesTheCodeTests() {
     new RegExp(`^  ${CODE_TEMPLATE_KEY}: emptyRules\\(`, "m"),
     `${CODE_TEMPLATE_KEY} needs a defaultRules entry so its routing is visible in /admin/email-templates`,
   );
-  assert.match(
-    service,
-    /EMAIL_TEMPLATE_KEYS\.PASSWORD_RESET_CODE,/,
-    "password_reset_code must be in the authTemplateKeys set — a one-time credential email carries no List-Unsubscribe",
-  );
+  assert.doesNotMatch(service, /List-Unsubscribe/, "a templated email carries no List-Unsubscribe — a one-time credential email least of all");
 
   // --- 4. THE HEADLINE: the body actually renders the code ---------------------------------
   const block = templateDefaultBlock(service, CODE_TEMPLATE_KEY);

@@ -508,10 +508,10 @@ export async function runSupportBotIdentityEmailTests(): Promise<void> {
     );
   });
 
-  // ── 9. It is transactional: an unsubscribe does not withhold it, a hard bounce still does ──────────
-  await check("transactional: an unsubscribe does not withhold it", async () => {
+  // ── 9. Nothing withholds it: an old block-list row of any kind is ignored (owner, 10 Dec 2026) ─────
+  await check("never blocked: an old hard bounce or unsubscribe row does not withhold it", async () => {
     const bounced = await send(input, { tables: { email_suppressions: [{ address: REP.email, expires_at: null, reason: "hard_bounce" }] } });
-    assert.deepEqual([bounced.answer, providerCalls(bounced.seen).length], [false, 0], "control: the suppression list is read here, and a hard bounce still withholds the email");
+    assert.deepEqual([bounced.answer, providerCalls(bounced.seen).length], [true, 1], "HEADLINE: a hard bounce on the old block list no longer withholds the email");
     const unsubscribed = await send(input, { tables: { email_suppressions: [{ address: REP.email, expires_at: null, reason: "unsubscribe" }] } });
     assert.deepEqual(
       [unsubscribed.answer, providerCalls(unsubscribed.seen).length],

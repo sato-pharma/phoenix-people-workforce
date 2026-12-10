@@ -12,7 +12,6 @@ import { EMAIL_TEMPLATE_KEYS, normalizeEmailTemplateKey, sendTemplatedEmail, typ
 import { renderPhoenixMetadataTable, renderPhoenixMetadataTableText } from "@/emails/phoenix-email-layout";
 import { EMPLOYEE_LINE_SELECT, resolveEmployeeLineName } from "@/lib/employees/employee-org-labels";
 import { RetryableEmailError, sendPhoenixEmail } from "@/lib/email/send-phoenix-email";
-import { createUnsubscribeToken } from "@/lib/email/unsubscribe-token";
 import type { CredentialEmailKind } from "@/lib/email/transactional-types";
 import { readEmailPolicies } from "@/lib/notifications/email-policy-snapshot";
 import { openCredentialFields, outboxDedupeDigest, redactedCredentialPayload, sealCredentialFields } from "@/lib/notifications/credential-seal";
@@ -1410,7 +1409,7 @@ function isProbationReminderNotification(input: NotificationEmailInput) {
  * templateKey: PASSWORD_RESET_CODE, and that pin is DISCARDED a few lines below — the explicit
  * branch vetoes every auth key on purpose, so a wording override can never move an account-recovery
  * email onto another template's recipient expansion. Adding the code key to isAuthTemplateKey
- * (#5484, so the email carries no List-Unsubscribe) therefore ALSO silenced that PR's own pin: the
+ * (#5484, so the email carries no unsubscribe header) therefore ALSO silenced that PR's own pin: the
  * send fell through to PASSWORD_RESET, the link body, and the digits went nowhere a second time.
  * Reading the notification's own content keeps both properties — the veto stands, and the code
  * email cannot be routed onto the link template by anything a template editor can change.
@@ -1468,7 +1467,7 @@ export function migratedTemplateKeyForNotification(input: NotificationEmailInput
   // one-source-of-truth contract): /admin/email-templates governs the wording, the
   // domain only declares WHICH template frames the event. Unknown keys are ignored so a
   // typo can never silently kill an email. Auth and birthday keys cannot be pinned -
-  // those keys also switch recipient expansion and List-Unsubscribe behavior, which a
+  // those keys also switch recipient expansion and unsubscribe-header behavior, which a
   // wording override must never do.
   const explicit = normalizeEmailTemplateKey(input.templateKey);
   if (explicit && !isAuthTemplateKey(explicit) && explicit !== EMAIL_TEMPLATE_KEYS.BIRTHDAY) {
@@ -1766,28 +1765,6 @@ export function classifyDirectEmailSkip(reason: string): OutboxSkipClass {
     return { terminal: true, escalate: false, code: "no_recipients" };
   }
   return classifyOutboxSkip(reason);
-}
-
-const transactionalEmailTypes = new Set<EmailNotificationType>(["password_reset", "user_created"]);
-
-function listUnsubscribeHeaders(
-  notificationType: EmailNotificationType | undefined,
-  primaryRecipient?: string,
-): Record<string, string> | undefined {
-  if (!notificationType || transactionalEmailTypes.has(notificationType)) return undefined;
-  const replyTo = process.env.NOTIFICATION_REPLY_TO || systemEmail.defaultReplyTo;
-  const mailto = `<mailto:${replyTo}?subject=unsubscribe>`;
-  const base = String(process.env.NOTIFICATION_DASHBOARD_URL ?? "").replace(/\/+$/, "");
-  // RFC 8058 one-click requires an HTTPS endpoint. Emit it (alongside mailto) only when we
-  // have an app URL AND a single resolved recipient to mint a per-address token for.
-  if (!base || !primaryRecipient) {
-    return { "List-Unsubscribe": mailto };
-  }
-  const token = createUnsubscribeToken(primaryRecipient, notificationType);
-  return {
-    "List-Unsubscribe": `<${base}/api/email/unsubscribe/${token}>, ${mailto}`,
-    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-  };
 }
 
 async function enrichRecipientsWithManagerCc(
@@ -2099,7 +2076,6 @@ async function sendNotificationEmailDirect(input: NotificationEmailInput): Promi
     });
   }
 
-  const fanout = finalTo.length > 1;
   return sendPhoenixEmail({
     bcc: finalBcc,
     cc: finalCc,
@@ -2109,9 +2085,8 @@ async function sendNotificationEmailDirect(input: NotificationEmailInput): Promi
     credentialEmail: input.credentialEmail ?? null,
     fanoutToBcc: true,
     from,
-    // Per-address one-click token only for single-recipient sends; fan-outs go to internal
-    // staff (manager chain / HR inbox) and use the mailto fallback.
-    headers: listUnsubscribeHeaders(input.notificationType, fanout ? undefined : finalTo[0]),
+    // No unsubscribe header: Phoenix email is work email and nothing can be unsubscribed
+    // (owner, 10 Dec 2026: "never block any email under any situation").
     // Lets the send path tell a password reset from a newsletter, so a recipient's
     // unsubscribe cannot withhold their own account-recovery mail.
     notificationType: input.notificationType,

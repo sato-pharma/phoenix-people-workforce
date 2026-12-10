@@ -13,6 +13,9 @@
  * account-setup links — locking them out of their own account recovery, while the page they
  * clicked told them the opposite.
  *
+ * Since 10 Dec 2026 nothing withholds any email at all (owner: "never block any email under
+ * any situation"), so the paragraph below is history.
+ *
  * Hard bounces and complaints still suppress everything, including these. That is not a
  * preference the recipient expressed, it is the mailbox provider telling us the address is
  * undeliverable or that we are damaging our sending reputation — overriding it would not get

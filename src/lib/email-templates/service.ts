@@ -30,7 +30,6 @@ import { TOKEN_REGISTRY } from "./token-registry";
 import { sendPhoenixEmail, type SendPhoenixEmailAttachment, type SendPhoenixEmailResult } from "@/lib/email/send-phoenix-email";
 import type { CredentialEmailKind } from "@/lib/email/transactional-types";
 import type { NotificationOrigin } from "@/lib/notifications/confidence-gate";
-import { createUnsubscribeToken } from "@/lib/email/unsubscribe-token";
 import { getEmployeeDirectory, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -2948,28 +2947,6 @@ export async function sendTemplatedEmail(input: SendTemplatedEmailInput): Promis
     .update(JSON.stringify({ key, subject: rendered.subject, to: to.map((recipient) => recipient.email), context }))
     .digest("hex");
 
-  const authTemplateKeys: Set<string> = new Set([
-    EMAIL_TEMPLATE_KEYS.PASSWORD_SETUP,
-    EMAIL_TEMPLATE_KEYS.PASSWORD_RESET,
-    EMAIL_TEMPLATE_KEYS.PASSWORD_RESET_CODE,
-    EMAIL_TEMPLATE_KEYS.ACCOUNT_TEMPORARY_PASSWORD,
-    EMAIL_TEMPLATE_KEYS.SUPPORT_IDENTITY_CODE,
-    EMAIL_TEMPLATE_KEYS.USER_CREATED,
-  ]);
-  const unsubscribeHeaders = ((): Record<string, string> | undefined => {
-    if (authTemplateKeys.has(key)) return undefined;
-    const mailto = `<mailto:${process.env.NOTIFICATION_REPLY_TO || systemEmail.defaultReplyTo}?subject=unsubscribe>`;
-    const base = String(process.env.NOTIFICATION_DASHBOARD_URL ?? "").replace(/\/+$/, "");
-    const primary = to.length === 1 ? to[0].email : undefined;
-    // RFC 8058 one-click needs an HTTPS endpoint + a single recipient to mint a token for.
-    if (!base || !primary) return { "List-Unsubscribe": mailto };
-    const token = createUnsubscribeToken(primary, key);
-    return {
-      "List-Unsubscribe": `<${base}/api/email/unsubscribe/${token}>, ${mailto}`,
-      "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-    };
-  })();
-
   const dispatchDiagnostic = {
     managerEnrichment: enriched.diagnostic,
     sanitizedCounts: {
@@ -3010,7 +2987,6 @@ export async function sendTemplatedEmail(input: SendTemplatedEmailInput): Promis
     notificationType: input.origin?.notificationType ?? null,
     from: input.from ?? undefined,
     replyTo: input.replyTo ?? undefined,
-    headers: unsubscribeHeaders,
     html: rendered.html,
     idempotencyKey: input.idempotencyKey?.trim() || `template-${key}-${requestId}`,
     // Fall back to the template's own category (e.g. "Attendance") as `module` when the

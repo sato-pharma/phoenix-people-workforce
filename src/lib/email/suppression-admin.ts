@@ -8,10 +8,10 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 /**
  * The screen for addresses Phoenix refuses to email (owner, 2026-11-03).
  *
- * A bounce or a complaint writes `email_suppressions`, and from then on every email to that address is
- * silently skipped, salary and leave notices included. Nothing showed it: 6 active employees had been
- * blocked since 4 October and could not reset their own password. This shows who, and lets the Super Admin
- * lift a block on an address that has since been fixed.
+ * A bounce or a complaint used to write `email_suppressions`, and from then on every email to that address
+ * was silently skipped, salary and leave notices included. Since 10 Dec 2026 nothing writes it and the send
+ * path never reads it (owner: "never block any email under any situation"); this screen stays so a row left
+ * from before can still be seen and lifted.
  *
  * LIFTING IS NOT SENDING. It deletes one row and sends nothing, and no test email goes out from here.
  * A hard bounce usually means the mailbox did not exist, so a lift before the mailbox is created only earns
