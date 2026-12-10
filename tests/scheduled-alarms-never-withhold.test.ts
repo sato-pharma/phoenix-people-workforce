@@ -64,7 +64,9 @@ const ALARMS = [
  * scheduled one, so every other assertion below still applies to it. Only step 1 changes, and it
  * changes to pin the single clock: the `schedule:` leg must not come back.
  */
-const DISPATCH_ONLY = new Set(["synthetic-journeys.yml"]);
+// deploy-drift-check.yml joined on 2026-12-10: GitHub honoured its 30-minute schedule 53 times in 20 days, so
+// cron-job.org dispatches it through /api/cron/run-deploy-drift-check.
+const DISPATCH_ONLY = new Set(["synthetic-journeys.yml", "deploy-drift-check.yml"]);
 
 /**
  * The one scheduled workflow that MUST still be able to fail red, and why.

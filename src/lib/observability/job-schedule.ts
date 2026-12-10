@@ -289,6 +289,10 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // last 30 days and still caught both real outages (40 minutes and 8 hours). Never put it back to
   // one interval; see the grace note in this file's header.
   { slug: "phoenix-recruitment-email-intake", kind: "cron", schedule: "4-59/10 * * * *", graceSeconds: 20 * MINUTE },
+  // Every 30 minutes at :09 and :39 (10 Dec 2026): starts deploy-drift-check.yml on GitHub, whose own
+  // schedule GitHub honoured 53 times in 20 days. One hour of grace, so one skipped fire stays quiet.
+  // Must match scripts/cronjob-sync.mjs exactly. In-house only. NO watchingSince: a new declaration.
+  { slug: "phoenix-run-deploy-drift-check", kind: "cron", schedule: "9,39 * * * *", graceSeconds: 1 * HOUR },
   { slug: "phoenix-run-synthetic-journeys", kind: "cron", schedule: "17 5,8,11,14,17,20 * * *", graceSeconds: 2 * HOUR },
   { slug: "phoenix-direct-orders-rotate-sheet-token", kind: "cron", schedule: "23 3 * * 5", graceSeconds: 2 * HOUR },
   { slug: "phoenix-marketing-requests-rotate-sheet-token", kind: "cron", schedule: "43 3 * * 5", graceSeconds: 2 * HOUR },

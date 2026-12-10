@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
 import {
+  GITHUB_SCHEDULER_WORST_GAP_HOURS,
   GITHUB_WORKFLOW_WATCHES,
   assessGithubWorkflows,
   buildGithubWorkflowMessage,
@@ -32,6 +33,18 @@ function replaced(file: string, read: GithubWorkflowRead): GithubWorkflowRead[] 
   return allFresh().map((candidate) => (candidate.file === file ? read : candidate));
 }
 
+/** Started by cron-job.org through a Phoenix route, never by GitHub's scheduler. */
+const PHOENIX_DISPATCHED = ["deploy-drift-check.yml", "synthetic-journeys.yml"];
+
+/**
+ * Tight limits still on GitHub's schedule, each with its reason. The list only shrinks.
+ * attendance-weekly-digest.yml settles attendance to payroll, so moving its clock is its own change: its
+ * longest measured gap (22 hours) is over its 18-hour limit, so it can still alarm with nothing wrong.
+ */
+const KNOWN_TIGHT_ON_GITHUB_SCHEDULE: Record<string, string> = {
+  "attendance-weekly-digest.yml": "settles attendance to payroll; its clock is moved in its own change",
+};
+
 export function runGithubWorkflowWatchTests() {
   // The table is every workflow that really has a schedule, plus the one Phoenix dispatches. A commented
   // `schedule:` line does not count: two workflows carry one as a warning never to add it back.
@@ -40,9 +53,34 @@ export function runGithubWorkflowWatchTests() {
     .filter((file) => /^ {2}schedule:/m.test(readFileSync(`.github/workflows/${file}`, "utf8")));
   assert.deepEqual(
     GITHUB_WORKFLOW_WATCHES.map((watch) => watch.file).sort(),
-    [...scheduled, "synthetic-journeys.yml"].sort(),
+    [...scheduled, ...PHOENIX_DISPATCHED].sort(),
     "a scheduled workflow missing from the watch can stop firing with nobody told",
   );
+
+  // A LIMIT TIGHTER THAN GITHUB'S SCHEDULER KEEPS IS A FALSE ALARM (10 Dec 2026). deploy-drift-check.yml was
+  // held to 6 hours on a 30-minute `schedule:` that GitHub started 53 times in 20 days, so "Deploy drift check
+  // overdue" fired most days while every run succeeded. A watch under the measured worst gap must be on a
+  // workflow Phoenix dispatches, never on one GitHub's scheduler drives.
+  for (const watch of GITHUB_WORKFLOW_WATCHES) {
+    const onGithubSchedule = scheduled.includes(watch.file);
+    if (!onGithubSchedule || watch.maxAgeHours >= GITHUB_SCHEDULER_WORST_GAP_HOURS) continue;
+    if (watch.file in KNOWN_TIGHT_ON_GITHUB_SCHEDULE) continue;
+    assert.fail(
+      `${watch.file} is on GitHub's own schedule with a ${watch.maxAgeHours}-hour limit, under the ${GITHUB_SCHEDULER_WORST_GAP_HOURS}-hour ` +
+        "worst gap GitHub's scheduler leaves here, so it will raise \"overdue\" with nothing wrong. Dispatch it from Phoenix " +
+        "(see app/api/cron/run-deploy-drift-check/route.ts) or give it a limit of at least the worst gap.",
+    );
+  }
+  for (const file of Object.keys(KNOWN_TIGHT_ON_GITHUB_SCHEDULE)) {
+    const watch = GITHUB_WORKFLOW_WATCHES.find((candidate) => candidate.file === file);
+    assert.ok(
+      watch && scheduled.includes(file) && watch.maxAgeHours < GITHUB_SCHEDULER_WORST_GAP_HOURS,
+      `${file} no longer needs its place in KNOWN_TIGHT_ON_GITHUB_SCHEDULE: take it out, the list only shrinks`,
+    );
+  }
+  for (const file of PHOENIX_DISPATCHED) {
+    assert.ok(!scheduled.includes(file), `${file} is dispatched by Phoenix and must not carry a \`schedule:\` of its own as well`);
+  }
 
   // THE NIGHT GAP (17 Nov 2026). The synthetic journeys fire only by day, so their limit must exceed the
   // longest gap between two dispatches, overnight included — an 8-hour limit against a 9-hour night
