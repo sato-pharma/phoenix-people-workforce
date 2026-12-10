@@ -3583,7 +3583,7 @@ function runOriginCertificateCheckTests() {
   assert.match(workflow, /trap 'restore; exit 1' TERM INT/, "the renewal restores orange when the step is timed out or cancelled");
   assert.match(
     workflow,
-    /id: reorange\r?\n\s+if:\$\{\{ always\(\) && steps\.certificates\.outputs\.renew == '1' \}\}/,
+    /id: reorange\r?\n\s+if: \$\{\{ always\(\) && steps\.certificates\.outputs\.renew == '1' \}\}/,
     "an always() step re-reads every Access host and puts it orange whatever happened to the renewal",
   );
   assert.match(
