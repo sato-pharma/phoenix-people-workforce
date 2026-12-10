@@ -45248,8 +45248,9 @@ CREATE FUNCTION public.phx_sos_rows_attributed(p_period text) RETURNS TABLE(batc
   roster as (
     select
       ro.client_code, ro.official_line, ro.area_code, ro.region_code, ro.landing_brick_id,
-      count(*)     over (partition by ro.client_code, ro.official_line) as n,
-      row_number() over (partition by ro.client_code, ro.official_line order by ro.area_code) as rn
+      ro.weight as w,
+      sum(ro.weight) over (partition by ro.client_code, ro.official_line) as wsum,
+      row_number()   over (partition by ro.client_code, ro.official_line order by ro.area_code) as rn
     from public.sos_even_split_roster ro
     where ro.period = p_period
   ),
@@ -45284,13 +45285,22 @@ CREATE FUNCTION public.phx_sos_rows_attributed(p_period text) RETURNS TABLE(batc
     t.batch_id, t.invoice_period, t.distributor_code, t.official_line,
     ro.region_code, ro.area_code, ro.landing_brick_id, t.client_code,
     t.product_code, t.product_name, false,
-    round(t.qty / ro.n, 6)
-      + case when ro.rn = 1 then t.qty - round(t.qty / ro.n, 6) * ro.n else 0 end,
+    round(t.qty * ro.w / ro.wsum, 6)
+      + case when ro.rn = 1 then t.qty - (
+          select sum(round(t.qty * r2.w / r2.wsum, 6)) from roster r2
+          where r2.client_code = ro.client_code and r2.official_line = ro.official_line
+        ) else 0 end,
     t.discount,
-    round(coalesce(t.bonus_qty, 0) / ro.n, 6)
-      + case when ro.rn = 1 then coalesce(t.bonus_qty, 0) - round(coalesce(t.bonus_qty, 0) / ro.n, 6) * ro.n else 0 end,
-    round(coalesce(t.value, 0) / ro.n, 6)
-      + case when ro.rn = 1 then coalesce(t.value, 0) - round(coalesce(t.value, 0) / ro.n, 6) * ro.n else 0 end,
+    round(coalesce(t.bonus_qty, 0) * ro.w / ro.wsum, 6)
+      + case when ro.rn = 1 then coalesce(t.bonus_qty, 0) - (
+          select sum(round(coalesce(t.bonus_qty, 0) * r2.w / r2.wsum, 6)) from roster r2
+          where r2.client_code = ro.client_code and r2.official_line = ro.official_line
+        ) else 0 end,
+    round(coalesce(t.value, 0) * ro.w / ro.wsum, 6)
+      + case when ro.rn = 1 then coalesce(t.value, 0) - (
+          select sum(round(coalesce(t.value, 0) * r2.w / r2.wsum, 6)) from roster r2
+          where r2.client_code = ro.client_code and r2.official_line = ro.official_line
+        ) else 0 end,
     t.validation_state,
     true
   from tagged t
@@ -74782,7 +74792,9 @@ CREATE TABLE public.sos_even_split_roster (
     rep_name text,
     landing_brick_id text NOT NULL,
     frozen_at timestamp with time zone DEFAULT now() NOT NULL,
-    frozen_by text DEFAULT 'system'::text NOT NULL
+    frozen_by text DEFAULT 'system'::text NOT NULL,
+    weight numeric DEFAULT 1 NOT NULL,
+    CONSTRAINT sos_even_split_roster_weight_positive CHECK ((weight > (0)::numeric))
 );
 
 ALTER TABLE public.sos_even_split_roster OWNER TO postgres;
@@ -74792,6 +74804,12 @@ ALTER TABLE public.sos_even_split_roster OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.sos_even_split_roster IS 'FROZEN per-period roster for even-split customers. Written once when a period is first frozen and never recomputed — this is what makes a published month immutable when a rep later resigns.';
+
+--
+-- Name: COLUMN sos_even_split_roster.weight; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.sos_even_split_roster.weight IS 'Relative share of the even-split customer this area takes in the period: weight / sum(weight) over the customer''s roster. 1 everywhere is the equal split. Owner, 2026-12-10: EZ''s Giza areas take the bigger share in CNS November and December 2026.';
 
 --
 -- Name: sos_geography_version_seq; Type: SEQUENCE; Schema: public; Owner: postgres

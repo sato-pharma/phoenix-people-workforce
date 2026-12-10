@@ -98,18 +98,31 @@ function weighsOnEvenSplitRoster(period: string | null | undefined): boolean {
   return /^\d{4}-\d{2}$/.test(month) && month >= OFFICE_WEIGHTS_FOLLOW_EVEN_SPLIT_FROM;
 }
 
-/** One even-split base row as its roster shares it: an equal slice per area, the totals unchanged. */
+/**
+ * One even-split base row as its roster shares it: each area takes weight / sum(weight) — an equal
+ * slice when the roster carries no weights — and the totals are unchanged. The same shares
+ * phx_sos_rows_attributed deals in the rollup the matrix reads, so the Office weights see the
+ * customer where the matrix credits it (owner, 2026-12-10: EZ's Giza areas weigh double in CNS
+ * November and December 2026).
+ */
 function shareAcrossRoster(row: OfficeRespreadRow): OfficeRespreadRow[] {
   const areas = row.evenSplitAreas ?? [];
   if (!row.evenSplitApplied || areas.length === 0) return [row];
-  const parts = areas.length;
-  return areas.map((areaCode) => ({
-    ...row,
-    areaCode,
-    qty: (Number(row.qty) || 0) / parts,
-    salesValue: (Number(row.salesValue) || 0) / parts,
-    ...(row.effectiveUnits === undefined ? {} : { effectiveUnits: (Number(row.effectiveUnits) || 0) / parts }),
-  }));
+  const given = row.evenSplitWeights;
+  const weights = given && given.length === areas.length
+    ? given.map((weight) => (Number.isFinite(weight) && weight > 0 ? weight : 1))
+    : areas.map(() => 1);
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return areas.map((areaCode, index) => {
+    const share = weights[index] / total;
+    return {
+      ...row,
+      areaCode,
+      qty: (Number(row.qty) || 0) * share,
+      salesValue: (Number(row.salesValue) || 0) * share,
+      ...(row.effectiveUnits === undefined ? {} : { effectiveUnits: (Number(row.effectiveUnits) || 0) * share }),
+    };
+  });
 }
 
 /** Per area × product, what the respread moved. `net` is keyed by `areaProductKey`. */
