@@ -18,7 +18,11 @@ import {
   parseCarEvidenceMetadata,
   parseOutstationTypeFields,
 } from "@/app/api/outstation/request-body";
-import { logError } from "@/lib/observability/log";
+import { writeAuditLog } from "@/lib/admin/audit";
+import { afterResponse } from "@/lib/http/after-response";
+import { OutstationDuplicateClaimError } from "@/lib/outstation/duplicate-claim-error";
+import { isOutstationSubmitRefusal, submitRefusalReason } from "@/lib/outstation/submit-refusal";
+import { logError, logWarning } from "@/lib/observability/log";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { isWorkflowRegistryTransitionError } from "@/lib/workflow-registry/service";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -86,6 +90,8 @@ function outstationSubmitStatus(error: unknown) {
   if (isWorkflowRegistryTransitionError(error)) {
     return 409;
   }
+  // The same trip, ticket or receipt already on a live claim: a conflict with that claim, never a crash.
+  if (error instanceof OutstationDuplicateClaimError) return 409;
 
   const message = error instanceof Error ? error.message.toLowerCase() : "";
   if (
@@ -107,11 +113,14 @@ function outstationSubmitStatus(error: unknown) {
 }
 
 export async function POST(request: Request) {
+  // Who asked, for the refusal's log line and audit row — known once the session is read.
+  let caller: { hrId: string | null; loginId: string | null } | null = null;
   try {
     const csrfError = assertSameOriginMutation(request);
     if (csrfError) return csrfError;
 
     const access = await resolveAccessContext(request);
+    caller = { hrId: access.hrId, loginId: access.loginId ?? null };
     await assertPermission(access, "outstation", "create");
 
     const parsedBody = await parseJsonBody(request, SubmitBodySchema);
@@ -204,10 +213,33 @@ export async function POST(request: Request) {
     const status = outstationSubmitStatus(error);
     // Every refusal used to leave no trace at all, so "she gets an error when she submits" could
     // not be answered from anything: no row is saved and the HTTP log window is minutes long.
-    if (status !== 403) {
+    //
+    // 🔴 A REFUSAL IS AN ANSWER, NOT A FAILURE (10 Dec 2026). Every refusal was logged as an ERROR with
+    // no name on it, so the System Audit board filed an odometer photo it could not read, a meeting not
+    // on a Thursday or a fare over the railway's as "Outstation submit failed" — 16 rows in ten days,
+    // every one a rule doing its job — and could not say who had been refused. A refusal (any 4xx but
+    // 403) now leaves a WARNING line and a named audit_logs row (kept 12 months, after the reply); only
+    // an unexpected failure (5xx) is an ERROR, and it carries the person's HR ID too.
+    const reason = submitRefusalReason(error);
+    if (isOutstationSubmitRefusal(status)) {
+      logWarning("Outstation submit refused", {
+        labels: { event: "outstation_submit_refused", hrId: caller?.hrId ?? null, reason, status: String(status) },
+      });
+      if (caller?.loginId) {
+        const actorLoginId = caller.loginId;
+        await afterResponse("outstation_submit_refused_audit", () =>
+          writeAuditLog({
+            actorLoginId,
+            entityType: "outstation_request",
+            newValues: { hrId: caller?.hrId ?? null, reason, status },
+            summary: `Outstation claim refused at submit: ${message}`.slice(0, 500),
+          }),
+        );
+      }
+    } else if (status !== 403) {
       logError("Outstation submit failed", {
         error,
-        labels: { event: "outstation_submit_failed", status: String(status) },
+        labels: { event: "outstation_submit_failed", hrId: caller?.hrId ?? null, status: String(status) },
       });
     }
     return NextResponse.json(

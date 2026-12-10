@@ -27,6 +27,12 @@ import {
   type ScannedTrainTicket,
 } from "@/components/outstation/train-ticket-scan";
 import { isDistrictManagerRole } from "@/lib/outstation/dm-expense-rules";
+import {
+  arrivalRefusalScope,
+  clearOdometerRefusals,
+  readOdometerRefusals,
+  recordOdometerRefusal,
+} from "@/lib/outstation/odometer-refusal-memory";
 import { ticketScanApplies } from "@/lib/outstation/ticket-scan-rules";
 import { isNonTravelExpenseType, nonTravelAmountRefusal } from "@/lib/outstation/non-travel-expense";
 import { humanizeCode } from "@/lib/format/code-label";
@@ -682,6 +688,7 @@ export function MobileOutstationWizard({
     setCaptured(null);
     setCarEvidence(null);
     odometerRefusalsRef.current = 0;
+    clearOdometerRefusals(arrivalRefusalScope(employeeHrId));
     setCarEvidenceDraftId(buildDraftId());
     setExpenseType("traveling");
     setGoTicketAmount("");
@@ -704,7 +711,7 @@ export function MobileOutstationWizard({
     setIsReadingTickets(false);
     setTransportationType("car");
     setStep(1);
-  }, [draftKey, stopCarEvidenceCamera]);
+  }, [draftKey, employeeHrId, stopCarEvidenceCamera]);
 
   useEffect(() => {
     // The browser-wide draft from before 2026-10-26 cannot say whose claim it is, so it is removed
@@ -1629,7 +1636,8 @@ export function MobileOutstationWizard({
         body: JSON.stringify({
           ...requestPayload,
           carEvidenceImageDataUrl: isNonTravel ? undefined : carEvidence?.imageDataUrl,
-          odometerRefusedTries: odometerRefusalsRef.current,
+          // The page count, or the phone's if a reload emptied the page (odometer-refusal-memory.ts).
+          odometerRefusedTries: Math.max(odometerRefusalsRef.current, readOdometerRefusals(arrivalRefusalScope(employeeHrId))),
           ticketAttachments,
         }),
         headers: { "Content-Type": "application/json" },
@@ -1638,7 +1646,13 @@ export function MobileOutstationWizard({
       const payload = await response.json();
       // Counted, so the next arrival photo after an odometer refusal is kept for the approver instead of
       // refused again (owner, 2026-11-25; odometer-scan-rules.ts).
-      if (payload?.error === "odometer_refused") odometerRefusalsRef.current += 1;
+      // Kept on the phone too, so a reload or a reopened form cannot start it back at nought (9 Dec 2026).
+      if (payload?.error === "odometer_refused") {
+        odometerRefusalsRef.current = Math.max(
+          odometerRefusalsRef.current + 1,
+          recordOdometerRefusal(arrivalRefusalScope(employeeHrId)),
+        );
+      }
       if (!response.ok) {
         setMessage(payload.message ?? payload.error ?? "Unable to submit the request.");
         return;

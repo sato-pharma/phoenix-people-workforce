@@ -17,6 +17,12 @@ import {
 } from "@/lib/outstation/departure-location-refusals";
 import { DEPARTURE_PHOTO_LOCATION_REQUIRED_MESSAGE } from "@/lib/outstation/departure-photo-location";
 import { blankFrameRefusal } from "@/lib/outstation/blank-frame";
+import {
+  clearOdometerRefusals,
+  departureRefusalScope,
+  readOdometerRefusals,
+  recordOdometerRefusal,
+} from "@/lib/outstation/odometer-refusal-memory";
 import { cairoShortTime } from "@/lib/outstation/dm-expense-rules";
 
 /** One request still owing its departure photo. */
@@ -242,7 +248,11 @@ export function DeparturePhotoCard({
             latitude,
             locationLabel: capturedLocationLabel,
             longitude,
-            odometerRefusedTries: odometerRefusalsRef.current.get(request.id) ?? 0,
+            // The page count, or the phone's if a reload emptied the page (odometer-refusal-memory.ts).
+            odometerRefusedTries: Math.max(
+              odometerRefusalsRef.current.get(request.id) ?? 0,
+              readOdometerRefusals(departureRefusalScope(request.id)),
+            ),
           }),
           headers: { "Content-Type": "application/json" },
           method: "POST",
@@ -251,10 +261,17 @@ export function DeparturePhotoCard({
         // Counted per claim, so the next photo after an odometer refusal is kept for the approver
         // instead of refused again (owner, 2026-11-25; odometer-scan-rules.ts).
         if (payload?.error === "odometer_refused") {
-          odometerRefusalsRef.current.set(request.id, (odometerRefusalsRef.current.get(request.id) ?? 0) + 1);
+          odometerRefusalsRef.current.set(
+            request.id,
+            Math.max(
+              (odometerRefusalsRef.current.get(request.id) ?? 0) + 1,
+              recordOdometerRefusal(departureRefusalScope(request.id)),
+            ),
+          );
         }
         if (!response.ok) throw new Error(payload?.message || `Upload failed (${response.status})`);
 
+        clearOdometerRefusals(departureRefusalScope(request.id));
         stopCamera();
         setState({
           kind: "done",
