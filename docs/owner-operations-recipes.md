@@ -920,6 +920,11 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   الجمعية الشرعية (from Anti Infective's approved building `1ace0cb7-…`) with محمد عطية, بسمة عقل and محمد كمال; and
   عرب كلينك (her own 25 Nov door photo, CNS's timetable from building `f4c28765-…`) with محمد علاء يوسف and
   مصطفى العدلى. Pre-image `phoenix_crm_backup_20261210.hagar_polyclinic_customers`.
+- The same day, 15:26 Cairo, on his "make the كارمه am & pm": her AM row مستشفى الكرمه التخصصي was already validated at its
+  own door and stayed as it is; the PM building مستشفى الكرمة التخصصي (her AM sign photo, Anti Infective's point and
+  timetable, which names عادل فهمي) holds جيهان وجدي, هاني هلال, عادل فهمي and هايدي نبيل يوسف. صلاح الدين was
+  already her own building, approved with no timetable: هشام شعير and ابراهيم جمال are seated in `defc8138-…` with its
+  door photo as their evidence. Pre-image `phoenix_crm_backup_20261210.hagar_karma_salah_customers`.
 
 ## Satoslim
 
