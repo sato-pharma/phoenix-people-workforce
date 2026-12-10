@@ -495,6 +495,33 @@ export function runClosingOfficeRespreadTests() {
       /loadEvenSplitRosterAreas\(period\)/,
       "the closing rows are stamped with the month's frozen roster, so every respread caller inherits it",
     );
+
+    // 11b. A WEIGHTED ROSTER (owner, 2026-12-10: "IN NOVEMBER AND DECEMBER GIVE THE BIGGER EZ SHARE TO
+    // GIZA NOT CAIRO"). Each area takes weight / sum(weight) of the customer, exactly as
+    // phx_sos_rows_attributed deals it, so the Office weights follow the same unequal shares.
+    const weighted = buildOfficeRespread(
+      [distributorRow({ areaCode: "D21", salesValue: 10_000 }), evenSplit({ evenSplitWeights: [1, 3] }), ...OFFICE_ALIGNED],
+      "2026-11",
+      LINE,
+    );
+    near(weighted.areaShare.get("D21") ?? 0, 0.875, "weights 1:3 — D21 weighs its own 10,000 plus three quarters of the customer");
+    near(weighted.areaShare.get("D15") ?? 0, 0.125, "and D15 only its one quarter");
+    const wrongLength = buildOfficeRespread(
+      [distributorRow({ areaCode: "D21", salesValue: 10_000 }), evenSplit({ evenSplitWeights: [1, 3, 5] }), ...OFFICE_ALIGNED],
+      "2026-11",
+      LINE,
+    );
+    near(wrongLength.areaShare.get("D21") ?? 0, 0.75, "weights that do not line up with the areas fall back to equal shares");
+    assert.match(
+      repoFile("src/lib/sales/even-split-registry.ts"),
+      /\.select\("client_code,official_line,area_code,weight"\)/,
+      "the roster loader reads each area's weight",
+    );
+    assert.match(
+      repoFile("src/lib/sales/monthly-closing-details.ts"),
+      /\{ evenSplitWeights \}/,
+      "and the closing rows carry it to the respread",
+    );
   }
 
   runWiringChecks();
