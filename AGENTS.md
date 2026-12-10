@@ -133,6 +133,7 @@ His words: "put it among the golden rules and load all the golden rules … neve
 - 🔒 **Head Office products are in neither weekly nor monthly sales; their missing mapping is correct** — `.claude/rules/sales-closing.md`.
 - 🔒 **Fayoum and Beni Suef merge per line as a display fold** — `.claude/rules/sales-attribution.md`.
 - 🔒 **Product and medical knowledge belong to the Product Manager, never the Training Manager** — `.claude/rules/coaching.md`.
+- 🔒 **An achievement levelling uses RANGES, never several reps on one capped figure** (owner, 2026-12-10) — `.claude/rules/sales-closing.md`.
 
 - 🛑 **THE MOBILE APP IS FROZEN — DO NOT WORK IN IT, TOUCH IT, PLAN IT, MENTION IT OR ASK HIM ABOUT IT, UNTIL HE LIFTS THIS IN HIS OWN WORDS** (owner, 2026-09-29). The web app is the whole scope: no edit under `mobile/`, no Expo/EAS build or dispatch, no mobile PR, and no words — not in a `Next step:` line, a plan, a summary or a question. A mobile defect you notice is left alone. Only HE lifts it; if you cannot tell, it is still frozen; every other mobile rule is DORMANT. Refused by `.claude/hooks/mobile-freeze-guard.mjs`. Account: `docs/agents-owner-rules.md`, "The mobile-app freeze". `the-mobile-app-is-frozen-until-he-lifts-it`
 

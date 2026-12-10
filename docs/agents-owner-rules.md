@@ -8444,14 +8444,38 @@ CNS rep above 124% for the month or 130–135% for semester 2 (Jul–Dec), then 
 from the people whose semester achievement is high … and give to the people whose semester
 achievement is low … play it with the Office distribution". Shown a 120% cap that took Assuit 2's
 November to 54.7%, he answered "not all the office share, only part of it … maybe in the seventies,
-72/73 … so it is not too noticeable". So: a semester above 120% comes down to 120%, but no giver's
-November goes below 73%. Sohag1 (Marian Samir, 129.7% → 120.0%, November 75.7%), Assuit 2 (Bishoy
-Bahaa, 131.8% → 124.5%, November 73.0%, the floor) and Dakahlia 1 (Batool Rafiq, 122.1% → 120.0%)
-give 348,400.00 EGP. 🔴 **Only a rep present the WHOLE semester is paid incentive** (his words the same
-evening: "anyone hired in 8, in 9 or after, remove him … the one who gets the incentive is the one
-present the whole semester from July to December"), so the money goes only to the nineteen reps
-active and seated before July: Sharkia 1 (Amr Mohamed), Menoufia 1 (Nada Saied) and Assuit 1 (Mina
-Khaled) rise to one semester level, 54.93% (`office-owner-exception.ts`, CNS 2026-11). He ordered the same levelling for closing 12, before December is published.
+72/73 … so it is not too noticeable". 🔴 **Only a rep present the WHOLE semester is paid incentive**
+(his words the same evening: "anyone hired in 8, in 9 or after, remove him … the one who gets the
+incentive is the one present the whole semester from July to December"), so only the nineteen reps
+active and seated before July give or take.
+
+### The ranges golden rule — a levelling never lands reps on one capped figure — owner, 2026-12-10
+
+His words, the same evening, in Arabic, translated: "Don't put 120 and 120. I don't want many fixed
+numbers, or they will know we are capping. Put a range, for example 116 to 120: that is the semester
+maximum, and you move inside it. The same for the minimum. And the same for the monthly figure: never
+fix one number with several reps one after another." So in every levelling (any line, November 2026
+onward) the semester maximum, the minimum and the givers' month are each a RANGE, the figures are
+distinct and non-round, and no two reps share a capped semester or month figure. The first build
+(three givers on 120.00% / 120.00% / a 73.00% floor, three takers on 54.93%) is exactly what he refused.
+
+**November 2026, as shipped** (`office-owner-exception.ts`, CNS 2026-11; 434,292.28 EGP, moves sum to
+zero). Assuit 2 (Bishoy Bahaa) cannot reach the band without his November falling to about 39–55%;
+asked, he chose "meet halfway" (November about 62–65%, semester about 121–122%), and for the lowest
+reps a 53–58% band. Givers: Assuit 2 131.8% → 122.16% semester (November 63.40%), Sohag1 (Marian
+Samir) 129.7% → 119.37% (73.19%), Dakahlia 1 (Batool Rafiq) 122.1% → 118.43% (86.86%). Takers:
+Sharkia 1 (Amr Mohamed) 47.6% → 54.87%, Assuit 1 (Mina Khaled) 51.5% → 56.38%, Menoufia 1 (Nada Saied)
+50.4% → 57.50%, Qalubeya (Yasmeen Samy) 57.35% → 57.89%, so the bottom is not a cluster. Highest
+November: Amr Gbr, 119.54%.
+
+**December 2026 (closing 12), his order "apply the same ranges to December's levelling"**, before
+December is published: only the nineteen full-semester reps give or take (seat tenure applies, so
+Mohamed Gamal, Giza - Giza Centers, seated 2026-12-01, counts on December only and is not one of
+them); the Jul–Dec semester maximum spread over 116–120%; givers' December spread around 73% (about
+70–76%), never one floor; the lowest semesters spread over 53–58%; no two of the nineteen share a
+semester or a December figure; moves sum to zero. If December puts Bishoy far outside the band again,
+put his case back to the owner as a question — "meet halfway" was his November answer. First freeze
+`sos_even_split_roster` for 2026-12 by hand; nothing freezes it.
 
 ## The store-split rulings of 2026-10-09 — twelve more names, and the keywords behind all of them
 

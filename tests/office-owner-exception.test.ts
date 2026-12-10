@@ -132,20 +132,24 @@ export function runOfficeOwnerExceptionTests() {
   }
 
   // 5. CNS NOVEMBER 2026 (owner, 2026-12-10): the three highest semesters give part of their Office
-  // share and the three lowest full-semester reps take it — on the same synthetic month, each area moves by its approved amount.
+  // share and the four lowest full-semester reps take it, every figure inside his ranges and none shared
+  // (the ranges golden rule, same evening) — on the same synthetic month, each area moves by its approved amount.
   {
     assert.ok(NOVEMBER, "CNS 2026-11 carries the owner's exception");
     assert.deepEqual(
       Object.entries(NOVEMBER!.moves).sort(),
-      [["D12", 92_149.91], ["D21", -42_782.75], ["D24", 200_892.78], ["UE3", 55_357.31], ["UE4", -131_096.09], ["UE5", -174_521.16]],
-      "three highest semesters give 348,400.00; the three lowest full-semester reps take it",
+      [["D11", 11_804.95], ["D12", 144_494.82], ["D21", -74_645.82], ["D24", 199_162.62], ["UE3", 78_829.89], ["UE4", -173_814.51], ["UE5", -185_831.95]],
+      "three highest semesters give 434,292.28; the four lowest full-semester reps take it",
     );
     const novTotal = Object.values(NOVEMBER!.moves).reduce((sum, egp) => sum + egp, 0);
     assert.ok(Math.abs(novTotal) < 0.005, `the November moves sum to zero, got ${novTotal}`);
     assert.ok(
-      Math.abs(Object.values(NOVEMBER!.moves).filter((egp) => egp > 0).reduce((sum, egp) => sum + egp, 0) - 348_400) < 0.005,
-      "348,400.00 EGP is moved",
+      Math.abs(Object.values(NOVEMBER!.moves).filter((egp) => egp > 0).reduce((sum, egp) => sum + egp, 0) - 434_292.28) < 0.005,
+      "434,292.28 EGP is moved",
     );
+    // No two moves are the same amount — identical figures are what the ranges rule forbids.
+    const amounts = Object.values(NOVEMBER!.moves).map((egp) => egp.toFixed(2));
+    assert.equal(new Set(amounts).size, amounts.length, "no two areas move the same amount");
     const respread = buildOfficeRespread(monthRows("CNS"), "2026-11", "CNS");
     const byArea = valueByArea(respread.net);
     for (const areaCode of AREAS) {
