@@ -128,13 +128,33 @@ export function firstNameOf(fullName: string | null | undefined): string | null 
 }
 
 const ARABIC_DIGITS = /[٠-٩۰-۹]/g;
+/** The invisible direction marks an Arabic keyboard can leave around a number. */
+const DIRECTION_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/** The text with Arabic-Indic and Persian digits as 0–9 and no invisible direction marks. */
+export function westernDigits(value: string | null | undefined): string {
+  return (value ?? "").replace(DIRECTION_MARKS, "").replace(ARABIC_DIGITS, (d) => String((d.charCodeAt(0) & 0xf) % 10));
+}
+
+/**
+ * A phone as Easy Orders' API takes it, or null when it would be refused (10 Dec 2026: a buyer's second phone typed
+ * in Arabic digits, ٠١٢٢…, which Easy Orders' own checkout kept as typed, had its API refuse the replacement order
+ * six times — "phone_alt must contain 7 to 15 digits, optionally prefixed by + and separated by spaces, dashes,
+ * dots or parentheses"). Digits become 0–9; what is left must be exactly that rule.
+ */
+export function easyOrdersPhone(value: string | null | undefined): string | null {
+  const western = westernDigits(value).trim();
+  if (!/^\+?[0-9\s\-.()]+$/.test(western)) return null;
+  const digits = western.replace(/\D/g, "").length;
+  return digits >= 7 && digits <= 15 ? western : null;
+}
 
 /**
  * An Egyptian mobile number in international form (+201XXXXXXXXX), or null when the text is not one.
  * Buyers type 01…, 201…, +20 1…, 0020 1… and Arabic-Indic digits; anything else is not messaged.
  */
 export function egyptianMobileE164(phone: string | null | undefined): string | null {
-  const western = (phone ?? "").replace(ARABIC_DIGITS, (d) => String((d.charCodeAt(0) & 0xf) % 10));
+  const western = westernDigits(phone);
   let digits = western.replace(/\D/g, "");
   if (digits.startsWith("0020")) digits = digits.slice(4);
   else if (digits.startsWith("20") && digits.length === 12) digits = digits.slice(2);

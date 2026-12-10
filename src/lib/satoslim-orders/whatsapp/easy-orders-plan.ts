@@ -1,5 +1,5 @@
 import type { NewEasyOrder } from "../easy-orders-client";
-import { egyptianMobileE164, satoslimUnits, type EasyOrdersOrder } from "../normalize";
+import { easyOrdersPhone, egyptianMobileE164, satoslimUnits, type EasyOrdersOrder } from "../normalize";
 import { formatEgp, offerName, satoslimOfferChoice, SATOSLIM_OFFERS, SATOSLIM_ROUTE_WINDOW_MS, type SatoslimAnswers, type SatoslimOffer } from "./rules";
 
 /**
@@ -261,6 +261,7 @@ export function replacementBlocker(order: EasyOrdersOrder): string | null {
   const item = items[0];
   if (items.length !== 1 || !item || !/sato\s*slim/i.test(item.product?.name ?? "") || !text(item.product_id)) return "The order holds more than one SatoSlim line, or Easy Orders gave no product id.";
   if (!text(order.full_name) || !text(order.phone) || !text(order.address)) return "The order has no name, phone or address to copy.";
+  if (!easyOrdersPhone(order.phone)) return "The order's phone is not one Easy Orders accepts, so a replacement cannot be made.";
   return null;
 }
 
@@ -284,7 +285,9 @@ export function replacementOrderBody(order: EasyOrdersOrder, offer: { boxes: num
   const note = [EASY_ORDERS_NOTES.replacement(order.short_id, offer.boxes, offer.price), buyerNote ? `ملاحظة العميل على الطلب الأصلي: ${buyerNote}` : ""].filter(Boolean).join("\n").slice(0, ORDER_NOTE_MAX);
   const tracking = order.metadata && typeof order.metadata === "object" ? (order.metadata as { tracking?: unknown }).tracking : undefined;
   const government = text(order.government);
-  const phoneAlt = text(order.phone_alt);
+  // 🔴 Both phones go as Easy Orders's API takes them: its checkout keeps Arabic digits as typed, its create refuses them.
+  // A second phone that still cannot be taken is left off; the order keeps its main one.
+  const phoneAlt = easyOrdersPhone(text(order.phone_alt));
   const utmSource = text(order.utm_source);
   const utmCampaign = text(order.utm_campaign);
   const variantId = text(item.variant_id);
@@ -295,7 +298,7 @@ export function replacementOrderBody(order: EasyOrdersOrder, offer: { boxes: num
     metadata: { phoenix: { reason: "satoslim_whatsapp_offer", replaces_order: order.short_id }, ...(tracking && typeof tracking === "object" ? { tracking } : {}) },
     note,
     payment_method: order.payment_method!.trim(),
-    phone: order.phone!.trim(),
+    phone: easyOrdersPhone(order.phone)!,
     ...(phoneAlt ? { phone_alt: phoneAlt } : {}),
     products: [{ price: Math.round((offer.price / offer.boxes) * 100) / 100, product_id: item.product_id!.trim(), quantity: offer.boxes, ...(variantId ? { variant_id: variantId } : {}) }],
     ref: `phoenix-satoslim-${order.short_id}-${offer.boxes}`,
