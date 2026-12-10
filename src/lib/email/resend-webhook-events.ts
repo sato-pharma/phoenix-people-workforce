@@ -1,7 +1,6 @@
 import crypto from "crypto";
 
 import { redactCredentialLinksInJson } from "@/lib/email/credential-redaction";
-import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type ResendDeliveryStatus =
@@ -133,44 +132,6 @@ export function isDuplicateKeyError(error: unknown): boolean {
   return message.includes("duplicate key") || message.includes("unique constraint");
 }
 
-/**
- * A bounce sub-type that refuses the MESSAGE, not the mailbox: the address is fine, and the next
- * different message reaches it. Resend (SES) names them under `data.bounce.subType`.
- */
-const MESSAGE_REFUSAL_SUBTYPES: ReadonlySet<string> = new Set(["contentrejected", "attachmentrejected", "messagetoolarge"]);
-
-/**
- * Map a delivery event to a suppression decision (or null if it should not suppress).
- *  - complaint  → permanent (fail-closed: never re-email a spam complaint)
- *  - a refusal of the message's content, attachment or size → no block: the mailbox is real.
- *  - hard bounce → permanent; a transient/undetermined bounce gets a 7-day expiry so it
- *    auto-recovers. Unknown/empty bounce type is treated as hard (reputation-safe).
- *
- * Resend's real shape is `bounce: { type: "Permanent" | "Transient" | "Undetermined", subType:
- * "General" | "NoEmail" | "ContentRejected" | … }` — BOTH fields are read. Reading `subType ?? type`
- * saw only "ContentRejected", never "Transient", so on 9 Dec 2026 one job offer Yahoo refused
- * for its content blocked three live work mailboxes for good, the HR Manager's included.
- */
-export function suppressionReasonForEvent(
-  row: Pick<DeliveryEventRow, "status" | "raw_event">,
-): { reason: "hard_bounce" | "complaint"; expiresAt: string | null } | null {
-  if (row.status === "complained") return { reason: "complaint", expiresAt: null };
-  if (row.status === "bounced") {
-    const data = (row.raw_event?.data ?? {}) as Record<string, unknown>;
-    const bounce = (typeof data.bounce === "object" && data.bounce ? data.bounce : {}) as Record<string, unknown>;
-    const words = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "");
-    const subType = words(bounce.subType);
-    if (MESSAGE_REFUSAL_SUBTYPES.has(subType)) return null;
-    const kinds = [words(bounce.type), subType, words(data.type)];
-    const soft = kinds.some((kind) => kind.includes("transient") || kind.includes("soft") || kind.includes("undetermined"));
-    return {
-      reason: "hard_bounce",
-      expiresAt: soft ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() : null,
-    };
-  }
-  return null;
-}
-
 function firstText(...values: unknown[]) {
   for (const value of values) {
     const normalized = textOrNull(value);
@@ -233,31 +194,7 @@ export async function recordResendWebhookEvent(row: DeliveryEventRow): Promise<{
     throw result.error;
   }
 
-  // Feed the durable suppression list on bounce/complaint (most-recent status wins via
-  // onConflict address). A suppression write failure must not fail the webhook ack — the
-  // delivery event is already recorded.
-  const decision = suppressionReasonForEvent(row);
-  if (decision && row.recipients.length > 0) {
-    const now = new Date().toISOString();
-    const suppressions = Array.from(new Set(row.recipients.map((address) => address.trim().toLowerCase())))
-      .filter(Boolean)
-      .map((address) => ({
-        address,
-        bounce_subtype: row.failure_reason,
-        expires_at: decision.expiresAt,
-        reason: decision.reason,
-        source: "resend_webhook",
-        updated_at: now,
-      }));
-    if (suppressions.length > 0) {
-      const suppressionResult = await supabase
-        .from("email_suppressions")
-        .upsert(suppressions, { onConflict: "address" });
-      if (suppressionResult.error && !isDuplicateKeyError(suppressionResult.error)) {
-        logError("Failed to upsert email suppressions from Resend webhook", { labels: { event: "resend_webhook_suppression_upsert_failed" }, error: suppressionResult.error });
-      }
-    }
-  }
-
+  // A bounce or a complaint is RECORDED here and never blocks the address (owner, 10 Dec 2026:
+  // "never block any email under any situation"). Nothing writes the old block list any more.
   return { duplicate: false };
 }

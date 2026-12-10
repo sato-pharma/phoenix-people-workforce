@@ -14,7 +14,7 @@ import {
   type PreparedEmail,
   type ProviderSendResult,
 } from "../src/lib/email/email-providers.ts";
-import { parseResendWebhookEvent, suppressionReasonForEvent } from "../src/lib/email/resend-webhook-events.ts";
+import { parseResendWebhookEvent } from "../src/lib/email/resend-webhook-events.ts";
 
 const sampleEmail: PreparedEmail = {
   from: "Phoenix <no-reply@phoenix.example>",
@@ -337,7 +337,7 @@ export async function runEmailProviderFailoverTests() {
   }
 
   // 14) Resend's `email.failed` webhook states its cause under data.failed.reason — record it, and
-  //     never let a failed send suppress the address: the recipient did nothing wrong.
+  //     (nothing blocks an address any more: tests/email-never-blocked.test.ts).
   {
     const row = parseResendWebhookEvent(
       { created_at: "2026-09-28T18:45:50Z", data: { email_id: "R-f", failed: { reason: "reached_daily_quota" }, to: ["someone@example.com"] }, type: "email.failed" },
@@ -346,7 +346,6 @@ export async function runEmailProviderFailoverTests() {
     assert.equal(row.status, "failed");
     assert.equal(row.failure_reason, "reached_daily_quota", "the failed reason must be recorded");
     assert.equal(row.provider_message_id, "R-f");
-    assert.equal(suppressionReasonForEvent(row), null, "a provider-side failure must never suppress the recipient");
   }
 
   // 15) ONE RESEND ACCOUNT, ONE BREVO ACCOUNT — NOTHING ELSE (owner, 2026-11-06: "keep a free Resend

@@ -101,8 +101,8 @@ export async function sendWebsiteApplyConfirmation(input: {
         from: satoEmailFrom(systemEmail.satoComposerFromEmail),
         html,
         idempotencyKey,
-        // Transactional: a confirmation of an action the person just took, so a stale marketing
-        // unsubscribe must not withhold it (see loadSuppressedRecipients).
+        // Transactional: a confirmation of an action the person just took. Nothing withholds an
+        // email any more (owner, 10 Dec 2026), so no unsubscribe can stop it.
         notificationType: "careers_application_confirmation",
         origin: {
           eventType: "careers_application_confirmation",
