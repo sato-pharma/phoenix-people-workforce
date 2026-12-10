@@ -21,12 +21,13 @@ import {
 
 const PERIOD = "2026-10";
 const OCTOBER = OFFICE_OWNER_EXCEPTIONS.find((entry) => entry.line === "CNS" && entry.period === PERIOD);
+const NOVEMBER = OFFICE_OWNER_EXCEPTIONS.find((entry) => entry.line === "CNS" && entry.period === "2026-11");
 
 const AREAS = [
-  // the seventeen in the table, plus three that are in neither list
+  // October's seventeen, plus three in neither October list (November moves D12), plus D21 for November
   "UE4", "UE5", "CA1", "GZ5", "AB1",
   "CA3", "GZ2", "GZ7", "D25", "D23", "GZ4", "UE3", "GZ1", "D22", "D24", "D11", "UE1",
-  "AB2", "D12", "UE6",
+  "AB2", "D12", "UE6", "D21",
 ];
 
 function row(overrides: Partial<OfficeRespreadRow>): OfficeRespreadRow {
@@ -123,10 +124,41 @@ export function runOfficeOwnerExceptionTests() {
 
   // 3. Every other month and line is the bare rule: an aligned month nets to zero.
   {
-    for (const [line, period] of [["CNS", "2026-09"], ["CNS", "2026-11"], ["Pedia", "2026-10"]] as const) {
+    for (const [line, period] of [["CNS", "2026-09"], ["CNS", "2026-12"], ["Pedia", "2026-10"], ["Pedia", "2026-11"]] as const) {
       const respread = buildOfficeRespread(monthRows(line), period, line);
       const moved = [...respread.net.values()].reduce((sum, cell) => sum + Math.abs(cell.value), 0);
       assert.ok(moved < 0.01, `${line} ${period} moves nothing, moved ${moved}`);
+    }
+  }
+
+  // 5. CNS NOVEMBER 2026 (owner, 2026-12-10): the three highest semesters give part of their Office
+  // share and the four lowest full-semester reps take it, every figure inside his ranges and none shared
+  // (the ranges golden rule, same evening) — on the same synthetic month, each area moves by its approved amount.
+  {
+    assert.ok(NOVEMBER, "CNS 2026-11 carries the owner's exception");
+    assert.deepEqual(
+      Object.entries(NOVEMBER!.moves).sort(),
+      [["D11", 11_804.95], ["D12", 144_494.82], ["D21", -74_645.82], ["D24", 199_162.62], ["UE3", 78_829.89], ["UE4", -173_814.51], ["UE5", -185_831.95]],
+      "three highest semesters give 434,292.28; the four lowest full-semester reps take it",
+    );
+    const novTotal = Object.values(NOVEMBER!.moves).reduce((sum, egp) => sum + egp, 0);
+    assert.ok(Math.abs(novTotal) < 0.005, `the November moves sum to zero, got ${novTotal}`);
+    assert.ok(
+      Math.abs(Object.values(NOVEMBER!.moves).filter((egp) => egp > 0).reduce((sum, egp) => sum + egp, 0) - 434_292.28) < 0.005,
+      "434,292.28 EGP is moved",
+    );
+    // No two moves are the same amount — identical figures are what the ranges rule forbids.
+    const amounts = Object.values(NOVEMBER!.moves).map((egp) => egp.toFixed(2));
+    assert.equal(new Set(amounts).size, amounts.length, "no two areas move the same amount");
+    const respread = buildOfficeRespread(monthRows("CNS"), "2026-11", "CNS");
+    const byArea = valueByArea(respread.net);
+    for (const areaCode of AREAS) {
+      const approved: number = NOVEMBER!.moves[areaCode] ?? 0;
+      const moved: number = byArea.get(areaCode) ?? 0;
+      assert.ok(
+        Math.abs(moved - approved) < 0.05,
+        `Nov ${areaCode}: Office value moved ${moved.toFixed(2)} EGP, approved ${approved.toFixed(2)}`,
+      );
     }
   }
 

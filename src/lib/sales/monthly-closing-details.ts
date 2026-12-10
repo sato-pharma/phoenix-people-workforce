@@ -21,7 +21,7 @@ import {
   type OperationalRegionResolver,
 } from "@/lib/sales/closing-organogram-regions";
 import { closingAreaOf, isRebookedRow } from "@/lib/sales/closing-row-area";
-import { evenSplitKey, loadEvenSplitCustomerKeys } from "@/lib/sales/even-split-registry";
+import { evenSplitKey, loadEvenSplitCustomerKeys, loadEvenSplitRosterAreas } from "@/lib/sales/even-split-registry";
 import { resolveMedicalRepSosAreaCodes } from "@/lib/sales/medical-rep-area-scope";
 import { loadSalesReferenceData, type SalesReferenceData } from "@/lib/sales/monthly-distributor-import";
 import { resolveTargetLineCode } from "@/lib/sales/monthly-targets";
@@ -161,6 +161,11 @@ export type ClosingDetailRow = {
    * store city split; see StoreSplitRow.evenSplitApplied and even-split-registry.ts.
    */
   evenSplitApplied: boolean;
+  /**
+   * For an `evenSplitApplied` row, the areas this month's FROZEN roster shares it across — see
+   * StoreSplitRow.evenSplitAreas. Absent when the row is not registered or the month has no roster.
+   */
+  evenSplitAreas?: readonly string[];
   /** Data quality, NOT an exclusion — the row still counts, it just has no traceable outlet. */
   missingClientCode: boolean;
   validationState: string;
@@ -757,7 +762,7 @@ export async function loadMonthlyClosingDetails(
 
   // The three period-independent reads come from `shared` when a caller looping over months handed
   // them in — the same function, already running once for the whole request — else from here.
-  const [batchIds, references, operationalRegions, evenSplitCustomers, prices] = await Promise.all([
+  const [batchIds, references, operationalRegions, evenSplitCustomers, prices, evenSplitRoster] = await Promise.all([
     validatedBatchIdsForPeriod(period),
     shared?.references ?? loadSalesReferenceData({ includeCustomerBricks: false }),
     // The org chart, for the region relabel below. Fails soft to geography, so an unreadable chart
@@ -770,6 +775,9 @@ export async function loadMonthlyClosingDetails(
     // The price each row is valued at IN THIS MONTH. Not `references.products`, whose price is the
     // product master's flat one — see resolveClosingDetailFactoryPrice.
     loadProductPeriodPrices(),
+    // The areas each registered customer is shared across THIS month (the frozen roster), so the
+    // Office respread can weigh it where the matrix credits it — see StoreSplitRow.evenSplitAreas.
+    loadEvenSplitRosterAreas(period),
   ]);
 
   // 🔴 A MEDICAL REP SEES THEIR OWN AREA, NOT THEIR REGION. The engine reads their SELF scope at region
@@ -840,6 +848,9 @@ export async function loadMonthlyClosingDetails(
     const effectiveUnits = qty;
     const isDirect = raw.is_direct === true;
     const clientCode = text(raw.client_code);
+    const evenKey = evenSplitKey(clientCode, text(raw.official_line));
+    const evenSplitApplied = evenSplitCustomers.has(evenKey);
+    const evenSplitAreas = evenSplitApplied ? evenSplitRoster.get(evenKey) : undefined;
     const isConfidential = isRestrictedProductCode(productCode);
     const invoicePeriod = text(raw.invoice_period);
     const sheetValue = num(raw.value);
@@ -909,7 +920,8 @@ export async function loadMonthlyClosingDetails(
       isConfidential,
       // The raw invoice puts this customer's whole month in one area; the rollup the Closing Matrix
       // reads has already shared it out. Nothing in the row itself shows that, so it is stamped here.
-      evenSplitApplied: evenSplitCustomers.has(evenSplitKey(clientCode, text(raw.official_line))),
+      evenSplitApplied,
+      ...(evenSplitAreas && evenSplitAreas.length > 0 ? { evenSplitAreas } : {}),
       missingClientCode: !clientCode,
       validationState: text(raw.validation_state),
 

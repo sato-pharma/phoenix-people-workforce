@@ -72,6 +72,46 @@ import { applyOfficeOwnerException, officeOwnerExceptionFor } from "@/lib/sales/
 /** A closing detail row, narrowed to what this rule reads. See RespreadRow. */
 export type OfficeRespreadRow = RespreadRow;
 
+/**
+ * 🔴 FROM THE NOVEMBER 2026 CLOSING AN EVEN-SPLIT CUSTOMER WEIGHS ON ITS ROSTER'S AREAS, NOT ON ITS
+ * INVOICE'S ONE AREA (owner, 2026-12-10: "fix Ali Hassan and Mahmoud").
+ *
+ * The weights are each area's share of the line's non-Office VALUE, read from the closing detail
+ * rows — the RAW invoice. An even-split customer (sos_even_split_customers: EZ 1011654, the Railways
+ * tender 404657) is ONE area on the raw invoice, while the rollup the Closing Matrix reads deals it
+ * evenly over the month's frozen roster. So the matrix credited the customer's sales to eleven
+ * areas and the Office weights still gave its whole value to one, and because Office is about twice
+ * the rest of CNS, that one area took roughly two EGP of Office for every EGP of the customer: on
+ * the live CNS November 2026 closing, Cairo East 1 (the 3,000-box Railways tender) carried 984,257
+ * EGP of Office and Heliopolis (EZ) 612,060, the two largest credits in the country, at 215.9% and
+ * 186.3% — after the rollup had already spread both customers. Here such a row is shared across
+ * `evenSplitAreas` before the weights are taken, exactly as phx_sos_rows_attributed shares it.
+ *
+ * Gated to November 2026 onward so no published month moves (October and earlier keep the weights
+ * they were published on). A row with no roster areas keeps its invoiced area, which is also what
+ * the database does for a month whose roster was never frozen.
+ */
+export const OFFICE_WEIGHTS_FOLLOW_EVEN_SPLIT_FROM = "2026-11";
+
+function weighsOnEvenSplitRoster(period: string | null | undefined): boolean {
+  const month = String(period ?? "").trim();
+  return /^\d{4}-\d{2}$/.test(month) && month >= OFFICE_WEIGHTS_FOLLOW_EVEN_SPLIT_FROM;
+}
+
+/** One even-split base row as its roster shares it: an equal slice per area, the totals unchanged. */
+function shareAcrossRoster(row: OfficeRespreadRow): OfficeRespreadRow[] {
+  const areas = row.evenSplitAreas ?? [];
+  if (!row.evenSplitApplied || areas.length === 0) return [row];
+  const parts = areas.length;
+  return areas.map((areaCode) => ({
+    ...row,
+    areaCode,
+    qty: (Number(row.qty) || 0) / parts,
+    salesValue: (Number(row.salesValue) || 0) / parts,
+    ...(row.effectiveUnits === undefined ? {} : { effectiveUnits: (Number(row.effectiveUnits) || 0) / parts }),
+  }));
+}
+
 /** Per area × product, what the respread moved. `net` is keyed by `areaProductKey`. */
 export type OfficeRespread = ContributionRespread;
 
@@ -105,6 +145,7 @@ export function buildOfficeRespread(
 
   const base: OfficeRespreadRow[] = [];
   const moved: OfficeRespreadRow[] = [];
+  const followRoster = weighsOnEvenSplitRoster(period);
   for (const row of rows) {
     // The population is the DISTRIBUTOR half of the closing, exactly as the matrix defines it, and
     // exactly the population the locked golden rule weights on: direct orders carry no area at all,
@@ -114,6 +155,7 @@ export function buildOfficeRespread(
     if (row.isConfidential === true) continue;
     if (!isOfficeAllocationLine(row.officialLine)) continue;
     if (isOfficeDistributorCode(row.distributorCode)) moved.push(row);
+    else if (followRoster) base.push(...shareAcrossRoster(row));
     else base.push(row);
   }
 

@@ -1091,6 +1091,17 @@ export type StoreSplitRow = {
    * hand-apportioned tell, removed 2026-09-07, was blind to this case.
    */
   evenSplitApplied?: boolean;
+  /**
+   * For an `evenSplitApplied` row, the areas the month's FROZEN roster (sos_even_split_roster)
+   * shares it across — the same areas phx_sos_rows_attributed deals it onto in the rollup the
+   * Closing Matrix reads. Absent or empty when the month has no frozen roster, which is also when
+   * the database itself leaves the row on its invoiced area.
+   *
+   * Read by the Office respread's WEIGHTS from November 2026 (closing-office-respread.ts), so an
+   * even-split customer weighs on the areas the matrix credits it to, not on the one area its raw
+   * invoice names. Never read by the city split, which leaves these rows alone entirely.
+   */
+  evenSplitAreas?: readonly string[];
   officialLine: string;
   productCode: string;
   qty: number;

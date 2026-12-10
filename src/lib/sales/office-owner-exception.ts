@@ -77,6 +77,66 @@ export const OFFICE_OWNER_EXCEPTIONS: readonly OfficeOwnerException[] = [
       UE1: 52_975.76, // Minia 1
     },
   },
+  {
+    // ─────────────────────────────────────────────────────────────────────────
+    // CNS · NOVEMBER 2026 (owner, 2026-12-10, Cairo evening)
+    //
+    // His words: "no rep to be achieving more than maximum 124", "give the highest office share to
+    // the least achievements and the least office share to the highest achievements … after you fix
+    // Ali Hassan and Mahmoud", "I don't want anyone semester achieving more than 130 135%", and "in
+    // closing 11 and closing 12 … bring down the people whose semester achievements are high so they
+    // are not paid absurd amounts, and give it to the people who are down".
+    //
+    // FIRST THE FIX, which is not this entry: November's even-split roster was never frozen and the
+    // Office weights ignored the even split (closing-office-respread.ts,
+    // OFFICE_WEIGHTS_FOLLOW_EVEN_SPLIT_FROM), so Cairo East 1 read 279.7% and Heliopolis 237.1%.
+    // With both fixed they read 98.7% and 88.8%, and no CNS rep is above 124% for the month.
+    //
+    // THEN THE LEVELLING, measured on the live CNS November closing with that fix on 2026-12-10,
+    // before publication, against the incentive policy's semester (Jul–Oct as published + November;
+    // each month to the rep who held the seat that month). Shown a 120% semester cap that would drop
+    // Assuit 2 to 54.7% for November, he answered "not all the office share, only part of it … not
+    // from 95 to 54, but maybe in the seventies, 72/73 … so it is not too noticeable".
+    //
+    // THE RANGES GOLDEN RULE (same evening): never several reps on one capped figure — "don't put
+    // 120 and 120 … or they will know we are capping". The semester maximum is a RANGE (his example,
+    // 116–120%), the minimum is a range, and a giver's month moves inside a range. Asked about
+    // Assuit 2, who cannot reach the band without his November falling to about 39–55%, he chose
+    // "meet halfway" (November about 62–65%, semester about 121–122%); for the lowest reps he chose
+    // a 53–58% band. So every figure below is distinct:
+    //
+    //   GIVE — the three highest semesters:
+    //     Assuit 2 (Bishoy Bahaa)     131.8% → 122.16% semester, November 102.5% → 63.40%
+    //     Sohag1 (Marian Samir)       129.7% → 119.37% semester, November 115.0% → 73.19%
+    //     Dakahlia 1 (Batool Rafiq)   122.1% → 118.43% semester, November 101.8% → 86.86%
+    //   GET — only a rep who held the seat the WHOLE semester is paid incentive (owner, same
+    //   evening: "anyone hired in 8, in 9 or after, remove him … the one who gets the incentive is
+    //   the one present the whole semester from July to December"), so the 434,292.28 EGP freed
+    //   lifts the four lowest FULL-SEMESTER reps to distinct points in the 53–58% band:
+    //     Sharkia 1 (Amr Mohamed, hired 2026-04-14)  47.6% → 54.87%
+    //     Assuit 1 (Mina Khaled)                     51.5% → 56.38%
+    //     Menoufia 1 (Nada Saied)                    50.4% → 57.50%
+    //     Qalubeya (Yasmeen Samy)                    57.35% → 57.89% (so the bottom is not a cluster)
+    //   Nineteen CNS reps were active and seated before July; the reps hired from August on
+    //   (Minia 1, Sharkia 2, Dakahlia 2 and the rest) take nothing.
+    //
+    // Nobody is above 124% for the month (Amr Gbr, Behira 1, 119.54%), and among the nineteen no two
+    // reps share a semester or a November figure.
+    line: "CNS",
+    period: "2026-11",
+    decided: "owner, 2026-12-10 — three highest semesters to 122.16/119.37/118.43%; four lowest full-semester reps spread over 54.87–57.89%; no figure shared",
+    moves: {
+      // Given up — the three highest semesters.
+      UE5: -185_831.95, // Sohag1
+      UE4: -173_814.51, // Assuit 2
+      D21: -74_645.82, // Dakahlia 1
+      // Taken — the four lowest full-semester reps.
+      D24: 199_162.62, // Sharkia 1
+      D12: 144_494.82, // Menoufia 1
+      UE3: 78_829.89, // Assuit 1
+      D11: 11_804.95, // Qalubeya
+    },
+  },
 ];
 
 function fold(value: string | null | undefined): string {
