@@ -822,8 +822,99 @@ domains(projectId, environmentId, serviceId){ customDomains{ domain status{ cert
 ```
 
 `CERTIFICATE_STATUS_TYPE_VALID` is healthy; anything back at `VALIDATING_OWNERSHIP` on a hostname
-that has been live for weeks is a renewal that has started failing, and the fix is the same grey
-flip that made issuance work the first time.
+that has been live for weeks is a renewal that has started failing. ~~The fix is the same grey flip
+that made issuance work the first time.~~ **Struck 2026-12-10: never on `mdm-console`.** Read the
+next section.
+
+#### 🔴 THE RENEWAL FAILED, AND THE CAUSE WAS CLOUDFLARE ACCESS, NOT THE ORANGE CLOUD (2026-12-10)
+
+The daily check fired six days running (first 4 Dec): `mdm-console` origin 15 days left, edge 42. It
+told the reader to turn the record grey. **That advice is wrong for this hostname.** Grey takes the
+record off Cloudflare's proxy, and Access only acts on proxied traffic. So grey switches Access off,
+and Access is the console's only second factor (§4.7 above: Headwind 2FA is hard-disabled upstream).
+
+**What was measured, 10 Dec 2026:**
+
+- `railway domain status mdm-console.satopharma.com -s phoenix-headwind --json`: `verification.verified:
+  true` (the `_railway-verify` TXT record answers, so ownership is proven). `certificate.status:
+  VALID` on the old certificate, but `detailedStatus: CERTIFICATE_STATUS_TYPE_DETAILED_FAILED`,
+  `errorType: CERTIFICATE_ERROR_TYPE_INTERNAL`, `retryable: true`, `cdnProvider:
+  DETECTED_CDN_PROVIDER_CLOUDFLARE`. The only certificate held was issued 25 Sep 22:52 UTC and expires
+  **24 Dec 2026 22:52 UTC (25 Dec 00:52 Cairo)**. The CNAME `currentValue: ""` is still there, and it
+  is cosmetic: the domain is verified through the TXT record.
+- Let's Encrypt renews by fetching `http://<host>/.well-known/acme-challenge/<token>`. On
+  `mdm-console` that request gets Cloudflare's 301 to https (harmless; Let's Encrypt follows it), and
+  then **a 302 to `curly-violet-4187.cloudflareaccess.com/cdn-cgi/access/login/…`**. Let's Encrypt
+  reads a sign-in page instead of the token, and the renewal fails.
+- The same path sent straight to Railway's edge (`--connect-to … 6yo992ue.up.railway.app:80`) answers
+  `404` with `Server: railway-edge`. Railway's edge answers the challenge path itself. The request
+  never reaches Tomcat, so the add-on's own Access-pass gate is not involved.
+- The issuance on 25 Sep worked because Access did not exist yet. The 26 Sep "orange hides the CNAME"
+  reading came before the TXT record was added. Neither one was the proxy blocking a renewal.
+- Railway's own docs (Working with Domains): a proxied domain "may not always" get a certificate, and
+  "you MUST set your SSL/TLS settings to Full … Full (Strict) will not work as intended". Behind the
+  proxy, Railway falls back to its `*.up.railway.app` certificate, which only Full accepts.
+
+**The permanent fix: two Cloudflare settings, both on `mdm-console` only. The zone and `mdm` are not
+touched.**
+
+1. **An Access Bypass for the challenge path.** Zero Trust → Access → Applications → Add →
+   Self-hosted, domain `mdm-console.satopharma.com`, path `.well-known/acme-challenge/`, one policy
+   with action **Bypass** and include **Everyone**. Access matches the most specific path first, so
+   this overrides the console's application for that one path only. MeshCentral on
+   `mesh.satopharma.com` already runs this pattern (a second Bypass application for the agent paths).
+   What it exposes: Railway's edge answering a token that is public by design. No Headwind path.
+2. **A Configuration Rule, SSL = Full, for this one hostname.** Rules → Configuration Rules →
+   `http.host eq "mdm-console.satopharma.com"` → SSL: Full. If a renewal ever fails again, Cloudflare
+   then accepts Railway's fallback certificate instead of answering 526. The zone stays Full (strict)
+   for `phoenix-hr` and everything else (both are grey anyway).
+
+Then run `railway domain certificate retry mdm-console.satopharma.com -s phoenix-headwind -e
+production`. Done is: `railway domain status … --json` shows a `certificates[]` entry issued today,
+and the daily check reads about 89 days of origin life.
+
+🔴 **The Cloudflare token in `.env.local` cannot make either change.** It is DNS-only: Access and
+zone-rules reads answered `10000 Authentication error` (10 Dec 2026). The owner makes the change,
+or gives the token *Account · Access: Apps and Policies · Edit* and *Zone · Config Rules · Edit*.
+
+The check's alert now prints the remedy for each hostname, and `tests/headwind-bridge.test.ts`
+refuses any alert text that says to turn a record grey.
+
+##### ✅ THE CONSOLE NOW RENEWS ITSELF — A SHORT, GUARDED GREY WINDOW (owner, 2026-12-10)
+
+His words: "automate this i no manual work", then "i approve whatever the fix needs and is automatic".
+The two Cloudflare settings above need a token this repository does not hold, so the daily check now
+renews the console itself, with the DNS token it already has:
+
+- **When it runs:** the check step finds `mdm-console`'s origin under **25 days**. That gives Railway
+  five days past its own 30-day mark to renew alone. That is about once every 60 days.
+- **What it does:** it turns the record grey, then reads the origin certificate by SNI once a minute.
+  Railway's docs promise issuance "within an hour" of correct DNS. The moment the expiry moves, or
+  after 50 minutes whatever happened, the record goes orange again.
+- **Why grey is safe for those minutes:** the tablet server checks every `mdm-console` request for
+  an Access pass itself. Measured 10 Dec straight at Railway's edge, `/` and `/rest/public/jwt/login`
+  both answer **403 "This address needs a Cloudflare Access sign-in."** The cost is the console and
+  Phoenix's fleet view being unreachable for the window. The tablets use `mdm` and never notice.
+- **Orange always comes back:** a trap on exit, again on a timeout signal, and then a separate
+  `always()` step that reads every Access host back and turns it orange. A failure in any of them
+  reaches Telegram, under "AUTOMATIC RENEWAL".
+- **The DNS-01 record stays:** `_acme-challenge.mdm-console` CNAME `authorize.railwaydns.net`, DNS
+  only, added 10 Dec. Railway documents it for wildcard domains. If Railway ever uses it for this
+  hostname, renewal needs no grey window at all, and the step simply never runs.
+
+- **It asks Railway to issue inside the window.** Railway's own retry is refused while the old
+  certificate still reads VALID (`railway domain certificate retry` answered "only available after
+  certificate issuance fails"), so a grey window alone could pass with no attempt at all. The step
+  calls Railway's public mutation `customDomainIssueCertificate(id)` with `RAILWAY_API_TOKEN`, after
+  reading the domain id by name.
+
+**The first renewal, 10 Dec 2026, through the same window from this laptop:** grey at 19:30:58
+Cairo. Railway read the CNAME as `DNS_RECORD_STATUS_PROPAGATED` within a minute, and
+`customDomainIssueCertificate` answered `true` at about 19:38, and the next minute's read found the
+new certificate: `notAfter Mar 10 16:41:00 2027 GMT` (18:41 Cairo). Its `notBefore` reads an hour
+earlier than the window because Let's Encrypt backdates it, so it is not the issue time. The record
+was orange again at 19:39:59 Cairo: 9 minutes grey. Through Cloudflare the console
+then answered 302 to the Access sign-in, as before.
 
 ##### ✅ AND NOBODY HAS TO REMEMBER TO ASK — `.github/workflows/origin-certificate-check.yml`, daily
 
@@ -1968,7 +2059,10 @@ Each step leaves everything working; doing one early is what breaks something.
    on Phoenix's service (and the standby worker). Harmless before step 5: with no Access in front, the
    two headers are simply ignored.
 5. **`mdm-console` goes orange** in Cloudflare DNS (proxied). Access only acts on proxied traffic. This is
-   the flip §4.7 warns can stall Railway's certificate renewal; `origin-certificate-check.yml` reads it
+   the flip §4.7 warns can stall Railway's certificate renewal. In practice the Access application,
+   not the proxy, is what stalled it (10 Dec 2026). So the Access Bypass on `/.well-known/acme-challenge/`
+   and the SSL Full rule for this hostname belong to this step (§4.7, "The renewal failed").
+   `origin-certificate-check.yml` reads it
    daily and alarms on Telegram under 21 days. `mdm` stays grey for ever.
 6. **The tablet server starts checking the pass**: set `PHX_ACCESS_TEAM_DOMAIN=curly-violet-4187.cloudflareaccess.com`
    and `PHX_ACCESS_AUD=<the AUD tag>` on `phoenix-headwind` (the variable change redeploys it). Verify: the

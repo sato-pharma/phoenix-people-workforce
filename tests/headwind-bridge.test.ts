@@ -3557,6 +3557,59 @@ function runOriginCertificateCheckTests() {
     "the production app's own hostname is covered — the same failure there is far more expensive than on the console",
   );
 
+  // 🔴 THE CONSOLE IS NEVER TOLD TO GO GREY (2026-12-10). Six daily alarms said "turn that record
+  // GREY". On mdm-console that switches Cloudflare Access off, and Access is the console's only second
+  // factor. The measured cause there was Access answering Let's Encrypt's
+  // /.well-known/acme-challenge/ request with a 302 to its sign-in page. So the remedy is per host:
+  // mdm-console carries the Access remedy (bypass the challenge path, SSL Full for that one host), and
+  // no alert text tells a reader to turn a record grey.
+  assert.match(
+    workflow,
+    /"mdm-console\.satopharma\.com\|[a-z0-9]+\.up\.railway\.app\|access"/,
+    "mdm-console is marked as the Access host, so its alert carries the bypass remedy rather than the grey one",
+  );
+  assert.match(
+    workflow,
+    /ACCESS_REMEDY="Never leave this record grey[^"]*\/\.well-known\/acme-challenge\/[^"]*Bypass[^"]*SSL to Full/,
+    "the console's remedy names the Access bypass on the challenge path and SSL Full, and forbids leaving it grey",
+  );
+
+  // 🔴 THE AUTOMATIC RENEWAL CAN NEVER LEAVE ACCESS OFF (owner, 2026-12-10: "automate this i no manual
+  // work"). The renewal step goes grey for at most 50 minutes; orange comes back through a trap on
+  // EXIT, again on TERM/INT (a step timeout), and once more from an always() step that reads every
+  // Access host back. Losing any of the three is how a crash or a timeout leaves the console's only
+  // second factor switched off with nobody told.
+  assert.match(workflow, /trap restore EXIT\r?\n/, "the renewal restores orange on any exit");
+  assert.match(workflow, /trap 'restore; exit 1' TERM INT/, "the renewal restores orange when the step is timed out or cancelled");
+  assert.match(
+    workflow,
+    /id: reorange\r?\n\s+if: \$\{\{ always\(\) && steps\.certificates\.outputs\.renew == '1' \}\}/,
+    "an always() step re-reads every Access host and puts it orange whatever happened to the renewal",
+  );
+  assert.match(
+    workflow,
+    /steps\.renew\.outcome == 'failure' \|\| steps\.reorange\.outcome == 'failure' \|\| inputs\.test_alert/,
+    "a failed renewal or a host left grey reaches Telegram",
+  );
+  assert.match(
+    workflow,
+    /for minute in \$\(seq 1 50\)/,
+    "the grey window is bounded at 50 minutes, inside the step's own timeout",
+  );
+  // Railway refuses its own retry while the old certificate still reads VALID, so a grey window alone
+  // can pass with no attempt at all. The step asks Railway to issue inside the window — on 10 Dec 2026
+  // that call answered true and the certificate issued within two minutes.
+  assert.match(
+    workflow,
+    /mutation\(\$id:String!\)\{customDomainIssueCertificate\(id:\$id\)\}/,
+    "the renewal asks Railway to issue a certificate while the record is grey",
+  );
+  assert.doesNotMatch(
+    workflow,
+    /turn(ing)? (it|that record) GREY/i,
+    "no alert text may tell a reader to turn a record grey: on mdm-console that removes Cloudflare Access",
+  );
+
   // The alarm has to reach a person: a schedule-triggered failure emails the run author, and a cron run
   // has none. Same secrets and same channel as deploy-drift-check.yml, never a new recipient.
   assert.match(
