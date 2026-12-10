@@ -3,7 +3,20 @@
  * Pure: no server import, so the tests and the email builder can load it.
  */
 
-export type SatoslimTotals = { orders: number; units: number; value: number; shipping: number; low_quality: number };
+/**
+ * The period's LIVE orders (owner, 10 Dec 2026: "fix the system to what it should be doing"): an order Easy Orders holds
+ * as canceled is left out of orders, units and value and counted apart in canceled / canceled_units, and an order Phoenix
+ * made in place of a buyer's order counts on the buyer's own day. Every figure below except statuses follows the same rule.
+ */
+export type SatoslimTotals = {
+  orders: number;
+  units: number;
+  value: number;
+  shipping: number;
+  low_quality: number;
+  canceled: number;
+  canceled_units: number;
+};
 export type SatoslimReturns = { orders: number; units: number; value: number; unmatched: number };
 export type SatoslimDay = { day: string; orders: number; units: number; value: number };
 export type SatoslimMonth = { month: string; orders: number; units: number; value: number };
@@ -35,6 +48,8 @@ export function parseSummary(raw: unknown): SatoslimSummary {
       value: num(totals.value),
       shipping: num(totals.shipping),
       low_quality: num(totals.low_quality),
+      canceled: num(totals.canceled),
+      canceled_units: num(totals.canceled_units),
     },
     returns: { orders: num(returns.orders), units: num(returns.units), value: num(returns.value), unmatched: num(returns.unmatched) },
     days: list("days").map((d) => ({ day: String(d.day), orders: num(d.orders), units: num(d.units), value: num(d.value) })),
@@ -45,6 +60,12 @@ export function parseSummary(raw: unknown): SatoslimSummary {
     statuses: list("statuses").map((s) => ({ status: String(s.status), orders: num(s.orders), units: num(s.units) })),
     bundles: list("bundles").map((b) => ({ units: num(b.units), orders: num(b.orders) })),
   };
+}
+
+/** The note under an Orders figure: what it counts, and the canceled orders it leaves out. */
+export function liveOrdersNote(totals: SatoslimTotals): string {
+  if (totals.canceled === 0) return "Live on the store, none canceled";
+  return `Live on the store · ${totals.canceled === 1 ? "1 canceled order" : `${Math.round(totals.canceled).toLocaleString("en-US")} canceled orders`} left out`;
 }
 
 /** Today's date in Cairo as YYYY-MM-DD. */

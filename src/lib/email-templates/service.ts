@@ -2572,7 +2572,7 @@ function sampleSatoslimDailyContext(): Partial<EmailTemplateContext> {
     ctaUrl: "https://phoenix-hr.satopharma.com/admin/satoslim?range=yesterday",
     detailsTable: renderSatoslimReportBlocks({
       figures: [
-        { label: "Orders", value: "19", note: "Placed on the store" },
+        { label: "Orders", value: "19", note: "Live on the store · 2 canceled orders left out" },
         { label: "Units", value: "31", note: "1.6 boxes per order" },
         { label: "Sales value", value: "9,405", note: "EGP · products, without shipping" },
         { label: "Returns", value: "2", note: "3 boxes · 825 EGP" },
