@@ -2323,7 +2323,7 @@ He set the new rules on 2026-09-15, first in his own words and then by choosing 
 
 ### 1. Nothing reaches an employee until he releases the week
 
-The daily job (`app/api/cron/attendance-weekly-digest`, 06:23 and 13:23 Cairo) brings every started
+The daily job (`app/api/cron/attendance-weekly-digest`, 05:23 and 12:23 Cairo on cron-job.org since 10 Dec 2026) brings every started
 week of the review month up to date as **`awaiting_release`** and **sends nothing** (section 5). The week then waits on the admin page
 **Attendance › Attendance Review** (`/attendance/weekly-review`), which lists every
 employee's flagged days by name.
@@ -2694,8 +2694,9 @@ His answers, chosen from options:
   (`currentReviewMonth`). He can release the days so far in the middle of the week. Days that arrive
   later wait for a **second release** of the same week (`release_round` 2, 3 and so on), and at most
   one real digest per employee-week waits at a time (`attendance_weekly_digests_one_awaiting_idx`).
-  The notice names only the days asked about (`releaseNoticeRange`). The daily job runs at **06:23 and
-  13:23 Cairo** (`.github/workflows/attendance-weekly-digest.yml`), and the afternoon run is the one
+  The notice names only the days asked about (`releaseNoticeRange`). The daily job runs at **05:23 and
+  12:23 Cairo** (cron-job.org, `attendance-weekly-digest` in `scripts/cronjob-sync.mjs`, since 10 Dec
+  2026; until then a GitHub workflow that fired hours late), and the afternoon run is the one
   that sees yesterday's punches. It covers every started week of the month, plus, for the first three
   days of a month, the last week of the month before (`reviewWeeksToSync`). It reads the fingerprint
   report once per run.

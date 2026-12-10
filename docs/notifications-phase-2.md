@@ -164,8 +164,9 @@ reports under is declared in `JOB_SCHEDULES`, so the sweep judges it. Five route
 named with the heartbeat that covers their work (the marketing assignment backfill, the probation
 milestones trigger and the three notification sub-routes the morning jobs import).
 
-It found one scheduled route that reported nothing: `/api/cron/attendance-weekly-digest`, called by
-`.github/workflows/attendance-weekly-digest.yml` at 03:23 and 10:23 UTC. It now reports as
+It found one scheduled route that reported nothing: `/api/cron/attendance-weekly-digest`, then called by
+a GitHub workflow at 03:23 and 10:23 UTC (cron-job.org at 05:23 and 12:23 Cairo since 10 Dec 2026, with
+one hour of grace, because GitHub fired it 0.3 to 16.3 hours late). It now reports as
 `phoenix-attendance-weekly-digest` — success on a 200, failure on any other answer, nothing for a
 refused caller — declared at `23 5,12 * * *` Cairo (the earlier reading, like the pg_cron jobs) with
 three hours of grace, in-house only, in both tables of `docs/observability.md`. The morning jobs' split
