@@ -8404,6 +8404,47 @@ to fire, and the file restored byte-for-byte:
    closing) and the bulk rule is Pedia-only, so it never meets CNS.
 
 
+### From November 2026 an even-split customer weighs on its roster — owner, 2026-12-10
+
+**His words:** *"find how come Ali Hassan and Mahmoud Khalid are achieving this hilarious achievement
+in November … of course, something is wrong"*, then *"after you fix Ali Hassan and Mahmoud"*.
+
+**What was wrong.** Two defects, one on top of the other, on the CNS November 2026 closing before it
+was published:
+
+1. **The month's even-split roster was never frozen.** `sos_even_split_roster` stopped at 2026-09, so
+   `phx_sos_rows_attributed` left EZ (`1011654`, 1,384 boxes) whole on Heliopolis and the Railways
+   tender (`404657`, 3,000 boxes) whole on Cairo East 1. Nothing freezes the roster: no code calls
+   `phx_freeze_even_split_roster`, and that function picks staffed reps, not the 11 structure areas
+   he ruled on 2026-10-10. November was frozen by hand on 2026-12-10 — 22 rows, both customers ×
+   CA1–CA6, GZ1, GZ2, GZ4, GZ5, GZ7 with September's landing bricks — and the Ramco and Ibn Sina
+   Tender batches were rebuilt through `refreshBatchRollups`. 🔴 **Every month, before CNS is
+   published, check the roster has the month's rows.**
+2. **The Office weights ignored the even split.** The respread weighs on the closing detail rows,
+   which are the RAW invoice, where an even-split customer is one area. So even with the roster
+   frozen, the matrix spread the customer over eleven areas while the Office weights gave its whole
+   value — and, Office being about twice the rest of CNS, about two EGP of Office per EGP of the
+   customer — to the one invoiced area: Cairo East 1 carried 984,257 EGP of November Office and
+   Heliopolis 612,060, the two largest credits in the country.
+
+**The fix.** The closing rows carry the month's frozen roster (`loadEvenSplitRosterAreas` in
+`even-split-registry.ts`, stamped as `evenSplitAreas` by `monthly-closing-details.ts`), and from
+`OFFICE_WEIGHTS_FOLLOW_EVEN_SPLIT_FROM = "2026-11"` (`closing-office-respread.ts`) such a row is
+shared equally across those areas before the weights are taken — exactly as the database shares it.
+A month with no roster keeps the invoiced area, which is also what the database does. October and
+earlier keep the weights they were published on. The locked rule is untouched: its population and
+formula are the same; only the area each base row stands on changed.
+
+**Measured** (local engine run on production data, 2026-12-10): Cairo East 1 Office 984,257 →
+375,811, Heliopolis 612,060 → 226,482, other regions unchanged, total Office 8,369,639. Ali Hassan
+279.7% → 98.7%, Mahmoud khaled 237.1% → 88.8%; the month's top became Amr Gbr at 119.5%.
+
+**Then his caps**, which are the one-month Office exception and not this rule: no CNS rep above
+124% for the month or 130% for semester 2 (Jul–Dec). Only Assuit 2 (Bishoy Bahaa) broke the
+semester ceiling, so 32,999.30 EGP moves from Assuit 2 to Minia 1 (Sandy Mosheer) and Sharkia 2
+(Toka Zaki), both lifted to 31.79% (`office-owner-exception.ts`, CNS 2026-11). He ordered the same
+semester levelling for closing 12, before December is published.
+
 ## The store-split rulings of 2026-10-09 — twelve more names, and the keywords behind all of them
 
 He asked for the whole customer list, split the way the system splits it: *"give me xlsx 2 coloumns

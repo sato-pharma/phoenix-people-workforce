@@ -21,6 +21,7 @@ import {
 
 const PERIOD = "2026-10";
 const OCTOBER = OFFICE_OWNER_EXCEPTIONS.find((entry) => entry.line === "CNS" && entry.period === PERIOD);
+const NOVEMBER = OFFICE_OWNER_EXCEPTIONS.find((entry) => entry.line === "CNS" && entry.period === "2026-11");
 
 const AREAS = [
   // the seventeen in the table, plus three that are in neither list
@@ -123,10 +124,31 @@ export function runOfficeOwnerExceptionTests() {
 
   // 3. Every other month and line is the bare rule: an aligned month nets to zero.
   {
-    for (const [line, period] of [["CNS", "2026-09"], ["CNS", "2026-11"], ["Pedia", "2026-10"]] as const) {
+    for (const [line, period] of [["CNS", "2026-09"], ["CNS", "2026-12"], ["Pedia", "2026-10"], ["Pedia", "2026-11"]] as const) {
       const respread = buildOfficeRespread(monthRows(line), period, line);
       const moved = [...respread.net.values()].reduce((sum, cell) => sum + Math.abs(cell.value), 0);
       assert.ok(moved < 0.01, `${line} ${period} moves nothing, moved ${moved}`);
+    }
+  }
+
+  // 5. CNS NOVEMBER 2026 (owner, 2026-12-10): Assuit 2 gives exactly what puts its semester at 130%,
+  // and the two lowest take it — on the same synthetic month, each area moves by its approved amount.
+  {
+    assert.ok(NOVEMBER, "CNS 2026-11 carries the owner's exception");
+    assert.deepEqual(
+      Object.entries(NOVEMBER!.moves).sort(),
+      [["D25", 7_227.98], ["UE1", 25_771.32], ["UE4", -32_999.3]],
+      "Assuit 2 gives 32,999.30; Minia 1 and Sharkia 2 take it",
+    );
+    const respread = buildOfficeRespread(monthRows("CNS"), "2026-11", "CNS");
+    const byArea = valueByArea(respread.net);
+    for (const areaCode of AREAS) {
+      const approved: number = NOVEMBER!.moves[areaCode] ?? 0;
+      const moved: number = byArea.get(areaCode) ?? 0;
+      assert.ok(
+        Math.abs(moved - approved) < 0.05,
+        `Nov ${areaCode}: Office value moved ${moved.toFixed(2)} EGP, approved ${approved.toFixed(2)}`,
+      );
     }
   }
 

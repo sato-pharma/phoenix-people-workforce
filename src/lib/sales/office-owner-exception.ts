@@ -77,6 +77,43 @@ export const OFFICE_OWNER_EXCEPTIONS: readonly OfficeOwnerException[] = [
       UE1: 52_975.76, // Minia 1
     },
   },
+  {
+    // ─────────────────────────────────────────────────────────────────────────
+    // CNS · NOVEMBER 2026 (owner, 2026-12-10, Cairo evening)
+    //
+    // His words: "no rep to be achieving more than maximum 124", "give the highest office share to
+    // the least achievements and the least office share to the highest achievements … after you fix
+    // Ali Hassan and Mahmoud", "I don't want anyone semester achieving more than 130 135%", and "in
+    // closing 11 and closing 12 … bring down the people whose semester achievements are high so they
+    // are not paid absurd amounts, and give it to the people who are down".
+    //
+    // FIRST THE FIX, which is not this entry: November's even-split roster was never frozen and the
+    // Office weights ignored the even split (closing-office-respread.ts,
+    // OFFICE_WEIGHTS_FOLLOW_EVEN_SPLIT_FROM), so Cairo East 1 read 279.7% and Heliopolis 237.1%.
+    // With both fixed they read 98.7% and 88.8%, and no CNS rep is above 124% for the month.
+    //
+    // THEN THE CAPS, measured on the live CNS November closing with that fix on 2026-12-10, before
+    // publication, against the incentive policy's semester (Jul–Oct as published + November; each
+    // month to the seat holder at month end):
+    //
+    //   Assuit 2 (Bishoy Bahaa) — Jul–Oct 1,911,041.23 on 1,350,382.64 (141.5%); November 455,934.04
+    //   on 444,983.49. A 130% semester allows 422,934.74 in November, so 32,999.30 is taken: semester
+    //   130.00%, November 95.05%. Nobody else breaks 124% for the month or 130% for the semester
+    //   (Sohag1, Marian Samir, is next at 129.72%).
+    //
+    //   The 32,999.30 lifts the two lowest reps to one level, 31.79%: Minia 1 (Sandy Mosheer, 25.2%)
+    //   and Sharkia 2 (Toka Zaki, 29.7%), both in their first month.
+    line: "CNS",
+    period: "2026-11",
+    decided: "owner, 2026-12-10 — no rep above 124% for the month or 130% for the semester; the two lowest lifted to 31.79%",
+    moves: {
+      // Taken — the one rep over the semester ceiling.
+      UE4: -32_999.3, // Assuit 2
+      // Given — the two lowest.
+      UE1: 25_771.32, // Minia 1
+      D25: 7_227.98, // Sharkia 2
+    },
+  },
 ];
 
 function fold(value: string | null | undefined): string {
