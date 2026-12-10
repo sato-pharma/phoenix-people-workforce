@@ -134,7 +134,7 @@ jobs:
           # Cloudflare Access, and must never be told to go grey: that removes the console's only
           # second factor.
           GREY_REMEDY="This record is grey (DNS only), so the proxy is not the cause: read railway domain status <host> --json for certificate.errorMessage, then run railway domain certificate retry <host>."
-          ACCESS_REMEDY="Never leave this record grey: that keeps Cloudflare Access off, the console's only second factor. The cause is Access answering Let's Encrypt's /.well-known/acme-challenge/ request with its sign-in page. This workflow renews it by itself through a short grey window (result below); if that failed, the lasting fix is a Zero Trust Access application for mdm-console.satopharma.com/.well-known/acme-challenge/ with a Bypass policy for Everyone, and a Configuration Rule setting SSL to Full for that one hostname. Runbook section 4.7."
+          ACCESS_REMEDY="Never leave this record grey: that keeps Cloudflare Access off, the console's only second factor. The cause is Access answering Let's Encrypt's /.well-known/acme-challenge/ request with its sign-in page. This workflow renews it by itself through a short grey window and asks Railway to issue (result below); if that failed, the lasting fix is a Zero Trust Access application for mdm-console.satopharma.com/.well-known/acme-challenge/ with a Bypass policy for Everyone, and a Configuration Rule setting SSL to Full for that one hostname. Runbook section 4.7."
           DOMAINS=(
             "phoenix-hr.satopharma.com|xok6ir4p.up.railway.app|grey"
             "mdm.satopharma.com|iul4dp7h.up.railway.app|grey"
@@ -230,6 +230,11 @@ jobs:
         if: ${{ !inputs.test_alert && steps.certificates.outputs.renew == '1' }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+          # Phoenix-HR-Workforce / production / phoenix-headwind — ids, not secrets (read 2026-12-10).
+          RAILWAY_PROJECT_ID: dc218ad3-99b7-4aff-be38-953a57524a71
+          RAILWAY_ENVIRONMENT_ID: cd5600e6-99dd-4b1c-80b2-16af8770abef
+          RAILWAY_SERVICE_ID: 3ff181a3-3408-4118-ab13-6e63d24fbe4a
         run: |
           set -uo pipefail
           : > /tmp/renew-result.txt
@@ -269,6 +274,29 @@ jobs:
               trap - EXIT TERM INT; RESULT=1; continue
             fi
             echo "${host}: grey at $(date -u +%H:%M:%SZ); waiting for Railway's new certificate."
+
+            # 🔴 ASK RAILWAY TO ISSUE NOW — its own retry is refused while the old certificate still
+            # reads VALID, so a grey window alone can pass without any attempt (measured 2026-12-10:
+            # `railway domain certificate retry` answered "only available after certificate issuance
+            # fails"). customDomainIssueCertificate is Railway's public mutation for exactly this; it
+            # answered true that evening and the certificate issued inside the window. The domain id is
+            # read by name, so a re-created domain needs no edit here. Best effort: without it the step
+            # still waits out Railway's own schedule.
+            if [ -n "${RAILWAY_API_TOKEN}" ]; then
+              RW=https://backboard.railway.com/graphql/v2
+              DOMAIN_ID=$(curl -sS --max-time 30 -X POST "${RW}" -H "Authorization: Bearer ${RAILWAY_API_TOKEN}" -H "Content-Type: application/json" \
+                --data "$(jq -cn --arg p "${RAILWAY_PROJECT_ID}" --arg e "${RAILWAY_ENVIRONMENT_ID}" --arg s "${RAILWAY_SERVICE_ID}" \
+                  '{query: "query($p:String!,$e:String!,$s:String!){domains(projectId:$p,environmentId:$e,serviceId:$s){customDomains{id domain}}}", variables: {p: $p, e: $e, s: $s}}')" \
+                | jq -r --arg h "${host}" '.data.domains.customDomains[]? | select(.domain == $h) | .id' | head -1)
+              if [ -n "${DOMAIN_ID}" ]; then
+                asked=$(curl -sS --max-time 30 -X POST "${RW}" -H "Authorization: Bearer ${RAILWAY_API_TOKEN}" -H "Content-Type: application/json" \
+                  --data "$(jq -cn --arg id "${DOMAIN_ID}" '{query: "mutation($id:String!){customDomainIssueCertificate(id:$id)}", variables: {id: $id}}')" \
+                  | jq -r '.data.customDomainIssueCertificate // .errors[0].message // "no answer"')
+                echo "${host}: asked Railway to issue a certificate: ${asked}"
+              else
+                echo "${host}: could not read its Railway domain id; waiting on Railway's own schedule."
+              fi
+            fi
 
             renewed=""
             for minute in $(seq 1 50); do

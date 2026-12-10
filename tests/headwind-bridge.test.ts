@@ -3596,6 +3596,14 @@ function runOriginCertificateCheckTests() {
     /for minute in \$\(seq 1 50\)/,
     "the grey window is bounded at 50 minutes, inside the step's own timeout",
   );
+  // Railway refuses its own retry while the old certificate still reads VALID, so a grey window alone
+  // can pass with no attempt at all. The step asks Railway to issue inside the window — on 10 Dec 2026
+  // that call answered true and the certificate issued within two minutes.
+  assert.match(
+    workflow,
+    /mutation\(\$id:String!\)\{customDomainIssueCertificate\(id:\$id\)\}/,
+    "the renewal asks Railway to issue a certificate while the record is grey",
+  );
   assert.doesNotMatch(
     workflow,
     /turn(ing)? (it|that record) GREY/i,

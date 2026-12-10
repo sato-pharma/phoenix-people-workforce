@@ -902,7 +902,19 @@ renews the console itself, with the DNS token it already has:
   only, added 10 Dec. Railway documents it for wildcard domains. If Railway ever uses it for this
   hostname, renewal needs no grey window at all, and the step simply never runs.
 
-The first renewal was run by hand the same evening through the same window (grey 19:30 Cairo).
+- **It asks Railway to issue inside the window.** Railway's own retry is refused while the old
+  certificate still reads VALID (`railway domain certificate retry` answered "only available after
+  certificate issuance fails"), so a grey window alone could pass with no attempt at all. The step
+  calls Railway's public mutation `customDomainIssueCertificate(id)` with `RAILWAY_API_TOKEN`, after
+  reading the domain id by name.
+
+**The first renewal, 10 Dec 2026, through the same window from this laptop:** grey at 19:30:58
+Cairo. Railway read the CNAME as `DNS_RECORD_STATUS_PROPAGATED` within a minute, and
+`customDomainIssueCertificate` answered `true` at about 19:38, and the next minute's read found the
+new certificate: `notAfter Mar 10 16:41:00 2027 GMT` (18:41 Cairo). Its `notBefore` reads an hour
+earlier than the window because Let's Encrypt backdates it, so it is not the issue time. The record
+was orange again at 19:39:59 Cairo: 9 minutes grey. Through Cloudflare the console
+then answered 302 to the Access sign-in, as before.
 
 ##### ✅ AND NOBODY HAS TO REMEMBER TO ASK — `.github/workflows/origin-certificate-check.yml`, daily
 
