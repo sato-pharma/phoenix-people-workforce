@@ -134,10 +134,22 @@ export function isDuplicateKeyError(error: unknown): boolean {
 }
 
 /**
+ * A bounce sub-type that refuses the MESSAGE, not the mailbox: the address is fine, and the next
+ * different message reaches it. Resend (SES) names them under `data.bounce.subType`.
+ */
+const MESSAGE_REFUSAL_SUBTYPES: ReadonlySet<string> = new Set(["contentrejected", "attachmentrejected", "messagetoolarge"]);
+
+/**
  * Map a delivery event to a suppression decision (or null if it should not suppress).
  *  - complaint  → permanent (fail-closed: never re-email a spam complaint)
- *  - hard bounce → permanent; an explicitly transient/soft bounce gets a 7-day expiry so
- *    it auto-recovers. Unknown/empty bounce subtype is treated as hard (reputation-safe).
+ *  - a refusal of the message's content, attachment or size → no block: the mailbox is real.
+ *  - hard bounce → permanent; a transient/undetermined bounce gets a 7-day expiry so it
+ *    auto-recovers. Unknown/empty bounce type is treated as hard (reputation-safe).
+ *
+ * Resend's real shape is `bounce: { type: "Permanent" | "Transient" | "Undetermined", subType:
+ * "General" | "NoEmail" | "ContentRejected" | … }` — BOTH fields are read. Reading `subType ?? type`
+ * saw only "ContentRejected", never "Transient", so on 9 Dec 2026 one job offer Yahoo refused
+ * for its content blocked three live work mailboxes for good, the HR Manager's included.
  */
 export function suppressionReasonForEvent(
   row: Pick<DeliveryEventRow, "status" | "raw_event">,
@@ -146,8 +158,11 @@ export function suppressionReasonForEvent(
   if (row.status === "bounced") {
     const data = (row.raw_event?.data ?? {}) as Record<string, unknown>;
     const bounce = (typeof data.bounce === "object" && data.bounce ? data.bounce : {}) as Record<string, unknown>;
-    const subtype = String(bounce.subType ?? bounce.type ?? data.type ?? "").toLowerCase();
-    const soft = subtype.includes("transient") || subtype.includes("soft") || subtype.includes("undetermined");
+    const words = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : "");
+    const subType = words(bounce.subType);
+    if (MESSAGE_REFUSAL_SUBTYPES.has(subType)) return null;
+    const kinds = [words(bounce.type), subType, words(data.type)];
+    const soft = kinds.some((kind) => kind.includes("transient") || kind.includes("soft") || kind.includes("undetermined"));
     return {
       reason: "hard_bounce",
       expiresAt: soft ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() : null,

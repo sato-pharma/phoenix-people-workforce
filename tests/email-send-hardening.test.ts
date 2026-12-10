@@ -28,6 +28,28 @@ export async function runEmailSendHardeningTests() {
   assert.equal(transient?.reason, "hard_bounce");
   assert.ok(transient?.expiresAt, "a transient/soft bounce auto-recovers (has an expiry)");
 
+  // Resend's REAL shape names both fields. On 9 Dec 2026 Yahoo refused one job offer for its
+  // content ("Transient" / "ContentRejected", smtp 554 PH01) and the classifier, reading only
+  // subType, blocked three live work mailboxes permanently. The mailbox was fine; the message was not.
+  for (const subType of ["ContentRejected", "AttachmentRejected", "MessageTooLarge"]) {
+    assert.equal(
+      suppressionReasonForEvent({ status: "bounced", raw_event: { data: { bounce: { type: "Transient", subType } } } }),
+      null,
+      `a ${subType} refusal blocks the message, never the address`,
+    );
+  }
+  const transientGeneral = suppressionReasonForEvent({
+    status: "bounced",
+    raw_event: { data: { bounce: { type: "Transient", subType: "General" } } },
+  });
+  assert.equal(transientGeneral?.reason, "hard_bounce");
+  assert.ok(transientGeneral?.expiresAt, "a Transient bounce is read from `type` even when subType says General");
+  const permanentGeneral = suppressionReasonForEvent({
+    status: "bounced",
+    raw_event: { data: { bounce: { type: "Permanent", subType: "General" } } },
+  });
+  assert.equal(permanentGeneral?.expiresAt, null, "a Permanent mailbox-not-found bounce still blocks for good");
+
   assert.equal(suppressionReasonForEvent({ status: "delivered", raw_event: { data: {} } }), null);
   assert.equal(suppressionReasonForEvent({ status: "sent", raw_event: { data: {} } }), null);
 
