@@ -143,7 +143,7 @@ export function runTemporaryPasswordSignInTests() {
     assert.ok(renderedHtml.includes(metric.value), `the rendered HTML account email must contain ${metric.label}`);
     assert.ok(renderedText.includes(metric.value), `the rendered text account email must contain ${metric.label}`);
   }
-  assert.match(service, /EMAIL_TEMPLATE_KEYS\.ACCOUNT_TEMPORARY_PASSWORD,/, "the account email carries no List-Unsubscribe (authTemplateKeys)");
+  assert.doesNotMatch(service, /List-Unsubscribe/, "the account email carries no List-Unsubscribe (no templated email does)");
 
   // --- 4. sealed, redacted, never mirrored ----------------------------------------------------
   assert.ok(isCredentialEmailKind("temporary_password"), "temporary_password must be a credential kind, so the outbox seals it");

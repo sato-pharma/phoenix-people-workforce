@@ -57,43 +57,19 @@ export function runTransactionalEmailNotUnsubscribableTests() {
     );
   }
 
-  // ── The send path must actually apply it ───────────────────────────────────
-  assert.match(
-    sendSource,
-    /\.select\("address,expires_at,reason"\)/,
-    "the suppression lookup must read `reason`, or it cannot tell an unsubscribe from a hard bounce",
-  );
-  assert.match(
-    sendSource,
-    /if \(transactional && isRecipientPreferenceSuppression\(row\.reason\)\) continue;/,
-    "a transactional email must ignore an unsubscribe-reason suppression — otherwise the unsubscribe page's promise is false and people are locked out of password reset",
-  );
-  assert.match(
-    sendSource,
-    /loadSuppressedRecipients\(allCandidates, \{ notificationType: input\.notificationType \}\)/,
-    "the send path must pass the notification type through, or every email looks the same to the suppression filter",
-  );
+  // ── Since 10 Dec 2026 nothing withholds ANY email (owner: "never block any email under any
+  // situation"), so the lock-out above cannot recur: the send path reads no block list, and the
+  // unsubscribe route writes none and never claims an unsubscribe happened.
+  assert.doesNotMatch(sendSource, /email_suppressions/, "the send path must never read the old block list");
+  assert.doesNotMatch(unsubscribeRouteSource, /email_suppressions|addEmailSuppression/, "the unsubscribe route must never write a block");
+  assert.doesNotMatch(unsubscribeRouteSource, /You have been unsubscribed/, "the unsubscribe page must never claim an unsubscribe that did not happen");
 
-  // The notification layer has the type and must forward it.
+  // The notification layer still forwards the type (kept for callers and the outbox record).
   assert.match(
     notificationEmailSource,
     /notificationType: input\.notificationType,/,
     "notifications/email.ts must forward notificationType to sendPhoenixEmail",
   );
 
-  // ── Hard bounces and complaints must STILL suppress everything ─────────────
-  // This is the assertion that stops the fix becoming a deliverability leak.
-  assert.doesNotMatch(
-    sendSource,
-    /if \(transactional\) continue;/,
-    "transactional mail must not bypass ALL suppressions — a hard bounce or complaint still has to hold, or we keep mailing dead addresses and burn sending reputation",
-  );
-
-  // ── The two lists must be one list ─────────────────────────────────────────
-  assert.match(
-    unsubscribeRouteSource,
-    /const nonUnsubscribableTypes = TRANSACTIONAL_EMAIL_TYPES;/,
-    "the unsubscribe route must use the SHARED transactional list — two copies of a security-relevant set drift apart, and half a promise is what caused this",
-  );
   assert.equal(TRANSACTIONAL_EMAIL_TYPES.size, 3, "transactional set is password_reset, user_created, password_setup");
 }

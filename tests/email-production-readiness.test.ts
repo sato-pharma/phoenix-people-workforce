@@ -43,24 +43,10 @@ export function runEmailProductionReadinessTests() {
     "email recipient queries must filter to active employees via the canonical allow-list",
   );
 
-  // P0-4: bounce/complaint suppression
-  assert.match(
-    sendSource,
-    /loadSuppressedRecipients/,
-    "send layer must check for suppressed recipients",
-  );
-  assert.match(
-    sendSource,
-    /All recipients are suppressed/,
-    "send layer must skip when all recipients are suppressed",
-  );
-
-  // P0-5: List-Unsubscribe headers
-  assert.match(
-    emailSource,
-    /List-Unsubscribe/,
-    "notification email must add List-Unsubscribe header",
-  );
+  // P0-4 and P0-5 REVERSED (owner, 10 Dec 2026: "never block any email under any situation"):
+  // the send layer reads no block list, and no email carries an unsubscribe header.
+  assert.doesNotMatch(sendSource, /email_suppressions/, "the send layer must never read the old block list");
+  assert.doesNotMatch(emailSource, /List-Unsubscribe/, "no notification email carries an unsubscribe header — nothing can be unsubscribed");
   assert.match(
     sendSource,
     /headers/,

@@ -66,9 +66,10 @@ covered by the Healthchecks.io dead-man's-switch on all 8 scheduled routes. No a
 - `/api/health/email` → `healthy`, `forceTesting:false`. The detail (`checks`, `forceTesting`,
   `deliveryMode`, `providerChain`, `moduleAccounts`, `warnings`) answers only the `CRON_SECRET` bearer or a
   signed-in Super Admin; anyone else gets `{status, timestamp}` with the same 200/503.
-- Webhook replay a `email.bounced (Permanent)` and `email.complained` → rows appear in
-  `email_suppressions`; re-send to that address → skipped.
-- Click a List-Unsubscribe link → `email_suppressions` gets a `reason='unsubscribe'` row.
+- Webhook replay a `email.bounced (Permanent)` and `email.complained` → a row in `email_delivery_events`
+  and NOTHING in `email_suppressions`; a re-send to that address still goes out. Since 10 Dec 2026 Phoenix
+  never blocks an address (owner: "never block any email under any situation"), and no email carries a
+  List-Unsubscribe header; an old unsubscribe link says work email cannot be unsubscribed.
 - Submit a vacation request → manager approves a non-final step → HR/employee get the
   hand-off email.
 

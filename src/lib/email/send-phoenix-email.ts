@@ -1,7 +1,5 @@
 
 import {
-  isRecipientPreferenceSuppression,
-  isTransactionalEmailType,
   shouldMirrorEmailToAdminTelegram,
   type CredentialEmailKind,
 } from "@/lib/email/transactional-types";
@@ -26,7 +24,6 @@ import {
   resolveSystemInboxes,
 } from "@/lib/email/recipient-assurance";
 import { logError } from "@/lib/observability/log";
-import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { mirrorEmailToAdminTelegram } from "@/lib/email/admin-telegram-mirror";
 
 // Re-exported for back-compat: existing callers/tests import these from this module.
@@ -53,10 +50,8 @@ export type SendPhoenixEmailAttachment = {
 export type SendPhoenixEmailInput = {
   attachments?: SendPhoenixEmailAttachment[];
   /**
-   * The notification type being sent. Only used to decide whether a recipient's own
-   * unsubscribe may withhold this mail: transactional types (password reset / account setup)
-   * are how somebody gets back into their account, so an unsubscribe from something else must
-   * not block them. Hard bounces and complaints still suppress everything.
+   * The notification type being sent. Kept for callers; it once decided whether an unsubscribe
+   * could withhold the mail, and since 10 Dec 2026 nothing withholds any mail.
    */
   notificationType?: string | null;
   bcc?: string[];
@@ -104,7 +99,7 @@ export type SendPhoenixEmailInput = {
   /**
    * Hand the prepared email to THIS instead of the provider chain. Set by one sender only: a job
    * offer, when the real `hr@` mailbox's app password is configured (`jobOfferSmtpDispatch()` in
-   * `job-offer-smtp.ts`, owner 2026-11-06). Everything before the hand-off — suppression, the
+   * `job-offer-smtp.ts`, owner 2026-11-06). Everything before the hand-off — the
    * Recipient Assurance Guard, the Confidence Gate — and the Telegram mirror after it are unchanged.
    * A failure it throws is the send's failure: there is no fall back to the chain.
    */
@@ -140,8 +135,7 @@ export type SendPhoenixEmailResult =
  * used to set Cc to nothing, so everyone a sender copied on an email to two or more people got
  * nothing while every layer reported sent — the seven on the 4 Dec 2026 closing notice, and a
  * payroll "Part 1 submitted for review" email on 24 Nov. The Cc list has already passed the
- * suppression list and the Recipient Assurance Guard by the time this runs, so this adds no one
- * those checks refused. Pinned by tests/email-fanout-keeps-cc.test.ts.
+ * Recipient Assurance Guard by the time this runs, so this adds no one that check refused. Pinned by tests/email-fanout-keeps-cc.test.ts.
  */
 export function fanoutBccRecipients(
   to: readonly string[],
@@ -230,74 +224,6 @@ export async function assertReachablePhoenixEmailImage(url = phoenixEmailSignatu
   return assertReachableEmailImage(url, { blockLocalAssets: true, skipReservedTestHosts: true });
 }
 
-async function loadSuppressedRecipients(
-  emails: string[],
-  options?: { notificationType?: string | null },
-): Promise<Set<string>> {
-  const suppressed = new Set<string>();
-  if (emails.length === 0) return suppressed;
-  const normalized = emails.map((e) => e.trim().toLowerCase());
-  // A transactional email is how somebody gets back INTO their account. An unsubscribe from
-  // something else must not withhold it — the unsubscribe page explicitly promises "You will
-  // still receive account and security emails", and before this it was not true: one click on
-  // a birthday or SLA mail permanently blocked that person's password-reset link.
-  //
-  // Hard bounces and complaints still suppress everything, transactional included: those are
-  // the provider telling us the address is undeliverable or that we are burning our sending
-  // reputation, not a preference the recipient expressed.
-  const transactional = isTransactionalEmailType(options?.notificationType);
-  try {
-    const supabase = getSupabaseAdmin();
-    // O(1)-per-address lookup against the durable suppression list (PK on address),
-    // honouring expiry (soft bounces auto-recover).
-    const { data, error } = await supabase
-      .from("email_suppressions")
-      .select("address,expires_at,reason")
-      .in("address", normalized);
-    if (error) throw error;
-    const now = Date.now();
-    for (const row of (data ?? []) as Array<{ address: string; expires_at: string | null; reason: string | null }>) {
-      const active = !row.expires_at || Date.parse(row.expires_at) > now;
-      if (!active) continue;
-      if (transactional && isRecipientPreferenceSuppression(row.reason)) continue;
-      suppressed.add(row.address.trim().toLowerCase());
-    }
-    return suppressed;
-  } catch {
-    // FAIL-CLOSED for complaints: even if the suppression table is unavailable, never
-    // re-email an address with a recorded complaint (spam-trap / reputation damage).
-    // Soft/transient bounces fail-open (they may be temporary). This is the only
-    // fail-open path, and only after the durable lookup itself fails.
-    return loadComplaintSuppressionsFromEvents(normalized);
-  }
-}
-
-async function loadComplaintSuppressionsFromEvents(normalized: string[]): Promise<Set<string>> {
-  const suppressed = new Set<string>();
-  try {
-    const supabase = getSupabaseAdmin();
-    const { data, error } = await supabase
-      .from("email_delivery_events")
-      .select("recipients")
-      .eq("status", "complained")
-      .overlaps("recipients", normalized);
-    if (error) throw error;
-    for (const row of (data ?? []) as Array<{ recipients: string[] }>) {
-      for (const r of row.recipients ?? []) {
-        const lc = r.trim().toLowerCase();
-        if (normalized.includes(lc)) suppressed.add(lc);
-      }
-    }
-  } catch {
-    /* both lookups failed — return what we have (possibly empty) */
-  }
-  return suppressed;
-}
-
-function removeSuppressed(emails: string[], suppressed: Set<string>): string[] {
-  return emails.filter((e) => !suppressed.has(e.trim().toLowerCase()));
-}
-
 /**
  * Defense-in-depth: drop synthetic / non-routable addresses (e.g. the Supabase-auth
  * identity `phx-<hex>@auth.phoenix.local`) BEFORE they reach the provider, so no recipient
@@ -349,15 +275,12 @@ export async function sendPhoenixEmail(input: SendPhoenixEmailInput): Promise<Se
     return { reason: "No deliverable recipient (no real mailbox on file).", skipped: true };
   }
 
-  const allCandidates = [...baseTo, ...(input.cc ?? []), ...(input.bcc ?? [])];
-  const suppressed = await loadSuppressedRecipients(allCandidates, { notificationType: input.notificationType });
-
-  const to = removeSuppressed(baseTo, suppressed);
-  if (to.length === 0) {
-    return { reason: "All recipients are suppressed (bounce/complaint).", skipped: true };
-  }
-  let cc = testingRecipients ? undefined : input.cc && input.cc.length > 0 ? removeSuppressed(removeNonDeliverable(input.cc), suppressed) : undefined;
-  let bcc = testingRecipients ? undefined : input.bcc && input.bcc.length > 0 ? removeSuppressed(removeNonDeliverable(input.bcc), suppressed) : undefined;
+  // NO ADDRESS IS EVER BLOCKED (owner, 10 Dec 2026: "never block any email under any situation").
+  // A bounce, a spam complaint or an unsubscribe used to put the address on the old block list and
+  // this step dropped it from every later email, password resets included; nothing reads that list now.
+  const to = baseTo;
+  let cc = testingRecipients ? undefined : input.cc && input.cc.length > 0 ? removeNonDeliverable(input.cc) : undefined;
+  let bcc = testingRecipients ? undefined : input.bcc && input.bcc.length > 0 ? removeNonDeliverable(input.bcc) : undefined;
 
   // Never the sending subdomain: it has no mailboxes, so a reply to it bounces (receivable-address.ts).
   const resolvedReplyTo = resolveReplyToAddress(input.replyTo);

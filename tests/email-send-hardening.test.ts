@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { isBlockedImageHost, isNonDeliverableEmail, pickDeliverableEmail, resolvesToBlockedAddress } from "@/lib/email/email-safety.ts";
 import { guardAttachments, parseRetryAfter, sendPhoenixEmail } from "@/lib/email/send-phoenix-email.ts";
-import { isDuplicateKeyError, suppressionReasonForEvent } from "@/lib/email/resend-webhook-events.ts";
+import { isDuplicateKeyError } from "@/lib/email/resend-webhook-events.ts";
 import { createUnsubscribeToken, verifyUnsubscribeToken } from "@/lib/email/unsubscribe-token.ts";
 
 function restoreEnv(key: string, value: string | undefined) {
@@ -15,21 +15,8 @@ function restoreEnv(key: string, value: string | undefined) {
  * Phase 2 — send layer, suppression, deliverability, unsubscribe.
  */
 export async function runEmailSendHardeningTests() {
-  // --- Suppression decisions (hard/soft/complaint) ---------------------------------
-  const complaint = suppressionReasonForEvent({ status: "complained", raw_event: { data: {} } });
-  assert.equal(complaint?.reason, "complaint");
-  assert.equal(complaint?.expiresAt, null, "a complaint suppresses permanently (fail-closed)");
-
-  const permanent = suppressionReasonForEvent({ status: "bounced", raw_event: { data: { bounce: { type: "Permanent" } } } });
-  assert.equal(permanent?.reason, "hard_bounce");
-  assert.equal(permanent?.expiresAt, null, "a permanent bounce suppresses indefinitely");
-
-  const transient = suppressionReasonForEvent({ status: "bounced", raw_event: { data: { bounce: { subType: "Transient" } } } });
-  assert.equal(transient?.reason, "hard_bounce");
-  assert.ok(transient?.expiresAt, "a transient/soft bounce auto-recovers (has an expiry)");
-
-  assert.equal(suppressionReasonForEvent({ status: "delivered", raw_event: { data: {} } }), null);
-  assert.equal(suppressionReasonForEvent({ status: "sent", raw_event: { data: {} } }), null);
+  // Bounce and complaint decisions are gone: nothing blocks an address any more (owner, 10 Dec 2026).
+  // tests/email-never-blocked.test.ts executes the webhooks and proves no block is written.
 
   // --- Retry-After parsing ---------------------------------------------------------
   assert.equal(parseRetryAfter("3"), 3000);
@@ -230,8 +217,9 @@ export async function runEmailSendHardeningTests() {
   // send path now delegates to it. Assert the hardening in its new home so the locks still hold.
   const providersSource = readFileSync("src/lib/email/email-providers.ts", "utf8");
   const errorsSource = readFileSync("src/lib/email/email-errors.ts", "utf8");
-  assert.match(sendSource, /from\("email_suppressions"\)/, "suppression must use the durable email_suppressions table");
-  assert.match(sendSource, /loadComplaintSuppressionsFromEvents/, "must fail-closed for complaints on table error");
+  // Owner, 10 Dec 2026: "never block any email under any situation" — the send path reads no block list.
+  assert.doesNotMatch(sendSource, /email_suppressions/, "the send path must never read a block list");
+  assert.doesNotMatch(sendSource, /loadSuppressedRecipients|removeSuppressed/, "no recipient is ever withheld as blocked");
   assert.match(sendSource, /sendPreparedEmailWithFailover/, "send path must dispatch through the provider-failover layer");
   assert.match(errorsSource, /class RetryableEmailError/, "retryable error type must exist");
   assert.match(providersSource, /AbortSignal\.timeout/, "the provider POST must have a timeout");
@@ -239,7 +227,7 @@ export async function runEmailSendHardeningTests() {
   assert.match(sendSource, /guardAttachments\(input\.attachments\)/, "attachments must be size-guarded before sending");
   assert.match(sendSource, /fanoutToBcc/, "BCC fan-out option must exist");
   assert.match(sendSource, /Signature image unreachable; sending email anyway/, "image check must be non-fatal");
-  assert.match(sendSource, /removeNonDeliverable\(testingRecipients \?\? input\.to\)/, "send layer must drop synthetic recipients before suppression");
+  assert.match(sendSource, /removeNonDeliverable\(testingRecipients \?\? input\.to\)/, "send layer must drop synthetic (non-deliverable) recipients");
   assert.match(sendSource, /No deliverable recipient/, "all-synthetic must be a deterministic skip, not a send");
 
   const safetySource = readFileSync("src/lib/email/email-safety.ts", "utf8");
@@ -258,7 +246,7 @@ export async function runEmailSendHardeningTests() {
   const webhookLib = readFileSync("src/lib/email/resend-webhook-events.ts", "utf8");
   assert.match(webhookLib, /email\.opened/, "opened events must be mapped");
   assert.match(webhookLib, /email\.clicked/, "clicked events must be mapped");
-  assert.match(webhookLib, /from\("email_suppressions"\)/, "webhook must feed the suppression list");
+  assert.doesNotMatch(webhookLib, /email_suppressions/, "a bounce or complaint is recorded, never turned into a block");
 
   const webhookRoute = readFileSync("app/api/webhooks/resend/route.ts", "utf8");
   assert.match(webhookRoute, /try\s*{[\s\S]*recordResendWebhookEvent[\s\S]*catch/, "webhook record must be wrapped");
@@ -275,10 +263,10 @@ export async function runEmailSendHardeningTests() {
   assert.match(healthSource, /redirected to testing recipients in production/, "health must warn on prod redirect");
 
   const notificationsEmail = readFileSync("src/lib/notifications/email.ts", "utf8");
-  assert.match(notificationsEmail, /createUnsubscribeToken/, "notification headers must use the HTTPS one-click token");
+  assert.doesNotMatch(notificationsEmail, /createUnsubscribeToken/, "work notifications carry no unsubscribe link — nothing can block them");
   assert.match(notificationsEmail, /fanoutToBcc: true/, "notification fan-out must use BCC");
 
   const templateService = readFileSync("src/lib/email-templates/service.ts", "utf8");
-  assert.match(templateService, /createUnsubscribeToken/, "templated emails must use the HTTPS one-click token");
+  assert.doesNotMatch(templateService, /createUnsubscribeToken/, "templated emails carry no unsubscribe link — nothing can block them");
   assert.match(templateService, /fanoutToBcc: true/, "templated fan-out must use BCC");
 }
