@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { claimJobLease, createJobLeaseKeeper, type JobLeaseRpcClient } from "../src/lib/platform/job-lease.ts";
+import { claimJobLease, createJobLeaseKeeper, isTransientLeaseTransportFailure, type JobLeaseRpcClient } from "../src/lib/platform/job-lease.ts";
 
 /**
  * ONE CRM POLLER ACROSS EVERY PROCESS (23 Oct 2026 audit, P5-05).
@@ -62,7 +62,67 @@ export async function runJobLeaseTests() {
       throw new Error("network down");
     },
   };
-  assert.equal((await claimJobLease(throwing, { holder: "h", jobKey: "k", ttlSeconds: 180 })).held, true, "a lease that cannot be read never stops the poller");
+  assert.equal((await claimJobLease(throwing, { holder: "h", jobKey: "k", retryDelayMs: 0, ttlSeconds: 180 })).held, true, "a lease that cannot be read never stops the poller");
+
+  // ONE DROPPED CONNECTION IS NOT AN OUTAGE (10 Dec 2026, 06:18 Cairo: crm-housekeeping "TypeError: fetch failed",
+  // the next tick fine). supabase-js hands a thrown fetch back as { code: "", message: "TypeError: fetch failed" }.
+  const flaky = (failures: Array<{ code: string; message: string } | Error>) => {
+    const calls = { n: 0 };
+    const client: JobLeaseRpcClient = {
+      async rpc(fn, args) {
+        calls.n += 1;
+        const failure = failures.shift();
+        if (failure instanceof Error) throw failure;
+        if (failure) return { data: null, error: failure };
+        return fakeLeaseDb({ ms: Date.parse("2026-12-10T04:18:43Z") }).rpc(fn, args);
+      },
+    };
+    return { calls, client };
+  };
+  const dropped = flaky([{ code: "", message: "TypeError: fetch failed" }]);
+  const afterDrop = await claimJobLease(dropped.client, { holder: "h", jobKey: "crm-housekeeping", retryDelayMs: 0, ttlSeconds: 1200 });
+  assert.equal(afterDrop.reason, "acquired", "🔴 a dropped connection is asked again, and the second ask claims the lease");
+  assert.equal(dropped.calls.n, 2, "exactly one retry");
+  const thrown = flaky([new TypeError("fetch failed")]);
+  assert.equal((await claimJobLease(thrown.client, { holder: "h", jobKey: "k", retryDelayMs: 0, ttlSeconds: 60 })).reason, "acquired", "a thrown fetch failure is retried too");
+  const twice = flaky([{ code: "", message: "TypeError: fetch failed" }, { code: "", message: "TypeError: fetch failed" }]);
+  assert.equal((await claimJobLease(twice.client, { holder: "h", jobKey: "k", retryDelayMs: 0, ttlSeconds: 60 })).reason, "lease_unavailable", "only once — a second drop is reported");
+  assert.equal(twice.calls.n, 2);
+  const missingOnce = flaky([{ code: "PGRST202", message: "Could not find the function public.claim_job_lease" }]);
+  await claimJobLease(missingOnce.client, { holder: "h", jobKey: "k", retryDelayMs: 0, ttlSeconds: 60 });
+  assert.equal(missingOnce.calls.n, 1, "a PostgREST-coded error is a real answer — never retried");
+  const timedOut = flaky([{ code: "", message: "AbortError: Supabase request timed out." }]);
+  await claimJobLease(timedOut.client, { holder: "h", jobKey: "k", retryDelayMs: 0, ttlSeconds: 60 });
+  assert.equal(timedOut.calls.n, 1, "a timeout already cost the client's whole budget — never retried");
+  assert.equal(isTransientLeaseTransportFailure({ code: "57P01", message: "terminating connection" }), false);
+  assert.equal(isTransientLeaseTransportFailure(Object.assign(new TypeError("fetch failed"), { cause: new Error("ECONNRESET") })), true);
+
+  // The keeper: one unreadable tick is a WARNING; the Super Admin's ERROR only when the next tick is unreadable too.
+  const captured: Array<{ line: string; stream: "err" | "out" }> = [];
+  const originalError = console.error;
+  const originalLog = console.log;
+  console.error = (line: unknown) => captured.push({ line: String(line), stream: "err" });
+  console.log = (line: unknown) => captured.push({ line: String(line), stream: "out" });
+  try {
+    const drop = { code: "", message: "TypeError: fetch failed" };
+    const blip = flaky([drop, drop]);
+    const keeper = createJobLeaseKeeper({ client: () => blip.client, holder: "h", jobKey: "crm-housekeeping", retryDelayMs: 0, ttlSeconds: 1200 });
+    assert.equal(await keeper.ensure(), true, "an unreadable lease still runs the tick");
+    assert.equal(await keeper.ensure(), true, "and the next tick claims it normally");
+    assert.equal(captured.filter((c) => c.stream === "err" && c.line.includes("job_lease_unavailable")).length, 0, "🔴 a one-tick blip raises NO error");
+    assert.equal(captured.filter((c) => c.line.includes("job_lease_unavailable_once")).length, 1, "it is said once, as a warning");
+    captured.length = 0;
+    const outage = flaky([drop, drop, drop, drop, drop, drop]);
+    const down = createJobLeaseKeeper({ client: () => outage.client, holder: "h", jobKey: "crm-housekeeping", retryDelayMs: 0, ttlSeconds: 1200 });
+    await down.ensure();
+    await down.ensure();
+    await down.ensure();
+    const errors = captured.filter((c) => c.stream === "err" && c.line.includes("\"job_lease_unavailable\""));
+    assert.equal(errors.length, 1, "a lease unreadable on two ticks running raises the error, once per process");
+  } finally {
+    console.error = originalError;
+    console.log = originalLog;
+  }
   const blank: JobLeaseRpcClient = {
     async rpc() {
       return { data: [], error: null };

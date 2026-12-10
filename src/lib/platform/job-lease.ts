@@ -12,11 +12,44 @@
 // said once in the log. The same is true of any other error reading the lease: a lease that cannot be
 // read is not allowed to be the reason the CRM goes stale. Only a definite "another holder has it"
 // skips a tick.
+//
+// ONE DROPPED CONNECTION IS NOT AN OUTAGE (10 Dec 2026, 06:18 Cairo). The crm-housekeeping claim came
+// back `TypeError: fetch failed` — the socket to Supabase dropped once; nothing else failed that minute
+// and the next tick claimed the lease normally. The Supabase client never retries that: a thrown fetch
+// is re-thrown, and a POST (every RPC) is never retried because a write might apply twice. The claim is
+// the exception — it only ever claims or renews for its OWN holder, so asking twice lands the same row —
+// so a fast transport failure is asked again here once, after a short pause. A timeout is NOT retried
+// (it has already cost the client's whole budget), and a PostgREST-coded error (a missing function, a
+// denied grant) is a real answer, never retried. And the keeper now says WARNING on the first unreadable
+// claim and raises the ERROR (the Super Admin's "new error" message) only when the NEXT claim is still
+// unreadable — the lease is fail-open either way, so only a lasting outage is worth his attention.
 
 import { randomUUID } from "node:crypto";
 import { hostname } from "node:os";
 
-import { logError, logInfo } from "@/lib/observability/log";
+import { logError, logInfo, logWarning } from "@/lib/observability/log";
+
+/** The pause before the one retry of a dropped connection. */
+export const JOB_LEASE_TRANSIENT_RETRY_DELAY_MS = 1_000;
+
+/**
+ * A failure that never reached the database and came back fast — a dropped or refused socket. Only these
+ * are retried. A PostgREST error carries a code (PGRST202, 42883, 42501…) and is a real answer; a timeout
+ * ("timed out", AbortError) has already waited the client's whole budget.
+ */
+export function isTransientLeaseTransportFailure(error: { code?: string; message?: string } | unknown): boolean {
+  if (error === null || error === undefined) return false;
+  const code = typeof error === "object" && "code" in error ? (error as { code?: unknown }).code : undefined;
+  if (typeof code === "string" && code.length > 0 && !/^(ECONN|EAI_|EPIPE|UND_ERR)/.test(code)) return false;
+  const message =
+    error instanceof Error
+      ? `${error.name}: ${error.message} ${error.cause instanceof Error ? error.cause.message : ""}`
+      : typeof error === "object" && "message" in error
+        ? String((error as { message?: unknown }).message ?? "")
+        : String(error);
+  if (/timed out|timeout|AbortError/i.test(message)) return false;
+  return /fetch failed|ECONNRESET|ECONNREFUSED|EAI_AGAIN|EPIPE|socket hang up|other side closed|UND_ERR_SOCKET|network/i.test(message);
+}
 
 const JOB_LEASE_CLAIM_RPC = "claim_job_lease";
 
@@ -40,59 +73,92 @@ export function newJobLeaseHolderId(): string {
  */
 export async function claimJobLease(
   client: JobLeaseRpcClient,
-  input: { holder: string; jobKey: string; ttlSeconds: number; wasHeld?: boolean },
+  input: { holder: string; jobKey: string; retryDelayMs?: number; ttlSeconds: number; wasHeld?: boolean },
 ): Promise<JobLeaseClaim> {
+  const first = await claimJobLeaseOnce(client, input);
+  if (first.failure === undefined || !isTransientLeaseTransportFailure(first.failure)) return first.claim;
+  // The claim only claims or renews for this holder, so asking again cannot take anyone else's lease.
+  await new Promise((resolve) => setTimeout(resolve, input.retryDelayMs ?? JOB_LEASE_TRANSIENT_RETRY_DELAY_MS));
+  return (await claimJobLeaseOnce(client, input)).claim;
+}
+
+/** One ask. `failure` is the raw error when the claim could not be read, so the caller can judge a retry. */
+async function claimJobLeaseOnce(
+  client: JobLeaseRpcClient,
+  input: { holder: string; jobKey: string; ttlSeconds: number; wasHeld?: boolean },
+): Promise<{ claim: JobLeaseClaim; failure?: unknown }> {
   try {
     const { data, error } = await client.rpc(JOB_LEASE_CLAIM_RPC, {
       p_holder: input.holder,
       p_job_key: input.jobKey,
       p_ttl_seconds: input.ttlSeconds,
     });
-    if (error) return { detail: `${error.code ?? "error"}: ${error.message ?? "unknown"}`, held: true, reason: "lease_unavailable" };
+    if (error) {
+      return {
+        claim: { detail: `${error.code ?? "error"}: ${error.message ?? "unknown"}`, held: true, reason: "lease_unavailable" },
+        failure: error,
+      };
+    }
     const row = (Array.isArray(data) ? data[0] : data) as { expires_at?: unknown; held?: unknown; holder?: unknown } | null | undefined;
     if (!row || typeof row.held !== "boolean") {
-      return { detail: "the claim returned no answer", held: true, reason: "lease_unavailable" };
+      return { claim: { detail: "the claim returned no answer", held: true, reason: "lease_unavailable" } };
     }
-    if (row.held) return { held: true, reason: input.wasHeld ? "renewed" : "acquired" };
+    if (row.held) return { claim: { held: true, reason: input.wasHeld ? "renewed" : "acquired" } };
     return {
-      expiresAt: typeof row.expires_at === "string" ? row.expires_at : null,
-      held: false,
-      holder: typeof row.holder === "string" ? row.holder : "another process",
-      reason: "held_elsewhere",
+      claim: {
+        expiresAt: typeof row.expires_at === "string" ? row.expires_at : null,
+        held: false,
+        holder: typeof row.holder === "string" ? row.holder : "another process",
+        reason: "held_elsewhere",
+      },
     };
   } catch (error) {
-    return { detail: error instanceof Error ? error.message : String(error), held: true, reason: "lease_unavailable" };
+    return { claim: { detail: error instanceof Error ? error.message : String(error), held: true, reason: "lease_unavailable" }, failure: error };
   }
 }
 
 /**
  * The poller's view of one lease: `ensure()` before each tick, `renew()` on a heartbeat, `release()`
- * is not needed (an unrenewed lease runs out in `ttlSeconds`). Logs each change of hands once, and the
- * fail-open "lease unavailable" once per process.
+ * is not needed (an unrenewed lease runs out in `ttlSeconds`). Logs each change of hands once. The
+ * fail-open "lease unavailable" is a WARNING on the first unreadable claim of a run of them, and an
+ * ERROR — once per process — only when the next claim is unreadable too.
  */
 export function createJobLeaseKeeper(input: {
   client: () => JobLeaseRpcClient;
   holder?: string;
   jobKey: string;
+  retryDelayMs?: number;
   ttlSeconds: number;
 }) {
   const holder = input.holder ?? newJobLeaseHolderId();
   let held = false;
   let loggedUnavailable = false;
+  let unreadableInARow = 0;
   let lastOutcome: "held" | "elsewhere" | null = null;
 
   async function claim(): Promise<boolean> {
-    const result = await claimJobLease(input.client(), { holder, jobKey: input.jobKey, ttlSeconds: input.ttlSeconds, wasHeld: held });
+    const result = await claimJobLease(input.client(), {
+      holder,
+      jobKey: input.jobKey,
+      retryDelayMs: input.retryDelayMs,
+      ttlSeconds: input.ttlSeconds,
+      wasHeld: held,
+    });
     if (result.reason === "lease_unavailable") {
-      if (!loggedUnavailable) {
+      unreadableInARow += 1;
+      const labels = { detail: result.detail, event: "job_lease_unavailable", job: input.jobKey };
+      if (unreadableInARow === 1) {
+        logWarning("Job lease could not be read once — running without it this time", { labels: { ...labels, event: "job_lease_unavailable_once" } });
+      } else if (!loggedUnavailable) {
         loggedUnavailable = true;
         logError("Job lease could not be read — running without it (as before the lease existed)", {
-          labels: { detail: result.detail, event: "job_lease_unavailable", job: input.jobKey },
+          labels: { ...labels, unreadable_in_a_row: String(unreadableInARow) },
         });
       }
       held = true;
       return true;
     }
+    unreadableInARow = 0;
     held = result.held;
     const outcome = result.held ? "held" : "elsewhere";
     if (outcome !== lastOutcome) {
