@@ -26,10 +26,12 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
  * fire, for ever. So this runs when the drain actually rebuilt something, and the residue is
  * REPORTED rather than retried.
  *
- * A PUBLISHED PERIOD IS NEVER TOUCHED. The database refuses it anyway — the freeze of
- * 20260927213000 — but it is skipped here by name, with the period reported: re-stamping a published
- * month would move numbers under a closing that has already gone out, which is the owner's decision
- * and never a side effect of a brick move.
+ * A PUBLISHED LINE IS NEVER TOUCHED. The database refuses it anyway — per line since 20261110103127
+ * — and a period with any unpublished line is still written, because the writer rebuilds only those
+ * lines. A published line that is not locked is reported by name: re-stamping a published month
+ * would move numbers under a closing that has already gone out, which is the owner's decision and
+ * never a side effect of a brick move. A published AND locked line is not reported: a move never
+ * re-stamps a locked batch, so nothing moved under its frozen net.
  *
  * WHY THE CLIENT AND THE NET WRITER ARE BOTH INJECTABLE. The same reason `loadRowsForLine` is in
  * `attribution-store-split-net.ts`: without it, a unit test of this rule reaches into the live
@@ -57,8 +59,8 @@ type BatchPeriodQuery = {
   };
 };
 
-/** The chain publishedPeriods needs. */
-type PublicationQuery = {
+/** The chain closingStateByPeriod needs — the same shape for publications and locks. */
+type LineStateQuery = {
   select: (columns: string) => {
     in: (column: string, values: unknown[]) => {
       is: (column: string, value: unknown) => PromiseLike<{ data: unknown; error: unknown }>;
@@ -77,8 +79,16 @@ export type BrickMoveNetSettleResult = {
   touched: string[];
   /** Periods whose net was rebuilt and attribution re-stamped. */
   settled: string[];
-  /** Periods left alone because the month is published — reported, never written. */
+  /**
+   * Periods holding a published line whose frozen net may predate the move — reported, never
+   * written. Only a line that is published AND NOT LOCKED can be here: a locked line's rows are
+   * never re-stamped by a move, so its frozen net still matches its rows exactly.
+   */
   skippedPublished: string[];
+  /** The same residue per line, "2026-07 CNS" — what the alert names. */
+  skippedPublishedLines: string[];
+  /** Every line of the period published and every one locked: frozen, and nothing under it moved. */
+  frozenUnmoved: string[];
   /** Periods already current: their net was computed after the last move that touched them. */
   alreadyCurrent: string[];
   /** Periods the city split does not reach at all, so their net is empty by design. */
@@ -93,11 +103,24 @@ const EMPTY: BrickMoveNetSettleResult = {
   alreadyCurrent: [],
   deferred: [],
   failure: null,
+  frozenUnmoved: [],
   outsideSplit: [],
   settled: [],
   skippedPublished: [],
+  skippedPublishedLines: [],
   touched: [],
 };
+
+/**
+ * The lines the store split covers, as `monthly_closing_publications.normalized_line` spells them.
+ * A published line outside this list is one the writer cannot map, and the writer then freezes the
+ * WHOLE period (fails closed, 20261110103127) — so this treats it the same way.
+ */
+const SPLIT_LINES = ["anti infective", "cns", "pedia"] as const;
+
+const LINE_LABEL: Record<string, string> = { "anti infective": "Anti Infective", cns: "CNS", pedia: "Pedia" };
+
+type PeriodClosingState = { published: Set<string>; locked: Set<string> };
 
 /** Distinct periods these batches put fact rows into — the exact set a rebuild has to cover. */
 async function periodsOfBatches(supabase: SettleSupabase, batchIds: readonly string[]): Promise<string[]> {
@@ -133,20 +156,51 @@ async function readNetStatus(supabase: SettleSupabase): Promise<Map<string, Peri
   return byPeriod;
 }
 
-/** Periods holding a LIVE publication row. An unpublished row does not count. */
-async function publishedPeriods(supabase: SettleSupabase, periods: readonly string[]): Promise<Set<string>> {
-  if (periods.length === 0) return new Set();
-  const { data, error } = await (supabase.from("monthly_closing_publications") as PublicationQuery)
-    .select("period")
+async function readLineState(
+  supabase: SettleSupabase,
+  table: "monthly_closing_publications" | "monthly_closing_locks",
+  releasedColumn: "unpublished_at" | "unlocked_at",
+  periods: readonly string[],
+): Promise<{ period: string; line: string }[]> {
+  const { data, error } = await (supabase.from(table) as LineStateQuery)
+    .select("period, normalized_line")
     .in("period", [...periods])
-    .is("unpublished_at", null);
+    .is(releasedColumn, null);
   if (error) throw error;
-  const published = new Set<string>();
-  for (const row of (Array.isArray(data) ? data : []) as { period?: unknown }[]) {
+  const rows: { period: string; line: string }[] = [];
+  for (const row of (Array.isArray(data) ? data : []) as { period?: unknown; normalized_line?: unknown }[]) {
     const period = String(row?.period ?? "").trim();
-    if (period.length > 0) published.add(period);
+    const line = String(row?.normalized_line ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (period.length > 0) rows.push({ line, period });
   }
-  return published;
+  return rows;
+}
+
+/**
+ * Which lines of each period hold a LIVE publication, and which a LIVE lock. A withdrawn row of
+ * either kind does not count.
+ *
+ * 🔒 PER LINE, BECAUSE THE FREEZE IS PER LINE (owner, 2026-11-10: "Unfreeze Pedia + CNS only").
+ * Until 2026-12-10 this asked only "does the PERIOD hold any publication", so one published line made
+ * the settle skip the whole month — while `phx_write_monthly_store_split_net` had been keeping only
+ * the published lines frozen and rebuilding the rest since 20261110103127. November 2026 was exactly
+ * that shape (Anti Infective and Pedia published, CNS not): a move would have left CNS November on
+ * its pre-move split, and paged the owner to unpublish two closings that did not need it.
+ */
+async function closingStateByPeriod(
+  supabase: SettleSupabase,
+  periods: readonly string[],
+): Promise<Map<string, PeriodClosingState>> {
+  const state = new Map<string, PeriodClosingState>();
+  if (periods.length === 0) return state;
+  for (const period of periods) state.set(period, { locked: new Set(), published: new Set() });
+  const [published, locked] = await Promise.all([
+    readLineState(supabase, "monthly_closing_publications", "unpublished_at", periods),
+    readLineState(supabase, "monthly_closing_locks", "unlocked_at", periods),
+  ]);
+  for (const row of published) state.get(row.period)?.published.add(row.line);
+  for (const row of locked) state.get(row.period)?.locked.add(row.line);
+  return state;
 }
 
 /**
@@ -198,9 +252,27 @@ export async function settleBrickMoveNet(input: {
   const stale = inSplit.filter((period) => netPredatesMove(status.get(period)));
   const alreadyCurrent = inSplit.filter((period) => !netPredatesMove(status.get(period)));
 
-  const published = await publishedPeriods(supabase, stale);
-  const skippedPublished = stale.filter((period) => published.has(period));
-  const writable = stale.filter((period) => !published.has(period));
+  const closing = await closingStateByPeriod(supabase, stale);
+  const writable: string[] = [];
+  const skippedPublished: string[] = [];
+  const skippedPublishedLines: string[] = [];
+  const frozenUnmoved: string[] = [];
+  for (const period of stale) {
+    const { published, locked } = closing.get(period) ?? { locked: new Set<string>(), published: new Set<string>() };
+    // A published line the writer cannot map freezes the whole period — the writer fails closed.
+    const unmappable = [...published].some((line) => !(SPLIT_LINES as readonly string[]).includes(line));
+    // The writer rebuilds every unpublished line and keeps the published ones as they were.
+    if (!unmappable && SPLIT_LINES.some((line) => !published.has(line))) writable.push(period);
+    // A published line that is NOT locked can have had rows re-stamped under its frozen net. A
+    // locked one cannot: sos_move_brick_sales skips any batch that touches a locked closing.
+    const exposed = SPLIT_LINES.filter((line) => published.has(line) && !locked.has(line));
+    if (exposed.length > 0) {
+      skippedPublished.push(period);
+      for (const line of exposed) skippedPublishedLines.push(`${period} ${LINE_LABEL[line] ?? line}`);
+    } else if (!writable.includes(period)) {
+      frozenUnmoved.push(period);
+    }
+  }
 
   const take = writable.slice(0, SETTLE_PERIODS_PER_RUN);
   const capped = writable.slice(SETTLE_PERIODS_PER_RUN);
@@ -228,9 +300,11 @@ export async function settleBrickMoveNet(input: {
     alreadyCurrent,
     deferred: [...capped, ...take.filter((period) => !settled.includes(period))].sort(),
     failure,
+    frozenUnmoved,
     outsideSplit,
     settled,
     skippedPublished,
+    skippedPublishedLines,
     touched,
   };
 }

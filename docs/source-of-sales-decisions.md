@@ -186,16 +186,27 @@ step is TypeScript, computed from the closing detail rows, so a file completed o
 one, say) leaves the queue reading 0 with the stored net still pre-move. That is exactly how
 74,741.23 EGP sat on the wrong area in Sept 2026. `refreshBatchRollups` is period-grain inside, so a
 drain that completes every file through the app converges on its own. The clock now also settles any
-period whose net predates the move: `brick-move-net-settle.ts`, at most 3 periods a fire, and never a
-published month, because the database refuses it and it is reported instead.
+period whose net predates the move: `brick-move-net-settle.ts`, at most 3 periods a fire. 🔒 **It reads
+the closing PER LINE** (since 10 Dec 2026), the way `phx_write_monthly_store_split_net` freezes it
+since 20261110103127: a period is written while any of Anti Infective, CNS or Pedia is unpublished (the
+writer keeps the published lines and rebuilds the rest), and is skipped whole only when every line is
+published or a published line is one the writer cannot map (it then freezes the whole period). Until
+10 Dec it skipped a period with ANY published line, so a partly published month such as November 2026
+(Anti Infective and Pedia published, CNS not) would have kept CNS on its pre-move split and paged him.
 
 **What pages the owner.** Both alerts use the same channels (in-app, Telegram and push) and go out at
 most once per Cairo day per set.
 
-- The residue the settle refuses to write: a published month (frozen by design, so nothing will ever
-  retry it) or a failed settle (the retry only comes with the next file rebuild, and the queue is by
+- The residue the settle refuses to write: a published line that is NOT locked, named as "2026-07
+  CNS" (frozen by design, so nothing will ever retry it), or a failed settle (the retry only comes with the next file rebuild, and the queue is by
   then empty). `brick-move-net-alert.ts`, log `brick_move_net_unsettled`. A period the per-fire cap
-  merely deferred is silent, because the next fire takes it.
+  merely deferred is silent, because the next fire takes it. A published AND locked line is silent
+  too: `sos_import_batch_touches_locked_closing` makes every move skip a batch on a locked line, so
+  nothing moved under its frozen net. A move can only reach a published line someone unlocked. On
+  10 Dec 2026 his own customer-map saves (pharmacies onto Ramco and Ibn Sina) moved CNS rows in
+  July–October, whose CNS had been unlocked since 17 Nov: about 3,800 EGP of CNS split moved between
+  sister areas (Minia, Alexandria, Menoufia, Assiut, Delta, Sharkia/Dakahlia), and the published
+  closings were left as published.
 - A file still waiting an hour after its move. `brick-move-stuck-alert.ts`. The heartbeat answers only
   "is the clock still firing?" and is blind to a clock that fires forever over a queue that never
   empties.

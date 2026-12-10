@@ -48,6 +48,11 @@ export type BrickMoveNetResidueVerdict = {
   healthy: boolean;
   /** Published months whose net predates the move. These can never settle themselves. */
   publishedPeriods: readonly string[];
+  /**
+   * The same residue per line, "2026-07 CNS" — only published lines that are NOT locked, since a
+   * move never re-stamps a locked batch. Falls back to the bare periods when the settle named none.
+   */
+  publishedLines: readonly string[];
   /** Periods still owed because the settle FAILED — not because the cap deferred them. */
   owedPeriods: readonly string[];
   /** Why the settle stopped, verbatim from the database where it came from there. */
@@ -63,9 +68,12 @@ function cairoDayKey(now: Date): string {
 
 /** Pure — no IO, so the rule that decides whether to wake him is unit-testable without a database. */
 export function assessUnsettledBrickMoveNet(
-  result: Pick<BrickMoveNetSettleResult, "deferred" | "failure" | "skippedPublished">,
+  result: Pick<BrickMoveNetSettleResult, "deferred" | "failure" | "skippedPublished">
+    & Partial<Pick<BrickMoveNetSettleResult, "skippedPublishedLines">>,
 ): BrickMoveNetResidueVerdict {
   const publishedPeriods = [...new Set(result.skippedPublished)].sort();
+  const namedLines = [...new Set(result.skippedPublishedLines ?? [])].sort();
+  const publishedLines = namedLines.length > 0 ? namedLines : publishedPeriods;
   // The cap alone is NOT residue — the next fire takes it. Only a failure strands a period.
   const owedPeriods = result.failure ? [...new Set(result.deferred)].sort() : [];
   const periods = [...new Set([...publishedPeriods, ...owedPeriods])].sort();
@@ -75,6 +83,7 @@ export function assessUnsettledBrickMoveNet(
     healthy: periods.length === 0,
     owedPeriods,
     periods,
+    publishedLines,
     publishedPeriods,
   };
 }
@@ -84,19 +93,20 @@ export function buildBrickMoveNetUnsettledMessage(verdict: BrickMoveNetResidueVe
   const lines = [
     "🛑 A brick move landed on the files but not on the numbers.",
     "",
-    "Every sales file was rebuilt, so the queue reads clear — but the stored store-split net that",
-    "Sales vs Target, achievement and the Business Review divide by is still the one from BEFORE the",
-    "move for the period(s) below. Those screens are showing the money on the old area, with nothing",
-    "on the page saying so.",
+    "Every sales file was rebuilt, so the queue reads clear — but the stored wholesaler city split",
+    "for the closing(s) below was computed BEFORE the move, and the move re-stamped rows under it.",
+    "Where the move touched a wholesaler in a city of several areas, part of that city's money can",
+    "sit on a sister area; a pharmacy-only move leaves the split exactly right.",
     "",
   ];
 
   if (verdict.publishedPeriods.length > 0) {
     lines.push(
-      `Published month(s) — left untouched on purpose: ${verdict.publishedPeriods.join(", ")}`,
-      "  A published closing is frozen, so this cannot fix itself and nothing will retry it.",
+      `Published closing(s) — left untouched on purpose: ${verdict.publishedLines.join(", ")}`,
+      "  These are published but NOT locked, which is the only way a move can reach a published",
+      "  month. A published closing is frozen, so this cannot fix itself and nothing will retry it.",
       "  Unpublish the month on Monthly Closing and re-publish it to restate those figures — that is",
-      "  your decision, not the drain's.",
+      "  your decision, not the drain's. Locking the month stops the next move from reaching it.",
       "",
     );
   }
@@ -155,7 +165,8 @@ export async function notifyBrickMoveNetUnsettled(
 
     const message = buildBrickMoveNetUnsettledMessage(verdict);
     const idempotencyBase = `brick-move-net-unsettled:${cairoDayKey(now)}:${verdict.periods.join(",")}`;
-    const title = `Brick move not in the numbers — ${verdict.periods.join(", ")} still on the pre-move split`;
+    const named = [...new Set([...verdict.publishedLines, ...verdict.owedPeriods])].sort();
+    const title = `Brick move not in the numbers — ${named.join(", ")} still on the pre-move split`;
 
     let delivered = 0;
     await Promise.all(
@@ -170,6 +181,7 @@ export async function notifyBrickMoveNetUnsettled(
           metadata: {
             idempotencyKey: `${idempotencyBase}:${recipient.hrId}`,
             owedPeriods: verdict.owedPeriods,
+            publishedLines: verdict.publishedLines,
             publishedPeriods: verdict.publishedPeriods,
           },
           // module: "system" is the module actually enabled for Telegram in
