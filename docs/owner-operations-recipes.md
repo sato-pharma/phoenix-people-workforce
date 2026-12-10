@@ -925,6 +925,10 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   timetable, which names عادل فهمي) holds جيهان وجدي, هاني هلال, عادل فهمي and هايدي نبيل يوسف. صلاح الدين was
   already her own building, approved with no timetable: هشام شعير and ابراهيم جمال are seated in `defc8138-…` with its
   door photo as their evidence. Pre-image `phoenix_crm_backup_20261210.hagar_karma_salah_customers`.
+- 15:35 Cairo: المهدي (from Anti Infective's approved building `181b3791-…`, whose timetable names ايمن حسن محمد) with
+  her waiting ايمن حسن محمود, his speciality set to Internal Medicine on the owner's باطنة. Pre-image
+  `phoenix_crm_backup_20261210.hagar_mahdy_customers`. The 23 Nov duplicate صلاح الدين building `a6d87aa6-…` was
+  retired directly (nothing seated), not rejected: the app's only door files a refusal reason.
 
 ## Satoslim
 
