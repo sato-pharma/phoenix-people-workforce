@@ -3570,8 +3570,31 @@ function runOriginCertificateCheckTests() {
   );
   assert.match(
     workflow,
-    /ACCESS_REMEDY="NEVER turn this record grey[^"]*\/\.well-known\/acme-challenge\/[^"]*Bypass[^"]*SSL to Full/,
-    "the console's remedy names the Access bypass on the challenge path and SSL Full, and forbids the grey flip",
+    /ACCESS_REMEDY="Never leave this record grey[^"]*\/\.well-known\/acme-challenge\/[^"]*Bypass[^"]*SSL to Full/,
+    "the console's remedy names the Access bypass on the challenge path and SSL Full, and forbids leaving it grey",
+  );
+
+  // 🔴 THE AUTOMATIC RENEWAL CAN NEVER LEAVE ACCESS OFF (owner, 2026-12-10: "automate this i no manual
+  // work"). The renewal step goes grey for at most 50 minutes; orange comes back through a trap on
+  // EXIT, again on TERM/INT (a step timeout), and once more from an always() step that reads every
+  // Access host back. Losing any of the three is how a crash or a timeout leaves the console's only
+  // second factor switched off with nobody told.
+  assert.match(workflow, /trap restore EXIT\r?\n/, "the renewal restores orange on any exit");
+  assert.match(workflow, /trap 'restore; exit 1' TERM INT/, "the renewal restores orange when the step is timed out or cancelled");
+  assert.match(
+    workflow,
+    /id: reorange\r?\n\s+if:\$\{\{ always\(\) && steps\.certificates\.outputs\.renew == '1' \}\}/,
+    "an always() step re-reads every Access host and puts it orange whatever happened to the renewal",
+  );
+  assert.match(
+    workflow,
+    /steps\.renew\.outcome == 'failure' \|\| steps\.reorange\.outcome == 'failure' \|\| inputs\.test_alert/,
+    "a failed renewal or a host left grey reaches Telegram",
+  );
+  assert.match(
+    workflow,
+    /for minute in \$\(seq 1 50\)/,
+    "the grey window is bounded at 50 minutes, inside the step's own timeout",
   );
   assert.doesNotMatch(
     workflow,

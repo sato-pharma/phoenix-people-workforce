@@ -880,6 +880,30 @@ or gives the token *Account · Access: Apps and Policies · Edit* and *Zone · C
 The check's alert now prints the remedy for each hostname, and `tests/headwind-bridge.test.ts`
 refuses any alert text that says to turn a record grey.
 
+##### ✅ THE CONSOLE NOW RENEWS ITSELF — A SHORT, GUARDED GREY WINDOW (owner, 2026-12-10)
+
+His words: "automate this i no manual work", then "i approve whatever the fix needs and is automatic".
+The two Cloudflare settings above need a token this repository does not hold, so the daily check now
+renews the console itself, with the DNS token it already has:
+
+- **When it runs:** the check step finds `mdm-console`'s origin under **25 days**. That gives Railway
+  five days past its own 30-day mark to renew alone. That is about once every 60 days.
+- **What it does:** it turns the record grey, then reads the origin certificate by SNI once a minute.
+  Railway's docs promise issuance "within an hour" of correct DNS. The moment the expiry moves, or
+  after 50 minutes whatever happened, the record goes orange again.
+- **Why grey is safe for those minutes:** the tablet server checks every `mdm-console` request for
+  an Access pass itself. Measured 10 Dec straight at Railway's edge, `/` and `/rest/public/jwt/login`
+  both answer **403 "This address needs a Cloudflare Access sign-in."** The cost is the console and
+  Phoenix's fleet view being unreachable for the window. The tablets use `mdm` and never notice.
+- **Orange always comes back:** a trap on exit, again on a timeout signal, and then a separate
+  `always()` step that reads every Access host back and turns it orange. A failure in any of them
+  reaches Telegram, under "AUTOMATIC RENEWAL".
+- **The DNS-01 record stays:** `_acme-challenge.mdm-console` CNAME `authorize.railwaydns.net`, DNS
+  only, added 10 Dec. Railway documents it for wildcard domains. If Railway ever uses it for this
+  hostname, renewal needs no grey window at all, and the step simply never runs.
+
+The first renewal was run by hand the same evening through the same window (grey 19:30 Cairo).
+
 ##### ✅ AND NOBODY HAS TO REMEMBER TO ASK — `.github/workflows/origin-certificate-check.yml`, daily
 
 The paragraphs above describe a failure that arrives roughly sixty days after somebody flips a cloud,

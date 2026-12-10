@@ -92,7 +92,8 @@ jobs:
     # fails only that step, which `continue-on-error` turns into a reported finding with the job
     # still green. Account and the two runs it cost: migration-drift-check.yml, above its job.
     # Pinned by tests/github-workflow-validity.test.ts.
-    timeout-minutes: 15
+    # 80 sits above 5 + 58 + 3 + 3, the step budgets below (the console renewal was added 2026-12-10).
+    timeout-minutes: 80
     steps:
       # 🔴 continue-on-error PLUS AN id, NOT A BARE `exit 1` (added 2026-09-30). This step is
       # read-only — openssl and curl, nothing written anywhere — so its ONLY effect on the world was
@@ -133,7 +134,7 @@ jobs:
           # Cloudflare Access, and must never be told to go grey: that removes the console's only
           # second factor.
           GREY_REMEDY="This record is grey (DNS only), so the proxy is not the cause: read railway domain status <host> --json for certificate.errorMessage, then run railway domain certificate retry <host>."
-          ACCESS_REMEDY="NEVER turn this record grey: that switches Cloudflare Access off, the console's only second factor. The cause is Access answering Let's Encrypt's /.well-known/acme-challenge/ request with its sign-in page. In Cloudflare add a Zero Trust Access application for mdm-console.satopharma.com/.well-known/acme-challenge/ with a Bypass policy for Everyone, and a Configuration Rule setting SSL to Full for that one hostname; then run railway domain certificate retry mdm-console.satopharma.com -s phoenix-headwind. Runbook section 4.7."
+          ACCESS_REMEDY="Never leave this record grey: that keeps Cloudflare Access off, the console's only second factor. The cause is Access answering Let's Encrypt's /.well-known/acme-challenge/ request with its sign-in page. This workflow renews it by itself through a short grey window (result below); if that failed, the lasting fix is a Zero Trust Access application for mdm-console.satopharma.com/.well-known/acme-challenge/ with a Bypass policy for Everyone, and a Configuration Rule setting SSL to Full for that one hostname. Runbook section 4.7."
           DOMAINS=(
             "phoenix-hr.satopharma.com|xok6ir4p.up.railway.app|grey"
             "mdm.satopharma.com|iul4dp7h.up.railway.app|grey"
@@ -143,6 +144,8 @@ jobs:
           # Let's Encrypt issues for 90 days and Railway renews around 30 days out. Under 21 days
           # means a renewal has been failing for over a week, which is the window worth waking up in.
           WARN_DAYS=21
+          RENEW_DAYS=25
+          : > /tmp/renew-hosts.txt
           FAILED=0
           SUMMARY=""
 
@@ -178,6 +181,12 @@ jobs:
 
             echo "${host}: origin ${origin_days}d left (${origin_end}), edge ${edge_days}d left (${edge_end:-unreadable})"
 
+            # The Access host is renewed by the next step, through a short grey window, once Railway has
+            # had five days past its own 30-day mark to manage it alone.
+            if [ "${kind}" = "access" ] && [ "${origin_days}" -lt "${RENEW_DAYS}" ]; then
+              printf '%s|%s|%s\n' "${host}" "${target}" "${origin_epoch}" >> /tmp/renew-hosts.txt
+            fi
+
             if [ "${origin_days}" -lt "${WARN_DAYS}" ]; then
               echo "::error::${host}: the ORIGIN certificate Railway holds expires in ${origin_days} days (${origin_end}). Railway renews around 30 days out, so this renewal has been failing for over a week. ${remedy} The browser is no help here: the edge certificate has ${edge_days} days left and looks fine."
               SUMMARY=$(printf '%s\n%s: origin %sd left, edge %sd\nFIX: %s' "${SUMMARY}" "${host}" "${origin_days}" "${edge_days}" "${remedy}")
@@ -185,11 +194,129 @@ jobs:
             fi
           done
 
+          if [ -s /tmp/renew-hosts.txt ]; then echo "renew=1" >> "$GITHUB_OUTPUT"; fi
+
           if [ "${FAILED}" -ne 0 ]; then
             printf 'SUMMARY%s\n' "${SUMMARY}" > /tmp/cert-summary.txt
             exit 1
           fi
           echo "Every Railway origin certificate has more than ${WARN_DAYS} days left."
+
+      # 🔴 THE CONSOLE RENEWS ITSELF, THROUGH A SHORT GREY WINDOW (owner, 2026-12-10: "automate this
+      # i no manual work" / "i approve whatever the fix needs and is automatic").
+      #
+      # WHY GREY IS SAFE HERE AND NOWHERE ELSE. Access is what blocks Let's Encrypt (its challenge gets a
+      # 302 to the sign-in page), so for the minutes Railway needs, the record goes DNS-only and the
+      # challenge reaches Railway's edge directly, which is how the first certificate issued on 25 Sep.
+      # Nothing is exposed while it is grey: the tablet server checks every mdm-console request for an
+      # Access pass itself (PHX_ACCESS_* on phoenix-headwind) and refuses one without it — measured
+      # 2026-12-10 straight at Railway's edge, `/` and `/rest/public/jwt/login` both answered 403 "This
+      # address needs a Cloudflare Access sign-in." The cost is the console and Phoenix's fleet view
+      # being unreachable for the window. The tablets use mdm.satopharma.com and never notice.
+      #
+      # HOW IT ENDS. Railway issues "within an hour of your DNS being updated" (its docs). The step
+      # reads the ORIGIN certificate by SNI every minute, the same read as the check above, and goes
+      # orange again the moment the expiry moves, or after 50 minutes whatever happened. Orange is put
+      # back by a trap on EXIT/TERM/INT, and AGAIN by the always() step below, so a timeout or a crash
+      # cannot leave Access off. It runs only when the check step listed the host (origin under 25
+      # days), so it costs runner time about once every 60 days.
+      #
+      # CLOUDFLARE_API_TOKEN is the repository's DNS token (emergency-host.yml uses the same secret);
+      # it can edit DNS records and nothing else — not Access, not zone rules (2026-12-10).
+      - name: Renew the Access host's certificate through a short grey window
+        id: renew
+        continue-on-error: true
+        timeout-minutes: 58
+        if: ${{ !inputs.test_alert && steps.certificates.outputs.renew == '1' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          : > /tmp/renew-result.txt
+          if [ ! -s /tmp/renew-hosts.txt ]; then echo "Nothing to renew."; exit 0; fi
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ]; then
+            echo "RENEWAL NOT TRIED: CLOUDFLARE_API_TOKEN is not readable by this job." | tee -a /tmp/renew-result.txt
+            exit 1
+          fi
+          CF=https://api.cloudflare.com/client/v4
+          AUTH="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+          ZONE=$(curl -sS --max-time 20 -H "${AUTH}" "${CF}/zones?name=satopharma.com" | jq -r '.result[0].id // empty')
+          if [ -z "${ZONE}" ]; then echo "RENEWAL NOT TRIED: could not read the satopharma.com zone." | tee -a /tmp/renew-result.txt; exit 1; fi
+
+          RESULT=0
+          while IFS='|' read -r host target old_epoch; do
+            [ -z "${host}" ] && continue
+            RECORD=$(curl -sS --max-time 20 -H "${AUTH}" "${CF}/zones/${ZONE}/dns_records?type=CNAME&name=${host}" | jq -r '.result[0].id // empty')
+            if [ -z "${RECORD}" ]; then echo "${host}: RENEWAL NOT TRIED, its CNAME record could not be read." | tee -a /tmp/renew-result.txt; RESULT=1; continue; fi
+
+            setproxy() {
+              curl -sS --max-time 20 -X PATCH -H "${AUTH}" -H "Content-Type: application/json" \
+                "${CF}/zones/${ZONE}/dns_records/${RECORD}" --data "{\"proxied\":$1}" | jq -r '.result.proxied // "error"'
+            }
+            restore() {
+              for i in 1 2 3 4 5; do
+                [ "$(setproxy true)" = "true" ] && { echo "${host}: orange again."; return 0; }
+                sleep 10
+              done
+              echo "${host}: ::error::could NOT turn the record orange again — Access is OFF until it is." | tee -a /tmp/renew-result.txt
+              return 1
+            }
+            trap restore EXIT
+            trap 'restore; exit 1' TERM INT
+
+            if [ "$(setproxy false)" != "false" ]; then
+              echo "${host}: RENEWAL NOT TRIED, the record would not go grey." | tee -a /tmp/renew-result.txt
+              trap - EXIT TERM INT; RESULT=1; continue
+            fi
+            echo "${host}: grey at $(date -u +%H:%M:%SZ); waiting for Railway's new certificate."
+
+            renewed=""
+            for minute in $(seq 1 50); do
+              sleep 60
+              end=$(timeout 25 openssl s_client -connect "${target}:443" -servername "${host}" </dev/null 2>/dev/null \
+                | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+              epoch=$(date -u -d "${end:-}" +%s 2>/dev/null || echo 0)
+              if [ "${epoch}" -gt "${old_epoch}" ]; then renewed="${end}"; break; fi
+            done
+
+            restore || RESULT=1
+            trap - EXIT TERM INT
+            if [ -n "${renewed}" ]; then
+              days=$(( ( $(date -u -d "${renewed}" +%s) - $(date -u +%s) ) / 86400 ))
+              echo "${host}: RENEWED AUTOMATICALLY after ${minute} min grey — origin now ${days}d left (${renewed})." | tee -a /tmp/renew-result.txt
+            else
+              echo "${host}: AUTOMATIC RENEWAL FAILED — no new certificate after 50 min grey; the record is orange again." | tee -a /tmp/renew-result.txt
+              RESULT=1
+            fi
+          done < /tmp/renew-hosts.txt
+          exit "${RESULT}"
+
+      # Belt and braces for the step above: whatever happened to it (timeout, crash, a runner that
+      # died mid-window), every Access host is read back and put orange if it is not.
+      - name: Make sure every Access host is orange
+        id: reorange
+        if: ${{ always() && steps.certificates.outputs.renew == '1' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -uo pipefail
+          CF=https://api.cloudflare.com/client/v4
+          AUTH="Authorization: Bearer ${CLOUDFLARE_API_TOKEN}"
+          ZONE=$(curl -sS --max-time 20 -H "${AUTH}" "${CF}/zones?name=satopharma.com" | jq -r '.result[0].id // empty')
+          BAD=0
+          while IFS='|' read -r host _ _; do
+            [ -z "${host}" ] && continue
+            rec=$(curl -sS --max-time 20 -H "${AUTH}" "${CF}/zones/${ZONE}/dns_records?type=CNAME&name=${host}" | jq -c '.result[0] // empty')
+            id=$(echo "${rec}" | jq -r '.id // empty'); proxied=$(echo "${rec}" | jq -r '.proxied // empty')
+            if [ "${proxied}" = "true" ]; then echo "${host}: orange."; continue; fi
+            now=$(curl -sS --max-time 20 -X PATCH -H "${AUTH}" -H "Content-Type: application/json" \
+              "${CF}/zones/${ZONE}/dns_records/${id}" --data '{"proxied":true}' | jq -r '.result.proxied // "error"')
+            if [ "${now}" = "true" ]; then echo "${host}: was grey, orange again." | tee -a /tmp/renew-result.txt
+            else echo "${host}: ::error::STILL GREY — Access is off on the console." | tee -a /tmp/renew-result.txt; BAD=1; fi
+          done < /tmp/renew-hosts.txt
+          exit "${BAD}"
 
       # The durable record, written OUTSIDE the check suite's verdict — a job summary a human can
       # read on the run page, since the job's own conclusion is deliberately no longer the signal.
@@ -200,11 +327,13 @@ jobs:
       # This step must ALWAYS exit 0. Its `::error::` puts an annotation on the run page, which is a
       # UI signal and not a conclusion.
       - name: Report the expiring certificate without withholding the deploy
-        if: ${{ always() && steps.certificates.outcome == 'failure' }}
+        if: ${{ always() && (steps.certificates.outcome == 'failure' || steps.renew.outcome == 'failure' || steps.reorange.outcome == 'failure') }}
         run: |
           set -uo pipefail
 
           DETAIL="$(cat /tmp/cert-summary.txt 2>/dev/null || true)"
+          RENEWAL="$(cat /tmp/renew-result.txt 2>/dev/null || true)"
+          [ -n "$RENEWAL" ] && DETAIL=$(printf '%s\n\nAUTOMATIC RENEWAL\n%s' "$DETAIL" "$RENEWAL")
 
           {
             printf '## Railway origin certificate expiring\n\n'
@@ -229,7 +358,7 @@ jobs:
       # deleted the only alarm this workflow has — a schedule-triggered failure notifies nobody by
       # construction, which is the reason the step exists at all.
       - name: Notify Telegram on failure
-        if: ${{ always() && (steps.certificates.outcome == 'failure' || inputs.test_alert) }}
+        if: ${{ always() && (steps.certificates.outcome == 'failure' || steps.renew.outcome == 'failure' || steps.reorange.outcome == 'failure' || inputs.test_alert) }}
         continue-on-error: true
         timeout-minutes: 3
         env:
@@ -304,6 +433,8 @@ jobs:
             fi
           fi
           DETAIL="$(cat /tmp/cert-summary.txt 2>/dev/null || true)"
+          RENEWAL="$(cat /tmp/renew-result.txt 2>/dev/null || true)"
+          [ -n "$RENEWAL" ] && DETAIL=$(printf '%s\n\nAUTOMATIC RENEWAL\n%s' "$DETAIL" "$RENEWAL")
           if [ "$IS_TEST" = "true" ]; then
             TEXT=$(printf 'ALERT SELF-TEST (not an incident)\n\nSomeone ran the origin certificate check with the test flag to confirm this channel still works.\n\nIf you are reading this, a real expiring Railway certificate would also reach you.\n\n%s' "$RUN_URL")
           else
