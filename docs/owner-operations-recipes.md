@@ -929,6 +929,9 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   her waiting ايمن حسن محمود, his speciality set to Internal Medicine on the owner's باطنة. Pre-image
   `phoenix_crm_backup_20261210.hagar_mahdy_customers`. The 23 Nov duplicate صلاح الدين building `a6d87aa6-…` was
   retired directly (nothing seated), not rejected: the app's only door files a refusal reason.
+- 15:39 Cairo: عيادات الفاروق (from Anti Infective's approved building `23cf06b2-…` at the same door, its sign and
+  timetable) with her waiting محمد موسي (GP; the name was held as محمد موسي الفاروق and trimmed first), seated with the
+  hours of her own retired capture of him `158daa6c-…`, 4 m away. Pre-image `phoenix_crm_backup_20261210.hagar_farouq_customers`.
 
 ## Satoslim
 
