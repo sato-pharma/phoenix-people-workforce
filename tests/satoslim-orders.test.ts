@@ -65,6 +65,8 @@ export async function runSatoslimOrdersTests() {
     "an order from before the store's Ismailia fix reads as the one Ismailia, district included",
   );
   assert.deepEqual(splitGovernorate("الإسماعيلية (فايد)"), { governorate: "الإسماعيلية", district: "فايد" });
+  assert.deepEqual(splitGovernorate("الجيزه"), { governorate: "الجيزة", district: null }, "Giza written with ه is the one Giza");
+  assert.deepEqual(splitGovernorate("الجيزه (الهرم)"), { governorate: "الجيزة", district: "الهرم" });
 
   assert.equal(trafficSourceOf("fb", null), "Facebook");
   assert.equal(trafficSourceOf("ig", null), "Instagram");

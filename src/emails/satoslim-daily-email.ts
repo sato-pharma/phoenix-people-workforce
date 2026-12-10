@@ -168,6 +168,8 @@ export function renderSatoslimReportBlocks(input: { figures: DailyReportFigure[]
 export type SatoslimDailyEmailInput = {
   /** "Wednesday, 9 December 2026" — the headline of the date band. */
   periodLabel: string;
+  /** The line under the wordmark; "Daily online orders report" when not given (the weekly and monthly emails name theirs). */
+  reportName?: string;
   subject: string;
   previewText: string;
   greeting: string;
@@ -247,7 +249,7 @@ export function renderSatoslimDailyEmailHtml(input: SatoslimDailyEmailInput): st
                     <td class="ss-mast-text" valign="middle" style="padding:30px 0 26px 40px;vertical-align:middle;text-align:left">
                       <p class="ss-eyebrow" style="margin:0;${ink(C.forest)};font-family:${SANS};font-size:10px;font-weight:700;letter-spacing:2.6px;line-height:1.4">SATO PHARMA &nbsp;&middot;&nbsp; ONLINE STORE</p>
                       <p class="ss-word" style="margin:8px 0 0;${ink(C.ink)};font-family:${SANS};font-size:48px;font-weight:700;letter-spacing:-1px;line-height:1">Satoslim</p>
-                      <p style="margin:10px 0 0;${ink(C.soft)};font-family:${SANS};font-size:13px;line-height:1.5">Daily online orders report</p>
+                      <p style="margin:10px 0 0;${ink(C.soft)};font-family:${SANS};font-size:13px;line-height:1.5">${escapeHtml(input.reportName?.trim() || "Daily online orders report")}</p>
                     </td>
                     <td valign="middle" align="right" style="padding:18px 28px 14px 8px;vertical-align:middle;text-align:right">
                       <img class="ss-box" src="${escapeHtml(satoslimEmailBoxUrl())}" width="190" alt="Satoslim box" style="display:inline-block;width:190px;max-width:190px;height:auto;border:0;outline:none;text-decoration:none;${ink(C.soft)};font-family:${SANS};font-size:12px" />

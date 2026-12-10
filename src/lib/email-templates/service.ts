@@ -166,6 +166,8 @@ export type EmailTemplateContext = {
    */
   /** The reporting period this email is about, already formatted (e.g. "August 2026"). */
   periodLabel?: string | null;
+  /** The Satoslim report's name under its wordmark: "Daily online orders report", "Weekly …", "Monthly …". */
+  reportName?: string | null;
   detailsTable?: string | null;
   /** Plain-text projection used wherever {{detailsTable}} appears in text fields. */
   detailsTableText?: string | null;
@@ -842,7 +844,7 @@ const templateDefaults: Record<EmailTemplateKey, EmailTemplateDefinition> = {
     bodyHtml: "<p>{{summary}}</p>{{detailsTable}}<p>Returns come from the agency's daily returns sheet, loaded on the Satoslim page in Phoenix; Easy Orders itself records none.</p>",
     bodyText: "{{summary}}\n\n{{detailsTable}}\n\nReturns come from the agency's daily returns sheet, loaded on the Satoslim page in Phoenix; Easy Orders itself records none.",
     closingText: "The full picture, by day, governorate and source, is on the Satoslim dashboard.",
-    description: "The 08:30 daily email of yesterday's Satoslim online orders and returns, with the month so far, in Satoslim's own identity.",
+    description: "The 08:30 Satoslim online orders email, in Satoslim's own identity: every day about yesterday, every Saturday about the week before (Saturday to Friday), and on the 1st about the month before. One wording for all three.",
     greeting: "Dear Dr. Anwar,",
     isActive: true,
     previewText: "Satoslim online orders for {{periodLabel}}: {{amount}}.",
@@ -2533,6 +2535,7 @@ export function renderEmailTemplate(
       closingText,
       greeting,
       periodLabel: text(variables.periodLabel) || subject,
+      reportName: text(variables.reportName) || undefined,
       previewText,
       subject,
     })
@@ -2579,7 +2582,7 @@ function sampleSatoslimDailyContext(): Partial<EmailTemplateContext> {
       ],
       tables: [
         {
-          title: "Where the buyers are",
+          title: "Orders by governorate",
           columns: [
             { label: "Governorate", width: "44%", align: "left" },
             { label: "Orders", width: "17%", align: "right" },
@@ -2587,7 +2590,7 @@ function sampleSatoslimDailyContext(): Partial<EmailTemplateContext> {
             { label: "EGP", width: "23%", align: "right" },
           ],
           rows: [["Cairo", "8", "13", "3,960"], ["Giza", "6", "10", "3,135"], ["Alexandria", "5", "8", "2,310"]],
-          total: ["All governorates", "19", "31", "9,405"],
+          total: ["All governorates (3)", "19", "31", "9,405"],
         },
       ],
     }),

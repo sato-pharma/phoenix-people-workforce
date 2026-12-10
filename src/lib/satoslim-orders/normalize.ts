@@ -109,7 +109,12 @@ export function trafficSourceOf(utmSource: string | null | undefined, referrer: 
  * orders placed before then still carry it, so the same governorate showed twice. A re-read of an old order must
  * not bring the old spelling back.
  */
-const SAME_PLACE: ReadonlyArray<[RegExp, string]> = [[/الاسماعيلية/g, "الإسماعيلية"]];
+// One place, one spelling (Ismailia 8 Dec 2026; Giza written with ه instead of ة, 10 Dec 2026, seen once the emails listed
+// every governorate). A spelling that is only the end of a longer word is left alone.
+const SAME_PLACE: ReadonlyArray<[RegExp, string]> = [
+  [/الاسماعيلية/g, "الإسماعيلية"],
+  [/الجيزه(?![\u0600-\u06FF])/g, "الجيزة"],
+];
 const oneSpelling = (text: string) => SAME_PLACE.reduce((out, [from, to]) => out.replace(from, to), text);
 
 /** "الجيزة (العمرانية)" → governorate "الجيزة", district "العمرانية". A plain name has no district. */
