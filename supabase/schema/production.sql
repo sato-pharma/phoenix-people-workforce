@@ -44634,11 +44634,34 @@ ALTER FUNCTION public.phx_sales_vs_target_range(p_from text, p_to text) OWNER TO
 CREATE FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) RETURNS jsonb
     LANGUAGE sql STABLE
     SET search_path TO 'public'
-    AS $$
-  with o as (
-    select (ordered_at at time zone 'Africa/Cairo')::date as day, *
-    from public.satoslim_online_orders
-    where (ordered_at at time zone 'Africa/Cairo')::date between p_from and p_to
+    AS $_$
+  with replaced as (
+    -- Phoenix's replacement order → the buyer's own order, from the chat that made it.
+    select distinct on ((c.answers->'easy_orders'->'replacement'->>'order_number')::int)
+      (c.answers->'easy_orders'->'replacement'->>'order_number')::int as replacement_number,
+      c.easy_orders_id as buyer_order_id
+    from public.satoslim_whatsapp_conversations c
+    where jsonb_typeof(c.answers->'easy_orders'->'replacement') = 'object'
+      and (c.answers->'easy_orders'->'replacement'->>'order_number') ~ '^[0-9]+$'
+  ),
+  every_order as (
+    select
+      coalesce((buyer.ordered_at at time zone 'Africa/Cairo')::date, (so.ordered_at at time zone 'Africa/Cairo')::date) as day,
+      lower(trim(coalesce(so.status, ''))) in ('canceled', 'cancelled') as is_canceled,
+      so.*
+    from public.satoslim_online_orders so
+    left join replaced rep on rep.replacement_number = so.order_number
+    left join public.satoslim_online_orders buyer on buyer.easy_orders_id = rep.buyer_order_id and buyer.order_number <> so.order_number
+    -- A replacement is made after the buyer's order, within the bot's 7-day window: its own time is never before
+    -- p_from, and at most 8 days past p_to. The day it counts on is then settled below.
+    where so.ordered_at >= (p_from::timestamp at time zone 'Africa/Cairo')
+      and so.ordered_at < ((p_to + 9)::timestamp at time zone 'Africa/Cairo')
+  ),
+  all_o as (
+    select * from every_order where day between p_from and p_to
+  ),
+  o as (
+    select * from all_o where not is_canceled
   ),
   r as (
     select ret.returned_on, ret.order_number, so.easy_orders_id, so.units, so.products_value
@@ -44648,8 +44671,10 @@ CREATE FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) RETUR
   )
   select jsonb_build_object(
     'totals', (select jsonb_build_object(
-        'orders', count(*), 'units', coalesce(sum(units), 0), 'value', coalesce(sum(products_value), 0),
-        'shipping', coalesce(sum(shipping_value), 0), 'low_quality', count(*) filter (where low_quality)) from o),
+        'orders', (select count(*) from o), 'units', (select coalesce(sum(units), 0) from o),
+        'value', (select coalesce(sum(products_value), 0) from o), 'shipping', (select coalesce(sum(shipping_value), 0) from o),
+        'low_quality', (select count(*) filter (where low_quality) from o),
+        'canceled', count(*) filter (where is_canceled), 'canceled_units', coalesce(sum(units) filter (where is_canceled), 0)) from all_o),
     'returns', (select jsonb_build_object(
         'orders', count(*), 'units', coalesce(sum(units), 0), 'value', coalesce(sum(products_value), 0),
         'unmatched', count(*) filter (where easy_orders_id is null)) from r),
@@ -44670,12 +44695,12 @@ CREATE FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) RETUR
         from o group by traffic_source) x), '[]'::jsonb),
     'statuses', coalesce((select jsonb_agg(t order by (t->>'orders')::int desc) from (
         select jsonb_build_object('status', status, 'orders', count(*), 'units', sum(units)) t
-        from o group by status) x), '[]'::jsonb),
+        from all_o group by status) x), '[]'::jsonb),
     'bundles', coalesce((select jsonb_agg(b order by (b->>'units')::int) from (
         select jsonb_build_object('units', units, 'orders', count(*)) b
         from o group by units) x), '[]'::jsonb)
   );
-$$;
+$_$;
 
 ALTER FUNCTION public.phx_satoslim_orders_summary(p_from date, p_to date) OWNER TO postgres;
 
