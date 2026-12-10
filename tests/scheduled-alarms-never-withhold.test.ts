@@ -34,14 +34,14 @@
 // tests/next-build-cpu-cap.test.ts on 2026-09-27.
 
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 /**
  * The alarms that must never withhold a deploy: every workflow with a `schedule:` trigger whose
  * failure modes are FINDINGS rather than writes.
  *
- * 🔴 attendance-weekly-digest.yml is ABSENT ON PURPOSE and must stay absent — see EXCLUDED below.
+ * 🔴 The attendance review's clock (it writes to payroll) is NOT a workflow any more — see PAYROLL_CLOCK below.
  */
 const ALARMS = [
   "deploy-drift-check.yml",
@@ -69,15 +69,20 @@ const ALARMS = [
 const DISPATCH_ONLY = new Set(["synthetic-journeys.yml", "deploy-drift-check.yml"]);
 
 /**
- * The one scheduled workflow that MUST still be able to fail red, and why.
+ * The payroll writer that used to be the one scheduled workflow allowed to fail red.
  *
- * attendance-weekly-digest.yml settles unanswered attendance days to salary and applies them to
- * payroll. A write that failed halfway is not a finding to report — it is real money in an unknown
- * state, and it must be impossible to miss. Converting it would be the obvious-looking tidy-up that
- * makes a failed payroll run conclude green, so its exclusion is asserted rather than left to a
- * comment.
+ * attendance-weekly-digest.yml settled unanswered attendance days to salary and applied them to
+ * payroll, so it was kept out of ALARMS: a write that failed halfway is real money in an unknown
+ * state, not a finding. On 10 Dec 2026 its clock moved to cron-job.org (GitHub fired it 0.3 to 16.3
+ * hours late), and the workflow was deleted. The rule it carried still holds, in its new place: the
+ * route answers 500 when a step failed, and that answer reports a FAIL to the job heartbeat, which
+ * raises the once-a-day failing alert. Clause 8 pins both, and that the workflow does not come back
+ * as a second clock.
  */
-const EXCLUDED = "attendance-weekly-digest.yml";
+const PAYROLL_CLOCK = {
+  route: "app/api/cron/attendance-weekly-digest/route.ts",
+  retiredWorkflow: "attendance-weekly-digest.yml",
+};
 
 /**
  * Scheduled detectors that report every leg AND then go red on a finding (owner, 2026-10-23: "make the
@@ -275,39 +280,26 @@ export function runScheduledAlarmsNeverWithholdTests() {
     }
   }
 
-  // 8. The payroll writer must still be able to fail. This is the assertion that stops a later
-  //    session applying the pattern above uniformly and making a half-finished payroll write conclude
-  //    green.
+  // 8. The payroll writer must still be able to fail, and still alert — now through its heartbeat.
   assert.ok(
-    !ALARMS.includes(EXCLUDED),
-    `🔴 ${EXCLUDED} has been added to ALARMS. It settles attendance days to SALARY and applies them ` +
-      "to payroll — a failed write there is real money in an unknown state, not a finding to " +
-      "report, and it must stay red. Remove it from the list.",
+    !existsSync(resolve(".github/workflows", PAYROLL_CLOCK.retiredWorkflow)),
+    `🔴 ${PAYROLL_CLOCK.retiredWorkflow} is back. The attendance review's clock is cron-job.org since ` +
+      "10 Dec 2026 (scripts/cronjob-sync.mjs `attendance-weekly-digest`); a second clock on GitHub runs " +
+      "the payroll settle twice and hours late.",
   );
-
-  const digest = workflow(EXCLUDED);
-
-  // Scoped to the step that does the WORK. `continue-on-error` on the notify step is correct and
-  // load-bearing — a Telegram delivery that fails must not mask the payroll failure it was reporting —
-  // so the file-wide form of this assertion failed a workflow that was right.
-  const settle = step(digest, EXCLUDED, "Bring the review weeks up to date");
-  assert.doesNotMatch(
-    settle,
-    /^\s*continue-on-error:\s*true\s*$/m,
-    `🔴 ${EXCLUDED}'s settle step now has \`continue-on-error: true\`. That step writes attendance ` +
-      "days to SALARY and applies them to payroll: a half-finished write is real money in an " +
-      "unknown state, not a finding to report. Whatever this was meant to fix, it must not be fixed " +
-      "by making a broken payroll run conclude green.",
-  );
-
-  // 9. …but it must still ALERT. It was the one workflow here with no notification path at all, which
-  //    meant a failed payroll settle reached nobody. Staying red is not the same as being noticed.
+  assert.ok(!ALARMS.includes(PAYROLL_CLOCK.retiredWorkflow), `🔴 ${PAYROLL_CLOCK.retiredWorkflow} has been added to ALARMS.`);
+  const payrollRoute = readFileSync(resolve(PAYROLL_CLOCK.route), "utf8");
   assert.match(
-    digest,
-    /TELEGRAM_BOT_TOKEN/,
-    `🔴 ${EXCLUDED} has no Telegram alert. It writes attendance days to salary, and before ` +
-      "2026-09-30 a failure reached nobody at all — red in a tab no one was watching. Failing " +
-      "loudly requires something that is actually loud.",
+    payrollRoute,
+    /\{ status: failed \? 500 : 200 \}/,
+    `🔴 ${PAYROLL_CLOCK.route} no longer answers 500 when a step failed. It writes attendance days to ` +
+      "SALARY: a half-finished run must never read as success.",
+  );
+  assert.match(
+    payrollRoute,
+    /pingDeadMansSwitch\(HEARTBEAT_SLUG, response\.ok \? "success" : "fail",/,
+    `🔴 ${PAYROLL_CLOCK.route} no longer reports a failed run to its heartbeat as a FAIL. That report ` +
+      "is the alert now — before 2026-09-30 a failed settle reached nobody at all.",
   );
 
   // 10. NO WORKFLOW MAY CARRY A LINE AT COLUMN 0 THAT IS NOT A TOP-LEVEL YAML KEY.
@@ -324,7 +316,7 @@ export function runScheduledAlarmsNeverWithholdTests() {
   //     file is loadable. There is no YAML parser in this repo's dependency tree, so this cheap
   //     structural rule stands in for one. The fix is the style the file already used everywhere
   //     else: build multi-line strings with `printf` and `\n`.
-  for (const file of [...ALARMS, ...REDS_ON_A_FINDING, EXCLUDED]) {
+  for (const file of [...ALARMS, ...REDS_ON_A_FINDING]) {
     const source = workflow(file);
     const offenders = source
       .split(/\r?\n/)
@@ -365,7 +357,7 @@ export function runScheduledAlarmsNeverWithholdTests() {
   //     the assertion inspected nothing while reporting success. It was caught only by planting an
   //     invalid scope and watching nothing happen. That is the dead-assertion defect this file's own
   //     header warns about, reproduced by the person who wrote the warning.
-  for (const file of [...ALARMS, ...REDS_ON_A_FINDING, EXCLUDED]) {
+  for (const file of [...ALARMS, ...REDS_ON_A_FINDING]) {
     const lines = workflow(file).split(/\r?\n/);
     const indentOf = (line: string): number => line.length - line.trimStart().length;
 

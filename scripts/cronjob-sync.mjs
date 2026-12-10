@@ -838,6 +838,21 @@ const JOBS = {
     schedule: { hours: [7], minutes: [34], mdays: [-1], months: [-1], wdays: [-1] },
     requestTimeout: 300,
   },
+  "attendance-weekly-digest": {
+    // The weekly attendance review's clock: brings every started review week up to date (sends nothing),
+    // settles days left unanswered past their deadline to salary, applies settled answers to payroll,
+    // then builds the HR Daily & Weekly Reports. Heartbeat `phoenix-attendance-weekly-digest`.
+    // 🔴 MOVED HERE FROM GITHUB ACTIONS ON 10 DEC 2026. GitHub fired its `schedule:` 0.3 to 16.3 hours
+    // late (59 runs measured), so the morning run arrived that evening or after midnight and the register
+    // paged it stranded. The workflow's own header said to move it here once `api.cron-job.org` answered.
+    title: "Phoenix — weekly attendance review clock",
+    path: "/api/cron/attendance-weekly-digest",
+    // 05:23 and 12:23 Cairo, matching JOB_SCHEDULES. The second run is the one that sees yesterday's
+    // punches, which reach the fingerprint table late in the morning (owner, 2026-09-17).
+    schedule: { hours: [5, 12], minutes: [23], mdays: [-1], months: [-1], wdays: [-1] },
+    // The route answers 202 at once and finishes after the response; the scheduler hangs up at 30s.
+    requestTimeout: 300,
+  },
   // ── THE ROBOT SERVICE (audit REC-075) ─────────────────────────────────────────────────────────────
   "mailbox-robots": {
     base: ROBOT,

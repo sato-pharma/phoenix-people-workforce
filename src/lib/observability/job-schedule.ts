@@ -327,11 +327,11 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // an alert; three means the watch has stopped. In-house only. NEW declaration.
   { slug: "phoenix-satoslim-meta-health", kind: "cron", schedule: "57 0-8,10-23 * * *", graceSeconds: 3 * HOUR },
   { slug: "phoenix-reconciliation-check", kind: "cron", schedule: "40 4 * * *", graceSeconds: 2 * HOUR },
-  // The weekly attendance review's clock (REC-049, 19 Nov 2026), scheduled by GitHub Actions
-  // (.github/workflows/attendance-weekly-digest.yml) at 03:23 and 10:23 UTC — 05:23 and 12:23 Cairo in
-  // winter, an hour later in summer, declared at the EARLIER reading like the pg_cron jobs. Three hours
-  // of grace: a scheduled GitHub run is often late, and summer adds the hour. In-house only.
-  { slug: "phoenix-attendance-weekly-digest", kind: "cron", schedule: "23 5,12 * * *", graceSeconds: 3 * HOUR },
+  // The weekly attendance review's clock (REC-049, 19 Nov 2026). On cron-job.org since 10 Dec 2026
+  // (scripts/cronjob-sync.mjs `attendance-weekly-digest`, Africa/Cairo, so no summer shift): until then a
+  // GitHub Actions `schedule:` fired it 0.3 to 16.3 hours late, and the three hours of grace it was given
+  // here still paged it stranded. One hour now, like the other cron-job.org jobs. In-house only.
+  { slug: "phoenix-attendance-weekly-digest", kind: "cron", schedule: "23 5,12 * * *", graceSeconds: 1 * HOUR },
   // The nightly System Audit sweep (src/lib/system-audit/sweep.ts): every detector one at a time, the
   // verifier, then the one daily message. 04:57 Cairo, seventeen minutes after the integrity checks
   // above have written their findings, on a minute nothing else in the account holds. Must match

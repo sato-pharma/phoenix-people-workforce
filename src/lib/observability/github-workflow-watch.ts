@@ -42,7 +42,7 @@ export type GithubWorkflowWatch = {
 /**
  * THE WORST GAP GITHUB'S SCHEDULER LEAVES HERE, measured 10 Dec 2026 over 20 Nov to 10 Dec: 32 hours on
  * migration-drift-check (daily), 31.5 on security-scan (daily), 25 on deploy-drift-check (declared every
- * 30 minutes, started 53 times instead of about 1,000) and 22 on attendance-weekly-digest (twice a day).
+ * 30 minutes, started 53 times instead of about 1,000) and 22 on attendance-weekly-digest (twice a day; moved to cron-job.org the same day).
  * How often a workflow is declared barely changes how often GitHub starts it. So a limit under this can
  * hold only for a workflow Phoenix dispatches; on GitHub's schedule it raises "overdue" with nothing
  * wrong, which is what "Deploy drift check overdue" was. tests/github-workflow-watch.test.ts holds it.
@@ -65,7 +65,6 @@ export const GITHUB_WORKFLOW_WATCHES: readonly GithubWorkflowWatch[] = [
   // a missed 05:17 run still alerts at 06:21. tests/github-workflow-watch.test.ts derives the gap from
   // job-schedule.ts, so a cadence change cannot leave this limit short again.
   { file: "synthetic-journeys.yml", label: "Synthetic journeys", maxAgeHours: 10 },
-  { file: "attendance-weekly-digest.yml", label: "Attendance digest", maxAgeHours: 18 },
   { file: "migration-drift-check.yml", label: "Migration drift check", maxAgeHours: 36 },
   { file: "origin-certificate-check.yml", label: "Origin certificate check", maxAgeHours: 36 },
   { file: "secret-drift-check.yml", label: "Secret drift check", maxAgeHours: 36 },

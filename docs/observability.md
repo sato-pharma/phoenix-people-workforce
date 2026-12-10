@@ -851,7 +851,7 @@ policy):
    | `phoenix-territory-restamp` | `20 3 * * *` | 2h | cron-job.org job `8350721` |
    | `phoenix-brick-move-drain` | `19,39,59 * * * *` | 1h | cron-job.org job `(set on first --apply)` |
    | `phoenix-reconciliation-check` | `40 4 * * *` | 2h | cron-job.org job `8350984` |
-   | `phoenix-attendance-weekly-digest` | `23 5,12 * * *` | 3h | GitHub Actions `attendance-weekly-digest.yml` at 03:23 and 10:23 UTC (05:23 and 12:23 Cairo in winter, an hour later in summer — declared at the earlier) · **in-house only** |
+   | `phoenix-attendance-weekly-digest` | `23 5,12 * * *` | 1h | cron-job.org `attendance-weekly-digest` (`scripts/cronjob-sync.mjs`) at 05:23 and 12:23 Cairo, since 10 Dec 2026 — the GitHub workflow it replaced fired 0.3 to 16.3 hours late · answers 202, the heartbeat is the verdict · **in-house only** |
    | `phoenix-system-audit-sweep` | `57 4 * * *` | 2h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-expense-claims-refresh` | `51 * * * *` | 1h | cron-job.org job `8350207` |
    | `phoenix-recruitment-cv-digest` | `47 0,6,12,18 * * *` | 1h | cron-job.org job `8334658` |
