@@ -451,6 +451,52 @@ export function runClosingOfficeRespreadTests() {
     assert.equal(untouched.officeNet.size, 0, "and an empty Office slice, so no grid is touched");
   }
 
+  // 11. FROM NOVEMBER 2026 AN EVEN-SPLIT CUSTOMER WEIGHS ON ITS ROSTER, NOT ON ITS INVOICE'S AREA
+  // (owner, 2026-12-10: "fix Ali Hassan and Mahmoud"). The rollup the matrix reads deals such a
+  // customer evenly over the month's frozen roster; the weights must see the same areas, or the one
+  // invoiced area takes the Office its whole value earns (Cairo East 1 carried 984,257 EGP of
+  // November Office on the Railways tender, Heliopolis 612,060 on EZ).
+  {
+    const evenSplit = (overrides: Partial<OfficeRespreadRow> = {}) =>
+      distributorRow({
+        areaCode: "D15",
+        clientCode: "1011654",
+        clientName: "مخزن شركه اى زد",
+        evenSplitApplied: true,
+        evenSplitAreas: ["D15", "D21"],
+        salesValue: 10_000,
+        ...overrides,
+      });
+    const base = [distributorRow({ areaCode: "D21", salesValue: 10_000 }), evenSplit()];
+
+    const november = buildOfficeRespread([...base, ...OFFICE_ALIGNED], "2026-11", LINE);
+    near(november.areaShare.get("D21") ?? 0, 0.75, "Nov: D21 weighs its own 10,000 plus half the customer");
+    near(november.areaShare.get("D15") ?? 0, 0.25, "Nov: D15 weighs only its half of the customer");
+    near(november.net.get(key("D21", "CN001"))?.qty ?? 0, 25, "Nov: 25 Office packs move onto D21");
+    near(november.net.get(key("D15", "CN001"))?.qty ?? 0, -25, "Nov: and leave D15");
+
+    const october = buildOfficeRespread([...base, ...OFFICE_ALIGNED], "2026-10", LINE);
+    near(october.areaShare.get("D15") ?? 0, 0.5, "Oct is published: the customer still weighs on its invoiced area");
+    assert.equal(
+      [...october.net.values()].reduce((sum, cell) => sum + Math.abs(cell.qty), 0) < 1e-9,
+      true,
+      "Oct: nothing moves",
+    );
+
+    const noRoster = buildOfficeRespread(
+      [distributorRow({ areaCode: "D21", salesValue: 10_000 }), evenSplit({ evenSplitAreas: undefined }), ...OFFICE_ALIGNED],
+      "2026-11",
+      LINE,
+    );
+    near(noRoster.areaShare.get("D15") ?? 0, 0.5, "a month with no frozen roster keeps the invoiced area, as the rollup does");
+
+    assert.match(
+      repoFile("src/lib/sales/monthly-closing-details.ts"),
+      /loadEvenSplitRosterAreas\(period\)/,
+      "the closing rows are stamped with the month's frozen roster, so every respread caller inherits it",
+    );
+  }
+
   runWiringChecks();
 }
 

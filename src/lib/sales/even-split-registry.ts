@@ -45,6 +45,36 @@ export function evenSplitKey(clientCode: unknown, officialLine: unknown): string
  * city split re-deal units the database has already distributed, and a wrong number on the closing
  * is far more expensive here than a page that says it is broken.
  */
+/**
+ * The month's FROZEN even-split roster, as `evenSplitKey` → the area codes it shares the customer
+ * across, sorted. A month with no frozen roster gives an empty map, and that is exactly the month
+ * the database's own split (phx_sos_rows_attributed) leaves each row on its invoiced area too — so
+ * a consumer that falls back to the raw area agrees with the rollup either way.
+ *
+ * Throws if the table cannot be read, for the same reason as loadEvenSplitCustomerKeys below: a
+ * silently empty roster would put a registered customer's whole weight back on one area.
+ */
+export async function loadEvenSplitRosterAreas(period: string | null | undefined): Promise<Map<string, string[]>> {
+  const month = String(period ?? "").trim();
+  if (!/^\d{4}-\d{2}$/.test(month)) return new Map();
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase
+    .from("sos_even_split_roster")
+    .select("client_code,official_line,area_code")
+    .eq("period", month);
+  if (error) throw error;
+  const byKey = new Map<string, Set<string>>();
+  for (const row of data ?? []) {
+    const area = String(row?.area_code ?? "").trim().toUpperCase();
+    if (!area) continue;
+    const key = evenSplitKey(row?.client_code, row?.official_line);
+    const areas = byKey.get(key) ?? new Set<string>();
+    areas.add(area);
+    byKey.set(key, areas);
+  }
+  return new Map([...byKey].map(([key, areas]) => [key, [...areas].sort()]));
+}
+
 export async function loadEvenSplitCustomerKeys(): Promise<Set<string>> {
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase

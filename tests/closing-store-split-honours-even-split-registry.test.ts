@@ -212,8 +212,12 @@ export async function runClosingStoreSplitHonoursEvenSplitRegistryTests() {
     details.includes("loadEvenSplitCustomerKeys()"),
     "the closing row builder reads the even-split registry",
   );
+  // The key is computed once per row since 2026-12-10, because the same key also finds the month's
+  // frozen roster (evenSplitAreas, read by the Office respread from November 2026).
   assert.ok(
-    details.includes("evenSplitApplied: evenSplitCustomers.has(evenSplitKey("),
+    details.includes("const evenKey = evenSplitKey(clientCode, text(raw.official_line));")
+      && details.includes("const evenSplitApplied = evenSplitCustomers.has(evenKey);")
+      && /\n\s+evenSplitApplied,\r?\n/.test(details),
     "and stamps every row it builds with the answer",
   );
 
