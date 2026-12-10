@@ -29,6 +29,7 @@
 import { createOpenAiResponseText, hasAiApiKey, OPENAI_ROUTE_BUDGET_MS } from "@/lib/ai/openai-client";
 import { parseAiJson } from "@/lib/ai/parse-ai-json";
 import { downloadHiringDocumentFile } from "@/lib/hiring-documents/file-storage";
+import { parseEgyptianNationalId } from "@/lib/hiring-pack/national-id";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -206,9 +207,14 @@ export function cleanDate(value: unknown, now = new Date()): string {
   return raw;
 }
 
+/**
+ * A national ID only when it can be a real one: a real birth date and a real governorate code, by the app's own parser.
+ * A paper read can swap two digits (Hassan Mohamed's criminal record came back with governorate "61" for "16"), and a
+ * read that no Egyptian ID could carry is a misread to drop, never a disagreement to flag.
+ */
 export function cleanNationalId(value: unknown): string {
   const digits = digitsOnly(value);
-  return /^[23]\d{13}$/.test(digits) ? digits : "";
+  return parseEgyptianNationalId(digits) ? digits : "";
 }
 
 function hasArabic(value: string): boolean {
