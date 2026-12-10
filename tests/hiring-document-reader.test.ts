@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  cleanNationalId,
   normalizeDocumentRead,
   planEmployeeFill,
   READABLE_DOCUMENT_SLOTS,
@@ -64,6 +65,14 @@ export function runHiringDocumentReaderTests() {
     { fields: { birthDate: "1999-01-01", birthPlace: "الدقهلية - مركز دكرنس" }, status: "read" },
   );
   assert.deepEqual(normalizeDocumentRead("birth_certificate", { birth_date: "1999-02-30", is_expected_document: true }, NOW), { status: "unreadable" });
+  // 4b. An ID no Egyptian could carry is a misread, dropped — never a disagreement to flag. Two digits swapped turned
+  // governorate "16" into "61" on a real criminal record (Hassan Mohamed, 10 Dec 2026).
+  assert.equal(cleanNationalId("29901016134567"), "", "governorate 61 does not exist");
+  assert.equal(cleanNationalId("29913011234567"), "", "month 13 is not a birth date");
+  assert.equal(cleanNationalId("29901011234567"), "29901011234567");
+  const misread = normalizeDocumentRead("criminal_record", { criminal_record_clear: true, is_expected_document: true, national_id: "29901016134567" }, NOW);
+  assert.deepEqual(misread, { fields: { criminalRecordClear: true }, status: "read" });
+  assert.deepEqual(planEmployeeFill(misread.status === "read" ? misread.fields : {}, { national_id: "29901011634567" }).mismatches, []);
 
   // 5. The wrong paper is said to be the wrong paper, never read.
   assert.deepEqual(normalizeDocumentRead("work_record", { is_expected_document: false, kaab_number: "123456" }, NOW), { status: "wrong_document" });
