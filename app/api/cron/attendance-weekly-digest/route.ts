@@ -6,6 +6,7 @@ import { getDigestSettings, settleOverdueAnswers, syncOpenReviewWeeks } from "@/
 import { previousMonthKey } from "@/lib/attendance/digest-weeks.ts";
 import { runHrOpsReportsSchedule, type HrOpsScheduleResult } from "@/lib/hr-ops-reports/schedule";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { answerNowThenFinish } from "@/lib/http/answer-now";
 import { pingDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
@@ -83,11 +84,23 @@ async function runHrOpsReportsStep(todayIso: string): Promise<{ result: HrOpsSch
 }
 
 /**
- * THE HEARTBEAT (REC-049, 19 Nov 2026). The run is scheduled by `.github/workflows/attendance-weekly-digest.yml`
- * (03:23 and 10:23 UTC) and recorded no heartbeat of its own — only the workflow watch could see it
- * stop, and only as "the workflow is overdue". It now reports every run to the register as
+ * THE HEARTBEAT (REC-049, 19 Nov 2026). Every run reports to the register as
  * `phoenix-attendance-weekly-digest` (in-house only): success when the run answers 200, failure on any
  * other answer (a step that failed, or a thrown run). A refused caller reports nothing.
+ *
+ * 🔴 THE CLOCK IS cron-job.org SINCE 10 DEC 2026, NOT GITHUB ACTIONS. It was a GitHub `schedule:` from
+ * September, because `api.cron-job.org` could not be reached when it was added. Measured over 59
+ * scheduled runs (9 Nov – 10 Dec 2026), GitHub fired it 0.3 to 16.3 HOURS after its slot. The morning
+ * run had slid into the evening or past midnight, and on 10 Dec the 05:23 run had not come by 08:23,
+ * so the register paged it stranded. The API answers again, so the job is `attendance-weekly-digest` in
+ * scripts/cronjob-sync.mjs, 05:23 and 12:23 Cairo, and the workflow is deleted.
+ *
+ * AND SO IT ANSWERS 202 AT ONCE (answerNowThenFinish). cron-job.org hangs up at 30 seconds, and a run
+ * of the sync, the deadline sweep, the apply loop and the HR reports build has come close to that (GitHub jobs of up to 31 seconds,
+ * runner start included).
+ * The verdict was never the status the scheduler saw: it is the heartbeat below, reported on every
+ * path out (runWeeklyDigest catches its own throws and answers 500), and a fail raises the once-a-day
+ * failing alert on Telegram. `?wait=1` returns the run's own body and status, for a person checking by hand.
  */
 const HEARTBEAT_SLUG = "phoenix-attendance-weekly-digest";
 
@@ -95,9 +108,11 @@ export async function GET(request: Request) {
   const denied = assertCronAuthorized(request, "cron/attendance-weekly-digest");
   if (denied) return denied;
 
-  const response = await runWeeklyDigest();
-  await pingDeadMansSwitch(HEARTBEAT_SLUG, response.ok ? "success" : "fail", response.ok ? undefined : `The run answered HTTP ${response.status}; its summary names the failed step.`);
-  return response;
+  return answerNowThenFinish(request, HEARTBEAT_SLUG, async () => {
+    const response = await runWeeklyDigest();
+    await pingDeadMansSwitch(HEARTBEAT_SLUG, response.ok ? "success" : "fail", response.ok ? undefined : `The run answered HTTP ${response.status}; its summary names the failed step.`);
+    return response;
+  });
 }
 
 async function runWeeklyDigest(): Promise<NextResponse> {

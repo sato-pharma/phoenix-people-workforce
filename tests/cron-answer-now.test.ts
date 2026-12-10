@@ -53,6 +53,12 @@ const ROUTES: Array<{ file: string; job: string; reportsThrough: RegExp }> = [
     job: "GAP_NOTICE_JOB_SLUG",
     reportsThrough: /withDeadMansSwitch\(GAP_NOTICE_JOB_SLUG/,
   },
+  {
+    // The weekly attendance review's clock, on cron-job.org since 10 Dec 2026 (it was a GitHub cron).
+    file: "../app/api/cron/attendance-weekly-digest/route.ts",
+    job: "HEARTBEAT_SLUG",
+    reportsThrough: /pingDeadMansSwitch\(HEARTBEAT_SLUG, response\.ok \? "success" : "fail"/,
+  },
 ];
 
 /** What is wrong with a route file, or nothing. Exported so the pin can be handed a broken copy. */
