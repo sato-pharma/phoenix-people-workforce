@@ -184,6 +184,7 @@ export async function GET(request: Request) {
               failure: settle.failure,
               owedPeriods: residue.owedPeriods,
               skippedPublished: settle.skippedPublished,
+              skippedPublishedLines: settle.skippedPublishedLines,
             },
             labels: { event: "brick_move_net_unsettled", job: "brick-move-drain" },
           });

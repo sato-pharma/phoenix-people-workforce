@@ -361,7 +361,10 @@ export async function runBrickMoveDrainLivenessTests() {
   const settleHarness = (options: {
     periodsByBatch: Record<string, string[]>;
     status: { period: string; last_moved_at: string; net_computed_at: string | null }[];
-    published?: string[];
+    /** Live publication rows, one per (period, line). */
+    published?: { period: string; line: string }[];
+    /** Live lock rows, one per (period, line). */
+    locked?: { period: string; line: string }[];
     refreshError?: string;
   }) => {
     const calls: string[] = [];
@@ -378,13 +381,14 @@ export async function runBrickMoveDrainLivenessTests() {
             }),
           };
         }
-        if (table === "monthly_closing_publications") {
+        if (table === "monthly_closing_publications" || table === "monthly_closing_locks") {
+          const rows = table === "monthly_closing_publications" ? options.published : options.locked;
           return {
             select: () => ({
               in: () => ({
                 is: () =>
                   Promise.resolve({
-                    data: (options.published ?? []).map((period) => ({ period })),
+                    data: (rows ?? []).map((row) => ({ normalized_line: row.line, period: row.period })),
                     error: null,
                   }),
               }),
@@ -456,13 +460,16 @@ export async function runBrickMoveDrainLivenessTests() {
     assert.deepEqual(h.calls, [], "a current period must not be rewritten");
   }
 
-  // 3. 🔴 A PUBLISHED MONTH IS NEVER WRITTEN. The database refuses it anyway, but it is skipped by
-  //    name and reported: re-stamping a published month moves numbers under a closing that has
-  //    already gone out, which is the owner's decision and never a side effect of a brick move.
+  // 3. 🔴 A FULLY PUBLISHED MONTH IS NEVER WRITTEN, AND A PUBLISHED LINE THAT IS NOT LOCKED IS
+  //    NAMED. The database refuses it anyway, but it is skipped and reported: re-stamping a
+  //    published month moves numbers under a closing that has already gone out, which is the
+  //    owner's decision and never a side effect of a brick move. This is the 2026-12-10 shape: all
+  //    three lines published for July, only Anti Infective and Pedia locked, CNS unlocked on 17 Nov.
   {
     const h = settleHarness({
       periodsByBatch: { "batch-a": ["2026-07", "2026-09"] },
-      published: ["2026-07"],
+      locked: [{ line: "anti infective", period: "2026-07" }, { line: "pedia", period: "2026-07" }],
+      published: [{ line: "anti infective", period: "2026-07" }, { line: "cns", period: "2026-07" }, { line: "pedia", period: "2026-07" }],
       status: [
         { last_moved_at: MOVED, net_computed_at: BEFORE, period: "2026-07" },
         { last_moved_at: MOVED, net_computed_at: BEFORE, period: "2026-09" },
@@ -474,11 +481,74 @@ export async function runBrickMoveDrainLivenessTests() {
       writeNetForPeriods: h.writeNetForPeriods,
     });
     assert.deepEqual(out.skippedPublished, ["2026-07"]);
+    assert.deepEqual(
+      out.skippedPublishedLines,
+      ["2026-07 CNS"],
+      "only the published line that is NOT locked can have moved — a locked batch is never re-stamped",
+    );
     assert.deepEqual(out.settled, ["2026-09"], "the unpublished period must still be settled");
     assert.ok(
       !h.calls.some((call) => call.includes("2026-07")),
       "a published month must not be written or re-stamped at all",
     );
+  }
+
+  // 3a. 🔒 THE FREEZE IS PER LINE, SO A PARTLY PUBLISHED MONTH IS STILL SETTLED (owner, 2026-11-10:
+  //     "Unfreeze Pedia + CNS only"). phx_write_monthly_store_split_net keeps the published lines
+  //     and rebuilds the rest. Before 2026-12-10 one published line made the settle skip the whole
+  //     month: November 2026 (Anti Infective and Pedia published and locked, CNS not) would have kept
+  //     CNS on its pre-move split and paged him to unpublish two closings nothing had touched.
+  {
+    const h = settleHarness({
+      periodsByBatch: { "batch-a": ["2026-11"] },
+      locked: [{ line: "anti infective", period: "2026-11" }, { line: "pedia", period: "2026-11" }],
+      published: [{ line: "anti infective", period: "2026-11" }, { line: "pedia", period: "2026-11" }],
+      status: [{ last_moved_at: MOVED, net_computed_at: BEFORE, period: "2026-11" }],
+    });
+    const out = await settleBrickMoveNet({
+      batchIds: ["batch-a"],
+      supabase: h.client,
+      writeNetForPeriods: h.writeNetForPeriods,
+    });
+    assert.deepEqual(out.settled, ["2026-11"], "the unpublished line of a partly published month must be settled");
+    assert.deepEqual(h.calls, ["net:2026-11", "refresh:2026-11"]);
+    assert.deepEqual(out.skippedPublished, [], "published AND locked lines cannot have moved, so nothing pages");
+  }
+
+  // 3b. Every line published and every one locked: frozen, and the move re-stamped nothing under
+  //     it. Not written, and not paged — the frozen net still matches its rows to the cell.
+  {
+    const h = settleHarness({
+      periodsByBatch: { "batch-a": ["2026-10"] },
+      locked: [{ line: "anti infective", period: "2026-10" }, { line: "cns", period: "2026-10" }, { line: "pedia", period: "2026-10" }],
+      published: [{ line: "anti infective", period: "2026-10" }, { line: "cns", period: "2026-10" }, { line: "pedia", period: "2026-10" }],
+      status: [{ last_moved_at: MOVED, net_computed_at: BEFORE, period: "2026-10" }],
+    });
+    const out = await settleBrickMoveNet({
+      batchIds: ["batch-a"],
+      supabase: h.client,
+      writeNetForPeriods: h.writeNetForPeriods,
+    });
+    assert.deepEqual(out.frozenUnmoved, ["2026-10"]);
+    assert.deepEqual(out.skippedPublished, []);
+    assert.deepEqual(h.calls, [], "a fully published month is never written");
+  }
+
+  // 3c. A published line the writer cannot map freezes the WHOLE period (it fails closed), so the
+  //     settle must not try to write it either.
+  {
+    const h = settleHarness({
+      periodsByBatch: { "batch-a": ["2026-10"] },
+      published: [{ line: "head office", period: "2026-10" }],
+      status: [{ last_moved_at: MOVED, net_computed_at: BEFORE, period: "2026-10" }],
+    });
+    const out = await settleBrickMoveNet({
+      batchIds: ["batch-a"],
+      supabase: h.client,
+      writeNetForPeriods: h.writeNetForPeriods,
+    });
+    assert.deepEqual(h.calls, [], "an unmappable published line leaves the whole period frozen");
+    assert.deepEqual(out.settled, []);
   }
 
   // 4. Periods the city split does not reach have an empty net BY DESIGN. Treating one as stale
@@ -595,11 +665,12 @@ export async function runBrickMoveDrainLivenessTests() {
       deferred: [],
       failure: null,
       skippedPublished: ["2026-07"],
+      skippedPublishedLines: ["2026-07 CNS"],
     });
     assert.equal(verdict.healthy, false, "a published month whose net predates the move can never settle itself");
     assert.deepEqual(verdict.periods, ["2026-07"]);
     const message = buildBrickMoveNetUnsettledMessage(verdict);
-    assert.match(message, /2026-07/);
+    assert.match(message, /2026-07 CNS/, "the alert must name the LINE, not only the month");
     assert.match(
       message,
       /Unpublish the month on Monthly Closing/,
