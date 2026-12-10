@@ -190,6 +190,7 @@ import {
   type DuplicateTripCandidate,
   type DuplicateTripExisting,
 } from "@/lib/outstation/duplicate-trip-guard";
+import { OutstationDuplicateClaimError } from "@/lib/outstation/duplicate-claim-error";
 import {
   duplicateTicketMessage,
   findDuplicateTicket,
@@ -737,7 +738,7 @@ async function assertNoDuplicateTrip(input: DuplicateTripCandidate, excludeReque
   }));
 
   const earlier = findDuplicateTrip(input, existing, excludeRequestId);
-  if (earlier) throw new Error(duplicateTripMessage(earlier));
+  if (earlier) throw new OutstationDuplicateClaimError(duplicateTripMessage(earlier));
 }
 
 /** How far either side of a new claim the same-ticket guard looks for a reused receipt photo. */
@@ -794,7 +795,7 @@ async function assertNoDuplicateTicket(input: DuplicateTicketCandidate, excludeR
   }));
 
   const match = findDuplicateTicket(input, existing, excludeRequestId);
-  if (match) throw new Error(duplicateTicketMessage(match));
+  if (match) throw new OutstationDuplicateClaimError(duplicateTicketMessage(match));
 }
 
 /**

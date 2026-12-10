@@ -1134,6 +1134,7 @@ import { runSalaryRecordsUniqueBatchHrTests } from "./salary-records-unique-batc
 import { runOutstationPolicyClassificationTests } from "./outstation-policy-classification.test.ts";
 import { runOutstationNotificationsTests } from "./outstation-notifications.test.ts";
 import { runOutstationTicketAttachmentLimitsTests } from "./outstation-ticket-attachment-limits.test.ts";
+import { runOutstationSubmitRefusalsTests } from "./outstation-submit-refusals.test.ts";
 import { runGeocodePrecisionTests } from "./geocode-precision.test.ts";
 import { runOutstationDistanceFailureTests } from "./outstation-distance-failure.test.ts";
 import { runOutstationEmployeeLookupStatusTests } from "./outstation-employee-lookup-status.test.ts";
@@ -5725,6 +5726,7 @@ await runTest("salary_records unique per employee per batch", runSalaryRecordsUn
 await runTest("outstation policy classification", runOutstationPolicyClassificationTests);
 await runTest("outstation notifications", runOutstationNotificationsTests);
 await runTest("outstation ticket attachment limits", runOutstationTicketAttachmentLimitsTests);
+await runTest("outstation submit refusals: the odometer count survives a reload, a refusal is a warning, a duplicate is 409", runOutstationSubmitRefusalsTests);
 await runTest("outstation employee-lookup status (isActive cosmetic field)", runOutstationEmployeeLookupStatusTests);
 await runTest("medical rep expenses", runMedicalRepExpensesTests);
 await runTest("medical rep other expense", runMedicalRepOtherExpenseTests);
