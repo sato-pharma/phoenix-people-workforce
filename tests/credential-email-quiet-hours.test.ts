@@ -34,7 +34,7 @@ import { createSystemNotification } from "@/lib/notifications/system.ts";
 const REP = { email: "rep.seventy.seven@stand-in.invalid", hrId: "MR-77", login: "mr.seventy.seven", name: "Stand-in Rep" };
 const PROVIDER_HOST = "api.resend.com";
 /** A stand-in temporary password in the real one's shape: what must never be found in a stored row. */
-const SECRET = "Phx-Zq7mK2-Vx9pL4-Rt6nB8";
+const SECRET = "Phx-Zq7mK2-Vx9pL4-Rt6nB8"; // gitleaks:allow — an invented stand-in, see the line above
 
 /** Mail is switched on and addressed for real (no test redirect); the provider is the interceptor below. */
 const MAIL_ON: Record<string, string> = {
