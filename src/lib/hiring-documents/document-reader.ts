@@ -137,51 +137,46 @@ const INSTRUCTIONS = [
 
 const NULLABLE_STRING = { type: ["string", "null"] as const };
 
-const TEXT_FORMAT = {
-  format: {
-    name: "hiring_document_read",
-    schema: {
-      additionalProperties: false,
-      properties: {
-        birth_date: NULLABLE_STRING,
-        birth_place: NULLABLE_STRING,
-        college_major: NULLABLE_STRING,
-        criminal_record_clear: { type: ["boolean", "null"] as const },
-        graduation_year: NULLABLE_STRING,
-        is_expected_document: { type: "boolean" as const },
-        issue_date: NULLABLE_STRING,
-        kaab_issue_date: NULLABLE_STRING,
-        kaab_issuer: NULLABLE_STRING,
-        kaab_number: NULLABLE_STRING,
-        military_status: { enum: [...MILITARY_STATUSES, null], type: ["string", "null"] as const },
-        national_id: NULLABLE_STRING,
-        qualification: { enum: [...QUALIFICATIONS, null], type: ["string", "null"] as const },
-        social_insurance_number: NULLABLE_STRING,
-        university_name: NULLABLE_STRING,
-      },
-      required: [
-        "is_expected_document",
-        "birth_place",
-        "birth_date",
-        "national_id",
-        "qualification",
-        "university_name",
-        "college_major",
-        "graduation_year",
-        "kaab_number",
-        "kaab_issuer",
-        "kaab_issue_date",
-        "social_insurance_number",
-        "military_status",
-        "issue_date",
-        "criminal_record_clear",
-      ],
-      type: "object" as const,
-    },
-    strict: true as const,
-    type: "json_schema" as const,
-  },
+/**
+ * The answer field each cleaned field comes from. The two lists (qualification, military status) are plain
+ * nullable strings here, never an `enum`: the allowed words are in the slot's instructions and
+ * `normalizeDocumentRead` drops anything else.
+ */
+const RAW_FIELD: Record<keyof DocumentFields, { key: string; schema: { type: readonly ["string", "null"] | readonly ["boolean", "null"] } }> = {
+  birthDate: { key: "birth_date", schema: NULLABLE_STRING },
+  birthPlace: { key: "birth_place", schema: NULLABLE_STRING },
+  collegeMajor: { key: "college_major", schema: NULLABLE_STRING },
+  criminalRecordClear: { key: "criminal_record_clear", schema: { type: ["boolean", "null"] as const } },
+  graduationYear: { key: "graduation_year", schema: NULLABLE_STRING },
+  issueDate: { key: "issue_date", schema: NULLABLE_STRING },
+  kaabIssueDate: { key: "kaab_issue_date", schema: NULLABLE_STRING },
+  kaabIssuer: { key: "kaab_issuer", schema: NULLABLE_STRING },
+  kaabNumber: { key: "kaab_number", schema: NULLABLE_STRING },
+  militaryStatus: { key: "military_status", schema: NULLABLE_STRING },
+  nationalId: { key: "national_id", schema: NULLABLE_STRING },
+  qualification: { key: "qualification", schema: NULLABLE_STRING },
+  socialInsuranceNumber: { key: "social_insurance_number", schema: NULLABLE_STRING },
+  universityName: { key: "university_name", schema: NULLABLE_STRING },
 };
+
+/**
+ * ONE SMALL SCHEMA PER PAPER, never one schema for all six (10 Dec 2026, the first production read). The
+ * single 15-field schema was refused by Claude's JSON outputs (too many nullable fields), the fallback resent
+ * it as plain text, and Haiku answered both papers by repeating the schema, so nothing was read. Each paper
+ * now asks only for its own two to four fields plus `is_expected_document`.
+ */
+export function textFormatForSlot(slot: ReadableDocumentSlot) {
+  const properties: Record<string, unknown> = { is_expected_document: { type: "boolean" as const } };
+  for (const field of SLOT_FIELDS[slot]) properties[RAW_FIELD[field].key] = RAW_FIELD[field].schema;
+  return {
+    format: {
+      name: `hiring_document_read_${slot}`,
+      schema: { additionalProperties: false, properties, required: Object.keys(properties), type: "object" as const },
+      strict: true as const,
+      type: "json_schema" as const,
+    },
+  };
+}
 
 // ── Cleaning: everything the model returns is checked before it can reach a record ──────────────────
 
@@ -329,7 +324,7 @@ export async function readHiringDocument(slot: ReadableDocumentSlot, file: { byt
       maxOutputTokens: 2_000,
       purpose: "hiring-document-read",
       reasoning: { effort: "low" },
-      text: TEXT_FORMAT,
+      text: textFormatForSlot(slot),
       timeoutMs: OPENAI_ROUTE_BUDGET_MS,
     });
     return normalizeDocumentRead(slot, parseAiJson(response.outputText));
