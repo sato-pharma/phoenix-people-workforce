@@ -8447,9 +8447,11 @@ November to 54.7%, he answered "not all the office share, only part of it … ma
 72/73 … so it is not too noticeable". So: a semester above 120% comes down to 120%, but no giver's
 November goes below 73%. Sohag1 (Marian Samir, 129.7% → 120.0%, November 75.7%), Assuit 2 (Bishoy
 Bahaa, 131.8% → 124.5%, November 73.0%, the floor) and Dakahlia 1 (Batool Rafiq, 122.1% → 120.0%)
-give 348,400.00 EGP; Minia 1, Sharkia 2, Dakahlia 2, Sharkia 1 and Menoufia 1 rise to one semester
-level, 51.17% (`office-owner-exception.ts`, CNS 2026-11). A semester counts only the months a rep
-held the seat. He ordered the same levelling for closing 12, before December is published.
+give 348,400.00 EGP. 🔴 **Only a rep present the WHOLE semester is paid incentive** (his words the same
+evening: "anyone hired in 8, in 9 or after, remove him … the one who gets the incentive is the one
+present the whole semester from July to December"), so the money goes only to the nineteen reps
+active and seated before July: Sharkia 1 (Amr Mohamed), Menoufia 1 (Nada Saied) and Assuit 1 (Mina
+Khaled) rise to one semester level, 54.93% (`office-owner-exception.ts`, CNS 2026-11). He ordered the same levelling for closing 12, before December is published.
 
 ## The store-split rulings of 2026-10-09 — twelve more names, and the keywords behind all of them
 

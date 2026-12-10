@@ -102,25 +102,27 @@ export const OFFICE_OWNER_EXCEPTIONS: readonly OfficeOwnerException[] = [
     //     Sohag1 (Marian Samir)       129.7% → 120.0% semester, November 115.0% → 75.7%
     //     Assuit 2 (Bishoy Bahaa)     131.8% → 124.5% semester, November 102.5% → 73.0% (floor)
     //     Dakahlia 1 (Batool Rafiq)   122.1% → 120.0% semester, November 101.8% → 93.2%
-    //   GET — the 348,400.00 EGP freed lifts the five lowest semesters to one level, 51.17%:
-    //     Minia 1 (Sandy Mosheer) 25.2%, Sharkia 2 (Toka Zaki) 29.7%, Dakahlia 2 (Mohamed Salah)
-    //     42.2%, Sharkia 1 (Amr Mohamed) 47.6%, Menoufia 1 (Nada Saied) 50.4%.
+    //   GET — only a rep who held the seat the WHOLE semester is paid incentive (owner, same
+    //   evening: "anyone hired in 8, in 9 or after, remove him … the one who gets the incentive is
+    //   the one present the whole semester from July to December"), so the 348,400.00 EGP freed
+    //   lifts the three lowest FULL-SEMESTER reps to one level, 54.93%: Sharkia 1 (Amr Mohamed,
+    //   hired 2026-04-14) 47.6%, Menoufia 1 (Nada Saied) 50.4%, Assuit 1 (Mina Khaled) 51.5%.
+    //   Nineteen CNS reps were active and seated before July; the reps hired from September on
+    //   (Minia 1, Sharkia 2, Dakahlia 2 and the rest) take nothing.
     //
     // Nobody is above 124% for the month (Amr Gbr, Behira 1, 119.5%) or 130% for the semester.
     line: "CNS",
     period: "2026-11",
-    decided: "owner, 2026-12-10 — semester above 120% brought to 120% (November never under 73%); the five lowest semesters lifted to 51.17%",
+    decided: "owner, 2026-12-10 — semester above 120% brought to 120% (November never under 73%); the three lowest full-semester reps lifted to 54.93%",
     moves: {
       // Given up — the three highest semesters.
       UE5: -174_521.16, // Sohag1
       UE4: -131_096.09, // Assuit 2
       D21: -42_782.75, // Dakahlia 1
-      // Taken — the five lowest semesters.
-      UE1: 101_211.24, // Minia 1
-      D24: 97_131.11, // Sharkia 1
-      D25: 73_387.58, // Sharkia 2
-      D22: 61_286.25, // Dakahlia 2
-      D12: 15_383.82, // Menoufia 1
+      // Taken — the three lowest full-semester reps.
+      D24: 200_892.78, // Sharkia 1
+      D12: 92_149.91, // Menoufia 1
+      UE3: 55_357.31, // Assuit 1
     },
   },
 ];

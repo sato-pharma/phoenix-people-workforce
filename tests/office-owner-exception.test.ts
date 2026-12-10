@@ -132,13 +132,13 @@ export function runOfficeOwnerExceptionTests() {
   }
 
   // 5. CNS NOVEMBER 2026 (owner, 2026-12-10): the three highest semesters give part of their Office
-  // share and the five lowest take it — on the same synthetic month, each area moves by its approved amount.
+  // share and the three lowest full-semester reps take it — on the same synthetic month, each area moves by its approved amount.
   {
     assert.ok(NOVEMBER, "CNS 2026-11 carries the owner's exception");
     assert.deepEqual(
       Object.entries(NOVEMBER!.moves).sort(),
-      [["D12", 15_383.82], ["D21", -42_782.75], ["D22", 61_286.25], ["D24", 97_131.11], ["D25", 73_387.58], ["UE1", 101_211.24], ["UE4", -131_096.09], ["UE5", -174_521.16]],
-      "three highest semesters give 348,400.00; the five lowest take it",
+      [["D12", 92_149.91], ["D21", -42_782.75], ["D24", 200_892.78], ["UE3", 55_357.31], ["UE4", -131_096.09], ["UE5", -174_521.16]],
+      "three highest semesters give 348,400.00; the three lowest full-semester reps take it",
     );
     const novTotal = Object.values(NOVEMBER!.moves).reduce((sum, egp) => sum + egp, 0);
     assert.ok(Math.abs(novTotal) < 0.005, `the November moves sum to zero, got ${novTotal}`);
