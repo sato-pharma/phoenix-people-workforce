@@ -1,0 +1,54 @@
+# The secret scan's history baseline — harmless findings in commits that can never be edited.
+#
+# One line per known-harmless VALUE: <sha256 of the matched value>  <rule>  <file>. Keyed by CONTENT,
+# never by commit, so a history rewrite, a rebase or a squash merge cannot make it stale — the
+# commit-keyed .gitleaksignore it replaces went stale in one force-push on 27 Nov 2026 and the alarm
+# cried wolf for twelve nights. A different value in the same place has a different digest and is
+# still reported. Applied by scripts/secret-scan/apply-baseline.mjs (its header says how to add a
+# line); pinned by tests/secret-scan-baseline.test.ts.
+#
+# Never add a line without reading the finding first. A real key does not go here: it is rotated,
+# and only then baselined. Every line below was read on 26 Oct 2026 and again on 10 Dec 2026.
+
+# Invented test passwords: a stand-in temporary password the tests check never reaches a stored row.
+5cff7ee42fdfc3b7bd2f98f54a21e1f2c152193c61fe460ce61c67bce694b000  generic-api-key  tests/new-hire-mailbox-robot.test.ts
+b4a6d84572b08712dd15fb70430968b45b9355e575b37d5f9ca309a3266d5ae4  generic-api-key  tests/credential-email-quiet-hours.test.ts
+
+# A redaction test vector: an obviously fake token the cloud-mirror test proves is stripped.
+8246ef07a213a4d967736d59dbf73bab28edbf8c90d7d383e836efc53de4fe6e  generic-api-key  tests/cloud-mirror-refresh.test.ts
+
+# Names in code, not values: a field name list in a test, and a variable read from a visit row.
+868c2d1871067aa094578ae025d60df81f0e5893da8b2e2da5c744ba604bf5b0  generic-api-key  tests/system-audit-moved-sections.test.ts
+3340b2693cb7ee7e6b15b994dcb23afb0c4adc589ae9c84ccf45af0de67c428e  generic-api-key  src/lib/employee-360/deep-service.ts
+
+# The STAGING project's anon key (role anon, project cifwmndunmlxjhyjugxa) — public by design, it
+# ships to every browser.
+de40d5c965952ea3f3056f9615b40ddca310a6865dd320d2ab9b040b9a00186f  jwt  .github/workflows/ci.yml
+
+# The Direct Orders sheet's bootstrap feed token — the one row it names was revoked on 5 Aug 2026.
+a6857dbb02b6d9f7ddc429e9d54dfd57ff7aea6a5ac85d0d584ab4af4ee7e7e7  generic-api-key  docs/direct-orders-live-sheet.gs
+
+# ── Classified on 26 Oct 2026 and carried over from the old .gitleaksignore. None of these commits is
+# on the remote on 10 Dec 2026 (they lived on the old repository's pull-request heads and backups), so
+# they do not fire today; they are here so that pushing one of those old refs back cannot cry wolf.
+
+# Test vectors and invented fixtures — the tests carry `gitleaks:allow` on those lines today.
+549c9390539efcfa01d2744e82e7da34409a63dd0feaf310f7a6e12551fe7668  generic-api-key  tests/mailbox-offboarding-totp.test.ts
+21c5054a07deb2405d1c3da6c21be7fe25f92155b38ddbbef218ca9a6edd9c02  generic-api-key  tests/error-monitor-redact-route.test.ts
+# The invented set-your-password link token in the outbox seal test (first commit of the old PR 183 only).
+6829bf3b89a0545c648f4f4bc03790fa7b1061bf8a81eb484b73e09e0a4454b0  generic-api-key  tests/credential-outbox-seal.test.ts
+
+# Hiring-pack template keys — names in code, not values.
+ed9604c35212bb5837ff6b03f775a5bda0ea420380b48ea3899614ffd3a9cb4c  generic-api-key  tests/hiring-pack-document-registry.test.ts
+ed9604c35212bb5837ff6b03f775a5bda0ea420380b48ea3899614ffd3a9cb4c  generic-api-key  tests/hiring-pack-custom-template-render.test.ts
+9f8c1fa293aa0f6878bbc28eab757f273276e5d58b3e6b4c9206f1acae923aa4  generic-api-key  tests/hiring-pack-custom-templates.test.ts
+
+# A file listing of node_modules documentation paths.
+3b3288d51aa66aa236361d2ab6b5276e0ce1c70f0d0e15378b554c1843df8ed2  generic-api-key  tree_with_file_sizes.csv
+
+# The probe token of a diagnostic route that never reached main.
+698f4f68841761ce7c1f3271636d31a55dd327c13bb54cd712b57a547d349c00  generic-api-key  app/api/_diag/fwc-probe/route.ts
+
+# Four old entries could not be carried over: their commits are neither on the remote nor in any local
+# clone on 10 Dec 2026 (tests/railway-secret-shape.test.ts twice, scripts/setup-gcp-cron.sh, and a second
+# commit of docs/direct-orders-live-sheet.gs). A commit nobody holds cannot be scanned, so it cannot fire.

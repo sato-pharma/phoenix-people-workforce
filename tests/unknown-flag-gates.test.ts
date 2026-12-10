@@ -200,6 +200,7 @@ const PINNED = [
   "scripts/restore-source-of-sales.mjs",
   "scripts/run-holiday-bridge-collection.ts",
   "scripts/schema-baseline.mjs",
+  "scripts/secret-scan/apply-baseline.mjs",
   "scripts/seed-vlookup-master.mjs",
   "scripts/select-census.mjs",
   "scripts/set-backup-reader-login.mjs",

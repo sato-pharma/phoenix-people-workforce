@@ -62,7 +62,7 @@ name: Security Scan (OSS)
 # secret detection this repository has. It now runs two legs: the tree, and every commit on every ref
 # GitHub holds. The first full-history scan read 17,066 commits in about 90 seconds and found 34 hits,
 # none of them a live credential: 13 were environment-variable NAMES (now allowlisted in
-# `.gitleaks.toml`) and the other 21 are listed one by one in `.gitleaksignore`, the history baseline.
+# `.gitleaks.toml`) and the other 21 were listed in `.gitleaksignore`, then by commit — since 10 Dec 2026 the baseline is `.gitleaks-baseline`, by content (see the history leg).
 # The same change narrowed `.gitleaks.toml`'s code-identifier allowlist, which had hidden ANY
 # alphanumeric value written after `key:` — a real `api_key: "<random>"` used to scan clean.
 
@@ -247,9 +247,16 @@ jobs:
       # backups and rescues — into a namespace of its own, so nothing collides with the checkout, and
       # `--log-opts="--all"` walks all of them.
       #
-      # `.gitleaksignore` at the repo root is the history baseline: harmless findings in OLD commits,
-      # each named by commit, file, rule and line, so the same text in any new commit is still
-      # reported. gitleaks reads it and `.gitleaks.toml` from the scanned folder by itself.
+      # 🔴 THE BASELINE IS KEYED BY CONTENT, NEVER BY COMMIT (10 Dec 2026). Until then `.gitleaksignore`
+      # named each harmless finding by `<commit>:<file>:<rule>:<line>`. On 27 Nov 2026 `main` was
+      # force-pushed with one spreadsheet scrubbed from its history, every later commit got a new id,
+      # all 21 lines stopped matching, and this leg reported the same six harmless values as fresh leaks
+      # every night from 28 Nov — twelve nights of "ROTATE FIRST" with nothing to rotate. Now gitleaks
+      # writes its raw report into $RUNNER_TEMP (never uploaded, never printed, deleted at once) and
+      # scripts/secret-scan/apply-baseline.mjs drops each finding whose `<sha256 of the value>  <rule>
+      # <file>` is in `.gitleaks-baseline`, then writes the rest REDACTED into the uploaded report. A
+      # rewrite, rebase or squash cannot stale it; a different value in the same place is still reported.
+      # `.gitleaksignore` is empty on purpose. Pinned by tests/secret-scan-baseline.test.ts.
       #
       # Measured 26 Oct 2026 on a full mirror of this repository: 17,066 commits, 378 MB of patches,
       # 67–93 seconds.
@@ -270,38 +277,57 @@ jobs:
           COMMITS=$(git rev-list --all --count)
           REFS=$(git for-each-ref refs/mirror | wc -l)
 
+          # 🔴 NO --redact HERE, AND THAT IS SAFE ONLY BECAUSE OF WHERE THE REPORT GOES. The baseline
+          # matches a finding by the digest of its value, so the raw report must carry the value. It is
+          # written into $RUNNER_TEMP, outside the checkout and outside every upload path, gitleaks
+          # prints no finding without --verbose, and the file is deleted as soon as the baseline has read
+          # it. This repository is PUBLIC: its run logs and artifacts are readable by anyone, so nothing
+          # below may ever print the raw report or upload it.
+          RAW_REPORT="${RUNNER_TEMP}/gitleaks-history-raw.json"
           set +e
           ./gitleaks git . \
             --log-opts="--all" \
-            --redact \
-            --report-format sarif \
-            --report-path gitleaks-history-report.sarif
+            --report-format json \
+            --report-path "$RAW_REPORT"
           SCAN_STATUS=$?
           set -e
 
           # No report at all is a scan that never ran (the binary died before writing it). Say so in
-          # the summary rather than leave `jq` to fail the step with no word of why.
-          if [ ! -s gitleaks-history-report.sarif ]; then
+          # the summary rather than leave the baseline step to fail with no word of why.
+          if [ ! -s "$RAW_REPORT" ]; then
             echo "### Secret scan of the git history" >> "$GITHUB_STEP_SUMMARY"
             echo "Not run: gitleaks exited ${SCAN_STATUS} and wrote no report." >> "$GITHUB_STEP_SUMMARY"
             echo "::error::gitleaks exited ${SCAN_STATUS} on the git history and wrote no report, so the history half of the secret scan did not run. Not reporting this as clean."
             exit 1
           fi
 
-          COUNT=$(jq '[.runs[]?.results[]?] | length' gitleaks-history-report.sarif)
+          # A baseline that cannot be applied is a scan that did not run — never a clean one.
+          if ! BASELINE_COUNTS=$(node scripts/secret-scan/apply-baseline.mjs "$RAW_REPORT" .gitleaks-baseline gitleaks-history-report.json); then
+            rm -f "$RAW_REPORT"
+            echo "### Secret scan of the git history" >> "$GITHUB_STEP_SUMMARY"
+            echo "Not run: the baseline could not be applied (read the line above for why)." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::scripts/secret-scan/apply-baseline.mjs could not apply .gitleaks-baseline to the history report, so the history half of the secret scan did not run. Not reporting this as clean."
+            exit 1
+          fi
+          rm -f "$RAW_REPORT"
+
+          COUNT=$(jq 'length' gitleaks-history-report.json)
+          BASELINED=$(printf '%s\n' "$BASELINE_COUNTS" | sed -n 's/.*baselined=\([0-9]*\).*/\1/p')
           {
             echo "### Secret scan of the git history (gitleaks v${GITLEAKS_VERSION})"
             echo "Read ${COMMITS} commits on ${REFS} refs."
-            echo "Findings: **${COUNT}**"
+            echo "Findings: **${COUNT}** (${BASELINED:-0} more matched \`.gitleaks-baseline\` by content and were read and proven harmless before)"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$COUNT" -gt 0 ]; then
-            echo "::error::gitleaks found ${COUNT} potential secret(s) in the git history. ROTATE the credential first — a key in any commit on the remote is compromised even if no branch shows it any more — then decide the history. A finding read and proven harmless goes into .gitleaksignore by its fingerprint, never before it is read. See the gitleaks-report artifact for commit, file and line (values are redacted)."
+            echo "::error::gitleaks found ${COUNT} potential secret(s) in the git history. ROTATE the credential first — a key in any commit on the remote is compromised even if no branch shows it any more — then decide the history. A finding read and proven harmless goes into .gitleaks-baseline by content (scripts/secret-scan/apply-baseline.mjs --print-lines prints the line), never before it is read. See the gitleaks-report artifact for commit, file and line (values are redacted)."
             exit 1
           fi
 
-          # The same guard as the tree leg: a non-zero exit with no findings is a scan that did not run.
-          if [ "$SCAN_STATUS" -ne 0 ]; then
+          # The same guard as the tree leg: a non-zero exit with no findings — none reported and none
+          # baselined — is a scan that did not run. (gitleaks exits 1 on any finding, so a run whose
+          # every finding matched the baseline exits 1 and is clean.)
+          if [ "$SCAN_STATUS" -ne 0 ] && [ "${BASELINED:-0}" -eq 0 ]; then
             echo "::error::gitleaks exited ${SCAN_STATUS} on the git history without producing findings — the scan did not run correctly. Not reporting this as clean."
             exit 1
           fi
@@ -313,7 +339,7 @@ jobs:
           name: gitleaks-report
           path: |
             gitleaks-report.sarif
-            gitleaks-history-report.sarif
+            gitleaks-history-report.json
           retention-days: 14
 
       # The durable record, written OUTSIDE the check suite's verdict — a job summary a human can read
@@ -336,7 +362,7 @@ jobs:
             printf '## Secret scan finding\n\n'
             printf 'Working tree: **%s** · Git history: **%s**\n\n' "$TREE_OUTCOME" "$HISTORY_OUTCOME"
             printf 'gitleaks either found something or did not run — read the failed scanning step above, which prints the count and the reason.\n\n'
-            printf '**ROTATE THE CREDENTIAL FIRST.** Anything pushed to the remote must be treated as compromised, and removing the commit does not undo that. Scrub the tree second. A finding in the history that is read and proven harmless goes into `.gitleaksignore` by its fingerprint. The `gitleaks-report` artifact on this run carries rule, commit, file and line, with values redacted.\n\n'
+            printf '**ROTATE THE CREDENTIAL FIRST.** Anything pushed to the remote must be treated as compromised, and removing the commit does not undo that. Scrub the tree second. A finding in the history that is read and proven harmless goes into `.gitleaks-baseline` by content (`node scripts/secret-scan/apply-baseline.mjs --print-lines` prints the line). The `gitleaks-report` artifact on this run carries rule, commit, file and line, with values redacted.\n\n'
             printf 'This job concludes **success on purpose**. A failed or cancelled check suite on `main` HEAD makes Railway withhold that commit'"'"'s production deploy permanently — never `success`, seconds after the suite concludes, with `ci.yml` green — so an alarm that went red would block the very pipeline somebody needs in order to ship the scrub. The finding is in the failed step above, in the annotation, and in the Telegram alert.\n'
           } >> "$GITHUB_STEP_SUMMARY"
 
