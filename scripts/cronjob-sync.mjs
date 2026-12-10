@@ -322,6 +322,15 @@ const JOBS = {
     // Eight GitHub reads, each cut at 15 seconds, and at most one message.
     requestTimeout: 300,
   },
+  "run-deploy-drift-check": {
+    title: "Phoenix — start the deploy drift check on GitHub",
+    path: "/api/cron/run-deploy-drift-check",
+    // Every 30 minutes at :09 and :39 (10 Dec 2026). GitHub's own schedule for the workflow fired 53
+    // times in 20 days, so this is its one clock. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [-1], minutes: [9, 39], mdays: [-1], months: [-1], wdays: [-1] },
+    // One GitHub call, answered 204 at once.
+    requestTimeout: 30,
+  },
   "tablet-fleet-watch": {
     title: "Phoenix — watch the rep tablets",
     path: "/api/cron/tablet-fleet-watch",
