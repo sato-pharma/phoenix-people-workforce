@@ -647,8 +647,8 @@ export async function runAttendanceDigestRulesTests() {
   );
   assert.match(cron, /await syncOpenReviewWeeks\(\{/, "the daily job brings every started week up to date, the running one included");
   assert.match(
-    readFileSync(".github/workflows/attendance-weekly-digest.yml", "utf8"),
-    /- cron: "23 10 \* \* \*"/,
+    readFileSync("scripts/cronjob-sync.mjs", "utf8"),
+    /path: "\/api\/cron\/attendance-weekly-digest",[\s\S]*?schedule: \{ hours: \[5, 12\], minutes: \[23\],/,
     "an afternoon run picks up yesterday's punches, which reach the fingerprint table after the morning run",
   );
   assert.match(cron, /\{ status: failed \? 500 : 200 \}/, "…and fail loudly means a 500 the scheduler sees");

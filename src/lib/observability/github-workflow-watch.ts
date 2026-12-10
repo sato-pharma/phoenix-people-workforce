@@ -52,7 +52,6 @@ export const GITHUB_WORKFLOW_WATCHES: readonly GithubWorkflowWatch[] = [
   // a missed 05:17 run still alerts at 06:21. tests/github-workflow-watch.test.ts derives the gap from
   // job-schedule.ts, so a cadence change cannot leave this limit short again.
   { file: "synthetic-journeys.yml", label: "Synthetic journeys", maxAgeHours: 10 },
-  { file: "attendance-weekly-digest.yml", label: "Attendance digest", maxAgeHours: 18 },
   { file: "migration-drift-check.yml", label: "Migration drift check", maxAgeHours: 36 },
   { file: "origin-certificate-check.yml", label: "Origin certificate check", maxAgeHours: 36 },
   { file: "secret-drift-check.yml", label: "Secret drift check", maxAgeHours: 36 },

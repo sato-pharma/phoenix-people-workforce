@@ -18,8 +18,8 @@ import { stripComments } from "./support/comment-strip.ts";
 //     (JOB_SCHEDULES, either position of the morning-jobs switch), so the sweep judges it;
 //   - or it is a route no scheduler calls, named below with the heartbeat that covers its work.
 //
-// It found one scheduled route that reported nothing: /api/cron/attendance-weekly-digest, called
-// twice a day by .github/workflows/attendance-weekly-digest.yml. It now reports as
+// It found one scheduled route that reported nothing: /api/cron/attendance-weekly-digest, then called
+// twice a day by a GitHub workflow (cron-job.org since 10 Dec 2026). It now reports as
 // phoenix-attendance-weekly-digest.
 
 const HEARTBEAT_CALL = /(?<![\w$.])(withDeadMansSwitch|pingDeadMansSwitch)\(\s*([^,)]+)/g;
@@ -126,7 +126,7 @@ export function runScheduledRouteHeartbeatsTests() {
     ...NOT_SCHEDULED.map((entry) => entry.route),
   ]);
   assert.ok(covered.size > 50, `read only ${covered.size} scheduled routes`);
-  assert.ok(scheduled.has("app/api/cron/attendance-weekly-digest/route.ts"), "the GitHub-scheduled attendance digest is read as scheduled");
+  assert.ok(scheduled.has("app/api/cron/attendance-weekly-digest/route.ts"), "the attendance digest, on cron-job.org since 10 Dec 2026, is read as scheduled");
   assert.ok(scheduled.has("app/api/notifications/process/route.ts"), "the outbox drain is read as scheduled");
 
   const usedDynamic = new Set<string>();
