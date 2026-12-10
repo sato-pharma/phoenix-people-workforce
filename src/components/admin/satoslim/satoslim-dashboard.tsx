@@ -13,6 +13,7 @@ import {
   cairoToday,
   formatCount,
   formatEgp,
+  liveOrdersNote,
   SATOSLIM_RANGE_LABELS,
   SATOSLIM_RANGES,
   SATOSLIM_STORE_FLOOR,
@@ -312,7 +313,7 @@ export async function SatoslimDashboard({
       ) : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <AdminStatCard icon={<ReceiptText className="h-5 w-5" />} label="Orders" value={formatCount(read.summary.totals.orders)} description="Placed on the store" tone="blue" size="compact" />
+            <AdminStatCard icon={<ReceiptText className="h-5 w-5" />} label="Orders" value={formatCount(read.summary.totals.orders)} description={liveOrdersNote(read.summary.totals)} tone="blue" size="compact" />
             <AdminStatCard icon={<Boxes className="h-5 w-5" />} label="Units" value={formatCount(read.summary.totals.units)} description="Satoslim boxes ordered" tone="violet" size="compact" />
             <AdminStatCard icon={<PackageCheck className="h-5 w-5" />} label="Sales value" value={formatEgp(read.summary.totals.value)} description="Products, without shipping" tone="emerald" size="compact" />
             <AdminStatCard
