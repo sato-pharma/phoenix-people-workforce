@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { addOrderNote, createOrder, setOrderStatus, type CreateOrderResult, type EasyOrdersWriteResult, type FetchOrderResult, type NewEasyOrder } from "../src/lib/satoslim-orders/easy-orders-client.ts";
-import type { EasyOrdersOrder } from "../src/lib/satoslim-orders/normalize.ts";
+import { easyOrdersPhone, type EasyOrdersOrder } from "../src/lib/satoslim-orders/normalize.ts";
 import {
   EASY_ORDERS_CHATS_PER_RUN,
   EASY_ORDERS_CREATE_RETRY_MS,
@@ -22,6 +22,7 @@ import {
   pendingEasyOrdersWrites,
   readEasyOrdersRecord,
   replacementBlocker,
+  replacementOrderBody,
   statusWriteAllowed,
   type SatoslimEasyOrdersRecord,
 } from "../src/lib/satoslim-orders/whatsapp/easy-orders-plan.ts";
@@ -194,6 +195,25 @@ export async function runSatoslimEasyOrdersWritesTests() {
   assert.match(replacementBlocker({ ...ok, cart_items: [...(ok.cart_items ?? []), { price: 100, product: { name: "Other" }, product_id: "p2", quantity: 1 }] }) ?? "", /more than one/);
   assert.match(replacementBlocker({ ...ok, cart_items: [{ price: 330, product: { name: "SatoSlim" }, quantity: 1 }] }) ?? "", /no product id/);
   assert.match(replacementBlocker({ ...ok, address: " " }) ?? "", /no name, phone or address/);
+
+  // ── 🔴 A phone goes to Easy Orders as its API takes it (10 Dec 2026: order 25531's second phone, typed in Arabic
+  // digits, had the replacement refused six times — "phone_alt must contain 7 to 15 digits") ──
+  assert.equal(easyOrdersPhone("٠١٢٢٤٦١٩٧٠٨"), "01224619708", "Arabic-Indic digits become 0–9");
+  assert.equal(easyOrdersPhone("۰۱۰۰۰۰۰۰۰۴۰"), "01000000040", "and Persian ones");
+  const [rtlMark, ltrMark] = [String.fromCharCode(0x200f), String.fromCharCode(0x200e)];
+  assert.equal(easyOrdersPhone(`${rtlMark}+20 (100) 000-00.40${ltrMark}`), "+20 (100) 000-00.40", "a direction mark goes; Easy Orders' own separators stay");
+  assert.equal(easyOrdersPhone("01000000040"), "01000000040");
+  assert.equal(easyOrdersPhone("12345"), null, "under 7 digits is refused");
+  assert.equal(easyOrdersPhone("0100000004012345"), null, "over 15 digits is refused");
+  assert.equal(easyOrdersPhone("نفس الرقم"), null, "words are not a phone");
+  assert.equal(easyOrdersPhone("010/0000040"), null, "a separator Easy Orders does not take is refused");
+  assert.equal(easyOrdersPhone(null), null);
+  const arabicAlt = replacementOrderBody({ ...ok, phone_alt: "٠١٢٢٤٦١٩٧٠٨" }, { boxes: 3, price: 660 });
+  assert.equal(arabicAlt.phone_alt, "01224619708", "🔴 the second phone is sent in 0–9, never as the buyer typed it");
+  assert.equal(arabicAlt.phone, "01000000040");
+  assert.equal("phone_alt" in replacementOrderBody({ ...ok, phone_alt: "مفيش" }, { boxes: 3, price: 660 }), false, "a second phone Easy Orders would refuse is left off, so the order is still made");
+  assert.equal(replacementOrderBody({ ...ok, phone: "٠١٠٠٠٠٠٠٠٤٠" }, { boxes: 3, price: 660 }).phone, "01000000040", "the main phone too");
+  assert.match(replacementBlocker({ ...ok, phone: "رقم غلط" }) ?? "", /phone is not one Easy Orders accepts/, "a main phone Easy Orders would refuse keeps its order, with the reason — never six refused creates");
 
   // ── 🔴 Never backwards ──
   assert.equal(statusWriteAllowed("confirmed", "pending"), true);
