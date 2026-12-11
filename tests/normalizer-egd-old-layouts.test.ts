@@ -36,7 +36,7 @@ function egd(): DistributorProfile {
   return p;
 }
 
-function crosswalks(): Crosswalks {
+function crosswalks(code = "EG"): Crosswalks {
   return {
     areaAliasByKey: new Map(),
     areaByCode: new Map(),
@@ -45,8 +45,8 @@ function crosswalks(): Crosswalks {
       regionCode: "CN", regionName: "Canal",
     }]]),
     customerBrickByCanonicalKey: new Map(),
-    customerBrickByKey: new Map([[`${normalizeCodeKey("EG")} ${normalizeCodeKey(CUSTOMER)}`, BRICK]]),
-    productAliasByKey: new Map([[`${normalizeCodeKey("EG")} ${normalizeAliasKey(PRODUCT_SHEET_NAME)}`, PRODUCT]]),
+    customerBrickByKey: new Map([[`${normalizeCodeKey(code)} ${normalizeCodeKey(CUSTOMER)}`, BRICK]]),
+    productAliasByKey: new Map([[`${normalizeCodeKey(code)} ${normalizeAliasKey(PRODUCT_SHEET_NAME)}`, PRODUCT]]),
     productByCanonicalCode: new Map(),
     productByCode: new Map([[PRODUCT, { productCode: PRODUCT, productName: "Tebofortin Fort", factoryPrice: PRICE, line: "CNS" }]]),
     regionAliasByKey: new Map(),
@@ -139,7 +139,26 @@ function everyRouteAndTheScreenCarryTheMonth() {
   assert.match(screen, /Month of a sheet with no date/, "the picker carries the label the refusal points to");
 }
 
+// EGD Branch (EG-BR) sends gross "QTY" beside "net qty" (sold less returned). The owner, 2026-12-11:
+// "Net qty" — the net units are the sale; gross QTY is read only from a sheet with no "net qty".
+function egdBranchReadsNetUnits() {
+  const egbr = rawProfileForDistributor("EG-BR");
+  assert.ok(egbr, "the EG-BR profile must exist — this test reads the real one");
+  const headers = ["FROM_COMPANY_ENTITY_NAME", "TO_COMPANY_ENTITY_CODE", "TO_COMPANY_ENTITY_NAME", "ITEM_CODE", "ITEM_NAME_ENG", "QTY", "net qty", "VALUE"];
+  const both = sheetOf(headers, [
+    ["فرع 1002", CUSTOMER, "صيدلية", 3116, PRODUCT_SHEET_NAME, 5, 3, 382.5],
+    ["فرع 1002", CUSTOMER, "صيدلية", 3116, PRODUCT_SHEET_NAME, 2, 2, 153],
+  ]);
+  const result = normalizeRows(both, egbr, crosswalks("EG-BR"), { undatedPeriod: "2026-11" });
+  assert.deepEqual(result.coded.map((r) => r.qty), [3, 2], "the net units are read, never the gross QTY beside them");
+  assert.deepEqual(result.coded.map((r) => r.value), [3 * PRICE, 2 * PRICE], "value is the net units times the Phoenix price");
+
+  const grossOnly = sheetOf(headers.filter((h) => h !== "net qty"), [["فرع 1002", CUSTOMER, "صيدلية", 3116, PRODUCT_SHEET_NAME, 4, 306]]);
+  assert.deepEqual(normalizeRows(grossOnly, egbr, crosswalks("EG-BR"), { undatedPeriod: "2026-11" }).coded.map((r) => r.qty), [4], "a sheet with no net qty still reads its QTY");
+}
+
 export function runNormalizerEgdOldLayoutsTests() {
+  egdBranchReadsNetUnits();
   theJanuaryLayoutReadsAsEgd();
   theSummaryNeedsAPickedMonth();
   aDatedRowKeepsItsOwnMonth();
