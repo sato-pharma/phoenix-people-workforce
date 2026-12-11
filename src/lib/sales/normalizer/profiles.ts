@@ -345,12 +345,14 @@ export const RAW_DISTRIBUTOR_PROFILES: DistributorProfile[] = [
     // Date is NOT required: some months' export carries a "CARD_DATE" column, others (from 2026-06)
     // carry none at all — like CP, EG-BR's period comes from the upload picker either way, so a sheet
     // with or without CARD_DATE is recognized the same (an extra CARD_DATE column is simply ignored).
+    // Quantity is the NET units: "net qty" first (sold less returned), gross "QTY" only for a sheet
+    // that carries no "net qty" (owner, 2026-12-11: "Net qty"; November's file differs in 1 of 63 rows).
     distributorCode: "EG-BR",
     distributorName: "EGD Branch",
     productCodeColumns: ["ITEM_CODE"],
     productNameColumns: ["ITEM_NAME_ENG"],
     productColumns: ["ITEM_CODE", "ITEM_NAME_ENG"],
-    qtyColumns: ["QTY"],
+    qtyColumns: ["net qty", "QTY"],
     valueColumns: ["VALUE"],
     valueSource: "recompute",
     dateColumns: [],
