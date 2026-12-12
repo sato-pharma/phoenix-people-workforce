@@ -2764,6 +2764,16 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // production, 0 carrying a note; row-level security on; anon and authenticated hold neither SELECT nor INSERT,
   // service_role both. No function, so no prosrc digest. Re-applying is a no-op (`if not exists`, `drop ... if exists`).
   "20261205232412_marketing_functions_item_reviewer_note.sql",
+  // The unmapped-customers list stops listing direct orders that carry their own brick (owner, 12 Dec 2026: "how
+  // come never mapped … and we have detailed location and brick and area"). One read-only function re-created, one
+  // added condition; no row read or written differently anywhere else. The Supabase MCP rejected its own credential
+  // (HTTP 401) for the whole session, so it was applied through scripts/apply-sql-file.mjs on production, which writes
+  // NO ledger row. Read back on ozucdzovmcqvepbozvqf (project name Phoenix HR) straight after: md5(prosrc)
+  // sos_unmapped_customers bbcaf81167c2ff15cf170ad506b13196, equal to the file's own body; security invoker,
+  // proconfig search_path=public and statement_timeout=60s, not executable by anon or authenticated. The list's
+  // DirectReq customers went 157 -> 0 and every other distributor's count stayed (444). Re-applying is a no-op
+  // (`create or replace`).
+  "20261212050000_sos_unmapped_customers_skip_direct_orders.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };

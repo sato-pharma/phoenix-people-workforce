@@ -1,0 +1,26 @@
+---
+name: cns-semester-office-levelling-nov-dec-2026
+description: "Owner order 2026-12-10 — CNS closings 2026-11 and 2026-12 take Office share from reps with high SEMESTER achievement and give it to the lowest; no rep above 124% for the month, none above 130–135% for semester 2."
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: c0056c9c-e030-4b34-8af5-da5d0cece8c3
+  modified: 2026-12-10T20:52:40.231Z
+---
+
+Owner, 2026-12-10 (Cairo evening), his words in Arabic and English, summarised: in **closing 11 and closing 12** (CNS November and December 2026), bring down the reps whose **semester** achievement is high so they are not paid absurd incentive, and give it to the reps who are low. No CNS rep above **124% in the month**, and no CNS rep above **130–135% semester achievement** (semester 2, Jul–Dec 2026). "Save this in memory."
+
+**Why:** November CNS came out with Ali Hassan (Cairo East 1) at 279.7% and Mahmoud khaled (Heliopolis) at 237.1%. The first cause was a data defect: the November even-split roster for EZ (1011654) and the Railways tender (404657) was never frozen, so each customer's invoices sat whole in one area. The second cause is that the Office channel multiplies any non-Office spike. He wants the incentive payout levelled, not just the defect fixed.
+
+**How to apply:**
+- The mechanism is the one-month Office exception (`src/lib/sales/office-owner-exception.ts`, the same shape as CNS 2026-10). It moves fixed EGP between areas after the golden rule, the moves sum to zero, and it only applies before that month is published. Published months (Jul–Oct) are never changed.
+- Coordinate with the session "CNS incentive policy rep achievements" for the per-rep semester table.
+- 🔴 Every month, before CNS is published, check `sos_even_split_roster` has the month's rows. Nothing freezes it automatically: no code calls `phx_freeze_even_split_roster`, and that function picks staffed reps only, not the 11 structure areas he ruled on 2026-10-10. November was frozen by hand on 2026-12-10 by copying September's 11 areas and landing bricks, then rebuilding the batches with `refreshBatchRollups`. December needs the same.
+
+- 🔴 EZ GIZA WEIGHT (owner, 2026-12-10 22:22: "IN NOVEMBER AND DECEMBER GIVE THE BIGGER EZ SHARE TO GIZA NOT CAIRO MINA FAROUK MUST NEVER EXCEED 90%", then "MUST NEVER EXCEED 89.8% IN SEMESTER"). `sos_even_split_roster.weight` (migration applied on staging and production 2026-12-10; code in branch `codex/ez-giza-share`). EZ 1011654 weight 2 on the six Giza-district areas: Down Town CA5, GZ1, GZ2, GZ4, GZ5, GZ7. Cairo-district areas and the tender stay at 1. December 2026-12 roster frozen 2026-12-10 with those weights, GZ1 = CN-0017. PR 1080 merged 2026-12-10 22:45 Cairo (merge 88034fd1f), shipped; November's weights set to 2 on production right after and RM batch 962bfdcd-bc17-4745-8893-52d073e269c1 rebuilt — the live engine matched the preview line for line (EZ value 30,616.17 per Giza area, 15,308.08 per Cairo area). Measured: Mina Farouk November 93.78 → 88.87%, semester 86.67 → 85.51%; Sameh Shabaan 89.46 → 94.08%, 69.37 → 70.45%. Before December is published, re-check Mina's Jul–Dec ≤ 89.8% on December's own data.
+- 🔴 FINAL November (PR 1078, commit b846bc9e6, 2026-12-10), under the ranges golden rule [[levelling-uses-ranges-never-identical-capped-figures]]. His multiple-choice answers: Bishoy "meet halfway", lowest reps in a 53–58% band. It moves 434,292.28 EGP: UE4 −173,814.51 (semester 122.16%, November 63.40%), UE5 −185,831.95 (119.37%, 73.19%), D21 −74,645.82 (118.43%, 86.86%); D24 +199,162.62 (54.87%), UE3 +78,829.89 (56.38%), D12 +144,494.82 (57.50%), D11 +11,804.95 (57.89%). Engine-verified on production data. The v2/v3 history below is superseded.
+- November is done in PR 1078 (2026-12-10). First the even-split Office fix. Then his levelling: a semester above 120% comes down to 120%, but no giver's November goes under 73%. His words: "not all the office share, only part of it … maybe in the seventies, 72/73 … so it is not too noticeable". Sohag1, Assuit 2 and Dakahlia 1 give 348,400.00 EGP. 🔴 ONLY A REP PRESENT THE WHOLE SEMESTER (Jul–Dec, seated before July) IS PAID INCENTIVE. His words: "anyone hired in 8, in 9 or after, remove him". So only those reps receive and appear in the incentive list. Nineteen CNS reps qualify, read from `employees.hire_date` plus their seat tenure. Sharkia 1, Menoufia 1 and Assuit 1 rise to 54.93%. 🔴 Use the same shape for December: a 120% cap with a November-style floor of about 73% on givers, then water-fill the lowest semesters. Show him the table before shipping.
+- 🔴 December: a rep's semester covers only the months they HELD THE SEAT (the rep boards credit by tenure, `creditRepRowsByTenure`). The closing engine names today's holder on the seat's whole history, which is misleading here. Example: Mohamed Gamal Eldein Yousry (Giza - Giza Centers, GZ1) was hired and seated on 2026-12-01 (the seat was empty 2026-07-13 to 2026-12-01, read from production). His semester is December alone, so never give him July–November when you set his ceiling. Sandy Mosheer and Toka Zaki also start in November.
+- The per-rep semester table comes from the session "CNS incentive policy rep achievements".
+
+Related: [[ez-is-credited-evenly-across-cairo-giza-cns-reps]]
