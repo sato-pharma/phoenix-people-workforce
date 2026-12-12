@@ -728,6 +728,29 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   General Practitioner, from Nada Abdullah's Pedia row `682b71cc-c98c-41fa-af30-bb9d9c8444ed`, whose place is 16 m
   from the owner's pin. Then one planned visit for 7 Dec on his answer.
 
+### Validate a doctor whose clinic has no readable sign ("validate him for <rep>", with her photo of his prescription)
+
+- **First read why she is stuck.** `phoenix_crm_refused_readings` by the rep and day: `signboard_unreadable` or
+  `signboard_no_plate` with `signboard_key` = the name she typed and `customer_id` empty means a doctor ADDED AT
+  THE DOOR whose save was refused, so he is on no list at all. Her photo stays in storage (`photo_path`, bucket
+  `phoenix-crm-photos`); `phoenix_crm_photo_uploads.used_at` is empty for it. The door refuses an unreadable sign
+  twice a Cairo day and saves and holds the third for the Super Admin (`.claude/rules/phoenix-crm-validation.md`).
+- **Look at the other lines first** (`phoenix_crm_customers` by name across the area's seats): a validated row there
+  is the shorter route, "Validate a doctor for a rep who cannot capture his sign" above.
+- **Run, in order** (dry run first, then `--apply`, each one):
+  1. `owner-ops.ts load-crm-list --seat <her seat> --body <file.json>`: one `customers` row, the full name as his
+     paper writes it, his speciality, `whereToFind` = the clinic address on the paper. He lands `pending`.
+  2. `owner-ops.ts crm-photo-watch --customer <the new id> --photo <her refused place photo path>`: the Super
+     Admin's "Validate with my photo" (`armAdminPhotoValidation`), on HER photo. It refuses a photo the Super Admin
+     uploaded or one from another territory. The dry run ends `phoenix_crm_photo_not_issued` by design (its upload
+     is fenced). The watch is open 30 minutes and her List shows the doctor with Capture location; she must press it
+     standing at the clinic. Nothing is validated yet.
+  3. Once `phoenix_crm_admin_photo_validations.status` is `captured`, read the reading against the GPS stamped on
+     her photo, then `owner-ops.ts crm-photo-apply --customer <id>` (`applyAdminPhotoValidation`): validated in her
+     name, `admin_photo_by_hr_id` B-10. A watch that ran out is opened again by step 2.
+- First done 12 Dec 2026 for Shahd Mohamed (Pedia, Behira 1, `SEAT-PED-REP-AB4`): السيد علي دوابه, Internal
+  Medicine, Rahmaniya, customer `84ec593c-ecb2-4df9-9079-512806fb0734`, on her 15:00 photo of his prescription.
+
 ### Approve a doctor's held full name ("approve the full name <name> on <rep>'s list")
 
 - **Run:** `owner-ops.ts approve-crm-full-name --customer <customer id>`. Dry run first, then the same line with

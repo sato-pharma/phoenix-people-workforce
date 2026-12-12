@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "replace-venue-codes", "remove-pushed-day", "payroll-deduction"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -36,6 +36,7 @@ export const OWNER_OPS_FLAGS = [
   "--month",
   "--name",
   "--pharmacy",
+  "--photo",
   "--reason",
   "--request",
   "--retired",
@@ -77,8 +78,13 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "approve-crm-full-name": ["--customer"],
   "refuse-crm-full-name": ["--customer"],
   "rename-crm-customer": ["--customer", "--name"],
+  "crm-photo-watch": ["--customer", "--photo"],
+  "crm-photo-apply": ["--customer"],
   "replace-venue-codes": ["--pharmacy", "--codes"],
 };
+
+/** A Phoenix CRM place photo as its slot names it: <seat>/<yyyy>/<mm>/place/<uuid>.jpg (test/ never). */
+export const CRM_PLACE_PHOTO_PATH = /^SEAT-[A-Z0-9-]+\/\d{4}\/\d{2}\/place\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/;
 
 /** A tablet's number as Headwind holds it — PHX-TAB-0008. Never a database row id. */
 const TABLET_NUMBER = /^[A-Z0-9][A-Z0-9-]{2,39}$/i;
@@ -128,6 +134,8 @@ export type OwnerOpsPlan =
   | { job: "approve-crm-full-name"; apply: boolean; customerId: string }
   | { job: "refuse-crm-full-name"; apply: boolean; customerId: string }
   | { job: "rename-crm-customer"; apply: boolean; customerId: string; name: string }
+  | { job: "crm-photo-watch"; apply: boolean; customerId: string; photoPath: string }
+  | { job: "crm-photo-apply"; apply: boolean; customerId: string }
   | { job: "replace-venue-codes"; apply: boolean; pharmacyId: string; codes: Array<{ distributorCode: string; customerCode: string }> };
 
 /** A distributor's short code as Source of Sales keys it (EG, PS, IS-S). */
@@ -375,6 +383,14 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       the list keeps the old and the new name. A PM doctor's name must pass the rep's own name rule
       (no title, no place word); a second customer of the same name on the list is refused. A dropped
       customer and one with a full name still held are refused. One customer a run. No note is sent.
+  crm-photo-watch --customer <customer id> --photo <the rep's own place photo path>
+      The Super Admin's "Validate with my photo", step 1 (armAdminPhotoValidation): the photo is a place
+      photo the territory's own rep took in the app (a refused capture leaves it in storage), and the
+      watch opens for 30 minutes. The rep's List then shows the customer with Capture location; nothing
+      is validated until her live reading arrives and crm-photo-apply is run. No note is sent.
+  crm-photo-apply --customer <customer id>
+      Step 3 (applyAdminPhotoValidation): validates the customer on the watched photo and the rep's own
+      live reading, in the rep's name. Refused while no reading has arrived. One customer a run.
   replace-venue-codes --pharmacy <direct-order venue id> --codes "<DIST>:<customer code>[,<DIST>:<customer code>...]"
       Replace a Direct Orders venue's WHOLE set of distributor codes, exactly as the pharmacy registry's
       code edit does (replaceDirectOrderPharmacyCodes): the list given is what the venue holds after, so a
@@ -507,6 +523,18 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (!UUID.test(source)) return { ok: false, error: `--source must be a customer id (a uuid), got "${source}"` };
     if (waiting.toLowerCase() === source.toLowerCase()) return { ok: false, error: "--waiting and --source name the same customer" };
     return { ok: true, plan: { job, apply, waitingCustomerId: waiting.toLowerCase(), sourceCustomerId: source.toLowerCase() } };
+  }
+
+  if (job === "crm-photo-watch" || job === "crm-photo-apply") {
+    const customer = need("--customer");
+    if (typeof customer !== "string") return { ok: false, ...customer };
+    if (!UUID.test(customer)) return { ok: false, error: `--customer must be a customer id (a uuid), got "${customer}"` };
+    if (job === "crm-photo-apply") return { ok: true, plan: { job, apply, customerId: customer.toLowerCase() } };
+    const photo = need("--photo");
+    if (typeof photo !== "string") return { ok: false, ...photo };
+    // A place photo slot path, exactly as the app issues one: <seat>/<yyyy>/<mm>/place/<uuid>.jpg.
+    if (!CRM_PLACE_PHOTO_PATH.test(photo)) return { ok: false, error: `--photo must be a place photo path like SEAT-PED-REP-AB4/2026/12/place/<uuid>.jpg, got "${photo}"` };
+    return { ok: true, plan: { job, apply, customerId: customer.toLowerCase(), photoPath: photo } };
   }
 
   if (job === "approve-crm-full-name" || job === "refuse-crm-full-name") {
