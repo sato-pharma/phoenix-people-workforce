@@ -90,6 +90,22 @@ function theDatabaseFunctionAndRouteAreLockedDown() {
   assert.match(migration, /grant execute on function public\.sos_unmapped_customers\(\) to service_role;/, "only the server can");
   assert.ok(!/\bvalue\b/.test(migration.replace(/--.*$/gm, "")), "it carries counts only, never money, so no Head Office figure can leak");
 
+  // Owner, 2026-12-12: direct-order pharmacies read "Never mapped" while every one of their rows carried a brick
+  // and an area — the module stamps the venue's own brick on the row and never writes a customer-map row.
+  const directFix = read("supabase/migrations/20261212050000_sos_unmapped_customers_skip_direct_orders.sql");
+  const directBody = directFix.replace(/--.*$/gm, "");
+  assert.match(
+    directBody,
+    /and not \(coalesce\(r\.is_direct, false\) and coalesce\(btrim\(r\.brick_id\), ''\) <> ''\)/,
+    "a direct-order row that carries its own brick is never listed as never mapped",
+  );
+  assert.match(directBody, /set search_path to 'public'/, "the search_path pin of 20261013030000 is kept");
+  assert.match(directBody, /set statement_timeout to '60s'/, "and its 60s timeout");
+  assert.match(directBody, /where a\.active/, "a customer with an ACTIVE row is still never listed");
+  assert.match(directBody, /revoke execute on function public\.sos_unmapped_customers\(\) from public, anon, authenticated;/);
+  assert.match(directBody, /grant execute on function public\.sos_unmapped_customers\(\) to service_role;/);
+  assert.ok(!/\bvalue\b/.test(directBody), "still counts only, never money");
+
   const route = read("app/api/sales/normalizer/unmapped-customers/route.ts");
   assert.ok(route.includes('access.role !== "Super Admin" && access.scope !== "system"'), "Super Admin only, like the rest of the Source Normalizer");
   assert.ok(route.includes('assertPermission(access, "sales", "import")'), "and it needs sales:import");
