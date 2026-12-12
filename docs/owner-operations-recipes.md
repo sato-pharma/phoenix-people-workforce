@@ -1211,6 +1211,34 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   - 99 rows, 1,391 packs (Lacto Advanced 1: 913, Lacto Advanced 2: 478).
   - 36 town-named customers were mapped from their names. 9 no-town customers went flat.
 
+### Map the customers on the Unmapped list ("map the unmapped customers", "map the 46 real ones")
+
+- **What it calls:** `saveMappings(entries, {source, mappedBy: "B-10", backfill: true})`
+  (`src/lib/sales/normalizer/mapping.ts`), the save the Mapping screen makes, then
+  `writeMappingAuditBatch` (`src/lib/sales/mapping-audit.ts`) with one `customer_map` row per customer.
+  Each entry is `{type: "customer", raw: <the code exactly as the sales rows carry it>, code: <brick>,
+  distributorCode, confidence, name, address}`. Leave `onExistingCustomer` at its default, so an owner
+  ruling (confidence 100) is never overwritten.
+- **Before:**
+  1. Read the list itself: `select * from public.sos_unmapped_customers()` (service role only).
+  2. Read `monthly_closing_locks`. A locked month never moves: the backfill skips frozen batches.
+  3. Take each brick from evidence, strongest first: a village or town the address names; then the
+     distributor's own district, inside the area the rows already carry; then the same code on a sister
+     feed. Ask him about a customer whose address and district name different areas, and about a
+     district with several bricks and no town in the address. Never guess those.
+  4. Save the rows as they stood before the write, so the audit can carry them.
+- **Proof:**
+  - Each `source_of_sales_customer_map` row reads back active, on its brick.
+  - The audit rows are written.
+  - The list is shorter by exactly the number saved.
+- First done 12 Dec 2026:
+  - The list read 444 customers, but 380 of them were not real. The list compared codes as text:
+    an Overseas code like 0001586512 is saved as 1586512, and a switched-off EPDA copy is active under
+    EPDA-Pharmacies. Migration `20261212065126` fixed the list, which then read 64.
+  - 38 were mapped: 21 from the address (confidence 90), 13 from the district (85 or 80), and 4 switched-off
+    copies back onto the brick their sister feed holds (80). That left 26.
+  - Every past sales row of the 38 was already in the mapped area, so no area's figures moved.
+
 ## Deploys
 
 ### Ship a pull request while GitHub Actions is down ("ship 989 through the standby")

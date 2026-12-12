@@ -35,6 +35,10 @@ every golden rule is listed in AGENTS.md §4, "THE GOLDEN RULES".
 - 🔴 **SHARED DATA PLUS A SHORT VERB MEANS DO IT** (2026-10-19) — take the plain reading, carry it to the end;
   ask only when two readings lead to different outcomes. The data never widens the job past his verb.
 - **Report faithfully** — never call something sent, applied, deployed or green without reading the real source.
+- 🥇 **NEVER SEND HIM AWFUL WORK — RATE IT FIRST, 9.5/10 MINIMUM** (owner, 2026-12-10: "Never send me awful work. Always
+  rate yourself before sending me the final work … minimum 9.5 out of 10") — before any deliverable (video, design, doc,
+  page) reaches him, rate it item by item as its real user would (an ad: as a buyer, VIEW AND LISTEN, never frames only)
+  and fix until every item is 9.5+. Never send below that; if the inputs cap it, say exactly what caps it, never as final.
 - **Never say his work was built with AI in anything written about him** (2026-10-05/06) — no AI, Claude, agents
   or prompts; never claim he hand-wrote code; no fixes, audits, approvals or counts — only what it does and who uses it.
 - **A design he hands you is FINAL** — fix defects (bleed, resolution, fonts, colour space, typos), never the look.
