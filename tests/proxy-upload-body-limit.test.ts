@@ -44,6 +44,15 @@ const EXCLUDED = [
   { pattern: "api/admin/approvals-whatsapp/conversations/[^/]+/messages$", sample: "/api/admin/approvals-whatsapp/conversations/abc123/messages", file: "app/api/admin/approvals-whatsapp/conversations/[id]/messages/route.ts", auth: "approvalsWhatsAppForbidden(access)" },
   { pattern: "api/employees/[^/]+/cv$", sample: "/api/employees/B-10/cv", file: "app/api/employees/[hrId]/cv/route.ts", auth: "assertCanManage(request, hrId)" },
   { pattern: "api/employees/cv-staging$", sample: "/api/employees/cv-staging", file: "app/api/employees/cv-staging/route.ts", auth: 'assertPermission(access, "employees", "update")' },
+  // The Source Normalizer takes up to 12 sheets of one distributor in one upload, 100 MB in all (12 Dec 2026: a cut-off
+  // upload showed "Failed to parse body as FormData."). Admin account only; the ceiling is in upload-body.ts.
+  { pattern: "api/sales/normalizer/preview$", sample: "/api/sales/normalizer/preview", file: "app/api/sales/normalizer/preview/route.ts", auth: 'assertPermission(access, "sales", "import")' },
+  { pattern: "api/sales/normalizer/import$", sample: "/api/sales/normalizer/import", file: "app/api/sales/normalizer/import/route.ts", auth: 'assertPermission(access, "sales", "import")' },
+  { pattern: "api/sales/normalizer/import-validated$", sample: "/api/sales/normalizer/import-validated", file: "app/api/sales/normalizer/import-validated/route.ts", auth: 'assertPermission(access, "sales", "import")' },
+  { pattern: "api/sales/normalizer/download$", sample: "/api/sales/normalizer/download", file: "app/api/sales/normalizer/download/route.ts", auth: 'assertPermission(access, "sales", "export")' },
+  { pattern: "api/sales/normalizer/mappings/bootstrap$", sample: "/api/sales/normalizer/mappings/bootstrap", file: "app/api/sales/normalizer/mappings/bootstrap/route.ts", auth: 'assertPermission(access, "sales", "import")' },
+  { pattern: "api/sales/normalizer/mappings/learn$", sample: "/api/sales/normalizer/mappings/learn", file: "app/api/sales/normalizer/mappings/learn/route.ts", auth: 'assertPermission(access, "sales", "import")' },
+  { pattern: "api/sales/normalizer/mappings/template$", sample: "/api/sales/normalizer/mappings/template", file: "app/api/sales/normalizer/mappings/template/route.ts", auth: 'assertPermission(access, "sales", "export")' },
 ] as const;
 
 /**
@@ -122,6 +131,12 @@ export function runProxyUploadBodyLimitTests() {
     "/api/vacations/requests",
     "/api/payroll/upload",
     "/api/sales/imports/upload",
+    // the Normalizer's other routes, and look-alikes of the excluded ones, keep the proxy
+    "/api/sales/normalizer/mappings",
+    "/api/sales/normalizer/mappings/auto-map",
+    "/api/sales/normalizer/unmapped-customers",
+    "/api/sales/normalizer/preview/extra",
+    "/api/sales/normalizer/imports",
   ];
   for (const path of stillCovered) {
     assert.equal(proxyRuns(matchers, path), true, `${path} must still pass through the proxy`);
@@ -150,7 +165,7 @@ export function runProxyUploadBodyLimitTests() {
     const code = whole.slice(start, next === -1 ? undefined : next);
     const csrf = code.indexOf("assertSameOriginMutation(request)");
     const auth = code.indexOf(route.auth);
-    const body = code.search(/\.formData\(\)|readCvPayload\(request\)/);
+    const body = code.search(/\.formData\(\)|readCvPayload\(request\)|readNormalizerUploadForm\(request\)/);
     assert.ok(csrf >= 0, `${route.file} must call assertSameOriginMutation(request) — the proxy no longer does it for this path`);
     assert.ok(auth >= 0, `${route.file} must keep ${route.auth} — the proxy never authorised and is no longer in front of it`);
     assert.ok(body >= 0, `${route.file} no longer reads the multipart body the way this test expects — its premise needs re-reading`);

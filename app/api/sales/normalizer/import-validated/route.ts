@@ -11,6 +11,8 @@ import { buildCodedFileParts, learnFromImportHistory } from "@/lib/sales/normali
 import { combinedFileName, labelRowText } from "@/lib/sales/sales-upload-files";
 import { digestsOfNamedFiles, uploadFingerprint, uploadPartQualifier } from "@/lib/sales/upload-fingerprint";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { assertSameOriginMutation } from "@/lib/security/api-csrf";
+import { readNormalizerUploadForm } from "@/lib/sales/normalizer/upload-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,13 +22,16 @@ export const dynamic = "force-dynamic";
 // if the coded sheet validates; a blocked result returns the blocking reasons and writes NOTHING.
 export async function POST(request: Request) {
   try {
+    const csrfError = assertSameOriginMutation(request);
+    if (csrfError) return csrfError;
+
     const access = await resolveAccessContext(request);
     if (access.role !== "Super Admin" && access.scope !== "system") {
       return NextResponse.json({ success: false, error: "Forbidden: Source Normalizer is restricted to the admin account." }, { status: 403 });
     }
     await assertPermission(access, "sales", "import");
 
-    const form = await request.formData();
+    const form = await readNormalizerUploadForm(request);
     // One raw sheet, or several of the same distributor chosen together (multi-file.ts).
     const files = formFiles(form);
     const distributorCode = String(form.get("distributorCode") ?? "");

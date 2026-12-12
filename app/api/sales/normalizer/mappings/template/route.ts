@@ -7,6 +7,8 @@ import { SalesWorkflowError } from "@/lib/sales/contracts";
 import { formFiles, formUndatedPeriod, recognizeWorkbookFiles } from "@/lib/sales/normalizer/multi-file";
 import { recognitionErrorMessage } from "@/lib/sales/normalizer/service";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { assertSameOriginMutation } from "@/lib/security/api-csrf";
+import { readNormalizerUploadForm } from "@/lib/sales/normalizer/upload-body";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,13 +17,16 @@ export const dynamic = "force-dynamic";
 // a suggestion + a blank "Phoenix Code" column the user fills, then uploads back to /learn.
 export async function POST(request: Request) {
   try {
+    const csrfError = assertSameOriginMutation(request);
+    if (csrfError) return csrfError;
+
     const access = await resolveAccessContext(request);
     if (access.role !== "Super Admin" && access.scope !== "system") {
       return NextResponse.json({ success: false, error: "Forbidden." }, { status: 403 });
     }
     await assertPermission(access, "sales", "export");
 
-    const form = await request.formData();
+    const form = await readNormalizerUploadForm(request);
     // One raw sheet, or several of the same distributor chosen together (multi-file.ts).
     const files = formFiles(form);
     const distributorCode = String(form.get("distributorCode") ?? "");
