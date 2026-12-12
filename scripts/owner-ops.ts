@@ -1618,7 +1618,7 @@ async function runCrmPhotoWatch(plan: Extract<OwnerOpsPlan, { job: "crm-photo-wa
   if (slot.error) throw slot.error;
   if (!slot.data) throw new Error(`no photo slot was ever issued for ${plan.photoPath}`);
   const issuedTo = String(slot.data.issued_to_hr_id ?? "").trim().toUpperCase();
-  if (issuedTo === owner.hrId.trim().toUpperCase()) throw new Error("that photo is one the Super Admin uploaded, not the rep's own");
+  if (issuedTo === String(owner.hrId ?? "").trim().toUpperCase()) throw new Error("that photo is one the Super Admin uploaded, not the rep's own");
   console.log(`  photo     ${plan.photoPath}, taken in the app by ${issuedTo} at ${String(slot.data.issued_at)}`);
 
   const download = await getSupabaseAdmin().storage.from(PHOENIX_CRM_PHOTO_BUCKET).download(plan.photoPath);

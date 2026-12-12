@@ -639,7 +639,7 @@ function thePhotoWatchJobsAreTheScreensOwnSteps() {
     assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
   }
   assert.match(watch, /armAdminPhotoValidation\(viewer, \{ customerId: plan\.customerId, imageDataUrl:/, "the screen's own step 1");
-  assert.match(watch, /if \(issuedTo === owner\.hrId\.trim\(\)\.toUpperCase\(\)\) throw/, "a photo the Super Admin uploaded is refused");
+  assert.match(watch, /if \(issuedTo === String\(owner\.hrId \?\? ""\)\.trim\(\)\.toUpperCase\(\)\) throw/, "a photo the Super Admin uploaded is refused");
   assert.match(watch, /if \(!plan\.photoPath\.startsWith\(`\$\{seatId\}\/`\)\) throw/, "and one from another territory");
   assert.doesNotMatch(watch, /applyAdminPhotoValidation/, "opening the watch validates nobody");
   assert.match(apply, /applyAdminPhotoValidation\(viewer, open\.id\)/, "the screen's own step 3, on the open watch");
