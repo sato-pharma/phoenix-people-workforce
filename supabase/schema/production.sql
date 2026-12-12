@@ -49716,38 +49716,57 @@ CREATE FUNCTION public.sos_unmapped_customers() RETURNS TABLE(distributor_code t
     LANGUAGE sql STABLE
     SET search_path TO 'public'
     SET statement_timeout TO '60s'
+    SET work_mem TO '64MB'
+    SET enable_mergejoin TO 'off'
     AS $_$
   -- code_key: a purely numeric code without its leading zeros, anything else upper-cased — the same
   -- key the import resolves a customer by, always together with its own distributor.
-  with sales as (
-    select upper(btrim(r.distributor_code)) as dist,
-           case when btrim(r.client_code) ~ '^[0-9]+$' then coalesce(nullif(ltrim(btrim(r.client_code), '0'), ''), '0')
-                else upper(btrim(r.client_code)) end as code_key,
-           (array_agg(r.distributor_code order by r.id desc))[1] as distributor_code,
-           (array_agg(r.client_code order by r.id desc))[1] as customer_code,
-           count(*) as sales_rows,
-           min(r.invoice_period) as first_period, max(r.invoice_period) as last_period,
-           string_agg(distinct r.official_line, ', ' order by r.official_line) as lines,
-           (array_agg(r.client_name order by r.id desc))[1] as client_name,
-           (array_agg(r.client_address order by r.id desc))[1] as client_address
-      from public.source_of_sales_import_rows r
-     where r.client_code is not null and btrim(r.client_code) <> ''
-       -- A direct order is placed by its own venue's brick, stamped on the row; it has no customer-map row.
-       and not (coalesce(r.is_direct, false) and coalesce(btrim(r.brick_id), '') <> '')
-     group by 1, 2
-  ), map_rows as (
+  with map_rows as (
     select m.*, upper(btrim(m.distributor_code)) as dist,
            case when btrim(m.customer_code) ~ '^[0-9]+$' then coalesce(nullif(ltrim(btrim(m.customer_code), '0'), ''), '0')
                 else upper(btrim(m.customer_code)) end as code_key
       from public.source_of_sales_customer_map m
-  ), active_keys as (
+  ), active_keys as materialized (
     select distinct dist, code_key from map_rows where active
+  ), sales as (
+    select k.dist, k.code_key,
+           (array_agg(k.distributor_code order by k.id desc))[1] as distributor_code,
+           (array_agg(k.client_code order by k.id desc))[1] as customer_code,
+           count(*) as sales_rows,
+           min(k.invoice_period) as first_period, max(k.invoice_period) as last_period,
+           string_agg(distinct k.official_line, ', ' order by k.official_line) as lines,
+           (array_agg(k.client_name order by k.id desc))[1] as client_name,
+           (array_agg(k.client_address order by k.id desc))[1] as client_address
+      from (
+        select r.id, r.distributor_code, r.client_code, r.invoice_period, r.official_line, r.client_name, r.client_address,
+               upper(btrim(r.distributor_code)) as dist,
+               case when btrim(r.client_code) ~ '^[0-9]+$' then coalesce(nullif(ltrim(btrim(r.client_code), '0'), ''), '0')
+                    else upper(btrim(r.client_code)) end as code_key
+          from public.source_of_sales_import_rows r
+         where r.client_code is not null and btrim(r.client_code) <> ''
+           -- A direct order is placed by its own venue's brick, stamped on the row; it has no customer-map row.
+           and not (coalesce(r.is_direct, false) and coalesce(btrim(r.brick_id), '') <> '')
+      ) k
+     -- A customer with an active mapping never reaches the list, so it is dropped BEFORE the grouping:
+     -- grouping every import row first took about 18 s and timed the SoS Magic tab out (12 Dec 2026).
+     where not exists (select 1 from active_keys a where a.dist = k.dist and a.code_key = k.code_key)
+     group by 1, 2
   ), off_rows as (
     select distinct on (o.dist, o.code_key)
            o.dist, o.code_key, o.distributor_code, o.customer_code, o.customer_name, o.address, o.brick_id, o.area_code, o.source, o.updated_at
       from map_rows o
      where not o.active
      order by o.dist, o.code_key, o.updated_at desc
+  ), off_twins as (
+    -- A switched-off row whose code is mapped, and active, under a sister distributor (IS / IS-S / IS-L):
+    -- read once as a join over the few switched-off rows, never as a scan of the whole map per row.
+    select distinct o.dist, o.code_key
+      from off_rows o
+      join public.source_of_sales_customer_map t
+        on btrim(t.customer_code) = btrim(o.customer_code)
+       and t.active
+       and upper(btrim(t.distributor_code)) <> o.dist
+       and split_part(upper(btrim(t.distributor_code)), '-', 1) = split_part(o.dist, '-', 1)
   )
   select coalesce(o.distributor_code, s.distributor_code) as distributor_code,
          coalesce(o.customer_code, s.customer_code) as customer_code,
@@ -49764,13 +49783,7 @@ CREATE FUNCTION public.sos_unmapped_customers() RETURNS TABLE(distributor_code t
          )
      and not (
            s.dist is null
-           and exists (
-             select 1 from public.source_of_sales_customer_map t
-              where t.active
-                and upper(btrim(t.distributor_code)) <> o.dist
-                and split_part(upper(btrim(t.distributor_code)), '-', 1) = split_part(o.dist, '-', 1)
-                and btrim(t.customer_code) = btrim(o.customer_code)
-           )
+           and exists (select 1 from off_twins w where w.dist = o.dist and w.code_key = o.code_key)
          )
    order by 1, 2
 $_$;

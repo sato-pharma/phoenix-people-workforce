@@ -2785,6 +2785,16 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // It replaced 20261212050000's body on production (bbcaf811...), keeping that file's direct-order clause word for
   // word. Re-applying is a no-op (`create or replace`).
   "20261212065126_sos_unmapped_customers_reads_codes_like_the_import.sql",
+  // The Unmapped customers list answers in about 5 s instead of 14-18 s (after the owner's "Place the 10", 12 Dec
+  // 2026, the tab timed out on every open). public.sos_unmapped_customers() replaced: same columns and the same
+  // rows (EXCEPT ALL both ways on production before applying: 14 and 14, 0 different); mapped customers are
+  // dropped before the grouping, the sister-feed check is one join, and the function carries work_mem=64MB and
+  // enable_mergejoin=off. No row changed. The Supabase MCP rejected its credential (HTTP 401), so it was applied
+  // through scripts/apply-sql-file.mjs, staging then production, which writes NO ledger row. Read back on
+  // cifwmndunmlxjhyjugxa and on ozucdzovmcqvepbozvqf (project name Phoenix HR) straight after: md5(prosrc)
+  // 7980777a78f7723fcebe98924b34ee02 on both, equal to the file's own body; not executable by anon or
+  // authenticated; production's list 14 rows, 4,597 ms. Re-applying is a no-op (`create or replace`).
+  "20261212133000_sos_unmapped_customers_answers_in_seconds.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };

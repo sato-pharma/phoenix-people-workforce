@@ -134,6 +134,36 @@ function theListReadsCodesTheWayTheImportMatchesThem() {
   assert.ok(!/\bvalue\b/.test(body), "counts only, never money");
 }
 
+// 12 Dec 2026, after "Place the 10": the tab timed out on every open. The old body grouped all 468,000 import
+// rows before dropping the mapped customers, and scanned the whole map once per switched-off row. Same rows,
+// read in about 5 seconds instead of 14 to 18.
+function theListAnswersInSecondsWithTheSameRows() {
+  const migration = read("supabase/migrations/20261212133000_sos_unmapped_customers_answers_in_seconds.sql");
+  const body = migration.replace(/--.*$/gm, "");
+  const has = (text: string, why: string) => assert.ok(body.includes(text), why);
+  has("create or replace function public.sos_unmapped_customers()", "the function is replaced");
+  has("active_keys as materialized (", "the active mappings are read once");
+  has("where not exists (select 1 from active_keys a where a.dist = k.dist and a.code_key = k.code_key)\n     group by 1, 2", "a mapped customer is dropped BEFORE the import rows are grouped");
+  has("off_twins as (", "the sister-feed check is one join over the switched-off rows");
+  has("and exists (select 1 from off_twins w where w.dist = o.dist and w.code_key = o.code_key)", "and the final filter reads it");
+  assert.ok(!/and exists \(\s*select 1 from public\.source_of_sales_customer_map t/.test(body), "never a scan of the whole map for each switched-off row");
+  has("set work_mem to '64MB'", "the anti-joins hash in memory");
+  has("set enable_mergejoin to 'off'", "instead of sorting every import row to disk");
+  // Everything the earlier fixes pinned is kept word for word.
+  has("when btrim(r.client_code) ~ '^[0-9]+$' then coalesce(nullif(ltrim(btrim(r.client_code), '0'), ''), '0')", "a numeric sales code is read without its leading zeros (20261212065126)");
+  has("when btrim(m.customer_code) ~ '^[0-9]+$' then coalesce(nullif(ltrim(btrim(m.customer_code), '0'), ''), '0')", "and so is a mapped code");
+  has("a.dist = coalesce(o.dist, s.dist) and a.code_key = coalesce(o.code_key, s.code_key)", "only within the SAME distributor");
+  has("split_part(upper(btrim(t.distributor_code)), '-', 1) = split_part(o.dist, '-', 1)", "a sister feed is the same distributor family");
+  has("on btrim(t.customer_code) = btrim(o.customer_code)", "and the exact same code, never a zero-stripped one");
+  has("s.dist is null", "a sister feed hides only a switched-off copy with no sales of its own");
+  has("and not (coalesce(r.is_direct, false) and coalesce(btrim(r.brick_id), '') <> '')", "a placed direct order is still not a customer to map (20261212050000)");
+  has("set search_path to 'public'", "the search path stays pinned");
+  has("set statement_timeout to '60s'", "and the statement timeout");
+  has("revoke execute on function public.sos_unmapped_customers() from public, anon, authenticated;", "no browser role can call it");
+  has("grant execute on function public.sos_unmapped_customers() to service_role;", "only the server can");
+  assert.ok(!/\bvalue\b/.test(body), "counts only, never money");
+}
+
 function theScreenShowsBothLists() {
   const tabs = read("src/components/sales/normalizer-tabs.tsx");
   assert.ok(tabs.includes("Unmapped customers") && tabs.includes("<NormalizerUnmappedCustomers />"), "the Unmapped customers tab is on the page");
@@ -153,5 +183,6 @@ export function runNormalizerUnmappedAndIgnoredListsTests() {
   theUnmappedRowsAreReadAsTheDatabaseGivesThem();
   theDatabaseFunctionAndRouteAreLockedDown();
   theListReadsCodesTheWayTheImportMatchesThem();
+  theListAnswersInSecondsWithTheSameRows();
   theScreenShowsBothLists();
 }
