@@ -97,6 +97,27 @@ function theDatabaseFunctionAndRouteAreLockedDown() {
   assert.ok(read("src/lib/security/access-registry.ts").includes('"/api/sales/normalizer/unmapped-customers"'), "registered, or the access-registry gate fails");
 }
 
+// Owner, 12 Dec 2026: "fix the Unmapped list". The list read 444 customers when 64 were real: 281 Overseas
+// codes are mapped under the same code without its leading zeros (0001586512 is 1586512), and 95 switched-off
+// EPDA copies are active under EPDA-Pharmacies. The list now reads codes the way the import matches them.
+function theListReadsCodesTheWayTheImportMatchesThem() {
+  const migration = read("supabase/migrations/20261212065126_sos_unmapped_customers_reads_codes_like_the_import.sql");
+  const body = migration.replace(/--.*$/gm, "");
+  const has = (text: string, why: string) => assert.ok(body.includes(text), why);
+  has("create or replace function public.sos_unmapped_customers()", "the function is replaced");
+  has("when btrim(r.client_code) ~ '^[0-9]+$' then coalesce(nullif(ltrim(btrim(r.client_code), '0'), ''), '0')", "a numeric sales code is read without its leading zeros");
+  has("when btrim(m.customer_code) ~ '^[0-9]+$' then coalesce(nullif(ltrim(btrim(m.customer_code), '0'), ''), '0')", "and so is a mapped code, so 0001586512 meets 1586512");
+  has("a.dist = coalesce(o.dist, s.dist) and a.code_key = coalesce(o.code_key, s.code_key)", "only within the SAME distributor, never across feeds");
+  has("s.dist is null", "a sister feed hides only a switched-off copy that has no sales of its own");
+  has("split_part(upper(btrim(t.distributor_code)), '-', 1) = split_part(o.dist, '-', 1)", "a sister feed is the same distributor family");
+  has("btrim(t.customer_code) = btrim(o.customer_code)", "and the exact same code, never a zero-stripped one");
+  has("and not (coalesce(r.is_direct, false) and coalesce(btrim(r.brick_id), '') <> '')", "a placed direct order is still not a customer to map (20261013030000)");
+  has("set search_path to 'public'", "the search path stays pinned");
+  has("revoke execute on function public.sos_unmapped_customers() from public, anon, authenticated;", "no browser role can call it");
+  has("grant execute on function public.sos_unmapped_customers() to service_role;", "only the server can");
+  assert.ok(!/\bvalue\b/.test(body), "counts only, never money");
+}
+
 function theScreenShowsBothLists() {
   const tabs = read("src/components/sales/normalizer-tabs.tsx");
   assert.ok(tabs.includes("Unmapped customers") && tabs.includes("<NormalizerUnmappedCustomers />"), "the Unmapped customers tab is on the page");
@@ -115,5 +136,6 @@ export function runNormalizerUnmappedAndIgnoredListsTests() {
   theIgnoredCountCarriesItsRowsUncut();
   theUnmappedRowsAreReadAsTheDatabaseGivesThem();
   theDatabaseFunctionAndRouteAreLockedDown();
+  theListReadsCodesTheWayTheImportMatchesThem();
   theScreenShowsBothLists();
 }

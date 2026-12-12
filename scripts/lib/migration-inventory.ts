@@ -2764,6 +2764,16 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // production, 0 carrying a note; row-level security on; anon and authenticated hold neither SELECT nor INSERT,
   // service_role both. No function, so no prosrc digest. Re-applying is a no-op (`if not exists`, `drop ... if exists`).
   "20261205232412_marketing_functions_item_reviewer_note.sql",
+  // The Unmapped customers list reads codes the way the import matches them (owner, 12 Dec 2026: "fix the
+  // Unmapped list and map the 46 real ones"). public.sos_unmapped_customers() replaced: same columns, a numeric
+  // code compared without its leading zeros inside one distributor, and a switched-off copy with no sales of its
+  // own hidden when the exact same code is active under a sister feed; no row changed. Applied 12 Dec 2026 through
+  // scripts/apply-sql-file.mjs, staging then production, which writes NO ledger row. Read back on
+  // cifwmndunmlxjhyjugxa and on ozucdzovmcqvepbozvqf (project name Phoenix HR) straight after: md5(prosrc)
+  // 3889246c3a5f2816b1c5b84dbaa98926 on both, equal to the file's own body; execute held by postgres and
+  // service_role only; search_path=public, statement_timeout=60s; production's list 444 rows before, 64 after.
+  // Re-applying is a no-op (`create or replace`).
+  "20261212065126_sos_unmapped_customers_reads_codes_like_the_import.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };
