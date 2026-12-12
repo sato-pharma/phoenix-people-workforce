@@ -594,7 +594,9 @@ export const config = {
   // whose OWN limit is above 10 MB (audit, 2026-10-04): hiring documents (15 MB), custom hiring-pack
   // templates (15 MB a page), personal-mailbox send (15 MB of attachments), the WhatsApp inbox (25 MB)
   // and the Super Admin's Approvals WhatsApp screen (25 MB, same sender),
-  // an employee's CV and its staging draft (15 MB). Routes capped at 10 MB or less stay behind the
+  // an employee's CV and its staging draft (15 MB), and the Source Normalizer's seven upload routes (up to 12
+  // sheets in one upload, 100 MB in all: `src/lib/sales/normalizer/upload-body.ts`; owner, 12 Dec 2026, after a
+  // cut-off upload showed "Failed to parse body as FormData."). Routes capped at 10 MB or less stay behind the
   // proxy, and so do PUBLIC ones (`/api/public/apply`): excluding a route removes the proxy's 10 MB
   // ceiling, which is only safe once the route turns an anonymous caller away BEFORE it reads the body.
   // Nothing else the proxy did is lost: each excluded route runs `assertSameOriginMutation` (same test
@@ -611,6 +613,6 @@ export const config = {
   // is read: a Content-Length cap, a per-address rate limit and the slot the address names; then the
   // single-use recording token.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|api/devices/headwind/upload$|api/devices/recordings/upload$|api/hiring-documents/files$|api/medical-insurance/documents$|api/medical-insurance/invoices$|api/medical-insurance/invoices/documents$|api/hiring-pack/custom-templates$|api/messages/mailbox/send$|api/whatsapp-inbox/conversations/[^/]+/messages$|api/admin/approvals-whatsapp/conversations/[^/]+/messages$|api/employees/[^/]+/cv$|api/employees/cv-staging$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|api/devices/headwind/upload$|api/devices/recordings/upload$|api/hiring-documents/files$|api/medical-insurance/documents$|api/medical-insurance/invoices$|api/medical-insurance/invoices/documents$|api/hiring-pack/custom-templates$|api/messages/mailbox/send$|api/whatsapp-inbox/conversations/[^/]+/messages$|api/admin/approvals-whatsapp/conversations/[^/]+/messages$|api/employees/[^/]+/cv$|api/employees/cv-staging$|api/sales/normalizer/preview$|api/sales/normalizer/import$|api/sales/normalizer/import-validated$|api/sales/normalizer/download$|api/sales/normalizer/mappings/bootstrap$|api/sales/normalizer/mappings/learn$|api/sales/normalizer/mappings/template$).*)",
   ],
 };

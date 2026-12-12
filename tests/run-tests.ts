@@ -2593,6 +2593,7 @@ import { runDistributorUploadNudgeTests } from "./distributor-upload-nudge.test.
 import { runMarketingInvoiceOverdueNudgeTests } from "./marketing-invoice-overdue-nudge.test.ts";
 import { runAttributionFreshnessSweepTests } from "./attribution-freshness-sweep.test.ts";
 import { runNormalizerUnmappedAndIgnoredListsTests } from "./normalizer-unmapped-and-ignored-lists.test.ts";
+import { runNormalizerUploadBodyTests } from "./normalizer-upload-body.test.ts";
 
 import { runLeaverRosterExclusionTests } from "./leaver-roster-exclusion.test.ts";
 import { runCompanyActivityReportPostExitDaysTests } from "./company-activity-report-post-exit-days.test.ts";
@@ -11256,6 +11257,11 @@ await runTest(
 await runTest(
   "SoS Magic lists every ignored row and every customer with no active mapping, whatever file is open",
   runNormalizerUnmappedAndIgnoredListsTests,
+);
+
+await runTest(
+  "a Source Normalizer upload that arrives cut off, or over 100 MB, is refused in plain words, never as the platform's own FormData error",
+  runNormalizerUploadBodyTests,
 );
 
 await runTest(
