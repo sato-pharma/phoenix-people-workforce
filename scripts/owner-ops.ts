@@ -107,6 +107,10 @@
 //                 "Approve" on a held full name: the doctor takes the three names his rep wrote. First used
 //                 8 Dec 2026 for Nada Abdullah's Dr Walid Helmy Abdel Ghaffar in Menoufia 2, on the owner's
 //                 "approve the full name".
+//   crm-photo-watch / crm-photo-apply armAdminPhotoValidation / applyAdminPhotoValidation
+//                 (POST /api/phoenix-crm/list/places/admin-photo) "Validate with my photo" on the rep's own refused photo:
+//                 the watch waits for her live reading, then the apply validates in her name. First used
+//                 12 Dec 2026 for Shahd Mohamed's Dr Al-Sayed Ali Dawaba in Behira 1 (no readable sign).
 //   refuse-crm-full-name decideHeldFullName   (the same route)
 //                 "Refuse" on a held full name: the doctor keeps the name he has and the held one is dropped.
 //                 First used 8 Dec 2026 on the owner's "clean the screen, approve what is to be approved,
@@ -1560,6 +1564,116 @@ async function runApproveCrmFullName(plan: Extract<OwnerOpsPlan, { job: "approve
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+/** The customer and his open "Validate with my photo" watch, as the database holds them now. */
+async function crmPhotoWatchRows(customerId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const admin = getSupabaseAdmin();
+  const [customer, watches, places] = await Promise.all([
+    admin.from("phoenix_crm_customers").select("id, name, list_type, status, seat_id, validated_at, validated_by_hr_id").eq("id", customerId).maybeSingle(),
+    admin
+      .from("phoenix_crm_admin_photo_validations")
+      .select("id, status, photo_path, armed_at, watch_until, rep_hr_id, rep_lat, rep_lon, rep_accuracy_meters, rep_captured_at, rep_source, place_id")
+      .eq("customer_id", customerId)
+      .order("armed_at", { ascending: false })
+      .limit(3),
+    admin.from("phoenix_crm_places").select("id, status, lat, lon, brick_name, area_name, created_by_hr_id, admin_photo_by_hr_id, created_at").eq("customer_id", customerId).eq("status", "active"),
+  ]);
+  for (const answer of [customer, watches, places]) if (answer.error) throw answer.error;
+  return { customer: customer.data, watches: watches.data ?? [], places: places.data ?? [] };
+}
+
+function describeCrmPhotoWatch(rows: Awaited<ReturnType<typeof crmPhotoWatchRows>>, customerId: string): string {
+  if (!rows.customer) return `  ${customerId}: no such customer`;
+  const c = rows.customer;
+  const lines = [`  ${String(c.list_type)}  ${String(c.name)}  ${String(c.status)}  seat ${String(c.seat_id)}  validated ${c.validated_at ? `${String(c.validated_at)} by ${String(c.validated_by_hr_id ?? "")}` : "no"}`];
+  for (const w of rows.watches) {
+    const reading = w.rep_lat === null ? "no reading yet" : `reading ${String(w.rep_lat)}, ${String(w.rep_lon)} ±${String(w.rep_accuracy_meters ?? "?")} m by ${String(w.rep_hr_id)} at ${String(w.rep_captured_at)} (${String(w.rep_source)})`;
+    lines.push(`  watch ${String(w.id)}  ${String(w.status)}  until ${String(w.watch_until)}  ${reading}`);
+  }
+  for (const p of rows.places) lines.push(`  place ${String(p.id)}  ${String(p.lat)}, ${String(p.lon)}  ${String(p.brick_name ?? "")} · ${String(p.area_name ?? "")}  by ${String(p.created_by_hr_id)}${p.admin_photo_by_hr_id ? `, photo ${String(p.admin_photo_by_hr_id)}` : ""}`);
+  return lines.join("\n");
+}
+
+/**
+ * "Validate with my photo", step 1, through its own armAdminPhotoValidation (the route's gate first). The photo is
+ * one the territory's OWN rep took in the app — a refused capture leaves it in storage — so the place is never
+ * judged on a picture from anywhere else; the watch then waits for her live reading (30 minutes) and validates
+ * nobody by itself. The runner writes no row itself.
+ */
+async function runCrmPhotoWatch(plan: Extract<OwnerOpsPlan, { job: "crm-photo-watch" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "update");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { armAdminPhotoValidation } = await import("@/lib/phoenix-crm/server/admin-photo");
+  const { PHOENIX_CRM_PHOTO_BUCKET } = await import("@/lib/phoenix-crm/server/photos");
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+
+  const before = await crmPhotoWatchRows(plan.customerId);
+  console.log(`Before:\n${describeCrmPhotoWatch(before, plan.customerId)}`);
+  if (!before.customer) throw new Error(`no customer ${plan.customerId}`);
+  const seatId = String(before.customer.seat_id);
+  if (!plan.photoPath.startsWith(`${seatId}/`)) throw new Error(`the photo ${plan.photoPath} is not from the customer's own territory ${seatId}`);
+  const slot = await getSupabaseAdmin().from("phoenix_crm_photo_uploads").select("issued_to_hr_id, seat_id, purpose, issued_at").eq("path", plan.photoPath).maybeSingle();
+  if (slot.error) throw slot.error;
+  if (!slot.data) throw new Error(`no photo slot was ever issued for ${plan.photoPath}`);
+  const issuedTo = String(slot.data.issued_to_hr_id ?? "").trim().toUpperCase();
+  if (issuedTo === String(owner.hrId ?? "").trim().toUpperCase()) throw new Error("that photo is one the Super Admin uploaded, not the rep's own");
+  console.log(`  photo     ${plan.photoPath}, taken in the app by ${issuedTo} at ${String(slot.data.issued_at)}`);
+
+  const download = await getSupabaseAdmin().storage.from(PHOENIX_CRM_PHOTO_BUCKET).download(plan.photoPath);
+  if (download.error) throw download.error;
+  const bytes = Buffer.from(await download.data.arrayBuffer());
+  const state = await armAdminPhotoValidation(viewer, { customerId: plan.customerId, imageDataUrl: `data:image/jpeg;base64,${bytes.toString("base64")}` });
+  console.log(`\nThe app ${plan.apply ? "opened" : "would open"} the watch: ${state.watch ? `${state.watch.status}, until ${state.watch.watchUntilText}` : "none"}`);
+
+  try {
+    const after = await crmPhotoWatchRows(plan.customerId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmPhotoWatch(after, plan.customerId)}`);
+    if (plan.apply && !after.watches.some((w) => w.status === "watching" || w.status === "captured")) {
+      console.error("\nPROOF FAILED — no open watch for this customer");
+      process.exitCode = 3;
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/**
+ * "Validate with my photo", step 3, through its own applyAdminPhotoValidation: the customer is validated on the
+ * watched photo and the rep's own reading, in the rep's name. Refused by the app while no reading has arrived.
+ */
+async function runCrmPhotoApply(plan: Extract<OwnerOpsPlan, { job: "crm-photo-apply" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "update");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { applyAdminPhotoValidation } = await import("@/lib/phoenix-crm/server/admin-photo");
+
+  const before = await crmPhotoWatchRows(plan.customerId);
+  console.log(`Before:\n${describeCrmPhotoWatch(before, plan.customerId)}`);
+  const open = before.watches.find((w) => w.status === "watching" || w.status === "captured");
+  if (!open) throw new Error("this customer has no open watch — run crm-photo-watch first");
+
+  const applied = await applyAdminPhotoValidation(viewer, open.id);
+  console.log(`\nThe app ${plan.apply ? "validated" : "would validate"} ${applied.customerName}: ${applied.event}, ${applied.location.brickName ?? ""} · ${applied.location.areaName ?? ""}`);
+
+  try {
+    const after = await crmPhotoWatchRows(plan.customerId);
+    console.log(`\nPROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:\n${describeCrmPhotoWatch(after, plan.customerId)}`);
+    if (plan.apply && (after.customer?.status !== "active" || after.places.length === 0)) {
+      console.error("\nPROOF FAILED — the customer is not active with a place");
+      process.exitCode = 3;
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -2056,6 +2170,8 @@ async function main() {
     else if (plan.job === "crm-same-customer") outcome = await runCrmSameCustomer(plan, owner.access);
     else if (plan.job === "approve-crm-full-name") outcome = await runApproveCrmFullName(plan, owner.access);
     else if (plan.job === "refuse-crm-full-name") outcome = await runRefuseCrmFullName(plan, owner.access);
+    else if (plan.job === "crm-photo-watch") outcome = await runCrmPhotoWatch(plan, owner.access);
+    else if (plan.job === "crm-photo-apply") outcome = await runCrmPhotoApply(plan, owner.access);
     else if (plan.job === "rename-crm-customer") outcome = await runRenameCrmCustomer(plan, owner.access);
     else if (plan.job === "replace-venue-codes") outcome = await runReplaceVenueCodes(plan, owner.access);
     else outcome = await runPinPharmacy(plan, owner.access);
