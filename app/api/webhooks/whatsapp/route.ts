@@ -19,6 +19,7 @@ import {
   handleExtraQuestionReply,
   handleExtraQuestionText,
 } from "@/lib/recruitment/inbound/whatsapp-screening-questions-session";
+import { isSosCodeRequest } from "@/lib/recruitment/inbound/whatsapp-sos-code-request";
 import { handleTextOnlyMessage } from "@/lib/recruitment/inbound/whatsapp-text-only-applicant";
 import {
   isWhatsAppImportSender,
@@ -262,6 +263,18 @@ export async function POST(request: Request) {
           outcomes.push({ outcome: `submission_id_${captured.outcome}`, wamid: message.wamid });
           continue;
         }
+      }
+
+      // A REQUEST FOR AN SOS SIGN-IN CODE ("SOS code PSEG5V"). The Source of Sales shares this number and
+      // answers it itself, in the same chat, so recruitment stays out: no reply, no buffer, no intake
+      // event, no notice. The message is still in the WhatsApp Inbox, which recorded it above.
+      //
+      // 🔴 IT MUST BE HANDLED BEFORE handleClassifyText, THE BUFFER AND THE TEXT-ONLY BRANCH, like the
+      // submission id above. Without it the person is told to send a CV beside their code (the owner, 12 Dec
+      // 2026), and someone in the middle of the questions has the request read as their answer.
+      if (message.text && !message.document && isSosCodeRequest(message.text)) {
+        outcomes.push({ outcome: "sos_code_request", wamid: message.wamid });
+        continue;
       }
 
       // A VIDEO. Captured into its own holding table and then dropped from this pipeline entirely —
