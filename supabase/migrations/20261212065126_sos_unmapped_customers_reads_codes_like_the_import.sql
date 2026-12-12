@@ -11,10 +11,10 @@
 --      text, never zero-stripped across distributors) is active under a sister feed of the same
 --      distributor (EP / EP-PHS / EP-BK, IS / IS-S, …). The 95 plain-EPDA rows of the 27 Oct 2026
 --      archive work were this: every one is active under EPDA-Pharmacies, where its sales arrive.
--- The direct-order exclusion of 20261013030000 and the pinned search_path are kept.
+-- The direct-order exclusion of 20261212050000 (PR 1082) and the pinned search_path are kept.
 -- WHY: owner, 2026-12-12: "fix the Unmapped list".
 -- ROLLBACK: re-run the function body from 20261010040000_sos_unmapped_customers_list.sql with the
--- is_direct filter and `set search_path to 'public'` from 20261013030000.
+-- is_direct filter and `set search_path to 'public'` from 20261212050000 (PR 1082).
 --
 -- Production has NO point-in-time recovery — 7 daily backups are the whole recovery story. Nothing here
 -- writes a row. Callable by service_role only (the app's server), never by a browser role. Idempotent.

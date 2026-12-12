@@ -111,7 +111,7 @@ function theListReadsCodesTheWayTheImportMatchesThem() {
   has("s.dist is null", "a sister feed hides only a switched-off copy that has no sales of its own");
   has("split_part(upper(btrim(t.distributor_code)), '-', 1) = split_part(o.dist, '-', 1)", "a sister feed is the same distributor family");
   has("btrim(t.customer_code) = btrim(o.customer_code)", "and the exact same code, never a zero-stripped one");
-  has("and not (coalesce(r.is_direct, false) and coalesce(btrim(r.brick_id), '') <> '')", "a placed direct order is still not a customer to map (20261013030000)");
+  has("and not (coalesce(r.is_direct, false) and coalesce(btrim(r.brick_id), '') <> '')", "a placed direct order is still not a customer to map (20261212050000, PR 1082)");
   has("set search_path to 'public'", "the search path stays pinned");
   has("revoke execute on function public.sos_unmapped_customers() from public, anon, authenticated;", "no browser role can call it");
   has("grant execute on function public.sos_unmapped_customers() to service_role;", "only the server can");
