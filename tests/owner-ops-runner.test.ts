@@ -615,6 +615,38 @@ function thePayrollDeductionJobIsTheGridsOwnSave() {
   assert.match(source, /plan\.job === "payroll-deduction"\) outcome = await runPayrollDeduction\(plan, owner\.access\)/, "dispatched");
 }
 
+// "Validate with my photo" from the runner (owner, 12 Dec 2026: "validate him for shahd mohamed" — a doctor whose
+// clinic has no readable sign): the screen's own armAdminPhotoValidation on a photo the territory's OWN rep took in
+// the app, then its own applyAdminPhotoValidation once her live reading is in. The watch validates nobody by
+// itself, the photo is never one the Super Admin took, and the runner writes no row itself.
+function thePhotoWatchJobsAreTheScreensOwnSteps() {
+  const photo = "SEAT-PED-REP-AB4/2026/12/place/f358abab-9d89-474e-bbac-0fb63d6ac23d.jpg";
+  assert.deepEqual(plan(["crm-photo-watch", "--customer", PHARMACY.toUpperCase(), "--photo", photo]), { apply: false, customerId: PHARMACY, job: "crm-photo-watch", photoPath: photo }, "one customer and one photo, a dry run until --apply");
+  assert.deepEqual(plan(["crm-photo-apply", "--customer", PHARMACY]), { apply: false, customerId: PHARMACY, job: "crm-photo-apply" }, "the apply names the customer only");
+  refused(["crm-photo-watch", "--customer", PHARMACY], "the photo is named");
+  refused(["crm-photo-watch", "--customer", PHARMACY, "--photo", "test/SEAT-PED-REP-AB4/2026/12/place/f358abab-9d89-474e-bbac-0fb63d6ac23d.jpg"], "never a test photo");
+  refused(["crm-photo-watch", "--customer", PHARMACY, "--photo", "SEAT-PED-REP-AB4/2026/12/visit/f358abab-9d89-474e-bbac-0fb63d6ac23d.jpg"], "a place photo, never a visit's");
+  refused(["crm-photo-watch", "--customer", "84ec593c", "--photo", photo], "a customer id is a whole uuid");
+  refused(["crm-photo-apply"], "the customer is named");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const watchAt = source.indexOf("async function runCrmPhotoWatch(");
+  const applyAt = source.indexOf("async function runCrmPhotoApply(");
+  assert.ok(watchAt > 0 && applyAt > watchAt, "both jobs are found");
+  const watch = source.slice(watchAt, applyAt);
+  const apply = source.slice(applyAt, source.indexOf("const WEEKDAYS", applyAt));
+  for (const job of [watch, apply]) {
+    assert.match(job, /await assertPermission\(owner, "phoenix_crm", "update"\)/, "the route's own gate");
+    assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  }
+  assert.match(watch, /armAdminPhotoValidation\(viewer, \{ customerId: plan\.customerId, imageDataUrl:/, "the screen's own step 1");
+  assert.match(watch, /if \(issuedTo === owner\.hrId\.trim\(\)\.toUpperCase\(\)\) throw/, "a photo the Super Admin uploaded is refused");
+  assert.match(watch, /if \(!plan\.photoPath\.startsWith\(`\$\{seatId\}\/`\)\) throw/, "and one from another territory");
+  assert.doesNotMatch(watch, /applyAdminPhotoValidation/, "opening the watch validates nobody");
+  assert.match(apply, /applyAdminPhotoValidation\(viewer, open\.id\)/, "the screen's own step 3, on the open watch");
+  assert.match(source, /plan\.job === "crm-photo-watch"\) outcome = await runCrmPhotoWatch\(plan, owner\.access\)/, "dispatched");
+  assert.match(source, /plan\.job === "crm-photo-apply"\) outcome = await runCrmPhotoApply\(plan, owner\.access\)/, "dispatched");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
   thePayrollDeductionJobIsTheGridsOwnSave();
@@ -628,6 +660,7 @@ export async function runOwnerOpsRunnerTests() {
   theFullNameJobApprovesTheHeldNameAsItStands();
   theFullNameRefusalKeepsTheDoctorsNameAsItStands();
   theRenameJobIsTheSuperAdminsOwnNameEdit();
+  thePhotoWatchJobsAreTheScreensOwnSteps();
   await theFenceSendsNoWrite();
   theRunnerFencesBeforeItLoadsTheApp();
 }
