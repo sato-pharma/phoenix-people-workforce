@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { isSosCodeRequest } from "../src/lib/recruitment/inbound/whatsapp-sos-code-request.ts";
 import {
   decideTextOnlyAction,
   isTextOnlyReplyEnabled,
@@ -49,6 +50,35 @@ function newContact(overrides: Partial<TextOnlyContext> = {}): TextOnlyContext {
 }
 
 export function runWhatsAppTextOnlyApplicantTests() {
+  // ── An SOS code request is never an applicant ──────────────────────────────
+  // The Source of Sales shares this number and answers "SOS code <reference>" itself. On 12 Dec 2026 the owner
+  // asked for a code and this bot told him to send his CV.
+  for (const request of ["SOS code PSEG5V", "sos code pseg5v", "  SOS code 45DVES\n", "Hello, SOS code: PSEG5V please"]) {
+    assert.equal(isSosCodeRequest(request), true, `an SOS code request: ${request}`);
+  }
+  // And only that shape: a match takes the message out of recruitment.
+  for (const applicant of [
+    null,
+    "",
+    "PSEG5V",
+    "SOS",
+    "SOS code",
+    "SOS code PSEG5",
+    "SOS code PSEG5VX",
+    "SOS code PSEG0V",
+    "I worked on SOS, my code is PSEG5V",
+    "I want to apply as a medical rep",
+    "السلام عليكم",
+  ]) {
+    assert.equal(isSosCodeRequest(applicant), false, `still an applicant's message: ${applicant}`);
+  }
+  const sosSkip = WEBHOOK_SOURCE.match(/isSosCodeRequest\(message\.text\)\) \{\s*outcomes\.push\([^;]*;\s*continue;/);
+  assert.ok(sosSkip?.index, "the webhook must step past an SOS code request without answering it");
+  for (const later of ["handleClassifyText({", "bufferWhatsAppMessage(message.from", "handleTextOnlyMessage({"]) {
+    const at = WEBHOOK_SOURCE.indexOf(later);
+    assert.ok(at > sosSkip.index, `an SOS code request must be taken before ${later}`);
+  }
+
   // ── The case the whole feature exists for ──────────────────────────────────
   const first = decideTextOnlyAction(newContact());
   assert.deepEqual(
