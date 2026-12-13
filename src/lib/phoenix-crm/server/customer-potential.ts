@@ -40,15 +40,18 @@ import {
   ONLY_PM_VALIDATED,
   PHARMACIES_FULL,
   PHARMACY_LINK_RADIUS_METERS,
+  POTENTIAL_LOCKED,
   POTENTIAL_RX_MAX,
   firstAlreadySaved,
   isPharmacyLinked,
   linkCodesFromDesk,
+  linkedPharmacyCount,
   linkKeyOf,
   matchDirectOrderPharmacy,
   nearestClinicMeters,
   normalizeSatoCode,
   parsePotentialEntries,
+  pharmaciesStillNeeded,
   pharmacyTooFarText,
   potentialAlreadySavedText,
   recommendPharmacies,
@@ -283,6 +286,7 @@ export async function loadCustomerPotential(
     boxes: [],
     pharmacies: [],
     slotsLeft: 0,
+    pharmaciesNeeded: 0,
     hasClinic: false,
     recommended: [],
     can: { fill: false, link: false, setSatoCode: false, administer },
@@ -311,6 +315,7 @@ export async function loadCustomerPotential(
     boxes: buildBoxes(families, potentials, names),
     pharmacies: links.map((row) => linkedPharmacyOf(row, names)),
     slotsLeft: left,
+    pharmaciesNeeded: pharmaciesStillNeeded(linkedCountOf(links)),
     hasClinic: clinics.length > 0,
     recommended: recommended.map((candidate) => ({
       key: candidate.key,
@@ -365,6 +370,11 @@ function linkedPharmacyOf(row: Row, names: Parameters<typeof nameOf>[0]): Linked
   };
 }
 
+/** The active links that count as linked: a direct-order one waiting for its Sato code does not. */
+function linkedCountOf(links: ReadonlyArray<Row>): number {
+  return linkedPharmacyCount(links.map((row) => ({ directOrder: row.direct_order === true, satoCode: textOrNull(row.sato_code) })));
+}
+
 // ── The rep fills empty boxes ──────────────────────────────────────────────────────────────────
 
 export async function saveCustomerPotential(
@@ -375,7 +385,9 @@ export async function saveCustomerPotential(
   const customerId = customerIdOf(raw.customerId);
   const customer = await readCustomer(seat, isTest, customerId);
   if (!applies(customer)) throw validationError(ONLY_PM_VALIDATED);
-  const [families, potentials] = await Promise.all([lineProductsByFamily(seat.lineName), readPotentials(customerId)]);
+  const [families, potentials, links] = await Promise.all([lineProductsByFamily(seat.lineName), readPotentials(customerId), readActiveLinks(customerId)]);
+  // The minimum is the rep's door only: the System Administrator's own door (`administerCustomerPotential`) is apart.
+  if (pharmaciesStillNeeded(linkedCountOf(links)) > 0) throw validationError(POTENTIAL_LOCKED);
   const parsed = parsePotentialEntries(raw.entries, families.map((entry) => entry.family));
   if (!parsed.ok) throw validationError(parsed.error);
   const already = firstAlreadySaved(parsed.value, new Set(potentials.map((row) => String(row.product_family))));

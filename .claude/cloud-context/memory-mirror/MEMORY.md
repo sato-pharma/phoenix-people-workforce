@@ -37,6 +37,7 @@
 - [Slow replies = sessions at once + session size, NOT the laptop](slow-replies-are-session-count-and-size-not-the-laptop.md) - 12 Dec replies 2x slower at equal size; RAM, hooks, git ruled out with numbers (13 Dec 2026).
 - [SOS owner page /eye is live](sos-owner-eye-page.md) - view any account, changes logged; owner only via SOS_OWNER_ACCOUNT on Railway (13 Dec 2026).
 - [SOS WhatsApp codes: the Meta app, number and IDs](sos-whatsapp-meta-app-on-the-recruiter-number.md) - business verified 13 Dec 2026; limit is 2,000 a day; the display name can't be edited, leave it.
+- 🔴 [Transcribe on the SPARE, never locally](transcribe-on-the-spare-never-locally.md) - `spare-transcribe.ps1 <file>` = Whisper medium on the spare; also lists the tools installed there 13 Dec 2026.
 
 
 
