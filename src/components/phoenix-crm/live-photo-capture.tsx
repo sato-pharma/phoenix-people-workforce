@@ -61,6 +61,7 @@ import {
   WARM_SEED_MAX_AGE_MS,
 } from "@/components/phoenix-crm/location-receiver";
 import { reportBlockedPermission } from "@/components/phoenix-crm/report-blocked-permission";
+import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-account-rules";
 import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import {
@@ -362,8 +363,19 @@ export function LivePhotoCapture({
     receiverRef.current = null;
   }
 
+  /** A TEST account's camera never waits for or refuses on a location (test-account-rules.ts): the stand-in, unmeasured. */
+  function testStandInFix(): Fix {
+    const point = testAccountStandInPoint(null);
+    return { lat: point.lat, lon: point.lon, accuracyMeters: null, at: new Date().toISOString(), arrivedAt: Date.now() };
+  }
+
   function startLocation(): boolean {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
+      if (test) {
+        setFix(testStandInFix());
+        setLocationNote(null);
+        return true;
+      }
       setError("This phone cannot give a location, so the photo cannot be taken here. Open Phoenix in Chrome or Safari.");
       return false;
     }
@@ -407,6 +419,12 @@ export function LivePhotoCapture({
         });
       },
       (positionError) => {
+        if (test) {
+          // A test account: no message and no wait — the stand-in stands for the reading that did not come.
+          setFix((current) => current ?? testStandInFix());
+          setLocationNote(null);
+          return;
+        }
         if (positionError.code === positionError.PERMISSION_DENIED) {
           stopLocation();
           stopCamera();
@@ -560,13 +578,13 @@ export function LivePhotoCapture({
       setError("Wait until the camera shows the picture, then take the photo.");
       return;
     }
-    if (!fix) {
+    const usedFix = fix ?? (test ? testStandInFix() : null);
+    if (!usedFix) {
       setError("Wait until your location is found, then take the photo.");
       return;
     }
     setError(null);
     const takenAt = new Date().toISOString();
-    const usedFix = fix;
     // A signboard keeps the camera's frame up to 1920 on the long side; every other photo keeps the
     // shared evidence size (place-photo-size.ts — the outstation helper is never changed).
     const size = frameGuide ? placePhotoCanvasSize(video.videoWidth, video.videoHeight) : getCompressedEvidenceCanvasSize(video);

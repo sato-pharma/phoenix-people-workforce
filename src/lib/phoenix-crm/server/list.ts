@@ -224,6 +224,7 @@ import type {
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { guardPlaceReadings, refuseReadingsApart } from "@/lib/phoenix-crm/server/far-visit-safeguards";
+import { entryChecksWaived } from "@/lib/phoenix-crm/test-account-rules";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
 import { afterResponse } from "@/lib/http/after-response";
 import { createRecentOnce } from "@/lib/phoenix-crm/server/recent-once";
@@ -2249,8 +2250,16 @@ async function scanSeatedTimetable(input: {
   seatId: string;
   repHrId: string;
   isTest: boolean;
+  /** A TEST account's seating (`entryChecksWaived`, test-account-rules.ts): nothing is read, refused or held. */
+  checksWaived?: boolean;
 }): Promise<SeatedSchedule> {
   const { subject, venue, seatedPhoto } = input;
+  if (input.checksWaived) {
+    // Saved as photographed: the board's pages are kept with no reading, exactly as for a lost call.
+    const append = seatedPhoto.reused;
+    const newPaths = append ? seatedPhoto.addedPaths : seatedPhoto.extraPaths;
+    return { check: null, hold: null, heldBecause: null, pages: newPaths.map((path) => ({ path, board: null })), append };
+  }
   // A reused board was never sent by this phone, so nothing about this seating was uploaded.
   const uploaded = input.uploaded && !seatedPhoto.reused;
   if (uploaded) {
@@ -2428,10 +2437,15 @@ async function customerRowForReference(seatId: string, isTest: boolean, contactC
  * before any check runs and before anything is written; null when nothing is asked (AM, a pharmacy, a
  * doctor already at a full name, `new` and `outside`, which ask for the name boxes themselves).
  */
-function fullNameAtValidation(subject: ValidationSubject | null, body: Row): string | null {
+function fullNameAtValidation(subject: ValidationSubject | null, body: Row, checksWaived = false): string | null {
   if (!subject || !validationNeedsFullName(subject)) return null;
-  if (!body.nameParts || typeof body.nameParts !== "object") throw validationError(VALIDATION_FULL_NAME_MISSING, VALIDATION_FULL_NAME_CODE);
+  // A TEST account (test-account-rules.ts) is never refused for the name: a name it wrote is kept, none is asked.
+  if (!body.nameParts || typeof body.nameParts !== "object") {
+    if (checksWaived) return null;
+    throw validationError(VALIDATION_FULL_NAME_MISSING, VALIDATION_FULL_NAME_CODE);
+  }
   const full = parseDoctorFullName(body.nameParts, null);
+  if (!full.ok && checksWaived) return null;
   if (!full.ok) throw validationError(full.error, VALIDATION_FULL_NAME_CODE);
   return cleanText(full.value, CUSTOMER_NAME_MAX) ?? full.value;
 }
@@ -2615,6 +2629,9 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
   // and nothing else here: the three other modes file a request whose first step is the territory's
   // reviewer, and that is him (`territoryForValidation`).
   const { seat, isTest, validatedAs } = territoryForValidation(viewer, body.seatId, readTestFlag(body.test));
+  // 🔴 A TEST ACCOUNT IS NEVER REFUSED A VALIDATION (owner, 13 Dec 2026 — test-account-rules.ts): no reading,
+  // distance, name, Google, signboard or timetable check below is asked of it, and none holds it.
+  const checksWaived = entryChecksWaived(viewer);
   const lineCode = lineCodeOf(seat);
   // 🔴 A SEATING IN A POLYCLINIC IS THE SAME ACT WITH A DIFFERENT DOOR (owner, 2026-10-09): the venue
   // was captured once at its own door, so this customer brings a TIMETABLE photo and his hours and no
@@ -2633,14 +2650,14 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
   onListRead.catch(() => undefined);
   const venue = seated ? await sharedPlaceForSeating({ seatId: seat.seatId, isTest, sharedPlaceId: seated.sharedPlaceId }) : null;
   const onListSubject = await onListRead;
-  const fullName = fullNameAtValidation(onListSubject, body);
+  const fullName = fullNameAtValidation(onListSubject, body, checksWaived);
   // The rep's own seating only: a manager validating beside the rep keeps today's door, as his own visit does.
-  if (seated && venue && validatedAs === "rep") {
+  if (seated && venue && validatedAs === "rep" && !checksWaived) {
     await refuseSeatingAwayFromBuilding({ viewer, seatId: seat.seatId, isTest, venue, seated, customerId: isUuid(body.customerId) ? String(body.customerId).toLowerCase() : null });
   }
   let place: PlaceDraft | null = null;
   if (!seated) {
-    const parsed = parsePlaceDraft(body.place);
+    const parsed = parsePlaceDraft(body.place, { anyAccuracy: checksWaived });
     if (!parsed.ok) {
       // The reading survives the refusal (owner, 2026-10-03). Silent, void, and never throwing: the
       // rep reads exactly the refusal below, whether or not this lands.
@@ -2669,7 +2686,8 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
     };
     // 🔴 TWO READINGS THAT CANNOT BOTH BE THE DOOR ARE NOBODY'S PLACE (owner, 2026-11-11): a manager's
     // capture is asked that too — it is about the phone. Only the travel check stays the rep's alone.
-    if (validatedAs === "rep") place = await guardPlaceReadings(captured);
+    if (checksWaived) place = parsed.value;
+    else if (validatedAs === "rep") place = await guardPlaceReadings(captured);
     else {
       await refuseReadingsApart(captured);
       place = parsed.value;
@@ -2804,14 +2822,14 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
     // The scanner (owner, 2026-10-17) refuses a photograph that is not a readable timetable BEFORE
     // anything is written, and holds what it must hold on the SAME atomic `hold_review` a Google or
     // signboard hold rides: the customer stays under To validate and one review row is raised.
-    const scanned = await scanSeatedTimetable({ subject, venue, seatedPhoto, uploaded: seated.photoUploaded, seatId: seat.seatId, repHrId: viewer.hrId, isTest });
+    const scanned = await scanSeatedTimetable({ subject, venue, seatedPhoto, uploaded: seated.photoUploaded, seatId: seat.seatId, repHrId: viewer.hrId, isTest, checksWaived });
     schedule = scanned.check;
     heldBecause = scanned.heldBecause;
     if (scanned.pages.length > 0) timetablePages = { append: scanned.append, firstPhotoPath: seatedPhoto.path, sharedPlaceId: venue.sharedPlaceId, pages: scanned.pages };
     if (scanned.hold) payload.hold_review = scanned.hold;
     payload.place = await seatedPlacePayload(venue, seated);
   } else if (place) {
-    const google = await googleCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest });
+    const google = checksWaived ? null : await googleCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest });
     if (google?.check.verdict.kind === "match") payload.google = google.record;
     else if (google) payload.hold_review = google.record;
     // The owner's third step, 2026-10-08: and does the signboard in the photo name this customer. A
@@ -2821,7 +2839,9 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
     // since 2026-10-18 a photo with no readable name is first refused up to twice with what to fix
     // (`signboardDoorAction`); `settleHeldSignboard` below re-reads a held one once and approves it
     // itself if the name is read; the Super Admin is asked only when it cannot be.
-    signboard = await signboardCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest }, payload.hold_review !== undefined, placeRowRead);
+    signboard = checksWaived
+      ? null
+      : await signboardCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest }, payload.hold_review !== undefined, placeRowRead);
     if (signboard && payload.hold_review === undefined && signboard.holds) {
       payload.hold_review = signboard.record;
       heldBySignboard = true;
@@ -3340,6 +3360,8 @@ export async function addPlace(
 ): Promise<{ placeId: string; customerId: string; customerName: string; held: boolean; heldBecause: ScheduleHeldBecause | null }> {
   const body = record(raw);
   const { seat, isTest } = territoryForRepWrite(viewer, body.seatId, readTestFlag(body.test));
+  // A test account is never refused a second clinic either (test-account-rules.ts).
+  const checksWaived = entryChecksWaived(viewer);
   if (!isUuid(body.customerId)) throw validationError("Choose the customer this place belongs to.");
   const customerId = String(body.customerId).toLowerCase();
   // Who the place is for, read beside the venue and the draft rather than after them (2026-10-16
@@ -3352,10 +3374,10 @@ export async function addPlace(
   // the five-active cap in `phoenix_crm_add_place` has always allowed for.
   const seated = seatedDraftOf(body);
   const venue = seated ? await sharedPlaceForSeating({ seatId: seat.seatId, isTest, sharedPlaceId: seated.sharedPlaceId }) : null;
-  if (seated && venue) await refuseSeatingAwayFromBuilding({ viewer, seatId: seat.seatId, isTest, venue, seated, customerId });
+  if (seated && venue && !checksWaived) await refuseSeatingAwayFromBuilding({ viewer, seatId: seat.seatId, isTest, venue, seated, customerId });
   let place: PlaceDraft | null = null;
   if (!seated) {
-    const parsed = parsePlaceDraft(body.place);
+    const parsed = parsePlaceDraft(body.place, { anyAccuracy: checksWaived });
     if (!parsed.ok) {
       // A second clinic's refused reading is filed exactly as the first one's is.
       await recordRefusedReading({
@@ -3369,7 +3391,7 @@ export async function addPlace(
       throw validationError(parsed.error);
     }
     // A second clinic is judged exactly as the first one is (`guardPlaceReadings`, owner, 2026-11-10).
-    place = await guardPlaceReadings({ place: parsed.value, seatId: seat.seatId, repHrId: viewer.hrId, customerId, isTest });
+    place = checksWaived ? parsed.value : await guardPlaceReadings({ place: parsed.value, seatId: seat.seatId, repHrId: viewer.hrId, customerId, isTest });
   }
   // The place row is built while the checks run, as `validateCustomer` builds it — see the note there.
   const placeRowRead = place ? placePayload(place, seat) : null;
@@ -3389,7 +3411,7 @@ export async function addPlace(
     // The timetable is the BUILDING's and is read from the venue, not from the body — the same rule,
     // and the same scanner at the door (owner, 2026-10-17).
     const seatedPhoto = effectiveSeatedPhoto(venue, seated);
-    const scanned = await scanSeatedTimetable({ subject, venue, seatedPhoto, uploaded: seated.photoUploaded, seatId: seat.seatId, repHrId: viewer.hrId, isTest });
+    const scanned = await scanSeatedTimetable({ subject, venue, seatedPhoto, uploaded: seated.photoUploaded, seatId: seat.seatId, repHrId: viewer.hrId, isTest, checksWaived });
     schedule = scanned.check;
     heldBecause = scanned.heldBecause;
     if (scanned.pages.length > 0) timetablePages = { append: scanned.append, firstPhotoPath: seatedPhoto.path, sharedPlaceId: venue.sharedPlaceId, pages: scanned.pages };
@@ -3397,11 +3419,11 @@ export async function addPlace(
   } else if (place) {
     // Another clinic is checked against Google exactly as the first one is (owner, 2026-10-03). Held, it
     // is saved and waits for the Super Admin; the customer, already validated, is not touched.
-    const google = await googleCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest });
+    const google = checksWaived ? null : await googleCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest });
     // And its signboard is read exactly as the first one's is (2026-10-08) — a second doorway is a
     // second identification, not a free pass on the strength of the first.
     const googleHolds = google !== null && google.check.verdict.kind !== "match";
-    signboard = await signboardCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest }, googleHolds, placeRowRead);
+    signboard = checksWaived ? null : await signboardCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest }, googleHolds, placeRowRead);
     // Everything but a match holds at the door since 2026-10-17, and is re-read below (`validateCustomer`).
     heldBySignboard = !googleHolds && signboard !== null && signboard.holds;
     holdRecord = googleHolds ? (google as { record: Row }).record : heldBySignboard && signboard ? signboard.record : null;

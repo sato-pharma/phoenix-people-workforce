@@ -696,7 +696,8 @@ export function ValidateScreen({
   const doctorName = listType === "PM";
   const cleanName = doctorName ? normalizedName(joinDoctorName(nameParts)) : normalizedName(name);
   /** A listed clinic customer whose name is still one or two words: the three names are asked in step 1. */
-  const needsFullName = subject.mode !== "new" && validationNeedsFullName({ listType: subjectFacts?.listType, name: currentName });
+  // Never asked of a TEST account (test-account-rules.ts — owner, 13 Dec 2026: a test login is never refused).
+  const needsFullName = !test && subject.mode !== "new" && validationNeedsFullName({ listType: subjectFacts?.listType, name: currentName });
   const fullNameText = needsFullName ? normalizedName(joinDoctorName(fullParts)) : "";
   const customerName = (needsFullName && fullNameText) || (subjectFacts?.name ?? cleanName);
   const canAskToDrop = Boolean(onAskToDrop && pendingCustomer && movesOf(pendingCustomer).includes("ask_to_drop"));

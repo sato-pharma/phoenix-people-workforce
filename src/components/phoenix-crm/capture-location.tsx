@@ -23,6 +23,7 @@ import { noteReading } from "@/components/phoenix-crm/location-reader";
 import { locationAllowedOnThisPage, useLocationWarmUp } from "@/components/phoenix-crm/location-receiver";
 import { reportBlockedPermission } from "@/components/phoenix-crm/report-blocked-permission";
 import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
+import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-account-rules";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 
 /** The Capture-location reading: the place's pin, as the server's `lat`/`lon`/`accuracyMeters` read it. */
@@ -36,10 +37,16 @@ export type CapturedPin = {
 export function CaptureLocation({
   disabled = false,
   onChange,
+  testStandIn = null,
   value,
   where = "clinic",
 }: {
   disabled?: boolean;
+  /**
+   * A TEST account only (owner, 13 Dec 2026 — test-account-rules.ts): where the pin is put when the phone gives
+   * no reading or location is blocked, instead of refusing. Null for every real rep, who keeps every message.
+   */
+  testStandIn?: { lat: number; lon: number } | null;
   onChange: (pin: CapturedPin | null) => void;
   value: CapturedPin | null;
   /**
@@ -63,8 +70,19 @@ export function CaptureLocation({
    */
   const browserNamed = useBrowserNamed();
 
+  /** A test account's capture never fails: its pin is the stand-in, unmeasured. */
+  function standInPin(): boolean {
+    if (!testStandIn) return false;
+    const point = testAccountStandInPoint([testStandIn]);
+    setBusy(false);
+    setError(null);
+    onChange({ lat: point.lat, lon: point.lon, accuracyMeters: null, capturedAt: new Date().toISOString() });
+    return true;
+  }
+
   function capture() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
+      if (standInPin()) return;
       setError("This phone cannot give a location. Open Phoenix in Chrome or Safari.");
       return;
     }
@@ -85,6 +103,7 @@ export function CaptureLocation({
         });
       },
       (positionError) => {
+        if (standInPin()) return;
         setBusy(false);
         const blocked = positionError.code === positionError.PERMISSION_DENIED;
         setError(

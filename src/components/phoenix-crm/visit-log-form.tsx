@@ -59,6 +59,7 @@ import { customerMetaText, monthVisitsText, PENDING_COUNTS_NOTE, PENDING_PILL, p
 import { CrmSpeak, type VoiceNoteValue } from "@/components/phoenix-crm/speak";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { silentFixPayload, useSilentFix } from "@/components/phoenix-crm/use-silent-fix";
+import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-account-rules";
 import { crmStepBackClassName, crmStepNextClassName } from "@/components/phoenix-crm/step-form";
 import { customerDirectionsUrl, PlaceWindows } from "@/components/phoenix-crm/visit-customer-picker";
 import { DirectionsLink } from "@/components/phoenix-crm/directions-link";
@@ -827,7 +828,9 @@ export function VisitLogForm({
     setSaving(true);
     setProblem(null);
     // Read in silence; he sees only "Saving…" while a first reading arrives.
-    const fix = await readFix();
+    // 🔴 A TEST ACCOUNT IS NEVER REFUSED (owner, 13 Dec 2026 — test-account-rules.ts): with no reading its visit is
+    // filed at the customer's own place, else the stand-in point. `test` is `viewer.isTestPersona`, nothing else.
+    const fix = (await readFix()) ?? (test ? { ...testAccountStandInPoint(customer.places), at: savedAt } : null);
     if (!fix) {
       // 🔴 NO READING, NO VISIT (owner, 9 Dec 2026: "visists must meet requirmeents to be approved"). A press with no
       // reading is refused here, whether location is switched off or the phone simply gave none, and nothing is kept
