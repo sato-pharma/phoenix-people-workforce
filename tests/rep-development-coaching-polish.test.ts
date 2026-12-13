@@ -16,6 +16,8 @@ import { coachingReportShareProblems, PRIORITY_AREAS_MAX, type CoachingShareInpu
 import {
   fieldCoachingOwedNotices,
   isFieldCoachingReminderDay,
+  REP_DEVELOPMENT_NOTIFICATION_MODULE,
+  REP_DEVELOPMENT_OWED_EVENT_TYPE,
   sendFieldCoachingOwedReminders,
   type RepDevelopmentNotice,
   type RepDevelopmentNoticeChannel,
@@ -27,6 +29,7 @@ import { buildFieldCoachingPrefill } from "../src/lib/coaching/rep-development/p
 import { repDevelopmentSettingsDefaults, type RepDevelopmentSettings } from "../src/lib/coaching/rep-development/settings.ts";
 import { fieldCoachingPrintHtml, type FieldCoachingPrintInput } from "../src/lib/coaching/rep-development/print.ts";
 import { fieldCoachingSections, fieldCoachingSkillOwner } from "../src/lib/coaching/rep-development/vocabulary.ts";
+import { repDevelopmentOwedBlocksTelegramFallback } from "../src/lib/notifications/rep-development-owed-channel-guard.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -448,6 +451,14 @@ async function runTheMorningReminder() {
   assert.deepEqual(telegramOnly.sent[0].channels, ["telegram"], "the channels follow the Settings tab");
   const nothing = await run("2027-01-06", {}, [{ days: [], managerHrId: "CN-0102" }]);
   assert.deepEqual([nothing.result.reason, nothing.sent.length], ["nothing_waiting", 0], "nothing owed: nobody is told");
+
+  // A manager who never linked Telegram: the Telegram-failure fallback re-sends as email, in-app and push.
+  // The reminder must skip that re-send, or the "never email" above holds only for linked managers.
+  assert.equal(repDevelopmentOwedBlocksTelegramFallback(REP_DEVELOPMENT_NOTIFICATION_MODULE, REP_DEVELOPMENT_OWED_EVENT_TYPE), true, "an unlinked manager is never emailed the reminder by the Telegram fallback");
+  assert.equal(repDevelopmentOwedBlocksTelegramFallback(REP_DEVELOPMENT_NOTIFICATION_MODULE, "coaching_shared"), false, "only the reminder: the chain notices keep the Settings tab");
+  assert.equal(repDevelopmentOwedBlocksTelegramFallback("phoenix_crm", REP_DEVELOPMENT_OWED_EVENT_TYPE), false);
+  const system = stripComments(readFileSync(new URL("../src/lib/notifications/system.ts", import.meta.url), "utf8"));
+  assert.equal((system.match(/repDevelopmentOwedBlocksTelegramFallback\(/g) ?? []).length, 3, "all three Telegram-fallback sites skip the re-send");
 
   const route = stripComments(readFileSync(new URL("../app/api/cron/phoenix-crm-daily-digest/route.ts", import.meta.url), "utf8"));
   assert.match(route, /sendFieldCoachingOwedReminders\(await getOwedFieldCoachingForReminders\(\)\)/, "the 06:55 morning job sends it");
