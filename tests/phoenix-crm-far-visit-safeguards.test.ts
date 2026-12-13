@@ -269,7 +269,10 @@ export function runPhoenixCrmFarVisitSafeguardsTests() {
     assert.match(validate, /if \(validatedAs === "rep"\) place = await guardPlaceReadings\(captured\);/, "🔴 the rep's own validation is judged for an impossible location; a manager's is not");
     assert.match(validate, /else \{\s+await refuseReadingsApart\(captured\);/, "🔴 a manager's capture is still asked whether its two readings can both be the door (2026-11-11)");
     const addPlace = functionBody(list, /export async function addPlace\(/);
-    assert.match(addPlace, /place = await guardPlaceReadings\(\{/, "and a second clinic is judged as the first");
+    // A TEST account alone skips the guard (entryChecksWaived, test-account-rules.ts — owner, 13 Dec 2026);
+    // every real rep's second clinic is still judged as the first.
+    assert.match(addPlace, /place = checksWaived \? parsed\.value : await guardPlaceReadings\(\{/, "and a second clinic is judged as the first");
+    assert.match(validate, /if \(checksWaived\) place = parsed\.value;\s+else if \(validatedAs === "rep"\)/, "and only a test account's validation skips the guard");
 
     const tab = read("src/components/phoenix-crm/visits-tab.tsx");
     assert.match(tab, /\{visit\.farHoldNote \? <span className="mt-1 block">\{visit\.farHoldNote\}<\/span> : null\}/, "the rep's save screen shows the note");
