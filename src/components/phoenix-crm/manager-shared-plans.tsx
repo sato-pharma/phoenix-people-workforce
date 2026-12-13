@@ -21,7 +21,7 @@ import {
 } from "@/lib/phoenix-crm/manager-plan-sharing-rules";
 
 /**
- * Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): the senior managers' approved weeks side by
+ * Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): the sales, product and training managers' approved weeks side by
  * side, one section a person, each day's morning and afternoon under it. Two managers with the same person the same
  * day is a sky line with the people icon — never red, never a warning (owner, 2026-10-24). A Conflict Request is
  * sent from a half-day, and answered in the requests panel on top.
@@ -226,8 +226,8 @@ export function ManagerSharedPlans({ view }: { view: SharedPlansView }) {
       <div className="border border-slate-200 bg-white">
         <p className="break-words px-4 py-3 text-phx-sm text-slate-700">
           {view.access === "planner"
-            ? "Every senior manager's week shows here once it is approved, and yours whatever its state. Where another manager has a plan the same day with the same person, send a Conflict Request from that half-day. The sales manager's plan comes first."
-            : "Every senior manager's week shows here once it is approved. Conflict Requests are sent and answered by the managers who plan the weeks."}
+            ? "Every sales, product and training manager's week shows here once it is approved, and yours whatever its state. Where another manager has a plan the same day with the same person, send a Conflict Request from that half-day. The sales manager's plan comes first."
+            : "Every sales, product and training manager's week shows here once it is approved. Conflict Requests are sent and answered by the managers who plan the weeks."}
         </p>
         {view.notApproved.length > 0 ? (
           <p className="break-words border-t border-slate-100 bg-slate-50 px-4 py-2 text-phx-sm text-slate-500">No approved week yet: {view.notApproved.join(", ")}</p>

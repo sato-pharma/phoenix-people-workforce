@@ -893,7 +893,7 @@ function WeekStep({ onWeek, view }: { onWeek: (week: string) => void; view: Mana
       <p className="text-xs font-semibold leading-5 text-slate-500">
         You plan the coming week, due Thursday 23:55. A week you are already in and never sent can still be sent; it is marked late.
       </p>
-      {/* Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): the other senior managers' approved
+      {/* Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): the other sales, product and training managers' approved
           weeks, to plan around them or send a Conflict Request. Never offered to a district manager. */}
       {view.writer && isSharedPlannerKind(view.writer.kind) ? (
         <a

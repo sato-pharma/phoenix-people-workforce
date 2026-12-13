@@ -1,5 +1,5 @@
 /**
- * Phoenix CRM — the senior managers see one another's approved weeks, and send a Conflict Request
+ * Phoenix CRM — the sales, product and training managers see one another's approved weeks, and send a Conflict Request
  * (owner, 2026-12-13: "implement this", on Hossam Reda's email "Plan alignment" of the same day).
  *
  * His words: "a tab or a button in the calendar plan that shows other team plans, so whoever submit a plan on the

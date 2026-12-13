@@ -734,7 +734,7 @@ export const MODULES = [
     keywords: ["admin work day", "admin work days", "admin day", "admin work paragraph", "admin work limit"],
     tables: [],
   },
-  // 🔴 SPLIT AT BIRTH, 2026-12-13: Managers' plans — the senior managers' approved weeks side by side and the Conflict
+  // 🔴 SPLIT AT BIRTH, 2026-12-13: Managers' plans — the sales, product and training managers' approved weeks side by side and the Conflict
   // Request (Hossam Reda's "Plan alignment") — kept out of `phoenix-crm-manager-plan`, whose pointer sits at its margin.
   // Its server file and screen still match that module's globs, so a file here loads the pair.
   {

@@ -33,7 +33,7 @@ export default async function ManagerSharedPlansPage({ searchParams }: PageProps
   return (
     <EmployeePortalPageShell
       badge="CRM"
-      description="The senior managers' approved weeks side by side: plan around them, or send a Conflict Request where you have the same person on the same day."
+      description="The sales, product and training managers' approved weeks side by side: plan around them, or send a Conflict Request where you have the same person on the same day."
       title="Managers' Plans"
     >
       <ManagerSharedPlans view={view} />
