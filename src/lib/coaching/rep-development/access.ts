@@ -88,6 +88,15 @@ export function canOpenRepDevelopment(
   return openToReps && viewer.role === "Medical Rep" && Boolean(normalizeHrId(viewer.hrId));
 }
 
+/**
+ * Who opens the Field coaching board (owner, 13 Dec 2026, part D): the Training Manager, who follows
+ * every District Manager's coaching, and the company readers beside her; the Regional and National
+ * Sales Managers for their own chain. Not the District Manager — his own list is his board.
+ */
+export function canOpenFieldCoachingBoard(viewer: RepDevelopmentViewer): boolean {
+  return companyReaders.has(viewer.role) || viewer.role === "Regional Manager" || viewer.role === "National Sales Manager";
+}
+
 export function canFillRepDevelopment(viewer: RepDevelopmentViewer): boolean {
   return fillerRoles.has(viewer.role) && Boolean(normalizeHrId(viewer.hrId));
 }

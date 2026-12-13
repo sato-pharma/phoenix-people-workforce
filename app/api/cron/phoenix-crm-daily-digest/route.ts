@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+import { sendFieldCoachingOwedReminders } from "@/lib/coaching/rep-development/notify";
+import { getOwedFieldCoachingForReminders } from "@/lib/coaching/rep-development/service";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
@@ -25,19 +27,40 @@ export const maxDuration = 60;
  *
  * Safe to fire twice: the idempotency key is per manager per DAY, so a retry, a replay or a double
  * fire reaches nobody a second time.
+ *
+ * THE OWED FIELD COACHING REPORTS RIDE ON THE SAME MORNING (owner, 13 Dec 2026, part D): each District
+ * Manager who owes a report for a day already past is told which, before the next weekly plan is
+ * refused for it — the same people, the same hour, the bell and Telegram only. It runs BESIDE the
+ * digest with its own catch, so neither one's failure costs the other its morning.
  */
+async function runOwedFieldCoachingReminders() {
+  try {
+    return await sendFieldCoachingOwedReminders(await getOwedFieldCoachingForReminders());
+  } catch (error) {
+    logError("The owed Field Coaching Report reminders failed", {
+      error,
+      labels: { event: "cron_failed", job: "rep-development-owed-reminders" },
+    });
+    return { error: clientSafeErrorMessage(error, "The owed Field Coaching Report reminders failed.") };
+  }
+}
+
 export async function GET(request: Request) {
   const denied = assertCronAuthorized(request, "cron/phoenix-crm-daily-digest");
   if (denied) return denied;
+  const owedFieldCoaching = runOwedFieldCoachingReminders();
   try {
     const result = await withDeadMansSwitch(DIGEST_JOB_SLUG, () => runPhoenixCrmDailyDigest());
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({ success: true, ...result, owedFieldCoaching: await owedFieldCoaching });
   } catch (error) {
     logError("Phoenix CRM daily digest failed", {
       error,
       labels: { event: "cron_failed", job: "phoenix-crm-daily-digest" },
     });
-    return NextResponse.json({ success: false, error: clientSafeErrorMessage(error, "Phoenix CRM daily digest failed.") }, { status: 500 });
+    return NextResponse.json(
+      { success: false, error: clientSafeErrorMessage(error, "Phoenix CRM daily digest failed."), owedFieldCoaching: await owedFieldCoaching },
+      { status: 500 },
+    );
   }
 }
 

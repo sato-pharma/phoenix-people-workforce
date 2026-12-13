@@ -102,6 +102,7 @@ export function PlanRowsEditor({
   disabled,
   addLabel,
   emptyText,
+  newRow,
 }: {
   title: string;
   fields: readonly PlanField[];
@@ -111,11 +112,13 @@ export function PlanRowsEditor({
   disabled?: boolean;
   addLabel: string;
   emptyText: string;
+  /** What a new row starts with (the coaching report starts its deadline on the next visit). Blank when not given. */
+  newRow?: () => PlanRow;
 }) {
   const setCell = (index: number, key: string, value: string) => {
     onChange(rows.map((row, at) => (at === index ? { ...row, [key]: value } : row)));
   };
-  const blank = Object.fromEntries(fields.map((field) => [field.key, ""])) as PlanRow;
+  const blank = { ...(Object.fromEntries(fields.map((field) => [field.key, ""])) as PlanRow), ...(newRow?.() ?? {}) };
   return (
     <div className="min-w-0 border border-slate-200">
       <FormBlockHeader label={title} />

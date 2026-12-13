@@ -782,6 +782,12 @@ export const accessRegistry = [
   // and the Super Admin pass canChangeRepDevelopmentSettings, asked in the service for the read too.
   sessionApi({ methods: readOnly, pattern: "/api/coaching/rep-development/settings", permission: { resource: "rep_development", action: "read" } }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["PUT"], pattern: "/api/coaching/rep-development/settings", permission: { resource: "rep_development", action: "update" }, csrfRequired: true }),
+  // The Field coaching board (owner, 13 Dec 2026): read-only; canOpenFieldCoachingBoard and the reps
+  // the viewer may read are asked in the service, so a District Manager is refused.
+  sessionApi({ methods: readOnly, pattern: "/api/coaching/rep-development/board", permission: { resource: "rep_development", action: "read" } }),
+  // The Field Coaching Report's suggestions from Phoenix CRM (owner, 13 Dec 2026): a read, behind the
+  // fill grant, because only the rep's own District Manager is answered (canFillForRep, in the service).
+  sessionApi({ methods: readOnly, pattern: "/api/coaching/rep-development/prefill", permission: { resource: "rep_development", action: "update" } }),
   // The Team Coaching Skills Survey (owner, 2026-10-31) — its own resource, never the old coaching
   // form's. The fine scope (the District Manager's own team; never the person rated) is in
   // src/lib/coaching/skills-survey/access.ts.
