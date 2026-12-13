@@ -32,6 +32,7 @@ import { useState } from "react";
 
 import { crmPost, errorCodeOf, messageOf } from "@/components/phoenix-crm/api";
 import { CustomerPhoneLink } from "@/components/phoenix-crm/customer-phone";
+import { CustomerPotential } from "@/components/phoenix-crm/customer-potential";
 import { CustomerTimeline } from "@/components/phoenix-crm/customer-timeline";
 import { DirectionsLink } from "@/components/phoenix-crm/directions-link";
 import { PharmacyLocationFacts } from "@/components/phoenix-crm/pharmacy-details";
@@ -597,6 +598,12 @@ export function CustomerScreen({
 
       {/* What happened at each visit, newest first (owner, 2026-10-02) — read on its own, so the list is
           never held up by it. The key starts a fresh read for another customer. */}
+      {/* A validated PM customer's potential and his pharmacies (owner, 13 Dec 2026) — read on its own, and drawn only
+          for the people the owner named (the section answers `shown` itself). */}
+      {validated && customer.listType === "PM" ? (
+        <CustomerPotential customerId={customer.customerId} key={`potential:${seatId}:${customer.customerId}`} seatId={seatId} test={test} />
+      ) : null}
+
       <CustomerTimeline customerId={customer.customerId} key={`${seatId}:${customer.customerId}`} seatId={seatId} test={test} />
 
       {earlier.length > 0 ? (

@@ -14880,6 +14880,39 @@ $$;
 ALTER FUNCTION public.phoenix_crm_open_monthly_plan(p jsonb) OWNER TO postgres;
 
 --
+-- Name: phoenix_crm_pharmacy_links_cap(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phoenix_crm_pharmacy_links_cap() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_active integer;
+begin
+  if new.removed_at is not null then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and old.removed_at is null then
+    return new;
+  end if;
+  perform pg_advisory_xact_lock(hashtext('phoenix_crm_pharmacy_links:' || new.customer_id::text));
+  select count(*) into v_active
+    from public.phoenix_crm_customer_pharmacy_links
+   where customer_id = new.customer_id
+     and removed_at is null
+     and id <> new.id;
+  if v_active >= 4 then
+    raise exception 'phoenix_crm_pharmacy_links_full' using errcode = 'P0001',
+      detail = 'A customer holds at most four linked pharmacies.';
+  end if;
+  return new;
+end;
+$$;
+
+ALTER FUNCTION public.phoenix_crm_pharmacy_links_cap() OWNER TO postgres;
+
+--
 -- Name: phoenix_crm_photos_to_fingerprint(jsonb); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -69435,6 +69468,82 @@ ALTER TABLE public.phoenix_crm_customer_moves ALTER COLUMN id ADD GENERATED ALWA
 );
 
 --
+-- Name: phoenix_crm_customer_pharmacy_links; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_customer_pharmacy_links (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    customer_id uuid NOT NULL,
+    seat_id text NOT NULL,
+    is_test boolean DEFAULT false NOT NULL,
+    origin text NOT NULL,
+    source_kind text NOT NULL,
+    source_id uuid,
+    pharmacy_key text NOT NULL,
+    pharmacy_name text NOT NULL,
+    pharma_overseas_code text,
+    ibn_sina_code text,
+    direct_order boolean DEFAULT false NOT NULL,
+    direct_order_pharmacy_id uuid,
+    sato_code text,
+    sato_code_by_hr_id text,
+    sato_code_at timestamp with time zone,
+    lat double precision NOT NULL,
+    lon double precision NOT NULL,
+    accuracy_meters double precision,
+    captured_at timestamp with time zone,
+    distance_meters integer NOT NULL,
+    linked_by_hr_id text NOT NULL,
+    linked_at timestamp with time zone DEFAULT now() NOT NULL,
+    removed_at timestamp with time zone,
+    removed_by_hr_id text,
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_distance_meters_check CHECK (((distance_meters >= 0) AND (distance_meters <= 1500))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_ibn_sina_code_check CHECK (((ibn_sina_code IS NULL) OR ((char_length(ibn_sina_code) >= 3) AND (char_length(ibn_sina_code) <= 30)))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_origin_check CHECK ((origin = ANY (ARRAY['recommended'::text, 'manual'::text]))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_pharma_overseas_code_check CHECK (((pharma_overseas_code IS NULL) OR ((char_length(pharma_overseas_code) >= 3) AND (char_length(pharma_overseas_code) <= 30)))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_pharmacy_key_check CHECK (((char_length(pharmacy_key) >= 1) AND (char_length(pharmacy_key) <= 200))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_pharmacy_name_check CHECK (((char_length(pharmacy_name) >= 1) AND (char_length(pharmacy_name) <= 200))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_sato_code_check CHECK (((sato_code IS NULL) OR (sato_code ~ '^DOP-[0-9]{6}$'::text))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_source_kind_check CHECK ((source_kind = ANY (ARRAY['crm_pharmacy'::text, 'marketing_pharmacy'::text, 'direct_order'::text, 'manual'::text])))
+);
+
+ALTER TABLE public.phoenix_crm_customer_pharmacy_links OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_customer_pharmacy_links; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_customer_pharmacy_links IS 'Up to four pharmacies within 1,500 m of a PM customer''s clinic (owner, 13 Dec 2026). Linked by the rep; removed (soft) only by the System Administrator. A direct-order pharmacy carries its Sato code once found or written by the rep''s manager.';
+
+--
+-- Name: phoenix_crm_customer_potentials; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_customer_potentials (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    customer_id uuid NOT NULL,
+    seat_id text NOT NULL,
+    line_code text,
+    product_family text NOT NULL,
+    rx_per_month integer NOT NULL,
+    is_test boolean DEFAULT false NOT NULL,
+    entered_by_hr_id text NOT NULL,
+    entered_at timestamp with time zone DEFAULT now() NOT NULL,
+    changed_by_hr_id text,
+    changed_at timestamp with time zone,
+    CONSTRAINT phoenix_crm_customer_potentials_product_family_check CHECK (((char_length(product_family) >= 1) AND (char_length(product_family) <= 120))),
+    CONSTRAINT phoenix_crm_customer_potentials_rx_per_month_check CHECK (((rx_per_month >= 0) AND (rx_per_month <= 9999)))
+);
+
+ALTER TABLE public.phoenix_crm_customer_potentials OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_customer_potentials; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_customer_potentials IS 'A PM customer''s monthly prescriptions per product family of the rep''s line (owner, 13 Dec 2026). Written once by the rep; changed or removed only by the System Administrator.';
+
+--
 -- Name: phoenix_crm_daily_forecasts; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -82150,6 +82259,27 @@ ALTER TABLE ONLY public.phoenix_crm_customer_moves
     ADD CONSTRAINT phoenix_crm_customer_moves_pkey PRIMARY KEY (id);
 
 --
+-- Name: phoenix_crm_customer_pharmacy_links phoenix_crm_customer_pharmacy_links_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_customer_pharmacy_links
+    ADD CONSTRAINT phoenix_crm_customer_pharmacy_links_pkey PRIMARY KEY (id);
+
+--
+-- Name: phoenix_crm_customer_potentials phoenix_crm_customer_potentials_one_per_family; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_customer_potentials
+    ADD CONSTRAINT phoenix_crm_customer_potentials_one_per_family UNIQUE (customer_id, product_family);
+
+--
+-- Name: phoenix_crm_customer_potentials phoenix_crm_customer_potentials_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_customer_potentials
+    ADD CONSTRAINT phoenix_crm_customer_potentials_pkey PRIMARY KEY (id);
+
+--
 -- Name: phoenix_crm_customers phoenix_crm_customers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -90230,6 +90360,24 @@ CREATE INDEX phoenix_crm_customer_moves_customer_idx ON public.phoenix_crm_custo
 CREATE INDEX phoenix_crm_customer_moves_from_seat_idx ON public.phoenix_crm_customer_moves USING btree (from_seat_id, moved_at DESC);
 
 --
+-- Name: phoenix_crm_customer_pharmacy_links_one_per_pharmacy; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX phoenix_crm_customer_pharmacy_links_one_per_pharmacy ON public.phoenix_crm_customer_pharmacy_links USING btree (customer_id, pharmacy_key) WHERE (removed_at IS NULL);
+
+--
+-- Name: phoenix_crm_customer_pharmacy_links_seat_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_customer_pharmacy_links_seat_idx ON public.phoenix_crm_customer_pharmacy_links USING btree (seat_id);
+
+--
+-- Name: phoenix_crm_customer_potentials_seat_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_customer_potentials_seat_idx ON public.phoenix_crm_customer_potentials USING btree (seat_id);
+
+--
 -- Name: phoenix_crm_customers_full_name_held_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -93782,6 +93930,12 @@ CREATE TRIGGER phoenix_crm_list_requests_with_rep_guard BEFORE UPDATE ON public.
 CREATE TRIGGER phoenix_crm_manager_customers_kind_apart BEFORE INSERT OR UPDATE OF speciality, customer_type ON public.phoenix_crm_manager_customers FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_customer_kind_apart();
 
 --
+-- Name: phoenix_crm_customer_pharmacy_links phoenix_crm_pharmacy_links_cap; Type: TRIGGER; Schema: public; Owner: postgres
+--
+
+CREATE TRIGGER phoenix_crm_pharmacy_links_cap BEFORE INSERT OR UPDATE OF removed_at ON public.phoenix_crm_customer_pharmacy_links FOR EACH ROW EXECUTE FUNCTION public.phoenix_crm_pharmacy_links_cap();
+
+--
 -- Name: phoenix_crm_places phoenix_crm_places_line_twin_follow; Type: TRIGGER; Schema: public; Owner: postgres
 --
 
@@ -97297,6 +97451,20 @@ ALTER TABLE ONLY public.phoenix_crm_camera_items
 
 ALTER TABLE ONLY public.phoenix_crm_customer_moves
     ADD CONSTRAINT phoenix_crm_customer_moves_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.phoenix_crm_customers(id) ON DELETE RESTRICT;
+
+--
+-- Name: phoenix_crm_customer_pharmacy_links phoenix_crm_customer_pharmacy_links_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_customer_pharmacy_links
+    ADD CONSTRAINT phoenix_crm_customer_pharmacy_links_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.phoenix_crm_customers(id) ON DELETE CASCADE;
+
+--
+-- Name: phoenix_crm_customer_potentials phoenix_crm_customer_potentials_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_customer_potentials
+    ADD CONSTRAINT phoenix_crm_customer_potentials_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.phoenix_crm_customers(id) ON DELETE CASCADE;
 
 --
 -- Name: phoenix_crm_double_visit_request_people phoenix_crm_double_visit_request_people_request_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
@@ -102600,6 +102768,30 @@ ALTER TABLE public.phoenix_crm_customer_moves ENABLE ROW LEVEL SECURITY;
 CREATE POLICY phoenix_crm_customer_moves_service_role ON public.phoenix_crm_customer_moves TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: phoenix_crm_customer_pharmacy_links; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_customer_pharmacy_links ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_customer_pharmacy_links phoenix_crm_customer_pharmacy_links_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_customer_pharmacy_links_service_role ON public.phoenix_crm_customer_pharmacy_links TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: phoenix_crm_customer_potentials; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_customer_potentials ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: phoenix_crm_customer_potentials phoenix_crm_customer_potentials_service_role; Type: POLICY; Schema: public; Owner: postgres
+--
+
+CREATE POLICY phoenix_crm_customer_potentials_service_role ON public.phoenix_crm_customer_potentials TO service_role USING (true) WITH CHECK (true);
+
+--
 -- Name: phoenix_crm_customers; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -107464,6 +107656,13 @@ GRANT ALL ON FUNCTION public.phoenix_crm_offplan_visit_cap() TO service_role;
 
 REVOKE ALL ON FUNCTION public.phoenix_crm_open_monthly_plan(p jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phoenix_crm_open_monthly_plan(p jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phoenix_crm_pharmacy_links_cap(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phoenix_crm_pharmacy_links_cap() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phoenix_crm_pharmacy_links_cap() TO service_role;
 
 --
 -- Name: FUNCTION phoenix_crm_photos_to_fingerprint(p jsonb); Type: ACL; Schema: public; Owner: postgres
@@ -114157,6 +114356,18 @@ GRANT ALL ON TABLE public.phoenix_crm_customer_moves TO service_role;
 --
 
 GRANT ALL ON SEQUENCE public.phoenix_crm_customer_moves_id_seq TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_customer_pharmacy_links; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_customer_pharmacy_links TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_customer_potentials; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_customer_potentials TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_daily_forecasts; Type: ACL; Schema: public; Owner: postgres

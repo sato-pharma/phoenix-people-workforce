@@ -407,6 +407,9 @@ export type AuditEntityType =
   // Who downloaded the Far-visit week workbook (owner, 28 Nov 2026), over which weeks and filters. It names reps and
   // where their phones were, so the taking of it is recorded. No migration — audit_logs has no CHECK on entity_type.
   | "phoenix_crm_far_visit_week_export"
+  // Who downloaded the Customer potential board (owner, 13 Dec 2026). It names reps and their customers, so the taking
+  // of it is recorded. No migration — audit_logs has no CHECK on entity_type.
+  | "phoenix_crm_customer_potential_export"
   // Who opened a Visit report ON SCREEN (2026-10-16), over which rep or district, period and how many
   // fields. A row of its own and not the export's: the screen shows where named people's phones were just
   // as the file does, and until this type existed the access registry declared the read audited while
