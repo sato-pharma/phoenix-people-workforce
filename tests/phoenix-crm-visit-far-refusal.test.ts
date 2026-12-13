@@ -228,7 +228,7 @@ export function runPhoenixCrmVisitFarRefusalTests() {
   const saveVisit = functionBody(visits, /export async function saveVisit\(/);
   const ruleAt = saveVisit.indexOf("visitAwayFromValidatedPlace(");
   assert.ok(ruleAt > 0, "saveVisit asks the rule");
-  const guard = saveVisit.lastIndexOf('if (enteredAs === "rep" && farVisitRefusalApplies(captureDay)) {', ruleAt);
+  const guard = saveVisit.lastIndexOf('if (enteredAs === "rep" && !checksWaived && farVisitRefusalApplies(captureDay)) {', ruleAt);
   assert.ok(guard > 0 && ruleAt - guard < 200, "🔴 only the REP's own save is asked, and only for a visit captured from 2026-10-20 on — a manager's visit and an older one still save");
   // 🔴 "Do not refuse historical — start from today this rule" (owner, 2026-10-20): the day judged is the
   // day the visit was CAPTURED, exactly as the save dates it — the offline anchor, else the photo slot.

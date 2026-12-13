@@ -21,6 +21,7 @@ import { TimingsEditor, timingsToDrafts } from "@/components/phoenix-crm/timings
 import { CrmBlock, CrmField, CrmNote, crmInputClassName } from "@/components/phoenix-crm/ui";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import { NAMEPLATE_FRAME_NOTE, PLACE_PHOTO_NEEDED, PLACE_PRECISION_NOTE, PLACE_TEXT_MAX, pickPlacePoint } from "@/lib/phoenix-crm/entry-rules";
+import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-persona-rules";
 import { parseTimings } from "@/lib/phoenix-crm/timings";
 import type { PhoenixCrmTiming } from "@/lib/phoenix-crm/types";
 
@@ -306,7 +307,12 @@ export function PlaceEditor({
 
       {capture && shows("pin") ? (
         <CrmBlock className="border-t border-slate-100" title={`${pinStep} · Capture location`}>
-          <CaptureLocation disabled={disabled} onChange={capturePin} value={value.pin} />
+          <CaptureLocation
+            disabled={disabled}
+            onChange={capturePin}
+            testStandIn={test ? testAccountStandInPoint(value.photo ? [value.photo] : null) : null}
+            value={value.pin}
+          />
         </CrmBlock>
       ) : null}
 

@@ -63,6 +63,7 @@ import {
   type ProductAvailability,
   type VisitDraft,
 } from "@/lib/phoenix-crm/entry-rules";
+import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
 import { checkVisitLocation } from "@/lib/phoenix-crm/geo";
 import { customerKindMissing } from "@/lib/phoenix-crm/speciality-list";
 import { FAR_VISIT_REJECTED_NOTE, farRefusalLineFor } from "@/lib/phoenix-crm/far-visit-safeguards";
@@ -1241,6 +1242,8 @@ async function loadUnvalidatedVisitCounts(seatId: string, isTest: boolean, custo
 
 export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unknown; test: unknown }): Promise<VisitFormView> {
   const { seat, isTest, enteredAs } = territoryForVisit(viewer, raw.seatId, readTestFlag(raw.test));
+  // A test account is never refused (test-persona-rules.ts), so its rows never carry the two refusals' marks.
+  const checksWaived = entryChecksWaived(viewer);
   // The visit day: until 02:00 the day that just ended is still today's (owner, 2026-09-29).
   const today = viewer.visitDay;
   const chain = managerChain(viewer.org, seat.seatId);
@@ -1394,6 +1397,7 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
       // and `validated_at`, never the seating's AM/PM or the status above.
       validateFirst:
         enteredAs === "rep" &&
+        !checksWaived &&
         unvalidatedVisitRefused({
           listType: row.list_type,
           validated: row.validated_at !== null && row.validated_at !== undefined,
@@ -1401,6 +1405,7 @@ export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unk
         }),
       needsFullName:
         enteredAs === "rep" &&
+        !checksWaived &&
         doctorNeedsFullName({
           listType: row.list_type,
           origin: row.origin,
@@ -1608,7 +1613,10 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   const visitId = String(body.id).toLowerCase();
   const { seat, isTest, enteredAs } = territoryForVisit(viewer, body.seatId, readTestFlag(body.test));
   if (!seat.lineCode) throw validationError("This territory has no line in the organogram, so visits cannot be saved.");
-  const draft = parseVisitDraft(body);
+  // 🔴 A TEST ACCOUNT IS NEVER REFUSED A VISIT (owner, 13 Dec 2026 — test-persona-rules.ts): its rough reading
+  // saves as measured, and the far, third-visit and full-name refusals below are not asked of it.
+  const checksWaived = entryChecksWaived(viewer);
+  const draft = parseVisitDraft(body, { anyAccuracy: checksWaived });
   if (!draft.ok) {
     // The reading survives the refusal (owner, 2026-10-03). Silent, void, and never throwing: the
     // rep reads exactly the refusal below, whether or not this lands. A refusal about anything else
@@ -1828,7 +1836,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // a missed visit" still save — and asked before the recording is claimed and before anything is
   // written, so a refused visit leaves nothing behind. A customer the read cannot find is left to the
   // save, which refuses it in its own words.
-  if (enteredAs === "rep" && unvalidatedCustomer && earlierVisits) {
+  if (enteredAs === "rep" && !checksWaived && unvalidatedCustomer && earlierVisits) {
     throwIfError(unvalidatedCustomer.error);
     throwIfError(earlierVisits.error);
     const customer = unvalidatedCustomer.data as Row | null;
@@ -1882,7 +1890,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   // 🔴 AN ACCOUNT (AM — a hospital, a big building) IS REFUSED ONLY PAST 500 m; a clinic keeps the
   // settings' line (owner, 2026-11-10: "500 m"). The refusal alone: the flag below keeps the settings' line.
   const visitedListType = unvalidatedCustomer ? (unvalidatedCustomer.data as Row | null)?.list_type : null;
-  if (enteredAs === "rep" && farVisitRefusalApplies(captureDay)) {
+  if (enteredAs === "rep" && !checksWaived && farVisitRefusalApplies(captureDay)) {
     const away = visitAwayFromValidatedPlace({
       fix: { lat: visit.lat, lon: visit.lon },
       places: placeRows.map((row) => ({

@@ -182,7 +182,8 @@ export function sharedPlaceNameIsJunk(name: string | null | undefined): boolean 
  * name — so it is not run; the live photo and the two readings are what make the point trustworthy,
  * and the administrator's review is the human gate behind them.
  */
-export function parseSharedPlaceDraft(raw: unknown): EntryRuleResult<SharedPlaceDraft> {
+/** `anyAccuracy`: a TEST account's capture alone (`entryChecksWaived`, test-persona-rules.ts) — a rough reading is saved. */
+export function parseSharedPlaceDraft(raw: unknown, options: { anyAccuracy?: boolean } = {}): EntryRuleResult<SharedPlaceDraft> {
   const body = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const photoPath = String(body.photoPath ?? "").trim();
   if (!photoPath) return { ok: false, error: SHARED_PLACE_NO_PHOTO };
@@ -195,7 +196,7 @@ export function parseSharedPlaceDraft(raw: unknown): EntryRuleResult<SharedPlace
   if (!fix.ok) return fix;
   // A venue is fixed for good and every visit behind that door is measured against it, so a rough
   // photo OR a rough pin is no reading — the same line a place is held to (owner, 2026-10-03).
-  if (!placeReadingsPrecise(fix.value)) return { ok: false, error: roughFixAtThePlace(fix.value) };
+  if (!options.anyAccuracy && !placeReadingsPrecise(fix.value)) return { ok: false, error: roughFixAtThePlace(fix.value) };
   return {
     ok: true,
     value: {

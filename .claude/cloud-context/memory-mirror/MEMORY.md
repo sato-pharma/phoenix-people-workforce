@@ -32,10 +32,11 @@
 
 
 ## Inbox — new notes land here
-- [The Source of Sales (SOS) — product vision and plan](sos-the-source-of-sales-product-vision.md) - free separate system from Phoenix's SoS logic; plan in `source-of-sales/docs/planning/sos-01/`; slogan not in plan yet; real geography NAMES approved 11 Dec 2026 (names only, in F:\SOS map-data.ts).
-- 🔴 [spare dev server OFF on purpose — spare dedicated to SOS-03](spare-dev-server-off-for-sos-review.md) - his word 11 Dec 12:20; follower task + boot + 04:00 restart disabled; restore only on his word.
-- 🥇 [levelling uses RANGES, never identical capped figures](levelling-uses-ranges-never-identical-capped-figures.md) - semester max e.g. 116–120%, the floor and the month too; never 120/120 or three reps at 54.93% (owner, 10 Dec 2026).
-- [CNS Nov+Dec: EZ bigger share to Giza; Mina Farouk ≤ 89.8% semester](cns-ez-giza-heavy-mina-farouk-semester-cap.md) - owner, 10 Dec 2026.
+- 🔴 [SOS is LIVE on Railway; its store is the real one](sos-is-live-on-railway-its-store-is-the-real-one.md) - never replace it, real people use it; the laptop copy is separate (12 Dec 2026).
+- [SOS: do it from the code](sos-do-it-from-the-code-recipe.md) - save a waiting file or place unmapped customers in his real SOS with jiti + a backup; no sign-in needed (12 Dec 2026).
+- [Slow replies = sessions at once + session size, NOT the laptop](slow-replies-are-session-count-and-size-not-the-laptop.md) - 12 Dec replies 2x slower at equal size; RAM, hooks, git ruled out with numbers (13 Dec 2026).
+- [SOS owner page /eye is live](sos-owner-eye-page.md) - view any account, changes logged; owner only via SOS_OWNER_ACCOUNT on Railway (13 Dec 2026).
+- [SOS WhatsApp codes: the Meta app, number and IDs](sos-whatsapp-meta-app-on-the-recruiter-number.md) - business verified 13 Dec 2026; limit is 2,000 a day; the display name can't be edited, leave it.
 
 
 
@@ -55,9 +56,6 @@
 
 
 
-- [SOS code email sends from hr@sos.satopharma.com](sos-code-email-sends-from-the-sos-subdomain.md) - own Resend domain, Ireland, tracking on; LIVE 12 Dec 2026; never add bare satopharma.com to another Resend account.
-- [SOS WhatsApp: own Meta app on the recruiter number](sos-whatsapp-meta-app-on-the-recruiter-number.md) - app 2084365165602864 + system user "SOS codes" in Sato Pharma HR Recruitment; keys in F:\SOS\.env.local; the HR app is in a DIFFERENT portfolio (12 Dec 2026).
-- [CNS Nov+Dec 2026 semester levelling](cns-semester-office-levelling-nov-dec-2026.md) — closings 11 and 12: Office share from high-semester reps to the lowest, ≤124% month, ≤130–135% semester; freeze the even-split roster each month by hand.
 
 Put each new memory note's pointer here, one line. The fold (`node scripts/module-memory/fold.mjs --apply`, three times a day — 09:00, 15:00 and 21:00 Cairo) files it under its module in ONE PR; once that merges, the next fold removes the line.
 
