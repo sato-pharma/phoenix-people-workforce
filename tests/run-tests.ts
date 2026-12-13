@@ -2359,6 +2359,7 @@ import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
 import { runPhoenixCrmPlanReviewTests } from "./phoenix-crm-plan-review.test.ts";
 import { runPhoenixCrmOneTapVisitTests } from "./phoenix-crm-one-tap-visit.test.ts";
+import { runPhoenixCrmTestAccountNeverBlockedTests } from "./phoenix-crm-test-account-never-blocked.test.ts";
 import { runPhoenixCrmUnsavedVoiceNoteTests } from "./phoenix-crm-unsaved-voice-note.test.ts";
 import { runPhoenixCrmUnplannedVisitTests } from "./phoenix-crm-unplanned-visit.test.ts";
 import { runPhoenixCrmCountableVisitsTests } from "./phoenix-crm-countable-visits.test.ts";
@@ -9266,6 +9267,11 @@ await runTest(
 await runTest(
   "Phoenix CRM logs a visit in one tap (owner, 2026-09-29): the visit day is the Cairo date of the instant minus two hours, so 01:59 is still yesterday and 02:00 is today on both sides of Egypt's clock change, the same arithmetic as phoenix_crm_save_visit; a draft needs no photo and no pharmacy, \"unplanned\" from a caller one release behind means out of plan, an out-of-list visit needs no reason, a missing location is said as the rep's own step to turn it on; and the rep's visit screens carry no date input, no photo capture, no AM/PM choice and no distance, accuracy or Take care wording",
   runPhoenixCrmOneTapVisitTests,
+);
+
+await runTest(
+  "Phoenix CRM never refuses a TEST account a visit or a validation (owner, 13 Dec 2026): a TEST- login alone skips the rough-reading, far-from-the-validated-place, third-visit, full-name, readings-apart, impossible-travel, seating-distance, Google, signboard and timetable refusals on Log visit, Validate, a second clinic and a building capture, and its Capture location button and camera never stop for a missing or blocked location, and a test visit or pin with no reading is filed at the customer's place or central Cairo — while a real rep meets every rule exactly as before",
+  runPhoenixCrmTestAccountNeverBlockedTests,
 );
 
 await runTest(

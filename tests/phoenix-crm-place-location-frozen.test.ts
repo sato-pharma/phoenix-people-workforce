@@ -48,7 +48,7 @@ function runWireTests() {
   assert.match(draft[1], /\blabel\b/, "the place's NAME is still the rep's to write");
 
   // And the parser must not quietly keep reading them into some other field.
-  const parser = /export function parsePlaceDraft\(raw: unknown\)[\s\S]*?\n\}/.exec(entryRules);
+  const parser = /export function parsePlaceDraft\(raw: unknown[,)][\s\S]*?\n\}/.exec(entryRules);
   assert.ok(parser, "the place draft is parsed in one place");
   for (const banned of [/body\.address/, /body\.zone/, /body\.brick/]) {
     assert.doesNotMatch(parser[0], banned, "the parser reads no location off the body");

@@ -80,6 +80,7 @@ import {
 import { placePoint } from "@/lib/phoenix-crm/entry-rules";
 import { approvalLockFor } from "@/lib/phoenix-crm/server/super-admin-approval";
 import { buildingRefusalReason, VALIDATION_REASON_REQUIRED } from "@/lib/phoenix-crm/validation-feedback";
+import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -413,7 +414,9 @@ export async function createSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   const body = record(raw);
   const { seat, isTest } = territoryForValidation(viewer, body.seatId, readTestFlag(body.test));
   if (!seat.lineCode) throw validationError("This territory has no line in the organogram, so its list cannot be changed.");
-  const draft = parseSharedPlaceDraft(body.sharedPlace);
+  // A test account is never refused a building capture (test-persona-rules.ts): any reading, and no readings-apart check.
+  const checksWaived = entryChecksWaived(viewer);
+  const draft = parseSharedPlaceDraft(body.sharedPlace, { anyAccuracy: checksWaived });
   if (!draft.ok) {
     // The reading survives the refusal (owner, 2026-10-03), filed exactly as a place's is. Silent,
     // void and never throwing: the rep reads exactly the refusal below, whether or not this lands.
@@ -432,7 +435,7 @@ export async function createSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
 
   // 🔴 A BUILDING IS FIXED FOR EVERY CUSTOMER SEATED IN IT, so its two readings are asked the same question
   // a place's are (owner, 2026-11-11, `refuseReadingsApart`): apart, and it is nobody's door.
-  await refuseReadingsApart({ place: draft.value, seatId: seat.seatId, repHrId: viewer.hrId, customerId: null, isTest });
+  if (!checksWaived) await refuseReadingsApart({ place: draft.value, seatId: seat.seatId, repHrId: viewer.hrId, customerId: null, isTest });
 
   const point = placePoint(draft.value);
   const [issuedAt, located, signRead] = await Promise.all([

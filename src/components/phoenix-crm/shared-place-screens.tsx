@@ -44,6 +44,7 @@ import { crmPost, crmUrl, messageOf, useCrmGet } from "@/components/phoenix-crm/
 import { releaseCapturedPhoto } from "@/components/phoenix-crm/captured-photo";
 import { CaptureLocation, type CapturedPin } from "@/components/phoenix-crm/capture-location";
 import { LivePhotoCapture, type CapturedPhoto } from "@/components/phoenix-crm/live-photo-capture";
+import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-persona-rules";
 import {
   releaseTimetableExtras,
   TimetableExtraPhotos,
@@ -394,6 +395,7 @@ function CaptureVenue({
             setDraft((current) => ({ ...current, pin }));
             setProblem(null);
           }}
+          testStandIn={test ? testAccountStandInPoint(draft.photo ? [draft.photo] : null) : null}
           value={draft.pin}
         />
       </CrmBlock>

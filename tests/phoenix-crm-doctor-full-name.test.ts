@@ -217,10 +217,10 @@ function checkTheThreeNamesAreAskedAtValidation(): void {
   // write, with the code that returns the rep to the step holding the boxes.
   const asked = bodyOf("src/lib/phoenix-crm/server/list.ts", "function fullNameAtValidation(");
   assert.ok(asked.includes("validationNeedsFullName(subject)"), "asked only of a short-named clinic customer");
-  assert.match(asked, /if \(!body\.nameParts[^\n]*throw validationError\(VALIDATION_FULL_NAME_MISSING, VALIDATION_FULL_NAME_CODE\)/, "no three names, no validation");
+  assert.match(asked, /if \(!body\.nameParts[^\n]*\{\s*if \(checksWaived\) return null;\s*throw validationError\(VALIDATION_FULL_NAME_MISSING, VALIDATION_FULL_NAME_CODE\)/, "no three names, no validation (a TEST account alone is waived — test-persona-rules.ts, owner 13 Dec 2026)");
   assert.ok(asked.includes("parseDoctorFullName(body.nameParts, null)"), "each box is judged as a real name; a whole-name string never stands in");
   const validate = bodyOf("src/lib/phoenix-crm/server/list.ts", "export async function validateCustomer(");
-  const askedAt = validate.indexOf("fullNameAtValidation(onListSubject, body)");
+  const askedAt = validate.indexOf("fullNameAtValidation(onListSubject, body, checksWaived)");
   assert.ok(askedAt > 0, "validateCustomer asks it");
   assert.ok(askedAt < validate.indexOf("refuseSeatingAwayFromBuilding("), "before the building distance is measured");
   assert.ok(askedAt < validate.indexOf("placePayload("), "and before the place row is built");

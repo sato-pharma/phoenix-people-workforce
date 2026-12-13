@@ -781,14 +781,18 @@ export function refusedReadingOf(raw: unknown, subjectKind: "place" | "visit"): 
   };
 }
 
-export function parsePlaceDraft(raw: unknown): EntryRuleResult<PlaceDraft> {
+/**
+ * `anyAccuracy` is a TEST account's save alone (`entryChecksWaived`, test-persona-rules.ts — owner, 13 Dec 2026):
+ * a rough photo or pin is then saved as measured instead of refused.
+ */
+export function parsePlaceDraft(raw: unknown, options: { anyAccuracy?: boolean } = {}): EntryRuleResult<PlaceDraft> {
   const body = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const photoPath = String(body.photoPath ?? "").trim();
   if (!photoPath) return { ok: false, error: PLACE_PHOTO_NEEDED };
   const fix = parseCapturedFix(body);
   if (!fix.ok) return fix;
   // A place is fixed for good: a rough photo OR a rough pin is no reading (owner, 2026-10-03).
-  if (!placeReadingsPrecise(fix.value)) return { ok: false, error: roughFixAtThePlace(fix.value) };
+  if (!options.anyAccuracy && !placeReadingsPrecise(fix.value)) return { ok: false, error: roughFixAtThePlace(fix.value) };
   const timings = parseTimings(body.timings);
   if (!timings.ok) return { ok: false, error: timings.error };
   return {
@@ -1204,7 +1208,11 @@ function parseDraftCompanions(raw: unknown): DraftCompanion[] | null {
   return out.length > DRAFT_COMPANIONS_MAX ? null : out;
 }
 
-export function parseVisitDraft(raw: unknown): EntryRuleResult<VisitDraft> {
+/**
+ * `anyAccuracy` is a TEST account's save alone (`entryChecksWaived`, test-persona-rules.ts — owner, 13 Dec 2026):
+ * a rough reading is then saved as measured instead of refused.
+ */
+export function parseVisitDraft(raw: unknown, options: { anyAccuracy?: boolean } = {}): EntryRuleResult<VisitDraft> {
   const body = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (!isUuid(body.customerId)) return { ok: false, error: "Choose the customer you visited." };
   const kind = String(body.kind ?? "single").trim();
@@ -1246,7 +1254,7 @@ export function parseVisitDraft(raw: unknown): EntryRuleResult<VisitDraft> {
   const photoPath = cleanText(body.photoPath, 200);
   const fix = parseCapturedFix(body, NO_FIX_FOR_A_VISIT);
   if (!fix.ok) return fix;
-  if (!withinAccuracy(fix.value.accuracyMeters, VISIT_MAX_ACCURACY_METERS)) return { ok: false, error: roughFixForAVisit(fix.value) };
+  if (!options.anyAccuracy && !withinAccuracy(fix.value.accuracyMeters, VISIT_MAX_ACCURACY_METERS)) return { ok: false, error: roughFixForAVisit(fix.value) };
 
   // The kind he chose. The reason is OPTIONAL (owner, 2026-10-29) — blank travels as null and the visit
   // is still raised for its approval; the server still decides which kind it really was.

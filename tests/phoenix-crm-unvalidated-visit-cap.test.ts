@@ -62,7 +62,7 @@ export function runPhoenixCrmUnvalidatedVisitCapTests() {
   const saveVisit = functionBody(visits, /export async function saveVisit\(/);
   const ruleAt = saveVisit.indexOf("unvalidatedVisitRefused(");
   assert.ok(ruleAt > 0, "saveVisit asks the rule");
-  const guard = saveVisit.lastIndexOf('if (enteredAs === "rep" && unvalidatedCustomer && earlierVisits) {', ruleAt);
+  const guard = saveVisit.lastIndexOf('if (enteredAs === "rep" && !checksWaived && unvalidatedCustomer && earlierVisits) {', ruleAt);
   assert.ok(guard > 0, "🔴 only the rep's own save is asked — a manager's visit and a missed-visit entry still save");
   const throwAt = saveVisit.indexOf("throw validationError(UNVALIDATED_CUSTOMER_VISIT_REFUSED)", ruleAt);
   assert.ok(throwAt > ruleAt, "and a refused visit reads the sentence");
@@ -112,7 +112,7 @@ export function runPhoenixCrmUnvalidatedVisitCapTests() {
   );
   assert.match(
     form,
-    /validateFirst:\s*enteredAs === "rep" &&\s*unvalidatedVisitRefused\(\{\s*listType: row\.list_type,\s*validated: row\.validated_at !== null && row\.validated_at !== undefined,\s*earlierVisits: unvalidatedVisits\.get\(customerId\) \?\? 0,/,
+    /validateFirst:\s*enteredAs === "rep" &&\s*!checksWaived &&\s*unvalidatedVisitRefused\(\{\s*listType: row\.list_type,\s*validated: row\.validated_at !== null && row\.validated_at !== undefined,\s*earlierVisits: unvalidatedVisits\.get\(customerId\) \?\? 0,/,
     "🔴 the save's own rule, with the save's own answers: the raw list, validated_at and the counted visits",
   );
 

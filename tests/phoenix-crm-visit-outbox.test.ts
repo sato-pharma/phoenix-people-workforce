@@ -192,7 +192,7 @@ async function checkNothingIsFiledForApproval(): Promise<void> {
 
   // 🔴 THE FORM REFUSES AN EMPTY PRESS AND KEEPS NOTHING. Between the reading and the body there is the refusal alone.
   const form = stripComments(readFileSync("src/components/phoenix-crm/visit-log-form.tsx", "utf8"));
-  const empty = form.slice(form.indexOf("const fix = await readFix();"), form.indexOf("const body = { ...next.payload, ...silentFixPayload(fix, savedAt)"));
+  const empty = form.slice(form.indexOf("const fix = (await readFix())"), form.indexOf("const body = { ...next.payload, ...silentFixPayload(fix, savedAt)"));
   assert.ok(empty.includes("setProblem(NO_FIX_FOR_A_VISIT);"), "🔴 a press with no reading is refused with the server's own sentence");
   assert.equal(empty.includes("holdVisitPress("), false, "🔴 and it is never kept on the phone: there is nobody to approve it");
 

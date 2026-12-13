@@ -163,7 +163,7 @@ export function runPhoenixCrmGooglePlaceCheckTests() {
   // at all and is checked on the venue's own capture). The check itself is unmoved and still runs on
   // every captured place, before the save.
   assert.ok(
-    validate.includes("const google = await googleCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest });"),
+    validate.includes("const google = checksWaived ? null : await googleCheckForSave(subject, place, { seatId: seat.seatId, repHrId: viewer.hrId, isTest });"),
     "validating checks the place on Google, and hands over who is asking so a repeat refusal can be counted",
   );
   assert.ok(
