@@ -321,7 +321,7 @@ function PlanToolbar({ view }: { view: SharedPlansView }) {
       </span>
     );
   return (
-    <div className="grid gap-4 border border-slate-200 bg-white px-4 py-4 sm:px-5">
+    <div className="grid gap-4 border border-slate-200 bg-white px-4 py-4 shadow-none sm:px-5">
       <div className="min-w-0">
         <p className="text-phx-md font-black text-slate-900">
           Week · {first ? sharedDayHeading(first) : ""} – {last ? sharedDayHeading(last) : ""}
