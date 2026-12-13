@@ -13,7 +13,7 @@
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 
-import { plural } from "@/components/phoenix-crm/format";
+import { countText, plural } from "@/components/phoenix-crm/format";
 import {
   CrmBlock,
   CrmCard,
@@ -30,7 +30,7 @@ import {
   crmThClassName,
 } from "@/components/phoenix-crm/ui";
 import { potentialText } from "@/lib/phoenix-crm/customer-potential-rules";
-import type { PotentialBoardCustomer, PotentialBoardPharmacyRow, PotentialBoardView } from "@/lib/phoenix-crm/server/customer-potential-board";
+import type { PotentialBoardCustomer, PotentialBoardPharmacyRow, PotentialBoardView } from "@/lib/phoenix-crm/customer-potential-rules";
 
 type Tab = "customers" | "pharmacies";
 const ALL_LINES = "all";
@@ -194,10 +194,10 @@ export function CustomerPotentialBoardView({ exportHref, view }: { exportHref: s
         title={view.scopeText}
       >
         <CrmStatGrid>
-          <CrmStat label="Validated PM customers" value={validated} />
-          <CrmStat label="With a potential or a pharmacy" tone="good" value={validated - empty} />
-          <CrmStat label="Nothing filled yet" tone={empty > 0 ? "warn" : "neutral"} value={empty} />
-          <CrmStat label="Pharmacies linked" value={pharmacies.length} />
+          <CrmStat label="Validated PM customers" value={countText(validated)} />
+          <CrmStat label="With a potential or a pharmacy" tone="good" value={countText(validated - empty)} />
+          <CrmStat label="Nothing filled yet" tone={empty > 0 ? "warn" : "neutral"} value={countText(empty)} />
+          <CrmStat label="Pharmacies linked" value={countText(pharmacies.length)} />
         </CrmStatGrid>
       </CrmBlock>
       <CrmBlock className="border-t border-slate-100">

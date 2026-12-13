@@ -30,7 +30,10 @@ import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import {
   potentialByPharmacy,
   type PharmacyPotentialLink,
-  type PharmacyPotentialRow,
+  type PotentialBoardAudience,
+  type PotentialBoardCustomer,
+  type PotentialBoardPharmacyRow,
+  type PotentialBoardView,
   type PotentialEntry,
 } from "@/lib/phoenix-crm/customer-potential-rules";
 import { territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -58,7 +61,7 @@ const LINE_ROLES = new Set<string>(["Product Manager", "Group Product Manager"])
 /** The seat tiers that read their own team. The CEO is not one of them: he was not named. */
 const TEAM_TIERS = new Set(["DM", "ACTING_DM", "RSM", "NSM"]);
 
-export type PotentialBoardAudience = "company" | "line" | "team";
+export type { PotentialBoardAudience } from "@/lib/phoenix-crm/customer-potential-rules";
 
 /** Who reads the board, and how wide. Pure, so the matrix is tested without a database. */
 export function potentialBoardAudience(viewer: Pick<PhoenixCrmViewer, "isSuperAdmin" | "isSfeManager" | "isTestPersona" | "role" | "managerSeats">): PotentialBoardAudience | null {
@@ -99,38 +102,7 @@ async function boardSeats(viewer: PhoenixCrmViewer, audience: PotentialBoardAudi
   return reps(open).filter((seat) => lines.has(normalizeLineKey(seat.lineName)));
 }
 
-export type PotentialBoardPharmacy = { name: string; satoCode: string | null; waitingForSatoCode: boolean };
-
-export type PotentialBoardCustomer = {
-  customerId: string;
-  customerName: string;
-  seatId: string;
-  territoryName: string;
-  lineName: string;
-  regionName: string | null;
-  repName: string | null;
-  /** In the line's own family order as saved; empty when nothing was filled. */
-  potential: PotentialEntry[];
-  totalRx: number;
-  pharmacies: PotentialBoardPharmacy[];
-};
-
-export type PotentialBoardPharmacyRow = PharmacyPotentialRow & { totalRx: number; lineNames: string[] };
-
-export type PotentialBoardView = {
-  audience: PotentialBoardAudience;
-  /** One sentence about whose customers these are. */
-  scopeText: string;
-  lines: string[];
-  /** Every product family any customer was given a figure for, per line, in name order. */
-  familiesByLine: Record<string, string[]>;
-  /** Customers with a potential or a pharmacy, by line, territory and name. */
-  customers: PotentialBoardCustomer[];
-  /** Validated PM customers in reach with nothing filled yet, per line. */
-  emptyByLine: Record<string, number>;
-  validatedByLine: Record<string, number>;
-  pharmacies: PotentialBoardPharmacyRow[];
-};
+export type { PotentialBoardCustomer, PotentialBoardPharmacy, PotentialBoardPharmacyRow, PotentialBoardView } from "@/lib/phoenix-crm/customer-potential-rules";
 
 const NO_LINE = "No line";
 

@@ -337,3 +337,42 @@ export function potentialText(potential: ReadonlyArray<PotentialEntry> | Record<
     : Object.entries(potential as Record<string, number>).sort(([left], [right]) => left.localeCompare(right));
   return entries.map(([family, rx]) => `${family} ${rx}`).join(" · ");
 }
+
+// ── The board's shapes ──────────────────────────────────────────────────────────────────────────
+// Here rather than in the server loader: the board's page component reads them, and a page component
+// may never import server code (it would be bundled for a phone).
+
+export type PotentialBoardAudience = "company" | "line" | "team";
+
+export type PotentialBoardPharmacy = { name: string; satoCode: string | null; waitingForSatoCode: boolean };
+
+export type PotentialBoardCustomer = {
+  customerId: string;
+  customerName: string;
+  seatId: string;
+  territoryName: string;
+  lineName: string;
+  regionName: string | null;
+  repName: string | null;
+  /** In the line's own family order as saved; empty when nothing was filled. */
+  potential: PotentialEntry[];
+  totalRx: number;
+  pharmacies: PotentialBoardPharmacy[];
+};
+
+export type PotentialBoardPharmacyRow = PharmacyPotentialRow & { totalRx: number; lineNames: string[] };
+
+export type PotentialBoardView = {
+  audience: PotentialBoardAudience;
+  /** One sentence about whose customers these are. */
+  scopeText: string;
+  lines: string[];
+  /** Every product family any customer was given a figure for, per line, in name order. */
+  familiesByLine: Record<string, string[]>;
+  /** Customers with a potential or a pharmacy, by line, territory and name. */
+  customers: PotentialBoardCustomer[];
+  /** Validated PM customers in reach with nothing filled yet, per line. */
+  emptyByLine: Record<string, number>;
+  validatedByLine: Record<string, number>;
+  pharmacies: PotentialBoardPharmacyRow[];
+};
