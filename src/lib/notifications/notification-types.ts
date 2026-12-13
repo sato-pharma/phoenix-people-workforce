@@ -333,6 +333,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "phoenix_crm", eventType: "manager_plan_edit_expired", label: "Your ask to edit a manager weekly plan ended with its week", sentFrom: [PHOENIX_CRM] },
   { module: "phoenix_crm", eventType: "manager_plan_with_you", label: "A district manager planned a day with you", sentFrom: [PHOENIX_CRM] },
   { module: "phoenix_crm", eventType: "manager_plan_conversation", label: "A new message on a manager's weekly plan", sentFrom: [PHOENIX_CRM] },
+  { module: "phoenix_crm", eventType: "manager_plan_conflict_waiting", label: "Another manager sent you a Conflict Request about your weekly plan", sentFrom: [PHOENIX_CRM] },
+  { module: "phoenix_crm", eventType: "manager_plan_conflict_answered", label: "Your Conflict Request about a weekly plan was answered", sentFrom: [PHOENIX_CRM] },
   { module: "phoenix_crm", eventType: "focus_list_waiting", label: "A rep put a PM customer on the Focus list: keep or return", sentFrom: [PHOENIX_CRM] },
   { module: "phoenix_crm", eventType: "focus_list_added", label: "A manager added a PM customer to your Focus list", sentFrom: [PHOENIX_CRM] },
   { module: "phoenix_crm", eventType: "focus_list_kept", label: "A PM customer stays on your Focus list", sentFrom: [PHOENIX_CRM] },

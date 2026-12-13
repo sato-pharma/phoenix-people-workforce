@@ -386,6 +386,11 @@ const ROUTE_GATES: RouteGate[] = [
   // A manager writes up a single visit he already logged (owner, 2026-10-23).
   patch("manager-plans/visits", "read"),
   get("manager-plans/report"),
+  // Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): `read` at the door; the service lets the
+  // circle read (sharedPlansAccess), a planner of it send a Conflict Request, and only its sender or recipient answer it.
+  get("manager-plans/shared"),
+  post("manager-plans/conflicts", "read"),
+  post("manager-plans/conflicts/answer", "read"),
   // A rep's ask for a visit with somebody (owner, 2026-10-02) — his manager, a product manager of his
   // line, or a chain visit with his district manager and the manager above. A SEPARATE workflow from
   // the double-visit plan above, which the rep never sees. The customer's page reads its asks through

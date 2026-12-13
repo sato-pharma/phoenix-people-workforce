@@ -2795,6 +2795,14 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // 7980777a78f7723fcebe98924b34ee02 on both, equal to the file's own body; not executable by anon or
   // authenticated; production's list 14 rows, 4,597 ms. Re-applying is a no-op (`create or replace`).
   "20261212133000_sos_unmapped_customers_answers_in_seconds.sql",
+  // Managers' plans and the Conflict Request (owner, 13 Dec 2026: "implement this", on Hossam Reda's email "Plan
+  // alignment"). One new empty table, public.phoenix_crm_manager_plan_conflicts; no existing row touched. The Supabase
+  // MCP rejected its credential (HTTP 401), so it was applied through scripts/apply-sql-file.mjs, staging then
+  // production, which writes NO ledger row (file md5 d44dee31318640489cd18d1b5c27f2b2). Read back from pg_class on
+  // cifwmndunmlxjhyjugxa and on ozucdzovmcqvepbozvqf (project name Phoenix HR) straight after: the table present with
+  // row level security on, 0 grants to anon or authenticated, 8 constraints, 4 indexes, 0 rows on both.
+  // Re-applying is a no-op (`create table if not exists`, `create index if not exists`).
+  "20261213160611_phoenix_crm_manager_plan_conflicts.sql",
   // A validated PM customer's potential and the pharmacies linked to him (owner, 13 Dec 2026). Two new empty tables,
   // public.phoenix_crm_customer_potentials and public.phoenix_crm_customer_pharmacy_links, and the trigger function
   // public.phoenix_crm_pharmacy_links_cap() with its trigger; nothing existing altered. The Supabase MCP refused both

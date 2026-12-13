@@ -22,6 +22,7 @@ import { Fragment, useState, type ReactNode } from "react";
 
 import type { CrmResource } from "@/components/phoenix-crm/api";
 import { CustomerPhoneLink } from "@/components/phoenix-crm/customer-phone";
+import { DirectionsLink } from "@/components/phoenix-crm/directions-link";
 import { countText, dayLabel, dayLabelLong, dayLabelWithYear, plural } from "@/components/phoenix-crm/format";
 import { visitTallyText } from "@/components/phoenix-crm/labels";
 import {
@@ -243,6 +244,11 @@ function CustomerCard({ customer, today }: { customer: DailyPlanCustomer; today:
           ...(customer.phone ? [{ label: "Phone", value: <CustomerPhoneLink phone={customer.phone} /> }] : []),
         ]}
       />
+      {customer.directionsHref ? (
+        <p className="mt-2">
+          <DirectionsLink customerName={customer.name} href={customer.directionsHref} variant="text" />
+        </p>
+      ) : null}
       {facts.length > 0 || customer.offPlan ? (
         <p className="mt-2 break-words text-xs font-semibold leading-5 text-slate-500">
           {[...facts, ...(customer.offPlan ? [dailyPlanOffPlanText(customer.offPlan)] : [])].join(" · ")}
@@ -276,6 +282,11 @@ function CustomerRow({ customer, today }: { customer: DailyPlanCustomer; today: 
         {place ? (
           <p className="mt-0.5 text-xs text-slate-500" dir="auto">
             {place}
+          </p>
+        ) : null}
+        {customer.directionsHref ? (
+          <p className="mt-1">
+            <DirectionsLink customerName={customer.name} href={customer.directionsHref} variant="text" />
           </p>
         ) : null}
       </td>
