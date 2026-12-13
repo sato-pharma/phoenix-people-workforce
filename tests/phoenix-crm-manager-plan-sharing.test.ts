@@ -14,12 +14,21 @@ import {
   isWithAPersonKind,
   MANAGER_SHARED_PLANS_PATH,
   overlapLines,
+  PLAN_BROWSE_MAX_WEEKS,
+  planBrowseCascade,
+  planBrowseHref,
+  planBrowseReach,
+  planBrowseTerritories,
+  planBrowseWeeks,
+  browsedManagerWeekShown,
+  repWeekShown,
   sameDaySamePerson,
   SHARED_PLANNER_KINDS,
   sharedDayHeading,
   sharedPlansAccess,
   type SharedHalfDayPeople,
 } from "../src/lib/phoenix-crm/manager-plan-sharing-rules.ts";
+import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 
 /**
  * Managers' plans (owner, 2026-12-13: "implement this", on Hossam Reda's email "Plan alignment"): the senior
@@ -35,7 +44,100 @@ function half(overrides: Partial<SharedHalfDayPeople> & Pick<SharedHalfDayPeople
   return { date: "2026-12-19", half: "AM", kind: "with_rep", repSeatId: null, scopeDmSeatId: null, areaSeatIds: [], ...overrides };
 }
 
+/** A hand-built organogram: two lines, a regional manager over one district, a district straight under the NSM, an Others bucket. */
+function browseOrg(): Map<string, OrgSeat> {
+  const seat = (seatId: string, tier: string, path: string[], occupantHrId: string | null, extra: Partial<OrgSeat> = {}): OrgSeat => ({
+    seatId,
+    parentSeatId: path.length > 1 ? path[path.length - 2] : null,
+    tier,
+    path,
+    occupantHrId,
+    lineCode: "P",
+    lineName: "Pedia",
+    areaName: null,
+    regionName: null,
+    seatLabel: null,
+    ...extra,
+  });
+  const seats = [
+    seat("ceo", "CEO", ["ceo"], "AA", { lineCode: null, lineName: null }),
+    seat("nsm-p", "NSM", ["ceo", "nsm-p"], "N-1"),
+    seat("rsm-p", "RSM", ["ceo", "nsm-p", "rsm-p"], "R-1", { regionName: "Delta" }),
+    seat("dm-p1", "DM", ["ceo", "nsm-p", "rsm-p", "dm-p1"], "D-1", { areaName: "Tanta" }),
+    seat("t1", "REP", ["ceo", "nsm-p", "rsm-p", "dm-p1", "t1"], "M-1", { areaName: "Tanta 1" }),
+    seat("t2", "REP", ["ceo", "nsm-p", "rsm-p", "dm-p1", "t2"], null, { areaName: "Tanta 2" }),
+    seat("dm-p2", "DM", ["ceo", "nsm-p", "dm-p2"], "D-2", { areaName: "Giza" }),
+    seat("t3", "REP", ["ceo", "nsm-p", "dm-p2", "t3"], "M-3", { areaName: "Giza 1" }),
+    seat("oth-p", "DM", ["ceo", "nsm-p", "oth-p"], "X-9", { isOtherPseudoDm: true }),
+    seat("t9", "REP", ["ceo", "nsm-p", "oth-p", "t9"], "X-8"),
+    seat("nsm-c", "NSM", ["ceo", "nsm-c"], "N-2", { lineCode: "C", lineName: "CNS" }),
+    seat("dm-c1", "DM", ["ceo", "nsm-c", "dm-c1"], "D-3", { lineCode: "C", lineName: "CNS", areaName: "Alex" }),
+    seat("t4", "REP", ["ceo", "nsm-c", "dm-c1", "t4"], "M-4", { lineCode: "C", lineName: "CNS", areaName: "Alex 1" }),
+  ];
+  return new Map(seats.map((entry) => [entry.seatId, entry]));
+}
+
 export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
+  // ── 0. The company browser (owner, 13 Dec 2026: any week, line → managers → rep, the doctors in full) ──
+  assert.deepEqual(planBrowseReach({ role: "Marketing Manager", isSuperAdmin: false, writerKind: null, writerLineCodes: [] }), { kind: "company" }, "the Marketing Manager reads the whole company");
+  assert.deepEqual(planBrowseReach({ role: "Training Manager", isSuperAdmin: false, writerKind: "tm", writerLineCodes: [] }), { kind: "company" }, "so does the Training Manager");
+  assert.deepEqual(planBrowseReach({ role: "CEO", isSuperAdmin: false, writerKind: null, writerLineCodes: [] }), { kind: "company" });
+  assert.deepEqual(planBrowseReach({ role: "Employee", isSuperAdmin: true, writerKind: null, writerLineCodes: [] }), { kind: "company" });
+  assert.deepEqual(planBrowseReach({ role: "Product Manager", isSuperAdmin: false, writerKind: "pm", writerLineCodes: ["P", "P", ""] }), { kind: "lines", lineCodes: ["P"] }, "a product manager reads his line");
+  assert.deepEqual(planBrowseReach({ role: "National Sales Manager", isSuperAdmin: false, writerKind: "nsm", writerLineCodes: ["C"] }), { kind: "lines", lineCodes: ["C"] }, "a national sales manager reads his line");
+  assert.deepEqual(planBrowseReach({ role: "Regional Sales Manager", isSuperAdmin: false, writerKind: "rsm", writerLineCodes: ["P"] }), { kind: "tree" }, "a regional manager reads his own team");
+  assert.equal(planBrowseReach({ role: "District Manager", isSuperAdmin: false, writerKind: "dm", writerLineCodes: ["P"] }), null, "never a district manager");
+
+  const org = browseOrg();
+  const names: Record<string, string> = { "R-1": "Rami", "D-1": "Dina", "D-2": "Dalia", "D-3": "Doaa", "M-1": "Mona", "M-3": "Maged", "M-4": "Marwa", "X-9": "Others" };
+  const nameOf = (hrId: string) => names[hrId] ?? hrId;
+  const territories = [...org.values()].filter((entry) => entry.tier === "REP");
+  assert.deepEqual(planBrowseTerritories({ kind: "lines", lineCodes: ["C"] }, territories, []).map((entry) => entry.seatId), ["t4"], "a line reach keeps that line's territories only");
+  assert.deepEqual(planBrowseTerritories({ kind: "tree" }, territories, [org.get("t3")!]).map((entry) => entry.seatId), ["t3"], "a tree reach is the viewer's own");
+
+  const none = planBrowseCascade({ seats: org, territories, asked: { line: null, rsm: "rsm-p", dm: "dm-p1", rep: "t1" }, nameOf });
+  assert.deepEqual(none.lines, [{ value: "C", label: "CNS" }, { value: "P", label: "Pedia" }], "the lines first");
+  assert.deepEqual(none.choice, { line: null, rsm: null, dm: null, rep: null }, "no line, no lower pick survives");
+  assert.deepEqual([none.rsms, none.dms, none.reps], [[], [], []]);
+
+  const line = planBrowseCascade({ seats: org, territories, asked: { line: "P", rsm: null, dm: null, rep: null }, nameOf });
+  assert.deepEqual(line.rsms, [{ value: "rsm-p", label: "Rami · Delta" }], "the line's regional managers");
+  assert.deepEqual(line.dms.map((option) => option.value), ["dm-p2", "dm-p1"], "every district manager of the line, the Others bucket never");
+  assert.deepEqual(line.reps, [], "no rep list before a district manager is picked");
+
+  const underRsm = planBrowseCascade({ seats: org, territories, asked: { line: "P", rsm: "rsm-p", dm: "dm-p2", rep: null }, nameOf });
+  assert.deepEqual(underRsm.dms.map((option) => option.value), ["dm-p1"], "a picked regional manager narrows the district managers to his");
+  assert.equal(underRsm.choice.dm, null, "a district manager not under the regional manager is dropped");
+
+  const rep = planBrowseCascade({ seats: org, territories, asked: { line: "P", rsm: "rsm-p", dm: "dm-p1", rep: "t1" }, nameOf });
+  assert.deepEqual(rep.reps, [{ value: "t1", label: "Mona · Tanta 1" }], "the district manager's reps, a vacant territory left out");
+  assert.deepEqual(rep.choice, { line: "P", rsm: "rsm-p", dm: "dm-p1", rep: "t1" });
+  const wrongRep = planBrowseCascade({ seats: org, territories, asked: { line: "P", rsm: null, dm: "dm-p2", rep: "t1" }, nameOf });
+  assert.equal(wrongRep.choice.rep, null, "a rep from another district manager is dropped");
+  const otherLine = planBrowseCascade({ seats: org, territories: territories.filter((entry) => entry.lineCode === "C"), asked: { line: "P", rsm: null, dm: null, rep: null }, nameOf });
+  assert.equal(otherLine.choice.line, null, "a line outside the reach is never opened from the address");
+
+  assert.equal(planBrowseHref("2026-12-12", { line: null, rsm: "rsm-p", dm: "dm-p1", rep: "t1" }), "?week=2026-12-12", "no line, no lower pick in the address");
+  assert.equal(planBrowseHref("2026-12-12", { line: "P", rsm: null, dm: "dm-p2", rep: "t3" }), "?week=2026-12-12&line=P&dm=dm-p2&rep=t3");
+  assert.equal(planBrowseHref("2026-12-12", { line: "P", rsm: "rsm-p", dm: null, rep: "t1" }), "?week=2026-12-12&line=P&rsm=rsm-p", "a rep never stands without his district manager");
+
+  const weeks = planBrowseWeeks("2026-10-05", "2026-12-13");
+  assert.equal(weeks[0], "2026-12-19", "the drop list opens on the coming week");
+  assert.equal(weeks.at(-1), "2026-10-03", "and reaches back to the week of the first plan — never only four weeks");
+  assert.equal(weeks.length, 12);
+  assert.deepEqual(planBrowseWeeks(null, "2026-12-13"), ["2026-12-19", "2026-12-12"], "no plan read: this week and the coming one");
+  assert.equal(planBrowseWeeks("2020-01-04", "2026-12-13").length, PLAN_BROWSE_MAX_WEEKS, "two years at most");
+
+  assert.equal(repWeekShown("submitted"), true);
+  assert.equal(repWeekShown("approved"), true);
+  assert.equal(repWeekShown("returned"), true);
+  assert.equal(repWeekShown("draft"), false, "a rep's draft is still his own");
+  assert.equal(repWeekShown("not_sent"), false);
+  assert.equal(browsedManagerWeekShown("dm", "submitted"), true, "a district manager's week shows once sent");
+  assert.equal(browsedManagerWeekShown("dm", "draft"), false);
+  assert.equal(browsedManagerWeekShown("rsm", "submitted"), false, "a regional manager's, like the circle's, once approved");
+  assert.equal(browsedManagerWeekShown("rsm", "approved"), true);
+
   // ── 1. The circle ────────────────────────────────────────────────────────────────────────────────
   assert.deepEqual([...SHARED_PLANNER_KINDS], ["rsm", "nsm", "pm", "tm"], "regional and national sales managers, product managers, the Training Manager");
   assert.equal(isSharedPlannerKind("dm"), false, "a district manager is not in the circle");
@@ -145,7 +247,14 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   const calendar = source("app/employee-portals/plans/calendar/page.tsx");
   assert.match(calendar, /mayOpenSharedPlans/, "the Planning Calendar shows the button to the circle only");
 
+  assert.match(service, /withoutUnsentDays/, "a browsed rep's unsent day shows its state, never its doctors");
+  assert.match(service, /planBrowseTerritories\(reach, openTerritories, viewer\.scopeTerritories\)/, "the browser reads only the territories its reach allows");
+  const report = source("src/lib/phoenix-crm/server/daily-plan-report.ts");
+  assert.match(report, /directionsHref: item\.placeId \? directionsUrl\(/, "each planned doctor carries the way to his validated place, clickable");
+
   const screen = source("src/components/phoenix-crm/manager-shared-plans.tsx");
+  assert.match(screen, /id="plan-browse-week"/, "a week drop list, any week");
+  assert.match(screen, /DailyPlanSection/, "a rep's week shows every doctor in full, as the daily plan report does");
   assert.match(screen, /text-sky-800/, "the same person, the same day is a sky line");
   assert.doesNotMatch(screen, /rose-|red-|amber-|AlertTriangle|rounded/, "never a warning colour, never a round corner");
 

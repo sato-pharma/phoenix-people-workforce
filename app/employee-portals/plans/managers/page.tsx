@@ -28,12 +28,15 @@ export default async function ManagerSharedPlansPage({ searchParams }: PageProps
   if (!viewer || !mayOpenSharedPlans(viewer)) redirect("/employee-portals");
 
   const params = await searchParams;
-  const week = Array.isArray(params.week) ? params.week[0] : params.week;
-  const view = await loadSharedManagerPlans(viewer, { week });
+  const one = (key: string) => {
+    const value = params[key];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const view = await loadSharedManagerPlans(viewer, { week: one("week"), line: one("line"), rsm: one("rsm"), dm: one("dm"), rep: one("rep") });
   return (
     <EmployeePortalPageShell
       badge="CRM"
-      description="The sales, product and training managers' approved weeks side by side: plan around them, or send a Conflict Request where you have the same person on the same day."
+      description="The sales, product and training managers' approved weeks side by side, and any week of any line, regional manager, district manager or rep: plan around them, or send a Conflict Request where you have the same person on the same day."
       title="Managers' Plans"
     >
       <ManagerSharedPlans view={view} />

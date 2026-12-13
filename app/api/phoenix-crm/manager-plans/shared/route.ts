@@ -17,7 +17,14 @@ export async function GET(request: Request) {
     const access = await resolveAccessContext(request);
     await assertPermission(access, "phoenix_crm", "read");
     const viewer = await resolvePhoenixCrmViewer(access);
-    const data = await loadSharedManagerPlans(viewer, { week: searchOf(request).get("week") });
+    const search = searchOf(request);
+    const data = await loadSharedManagerPlans(viewer, {
+      week: search.get("week"),
+      line: search.get("line"),
+      rsm: search.get("rsm"),
+      dm: search.get("dm"),
+      rep: search.get("rep"),
+    });
     return NextResponse.json({ data, success: true });
   } catch (error) {
     return phoenixCrmFailure(error, "Could not read the managers' plans.");

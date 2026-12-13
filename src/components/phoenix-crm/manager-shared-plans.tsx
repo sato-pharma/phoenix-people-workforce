@@ -6,14 +6,19 @@ import { useState } from "react";
 import { Users } from "lucide-react";
 
 import { KpiSection } from "@/components/crm/kpis-chrome";
+import { DailyPlanSection } from "@/components/phoenix-crm/daily-plan-report";
 import { FormActions, FormError, FormField } from "@/components/ui/form-kit";
-import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
+import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxSelectClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
 import { managerSlotKindLabel, type ManagerSlotKind } from "@/lib/phoenix-crm/manager-plan-rules";
 import {
   CONFLICT_MESSAGE_MAX,
   halfWords,
   sharedDayHeading,
+  planBrowseHref,
   type ConflictAnswer,
+  type PlanBrowseChoice,
+  type PlanBrowseFocus,
+  type PlanBrowseOption,
   type SharedConflictView,
   type SharedHalfView,
   type SharedPlanPerson,
@@ -219,13 +224,137 @@ function emptyWeekText(view: SharedPlansView): string {
   return `No approved week for ${week} yet.`;
 }
 
+/** The week label in the drop list: "This week", "Coming week" or "Week of Saturday 14 Nov". */
+function weekOptionLabel(week: { weekStart: string; label: string }): string {
+  return week.label === `Week of ${week.weekStart}` ? `Week of ${sharedDayHeading(week.weekStart)}` : week.label;
+}
+
+function BrowseSelect({
+  id,
+  label,
+  empty,
+  options,
+  value,
+  onPick,
+}: {
+  id: string;
+  label: string;
+  empty: string;
+  options: PlanBrowseOption[];
+  value: string | null;
+  onPick: (value: string | null) => void;
+}) {
+  return (
+    <FormField htmlFor={id} label={label}>
+      <select className={phxSelectClassName} id={id} onChange={(event) => onPick(event.target.value || null)} value={value ?? ""}>
+        <option value="">{empty}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </FormField>
+  );
+}
+
+/**
+ * The company browser (owner, 13 Dec 2026, on Hossam Reda's email): any week from a drop list, then line → regional
+ * manager → district manager → medical rep, each list cascading from the one before. Stopping at any level shows that
+ * person's week; a higher pick clears every pick below it.
+ */
+function PlanBrowser({ view }: { view: SharedPlansView }) {
+  const router = useRouter();
+  const { browse } = view;
+  const choice = browse.choice;
+  const go = (week: string, next: PlanBrowseChoice) => router.push(planBrowseHref(week, next), { scroll: false });
+  return (
+    <div className="grid gap-3 border border-slate-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-5">
+      <FormField htmlFor="plan-browse-week" label="Week">
+        <select className={phxSelectClassName} id="plan-browse-week" onChange={(event) => go(event.target.value, choice)} value={view.weekStart}>
+          {browse.allWeeks.map((week) => (
+            <option key={week.weekStart} value={week.weekStart}>
+              {weekOptionLabel(week)}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      <BrowseSelect
+        empty={browse.lines.length > 0 ? "All lines" : "No line in your reach"}
+        id="plan-browse-line"
+        label="Line"
+        onPick={(line) => go(view.weekStart, { line, rsm: null, dm: null, rep: null })}
+        options={browse.lines}
+        value={choice.line}
+      />
+      {choice.line ? (
+        <>
+          <BrowseSelect
+            empty={browse.rsms.length > 0 ? "Every regional manager" : "No regional manager on this line"}
+            id="plan-browse-rsm"
+            label="Regional manager"
+            onPick={(rsm) => go(view.weekStart, { line: choice.line, rsm, dm: null, rep: null })}
+            options={browse.rsms}
+            value={choice.rsm}
+          />
+          <BrowseSelect
+            empty={browse.dms.length > 0 ? "Choose a district manager" : "No district manager here"}
+            id="plan-browse-dm"
+            label="District manager"
+            onPick={(dm) => go(view.weekStart, { line: choice.line, rsm: choice.rsm, dm, rep: null })}
+            options={browse.dms}
+            value={choice.dm}
+          />
+          {choice.dm ? (
+            <BrowseSelect
+              empty={browse.reps.length > 0 ? "Choose a medical rep" : "No rep under this district manager"}
+              id="plan-browse-rep"
+              label="Medical rep"
+              onPick={(rep) => go(view.weekStart, { ...choice, rep })}
+              options={browse.reps}
+              value={choice.rep}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** The person picked in the browser: a manager's week as the circle shows it, or a rep's week with every doctor in it. */
+function BrowseFocus({ focus, days }: { focus: PlanBrowseFocus; days: string[] }) {
+  if (focus.kind === "manager") {
+    if (focus.person) return <PersonWeek days={days} person={focus.person} />;
+    return (
+      <KpiSection description={focus.title} title={focus.name}>
+        <p className="break-words px-4 py-3 text-phx-md font-semibold text-slate-500">{focus.emptyText}</p>
+      </KpiSection>
+    );
+  }
+  const report = focus.report;
+  return (
+    <KpiSection description={`Medical rep · ${focus.territory}`} title={focus.name}>
+      {report ? (
+        <DailyPlanSection
+          idPrefix="plan-browse"
+          needsTerritory={false}
+          problem={null}
+          resource={{ data: report, error: null, loading: false, reload: () => undefined, replace: () => undefined }}
+        />
+      ) : (
+        <p className="break-words px-4 py-3 text-phx-md font-semibold text-slate-500">{focus.emptyText ?? "This week could not be read."}</p>
+      )}
+    </KpiSection>
+  );
+}
+
 export function ManagerSharedPlans({ view }: { view: SharedPlansView }) {
   const open = view.requests.filter((request) => request.status === "open" && request.direction === "incoming").length;
   return (
     <div className="grid gap-5">
       <nav aria-label="Week" className="flex flex-wrap gap-2">
         {view.weeks.map((week) => (
-          <Link className={week.weekStart === view.weekStart ? LINK_ON : LINK} href={`?week=${week.weekStart}`} key={week.weekStart} scroll={false}>
+          <Link className={week.weekStart === view.weekStart ? LINK_ON : LINK} href={planBrowseHref(week.weekStart, view.browse.choice)} key={week.weekStart} scroll={false}>
             {week.label === `Week of ${week.weekStart}` ? (
               <>
                 {/* A phone gets "14 Nov": six full labels filled its first screen (preview of PR 1090, 2026-12-13). */}
@@ -238,6 +367,14 @@ export function ManagerSharedPlans({ view }: { view: SharedPlansView }) {
           </Link>
         ))}
       </nav>
+
+      <PlanBrowser view={view} />
+
+      {view.focus ? <BrowseFocus days={view.days} focus={view.focus} /> : null}
+
+      {view.browse.choice.line ? (
+        <p className={LABEL}>The managers who plan weeks on this line</p>
+      ) : null}
 
       <div className="border border-slate-200 bg-white">
         <p className="break-words px-4 py-3 text-phx-sm text-slate-700">

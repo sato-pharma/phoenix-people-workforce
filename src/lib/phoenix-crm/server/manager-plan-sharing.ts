@@ -32,20 +32,29 @@ import {
   isSharedPlannerKind,
   isWithAPersonKind,
   MANAGER_SHARED_PLANS_PATH,
+  browsedManagerWeekShown,
   overlapLines,
+  planBrowseCascade,
+  planBrowseReach,
+  planBrowseTerritories,
+  planBrowseWeeks,
+  repWeekShown,
   sameDaySamePerson,
   SHARED_PLANNER_KINDS,
   SHARED_WEEKS_BACK,
   sharedPlansAccess,
   type ConflictAnswer,
+  type PlanBrowseChoice,
+  type PlanBrowseFocus,
   type SharedConflictView,
   type SharedHalfDayPeople,
   type SharedPlanPerson,
   type SharedPlansAccess,
   type SharedPlansView,
 } from "@/lib/phoenix-crm/manager-plan-sharing-rules";
-import { personKey, type OrgSeat } from "@/lib/phoenix-crm/scope";
+import { personKey, seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { testModeFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
+import { loadDailyPlanReport } from "@/lib/phoenix-crm/server/daily-plan-report";
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
 import { managerPlanWriter, managerPlanWriterFor } from "@/lib/phoenix-crm/server/manager-plan-reach";
 import { loadManagerPlansInRange } from "@/lib/phoenix-crm/server/manager-plan-readers";
@@ -183,19 +192,157 @@ function circlePlanners(viewer: PhoenixCrmViewer): Map<string, ManagerPlannerKin
   return out;
 }
 
-/** GET: one week of the circle — the viewer's own week whatever its state, everyone else's once approved — and the requests. */
-export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: { week?: unknown }): Promise<SharedPlansView> {
+// ── The company browser (owner, 13 Dec 2026) ───────────────────────────────────────────────────
+
+/** The first week anyone planned — the drop list's oldest week. Never throws: a failed read offers the last two years. */
+async function loadFirstPlanDay(): Promise<string | null> {
+  const first = async (table: string): Promise<string | null> => {
+    try {
+      const { data, error } = await getSupabaseAdmin().from(table).select("week_start").eq("is_test", false).order("week_start", { ascending: true }).limit(1);
+      if (error) return null;
+      return textOrNull((data as Row[] | null)?.[0]?.week_start)?.slice(0, 10) ?? null;
+    } catch {
+      return null;
+    }
+  };
+  const found = (await Promise.all([first("phoenix_crm_plans"), first("phoenix_crm_manager_plans")])).filter((day): day is string => day !== null);
+  return found.sort()[0] ?? null;
+}
+
+/** Everyone the cascade names: the people on the reached territories and on the manager seats above them. */
+function cascadePeople(seats: ReadonlyMap<string, OrgSeat>, territories: ReadonlyArray<OrgSeat>): string[] {
+  const out = new Set<string>();
+  const seen = new Set<string>();
+  for (const territory of territories) {
+    for (const seatId of territory.path) {
+      if (seen.has(seatId)) continue;
+      seen.add(seatId);
+      const seat = seats.get(seatId);
+      if (seat) for (const hrId of seatOccupants(seat)) out.add(hrId);
+    }
+  }
+  return [...out];
+}
+
+/** A day of a browsed rep's week the rep has not sent keeps its doctors to himself: its state shows, its list does not. */
+function withoutUnsentDays<T extends { state: string; am: unknown[]; pm: unknown[] }>(day: T): T {
+  return repWeekShown(day.state) ? day : { ...day, am: [], pm: [] };
+}
+
+/** The one person picked in the browser: a rep's week with every doctor in it, or a district or regional manager's week. */
+async function loadBrowseFocus(viewer: PhoenixCrmViewer, choice: PlanBrowseChoice, weekStart: string): Promise<PlanBrowseFocus | null> {
+  if (choice.rep) {
+    const seat = viewer.org.seats.get(choice.rep);
+    if (!seat) return null;
+    const names = await loadPeopleNames(seatOccupants(seat));
+    const name = seatOccupants(seat).map((hrId) => nameOf(names, hrId, "A rep")).join(" and ") || "No rep on this territory";
+    try {
+      // The daily plan report's own reading of a week (its doctors, where they are, whether they were seen, their visits),
+      // read for this one territory: the browser has already decided the viewer may reach it.
+      const report = await loadDailyPlanReport(
+        { ...viewer, scopeTerritories: [seat] },
+        { seatId: seat.seatId, from: weekStart, to: addDaysIso(weekStart, 6) },
+      );
+      return { kind: "rep", name, territory: territoryName(seat), report: { ...report, days: report.days.map(withoutUnsentDays) }, emptyText: null };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "This week could not be read.";
+      return { kind: "rep", name, territory: territoryName(seat), report: null, emptyText: message };
+    }
+  }
+  const seatId = choice.dm ?? choice.rsm;
+  if (!seatId) return null;
+  const role: "dm" | "rsm" = choice.dm ? "dm" : "rsm";
+  const seat = viewer.org.seats.get(seatId);
+  const hrId = seat ? personKey(seatOccupants(seat)[0]) : null;
+  if (!seat || !hrId) return null;
+  const plan = (await loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), managerHrIds: [hrId], isTest: viewer.isTestPersona, plannerKinds: [role] })).find(
+    (row) => row.weekStart === weekStart && personKey(row.managerHrId) === hrId,
+  );
+  const title = role === "dm" ? "District manager" : "Regional sales manager";
+  const place = seat.areaName ?? seat.regionName ?? seat.seatLabel;
+  const shown = plan && browsedManagerWeekShown(role, plan.status) ? plan : null;
+  const slots = shown ? await loadManagerSlotRows([shown.planId]) : [];
+  const names = await loadPeopleNames([hrId, ...slots.flatMap((slot) => peopleOf(slot, viewer))]);
+  const name = nameOf(names, hrId, "A manager");
+  const emptyText = !plan
+    ? `${name} has no plan for this week.`
+    : shown
+      ? ""
+      : role === "dm"
+        ? `${name} has not sent this week yet.`
+        : `${name}'s week shows once it is approved.`;
+  const person: SharedPlanPerson | null = shown
+    ? {
+        hrId,
+        name,
+        title: place ? `${title} · ${place}` : title,
+        isSales: true,
+        isViewer: personKey(viewer.hrId) === hrId,
+        status: shown.status,
+        statusLabel: STATUS_LABEL[shown.status],
+        halves: slots
+          .sort((left, right) => left.date.localeCompare(right.date) || left.half.localeCompare(right.half))
+          .map((slot) => ({
+            slotId: slot.slotId,
+            date: slot.date,
+            half: slot.half,
+            kind: slot.kind,
+            text: halfText(slot, viewer, names),
+            line: lineOf(slot, viewer),
+            note: slot.note,
+            alsoThere: [],
+            // A Conflict Request is between the circle's planners; a district manager is not one of them.
+            canRequest: false,
+            requested: false,
+          })),
+      }
+    : null;
+  return { kind: "manager", role, name, title: place ? `${title} · ${place}` : title, person, emptyText };
+}
+
+export type SharedPlansAsk = { week?: unknown; line?: unknown; rsm?: unknown; dm?: unknown; rep?: unknown };
+
+/**
+ * GET: one week of the circle — the viewer's own week whatever its state, everyone else's once approved — the requests,
+ * and the company browser: any week since the first plan, line → regional manager → district manager → rep, within the
+ * viewer's reach (`planBrowseReach`).
+ */
+export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: SharedPlansAsk): Promise<SharedPlansView> {
   const { access } = sharedPlansViewer(viewer);
   if (!access) throw forbiddenError("Managers' plans are for the regional and national sales managers, the product managers, the Training Manager, the Marketing Manager and the CEO.");
   const isTest = viewer.isTestPersona;
   const weeks = sharedWeeks(viewer.cairoToday);
+  const allWeekStarts = planBrowseWeeks(await loadFirstPlanDay(), viewer.cairoToday);
   const asked = textOrNull(raw.week);
-  const weekStart = asked && weeks.includes(asked) ? asked : (managerPlanWeeks(viewer.cairoToday).at(-1) ?? weeks[weeks.length - 1]);
+  const weekStart =
+    asked && (weeks.includes(asked) || allWeekStarts.includes(asked)) ? asked : (managerPlanWeeks(viewer.cairoToday).at(-1) ?? weeks[weeks.length - 1]);
   const me = personKey(viewer.hrId);
+
+  // The browser's reach: the company, the lines or the viewer's own tree — open lines only, as every other read.
+  const writer = managerPlanWriter(viewer);
+  const reach = planBrowseReach({ role: viewer.role, isSuperAdmin: viewer.isSuperAdmin, writerKind: writer?.kind ?? null, writerLineCodes: writer?.lineCodes ?? [] }) ?? {
+    kind: "tree" as const,
+  };
+  const openTerritories = viewer.isSuperAdmin
+    ? viewer.org.territories
+    : viewer.org.territories.filter((seat) => seat.lineCode !== null && viewer.openLines.has(seat.lineCode));
+  const reachable = planBrowseTerritories(reach, openTerritories, viewer.scopeTerritories);
+  const cascadeNames = await loadPeopleNames(cascadePeople(viewer.org.seats, reachable));
+  const cascade = planBrowseCascade({
+    seats: viewer.org.seats,
+    territories: reachable,
+    asked: { line: textOrNull(raw.line), rsm: textOrNull(raw.rsm), dm: textOrNull(raw.dm), rep: textOrNull(raw.rep) },
+    nameOf: (hrId) => nameOf(cascadeNames, hrId, "A colleague"),
+  });
+  const focusPromise = loadBrowseFocus(viewer, cascade.choice, weekStart);
+
+  // A picked line narrows the circle to the planners of that line.
+  const lineFilter = cascade.choice.line;
+  const onLine = (hrId: string) => !lineFilter || (managerPlanWriterFor(viewer, hrId)?.lineCodes ?? []).includes(lineFilter);
 
   const plans = (
     await loadManagerPlansInRange({ from: weekStart, to: addDaysIso(weekStart, 6), isTest, plannerKinds: [...SHARED_PLANNER_KINDS] })
-  ).filter((plan) => plan.weekStart === weekStart && (plan.status === "approved" || personKey(plan.managerHrId) === me));
+  ).filter((plan) => plan.weekStart === weekStart && (plan.status === "approved" || personKey(plan.managerHrId) === me) && onLine(plan.managerHrId));
   const slots = await loadManagerSlotRows(plans.map((plan) => plan.planId));
   const planOf = new Map(plans.map((plan) => [plan.planId, plan]));
 
@@ -259,7 +406,7 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: { we
 
   const shown = new Set(plans.filter((plan) => plan.status === "approved").map((plan) => personKey(plan.managerHrId)));
   const notApproved = [...planners.keys()]
-    .filter((hrId) => !shown.has(hrId) && hrId !== me)
+    .filter((hrId) => !shown.has(hrId) && hrId !== me && onLine(hrId))
     .map((hrId) => nameOf(names, hrId, ""))
     .filter((name) => name !== "")
     .sort((left, right) => left.localeCompare(right));
@@ -273,6 +420,8 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: { we
     people,
     notApproved,
     requests: requests.map((request) => conflictView(request, me, names, viewer)),
+    browse: { ...cascade, allWeeks: allWeekStarts.map((week) => ({ weekStart: week, label: weekLabel(week, viewer.cairoToday) })) },
+    focus: await focusPromise,
   };
 }
 

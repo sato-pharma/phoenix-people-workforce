@@ -25,8 +25,11 @@
  * Pure — no database, no notice — so every rule here is tested as it stands.
  */
 
+import { addDaysIso } from "@/lib/crm/dates";
+import { fieldWeekStart } from "@/lib/phoenix-crm/calendar";
+import type { DailyPlanReportView } from "@/lib/phoenix-crm/daily-plan-report";
 import type { ManagerHalf, ManagerPlannerKind, ManagerPlanStatus, ManagerSlotKind } from "@/lib/phoenix-crm/manager-plan-rules";
-import { personKey } from "@/lib/phoenix-crm/scope";
+import { personKey, seatOccupants, TERRITORY_TIER, type OrgSeat } from "@/lib/phoenix-crm/scope";
 
 /** The Managers' plans page: the two notices open it, and the planner's week step and the Planning Calendar link to it. */
 export const MANAGER_SHARED_PLANS_PATH = "/employee-portals/plans/managers";
@@ -248,13 +251,186 @@ export type SharedConflictView = {
 export type SharedPlansView = {
   access: "planner" | "reader";
   weekStart: string;
+  /** The tabs: four weeks before this one, this one and the coming one. */
   weeks: Array<{ weekStart: string; label: string }>;
   days: string[];
   people: SharedPlanPerson[];
   /** Planners of the circle with no approved week yet, by name — so an empty column is never read as a free week. */
   notApproved: string[];
   requests: SharedConflictView[];
+  /** The company browser: any week, and line → regional manager → district manager → rep. */
+  browse: PlanBrowseView;
+  /** The one person picked in the browser; null while the circle is shown. */
+  focus: PlanBrowseFocus | null;
 };
+
+// ── The company browser (owner, 13 Dec 2026, on Hossam Reda's email) ───────────────────────────
+//
+// His words: "marketing and training managers see all company plans … filter by district manager, medical rep, regional
+// manager … and of course he can see the plan of his team. Regarding the product manager, the same, but for the line,
+// national sales manager, the same, but for the line … a drop list … choose whatever week you want … the line, after
+// the line, cascading the managers … I got the plan of the district manager. If I want a medical rep, then I drop
+// list … and when you show a plan for a rep, show it with the doctor full data. Visits, location, clickable."
+
+/** Who reads the whole company in the browser: the Super Admin, the CEO and the Marketing Manager — and the Training Manager, by her planner kind. */
+export const PLAN_BROWSE_COMPANY_ROLES: ReadonlySet<string> = new Set(["Super Admin", "CEO", "Marketing Manager"]);
+
+/** How far the browser reaches: the whole company, some lines, or the viewer's own organogram tree. */
+export type PlanBrowseReach = { kind: "company" } | { kind: "lines"; lineCodes: string[] } | { kind: "tree" };
+
+/**
+ * The Marketing Manager, the Training Manager, the CEO and the Super Admin read the company; a product manager and a
+ * national sales manager read their line(s); a regional sales manager reads his own tree. Null for anyone else.
+ */
+export function planBrowseReach(input: {
+  role: string;
+  isSuperAdmin: boolean;
+  writerKind: ManagerPlannerKind | null;
+  writerLineCodes: ReadonlyArray<string>;
+}): PlanBrowseReach | null {
+  if (input.isSuperAdmin || PLAN_BROWSE_COMPANY_ROLES.has(input.role) || input.writerKind === "tm") return { kind: "company" };
+  const lineCodes = [...new Set(input.writerLineCodes.filter((code) => code.trim() !== ""))].sort();
+  if ((input.writerKind === "pm" || input.writerKind === "nsm") && lineCodes.length > 0) return { kind: "lines", lineCodes };
+  if (input.writerKind === "rsm" || input.writerKind === "nsm") return { kind: "tree" };
+  return null;
+}
+
+export type PlanBrowseOption = { value: string; label: string };
+
+/** What the browser was asked for, from the address: seat ids, never an HR ID. */
+export type PlanBrowseChoice = { line: string | null; rsm: string | null; dm: string | null; rep: string | null };
+
+export type PlanBrowseView = {
+  /** Every week since the first plan, newest first — the drop list beside the tabs. */
+  allWeeks: Array<{ weekStart: string; label: string }>;
+  lines: PlanBrowseOption[];
+  rsms: PlanBrowseOption[];
+  dms: PlanBrowseOption[];
+  reps: PlanBrowseOption[];
+  /** What stands after the impossible picks were dropped: a lower pick never survives a higher one it is not under. */
+  choice: PlanBrowseChoice;
+};
+
+/** A district manager's or a regional manager's week, or a rep's week with every doctor in it. */
+export type PlanBrowseFocus =
+  | { kind: "manager"; role: "dm" | "rsm"; name: string; title: string; person: SharedPlanPerson | null; emptyText: string }
+  | { kind: "rep"; name: string; territory: string; report: DailyPlanReportView | null; emptyText: string | null };
+
+const DM_TIERS: ReadonlySet<string> = new Set(["DM", "ACTING_DM"]);
+
+/** A seat under the per-line "Others" bucket holds no reps and is no team. */
+function underOthers(seats: ReadonlyMap<string, OrgSeat>, seat: OrgSeat): boolean {
+  return seat.path.some((ancestorId) => seats.get(ancestorId)?.isOtherPseudoDm === true);
+}
+
+/** The occupied seats of one tier above some territories, each once, by name. */
+function seatsAbove(
+  seats: ReadonlyMap<string, OrgSeat>,
+  territories: ReadonlyArray<OrgSeat>,
+  tiers: ReadonlySet<string>,
+  nameOf: (hrId: string) => string,
+): PlanBrowseOption[] {
+  const found = new Map<string, PlanBrowseOption>();
+  for (const territory of territories) {
+    for (const ancestorId of territory.path) {
+      if (ancestorId === territory.seatId || found.has(ancestorId)) continue;
+      const seat = seats.get(ancestorId);
+      if (!seat || !tiers.has(seat.tier) || seat.isOtherPseudoDm || !seat.occupantHrId) continue;
+      const place = seat.areaName ?? seat.regionName ?? seat.seatLabel;
+      const who = seatOccupants(seat).map(nameOf).join(" and ");
+      found.set(ancestorId, { value: ancestorId, label: place ? `${who} · ${place}` : who });
+    }
+  }
+  return [...found.values()].sort((left, right) => left.label.localeCompare(right.label));
+}
+
+/**
+ * The cascade: the lines of the territories the viewer reaches; once a line is picked, its regional managers and its
+ * district managers (only those under the regional manager, when one is picked — a district straight under the
+ * national manager has none above it); once a district manager is picked, his reps. A pick that is not among the
+ * options is dropped, and so is every pick below it.
+ */
+export function planBrowseCascade(input: {
+  seats: ReadonlyMap<string, OrgSeat>;
+  territories: ReadonlyArray<OrgSeat>;
+  asked: PlanBrowseChoice;
+  nameOf: (hrId: string) => string;
+}): Omit<PlanBrowseView, "allWeeks"> {
+  const territories = input.territories.filter((seat) => seat.tier === TERRITORY_TIER && seat.lineCode && !underOthers(input.seats, seat));
+  const lineNames = new Map<string, string>();
+  for (const seat of territories) if (seat.lineCode && !lineNames.has(seat.lineCode)) lineNames.set(seat.lineCode, seat.lineName ?? seat.lineCode);
+  const lines = [...lineNames].map(([value, label]) => ({ value, label })).sort((left, right) => left.label.localeCompare(right.label));
+  const line = lines.some((option) => option.value === input.asked.line) ? input.asked.line : null;
+  if (!line) return { lines, rsms: [], dms: [], reps: [], choice: { line: null, rsm: null, dm: null, rep: null } };
+
+  const inLine = territories.filter((seat) => seat.lineCode === line);
+  const rsms = seatsAbove(input.seats, inLine, new Set(["RSM"]), input.nameOf);
+  const rsm = rsms.some((option) => option.value === input.asked.rsm) ? input.asked.rsm : null;
+  const underRsm = rsm ? inLine.filter((seat) => seat.path.includes(rsm)) : inLine;
+  const dms = seatsAbove(input.seats, underRsm, DM_TIERS, input.nameOf);
+  const dm = dms.some((option) => option.value === input.asked.dm) ? input.asked.dm : null;
+  const reps = dm
+    ? underRsm
+        .filter((seat) => seat.path.includes(dm) && seatOccupants(seat).length > 0)
+        .map((seat) => {
+          const place = seat.areaName ?? seat.seatLabel ?? seat.seatId;
+          return { value: seat.seatId, label: `${seatOccupants(seat).map(input.nameOf).join(" and ")} · ${place}` };
+        })
+        .sort((left, right) => left.label.localeCompare(right.label))
+    : [];
+  const rep = reps.some((option) => option.value === input.asked.rep) ? input.asked.rep : null;
+  return { lines, rsms, dms, reps, choice: { line, rsm, dm, rep } };
+}
+
+/** The territories the browser reaches: the company's, the lines', or the viewer's own tree (`treeTerritories`). */
+export function planBrowseTerritories(
+  reach: PlanBrowseReach,
+  all: ReadonlyArray<OrgSeat>,
+  treeTerritories: ReadonlyArray<OrgSeat>,
+): OrgSeat[] {
+  if (reach.kind === "company") return [...all];
+  if (reach.kind === "lines") return all.filter((seat) => seat.lineCode !== null && reach.lineCodes.includes(seat.lineCode));
+  return [...treeTerritories];
+}
+
+/** The longest the drop list reaches back: two years of weeks. */
+export const PLAN_BROWSE_MAX_WEEKS = 104;
+
+/** Every field week from the first one with a plan to the coming one, newest first. */
+export function planBrowseWeeks(firstPlanDay: string | null, cairoToday: string): string[] {
+  const coming = addDaysIso(fieldWeekStart(cairoToday), 7);
+  const floor = addDaysIso(coming, -7 * (PLAN_BROWSE_MAX_WEEKS - 1));
+  const first = firstPlanDay ? fieldWeekStart(firstPlanDay) : fieldWeekStart(cairoToday);
+  const start = first < floor ? floor : first;
+  const weeks: string[] = [];
+  for (let week = coming; week >= start; week = addDaysIso(week, -7)) weeks.push(week);
+  return weeks;
+}
+
+/** The page's address for a week and a set of picks — only the picks that stand, in cascade order. */
+export function planBrowseHref(week: string, choice: PlanBrowseChoice): string {
+  const params = new URLSearchParams({ week });
+  if (choice.line) {
+    params.set("line", choice.line);
+    if (choice.rsm) params.set("rsm", choice.rsm);
+    if (choice.dm) {
+      params.set("dm", choice.dm);
+      if (choice.rep) params.set("rep", choice.rep);
+    }
+  }
+  return `?${params.toString()}`;
+}
+
+/** A rep's week shows once he has sent it: a draft is still his own. */
+export function repWeekShown(state: string): boolean {
+  return state === "submitted" || state === "approved" || state === "returned";
+}
+
+/** A district manager's week shows once he has sent it; a regional manager's, like every circle week, once approved. */
+export function browsedManagerWeekShown(role: "dm" | "rsm", status: ManagerPlanStatus): boolean {
+  if (role === "rsm") return status === "approved";
+  return status !== "draft";
+}
 
 
 /** The weeks the view offers: four before this one, this one, and the coming one. Saturdays, oldest first. */
