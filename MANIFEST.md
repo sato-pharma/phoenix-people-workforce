@@ -160,13 +160,13 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-telegram.ps1` | 2762 | `6f08e84e95cf8f22` |
 | `scripts/spare-test-one.ps1` | 5526 | `ca5f2ffe5c9bcd54` |
 | `scripts/spare-test.ps1` | 11389 | `63b5d9447dbc217e` |
-| `scripts/spare-transcribe.ps1` | 2628 | `31688a3b7f82b45a` |
+| `scripts/spare-transcribe.ps1` | 3852 | `b850ce1a4b527454` |
 | `scripts/spare-tunnel.ps1` | 12184 | `011e7e3f54f88fd9` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
 | `scripts/spare-wifi-switch.ps1` | 12005 | `34cb56ae726f20fe` |
 | `scripts/spare-wifi-switch.sh` | 8678 | `898d348cd58941cf` |
-| `scripts/spare.ps1` | 2341 | `87027b073fc6b6c2` |
+| `scripts/spare.ps1` | 2441 | `325905a37cc34fc2` |
 | `scripts/speak-arabic-reply.py` | 11489 | `e32d41c7adc5e013` |
 | `scripts/tests/archive/lock-racer.mjs` | 561 | `48a1e54132cc6dce` |
 | `scripts/tests/archive/run-all.mjs` | 4108 | `5ae84e5c757c2d1c` |

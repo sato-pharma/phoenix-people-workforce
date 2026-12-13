@@ -16,7 +16,7 @@
 #>
 param([Parameter(Position = 0)][string]$Command, [string]$File, [int]$ConnectTimeout = 10)
 $ErrorActionPreference = 'Stop'
-if ($File) { $Command = Get-Content -LiteralPath $File -Raw }
+if ($File) { $Command = Get-Content -LiteralPath $File -Raw -Encoding UTF8 }   # UTF8: PS 5.1 reads ANSI by default and garbled every Arabic letter (13 Dec 2026)
 if (-not $Command) { throw 'Give a command or -File.' }
 $ErrorActionPreference = 'Continue'   # the remote side's stderr must not abort the caller (PS 5.1)
 $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Command.Replace("`r`n", "`n")))
