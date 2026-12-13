@@ -336,6 +336,9 @@ const policyTable: Record<string, Partial<NotificationPolicy>> = {
   "phoenix_crm.manager_plan_with_you": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   // A message in a manager's weekly-plan conversation (owner, 2026-11-01): like every Phoenix CRM notice, never email.
   "phoenix_crm.manager_plan_conversation": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  // A Conflict Request between two senior managers about one half-day of an approved week (owner, 2026-12-13): never email.
+  "phoenix_crm.manager_plan_conflict_waiting": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
+  "phoenix_crm.manager_plan_conflict_answered": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   // The Focus list (owner, 2026-11-28): each step to the one person it concerns — in-app, Telegram and the phone, never email.
   "phoenix_crm.focus_list_waiting": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },
   "phoenix_crm.focus_list_added": { actionUrlRequired: true, channels: ["in_app", "telegram", "push"], permissionResource: null, priority: "normal", recipientStrategy: ["cc"], telegramAllowed: true },

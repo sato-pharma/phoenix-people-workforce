@@ -107,6 +107,8 @@ const EVENT_TYPES = [
   "manager_single_visit_day_expired",
   "manager_plan_with_you",
   "manager_plan_conversation",
+  "manager_plan_conflict_waiting",
+  "manager_plan_conflict_answered",
   // The Focus list (owner, 2026-11-28) — born after the email ban, so never emailed.
   "focus_list_waiting",
   "focus_list_added",

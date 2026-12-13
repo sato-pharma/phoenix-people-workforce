@@ -286,6 +286,11 @@ export type DailyPlanCustomer = {
    * when the read failed, and the report then draws no visit line.
    */
   tally?: VisitTally | null;
+  /**
+   * Google Maps directions to his validated place (`directionsUrl`), clickable (owner, 13 Dec 2026: "show it with the
+   * doctor full data. Visits, location, clickable"). Null or absent when he has no place with a usable point.
+   */
+  directionsHref?: string | null;
 };
 
 /** What is true of a planned customer himself: not validated yet, gone from the list, planned outside his hours. */
@@ -463,6 +468,7 @@ export function buildDailyPlanDays(input: {
           visitedMinute: visit ? cairoMinuteOfInstant(visit.capturedAt) : null,
           offPlan: visit?.offPlan ?? null,
           ...(item.tally !== undefined ? { tally: item.tally } : {}),
+          ...(item.directionsHref !== undefined ? { directionsHref: item.directionsHref } : {}),
         };
         return { listType: item.listType, customer };
       });

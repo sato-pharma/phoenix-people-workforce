@@ -87,6 +87,7 @@ import {
   type ManagerHalf,
   type ManagerSlotKind,
 } from "@/lib/phoenix-crm/manager-plan-rules";
+import { isSharedPlannerKind, MANAGER_SHARED_PLANS_PATH } from "@/lib/phoenix-crm/manager-plan-sharing-rules";
 import { customerGroups, customerPriority, ownInsightKey, suggestedCustomers, type GroupableCustomer } from "@/lib/phoenix-crm/manager-customer-marks-rules";
 import { districtManagerDayCustomerTail, districtManagerDayPill, managerAreasTickedLine, managerDayIsPlanned, managerDayNote, managerSendTally } from "@/lib/phoenix-crm/manager-week-glance";
 import { compareFoldedNames, foldedWordsMatch } from "@/lib/phoenix-crm/name-fold";
@@ -892,6 +893,16 @@ function WeekStep({ onWeek, view }: { onWeek: (week: string) => void; view: Mana
       <p className="text-xs font-semibold leading-5 text-slate-500">
         You plan the coming week, due Thursday 23:55. A week you are already in and never sent can still be sent; it is marked late.
       </p>
+      {/* Managers' plans (owner, 2026-12-13, Hossam Reda's "Plan alignment"): the other sales, product and training managers' approved
+          weeks, to plan around them or send a Conflict Request. Never offered to a district manager. */}
+      {view.writer && isSharedPlannerKind(view.writer.kind) ? (
+        <a
+          className="inline-flex w-fit items-center gap-2 border border-slate-300 bg-white px-3 py-2 text-xs font-black uppercase tracking-[0.1em] text-slate-800 hover:bg-slate-50"
+          href={`${MANAGER_SHARED_PLANS_PATH}?week=${encodeURIComponent(view.weekStart)}`}
+        >
+          {"Other managers' plans"}
+        </a>
+      ) : null}
     </div>
   );
 }

@@ -653,7 +653,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   assert.ok(PHOENIX_CRM_PUSH_BLOCKED_EVENT_TYPES.includes("manager_plan_edit_expired"), "the expired ask goes in-app and by Telegram only");
   const policy = source("src/lib/notifications/policy.ts");
   const managerPolicies = policy.split("\n").filter((line) => /"phoenix_crm\.manager_(plan|list)_[a-z_]+":/.test(line));
-  assert.equal(managerPolicies.length, 11, "eleven manager-plan notices are registered");
+  assert.equal(managerPolicies.length, 13, "thirteen manager-plan notices are registered — the two Conflict Request notices of Managers' plans (2026-12-13) included");
   for (const line of managerPolicies) assert.equal(line.includes("\"email\""), false, `never email: ${line.trim().slice(0, 60)}`);
   const inApp = source("src/lib/notifications/in-app.ts");
   for (const key of ["manager_plan_waiting", "manager_plan_edit_waiting", "manager_list_removal_waiting"]) {
@@ -1258,14 +1258,16 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   // The seventeenth: the marks on each doctor he plans with, a GET (owner, 2026-10-23). The eighteenth: the week's conversation, a GET and a POST (owner, 2026-11-01).
   // The nineteenth: "Show visit times" on each customer he plans with, a GET (owner, 2026-11-05). The twentieth: the
   // week as Excel, a GET with two doors — the board's and the Approvals Hub's (owner, 2026-11-09, the premium pass).
-  assert.equal(routeFiles.length, 20, "the twenty manager-plan routes");
+  // The twenty-first to the twenty-third: Managers' plans, a GET, and the Conflict Request and its answer, two POSTs
+  // (owner, 2026-12-13, Hossam Reda's "Plan alignment").
+  assert.equal(routeFiles.length, 23, "the twenty-three manager-plan routes");
   for (const file of routeFiles) {
     const text = source(file);
     assert.match(text, /assertPermission\(access, "phoenix_crm", "read"\)/, `${file} asks read`);
     assert.equal(/assertPermission\(access, "phoenix_crm", "(create|approve|update)"\)/.test(text), false, `${file} never asks a grant only a district manager holds`);
   }
   const registry = source("src/lib/security/access-registry.ts").split("\n").filter((line) => line.includes('pattern: "/api/phoenix-crm/manager-plans'));
-  assert.equal(registry.length, 26, "twenty-six declarations across the twenty routes");
+  assert.equal(registry.length, 29, "twenty-nine declarations across the twenty-three routes");
   for (const line of registry) assert.ok(line.includes('permission: { resource: "phoenix_crm", action: "read" }'), `declared on read: ${line.trim().slice(0, 120)}`);
 
   // 🔴 `read` at the door makes the SERVICE the gate: a Medical Rep holds `read` too. So each of the ten
@@ -1276,6 +1278,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
   const dayAsksFile = "src/lib/phoenix-crm/server/manager-single-visit-days.ts";
   const plansFile = "src/lib/phoenix-crm/server/manager-plans.ts";
   const customersFile = "src/lib/phoenix-crm/server/manager-customers.ts";
+  const sharingFile = "src/lib/phoenix-crm/server/manager-plan-sharing.ts";
   // One function serves the send AND the decision, so each of those rows is held to ITS OWN branch, and
   // the check must stand before that branch's write — not merely somewhere in the function.
   const gates: Array<{ route: string; service: string; file: string; gate: RegExp[]; branch?: [string, string] }> = [
@@ -1307,6 +1310,9 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     { route: "/api/phoenix-crm/manager-plans/single-visit-days/decide", service: "decideSingleVisitDay", file: dayAsksFile, gate: [/managerAskDeciderRole\(viewer/] },
     // The week's conversation (owner, 2026-11-01): whoever opens that week in the Approvals Hub, nobody else.
     { route: "/api/phoenix-crm/manager-plans/conversation", service: "postManagerPlanConversation", file: "src/lib/phoenix-crm/server/manager-plan-conversation.ts", gate: [/openConversationWeek\(viewer/] },
+    // The Conflict Request (owner, 2026-12-13): only a planner of the circle sends one; only its two people touch it after.
+    { route: "/api/phoenix-crm/manager-plans/conflicts", service: "raiseManagerPlanConflict", file: sharingFile, gate: [/sharedPlansViewer\(viewer\)/, /access !== "planner"/] },
+    { route: "/api/phoenix-crm/manager-plans/conflicts/answer", service: "answerManagerPlanConflict", file: sharingFile, gate: [/row\.toHrId !== me && row\.fromHrId !== me/, /row\.toHrId !== me\) throw forbiddenError/] },
   ];
   const registeredPosts = accessRegistry
     .filter((entry) => entry.pattern.startsWith("/api/phoenix-crm/manager-plans") && entry.methods.includes("POST"))

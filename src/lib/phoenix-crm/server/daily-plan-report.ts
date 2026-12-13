@@ -16,6 +16,7 @@
 
 import { forbiddenError, validationError } from "@/lib/http/api-errors";
 import { fieldWeekStart, isRamadanDay } from "@/lib/phoenix-crm/calendar";
+import { directionsUrl } from "@/lib/phoenix-crm/directions";
 import {
   buildDailyPlanDays,
   dailyPlanDates,
@@ -301,6 +302,8 @@ export async function loadDailyPlanReport(viewer: PhoenixCrmViewer, raw: ReportF
             exceptionLabel: item.exceptionLabel,
             exceptionNote: item.exceptionNote,
             tally: tallyForCustomer(worldTallies[index], item.customerId),
+            // The way to his validated place; one not validated yet has none (`directionsUrl` answers null).
+            directionsHref: item.placeId ? directionsUrl({ lat: place.lat, lon: place.lon }) : null,
           });
         }
       }

@@ -2353,6 +2353,7 @@ import { runPhoenixCrmManagerPlanDmDayTests } from "./phoenix-crm-manager-plan-d
 import { runPhoenixCrmManagerAdminWorkTests } from "./phoenix-crm-manager-admin-work.test.ts";
 import { runPhoenixCrmManagerWeekGlanceTests } from "./phoenix-crm-manager-week-glance.test.ts";
 import { runPhoenixCrmTrainingManagerPlanTests } from "./phoenix-crm-training-manager-plan.test.ts";
+import { runPhoenixCrmManagerPlanSharingTests } from "./phoenix-crm-manager-plan-sharing.test.ts";
 import { runPhoenixCrmManagerVisitDetailTests } from "./phoenix-crm-manager-visit-details.test.ts";
 import { runPhoenixCrmVisitAsksTests } from "./phoenix-crm-visit-asks.test.ts";
 import { runPhoenixCrmPlanDayEdgesTests } from "./phoenix-crm-plan-day-edges.test.ts";
@@ -9214,6 +9215,11 @@ await runTest(
 await runTest(
   "Phoenix CRM's Training Manager plans her own week (owner, 2026-10-24): she holds no organogram seat, so she chooses a region and then, each half-day, a rep of that region, an area of it, or the Office — never a doctor; her slot carries the region it belongs to, the rep must sit in that region and the area must be one of its territories, the Others region is never offered; her approvers are the legacy ones; a visit with a rep is a visit for the rep and a visit for her, and she is offered as a companion on every line, never added to the district manager's double visits",
   runPhoenixCrmTrainingManagerPlanTests,
+);
+
+await runTest(
+  "Phoenix CRM Managers' plans (owner, 2026-12-13, Hossam Reda's \"Plan alignment\"): the regional and national sales managers, the product managers and the Training Manager see one another's APPROVED weeks (their own in any state), the CEO, the Marketing Manager and the Super Admin read them, a district manager and a rep never do; the same person on the same date is a plain sky line, never a warning; a Conflict Request is sent about another manager's approved half-day with a person, answered or withdrawn, and the sales manager's plan comes first — the other side cannot answer \"My plan stays\" to him; never an email",
+  runPhoenixCrmManagerPlanSharingTests,
 );
 
 await runTest(
