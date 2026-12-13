@@ -9,7 +9,11 @@
  *     District Manager and the managers above him, SFE and the Super Admin, each through the list's own seat
  *     gate. The CEO opens the customer but was not named, so the section is not drawn for him.
  *   - The territory's reviewer (the rep's manager) writes the Sato code of a direct-order pharmacy the
- *     system could not match (`canReviewTerritory`).
+ *     system could not match (`canReviewTerritory`). Until then that pharmacy is NOT linked: it holds its
+ *     place on the customer and waits (`isPharmacyLinked`). The moment a Sato code is on a link — found by
+ *     the system or written by the manager — the pharmacy's Pharma Overseas and Ibn Sina codes are read from
+ *     the direct-order desk and put on it (`withDeskCodes`), so the rep never gives them for a direct-order
+ *     pharmacy (owner, 13 Dec 2026).
  *   - The System Administrator alone changes or removes a saved box or a linked pharmacy, and corrects a
  *     Sato code (`canOverrideDecision`, real entries only).
  *
@@ -38,6 +42,8 @@ import {
   PHARMACY_LINK_RADIUS_METERS,
   POTENTIAL_RX_MAX,
   firstAlreadySaved,
+  isPharmacyLinked,
+  linkCodesFromDesk,
   linkKeyOf,
   matchDirectOrderPharmacy,
   nearestClinicMeters,
@@ -70,6 +76,7 @@ import { lineProductsByFamily, type LineProductFamily } from "@/lib/phoenix-crm/
 import {
   findDirectOrderPharmacyByCode,
   loadDirectOrderPharmacyRefs,
+  readDirectOrderDistributorCodes,
   readDirectOrderValidationsInBox,
   readMarketingDirectOrderVenues,
   readMarketingPharmaciesInBox,
@@ -349,7 +356,7 @@ function linkedPharmacyOf(row: Row, names: Parameters<typeof nameOf>[0]): Linked
     sourceText: sourceTextOf(String(row.source_kind ?? "manual")),
     directOrder,
     satoCode,
-    waitingForSatoCode: directOrder && !satoCode,
+    waitingForSatoCode: !isPharmacyLinked({ directOrder, satoCode }),
     pharmaOverseasCode: textOrNull(row.pharma_overseas_code),
     ibnSinaCode: textOrNull(row.ibn_sina_code),
     distanceMeters: numberOrNull(row.distance_meters) ?? 0,
@@ -463,14 +470,39 @@ export async function linkCustomerPharmacies(
     rows.push({ ...linkBase(seat, isTest, customerId, viewer), ...row });
   }
 
-  const { error } = await getSupabaseAdmin().from(LINKS).insert(rows);
+  const { error } = await getSupabaseAdmin().from(LINKS).insert(await withDeskCodes(rows));
   if (error) {
     const text = `${(error as { message?: unknown }).message ?? ""}`;
     if (text.includes("phoenix_crm_pharmacy_links_full")) throw conflictError(PHARMACIES_FULL, "phoenix_crm_pharmacies_full");
     if ((error as { code?: unknown }).code === "23505") throw conflictError("One of these pharmacies is already linked to this customer. Reload the page.", "phoenix_crm_pharmacy_linked");
   }
   throwIfError(error);
-  return { linked: rows.length, waitingForSatoCode: rows.filter((row) => row.direct_order === true && !row.sato_code).length };
+  const waitingForSatoCode = rows.filter((row) => !isPharmacyLinked({ directOrder: row.direct_order === true, satoCode: textOrNull(row.sato_code) })).length;
+  return { linked: rows.length - waitingForSatoCode, waitingForSatoCode };
+}
+
+/**
+ * The rows, each direct-order pharmacy that carries its Sato code given its Pharma Overseas and Ibn Sina codes
+ * from the direct-order desk. The desk's code wins over one already on the row; a code the desk does not hold
+ * leaves the row's own. A row still waiting for its Sato code is left as it is: it is not linked yet.
+ */
+async function withDeskCodes(rows: Row[]): Promise<Row[]> {
+  const ids = rows.filter((row) => textOrNull(row.sato_code)).map((row) => textOrNull(row.direct_order_pharmacy_id)).filter((id): id is string => Boolean(id));
+  if (ids.length === 0) return rows;
+  const desk = await readDirectOrderDistributorCodes(ids);
+  return rows.map((row) => {
+    const id = textOrNull(row.sato_code) ? textOrNull(row.direct_order_pharmacy_id) : null;
+    return id ? { ...row, ...deskCodeStamp(desk.get(id) ?? []) } : row;
+  });
+}
+
+/** Only the codes the desk holds, so a code it does not hold is never blanked on the link. */
+function deskCodeStamp(codes: Parameters<typeof linkCodesFromDesk>[0]): Row {
+  const found = linkCodesFromDesk(codes);
+  const stamp: Row = {};
+  if (found.pharma_overseas_code) stamp.pharma_overseas_code = found.pharma_overseas_code;
+  if (found.ibn_sina_code) stamp.ibn_sina_code = found.ibn_sina_code;
+  return stamp;
 }
 
 /**
@@ -513,7 +545,8 @@ function linkBase(seat: OrgSeat, isTest: boolean, customerId: string, viewer: Ph
 /**
  * A pharmacy the rep adds by hand: its name, the phone's own reading at the pharmacy, and at least one of a
  * Pharma Overseas code, an Ibn Sina code or the direct-order mark. Refused past 1,500 m of every clinic. A
- * direct-order pharmacy the system can match keeps its Sato code at once; otherwise it waits for the manager.
+ * direct-order pharmacy needs no code from him: one the system can match keeps its Sato code at once and is
+ * linked; otherwise it waits, not linked, for the manager's Sato code.
  */
 export function manualLinkRow(manual: ManualInput, clinics: ReadonlyArray<GeoPointLike>, sightings: ReadonlyArray<PharmacySighting>): Row {
   const name = String(manual.name ?? "").replace(/\s+/g, " ").trim();
@@ -522,7 +555,10 @@ export function manualLinkRow(manual: ManualInput, clinics: ReadonlyArray<GeoPoi
   const codes = parsePharmacyCodes(manual.codes as never);
   if (!codes.ok) throw validationError(codes.error);
   const directOrder = manual.directOrder === true;
-  if (codes.value.length === 0 && !directOrder) throw validationError(MANUAL_PHARMACY_NEEDS);
+  // A direct-order pharmacy is never asked for a distributor code: its codes come from the direct-order desk
+  // once its Sato code is on it, so a code sent beside the mark is not kept (owner, 13 Dec 2026).
+  const typedCodes = directOrder ? [] : codes.value;
+  if (typedCodes.length === 0 && !directOrder) throw validationError(MANUAL_PHARMACY_NEEDS);
   const pin = parsePharmacyPin(manual.pin, { required: true });
   if (!pin.ok) throw validationError(pin.error);
   if (!pin.value) throw validationError(MANUAL_PHARMACY_NEEDS);
@@ -532,8 +568,8 @@ export function manualLinkRow(manual: ManualInput, clinics: ReadonlyArray<GeoPoi
   if (meters > PHARMACY_LINK_RADIUS_METERS) throw validationError(pharmacyTooFarText(meters));
 
   const match = directOrder ? matchDirectOrderPharmacy({ ...point, name }, sightings) : null;
-  const overseas = codes.value.find((entry) => entry.distributor === "pharma_overseas") ?? null;
-  const ibnSina = codes.value.find((entry) => entry.distributor === "ibn_sina") ?? null;
+  const overseas = typedCodes.find((entry) => entry.distributor === "pharma_overseas") ?? null;
+  const ibnSina = typedCodes.find((entry) => entry.distributor === "ibn_sina") ?? null;
   const firstCode = overseas ?? ibnSina;
   const key = match?.directOrderPharmacyId
     ? `direct_order:${match.directOrderPharmacyId}`
@@ -589,9 +625,18 @@ export async function setPharmacySatoCode(
   }
   if (found.status === "inactive") throw validationError(`${code} is no longer active on the direct-order desk.`);
 
+  // With the code, the system reads the pharmacy's distributor codes from the direct-order desk and puts them on
+  // the link — and only now is the pharmacy linked (owner, 13 Dec 2026).
+  const desk = await readDirectOrderDistributorCodes([found.id]);
   // The same pharmacy linked to other customers waits for the same code, so it reaches every one of them that
   // is still waiting — never one that already holds a code.
-  const stamp = { sato_code: code, direct_order_pharmacy_id: found.id, sato_code_by_hr_id: viewer.hrId, sato_code_at: new Date().toISOString() };
+  const stamp = {
+    sato_code: code,
+    direct_order_pharmacy_id: found.id,
+    sato_code_by_hr_id: viewer.hrId,
+    sato_code_at: new Date().toISOString(),
+    ...deskCodeStamp(desk.get(found.id) ?? []),
+  };
   const update = await supabase.from(LINKS).update(stamp).eq("id", linkId);
   throwIfError(update.error);
   const shared = await supabase.from(LINKS).update(stamp).eq("pharmacy_key", String(link.pharmacy_key)).eq("direct_order", true).is("sato_code", null).is("removed_at", null);

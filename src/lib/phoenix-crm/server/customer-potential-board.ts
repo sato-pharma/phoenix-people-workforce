@@ -28,6 +28,7 @@ import { forbiddenError } from "@/lib/http/api-errors";
 import { normalizeLineKey } from "@/lib/sales/confidential-products";
 import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import {
+  isPharmacyLinked,
   potentialByPharmacy,
   type PharmacyPotentialLink,
   type PotentialBoardAudience,
@@ -202,7 +203,7 @@ export function buildPotentialBoard(input: {
         .map((link) => ({
           name: String(link.pharmacy_name ?? ""),
           satoCode: textOrNull(link.sato_code),
-          waitingForSatoCode: link.direct_order === true && !textOrNull(link.sato_code),
+          waitingForSatoCode: !isPharmacyLinked({ directOrder: link.direct_order === true, satoCode: textOrNull(link.sato_code) }),
         })),
     });
   }
@@ -214,11 +215,13 @@ export function buildPotentialBoard(input: {
       left.customerName.localeCompare(right.customerName),
   );
 
-  // One pharmacy, every customer linked to it, their potentials added up per product.
+  // One pharmacy, every customer linked to it, their potentials added up per product. A direct-order pharmacy
+  // still waiting for its Sato code is not linked (owner, 13 Dec 2026), so it is in no sum and no count here.
   const pharmacyLinks: PharmacyPotentialLink[] = [];
   const lineByKey = new Map<string, Set<string>>();
   for (const customer of rows) {
     for (const link of linksByCustomer.get(customer.customerId) ?? []) {
+      if (!isPharmacyLinked({ directOrder: link.direct_order === true, satoCode: textOrNull(link.sato_code) })) continue;
       const key = String(link.pharmacy_key);
       pharmacyLinks.push({
         pharmacyKey: key,
