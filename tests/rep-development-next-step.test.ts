@@ -261,7 +261,7 @@ function runTheScreensUseTheRule() {
     2,
     "the form opens the report the address names, on arrival and when the address changes, through the pure rule",
   );
-  assert.match(form, /setOpen\(null\);\s+clearReportRequest\(\);/, "closing a report takes it out of the address");
+  assert.match(form, /setOpen\(null\);\s+setPresetDate\(null\);\s+clearReportRequest\(\);/, "closing a report takes it, and the owed day it was opened for, out of the address");
 
   assert.match(
     read("../src/components/coaching/rep-development/rep-development-record.tsx"),
