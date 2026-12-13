@@ -48,6 +48,8 @@ export async function loadConfirmedRepDays(input: { managerHrId: string; from: s
           .select("id, rep_hr_id, visit_date, kind, manager_hr_id, senior_hr_id")
           .eq("is_test", false)
           .eq("customer_validated", true)
+          // A visit copied from iReports360 is history, never a day he can be held to.
+          .is("imported_from_ireports360_at", null)
           .gte("visit_date", input.from)
           .lte("visit_date", input.to)
           .in(column, keys),

@@ -213,6 +213,7 @@ function runTheWiring() {
   // A day is confirmed by the manager report's own rule, on validated customers of real accounts.
   assert.match(reader, /\.from\("phoenix_crm_countable_visits_with_history"\)/);
   assert.match(reader, /\.eq\("customer_validated", true\)/);
+  assert.match(reader, /\.is\("imported_from_ireports360_at", null\)/, "a visit copied from iReports360 never confirms a day");
   assert.match(reader, /countsAsManagersDoubleVisit\(/, "the same 'done' as the manager plan report");
   assert.match(reader, /readBy\("manager_hr_id"\), readBy\("senior_hr_id"\)/, "as the visit's manager and as a chain's senior");
 
