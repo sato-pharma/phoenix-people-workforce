@@ -1577,6 +1577,7 @@
   "there-is-no-cns-brick-structure-sheet-only-a-pedia-one": "sales-imports",
   "there-is-no-re-run-path-for-the-office-allocation": "sales-closing",
   "there-is-only-one-disk-so-no-local-backup-covers-a-disk-failure": "git-worktrees",
+  "transcribe-on-the-spare-never-locally": "engineering-deploys",
   "trusted-point-list-recipe-rides-in-the-next-phoenix-crm-pr": "phoenix-crm-validation",
   "turbify-cannot-issue-app-passwords-centrally-owner-stays": "notifications",
   "turbopack-500s-with-0xc0000142-when-commit-is-full": "sessions",

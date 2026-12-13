@@ -5,12 +5,16 @@
  * 13 Dec 2026).
  *
  * The rep writes, once, how many prescriptions a month the customer writes for each product of his line, and
- * links up to four pharmacies within 1,500 m of one of the customer's clinics — picked from the ones the system
+ * links at least two and up to four pharmacies within 1,500 m of one of the customer's clinics — picked from the ones the system
  * knows, or added by hand with a code (or the direct-order mark) and the location read at the pharmacy. A
  * saved figure and a linked pharmacy are kept for good: only the System Administrator changes or removes them,
  * so the rep confirms before either is saved. A direct-order pharmacy needs only its name and location; one the
  * system cannot match waits, NOT linked, for its Sato code, which the rep's manager writes — and its
  * distributor codes are then filled in from the direct-order desk (owner, 13 Dec 2026).
+ *
+ * 🔴 THE PHARMACIES COME FIRST (owner, 13 Dec 2026: "make him blocked to pass next step"): while the customer has
+ * fewer than `PHARMACY_LINKS_MIN` LINKED pharmacies the rep's potential boxes stay shut, and the foot of the pharmacies
+ * says how many he has. `saveCustomerPotential` refuses the same on the server.
  *
  * 🔴 SHOWN ONLY TO THE PEOPLE THE OWNER NAMED (`view.shown`): the rep of the territory, and the board's readers.
  * Anybody else who can open the customer — the CEO among them — sees no section at all.
@@ -44,9 +48,11 @@ import {
   PHARMACIES_HINT,
   PHARMACIES_TITLE,
   POTENTIAL_HINT,
+  POTENTIAL_LOCKED,
   POTENTIAL_TITLE,
   SATO_CODE_WAITING,
   SATO_CODE_WAITING_MANAGER,
+  pharmaciesStillNeededText,
 } from "@/lib/phoenix-crm/customer-potential-rules";
 import type { CustomerPotentialView, LinkedPharmacy, PotentialBox } from "@/lib/phoenix-crm/customer-potential-rules";
 
@@ -135,6 +141,8 @@ function PotentialSection({ onChanged, props, view }: { onChanged: () => void; p
   const filled = open.filter((box) => (typed[box.family] ?? "") !== "");
   // The System Administrator fills an empty box through the same door he changes one by.
   const canWrite = view.can.fill || view.can.administer;
+  // The rep's boxes stay shut until the customer has enough pharmacies; the System Administrator's door is apart.
+  const locked = view.can.fill && view.pharmaciesNeeded > 0;
 
   async function save() {
     setBusy(true);
@@ -172,7 +180,8 @@ function PotentialSection({ onChanged, props, view }: { onChanged: () => void; p
         {open.length > 0 && !canWrite ? (
           <p className="break-words text-sm font-semibold text-slate-500">Not filled yet: {open.map((box) => box.family).join(" · ")}</p>
         ) : null}
-        {open.length > 0 && canWrite && !confirming ? (
+        {open.length > 0 && locked ? <CrmNote tone="warn">{POTENTIAL_LOCKED}</CrmNote> : null}
+        {open.length > 0 && canWrite && !locked && !confirming ? (
           <>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               {open.map((box) => (
@@ -457,6 +466,7 @@ function PharmaciesSection({ onChanged, props, view }: { onChanged: () => void; 
         ) : null}
         {view.can.link && !view.hasClinic ? <CrmNote>{NO_CLINIC_FOR_PHARMACIES}</CrmNote> : null}
         {canLink ? <AddPharmacies onChanged={onChanged} props={props} view={view} /> : null}
+        {view.can.fill && view.pharmaciesNeeded > 0 ? <CrmNote tone="warn">{pharmaciesStillNeededText(view.pharmacies.filter((pharmacy) => !pharmacy.waitingForSatoCode).length)}</CrmNote> : null}
       </div>
     </CrmBlock>
   );
