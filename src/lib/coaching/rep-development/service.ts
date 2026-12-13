@@ -86,11 +86,15 @@ import {
   isCoachingSecondLine,
   maySecondLineAcknowledge,
   mayTrainingManagerAcknowledge,
-  NOT_HELD_REASON_MAX,
-  NOT_HELD_REASON_MIN,
   type CoachingChainFacts,
 } from "@/lib/coaching/rep-development/coaching-chain";
-import { owedDayLabel, type OwedRepDay } from "@/lib/coaching/rep-development/plan-gate";
+import {
+  owedDayLabel,
+  owedKindLabel,
+  parseFieldCoachingReason,
+  type OwedKind,
+  type OwedRepDay,
+} from "@/lib/coaching/rep-development/plan-gate";
 import { loadOwedFieldCoachingDays } from "@/lib/coaching/rep-development/plan-gate-reader";
 import { REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import {
@@ -175,11 +179,16 @@ type ReportDbRow = {
   second_line_acknowledged_by: string | null;
   /** A planned day with the rep that did not take place: the District Manager's reason, and no scores. */
   not_held_reason: string | null;
+  /** The reason he picked for that day (plan-gate.ts FIELD_COACHING_REASONS); not_held_reason holds its words. */
+  not_held_reason_code: string | null;
+  /** A day the rep confirmed with him that was not in his plan: the reason he picked for the change, and its words. */
+  off_plan_reason_code: string | null;
+  off_plan_reason: string | null;
   updated_at: string | null;
 };
 
 const reportColumns =
-  "id,rep_hr_id,coach_hr_id,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,tm_acknowledged_at,tm_acknowledged_by,second_line_acknowledged_at,second_line_acknowledged_by,not_held_reason,updated_at";
+  "id,rep_hr_id,coach_hr_id,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,tm_acknowledged_at,tm_acknowledged_by,second_line_acknowledged_at,second_line_acknowledged_by,not_held_reason,not_held_reason_code,off_plan_reason_code,off_plan_reason,updated_at";
 
 type SurveyDbRow = {
   id: string;
@@ -254,15 +263,26 @@ export type RepDevelopmentViewer = {
   repsCanOpenCoaching: boolean;
 };
 
-/** A day the District Manager planned with this rep and still owes a Field Coaching Report for. */
+/**
+ * One thing the District Manager still owes for one rep and one day (plan-gate.ts): the report for a day
+ * the rep confirmed with him, why he changed his plan for a confirmed day he had not planned, or why he
+ * did not go out on a planned day the rep did not confirm.
+ */
 export type OwedCoachingDayView = {
   date: string;
   /** "Sat 2 Jan" */
   label: string;
   repHrId: string;
   repName: string;
+  kind: OwedKind;
+  /** The rep confirmed a day that was not in his plan. */
+  offPlan: boolean;
+  /** What it asks of him, in words. */
+  kindLabel: string;
   /** His own draft for that rep and day, when he has started one: the button opens it. */
   draftReportId: string | null;
+  /** His shared report for that day — the one the off-plan reason is added to. */
+  sharedReportId: string | null;
 };
 
 /** A Field Coaching Report waiting for this viewer's acknowledgement. */
@@ -302,6 +322,8 @@ export type FieldCoachingReportView = {
   secondLineName: string | null;
   /** Set when the planned day did not take place: the reason, and the report carries no scores. */
   notHeldReason: string | null;
+  /** Set when the rep confirmed a day that was not in his plan: why he changed the plan. */
+  offPlanReason: string | null;
   updatedAt: string | null;
   summary: FieldCoachingSummary;
   status: RepDevelopmentStatusKey;
@@ -648,6 +670,7 @@ function toReportView(
     canSecondLineAcknowledge: !viewer.isRep && maySecondLineAcknowledge(facts, secondLine),
     canTmAcknowledge: !viewer.isRep && mayTrainingManagerAcknowledge(facts, viewer),
     notHeldReason: row.not_held_reason,
+    offPlanReason: row.off_plan_reason,
     secondLineAcknowledgedAt: row.second_line_acknowledged_at,
     secondLineName: nameOf(row.second_line_acknowledged_by),
     tmAcknowledgedAt: row.tm_acknowledged_at,
@@ -1035,20 +1058,25 @@ async function owedDaysForRecord(access: AccessContext, loaded: LoadedRep): Prom
   }
 }
 
-type DraftLookupRow = Pick<ReportDbRow, "id" | "rep_hr_id" | "coach_hr_id" | "visit_date" | "shared_at">;
+type DraftLookupRow = Pick<ReportDbRow, "id" | "rep_hr_id" | "coach_hr_id" | "visit_date" | "shared_at" | "not_held_reason">;
 
 function toOwedViews(owed: readonly OwedRepDay[], reports: readonly DraftLookupRow[], coachHrId: string): OwedCoachingDayView[] {
-  return owed.map((day) => ({
-    date: day.date,
-    draftReportId:
-      reports.find(
-        (row) =>
-          !row.shared_at && row.visit_date === day.date && hrIdsMatch(row.rep_hr_id, day.repHrId) && hrIdsMatch(row.coach_hr_id, coachHrId),
-      )?.id ?? null,
-    label: owedDayLabel(day.date),
-    repHrId: day.repHrId,
-    repName: day.repName,
-  }));
+  return owed.map((day) => {
+    const theirs = reports.filter(
+      (row) => !row.not_held_reason && row.visit_date === day.date && hrIdsMatch(row.rep_hr_id, day.repHrId) && hrIdsMatch(row.coach_hr_id, coachHrId),
+    );
+    return {
+      date: day.date,
+      draftReportId: day.kind === "report" ? (theirs.find((row) => !row.shared_at)?.id ?? null) : null,
+      kind: day.kind,
+      kindLabel: owedKindLabel(day),
+      label: owedDayLabel(day.date),
+      offPlan: day.offPlan,
+      repHrId: day.repHrId,
+      repName: day.repName,
+      sharedReportId: day.kind === "offPlanReason" ? (theirs.find((row) => row.shared_at)?.id ?? null) : null,
+    };
+  });
 }
 
 type AwaitingRow = ChainRow & Pick<ReportDbRow, "id" | "rep_hr_id" | "coach_hr_id" | "visit_date">;
@@ -1213,8 +1241,8 @@ async function workspaceOwed(
     if (owed.length === 0) return [];
     const { data, error } = await getSupabaseAdmin()
       .from("rep_field_coaching_reports")
-      .select("id,rep_hr_id,coach_hr_id,visit_date,shared_at")
-      .is("shared_at", null)
+      .select("id,rep_hr_id,coach_hr_id,visit_date,shared_at,not_held_reason")
+      .is("not_held_reason", null)
       .in("visit_date", [...new Set(owed.map((day) => day.date))]);
     if (error) throw error;
     return toOwedViews(owed, (data ?? []) as DraftLookupRow[], viewerPerson.hrId);
@@ -1541,16 +1569,17 @@ async function saveCoaching(
 
   if (action === "not-held") {
     const coach = requireFiller(loaded);
-    if (access.role !== "District Manager") forbidden("only the District Manager says a planned day did not take place.");
+    if (access.role !== "District Manager") forbidden("only the District Manager gives the reason for a planned day that did not happen.");
     const date = normalizeDateOnly(payload.visitDate);
     if (!date) throw new RepDevelopmentError("Choose the planned day.");
-    const reason = normalizeText(payload.reason, NOT_HELD_REASON_MAX);
-    if (reason.length < NOT_HELD_REASON_MIN) {
-      throw new RepDevelopmentError(`Write why the visit did not take place (at least ${NOT_HELD_REASON_MIN} characters).`);
-    }
+    const reason = parseFieldCoachingReason(payload.reasonCode, payload.reason);
+    if (!reason.ok) throw new RepDevelopmentError(reason.error);
     const owed = await loadOwedFieldCoachingDays({ directory: loaded.directory, managerHrId: coach.hrId, to: loaded.today });
-    if (!owed.some((day) => day.date === date && hrIdsMatch(day.repHrId, loaded.rep.hrId))) {
-      throw new RepDevelopmentError("This day is not a planned day with this Medical Representative that still owes a report.", 409);
+    if (!owed.some((day) => day.kind === "reason" && day.date === date && hrIdsMatch(day.repHrId, loaded.rep.hrId))) {
+      throw new RepDevelopmentError(
+        "This day does not need a reason: it is not a planned day with this Medical Representative, or the rep recorded a double visit with you on it.",
+        409,
+      );
     }
     // His own draft for that day, if he started one, becomes the record of the day; else a new row.
     const draft = loaded.reports.find(
@@ -1558,7 +1587,8 @@ async function saveCoaching(
     );
     const notHeld = {
       action_plan: [],
-      not_held_reason: reason,
+      not_held_reason: reason.text,
+      not_held_reason_code: reason.code,
       observations: {},
       scores: {},
       shared_at: now,
@@ -1582,6 +1612,26 @@ async function saveCoaching(
     return null;
   }
 
+  if (action === "off-plan-reason") {
+    const coach = requireFiller(loaded);
+    if (access.role !== "District Manager") forbidden("only the District Manager gives the reason a day was not in the plan.");
+    if (!existing?.shared_at) throw new RepDevelopmentError("Choose the shared report.");
+    if (!hrIdsMatch(existing.coach_hr_id, coach.hrId)) forbidden("another District Manager wrote this report.");
+    const reason = parseFieldCoachingReason(payload.reasonCode, payload.reason);
+    if (!reason.ok) throw new RepDevelopmentError(reason.error);
+    const owed = await loadOwedFieldCoachingDays({ directory: loaded.directory, managerHrId: coach.hrId, to: loaded.today });
+    if (!owed.some((day) => day.kind === "offPlanReason" && day.date === existing.visit_date && hrIdsMatch(day.repHrId, loaded.rep.hrId))) {
+      throw new RepDevelopmentError("This day was in your plan, or its reason is already given.", 409);
+    }
+    const { error } = await supabase
+      .from("rep_field_coaching_reports")
+      .update({ off_plan_reason: reason.text, off_plan_reason_code: reason.code, updated_at: now, updated_by: actor })
+      .eq("id", existing.id)
+      .is("off_plan_reason", null);
+    if (error) throw error;
+    return null;
+  }
+
   if (action !== "save") throw new RepDevelopmentError("Unknown action.");
   const coach = requireFiller(loaded);
   if (existing) {
@@ -1602,6 +1652,17 @@ async function saveCoaching(
       alreadyShared ? "This report is shared. Keep at least one skill rated." : "Rate at least one skill before sharing the report.",
     );
   }
+  // A day the rep confirmed that was not in his plan: sharing its report needs the reason he changed the
+  // plan (owner, 14 Dec 2026). A reason sent with a draft is kept; an invalid one is refused.
+  const offPlanPicked = payload.offPlanReasonCode ? parseFieldCoachingReason(payload.offPlanReasonCode, payload.offPlanReason) : null;
+  if (offPlanPicked && !offPlanPicked.ok) throw new RepDevelopmentError(offPlanPicked.error);
+  const offPlanReason = offPlanPicked?.ok ? offPlanPicked : null;
+  if (share && !alreadyShared && !offPlanReason && !existing?.off_plan_reason && access.role === "District Manager") {
+    const owed = await loadOwedFieldCoachingDays({ directory: loaded.directory, managerHrId: coach.hrId, to: loaded.today });
+    if (owed.some((day) => day.offPlan && day.date === visitDate && hrIdsMatch(day.repHrId, loaded.rep.hrId))) {
+      throw new RepDevelopmentError("This day was not in your plan. Choose why you changed it before you share the report.");
+    }
+  }
   const calls = typeof payload.callsObserved === "number" ? payload.callsObserved : Number.NaN;
   const callsObserved = Number.isInteger(calls) && calls >= 0 && calls <= 60 ? calls : null;
   const visitType = toVisitType(typeof payload.visitType === "string" ? payload.visitType : null);
@@ -1614,6 +1675,7 @@ async function saveCoaching(
     line_name: loaded.rep.lineName ?? null,
     next_visit_date: nextVisitDate,
     observations: normalizeTexts(payload.observations, sectionKeys, 1200),
+    ...(offPlanReason ? { off_plan_reason: offPlanReason.text, off_plan_reason_code: offPlanReason.code } : {}),
     priority_areas: normalizeText(payload.priorityAreas, 2000) || null,
     scores,
     shared_at: existing?.shared_at ?? (share ? now : null),

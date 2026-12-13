@@ -73892,10 +73892,18 @@ CREATE TABLE public.rep_field_coaching_reports (
     second_line_acknowledged_at timestamp with time zone,
     second_line_acknowledged_by text,
     not_held_reason text,
+    not_observed text[] DEFAULT '{}'::text[] NOT NULL,
+    previous_actions_review jsonb DEFAULT '[]'::jsonb NOT NULL,
+    not_held_reason_code text,
+    off_plan_reason_code text,
+    off_plan_reason text,
     CONSTRAINT rep_field_coaching_reports_action_plan_array CHECK ((jsonb_typeof(action_plan) = 'array'::text)),
     CONSTRAINT rep_field_coaching_reports_calls CHECK (((calls_observed IS NULL) OR ((calls_observed >= 0) AND (calls_observed <= 60)))),
+    CONSTRAINT rep_field_coaching_reports_not_held_reason_code_check CHECK (((not_held_reason_code IS NULL) OR (not_held_reason_code = ANY (ARRAY['rep_on_leave'::text, 'manager_leave_or_sick'::text, 'meeting_or_training'::text, 'changed_with_approval'::text, 'other'::text])))),
     CONSTRAINT rep_field_coaching_reports_not_held_reason_length CHECK (((not_held_reason IS NULL) OR ((char_length(not_held_reason) >= 1) AND (char_length(not_held_reason) <= 1000)))),
     CONSTRAINT rep_field_coaching_reports_observations_object CHECK ((jsonb_typeof(observations) = 'object'::text)),
+    CONSTRAINT rep_field_coaching_reports_off_plan_reason_code_check CHECK (((off_plan_reason_code IS NULL) OR (off_plan_reason_code = ANY (ARRAY['rep_on_leave'::text, 'manager_leave_or_sick'::text, 'meeting_or_training'::text, 'changed_with_approval'::text, 'other'::text])))),
+    CONSTRAINT rep_field_coaching_reports_off_plan_reason_length CHECK (((off_plan_reason IS NULL) OR ((char_length(off_plan_reason) >= 1) AND (char_length(off_plan_reason) <= 1000)))),
     CONSTRAINT rep_field_coaching_reports_scores_object CHECK ((jsonb_typeof(scores) = 'object'::text)),
     CONSTRAINT rep_field_coaching_reports_visit_type CHECK ((visit_type = ANY (ARRAY['coaching'::text, 'evaluation'::text])))
 );
@@ -73925,6 +73933,36 @@ COMMENT ON COLUMN public.rep_field_coaching_reports.second_line_acknowledged_at 
 --
 
 COMMENT ON COLUMN public.rep_field_coaching_reports.not_held_reason IS 'Set when a with-a-rep day of the weekly plan did not take place: why. Such a row has no scores and needs no acknowledgement.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.not_observed; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.not_observed IS 'Skill keys the District Manager marked N/O (not observed during this visit) on purpose; a skill with a score is never in it.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.previous_actions_review; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.previous_actions_review IS 'The previous visit''s agreed actions as agreed, each with outcome done | partly | notYet and an optional note.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.not_held_reason_code; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.not_held_reason_code IS 'The reason picked for a planned day with a rep that the rep did not confirm: rep_on_leave, manager_leave_or_sick, meeting_or_training, changed_with_approval or other.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.off_plan_reason_code; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.off_plan_reason_code IS 'Set when the rep confirmed a day with the manager that was not in his plan: the reason picked for the change, from the same list.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.off_plan_reason; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.off_plan_reason IS 'The words of off_plan_reason_code: its label, or the text typed for Other.';
 
 --
 -- Name: rep_performance_appraisals; Type: TABLE; Schema: public; Owner: postgres

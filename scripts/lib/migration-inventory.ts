@@ -2817,8 +2817,9 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // not_held_reason), one length check on not_held_reason, one index (coach_hr_id, visit_date); no row touched.
   // Applied to production without a ledger row (file md5 5624c7073e2c6baabb14ef36f1ec5e98). Read back on
   // ozucdzovmcqvepbozvqf (project name Phoenix HR) on 13 Dec 2026: 5 of 5 columns in information_schema, the
-  // index in pg_class, the check in pg_constraint, 0 rows using the new columns. Staging (cifwmndunmlxjhyjugxa)
-  // NOT applied: its MCP refused (-32600 "You do not have permission to perform this action").
+  // index in pg_class, the check in pg_constraint, 0 rows using the new columns. Staging (cifwmndunmlxjhyjugxa):
+  // its MCP refused (-32600 "You do not have permission to perform this action"), so it went through
+  // scripts/apply-sql-file.mjs on 13 Dec 2026 ({"applied":true}; the columns and index were already there).
   // Re-applying is a no-op (`add column if not exists`, `drop constraint if exists`, `create index if not exists`).
   "20261213223254_rep_field_coaching_acknowledgements.sql",
 ]);

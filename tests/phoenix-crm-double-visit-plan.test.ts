@@ -495,6 +495,8 @@ export function runPhoenixCrmDoubleVisitPlanTests(): void {
     assert.deepEqual(
       holding("@/lib/phoenix-crm/double-visit-plan-rules"),
       [
+        // The Field Coaching Report's gate confirms a day with a rep by the same rule (owner, 14 Dec 2026).
+        "src/lib/coaching/rep-development/plan-gate-reader.ts",
         // The weekly plan reuses its district-manager list and its "counts as his double visit" rule; since
         // 2026-10-17 the report reaches that rule through `countsAsPlannersVisitWithRep` in the rules file.
         "src/lib/phoenix-crm/manager-plan-rules.ts",
@@ -505,7 +507,7 @@ export function runPhoenixCrmDoubleVisitPlanTests(): void {
         // The team calendar draws a manager's ride-alongs by the same "counts as his double visit" rule (2026-10-19).
         "src/lib/phoenix-crm/server/team-calendar.ts",
       ],
-      "the rules are read by the service, by the weekly plan that replaced it, by the team calendar's manager rows and by the manager's visit details",
+      "the rules are read by the service, by the weekly plan that replaced it, by the team calendar's manager rows, by the manager's visit details and by the Field Coaching Report's gate",
     );
 
     // No notice of any kind: the service and its route import nothing that sends one.
