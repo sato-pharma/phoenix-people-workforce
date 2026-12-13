@@ -1259,6 +1259,9 @@ const LATER_MIGRATIONS = [
   // A pharmacy's code and its location (owner, 6 Dec 2026: "if will enter its data must enter all what I said"): one NEW
   // table, phoenix_crm_pharmacy_codes, and one NEW write function, phoenix_crm_file_pharmacy_details. It replaces nothing.
   "supabase/migrations/20261206172432_phoenix_crm_pharmacy_codes_and_details.sql",
+  // A PM customer's potential per product and up to four pharmacies near him (owner, 13 Dec 2026): two NEW tables,
+  // phoenix_crm_customer_potentials and phoenix_crm_customer_pharmacy_links, and the trigger that caps the links at four.
+  "supabase/migrations/20261213162819_phoenix_crm_customer_potential_and_pharmacies.sql",
 ];
 
 /**
