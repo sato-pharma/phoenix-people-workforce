@@ -175,7 +175,27 @@ export function sharedDayHeading(isoDay: string): string {
 
 // ── What the page reads ────────────────────────────────────────────────────────────────────────
 
-export type SharedOverlapView = { name: string; text: string };
+/** One other manager on the same day with the same person: "Ali Mohamed (AM and PM) — With Osama Mohamed · Assuit 2". */
+export type SharedOverlapView = { name: string; halves: string; text: string };
+
+/**
+ * The overlap lines of one half-day, one per other manager and plan: his two halves with the same person on the same
+ * day are ONE line naming both halves ("AM and PM"), never the same line twice (preview of PR 1090, 2026-12-13).
+ */
+export function overlapLines(entries: ReadonlyArray<{ name: string; half: ManagerHalf; text: string }>): SharedOverlapView[] {
+  const grouped = new Map<string, { name: string; text: string; halves: Set<ManagerHalf> }>();
+  for (const entry of entries) {
+    const key = `${entry.name}|${entry.text}`;
+    const line = grouped.get(key) ?? { name: entry.name, text: entry.text, halves: new Set<ManagerHalf>() };
+    line.halves.add(entry.half);
+    grouped.set(key, line);
+  }
+  return [...grouped.values()].map((line) => ({
+    name: line.name,
+    halves: line.halves.has("AM") && line.halves.has("PM") ? "AM and PM" : [...line.halves][0] ?? "",
+    text: line.text,
+  }));
+}
 
 export type SharedHalfView = {
   slotId: string;

@@ -13,6 +13,7 @@ import {
   isSharedPlannerKind,
   isWithAPersonKind,
   MANAGER_SHARED_PLANS_PATH,
+  overlapLines,
   sameDaySamePerson,
   SHARED_PLANNER_KINDS,
   sharedDayHeading,
@@ -88,6 +89,21 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
     sameDaySamePerson([half({ slotId: "x1", managerHrId: "a-12", repSeatId: "REP-1" }), half({ slotId: "x2", managerHrId: "A-12", repSeatId: "REP-1" })]).size,
     0,
     "one manager's halves never meet each other, however his HR ID is spelled",
+  );
+
+  // Preview of PR 1090 (2026-12-13): Salma Labib's morning read "Same person that day: Ali Mohamed" twice, once per
+  // half of his — one line per manager and plan, naming both halves.
+  assert.deepEqual(
+    overlapLines([
+      { name: "Ali Mohamed", half: "AM", text: "With Osama Mohamed (district manager) · Assuit 2" },
+      { name: "Ali Mohamed", half: "PM", text: "With Osama Mohamed (district manager) · Assuit 2" },
+      { name: "Hany Saad", half: "PM", text: "With Yara Youssef · Dakahlia 3" },
+    ]),
+    [
+      { name: "Ali Mohamed", halves: "AM and PM", text: "With Osama Mohamed (district manager) · Assuit 2" },
+      { name: "Hany Saad", halves: "PM", text: "With Yara Youssef · Dakahlia 3" },
+    ],
+    "one manager's two halves with the same person are ONE line naming both, never the same line twice",
   );
 
   // ── 4. The sales manager's plan comes first ─────────────────────────────────────────────────────

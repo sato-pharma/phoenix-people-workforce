@@ -113,7 +113,7 @@ function Half({ half, ownerName }: { half: SharedHalfView; ownerName: string }) 
         <p className="flex items-start gap-1.5 break-words text-phx-sm font-semibold text-sky-800" key={`${other.name}|${other.text}`}>
           <Users aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
-            Same person that day: {other.name} — {other.text}
+            Same person that day: {other.name} ({other.halves}) — {other.text}
           </span>
         </p>
       ))}
@@ -211,6 +211,14 @@ function RequestRow({ request }: { request: SharedConflictView }) {
   );
 }
 
+/** The empty card names the week picked: "the coming week", "this week" or "the week of Saturday 5 Dec". */
+function emptyWeekText(view: SharedPlansView): string {
+  const label = view.weeks.find((week) => week.weekStart === view.weekStart)?.label ?? "";
+  const week =
+    label === "This week" ? "this week" : label === "Coming week" ? "the coming week" : `the week of ${sharedDayHeading(view.weekStart)}`;
+  return `No approved week for ${week} yet.`;
+}
+
 export function ManagerSharedPlans({ view }: { view: SharedPlansView }) {
   const open = view.requests.filter((request) => request.status === "open" && request.direction === "incoming").length;
   return (
@@ -218,7 +226,15 @@ export function ManagerSharedPlans({ view }: { view: SharedPlansView }) {
       <nav aria-label="Week" className="flex flex-wrap gap-2">
         {view.weeks.map((week) => (
           <Link className={week.weekStart === view.weekStart ? LINK_ON : LINK} href={`?week=${week.weekStart}`} key={week.weekStart} scroll={false}>
-            {week.label === `Week of ${week.weekStart}` ? `Week of ${sharedDayHeading(week.weekStart)}` : week.label}
+            {week.label === `Week of ${week.weekStart}` ? (
+              <>
+                {/* A phone gets "14 Nov": six full labels filled its first screen (preview of PR 1090, 2026-12-13). */}
+                <span className="sm:hidden">{sharedDayHeading(week.weekStart).replace(/^\S+ /, "")}</span>
+                <span className="hidden sm:inline">Week of {sharedDayHeading(week.weekStart)}</span>
+              </>
+            ) : (
+              week.label
+            )}
           </Link>
         ))}
       </nav>
@@ -245,7 +261,7 @@ export function ManagerSharedPlans({ view }: { view: SharedPlansView }) {
       ) : null}
 
       {view.people.length === 0 ? (
-        <p className="border border-slate-200 bg-white px-4 py-3 text-phx-md font-semibold text-slate-500">No approved week for this week yet.</p>
+        <p className="border border-slate-200 bg-white px-4 py-3 text-phx-md font-semibold text-slate-500">{emptyWeekText(view)}</p>
       ) : (
         <div className="grid gap-5">
           {view.people.map((person) => (

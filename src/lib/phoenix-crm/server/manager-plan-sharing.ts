@@ -32,6 +32,7 @@ import {
   isSharedPlannerKind,
   isWithAPersonKind,
   MANAGER_SHARED_PLANS_PATH,
+  overlapLines,
   sameDaySamePerson,
   SHARED_PLANNER_KINDS,
   SHARED_WEEKS_BACK,
@@ -143,7 +144,8 @@ function halfText(slot: ManagerSlotRow, viewer: PhoenixCrmViewer, names: PeopleN
 }
 
 function lineOf(slot: ManagerSlotRow, viewer: PhoenixCrmViewer): string | null {
-  const seatId = slot.repSeatId ?? slot.scopeDmSeatId;
+  // An area half-day names its area's seat: without it the Training Manager's "An area · Assuit 2" of two lines read the same.
+  const seatId = slot.repSeatId ?? slot.scopeDmSeatId ?? slot.areaSeatId;
   const seat = seatId ? viewer.org.seats.get(seatId) : undefined;
   if (seat?.lineName) return seat.lineName;
   return slot.scopeLineCode ? slot.scopeLineCode.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()) : null;
@@ -215,6 +217,7 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: { we
   const overlaps = sameDaySamePerson(peopleHalves);
   const textOf = new Map(slots.map((slot) => [slot.slotId, halfText(slot, viewer, names)]));
   const ownerOf = new Map(peopleHalves.map((half) => [half.slotId, half.managerHrId]));
+  const halfOf = new Map(peopleHalves.map((half) => [half.slotId, half.half]));
   const openAsked = new Set(requests.filter((request) => request.status === "open" && request.fromHrId === me).map((request) => request.slotId));
 
   const people: SharedPlanPerson[] = plans.map((plan) => {
@@ -230,10 +233,13 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: { we
         text: textOf.get(slot.slotId) ?? "",
         line: lineOf(slot, viewer),
         note: slot.note,
-        alsoThere: (overlaps.get(slot.slotId) ?? []).map((other) => ({
-          name: nameOf(names, ownerOf.get(other.slotId) ?? other.managerHrId, "Another manager"),
-          text: textOf.get(other.slotId) ?? "",
-        })),
+        alsoThere: overlapLines(
+          (overlaps.get(slot.slotId) ?? []).map((other) => ({
+            name: nameOf(names, ownerOf.get(other.slotId) ?? other.managerHrId, "Another manager"),
+            half: halfOf.get(other.slotId) ?? "AM",
+            text: textOf.get(other.slotId) ?? "",
+          })),
+        ),
         canRequest: access === "planner" && !isViewer && plan.status === "approved" && isWithAPersonKind(slot.kind) && slot.date >= viewer.cairoToday,
         requested: openAsked.has(slot.slotId),
       }));
