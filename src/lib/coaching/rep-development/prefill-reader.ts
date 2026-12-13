@@ -36,6 +36,8 @@ export async function readFieldCoachingPrefill(input: { coachHrId: string; repHr
       .eq("visit_date", input.visitDate)
       .eq("is_test", false)
       .is("archived_at", null)
+      // A visit copied from iReports360 is history, never a call he observed with the rep.
+      .is("imported_from_ireports360_at", null)
       .limit(200),
     loadManagerPlanHalfDays({
       customerCounts: false,
