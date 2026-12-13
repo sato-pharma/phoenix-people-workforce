@@ -26,6 +26,9 @@ import {
   SHARED_PLANNER_KINDS,
   sharedDayHeading,
   sharedPlansAccess,
+  sharedPlansTotals,
+  sharedWeekPosition,
+  withAreaText,
   type SharedHalfDayPeople,
 } from "../src/lib/phoenix-crm/manager-plan-sharing-rules.ts";
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
@@ -255,8 +258,34 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   const screen = source("src/components/phoenix-crm/manager-shared-plans.tsx");
   assert.match(screen, /id="plan-browse-week"/, "a week drop list, any week");
   assert.match(screen, /DailyPlanSection/, "a rep's week shows every doctor in full, as the daily plan report does");
+  assert.match(screen, /showIntro=\{false\}/, "no how-to-read paragraph above a rep's week on Managers' Plans (owner, 13 Dec 2026: \"remove this irrelevant text\")");
   assert.match(screen, /text-sky-800/, "the same person, the same day is a sky line");
   assert.doesNotMatch(screen, /rose-|red-|amber-|AlertTriangle|rounded/, "never a warning colour, never a round corner");
+
+  // An area half-day names the rep on that area (owner, 13 Dec 2026: "show the rep name, not an area … رنا عادل أسيوط 2").
+  assert.equal(withAreaText("Assuit 2", ["Rana Adel"]), "With Rana Adel · Assuit 2");
+  assert.equal(withAreaText("Gharbia 1 (Tanta)", ["Rana Adel", "Omar Ali"]), "With Rana Adel and Omar Ali · Gharbia 1 (Tanta)");
+  assert.equal(withAreaText("Assuit 2", []), "An area · Assuit 2", "a vacant area keeps \"An area\"");
+  assert.match(service, /seat\?\.tier === TERRITORY_TIER \? seatOccupants\(seat\) : \[\]/, "only a rep's own area names its rep");
+  assert.match(service, /slot\.areaSeatId \? seatOccupants\(/, "the area's rep is in the one names read");
+
+  // The tiles count what the page shows; the week knows where it stands against Cairo's today.
+  const totals = sharedPlansTotals({
+    people: [
+      { status: "approved", halves: [{ kind: "with_rep", alsoThere: [] }, { kind: "with_area", alsoThere: ["x"] }] },
+      { status: "submitted", halves: [{ kind: "admin", alsoThere: [] }] },
+    ],
+    notApproved: [{}, {}],
+  } as never);
+  assert.equal(totals.planners, 4);
+  assert.equal(totals.approved, 1);
+  assert.equal(totals.notApproved, 3, "the viewer's own unapproved week counts as not approved");
+  assert.equal(totals.halves, 3);
+  assert.equal(totals.samePerson, 1);
+  assert.equal(totals.byKind.with_area, 1);
+  assert.equal(sharedWeekPosition("2026-12-12", "2026-12-13"), "current");
+  assert.equal(sharedWeekPosition("2026-12-05", "2026-12-13"), "past");
+  assert.equal(sharedWeekPosition("2026-12-19", "2026-12-13"), "ahead");
 
   const migration = source("supabase/migrations/20261213160611_phoenix_crm_manager_plan_conflicts.sql");
   assert.match(migration, /enable row level security/i);

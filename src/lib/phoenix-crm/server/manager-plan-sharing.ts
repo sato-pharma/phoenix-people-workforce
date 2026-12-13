@@ -51,8 +51,9 @@ import {
   type SharedPlanPerson,
   type SharedPlansAccess,
   type SharedPlansView,
+  withAreaText,
 } from "@/lib/phoenix-crm/manager-plan-sharing-rules";
-import { personKey, seatOccupants, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
+import { personKey, seatOccupants, TERRITORY_TIER, territoryName, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { testModeFor, type PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { loadDailyPlanReport } from "@/lib/phoenix-crm/server/daily-plan-report";
 import { textOrNull } from "@/lib/phoenix-crm/server/db";
@@ -147,7 +148,14 @@ function halfText(slot: ManagerSlotRow, viewer: PhoenixCrmViewer, names: PeopleN
     const who = people.length > 0 ? people.join(" and ") : "a manager";
     return slot.areaName ? `With ${who} · ${slot.areaName}` : `With ${who}`;
   }
-  if (slot.kind === "with_area") return `An area · ${slot.areaName ?? "an area of the region"}`;
+  if (slot.kind === "with_area") {
+    // The rep on the area, by name (owner, 13 Dec 2026: "show the rep name, not an area … رنا عادل أسيوط 2"); a vacant
+    // area keeps "An area".
+    const seat = seatOf(slot.areaSeatId);
+    const place = slot.areaName ?? seatPlace(seat) ?? "an area of the region";
+    const reps = seat?.tier === TERRITORY_TIER ? seatOccupants(seat) : [];
+    return withAreaText(place, reps.map((hrId) => nameOf(names, hrId, "a rep")));
+  }
   if (slot.kind === "admin") return managerAdminActivityLabel(slot.activityType) ?? "Admin";
   return `Single visit · ${slot.areaName ?? "an area"}`;
 }
@@ -168,6 +176,7 @@ function peopleOf(slot: ManagerSlotRow, viewer: PhoenixCrmViewer): Array<string 
     seat(slot.repSeatId),
     slot.dmVisit?.dmHrId ?? null,
     seat(slot.scopeDmSeatId),
+    ...(slot.areaSeatId ? seatOccupants(viewer.org.seats.get(slot.areaSeatId) ?? { occupantHrId: null } as OrgSeat) : []),
     ...managerSeniorPeople(slot.seniorVisit).map((person) => person.hrId),
   ];
 }
@@ -414,6 +423,7 @@ export async function loadSharedManagerPlans(viewer: PhoenixCrmViewer, raw: Shar
   return {
     access,
     weekStart,
+    cairoToday: viewer.cairoToday,
     weeks: weeks.map((week) => ({ weekStart: week, label: weekLabel(week, viewer.cairoToday) })),
     // Saturday to Thursday: a national manager's Saturday shows even to a product manager who has none.
     days: managerWeekDays(weekStart, "nsm"),

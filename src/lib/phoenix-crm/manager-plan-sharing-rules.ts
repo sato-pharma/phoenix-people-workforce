@@ -251,6 +251,8 @@ export type SharedConflictView = {
 export type SharedPlansView = {
   access: "planner" | "reader";
   weekStart: string;
+  /** Cairo's today, so the screen marks today's column and says where the week stands. */
+  cairoToday: string;
   /** The tabs: four weeks before this one, this one and the coming one. */
   weeks: Array<{ weekStart: string; label: string }>;
   days: string[];
@@ -407,6 +409,49 @@ export function planBrowseWeeks(firstPlanDay: string | null, cairoToday: string)
   return weeks;
 }
 
+// ── The page's figures (owner, 13 Dec 2026: "premium polish the page gomode") ──────────────────────
+
+/** The half-day kinds in the order the colour key lists them. */
+export const SHARED_KIND_ORDER: ReadonlyArray<ManagerSlotKind> = ["with_rep", "with_dm", "with_senior", "with_area", "single_visit", "admin"];
+
+export type SharedPlansTotals = {
+  /** Every planner of the circle on the page: the weeks shown plus the ones named as not approved. */
+  planners: number;
+  approved: number;
+  /** Named as not approved, plus the viewer's own week while it is not approved yet. */
+  notApproved: number;
+  halves: number;
+  /** Half-days by kind, every kind present, zero included. */
+  byKind: Record<ManagerSlotKind, number>;
+  /** Half-days where another manager has the same person the same day — information, never a warning. */
+  samePerson: number;
+};
+
+/** The four tiles: counted from the people the page shows, never a second read. */
+export function sharedPlansTotals(view: Pick<SharedPlansView, "people" | "notApproved">): SharedPlansTotals {
+  const byKind = Object.fromEntries(SHARED_KIND_ORDER.map((kind) => [kind, 0])) as Record<ManagerSlotKind, number>;
+  let halves = 0;
+  let samePerson = 0;
+  for (const person of view.people) {
+    for (const half of person.halves) {
+      halves += 1;
+      const kind = half.kind as ManagerSlotKind;
+      if (kind in byKind) byKind[kind] += 1;
+      if (half.alsoThere.length > 0) samePerson += 1;
+    }
+  }
+  const approved = view.people.filter((person) => person.status === "approved").length;
+  const ownNotApproved = view.people.length - approved;
+  return { planners: view.people.length + view.notApproved.length, approved, notApproved: view.notApproved.length + ownNotApproved, halves, byKind, samePerson };
+}
+
+/** "This week, running" / "The coming week" / "Ended" — where the picked week stands against Cairo's today. */
+export function sharedWeekPosition(weekStart: string, cairoToday: string): "past" | "current" | "ahead" {
+  const thisWeek = fieldWeekStart(cairoToday);
+  if (weekStart < thisWeek) return "past";
+  return weekStart === thisWeek ? "current" : "ahead";
+}
+
 /** The page's address for a week and a set of picks — only the picks that stand, in cascade order. */
 export function planBrowseHref(week: string, choice: PlanBrowseChoice): string {
   const params = new URLSearchParams({ week });
@@ -435,3 +480,12 @@ export function browsedManagerWeekShown(role: "dm" | "rsm", status: ManagerPlanS
 
 /** The weeks the view offers: four before this one, this one, and the coming one. Saturdays, oldest first. */
 export const SHARED_WEEKS_BACK = 4;
+
+/**
+ * An area half-day in the reader's words: the rep who covers that area, by name, then the place — "With Rana Adel ·
+ * Assuit 2" (owner, 13 Dec 2026: "show the rep name, not an area"). A vacant area, or one that is not a rep's, keeps
+ * "An area · <place>".
+ */
+export function withAreaText(place: string, repNames: readonly string[]): string {
+  return repNames.length > 0 ? `With ${repNames.join(" and ")} · ${place}` : `An area · ${place}`;
+}
