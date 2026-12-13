@@ -83,24 +83,39 @@ function CoachingDuties({ data, hrefBase }: { data: RepDevelopmentWorkspaceData;
     <div className="space-y-4">
       {data.owed.length > 0 ? (
         <SurveyPanel
-          lead="You planned these days with a Medical Representative. Each one needs a Field Coaching Report, or the reason the visit did not take place, before you can send next week's plan."
-          title="Owed from your weekly plan"
+          lead="A day counts once the Medical Representative records a double visit with you. Write the report for each of those days, and choose a reason for each planned day without one, before you can send next week's plan."
+          title="Owed before your next weekly plan"
         >
           <ul className="divide-y divide-slate-200 border border-l-4 border-slate-200 border-l-orange-500">
             {data.owed.map((day) => (
-              <li key={`${day.repHrId}:${day.date}`} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="min-w-0 break-words text-sm font-black text-slate-900">
-                  {day.label} · {day.repName}
-                  {day.draftReportId ? <span className="ml-2 text-xs font-bold text-slate-500">Draft started</span> : null}
-                </p>
+              <li
+                key={`${day.repHrId}:${day.date}:${day.kind}`}
+                className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-black text-slate-900">
+                    {day.label} · {day.repName}
+                    {day.offPlan ? (
+                      <span className="ml-2 border border-orange-300 px-1.5 py-0.5 text-phx-2xs font-black uppercase tracking-[0.14em] text-orange-700">
+                        Not in your plan
+                      </span>
+                    ) : null}
+                    {day.draftReportId ? <span className="ml-2 text-xs font-bold text-slate-500">Draft started</span> : null}
+                  </p>
+                  <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600">{day.kindLabel}</p>
+                </div>
                 <Link
                   className={cn(phxButtonAccentClassName, "shrink-0 justify-center")}
-                  href={withDate(
-                    repDevelopmentHref(repHref(day.repHrId), { report: day.draftReportId ?? "new", tab: "coaching" }),
-                    day.draftReportId ? null : day.date,
-                  )}
+                  href={
+                    day.kind === "report"
+                      ? withDate(
+                          repDevelopmentHref(repHref(day.repHrId), { report: day.draftReportId ?? "new", tab: "coaching" }),
+                          day.draftReportId ? null : day.date,
+                        )
+                      : repDevelopmentHref(repHref(day.repHrId), { tab: "coaching" })
+                  }
                 >
-                  {day.draftReportId ? "Finish the report" : "Write the report"}
+                  {day.kind !== "report" ? "Choose why" : day.draftReportId ? "Finish the report" : "Write the report"}
                 </Link>
               </li>
             ))}
