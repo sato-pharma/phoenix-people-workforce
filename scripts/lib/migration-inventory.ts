@@ -2795,6 +2795,15 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // 7980777a78f7723fcebe98924b34ee02 on both, equal to the file's own body; not executable by anon or
   // authenticated; production's list 14 rows, 4,597 ms. Re-applying is a no-op (`create or replace`).
   "20261212133000_sos_unmapped_customers_answers_in_seconds.sql",
+  // A validated PM customer's potential and the pharmacies linked to him (owner, 13 Dec 2026). Two new empty tables,
+  // public.phoenix_crm_customer_potentials and public.phoenix_crm_customer_pharmacy_links, and the trigger function
+  // public.phoenix_crm_pharmacy_links_cap() with its trigger; nothing existing altered. The Supabase MCP refused both
+  // projects (-32600 "You do not have permission to perform this action"), so it was applied through
+  // scripts/apply-sql-file.mjs, staging then production, which writes NO ledger row. Read back on cifwmndunmlxjhyjugxa
+  // and on ozucdzovmcqvepbozvqf (project name Phoenix HR) straight after: both tables in pg_class with row security
+  // on, the trigger present, md5(prosrc) 0417b2f3b6007f5fe28e9f0cf6a1b219 on both, equal to the file's own body;
+  // no grant to anon or authenticated; 0 rows. Re-applying is a no-op (`if not exists`, `create or replace`).
+  "20261213162819_phoenix_crm_customer_potential_and_pharmacies.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };

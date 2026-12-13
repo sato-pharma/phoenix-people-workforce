@@ -24,6 +24,7 @@ import { alarmGlowRef } from "@/components/layout/alarm-glow";
 // line in one file rather than a hunt through the rail (CLAUDE.md, "Global edit points").
 import { systemAssets } from "@/config/system-settings";
 import {
+  Pill,
   Menu,
   Search,
   CalendarClock,
@@ -388,6 +389,7 @@ function buildEmployeePortalSections({
   showDoubleVisitRequestsTab = false,
   showMyMapTab = false,
   showFarVisitWeekTab = false,
+  showCustomerPotentialTab = false,
   showDailyForecastTab = false,
   showDeductionsTab = true,
   showMyCoachingTab: _showMyCoachingTab = false,
@@ -510,6 +512,9 @@ function buildEmployeePortalSections({
         // Far-visit week — each rep's week, clean or rejected day by day, with the map behind a rejected visit
         // (owner, 28 Nov 2026). `canReadFarVisitWeekReport` through `phoenixCrmSidebarEntries`; the page gates again.
         ...(showFarVisitWeekTab ? [{ href: "/employee-portals/far-visit-week", label: "Far-visit week", icon: CalendarRange }] : []),
+        // Customer potential — each PM customer's prescriptions a month per product and his pharmacies, read only
+        // (owner, 13 Dec 2026). `canReadPotentialBoard` through `phoenixCrmSidebarEntries`; the page gates again.
+        ...(showCustomerPotentialTab ? [{ href: "/employee-portals/customer-potential", label: "Customer potential", icon: Pill }] : []),
       ],
     },
     {

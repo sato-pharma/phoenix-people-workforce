@@ -86,6 +86,7 @@ export default async function PayslipsPage() {
     phoenixCrm.doubleVisitRequests,
     phoenixCrm.myMap,
     phoenixCrm.farVisitWeek,
+    phoenixCrm.customerPotential,
   );
 
   if (navigationMode === "admin") {

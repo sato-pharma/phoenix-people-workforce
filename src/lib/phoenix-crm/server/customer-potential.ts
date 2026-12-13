@@ -5,8 +5,9 @@
  * WHO DOES WHAT
  *   - The territory's rep fills an EMPTY potential box and links pharmacies (`territoryForRepWrite`). A box
  *     he saved, and a pharmacy he linked, are his no longer: he can neither change nor remove them.
- *   - Everybody who can open the customer reads the same section (`territoryForView`): the District
- *     Manager, SFE, the CEO and the Super Admin, each through the list's own seat gate.
+ *   - The people the owner named read the same section, read only (`readsPotentialOnCustomerPage`): the
+ *     District Manager and the managers above him, SFE and the Super Admin, each through the list's own seat
+ *     gate. The CEO opens the customer but was not named, so the section is not drawn for him.
  *   - The territory's reviewer (the rep's manager) writes the Sato code of a direct-order pharmacy the
  *     system could not match (`canReviewTerritory`).
  *   - The System Administrator alone changes or removes a saved box or a linked pharmacy, and corrects a
@@ -63,6 +64,7 @@ import {
   type PhoenixCrmViewer,
 } from "@/lib/phoenix-crm/server/access";
 import { numberOrNull, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
+import { readsPotentialOnCustomerPage } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { lineProductsByFamily, type LineProductFamily } from "@/lib/phoenix-crm/server/products";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -103,6 +105,8 @@ export type LinkedPharmacy = {
 export type RecommendedPharmacy = { key: string; name: string; distanceMeters: number; satoCode: string | null; sourceText: string };
 
 export type CustomerPotentialView = {
+  /** False when this viewer is not one the owner named: the section is not drawn at all. */
+  shown: boolean;
   /** False on a customer this section is not for: an AM customer, a pharmacy, or a PM customer not validated yet. */
   applies: boolean;
   notApplyingText: string | null;
@@ -369,6 +373,7 @@ export async function loadCustomerPotential(
   const customer = await readCustomer(seat, isTest, customerId);
   const administer = canOverrideDecision(viewer, isTest);
   const base: CustomerPotentialView = {
+    shown: readsPotentialOnCustomerPage(viewer, seat),
     applies: false,
     notApplyingText: ONLY_PM_VALIDATED,
     lineName: seat.lineName,
@@ -380,7 +385,7 @@ export async function loadCustomerPotential(
     can: { fill: false, link: false, setSatoCode: false, administer },
     cannotChangeText: CANNOT_CHANGE_LATER,
   };
-  if (!applies(customer)) return base;
+  if (!base.shown || !applies(customer)) return base;
 
   const [families, potentials, links, clinics] = await Promise.all([
     lineProductsByFamily(seat.lineName),

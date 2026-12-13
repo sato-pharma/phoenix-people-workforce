@@ -329,3 +329,11 @@ export function potentialByPharmacy(
     (left, right) => right.customers.length - left.customers.length || left.pharmacyName.localeCompare(right.pharmacyName),
   );
 }
+
+/** "Saginkgo 5 · Royafloxacin 7", for a cell or a card. */
+export function potentialText(potential: ReadonlyArray<PotentialEntry> | Record<string, number>): string {
+  const entries = Array.isArray(potential)
+    ? (potential as ReadonlyArray<PotentialEntry>).map((entry) => [entry.family, entry.rxPerMonth] as const)
+    : Object.entries(potential as Record<string, number>).sort(([left], [right]) => left.localeCompare(right));
+  return entries.map(([family, rx]) => `${family} ${rx}`).join(" · ");
+}

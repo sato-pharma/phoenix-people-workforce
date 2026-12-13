@@ -140,6 +140,7 @@ export default async function EmployeePortalProfilePage() {
     phoenixCrm.doubleVisitRequests,
     phoenixCrm.myMap,
     phoenixCrm.farVisitWeek,
+    phoenixCrm.customerPotential,
   );
 
   const employmentRows: Array<{
