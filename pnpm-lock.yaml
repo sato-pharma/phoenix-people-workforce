@@ -119,8 +119,8 @@ importers:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.17)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nodemailer:
-        specifier: ^10.0.11
-        version: 10.6.3
+        specifier: ^10.6.4
+        version: 10.6.4
       openai:
         specifier: ^7.45.1
         version: 7.71.0(google-auth-library@11.3.3)(undici@7.30.1)(ws@8.23.0)(zod@4.6.7)
@@ -4005,6 +4005,10 @@ packages:
 
   nodemailer@10.6.3:
     resolution: {integrity: sha512-Dv3Q5hYfKOhVzrs6NeJDJm29wurE9pgoVLu7u/o7yvyRQxh1TFTVMPmBtgAZA7SS3SP2nC3RcwMf7vgxlyc21g==}
+    engines: {node: '>=20.0.0'}
+
+  nodemailer@10.6.4:
+    resolution: {integrity: sha512-uyC6SAynzDI8ANWhtOHb0crABGYgcCGXDLaavYYIH/NqL8upzRfAL/SW8LXPPx93JVFAqKMV6TFTPTc1HfRvxQ==}
     engines: {node: '>=20.0.0'}
 
   normalize-path@3.0.0:
@@ -8844,6 +8848,8 @@ snapshots:
   node-releases@2.0.67: {}
 
   nodemailer@10.6.3: {}
+
+  nodemailer@10.6.4: {}
 
   normalize-path@3.0.0: {}
 
