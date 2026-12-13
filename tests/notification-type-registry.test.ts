@@ -31,11 +31,12 @@ import { scanNotificationSendSites, scanUnkeyedSendFiles, type NotificationSendS
  */
 const ACKNOWLEDGED: ReadonlyArray<{ file: string; text: string } & ({ forwards: true } | { values: readonly string[] })> = [
   { file: "src/lib/automated-payroll/notify.ts", text: "input.eventType", forwards: true },
-  // Rep Development: one sender for the five save events (repDevelopmentEventTypes) and the weekly list.
+  // Rep Development: one sender for the save events (repDevelopmentEventTypes), the weekly list and the
+  // morning reminder of the owed Field Coaching Reports.
   {
     file: "src/lib/coaching/rep-development/notify.ts",
     text: "notice.eventType",
-    values: ["coaching_shared", "coaching_rep_acknowledged", "coaching_training_manager_acknowledged", "survey_manager_handed_in", "survey_self_handed_in", "appraisal_shared", "appraisal_signed", "weekly_waiting_list"],
+    values: ["coaching_shared", "coaching_rep_acknowledged", "coaching_training_manager_acknowledged", "survey_manager_handed_in", "survey_self_handed_in", "appraisal_shared", "appraisal_signed", "weekly_waiting_list", "coaching_report_owed"],
   },
   { file: "src/lib/conversations/notify.ts", text: "input.module", forwards: true },
   { file: "src/lib/conversations/notify.ts", text: "input.eventType", forwards: true },

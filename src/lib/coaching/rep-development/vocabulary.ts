@@ -171,6 +171,43 @@ export const fieldCoachingLabels = {
   date: "Date",
 } as const;
 
+/**
+ * THE FOLLOW-UP OF THE LAST VISIT (owner, 13 Dec 2026, Salma Labib: the agreed actions are followed up
+ * at the next visit). Every report after the first opens with what was agreed last time, and each
+ * action is marked before the report is shared.
+ */
+export const fieldCoachingFollowUpOutcomes = { done: "Done", partly: "Partly", notYet: "Not yet" } as const;
+export type FieldCoachingFollowUpOutcome = keyof typeof fieldCoachingFollowUpOutcomes;
+
+export const fieldCoachingFollowUpLabels = {
+  heading: "Agreed last visit",
+  lead: "Mark how each action agreed at the last coaching visit went, before you rate this visit.",
+  outcome: "How it went",
+  note: "Note",
+  none: "Nothing was agreed at the last visit.",
+} as const;
+
+/** The four acknowledgements of the chain, in order, as the tracker on every report names them. */
+export const fieldCoachingChainSteps = [
+  { key: "shared", label: "District Manager shares" },
+  { key: "rep", label: "Medical Rep acknowledges" },
+  { key: "trainingManager", label: "Training Manager acknowledges" },
+  { key: "secondLine", label: "Second line acknowledges" },
+] as const;
+
+/**
+ * Who follows a gap up. THE OWNER'S GOLDEN RULE: product and medical knowledge belongs to the line's
+ * Product Manager, never the Training Manager (.claude/rules/coaching.md) — so on the board the
+ * "Medical / product knowledge" skill is marked for him, and every other skill for her.
+ */
+export const fieldCoachingProductManagerSkills: ReadonlySet<string> = new Set(["medical_product_knowledge"]);
+
+export function fieldCoachingSkillOwner(skillKey: string): string {
+  return fieldCoachingProductManagerSkills.has(skillKey)
+    ? competencyTrainingOwners.productManager
+    : competencyTrainingOwners.trainingManager;
+}
+
 // ─── 2. MR Competency Survey ──────────────────────────────────────────────────
 
 export const competencySurveyTitle = "MR Competency Survey";

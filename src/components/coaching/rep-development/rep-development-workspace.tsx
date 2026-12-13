@@ -12,7 +12,8 @@
 // them — and the reports waiting for this viewer's acknowledgement (the Training Manager's, then the
 // second line's; coaching-chain.ts).
 // The Training Manager and the Super Admin also get a Settings tab beside the list
-// (rep-development-settings.tsx); nobody else is sent it.
+// (rep-development-settings.tsx); nobody else is sent it. The Training Manager and the managers above
+// the District Managers get the Field coaching board as a tab too (field-coaching-board.tsx).
 // Every table fits its own width — all columns when there is room, one card per row when
 // there is not; never a sideways scroll.
 
@@ -205,5 +206,11 @@ export function RepDevelopmentWorkspace({
     </div>
   );
 
-  return data.viewer.canChangeSettings ? <RepDevelopmentViews>{list}</RepDevelopmentViews> : list;
+  return data.viewer.canChangeSettings || data.viewer.canOpenBoard ? (
+    <RepDevelopmentViews board={data.viewer.canOpenBoard} settings={data.viewer.canChangeSettings}>
+      {list}
+    </RepDevelopmentViews>
+  ) : (
+    list
+  );
 }

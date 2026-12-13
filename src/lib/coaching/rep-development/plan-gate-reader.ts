@@ -17,7 +17,7 @@ import {
 } from "@/lib/coaching/rep-development/plan-gate";
 import { addDaysIso } from "@/lib/crm/dates";
 import { getEmployeeDirectoryRows, type EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
-import { hrIdLookupKeys, hrIdsMatch } from "@/lib/hr-id";
+import { canonicalHrIdKey, hrIdLookupKeys, hrIdsMatch } from "@/lib/hr-id";
 import { validationError } from "@/lib/http/api-errors";
 import { cairoBusinessDay } from "@/lib/phoenix-crm/calendar";
 import { countsAsManagersDoubleVisit } from "@/lib/phoenix-crm/double-visit-plan-rules";
@@ -38,8 +38,28 @@ type VisitRow = { id: string; rep_hr_id: string | null; visit_date: string | nul
  * visit; `countsAsManagersDoubleVisit` keeps the visits that are his.
  */
 export async function loadConfirmedRepDays(input: { managerHrId: string; from: string; to: string }): Promise<ConfirmedRepDay[]> {
-  const keys = hrIdLookupKeys(input.managerHrId);
-  if (keys.length === 0 || input.to < input.from) return [];
+  const byManager = await loadConfirmedRepDaysByManager({ from: input.from, managerHrIds: [input.managerHrId], to: input.to });
+  return byManager.get(canonicalHrIdKey(input.managerHrId) ?? "") ?? [];
+}
+
+/**
+ * The same, for many District Managers in the same two reads (the weekly list, the Field coaching board and
+ * the morning reminder ask for every District Manager at once). Keyed by `canonicalHrIdKey` of each manager
+ * asked for; a manager with no confirmed day has an empty list.
+ */
+export async function loadConfirmedRepDaysByManager(input: {
+  managerHrIds: readonly string[];
+  from: string;
+  to: string;
+}): Promise<Map<string, ConfirmedRepDay[]>> {
+  const managerOf = new Map<string, string>();
+  for (const hrId of input.managerHrIds) {
+    const managerKey = canonicalHrIdKey(hrId);
+    if (managerKey && !managerOf.has(managerKey)) managerOf.set(managerKey, hrId);
+  }
+  const result = new Map<string, ConfirmedRepDay[]>([...managerOf.keys()].map((managerKey) => [managerKey, []]));
+  const keys = [...new Set([...managerOf.values()].flatMap((hrId) => hrIdLookupKeys(hrId)))];
+  if (keys.length === 0 || input.to < input.from) return result;
   const readBy = (column: "manager_hr_id" | "senior_hr_id") =>
     fetchAllRowsKeyset<VisitRow>(
       () =>
@@ -56,14 +76,22 @@ export async function loadConfirmedRepDays(input: { managerHrId: string; from: s
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
     );
   const [asManager, asSenior] = await Promise.all([readBy("manager_hr_id"), readBy("senior_hr_id")]);
-  const days = new Map<string, ConfirmedRepDay>();
+  const days = new Map<string, Map<string, ConfirmedRepDay>>();
   for (const row of [...asManager, ...asSenior]) {
     const date = row.visit_date ? String(row.visit_date).slice(0, 10) : null;
     if (!row.rep_hr_id || !date) continue;
-    if (!countsAsManagersDoubleVisit({ kind: row.kind, managerHrId: row.manager_hr_id, seniorHrId: row.senior_hr_id }, input.managerHrId)) continue;
-    days.set(`${row.rep_hr_id.toUpperCase()}|${date}`, { date, repHrId: row.rep_hr_id });
+    // Only the managers this visit names can own it; each is asked the manager report's own rule.
+    for (const named of new Set([canonicalHrIdKey(row.manager_hr_id), canonicalHrIdKey(row.senior_hr_id)])) {
+      const managerHrId = named ? managerOf.get(named) : undefined;
+      if (!named || !managerHrId) continue;
+      if (!countsAsManagersDoubleVisit({ kind: row.kind, managerHrId: row.manager_hr_id, seniorHrId: row.senior_hr_id }, managerHrId)) continue;
+      const mine = days.get(named) ?? new Map<string, ConfirmedRepDay>();
+      mine.set(`${row.rep_hr_id.toUpperCase()}|${date}`, { date, repHrId: row.rep_hr_id });
+      days.set(named, mine);
+    }
   }
-  return [...days.values()];
+  for (const [managerKey, mine] of days) result.set(managerKey, [...mine.values()]);
+  return result;
 }
 
 /**
@@ -79,20 +107,49 @@ export async function loadOwedFieldCoachingDays(input: {
   /** The Cairo visit day; read from the clock when not given. */
   visitDay?: string;
 }): Promise<OwedRepDay[]> {
-  if (input.to < FIELD_COACHING_REQUIRED_FROM) return [];
-  const halves = await loadManagerPlanHalfDays({
-    customerCounts: false,
-    from: FIELD_COACHING_REQUIRED_FROM,
-    isTest: false,
+  const byManager = await loadOwedFieldCoachingDaysByManager({
+    directory: input.directory,
     managerHrIds: [input.managerHrId],
-    plannerKinds: ["dm"],
     to: input.to,
+    visitDay: input.visitDay,
   });
-  const planned = halves
-    .filter((half) => half.kind === "with_rep" && half.repHrId)
-    .map((half) => ({ date: half.date, repHrId: half.repHrId as string }));
-  const confirmed = await loadConfirmedRepDays({ from: FIELD_COACHING_REQUIRED_FROM, managerHrId: input.managerHrId, to: input.to });
-  if (planned.length === 0 && confirmed.length === 0) return [];
+  return byManager.get(canonicalHrIdKey(input.managerHrId) ?? "") ?? [];
+}
+
+/**
+ * The same, for many District Managers in ONE read of the plans, the same two of the visits and ONE of the
+ * reports (the weekly list, the Field coaching board and the morning reminder ask for every District Manager
+ * at once). Keyed by `canonicalHrIdKey` of each manager asked for; a manager who owes nothing has an empty list.
+ */
+export async function loadOwedFieldCoachingDaysByManager(input: {
+  managerHrIds: readonly string[];
+  to: string;
+  directory?: readonly EmployeeDirectoryRow[];
+  /** The Cairo visit day; read from the clock when not given. */
+  visitDay?: string;
+}): Promise<Map<string, OwedRepDay[]>> {
+  const result = new Map<string, OwedRepDay[]>();
+  const managers = [...new Set(input.managerHrIds.map((hrId) => canonicalHrIdKey(hrId)).filter((managerKey): managerKey is string => Boolean(managerKey)))];
+  for (const managerKey of managers) result.set(managerKey, []);
+  if (managers.length === 0 || input.to < FIELD_COACHING_REQUIRED_FROM) return result;
+  const [halves, confirmedByManager] = await Promise.all([
+    loadManagerPlanHalfDays({
+      customerCounts: false,
+      from: FIELD_COACHING_REQUIRED_FROM,
+      isTest: false,
+      managerHrIds: input.managerHrIds,
+      plannerKinds: ["dm"],
+      to: input.to,
+    }),
+    loadConfirmedRepDaysByManager({ from: FIELD_COACHING_REQUIRED_FROM, managerHrIds: input.managerHrIds, to: input.to }),
+  ]);
+  const plannedByManager = new Map<string, Array<{ date: string; repHrId: string }>>();
+  for (const half of halves) {
+    if (half.kind !== "with_rep" || !half.repHrId) continue;
+    const managerKey = canonicalHrIdKey(half.managerHrId) ?? "";
+    plannedByManager.set(managerKey, [...(plannedByManager.get(managerKey) ?? []), { date: half.date, repHrId: half.repHrId }]);
+  }
+  if (plannedByManager.size === 0 && [...confirmedByManager.values()].every((days) => days.length === 0)) return result;
 
   const filedRows = await fetchAllRows<{
     rep_hr_id: string;
@@ -121,23 +178,33 @@ export async function loadOwedFieldCoachingDays(input: {
 
   const directory = input.directory ?? (await getEmployeeDirectoryRows({ includeInactive: true }));
   const find = (hrId: string) => directory.find((person) => hrIdsMatch(person.hrId, hrId)) ?? null;
-  const manager = { hrId: find(input.managerHrId)?.hrId ?? input.managerHrId, role: "District Manager" as const };
-  return owedFieldCoachingDays({
-    confirmed,
-    filed,
-    managerHrId: input.managerHrId,
-    // A rep he can no longer write for — gone, or moved to another team — owes nothing.
-    mayWriteFor: (repHrId) => {
-      const rep = find(repHrId);
-      return Boolean(rep && isActive(rep) && isRepDevelopmentRep(rep) && canFillForRep(manager, rep));
-    },
-    nameOf: (repHrId) => {
-      const rep = find(repHrId);
-      return (rep && (rep.displayName || rep.fullName)) || "A Medical Representative";
-    },
-    planned,
-    visitDay: input.visitDay ?? cairoBusinessDay(new Date()),
-  });
+  const visitDay = input.visitDay ?? cairoBusinessDay(new Date());
+  for (const managerKey of managers) {
+    const planned = plannedByManager.get(managerKey) ?? [];
+    const confirmed = confirmedByManager.get(managerKey) ?? [];
+    if (planned.length === 0 && confirmed.length === 0) continue;
+    const manager = { hrId: find(managerKey)?.hrId ?? managerKey, role: "District Manager" as const };
+    result.set(
+      managerKey,
+      owedFieldCoachingDays({
+        confirmed,
+        filed,
+        managerHrId: manager.hrId,
+        // A rep he can no longer write for — gone, or moved to another team — owes nothing.
+        mayWriteFor: (repHrId) => {
+          const rep = find(repHrId);
+          return Boolean(rep && isActive(rep) && isRepDevelopmentRep(rep) && canFillForRep(manager, rep));
+        },
+        nameOf: (repHrId) => {
+          const rep = find(repHrId);
+          return (rep && (rep.displayName || rep.fullName)) || "A Medical Representative";
+        },
+        planned,
+        visitDay,
+      }),
+    );
+  }
+  return result;
 }
 
 /**

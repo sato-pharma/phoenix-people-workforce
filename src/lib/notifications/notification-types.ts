@@ -101,6 +101,7 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   { module: "rep_development", eventType: "appraisal_shared", label: "A Performance Appraisal was shared and is waiting for the HR / L&D signature", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "appraisal_signed", label: "A Performance Appraisal was signed by HR / L&D", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "weekly_waiting_list", label: "The weekly list of Rep Development steps waiting on you", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  { module: "rep_development", eventType: "coaching_report_owed", label: "The Field Coaching Reports you owe before your next weekly plan", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "business_card_requests", eventType: "business_card_request_created", label: "A new business card request", sentFrom: ["src/lib/business-cards/request-service.ts"] },
   { module: "support_requests", eventType: "support_request_created", label: "A new support request", sentFrom: ["src/lib/support-requests/service.ts"] },
   // Phoenix Support, the Telegram support bot (docs/phoenix-support.md): to the Super Admin alone, on the bell,

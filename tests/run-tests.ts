@@ -780,6 +780,7 @@ import { runRepDevelopmentNextStepTests } from "./rep-development-next-step.test
 import { runRepDevelopmentNotifyTests } from "./rep-development-notify.test.ts";
 import { runRepDevelopmentSettingsTests } from "./rep-development-settings.test.ts";
 import { runRepDevelopmentPlanGateTests } from "./rep-development-plan-gate.test.ts";
+import { runRepDevelopmentCoachingPolishTests } from "./rep-development-coaching-polish.test.ts";
 import { runCoachingOldFormRetiredTests } from "./coaching-old-form-retired.test.ts";
 import { runSalesOthersBucketTests } from "./sales-others-bucket.test.ts";
 import { runSalesRoleMappingTests } from "./sales-role-mapping.test.ts";
@@ -5119,6 +5120,7 @@ await runTest("Rep Development: each rep's next step follows the forms' order an
 await runTest("Rep Development reminders: a Medical Rep is told nothing while it is closed to reps, the presser is never told, the channels follow the Settings tab, the weekly list reaches only somebody with a step waiting, and the route tells people after the reply", runRepDevelopmentNotifyTests);
 await runTest("Rep Development settings: the overdue days, the reminder switches and the two KPI measures are kept only when they fit, a rep is overdue by the days set and never by guess, and only the Training Manager and the Super Admin reach the tab", runRepDevelopmentSettingsTests);
 await runTest("Rep Development plan gate: a District Manager owes a Field Coaching Report for every day a rep confirmed with him and a picked reason for every planned day the rep did not, from 2 Jan 2027, and cannot send next week's plan until they are done; the rep, the Training Manager and the second line acknowledge in that order", runRepDevelopmentPlanGateTests);
+await runTest("Rep Development Field Coaching Report polish: it cannot be shared until every skill is rated or N/O, a low score explained and the plan written; it follows up the last visit's actions; Phoenix CRM suggests the calls, specialties and next visit; the Training Manager's board counts planned, shared and owed days per District Manager; the paper prints in the house identity; each working morning a District Manager who owes a report is told which, on the bell and Telegram, never email", runRepDevelopmentCoachingPolishTests);
 await runTest("the old coaching form takes no new reports — create and import refuse with 410, acknowledging an old report still works", runCoachingOldFormRetiredTests);
 await runTest("rls gap closure", runRlsGapClosureTests);
 await runTest("sales others bucket", runSalesOthersBucketTests);

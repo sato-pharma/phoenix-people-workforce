@@ -39,15 +39,17 @@ import {
 } from "@/lib/coaching/rep-development/settings";
 import { appraisalKpis, fieldCoachingTitle, repDevelopmentTabs } from "@/lib/coaching/rep-development/vocabulary";
 
+import { FieldCoachingBoard } from "./field-coaching-board";
 import { RailNote, formatSignedDay } from "./rep-development-parts";
 
 const SETTINGS_API = "/api/coaching/rep-development/settings";
 
-// ─── The two views of the list page ───────────────────────────────────────────
-// Which one is open is the address's own #settings, so the tab is a link: it can be shared, the
+// ─── The views of the list page ───────────────────────────────────────────────
+// Which one is open is the address's own #board or #settings, so a tab is a link: it can be shared, the
 // browser's Back leaves it, and nothing is asked of the server to switch.
 
 const SETTINGS_HASH = "#settings";
+const BOARD_HASH = "#board";
 
 function subscribeToHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
@@ -57,16 +59,28 @@ function subscribeToHash(onChange: () => void) {
 const viewTabClassName = "relative px-4 py-2 text-phx-xs font-black uppercase tracking-wide transition";
 
 /**
- * The list page for somebody who changes the settings: the list, and a Settings tab beside it. The
- * settings are read only when the tab is opened. Everybody else is given the list with no tabs.
+ * The list page with its tabs: the list; the Field coaching board for the Training Manager and the
+ * managers above the District Managers (owner, 13 Dec 2026); and the Settings for the Training
+ * Manager and the Super Admin. A tab's panel is read only when it is opened. Somebody given neither is
+ * sent the list with no tabs (rep-development-workspace.tsx).
  */
-export function RepDevelopmentViews({ children }: { children: ReactNode }) {
+export function RepDevelopmentViews({
+  children,
+  board = false,
+  settings = false,
+}: {
+  children: ReactNode;
+  /** The Field coaching tab (canOpenFieldCoachingBoard). */
+  board?: boolean;
+  /** The Settings tab (canChangeRepDevelopmentSettings). */
+  settings?: boolean;
+}) {
   const hash = useSyncExternalStore(
     subscribeToHash,
     () => window.location.hash,
     () => "",
   );
-  const onSettings = hash === SETTINGS_HASH;
+  const view = settings && hash === SETTINGS_HASH ? "settings" : board && hash === BOARD_HASH ? "board" : "list";
   const tab = (label: string, href: string, active: boolean) => (
     <a
       aria-current={active ? "page" : undefined}
@@ -80,10 +94,11 @@ export function RepDevelopmentViews({ children }: { children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-4">
       <nav aria-label="Rep Development" className="flex min-w-0 flex-wrap items-stretch border border-slate-200 bg-white">
-        {tab("Medical Representatives", "#list", !onSettings)}
-        {tab("Settings", SETTINGS_HASH, onSettings)}
+        {tab("Medical Representatives", "#list", view === "list")}
+        {board ? tab("Field coaching", BOARD_HASH, view === "board") : null}
+        {settings ? tab("Settings", SETTINGS_HASH, view === "settings") : null}
       </nav>
-      {onSettings ? <RepDevelopmentSettingsPanel /> : children}
+      {view === "settings" ? <RepDevelopmentSettingsPanel /> : view === "board" ? <FieldCoachingBoard /> : children}
     </div>
   );
 }
