@@ -121,8 +121,9 @@ while ($true) {
   # localhost:3001 = a pull request preview beside the live version (owner, 2026-11-23: side by side), forwarded only
   # when nothing on this laptop already listens there, so a local dev server on 3001 is never fought.
   $fwd = @('-L', '127.0.0.1:3000:127.0.0.1:3000')
-  # The preview port belongs to the home spare only (spare-preview.ps1); the office spare runs no preview.
-  if ($which -eq 'home' -and -not (Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue)) { $fwd += @('-L', '127.0.0.1:3001:127.0.0.1:3001') }
+  # Both spares run previews since 2026-12-13 (owner: "see whats the issue in the office spare and fix" - the office spare
+  # had no preview route, so "Preview 1090" failed while the home spare was off the Wi-Fi): office-spare-preview.ps1.
+  if (-not (Get-NetTCPConnection -LocalPort 3001 -State Listen -ErrorAction SilentlyContinue)) { $fwd += @('-L', '127.0.0.1:3001:127.0.0.1:3001') }
   $target = "$spareUser@$addr"; $hostKey = @()
   if ($which -eq 'office') {
     $officeUser = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'office-spare-user.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)".Trim()

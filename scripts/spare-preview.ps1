@@ -39,6 +39,20 @@
 #>
 param([Parameter(Position = 0)][string]$Pr = 'status', [double]$Hours = 2, [int]$Back = 1)
 $ErrorActionPreference = 'Continue'
+# THE OFFICE SPARE WHEN THE HOME ONE IS AWAY (owner, 2026-12-13: "see whats the issue in the office spare and fix", after
+# "Preview 1090" failed with the home spare off the Wi-Fi while the office spare served localhost:3000). The home spare
+# is asked for its ssh port for 5 seconds; if it does not answer and the office spare does, the whole request -
+# a number, status or stop - goes to office-spare-preview.ps1, the Windows twin of what follows.
+function Answers([string]$address) {
+  if (-not $address) { return $false }
+  $c = New-Object Net.Sockets.TcpClient
+  try { $r = $c.BeginConnect($address, 22, $null, $null); return ($r.AsyncWaitHandle.WaitOne(5000) -and $c.Connected) } catch { return $false } finally { $c.Close() }
+}
+$homeAddr = "$(& "$PSScriptRoot\spare-address.ps1" | Select-Object -Last 1)".Trim()
+if (-not (Answers $homeAddr)) {
+  $officeAddr = "$(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'office-spare-address.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)".Trim()
+  if (Answers $officeAddr) { & "$PSScriptRoot\office-spare-preview.ps1" -Pr $Pr -Hours $Hours; exit $LASTEXITCODE }
+}
 $repo = 'F:\Phoenix Workforce\phoenix-workforce'
 $gh = 'sato-pharma/phoenix-people-workforce'
 $key = Join-Path $env:USERPROFILE '.ssh\phoenix_spare_ed25519'

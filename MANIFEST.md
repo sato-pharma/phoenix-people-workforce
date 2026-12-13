@@ -78,6 +78,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/office-spare-finish.ps1` | 22899 | `cb736fb0b3e11e05` |
 | `scripts/office-spare-follow-production.ps1` | 11939 | `85b5ebd80b64078f` |
 | `scripts/office-spare-offline-fetch.ps1` | 5368 | `8f77fd268c2d77eb` |
+| `scripts/office-spare-preview.ps1` | 17297 | `ab369e95edd1a557` |
 | `scripts/office-spare-setup.cmd` | 531 | `ba2e4059d9a740db` |
 | `scripts/office-spare-setup.ps1` | 15975 | `7204754d00cf2eaf` |
 | `scripts/office-spare-test.ps1` | 12288 | `c1654df9c16d6bfe` |
@@ -147,7 +148,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-power-key.sh` | 916 | `4a690712d99f6f47` |
 | `scripts/spare-preview-run.sh` | 2873 | `388a178984a32517` |
 | `scripts/spare-preview-setup.sh` | 2795 | `45fca270fca8ebb7` |
-| `scripts/spare-preview.ps1` | 15734 | `02b7e2064cf78101` |
+| `scripts/spare-preview.ps1` | 16865 | `21e704bb6e52f766` |
 | `scripts/spare-rebuild.ps1` | 16316 | `5b795fcfadebcab4` |
 | `scripts/spare-role-check.sh` | 7234 | `9bea84102225c1f4` |
 | `scripts/spare-screen-stream.mjs` | 3929 | `cdeb283945002b63` |
@@ -159,7 +160,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/spare-telegram.ps1` | 2762 | `6f08e84e95cf8f22` |
 | `scripts/spare-test-one.ps1` | 5526 | `ca5f2ffe5c9bcd54` |
 | `scripts/spare-test.ps1` | 11389 | `63b5d9447dbc217e` |
-| `scripts/spare-tunnel.ps1` | 12073 | `2b67a11b611e0c52` |
+| `scripts/spare-tunnel.ps1` | 12184 | `011e7e3f54f88fd9` |
 | `scripts/spare-wifi-join.sh` | 4630 | `23e6b69f39ec8975` |
 | `scripts/spare-wifi-rejoin.sh` | 5266 | `5a6a6736e2cd1647` |
 | `scripts/spare-wifi-switch.ps1` | 12005 | `34cb56ae726f20fe` |
