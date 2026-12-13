@@ -67,6 +67,13 @@ import { numberOrNull, textOrNull, throwIfError } from "@/lib/phoenix-crm/server
 import { readsPotentialOnCustomerPage } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { lineProductsByFamily, type LineProductFamily } from "@/lib/phoenix-crm/server/products";
+import {
+  findDirectOrderPharmacyByCode,
+  loadDirectOrderPharmacyRefs,
+  readDirectOrderValidationsInBox,
+  readMarketingDirectOrderVenues,
+  readMarketingPharmaciesInBox,
+} from "@/lib/direct-orders/pharmacy-sightings";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -152,19 +159,20 @@ async function readPotentials(customerId: string): Promise<Row[]> {
 
 // ── Where pharmacies stand ─────────────────────────────────────────────────────────────────────
 
-const DIRECT_ORDER_VALIDATED = ["matched_existing", "approved_new"];
-
 /**
  * Every pharmacy with a known location inside the box: a Phoenix CRM pharmacy's pin, a marketing
  * pharmacy's captured location, and a direct-order pharmacy's validation photo (its captured reading when
  * the photo carries none). A marketing pharmacy linked to a direct-order pharmacy carries that pharmacy's
  * Sato code. A box about 3 km across holds tens of pharmacies, so the reads are not paged.
+ *
+ * The marketing and direct-order reads are Direct Orders' own (`@/lib/direct-orders/pharmacy-sightings`):
+ * outside its tables Phoenix CRM reads only the organogram, people's names and the product list.
  */
 export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>, radiusMeters = PHARMACY_LINK_RADIUS_METERS + 100): Promise<PharmacySighting[]> {
   const box = searchBox(clinics, radiusMeters);
   if (!box) return [];
   const supabase = getSupabaseAdmin();
-  const [crm, marketing, byCapture, byPhoto, linked] = await Promise.all([
+  const [crm, marketingRows, validationRows, linked] = await Promise.all([
     supabase
       .from("phoenix_crm_customers")
       .select("id, name, pharmacy_pin_lat, pharmacy_pin_lon")
@@ -174,31 +182,8 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       .lte("pharmacy_pin_lat", box.maxLat)
       .gte("pharmacy_pin_lon", box.minLon)
       .lte("pharmacy_pin_lon", box.maxLon),
-    supabase
-      .from("marketing_pharmacies")
-      .select("id, display_name, captured_latitude, captured_longitude")
-      .eq("active", true)
-      .is("merged_into_pharmacy_id", null)
-      .gte("captured_latitude", box.minLat)
-      .lte("captured_latitude", box.maxLat)
-      .gte("captured_longitude", box.minLon)
-      .lte("captured_longitude", box.maxLon),
-    supabase
-      .from("direct_order_pharmacy_validations")
-      .select("pharmacy_id, claimed_pharmacy_name, captured_latitude, captured_longitude, photo_latitude, photo_longitude")
-      .in("status", DIRECT_ORDER_VALIDATED)
-      .gte("captured_latitude", box.minLat)
-      .lte("captured_latitude", box.maxLat)
-      .gte("captured_longitude", box.minLon)
-      .lte("captured_longitude", box.maxLon),
-    supabase
-      .from("direct_order_pharmacy_validations")
-      .select("pharmacy_id, claimed_pharmacy_name, captured_latitude, captured_longitude, photo_latitude, photo_longitude")
-      .in("status", DIRECT_ORDER_VALIDATED)
-      .gte("photo_latitude", box.minLat)
-      .lte("photo_latitude", box.maxLat)
-      .gte("photo_longitude", box.minLon)
-      .lte("photo_longitude", box.maxLon),
+    readMarketingPharmaciesInBox(box),
+    readDirectOrderValidationsInBox(box),
     // Pharmacies already linked to another customer — a pharmacy added by hand stands only here.
     supabase
       .from(LINKS)
@@ -211,30 +196,13 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       .lte("lon", box.maxLon),
   ]);
   throwIfError(crm.error);
-  throwIfError(marketing.error);
-  throwIfError(byCapture.error);
-  throwIfError(byPhoto.error);
   throwIfError(linked.error);
 
-  const marketingRows = (marketing.data ?? []) as Row[];
-  const validationRows = [...((byCapture.data ?? []) as Row[]), ...((byPhoto.data ?? []) as Row[])];
-
   // The marketing pharmacies that ARE a direct-order pharmacy, through the venue link the transfer saved.
-  const venueByMarketing = new Map<string, string>();
-  if (marketingRows.length > 0) {
-    const venues = await supabase
-      .from("marketing_pharmacy_direct_order_venues")
-      .select("marketing_pharmacy_id, direct_order_pharmacy_id")
-      .in(
-        "marketing_pharmacy_id",
-        marketingRows.map((row) => String(row.id)),
-      );
-    throwIfError(venues.error);
-    for (const row of (venues.data ?? []) as Row[]) venueByMarketing.set(String(row.marketing_pharmacy_id), String(row.direct_order_pharmacy_id));
-  }
+  const venueByMarketing = await readMarketingDirectOrderVenues(marketingRows.map((row) => row.id));
 
-  const directOrderIds = new Set<string>([...venueByMarketing.values(), ...validationRows.map((row) => String(row.pharmacy_id ?? "")).filter(Boolean)]);
-  const directOrders = await loadDirectOrderPharmacies([...directOrderIds]);
+  const directOrderIds = new Set<string>([...venueByMarketing.values(), ...validationRows.map((row) => row.pharmacyId).filter(Boolean)]);
+  const directOrders = await loadDirectOrderPharmacyRefs([...directOrderIds]);
 
   const sightings: PharmacySighting[] = [];
   for (const row of (crm.data ?? []) as Row[]) {
@@ -249,15 +217,15 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
     });
   }
   for (const row of marketingRows) {
-    const linked = directOrders.get(venueByMarketing.get(String(row.id)) ?? "") ?? null;
+    const linkedPharmacy = directOrders.get(venueByMarketing.get(row.id) ?? "") ?? null;
     sightings.push({
       kind: "marketing_pharmacy",
-      id: String(row.id),
-      name: String(row.display_name ?? ""),
-      lat: Number(row.captured_latitude),
-      lon: Number(row.captured_longitude),
-      directOrderPharmacyId: linked?.id ?? null,
-      satoCode: linked?.code ?? null,
+      id: row.id,
+      name: row.name,
+      lat: row.lat,
+      lon: row.lon,
+      directOrderPharmacyId: linkedPharmacy?.id ?? null,
+      satoCode: linkedPharmacy?.code ?? null,
     });
   }
   const seenLinks = new Set<string>();
@@ -278,47 +246,16 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
   }
   const seenDirect = new Set<string>();
   for (const row of validationRows) {
-    const pharmacy = directOrders.get(String(row.pharmacy_id ?? ""));
+    const pharmacy = directOrders.get(row.pharmacyId);
     if (!pharmacy || seenDirect.has(pharmacy.id)) continue;
-    const photo = isUsableFix(row.photo_latitude, row.photo_longitude);
-    const lat = photo ? Number(row.photo_latitude) : Number(row.captured_latitude);
-    const lon = photo ? Number(row.photo_longitude) : Number(row.captured_longitude);
+    const photo = isUsableFix(row.photoLat, row.photoLon);
+    const lat = photo ? Number(row.photoLat) : Number(row.capturedLat);
+    const lon = photo ? Number(row.photoLon) : Number(row.capturedLon);
     if (!isUsableFix(lat, lon)) continue;
     seenDirect.add(pharmacy.id);
-    sightings.push({ kind: "direct_order", id: pharmacy.id, name: pharmacy.name || String(row.claimed_pharmacy_name ?? ""), lat, lon, directOrderPharmacyId: pharmacy.id, satoCode: pharmacy.code });
+    sightings.push({ kind: "direct_order", id: pharmacy.id, name: pharmacy.name || row.claimedName, lat, lon, directOrderPharmacyId: pharmacy.id, satoCode: pharmacy.code });
   }
   return sightings;
-}
-
-type DirectOrderPharmacy = { id: string; name: string; code: string };
-
-/** The direct-order pharmacies by id — a pharmacy merged into another stands as the one it was merged into. */
-async function loadDirectOrderPharmacies(ids: ReadonlyArray<string>): Promise<Map<string, DirectOrderPharmacy>> {
-  const result = new Map<string, DirectOrderPharmacy>();
-  const wanted = ids.filter((id) => isUuid(id));
-  if (wanted.length === 0) return result;
-  const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("direct_order_pharmacies")
-    .select("id, pharmacy_name, phoenix_pharmacy_code, active, merged_into_pharmacy_id")
-    .in("id", wanted);
-  throwIfError(error);
-  const rows = (data ?? []) as Row[];
-  const mergedTargets = rows.map((row) => textOrNull(row.merged_into_pharmacy_id)).filter((id): id is string => Boolean(id));
-  const targets = new Map<string, Row>();
-  if (mergedTargets.length > 0) {
-    const merged = await supabase.from("direct_order_pharmacies").select("id, pharmacy_name, phoenix_pharmacy_code, active").in("id", mergedTargets);
-    throwIfError(merged.error);
-    for (const row of (merged.data ?? []) as Row[]) targets.set(String(row.id), row);
-  }
-  for (const row of rows) {
-    const target = textOrNull(row.merged_into_pharmacy_id) ? targets.get(String(row.merged_into_pharmacy_id)) : row;
-    if (!target || target.active === false) continue;
-    const code = textOrNull(target.phoenix_pharmacy_code);
-    if (!code) continue;
-    result.set(String(row.id), { id: String(target.id), name: String(target.pharmacy_name ?? ""), code });
-  }
-  return result;
 }
 
 // ── Reading the section ────────────────────────────────────────────────────────────────────────
@@ -645,21 +582,16 @@ export async function setPharmacySatoCode(
   if (link.direct_order !== true) throw validationError("Only a direct-order pharmacy carries a Sato code.");
   if (textOrNull(link.sato_code) && !administer) throw conflictError("This pharmacy already has its Sato code. Only the System Administrator can change it.", "phoenix_crm_sato_code_set");
 
-  const pharmacy = await supabase.from("direct_order_pharmacies").select("id, active, merged_into_pharmacy_id").eq("phoenix_pharmacy_code", code).maybeSingle();
-  throwIfError(pharmacy.error);
-  const found = pharmacy.data as Row | null;
-  if (!found) throw validationError(`No direct-order pharmacy has the Sato code ${code}. Check it on the direct-order desk.`);
-  if (textOrNull(found.merged_into_pharmacy_id)) {
-    const target = await supabase.from("direct_order_pharmacies").select("phoenix_pharmacy_code").eq("id", String(found.merged_into_pharmacy_id)).maybeSingle();
-    throwIfError(target.error);
-    const targetCode = textOrNull((target.data as Row | null)?.phoenix_pharmacy_code);
-    throw validationError(targetCode ? `${code} was merged into ${targetCode}. Write ${targetCode}.` : `${code} was merged into another pharmacy.`);
+  const found = await findDirectOrderPharmacyByCode(code);
+  if (found.status === "missing") throw validationError(`No direct-order pharmacy has the Sato code ${code}. Check it on the direct-order desk.`);
+  if (found.status === "merged") {
+    throw validationError(found.intoCode ? `${code} was merged into ${found.intoCode}. Write ${found.intoCode}.` : `${code} was merged into another pharmacy.`);
   }
-  if (found.active === false) throw validationError(`${code} is no longer active on the direct-order desk.`);
+  if (found.status === "inactive") throw validationError(`${code} is no longer active on the direct-order desk.`);
 
   // The same pharmacy linked to other customers waits for the same code, so it reaches every one of them that
   // is still waiting — never one that already holds a code.
-  const stamp = { sato_code: code, direct_order_pharmacy_id: String(found.id), sato_code_by_hr_id: viewer.hrId, sato_code_at: new Date().toISOString() };
+  const stamp = { sato_code: code, direct_order_pharmacy_id: found.id, sato_code_by_hr_id: viewer.hrId, sato_code_at: new Date().toISOString() };
   const update = await supabase.from(LINKS).update(stamp).eq("id", linkId);
   throwIfError(update.error);
   const shared = await supabase.from(LINKS).update(stamp).eq("pharmacy_key", String(link.pharmacy_key)).eq("direct_order", true).is("sato_code", null).is("removed_at", null);
