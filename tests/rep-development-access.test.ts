@@ -20,7 +20,11 @@ import {
   isRepDevelopmentSubject,
   repMayAcknowledgeSurvey,
 } from "../src/lib/coaching/rep-development/access.ts";
-import { REP_DEVELOPMENT_OPEN_TO_REPS } from "../src/lib/coaching/rep-development/rollout.ts";
+import {
+  REP_DEVELOPMENT_COACHING_OPEN_TO_REPS,
+  REP_DEVELOPMENT_OPEN_TO_REPS,
+  REP_DEVELOPMENT_REP_DOOR_OPEN,
+} from "../src/lib/coaching/rep-development/rollout.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 // WHO FILLS, READS AND SIGNS THE THREE REP DEVELOPMENT FORMS (owner, 9 Dec 2026, Salma Labib's
@@ -142,7 +146,16 @@ function runTheRepReadsHisOwn() {
     false,
     "Rep Development is closed to Medical Reps until the owner says to open it — never flip rollout.ts without his word",
   );
-  assert.equal(canOpenRepDevelopment(viewer("Medical Rep", "R-1")), false, "while it is closed a Medical Rep has no door at all");
+  // THE COACHING DOOR (owner, 13 Dec 2026: "the DM submits it, the rep acknowledges it"): the Field
+  // Coaching Report alone is open to the rep while the survey and the appraisal stay closed. The door
+  // is one derived constant, never a copy, and the service keeps the other two forms from him.
+  assert.equal(REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, true, "the Field Coaching Report is open to the Medical Rep");
+  assert.equal(REP_DEVELOPMENT_REP_DOOR_OPEN, REP_DEVELOPMENT_OPEN_TO_REPS || REP_DEVELOPMENT_COACHING_OPEN_TO_REPS);
+  assert.equal(
+    canOpenRepDevelopment(viewer("Medical Rep", "R-1")),
+    REP_DEVELOPMENT_REP_DOOR_OPEN,
+    "a Medical Rep's door follows the one derived switch",
+  );
   assert.equal(canOpenRepDevelopment(viewer("Medical Rep", "R-1"), false), false, "closed means closed for a Medical Rep");
   assert.equal(canOpenRepDevelopment(viewer("Medical Rep", "R-1"), true), true, "once opened, a Medical Rep opens his own forms");
   assert.equal(canOpenRepDevelopment(viewer("Medical Rep", null), true), false, "a Medical Rep with no HR id has no forms to open");
@@ -155,17 +168,17 @@ function runTheRepReadsHisOwn() {
   // The three readers of the switch: the matrix, the door, the portal row. None may hold its own copy.
   assert.ok(
     stripComments(source("../src/lib/auth/permissions.ts")).includes(
-      'if (role === "Medical Rep") return REP_DEVELOPMENT_OPEN_TO_REPS ? ["read", "update"] : [];',
+      'if (role === "Medical Rep") return REP_DEVELOPMENT_REP_DOOR_OPEN ? ["read", "update"] : [];',
     ),
-    "the permission matrix empties the Medical Rep's rep_development grant while the switch is closed",
+    "the permission matrix empties the Medical Rep's rep_development grant while both doors are closed",
   );
   assert.deepEqual(
     [...(permissionMatrix["Medical Rep"].rep_development ?? [])],
-    [],
-    "while it is closed a Medical Rep holds no rep_development action, so the API answers 403 before the service is asked",
+    REP_DEVELOPMENT_REP_DOOR_OPEN ? ["read", "update"] : [],
+    "a Medical Rep holds rep_development only through the door, so a closed door answers 403 before the service is asked",
   );
   assert.ok(
-    stripComments(source("../src/lib/employee-portal/navigation.ts")).includes("isMedicalRep && REP_DEVELOPMENT_OPEN_TO_REPS"),
+    stripComments(source("../src/lib/employee-portal/navigation.ts")).includes("isMedicalRep && REP_DEVELOPMENT_REP_DOOR_OPEN"),
     "the portal row is offered to a Medical Rep only through the switch",
   );
   assert.equal(
@@ -220,8 +233,8 @@ function runTheRepReadsHisOwn() {
   );
   assert.match(
     functionBody(service, "function toRecord("),
-    /loaded\.reports\.filter\(\(row\) => !isRep \|\| Boolean\(row\.shared_at\)\)/,
-    "the rep is sent only the Field Coaching Reports shared with him",
+    /loaded\.reports\.filter\(\(row\) => !isRep \|\| \(Boolean\(row\.shared_at\) && !row\.not_held_reason\)\)/,
+    "the rep is sent only the Field Coaching Reports shared with him, and never a planned day that did not take place",
   );
   assert.match(
     service,
@@ -385,9 +398,10 @@ function runSignOffAndPermissions() {
   const expected: Partial<Record<PhoenixRole, string[]>> = {
     CEO: ["read"],
     "District Manager": ["read", "update"],
-    "Medical Rep": REP_DEVELOPMENT_OPEN_TO_REPS ? ["read", "update"] : [],
-    "National Sales Manager": ["read"],
-    "Regional Manager": ["read"],
+    "Medical Rep": REP_DEVELOPMENT_REP_DOOR_OPEN ? ["read", "update"] : [],
+    // `update` for the second line's acknowledgement of a Field Coaching Report alone (13 Dec 2026).
+    "National Sales Manager": ["read", "update"],
+    "Regional Manager": ["read", "update"],
     "SFE Manager": ["read"],
     "Super Admin": ["read", "update"],
     "Training Manager": ["read", "update"],
@@ -509,7 +523,7 @@ function runWhatTheSurveyWaitsFor() {
   const navigation = source("../src/config/system-navigation.ts");
   assert.match(
     navigation,
-    /const repDevelopmentRepNavigationRoles: readonly PhoenixRole\[\] = REP_DEVELOPMENT_OPEN_TO_REPS \? \["Medical Rep"\] : \[\];/,
+    /const repDevelopmentRepNavigationRoles: readonly PhoenixRole\[\] = REP_DEVELOPMENT_REP_DOOR_OPEN \? \["Medical Rep"\] : \[\];/,
     "the portal row's Medical Rep comes from the one switch",
   );
   assert.match(

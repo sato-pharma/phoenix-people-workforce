@@ -22,7 +22,7 @@ import { YearLinks } from "./rep-development-workspace";
 
 export function RepDevelopmentRecordView({
   record,
-  tab,
+  tab: askedTab,
   baseHref,
   listHref,
   links = [],
@@ -38,6 +38,11 @@ export function RepDevelopmentRecordView({
   links?: readonly RepDevelopmentModuleLink[];
   variant: "portal" | "admin";
 }) {
+  // While Rep Development is closed to reps the coaching door alone may be open (rollout.ts): the rep
+  // is then shown the Field Coaching Report tab and nothing else, whatever the address asks for.
+  const coachingOnly = record.viewer.isRep && !record.viewer.repsCanOpen;
+  const tabs: readonly RepDevelopmentTab[] = coachingOnly ? ["coaching"] : repDevelopmentTabOrder;
+  const tab: RepDevelopmentTab = coachingOnly ? "coaching" : askedTab;
   const latestYear = record.years[record.years.length - 1] ?? record.year;
   const year = record.year === latestYear ? undefined : record.year;
   const latestReport = record.coaching.reports[0];
@@ -79,8 +84,8 @@ export function RepDevelopmentRecordView({
       <ModuleLinks links={links} title={`More about ${record.rep.name}`} />
 
       <div className="flex flex-col gap-3 border border-slate-200 bg-white lg:flex-row lg:items-stretch lg:justify-between">
-        <nav aria-label="Forms" className="grid grid-cols-3">
-          {repDevelopmentTabOrder.map((key) => {
+        <nav aria-label="Forms" className={cn("grid", tabs.length === 1 ? "grid-cols-1" : "grid-cols-3")}>
+          {tabs.map((key) => {
             const active = key === tab;
             return (
               <Link
@@ -117,8 +122,9 @@ export function RepDevelopmentRecordView({
         ) : null}
       </div>
 
-      {/* Managers first, reps later (owner, 9 Dec 2026): say plainly that nothing shared reaches the rep yet. */}
-      {record.viewer.repsCanOpen === false && !record.viewer.isRep ? (
+      {/* Managers first, reps later (owner, 9 Dec 2026): say plainly that nothing shared reaches the rep yet.
+          The Field Coaching Report is open to reps since 13 Dec 2026, so its tab carries no such note. */}
+      {record.viewer.repsCanOpen === false && !record.viewer.isRep && tab !== "coaching" ? (
         <p className="border border-l-4 border-slate-200 border-l-slate-400 bg-white px-4 py-3 text-sm text-slate-700">
           {repDevelopmentClosedToRepsNotice}
         </p>

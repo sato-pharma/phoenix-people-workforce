@@ -8,6 +8,7 @@ import {
   resolveEmployeePortalNavVisibility,
   shouldShowEmployeePortalMarketingQuickAction,
 } from "../src/lib/employee-portal/navigation.ts";
+import { REP_DEVELOPMENT_REP_DOOR_OPEN } from "../src/lib/coaching/rep-development/rollout.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 function collectSourceFiles(root: string): string[] {
@@ -170,9 +171,15 @@ export function runEmployeePortalNavigationTests() {
   assert.equal(medicalRep.showTeamCoachingTab, false, "Medical Rep should not see Team Coaching Reports");
   // The Team Coaching Skills Survey replaced the old form (owner, 2026-10-31): never shown to the person rated.
   assert.equal(medicalRep.showCoachingSkillsSurveyTab, false, "Medical Rep must never see the Coaching Skills Survey");
-  // Rep Development (owner, 9 Dec 2026): its three forms are discussed with him and signed by him, but it is
-  // CLOSED to Medical Reps until the owner opens it ("Managers first, reps later"; src/lib/coaching/rep-development/rollout.ts).
-  assert.equal(medicalRep.showRepDevelopmentTab, false, "Medical Rep has no Rep Development row until the owner opens it to the reps");
+  // Rep Development (owner, 9 Dec 2026): "Managers first, reps later". On 13 Dec 2026 the owner made the Field
+  // Coaching Report mandatory with the rep's acknowledgement in its chain, so its door opens to Medical Reps
+  // (REP_DEVELOPMENT_COACHING_OPEN_TO_REPS); the survey and the appraisal stay closed. The row follows the door.
+  assert.equal(
+    medicalRep.showRepDevelopmentTab,
+    REP_DEVELOPMENT_REP_DOOR_OPEN,
+    "Medical Rep has a Rep Development row exactly when the rep door is open (the Field Coaching Report opened it, 13 Dec 2026)",
+  );
+  assert.equal(REP_DEVELOPMENT_REP_DOOR_OPEN, true, "The Field Coaching Report opens Rep Development to the rep, who acknowledges it");
 
   // The APP ACCESS role is authoritative and now takes precedence over the job title in
   // resolvePortalRole (fix 2026-08-15; see tests/portal-nav-acting-dm-uses-app-role.test.ts for the

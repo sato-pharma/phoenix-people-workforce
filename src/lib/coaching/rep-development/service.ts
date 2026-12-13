@@ -81,7 +81,18 @@ import {
   type RepDevelopmentNextStep,
   type RepDevelopmentStepFacts,
 } from "@/lib/coaching/rep-development/next-step";
-import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
+import {
+  fieldCoachingChainStatus,
+  isCoachingSecondLine,
+  maySecondLineAcknowledge,
+  mayTrainingManagerAcknowledge,
+  NOT_HELD_REASON_MAX,
+  NOT_HELD_REASON_MIN,
+  type CoachingChainFacts,
+} from "@/lib/coaching/rep-development/coaching-chain";
+import { owedDayLabel, type OwedRepDay } from "@/lib/coaching/rep-development/plan-gate";
+import { loadOwedFieldCoachingDays } from "@/lib/coaching/rep-development/plan-gate-reader";
+import { REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import {
   coachingOverdue,
   normalizeRepDevelopmentSettings,
@@ -158,11 +169,17 @@ type ReportDbRow = {
   shared_at: string | null;
   rep_comments: string | null;
   rep_acknowledged_at: string | null;
+  tm_acknowledged_at: string | null;
+  tm_acknowledged_by: string | null;
+  second_line_acknowledged_at: string | null;
+  second_line_acknowledged_by: string | null;
+  /** A planned day with the rep that did not take place: the District Manager's reason, and no scores. */
+  not_held_reason: string | null;
   updated_at: string | null;
 };
 
 const reportColumns =
-  "id,rep_hr_id,coach_hr_id,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,updated_at";
+  "id,rep_hr_id,coach_hr_id,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,tm_acknowledged_at,tm_acknowledged_by,second_line_acknowledged_at,second_line_acknowledged_by,not_held_reason,updated_at";
 
 type SurveyDbRow = {
   id: string;
@@ -230,6 +247,32 @@ export type RepDevelopmentViewer = {
   canHrSignOff: boolean;
   /** False while Rep Development is closed to Medical Reps (rollout.ts): what is shared waits for them. */
   repsCanOpen: boolean;
+  /**
+   * The coaching door alone (rollout.ts, owner 13 Dec 2026): a Medical Rep reads and acknowledges his
+   * Field Coaching Reports while the survey and the appraisal stay closed to him.
+   */
+  repsCanOpenCoaching: boolean;
+};
+
+/** A day the District Manager planned with this rep and still owes a Field Coaching Report for. */
+export type OwedCoachingDayView = {
+  date: string;
+  /** "Sat 2 Jan" */
+  label: string;
+  repHrId: string;
+  repName: string;
+  /** His own draft for that rep and day, when he has started one: the button opens it. */
+  draftReportId: string | null;
+};
+
+/** A Field Coaching Report waiting for this viewer's acknowledgement. */
+export type CoachingAwaitingView = {
+  reportId: string;
+  repHrId: string;
+  repName: string;
+  coachName: string;
+  visitDate: string;
+  waitingFor: "trainingManager" | "secondLine";
 };
 
 export type FieldCoachingReportView = {
@@ -251,6 +294,14 @@ export type FieldCoachingReportView = {
   sharedAt: string | null;
   repComments: string;
   repAcknowledgedAt: string | null;
+  /** The Training Manager's acknowledgement, after the rep's (coaching-chain.ts). */
+  tmAcknowledgedAt: string | null;
+  tmName: string | null;
+  /** The second line's acknowledgement — the District Manager's own manager — after the Training Manager's. */
+  secondLineAcknowledgedAt: string | null;
+  secondLineName: string | null;
+  /** Set when the planned day did not take place: the reason, and the report carries no scores. */
+  notHeldReason: string | null;
   updatedAt: string | null;
   summary: FieldCoachingSummary;
   status: RepDevelopmentStatusKey;
@@ -258,6 +309,10 @@ export type FieldCoachingReportView = {
   canEdit: boolean;
   /** The rep may comment on and acknowledge a shared report, once. */
   canComment: boolean;
+  /** The Training Manager (or the Super Admin) may acknowledge it now. */
+  canTmAcknowledge: boolean;
+  /** The second line (or the Super Admin) may acknowledge it now. */
+  canSecondLineAcknowledge: boolean;
 };
 
 export type CompetencySurveyView = {
@@ -352,6 +407,11 @@ export type RepDevelopmentRecord = {
     overdue: CoachingOverdue;
     /** The days that make a visit overdue; null when the flag is off. */
     overdueDays: number | null;
+    /**
+     * The days this District Manager planned with this rep in a sent weekly plan and still owes a
+     * report for (plan-gate.ts). Empty for everyone but the District Manager who fills for him.
+     */
+    owedDays: OwedCoachingDayView[];
   };
   competency: CompetencySurveyView;
   appraisal: AppraisalView;
@@ -407,6 +467,10 @@ export type RepDevelopmentWorkspace = {
   reps: RepDevelopmentRepRow[];
   /** The days without a visit that make a rep overdue; null when the flag is off or the year is not this one. */
   overdueDays: number | null;
+  /** A District Manager's planned days with his reps that still owe a Field Coaching Report, oldest first. */
+  owed: OwedCoachingDayView[];
+  /** The Field Coaching Reports waiting for this viewer's acknowledgement, oldest first. */
+  awaitingYou: CoachingAwaitingView[];
 };
 
 // ─── People ───────────────────────────────────────────────────────────────────
@@ -443,9 +507,25 @@ export function parseRepDevelopmentYear(value: unknown, todayIso: string = curre
 
 // ─── Status ───────────────────────────────────────────────────────────────────
 
-function reportStatus(row: Pick<ReportDbRow, "shared_at" | "rep_acknowledged_at">): RepDevelopmentStatusKey {
-  if (row.rep_acknowledged_at) return "acknowledged";
-  return row.shared_at ? "shared" : "draft";
+type ChainRow = Pick<ReportDbRow, "shared_at" | "rep_acknowledged_at" | "tm_acknowledged_at" | "second_line_acknowledged_at" | "not_held_reason">;
+
+function chainFacts(row: ChainRow): CoachingChainFacts {
+  return {
+    notHeld: Boolean(row.not_held_reason),
+    repAcknowledged: Boolean(row.rep_acknowledged_at),
+    secondLineAcknowledged: Boolean(row.second_line_acknowledged_at),
+    shared: Boolean(row.shared_at),
+    trainingManagerAcknowledged: Boolean(row.tm_acknowledged_at),
+  };
+}
+
+function reportStatus(row: ChainRow): RepDevelopmentStatusKey {
+  return fieldCoachingChainStatus(chainFacts(row));
+}
+
+/** The coach's own manager on the directory today: the report's second line. */
+function coachManagerHrId(directory: readonly EmployeeDirectoryRow[], coachHrId: string): string | null {
+  return findPerson(directory, coachHrId)?.managerHrId ?? null;
 }
 
 function surveyStatus(row: SurveyDbRow | null): RepDevelopmentStatusKey {
@@ -550,15 +630,28 @@ function toVisitType(value: string | null | undefined): FieldCoachingVisitType {
 function toReportView(
   row: ReportDbRow,
   directory: readonly EmployeeDirectoryRow[],
-  viewer: { hrId: string | null | undefined; isRep: boolean; canFill: boolean },
+  viewer: { hrId: string | null | undefined; role: string; isRep: boolean; canFill: boolean },
 ): FieldCoachingReportView {
   const scores = normalizeRatings(row.scores, fieldCoachingSkillKeys);
   const acknowledged = Boolean(row.rep_acknowledged_at);
+  const facts = chainFacts(row);
+  const secondLine = isCoachingSecondLine(viewer, {
+    coachHrId: row.coach_hr_id,
+    coachManagerHrId: coachManagerHrId(directory, row.coach_hr_id),
+  });
+  const nameOf = (hrId: string | null) => (hrId ? (personName(findPerson(directory, hrId)) ?? "Former employee") : null);
   return {
     actionPlan: normalizePlanRows(row.action_plan, actionPlanFields, 6),
     callsObserved: row.calls_observed,
-    canComment: viewer.isRep && Boolean(row.shared_at) && !acknowledged,
-    canEdit: viewer.canFill && !acknowledged && hrIdsMatch(row.coach_hr_id, viewer.hrId),
+    canComment: viewer.isRep && facts.shared && !facts.notHeld && !acknowledged,
+    canEdit: viewer.canFill && !facts.notHeld && !acknowledged && hrIdsMatch(row.coach_hr_id, viewer.hrId),
+    canSecondLineAcknowledge: !viewer.isRep && maySecondLineAcknowledge(facts, secondLine),
+    canTmAcknowledge: !viewer.isRep && mayTrainingManagerAcknowledge(facts, viewer),
+    notHeldReason: row.not_held_reason,
+    secondLineAcknowledgedAt: row.second_line_acknowledged_at,
+    secondLineName: nameOf(row.second_line_acknowledged_by),
+    tmAcknowledgedAt: row.tm_acknowledged_at,
+    tmName: nameOf(row.tm_acknowledged_by),
     coachName: personName(findPerson(directory, row.coach_hr_id)) ?? "Former employee",
     followUpFocus: row.follow_up_focus ?? "",
     id: row.id,
@@ -836,38 +929,47 @@ export async function getRepDevelopmentModuleLinks(
   });
 }
 
-function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecord {
+function toRecord(access: AccessContext, loaded: LoadedRep, owedDays: OwedCoachingDayView[] = []): RepDevelopmentRecord {
   const { rep, directory, isRep, canFill, year, today } = loaded;
   const manager = findPerson(directory, rep.managerHrId);
-  const viewer = { canFill, canHrSignOff: canGiveHrSignOff(access), hrId: access.hrId, isRep };
-  // The rep reads only the reports shared with him.
-  const readable = loaded.reports.filter((row) => !isRep || Boolean(row.shared_at));
+  const viewer = { canFill, canHrSignOff: canGiveHrSignOff(access), hrId: access.hrId, isRep, role: access.role };
+  // The rep reads only the reports shared with him, and never a planned day that did not take place.
+  const readable = loaded.reports.filter((row) => !isRep || (Boolean(row.shared_at) && !row.not_held_reason));
   const reports = readable.map((row) => toReportView(row, directory, viewer));
   const yearPrefix = `${year}-`;
-  // A visit counts from the day it was made, shared or not, in any year. Nothing is flagged for the
-  // rep himself or for a rep who has left.
+  // A visit counts from the day it was made, shared or not, in any year — a day that did not take
+  // place is no visit. Nothing is flagged for the rep himself or for a rep who has left.
+  const visits = loaded.reports.filter((row) => !row.not_held_reason);
   const overdue =
     isRep || !isActive(rep)
       ? notOverdue
-      : overdueFor(rep, latestDate(loaded.reports.map((row) => row.visit_date)), year, today, loaded.settings);
+      : overdueFor(rep, latestDate(visits.map((row) => row.visit_date)), year, today, loaded.settings);
+  // While Rep Development is closed to reps the coaching door alone may be open: the rep is then
+  // sent nothing of his survey or his appraisal.
+  const otherFormsClosed = isRep && !REP_DEVELOPMENT_OPEN_TO_REPS;
+  const survey = otherFormsClosed ? null : loaded.survey;
+  const appraisal = otherFormsClosed ? null : loaded.appraisal;
   return {
-    appraisal: toAppraisalView(loaded.appraisal, { directory, rep, survey: loaded.survey, today, viewer, year }),
+    appraisal: toAppraisalView(appraisal, { directory, rep, survey, today, viewer, year }),
     coaching: {
       overdue,
       overdueDays: isRep ? null : loaded.settings.coachingOverdueDays,
+      owedDays: isRep ? [] : owedDays,
       reports,
       yearAverage: averageFieldCoachingSummaries(
-        reports.filter((report) => report.visitDate.startsWith(yearPrefix)).map((report) => report.summary),
+        reports
+          .filter((report) => report.visitDate.startsWith(yearPrefix) && !report.notHeldReason)
+          .map((report) => report.summary),
       ),
     },
-    competency: toSurveyView(loaded.survey, String(year), directory, rep, viewer),
+    competency: toSurveyView(survey, String(year), directory, rep, viewer),
     // No step for the rep himself, and none for a rep who has left: his forms are kept to read.
     next:
       isRep || !isActive(rep)
         ? null
         : repDevelopmentNextStep(
             stepFacts(
-              loaded.reports.filter((row) => row.visit_date.startsWith(yearPrefix)),
+              visits.filter((row) => row.visit_date.startsWith(yearPrefix)),
               loaded.survey,
               loaded.appraisal,
               access.hrId,
@@ -892,6 +994,7 @@ function toRecord(access: AccessContext, loaded: LoadedRep): RepDevelopmentRecor
       isRep,
       name: personName(loaded.viewerPerson),
       repsCanOpen: REP_DEVELOPMENT_OPEN_TO_REPS,
+      repsCanOpenCoaching: REP_DEVELOPMENT_OPEN_TO_REPS || REP_DEVELOPMENT_COACHING_OPEN_TO_REPS,
       role: access.role,
     },
     year,
@@ -905,7 +1008,81 @@ export async function getRepDevelopmentRecord(
   repHrId: string,
   options: { year?: unknown } = {},
 ): Promise<RepDevelopmentRecord> {
-  return toRecord(access, await loadRep(access, repHrId, options.year));
+  const loaded = await loadRep(access, repHrId, options.year);
+  return toRecord(access, loaded, await owedDaysForRecord(access, loaded));
+}
+
+/**
+ * The planned days with this rep that his District Manager still owes a report for. Only for the
+ * District Manager who fills for him; a read that fails shows nothing owed rather than closing the
+ * record (the weekly plan's own gate reads again, and refuses, when the plan is sent).
+ */
+async function owedDaysForRecord(access: AccessContext, loaded: LoadedRep): Promise<OwedCoachingDayView[]> {
+  if (!loaded.canFill || !loaded.viewerPerson || loaded.isRep) return [];
+  try {
+    const owed = await loadOwedFieldCoachingDays({ directory: loaded.directory, managerHrId: loaded.viewerPerson.hrId, to: loaded.today });
+    return toOwedViews(
+      owed.filter((day) => hrIdsMatch(day.repHrId, loaded.rep.hrId)),
+      loaded.reports,
+      loaded.viewerPerson.hrId,
+    );
+  } catch (error) {
+    logError("The owed Field Coaching Reports could not be read for a record", {
+      error,
+      labels: { event: "rep_development_owed_unreadable" },
+    });
+    return [];
+  }
+}
+
+type DraftLookupRow = Pick<ReportDbRow, "id" | "rep_hr_id" | "coach_hr_id" | "visit_date" | "shared_at">;
+
+function toOwedViews(owed: readonly OwedRepDay[], reports: readonly DraftLookupRow[], coachHrId: string): OwedCoachingDayView[] {
+  return owed.map((day) => ({
+    date: day.date,
+    draftReportId:
+      reports.find(
+        (row) =>
+          !row.shared_at && row.visit_date === day.date && hrIdsMatch(row.rep_hr_id, day.repHrId) && hrIdsMatch(row.coach_hr_id, coachHrId),
+      )?.id ?? null,
+    label: owedDayLabel(day.date),
+    repHrId: day.repHrId,
+    repName: day.repName,
+  }));
+}
+
+type AwaitingRow = ChainRow & Pick<ReportDbRow, "id" | "rep_hr_id" | "coach_hr_id" | "visit_date">;
+
+/** The Field Coaching Reports waiting for this viewer's acknowledgement: the Training Manager's step, then the second line's. */
+async function coachingAwaitingFor(access: AccessContext, directory: readonly EmployeeDirectoryRow[]): Promise<CoachingAwaitingView[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("rep_field_coaching_reports")
+    .select("id,rep_hr_id,coach_hr_id,visit_date,shared_at,rep_acknowledged_at,tm_acknowledged_at,second_line_acknowledged_at,not_held_reason")
+    .not("rep_acknowledged_at", "is", null)
+    .is("second_line_acknowledged_at", null)
+    .is("not_held_reason", null)
+    .order("visit_date", { ascending: true })
+    .limit(500);
+  if (error) throw error;
+  const awaiting: CoachingAwaitingView[] = [];
+  for (const row of (data ?? []) as AwaitingRow[]) {
+    const facts = chainFacts(row);
+    const rep = findPerson(directory, row.rep_hr_id);
+    const view = {
+      coachName: personName(findPerson(directory, row.coach_hr_id)) ?? "Former employee",
+      repHrId: rep?.hrId ?? row.rep_hr_id,
+      repName: personName(rep) ?? "Medical Representative",
+      reportId: row.id,
+      visitDate: row.visit_date,
+    };
+    const secondLine = isCoachingSecondLine(access, {
+      coachHrId: row.coach_hr_id,
+      coachManagerHrId: coachManagerHrId(directory, row.coach_hr_id),
+    });
+    if (mayTrainingManagerAcknowledge(facts, access)) awaiting.push({ ...view, waitingFor: "trainingManager" });
+    else if (maySecondLineAcknowledge(facts, secondLine)) awaiting.push({ ...view, waitingFor: "secondLine" });
+  }
+  return awaiting;
 }
 
 /** The list a manager or company reader opens: every rep he may read, with where each form stands. */
@@ -919,6 +1096,8 @@ export async function getRepDevelopmentWorkspace(
   const directory = await getEmployeeDirectoryRows({ includeInactive: true });
   const viewerPerson = findPerson(directory, access.hrId);
   const base = {
+    awaitingYou: [] as CoachingAwaitingView[],
+    owed: [] as OwedCoachingDayView[],
     today,
     overdueDays: null as number | null,
     viewer: {
@@ -944,7 +1123,18 @@ export async function getRepDevelopmentWorkspace(
     (person) => isActive(person) && isRepDevelopmentRep(person) && canReadRepAsManager(access, person, chainIndex),
   );
   const canHrSignOff = canGiveHrSignOff(access);
-  const [forms, settings] = await Promise.all([loadYearForms(year, today), settingsForScreen()]);
+  const [forms, settings, owed, awaitingYou] = await Promise.all([
+    loadYearForms(year, today),
+    settingsForScreen(),
+    workspaceOwed(access, viewerPerson, directory, today),
+    coachingAwaitingFor(access, directory).catch((error: unknown) => {
+      logError("The Field Coaching Reports awaiting acknowledgement could not be read", {
+        error,
+        labels: { event: "rep_development_awaiting_unreadable" },
+      });
+      return [] as CoachingAwaitingView[];
+    }),
+  ]);
   const { reportsByRep, surveyByRep, appraisalByRep } = forms;
 
   const rows: RepDevelopmentRepRow[] = reps
@@ -1002,10 +1192,39 @@ export async function getRepDevelopmentWorkspace(
 
   return {
     ...base,
+    awaitingYou,
     overdueDays: String(year) === today.slice(0, 4) ? settings.coachingOverdueDays : null,
+    owed,
     reps: rows,
     viewer: { ...base.viewer, canFill: rows.some((row) => row.canFill) },
   };
+}
+
+/** A District Manager's owed days across his reps, with his drafts for them. Nothing for anyone else. */
+async function workspaceOwed(
+  access: AccessContext,
+  viewerPerson: EmployeeDirectoryRow | null,
+  directory: readonly EmployeeDirectoryRow[],
+  today: string,
+): Promise<OwedCoachingDayView[]> {
+  if (access.role !== "District Manager" || !viewerPerson) return [];
+  try {
+    const owed = await loadOwedFieldCoachingDays({ directory, managerHrId: viewerPerson.hrId, to: today });
+    if (owed.length === 0) return [];
+    const { data, error } = await getSupabaseAdmin()
+      .from("rep_field_coaching_reports")
+      .select("id,rep_hr_id,coach_hr_id,visit_date,shared_at")
+      .is("shared_at", null)
+      .in("visit_date", [...new Set(owed.map((day) => day.date))]);
+    if (error) throw error;
+    return toOwedViews(owed, (data ?? []) as DraftLookupRow[], viewerPerson.hrId);
+  } catch (error) {
+    logError("The owed Field Coaching Reports could not be read for the list", {
+      error,
+      labels: { event: "rep_development_owed_unreadable" },
+    });
+    return [];
+  }
 }
 
 /** A year's three forms for every rep, keyed by rep, and each rep's last visit in an earlier year. */
@@ -1027,7 +1246,9 @@ async function loadYearForms(year: number, today: string): Promise<YearForms> {
           .from("rep_field_coaching_reports")
           .select("rep_hr_id,coach_hr_id,visit_date,scores,shared_at")
           .gte("visit_date", `${year}-01-01`)
-          .lte("visit_date", `${year}-12-31`),
+          .lte("visit_date", `${year}-12-31`)
+          // A planned day that did not take place is no visit: never counted, averaged or dated.
+          .is("not_held_reason", null),
       "id",
     ),
     fetchAllRows<SurveyDbRow>(() => supabase.from("rep_competency_surveys").select(surveyColumns).eq("cycle_key", String(year)), "id"),
@@ -1038,7 +1259,12 @@ async function loadYearForms(year: number, today: string): Promise<YearForms> {
     // A rep coached in December is not overdue on 2 January: the visits before this year count too.
     isThisYear
       ? fetchAllRows<Pick<ReportDbRow, "rep_hr_id" | "visit_date">>(
-          () => supabase.from("rep_field_coaching_reports").select("rep_hr_id,visit_date").lt("visit_date", `${year}-01-01`),
+          () =>
+            supabase
+              .from("rep_field_coaching_reports")
+              .select("rep_hr_id,visit_date")
+              .lt("visit_date", `${year}-01-01`)
+              .is("not_held_reason", null),
           "id",
         )
       : Promise.resolve([]),
@@ -1237,28 +1463,122 @@ async function saveCoaching(
   loaded: LoadedRep,
   action: string,
   payload: Record<string, unknown>,
-): Promise<{ kind: RepDevelopmentSaveEventKind; report: string } | null> {
+): Promise<{ kind: RepDevelopmentSaveEventKind; report: string; coachHrId?: string } | null> {
   const supabase = getSupabaseAdmin();
   const now = new Date().toISOString();
   const actor = hrIdForStorage(access.hrId);
   const reportId = typeof payload.reportId === "string" && payload.reportId ? payload.reportId : null;
   const existing = reportId ? (loaded.reports.find((row) => row.id === reportId) ?? null) : null;
   if (reportId && !existing) throw new RepDevelopmentError("This report was not found.", 404);
+  if (existing?.not_held_reason) {
+    throw new RepDevelopmentError("This planned day did not take place. There is nothing on it to change or acknowledge.", 409);
+  }
 
   if (action === "rep-comment") {
     requireRep(loaded);
     if (!existing?.shared_at) forbidden("this report has not been shared with you.");
     if (existing.rep_acknowledged_at) throw new RepDevelopmentError("You have already acknowledged this report.", 409);
+    const acknowledge = payload.acknowledge === true;
     const { error } = await supabase
       .from("rep_field_coaching_reports")
       .update({
-        rep_acknowledged_at: payload.acknowledge === true ? now : null,
+        rep_acknowledged_at: acknowledge ? now : null,
         rep_comments: normalizeText(payload.repComments, 2000) || null,
         updated_at: now,
         updated_by: actor,
       })
-      .eq("id", existing.id);
+      .eq("id", existing.id)
+      .is("rep_acknowledged_at", null);
     if (error) throw error;
+    // The Training Manager acknowledges next (coaching-chain.ts).
+    return acknowledge ? { coachHrId: existing.coach_hr_id, kind: "coachingRepAcknowledged", report: existing.id } : null;
+  }
+
+  if (action === "tm-acknowledge") {
+    if (!existing) throw new RepDevelopmentError("Choose the report to acknowledge.");
+    if (access.role !== "Training Manager" && access.role !== "Super Admin") forbidden("only the Training Manager acknowledges here.");
+    if (!mayTrainingManagerAcknowledge(chainFacts(existing), access)) {
+      throw new RepDevelopmentError(
+        existing.tm_acknowledged_at
+          ? "The Training Manager has already acknowledged this report."
+          : "The Medical Representative acknowledges this report first.",
+        409,
+      );
+    }
+    const { error } = await supabase
+      .from("rep_field_coaching_reports")
+      .update({ tm_acknowledged_at: now, tm_acknowledged_by: actor, updated_at: now, updated_by: actor })
+      .eq("id", existing.id)
+      .is("tm_acknowledged_at", null);
+    if (error) throw error;
+    // The second line acknowledges next.
+    return { coachHrId: existing.coach_hr_id, kind: "coachingTrainingManagerAcknowledged", report: existing.id };
+  }
+
+  if (action === "second-line-acknowledge") {
+    if (!existing) throw new RepDevelopmentError("Choose the report to acknowledge.");
+    const secondLine = isCoachingSecondLine(access, {
+      coachHrId: existing.coach_hr_id,
+      coachManagerHrId: coachManagerHrId(loaded.directory, existing.coach_hr_id),
+    });
+    if (!secondLine) forbidden("only the District Manager's own manager acknowledges as the second line.");
+    if (!maySecondLineAcknowledge(chainFacts(existing), true)) {
+      throw new RepDevelopmentError(
+        existing.second_line_acknowledged_at
+          ? "The second line has already acknowledged this report."
+          : "The Training Manager acknowledges this report first.",
+        409,
+      );
+    }
+    const { error } = await supabase
+      .from("rep_field_coaching_reports")
+      .update({ second_line_acknowledged_at: now, second_line_acknowledged_by: actor, updated_at: now, updated_by: actor })
+      .eq("id", existing.id)
+      .is("second_line_acknowledged_at", null);
+    if (error) throw error;
+    return null;
+  }
+
+  if (action === "not-held") {
+    const coach = requireFiller(loaded);
+    if (access.role !== "District Manager") forbidden("only the District Manager says a planned day did not take place.");
+    const date = normalizeDateOnly(payload.visitDate);
+    if (!date) throw new RepDevelopmentError("Choose the planned day.");
+    const reason = normalizeText(payload.reason, NOT_HELD_REASON_MAX);
+    if (reason.length < NOT_HELD_REASON_MIN) {
+      throw new RepDevelopmentError(`Write why the visit did not take place (at least ${NOT_HELD_REASON_MIN} characters).`);
+    }
+    const owed = await loadOwedFieldCoachingDays({ directory: loaded.directory, managerHrId: coach.hrId, to: loaded.today });
+    if (!owed.some((day) => day.date === date && hrIdsMatch(day.repHrId, loaded.rep.hrId))) {
+      throw new RepDevelopmentError("This day is not a planned day with this Medical Representative that still owes a report.", 409);
+    }
+    // His own draft for that day, if he started one, becomes the record of the day; else a new row.
+    const draft = loaded.reports.find(
+      (row) => !row.shared_at && row.visit_date === date && hrIdsMatch(row.coach_hr_id, coach.hrId),
+    );
+    const notHeld = {
+      action_plan: [],
+      not_held_reason: reason,
+      observations: {},
+      scores: {},
+      shared_at: now,
+      updated_at: now,
+      updated_by: actor,
+      visit_date: date,
+    };
+    const result = draft
+      ? await supabase.from("rep_field_coaching_reports").update(notHeld).eq("id", draft.id)
+      : await supabase.from("rep_field_coaching_reports").insert({
+          ...notHeld,
+          coach_hr_id: coach.hrId,
+          coach_role: access.role,
+          created_by: actor,
+          line_name: loaded.rep.lineName ?? null,
+          rep_hr_id: loaded.rep.hrId,
+          territory: loaded.rep.areaName ?? null,
+          visit_type: "coaching",
+        });
+    if (result.error) throw result.error;
     return null;
   }
 
@@ -1539,7 +1859,9 @@ async function saveAppraisal(
 const eventTabs: Record<RepDevelopmentSaveEventKind, RepDevelopmentSaveEvent["tab"]> = {
   appraisalShared: "appraisal",
   appraisalSigned: "appraisal",
+  coachingRepAcknowledged: "coaching",
   coachingShared: "coaching",
+  coachingTrainingManagerAcknowledged: "coaching",
   surveyManagerHandedIn: "competency",
   surveySelfHandedIn: "competency",
 };
@@ -1555,12 +1877,16 @@ export async function saveRepDevelopment(
 ): Promise<{ record: RepDevelopmentRecord | null; event: RepDevelopmentSaveEvent | null }> {
   await assertTestAccountWriteIsDryRun(access);
   const loaded = await loadRep(access, input.repHrId, input.year);
-  let saved: { kind: RepDevelopmentSaveEventKind; report: string | null } | null;
+  // The coaching door alone may be open to reps: his survey and appraisal stay closed to him.
+  if (loaded.isRep && !REP_DEVELOPMENT_OPEN_TO_REPS && input.form !== "coaching") {
+    forbidden("this form is not open to Medical Representatives yet.");
+  }
+  let saved: { kind: RepDevelopmentSaveEventKind; report: string | null; coachHrId?: string } | null;
   if (input.form === "coaching") saved = await saveCoaching(access, loaded, input.action, input.payload);
   else if (input.form === "competency") saved = withoutReport(await saveCompetency(access, loaded, input.action, input.payload));
   else if (input.form === "appraisal") saved = withoutReport(await saveAppraisal(access, loaded, input.action, input.payload));
   else throw new RepDevelopmentError("Unknown form.");
-  const event = saved ? saveEvent(access, loaded, saved.kind, saved.report) : null;
+  const event = saved ? saveEvent(access, loaded, saved.kind, saved.report, saved.coachHrId ?? null) : null;
   // The write has landed. A read-back that fails must not lose the notice: the route still tells
   // whoever is to be told, and says the form could not be read back.
   try {
@@ -1584,12 +1910,18 @@ function saveEvent(
   loaded: LoadedRep,
   kind: RepDevelopmentSaveEventKind,
   report: string | null,
+  coachHrId: string | null = null,
 ): RepDevelopmentSaveEvent {
-  // An appraisal's signature is told to whoever wrote it; everything else to the seat's manager today.
+  // An appraisal's signature is told to whoever wrote it, and a coaching report's acknowledgement
+  // names the District Manager who wrote it; everything else, the seat's manager today.
   const manager =
-    findPerson(loaded.directory, kind === "appraisalSigned" ? loaded.appraisal?.manager_hr_id : null) ??
+    findPerson(loaded.directory, kind === "appraisalSigned" ? loaded.appraisal?.manager_hr_id : coachHrId) ??
     findPerson(loaded.directory, loaded.rep.managerHrId);
+  // The second line is that District Manager's own manager on the directory today.
+  const secondLine =
+    kind === "coachingTrainingManagerAcknowledged" && manager ? findPerson(loaded.directory, manager.managerHrId) : null;
   return {
+    secondLineHrId: secondLine?.hrId ?? null,
     actorHrId: loaded.viewerPerson?.hrId ?? access.hrId ?? null,
     actorName: personName(loaded.viewerPerson),
     kind,

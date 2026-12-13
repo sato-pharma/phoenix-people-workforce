@@ -27,7 +27,7 @@ import { normalizeHrId, type AccessContext, type PhoenixRole } from "@/lib/auth/
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import { resolveJobFunctionRole } from "@/lib/employees/job-function";
 import { hrIdsMatch } from "@/lib/hr-id";
-import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
+import { REP_DEVELOPMENT_REP_DOOR_OPEN } from "@/lib/coaching/rep-development/rollout";
 import {
   isWithinManagerHierarchy,
   reportsToManagerSeat,
@@ -82,7 +82,7 @@ export function canOpenRepDevelopmentTeam(viewer: RepDevelopmentViewer): boolean
  */
 export function canOpenRepDevelopment(
   viewer: RepDevelopmentViewer,
-  openToReps: boolean = REP_DEVELOPMENT_OPEN_TO_REPS,
+  openToReps: boolean = REP_DEVELOPMENT_REP_DOOR_OPEN,
 ): boolean {
   if (canOpenRepDevelopmentTeam(viewer)) return true;
   return openToReps && viewer.role === "Medical Rep" && Boolean(normalizeHrId(viewer.hrId));

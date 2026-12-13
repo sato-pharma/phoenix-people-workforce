@@ -9961,3 +9961,30 @@ A run whose Part 2 was confirmed before this shipped no longer matches its Part 
 and publish refuse until Part 2 is reopened and confirmed again — the re-confirm also takes the three false
 carry-forward rows back (`recordOverpaidCarryForward` drops a run's unapplied rows that are no longer
 overpaid). Pinned by `tests/automated-payroll-pay-deferral.test.ts`, sections 2b and 2c.
+
+## The Field Coaching Report's chain and the weekly plan's debt — owner, 13 Dec 2026
+
+Salma Labib (Training Manager) sent a voice note with her Field Coaching Report paper: the report is
+mandatory for every visit a District Manager plans with a Medical Rep in his weekly plan; the District
+Manager submits it, the rep acknowledges it, "I" acknowledge it, and the second line acknowledges it;
+and no manager can submit his weekly plan until he has submitted the report. Asked, the owner chose:
+
+- "I" is the **Training Manager**; the Super Admin may act in her place, and in the second line's.
+- The **second line** is the District Manager's own manager on the directory today (his Regional
+  Manager, or the National Sales Manager where there is none). The Regional and National Sales
+  Managers hold `update` on `rep_development` for that one act; the service refuses them every other write.
+- **District Managers only**, from the **first week of 2027** (Saturday 2 January 2027).
+- **One report per rep per day** ("either day by day, or he cannot put next week's plan until he
+  finishes all the reports of the reps in the current plan"): a morning and an afternoon with the same
+  rep owe one report; the send of next week's plan is refused while any with-a-rep day of an earlier
+  sent week has no submitted report. A draft is still owed. A test account is never blocked.
+- A planned day that did not take place is answered with "Visit did not take place" and a reason of
+  10 to 1000 characters: the row is shared at once with no scores, owes nothing more, is never shown to
+  the rep, and is never counted, averaged or dated as a visit (overdue, averages, the next step).
+- The Field Coaching Report alone is opened to Medical Reps so the chain can start
+  (`REP_DEVELOPMENT_COACHING_OPEN_TO_REPS`); the survey and the appraisal stay closed until he says so.
+- Notices follow the Settings tab's channels: the rep is told of a shared report, every Training
+  Manager of the rep's acknowledgement, the second line of the Training Manager's.
+- Migration `20261213223254_rep_field_coaching_acknowledgements` added the four acknowledgement
+  columns, `not_held_reason` and the `(coach_hr_id, visit_date)` index (applied to production 13 Dec 2026;
+  the staging MCP refused it with a permission error).

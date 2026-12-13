@@ -8,7 +8,12 @@
 //                   sends nothing; the weekly list also needs its own switch.
 //   the people      the District Manager for a step waiting on that manager, every Training Manager for
 //                   an appraisal waiting for the HR / L&D signature, and the Medical Rep ONLY once Rep
-//                   Development is opened to reps (./rollout.ts, REP_DEVELOPMENT_OPEN_TO_REPS).
+//                   Development is opened to reps (./rollout.ts, REP_DEVELOPMENT_OPEN_TO_REPS) — or,
+//                   for a Field Coaching Report alone, once the coaching door is open
+//                   (REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, owner 13 Dec 2026). The Field Coaching
+//                   Report's acknowledgement chain (./coaching-chain.ts) tells every Training Manager
+//                   when the rep acknowledges, and the District Manager's own manager (the second
+//                   line) when the Training Manager does.
 //
 // THREE THINGS THAT NEVER HAPPEN
 //   - a Medical Rep is told nothing while Rep Development is closed to reps: the recipient rule leaves
@@ -26,7 +31,7 @@ import {
   type PhoenixEmailGridColumn,
 } from "@/emails/phoenix-email-layout";
 import { repDevelopmentHref } from "@/lib/coaching/rep-development/links";
-import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
+import { REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import type { RepDevelopmentReminderChannels, RepDevelopmentSettings } from "@/lib/coaching/rep-development/settings";
 import { readRepDevelopmentSettings } from "@/lib/coaching/rep-development/settings-store";
 import type {
@@ -92,15 +97,19 @@ function uniqueHrIds(values: ReadonlyArray<string | null | undefined>): string[]
  *   surveySelfHandedIn     the District Manager (the development actions are next)
  *   coachingShared         the rep
  *   surveyManagerHandedIn  the rep
+ *   coachingRepAcknowledged              every Training Manager (her acknowledgement is next)
+ *   coachingTrainingManagerAcknowledged  the second line: the District Manager's own manager
  *
- * "The rep" means: only once Rep Development is opened to reps. While it is closed the rep is in no
- * list, whichever line above put the rep there. The person who pressed the button is never in the list.
+ * "The rep" means: only once Rep Development is opened to reps — or, for a coaching report alone,
+ * once the coaching door is open. While closed the rep is in no list, whichever line above put the
+ * rep there. The person who pressed the button is never in the list.
  */
 export function repDevelopmentEventRecipients(
-  event: Pick<RepDevelopmentSaveEvent, "kind" | "repHrId" | "managerHrId" | "actorHrId">,
-  options: { openToReps: boolean; trainingManagerHrIds: ReadonlyArray<string | null | undefined> },
+  event: Pick<RepDevelopmentSaveEvent, "kind" | "repHrId" | "managerHrId" | "actorHrId" | "secondLineHrId">,
+  options: { openToReps: boolean; coachingOpenToReps?: boolean; trainingManagerHrIds: ReadonlyArray<string | null | undefined> },
 ): string[] {
-  const rep = options.openToReps ? [event.repHrId] : [];
+  const repMayBeTold = repMayBeToldOf(event.kind, options);
+  const rep = repMayBeTold ? [event.repHrId] : [];
   const chosen: Array<string | null | undefined> =
     event.kind === "appraisalShared"
       ? [...options.trainingManagerHrIds, ...rep]
@@ -108,10 +117,29 @@ export function repDevelopmentEventRecipients(
         ? [event.managerHrId]
         : event.kind === "coachingShared" || event.kind === "surveyManagerHandedIn"
           ? rep
-          : [];
+          : event.kind === "coachingRepAcknowledged"
+            ? [...options.trainingManagerHrIds]
+            : event.kind === "coachingTrainingManagerAcknowledged"
+              ? [event.secondLineHrId]
+              : [];
   const actor = hrKey(event.actorHrId);
   const repKey = hrKey(event.repHrId);
-  return uniqueHrIds(chosen).filter((hrId) => hrId !== actor && (options.openToReps || hrId !== repKey));
+  return uniqueHrIds(chosen).filter((hrId) => hrId !== actor && (repMayBeTold || hrId !== repKey));
+}
+
+/** The coaching events: the ones a rep may be told of through the coaching door alone. */
+const coachingEventKinds: ReadonlySet<RepDevelopmentSaveEventKind> = new Set([
+  "coachingShared",
+  "coachingRepAcknowledged",
+  "coachingTrainingManagerAcknowledged",
+]);
+
+/** May the rep be told of this event: Rep Development is open to reps, or it is a coaching event and the coaching door is open. */
+export function repMayBeToldOf(
+  kind: RepDevelopmentSaveEventKind,
+  options: { openToReps: boolean; coachingOpenToReps?: boolean },
+): boolean {
+  return options.openToReps || (options.coachingOpenToReps === true && coachingEventKinds.has(kind));
 }
 
 // ─── The words ────────────────────────────────────────────────────────────────
@@ -197,6 +225,18 @@ function eventWords(event: RepDevelopmentSaveEvent, audience: RepDevelopmentNoti
         message: `${manager} shared a ${formNames.coaching} with you. Open it to read it.`,
         title: "A Field Coaching Report was shared with you",
       };
+    case "coachingRepAcknowledged":
+      return {
+        happened: "Acknowledged by the rep, waiting for the Training Manager",
+        message: `${rep} acknowledged a ${formNames.coaching} from ${manager}. It is waiting for your acknowledgement.`,
+        title: `A Field Coaching Report is waiting for your acknowledgement: ${rep}`,
+      };
+    case "coachingTrainingManagerAcknowledged":
+      return {
+        happened: "Acknowledged by the Training Manager, waiting for you",
+        message: `${actor || "The Training Manager"} acknowledged a ${formNames.coaching} of ${rep} from ${manager}. It is waiting for your acknowledgement as the second line.`,
+        title: `A Field Coaching Report is waiting for your acknowledgement: ${rep}`,
+      };
     case "surveyManagerHandedIn":
       return {
         happened: "Manager's part handed in",
@@ -212,20 +252,22 @@ function eventWords(event: RepDevelopmentSaveEvent, audience: RepDevelopmentNoti
 export const repDevelopmentEventTypes: Record<RepDevelopmentSaveEventKind, string> = {
   appraisalShared: "appraisal_shared",
   appraisalSigned: "appraisal_signed",
+  coachingRepAcknowledged: "coaching_rep_acknowledged",
   coachingShared: "coaching_shared",
+  coachingTrainingManagerAcknowledged: "coaching_training_manager_acknowledged",
   surveyManagerHandedIn: "survey_manager_handed_in",
   surveySelfHandedIn: "survey_self_handed_in",
 };
 
 function eventAudience(kind: RepDevelopmentSaveEventKind, recipientHrId: string, event: RepDevelopmentSaveEvent): RepDevelopmentNotice["audience"] {
   if (recipientHrId === hrKey(event.repHrId)) return "rep";
-  return kind === "appraisalShared" ? "hr" : "manager";
+  return kind === "appraisalShared" || kind === "coachingRepAcknowledged" ? "hr" : "manager";
 }
 
 /** One notice per recipient of a save event, each in the words for that reader. */
 export function repDevelopmentEventNotices(
   event: RepDevelopmentSaveEvent,
-  options: { openToReps: boolean; trainingManagerHrIds: ReadonlyArray<string | null | undefined>; today: string },
+  options: { openToReps: boolean; coachingOpenToReps?: boolean; trainingManagerHrIds: ReadonlyArray<string | null | undefined>; today: string },
 ): RepDevelopmentNotice[] {
   const actionUrl = repDevelopmentHref(`${PORTAL_LIST_PATH}/${encodeURIComponent(event.repHrId.trim())}`, {
     report: event.report ?? undefined,
@@ -346,6 +388,8 @@ export type RepDevelopmentNotifyResult = {
 
 export type RepDevelopmentNotifyDeps = {
   openToReps: boolean;
+  /** The coaching door alone (rollout.ts): a rep is told of his Field Coaching Reports while the rest stays closed. */
+  coachingOpenToReps: boolean;
   readSettings: () => Promise<RepDevelopmentSettings>;
   trainingManagerHrIds: () => Promise<string[]>;
   /** Of these HR ids, the ones whose login holds the Medical Rep role. Throws when it cannot be read. */
@@ -404,6 +448,7 @@ async function deliver(notice: RepDevelopmentNotice, channels: RepDevelopmentNot
 }
 
 const liveDeps: RepDevelopmentNotifyDeps = {
+  coachingOpenToReps: REP_DEVELOPMENT_COACHING_OPEN_TO_REPS,
   medicalRepHrIds: liveMedicalRepHrIds,
   openToReps: REP_DEVELOPMENT_OPEN_TO_REPS,
   readSettings: readRepDevelopmentSettings,
@@ -428,9 +473,10 @@ async function sendNotices(
   notices: readonly RepDevelopmentNotice[],
   channels: RepDevelopmentNoticeChannel[],
   deps: RepDevelopmentNotifyDeps,
+  repsMayBeTold: boolean = deps.openToReps,
 ): Promise<RepDevelopmentNotifyResult> {
   if (notices.length === 0) return { reason: "nobody_to_tell", skipped: 0, told: 0 };
-  const reps = deps.openToReps ? [] : uniqueHrIds(await deps.medicalRepHrIds(uniqueHrIds(notices.map((notice) => notice.recipientHrId))));
+  const reps = repsMayBeTold ? [] : uniqueHrIds(await deps.medicalRepHrIds(uniqueHrIds(notices.map((notice) => notice.recipientHrId))));
   let told = 0;
   let skipped = 0;
   for (const notice of notices) {
@@ -461,10 +507,16 @@ export async function notifyRepDevelopmentEvent(
   const settings = await deps.readSettings();
   const channels = repDevelopmentReminderChannels(settings.reminders);
   if (channels.length === 0) return { reason: "all_channels_off", skipped: 0, told: 0 };
-  // The Training Managers are read only for the one event that is theirs.
-  const trainingManagerHrIds = event.kind === "appraisalShared" ? await deps.trainingManagerHrIds() : [];
-  const notices = repDevelopmentEventNotices(event, { openToReps: deps.openToReps, today: deps.today(), trainingManagerHrIds });
-  return sendNotices(notices, channels, deps);
+  // The Training Managers are read only for the events that are theirs.
+  const trainingManagerHrIds =
+    event.kind === "appraisalShared" || event.kind === "coachingRepAcknowledged" ? await deps.trainingManagerHrIds() : [];
+  const notices = repDevelopmentEventNotices(event, {
+    coachingOpenToReps: deps.coachingOpenToReps,
+    openToReps: deps.openToReps,
+    today: deps.today(),
+    trainingManagerHrIds,
+  });
+  return sendNotices(notices, channels, deps, repMayBeToldOf(event.kind, deps));
 }
 
 /**

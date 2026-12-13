@@ -15,6 +15,7 @@ import {
   repDevelopmentIsoWeek,
   repDevelopmentReminderChannels,
   repDevelopmentWeeklyNotices,
+  repMayBeToldOf,
   sendRepDevelopmentWeeklyList,
   type RepDevelopmentNotice,
   type RepDevelopmentNoticeChannel,
@@ -57,7 +58,9 @@ function event(kind: RepDevelopmentSaveEvent["kind"], overrides: Partial<RepDeve
     managerName: "Mona Manager",
     repHrId: REP,
     repName: "Rami Rep",
-    tab: kind === "coachingShared" ? "coaching" : kind.startsWith("survey") ? "competency" : "appraisal",
+    // The District Manager's own manager: the Field Coaching Report's second line.
+    secondLineHrId: "RM-0300",
+    tab: kind.startsWith("coaching") ? "coaching" : kind.startsWith("survey") ? "competency" : "appraisal",
     year: 2026,
     ...overrides,
   };
@@ -77,6 +80,7 @@ function fakeDeps(overrides: Partial<RepDevelopmentNotifyDeps> = {}): { deps: Re
   const sent: Sent[] = [];
   const reads: string[] = [];
   const deps: RepDevelopmentNotifyDeps = {
+    coachingOpenToReps: false,
     medicalRepHrIds: async () => {
       reads.push("roles");
       return [];
@@ -275,6 +279,69 @@ export async function runRepDevelopmentNotifyTests() {
     assert.ok(!reads.includes("roles"), "and no role is held against them");
   }
 
+  // ── 8b. The coaching door and the Field Coaching Report's chain (owner, 13 Dec 2026) ─────────────
+  // The coaching door opens the rep to his Field Coaching Reports alone: never the survey or the appraisal.
+  const coachingDoor = { coachingOpenToReps: true, openToReps: false, trainingManagerHrIds: [TRAINING] };
+  assert.deepEqual(repDevelopmentEventRecipients(event("coachingShared"), coachingDoor), [REP], "the coaching door: a shared report reaches the rep");
+  assert.deepEqual(repDevelopmentEventRecipients(event("surveyManagerHandedIn"), coachingDoor), [], "the coaching door does not open the survey");
+  assert.deepEqual(repDevelopmentEventRecipients(event("appraisalShared"), coachingDoor), [TRAINING], "nor the appraisal");
+  for (const kind of repDevelopmentSaveEventKinds) {
+    assert.equal(repMayBeToldOf(kind, { coachingOpenToReps: true, openToReps: false }), kind.startsWith("coaching"), `${kind}: the coaching door is for coaching events only`);
+    assert.equal(repMayBeToldOf(kind, { coachingOpenToReps: false, openToReps: false }), false, `${kind}: both doors closed tells the rep nothing`);
+    assert.equal(repMayBeToldOf(kind, { openToReps: true }), true, `${kind}: Rep Development opened tells the rep`);
+  }
+  // The chain: the rep acknowledges → every Training Manager; the Training Manager acknowledges → the second line.
+  assert.deepEqual(
+    repDevelopmentEventRecipients(event("coachingRepAcknowledged", { actorHrId: REP }), { openToReps: false, trainingManagerHrIds: [TRAINING, "TM-0002"] }),
+    [TRAINING, "TM-0002"],
+    "the rep's acknowledgement goes to every Training Manager",
+  );
+  assert.deepEqual(
+    repDevelopmentEventRecipients(event("coachingTrainingManagerAcknowledged", { actorHrId: TRAINING, secondLineHrId: "rm-0300" }), {
+      openToReps: false,
+      trainingManagerHrIds: [TRAINING],
+    }),
+    ["RM-0300"],
+    "the Training Manager's acknowledgement goes to the second line alone",
+  );
+  assert.deepEqual(
+    repDevelopmentEventRecipients(event("coachingTrainingManagerAcknowledged", { actorHrId: TRAINING, secondLineHrId: null }), {
+      openToReps: false,
+      trainingManagerHrIds: [TRAINING],
+    }),
+    [],
+    "a vacant second-line seat is nobody",
+  );
+  {
+    const notices = repDevelopmentEventNotices(event("coachingRepAcknowledged", { actorHrId: REP, report: "report-9" }), {
+      openToReps: false,
+      today: "2026-12-12",
+      trainingManagerHrIds: [TRAINING],
+    });
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].eventType, "coaching_rep_acknowledged");
+    assert.equal(notices[0].audience, "hr");
+    assert.match(notices[0].actionUrl, /report=report-9/, "the notice opens that very report");
+  }
+  {
+    const { deps, sent, reads } = fakeDeps({ coachingOpenToReps: true });
+    await notifyRepDevelopmentEvent(event("coachingShared"), deps);
+    assert.deepEqual(sent.map((entry) => entry.notice.recipientHrId), [REP], "the coaching door: the rep is told of a shared report");
+    assert.ok(!reads.includes("roles"), "and the Medical Rep role is not held against him for a coaching event");
+  }
+  {
+    const { deps, sent, reads } = fakeDeps({ coachingOpenToReps: true, medicalRepHrIds: async () => [REP] });
+    await notifyRepDevelopmentEvent(event("appraisalShared", { actorHrId: MANAGER }), { ...deps, trainingManagerHrIds: async () => [TRAINING, REP] });
+    assert.deepEqual(sent.map((entry) => entry.notice.recipientHrId), [TRAINING], "the coaching door never lets a rep be told of an appraisal");
+    assert.ok(!reads.includes("failure-reported"));
+  }
+  {
+    const { deps, sent, reads } = fakeDeps();
+    await notifyRepDevelopmentEvent(event("coachingRepAcknowledged", { actorHrId: REP }), deps);
+    assert.ok(reads.includes("training-managers"), "the Training Managers are read for the rep's acknowledgement");
+    assert.deepEqual(sent.map((entry) => entry.notice.recipientHrId), [TRAINING]);
+  }
+
   // ── 9. Sending the weekly list ──────────────────────────────────────────────────────────────────
   {
     const { deps, sent } = fakeDeps();
@@ -334,6 +401,7 @@ export async function runRepDevelopmentNotifyTests() {
   // ── 10. The real sender: the live switch, one person a call, the zebra table, the email template ─
   const notify = source("src/lib/coaching/rep-development/notify.ts");
   assert.match(notify, /openToReps: REP_DEVELOPMENT_OPEN_TO_REPS,/, "the live sender reads the one rollout switch");
+  assert.match(notify, /coachingOpenToReps: REP_DEVELOPMENT_COACHING_OPEN_TO_REPS,/, "and the coaching door's own switch");
   assert.match(notify, /readSettings: readRepDevelopmentSettings,/, "and the Settings tab's own row");
   assert.match(notify, /await createSystemNotificationForRecipients\(\s*\{[\s\S]*?\},\s*\[notice\.recipientHrId\],\s*\);/, "one call per person");
   assert.match(notify, /channels,\n\s+email: \{/, "the channels handed in are the channels sent on");

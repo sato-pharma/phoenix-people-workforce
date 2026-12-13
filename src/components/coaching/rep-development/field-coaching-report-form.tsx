@@ -6,11 +6,17 @@
 // (src/lib/coaching/rep-development/calculations.ts), live while he fills it. He shares it with the
 // Medical Rep, who adds his comments and acknowledges it — the paper's two signatures.
 //
+// THE CHAIN AFTER THE REP (owner, 13 Dec 2026): the Training Manager acknowledges, then the second
+// line — the District Manager's own manager (coaching-chain.ts). And THE WEEKLY PLAN'S DEBT: every
+// day the District Manager planned with a rep owes a report, one per rep per day, from 2 Jan 2027;
+// the list of them sits above his reports, each with "Write the report" and "Visit did not take
+// place" (plan-gate.ts). His next weekly plan is not sent while one is owed.
+//
 // Every word comes from vocabulary.ts. The shell is the one form design (FormWizard).
 
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, FilePlus2, Lock } from "lucide-react";
+import { CalendarClock, CheckCircle2, FilePlus2, Lock } from "lucide-react";
 
 import {
   FormBlockHeader,
@@ -101,15 +107,18 @@ function ReportEditor({
   report,
   variant,
   onClose,
+  presetDate,
 }: {
   record: RepDevelopmentRecord;
   report: FieldCoachingReportView | null;
   variant: "portal" | "admin";
   onClose: (notice?: string) => void;
+  /** The planned day a new report is written for, from the owed list. */
+  presetDate?: string | null;
 }) {
   const { error, save, saving, setError } = useRepDevelopmentSave(record.rep.hrId, record.year);
   const [step, setStep] = useState(1);
-  const [visitDate, setVisitDate] = useState(report?.visitDate ?? record.today);
+  const [visitDate, setVisitDate] = useState(report?.visitDate ?? presetDate ?? record.today);
   const [visitType, setVisitType] = useState<FieldCoachingVisitType>(report?.visitType ?? "coaching");
   const [territory, setTerritory] = useState(report?.territory || record.rep.territory || "");
   const [callsObserved, setCallsObserved] = useState(report?.callsObserved === null || report === null ? "" : String(report.callsObserved));
@@ -125,6 +134,8 @@ function ReportEditor({
 
   const canEdit = report ? report.canEdit : record.viewer.canFill;
   const canComment = Boolean(report?.canComment);
+  const canTmAcknowledge = Boolean(report?.canTmAcknowledge);
+  const canSecondLineAcknowledge = Boolean(report?.canSecondLineAcknowledge);
   const readOnly = !canEdit;
   const summary = useMemo(() => summarizeFieldCoaching(scores), [scores]);
   const busy = saving !== null;
@@ -170,6 +181,12 @@ function ReportEditor({
     if (saved) onClose(acknowledge ? "You acknowledged the report." : "Your comments are saved.");
   };
 
+  const acknowledgeInChain = async () => {
+    if (!report) return;
+    const saved = await save("coaching", canTmAcknowledge ? "tm-acknowledge" : "second-line-acknowledge", { reportId: report.id });
+    if (saved) onClose("You acknowledged the report.");
+  };
+
   const actions = canEdit ? (
     <>
       <button className={phxButtonPrimaryClassName} disabled={busy} onClick={() => void saveReport(false)} type="button">
@@ -190,6 +207,10 @@ function ReportEditor({
         Acknowledge
       </button>
     </>
+  ) : (canTmAcknowledge || canSecondLineAcknowledge) && step === STEPS.length ? (
+    <button className={phxButtonAccentClassName} disabled={busy} onClick={() => void acknowledgeInChain()} type="button">
+      {busy ? "Saving" : "Acknowledge"}
+    </button>
   ) : null;
 
   const badge = readOnly ? (
@@ -495,7 +516,21 @@ function ReportEditor({
                 label={fieldCoachingLabels.repSignature}
                 value={report?.repAcknowledgedAt ? record.rep.name : ""}
               />
+              <ReadOnlyField
+                hint={report?.tmAcknowledgedAt ? `Acknowledged on ${formatSignedDay(report.tmAcknowledgedAt)}` : "Not acknowledged yet"}
+                label={fieldCoachingLabels.trainingManagerSignature}
+                value={report?.tmName ?? ""}
+              />
+              <ReadOnlyField
+                hint={
+                  report?.secondLineAcknowledgedAt ? `Acknowledged on ${formatSignedDay(report.secondLineAcknowledgedAt)}` : "Not acknowledged yet"
+                }
+                label={fieldCoachingLabels.secondLineSignature}
+                value={report?.secondLineName ?? ""}
+              />
             </div>
+            {canTmAcknowledge ? <RailNote tone="orange">{repDevelopmentAcknowledge.trainingManager}</RailNote> : null}
+            {canSecondLineAcknowledge ? <RailNote tone="orange">{repDevelopmentAcknowledge.secondLine}</RailNote> : null}
             {canComment ? (
               <>
                 <FormField htmlFor="fcr-rep-comments" label={fieldCoachingLabels.repComments}>
@@ -523,12 +558,117 @@ function ReportEditor({
   );
 }
 
-/** Takes `report` out of the address once the report it named is closed, so a reload shows the list. */
+/** Takes `report` (and its `date`) out of the address once the report it named is closed, so a reload shows the list. */
 function clearReportRequest() {
   const url = new URL(window.location.href);
-  if (!url.searchParams.has("report")) return;
+  if (!url.searchParams.has("report") && !url.searchParams.has("date")) return;
   url.searchParams.delete("report");
+  url.searchParams.delete("date");
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+}
+
+const NOT_HELD_REASON_MIN = 10;
+
+/**
+ * The planned days this District Manager still owes a report for, for this rep. Each is written, or
+ * marked as a visit that did not take place with the reason. His next weekly plan waits for them.
+ */
+function OwedDays({
+  record,
+  onWrite,
+  onNotice,
+}: {
+  record: RepDevelopmentRecord;
+  onWrite: (open: string, date: string) => void;
+  onNotice: (message: string) => void;
+}) {
+  const { error, save, saving, setError } = useRepDevelopmentSave(record.rep.hrId, record.year);
+  const [explaining, setExplaining] = useState<string | null>(null);
+  const [reason, setReason] = useState("");
+  const owed = record.coaching.owedDays;
+  if (owed.length === 0) return null;
+
+  const markNotHeld = async (date: string) => {
+    if (reason.trim().length < NOT_HELD_REASON_MIN) {
+      setError(`Write why the visit did not take place (at least ${NOT_HELD_REASON_MIN} characters).`);
+      return;
+    }
+    const saved = await save("coaching", "not-held", { reason, visitDate: date });
+    if (saved) {
+      setExplaining(null);
+      setReason("");
+      onNotice("The day is recorded as a visit that did not take place.");
+    }
+  };
+
+  return (
+    <section className="border border-l-4 border-slate-200 border-l-orange-500 bg-white">
+      <div className="border-b border-slate-200 px-4 py-3">
+        <p className="flex items-center gap-2 text-sm font-black text-slate-900">
+          <CalendarClock className="h-4 w-4 shrink-0 text-orange-500" />
+          Owed from your weekly plan
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+          You planned these days with {record.rep.name}. Each one needs a Field Coaching Report before you can send next week&apos;s plan.
+        </p>
+      </div>
+      <ul className="divide-y divide-slate-200">
+        {owed.map((day) => (
+          <li key={day.date} className="space-y-3 px-4 py-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="break-words text-sm font-black text-slate-900">
+                {day.label}
+                {day.draftReportId ? <span className="ml-2 text-xs font-bold text-slate-500">Draft started</span> : null}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  className={phxButtonAccentClassName}
+                  onClick={() => onWrite(day.draftReportId ?? "new", day.date)}
+                  type="button"
+                >
+                  {day.draftReportId ? "Finish the report" : "Write the report"}
+                </button>
+                <button
+                  className={phxButtonGhostClassName}
+                  onClick={() => {
+                    setError(null);
+                    setReason("");
+                    setExplaining(explaining === day.date ? null : day.date);
+                  }}
+                  type="button"
+                >
+                  Visit did not take place
+                </button>
+              </div>
+            </div>
+            {explaining === day.date ? (
+              <div className="space-y-3 border border-slate-200 bg-slate-50 p-3">
+                <FormField htmlFor={`fcr-not-held-${day.date}`} label={fieldCoachingLabels.notHeldReason}>
+                  <textarea
+                    className={phxTextareaClassName}
+                    id={`fcr-not-held-${day.date}`}
+                    maxLength={1000}
+                    onChange={(event) => setReason(event.target.value)}
+                    rows={3}
+                    value={reason}
+                  />
+                </FormField>
+                {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
+                <div className="flex flex-wrap gap-2">
+                  <button className={phxButtonPrimaryClassName} disabled={saving !== null} onClick={() => void markNotHeld(day.date)} type="button">
+                    {saving !== null ? "Saving" : "Record the reason"}
+                  </button>
+                  <button className={phxButtonGhostClassName} onClick={() => setExplaining(null)} type="button">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 export function FieldCoachingReportForm({ record, variant = "portal" }: { record: RepDevelopmentRecord; variant?: "portal" | "admin" }) {
@@ -536,7 +676,10 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
   // THE ADDRESS CAN NAME THE REPORT TO OPEN (`?report=new`, `draft`, `latest` or a report's id): the
   // list's coaching cell and every "next step" link land on the report itself, not on the list of them.
   // Only a report this viewer was sent can be opened, and "new" only by somebody who fills.
-  const requested = useSearchParams().get("report");
+  const searchParams = useSearchParams();
+  const requested = searchParams.get("report");
+  const requestedDate = searchParams.get("date");
+  const [presetDate, setPresetDate] = useState<string | null>(() => (/^\d{4}-\d{2}-\d{2}$/.test(requestedDate ?? "") ? requestedDate : null));
   const [open, setOpen] = useState<string | null>(() => repDevelopmentReportToOpen(requested, reports, record.viewer.canFill));
   const [seenRequest, setSeenRequest] = useState(requested);
   if (requested !== seenRequest) {
@@ -555,8 +698,10 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
         onClose={(message) => {
           setNotice(message ?? null);
           setOpen(null);
+          setPresetDate(null);
           clearReportRequest();
         }}
+        presetDate={report ? null : presetDate}
         record={record}
         report={report}
         variant={variant}
@@ -572,6 +717,15 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
           {notice}
         </p>
       ) : null}
+      <OwedDays
+        onNotice={setNotice}
+        onWrite={(target, date) => {
+          setNotice(null);
+          setPresetDate(date);
+          setOpen(target);
+        }}
+        record={record}
+      />
       <FigureStrip>
         <Figure label={`Reports in ${record.year}`}>{average.count}</Figure>
         <Figure label={fieldCoachingLabels.overallAverage} note={average.count > 1 ? "Average of the reports" : undefined}>
@@ -602,7 +756,18 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
           </p>
         ) : (
           <ul className="divide-y divide-slate-200 border border-slate-200">
-            {reports.map((report) => (
+            {reports.map((report) =>
+              report.notHeldReason ? (
+                <li key={report.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-black text-slate-900">{formatFormDate(report.visitDate)} · Planned visit</p>
+                    <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600">
+                      {report.coachName} · {fieldCoachingLabels.notHeldReason}: {report.notHeldReason}
+                    </p>
+                  </div>
+                  <StatusText className="shrink-0 text-sm" status={report.status} />
+                </li>
+              ) : (
               <li key={report.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="break-words text-sm font-black text-slate-900">
@@ -619,11 +784,18 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
                 <div className="flex shrink-0 items-center gap-3">
                   <StatusText className="text-sm" status={report.status} />
                   <button className={phxButtonGhostClassName} onClick={() => setOpen(report.id)} type="button">
-                    {report.canEdit ? "Open" : report.canComment ? "Read and comment" : "Read"}
+                    {report.canEdit
+                      ? "Open"
+                      : report.canComment
+                        ? "Read and comment"
+                        : report.canTmAcknowledge || report.canSecondLineAcknowledge
+                          ? "Read and acknowledge"
+                          : "Read"}
                   </button>
                 </div>
               </li>
-            ))}
+              ),
+            )}
           </ul>
         )}
       </SurveyPanel>

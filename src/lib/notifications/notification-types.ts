@@ -94,6 +94,8 @@ export const NOTIFICATION_TYPES: readonly NotificationTypeEntry[] = [
   // Rep Development (owner, 9 Dec 2026): on the channels its own Settings tab switches on. The two
   // notices written for the Medical Rep are sent only once Rep Development is opened to reps.
   { module: "rep_development", eventType: "coaching_shared", label: "A Field Coaching Report was shared with you", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  { module: "rep_development", eventType: "coaching_rep_acknowledged", label: "A Field Coaching Report is waiting for the Training Manager's acknowledgement", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
+  { module: "rep_development", eventType: "coaching_training_manager_acknowledged", label: "A Field Coaching Report is waiting for the second line's acknowledgement", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "survey_manager_handed_in", label: "Your Competency Survey is waiting for your self-assessment", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "survey_self_handed_in", label: "A Medical Rep handed in the Competency Survey self-assessment", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },
   { module: "rep_development", eventType: "appraisal_shared", label: "A Performance Appraisal was shared and is waiting for the HR / L&D signature", sentFrom: ["src/lib/coaching/rep-development/notify.ts"] },

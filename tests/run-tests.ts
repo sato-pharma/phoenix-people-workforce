@@ -779,6 +779,7 @@ import { runRepDevelopmentLinksTests } from "./rep-development-links.test.ts";
 import { runRepDevelopmentNextStepTests } from "./rep-development-next-step.test.ts";
 import { runRepDevelopmentNotifyTests } from "./rep-development-notify.test.ts";
 import { runRepDevelopmentSettingsTests } from "./rep-development-settings.test.ts";
+import { runRepDevelopmentPlanGateTests } from "./rep-development-plan-gate.test.ts";
 import { runCoachingOldFormRetiredTests } from "./coaching-old-form-retired.test.ts";
 import { runSalesOthersBucketTests } from "./sales-others-bucket.test.ts";
 import { runSalesRoleMappingTests } from "./sales-role-mapping.test.ts";
@@ -5117,6 +5118,7 @@ await runTest("Rep Development: the list filters and orders by its pure rules, a
 await runTest("Rep Development: each rep's next step follows the forms' order and says whose it is, the rep is shown none, and a link opens only a report the viewer was sent", runRepDevelopmentNextStepTests);
 await runTest("Rep Development reminders: a Medical Rep is told nothing while it is closed to reps, the presser is never told, the channels follow the Settings tab, the weekly list reaches only somebody with a step waiting, and the route tells people after the reply", runRepDevelopmentNotifyTests);
 await runTest("Rep Development settings: the overdue days, the reminder switches and the two KPI measures are kept only when they fit, a rep is overdue by the days set and never by guess, and only the Training Manager and the Super Admin reach the tab", runRepDevelopmentSettingsTests);
+await runTest("Rep Development plan gate: a District Manager owes one Field Coaching Report per rep per planned day from 2 Jan 2027 and cannot send next week's plan until they are submitted; the rep, the Training Manager and the second line acknowledge in that order", runRepDevelopmentPlanGateTests);
 await runTest("the old coaching form takes no new reports — create and import refuse with 410, acknowledging an old report still works", runCoachingOldFormRetiredTests);
 await runTest("rls gap closure", runRlsGapClosureTests);
 await runTest("sales others bucket", runSalesOthersBucketTests);

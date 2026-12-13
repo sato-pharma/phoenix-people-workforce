@@ -122,7 +122,7 @@ import type { LucideIcon } from "lucide-react";
 // 🔴 TYPES ONLY from permissions.ts, never a value: it pulls a database client in, and this file must
 // load without one so the sidebar-label snapshot gate can run in `check-contracts` (26 Oct 2026).
 import { adminShellEmployeeRoles } from "@/lib/auth/admin-shell-roles";
-import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
+import { REP_DEVELOPMENT_REP_DOOR_OPEN } from "@/lib/coaching/rep-development/rollout";
 import type {
   NavigationMode,
   PermissionAction,
@@ -224,7 +224,7 @@ type NavigationSectionSeed = NavigationSection;
 
 // Rep Development names the Medical Rep only while the one switch says the reps are in (rollout.ts):
 // a role the permission matrix refuses must not be written on a row.
-const repDevelopmentRepNavigationRoles: readonly PhoenixRole[] = REP_DEVELOPMENT_OPEN_TO_REPS ? ["Medical Rep"] : [];
+const repDevelopmentRepNavigationRoles: readonly PhoenixRole[] = REP_DEVELOPMENT_REP_DOOR_OPEN ? ["Medical Rep"] : [];
 
 // Both HR bundles, because every entry using this list ALSO carries a `permissions:` requirement
 // and the sidebar filter applies both — so the recruitment tools reach HR Advisory (which holds
