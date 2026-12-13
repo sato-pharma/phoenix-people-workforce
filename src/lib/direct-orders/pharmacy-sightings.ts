@@ -171,3 +171,30 @@ export async function findDirectOrderPharmacyByCode(code: string): Promise<Direc
   if (found.active === false) return { status: "inactive" };
   return { status: "active", id: String(found.id) };
 }
+
+export type DirectOrderDistributorCodeRow = { distributorCode: string; customerCode: string };
+
+/**
+ * Each direct-order pharmacy's distributor codes as the desk holds them (`direct_order_pharmacy_distributor_codes`),
+ * by pharmacy id. Phoenix CRM puts the Pharma Overseas and Ibn Sina ones on a linked pharmacy the moment its Sato
+ * code is on it (owner, 13 Dec 2026: "the system identify this pharmacy distributor code and put it"). A pharmacy
+ * with none comes back with an empty list. One pharmacy holds a handful, so the read is not paged.
+ */
+export async function readDirectOrderDistributorCodes(pharmacyIds: ReadonlyArray<string>): Promise<Map<string, DirectOrderDistributorCodeRow[]>> {
+  const result = new Map<string, DirectOrderDistributorCodeRow[]>();
+  const wanted = [...new Set(pharmacyIds.filter((id) => isUuid(id)))];
+  for (const id of wanted) result.set(id, []);
+  if (wanted.length === 0) return result;
+  const { data, error } = await getSupabaseAdmin()
+    .from("direct_order_pharmacy_distributor_codes")
+    .select("pharmacy_id, distributor_code, customer_code")
+    .in("pharmacy_id", wanted);
+  fail(error);
+  for (const row of (data ?? []) as Row[]) {
+    const distributorCode = textOrNull(row.distributor_code);
+    const customerCode = textOrNull(row.customer_code);
+    if (!distributorCode || !customerCode) continue;
+    result.get(String(row.pharmacy_id))?.push({ distributorCode, customerCode });
+  }
+  return result;
+}

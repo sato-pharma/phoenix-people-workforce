@@ -8,8 +8,9 @@
  * links up to four pharmacies within 1,500 m of one of the customer's clinics — picked from the ones the system
  * knows, or added by hand with a code (or the direct-order mark) and the location read at the pharmacy. A
  * saved figure and a linked pharmacy are kept for good: only the System Administrator changes or removes them,
- * so the rep confirms before either is saved. A direct-order pharmacy the system cannot match waits for its
- * Sato code, which the rep's manager writes.
+ * so the rep confirms before either is saved. A direct-order pharmacy needs only its name and location; one the
+ * system cannot match waits, NOT linked, for its Sato code, which the rep's manager writes — and its
+ * distributor codes are then filled in from the direct-order desk (owner, 13 Dec 2026).
  *
  * 🔴 SHOWN ONLY TO THE PEOPLE THE OWNER NAMED (`view.shown`): the rep of the territory, and the board's readers.
  * Anybody else who can open the customer — the CEO among them — sees no section at all.
@@ -38,6 +39,7 @@ import {
 } from "@/components/phoenix-crm/ui";
 import {
   CANNOT_CHANGE_LATER,
+  DIRECT_ORDER_MANUAL_HINT,
   NO_CLINIC_FOR_PHARMACIES,
   PHARMACIES_HINT,
   PHARMACIES_TITLE,
@@ -256,7 +258,7 @@ function LinkedPharmacyCard({ onChanged, pharmacy, props, view }: { onChanged: (
         </span>
       </div>
       <p className="break-words text-xs font-semibold text-slate-500">
-        {[pharmacy.sourceText, metersText(pharmacy.distanceMeters), ...codes, `Linked by ${pharmacy.linkedByName} ${cairoStamp(pharmacy.linkedAt)}`].join(" · ")}
+        {[pharmacy.sourceText, metersText(pharmacy.distanceMeters), ...codes, `${pharmacy.waitingForSatoCode ? "Added" : "Linked"} by ${pharmacy.linkedByName} ${cairoStamp(pharmacy.linkedAt)}`].join(" · ")}
       </p>
       {writesCode ? (
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -305,6 +307,8 @@ function AddPharmacies({ onChanged, props, view }: { onChanged: () => void; prop
   const [error, setError] = useState<string | null>(null);
 
   const manualReady = byHand && name.trim().length >= 2 && pin !== null && (directOrder || codes.pharma_overseas.trim() !== "" || codes.ibn_sina.trim() !== "");
+  // A direct-order pharmacy sends no code: its codes come from the direct-order desk with its Sato code.
+  const sentCodes = directOrder ? { pharmaOverseas: "", ibnSina: "" } : { pharmaOverseas: codes.pharma_overseas.trim(), ibnSina: codes.ibn_sina.trim() };
   const count = picks.length + (manualReady ? 1 : 0);
   const room = view.slotsLeft - (byHand ? 1 : 0);
   const chosenNames = useMemo(
@@ -325,7 +329,7 @@ function AddPharmacies({ onChanged, props, view }: { onChanged: () => void; prop
         {
           ...props,
           picks,
-          manual: manualReady ? { name: name.trim(), codes: { pharmaOverseas: codes.pharma_overseas.trim(), ibnSina: codes.ibn_sina.trim() }, directOrder, pin } : undefined,
+          manual: manualReady ? { name: name.trim(), codes: sentCodes, directOrder, pin } : undefined,
         },
         "result",
       );
@@ -394,10 +398,14 @@ function AddPharmacies({ onChanged, props, view }: { onChanged: () => void; prop
           <CrmField htmlFor="potential-manual-name" label="Pharmacy name">
             <input className={crmInputClassName} dir="auto" id="potential-manual-name" maxLength={200} onChange={(event) => setName(event.target.value)} value={name} />
           </CrmField>
-          <PharmacyCodeBoxes codes={codes} disabled={busy} idPrefix="potential-manual" onChange={setCodes} />
           <CrmCheck checked={directOrder} onChange={setDirectOrder}>
             A direct-order pharmacy
           </CrmCheck>
+          {directOrder ? (
+            <p className="break-words text-xs font-semibold text-slate-600">{DIRECT_ORDER_MANUAL_HINT}</p>
+          ) : (
+            <PharmacyCodeBoxes codes={codes} disabled={busy} idPrefix="potential-manual" onChange={setCodes} />
+          )}
           <CaptureLocation onChange={setPin} value={pin} where="pharmacy" />
           <div>
             <CrmButton
