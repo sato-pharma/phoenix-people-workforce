@@ -255,6 +255,7 @@ export async function runPhoenixCrmManagerPlanSharingTests(): Promise<void> {
   const screen = source("src/components/phoenix-crm/manager-shared-plans.tsx");
   assert.match(screen, /id="plan-browse-week"/, "a week drop list, any week");
   assert.match(screen, /DailyPlanSection/, "a rep's week shows every doctor in full, as the daily plan report does");
+  assert.match(screen, /showIntro=\{false\}/, "no how-to-read paragraph above a rep's week on Managers' Plans (owner, 13 Dec 2026: \"remove this irrelevant text\")");
   assert.match(screen, /text-sky-800/, "the same person, the same day is a sky line");
   assert.doesNotMatch(screen, /rose-|red-|amber-|AlertTriangle|rounded/, "never a warning colour, never a round corner");
 

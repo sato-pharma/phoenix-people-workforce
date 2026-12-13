@@ -340,6 +340,7 @@ function BrowseFocus({ focus, days }: { focus: PlanBrowseFocus; days: string[] }
           needsTerritory={false}
           problem={null}
           resource={{ data: report, error: null, loading: false, reload: () => undefined, replace: () => undefined }}
+          showIntro={false}
         />
       ) : (
         <p className="break-words px-4 py-3 text-phx-md font-semibold text-slate-500">{focus.emptyText ?? "This week could not be read."}</p>
