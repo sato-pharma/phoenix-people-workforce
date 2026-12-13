@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Users } from "lucide-react";
 
-import { KpiSection } from "@/components/crm/kpis-chrome";
+import { KpiSection, KpiTile } from "@/components/crm/kpis-chrome";
 import { DailyPlanSection } from "@/components/phoenix-crm/daily-plan-report";
 import { FormActions, FormError, FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxSelectClassName, phxTextareaClassName } from "@/components/ui/form-tokens";
@@ -15,6 +15,9 @@ import {
   halfWords,
   sharedDayHeading,
   planBrowseHref,
+  SHARED_KIND_ORDER,
+  sharedPlansTotals,
+  sharedWeekPosition,
   type ConflictAnswer,
   type PlanBrowseChoice,
   type PlanBrowseFocus,
@@ -136,15 +139,18 @@ function Half({ half, ownerName }: { half: SharedHalfView; ownerName: string }) 
   );
 }
 
-function PersonWeek({ person, days }: { person: SharedPlanPerson; days: string[] }) {
+function PersonWeek({ person, days, today }: { person: SharedPlanPerson; days: string[]; today: string }) {
+  const count = person.halves.length;
+  const status = person.isViewer ? `Your week · ${person.statusLabel}` : person.statusLabel;
   return (
-    <KpiSection description={`${person.title} · ${person.isViewer ? `Your week · ${person.statusLabel}` : person.statusLabel}`} title={person.isViewer ? `${person.name} (you)` : person.name}>
+    <KpiSection description={`${person.title} · ${status} · ${count} half-${count === 1 ? "day" : "days"} planned`} title={person.isViewer ? `${person.name} (you)` : person.name}>
       <div className="grid gap-px bg-slate-100 sm:grid-cols-2 xl:grid-cols-3">
         {days.map((date) => {
           const halves = person.halves.filter((half) => half.date === date);
+          const isToday = date === today;
           return (
-            <div className="grid content-start gap-2 bg-white p-4" key={date}>
-              <p className={LABEL}>{sharedDayHeading(date)}</p>
+            <div className={`grid content-start gap-2 p-4 ${isToday ? "border-t-2 border-t-orange-500 bg-orange-50/40" : "bg-white"}`} key={date}>
+              <p className={isToday ? `${LABEL} text-orange-700` : LABEL}>{isToday ? `Today · ${sharedDayHeading(date)}` : sharedDayHeading(date)}</p>
               {halves.length === 0 ? <p className="text-phx-sm text-slate-400">Nothing planned</p> : null}
               {halves.map((half) => (
                 <Half half={half} key={half.slotId} ownerName={person.name} />
@@ -216,11 +222,25 @@ function RequestRow({ request }: { request: SharedConflictView }) {
   );
 }
 
+/** The colour of each half-day kind in the key — the same as each half-day's own edge. */
+const KIND_SWATCH: Record<ManagerSlotKind, string> = {
+  admin: "bg-slate-400",
+  single_visit: "bg-violet-700",
+  with_area: "bg-teal-700",
+  with_dm: "bg-indigo-700",
+  with_rep: "bg-sky-700",
+  with_senior: "bg-indigo-700",
+};
+
+/** The kinds that share a colour are keyed once: with a district manager and with a senior manager are both indigo. */
+const KEYED_KINDS = SHARED_KIND_ORDER.filter((kind) => kind !== "with_senior");
+
+const POSITION_WORDS = { past: "This week has ended.", current: "This week is running.", ahead: "This week is still ahead." } as const;
+
 /** The empty card names the week picked: "the coming week", "this week" or "the week of Saturday 5 Dec". */
 function emptyWeekText(view: SharedPlansView): string {
-  const label = view.weeks.find((week) => week.weekStart === view.weekStart)?.label ?? "";
-  const week =
-    label === "This week" ? "this week" : label === "Coming week" ? "the coming week" : `the week of ${sharedDayHeading(view.weekStart)}`;
+  const position = sharedWeekPosition(view.weekStart, view.cairoToday);
+  const week = position === "current" ? "this week" : position === "ahead" ? "the coming week" : `the week of ${sharedDayHeading(view.weekStart)}`;
   return `No approved week for ${week} yet.`;
 }
 
@@ -258,73 +278,171 @@ function BrowseSelect({
   );
 }
 
+/** The names of what is picked, line first: "Pedia › Hany Saad › Nermeen Salah · Delta (1)". */
+function pickedPath(view: SharedPlansView): string[] {
+  const { browse } = view;
+  const labelOf = (options: PlanBrowseOption[], value: string | null) => (value ? (options.find((option) => option.value === value)?.label ?? null) : null);
+  return [
+    labelOf(browse.lines, browse.choice.line),
+    labelOf(browse.rsms, browse.choice.rsm),
+    labelOf(browse.dms, browse.choice.dm),
+    labelOf(browse.reps, browse.choice.rep),
+  ].filter((label): label is string => label !== null);
+}
+
 /**
- * The company browser (owner, 13 Dec 2026, on Hossam Reda's email): any week from a drop list, then line → regional
- * manager → district manager → medical rep, each list cascading from the one before. Stopping at any level shows that
- * person's week; a higher pick clears every pick below it.
+ * The one toolbar (owner, 13 Dec 2026: "premium polish the page gomode") — the sibling District Managers' Plans
+ * toolbar: the week and where it stands, the half-day colours, Previous week · This week · Next week beside a drop list
+ * of every week, then line → regional manager → district manager → medical rep, each cascading from the one before, and
+ * the path picked with a way back to everyone.
  */
-function PlanBrowser({ view }: { view: SharedPlansView }) {
+function PlanToolbar({ view }: { view: SharedPlansView }) {
   const router = useRouter();
   const { browse } = view;
   const choice = browse.choice;
   const go = (week: string, next: PlanBrowseChoice) => router.push(planBrowseHref(week, next), { scroll: false });
+  const at = browse.allWeeks.findIndex((week) => week.weekStart === view.weekStart);
+  // The drop list runs newest first, so the week before is the next entry and the week after the one before it.
+  const previous = at >= 0 ? (browse.allWeeks[at + 1]?.weekStart ?? null) : null;
+  const next = at > 0 ? (browse.allWeeks[at - 1]?.weekStart ?? null) : null;
+  const thisWeek = view.weeks.find((week) => week.label === "This week")?.weekStart ?? null;
+  const first = view.days[0];
+  const last = view.days[view.days.length - 1];
+  const path = pickedPath(view);
+  const none: PlanBrowseChoice = { line: null, rsm: null, dm: null, rep: null };
+  const weekLink = (week: string | null, words: string, on = false) =>
+    week ? (
+      <Link aria-current={on ? "true" : undefined} className={on ? LINK_ON : LINK} href={planBrowseHref(week, choice)} scroll={false}>
+        {words}
+      </Link>
+    ) : (
+      <span aria-disabled className={`${LINK} cursor-default opacity-40 hover:bg-white`}>
+        {words}
+      </span>
+    );
   return (
-    <div className="grid gap-3 border border-slate-200 bg-white p-4 sm:grid-cols-2 xl:grid-cols-5">
-      <FormField htmlFor="plan-browse-week" label="Week">
-        <select className={phxSelectClassName} id="plan-browse-week" onChange={(event) => go(event.target.value, choice)} value={view.weekStart}>
-          {browse.allWeeks.map((week) => (
-            <option key={week.weekStart} value={week.weekStart}>
-              {weekOptionLabel(week)}
-            </option>
+    <div className="grid gap-4 border border-slate-200 bg-white px-4 py-4 shadow-none sm:px-5">
+      <div className="min-w-0">
+        <p className="text-phx-md font-black text-slate-900">
+          Week · {first ? sharedDayHeading(first) : ""} – {last ? sharedDayHeading(last) : ""}
+        </p>
+        <p className="mt-0.5 break-words text-phx-sm text-slate-500">
+          {POSITION_WORDS[sharedWeekPosition(view.weekStart, view.cairoToday)]}{" "}
+          {view.access === "planner"
+            ? "Another manager's week shows once it is approved, yours in any state. Send a Conflict Request from a half-day where you have the same person; the sales manager's plan comes first."
+            : "A manager's week shows once it is approved."}
+        </p>
+        <ul aria-label="Half-day colours" className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          {KEYED_KINDS.map((kind) => (
+            <li className="flex items-center gap-1.5 text-phx-sm font-semibold text-slate-700" key={kind}>
+              <span aria-hidden className={`inline-block h-3 w-[3px] ${KIND_SWATCH[kind]}`} />
+              {kind === "with_dm" ? "With a manager" : managerSlotKindLabel(kind)}
+            </li>
           ))}
-        </select>
-      </FormField>
-      <BrowseSelect
-        empty={browse.lines.length > 0 ? "All lines" : "No line in your reach"}
-        id="plan-browse-line"
-        label="Line"
-        onPick={(line) => go(view.weekStart, { line, rsm: null, dm: null, rep: null })}
-        options={browse.lines}
-        value={choice.line}
-      />
-      {choice.line ? (
-        <>
-          <BrowseSelect
-            empty={browse.rsms.length > 0 ? "Every regional manager" : "No regional manager on this line"}
-            id="plan-browse-rsm"
-            label="Regional manager"
-            onPick={(rsm) => go(view.weekStart, { line: choice.line, rsm, dm: null, rep: null })}
-            options={browse.rsms}
-            value={choice.rsm}
-          />
-          <BrowseSelect
-            empty={browse.dms.length > 0 ? "Choose a district manager" : "No district manager here"}
-            id="plan-browse-dm"
-            label="District manager"
-            onPick={(dm) => go(view.weekStart, { line: choice.line, rsm: choice.rsm, dm, rep: null })}
-            options={browse.dms}
-            value={choice.dm}
-          />
-          {choice.dm ? (
+          <li className="flex items-center gap-1.5 text-phx-sm font-semibold text-sky-800">
+            <Users aria-hidden className="h-3.5 w-3.5" />
+            Same person that day
+          </li>
+        </ul>
+      </div>
+
+      <div className="grid gap-3 border-t border-slate-100 pt-4 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-end">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={LABEL}>Week</span>
+          {weekLink(previous, "Previous week")}
+          {weekLink(thisWeek, "This week", thisWeek === view.weekStart)}
+          {weekLink(next, "Next week")}
+        </div>
+        <div className="lg:max-w-xs lg:justify-self-end lg:w-full">
+          <FormField htmlFor="plan-browse-week" label="Any week">
+            <select className={phxSelectClassName} id="plan-browse-week" onChange={(event) => go(event.target.value, choice)} value={view.weekStart}>
+              {browse.allWeeks.map((week) => (
+                <option key={week.weekStart} value={week.weekStart}>
+                  {weekOptionLabel(week)}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        </div>
+      </div>
+
+      <div className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 xl:grid-cols-4">
+        <BrowseSelect
+          empty={browse.lines.length > 0 ? "All lines" : "No line in your reach"}
+          id="plan-browse-line"
+          label="Line"
+          onPick={(line) => go(view.weekStart, { line, rsm: null, dm: null, rep: null })}
+          options={browse.lines}
+          value={choice.line}
+        />
+        {choice.line ? (
+          <>
             <BrowseSelect
-              empty={browse.reps.length > 0 ? "Choose a medical rep" : "No rep under this district manager"}
-              id="plan-browse-rep"
-              label="Medical rep"
-              onPick={(rep) => go(view.weekStart, { ...choice, rep })}
-              options={browse.reps}
-              value={choice.rep}
+              empty={browse.rsms.length > 0 ? "Every regional manager" : "No regional manager on this line"}
+              id="plan-browse-rsm"
+              label="Regional manager"
+              onPick={(rsm) => go(view.weekStart, { line: choice.line, rsm, dm: null, rep: null })}
+              options={browse.rsms}
+              value={choice.rsm}
             />
-          ) : null}
-        </>
+            <BrowseSelect
+              empty={browse.dms.length > 0 ? "Choose a district manager" : "No district manager here"}
+              id="plan-browse-dm"
+              label="District manager"
+              onPick={(dm) => go(view.weekStart, { line: choice.line, rsm: choice.rsm, dm, rep: null })}
+              options={browse.dms}
+              value={choice.dm}
+            />
+            {choice.dm ? (
+              <BrowseSelect
+                empty={browse.reps.length > 0 ? "Choose a medical rep" : "No rep under this district manager"}
+                id="plan-browse-rep"
+                label="Medical rep"
+                onPick={(rep) => go(view.weekStart, { ...choice, rep })}
+                options={browse.reps}
+                value={choice.rep}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </div>
+
+      {path.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3">
+          <span className={LABEL}>Showing</span>
+          <span className="break-words text-phx-sm font-black text-slate-900">{path.join(" › ")}</span>
+          <Link className="text-phx-sm font-black uppercase tracking-[0.1em] text-orange-700 underline-offset-4 hover:underline" href={planBrowseHref(view.weekStart, none)} scroll={false}>
+            Clear
+          </Link>
+        </div>
       ) : null}
     </div>
   );
 }
 
+/** "6 with a rep · 2 admin": every kind the week holds, in the key's order. */
+function kindsLine(byKind: Record<ManagerSlotKind, number>): string {
+  const parts = SHARED_KIND_ORDER.filter((kind) => byKind[kind] > 0).map((kind) => `${byKind[kind]} ${managerSlotKindLabel(kind).toLowerCase()}`);
+  return parts.length > 0 ? parts.join(" · ") : "Nothing planned in the weeks shown";
+}
+
+/** Four tiles over the managers' weeks — counted from what the page shows, never a second read. */
+function PlanTiles({ view }: { view: SharedPlansView }) {
+  const totals = sharedPlansTotals(view);
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <KpiTile caption="Sales, product and training managers" label="Weeks approved" value={`${totals.approved} of ${totals.planners}`} />
+      <KpiTile caption={view.notApproved.length > 0 ? view.notApproved.join(", ") : "Every week shown is approved"} label="Not approved yet" value={String(totals.notApproved)} />
+      <KpiTile caption={kindsLine(totals.byKind)} label="Half-days planned" value={String(totals.halves)} />
+      <KpiTile caption="Half-days another manager has the same person — information only" label="Same person, same day" value={String(totals.samePerson)} />
+    </div>
+  );
+}
+
 /** The person picked in the browser: a manager's week as the circle shows it, or a rep's week with every doctor in it. */
-function BrowseFocus({ focus, days }: { focus: PlanBrowseFocus; days: string[] }) {
+function BrowseFocus({ focus, days, today }: { focus: PlanBrowseFocus; days: string[]; today: string }) {
   if (focus.kind === "manager") {
-    if (focus.person) return <PersonWeek days={days} person={focus.person} />;
+    if (focus.person) return <PersonWeek days={days} person={focus.person} today={today} />;
     return (
       <KpiSection description={focus.title} title={focus.name}>
         <p className="break-words px-4 py-3 text-phx-md font-semibold text-slate-500">{focus.emptyText}</p>
@@ -340,6 +458,7 @@ function BrowseFocus({ focus, days }: { focus: PlanBrowseFocus; days: string[] }
           needsTerritory={false}
           problem={null}
           resource={{ data: report, error: null, loading: false, reload: () => undefined, replace: () => undefined }}
+          showIntro={false}
         />
       ) : (
         <p className="break-words px-4 py-3 text-phx-md font-semibold text-slate-500">{focus.emptyText ?? "This week could not be read."}</p>
@@ -350,42 +469,12 @@ function BrowseFocus({ focus, days }: { focus: PlanBrowseFocus; days: string[] }
 
 export function ManagerSharedPlans({ view }: { view: SharedPlansView }) {
   const open = view.requests.filter((request) => request.status === "open" && request.direction === "incoming").length;
+  const lineName = view.browse.choice.line ? (view.browse.lines.find((line) => line.value === view.browse.choice.line)?.label ?? null) : null;
   return (
     <div className="grid gap-5">
-      <nav aria-label="Week" className="flex flex-wrap gap-2">
-        {view.weeks.map((week) => (
-          <Link className={week.weekStart === view.weekStart ? LINK_ON : LINK} href={planBrowseHref(week.weekStart, view.browse.choice)} key={week.weekStart} scroll={false}>
-            {week.label === `Week of ${week.weekStart}` ? (
-              <>
-                {/* A phone gets "14 Nov": six full labels filled its first screen (preview of PR 1090, 2026-12-13). */}
-                <span className="sm:hidden">{sharedDayHeading(week.weekStart).replace(/^\S+ /, "")}</span>
-                <span className="hidden sm:inline">Week of {sharedDayHeading(week.weekStart)}</span>
-              </>
-            ) : (
-              week.label
-            )}
-          </Link>
-        ))}
-      </nav>
+      <PlanToolbar view={view} />
 
-      <PlanBrowser view={view} />
-
-      {view.focus ? <BrowseFocus days={view.days} focus={view.focus} /> : null}
-
-      {view.browse.choice.line ? (
-        <p className={LABEL}>The managers who plan weeks on this line</p>
-      ) : null}
-
-      <div className="border border-slate-200 bg-white">
-        <p className="break-words px-4 py-3 text-phx-sm text-slate-700">
-          {view.access === "planner"
-            ? "Every sales, product and training manager's week shows here once it is approved, and yours whatever its state. Where another manager has a plan the same day with the same person, send a Conflict Request from that half-day. The sales manager's plan comes first."
-            : "Every sales, product and training manager's week shows here once it is approved. Conflict Requests are sent and answered by the managers who plan the weeks."}
-        </p>
-        {view.notApproved.length > 0 ? (
-          <p className="break-words border-t border-slate-100 bg-slate-50 px-4 py-2 text-phx-sm text-slate-500">No approved week yet: {view.notApproved.join(", ")}</p>
-        ) : null}
-      </div>
+      <PlanTiles view={view} />
 
       {view.requests.length > 0 ? (
         <KpiSection description={open > 0 ? `${open} waiting for your answer` : "Sent and received this week"} title="Conflict Requests">
@@ -397,12 +486,15 @@ export function ManagerSharedPlans({ view }: { view: SharedPlansView }) {
         </KpiSection>
       ) : null}
 
+      {view.focus ? <BrowseFocus days={view.days} focus={view.focus} today={view.cairoToday} /> : null}
+
+      <p className={LABEL}>{lineName ? `Managers' weeks · ${lineName}` : "Managers' weeks"}</p>
       {view.people.length === 0 ? (
         <p className="border border-slate-200 bg-white px-4 py-3 text-phx-md font-semibold text-slate-500">{emptyWeekText(view)}</p>
       ) : (
         <div className="grid gap-5">
           {view.people.map((person) => (
-            <PersonWeek days={view.days} key={person.hrId} person={person} />
+            <PersonWeek days={view.days} key={person.hrId} person={person} today={view.cairoToday} />
           ))}
         </div>
       )}
