@@ -80,6 +80,7 @@ import { minuteClock } from "@/lib/phoenix-crm/day-start-rules";
 import { dropReasonLabel } from "@/lib/phoenix-crm/entry-rules";
 import { LOCATION_NOT_CONFIRMED_TEXT, LOCATION_NOT_CONFIRMED_TITLE } from "@/lib/phoenix-crm/google-place-rules";
 import { managerPlannerTitle, type ManagerPlannerKind } from "@/lib/phoenix-crm/manager-plan-rules";
+import { MANAGER_SHARED_PLANS_PATH } from "@/lib/phoenix-crm/manager-plan-sharing-rules";
 import { PHOENIX_CRM_ADMINISTRATOR_HR_ID, planEditStatusLabel, type PlanEditStatus } from "@/lib/phoenix-crm/plan-edit-rules";
 import { seatHasLiveTeamBelow, seatIsInLiveTeam } from "@/lib/phoenix-crm/live-team-rules";
 import { phoenixCrmModulePath } from "@/lib/phoenix-crm/modules";
@@ -470,7 +471,9 @@ export type ManagerPlanNotice = {
     | "single_visit_day_decided"
     | "single_visit_day_expired"
     | "with_you"
-    | "conversation";
+    | "conversation"
+    | "conflict_waiting"
+    | "conflict_answered";
   recipientHrId: string;
   managerHrId: string;
   /** Who took the step — null for the system (an expired ask). */
@@ -500,10 +503,16 @@ export type ManagerPlanNotice = {
   withYou?: ReadonlyArray<{ date: string; half: "AM" | "PM"; areaName: string | null }>;
   /** `conversation`: the message's own id, so the second message is never swallowed as a repeat of the first. */
   messageId?: string;
+  /**
+   * `conflict_waiting` / `conflict_answered` (owner, 2026-12-13): the half-day a Conflict Request is about, the
+   * line saying whose plan comes first, and the answer given. `recordId` is the request's own id.
+   */
+  conflict?: { date: string; half: "AM" | "PM"; subject: string; priorityLine: string | null; answerLabel: string | null };
 };
 
 /** The planning calendar a picked manager opens to see the half-days planned with him. */
 const MANAGER_PLAN_WITH_YOU_PATH = "/employee-portals/plans/calendar";
+
 
 /** The Approvals Hub page a waiting district-manager step opens on. */
 function managerPlanHubPath(recordId: string): string {
@@ -691,6 +700,42 @@ export function managerPlanDeliveries(notice: ManagerPlanNotice, names: PeopleNa
           metadata: planMeta,
         },
       ];
+    // A Conflict Request (owner, 2026-12-13): to the manager whose approved half-day it is about, then the answer
+    // back to the one who sent it. Both open Managers' plans on the week of that day.
+    case "conflict_waiting": {
+      const about = notice.conflict;
+      if (!about) return [];
+      const when = `${formatPhoenixLongDate(about.date)} ${about.half === "AM" ? "morning" : "afternoon"}`;
+      return [
+        {
+          ...base,
+          recordId: notice.recordId,
+          tab: "plan",
+          path: `${MANAGER_SHARED_PLANS_PATH}?week=${encodeURIComponent(notice.weekStart ?? "")}`,
+          eventType: "manager_plan_conflict_waiting",
+          title: `Conflict Request from ${actor}`,
+          message: `${actor} also has a plan on ${when} with the same person as your approved half-day: ${bidiIsolate(about.subject)}.${about.priorityLine ? ` ${about.priorityLine}` : ""}${note} Answer it on Managers' plans.`,
+          metadata: planMeta,
+        },
+      ];
+    }
+    case "conflict_answered": {
+      const about = notice.conflict;
+      if (!about) return [];
+      const when = `${formatPhoenixLongDate(about.date)} ${about.half === "AM" ? "morning" : "afternoon"}`;
+      return [
+        {
+          ...base,
+          recordId: notice.recordId,
+          tab: "plan",
+          path: `${MANAGER_SHARED_PLANS_PATH}?week=${encodeURIComponent(notice.weekStart ?? "")}`,
+          eventType: "manager_plan_conflict_answered",
+          title: `${actor} answered your Conflict Request`,
+          message: `${actor} answered your request about ${when} (${bidiIsolate(about.subject)}): ${about.answerLabel ?? "answered"}.${note}`,
+          metadata: planMeta,
+        },
+      ];
+    }
     case "single_visit_day_expired":
       return [
         {

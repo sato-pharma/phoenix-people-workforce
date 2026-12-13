@@ -70046,6 +70046,48 @@ COMMENT ON TABLE public.phoenix_crm_manager_customers IS 'Manager''s own list (o
 COMMENT ON COLUMN public.phoenix_crm_manager_customers.customer_type IS 'Where you call on the customer: Clinic, Polyclinic, a hospital kind, Contract, Health Insurance, Educational Institute, Pharmacy, or an Other text. Only Clinic and Polyclinic carry a speciality (owner, 2026-11-19).';
 
 --
+-- Name: phoenix_crm_manager_plan_conflicts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.phoenix_crm_manager_plan_conflicts (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    from_hr_id text NOT NULL,
+    from_planner_kind text NOT NULL,
+    to_hr_id text NOT NULL,
+    to_planner_kind text NOT NULL,
+    plan_id uuid NOT NULL,
+    slot_id uuid,
+    week_start date NOT NULL,
+    plan_date date NOT NULL,
+    half text NOT NULL,
+    subject text NOT NULL,
+    subject_seat_id text,
+    message text,
+    status text DEFAULT 'open'::text NOT NULL,
+    answer text,
+    answer_note text,
+    answered_at timestamp with time zone,
+    answered_by_hr_id text,
+    is_test boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT phoenix_crm_manager_plan_conflicts_answer CHECK ((((status = 'answered'::text) = (answer IS NOT NULL)) AND ((answer IS NULL) OR (answer = ANY (ARRAY['i_change'::text, 'together'::text, 'mine_stays'::text]))))),
+    CONSTRAINT phoenix_crm_manager_plan_conflicts_half CHECK ((half = ANY (ARRAY['AM'::text, 'PM'::text]))),
+    CONSTRAINT phoenix_crm_manager_plan_conflicts_kinds CHECK (((from_planner_kind = ANY (ARRAY['rsm'::text, 'nsm'::text, 'pm'::text, 'tm'::text])) AND (to_planner_kind = ANY (ARRAY['rsm'::text, 'nsm'::text, 'pm'::text, 'tm'::text])))),
+    CONSTRAINT phoenix_crm_manager_plan_conflicts_not_self CHECK ((upper(from_hr_id) <> upper(to_hr_id))),
+    CONSTRAINT phoenix_crm_manager_plan_conflicts_status CHECK ((status = ANY (ARRAY['open'::text, 'answered'::text, 'withdrawn'::text]))),
+    CONSTRAINT phoenix_crm_manager_plan_conflicts_texts CHECK ((((char_length(subject) >= 1) AND (char_length(subject) <= 300)) AND ((message IS NULL) OR (char_length(message) <= 500)) AND ((answer_note IS NULL) OR (char_length(answer_note) <= 500))))
+);
+
+ALTER TABLE public.phoenix_crm_manager_plan_conflicts OWNER TO postgres;
+
+--
+-- Name: TABLE phoenix_crm_manager_plan_conflicts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.phoenix_crm_manager_plan_conflicts IS 'A Conflict Request between two senior managers about one half-day of an approved Phoenix CRM manager week (owner, 2026-12-13). Written by the service role only.';
+
+--
 -- Name: phoenix_crm_manager_plan_customers; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -82276,6 +82318,13 @@ ALTER TABLE ONLY public.phoenix_crm_manager_customers
     ADD CONSTRAINT phoenix_crm_manager_customers_pkey PRIMARY KEY (id);
 
 --
+-- Name: phoenix_crm_manager_plan_conflicts phoenix_crm_manager_plan_conflicts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_manager_plan_conflicts
+    ADD CONSTRAINT phoenix_crm_manager_plan_conflicts_pkey PRIMARY KEY (id);
+
+--
 -- Name: phoenix_crm_manager_plan_customers phoenix_crm_manager_plan_customers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -90421,6 +90470,24 @@ CREATE INDEX phoenix_crm_manager_customers_removal_idx ON public.phoenix_crm_man
 CREATE INDEX phoenix_crm_manager_customers_second_removal_idx ON public.phoenix_crm_manager_customers USING btree (removal_second_approver_hr_id, status, is_test);
 
 --
+-- Name: phoenix_crm_manager_plan_conflicts_from_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_manager_plan_conflicts_from_idx ON public.phoenix_crm_manager_plan_conflicts USING btree (from_hr_id, week_start);
+
+--
+-- Name: phoenix_crm_manager_plan_conflicts_plan_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_manager_plan_conflicts_plan_idx ON public.phoenix_crm_manager_plan_conflicts USING btree (plan_id);
+
+--
+-- Name: phoenix_crm_manager_plan_conflicts_to_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX phoenix_crm_manager_plan_conflicts_to_idx ON public.phoenix_crm_manager_plan_conflicts USING btree (to_hr_id, week_start);
+
+--
 -- Name: phoenix_crm_manager_plan_customers_customer_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -97267,6 +97334,13 @@ ALTER TABLE ONLY public.phoenix_crm_list_requests
     ADD CONSTRAINT phoenix_crm_list_requests_customer_id_fkey FOREIGN KEY (customer_id) REFERENCES public.phoenix_crm_customers(id);
 
 --
+-- Name: phoenix_crm_manager_plan_conflicts phoenix_crm_manager_plan_conflicts_plan_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.phoenix_crm_manager_plan_conflicts
+    ADD CONSTRAINT phoenix_crm_manager_plan_conflicts_plan_id_fkey FOREIGN KEY (plan_id) REFERENCES public.phoenix_crm_manager_plans(id) ON DELETE CASCADE;
+
+--
 -- Name: phoenix_crm_manager_plan_customers phoenix_crm_manager_plan_customers_customer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -102752,6 +102826,12 @@ ALTER TABLE public.phoenix_crm_manager_customers ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY phoenix_crm_manager_customers_service_role ON public.phoenix_crm_manager_customers TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: phoenix_crm_manager_plan_conflicts; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.phoenix_crm_manager_plan_conflicts ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: phoenix_crm_manager_plan_customers; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -114173,6 +114253,12 @@ GRANT ALL ON TABLE public.phoenix_crm_location_integrity TO service_role;
 --
 
 GRANT ALL ON TABLE public.phoenix_crm_manager_customers TO service_role;
+
+--
+-- Name: TABLE phoenix_crm_manager_plan_conflicts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.phoenix_crm_manager_plan_conflicts TO service_role;
 
 --
 -- Name: TABLE phoenix_crm_manager_plan_customers; Type: ACL; Schema: public; Owner: postgres
