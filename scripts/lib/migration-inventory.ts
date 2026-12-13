@@ -2812,6 +2812,15 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // on, the trigger present, md5(prosrc) 0417b2f3b6007f5fe28e9f0cf6a1b219 on both, equal to the file's own body;
   // no grant to anon or authenticated; 0 rows. Re-applying is a no-op (`if not exists`, `create or replace`).
   "20261213162819_phoenix_crm_customer_potential_and_pharmacies.sql",
+  // The Field Coaching Report's four acknowledgements and the weekly plan's debt (owner, 13 Dec 2026). Five new
+  // nullable columns on public.rep_field_coaching_reports (tm_acknowledged_at/_by, second_line_acknowledged_at/_by,
+  // not_held_reason), one length check on not_held_reason, one index (coach_hr_id, visit_date); no row touched.
+  // Applied to production without a ledger row (file md5 5624c7073e2c6baabb14ef36f1ec5e98). Read back on
+  // ozucdzovmcqvepbozvqf (project name Phoenix HR) on 13 Dec 2026: 5 of 5 columns in information_schema, the
+  // index in pg_class, the check in pg_constraint, 0 rows using the new columns. Staging (cifwmndunmlxjhyjugxa)
+  // NOT applied: its MCP refused (-32600 "You do not have permission to perform this action").
+  // Re-applying is a no-op (`add column if not exists`, `drop constraint if exists`, `create index if not exists`).
+  "20261213223254_rep_field_coaching_acknowledgements.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };
