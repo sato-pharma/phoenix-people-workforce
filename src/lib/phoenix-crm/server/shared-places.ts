@@ -80,7 +80,7 @@ import {
 import { placePoint } from "@/lib/phoenix-crm/entry-rules";
 import { approvalLockFor } from "@/lib/phoenix-crm/server/super-admin-approval";
 import { buildingRefusalReason, VALIDATION_REASON_REQUIRED } from "@/lib/phoenix-crm/validation-feedback";
-import { entryChecksWaived } from "@/lib/phoenix-crm/test-account-rules";
+import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
@@ -414,7 +414,7 @@ export async function createSharedPlace(viewer: PhoenixCrmViewer, raw: unknown):
   const body = record(raw);
   const { seat, isTest } = territoryForValidation(viewer, body.seatId, readTestFlag(body.test));
   if (!seat.lineCode) throw validationError("This territory has no line in the organogram, so its list cannot be changed.");
-  // A test account is never refused a building capture (test-account-rules.ts): any reading, and no readings-apart check.
+  // A test account is never refused a building capture (test-persona-rules.ts): any reading, and no readings-apart check.
   const checksWaived = entryChecksWaived(viewer);
   const draft = parseSharedPlaceDraft(body.sharedPlace, { anyAccuracy: checksWaived });
   if (!draft.ok) {

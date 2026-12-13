@@ -127,7 +127,7 @@ export function runPhoenixCrmSeatAtBuildingTests() {
   }
   assert.match(
     validate,
-    /if \(seated && venue && validatedAs === "rep"\) \{\s*await refuseSeatingAwayFromBuilding\(/,
+    /if \(seated && venue && validatedAs === "rep" && !checksWaived\) \{\s*await refuseSeatingAwayFromBuilding\(/,
     "🔴 a manager validating beside the rep is not asked, as his own visit is not",
   );
 

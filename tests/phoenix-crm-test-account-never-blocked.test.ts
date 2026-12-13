@@ -9,7 +9,7 @@ import {
   entryChecksWaived,
   TEST_ACCOUNT_STAND_IN_POINT,
   testAccountStandInPoint,
-} from "../src/lib/phoenix-crm/test-account-rules.ts";
+} from "../src/lib/phoenix-crm/test-persona-rules.ts";
 
 /**
  * Phoenix CRM — a TEST account is never refused a visit or a validation (owner, 13 Dec 2026: "in test accounts

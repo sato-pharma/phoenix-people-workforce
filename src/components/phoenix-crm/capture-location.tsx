@@ -23,7 +23,7 @@ import { noteReading } from "@/components/phoenix-crm/location-reader";
 import { locationAllowedOnThisPage, useLocationWarmUp } from "@/components/phoenix-crm/location-receiver";
 import { reportBlockedPermission } from "@/components/phoenix-crm/report-blocked-permission";
 import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
-import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-account-rules";
+import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-persona-rules";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 
 /** The Capture-location reading: the place's pin, as the server's `lat`/`lon`/`accuracyMeters` read it. */
@@ -43,7 +43,7 @@ export function CaptureLocation({
 }: {
   disabled?: boolean;
   /**
-   * A TEST account only (owner, 13 Dec 2026 — test-account-rules.ts): where the pin is put when the phone gives
+   * A TEST account only (owner, 13 Dec 2026 — test-persona-rules.ts): where the pin is put when the phone gives
    * no reading or location is blocked, instead of refusing. Null for every real rep, who keeps every message.
    */
   testStandIn?: { lat: number; lon: number } | null;

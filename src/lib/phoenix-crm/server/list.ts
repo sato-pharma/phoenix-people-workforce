@@ -224,7 +224,7 @@ import type {
 import { mapWithConcurrency } from "@/lib/reconciliation/concurrency";
 import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
 import { guardPlaceReadings, refuseReadingsApart } from "@/lib/phoenix-crm/server/far-visit-safeguards";
-import { entryChecksWaived } from "@/lib/phoenix-crm/test-account-rules";
+import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
 import { getSupabaseAdmin, rpcAll, toQueryError } from "@/lib/supabase/server";
 import { afterResponse } from "@/lib/http/after-response";
 import { createRecentOnce } from "@/lib/phoenix-crm/server/recent-once";
@@ -2250,7 +2250,7 @@ async function scanSeatedTimetable(input: {
   seatId: string;
   repHrId: string;
   isTest: boolean;
-  /** A TEST account's seating (`entryChecksWaived`, test-account-rules.ts): nothing is read, refused or held. */
+  /** A TEST account's seating (`entryChecksWaived`, test-persona-rules.ts): nothing is read, refused or held. */
   checksWaived?: boolean;
 }): Promise<SeatedSchedule> {
   const { subject, venue, seatedPhoto } = input;
@@ -2439,7 +2439,7 @@ async function customerRowForReference(seatId: string, isTest: boolean, contactC
  */
 function fullNameAtValidation(subject: ValidationSubject | null, body: Row, checksWaived = false): string | null {
   if (!subject || !validationNeedsFullName(subject)) return null;
-  // A TEST account (test-account-rules.ts) is never refused for the name: a name it wrote is kept, none is asked.
+  // A TEST account (test-persona-rules.ts) is never refused for the name: a name it wrote is kept, none is asked.
   if (!body.nameParts || typeof body.nameParts !== "object") {
     if (checksWaived) return null;
     throw validationError(VALIDATION_FULL_NAME_MISSING, VALIDATION_FULL_NAME_CODE);
@@ -2629,7 +2629,7 @@ export async function validateCustomer(viewer: PhoenixCrmViewer, raw: unknown): 
   // and nothing else here: the three other modes file a request whose first step is the territory's
   // reviewer, and that is him (`territoryForValidation`).
   const { seat, isTest, validatedAs } = territoryForValidation(viewer, body.seatId, readTestFlag(body.test));
-  // 🔴 A TEST ACCOUNT IS NEVER REFUSED A VALIDATION (owner, 13 Dec 2026 — test-account-rules.ts): no reading,
+  // 🔴 A TEST ACCOUNT IS NEVER REFUSED A VALIDATION (owner, 13 Dec 2026 — test-persona-rules.ts): no reading,
   // distance, name, Google, signboard or timetable check below is asked of it, and none holds it.
   const checksWaived = entryChecksWaived(viewer);
   const lineCode = lineCodeOf(seat);
@@ -3360,7 +3360,7 @@ export async function addPlace(
 ): Promise<{ placeId: string; customerId: string; customerName: string; held: boolean; heldBecause: ScheduleHeldBecause | null }> {
   const body = record(raw);
   const { seat, isTest } = territoryForRepWrite(viewer, body.seatId, readTestFlag(body.test));
-  // A test account is never refused a second clinic either (test-account-rules.ts).
+  // A test account is never refused a second clinic either (test-persona-rules.ts).
   const checksWaived = entryChecksWaived(viewer);
   if (!isUuid(body.customerId)) throw validationError("Choose the customer this place belongs to.");
   const customerId = String(body.customerId).toLowerCase();

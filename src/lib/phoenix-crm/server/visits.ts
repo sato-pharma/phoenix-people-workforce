@@ -63,7 +63,7 @@ import {
   type ProductAvailability,
   type VisitDraft,
 } from "@/lib/phoenix-crm/entry-rules";
-import { entryChecksWaived } from "@/lib/phoenix-crm/test-account-rules";
+import { entryChecksWaived } from "@/lib/phoenix-crm/test-persona-rules";
 import { checkVisitLocation } from "@/lib/phoenix-crm/geo";
 import { customerKindMissing } from "@/lib/phoenix-crm/speciality-list";
 import { FAR_VISIT_REJECTED_NOTE, farRefusalLineFor } from "@/lib/phoenix-crm/far-visit-safeguards";
@@ -1242,7 +1242,7 @@ async function loadUnvalidatedVisitCounts(seatId: string, isTest: boolean, custo
 
 export async function loadVisitForm(viewer: PhoenixCrmViewer, raw: { seatId: unknown; test: unknown }): Promise<VisitFormView> {
   const { seat, isTest, enteredAs } = territoryForVisit(viewer, raw.seatId, readTestFlag(raw.test));
-  // A test account is never refused (test-account-rules.ts), so its rows never carry the two refusals' marks.
+  // A test account is never refused (test-persona-rules.ts), so its rows never carry the two refusals' marks.
   const checksWaived = entryChecksWaived(viewer);
   // The visit day: until 02:00 the day that just ended is still today's (owner, 2026-09-29).
   const today = viewer.visitDay;
@@ -1613,7 +1613,7 @@ export async function saveVisit(viewer: PhoenixCrmViewer, raw: unknown, client: 
   const visitId = String(body.id).toLowerCase();
   const { seat, isTest, enteredAs } = territoryForVisit(viewer, body.seatId, readTestFlag(body.test));
   if (!seat.lineCode) throw validationError("This territory has no line in the organogram, so visits cannot be saved.");
-  // 🔴 A TEST ACCOUNT IS NEVER REFUSED A VISIT (owner, 13 Dec 2026 — test-account-rules.ts): its rough reading
+  // 🔴 A TEST ACCOUNT IS NEVER REFUSED A VISIT (owner, 13 Dec 2026 — test-persona-rules.ts): its rough reading
   // saves as measured, and the far, third-visit and full-name refusals below are not asked of it.
   const checksWaived = entryChecksWaived(viewer);
   const draft = parseVisitDraft(body, { anyAccuracy: checksWaived });

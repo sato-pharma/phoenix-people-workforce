@@ -61,7 +61,7 @@ import {
   WARM_SEED_MAX_AGE_MS,
 } from "@/components/phoenix-crm/location-receiver";
 import { reportBlockedPermission } from "@/components/phoenix-crm/report-blocked-permission";
-import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-account-rules";
+import { testAccountStandInPoint } from "@/lib/phoenix-crm/test-persona-rules";
 import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
 import { useBrowserNamed } from "@/components/phoenix-crm/use-browser-name";
 import {
@@ -363,7 +363,7 @@ export function LivePhotoCapture({
     receiverRef.current = null;
   }
 
-  /** A TEST account's camera never waits for or refuses on a location (test-account-rules.ts): the stand-in, unmeasured. */
+  /** A TEST account's camera never waits for or refuses on a location (test-persona-rules.ts): the stand-in, unmeasured. */
   function testStandInFix(): Fix {
     const point = testAccountStandInPoint(null);
     return { lat: point.lat, lon: point.lon, accuracyMeters: null, at: new Date().toISOString(), arrivedAt: Date.now() };

@@ -782,7 +782,7 @@ export function refusedReadingOf(raw: unknown, subjectKind: "place" | "visit"): 
 }
 
 /**
- * `anyAccuracy` is a TEST account's save alone (`entryChecksWaived`, test-account-rules.ts — owner, 13 Dec 2026):
+ * `anyAccuracy` is a TEST account's save alone (`entryChecksWaived`, test-persona-rules.ts — owner, 13 Dec 2026):
  * a rough photo or pin is then saved as measured instead of refused.
  */
 export function parsePlaceDraft(raw: unknown, options: { anyAccuracy?: boolean } = {}): EntryRuleResult<PlaceDraft> {
@@ -1209,7 +1209,7 @@ function parseDraftCompanions(raw: unknown): DraftCompanion[] | null {
 }
 
 /**
- * `anyAccuracy` is a TEST account's save alone (`entryChecksWaived`, test-account-rules.ts — owner, 13 Dec 2026):
+ * `anyAccuracy` is a TEST account's save alone (`entryChecksWaived`, test-persona-rules.ts — owner, 13 Dec 2026):
  * a rough reading is then saved as measured instead of refused.
  */
 export function parseVisitDraft(raw: unknown, options: { anyAccuracy?: boolean } = {}): EntryRuleResult<VisitDraft> {

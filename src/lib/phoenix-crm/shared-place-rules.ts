@@ -182,7 +182,7 @@ export function sharedPlaceNameIsJunk(name: string | null | undefined): boolean 
  * name — so it is not run; the live photo and the two readings are what make the point trustworthy,
  * and the administrator's review is the human gate behind them.
  */
-/** `anyAccuracy`: a TEST account's capture alone (`entryChecksWaived`, test-account-rules.ts) — a rough reading is saved. */
+/** `anyAccuracy`: a TEST account's capture alone (`entryChecksWaived`, test-persona-rules.ts) — a rough reading is saved. */
 export function parseSharedPlaceDraft(raw: unknown, options: { anyAccuracy?: boolean } = {}): EntryRuleResult<SharedPlaceDraft> {
   const body = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const photoPath = String(body.photoPath ?? "").trim();
