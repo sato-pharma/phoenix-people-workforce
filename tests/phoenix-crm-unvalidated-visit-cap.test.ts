@@ -112,7 +112,7 @@ export function runPhoenixCrmUnvalidatedVisitCapTests() {
   );
   assert.match(
     form,
-    /validateFirst:\s*enteredAs === "rep" &&\s*unvalidatedVisitRefused\(\{\s*listType: row\.list_type,\s*validated: row\.validated_at !== null && row\.validated_at !== undefined,\s*earlierVisits: unvalidatedVisits\.get\(customerId\) \?\? 0,/,
+    /validateFirst:\s*enteredAs === "rep" &&\s*!checksWaived &&\s*unvalidatedVisitRefused\(\{\s*listType: row\.list_type,\s*validated: row\.validated_at !== null && row\.validated_at !== undefined,\s*earlierVisits: unvalidatedVisits\.get\(customerId\) \?\? 0,/,
     "🔴 the save's own rule, with the save's own answers: the raw list, validated_at and the counted visits",
   );
 

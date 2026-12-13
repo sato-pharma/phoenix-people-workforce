@@ -235,7 +235,7 @@ export function runPhoenixCrmAccuracyGateTests() {
   assert.equal((list.match(/const parsed = parsePlaceDraft\(body\.place, \{ anyAccuracy: checksWaived \}\);/g) ?? []).length, 2, "validating and adding a place both parse through the gate");
   assert.equal((list.match(/parsePlaceDraft\(/g) ?? []).length, 2, "and nothing else in the module parses a place");
   const visits = stripComments(readFileSync("src/lib/phoenix-crm/server/visits.ts", "utf8"));
-  assert.ok(visits.includes("const draft = parseVisitDraft(body);"), "the visit save parses through the gate");
+  assert.ok(visits.includes("const draft = parseVisitDraft(body, { anyAccuracy: checksWaived });"), "the visit save parses through the gate");
 
   // ── The silent reader waits for a reading the save takes ──────────────────────
   const reader = stripComments(readFileSync("src/components/phoenix-crm/use-silent-fix.ts", "utf8"));
