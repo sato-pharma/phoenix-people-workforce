@@ -734,6 +734,26 @@ export const MODULES = [
     keywords: ["admin work day", "admin work days", "admin day", "admin work paragraph", "admin work limit"],
     tables: [],
   },
+  // 🔴 SPLIT AT BIRTH, 2026-12-13: Managers' plans — the senior managers' approved weeks side by side and the Conflict
+  // Request (Hossam Reda's "Plan alignment") — kept out of `phoenix-crm-manager-plan`, whose pointer sits at its margin.
+  // Its server file and screen still match that module's globs, so a file here loads the pair.
+  {
+    id: "phoenix-crm-manager-plan-sharing",
+    title: "Phoenix CRM — Managers' plans and the Conflict Request",
+    scope: "The regional and national sales managers, the product managers and the Training Manager see one another's approved weeks, read by the CEO, the Marketing Manager and the Super Admin; one sends another a Conflict Request about the same person on the same day, and the sales manager's plan comes first.",
+    globs: [
+      "src/lib/phoenix-crm/manager-plan-sharing-rules.ts",
+      "src/lib/phoenix-crm/server/manager-plan-sharing.ts",
+      "src/components/phoenix-crm/manager-shared-plans.tsx",
+      "app/employee-portals/plans/managers/**",
+      "app/api/phoenix-crm/manager-plans/shared/**",
+      "app/api/phoenix-crm/manager-plans/conflicts/**",
+      "supabase/migrations/*phoenix_crm_manager_plan_conflicts*",
+      "tests/phoenix-crm-manager-plan-sharing*",
+    ],
+    keywords: ["managers' plans", "managers plans", "conflict request", "plan alignment", "other managers' plans", "shared plans"],
+    tables: ["phoenix_crm_manager_plan_conflicts"],
+  },
   // 🔴 SPLIT, 2026-11-09, WHEN `phoenix-crm-manager-plan` CROSSED THE POINTER MARGIN A FOURTH TIME: the week at a
   // glance and its Excel file (the premium pass of Plan your week in Phoenix CRM) measured the injected pointer at
   // 4,076 bytes against the 4,000 margin. The glance is its own pure module, panel, workbook and route; the board
