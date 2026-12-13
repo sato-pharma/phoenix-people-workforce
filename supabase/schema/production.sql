@@ -73887,8 +73887,14 @@ CREATE TABLE public.rep_field_coaching_reports (
     created_by text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_by text,
+    tm_acknowledged_at timestamp with time zone,
+    tm_acknowledged_by text,
+    second_line_acknowledged_at timestamp with time zone,
+    second_line_acknowledged_by text,
+    not_held_reason text,
     CONSTRAINT rep_field_coaching_reports_action_plan_array CHECK ((jsonb_typeof(action_plan) = 'array'::text)),
     CONSTRAINT rep_field_coaching_reports_calls CHECK (((calls_observed IS NULL) OR ((calls_observed >= 0) AND (calls_observed <= 60)))),
+    CONSTRAINT rep_field_coaching_reports_not_held_reason_length CHECK (((not_held_reason IS NULL) OR ((char_length(not_held_reason) >= 1) AND (char_length(not_held_reason) <= 1000)))),
     CONSTRAINT rep_field_coaching_reports_observations_object CHECK ((jsonb_typeof(observations) = 'object'::text)),
     CONSTRAINT rep_field_coaching_reports_scores_object CHECK ((jsonb_typeof(scores) = 'object'::text)),
     CONSTRAINT rep_field_coaching_reports_visit_type CHECK ((visit_type = ANY (ARRAY['coaching'::text, 'evaluation'::text])))
@@ -73901,6 +73907,24 @@ ALTER TABLE public.rep_field_coaching_reports OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.rep_field_coaching_reports IS 'Rep Development: the Field Coaching Report. One row per coaching visit; scores holds 1-4 per skill key, a missing key = not observed. Read and written only through the app (service role).';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.tm_acknowledged_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.tm_acknowledged_at IS 'The Training Manager acknowledged the report, after the rep did.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.second_line_acknowledged_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.second_line_acknowledged_at IS 'The second line (the District Manager''s own manager) acknowledged the report, after the Training Manager did.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.not_held_reason; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.not_held_reason IS 'Set when a with-a-rep day of the weekly plan did not take place: why. Such a row has no scores and needs no acknowledgement.';
 
 --
 -- Name: rep_performance_appraisals; Type: TABLE; Schema: public; Owner: postgres
@@ -91912,6 +91936,12 @@ CREATE INDEX rep_competency_surveys_manager_hr_id_fk_idx ON public.rep_competenc
 --
 
 CREATE INDEX rep_field_coaching_reports_coach_hr_id_fk_idx ON public.rep_field_coaching_reports USING btree (coach_hr_id);
+
+--
+-- Name: rep_field_coaching_reports_coach_visit_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX rep_field_coaching_reports_coach_visit_idx ON public.rep_field_coaching_reports USING btree (coach_hr_id, visit_date);
 
 --
 -- Name: rep_field_coaching_reports_rep_hr_id_fk_idx; Type: INDEX; Schema: public; Owner: postgres

@@ -7,6 +7,10 @@
 // A server component: the year is a link. The reps' own list is the one client part (the finder, the
 // filters and the order: rep-development-finder.tsx), and above it sit the doors onto the related
 // modules. The Team TNA follows the list's filters (one holder for both: RepDevelopmentListScope).
+// Above the list, two short lists of the Field Coaching Report's own (owner, 13 Dec 2026): the days a
+// District Manager planned with a rep and still owes a report for — his next weekly plan waits for
+// them — and the reports waiting for this viewer's acknowledgement (the Training Manager's, then the
+// second line's; coaching-chain.ts).
 // The Training Manager and the Super Admin also get a Settings tab beside the list
 // (rep-development-settings.tsx); nobody else is sent it.
 // Every table fits its own width — all columns when there is room, one card per row when
@@ -15,13 +19,14 @@
 import Link from "next/link";
 
 import { SurveyPanel } from "@/components/coaching/skills-survey/skills-survey-parts";
+import { phxButtonAccentClassName } from "@/components/ui/form-tokens";
 import { repDevelopmentHref, type RepDevelopmentListFilters, type RepDevelopmentModuleLink } from "@/lib/coaching/rep-development/links";
 import type { RepDevelopmentWorkspace as RepDevelopmentWorkspaceData } from "@/lib/coaching/rep-development/service";
 import { teamTnaLabels } from "@/lib/coaching/rep-development/vocabulary";
 import { cn } from "@/lib/utils";
 
 import { RepDevelopmentListScope, RepDevelopmentRepList, RepDevelopmentTeamTna } from "./rep-development-finder";
-import { ModuleLinks } from "./rep-development-parts";
+import { ModuleLinks, formatFormDate } from "./rep-development-parts";
 import { RepDevelopmentViews } from "./rep-development-settings";
 
 export { repDevelopmentHref };
@@ -66,6 +71,73 @@ export function YearLinks({
   );
 }
 
+function withDate(href: string, date: string | null): string {
+  return date ? `${href}${href.includes("?") ? "&" : "?"}date=${encodeURIComponent(date)}` : href;
+}
+
+/** The owed days and the reports awaiting this viewer, each a line with one button. Nothing when both are empty. */
+function CoachingDuties({ data, hrefBase }: { data: RepDevelopmentWorkspaceData; hrefBase: string }) {
+  if (data.owed.length === 0 && data.awaitingYou.length === 0) return null;
+  const repHref = (hrId: string) => `${hrefBase}/${encodeURIComponent(hrId)}`;
+  return (
+    <div className="space-y-4">
+      {data.owed.length > 0 ? (
+        <SurveyPanel
+          lead="You planned these days with a Medical Representative. Each one needs a Field Coaching Report, or the reason the visit did not take place, before you can send next week's plan."
+          title="Owed from your weekly plan"
+        >
+          <ul className="divide-y divide-slate-200 border border-l-4 border-slate-200 border-l-orange-500">
+            {data.owed.map((day) => (
+              <li key={`${day.repHrId}:${day.date}`} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="min-w-0 break-words text-sm font-black text-slate-900">
+                  {day.label} · {day.repName}
+                  {day.draftReportId ? <span className="ml-2 text-xs font-bold text-slate-500">Draft started</span> : null}
+                </p>
+                <Link
+                  className={cn(phxButtonAccentClassName, "shrink-0 justify-center")}
+                  href={withDate(
+                    repDevelopmentHref(repHref(day.repHrId), { report: day.draftReportId ?? "new", tab: "coaching" }),
+                    day.draftReportId ? null : day.date,
+                  )}
+                >
+                  {day.draftReportId ? "Finish the report" : "Write the report"}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </SurveyPanel>
+      ) : null}
+      {data.awaitingYou.length > 0 ? (
+        <SurveyPanel
+          lead="Field Coaching Reports the Medical Representative has acknowledged, waiting for your acknowledgement."
+          title="Waiting for your acknowledgement"
+        >
+          <ul className="divide-y divide-slate-200 border border-l-4 border-slate-200 border-l-orange-500">
+            {data.awaitingYou.map((item) => (
+              <li key={item.reportId} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-black text-slate-900">
+                    {item.repName} · {formatFormDate(item.visitDate)}
+                  </p>
+                  <p className="mt-0.5 break-words text-xs text-slate-600">
+                    {item.coachName} · {item.waitingFor === "trainingManager" ? "Training Manager acknowledgement" : "Second line acknowledgement"}
+                  </p>
+                </div>
+                <Link
+                  className={cn(phxButtonAccentClassName, "shrink-0 justify-center")}
+                  href={repDevelopmentHref(repHref(item.repHrId), { report: item.reportId, tab: "coaching", year: Number(item.visitDate.slice(0, 4)) })}
+                >
+                  Read and acknowledge
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </SurveyPanel>
+      ) : null}
+    </div>
+  );
+}
+
 export function RepDevelopmentWorkspace({
   data,
   hrefBase,
@@ -85,6 +157,7 @@ export function RepDevelopmentWorkspace({
 
   const list = (
     <div className="min-w-0 space-y-4">
+      <CoachingDuties data={data} hrefBase={hrefBase} />
       <ModuleLinks links={links} />
 
       <RepDevelopmentListScope initialFilters={filters} initialSort={sort} key={data.year}>

@@ -24,6 +24,10 @@ export const repDevelopmentSaveEventKinds = [
   "appraisalShared",
   /** HR / L&D signed the appraisal: its District Manager is told. */
   "appraisalSigned",
+  /** The rep acknowledged a Field Coaching Report: the Training Manager acknowledges next. */
+  "coachingRepAcknowledged",
+  /** The Training Manager acknowledged a Field Coaching Report: the second line acknowledges next. */
+  "coachingTrainingManagerAcknowledged",
 ] as const;
 
 export type RepDevelopmentSaveEventKind = (typeof repDevelopmentSaveEventKinds)[number];
@@ -37,6 +41,11 @@ export type RepDevelopmentSaveEvent = {
   /** The rep's District Manager, or whoever wrote the form. Null when the seat is vacant. */
   managerHrId: string | null;
   managerName: string | null;
+  /**
+   * The District Manager's own manager — the second line of a Field Coaching Report, who acknowledges
+   * it after the Training Manager. Only on coachingTrainingManagerAcknowledged; null when that seat is vacant.
+   */
+  secondLineHrId?: string | null;
   /** Who pressed the button. */
   actorHrId: string | null;
   actorName: string | null;

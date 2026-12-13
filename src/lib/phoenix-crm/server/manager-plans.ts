@@ -105,6 +105,7 @@ import {
   seniorPlanSeatOf,
   type ManagerPlanDeciderRole,
 } from "@/lib/phoenix-crm/server/manager-plan-reach";
+import { assertFieldCoachingReportsFiled } from "@/lib/coaching/rep-development/plan-gate-reader";
 import { assertAdminWorkHalfFits, assertAdminWorkWeekSends } from "@/lib/phoenix-crm/server/manager-admin-work-cap";
 import { assertSingleVisitPlanFits, loadLoggedSingleVisitHalves, plannedSingleVisitHalves } from "@/lib/phoenix-crm/server/manager-single-visit-cap";
 import { managerApproversFor, managerWriterScopes } from "@/lib/phoenix-crm/server/manager-plan-writers";
@@ -1456,6 +1457,9 @@ export async function transitionManagerPlan(
     if (plan.managerHrId !== viewer.hrId) throw forbiddenError("Only the manager who owns this week can send it.");
     // The admin work limits and paragraphs are read again at the send, as the PM / AM caps are for a rep (owner, 2026-12-09).
     await assertAdminWorkWeekSends({ plannerKind: writer.kind, managerHrId: viewer.hrId, planId: plan.planId, weekStart: plan.weekStart, isTest });
+    // Every Field Coaching Report owed by the weeks before this one is submitted first (owner, 13 Dec 2026):
+    // a District Manager only, from the first week of 2027, never a test account (rep-development/plan-gate.ts).
+    await assertFieldCoachingReportsFiled({ plannerKind: writer.kind, managerHrId: viewer.hrId, weekStart: plan.weekStart, isTest });
     const approvers = await managerApproversFor(viewer.org, writer);
     const result = record(
       await callPhoenixCrm<Row>("phoenix_crm_manager_plan_transition", {

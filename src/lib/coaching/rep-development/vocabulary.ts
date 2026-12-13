@@ -164,6 +164,9 @@ export const fieldCoachingLabels = {
   nextVisit: "Next coaching visit",
   followUpFocus: "Follow-up focus",
   repSignature: "Medical Rep signature",
+  trainingManagerSignature: "Training Manager acknowledgement",
+  secondLineSignature: "Second line acknowledgement",
+  notHeldReason: "Why the visit did not take place",
   managerSignature: "District Manager signature",
   date: "Date",
 } as const;
@@ -699,10 +702,18 @@ export const repDevelopmentStatus = {
   draft: "Draft",
   shared: "Shared with the rep",
   acknowledged: "Acknowledged",
+  // The Field Coaching Report's chain after the rep (owner, 13 Dec 2026): the Training Manager, then the
+  // second line — the District Manager's own manager.
+  waitingForTrainingManager: "Waiting for the Training Manager",
+  waitingForSecondLine: "Waiting for the second line",
+  completed: "Acknowledged by all",
+  notHeld: "Visit did not take place",
 } as const;
 
 export const repDevelopmentAcknowledge = {
   rep: "I have read this and discussed it with my District Manager.",
+  trainingManager: "I have read this report and will follow the agreed actions.",
+  secondLine: "I have read this report and will follow the agreed actions with the District Manager.",
   manager: "I confirm this as the District Manager.",
   hr: "I confirm this for HR / L&D.",
 } as const;
