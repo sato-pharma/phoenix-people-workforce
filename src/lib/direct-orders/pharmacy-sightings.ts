@@ -10,6 +10,7 @@
  * Every function here only READS. Phoenix never makes or changes a Sato code: the direct-order desk does.
  */
 
+import { isUuid } from "@/lib/http/uuid";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export type SightingBox = { minLat: number; maxLat: number; minLon: number; maxLon: number };
@@ -36,7 +37,6 @@ export type DirectOrderPharmacyByCode =
 type Row = Record<string, unknown>;
 
 const DIRECT_ORDER_VALIDATED = ["matched_existing", "approved_new"];
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The read's own error is thrown as it came, so the calling route maps it exactly as it maps any other read. */
 function fail(error: unknown): void {
@@ -130,7 +130,7 @@ export async function readMarketingDirectOrderVenues(marketingPharmacyIds: Reado
  */
 export async function loadDirectOrderPharmacyRefs(ids: ReadonlyArray<string>): Promise<Map<string, DirectOrderPharmacyRef>> {
   const result = new Map<string, DirectOrderPharmacyRef>();
-  const wanted = ids.filter((id) => UUID.test(id));
+  const wanted = ids.filter((id) => isUuid(id));
   if (wanted.length === 0) return result;
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
