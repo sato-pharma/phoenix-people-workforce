@@ -9987,4 +9987,23 @@ and no manager can submit his weekly plan until he has submitted the report. Ask
   Manager of the rep's acknowledgement, the second line of the Training Manager's.
 - Migration `20261213223254_rep_field_coaching_acknowledgements` added the four acknowledgement
   columns, `not_held_reason` and the `(coach_hr_id, visit_date)` index (applied to production 13 Dec 2026;
-  the staging MCP refused it with a permission error).
+  the staging MCP refused it, so staging went through `scripts/apply-sql-file.mjs` the same night).
+
+### Changed 14 Dec 2026: a day counts when the rep CONFIRMS it, not when it is planned
+
+The owner, about midnight: "even if he put the plan, this plan is confirmed that it is done when the rep
+submit a double visit with the manager. Then this plan is occupied." Asked, he chose:
+
+- **The report is owed for the reps he went out with, not the ones he planned** — a day with a rep is
+  confirmed once the rep records a double (or chain) visit naming him on a validated customer, by the
+  manager plan report's own rule (`countsAsManagersDoubleVisit`). One report per rep per confirmed day.
+- **Each planned rep he did not go out with owes a picked reason**: "short + other but remove rep sick" —
+  the rep was on leave · I was on leave or sick · a meeting or training · changed with my manager's
+  approval · Other (typed). It is asked once the day's visits have closed (02:00 Cairo the next morning),
+  since the rep may still record the visit that day. It replaces the free-text "Visit did not take place".
+- **A double visit he did not plan is owed too, shown as not in his plan, and he says why he changed the
+  plan** — "Same short list + Other". The report cannot be shared without that reason; a report shared
+  without it still owes the reason.
+- Migration `20261214001302_rep_field_coaching_reason_codes` added `not_held_reason_code`,
+  `off_plan_reason_code` and `off_plan_reason` with checks on the five codes (production through the
+  MCP, staging through `apply-sql-file.mjs`, 14 Dec 2026).

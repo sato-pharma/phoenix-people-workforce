@@ -7,10 +7,12 @@
 // Medical Rep, who adds his comments and acknowledges it — the paper's two signatures.
 //
 // THE CHAIN AFTER THE REP (owner, 13 Dec 2026): the Training Manager acknowledges, then the second
-// line — the District Manager's own manager (coaching-chain.ts). And THE WEEKLY PLAN'S DEBT: every
-// day the District Manager planned with a rep owes a report, one per rep per day, from 2 Jan 2027;
-// the list of them sits above his reports, each with "Write the report" and "Visit did not take
-// place" (plan-gate.ts). His next weekly plan is not sent while one is owed.
+// line — the District Manager's own manager (coaching-chain.ts). And THE WEEKLY PLAN'S DEBT (owner,
+// 13 and 14 Dec 2026; plan-gate.ts), from 2 Jan 2027: every day a rep CONFIRMED with him — recorded a
+// double visit with him — owes a report, one per rep per day; a confirmed day he had not planned is
+// marked "Not in your plan" and he picks why he changed it; a planned day the rep did not confirm owes
+// the reason he did not go, picked from the owner's short list. The list sits above his reports. His
+// next weekly plan is not sent while anything on it is owed.
 //
 // Every word comes from vocabulary.ts. The shell is the one form design (FormWizard).
 
@@ -35,6 +37,12 @@ import {
 import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { SurveyPanel, surveyBodyCell, surveyBodyRow, surveyHeadCell, surveyHeadRow } from "@/components/coaching/skills-survey/skills-survey-parts";
 import { summarizeFieldCoaching, type PlanRow, type RatingMap, type TextMap } from "@/lib/coaching/rep-development/calculations";
+import {
+  FIELD_COACHING_OTHER_MAX,
+  FIELD_COACHING_OTHER_MIN,
+  FIELD_COACHING_REASONS,
+  parseFieldCoachingReason,
+} from "@/lib/coaching/rep-development/plan-gate";
 import { repDevelopmentReportToOpen } from "@/lib/coaching/rep-development/next-step";
 import type { FieldCoachingReportView, RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import {
@@ -131,6 +139,8 @@ function ReportEditor({
   const [nextVisitDate, setNextVisitDate] = useState(report?.nextVisitDate ?? "");
   const [followUpFocus, setFollowUpFocus] = useState(report?.followUpFocus ?? "");
   const [repComments, setRepComments] = useState(report?.repComments ?? "");
+  const [offPlanCode, setOffPlanCode] = useState("");
+  const [offPlanOther, setOffPlanOther] = useState("");
 
   const canEdit = report ? report.canEdit : record.viewer.canFill;
   const canComment = Boolean(report?.canComment);
@@ -139,6 +149,11 @@ function ReportEditor({
   const readOnly = !canEdit;
   const summary = useMemo(() => summarizeFieldCoaching(scores), [scores]);
   const busy = saving !== null;
+  // A day the rep confirmed with him that was not in his plan: the report is shared with why he changed it.
+  const offPlanDay =
+    canEdit && !report?.sharedAt && !report?.offPlanReason
+      ? (record.coaching.owedDays.find((day) => day.kind === "report" && day.offPlan && day.date === visitDate) ?? null)
+      : null;
 
   const setScore = (key: string, value: number | null) => {
     setScores((current) => {
@@ -156,6 +171,16 @@ function ReportEditor({
 
   const saveReport = async (share: boolean) => {
     const calls = callsObserved.trim() === "" ? null : Number(callsObserved);
+    const offPlan = offPlanDay && offPlanCode ? parseFieldCoachingReason(offPlanCode, offPlanOther) : null;
+    if (offPlan && !offPlan.ok) {
+      setError(offPlan.error);
+      return;
+    }
+    if (share && offPlanDay && !offPlan) {
+      setError("This day was not in your plan. Choose why you changed it before you share the report.");
+      setStep(1);
+      return;
+    }
     const saved = await save("coaching", "save", {
       actionPlan,
       callsObserved: calls,
@@ -163,6 +188,8 @@ function ReportEditor({
       keyStrengths,
       nextVisitDate: nextVisitDate || null,
       observations,
+      offPlanReason: offPlan ? offPlanOther : null,
+      offPlanReasonCode: offPlan ? offPlanCode : null,
       priorityAreas,
       reportId: report?.id ?? null,
       scores,
@@ -329,6 +356,18 @@ function ReportEditor({
                 </>
               )}
             </div>
+            {offPlanDay ? (
+              <div className="space-y-3 border border-l-4 border-slate-200 border-l-orange-500 bg-white p-4">
+                <p className="text-sm font-black text-slate-900">Not in your plan</p>
+                <p className="text-xs leading-relaxed text-slate-600">
+                  {record.rep.name} recorded a double visit with you on {offPlanDay.label}, but this day was not in your weekly plan. Choose why you
+                  changed it. It is needed before you share the report.
+                </p>
+                <ReasonPicker code={offPlanCode} id="fcr-off-plan" onCode={setOffPlanCode} onOther={setOffPlanOther} other={offPlanOther} />
+              </div>
+            ) : report?.offPlanReason && !record.viewer.isRep ? (
+              <ReadOnlyField label="Not in the plan: why it changed" value={report.offPlanReason} />
+            ) : null}
             <ScaleKey />
           </div>
         )}
@@ -567,11 +606,52 @@ function clearReportRequest() {
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
 }
 
-const NOT_HELD_REASON_MIN = 10;
+/** The owner's short list (plan-gate.ts FIELD_COACHING_REASONS), and a typed reason for Other. */
+function ReasonPicker({
+  id,
+  code,
+  other,
+  onCode,
+  onOther,
+}: {
+  id: string;
+  code: string;
+  other: string;
+  onCode: (code: string) => void;
+  onOther: (text: string) => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <FormField htmlFor={`${id}-code`} label="Reason" required>
+        <select className={phxSelectClassName} id={`${id}-code`} onChange={(event) => onCode(event.target.value)} value={code}>
+          <option value="">Choose a reason</option>
+          {FIELD_COACHING_REASONS.map((reason) => (
+            <option key={reason.code} value={reason.code}>
+              {reason.label}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      {code === "other" ? (
+        <FormField htmlFor={`${id}-other`} label={`Write the reason (at least ${FIELD_COACHING_OTHER_MIN} characters)`} required>
+          <textarea
+            className={phxTextareaClassName}
+            id={`${id}-other`}
+            maxLength={FIELD_COACHING_OTHER_MAX}
+            onChange={(event) => onOther(event.target.value)}
+            rows={3}
+            value={other}
+          />
+        </FormField>
+      ) : null}
+    </div>
+  );
+}
 
 /**
- * The planned days this District Manager still owes a report for, for this rep. Each is written, or
- * marked as a visit that did not take place with the reason. His next weekly plan waits for them.
+ * Everything this District Manager still owes for this rep (plan-gate.ts): a report for each day the rep
+ * recorded a double visit with him, why he changed his plan for such a day he had not planned, and why he
+ * did not go out on a planned day the rep recorded nothing for. His next weekly plan waits for them.
  */
 function OwedDays({
   record,
@@ -584,20 +664,28 @@ function OwedDays({
 }) {
   const { error, save, saving, setError } = useRepDevelopmentSave(record.rep.hrId, record.year);
   const [explaining, setExplaining] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
+  const [code, setCode] = useState("");
+  const [other, setOther] = useState("");
   const owed = record.coaching.owedDays;
   if (owed.length === 0) return null;
 
-  const markNotHeld = async (date: string) => {
-    if (reason.trim().length < NOT_HELD_REASON_MIN) {
-      setError(`Write why the visit did not take place (at least ${NOT_HELD_REASON_MIN} characters).`);
+  const keyOf = (day: (typeof owed)[number]) => `${day.date}|${day.kind}`;
+
+  const giveReason = async (day: (typeof owed)[number]) => {
+    const picked = parseFieldCoachingReason(code, other);
+    if (!picked.ok) {
+      setError(picked.error);
       return;
     }
-    const saved = await save("coaching", "not-held", { reason, visitDate: date });
+    const saved =
+      day.kind === "offPlanReason"
+        ? await save("coaching", "off-plan-reason", { reason: other, reasonCode: code, reportId: day.sharedReportId })
+        : await save("coaching", "not-held", { reason: other, reasonCode: code, visitDate: day.date });
     if (saved) {
       setExplaining(null);
-      setReason("");
-      onNotice("The day is recorded as a visit that did not take place.");
+      setCode("");
+      setOther("");
+      onNotice(day.kind === "offPlanReason" ? "The reason you changed your plan is recorded." : "The reason you did not go out is recorded.");
     }
   };
 
@@ -606,56 +694,62 @@ function OwedDays({
       <div className="border-b border-slate-200 px-4 py-3">
         <p className="flex items-center gap-2 text-sm font-black text-slate-900">
           <CalendarClock className="h-4 w-4 shrink-0 text-orange-500" />
-          Owed from your weekly plan
+          Owed before your next weekly plan
         </p>
         <p className="mt-1 text-xs leading-relaxed text-slate-600">
-          You planned these days with {record.rep.name}. Each one needs a Field Coaching Report before you can send next week&apos;s plan.
+          A day counts once {record.rep.name} records a double visit with you. Write the report for each of those days, and choose a reason for
+          each planned day without one. You can send next week&apos;s plan once all of these are done.
         </p>
       </div>
       <ul className="divide-y divide-slate-200">
         {owed.map((day) => (
-          <li key={day.date} className="space-y-3 px-4 py-3">
+          <li key={keyOf(day)} className="space-y-3 px-4 py-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="break-words text-sm font-black text-slate-900">
-                {day.label}
-                {day.draftReportId ? <span className="ml-2 text-xs font-bold text-slate-500">Draft started</span> : null}
-              </p>
+              <div className="min-w-0">
+                <p className="break-words text-sm font-black text-slate-900">
+                  {day.label}
+                  {day.offPlan ? (
+                    <span className="ml-2 border border-orange-300 px-1.5 py-0.5 text-phx-2xs font-black uppercase tracking-[0.14em] text-orange-700">
+                      Not in your plan
+                    </span>
+                  ) : null}
+                  {day.draftReportId ? <span className="ml-2 text-xs font-bold text-slate-500">Draft started</span> : null}
+                </p>
+                <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600">{day.kindLabel}</p>
+              </div>
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  className={phxButtonAccentClassName}
-                  onClick={() => onWrite(day.draftReportId ?? "new", day.date)}
-                  type="button"
-                >
-                  {day.draftReportId ? "Finish the report" : "Write the report"}
-                </button>
-                <button
-                  className={phxButtonGhostClassName}
-                  onClick={() => {
-                    setError(null);
-                    setReason("");
-                    setExplaining(explaining === day.date ? null : day.date);
-                  }}
-                  type="button"
-                >
-                  Visit did not take place
-                </button>
+                {day.kind === "report" ? (
+                  <button className={phxButtonAccentClassName} onClick={() => onWrite(day.draftReportId ?? "new", day.date)} type="button">
+                    {day.draftReportId ? "Finish the report" : "Write the report"}
+                  </button>
+                ) : (
+                  <button
+                    className={phxButtonAccentClassName}
+                    onClick={() => {
+                      setError(null);
+                      setCode("");
+                      setOther("");
+                      setExplaining(explaining === keyOf(day) ? null : keyOf(day));
+                    }}
+                    type="button"
+                  >
+                    Choose why
+                  </button>
+                )}
               </div>
             </div>
-            {explaining === day.date ? (
+            {explaining === keyOf(day) ? (
               <div className="space-y-3 border border-slate-200 bg-slate-50 p-3">
-                <FormField htmlFor={`fcr-not-held-${day.date}`} label={fieldCoachingLabels.notHeldReason}>
-                  <textarea
-                    className={phxTextareaClassName}
-                    id={`fcr-not-held-${day.date}`}
-                    maxLength={1000}
-                    onChange={(event) => setReason(event.target.value)}
-                    rows={3}
-                    value={reason}
-                  />
-                </FormField>
+                {day.kind === "reason" ? (
+                  <p className="text-xs leading-relaxed text-slate-600">
+                    If you did go out with {day.repName} that day, ask {day.repName} to record the double visit instead. The report is then owed
+                    for it.
+                  </p>
+                ) : null}
+                <ReasonPicker code={code} id={`fcr-reason-${day.date}`} onCode={setCode} onOther={setOther} other={other} />
                 {error ? <p className="text-sm font-semibold text-red-700">{error}</p> : null}
                 <div className="flex flex-wrap gap-2">
-                  <button className={phxButtonPrimaryClassName} disabled={saving !== null} onClick={() => void markNotHeld(day.date)} type="button">
+                  <button className={phxButtonPrimaryClassName} disabled={saving !== null} onClick={() => void giveReason(day)} type="button">
                     {saving !== null ? "Saving" : "Record the reason"}
                   </button>
                   <button className={phxButtonGhostClassName} onClick={() => setExplaining(null)} type="button">
@@ -780,6 +874,9 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
                     </span>{" "}
                     · {report.summary.rated} of {report.summary.total} skills rated
                   </p>
+                  {report.offPlanReason && !record.viewer.isRep ? (
+                    <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600">Not in the plan: {report.offPlanReason}</p>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <StatusText className="text-sm" status={report.status} />
