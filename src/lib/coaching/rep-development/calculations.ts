@@ -14,6 +14,7 @@ import {
   competencies,
   competencyDiscussionPoints,
   competencyPriorities,
+  fieldCoachingFollowUpOutcomes,
   fieldCoachingSections,
   teamTnaPriorities,
   type AppraisalKpiKey,
@@ -123,6 +124,140 @@ export function averageFieldCoachingSummaries(summaries: readonly FieldCoachingS
       return { average: average === null ? null : round(average, 2), key: section.key };
     }),
   };
+}
+
+/**
+ * The skills marked "N/O" ON PURPOSE (owner, 13 Dec 2026, part A). Known keys only, each once, in the
+ * paper's order, and never a skill that also carries a score — a score wins.
+ */
+export function normalizeNotObserved(input: unknown, scores: RatingMap): string[] {
+  if (!Array.isArray(input)) return [];
+  const asked = new Set(input.filter((value): value is string => typeof value === "string"));
+  return [...fieldCoachingSkillKeys].filter((key) => asked.has(key) && typeof scores[key] !== "number");
+}
+
+/** The skill keys of one section that carry neither a score nor a deliberate N/O. */
+export function unratedSkillsOfSection(sectionKey: string, scores: RatingMap, notObserved: readonly string[]): string[] {
+  const section = fieldCoachingSections.find((entry) => entry.key === sectionKey);
+  if (!section) return [];
+  const skipped = new Set(notObserved);
+  return section.skills.map((skill) => skill.key).filter((key) => typeof scores[key] !== "number" && !skipped.has(key));
+}
+
+export type FieldCoachingPrioritySuggestion = { key: string; name: string; score: number; sectionName: string };
+
+/**
+ * The priority development areas the scores point to (owner, 13 Dec 2026, part B): the lowest-rated
+ * skills, at most `limit`, lowest first and then in the paper's order. A 4 is a role model and never a
+ * priority; a skill already written into the priorities is not offered again.
+ */
+export function suggestFieldCoachingPriorities(scores: RatingMap, alreadyWritten = "", limit = 3): FieldCoachingPrioritySuggestion[] {
+  const written = alreadyWritten.toLowerCase();
+  const all: FieldCoachingPrioritySuggestion[] = [];
+  for (const section of fieldCoachingSections) {
+    for (const skill of section.skills) {
+      const score = scores[skill.key];
+      if (typeof score !== "number" || score >= 4) continue;
+      if (written.includes(skill.name.toLowerCase())) continue;
+      all.push({ key: skill.key, name: skill.name, score, sectionName: section.name });
+    }
+  }
+  const order = new Map([...fieldCoachingSkillKeys].map((key, index) => [key, index]));
+  return all
+    .sort((left, right) => left.score - right.score || (order.get(left.key) ?? 0) - (order.get(right.key) ?? 0))
+    .slice(0, limit);
+}
+
+/** The lines of the priority development areas, each without its bullet or number. */
+export function priorityAreaLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:[-*•·]+|\d+[.)-])\s*/, "").trim())
+    .filter(Boolean);
+}
+
+export type FieldCoachingTrend = "up" | "down" | "same" | null;
+
+/** Against the last visit, to the second decimal: up, down, the same, or null when either side has no average. */
+export function fieldCoachingTrend(current: number | null | undefined, previous: number | null | undefined): FieldCoachingTrend {
+  if (typeof current !== "number" || typeof previous !== "number") return null;
+  const delta = round(current - previous, 2);
+  return delta > 0 ? "up" : delta < 0 ? "down" : "same";
+}
+
+export type FieldCoachingFollowUpItem = {
+  area: string;
+  action: string;
+  support: string;
+  deadline: string;
+  /** done | partly | notYet, or "" while it is not marked. */
+  outcome: string;
+  note: string;
+};
+
+const followUpOutcomeKeys: ReadonlySet<string> = new Set(Object.keys(fieldCoachingFollowUpOutcomes));
+
+/** A follow-up as the database holds it: known outcomes only, the texts trimmed and cut, at most six. */
+export function normalizeFollowUpItems(input: unknown): FieldCoachingFollowUpItem[] {
+  if (!Array.isArray(input)) return [];
+  const items: FieldCoachingFollowUpItem[] = [];
+  for (const raw of input.slice(0, 6)) {
+    if (!raw || typeof raw !== "object") continue;
+    const row = raw as Record<string, unknown>;
+    const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+    const action = text(row.action, 400);
+    const area = text(row.area, 400);
+    if (!action && !area) continue;
+    const outcome = typeof row.outcome === "string" && followUpOutcomeKeys.has(row.outcome) ? row.outcome : "";
+    items.push({ action, area, deadline: text(row.deadline, 10), note: text(row.note, 600), outcome, support: text(row.support, 400) });
+  }
+  return items;
+}
+
+/**
+ * THE FOLLOW-UP A REPORT CARRIES: the previous visit's agreed actions, each as it was agreed, with the
+ * outcome the District Manager marks. The actions always come from the previous report itself, never
+ * from what a screen sends; the screen sends only the marks, matched to an action by its own words, so
+ * a mark can never land on the wrong action.
+ */
+export function buildFollowUp(previousActions: readonly PlanRow[], marks: unknown): FieldCoachingFollowUpItem[] {
+  const sent = normalizeFollowUpItems(marks);
+  const markFor = (action: PlanRow, index: number) => {
+    const same = (item: FieldCoachingFollowUpItem) => item.action === (action.action ?? "") && item.area === (action.area ?? "");
+    const atIndex = sent[index];
+    return atIndex && same(atIndex) ? atIndex : sent.find(same);
+  };
+  return previousActions.slice(0, 6).map((action, index) => {
+    const mark = markFor(action, index);
+    return {
+      action: action.action ?? "",
+      area: action.area ?? "",
+      deadline: action.deadline ?? "",
+      note: mark?.note ?? "",
+      outcome: mark?.outcome ?? "",
+      support: action.support ?? "",
+    };
+  });
+}
+
+/** The smallest shape the previous-report lookup needs. */
+export type FieldCoachingReportStub = { id: string; visitDate: string; shared: boolean; notHeld: boolean };
+
+/**
+ * The visit a report follows up: the rep's latest SHARED report (any District Manager's — a new one
+ * follows up what his predecessor agreed) from before this visit's day, never a day that did not take
+ * place, and never the report itself.
+ */
+export function previousFieldCoachingReport<T extends FieldCoachingReportStub>(
+  reports: readonly T[],
+  input: { visitDate: string; excludeId?: string | null },
+): T | null {
+  let best: T | null = null;
+  for (const report of reports) {
+    if (!report.shared || report.notHeld || report.id === input.excludeId || report.visitDate >= input.visitDate) continue;
+    if (!best || report.visitDate > best.visitDate || (report.visitDate === best.visitDate && report.id > best.id)) best = report;
+  }
+  return best;
 }
 
 // ─── 2. MR Competency Survey ──────────────────────────────────────────────────

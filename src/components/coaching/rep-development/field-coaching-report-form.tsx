@@ -14,17 +14,27 @@
 // the reason he did not go, picked from the owner's short list. The list sits above his reports. His
 // next weekly plan is not sent while anything on it is owed.
 //
+// MADE TO BE FILLED IN PROPERLY, FAST, ON A PHONE (owner, 13 Dec 2026, parts A to D):
+//   - every skill is rated 1 to 4 or marked N/O on purpose; the Sign-off step lists what is still
+//     missing before he may share (coaching-chain.ts, coachingReportShareProblems — the server asks
+//     the same rule again), each item with a button to its step;
+//   - the visit opens with what was agreed last visit, each action marked Done, Partly or Not yet;
+//   - Phoenix CRM fills the calls observed, the specialties and the next visit into empty boxes only;
+//     the lowest scores are offered as priorities; a new action's deadline starts on the next visit;
+//   - the score summary shows the last visit beside this one; the four acknowledgements sit on a
+//     tracker above every report; Print writes Salma's three pages in the house identity (print.ts);
+//   - every change is kept in this browser until the report is saved, and offered back on reopening.
+//
 // Every word comes from vocabulary.ts. The shell is the one form design (FormWizard).
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarClock, CheckCircle2, FilePlus2, Lock } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, Check, CheckCircle2, FilePlus2, Lock, Minus, Plus, Printer } from "lucide-react";
 
 import {
   FormBlockHeader,
   FormField,
   FormWizard,
-  RatingScale,
   type FormWizardStep,
   phxButtonAccentClassName,
   phxButtonGhostClassName,
@@ -34,9 +44,25 @@ import {
   phxSelectClassName,
   phxTextareaClassName,
 } from "@/components/ui/form-kit";
+import { phxCheckTileClassName } from "@/components/ui/form-tokens";
 import { adminPanelClassName } from "@/components/admin/admin-design-tokens";
 import { SurveyPanel, surveyBodyCell, surveyBodyRow, surveyHeadCell, surveyHeadRow } from "@/components/coaching/skills-survey/skills-survey-parts";
-import { summarizeFieldCoaching, type PlanRow, type RatingMap, type TextMap } from "@/lib/coaching/rep-development/calculations";
+import {
+  buildFollowUp,
+  fieldCoachingTrend,
+  formatScore,
+  previousFieldCoachingReport,
+  priorityAreaLines,
+  suggestFieldCoachingPriorities,
+  summarizeFieldCoaching,
+  unratedSkillsOfSection,
+  type FieldCoachingFollowUpItem,
+  type FieldCoachingPrioritySuggestion,
+  type PlanRow,
+  type RatingMap,
+  type TextMap,
+} from "@/lib/coaching/rep-development/calculations";
+import { coachingReportShareProblems, PRIORITY_AREAS_MAX, type CoachingShareProblem } from "@/lib/coaching/rep-development/coaching-chain";
 import {
   FIELD_COACHING_OTHER_MAX,
   FIELD_COACHING_OTHER_MIN,
@@ -44,8 +70,13 @@ import {
   parseFieldCoachingReason,
 } from "@/lib/coaching/rep-development/plan-gate";
 import { repDevelopmentReportToOpen } from "@/lib/coaching/rep-development/next-step";
+import type { FieldCoachingPrefill } from "@/lib/coaching/rep-development/prefill";
+import { fieldCoachingPrintHtml } from "@/lib/coaching/rep-development/print";
 import type { FieldCoachingReportView, RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import {
+  fieldCoachingChainSteps,
+  fieldCoachingFollowUpLabels,
+  fieldCoachingFollowUpOutcomes,
   fieldCoachingHeaderLabels,
   fieldCoachingLabels,
   fieldCoachingNotObserved,
@@ -55,25 +86,21 @@ import {
   fieldCoachingTitle,
   fieldCoachingVisitTypes,
   repDevelopmentAcknowledge,
+  type FieldCoachingFollowUpOutcome,
   type FieldCoachingVisitType,
 } from "@/lib/coaching/rep-development/vocabulary";
+import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
 import { cn } from "@/lib/utils";
 
 import { PlanRowsEditor, ReadOnlyField, ReadOnlyText, WizardFooter, useRepDevelopmentSave, type PlanField } from "./rep-development-client";
 import { Figure, FigureStrip, RailNote, Score, StatusText, formatFormDate, formatSignedDay } from "./rep-development-parts";
 
 const STEPS: FormWizardStep[] = [
-  { label: "Visit", description: "Who, where and when", title: "The Visit" },
-  { label: "Skills", description: "1 to 4, or not observed", title: fieldCoachingLabels.skillsAssessment },
+  { label: "Visit", description: "The visit and last visit's actions", title: "The Visit" },
+  { label: "Skills", description: "1 to 4, or N/O", title: fieldCoachingLabels.skillsAssessment },
   { label: "Plan", description: "Strengths, priorities, actions", title: "Summary And Development Plan" },
-  { label: "Sign-off", description: "Comments and acknowledgement", title: "Sign-off" },
+  { label: "Sign-off", description: "Checklist and acknowledgement", title: "Sign-off" },
 ];
-
-const scaleOptions = fieldCoachingScale.map((entry) => ({
-  label: String(entry.score),
-  title: `${entry.score} - ${entry.label}`,
-  value: entry.score,
-}));
 
 const actionPlanColumns: readonly PlanField[] = [
   { key: "area", label: fieldCoachingLabels.developmentArea },
@@ -81,6 +108,8 @@ const actionPlanColumns: readonly PlanField[] = [
   { key: "support", label: fieldCoachingLabels.supportFromDm },
   { key: "deadline", label: fieldCoachingLabels.deadline, type: "date" },
 ];
+
+const followUpOutcomeKeys = Object.keys(fieldCoachingFollowUpOutcomes) as FieldCoachingFollowUpOutcome[];
 
 function levelName(level: number | null): string {
   return level === null ? "-" : (fieldCoachingScale.find((entry) => entry.score === level)?.label ?? "-");
@@ -110,6 +139,327 @@ function ScaleKey() {
   );
 }
 
+// ─── One skill: four score tiles and N/O, the level named under the choice ─────
+
+function SkillRating({
+  name,
+  score,
+  notObserved,
+  disabled,
+  onScore,
+  onNotObserved,
+}: {
+  name: string;
+  score: number | null;
+  notObserved: boolean;
+  disabled: boolean;
+  onScore: (score: number) => void;
+  onNotObserved: () => void;
+}) {
+  const level = score === null ? null : fieldCoachingScale.find((entry) => entry.score === score);
+  return (
+    <div className="w-full shrink-0 md:w-80">
+      <div aria-label={`${name}: rating from 1 to 4, or not observed`} className="grid grid-cols-5 gap-1.5" role="group">
+        {fieldCoachingScale.map((entry) => {
+          const checked = score === entry.score;
+          return (
+            <button
+              key={entry.score}
+              aria-label={`${entry.score} - ${entry.label}`}
+              aria-pressed={checked}
+              className={cn(
+                phxCheckTileClassName(checked),
+                "min-h-11 justify-center px-0 tabular-nums",
+                checked && "font-black",
+                disabled && "cursor-default opacity-70",
+              )}
+              disabled={disabled}
+              onClick={() => onScore(entry.score)}
+              title={`${entry.score} - ${entry.label}`}
+              type="button"
+            >
+              {entry.score}
+            </button>
+          );
+        })}
+        <button
+          aria-label={fieldCoachingNotObserved.label}
+          aria-pressed={notObserved}
+          className={cn(
+            phxCheckTileClassName(notObserved),
+            "min-h-11 justify-center px-0 text-xs",
+            notObserved && "font-black",
+            disabled && "cursor-default opacity-70",
+          )}
+          disabled={disabled}
+          onClick={onNotObserved}
+          title={fieldCoachingNotObserved.label}
+          type="button"
+        >
+          {fieldCoachingNotObserved.short}
+        </button>
+      </div>
+      <p className={cn("mt-1 text-xs font-semibold", level ? "text-slate-700" : "text-slate-400")}>
+        {level ? `${level.score} · ${level.label}` : notObserved ? fieldCoachingNotObserved.label : "Not rated yet"}
+      </p>
+    </div>
+  );
+}
+
+// ─── Against the last visit ────────────────────────────────────────────────────
+
+function TrendMark({ current, previous }: { current: number | null | undefined; previous: number | null | undefined }) {
+  const trend = fieldCoachingTrend(current, previous);
+  if (trend === "up") return <ArrowUp aria-label="Up on the last visit" className="inline h-3.5 w-3.5 text-emerald-600" />;
+  if (trend === "down") return <ArrowDown aria-label="Down on the last visit" className="inline h-3.5 w-3.5 text-red-600" />;
+  if (trend === "same") return <Minus aria-label="The same as the last visit" className="inline h-3.5 w-3.5 text-slate-400" />;
+  return null;
+}
+
+// ─── What was agreed at the last visit ─────────────────────────────────────────
+
+function FollowUpBlock({
+  items,
+  previousVisitDate,
+  readOnly,
+  onMark,
+}: {
+  items: readonly FieldCoachingFollowUpItem[];
+  previousVisitDate: string | null;
+  readOnly: boolean;
+  onMark: (index: number, patch: Partial<Pick<FieldCoachingFollowUpItem, "outcome" | "note">>) => void;
+}) {
+  return (
+    <div className="border border-l-4 border-slate-200 border-l-orange-500">
+      <FormBlockHeader
+        action={
+          previousVisitDate ? (
+            <span className="shrink-0 text-phx-2xs font-black uppercase tracking-wide text-slate-500">Visit of {formatFormDate(previousVisitDate)}</span>
+          ) : undefined
+        }
+        label={fieldCoachingFollowUpLabels.heading}
+      />
+      {items.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-slate-600">{fieldCoachingFollowUpLabels.none}</p>
+      ) : (
+        <>
+          {readOnly ? null : <p className="px-4 pt-3 text-xs leading-relaxed text-slate-600">{fieldCoachingFollowUpLabels.lead}</p>}
+          <ol className="divide-y divide-slate-100">
+            {items.map((item, index) => (
+              <li key={`${index}-${item.action}`} className="space-y-2.5 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-black text-slate-900">
+                    <span className="tabular-nums text-slate-400">{index + 1}.</span> {item.action || item.area}
+                  </p>
+                  <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600">
+                    {[item.area && item.action ? item.area : "", item.support ? `Support: ${item.support}` : "", item.deadline ? `Deadline ${formatFormDate(item.deadline)}` : ""]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+                {readOnly ? (
+                  <p className="break-words text-sm text-slate-800">
+                    <span className="font-black">
+                      {item.outcome ? fieldCoachingFollowUpOutcomes[item.outcome as FieldCoachingFollowUpOutcome] : "Not marked"}
+                    </span>
+                    {item.note ? <span className="text-slate-600"> · {item.note}</span> : null}
+                  </p>
+                ) : (
+                  <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:items-start">
+                    <div aria-label={`${item.action || item.area}: ${fieldCoachingFollowUpLabels.outcome}`} className="grid grid-cols-3 gap-1.5" role="group">
+                      {followUpOutcomeKeys.map((key) => {
+                        const checked = item.outcome === key;
+                        return (
+                          <button
+                            key={key}
+                            aria-pressed={checked}
+                            className={cn(phxCheckTileClassName(checked), "min-h-11 justify-center px-1 text-xs", checked && "font-black")}
+                            onClick={() => onMark(index, { outcome: key })}
+                            type="button"
+                          >
+                            {fieldCoachingFollowUpOutcomes[key]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <input
+                      aria-label={`${item.action || item.area}: ${fieldCoachingFollowUpLabels.note}`}
+                      className={phxFieldClassName}
+                      maxLength={600}
+                      onChange={(event) => onMark(index, { note: event.target.value })}
+                      placeholder={`${fieldCoachingFollowUpLabels.note} (optional)`}
+                      value={item.note}
+                    />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ─── The four acknowledgements, on every report ────────────────────────────────
+
+type ChainPoint = { at: string | null; name: string };
+
+function ChainTracker({ points }: { points: readonly ChainPoint[] }) {
+  const current = points.findIndex((point) => !point.at);
+  return (
+    <ol aria-label="Who has acknowledged this report" className="grid grid-cols-1 gap-px border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+      {fieldCoachingChainSteps.map((step, index) => {
+        const point = points[index];
+        const done = Boolean(point?.at);
+        const waiting = index === current;
+        return (
+          <li key={step.key} className="flex min-w-0 items-start gap-3 bg-white px-4 py-3">
+            <span
+              className={cn(
+                "flex h-7 w-7 shrink-0 items-center justify-center border text-xs font-black tabular-nums",
+                done ? "border-emerald-600 bg-emerald-600 text-white" : waiting ? "border-orange-500 text-orange-600" : "border-slate-300 text-slate-400",
+              )}
+            >
+              {done ? <Check className="h-4 w-4" /> : index + 1}
+            </span>
+            <span className="min-w-0">
+              <span className="block break-words text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-500">{step.label}</span>
+              <span className={cn("block break-words text-sm font-bold", done ? "text-slate-900" : "text-slate-400")}>
+                {done ? point?.name || "-" : waiting ? (index === 0 ? "Not shared yet" : "Waiting") : "Next"}
+              </span>
+              {done ? <span className="block text-xs text-slate-500">{formatSignedDay(point?.at)}</span> : null}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+// ─── Before the report is shared ───────────────────────────────────────────────
+
+function ShareChecklist({ problems, onGo }: { problems: readonly CoachingShareProblem[]; onGo: (step: number) => void }) {
+  if (problems.length === 0) {
+    return <RailNote tone="emerald">The report is complete. Share it with the Medical Representative when you are ready.</RailNote>;
+  }
+  return (
+    <div className="border border-l-4 border-slate-200 border-l-orange-500">
+      <FormBlockHeader
+        action={<span className="shrink-0 text-phx-2xs font-black uppercase tracking-wide text-slate-500">{problems.length} to finish</span>}
+        label="Before you share"
+      />
+      <ul className="divide-y divide-slate-100">
+        {problems.map((problem, index) => (
+          <li key={`${problem.step}-${index}`} className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="min-w-0 break-words text-sm text-slate-800">{problem.message}</p>
+            <button className={cn(phxButtonGhostClassName, "shrink-0 self-start sm:self-auto")} onClick={() => onGo(problem.step)} type="button">
+              Go to {STEPS[problem.step - 1]?.label ?? "the step"}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// ─── The draft kept in the browser while he types ──────────────────────────────
+// A dropped connection on a pharmacy's doorstep loses nothing: every change is kept on this device
+// until the report is saved, and the report offers it back the next time it is opened.
+
+const DRAFT_EVENT = "phx:field-coaching-draft";
+
+type DraftState = {
+  visitDate: string;
+  visitType: FieldCoachingVisitType;
+  territory: string;
+  callsObserved: string;
+  specialties: string;
+  scores: RatingMap;
+  notObserved: string[];
+  observations: TextMap;
+  followUp: FieldCoachingFollowUpItem[];
+  keyStrengths: string;
+  priorityAreas: string;
+  actionPlan: PlanRow[];
+  nextVisitDate: string;
+  followUpFocus: string;
+};
+
+function subscribeDraft(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(DRAFT_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(DRAFT_EVENT, callback);
+  };
+}
+
+function writeDraft(key: string, value: string | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // A full or blocked storage keeps no draft; the report itself still saves.
+  }
+  window.dispatchEvent(new Event(DRAFT_EVENT));
+}
+
+function useStoredDraft(key: string | null): string | null {
+  return useSyncExternalStore(
+    subscribeDraft,
+    () => {
+      if (!key) return null;
+      try {
+        return window.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+}
+
+function readDraft(raw: string | null): { savedAt: string; state: DraftState } | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { savedAt?: unknown; state?: Partial<DraftState> };
+    const state = parsed.state;
+    if (!state || typeof state !== "object" || typeof parsed.savedAt !== "string") return null;
+    const text = (value: unknown) => (typeof value === "string" ? value : "");
+    const visitType = text(state.visitType) as FieldCoachingVisitType;
+    return {
+      savedAt: parsed.savedAt,
+      state: {
+        actionPlan: Array.isArray(state.actionPlan) ? state.actionPlan.filter((row) => row && typeof row === "object").slice(0, 6) : [],
+        callsObserved: text(state.callsObserved),
+        followUp: Array.isArray(state.followUp) ? state.followUp : [],
+        followUpFocus: text(state.followUpFocus),
+        keyStrengths: text(state.keyStrengths),
+        nextVisitDate: text(state.nextVisitDate),
+        notObserved: Array.isArray(state.notObserved) ? state.notObserved.filter((key) => typeof key === "string") : [],
+        observations: state.observations && typeof state.observations === "object" ? state.observations : {},
+        priorityAreas: text(state.priorityAreas),
+        scores: state.scores && typeof state.scores === "object" ? state.scores : {},
+        specialties: text(state.specialties),
+        territory: text(state.territory),
+        visitDate: /^\d{4}-\d{2}-\d{2}$/.test(text(state.visitDate)) ? text(state.visitDate) : "",
+        visitType: visitType in fieldCoachingVisitTypes ? visitType : "coaching",
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+function savedAtLabel(iso: string): string {
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return stableEnGbFormatter({ day: "numeric", hour: "2-digit", minute: "2-digit", month: "short", timeZone: "Africa/Cairo" }).format(parsed);
+}
+
+// ─── The report ───────────────────────────────────────────────────────────────
+
 function ReportEditor({
   record,
   report,
@@ -132,7 +482,9 @@ function ReportEditor({
   const [callsObserved, setCallsObserved] = useState(report?.callsObserved === null || report === null ? "" : String(report.callsObserved));
   const [specialties, setSpecialties] = useState(report?.specialties ?? "");
   const [scores, setScores] = useState<RatingMap>(() => ({ ...(report?.scores ?? {}) }));
+  const [notObserved, setNotObserved] = useState<string[]>(() => [...(report?.notObserved ?? [])]);
   const [observations, setObservations] = useState<TextMap>(() => ({ ...(report?.observations ?? {}) }));
+  const [followUpMarks, setFollowUpMarks] = useState<FieldCoachingFollowUpItem[]>(() => report?.followUp.map((item) => ({ ...item })) ?? []);
   const [keyStrengths, setKeyStrengths] = useState(report?.keyStrengths ?? "");
   const [priorityAreas, setPriorityAreas] = useState(report?.priorityAreas ?? "");
   const [actionPlan, setActionPlan] = useState<PlanRow[]>(() => report?.actionPlan.map((row) => ({ ...row })) ?? []);
@@ -141,12 +493,16 @@ function ReportEditor({
   const [repComments, setRepComments] = useState(report?.repComments ?? "");
   const [offPlanCode, setOffPlanCode] = useState("");
   const [offPlanOther, setOffPlanOther] = useState("");
+  const [prefill, setPrefill] = useState<FieldCoachingPrefill | null>(null);
+  const [touched, setTouched] = useState(false);
+  const prefillRef = useRef<FieldCoachingPrefill | null>(null);
 
   const canEdit = report ? report.canEdit : record.viewer.canFill;
   const canComment = Boolean(report?.canComment);
   const canTmAcknowledge = Boolean(report?.canTmAcknowledge);
   const canSecondLineAcknowledge = Boolean(report?.canSecondLineAcknowledge);
   const readOnly = !canEdit;
+  const firstShare = canEdit && !report?.sharedAt;
   const summary = useMemo(() => summarizeFieldCoaching(scores), [scores]);
   const busy = saving !== null;
   // A day the rep confirmed with him that was not in his plan: the report is shared with why he changed it.
@@ -154,14 +510,158 @@ function ReportEditor({
     canEdit && !report?.sharedAt && !report?.offPlanReason
       ? (record.coaching.owedDays.find((day) => day.kind === "report" && day.offPlan && day.date === visitDate) ?? null)
       : null;
+  const touch = () => setTouched(true);
 
-  const setScore = (key: string, value: number | null) => {
-    setScores((current) => {
-      const next = { ...current };
-      if (value === null) delete next[key];
-      else next[key] = value;
-      return next;
+  // THE VISIT THIS ONE FOLLOWS UP — the same rule the server applies when it saves (calculations.ts).
+  const previous = useMemo(
+    () =>
+      previousFieldCoachingReport(
+        record.coaching.reports.map((entry) => ({
+          entry,
+          id: entry.id,
+          notHeld: Boolean(entry.notHeldReason),
+          shared: Boolean(entry.sharedAt),
+          visitDate: entry.visitDate,
+        })),
+        { excludeId: report?.id ?? null, visitDate },
+      )?.entry ?? null,
+    [record.coaching.reports, report?.id, visitDate],
+  );
+  const followUp = useMemo(
+    () => (canEdit ? buildFollowUp(previous?.actionPlan ?? [], followUpMarks) : (report?.followUp ?? [])),
+    [canEdit, followUpMarks, previous, report?.followUp],
+  );
+  const shownPrevious = canEdit ? previous : null;
+  const showFollowUp = canEdit ? previous !== null : followUp.length > 0;
+
+  const problems = useMemo(
+    () =>
+      firstShare
+        ? coachingReportShareProblems({
+            actionPlan,
+            followUp,
+            keyStrengths,
+            nextVisitDate: nextVisitDate || null,
+            notObserved,
+            observations,
+            priorityAreas,
+            scores,
+            visitDate,
+          })
+        : [],
+    [actionPlan, firstShare, followUp, keyStrengths, nextVisitDate, notObserved, observations, priorityAreas, scores, visitDate],
+  );
+  const suggestions = useMemo(
+    () => (canEdit && priorityAreaLines(priorityAreas).length < PRIORITY_AREAS_MAX ? suggestFieldCoachingPriorities(scores, priorityAreas) : []),
+    [canEdit, priorityAreas, scores],
+  );
+
+  // ─── Phoenix CRM's suggestions: only into an empty box, or one still holding the last suggestion ───
+  useEffect(() => {
+    if (!firstShare || !/^\d{4}-\d{2}-\d{2}$/.test(visitDate)) return;
+    const controller = new AbortController();
+    void fetch(`/api/coaching/rep-development/prefill?rep=${encodeURIComponent(record.rep.hrId)}&date=${visitDate}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? (response.json() as Promise<{ data?: FieldCoachingPrefill }>) : null))
+      .then((body) => {
+        const data = body?.data;
+        if (!data) return;
+        const last = prefillRef.current;
+        prefillRef.current = data;
+        setPrefill(data);
+        const lastCalls = last?.callsObserved === null || last === null ? "" : String(last.callsObserved);
+        setCallsObserved((current) =>
+          current.trim() === "" || current === lastCalls ? (data.callsObserved === null ? "" : String(data.callsObserved)) : current,
+        );
+        setSpecialties((current) => (current.trim() === "" || current === (last?.specialties ?? "") ? data.specialties : current));
+        setNextVisitDate((current) => (current === "" || current === (last?.nextVisitDate ?? "") ? (data.nextVisitDate ?? "") : current));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [firstShare, record.rep.hrId, visitDate]);
+
+  // ─── The draft in this browser ───
+  const draftKey = canEdit ? `phx:fcr-draft:${record.rep.hrId}:${report?.id ?? `new:${presetDate ?? "any"}`}` : null;
+  const draftJson = useMemo(
+    () =>
+      JSON.stringify({
+        actionPlan,
+        callsObserved,
+        followUp: followUpMarks,
+        followUpFocus,
+        keyStrengths,
+        nextVisitDate,
+        notObserved,
+        observations,
+        priorityAreas,
+        scores,
+        specialties,
+        territory,
+        visitDate,
+        visitType,
+      } satisfies DraftState),
+    [actionPlan, callsObserved, followUpFocus, followUpMarks, keyStrengths, nextVisitDate, notObserved, observations, priorityAreas, scores, specialties, territory, visitDate, visitType],
+  );
+  const [openedJson] = useState(draftJson);
+  const storedDraft = readDraft(useStoredDraft(draftKey));
+  const offerDraft = Boolean(draftKey && storedDraft && !touched && JSON.stringify(storedDraft.state) !== openedJson);
+
+  useEffect(() => {
+    if (!draftKey || !touched) return;
+    const timer = window.setTimeout(() => writeDraft(draftKey, `{"savedAt":${JSON.stringify(new Date().toISOString())},"state":${draftJson}}`), 500);
+    return () => window.clearTimeout(timer);
+  }, [draftJson, draftKey, touched]);
+
+  const restoreDraft = () => {
+    if (!storedDraft) return;
+    const state = storedDraft.state;
+    setTouched(true);
+    setActionPlan(state.actionPlan);
+    setCallsObserved(state.callsObserved);
+    setFollowUpMarks(state.followUp);
+    setFollowUpFocus(state.followUpFocus);
+    setKeyStrengths(state.keyStrengths);
+    setNextVisitDate(state.nextVisitDate);
+    setNotObserved(state.notObserved);
+    setObservations(state.observations);
+    setPriorityAreas(state.priorityAreas);
+    setScores(state.scores);
+    setSpecialties(state.specialties);
+    setTerritory(state.territory);
+    if (state.visitDate) setVisitDate(state.visitDate);
+    setVisitType(state.visitType);
+  };
+
+  // ─── Marking ───
+  const setScore = (key: string, value: number) => {
+    touch();
+    setScores((current) => ({ ...current, [key]: value }));
+    setNotObserved((current) => current.filter((entry) => entry !== key));
+  };
+  const markNotObserved = (keys: readonly string[]) => {
+    if (keys.length === 0) return;
+    touch();
+    const marked = new Set(keys);
+    setScores((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !marked.has(key))));
+    setNotObserved((current) => [...new Set([...current, ...keys])]);
+  };
+  const markFollowUp = (index: number, patch: Partial<Pick<FieldCoachingFollowUpItem, "outcome" | "note">>) => {
+    touch();
+    setFollowUpMarks(followUp.map((item, at) => (at === index ? { ...item, ...patch } : item)));
+  };
+  const addPriority = (suggestion: FieldCoachingPrioritySuggestion) => {
+    touch();
+    setPriorityAreas((current) => {
+      if (priorityAreaLines(current).length >= PRIORITY_AREAS_MAX) return current;
+      return current.trimEnd() ? `${current.trimEnd()}\n${suggestion.name}` : suggestion.name;
     });
+    setActionPlan((rows) =>
+      rows.length >= 6 || rows.some((row) => (row.area ?? "").trim().toLowerCase() === suggestion.name.toLowerCase())
+        ? rows
+        : [...rows, { action: "", area: suggestion.name, deadline: nextVisitDate, support: "" }],
+    );
   };
 
   const changeStep = (next: number) => {
@@ -170,6 +670,11 @@ function ReportEditor({
   };
 
   const saveReport = async (share: boolean) => {
+    if (share && problems.length > 0) {
+      setStep(STEPS.length);
+      setError(`${problems.length === 1 ? "One thing is" : `${problems.length} things are`} still missing. Each one is listed below with the step it is on.`);
+      return;
+    }
     const calls = callsObserved.trim() === "" ? null : Number(callsObserved);
     const offPlan = offPlanDay && offPlanCode ? parseFieldCoachingReason(offPlanCode, offPlanOther) : null;
     if (offPlan && !offPlan.ok) {
@@ -184,9 +689,11 @@ function ReportEditor({
     const saved = await save("coaching", "save", {
       actionPlan,
       callsObserved: calls,
+      followUp,
       followUpFocus,
       keyStrengths,
       nextVisitDate: nextVisitDate || null,
+      notObserved,
       observations,
       offPlanReason: offPlan ? offPlanOther : null,
       offPlanReasonCode: offPlan ? offPlanCode : null,
@@ -199,7 +706,10 @@ function ReportEditor({
       visitDate,
       visitType,
     });
-    if (saved) onClose(share ? "The report is saved and shared with the Medical Representative." : "The report is saved as a draft.");
+    if (saved) {
+      if (draftKey) writeDraft(draftKey, null);
+      onClose(share ? "The report is saved and shared with the Medical Representative." : "The report is saved as a draft.");
+    }
   };
 
   const saveComment = async (acknowledge: boolean) => {
@@ -212,6 +722,65 @@ function ReportEditor({
     if (!report) return;
     const saved = await save("coaching", canTmAcknowledge ? "tm-acknowledge" : "second-line-acknowledge", { reportId: report.id });
     if (saved) onClose("You acknowledged the report.");
+  };
+
+  const chain: ChainPoint[] = [
+    { at: report?.sharedAt ?? null, name: report?.coachName ?? record.viewer.name ?? "" },
+    { at: report?.repAcknowledgedAt ?? null, name: record.rep.name },
+    { at: report?.tmAcknowledgedAt ?? null, name: report?.tmName ?? "" },
+    { at: report?.secondLineAcknowledgedAt ?? null, name: report?.secondLineName ?? "" },
+  ];
+
+  const printReport = () => {
+    const signatureLabels = [
+      fieldCoachingLabels.managerSignature,
+      fieldCoachingLabels.repSignature,
+      fieldCoachingLabels.trainingManagerSignature,
+      fieldCoachingLabels.secondLineSignature,
+    ];
+    const html = fieldCoachingPrintHtml({
+      actionPlan,
+      callsObserved,
+      coachName: report?.coachName ?? record.viewer.name ?? record.rep.managerName ?? "",
+      followUp,
+      followUpFocus,
+      keyStrengths,
+      lineName: report?.lineName || record.rep.lineName || "",
+      nextVisitDate,
+      notObserved,
+      observations,
+      origin: window.location.origin,
+      priorityAreas,
+      repComments: report?.repComments ?? repComments,
+      repName: record.rep.name,
+      scores,
+      signatures: chain.map((point, index) => ({
+        day: point.at ? formatSignedDay(point.at) : "",
+        label: signatureLabels[index] ?? "",
+        name: point.at ? point.name : "",
+      })),
+      specialties,
+      territory,
+      visitDate,
+      visitType,
+    });
+    const tab = window.open("", "_blank");
+    if (!tab) {
+      setError("The browser blocked the print window. Allow pop-ups for this site, then press Print again.");
+      return;
+    }
+    tab.document.open();
+    tab.document.write(html);
+    tab.document.close();
+    let printed = false;
+    const print = () => {
+      if (printed) return;
+      printed = true;
+      tab.focus();
+      tab.print();
+    };
+    tab.addEventListener("load", print);
+    window.setTimeout(print, 1500);
   };
 
   const actions = canEdit ? (
@@ -247,25 +816,71 @@ function ReportEditor({
     </span>
   ) : undefined;
 
+  const fromCrm = (field: "calls" | "specialties" | "next"): ReactNode => {
+    if (!prefill || readOnly) return undefined;
+    if (field === "calls" && prefill.callsObserved !== null && callsObserved === String(prefill.callsObserved)) {
+      return "From Phoenix CRM: the visits logged with you that day.";
+    }
+    if (field === "specialties" && prefill.specialties && specialties === prefill.specialties) return "From Phoenix CRM: the customers visited that day.";
+    if (field === "next" && prefill.nextVisitDate && nextVisitDate === prefill.nextVisitDate) return "From your weekly plan: your next day with this rep.";
+    return undefined;
+  };
+
+  const notObservedSet = new Set(notObserved);
+  const previousAverage = (key: string) => shownPrevious?.summary.sections.find((entry) => entry.key === key)?.average ?? null;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" onChangeCapture={canEdit ? touch : undefined}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button className={phxButtonGhostClassName} onClick={() => onClose()} type="button">
           All reports
         </button>
-        {report ? <StatusText status={report.status} /> : <span className="text-sm font-bold text-slate-500">New report</span>}
+        <span className="flex flex-wrap items-center gap-3">
+          {report ? <StatusText status={report.status} /> : <span className="text-sm font-bold text-slate-500">New report</span>}
+          <button className={phxButtonGhostClassName} onClick={printReport} type="button">
+            <Printer className="h-4 w-4" />
+            Print
+          </button>
+        </span>
       </div>
+      {offerDraft && storedDraft ? (
+        <div className="flex flex-col gap-3 border border-l-4 border-slate-200 border-l-orange-500 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 break-words text-sm text-slate-800">
+            <span className="font-black">Unsaved changes on this device</span>
+            {savedAtLabel(storedDraft.savedAt) ? ` from ${savedAtLabel(storedDraft.savedAt)}` : ""}. Bring them back?
+          </p>
+          <span className="flex shrink-0 flex-wrap gap-2">
+            <button className={phxButtonPrimaryClassName} onClick={restoreDraft} type="button">
+              Bring them back
+            </button>
+            <button className={phxButtonGhostClassName} onClick={() => draftKey && writeDraft(draftKey, null)} type="button">
+              Discard
+            </button>
+          </span>
+        </div>
+      ) : null}
       <FigureStrip>
-        <Figure label={fieldCoachingLabels.overallAverage}>
+        <Figure
+          label={fieldCoachingLabels.overallAverage}
+          note={
+            shownPrevious?.summary.overallAverage !== null && shownPrevious?.summary.overallAverage !== undefined ? (
+              <span className="inline-flex items-center gap-1">
+                Last visit {formatScore(shownPrevious.summary.overallAverage)}
+                <TrendMark current={summary.overallAverage} previous={shownPrevious.summary.overallAverage} />
+              </span>
+            ) : undefined
+          }
+        >
           <Score value={summary.overallAverage} />
         </Figure>
         <Figure label={fieldCoachingLabels.overallLevel}>{levelName(summary.overallLevel)}</Figure>
-        <Figure label="Skills rated">
+        <Figure label="Skills rated" note={notObserved.length > 0 ? `${notObserved.length} marked N/O` : undefined}>
           {summary.rated}
           <span className="text-base font-bold text-slate-400"> / {summary.total}</span>
         </Figure>
         <Figure label={fieldCoachingHeaderLabels.visitDate}>{formatFormDate(visitDate) || "-"}</Figure>
       </FigureStrip>
+      <ChainTracker points={chain} />
       <FormWizard
         badge={badge}
         canJump={() => true}
@@ -331,7 +946,7 @@ function ReportEditor({
                       ))}
                     </select>
                   </FormField>
-                  <FormField htmlFor="fcr-calls" label={fieldCoachingHeaderLabels.callsObserved}>
+                  <FormField hint={fromCrm("calls")} htmlFor="fcr-calls" label={fieldCoachingHeaderLabels.callsObserved}>
                     <input
                       className={cn(phxFieldClassName, "tabular-nums")}
                       id="fcr-calls"
@@ -344,7 +959,7 @@ function ReportEditor({
                       value={callsObserved}
                     />
                   </FormField>
-                  <FormField htmlFor="fcr-specialties" label={fieldCoachingHeaderLabels.specialties}>
+                  <FormField hint={fromCrm("specialties")} htmlFor="fcr-specialties" label={fieldCoachingHeaderLabels.specialties}>
                     <input
                       className={phxFieldClassName}
                       id="fcr-specialties"
@@ -368,14 +983,24 @@ function ReportEditor({
             ) : report?.offPlanReason && !record.viewer.isRep ? (
               <ReadOnlyField label="Not in the plan: why it changed" value={report.offPlanReason} />
             ) : null}
-            <ScaleKey />
+            {showFollowUp ? (
+              <FollowUpBlock
+                items={followUp}
+                onMark={markFollowUp}
+                previousVisitDate={canEdit ? (previous?.visitDate ?? null) : null}
+                readOnly={readOnly}
+              />
+            ) : null}
           </div>
         )}
 
         {step === 2 && (
           <div className="space-y-4">
+            <ScaleKey />
             {fieldCoachingSections.map((section) => {
               const average = summary.sections.find((entry) => entry.key === section.key)?.average ?? null;
+              const open = unratedSkillsOfSection(section.key, scores, notObserved);
+              const low = section.skills.some((skill) => (scores[skill.key] ?? 5) <= 2);
               return (
                 <div key={section.key} className="border border-slate-200">
                   <FormBlockHeader
@@ -394,27 +1019,40 @@ function ReportEditor({
                     }
                   />
                   <div className="divide-y divide-slate-100">
-                    {section.skills.map((skill) => (
-                      <div key={skill.key} className="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-center md:justify-between">
-                        <p className="min-w-0 break-words text-sm font-semibold text-slate-800">{skill.name}</p>
-                        <RatingScale
-                          ariaLabel={`${skill.name}: rating from 1 to 4`}
-                          className="w-full shrink-0 md:w-80"
-                          columns={4}
-                          disabled={readOnly}
-                          emptyLabel={fieldCoachingNotObserved.short}
-                          onChange={(next) => setScore(skill.key, next)}
-                          options={scaleOptions}
-                          value={scores[skill.key] ?? null}
-                        />
-                      </div>
-                    ))}
+                    {section.skills.map((skill) => {
+                      const score = typeof scores[skill.key] === "number" ? scores[skill.key] : null;
+                      return (
+                        <div key={skill.key} className="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-start md:justify-between">
+                          <p className="min-w-0 break-words pt-0 text-sm font-semibold text-slate-800 md:pt-3">{skill.name}</p>
+                          <SkillRating
+                            disabled={readOnly}
+                            name={skill.name}
+                            notObserved={notObservedSet.has(skill.key) || (readOnly && score === null)}
+                            onNotObserved={() => markNotObserved([skill.key])}
+                            onScore={(next) => setScore(skill.key, next)}
+                            score={score}
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
+                  {!readOnly && open.length > 0 && open.length < section.skills.length ? (
+                    <div className="border-t border-slate-100 px-4 py-2.5">
+                      <button className={phxButtonGhostClassName} onClick={() => markNotObserved(open)} type="button">
+                        Mark the {open.length === 1 ? "skill" : `${open.length} skills`} not rated as {fieldCoachingNotObserved.short}
+                      </button>
+                    </div>
+                  ) : null}
                   <div className="border-t border-slate-100 p-4">
                     {readOnly ? (
                       <ReadOnlyText label={fieldCoachingLabels.observations} value={observations[section.key] ?? ""} />
                     ) : (
-                      <FormField htmlFor={`fcr-observations-${section.key}`} label={fieldCoachingLabels.observations}>
+                      <FormField
+                        hint={low ? "A 1 or 2 needs a line on what you observed." : undefined}
+                        htmlFor={`fcr-observations-${section.key}`}
+                        label={fieldCoachingLabels.observations}
+                        required={low}
+                      >
                         <textarea
                           className={phxTextareaClassName}
                           id={`fcr-observations-${section.key}`}
@@ -439,34 +1077,57 @@ function ReportEditor({
               <table className="w-full table-fixed text-sm">
                 <colgroup>
                   <col />
-                  <col className="w-28" />
+                  <col className="w-24" />
+                  {shownPrevious ? <col className="w-24" /> : null}
                 </colgroup>
                 <thead>
                   <tr className={surveyHeadRow}>
                     <th className={surveyHeadCell}>{fieldCoachingLabels.section}</th>
-                    <th className={cn(surveyHeadCell, "text-right")}>{fieldCoachingLabels.average}</th>
+                    <th className={cn(surveyHeadCell, "text-right")}>{shownPrevious ? "This visit" : fieldCoachingLabels.average}</th>
+                    {shownPrevious ? <th className={cn(surveyHeadCell, "text-right")}>Last visit</th> : null}
                   </tr>
                 </thead>
                 <tbody>
-                  {fieldCoachingSections.map((section) => (
-                    <tr key={section.key} className={surveyBodyRow}>
-                      <td className={surveyBodyCell}>
-                        {section.number}. {section.name}
-                      </td>
-                      <td className={cn(surveyBodyCell, "text-right font-bold")}>
-                        <Score value={summary.sections.find((entry) => entry.key === section.key)?.average} />
-                      </td>
-                    </tr>
-                  ))}
+                  {fieldCoachingSections.map((section) => {
+                    const average = summary.sections.find((entry) => entry.key === section.key)?.average;
+                    return (
+                      <tr key={section.key} className={surveyBodyRow}>
+                        <td className={cn(surveyBodyCell, "break-words")}>
+                          {section.number}. {section.name}
+                        </td>
+                        <td className={cn(surveyBodyCell, "text-right font-bold")}>
+                          <span className="inline-flex items-center justify-end gap-1">
+                            {shownPrevious ? <TrendMark current={average} previous={previousAverage(section.key)} /> : null}
+                            <Score value={average} />
+                          </span>
+                        </td>
+                        {shownPrevious ? (
+                          <td className={cn(surveyBodyCell, "text-right text-slate-500")}>
+                            <Score value={previousAverage(section.key)} />
+                          </td>
+                        ) : null}
+                      </tr>
+                    );
+                  })}
                   <tr className="border-t-2 border-slate-900 bg-white">
                     <td className={cn(surveyBodyCell, "font-black")}>{fieldCoachingLabels.overallAverage}</td>
                     <td className={cn(surveyBodyCell, "text-right font-black")}>
                       <Score value={summary.overallAverage} />
                     </td>
+                    {shownPrevious ? (
+                      <td className={cn(surveyBodyCell, "text-right font-bold text-slate-500")}>
+                        <Score value={shownPrevious.summary.overallAverage} />
+                      </td>
+                    ) : null}
                   </tr>
                   <tr className="bg-white">
                     <td className={cn(surveyBodyCell, "font-black")}>{fieldCoachingLabels.overallLevel}</td>
-                    <td className={cn(surveyBodyCell, "text-right font-black")}>{levelName(summary.overallLevel)}</td>
+                    <td className={cn(surveyBodyCell, "break-words text-right font-black")}>{levelName(summary.overallLevel)}</td>
+                    {shownPrevious ? (
+                      <td className={cn(surveyBodyCell, "break-words text-right font-bold text-slate-500")}>
+                        {levelName(shownPrevious.summary.overallLevel)}
+                      </td>
+                    ) : null}
                   </tr>
                 </tbody>
               </table>
@@ -478,7 +1139,7 @@ function ReportEditor({
               </>
             ) : (
               <>
-                <FormField htmlFor="fcr-strengths" label={fieldCoachingLabels.keyStrengths}>
+                <FormField htmlFor="fcr-strengths" label={fieldCoachingLabels.keyStrengths} required>
                   <textarea
                     className={phxTextareaClassName}
                     id="fcr-strengths"
@@ -488,7 +1149,12 @@ function ReportEditor({
                     value={keyStrengths}
                   />
                 </FormField>
-                <FormField htmlFor="fcr-priorities" label={fieldCoachingLabels.priorityAreas}>
+                <FormField
+                  hint={`One per line, at most ${PRIORITY_AREAS_MAX}.`}
+                  htmlFor="fcr-priorities"
+                  label={fieldCoachingLabels.priorityAreas}
+                  required
+                >
                   <textarea
                     className={phxTextareaClassName}
                     id="fcr-priorities"
@@ -498,6 +1164,27 @@ function ReportEditor({
                     value={priorityAreas}
                   />
                 </FormField>
+                {suggestions.length > 0 ? (
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-slate-600">The lowest scores of this visit. Tap one to add it as a priority with an action to agree.</p>
+                    <div className="flex flex-wrap gap-2">
+                      {suggestions.map((suggestion) => (
+                        <button
+                          key={suggestion.key}
+                          className={cn(phxCheckTileClassName(false), "min-h-11 py-2 text-left text-xs")}
+                          onClick={() => addPriority(suggestion)}
+                          type="button"
+                        >
+                          <Plus className="h-3.5 w-3.5 shrink-0 text-orange-600" />
+                          <span className="min-w-0 break-words">
+                            {suggestion.name}
+                            <span className="font-black tabular-nums text-slate-900"> · {suggestion.score}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </>
             )}
             <PlanRowsEditor
@@ -506,7 +1193,11 @@ function ReportEditor({
               emptyText="No actions agreed yet."
               fields={actionPlanColumns}
               maxRows={6}
-              onChange={setActionPlan}
+              newRow={() => ({ deadline: nextVisitDate })}
+              onChange={(rows) => {
+                touch();
+                setActionPlan(rows);
+              }}
               rows={actionPlan}
               title={fieldCoachingLabels.actionPlan}
             />
@@ -518,10 +1209,11 @@ function ReportEditor({
                 </>
               ) : (
                 <>
-                  <FormField htmlFor="fcr-next" label={fieldCoachingLabels.nextVisit}>
+                  <FormField hint={fromCrm("next")} htmlFor="fcr-next" label={fieldCoachingLabels.nextVisit} required>
                     <input
                       className={phxFieldClassName}
                       id="fcr-next"
+                      min={visitDate}
                       onChange={(event) => setNextVisitDate(event.target.value)}
                       type="date"
                       value={nextVisitDate}
@@ -544,30 +1236,7 @@ function ReportEditor({
 
         {step === 4 && (
           <div className="space-y-5">
-            <div className={phxFieldGridClassName}>
-              <ReadOnlyField
-                hint={report?.sharedAt ? `Shared on ${formatSignedDay(report.sharedAt)}` : "Not shared yet"}
-                label={fieldCoachingLabels.managerSignature}
-                value={report?.coachName ?? record.viewer.name ?? ""}
-              />
-              <ReadOnlyField
-                hint={report?.repAcknowledgedAt ? `Acknowledged on ${formatSignedDay(report.repAcknowledgedAt)}` : "Not acknowledged yet"}
-                label={fieldCoachingLabels.repSignature}
-                value={report?.repAcknowledgedAt ? record.rep.name : ""}
-              />
-              <ReadOnlyField
-                hint={report?.tmAcknowledgedAt ? `Acknowledged on ${formatSignedDay(report.tmAcknowledgedAt)}` : "Not acknowledged yet"}
-                label={fieldCoachingLabels.trainingManagerSignature}
-                value={report?.tmName ?? ""}
-              />
-              <ReadOnlyField
-                hint={
-                  report?.secondLineAcknowledgedAt ? `Acknowledged on ${formatSignedDay(report.secondLineAcknowledgedAt)}` : "Not acknowledged yet"
-                }
-                label={fieldCoachingLabels.secondLineSignature}
-                value={report?.secondLineName ?? ""}
-              />
-            </div>
+            {firstShare ? <ShareChecklist onGo={changeStep} problems={problems} /> : null}
             {canTmAcknowledge ? <RailNote tone="orange">{repDevelopmentAcknowledge.trainingManager}</RailNote> : null}
             {canSecondLineAcknowledge ? <RailNote tone="orange">{repDevelopmentAcknowledge.secondLine}</RailNote> : null}
             {canComment ? (
@@ -587,8 +1256,8 @@ function ReportEditor({
             ) : (
               <ReadOnlyText label={fieldCoachingLabels.repComments} value={report?.repComments ?? ""} />
             )}
-            {canEdit && !report?.sharedAt ? (
-              <RailNote>Save a draft to keep working, or share the report so the Medical Representative can read it and comment.</RailNote>
+            {firstShare && problems.length > 0 ? (
+              <RailNote>Save a draft to keep working. The report can be shared once every item above is done.</RailNote>
             ) : null}
           </div>
         )}

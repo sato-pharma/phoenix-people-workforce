@@ -322,9 +322,16 @@ function runTheScreensAndTheDoor() {
   const workspace = read("../src/components/coaching/rep-development/rep-development-workspace.tsx");
   assert.match(
     workspace,
-    /return data\.viewer\.canChangeSettings \? <RepDevelopmentViews>\{list\}<\/RepDevelopmentViews> : list;/,
-    "the Settings tab is drawn only for whoever may change the rules; everybody else gets the list alone",
+    /return data\.viewer\.canChangeSettings \|\| data\.viewer\.canOpenBoard \? \(\s*<RepDevelopmentViews board=\{data\.viewer\.canOpenBoard\} settings=\{data\.viewer\.canChangeSettings\}>\s*\{list\}\s*<\/RepDevelopmentViews>\s*\) : \(\s*list\s*\);/,
+    "the tabs are drawn only for whoever may change the rules or open the board; everybody else gets the list alone",
   );
+  const views = read("../src/components/coaching/rep-development/rep-development-settings.tsx");
+  assert.match(
+    views,
+    /\{settings \? tab\("Settings", SETTINGS_HASH, view === "settings"\) : null\}/,
+    "the Settings tab itself is drawn only when the server said so",
+  );
+  assert.match(views, /const view = settings && hash === SETTINGS_HASH \? "settings"/, "and #settings opens nothing for anybody else");
   const service = read("../src/lib/coaching/rep-development/service.ts");
   assert.match(service, /canChangeSettings: canChangeRepDevelopmentSettings\(access\),/, "and the server says who that is");
 

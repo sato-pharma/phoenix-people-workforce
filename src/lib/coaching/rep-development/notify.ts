@@ -31,6 +31,7 @@ import {
   type PhoenixEmailGridColumn,
 } from "@/emails/phoenix-email-layout";
 import { repDevelopmentHref } from "@/lib/coaching/rep-development/links";
+import { fieldCoachingGateMessage, owedDayLabel, owedKindLabel, type OwedRepDay } from "@/lib/coaching/rep-development/plan-gate";
 import { REP_DEVELOPMENT_COACHING_OPEN_TO_REPS, REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
 import type { RepDevelopmentReminderChannels, RepDevelopmentSettings } from "@/lib/coaching/rep-development/settings";
 import { readRepDevelopmentSettings } from "@/lib/coaching/rep-development/settings-store";
@@ -53,6 +54,8 @@ export const REP_DEVELOPMENT_NOTIFICATION_CATEGORY = "coaching_report";
 export const REP_DEVELOPMENT_EMAIL_TEMPLATE_KEY = "rep_development_reminder";
 export const REP_DEVELOPMENT_WEEKLY_EVENT_TYPE = "weekly_waiting_list";
 export const REP_DEVELOPMENT_WEEKLY_JOB_SLUG = "rep-development-weekly-list";
+/** The morning notice of the Field Coaching Reports a District Manager owes (owner, 13 Dec 2026, part D). */
+export const REP_DEVELOPMENT_OWED_EVENT_TYPE = "coaching_report_owed";
 
 /** The portal pages every recipient opens: all three roles live in the employee-portal shell. */
 const PORTAL_LIST_PATH = "/employee-portals/rep-development";
@@ -375,6 +378,52 @@ export function repDevelopmentWeeklyNotices(
   return notices;
 }
 
+// ─── The owed Field Coaching Reports, each morning ────────────────────────────
+// (owner, 13 Dec 2026, part D: reminders "the morning after a planned rep-day with no report", and
+// before the plan is sent.) One notice per District Manager who owes a report for a day already past,
+// every working morning while one is owed — the same list their next weekly plan waits for
+// (plan-gate.ts), so the notice says what blocks the plan before they try to send it. The bell and
+// Telegram only, as the Settings tab switches them: NEVER email.
+
+export type OwedFieldCoachingManager = {
+  managerHrId: string;
+  /** Everything owed (./plan-gate.ts): a report for a day a rep confirmed, or the reason for a day. */
+  days: ReadonlyArray<OwedRepDay & { lineName: string | null }>;
+};
+
+/** Friday is the one day of the week no notice is sent: nothing is planned on it, and nobody works. */
+export function isFieldCoachingReminderDay(todayIso: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(todayIso);
+  if (!match) return false;
+  return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay() !== 5;
+}
+
+export function fieldCoachingOwedNotices(managers: readonly OwedFieldCoachingManager[], todayIso: string): RepDevelopmentNotice[] {
+  const listUrl = repDevelopmentHref(PORTAL_LIST_PATH, {});
+  const notices: RepDevelopmentNotice[] = [];
+  const told: string[] = [];
+  for (const manager of managers) {
+    const recipientHrId = hrKey(manager.managerHrId);
+    if (!recipientHrId || manager.days.length === 0 || told.includes(recipientHrId)) continue;
+    told.push(recipientHrId);
+    const days = [...manager.days].sort((left, right) => left.date.localeCompare(right.date) || left.repName.localeCompare(right.repName));
+    notices.push({
+      actionUrl: listUrl,
+      audience: "manager",
+      columns: repDevelopmentWeeklyColumns,
+      ctaLabel: "Open Rep Development",
+      eventType: REP_DEVELOPMENT_OWED_EVENT_TYPE,
+      idempotencyKey: `rep-development-owed:${todayIso}:${recipientHrId}`,
+      // The weekly plan's own refusal, word for word: the reminder says what the send will say.
+      message: fieldCoachingGateMessage(days),
+      recipientHrId,
+      rows: days.map((day) => [day.repName.trim() || "Not on file", lineText(day.lineName), owedKindLabel(day), owedDayLabel(day.date)]),
+      title: `Your Field Coaching Reports: ${days.length} to finish before your next weekly plan`,
+    });
+  }
+  return notices;
+}
+
 // ─── Sending ──────────────────────────────────────────────────────────────────
 
 export type RepDevelopmentNotifyResult = {
@@ -383,7 +432,7 @@ export type RepDevelopmentNotifyResult = {
   /** People left out: a failed delivery, or somebody who holds the Medical Rep role while it is closed to reps. */
   skipped: number;
   /** Why nothing was sent at all, when nothing was. */
-  reason?: "all_channels_off" | "weekly_list_off" | "nothing_waiting" | "nobody_to_tell";
+  reason?: "all_channels_off" | "weekly_list_off" | "nothing_waiting" | "nobody_to_tell" | "not_a_working_day";
 };
 
 export type RepDevelopmentNotifyDeps = {
@@ -539,4 +588,23 @@ export async function sendRepDevelopmentWeeklyList(
   }
   const trainingManagerHrIds = list.hr.length > 0 ? await deps.trainingManagerHrIds() : [];
   return sendNotices(repDevelopmentWeeklyNotices(list, { trainingManagerHrIds }), channels, deps);
+}
+
+/**
+ * The morning notice of the owed Field Coaching Reports: not on a Friday, not while the bell and
+ * Telegram are both switched off in the Settings tab, and never by email whatever that tab says.
+ * Settings that cannot be read THROW, so the job reports a failed run rather than a quiet morning.
+ */
+export async function sendFieldCoachingOwedReminders(
+  managers: readonly OwedFieldCoachingManager[],
+  overrides: Partial<RepDevelopmentNotifyDeps> = {},
+): Promise<RepDevelopmentNotifyResult> {
+  const deps = { ...liveDeps, ...overrides };
+  const today = deps.today();
+  if (!isFieldCoachingReminderDay(today)) return { reason: "not_a_working_day", skipped: 0, told: 0 };
+  const settings = await deps.readSettings();
+  const channels = repDevelopmentReminderChannels(settings.reminders).filter((channel) => channel !== "email");
+  if (channels.length === 0) return { reason: "all_channels_off", skipped: 0, told: 0 };
+  if (managers.every((manager) => manager.days.length === 0)) return { reason: "nothing_waiting", skipped: 0, told: 0 };
+  return sendNotices(fieldCoachingOwedNotices(managers, today), channels, deps);
 }
