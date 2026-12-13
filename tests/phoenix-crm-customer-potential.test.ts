@@ -13,6 +13,12 @@ import {
   parsePotentialEntries,
   PHARMACY_LINK_RADIUS_METERS,
   PHARMACY_LINKS_MAX,
+  PHARMACY_LINKS_MIN,
+  linkedPharmacyCount,
+  pharmaciesStillNeeded,
+  pharmaciesStillNeededText,
+  PHARMACIES_HINT,
+  POTENTIAL_LOCKED,
   pharmacyTooFarText,
   potentialByPharmacy,
   potentialText,
@@ -270,11 +276,60 @@ function theScreensHoldTheirGates() {
   }
 }
 
+// 🔴 THE PHARMACIES COME FIRST (owner, 13 Dec 2026, from the manager's briefing: "minimum 2, maximum 4", and "make him
+// blocked to pass next step"): the rep fills no potential while the customer has fewer than two pharmacies.
+function atLeastTwoPharmaciesBeforeThePotential() {
+  assert.equal(PHARMACY_LINKS_MIN, 2, "at least two pharmacies a customer");
+  assert.equal(pharmaciesStillNeeded(0), 2);
+  assert.equal(pharmaciesStillNeeded(1), 1);
+  assert.equal(pharmaciesStillNeeded(2), 0, "two is enough");
+  assert.equal(pharmaciesStillNeeded(4), 0);
+  assert.match(pharmaciesStillNeededText(1), /only 1 linked pharmacy\. Link at least 2/);
+  assert.match(pharmaciesStillNeededText(0), /no linked pharmacy yet/);
+  // A direct-order pharmacy waiting for its Sato code "is not linked", so it does not count toward the two.
+  assert.equal(
+    linkedPharmacyCount([
+      { directOrder: false, satoCode: null },
+      { directOrder: true, satoCode: null },
+    ]),
+    1,
+    "a direct-order pharmacy with no Sato code is not counted",
+  );
+  assert.equal(
+    linkedPharmacyCount([
+      { directOrder: false, satoCode: null },
+      { directOrder: true, satoCode: "DOP-000123" },
+    ]),
+    2,
+    "once its Sato code lands it counts",
+  );
+  assert.match(PHARMACIES_HINT, /^At least 2 and up to 4 pharmacies/);
+  assert.match(POTENTIAL_LOCKED, /at least 2 pharmacies/);
+
+  // The server is the boundary: the rep's save reads the links and refuses below the minimum, BEFORE it writes.
+  const server = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
+  const save = server.slice(server.indexOf("export async function saveCustomerPotential"), server.indexOf("export async function linkCustomerPharmacies"));
+  assert.ok(save.length > 0, "saveCustomerPotential is found");
+  const refusal = save.search(/if \(pharmaciesStillNeeded\(linkedCountOf\(links\)\) > 0\) throw validationError\(POTENTIAL_LOCKED\);/);
+  assert.ok(refusal > 0, "the rep's save refuses a customer with fewer than two pharmacies");
+  assert.ok(refusal < save.indexOf(".insert("), "the refusal comes before anything is written");
+  assert.match(save, /readActiveLinks\(customerId\)/, "the count is the customer's active links");
+  assert.match(server, /pharmaciesNeeded: pharmaciesStillNeeded\(linkedCountOf\(links\)\)/, "the section is told how many are still needed");
+
+  // The screen: the rep's boxes stay shut, and the foot of the pharmacies says how many he has.
+  const section = stripComments(read("src/components/phoenix-crm/customer-potential.tsx"));
+  assert.match(section, /const locked = view\.can\.fill && view\.pharmaciesNeeded > 0;/);
+  assert.match(section, /open\.length > 0 && canWrite && !locked && !confirming/, "no box or save button while locked");
+  assert.match(section, /<CrmNote tone="warn">\{POTENTIAL_LOCKED\}<\/CrmNote>/);
+  assert.match(section, /view\.pharmaciesNeeded > 0 \? <CrmNote tone="warn">\{pharmaciesStillNeededText\(view\.pharmacies\.filter\(\(pharmacy\) => !pharmacy\.waitingForSatoCode\)\.length\)\}/);
+}
+
 export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theRules();
   aDirectOrderPharmacyIsLinkedOnlyWithItsSatoCode();
   whoReadsTheBoard();
   theBoard();
   theScreensHoldTheirGates();
+  atLeastTwoPharmaciesBeforeThePotential();
   console.log("phoenix-crm-customer-potential: PASS");
 }

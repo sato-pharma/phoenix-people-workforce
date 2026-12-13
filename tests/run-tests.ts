@@ -8696,7 +8696,7 @@ await runTest(
 );
 
 await runTest(
-  "PHOENIX CRM: a validated PM customer's potential and his pharmacies (owner, 13 Dec 2026) — prescriptions a month per product of the line, a whole number from 0 to 9,999, an empty box left for later and a saved one never written again by the rep; up to four pharmacies within 1,500 m of a clinic; a Sato code is read in its DOP shape and never made; the board is read by the System Administrator, SFE, the Training and Marketing Managers (every line), the product people (their line) and the sales managers (their team), never the CEO, a rep or a test persona; it counts the customers with nothing filled, and one pharmacy adds up every linked customer's potential; the pages, the export and the section hold their gates, and the screens never say why the figures are asked",
+  "PHOENIX CRM: a validated PM customer's potential and his pharmacies (owner, 13 Dec 2026) — prescriptions a month per product of the line, a whole number from 0 to 9,999, an empty box left for later and a saved one never written again by the rep; at least two and up to four pharmacies within 1,500 m of a clinic, and no potential saved by the rep before the second is linked; a Sato code is read in its DOP shape and never made; the board is read by the System Administrator, SFE, the Training and Marketing Managers (every line), the product people (their line) and the sales managers (their team), never the CEO, a rep or a test persona; it counts the customers with nothing filled, and one pharmacy adds up every linked customer's potential; the pages, the export and the section hold their gates, and the screens never say why the figures are asked",
   runPhoenixCrmCustomerPotentialTests,
 );
 

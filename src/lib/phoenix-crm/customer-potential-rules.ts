@@ -40,6 +40,13 @@ import { PHARMACY_CODE_LINK_FAMILY } from "@/lib/phoenix-crm/pharmacy-details-ru
 /** At most four pharmacies on one customer. The table's trigger holds the same number. */
 export const PHARMACY_LINKS_MAX = 4;
 
+/**
+ * At least two pharmacies on a PM customer before the rep may fill its potential (owner, 13 Dec 2026, from the
+ * manager's briefing: "minimum 2, maximum 4"). Only a LINKED pharmacy counts (`isPharmacyLinked`): a direct-order
+ * one still waiting for its Sato code "is not linked" (owner, 13 Dec 2026) and is in no count, this one included.
+ */
+export const PHARMACY_LINKS_MIN = 2;
+
 /** The farthest a linked pharmacy may stand from one of the customer's active clinics. */
 export const PHARMACY_LINK_RADIUS_METERS = 1500;
 
@@ -58,7 +65,7 @@ export const POTENTIAL_TITLE = "Customer potential";
 export const POTENTIAL_HINT =
   "Prescriptions a month for each product of your line. Fill what you know; an empty box can be filled later. A saved box cannot be changed.";
 export const PHARMACIES_TITLE = "Pharmacies near this customer";
-export const PHARMACIES_HINT = `Up to ${PHARMACY_LINKS_MAX} pharmacies, each within ${PHARMACY_LINK_RADIUS_METERS.toLocaleString("en-US")} m of one of this customer's clinics. A linked pharmacy cannot be removed.`;
+export const PHARMACIES_HINT = `At least ${PHARMACY_LINKS_MIN} and up to ${PHARMACY_LINKS_MAX} pharmacies, each within ${PHARMACY_LINK_RADIUS_METERS.toLocaleString("en-US")} m of one of this customer's clinics. A linked pharmacy cannot be removed.`;
 export const CANNOT_CHANGE_LATER = "Once saved, you cannot change or remove it. Only the System Administrator can.";
 export const SATO_CODE_WAITING = "Not linked yet: waiting for its Sato code from your manager";
 export const SATO_CODE_WAITING_MANAGER = "Not linked yet: write its Sato code";
@@ -66,6 +73,7 @@ export const SATO_CODE_WAITING_MANAGER = "Not linked yet: write its Sato code";
 export const DIRECT_ORDER_MANUAL_HINT =
   "A direct-order pharmacy needs only its name and its location. It is linked once your manager writes its Sato code; its distributor codes are then filled in for you.";
 export const NO_CLINIC_FOR_PHARMACIES = "This customer has no active clinic with a location yet, so no pharmacy can be linked.";
+export const POTENTIAL_LOCKED = `Link at least ${PHARMACY_LINKS_MIN} pharmacies to this customer below first. The potential opens once ${PHARMACY_LINKS_MIN} are linked.`;
 export const PHARMACIES_FULL = `This customer already has ${PHARMACY_LINKS_MAX} pharmacies.`;
 export const MANUAL_PHARMACY_NEEDS =
   "Write the pharmacy's name and capture its location. Then give its Pharma Overseas code or its Ibn Sina code, or mark it as a direct-order pharmacy.";
@@ -336,6 +344,22 @@ export function matchDirectOrderPharmacy(
   return best?.sighting ?? null;
 }
 
+/** The customer's pharmacies that are linked — a direct-order one waiting for its Sato code is not. */
+export function linkedPharmacyCount(links: ReadonlyArray<{ directOrder: boolean; satoCode: string | null | undefined }>): number {
+  return links.filter(isPharmacyLinked).length;
+}
+
+/** How many more linked pharmacies the customer needs before its potential can be filled; 0 once it has enough. */
+export function pharmaciesStillNeeded(linked: number): number {
+  return Math.max(0, PHARMACY_LINKS_MIN - linked);
+}
+
+/** At the foot of the pharmacies, while the customer has fewer linked than the minimum. */
+export function pharmaciesStillNeededText(linked: number): string {
+  const has = linked === 0 ? "no linked pharmacy yet" : linked === 1 ? "only 1 linked pharmacy" : `only ${linked} linked pharmacies`;
+  return `This customer has ${has}. Link at least ${PHARMACY_LINKS_MIN} before you can fill the customer potential.`;
+}
+
 /** Room left on the customer. */
 export function slotsLeft(activeLinks: number): number {
   return Math.max(0, PHARMACY_LINKS_MAX - activeLinks);
@@ -465,6 +489,8 @@ export type CustomerPotentialView = {
   boxes: PotentialBox[];
   pharmacies: LinkedPharmacy[];
   slotsLeft: number;
+  /** Pharmacies still to link before the rep may fill the potential (`PHARMACY_LINKS_MIN`); 0 once enough. */
+  pharmaciesNeeded: number;
   hasClinic: boolean;
   recommended: RecommendedPharmacy[];
   can: { fill: boolean; link: boolean; setSatoCode: boolean; administer: boolean };
