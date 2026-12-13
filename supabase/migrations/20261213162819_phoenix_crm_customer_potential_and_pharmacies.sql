@@ -145,8 +145,7 @@ $$;
 revoke execute on function public.phoenix_crm_pharmacy_links_cap() from public, anon, authenticated;
 grant execute on function public.phoenix_crm_pharmacy_links_cap() to service_role;
 
-drop trigger if exists phoenix_crm_pharmacy_links_cap on public.phoenix_crm_customer_pharmacy_links;
-create trigger phoenix_crm_pharmacy_links_cap
+create or replace trigger phoenix_crm_pharmacy_links_cap
   before insert or update of removed_at on public.phoenix_crm_customer_pharmacy_links
   for each row execute function public.phoenix_crm_pharmacy_links_cap();
 
