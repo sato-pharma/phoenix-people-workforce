@@ -17,6 +17,12 @@
  *     the direct-order mark — and is refused past 1,500 m too;
  *   - a direct-order pharmacy already holds a Sato code (DOP-######): the system finds it, or the rep's
  *     manager writes it; Phoenix never makes a new one here;
+ *   - a direct-order pharmacy the rep adds by hand needs only its name and its captured location — never a
+ *     Pharma Overseas or an Ibn Sina code from him. It is NOT linked until its Sato code is on it: then the
+ *     system reads that pharmacy's distributor codes from the direct-order desk and puts them on the link
+ *     (owner, 13 Dec 2026: "once the manager get the pharmacy SATU code, then the system identify this
+ *     pharmacy distributor code and put it, and then the pharmacy is linked. Without those steps, the
+ *     pharmacy is not linked");
  *   - one pharmacy may be linked to several customers of the same rep;
  *   - a confirm step before every save, because the rep cannot change it afterwards;
  *   - read only for the District Manager, SFE, the Training Manager, the Marketing Manager and every
@@ -29,6 +35,7 @@
 
 import { distanceMeters, isUsableFix } from "@/lib/phoenix-crm/geo";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
+import { PHARMACY_CODE_LINK_FAMILY } from "@/lib/phoenix-crm/pharmacy-details-rules";
 
 /** At most four pharmacies on one customer. The table's trigger holds the same number. */
 export const PHARMACY_LINKS_MAX = 4;
@@ -53,12 +60,15 @@ export const POTENTIAL_HINT =
 export const PHARMACIES_TITLE = "Pharmacies near this customer";
 export const PHARMACIES_HINT = `Up to ${PHARMACY_LINKS_MAX} pharmacies, each within ${PHARMACY_LINK_RADIUS_METERS.toLocaleString("en-US")} m of one of this customer's clinics. A linked pharmacy cannot be removed.`;
 export const CANNOT_CHANGE_LATER = "Once saved, you cannot change or remove it. Only the System Administrator can.";
-export const SATO_CODE_WAITING = "Waiting for its Sato code from your manager";
-export const SATO_CODE_WAITING_MANAGER = "Waiting for its Sato code";
+export const SATO_CODE_WAITING = "Not linked yet: waiting for its Sato code from your manager";
+export const SATO_CODE_WAITING_MANAGER = "Not linked yet: write its Sato code";
+/** Under the direct-order mark on Add by hand: what he gives, and what happens next. */
+export const DIRECT_ORDER_MANUAL_HINT =
+  "A direct-order pharmacy needs only its name and its location. It is linked once your manager writes its Sato code; its distributor codes are then filled in for you.";
 export const NO_CLINIC_FOR_PHARMACIES = "This customer has no active clinic with a location yet, so no pharmacy can be linked.";
 export const PHARMACIES_FULL = `This customer already has ${PHARMACY_LINKS_MAX} pharmacies.`;
 export const MANUAL_PHARMACY_NEEDS =
-  "Write the pharmacy's name, capture its location, and give its Pharma Overseas code, its Ibn Sina code, or mark it as a direct-order pharmacy.";
+  "Write the pharmacy's name and capture its location. Then give its Pharma Overseas code or its Ibn Sina code, or mark it as a direct-order pharmacy.";
 export const ONLY_PM_VALIDATED = "Potential and pharmacies are kept for validated PM customers only.";
 
 export function pharmacyTooFarText(distance: number): string {
@@ -125,6 +135,43 @@ export function normalizeSatoCode(raw: unknown): string | null {
   const digits = match[1];
   if (Number(digits) === 0) return null;
   return `DOP-${digits.padStart(6, "0")}`;
+}
+
+// ── Linked, or waiting for its Sato code ───────────────────────────────────────────────────────
+
+/**
+ * Whether a pharmacy on a customer IS linked. A direct-order pharmacy is linked only once its Sato code is on
+ * it; until then it holds its place on the customer (one of the four) and waits, and no board, sum or count
+ * of linked pharmacies reads it. Every other pharmacy is linked the moment it is saved.
+ */
+export function isPharmacyLinked(link: { directOrder: boolean; satoCode: string | null | undefined }): boolean {
+  return !link.directOrder || Boolean(link.satoCode && link.satoCode.trim());
+}
+
+/** A direct-order pharmacy's distributor code as the direct-order desk holds it. */
+export type DirectOrderDistributorCode = { distributorCode: string; customerCode: string };
+
+function deskCode(codes: ReadonlyArray<DirectOrderDistributorCode>, family: ReadonlyArray<string>): string | null {
+  for (const distributor of family) {
+    const found = codes.find((entry) => entry.distributorCode.trim().toUpperCase() === distributor);
+    const code = found ? found.customerCode.replace(/\s+/g, "") : "";
+    if (code.length >= 3 && code.length <= 30) return code;
+  }
+  return null;
+}
+
+/**
+ * The Pharma Overseas and Ibn Sina codes a direct-order pharmacy holds on the desk, as the link stores them.
+ * Pharma Overseas is PS, else its tender book PS-T; Ibn Sina is IS, else IS-S, else IS-L (the family order
+ * `PHARMACY_CODE_LINK_FAMILY` already holds, so the two can never disagree). A distributor that
+ * is neither is not a column of the link and is left on the desk. A code the link's own check would refuse
+ * (under 3 or over 30 characters) is left out rather than failing the whole save.
+ */
+export function linkCodesFromDesk(codes: ReadonlyArray<DirectOrderDistributorCode>): { pharma_overseas_code: string | null; ibn_sina_code: string | null } {
+  return {
+    pharma_overseas_code: deskCode(codes, PHARMACY_CODE_LINK_FAMILY.pharma_overseas),
+    ibn_sina_code: deskCode(codes, PHARMACY_CODE_LINK_FAMILY.ibn_sina),
+  };
 }
 
 // ── Distance from the customer's clinics ───────────────────────────────────────────────────────

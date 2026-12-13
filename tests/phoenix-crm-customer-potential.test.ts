@@ -6,6 +6,8 @@ import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import {
   CANNOT_CHANGE_LATER,
   firstAlreadySaved,
+  isPharmacyLinked,
+  linkCodesFromDesk,
   nearestClinicMeters,
   normalizeSatoCode,
   parsePotentialEntries,
@@ -18,6 +20,7 @@ import {
   type PotentialEntry,
 } from "../src/lib/phoenix-crm/customer-potential-rules.ts";
 import { buildPotentialBoard, POTENTIAL_BOARD_PATHS, potentialBoardAudience } from "../src/lib/phoenix-crm/server/customer-potential-board.ts";
+import { manualLinkRow } from "../src/lib/phoenix-crm/server/customer-potential.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 function read(path: string): string {
@@ -117,6 +120,52 @@ function theRules() {
   assert.equal(potentialText([{ family: "Saginkgo", rxPerMonth: 5 }, { family: "Royafloxacin", rxPerMonth: 7 }]), "Saginkgo 5 · Royafloxacin 7");
 }
 
+function aDirectOrderPharmacyIsLinkedOnlyWithItsSatoCode() {
+  // His words, 13 Dec 2026: "if a rep choose that this pharmacy is direct order … he must put its name and must
+  // capture the location … the Ibn Sina or Pharma Overseas code are not required by him. But once the manager get
+  // the pharmacy SATU code, then the system identify this pharmacy distributor code and put it, and then the
+  // pharmacy is linked. Without those steps, the pharmacy is not linked."
+  assert.equal(isPharmacyLinked({ directOrder: true, satoCode: null }), false, "🔴 no Sato code, not linked");
+  assert.equal(isPharmacyLinked({ directOrder: true, satoCode: "  " }), false);
+  assert.equal(isPharmacyLinked({ directOrder: true, satoCode: "DOP-000123" }), true);
+  assert.equal(isPharmacyLinked({ directOrder: false, satoCode: null }), true, "a pharmacy with a distributor code is linked when saved");
+
+  // The system puts the desk's codes on the link: Pharma Overseas PS, else PS-T; Ibn Sina IS, else IS-S, else IS-L.
+  assert.deepEqual(
+    linkCodesFromDesk([
+      { distributorCode: "PS-T", customerCode: "777" },
+      { distributorCode: "PS", customerCode: "0001513103" },
+      { distributorCode: "IS-L", customerCode: "4455" },
+      { distributorCode: "UCP", customerCode: "99999" },
+    ]),
+    { pharma_overseas_code: "0001513103", ibn_sina_code: "4455" },
+  );
+  assert.deepEqual(linkCodesFromDesk([{ distributorCode: "UCP", customerCode: "12345" }]), { pharma_overseas_code: null, ibn_sina_code: null }, "a distributor that is neither is left on the desk");
+  assert.deepEqual(linkCodesFromDesk([{ distributorCode: "is", customerCode: "12" }]), { pharma_overseas_code: null, ibn_sina_code: null }, "a code the link would refuse is left out");
+
+  const clinics = [{ lat: 30.0444, lon: 31.2357 }];
+  const pin = { lat: 30.045, lon: 31.2357, accuracyMeters: 12 };
+  // The name and the location are enough for a direct-order pharmacy; with no match it waits for its Sato code.
+  const waiting = manualLinkRow({ name: "صيدلية النور", codes: {}, directOrder: true, pin }, clinics, []);
+  assert.equal(waiting.direct_order, true);
+  assert.equal(waiting.sato_code, null);
+  assert.equal(isPharmacyLinked({ directOrder: waiting.direct_order === true, satoCode: waiting.sato_code as string | null }), false, "🔴 added by hand with no Sato code: not linked");
+  // A code typed beside the mark is not his to give: the desk's codes come with the Sato code.
+  const typed = manualLinkRow({ name: "صيدلية النور", codes: { pharmaOverseas: "123456" }, directOrder: true, pin }, clinics, []);
+  assert.equal(typed.pharma_overseas_code, null, "🔴 a direct-order pharmacy keeps no code the rep typed");
+  // Without the mark, a code is still needed.
+  assert.throws(() => manualLinkRow({ name: "صيدلية النور", codes: {}, directOrder: false, pin }, clinics, []), /Pharma Overseas code or its Ibn Sina code/);
+  // The name and the location stay required for a direct-order pharmacy.
+  assert.throws(() => manualLinkRow({ name: "", codes: {}, directOrder: true, pin }, clinics, []));
+  assert.throws(() => manualLinkRow({ name: "صيدلية النور", codes: {}, directOrder: true, pin: null }, clinics, []));
+
+  // Every door that puts a Sato code on a link puts the desk's codes on it too.
+  const server = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
+  assert.match(server, /insert\(await withDeskCodes\(rows\)\)/, "a link saved with its Sato code carries the desk's codes");
+  assert.match(server, /readDirectOrderDistributorCodes\(\[found\.id\]\)/, "the manager's Sato code brings the desk's codes");
+  assert.match(server, /\.\.\.deskCodeStamp\(desk\.get\(found\.id\) \?\? \[\]\)/, "and they ride the same stamp to every customer waiting on it");
+}
+
 function whoReadsTheBoard() {
   // His words: "The District Manager, the SFE and you see it read only. AND TRAINING MANAGER AND ALL MARKETERS
   // PRODUCT MANAGERS GROUP PRODUCT MANAGERS AND MARKETING MANAGER". "Their own line only" for the product people.
@@ -155,8 +204,9 @@ function theBoard() {
       { customer_id: "gone", seat_id: "r1", product_family: "Saginkgo", rx_per_month: 99 },
     ],
     links: [
-      { customer_id: "c1", seat_id: "r1", pharmacy_key: "p1", pharmacy_name: "Downstairs", direct_order: true, sato_code: null, linked_at: "2026-12-13T10:00:00Z" },
-      { customer_id: "c2", seat_id: "r1", pharmacy_key: "p1", pharmacy_name: "Downstairs", direct_order: true, sato_code: null, linked_at: "2026-12-13T11:00:00Z" },
+      { customer_id: "c1", seat_id: "r1", pharmacy_key: "p1", pharmacy_name: "Downstairs", direct_order: true, sato_code: "DOP-000009", linked_at: "2026-12-13T10:00:00Z" },
+      { customer_id: "c2", seat_id: "r1", pharmacy_key: "p1", pharmacy_name: "Downstairs", direct_order: true, sato_code: "DOP-000009", linked_at: "2026-12-13T11:00:00Z" },
+      { customer_id: "c1", seat_id: "r1", pharmacy_key: "p3", pharmacy_name: "Waiting", direct_order: true, sato_code: null, linked_at: "2026-12-13T12:30:00Z" },
       { customer_id: "c4", seat_id: "r2", pharmacy_key: "p2", pharmacy_name: "Corner", direct_order: false, sato_code: null, linked_at: "2026-12-13T12:00:00Z" },
     ],
     repNameOf: (hrId) => (hrId === "H1" ? "Rep One" : hrId === "H2" ? "Rep Two" : null),
@@ -169,7 +219,13 @@ function theBoard() {
   const ahmed = board.customers.find((row) => row.customerId === "c1")!;
   assert.equal(ahmed.totalRx, 12);
   assert.equal(ahmed.repName, "Rep One");
-  assert.equal(ahmed.pharmacies[0].waitingForSatoCode, true, "a direct-order pharmacy with no code waits for its Sato code");
+  assert.equal(ahmed.pharmacies[0].waitingForSatoCode, false, "a direct-order pharmacy with its Sato code is linked");
+  const waiting = ahmed.pharmacies.find((pharmacy) => pharmacy.name === "Waiting")!;
+  assert.equal(waiting.waitingForSatoCode, true, "a direct-order pharmacy with no code waits for its Sato code");
+  assert.ok(
+    !board.pharmacies.some((row) => row.pharmacyKey === "p3"),
+    "🔴 a direct-order pharmacy waiting for its Sato code is NOT linked: no pharmacy row, no sum, no count (owner, 13 Dec 2026)",
+  );
   const hany = board.customers.find((row) => row.customerId === "c4")!;
   assert.equal(hany.totalRx, 0, "a pharmacy alone lists the customer with no potential");
   const downstairs = board.pharmacies.find((row) => row.pharmacyKey === "p1")!;
@@ -216,6 +272,7 @@ function theScreensHoldTheirGates() {
 
 export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theRules();
+  aDirectOrderPharmacyIsLinkedOnlyWithItsSatoCode();
   whoReadsTheBoard();
   theBoard();
   theScreensHoldTheirGates();

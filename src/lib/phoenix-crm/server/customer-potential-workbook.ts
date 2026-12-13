@@ -29,7 +29,7 @@ function sheetName(base: string, taken: Set<string>): string {
 
 function pharmaciesCell(pharmacies: PotentialBoardView["customers"][number]["pharmacies"]): string {
   return pharmacies
-    .map((pharmacy) => (pharmacy.satoCode ? `${pharmacy.name} (${pharmacy.satoCode})` : pharmacy.waitingForSatoCode ? `${pharmacy.name} (waiting for its Sato code)` : pharmacy.name))
+    .map((pharmacy) => (pharmacy.satoCode ? `${pharmacy.name} (${pharmacy.satoCode})` : pharmacy.waitingForSatoCode ? `${pharmacy.name} (not linked yet, waiting for its Sato code)` : pharmacy.name))
     .join(" · ");
 }
 

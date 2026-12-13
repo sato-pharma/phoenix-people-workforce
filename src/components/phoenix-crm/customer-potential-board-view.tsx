@@ -37,7 +37,7 @@ const ALL_LINES = "all";
 
 function pharmacyLabel(pharmacy: PotentialBoardCustomer["pharmacies"][number]): string {
   if (pharmacy.satoCode) return `${pharmacy.name} · ${pharmacy.satoCode}`;
-  if (pharmacy.waitingForSatoCode) return `${pharmacy.name} · waiting for its Sato code`;
+  if (pharmacy.waitingForSatoCode) return `${pharmacy.name} · not linked yet, waiting for its Sato code`;
   return pharmacy.name;
 }
 
