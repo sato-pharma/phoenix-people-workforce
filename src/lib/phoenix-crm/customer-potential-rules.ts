@@ -1,0 +1,425 @@
+/**
+ * Phoenix CRM — a PM customer's potential per product and the pharmacies linked to him (owner, 13 Dec 2026).
+ *
+ * His words: "when i open the dr all the data related to this dr for this rep appears … every dr in the list
+ * optional to be connected to up to 4 pharmacies … the pharmacies must be by maximum 1500 m away from dr … i
+ * want every rep to a field in the dr details called customer potential and the products of this rep is
+ * listed and every product have an empty box … once the pharmacies or dr potential is added they are never
+ * editable or removable except by system admin only".
+ *
+ * What he settled when asked:
+ *   - only PM customers, and only once validated (a validated customer holds the clinics a pharmacy is
+ *     measured from);
+ *   - every product family of the rep's line, a whole number of prescriptions a month each;
+ *   - each box locks the moment it is saved — an empty box can still be filled later;
+ *   - recommended pharmacies are every pharmacy with a known location, nearest first;
+ *   - a pharmacy added by hand needs its name, its location, and a Pharma Overseas code, an Ibn Sina code or
+ *     the direct-order mark — and is refused past 1,500 m too;
+ *   - a direct-order pharmacy already holds a Sato code (DOP-######): the system finds it, or the rep's
+ *     manager writes it; Phoenix never makes a new one here;
+ *   - one pharmacy may be linked to several customers of the same rep;
+ *   - a confirm step before every save, because the rep cannot change it afterwards;
+ *   - read only for the District Manager, SFE, the Training Manager, the Marketing Manager and every
+ *     Product Manager and Group Product Manager (their own line only); the System Administrator alone
+ *     changes or removes.
+ *
+ * Pure — no read — so every rule here is tested without a database. Phoenix CRM never says "doctor" on a
+ * screen: every sentence below says "customer".
+ */
+
+import { distanceMeters, isUsableFix } from "@/lib/phoenix-crm/geo";
+import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
+
+/** At most four pharmacies on one customer. The table's trigger holds the same number. */
+export const PHARMACY_LINKS_MAX = 4;
+
+/** The farthest a linked pharmacy may stand from one of the customer's active clinics. */
+export const PHARMACY_LINK_RADIUS_METERS = 1500;
+
+/** The largest number a potential box takes. */
+export const POTENTIAL_RX_MAX = 9999;
+
+/** How many recommended pharmacies are offered at once. */
+export const RECOMMENDED_PHARMACIES_MAX = 30;
+
+/** Two readings of one pharmacy from two sources are the same shop inside this distance, when the names agree. */
+const SAME_SHOP_METERS = 80;
+
+// ── Screen words ────────────────────────────────────────────────────────────────────────────────
+
+export const POTENTIAL_TITLE = "Customer potential";
+export const POTENTIAL_HINT =
+  "Prescriptions a month for each product of your line. Fill what you know; an empty box can be filled later. A saved box cannot be changed.";
+export const PHARMACIES_TITLE = "Pharmacies near this customer";
+export const PHARMACIES_HINT = `Up to ${PHARMACY_LINKS_MAX} pharmacies, each within ${PHARMACY_LINK_RADIUS_METERS.toLocaleString("en-US")} m of one of this customer's clinics. A linked pharmacy cannot be removed.`;
+export const CANNOT_CHANGE_LATER = "Once saved, you cannot change or remove it. Only the System Administrator can.";
+export const SATO_CODE_WAITING = "Waiting for its Sato code from your manager";
+export const SATO_CODE_WAITING_MANAGER = "Waiting for its Sato code";
+export const NO_CLINIC_FOR_PHARMACIES = "This customer has no active clinic with a location yet, so no pharmacy can be linked.";
+export const PHARMACIES_FULL = `This customer already has ${PHARMACY_LINKS_MAX} pharmacies.`;
+export const MANUAL_PHARMACY_NEEDS =
+  "Write the pharmacy's name, capture its location, and give its Pharma Overseas code, its Ibn Sina code, or mark it as a direct-order pharmacy.";
+export const ONLY_PM_VALIDATED = "Potential and pharmacies are kept for validated PM customers only.";
+
+export function pharmacyTooFarText(distance: number): string {
+  return `This pharmacy is ${distance.toLocaleString("en-US")} m from the nearest clinic of this customer. A linked pharmacy must be within ${PHARMACY_LINK_RADIUS_METERS.toLocaleString("en-US")} m.`;
+}
+
+export function potentialAlreadySavedText(family: string): string {
+  return `${family} was already saved for this customer and cannot be changed.`;
+}
+
+// ── The potential ──────────────────────────────────────────────────────────────────────────────
+
+export type PotentialEntry = { family: string; rxPerMonth: number };
+
+/**
+ * The boxes a screen sent, read against the families of the rep's line. A box left empty is skipped; a
+ * family not on the line, a number that is not a whole number from 0 to 9,999, and the same family twice
+ * are refused. Nothing to save is refused too, so a press never "saves" nothing.
+ */
+export function parsePotentialEntries(
+  raw: unknown,
+  lineFamilies: ReadonlyArray<string>,
+): { ok: true; value: PotentialEntry[] } | { ok: false; error: string } {
+  if (!Array.isArray(raw)) return { ok: false, error: "Fill at least one product's prescriptions." };
+  const allowed = new Map(lineFamilies.map((family) => [family.trim().toLowerCase(), family]));
+  const seen = new Set<string>();
+  const value: PotentialEntry[] = [];
+  for (const item of raw) {
+    const body = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    const family = allowed.get(String(body.family ?? "").trim().toLowerCase());
+    if (!family) return { ok: false, error: "One of the products is not on your line. Reload the page." };
+    const typed = body.rxPerMonth;
+    if (typed === null || typed === undefined || (typeof typed === "string" && typed.trim() === "")) continue;
+    const text = typeof typed === "number" ? String(typed) : String(typed).trim();
+    if (!/^\d{1,4}$/.test(text)) return { ok: false, error: `${family}: write a whole number of prescriptions from 0 to ${POTENTIAL_RX_MAX.toLocaleString("en-US")}.` };
+    const rxPerMonth = Number(text);
+    if (rxPerMonth > POTENTIAL_RX_MAX) return { ok: false, error: `${family}: write a whole number of prescriptions from 0 to ${POTENTIAL_RX_MAX.toLocaleString("en-US")}.` };
+    if (seen.has(family)) return { ok: false, error: `${family} is written twice.` };
+    seen.add(family);
+    value.push({ family, rxPerMonth });
+  }
+  if (value.length === 0) return { ok: false, error: "Fill at least one product's prescriptions." };
+  return { ok: true, value };
+}
+
+/** The rep may fill only an empty box: a family already saved is refused, by name. */
+export function firstAlreadySaved(entries: ReadonlyArray<PotentialEntry>, saved: ReadonlySet<string>): string | null {
+  return entries.find((entry) => saved.has(entry.family))?.family ?? null;
+}
+
+// ── The Sato code ──────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A direct-order pharmacy's Sato code as the manager typed it: "DOP-000123", "dop 123", "123" all read as
+ * "DOP-000123". Anything else is not a code. Phoenix never makes a code here — the code must already exist.
+ */
+export function normalizeSatoCode(raw: unknown): string | null {
+  const text = String(raw ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const match = /^(?:DOP)?[\s\-_]*0*(\d{1,6})$/.exec(text);
+  if (!match) return null;
+  const digits = match[1];
+  if (Number(digits) === 0) return null;
+  return `DOP-${digits.padStart(6, "0")}`;
+}
+
+// ── Distance from the customer's clinics ───────────────────────────────────────────────────────
+
+export type GeoPointLike = { lat: number; lon: number };
+
+/** Metres from a point to the nearest of the customer's clinics, or null when no clinic has a usable location. */
+export function nearestClinicMeters(point: GeoPointLike, clinics: ReadonlyArray<GeoPointLike>): number | null {
+  let best: number | null = null;
+  for (const clinic of clinics) {
+    if (!isUsableFix(clinic.lat, clinic.lon)) continue;
+    const meters = distanceMeters(point, clinic);
+    if (best === null || meters < best) best = meters;
+  }
+  return best;
+}
+
+/** The box a nearby search reads, wide enough for the radius around every clinic. */
+export function searchBox(clinics: ReadonlyArray<GeoPointLike>, radiusMeters = PHARMACY_LINK_RADIUS_METERS): { minLat: number; maxLat: number; minLon: number; maxLon: number } | null {
+  const usable = clinics.filter((clinic) => isUsableFix(clinic.lat, clinic.lon));
+  if (usable.length === 0) return null;
+  const latPad = radiusMeters / 111_320;
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLon = Infinity;
+  let maxLon = -Infinity;
+  for (const clinic of usable) {
+    const lonPad = radiusMeters / (111_320 * Math.max(0.2, Math.cos((clinic.lat * Math.PI) / 180)));
+    minLat = Math.min(minLat, clinic.lat - latPad);
+    maxLat = Math.max(maxLat, clinic.lat + latPad);
+    minLon = Math.min(minLon, clinic.lon - lonPad);
+    maxLon = Math.max(maxLon, clinic.lon + lonPad);
+  }
+  return { minLat, maxLat, minLon, maxLon };
+}
+
+// ── Recommended pharmacies ─────────────────────────────────────────────────────────────────────
+
+export type PharmacySourceKind = "crm_pharmacy" | "marketing_pharmacy" | "direct_order" | "linked";
+
+/** One pharmacy with a known location, from any of the three places Phoenix keeps them. */
+export type PharmacySighting = {
+  kind: PharmacySourceKind;
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  /** The direct-order pharmacy it is, when it is one (by its own record or a saved venue link). */
+  directOrderPharmacyId: string | null;
+  satoCode: string | null;
+  /**
+   * A pharmacy already linked to ANOTHER customer: the key it is held under there, so linking it here makes
+   * it the same pharmacy. That is what lets the customers of one polyclinic share one pharmacy, and the
+   * pharmacy carry the sum of their potentials.
+   */
+  linkKey?: string;
+};
+
+/** A pharmacy offered to the rep: one shop, however many sources saw it. */
+export type PharmacyCandidate = PharmacySighting & {
+  /** The key the screen sends back. The server finds the pharmacy again from it, never from the screen's numbers. */
+  key: string;
+  distanceMeters: number;
+};
+
+export function candidateKey(kind: PharmacySourceKind, id: string): string {
+  return `${kind}:${id}`;
+}
+
+/** The key one pharmacy is held under on one customer, so it is never linked twice. A direct-order pharmacy is one key whatever source named it. */
+export function linkKeyOf(candidate: Pick<PharmacySighting, "kind" | "id" | "directOrderPharmacyId" | "linkKey">): string {
+  if (candidate.linkKey) return candidate.linkKey;
+  if (candidate.directOrderPharmacyId) return `direct_order:${candidate.directOrderPharmacyId}`;
+  return candidateKey(candidate.kind, candidate.id);
+}
+
+/** The order sources are preferred in when two of them saw one shop: the one that carries a Sato code first. */
+const SOURCE_RANK: Record<PharmacySourceKind, number> = { linked: 0, direct_order: 1, marketing_pharmacy: 2, crm_pharmacy: 3 };
+
+/** The words every pharmacy's name carries, which say nothing about WHICH pharmacy it is. */
+const PHARMACY_WORDS = new Set(["صيدليه", "صيدليات", "اجزخانه", "pharmacy", "pharmacies", "pharma", "ph", "phcy"]);
+
+function pharmacyNameWords(name: string): string[] {
+  return customerNameKey(name)
+    .split(" ")
+    .filter((word) => word.length > 1 && !PHARMACY_WORDS.has(word));
+}
+
+/** Two names of one pharmacy: the same words once "pharmacy" is dropped, or one name's words all inside the other's. */
+export function pharmacyNamesAgree(left: string, right: string): boolean {
+  const a = pharmacyNameWords(left);
+  const b = pharmacyNameWords(right);
+  if (a.length === 0 || b.length === 0) return false;
+  const setA = new Set(a);
+  const setB = new Set(b);
+  const shared = [...setB].filter((word) => setA.has(word)).length;
+  return shared === Math.min(setA.size, setB.size);
+}
+
+const namesAgree = pharmacyNamesAgree;
+
+/**
+ * The pharmacies within the radius of any clinic, one row per shop, nearest first.
+ *
+ * Two sightings are one shop when they name the same direct-order pharmacy, or stand within 80 m with
+ * names that agree. The shop keeps the sighting that carries a Sato code, so a direct-order pharmacy is
+ * always offered with its code. A pharmacy already linked to this customer is left out.
+ */
+export function recommendPharmacies(
+  sightings: ReadonlyArray<PharmacySighting>,
+  clinics: ReadonlyArray<GeoPointLike>,
+  linkedKeys: ReadonlySet<string> = new Set(),
+  limit = RECOMMENDED_PHARMACIES_MAX,
+): PharmacyCandidate[] {
+  const near: PharmacyCandidate[] = [];
+  for (const sighting of sightings) {
+    if (!isUsableFix(sighting.lat, sighting.lon)) continue;
+    const meters = nearestClinicMeters(sighting, clinics);
+    if (meters === null || meters > PHARMACY_LINK_RADIUS_METERS) continue;
+    near.push({ ...sighting, key: candidateKey(sighting.kind, sighting.id), distanceMeters: meters });
+  }
+  near.sort((left, right) => SOURCE_RANK[left.kind] - SOURCE_RANK[right.kind] || left.distanceMeters - right.distanceMeters);
+  const shops: PharmacyCandidate[] = [];
+  for (const candidate of near) {
+    const same = shops.find(
+      (shop) =>
+        (candidate.directOrderPharmacyId !== null && shop.directOrderPharmacyId === candidate.directOrderPharmacyId) ||
+        (distanceMeters(shop, candidate) <= SAME_SHOP_METERS && namesAgree(shop.name, candidate.name)),
+    );
+    if (same) {
+      if (!same.linkKey && candidate.linkKey && (!same.directOrderPharmacyId || same.directOrderPharmacyId === candidate.directOrderPharmacyId)) same.linkKey = candidate.linkKey;
+      if (!same.satoCode && candidate.satoCode) {
+        same.satoCode = candidate.satoCode;
+        same.directOrderPharmacyId = candidate.directOrderPharmacyId;
+      }
+      continue;
+    }
+    shops.push({ ...candidate });
+  }
+  return shops
+    .filter((shop) => !linkedKeys.has(linkKeyOf(shop)) && !linkedKeys.has(candidateKey(shop.kind, shop.id)) && !(shop.directOrderPharmacyId && linkedKeys.has(`direct_order:${shop.directOrderPharmacyId}`)))
+    .sort((left, right) => left.distanceMeters - right.distanceMeters || left.name.localeCompare(right.name))
+    .slice(0, limit);
+}
+
+/**
+ * The direct-order pharmacy a pharmacy added by hand is, when the system can tell: the nearest direct-order
+ * sighting within 80 m whose name agrees. Otherwise null, and the rep's manager writes its Sato code.
+ */
+export function matchDirectOrderPharmacy(
+  point: GeoPointLike & { name: string },
+  sightings: ReadonlyArray<PharmacySighting>,
+): PharmacySighting | null {
+  let best: { sighting: PharmacySighting; meters: number } | null = null;
+  for (const sighting of sightings) {
+    if (!sighting.directOrderPharmacyId || !sighting.satoCode) continue;
+    if (!isUsableFix(sighting.lat, sighting.lon)) continue;
+    const meters = distanceMeters(point, sighting);
+    if (meters > SAME_SHOP_METERS || !namesAgree(point.name, sighting.name)) continue;
+    if (!best || meters < best.meters) best = { sighting, meters };
+  }
+  return best?.sighting ?? null;
+}
+
+/** Room left on the customer. */
+export function slotsLeft(activeLinks: number): number {
+  return Math.max(0, PHARMACY_LINKS_MAX - activeLinks);
+}
+
+// ── One pharmacy, several customers ────────────────────────────────────────────────────────────
+
+export type PharmacyPotentialLink = { pharmacyKey: string; pharmacyName: string; satoCode: string | null; customerId: string; customerName: string; repName: string | null };
+export type PharmacyPotentialRow = {
+  pharmacyKey: string;
+  pharmacyName: string;
+  satoCode: string | null;
+  customers: Array<{ customerId: string; customerName: string; repName: string | null }>;
+  /** Prescriptions a month per product family, summed over every customer linked to the pharmacy. */
+  potential: Record<string, number>;
+};
+
+/**
+ * Every pharmacy with the customers linked to it and their potentials added up per product: four customers
+ * of one polyclinic, five prescriptions each, make the pharmacy downstairs twenty. A customer linked to a
+ * pharmacy is counted once in it, and a product nobody filled is left out rather than shown as zero.
+ */
+export function potentialByPharmacy(
+  links: ReadonlyArray<PharmacyPotentialLink>,
+  potentials: ReadonlyMap<string, ReadonlyArray<PotentialEntry>>,
+): PharmacyPotentialRow[] {
+  const rows = new Map<string, PharmacyPotentialRow>();
+  for (const link of links) {
+    const row = rows.get(link.pharmacyKey) ?? { pharmacyKey: link.pharmacyKey, pharmacyName: link.pharmacyName, satoCode: link.satoCode, customers: [], potential: {} };
+    if (!row.satoCode && link.satoCode) row.satoCode = link.satoCode;
+    if (!row.customers.some((customer) => customer.customerId === link.customerId)) {
+      row.customers.push({ customerId: link.customerId, customerName: link.customerName, repName: link.repName });
+      for (const entry of potentials.get(link.customerId) ?? []) row.potential[entry.family] = (row.potential[entry.family] ?? 0) + entry.rxPerMonth;
+    }
+    rows.set(link.pharmacyKey, row);
+  }
+  return [...rows.values()].sort(
+    (left, right) => right.customers.length - left.customers.length || left.pharmacyName.localeCompare(right.pharmacyName),
+  );
+}
+
+/** "Saginkgo 5 · Royafloxacin 7", for a cell or a card. */
+export function potentialText(potential: ReadonlyArray<PotentialEntry> | Record<string, number>): string {
+  const entries = Array.isArray(potential)
+    ? (potential as ReadonlyArray<PotentialEntry>).map((entry) => [entry.family, entry.rxPerMonth] as const)
+    : Object.entries(potential as Record<string, number>).sort(([left], [right]) => left.localeCompare(right));
+  return entries.map(([family, rx]) => `${family} ${rx}`).join(" · ");
+}
+
+// ── The board's shapes ──────────────────────────────────────────────────────────────────────────
+// Here rather than in the server loader: the board's page component reads them, and a page component
+// may never import server code (it would be bundled for a phone).
+
+export type PotentialBoardAudience = "company" | "line" | "team";
+
+export type PotentialBoardPharmacy = { name: string; satoCode: string | null; waitingForSatoCode: boolean };
+
+export type PotentialBoardCustomer = {
+  customerId: string;
+  customerName: string;
+  seatId: string;
+  territoryName: string;
+  lineName: string;
+  regionName: string | null;
+  repName: string | null;
+  /** In the line's own family order as saved; empty when nothing was filled. */
+  potential: PotentialEntry[];
+  totalRx: number;
+  pharmacies: PotentialBoardPharmacy[];
+};
+
+export type PotentialBoardPharmacyRow = PharmacyPotentialRow & { totalRx: number; lineNames: string[] };
+
+export type PotentialBoardView = {
+  audience: PotentialBoardAudience;
+  /** One sentence about whose customers these are. */
+  scopeText: string;
+  lines: string[];
+  /** Every product family any customer was given a figure for, per line, in name order. */
+  familiesByLine: Record<string, string[]>;
+  /** Customers with a potential or a pharmacy, by line, territory and name. */
+  customers: PotentialBoardCustomer[];
+  /** Validated PM customers in reach with nothing filled yet, per line. */
+  emptyByLine: Record<string, number>;
+  validatedByLine: Record<string, number>;
+  pharmacies: PotentialBoardPharmacyRow[];
+};
+
+// ── The customer page's shapes ─────────────────────────────────────────────────────────────────
+// Here for the same reason as the board's: the section component reads them, and may never import server code.
+
+/** A box of the screen: one product family of the rep's line. */
+export type PotentialBox = {
+  family: string;
+  products: string[];
+  rxPerMonth: number | null;
+  savedAt: string | null;
+  savedByName: string | null;
+  /** The System Administrator changed the figure after the rep saved it. */
+  changedAt: string | null;
+};
+
+export type LinkedPharmacy = {
+  linkId: string;
+  name: string;
+  origin: "recommended" | "manual";
+  sourceText: string;
+  directOrder: boolean;
+  satoCode: string | null;
+  waitingForSatoCode: boolean;
+  pharmaOverseasCode: string | null;
+  ibnSinaCode: string | null;
+  distanceMeters: number;
+  linkedAt: string;
+  linkedByName: string;
+};
+
+export type RecommendedPharmacy = { key: string; name: string; distanceMeters: number; satoCode: string | null; sourceText: string };
+
+export type CustomerPotentialView = {
+  /** False when this viewer is not one the owner named: the section is not drawn at all. */
+  shown: boolean;
+  /** False on a customer this section is not for: an AM customer, a pharmacy, or a PM customer not validated yet. */
+  applies: boolean;
+  notApplyingText: string | null;
+  lineName: string | null;
+  boxes: PotentialBox[];
+  pharmacies: LinkedPharmacy[];
+  slotsLeft: number;
+  hasClinic: boolean;
+  recommended: RecommendedPharmacy[];
+  can: { fill: boolean; link: boolean; setSatoCode: boolean; administer: boolean };
+  cannotChangeText: string;
+};

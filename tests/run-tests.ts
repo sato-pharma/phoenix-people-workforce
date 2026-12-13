@@ -2404,6 +2404,7 @@ import { runPhoenixCrmVendorLeftoverTests } from "./phoenix-crm-vendor-leftovers
 import { runPhoenixCrmBlindPayloadTests } from "./phoenix-crm-blind-payloads.test.ts";
 import { runPhoenixCrmVisitReportTests } from "./phoenix-crm-visit-report.test.ts";
 import { runPhoenixCrmFarVisitWeekTests } from "./phoenix-crm-far-visit-week.test.ts";
+import { runPhoenixCrmCustomerPotentialTests } from "./phoenix-crm-customer-potential.test.ts";
 import { runPhoenixCrmVisitDetailEditTests } from "./phoenix-crm-visit-detail-edit.test.ts";
 import { runPhoenixCrmVisitRecordingTests } from "./phoenix-crm-visit-recording.test.ts";
 import { runPhoenixCrmVenueCapsTests } from "./phoenix-crm-venue-caps.test.ts";
@@ -8691,6 +8692,11 @@ await runTest(
 await runTest(
   "PHOENIX CRM: the Far-visit week (owner, 28 Nov 2026) — a rep per row and a day per column from Saturday to Friday, Clean, N rejected, N waiting or a dash; EVERY far try is a rejection, refused at once when saved and never accepted, even when the rep later visited that customer from the right place; read by the Super Admin, the SFE Manager, a District Manager (acting or not) and the National Sales Manager across their own scope, never the CEO, an RSM or a rep, and never on a manager's own rep seat; the pages, the export and the sidebar hold their gates in order, the map route draws for its readers, the view is read-only and fits the screen, and the workbook is read back from its real bytes: two sheets, the screen's words, no coloured fill, a Google Maps link",
   runPhoenixCrmFarVisitWeekTests,
+);
+
+await runTest(
+  "PHOENIX CRM: a validated PM customer's potential and his pharmacies (owner, 13 Dec 2026) — prescriptions a month per product of the line, a whole number from 0 to 9,999, an empty box left for later and a saved one never written again by the rep; up to four pharmacies within 1,500 m of a clinic; a Sato code is read in its DOP shape and never made; the board is read by the System Administrator, SFE, the Training and Marketing Managers (every line), the product people (their line) and the sales managers (their team), never the CEO, a rep or a test persona; it counts the customers with nothing filled, and one pharmacy adds up every linked customer's potential; the pages, the export and the section hold their gates, and the screens never say why the figures are asked",
+  runPhoenixCrmCustomerPotentialTests,
 );
 
 await runTest(

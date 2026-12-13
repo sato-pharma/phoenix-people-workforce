@@ -1,4 +1,5 @@
 import {
+  Pill,
   Activity,
   Archive,
   Award,
@@ -2327,6 +2328,9 @@ const employeePortalNavigationSectionSeeds = [
       // Far-visit week — each rep's week, clean or rejected day by day (owner, 28 Nov 2026). NO `roles:` list:
       // `canReadFarVisitWeekReport` (a District or National Sales Manager, his own scope) is the boundary inside the page.
       { href: "/employee-portals/far-visit-week", icon: CalendarRange, label: "Far-visit week", permissions: [{ resource: "phoenix_crm", action: "read" }] },
+      // Customer potential — each PM customer's prescriptions a month per product and his pharmacies (owner, 13 Dec 2026).
+      // NO `roles:` list: `canReadPotentialBoard` (a sales manager's team, the product people's line, the company roles) is the boundary.
+      { href: "/employee-portals/customer-potential", icon: Pill, label: "Customer potential", permissions: [{ resource: "phoenix_crm", action: "read" }] },
     ],
     label: "Leave Management",
   },
@@ -4981,6 +4985,17 @@ export const crmPageItems: readonly AdminToolsPageItem[] = [
     roles: ["Super Admin", "SFE Manager"],
   },
   {
+    // The Customer potential board (owner, 13 Dec 2026): each validated PM customer's prescriptions a month per product
+    // and the pharmacies linked to him, then every pharmacy with its customers' potentials added up, and the same as Excel.
+    // `canReadPotentialBoard` is the enforcing gate inside the page and the export; this card only draws the link.
+    href: "/admin/phoenix-crm/customer-potential",
+    icon: Pill,
+    label: "Customer Potential",
+    description: "Each PM customer's prescriptions a month per product and the pharmacies linked to each customer, then every pharmacy with its customers added up. Download it as Excel. Read only.",
+    permissions: [{ resource: "phoenix_crm", action: "read" }],
+    roles: ["Super Admin", "SFE Manager"],
+  },
+  {
     // Captures Phoenix CRM turned away on their LOCATION, and whether the rep got through afterwards
     // (owner, 2026-10-03: "build the refused readings view for the SFE").
     //
@@ -5769,6 +5784,8 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/admin/phoenix-crm/visit-report",
           // Each rep's week, clean or rejected day by day: a board, not data quality.
           "/admin/phoenix-crm/far-visit-week",
+          // Each PM customer's potential and his pharmacies: a board, not data quality.
+          "/admin/phoenix-crm/customer-potential",
           // What the reps ask their managers for, and the answers: a board, not data quality.
           "/admin/phoenix-crm/double-visit-requests",
           // Where the validated customers are: a board, not data quality.
