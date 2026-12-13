@@ -17,6 +17,10 @@ import { cn } from "@/lib/utils";
 const statusTone: Record<RepDevelopmentStatusKey, string> = {
   acknowledged: "text-emerald-700",
   agreed: "text-emerald-700",
+  completed: "text-emerald-700",
+  notHeld: "text-slate-500",
+  waitingForSecondLine: "text-amber-800",
+  waitingForTrainingManager: "text-amber-800",
   draft: "text-slate-600",
   notStarted: "text-slate-400",
   readyToMeet: "text-orange-700",

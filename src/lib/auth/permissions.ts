@@ -21,7 +21,7 @@ import { adminShellEmployeeRoles } from "@/lib/auth/admin-shell-roles";
 // The one portal-role list, shared with the landing path. It imports only a TYPE back from here.
 import { isPortalShellRole } from "@/lib/auth/portal-shell-roles";
 // The one switch that keeps Rep Development closed to Medical Reps. The file imports nothing.
-import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
+import { REP_DEVELOPMENT_REP_DOOR_OPEN } from "@/lib/coaching/rep-development/rollout";
 
 export const phoenixRoles = [
   "Employee",
@@ -850,12 +850,23 @@ function hardBoundaryAllowedActions(role: PhoenixRole, resource: PermissionResou
       // side and acknowledges, the Training Manager and the Super Admin give the HR / L&D sign-off
       // (all `update`); the chain above, the CEO and the SFE Manager read. Nobody else, by any override.
       // MANAGERS FIRST, REPS LATER (owner, 9 Dec 2026): a Medical Rep holds nothing here until the
-      // one switch in src/lib/coaching/rep-development/rollout.ts is opened on his word.
-      if (role === "Medical Rep") return REP_DEVELOPMENT_OPEN_TO_REPS ? ["read", "update"] : [];
-      if (role === "Super Admin" || role === "District Manager" || role === "Training Manager") {
+      // one switch in src/lib/coaching/rep-development/rollout.ts is opened on his word. Since 13 Dec 2026
+      // the Field Coaching Report alone is open to him (REP_DEVELOPMENT_REP_DOOR_OPEN); the service
+      // keeps the survey and the appraisal from him.
+      if (role === "Medical Rep") return REP_DEVELOPMENT_REP_DOOR_OPEN ? ["read", "update"] : [];
+      // The Regional and National Sales Managers hold `update` since 13 Dec 2026 for one act alone: the
+      // second line's acknowledgement of a Field Coaching Report (coaching-chain.ts). The service
+      // refuses them every other write.
+      if (
+        role === "Super Admin" ||
+        role === "District Manager" ||
+        role === "Training Manager" ||
+        role === "Regional Manager" ||
+        role === "National Sales Manager"
+      ) {
         return ["read", "update"];
       }
-      if (role === "CEO" || role === "SFE Manager" || role === "National Sales Manager" || role === "Regional Manager") {
+      if (role === "CEO" || role === "SFE Manager") {
         return ["read"];
       }
       return [];
@@ -1511,7 +1522,7 @@ const defaultPermissionMatrix: PermissionMap = {
     // it ("Managers first, reps later"): the grant reads the same switch as the hard boundary, so while
     // REP_DEVELOPMENT_OPEN_TO_REPS is false this block declares nothing the boundary strips
     // (tests/ceo-account-contract.test.ts refuses a declared grant that never takes effect).
-    rep_development: REP_DEVELOPMENT_OPEN_TO_REPS ? ["read", "update"] : [],
+    rep_development: REP_DEVELOPMENT_REP_DOOR_OPEN ? ["read", "update"] : [],
     attendance: ["read"],
     crm_visits: ["read"],
     // Native visit entry — his OWN visits only, and only while his line is the pilot line.
@@ -1640,7 +1651,7 @@ const defaultPermissionMatrix: PermissionMap = {
     leave: ["read", "create", "approve", "export"],
     coaching: ["read"],
     coaching_skills_survey: ["read"],
-    rep_development: ["read"],
+    rep_development: ["read", "update"],
     organogram: ["read"],
     payroll: ["read", "export"],
     payslips: ["read", "export"],
@@ -1701,7 +1712,7 @@ const defaultPermissionMatrix: PermissionMap = {
     leave: ["read", "create", "approve", "export"],
     coaching: ["read"],
     coaching_skills_survey: ["read"],
-    rep_development: ["read"],
+    rep_development: ["read", "update"],
     probation: ["read", "export"],
     payroll: ["read", "export"],
     payslips: ["read", "export"],

@@ -1,6 +1,6 @@
 import { parseRoleStrict, permissionMatrix, type PhoenixRole } from "@/lib/auth/permissions";
 import { canonicalHrIdKey } from "@/lib/hr-id";
-import { REP_DEVELOPMENT_OPEN_TO_REPS } from "@/lib/coaching/rep-development/rollout";
+import { REP_DEVELOPMENT_REP_DOOR_OPEN } from "@/lib/coaching/rep-development/rollout";
 import { resolveJobFunctionRole } from "@/lib/employees/job-function";
 import { DOCTOR_COVERAGE_PORTAL_ROLES } from "@/lib/crm/doctor-coverage-roles";
 import { DOCTOR_LIST_PORTAL_ROLES } from "@/lib/crm/doctor-list-roles";
@@ -1008,7 +1008,7 @@ export function resolveEmployeePortalNavVisibility(
       isRegionalManager ||
       isNationalSalesManager ||
       isTrainingManager ||
-      (isMedicalRep && REP_DEVELOPMENT_OPEN_TO_REPS),
+      (isMedicalRep && REP_DEVELOPMENT_REP_DOOR_OPEN),
     // Regional Manager included: getEmployeePortalVacancies already has an RM branch that bounds
     // open seats to the RM's own line AND the regions in their management subtree, so the data was
     // there — the missing `vacancies` grant (added to defaultPermissionMatrix) and this flag were

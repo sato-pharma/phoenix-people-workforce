@@ -46,6 +46,9 @@ export default async function RepDevelopmentRecordPortalPage({ params, searchPar
     if (year) carried.set("year", year);
     const report = first(query.report)?.trim().slice(0, 64);
     if (report && tab === "coaching") carried.set("report", report);
+    // The planned day a new report is written for, from the owed list (plan-gate.ts).
+    const date = first(query.date)?.trim();
+    if (report && tab === "coaching" && date && /^\d{4}-\d{2}-\d{2}$/.test(date)) carried.set("date", date);
     const text = carried.toString();
     redirect(`/coaching/rep-development/${encodeURIComponent(repHrId)}${text ? `?${text}` : ""}`);
   }
