@@ -376,3 +376,50 @@ export type PotentialBoardView = {
   validatedByLine: Record<string, number>;
   pharmacies: PotentialBoardPharmacyRow[];
 };
+
+// ── The customer page's shapes ─────────────────────────────────────────────────────────────────
+// Here for the same reason as the board's: the section component reads them, and may never import server code.
+
+/** A box of the screen: one product family of the rep's line. */
+export type PotentialBox = {
+  family: string;
+  products: string[];
+  rxPerMonth: number | null;
+  savedAt: string | null;
+  savedByName: string | null;
+  /** The System Administrator changed the figure after the rep saved it. */
+  changedAt: string | null;
+};
+
+export type LinkedPharmacy = {
+  linkId: string;
+  name: string;
+  origin: "recommended" | "manual";
+  sourceText: string;
+  directOrder: boolean;
+  satoCode: string | null;
+  waitingForSatoCode: boolean;
+  pharmaOverseasCode: string | null;
+  ibnSinaCode: string | null;
+  distanceMeters: number;
+  linkedAt: string;
+  linkedByName: string;
+};
+
+export type RecommendedPharmacy = { key: string; name: string; distanceMeters: number; satoCode: string | null; sourceText: string };
+
+export type CustomerPotentialView = {
+  /** False when this viewer is not one the owner named: the section is not drawn at all. */
+  shown: boolean;
+  /** False on a customer this section is not for: an AM customer, a pharmacy, or a PM customer not validated yet. */
+  applies: boolean;
+  notApplyingText: string | null;
+  lineName: string | null;
+  boxes: PotentialBox[];
+  pharmacies: LinkedPharmacy[];
+  slotsLeft: number;
+  hasClinic: boolean;
+  recommended: RecommendedPharmacy[];
+  can: { fill: boolean; link: boolean; setSatoCode: boolean; administer: boolean };
+  cannotChangeText: string;
+};

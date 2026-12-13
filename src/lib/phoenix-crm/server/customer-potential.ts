@@ -76,49 +76,8 @@ const LINKS = "phoenix_crm_customer_pharmacy_links";
 const LINK_COLUMNS =
   "id, customer_id, seat_id, origin, source_kind, source_id, pharmacy_key, pharmacy_name, pharma_overseas_code, ibn_sina_code, direct_order, direct_order_pharmacy_id, sato_code, sato_code_by_hr_id, sato_code_at, distance_meters, linked_by_hr_id, linked_at";
 
-/** A box of the screen: one product family of the rep's line. */
-export type PotentialBox = {
-  family: string;
-  products: string[];
-  rxPerMonth: number | null;
-  savedAt: string | null;
-  savedByName: string | null;
-  /** The System Administrator changed the figure after the rep saved it. */
-  changedAt: string | null;
-};
-
-export type LinkedPharmacy = {
-  linkId: string;
-  name: string;
-  origin: "recommended" | "manual";
-  sourceText: string;
-  directOrder: boolean;
-  satoCode: string | null;
-  waitingForSatoCode: boolean;
-  pharmaOverseasCode: string | null;
-  ibnSinaCode: string | null;
-  distanceMeters: number;
-  linkedAt: string;
-  linkedByName: string;
-};
-
-export type RecommendedPharmacy = { key: string; name: string; distanceMeters: number; satoCode: string | null; sourceText: string };
-
-export type CustomerPotentialView = {
-  /** False when this viewer is not one the owner named: the section is not drawn at all. */
-  shown: boolean;
-  /** False on a customer this section is not for: an AM customer, a pharmacy, or a PM customer not validated yet. */
-  applies: boolean;
-  notApplyingText: string | null;
-  lineName: string | null;
-  boxes: PotentialBox[];
-  pharmacies: LinkedPharmacy[];
-  slotsLeft: number;
-  hasClinic: boolean;
-  recommended: RecommendedPharmacy[];
-  can: { fill: boolean; link: boolean; setSatoCode: boolean; administer: boolean };
-  cannotChangeText: string;
-};
+export type { CustomerPotentialView, LinkedPharmacy, PotentialBox, RecommendedPharmacy } from "@/lib/phoenix-crm/customer-potential-rules";
+import type { CustomerPotentialView, LinkedPharmacy, PotentialBox, RecommendedPharmacy } from "@/lib/phoenix-crm/customer-potential-rules";
 
 const SOURCE_TEXT: Record<PharmacySourceKind | "manual", string> = {
   linked: "Linked to another customer",
