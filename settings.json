@@ -123,7 +123,8 @@
   "skillOverrides": {
     "relay": "off",
     "next-step": "off",
-    "anthropic-skills:sato-brick-area-mapper": "off"
+    "anthropic-skills:sato-brick-area-mapper": "off",
+    "ui-ux-pro-max": "off"
   },
   "hooks": {
     "PreToolUse": [

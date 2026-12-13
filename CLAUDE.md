@@ -84,8 +84,9 @@ the primary by absolute path with no error. Never send parallel subagents into o
   again) — heavy or independent work goes to a CLOUD session; never a local full validation. The heavy-job gate is
   gone (2026-09-17) — never rebuild it.
 - 🔴 **CLOUD-FIRST WHEN THE LAPTOP IS FULL** (owner, 2026-11-07, "Both") — `hooks/cloud-first-router.mjs` tells a NEW
-  session at 6+ local sessions or under 2.5 GB free to `move_to_cloud` unless the task needs a browser, local files,
-  a merge/deploy or the database; `scripts/claude-leftover-reaper.ps1` stops idle git watchers hourly. 🔴 Never
+  session at 5+ local sessions (13 Dec 2026, his "Warn at 5 sessions": replies 4.0 s with 1–3 at once, 7.5 s with 10+; the session opens its reply with a ⚠ line) or under 2.5 GB free to `move_to_cloud` unless the task needs a browser, local files,
+  a merge/deploy or the database — 🔴 and never for F:\SOS work, which is local only (SOS AGENTS.md rule 2; his pick,
+  13 Dec 2026); `scripts/claude-leftover-reaper.ps1` stops idle git watchers hourly. 🔴 Never
   close, stop or archive an open session to free RAM ("donot touch any fucken session").
 - **THE RAM CLEANER RUNS EVERY 5 MIN** (owner, 2026-11-19) — task "Phoenix RAM Cleaner - Every 5 Min" runs
   `scripts/ram-cleaner.ps1 -Apply`: trims processes asleep a whole cycle (anything idle under 1,800 MB), ends only
