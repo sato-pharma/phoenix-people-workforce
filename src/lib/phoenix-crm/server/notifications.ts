@@ -94,6 +94,7 @@ import type { UnplannedVisitStatus } from "@/lib/phoenix-crm/unplanned-rules";
 import { sharedPlaceRefusalRepText, validationRefusalRepText } from "@/lib/phoenix-crm/validation-feedback";
 import type { VisitAskKind } from "@/lib/phoenix-crm/visit-ask-rules";
 import { RECORDED_VISIT_DECISION_MANAGER_LEVELS } from "@/lib/phoenix-crm/visit-recording-rules";
+import type { OneTapTarget } from "@/lib/notifications/telegram-one-tap/token";
 
 export const PHOENIX_CRM_NOTIFICATION_MODULE = "phoenix_crm";
 export const PHOENIX_CRM_NOTIFICATION_CATEGORY = "phoenix_crm";
@@ -782,6 +783,12 @@ type Delivery = {
    * the same shape the vacation, excuse and weekly-plan notices already use (`requestId`, `planId`).
    */
   metadata?: Record<string, string>;
+  /**
+   * Telegram one-tap approvals (owner, 14 Dec 2026): the request EVERY recipient of this delivery
+   * decides now. Set only where each of them can decide it at this step; the engine signs the buttons
+   * per recipient, and the decision still goes through the same service the Team tab calls.
+   */
+  oneTap?: OneTapTarget;
 };
 
 /**
@@ -915,7 +922,19 @@ async function describePlanEdit(notice: Extract<PhoenixCrmNotice, { kind: "plan_
   };
   const key = `phoenix_crm:plan_edit:${notice.requestId}:v${notice.version}:${status}`;
   const deliveries: Delivery[] = [];
-  if (managers.length > 0) deliveries.push({ ...base, recipients: managers, title, message, tab: "team", idempotencyKey: key });
+  // One-tap Approve / Refuse (14 Dec 2026) goes ONLY to the people whose step it is now; the rest of the
+  // managers' copy is the same notice without buttons, under its own key (one recipient each would
+  // otherwise share the unsuffixed key and overwrite each other's row).
+  const pending = status === "manager_pending" || status === "sfe_pending";
+  const nextKeys = new Set(next.map((hrId) => personKey(hrId)).filter((value): value is string => value !== null));
+  const deciders = pending ? managers.filter((hrId) => nextKeys.has(personKey(hrId) ?? "")) : [];
+  const others = managers.filter((hrId) => !deciders.includes(hrId));
+  if (deciders.length > 0) {
+    deliveries.push({ ...base, recipients: deciders, title, message, tab: "team", idempotencyKey: key, oneTap: { id: notice.requestId, kind: "plan_edit" } });
+  }
+  if (others.length > 0) {
+    deliveries.push({ ...base, recipients: others, title, message, tab: "team", idempotencyKey: deciders.length > 0 ? `${key}:fyi` : key });
+  }
   // The rep asked; his own press is not news to him. Every step after it is.
   if (!raised && repKey !== actorKey) {
     deliveries.push({ ...base, recipients: [notice.repHrId], title, message: repMessage, tab: "plan", idempotencyKey: `${key}:rep` });
@@ -1477,6 +1496,9 @@ async function describe(notice: PhoenixCrmNotice): Promise<Delivery | Delivery[]
       recordId: notice.requestId,
       idempotencyKey: `phoenix_crm:request:${notice.requestId}:created`,
       subjectHrId: notice.requesterHrId,
+      // One-tap Approve / Refuse (14 Dec 2026). Not for an ADD: it needs the grade confirmed and the
+      // potential set, which only the Team tab asks for.
+      ...(kind === "add" ? {} : { oneTap: { id: notice.requestId, kind: "list_request" as const } }),
     };
   }
 
@@ -1591,6 +1613,8 @@ async function describe(notice: PhoenixCrmNotice): Promise<Delivery | Delivery[]
         // the bell cannot tell which week this notice is about, and cannot withdraw it once the week is
         // decided (owner, 2026-10-07). The off-plan notice carries `visitId` for exactly this reason.
         metadata: { planId: notice.planId },
+        // One-tap Approve / Return (14 Dec 2026), signed over THIS version: a week sent again is a new notice.
+        oneTap: { id: notice.planId, kind: "weekly_plan", version: notice.version },
       });
     }
     // 🔴 THE SFE MANAGER WHO RETURNED IT IS TOLD IT CAME BACK (2026-10-08) — and in a notice of his
@@ -1630,6 +1654,8 @@ async function describe(notice: PhoenixCrmNotice): Promise<Delivery | Delivery[]
       recordId: notice.monthlyPlanId,
       idempotencyKey: `phoenix_crm:monthly:${notice.monthlyPlanId}:v${notice.version}:submitted`,
       subjectHrId: notice.submitterHrId,
+      // One-tap Approve / Return (14 Dec 2026), signed over THIS version.
+      oneTap: { id: notice.monthlyPlanId, kind: "monthly_plan", version: notice.version },
     };
   }
 
@@ -1714,6 +1740,8 @@ async function describe(notice: PhoenixCrmNotice): Promise<Delivery | Delivery[]
       // What the bell asks about before clearing this notice: once the visit is no longer his to
       // decide, the "approve it" line has done its job and goes (owner, 2026-10-02).
       metadata: { visitId: notice.visitId },
+      // One-tap Approve / Refuse (14 Dec 2026): every recipient here is the step that decides it.
+      oneTap: { id: notice.visitId, kind: "off_plan_visit" },
     };
   }
 
@@ -1770,6 +1798,7 @@ async function describe(notice: PhoenixCrmNotice): Promise<Delivery | Delivery[]
           subjectHrId: notice.repHrId,
           // The bell clears it the same way the manager's copy is cleared: once the visit is decided.
           metadata: { visitId: notice.visitId },
+          oneTap: { id: notice.visitId, kind: "off_plan_visit" },
         });
       }
     }
@@ -2538,7 +2567,7 @@ async function deliver(notice: PhoenixCrmNotice, delivery: Delivery, isTest: boo
         ...base,
         channels: phoenixCrmChannels(delivery.eventType, delivery.inAppOnly),
         metadata: { ...(delivery.metadata ?? {}), idempotencyKey: delivery.idempotencyKey, seatId: notice.seat?.seatId ?? null },
-        ...(delivery.inAppOnly ? {} : { telegram: { ctaLabel: "Open Phoenix CRM", ctaUrl: actionUrl } }),
+        ...(delivery.inAppOnly ? {} : { telegram: { ctaLabel: "Open Phoenix CRM", ctaUrl: actionUrl, ...(delivery.oneTap ? { oneTap: delivery.oneTap } : {}) } }),
       },
       delivery.recipients,
     );

@@ -159,6 +159,7 @@ import { runOutstationRejectionEmailBlockTests } from "./outstation-rejection-em
 import { runCandidateSendAlertIdentityTests } from "./candidate-send-alert-identity.test.ts";
 import { runTelegramOperationsTests } from "./telegram-operations.test.ts";
 import { runTelegramWebhookOutcomeTests } from "./telegram-webhook-outcome.test.ts";
+import { runTelegramOneTapTests } from "./telegram-one-tap.test.ts";
 import { runTelegramInviteOnePersonTests } from "./telegram-invite-one-person.test.ts";
 import { runTelegramAdminControlCenterTests } from "./telegram-admin-control-center.test.ts";
 import { runEmailAdminControlCenterTests } from "./email-admin-control-center.test.ts";
@@ -3469,6 +3470,7 @@ import { runDeductionsFieldDayReviewTests } from "./deductions-field-day-review.
 import { runDeductionsFieldDayEntriesTests } from "./deductions-field-day-entries.test.ts";
 import { runDeductionRowDisputeStateTests } from "./deduction-row-dispute-state.test.ts";
 import { runPhoneNumbersTests } from "./phone-numbers.test.ts";
+import { runOutstationBackupRouteTests } from "./outstation-backup-route.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -3847,6 +3849,10 @@ await runTest("telegram operations", runTelegramOperationsTests);
 await runTest(
   "the Telegram webhook answers the person in the chat and logs every update — a successful connect is confirmed, a used, expired or replaced link is explained with the button that fixes it, a transient failure says nothing and is still retried, and no log line or reply carries a token, a chat id or a username (before 2026-10-04 a START press changed nothing anyone could see: fifteen connections sat pending, the last completed link was 9 Aug, and the server could not say whether START ever arrived)",
   runTelegramWebhookOutcomeTests,
+);
+await runTest(
+  "Telegram one-tap approvals — an Approve / Reject button is signed for ONE approver and works only in that approver's own private chat; Approve decides once through the module's own service as that person; Reject decides nothing until the reply brings the reason; leave is never approved over an earlier waiting leave; a service refusal changes nothing and is shown in its own words (owner, 14 Dec 2026)",
+  runTelegramOneTapTests,
 );
 await runTest(
   "the Telegram admin page can email ONE person a connect invitation and can never widen it into the mass send — Super Admin only, exactly the one userId with a limit of 1 and no force, a missing person is a 400, an EMPTY userIds list on the mass campaign is refused instead of read as everybody (108 people that day), the row asks first naming the person and saying it sends real email, only a not-yet-connected person is offered it, and a skip or a failure reads as an error, never as a green 'processed'",
@@ -13582,6 +13588,7 @@ await runTest("the field day review (owner, 8 Dec 2026): a rep's admin day, fewe
 await runTest("a flagged day shows what was entered (owner, 9 Dec 2026): the Other tab prints, under a flagged day's reason, the kind of day activity recorded in Phoenix CRM, whole or half day, and the comment exactly as typed — found by person and day, only for a flagged day, read live by the screen's own route with no read when the tab holds none, a failed read said and never shown as no comment, on the desktop row and the phone card, and deciding nothing", runDeductionsFieldDayEntriesTests);
 await runTest("a deduction row shows its dispute (owner, 9 Dec 2026): the employee's dispute on a deduction and its answer — not decided yet, accepted, rejected, reduced, reopened — read on the deduction's own row exactly as the Dispute Center reads it, a dispute on a released daily deduction reads on the month row that holds its day and no other, a failed read is said and never shown as no dispute, and the tab draws it on the desktop row and the phone card", runDeductionRowDisputeStateTests);
 await runTest("phone numbers in any digits (14 Dec 2026): Arabic-Indic and Persian digits fold to 0–9 before any cleaner strips non-digits, so a CV or approvals phone typed ٠١٢٢… is kept instead of lost; one shared fold; the world phone plan reads mobile, landline and country, refuses a landline with no area code, and Satoslim's mobile reader answers exactly as it did before", runPhoneNumbersTests);
+await runTest("an outstation claim Google could not measure takes its road distance from the free backup (openrouteservice, 14 Dec 2026) — asked only after Google and the stored route, never with no key or a (0, 0) point, never throwing, and the claim always waits for HR with the figure, the policy minimum and the OpenStreetMap credit in its reason", runOutstationBackupRouteTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

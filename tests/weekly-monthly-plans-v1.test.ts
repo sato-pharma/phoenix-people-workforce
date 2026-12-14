@@ -97,7 +97,13 @@ export function runWeeklyMonthlyPlansV1Tests() {
   assert.match(serviceSource, /emailMode: "none"/, "HR submit notifications should avoid duplicate submit emails");
   assert.match(serviceSource, /emailCcRecipients: ccRecipients/, "manager submit email should include CC recipients");
   assert.match(serviceSource, /cc: ccEmails/, "weekly planning submission emails must include CC visibility recipients");
-  assert.doesNotMatch(telegramSource, /approve|reject/i, "Telegram adapter must not expose approve/reject actions");
+  // Telegram one-tap approvals (owner, 14 Dec 2026): the adapter draws the signed Approve / Return row
+  // for a plan, but it decides nothing and names no plan service; the decision stays in the plans code.
+  assert.doesNotMatch(
+    telegramSource,
+    /decide[A-Z]\w*\(|transitionPlan|@\/lib\/(vacation|excuses|phoenix-crm|plans)\//,
+    "Telegram adapter must never decide a plan itself",
+  );
 
   assert.match(migrationSource, /create table if not exists public\.employee_plan_headers/i);
   assert.match(migrationSource, /create table if not exists public\.employee_plan_hr_acknowledgements/i);

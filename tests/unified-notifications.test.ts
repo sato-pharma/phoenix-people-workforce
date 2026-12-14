@@ -55,7 +55,15 @@ export function runUnifiedNotificationsTests() {
   assert.match(telegramSource, /api\.telegram\.org/, "Telegram adapter should be the only raw Telegram API client");
   assert.match(telegramSource, /AbortController/, "Telegram sends must have timeout support");
   assert.match(telegramSource, /Open in Phoenix/, "Telegram messages must have one Phoenix action button");
-  assert.doesNotMatch(telegramSource, /approve|reject/i, "Telegram phase 1 must not expose approve/reject actions");
+  // Telegram one-tap approvals (owner, 14 Dec 2026) replaced "phase 1: no approve/reject in Telegram".
+  // The adapter only DRAWS the Approve / Reject row, signed per approver by the one-tap module; it
+  // decides nothing and names no decision service.
+  assert.match(telegramSource, /oneTapButtonRow\(input\.oneTap, telegramOneTapSecret\(\), new Date\(\)\)/, "the one-tap row is the signed one");
+  assert.doesNotMatch(
+    telegramSource,
+    /decide[A-Z]\w*\(|transitionPlan|@\/lib\/(vacation|excuses|phoenix-crm)\//,
+    "the Telegram adapter never decides anything itself",
+  );
 
   assert.match(policySource, /marketing_requests\.request_submitted/, "Marketing request submitted policy required");
   assert.match(policySource, /payroll\.payslip_available[\s\S]*telegramGenericOnly:\s*true/, "payroll payslip Telegram policy must be generic only");
@@ -164,7 +172,15 @@ export function runUnifiedNotificationsTests() {
   const webhookSource = source("app/api/integrations/telegram/webhook/route.ts");
   assert.match(webhookSource, /x-telegram-bot-api-secret-token/i, "Telegram webhook must validate the secret token header");
   assert.match(webhookSource, /linkTelegramConnection/, "Telegram webhook must link through the settings service");
-  assert.doesNotMatch(webhookSource, /approve|reject/i, "Telegram webhook must not approve/reject workflow actions");
+  // Telegram one-tap approvals (owner, 14 Dec 2026) — the webhook now carries Approve / Reject presses,
+  // but it decides NOTHING itself: it hands the press to the one-tap module, which checks the signature
+  // against the chat and calls the module's own service as that person. No service is named here.
+  assert.match(webhookSource, /handleOneTapPress\(query, liveOneTapDeps\(\)\)/, "a button press goes to the one-tap module");
+  assert.doesNotMatch(
+    webhookSource,
+    /decideVacationRequest|decideExcuseRequest|transitionPlan|decideMonthlyPlan|decideUnplannedVisit|decidePlanEdit|decideListRequest|@\/lib\/(vacation|excuses|phoenix-crm)\//,
+    "Telegram webhook must never call a decision service directly",
+  );
 
   // REGRESSION GUARD (owner report, 2026-07-17): the non-templated (general/probation-alert)
   // notification path always greeted with the generic "Dear {Brand} Team," even when the system
