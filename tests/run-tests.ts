@@ -2420,6 +2420,7 @@ import { runNewHireAccountsTests } from "./new-hire-accounts.test.ts";
 import { runPhoenixCrmDoubleVisitRequestsTests } from "./phoenix-crm-double-visit-requests.test.ts";
 import { runPhoenixCrmMyMapTests } from "./phoenix-crm-my-map.test.ts";
 import { runOpenMapEngineTests } from "./open-map-engine.test.ts";
+import { runH3HexagonsTests } from "./h3-hexagons.test.ts";
 import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-product-manager.test.ts";
 import { runPhoenixCrmVisitCompanyTests } from "./phoenix-crm-visit-company.test.ts";
 import { runPhoenixCrmVisitAnyCompanionsTests } from "./phoenix-crm-visit-any-companions.test.ts";
@@ -3472,12 +3473,14 @@ import { runDeductionRowDisputeStateTests } from "./deduction-row-dispute-state.
 import { runPhoneNumbersTests } from "./phone-numbers.test.ts";
 import { runEvidenceOffsiteCopyTests } from "./evidence-offsite-copy.test.ts";
 import { runOutstationBackupRouteTests } from "./outstation-backup-route.test.ts";
+import { runVisitOrderTests } from "./visit-order.test.ts";
 import { runLangfuseTracesTests } from "./langfuse-traces.test.ts";
 import { runEgyptDistrictsTests } from "./egypt-districts.test.ts";
 import { runPublicTurnstileTests } from "./public-turnstile.test.ts";
 import { runCalcomSelfBookingTests } from "./calcom-self-booking.test.ts";
 import { runTrustedTimestampTests } from "./trusted-timestamp.test.ts";
 import { runOpenBadgesTests } from "./open-badges.test.ts";
+import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
 import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
@@ -8767,6 +8770,11 @@ await runTest(
 );
 
 await runTest(
+  "H3 HEXAGONS (owner, 15 Dec 2026: \"H3 hexagons\", on both screens). The Expense heatmap sums spend and trips per hexagon and keeps approved and pending apart; Territory Management's hexagons carry AM, PM and Pharmacies as three counts with no total in the shape, the popup or the colour scale, count a customer once per hexagon and list, keep the empty hexagons and drop no customer; the route asserts territory:read and refuses a portal-shell caller; the reader counts the real world only through My map's own rules; the engine draws every hexagon from one source; hexagons start off and the heatmap on Dots; h3-js is never imported statically and is pinned exactly",
+  runH3HexagonsTests,
+);
+
+await runTest(
   "Phoenix CRM a product manager on a visit (owner's pick, 2026-10-02 — the recording half of the ask he already has, in the same four words. What this exists to stop is him being filed as a DOUBLE visit: he holds no seat in the organogram at all, so he is in no territory's manager chain and nothing in the database can check him, and double_visits is counted as kind = 'double' on every board, a figure district managers are judged on. So the rep names one of HIS OWN LINE's product managers from the same cached list his ask offers — an empty list, a missing list, the territory's own DM or himself are each refused — the visit is the rep's and a manager entering it is refused, every other kind answers null so a stale pick cannot ride along, the draft parser clears each slot by the kind, the label IS the ask's wording, his title is his APP ROLE because the tree has no seat to take one from, and the table's own CHECK allows the column on its own kind and nowhere else)",
   runPhoenixCrmVisitProductManagerTests,
 );
@@ -13598,12 +13606,14 @@ await runTest("a deduction row shows its dispute (owner, 9 Dec 2026): the employ
 await runTest("phone numbers in any digits (14 Dec 2026): Arabic-Indic and Persian digits fold to 0–9 before any cleaner strips non-digits, so a CV or approvals phone typed ٠١٢٢… is kept instead of lost; one shared fold; the world phone plan reads mobile, landline and country, refuses a landline with no area code, and Satoslim's mobile reader answers exactly as it did before", runPhoneNumbersTests);
 await runTest("the off-site copy of the evidence photos in Cloudflare R2 (owner, 14 Dec 2026): signs exactly as AWS documents, copies only what R2 lacks oldest first, never deletes in R2 or Supabase, copies evidence buckets only, fails loudly when R2 is not set up or a file cannot be copied or the copy falls behind, and runs hourly on the worker only", runEvidenceOffsiteCopyTests);
 await runTest("an outstation claim Google could not measure takes its road distance from the free backup (openrouteservice, 14 Dec 2026) — asked only after Google and the stored route, never with no key or a (0, 0) point, never throwing, and the claim always waits for HR with the figure, the policy minimum and the OpenStreetMap credit in its reason", runOutstationBackupRouteTests);
+await runTest("the Best order button (owner, 15 Dec 2026: \"VROOM\", \"Both plans\"): a day's stops put into the shortest drive through the openrouteservice key — [lon, lat], the first stop starts, at most 50 jobs, what is left out kept at the end in its order, null on any failure and never a throw; AM, PM and Pharmacies ordered apart and a manager's halves apart; both routes check access through their page's own gate before any read and answer ids, never a point; and the rep's button never asks the phone where he is, never runs on its own and saves nothing", runVisitOrderTests);
 await runTest("every AI call is traced in Langfuse (owner, 14 Dec 2026): off until LANGFUSE_SECRET_KEY and LANGFUSE_PROJECT_ID are both set, never from the suite or a laptop, sent to the EU cloud written out, one span carrying only the feature, model, account, outcome, time and tokens — never the question or the answer — answered calls capped a Cairo day under the free plan, failures always, and every call reaches the trace before the no-row return", runLangfuseTracesTests);
 await runTest("the district a Place checks photo was taken in (14 Dec 2026): Egypt's 403 official districts, simplified and read with Turf — Tahrir is Qasr El Nil, the Pyramids are Al Ahram, a point at sea or (0, 0) is in none, the licence credit travels with the data, the map is server-only, and the place-check advice is never fed it", runEgyptDistrictsTests);
 await runTest("Cloudflare Turnstile on the public careers form (14 Dec 2026) fails closed like reCAPTCHA: no secret, Cloudflare down, non-200 or its own internal error is our 503; a failed challenge is the applicant's 400; only the word turnstile picks it, an older form keeps reCAPTCHA", runPublicTurnstileTests);
 await runTest("Cal.com self-booking (14 Dec 2026): the copied link names one CV with a signed token (forged, altered, expired or offer-signed refused), opens on the requested day prefilled, the webhook checks its secret then its signature before reading, and a ping, a booking made straight on the page or a forged link places nothing", runCalcomSelfBookingTests);
 await runTest("trusted timestamps (14 Dec 2026): an accepted offer and a recorded resignation are sealed by FreeTSA, else DigiCert, after the reply; a token for another hash, another nonce or a refused status is never saved as a stamp, the record hashes canonically, and ID photos enter as digests only", runTrustedTimestampTests);
 await runTest("Open Badges 3.0 (15 Dec 2026): a completed field coaching earns the coached rep one signed OpenBadgeCredential; only an Ed25519 key signs, a badge edited after signing, signed by another key or unsigned is refused, the work email appears only as a salted hash", runOpenBadgesTests);
+await runTest("CV meaning search with pgvector (15 Dec 2026): only a CV's professional content is read for meaning — never a name, phone, e-mail, national ID or address, even nested; the CV Lookup gate is asserted in the service before any AI call; no OpenAI key says unavailable, never an empty list; the route keeps the fence and audits the meaning mode; the table and its function stay away from the browser roles, and the weekly rebuild knows pgvector", runCvMeaningSearchTests);
 await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
