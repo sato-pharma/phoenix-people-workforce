@@ -17,7 +17,7 @@ import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { loadSharedPlaceNames } from "@/lib/phoenix-crm/server/shared-places";
 import { parseSignboardPhotoProblem, signboardRetakeWaiting } from "@/lib/phoenix-crm/signboard-rules";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { deciderLabel, newestValidatedFirst, reading, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
+import { deciderLabel, newestValidatedFirst, photoDistrictOf, reading, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
 import type { ValidatedPlaceRow, ValidationBoardRead } from "@/lib/phoenix-crm/server/validation-reviews/types";
 
 /**
@@ -183,6 +183,7 @@ export async function loadValidatedPlaces(viewer: PhoenixCrmViewer, options?: Va
         mapsLink: `https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lon}`,
         pin: reading(row.pin_lat, row.pin_lon, row.pin_accuracy_meters),
         photo: reading(row.photo_lat, row.photo_lon, row.photo_accuracy_meters),
+        photoDistrict: photoDistrictOf(row.photo_lat, row.photo_lon),
         photoPath: text(row.photo_path),
         trustedPoint: row.point_source === "trusted",
         lockedBySuperAdmin: lockedFor(approvals.get(String(row.id))?.decided_by_hr_id, row.created_by_hr_id),

@@ -107,7 +107,7 @@ function Who({ row, mode }: { row: ValidatedPlaceRow; mode: PlaceCheckNotesMode 
 /** The fields the evidence block reads: a Place checks row, or a place another screen draws the same way. */
 type PlaceEvidence = Pick<
   ValidatedPlaceRow,
-  "photoKind" | "photo" | "pin" | "placeLabel" | "sharedPlaceName" | "address" | "brickName" | "areaName" | "mapsLink" | "schedule" | "signboard"
+  "photoKind" | "photo" | "photoDistrict" | "pin" | "placeLabel" | "sharedPlaceName" | "address" | "brickName" | "areaName" | "mapsLink" | "schedule" | "signboard"
 >;
 
 function Place({ row }: { row: PlaceEvidence }) {
@@ -130,6 +130,7 @@ function Place({ row }: { row: PlaceEvidence }) {
       ) : null}
       {row.address ? <p className="break-words text-xs text-slate-500">{row.address}</p> : null}
       {row.brickName || row.areaName ? <p className="break-words text-xs text-slate-500">{[row.brickName, row.areaName].filter(Boolean).join(" · ")}</p> : null}
+      {row.photoDistrict ? <p className="break-words text-xs text-slate-500">Photo taken in {row.photoDistrict}</p> : null}
       {seated ? (
         <p className="break-words text-xs text-slate-500">No reading of its own — the point is the polyclinic&apos;s, taken when it was validated.</p>
       ) : (
