@@ -33,6 +33,11 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
+import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
+
+// A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
+refuseUnknownFlags({ name: "setup-r2-evidence-copy", entry: import.meta.url, known: ["--account"] });
+
 export const BUCKET = "phoenix-evidence";
 export const LOCATION_HINT = "weur";
 export const WORKER_SERVICE = "phoenix-workforce-worker";
