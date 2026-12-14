@@ -1115,6 +1115,10 @@ export const accessRegistry = [
   // The rep's own day, as he works it. A read only — entering a visit is the visits route's job, and
   // this screen only hands it the customer.
   sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/today", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
+  // The "Best order" button (owner, 15 Dec 2026): a read that saves nothing — the rep's own day, and a manager's day
+  // through the manager-day page's own gate (`openManagerDay`: canAccess, then the organogram).
+  sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/today/best-order", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
+  sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/manager-day/best-order", permission: { resource: "phoenix_crm", action: "read" }, guard: "domain-helper", csrfRequired: false }),
   // A working day that was not a call (owner, 2026-09-26). A record only — nothing downstream reads
   // it — and the rep's own to write, exactly like his list and his plan.
   sessionApi({ methods: ["GET"], pattern: "/api/phoenix-crm/day-activities", permission: { resource: "phoenix_crm", action: "read" }, guard: "assert-permission", csrfRequired: false }),
