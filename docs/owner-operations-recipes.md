@@ -1073,6 +1073,32 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ## Employees
 
+### Move an employee to report to another manager ("move X to report to Y")
+
+- **Run:** `owner-ops.ts change-manager --hr-id <employee's HR id> --manager <new manager's HR id>`, dry run
+  first, then the same line with `--apply`. One employee per run. Both are HR ids (`A-3`, `AA`), never names:
+  read the names for them first and say the move back to him in names.
+- **What it checks first:** the gates of the Employee Master's save (`employees:update`, then
+  `assertCanEditEmployeeRecord`), then the checks `upsertEmployee` runs on a manager change, through
+  `assertManagerAssignable` (`src/lib/employees/employee-directory.ts`, a wrapper over `ensureManagerIsValid`): the
+  manager exists, is active and on the organogram, and is not the employee. A move to the manager the employee
+  already has is refused as "nothing to change".
+- **What it writes:** `bulkUpdateEmployees([hrId], { managerHrId }, actor)` — a PATCH of `manager_hr_id` (and
+  `updated_at`) alone, never `upsertEmployee`, which rewrites the whole row. The actor is the owner, sent as
+  `x-phoenix-actor-hr-id` / `-login-id`, so `employee_change_log` names B-10. A script has no signed-in request,
+  so without that argument the row would read "unattributed".
+- **What it leaves alone:** leave requests (`pending_manager`, `pending_hr`) and excuse requests
+  (`pending_manager`) that still hold the OLD manager. They are read before the write and listed, and they stay
+  with the manager they were raised under. Tell him what is on that list. The job sends no notice; the
+  database's own `employees` triggers run as on any manager change.
+- **Proof:** the employee's `manager_hr_id` re-read, and the newest `employee_change_log` row for them: actor,
+  `changed_fields`, and `manager_hr_id` old → new. In a dry run the newest row is the one before, since nothing was
+  written. After `--apply`, a row that does not show the move under B-10 ends in exit 3: the write happened, so
+  read the row and do not re-run.
+- **First run:** 14 Dec 2026, the QPPV (A-3) moved from the Toll Manufacturing Manager (AB) to the CEO (AA). That
+  move was a one-off script calling the same `bulkUpdateEmployees` with the actor header. This job is that script,
+  saved.
+
 ### Correct employees' mobile numbers ("fix the stored numbers", "put back the 0")
 
 - **Not a runner job yet.** Call `setEmployeeMobileNumber({ hrId, mobileNumber }, { actorHrId: "B-10" })`
