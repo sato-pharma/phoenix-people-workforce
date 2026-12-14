@@ -157,6 +157,8 @@
     "@simplewebauthn/server": "^14.0.2",
     "@supabase/supabase-js": "^2.112.4",
     "@tanstack/react-virtual": "^3.14.25",
+    "@turf/boolean-point-in-polygon": "7.5.1",
+    "@turf/helpers": "7.5.1",
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -200,6 +202,8 @@
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@tailwindcss/postcss": "^4",
+    "@turf/bbox": "7.5.1",
+    "@turf/simplify": "7.5.1",
     "@types/node": "^26",
     "@types/pdfmake": "^0.3.3",
     "@types/react": "^19",

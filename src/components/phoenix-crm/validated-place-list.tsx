@@ -119,7 +119,7 @@ export function ValidatedPlaceList({
     const wanted = query.trim().toLowerCase();
     if (!wanted) return rows;
     return rows.filter((row) =>
-      [row.customerName, row.repName, row.territory, row.placeLabel, row.brickName, row.areaName, row.address]
+      [row.customerName, row.repName, row.territory, row.placeLabel, row.brickName, row.areaName, row.photoDistrict, row.address]
         .filter((value): value is string => typeof value === "string" && value.length > 0)
         .some((value) => value.toLowerCase().includes(wanted)),
     );
