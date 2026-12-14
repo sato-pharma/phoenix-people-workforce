@@ -7,6 +7,7 @@ import { loadPhoenixCrmToday } from "@/lib/phoenix-crm/server/today";
 import { addressWithoutTheBrick, alsoTodayParts, stopWhereParts, todayByBrick } from "@/lib/phoenix-crm/today-rules";
 import type { PhoenixCrmGrade, PhoenixCrmListType } from "@/lib/phoenix-crm/types";
 import { weekProgressParts } from "@/lib/phoenix-crm/week-progress";
+import { hasOpenRouteServiceKey } from "@/lib/routing/openrouteservice";
 
 /**
  * Phoenix CRM — the rep's day, small enough to live on his LANDING page.
@@ -118,6 +119,12 @@ export type RepTodayPlan = {
    * averaged (`weekProgressParts`). Empty when there is nothing to say, and then there is no line.
    */
   weekParts: string[];
+  /**
+   * The "Best order" button may show (owner, 15 Dec 2026: "a 'best order' button on the rep's own day plan … a
+   * suggestion he can take or leave, never a check on him") — the openrouteservice key is set. Pressing it reads
+   * `/api/phoenix-crm/today/best-order`; nothing is read for it before the press.
+   */
+  bestOrderAvailable: boolean;
 };
 
 /**
@@ -196,6 +203,7 @@ export async function loadRepTodayPlan(access: AccessContext): Promise<RepTodayP
       alsoParts: alsoTodayParts(view.counts),
       canAdd: view.canAdd,
       weekParts: weekProgressParts(view.week),
+      bestOrderAvailable: hasOpenRouteServiceKey(),
     };
   } catch (error) {
     // A closed line and a missing permission are ordinary answers here, not failures to report.

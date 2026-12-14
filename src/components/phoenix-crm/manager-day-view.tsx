@@ -1,6 +1,7 @@
 import { AdminDelete } from "@/components/phoenix-crm/admin-delete";
 import { cairoStamp, dayLabelLong } from "@/components/phoenix-crm/format";
 import { PrivateCalendarEntriesList, privateCalendarUnreadNote } from "@/components/phoenix-crm/private-calendar-entries-list";
+import { ManagerBestOrderButton } from "@/components/phoenix-crm/manager-best-order";
 import { ManagerMissedRecordPanel } from "@/components/phoenix-crm/manager-missed-record-panel";
 import { ManagerPlanActualTable } from "@/components/phoenix-crm/manager-plan-actual-table";
 import { CrmBlock, CrmEmpty, CrmNote, CrmPanel, CrmStat, CrmStatGrid } from "@/components/phoenix-crm/ui";
@@ -33,6 +34,16 @@ export function ManagerDayView({ view }: { view: PhoenixCrmManagerDayDetail }) {
   const waiting = waitingCountedAsVisitsNote(figures.awaitingValidation);
   const history = archiveHistoryNote(figures.archiveHistory);
   const { rows, summary } = buildPlanVsActual(view.plan, visits);
+  // 🔴 THE "BEST ORDER" BUTTON (owner, 15 Dec 2026: "Both plans") — the key is set and a half holds two planned
+  // customers or more (one has no order to suggest). A suggestion only; the route opens this day through the page's
+  // own gate and answers the plan's keys, never a point.
+  const plannedHalves = (view.plan?.halves ?? []).map((half) => ({
+    customers: half.customers.map((customer) => ({ key: customer.key, name: customer.name })),
+    half: half.half,
+  }));
+  const keysIn = (half: "AM" | "PM") =>
+    new Set(plannedHalves.filter((entry) => entry.half === half).flatMap((entry) => entry.customers.flatMap((customer) => (customer.key ? [customer.key] : []))));
+  const offerBestOrder = view.bestOrderAvailable && (keysIn("AM").size > 1 || keysIn("PM").size > 1);
 
   return (
     <div className="grid min-w-0 gap-3">
@@ -104,6 +115,7 @@ export function ManagerDayView({ view }: { view: PhoenixCrmManagerDayDetail }) {
         </CrmBlock>
 
         <CrmBlock title="Plan against actual, with the detail of every visit">
+          {offerBestOrder ? <ManagerBestOrderButton date={view.date} halves={plannedHalves} seatId={manager.seatId} /> : null}
           {rows.length === 0 ? (
             <CrmEmpty
               message="Nothing was planned for this day and no single visit of their own or ride-along with a rep was recorded."
