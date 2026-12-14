@@ -158,7 +158,7 @@ export function runH3HexagonsTests(): void {
   const html = territoryHexagonPopupHtml({ am: 0, pm: 2, pharmacy: 1, bricks: 0 }, "AM");
   assert.ok(html.includes("No AM customer here"), "a hexagon with nobody of the chosen list says so in words");
   assert.ok(html.includes("AM 0 · PM 2 · Pharmacies 1 · Bricks 0"), "the popup prints all three counts, whichever list colours the map");
-  const popupFigures = html.replace(/<[^>]+>|#[0-9a-fA-F]{3,6}|\d+px/g, " ").match(/\d+/g) ?? [];
+  const popupFigures: string[] = html.replace(/<[^>]+>|#[0-9a-fA-F]{3,6}|\d+px/g, " ").match(/\d+/g) ?? [];
   assert.ok(!popupFigures.includes("3"), "no figure in the popup is the sum of the three lists");
 
   // The colour: ONE list's own hue, light to dark; nobody = a hollow grey outline.

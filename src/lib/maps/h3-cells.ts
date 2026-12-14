@@ -60,8 +60,10 @@ let cellsPromise: Promise<H3Cells> | null = null;
 export function loadH3Cells(): Promise<H3Cells> {
   cellsPromise ??= import("h3-js")
     .then((loaded) => {
-      const withDefault = loaded as H3Module & { default?: H3Module };
-      return h3CellsFrom(withDefault.latLngToCell ? withDefault : (withDefault.default ?? withDefault));
+      // A bundler may hand the functions over as named exports or under `default`; either is read.
+      const withDefault = loaded as Partial<H3Module> & { default?: H3Module };
+      const named = typeof withDefault.latLngToCell === "function" ? (withDefault as H3Module) : undefined;
+      return h3CellsFrom(named ?? withDefault.default ?? (withDefault as H3Module));
     })
     .catch((error: unknown) => {
       cellsPromise = null;
