@@ -15,6 +15,16 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import simplify from "@turf/simplify";
 import bbox from "@turf/bbox";
+import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
+
+// A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs); its two
+// arguments are positional: the source file and the tolerance.
+refuseUnknownFlags({
+  name: "generate-egypt-districts",
+  entry: import.meta.url,
+  known: [],
+  hints: ["usage: node scripts/generate-egypt-districts.mjs <egy_admin2.geojson> [tolerance-degrees]"],
+});
 
 const input = process.argv[2];
 if (!input) {
