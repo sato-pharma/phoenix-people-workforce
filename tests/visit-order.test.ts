@@ -273,4 +273,18 @@ export async function runVisitOrderTests(): Promise<void> {
     const panel = read("src/components/employee-portal/rep-today-plan-panel.tsx");
     assert.match(panel, /plan\.bestOrderAvailable &&/, "shown only when the server says the key is set");
   }
+
+  // ── 6. Each name sits beside its number (owner review, 15 Dec 2026) ────────────────────────────────
+  // An Arabic name in a full-width box is right-aligned by its own direction, so on a desktop it sat across the
+  // screen from its number. The name is sized to itself, and only the name carries the direction.
+  {
+    const list = read("src/components/phoenix-crm/best-order-list.tsx");
+    const names = [...list.matchAll(/<bdi\b[^>]*>/g)].map((match) => match[0]);
+    assert.ok(names.length >= 3, "every name on the card is its own isolate");
+    for (const tag of names) {
+      assert.doesNotMatch(tag, /\bflex-1\b|\bw-full\b/, "a name is never stretched across the row, away from its number");
+      assert.match(tag, /dir="auto"/, "each name takes its own direction");
+    }
+    assert.doesNotMatch(list, /<li\b[^>]*dir="auto"/, "a row never takes the name's direction, so an Arabic name never drifts to the far side");
+  }
 }

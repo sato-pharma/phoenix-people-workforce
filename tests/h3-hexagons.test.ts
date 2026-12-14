@@ -10,6 +10,7 @@ import { accessRegistry } from "@/lib/security/access-registry";
 import {
   countTerritoryHexagons,
   EMPTY_HEXAGON_STROKE,
+  hexagonCustomerWord,
   hexagonLegend,
   hexagonPaint,
   hexagonStep,
@@ -155,6 +156,12 @@ export function runH3HexagonsTests(): void {
   const text = territoryHexagonText({ am: 4, pm: 12, pharmacy: 3, bricks: 1 });
   assert.equal(text, "AM 4 · PM 12 · Pharmacies 3 · Bricks 1", "AM, PM and Pharmacies are printed apart, then the bricks");
   assert.ok(!/\b19\b/.test(text), "the three lists are never added into one figure");
+  // The pharmacy list is named as a kind of customer, never "Pharmacies customer" (owner review, 15 Dec 2026).
+  assert.ok(territoryHexagonPopupHtml({ am: 1, pm: 1, pharmacy: 0, bricks: 0 }, "Pharmacy").includes("No pharmacy customer here"), "an empty hexagon on the pharmacy list reads in plain English");
+  assert.equal(hexagonCustomerWord("Pharmacy"), "Pharmacy", "the legend reads 'Pharmacy customers in a hexagon'");
+  assert.equal(hexagonCustomerWord("AM", true), "AM", "AM and PM keep their own names");
+  const legendSource = readFileSync("src/components/territory-management/territory-map-workspace.tsx", "utf8");
+  assert.match(legendSource, /\{hexagonCustomerWord\(hexagonList\)\} customers in a hexagon:/, "the legend names the list through the same word");
   const html = territoryHexagonPopupHtml({ am: 0, pm: 2, pharmacy: 1, bricks: 0 }, "AM");
   assert.ok(html.includes("No AM customer here"), "a hexagon with nobody of the chosen list says so in words");
   assert.ok(html.includes("AM 0 · PM 2 · Pharmacies 1 · Bricks 0"), "the popup prints all three counts, whichever list colours the map");
