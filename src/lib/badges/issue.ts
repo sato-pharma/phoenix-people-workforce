@@ -10,10 +10,16 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { badgeSigningKey, buildCredential, signCredential, type BadgeAchievementId } from "./open-badges";
 
+/**
+ * What earned a badge: a field coaching report, a training pass HR recorded (employee_training_passes.id),
+ * or one signed PV training sheet (its serial and page, e.g. "01/2026#p2").
+ */
+export type BadgeSourceType = "field_coaching_report" | "training_pass" | "pv_training_sheet";
+
 export type IssueBadgeInput = {
   achievement: BadgeAchievementId;
   hrId: string;
-  sourceType: "field_coaching_report";
+  sourceType: BadgeSourceType;
   sourceId: string;
   /** Shown on the badge, e.g. "Field coaching, 12 Dec 2026". */
   title: string;
