@@ -433,6 +433,10 @@ minimumReleaseAgeExclude:
   - '@next/swc-win32-x64-msvc@16.3.8'
   - next@16.3.8
   - maplibre-gl@5.24.2
+  - '@posthog/browser-common@0.16.6'
+  - '@posthog/core@1.73.2'
+  - '@posthog/types@1.429.0'
+  - posthog-js@1.460.0
 
 # ── TWO ADVISORIES vuln-scan.mjs REPORTS THAT ARE DELIBERATELY NOT OVERRIDDEN (2026-10-06) ────────
 #
