@@ -4,7 +4,6 @@ import { TerritoryMapWorkspace } from "@/components/territory-management/territo
 import { systemDeployment } from "@/config/system-settings";
 import { assertPermission, resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
-import { getBrowserKey } from "@/lib/google-maps/server";
 import {
   isPortalTerritoryManagementRole,
   loadTerritoryFilters,
@@ -44,7 +43,6 @@ export default async function TerritoryManagementPage() {
 
   return (
     <TerritoryMapWorkspace
-      browserKey={getBrowserKey() ?? null}
       // Both privileged acts in this module carry the same bar. Publishing a passwordless public
       // link is at least as privileged as moving a pin, and the server enforces it again — this
       // only decides whether the affordance is drawn.

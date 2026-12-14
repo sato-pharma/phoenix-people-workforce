@@ -2419,6 +2419,7 @@ import { runPhoenixCrmRepExceptionsTests } from "./phoenix-crm-rep-exceptions.te
 import { runNewHireAccountsTests } from "./new-hire-accounts.test.ts";
 import { runPhoenixCrmDoubleVisitRequestsTests } from "./phoenix-crm-double-visit-requests.test.ts";
 import { runPhoenixCrmMyMapTests } from "./phoenix-crm-my-map.test.ts";
+import { runOpenMapEngineTests } from "./open-map-engine.test.ts";
 import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-product-manager.test.ts";
 import { runPhoenixCrmVisitCompanyTests } from "./phoenix-crm-visit-company.test.ts";
 import { runPhoenixCrmVisitAnyCompanionsTests } from "./phoenix-crm-visit-any-companions.test.ts";
@@ -3471,6 +3472,8 @@ import { runDeductionRowDisputeStateTests } from "./deduction-row-dispute-state.
 import { runPhoneNumbersTests } from "./phone-numbers.test.ts";
 import { runEvidenceOffsiteCopyTests } from "./evidence-offsite-copy.test.ts";
 import { runOutstationBackupRouteTests } from "./outstation-backup-route.test.ts";
+import { runLangfuseTracesTests } from "./langfuse-traces.test.ts";
+import { runEgyptDistrictsTests } from "./egypt-districts.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -8754,6 +8757,11 @@ await runTest(
 );
 
 await runTest(
+  "THE ONE MAP ENGINE (owner, 14 Dec 2026: \"MapLibre with OpenFreeMap. Free, unlimited map tiles that cut the Google Maps bill\"). An icon path is boxed the way Google anchors a symbol; all nine interactive map screens draw through loadOpenMap() and none loads Google's map script or needs a browser key; the streets are OpenFreeMap's with the OpenStreetMap credit kept and both page policies allow the host; MapLibre's controls are square; maplibre-gl is an exact 5.x",
+  runOpenMapEngineTests,
+);
+
+await runTest(
   "Phoenix CRM a product manager on a visit (owner's pick, 2026-10-02 — the recording half of the ask he already has, in the same four words. What this exists to stop is him being filed as a DOUBLE visit: he holds no seat in the organogram at all, so he is in no territory's manager chain and nothing in the database can check him, and double_visits is counted as kind = 'double' on every board, a figure district managers are judged on. So the rep names one of HIS OWN LINE's product managers from the same cached list his ask offers — an empty list, a missing list, the territory's own DM or himself are each refused — the visit is the rep's and a manager entering it is refused, every other kind answers null so a stale pick cannot ride along, the draft parser clears each slot by the kind, the label IS the ask's wording, his title is his APP ROLE because the tree has no seat to take one from, and the table's own CHECK allows the column on its own kind and nowhere else)",
   runPhoenixCrmVisitProductManagerTests,
 );
@@ -13585,6 +13593,8 @@ await runTest("a deduction row shows its dispute (owner, 9 Dec 2026): the employ
 await runTest("phone numbers in any digits (14 Dec 2026): Arabic-Indic and Persian digits fold to 0–9 before any cleaner strips non-digits, so a CV or approvals phone typed ٠١٢٢… is kept instead of lost; one shared fold; the world phone plan reads mobile, landline and country, refuses a landline with no area code, and Satoslim's mobile reader answers exactly as it did before", runPhoneNumbersTests);
 await runTest("the off-site copy of the evidence photos in Cloudflare R2 (owner, 14 Dec 2026): signs exactly as AWS documents, copies only what R2 lacks oldest first, never deletes in R2 or Supabase, copies evidence buckets only, fails loudly when R2 is not set up or a file cannot be copied or the copy falls behind, and runs hourly on the worker only", runEvidenceOffsiteCopyTests);
 await runTest("an outstation claim Google could not measure takes its road distance from the free backup (openrouteservice, 14 Dec 2026) — asked only after Google and the stored route, never with no key or a (0, 0) point, never throwing, and the claim always waits for HR with the figure, the policy minimum and the OpenStreetMap credit in its reason", runOutstationBackupRouteTests);
+await runTest("every AI call is traced in Langfuse (owner, 14 Dec 2026): off until LANGFUSE_SECRET_KEY and LANGFUSE_PROJECT_ID are both set, never from the suite or a laptop, sent to the EU cloud written out, one span carrying only the feature, model, account, outcome, time and tokens — never the question or the answer — answered calls capped a Cairo day under the free plan, failures always, and every call reaches the trace before the no-row return", runLangfuseTracesTests);
+await runTest("the district a Place checks photo was taken in (14 Dec 2026): Egypt's 403 official districts, simplified and read with Turf — Tahrir is Qasr El Nil, the Pyramids are Al Ahram, a point at sea or (0, 0) is in none, the licence credit travels with the data, the map is server-only, and the place-check advice is never fed it", runEgyptDistrictsTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

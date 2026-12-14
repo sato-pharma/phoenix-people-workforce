@@ -5,7 +5,6 @@ import { MyMapScreen } from "@/components/phoenix-crm/my-map/my-map-screen";
 import { CrmSurfaceProvider } from "@/components/phoenix-crm/surface";
 import { canAccess } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { getBrowserKey } from "@/lib/google-maps/server";
 import { canReadMyMap, resolvePhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { loadMyMap } from "@/lib/phoenix-crm/server/my-map";
 
@@ -38,7 +37,7 @@ export default async function MyMapPage() {
       title="My map"
     >
       <CrmSurfaceProvider surface="portal">
-        <MyMapScreen browserKey={getBrowserKey()} view={view} />
+        <MyMapScreen view={view} />
       </CrmSurfaceProvider>
     </EmployeePortalPageShell>
   );

@@ -32,7 +32,6 @@ export function ExpenseCommandDashboard({
   initialData,
   initialError,
   initialFilters,
-  mapsBrowserKey,
   variant = "admin",
   dataBasePath = DEFAULT_DATA_PATH,
   exportBasePath = DEFAULT_EXPORT_PATH,
@@ -40,7 +39,6 @@ export function ExpenseCommandDashboard({
   initialData: OutstationExpenseCommandData | null;
   initialError: string | null;
   initialFilters: ExpenseCommandFilters;
-  mapsBrowserKey: string;
   variant?: ExpenseDashboardVariant;
   dataBasePath?: string;
   exportBasePath?: string;
@@ -183,7 +181,6 @@ export function ExpenseCommandDashboard({
 
           <div className={loading ? "space-y-5 opacity-60 transition-opacity" : "space-y-5 transition-opacity"}>
             <ExpenseHeatmapLayer
-              browserKey={mapsBrowserKey}
               points={heatPoints}
               unmappedAmount={unmappedAmount}
               unmappedCount={data.kpis.unmappableRows}

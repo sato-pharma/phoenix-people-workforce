@@ -1772,7 +1772,7 @@ export const MODULES = [
     title: "Organogram, territory and geography",
     scope: "The organogram and AU seat model, lines, regions and areas, territory management, field workforce compliance, Egypt place vocabulary and geocoding.",
     globs: [
-      "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps}/**",
+      "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps}/**",
       "src/components/{organogram,field-workforce-compliance,territory-management}/**",
       "app/**/{organogram,territory-management,field-workforce-compliance,scope-visibility}/**",
       "tests/*{organogram,org-,seat,territory,geo,region,area-}*",
@@ -2231,8 +2231,12 @@ export const MODULES = [
       "src/lib/sales/ai/**",
       "tests/ai-{one-door,provider-failover,failure-visibility}*",
       "tests/sales-ai-failover*",
+      // Every AI call's trace to Langfuse (14 Dec 2026): about the calls this module makes, so its rule lives
+      // here — `platform-observability`'s pointer was at its margin when it landed.
+      "src/lib/observability/langfuse-traces.ts",
+      "tests/langfuse-traces*",
     ],
-    keywords: ["ai provider", "one door", "createOpenAiResponseText", "runWithSalesAiFailover", "resolveAiProvider", "failed_over", "out of credit", "AI_BASE_URL"],
+    keywords: ["ai provider", "one door", "langfuse", "createOpenAiResponseText", "runWithSalesAiFailover", "resolveAiProvider", "failed_over", "out of credit", "AI_BASE_URL"],
     tables: [],
   },
   // 🔴 SPLIT 2026-10-18, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `platform` reached 29
