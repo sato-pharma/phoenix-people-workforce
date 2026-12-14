@@ -11,6 +11,15 @@ import {
 } from "../src/lib/offsite-copy/evidence-offsite-copy.ts";
 import { encodeKeyPath, readR2Config, signR2Request } from "../src/lib/offsite-copy/r2.ts";
 import { JOBS, WORKER } from "../scripts/cronjob-sync.mjs";
+import {
+  BUCKET,
+  LOCATION_HINT,
+  WORKER_SERVICE,
+  pickAccount,
+  r2BucketResource,
+  s3CredentialsFromToken,
+  workerVariables,
+} from "../scripts/setup-r2-evidence-copy.mjs";
 import { stripComments } from "./support/comment-strip.ts";
 
 // The off-site copy of the evidence files in Cloudflare R2 (owner, 14 Dec 2026).
@@ -19,6 +28,7 @@ export function runEvidenceOffsiteCopyTests() {
   planCopiesOnlyWhatR2Lacks();
   verdictSaysWhatIsWrong();
   routeAndScheduleAreWiredToTheWorker();
+  setupScriptMakesWhatTheWorkerReads();
 }
 
 /** AWS's own published Signature Version 4 examples for S3 — if these match, R2 accepts the signature. */
@@ -135,4 +145,39 @@ function routeAndScheduleAreWiredToTheWorker() {
   assert.equal(job.base, WORKER, "it runs on the worker, never the page server");
   assert.equal(job.path, "/api/cron/evidence-offsite-copy");
   assert.deepEqual(job.schedule.minutes, [23]);
+}
+
+/** The one-command setup (owner, 14 Dec 2026: "automate this"): what it makes is exactly what the job reads. */
+function setupScriptMakesWhatTheWorkerReads() {
+  // R2's documented S3 pair: access key = token id, secret = SHA-256 hex of the token value.
+  assert.deepEqual(s3CredentialsFromToken({ id: "tok123", value: "abc" }), {
+    accessKeyId: "tok123",
+    secretAccessKey: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  });
+  assert.throws(() => s3CredentialsFromToken({ id: "tok123" }), /no id or value/);
+  assert.equal(r2BucketResource("acc1", "phoenix-evidence"), "com.cloudflare.edge.r2.bucket.acc1_default_phoenix-evidence");
+
+  assert.equal(pickAccount([{ id: "a", name: "Sato" }]).id, "a");
+  assert.throws(() => pickAccount([]), /no Cloudflare account/);
+  assert.throws(() => pickAccount([{ id: "a", name: "A" }, { id: "b", name: "B" }]), /--account/);
+  assert.equal(pickAccount([{ id: "a", name: "A" }, { id: "b", name: "B" }], "b").id, "b");
+
+  const vars = workerVariables({ accountId: "acc", accessKeyId: "id", secretAccessKey: "secret", bucket: BUCKET });
+  assert.deepEqual(vars.map(([name]) => name), ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_EVIDENCE_BUCKET"], "it sets exactly what readR2Config reads");
+  const config = readR2Config(Object.fromEntries(vars));
+  assert.deepEqual(config, { accountId: "acc", accessKeyId: "id", secretAccessKey: "secret", bucket: BUCKET });
+
+  assert.equal(LOCATION_HINT, "weur", "the copy stays in Europe");
+  assert.equal(WORKER_SERVICE, "phoenix-workforce-worker", "the settings go on the worker, where the job runs");
+
+  const source = stripComments(readFileSync("scripts/setup-r2-evidence-copy.mjs", "utf8"));
+  assert.ok(source.includes('"--stdin"'), "every value reaches Railway through stdin, never the command line");
+  assert.ok(!/cf-r2-jurisdiction|"eu"/.test(source), "never the eu jurisdiction, whose host r2.ts does not speak");
+  const printed = [...source.matchAll(/(?:console\.(?:log|error)|stop)\(([^;]*)\);/g)].map((m) => m[1]).join("\n");
+  const interpolated = [...printed.matchAll(/\$\{([^}]*)\}/g)].map((m) => m[1]);
+  assert.ok(interpolated.length > 5, "the printed lines were found");
+  for (const expression of interpolated) {
+    assert.ok(!/secretAccessKey|accessKeyId|\bkey\b|\bvalue\b|token\.result|config/.test(expression), `no key is ever printed: ${expression}`);
+  }
+  assert.ok(!/DELETE", `\/accounts\/[^`]*\/r2\/buckets/.test(source), "it never deletes a bucket");
 }

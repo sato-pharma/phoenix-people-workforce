@@ -1657,6 +1657,11 @@ files in Supabase Storage were in Supabase alone. This job puts a second copy of
 - **Size and cost.** On 14 December 2026 the evidence buckets held about 4.5 GB and grew about 1.7 GB a month.
   R2's free 10 GB lasts about three months; after that it is about $0.015 per GB a month, with no charge for reading
   it back out.
+- **Setting it up is one command** (owner, 14 Dec 2026: "automate this"). In Cloudflare he turns R2 on (a card on
+  file) and makes one custom "setup key" (Account · Workers R2 Storage · Edit, User · API Tokens · Edit); then, in
+  his own PowerShell, `node scripts/setup-r2-evidence-copy.mjs`. It asks for the setup key without showing it, makes
+  the bucket `phoenix-evidence` in Western Europe, makes a key for that bucket only, proves it by listing the bucket,
+  sends the four settings to the worker through stdin, and deletes the setup key. No key is printed or written down.
 - Pinned by `tests/evidence-offsite-copy.test.ts`; module memory `.claude/rules/platform-offsite-copy.md`.
 
 ## The crash screenshot — what the employee saw
