@@ -131,6 +131,41 @@ async function copyOne(config: R2Config, file: SourceFile): Promise<number> {
   return body.byteLength;
 }
 
+/**
+ * Copies the pending files a few at a time until the budget is spent.
+ *
+ * 🔴 THE SIZE IS AWAITED INTO ITS OWN CONSTANT BEFORE IT IS ADDED. `total += await copy(file)` reads `total`
+ * BEFORE the await, so with four copies in flight each one writes back a stale total plus its own file and
+ * the others' sizes are lost: the first run on 15 Dec 2026 reported 0.08 GB copied while R2 held 0.35 GB.
+ */
+export async function copyPending(
+  pending: SourceFile[],
+  copy: (file: SourceFile) => Promise<number>,
+  options: { budgetMs: number; concurrency: number; started: number },
+): Promise<{ copied: number; copiedBytes: number; failed: CopyFailure[]; done: Set<string> }> {
+  let copied = 0;
+  let copiedBytes = 0;
+  const failed: CopyFailure[] = [];
+  const done = new Set<string>();
+  let next = 0;
+  const worker = async () => {
+    while (next < pending.length && Date.now() - options.started < options.budgetMs) {
+      const file = pending[next];
+      next += 1;
+      try {
+        const bytes = await copy(file);
+        copiedBytes += bytes;
+        copied += 1;
+      } catch (error) {
+        failed.push({ key: offsiteKey(file), reason: describeThrown(error) });
+      }
+      done.add(offsiteKey(file));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, options.concurrency) }, worker));
+  return { copied, copiedBytes, failed, done };
+}
+
 /** One run: list both sides, copy what R2 lacks until the budget is spent. */
 export async function runEvidenceOffsiteCopy(options: { budgetMs?: number; concurrency?: number; dryRun?: boolean } = {}): Promise<EvidenceCopyRead> {
   const config = readR2Config();
@@ -143,28 +178,14 @@ export async function runEvidenceOffsiteCopy(options: { budgetMs?: number; concu
   const pending = filesToCopy(source, offsite);
   const sourceBytes = source.reduce((sum, file) => sum + Math.max(file.size, 0), 0);
 
-  let copied = 0;
-  let copiedBytes = 0;
-  const failed: CopyFailure[] = [];
-  const done = new Set<string>();
-  if (!options.dryRun) {
-    let next = 0;
-    const worker = async () => {
-      while (next < pending.length && Date.now() - started < budgetMs) {
-        const file = pending[next];
-        next += 1;
-        try {
-          copiedBytes += await copyOne(config, file);
-          copied += 1;
-          done.add(offsiteKey(file));
-        } catch (error) {
-          failed.push({ key: offsiteKey(file), reason: describeThrown(error) });
-          done.add(offsiteKey(file));
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.max(1, options.concurrency ?? COPY_CONCURRENCY) }, worker));
-  }
+  const run = options.dryRun
+    ? { copied: 0, copiedBytes: 0, failed: [] as CopyFailure[], done: new Set<string>() }
+    : await copyPending(pending, (file) => copyOne(config, file), {
+        budgetMs,
+        concurrency: options.concurrency ?? COPY_CONCURRENCY,
+        started,
+      });
+  const { copied, copiedBytes, failed, done } = run;
   const left = pending.filter((file) => !done.has(offsiteKey(file)));
   return {
     alreadyOffsite: source.length - pending.length,
