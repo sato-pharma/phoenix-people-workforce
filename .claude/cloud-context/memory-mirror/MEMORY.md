@@ -32,15 +32,16 @@
 
 
 ## Inbox — new notes land here
-- 🔴 [SOS is LIVE on Railway; its store is the real one](sos-is-live-on-railway-its-store-is-the-real-one.md) - never replace it, real people use it; the laptop copy is separate (12 Dec 2026).
-- [SOS: do it from the code](sos-do-it-from-the-code-recipe.md) - save a waiting file or place unmapped customers in his real SOS with jiti + a backup; no sign-in needed (12 Dec 2026).
-- [Slow replies = sessions at once + session size, NOT the laptop](slow-replies-are-session-count-and-size-not-the-laptop.md) - 12 Dec replies 2x slower at equal size; RAM, hooks, git ruled out with numbers (13 Dec 2026).
-- [SOS owner page /eye is live](sos-owner-eye-page.md) - view any account, changes logged; owner only via SOS_OWNER_ACCOUNT on Railway (13 Dec 2026).
-- [SOS WhatsApp codes: the Meta app, number and IDs](sos-whatsapp-meta-app-on-the-recruiter-number.md) - business verified 13 Dec 2026; limit is 2,000 a day; the display name can't be edited, leave it.
-- [Cleaning C and D: what is safe, what is his](cleaning-c-and-d-what-is-safe-and-what-is-his.md) - the 64 GB pagefile is deliberate; session scratch in Temp refills C:; recovery workspace is his call (14 Dec 2026).
-- 🔴 [Transcribe on the SPARE, never locally](transcribe-on-the-spare-never-locally.md) - `spare-transcribe.ps1 <file>` = Whisper medium on the spare; also lists the tools installed there 13 Dec 2026.
-- [A screen walkthrough film keeps every screen and his exact words](a-screen-walkthrough-film-keeps-every-screen-and-his-exact-words.md) - never summarise; cut only dead air, captions are his words corrected by hand (14 Dec 2026).
-- [Sato QMS after the EDA PV inspection](sato-qms-after-the-eda-pv-inspection.md) - a licence-holder QMS, not a factory one; research only so far, plus the EDA guideline versions read (14 Dec 2026).
+- [AEGIS lives in F:\AEGIS](aegis-lives-in-f-aegis.md) - the app plus every QMS paper in F:\AEGIS\QMS; he starts it with Start AEGIS.cmd (14 Dec 2026).
+- [AEGIS live read + owner Admin until Validation](aegis-live-read-and-owner-admin-until-validation.md) - `aegis-live.sh "<SELECT>"` read-only; builder rule lifted 14 Dec, he steps down before VP-001 (14 Dec 2026).
+- [hr-premium-identity repo skill header needs quotes](hr-premium-identity-skill-header-needs-quotes.md) - strict YAML fails at line 2; quote it in the next PR touching .claude/ (user copy fixed 14 Dec 2026).
+- [Prompt hooks all failing with exit 66 = Windows shutting down](prompt-hook-exit-66-means-windows-was-shutting-down.md) - battery power-off or Start-menu restart killed them mid-run; the hooks are fine (14 Dec 2026).
+- [Laptop battery holds 49% and dies under load](laptop-battery-holds-half-and-dies-under-load.md) - a Kernel-Power 41 with no dump is power loss; 5 Dec and 8 Dec crashes were the battery (14 Dec 2026).
+- [AEGIS papers load through domain functions over ssh](aegis-papers-are-loaded-through-domain-functions-over-ssh.md) - 34 Phase 0 drafts loaded 14 Dec 2026; codes can't be chosen; appendices and reports have no type yet.
+- [Spare CHAOS disk stays unmounted after a crash](spare-chaos-disk-stays-unmounted-after-a-crash.md) - dirty NTFS after an unclean shutdown; `sudo ntfsfix -d /dev/nvme0n1p6` then mount (14 Dec 2026).
+- [No frame of a video may show Claude](no-frame-of-a-video-may-show-claude.md) - owner rule 14 Dec 2026: no Claude app, chat, model name or extension in any video; audit the rendered frames before sending.
+- [The app ignores disabledMcpServers for claude.ai connectors](the-app-ignores-disabledmcpservers-for-claude-ai-connectors.md) - Supabase PHAROS stayed connected in Phoenix sessions though listed off; pharos-sql-guard.mjs now refuses its writes there, reads stay (14 Dec 2026).
+- [AEGIS backup buttons + laptop copy](aegis-backup-buttons-and-laptop-copy.md) - aegis#13 live (1.4.0); laptop task installed; a scheduled task must never run a script from AppData\Local (the app's private copy) (14 Dec 2026).
 
 
 

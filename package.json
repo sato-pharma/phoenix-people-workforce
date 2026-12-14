@@ -173,6 +173,7 @@
     "imapflow": "^2.1.2",
     "jsqr": "1.4.0",
     "jszip": "^3.10.1",
+    "libphonenumber-js": "1.13.18",
     "lucide-react": "^1.62.0",
     "mailparser": "^3.9.26",
     "mammoth": "^1.12.3",
