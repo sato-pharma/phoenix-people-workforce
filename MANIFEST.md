@@ -45,6 +45,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/account-check.mjs` | 2970 | `6428253464dd500b` |
 | `scripts/account-parity-snapshot.mjs` | 10364 | `d72b3bd91eab7840` |
 | `scripts/account-session-import.ps1` | 2556 | `0256cfd0a91784da` |
+| `scripts/aegis-live.sh` | 1050 | `6e90672a03b69e67` |
 | `scripts/archive-flatten.mjs` | 8401 | `43e5aa9dfc342d4f` |
 | `scripts/build-settings-kit.mjs` | 7443 | `2f6f8a774660031c` |
 | `scripts/check-old-openai-key.ps1` | 2069 | `195872fe1b2492b0` |
