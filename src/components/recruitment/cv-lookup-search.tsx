@@ -68,7 +68,8 @@ const SEARCHABLE_FIELDS = ["Name", "Phone", "E-mail", "University", "Employer", 
 
 /**
  * Words: the CV or application CONTAINS what was typed. Meaning: the CV is ABOUT it, in Arabic or English
- * (pgvector, src/lib/recruitment/cv-meaning-search.ts) — the same gate, the same fence, the same audit row.
+ * (src/lib/recruitment/cv-meaning-search.ts: Claude widens what was typed into the words and job titles a CV
+ * would use, in both languages, and the same CV index answers each) — the same gate, fence and audit row.
  */
 type SearchMode = "words" | "meaning";
 const SEARCH_MODES: ReadonlyArray<{ hint: string; label: string; mode: SearchMode }> = [
@@ -83,6 +84,8 @@ type SearchState = {
   /** The query these hits answer — shown in the result header, never the box's live value. */
   query: string;
   truncated: boolean;
+  /** A meaning search's widened words — said in the result header, so the reader sees what was searched. */
+  widenedTo: string[];
 };
 
 function dash(value: string): string {
@@ -146,7 +149,7 @@ export function CvLookupSearch() {
         credentials: "same-origin",
       });
       const body = (await response.json().catch(() => null)) as
-        | { hits?: CvLookupHit[]; message?: string; truncated?: boolean }
+        | { hits?: CvLookupHit[]; message?: string; truncated?: boolean; widenedTo?: unknown }
         | null;
       if (requestRef.current !== ticket) return;
       if (!response.ok) {
@@ -157,6 +160,9 @@ export function CvLookupSearch() {
         hits: Array.isArray(body?.hits) ? body.hits : [],
         query: needle,
         truncated: Boolean(body?.truncated),
+        widenedTo: Array.isArray(body?.widenedTo)
+          ? body.widenedTo.filter((term): term is string => typeof term === "string")
+          : [],
       });
     } catch {
       if (requestRef.current !== ticket) return;
@@ -346,6 +352,7 @@ export function CvLookupSearch() {
           query={result.query}
           renderAction={rowActions}
           truncated={result.truncated}
+          widenedTo={result.widenedTo}
         />
       ) : null}
     </div>
@@ -372,19 +379,23 @@ export function CvLookupResultsView({
   query,
   renderAction,
   truncated,
+  widenedTo = [],
 }: {
   hits: CvLookupHit[];
   query: string;
   renderAction: (hit: CvLookupHit) => React.ReactNode;
   truncated: boolean;
+  /** A meaning search's widened words; empty for a word search. */
+  widenedTo?: string[];
 }) {
+  const searchedFor = widenedTo.length > 1 ? ` Searched for: ${widenedTo.join(" · ")}.` : "";
   return (
     <RecruitmentPanel
       count={hits.length}
       description={
         truncated
-          ? `Showing the first ${hits.length} matches for “${query}” — there are more. Add another word to narrow it.`
-          : `${hits.length} ${hits.length === 1 ? "candidate matches" : "candidates match"} “${query}”.`
+          ? `Showing the first ${hits.length} matches for “${query}” — there are more. Add another word to narrow it.${searchedFor}`
+          : `${hits.length} ${hits.length === 1 ? "candidate matches" : "candidates match"} “${query}”.${searchedFor}`
       }
       icon={<FileSearch aria-hidden="true" className="h-4 w-4" />}
       title="Search results"

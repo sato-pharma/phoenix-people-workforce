@@ -31,6 +31,9 @@ export type AiCallComponent =
   // `chatgpt_connector_film_voice` reads the narration of a film the owner or the CEO asked ChatGPT to make
   // (20 Nov 2026): one speech call per scene, on the worker, never while anyone waits on a page.
   | "chatgpt_connector_film_voice"
+  // `cv_meaning_search` widens a CV Lookup meaning search into the words a CV would use (15 Dec 2026): one
+  // small Claude call per search a person types, never in the background, and only the typed text is sent.
+  | "cv_meaning_search"
   // Its own entry: it reads a dispute's whole record and answers questions about it, so a cost or a
   // failure question about the Case Briefing is answered per feature, not per shared helper.
   | "dispute_case_briefing"
