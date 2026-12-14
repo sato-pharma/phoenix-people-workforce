@@ -21,7 +21,7 @@ import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { signboardHoldStillReading } from "@/lib/phoenix-crm/signboard-rules";
 import { validationRefusalLabel } from "@/lib/phoenix-crm/validation-feedback";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { DECIDED_SHOWN_DAYS, deciderLabel, isRecord, listingsOf, newestValidatedFirst, reading, REJECTED_SHOWN_DAYS, reviewStillToDecide, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
+import { DECIDED_SHOWN_DAYS, deciderLabel, isRecord, listingsOf, newestValidatedFirst, photoDistrictOf, reading, REJECTED_SHOWN_DAYS, reviewStillToDecide, type Row, text } from "@/lib/phoenix-crm/server/validation-reviews/shared";
 import type { ValidationBoardRead, ValidationReviewRow } from "@/lib/phoenix-crm/server/validation-reviews/types";
 import { markDoorsCapturedAgain, markEarlierDecisions } from "@/lib/phoenix-crm/server/validation-reviews/capture-marks";
 import { signboardOf } from "@/lib/phoenix-crm/server/validation-reviews/decided";
@@ -222,6 +222,7 @@ export async function loadValidationReviews(
       mapsLink: `https://www.google.com/maps/search/?api=1&query=${point.lat},${point.lon}`,
       pin: reading(place.pin_lat, place.pin_lon, place.pin_accuracy_meters),
       photo: reading(place.photo_lat, place.photo_lon, place.photo_accuracy_meters),
+      photoDistrict: photoDistrictOf(place.photo_lat, place.photo_lon),
       photoPath,
       reason,
       query: text(google.query),
