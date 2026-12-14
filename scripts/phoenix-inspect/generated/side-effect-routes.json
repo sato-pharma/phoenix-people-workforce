@@ -274,6 +274,8 @@
     {"pattern":"/api/sales/mapping-database/address-findings","file":null,"reasons":["registry:mutation"]},
     {"pattern":"/api/sales/mapping-database/offline-workbook","file":"app/api/sales/mapping-database/offline-workbook/route.ts","reasons":["file:content-disposition","file:spreadsheet"]},
     {"pattern":"/api/sales/master-workbook/export","file":"app/api/sales/master-workbook/export/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
+    {"pattern":"/api/sales/monthly-closing/details/browser-engine/:asset","file":null,"reasons":["registry:export"]},
+    {"pattern":"/api/sales/monthly-closing/details/browser-rows","file":null,"reasons":["registry:export"]},
     {"pattern":"/api/sales/monthly-closing/performance-review","file":null,"reasons":["registry:access-read"]},
     {"pattern":"/api/sales/monthly-closing/premium-export/pdf","file":"app/api/sales/monthly-closing/premium-export/pdf/route.ts","reasons":["file:content-disposition","file:pdf","registry:export"]},
     {"pattern":"/api/sales/monthly-dashboard/export","file":"app/api/sales/monthly-dashboard/export/route.ts","reasons":["file:content-disposition","file:spreadsheet","registry:export"]},
