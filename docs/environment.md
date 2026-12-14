@@ -98,7 +98,7 @@ other credentials in this file or in Git. Never assume a pasted preview URL is c
 
 | Variable | Description |
 |---|---|
-| OPENROUTESERVICE_API_KEY | Server-side key for `src/lib/routing/openrouteservice.ts` — the free BACKUP road route for an outstation claim's capture, asked only when Google Routes and the stored route gave no distance. A claim measured by it is always filed needs review with the figure and its source in its reason (`src/lib/outstation/backup-route-reason.ts`): on 18 real car claims it read a median 6.8% shorter than Google. Free Standard plan at account.heigit.org: 2,000 directions a day. Unset = no backup. |
+| OPENROUTESERVICE_API_KEY | Server-side key for `src/lib/routing/openrouteservice.ts` — the free BACKUP road route for an outstation claim's capture, asked only when Google Routes and the stored route gave no distance. A claim measured by it is always filed needs review with the figure and its source in its reason (`src/lib/outstation/backup-route-reason.ts`): on 18 real car claims it read a median 6.8% shorter than Google. Free Standard plan at account.heigit.org: 2,000 directions a day. Unset = no backup. The same key also runs the Phoenix CRM "Best order" button (`src/lib/routing/visit-order.ts`, VROOM at `api.heigit.org/vroom/v0`) on the rep's day and the manager's day — one optimisation per list per press, about 500 a day on the free plan; unset = no button. |
 
 ## Google Calendar (Optional)
 

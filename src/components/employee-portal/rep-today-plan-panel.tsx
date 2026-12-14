@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { Check, Plus } from "lucide-react";
 
+import { RepBestOrderSwitch } from "@/components/employee-portal/rep-best-order";
 import { DirectionsLink } from "@/components/phoenix-crm/directions-link";
 import { gradeSpecialityParts } from "@/components/phoenix-crm/labels";
 import { PHOENIX_CRM_PORTAL_BASE, phoenixCrmModulePath } from "@/lib/phoenix-crm/modules";
@@ -198,6 +199,24 @@ export function RepTodayPlanPanel({ plan }: { plan: RepTodayPlan | null }) {
   // Bricks head the list ONLY when there is more than one — his own condition. With a single brick
   // the heading would name the only thing on the panel, twice.
   const showBrickHeadings = plan.bricks.length > 1;
+  const allStops = plan.bricks.flatMap((brick) => brick.stops);
+  // 🔴 THE "BEST ORDER" BUTTON (owner, 15 Dec 2026) — optional, his own day, a suggestion only: shown when the key is
+  // set and two or more visits are still ahead (one visit has no order to suggest). It saves nothing.
+  const offerBestOrder = plan.bestOrderAvailable && allStops.filter((stop) => !stop.done).length > 1;
+  const stops = (
+    <ul className="min-w-0">
+      {plan.bricks.map((brick) => (
+        <li className="min-w-0" key={brick.key}>
+          <ul className="min-w-0">
+            {showBrickHeadings ? <BrickHeading brick={brick} /> : null}
+            {brick.stops.map((stop) => (
+              <StopRow canAdd={plan.canAdd} key={stop.customerId} stop={stop} />
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <section className={`min-w-0 border border-slate-200 bg-white ${adminSoftDepthClassName}`}>
@@ -222,18 +241,11 @@ export function RepTodayPlanPanel({ plan }: { plan: RepTodayPlan | null }) {
           <CountChip done={plan.pharmaciesDone} label="Pharmacies" />
         </span>
       </header>
-      <ul className="min-w-0">
-        {plan.bricks.map((brick) => (
-          <li className="min-w-0" key={brick.key}>
-            <ul className="min-w-0">
-              {showBrickHeadings ? <BrickHeading brick={brick} /> : null}
-              {brick.stops.map((stop) => (
-                <StopRow canAdd={plan.canAdd} key={stop.customerId} stop={stop} />
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
+      {offerBestOrder ? (
+        <RepBestOrderSwitch stops={allStops.map((stop) => ({ customerId: stop.customerId, name: stop.name }))}>{stops}</RepBestOrderSwitch>
+      ) : (
+        stops
+      )}
       {/* 🔴 WHAT HE DID OFF THE PLAN, BESIDE IT (2026-10-02). The chips above count the plan's own
           stops — an off-plan visit used to be added into them, which turned "AM 3 of 2" green with a
           planned stop still undone. Apart, both figures are true, and the work he did off the plan
