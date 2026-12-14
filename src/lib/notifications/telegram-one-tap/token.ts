@@ -18,6 +18,9 @@
  */
 import crypto from "crypto";
 
+import { canonicalHrIdForDisplay } from "@/lib/hr-id";
+import { isUuid } from "@/lib/http/uuid";
+
 export const ONE_TAP_KINDS = {
   leave: "L",
   excuse: "E",
@@ -61,7 +64,6 @@ export const ONE_TAP_TTL_DAYS = 14;
 /** First character of every one-tap token: format version 1. Nothing else this bot sends starts so. */
 const PREFIX = "1";
 const SIGNATURE_LENGTH = 16;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KIND_BY_CODE = new Map<string, OneTapKind>(
   (Object.entries(ONE_TAP_KINDS) as Array<[OneTapKind, string]>).map(([kind, code]) => [code, kind]),
 );
@@ -75,7 +77,7 @@ export function dayNumber(at: Date): number {
 }
 
 function uuidToCompact(id: string): string | null {
-  if (!UUID.test(id)) return null;
+  if (!isUuid(id)) return null;
   return Buffer.from(id.replace(/-/g, ""), "hex").toString("base64url");
 }
 
@@ -87,7 +89,7 @@ function compactToUuid(value: string): string | null {
 }
 
 function normaliseHrId(hrId: string): string {
-  return hrId.trim().toUpperCase();
+  return canonicalHrIdForDisplay(hrId) ?? "";
 }
 
 function sign(input: Omit<OneTapToken, "signature">, approverHrId: string, secret: string): string {
