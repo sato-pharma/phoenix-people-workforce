@@ -1,9 +1,10 @@
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import {
   crmInsightState,
   crmPlanMonthWindows,
+  crmViewerBasis,
   gradeFrequencyRows,
   shapeFrequency,
   shapeManagerPlanCompliance,
@@ -221,6 +222,32 @@ export function runEmployee360CrmInsightsTests() {
   assert.equal(frequency.value.territories, 2);
   assert.equal(frequency.value.totals.customers, 7, "the team's territories are joined before grouping");
   assert.equal(frequency.value.awaitingValidation, 3);
+
+  // ── A login with no HR record still reads the CRM sections (14 Dec 2026) ──────────────────────────
+  // Production logged "Your account is not linked to an HR record" three times at 05:18 Cairo: a
+  // login with no HR record opened two reports and both CRM sections read "Could not be read".
+  assert.deepEqual(crmViewerBasis("AI-0009", "pd-0039"), { kind: "viewer", subjectKey: "PD-0039" }, "a linked login keeps its own view");
+  assert.deepEqual(crmViewerBasis(null, "PD-0039"), { kind: "subject", subjectKey: "PD-0039" }, "an unlinked login is built on the subject");
+  assert.deepEqual(crmViewerBasis("   ", "Pd-0039"), { kind: "subject", subjectKey: "PD-0039" }, "a blank HR id is no HR id, and the subject key is canonical");
+  assert.equal(crmViewerBasis("AI-0009", "  "), null, "no subject, no CRM sections");
+  assert.equal(crmViewerBasis(undefined, undefined), null);
+
+  const loader = stripComments(readFileSync(new URL("../src/lib/employee-360/crm-insights.ts", import.meta.url), "utf8"));
+  assert.match(loader, /basis\.kind === "viewer"\s*\?\s*await resolvePhoenixCrmViewer\(input\.viewerAccess\)\s*:\s*await resolvePhoenixCrmViewerOfSubject\(input\.viewerAccess, input\.subjectHrId\)/,
+    "the loader asks for the viewer's own view only when the login has an HR record");
+  assert.match(loader, /isSuperAdmin: false,[\s\S]*canCreate: false,[\s\S]*canApprove: false,[\s\S]*canUpdate: false,/, "and the view it builds can change nothing");
+  const crmAccess = stripComments(readFileSync(new URL("../src/lib/phoenix-crm/server/access.ts", import.meta.url), "utf8"));
+  assert.match(crmAccess, /if \(!hrId\) throw forbiddenError\("Your account is not linked to an HR record\."\);\s*return buildPhoenixCrmViewerOn\(access, hrId\);/,
+    "every other Phoenix CRM screen still refuses a login with no HR record");
+  const callers: string[] = [];
+  for (const dir of ["src", "app"]) {
+    const root = new URL(`../${dir}/`, import.meta.url);
+    for (const entry of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+      if (!/\.(ts|tsx)$/.test(entry)) continue;
+      if (readFileSync(new URL(entry, root), "utf8").includes("resolvePhoenixCrmViewerOfSubject")) callers.push(`${dir}/${entry}`);
+    }
+  }
+  assert.deepEqual(callers.sort(), ["src/lib/employee-360/crm-insights.ts", "src/lib/phoenix-crm/server/access.ts"], "Employee 360 is the only caller of the subject-built view");
 
   // ── The drawing: "Could not be read" for a failed read, square, fits, no ellipsis ─────────────
   const ui = stripComments(readFileSync(new URL("../src/components/employee-360/crm-insights-sections.tsx", import.meta.url), "utf8"));

@@ -33,6 +33,7 @@ import type { CustomerFrequencyRow } from "@/lib/phoenix-crm/customer-frequency"
 import { customerFrequencyTotals } from "@/lib/phoenix-crm/customer-frequency";
 import { managerPlanStatusLabel, type ManagerPlanStatus } from "@/lib/phoenix-crm/manager-plan-rules";
 import { emptyPlanCounts, planKeptPercent, type PlanCounts } from "@/lib/phoenix-crm/report-rules";
+import { personKey as personKeyOf } from "@/lib/phoenix-crm/scope";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import type { PhoenixCrmDoctorListType, PhoenixCrmGrade } from "@/lib/phoenix-crm/types";
 import { employee360CrmInsightRoles, type Employee360CrmInsightState } from "@/lib/employee-360/report-sections";
@@ -339,6 +340,22 @@ export function crmInsightState(insight: CrmInsight<unknown> | null | undefined)
 
 // ── The loader ──────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Whose HR record the shared Phoenix CRM view is built on. A login with its own record uses it, as every
+ * Phoenix CRM screen does; a login with none (a system or admin account) is built on the SUBJECT's
+ * record instead, because the view is narrowed to the subject straight after and the viewer's own person
+ * is never read (14 Dec 2026: both CRM sections read "Could not be read" for such a login). No subject
+ * key means no CRM sections at all.
+ */
+export function crmViewerBasis(
+  viewerHrId: string | null | undefined,
+  subjectHrId: string | null | undefined,
+): { kind: "viewer" | "subject"; subjectKey: string } | null {
+  const subjectKey = personKeyOf(subjectHrId);
+  if (!subjectKey) return null;
+  return { kind: personKeyOf(viewerHrId) ? "viewer" : "subject", subjectKey };
+}
+
 async function settle<T>(read: () => Promise<CrmInsight<T>>): Promise<CrmInsight<T>> {
   try {
     return await read();
@@ -367,11 +384,15 @@ export async function loadEmployee360CrmInsights(input: {
   let subjectViewer: Promise<PhoenixCrmViewer | null> | null = null;
   const viewerOfSubject = () => {
     subjectViewer ??= (async () => {
-      const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
-      const { heldManagerSeats, ownTerritories, personKey, territoriesInScope } = await import("@/lib/phoenix-crm/scope");
-      const base = await resolvePhoenixCrmViewer(input.viewerAccess);
-      const hrId = personKey(input.subjectHrId);
-      if (!hrId) return null;
+      const { resolvePhoenixCrmViewer, resolvePhoenixCrmViewerOfSubject } = await import("@/lib/phoenix-crm/server/access");
+      const { heldManagerSeats, ownTerritories, territoriesInScope } = await import("@/lib/phoenix-crm/scope");
+      const basis = crmViewerBasis(input.viewerAccess.hrId, input.subjectHrId);
+      if (!basis) return null;
+      const hrId = basis.subjectKey;
+      const base =
+        basis.kind === "viewer"
+          ? await resolvePhoenixCrmViewer(input.viewerAccess)
+          : await resolvePhoenixCrmViewerOfSubject(input.viewerAccess, input.subjectHrId);
       const isOpen = (seat: { lineCode: string | null }) => Boolean(seat.lineCode && base.openLines.has(seat.lineCode));
       const held = ownTerritories(base.org, hrId);
       const scope = territoriesInScope(base.org, hrId, "tree");
