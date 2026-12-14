@@ -669,3 +669,67 @@ export async function createOpenAiSpeech(params: CreateSpeechParams): Promise<{ 
     throw normalized;
   }
 }
+
+/** The meaning model: multilingual (Arabic and English in one space), 1,536 numbers per text. */
+export const OPENAI_EMBEDDING_MODEL = "text-embedding-3-small";
+export const OPENAI_EMBEDDING_DIMENSIONS = 1536;
+const OPENAI_EMBEDDING_TIMEOUT_MS = 20_000;
+
+/** Whether a meaning vector can be made at all. OpenAI only, so this is the one place that asks for its key. */
+export function canCreateEmbeddings(env: OpenAiEnv = process.env): boolean {
+  return hasOpenAiApiKey(env);
+}
+
+export type CreateEmbeddingsParams = {
+  component?: AiCallComponent;
+  input: string[];
+  purpose: string;
+  timeoutMs?: number;
+};
+
+/**
+ * Meaning vectors for a batch of texts, one per input, in order. OpenAI only: Anthropic offers no
+ * embeddings, so there is no second account to move on to, and a caller treats a failure as "meaning
+ * search unavailable" (the keyword search still answers). Recorded on the AI board like every other call.
+ */
+export async function createOpenAiEmbeddings(params: CreateEmbeddingsParams): Promise<{ model: string; vectors: number[][] }> {
+  const component = params.component ?? "openai_client";
+  const startedAt = Date.now();
+  try {
+    const input = params.input.map((text) => text.trim().slice(0, 24_000));
+    if (input.length === 0 || input.some((text) => text.length === 0)) {
+      throw new PhoenixOpenAiError("failed", "There is nothing to read for meaning.");
+    }
+    const response = await openAiClient(undefined, params.timeoutMs ?? OPENAI_EMBEDDING_TIMEOUT_MS).embeddings.create({
+      dimensions: OPENAI_EMBEDDING_DIMENSIONS,
+      encoding_format: "float",
+      input,
+      model: OPENAI_EMBEDDING_MODEL,
+    });
+    const vectors = [...response.data].sort((a, b) => a.index - b.index).map((row) => row.embedding);
+    if (vectors.length !== input.length || vectors.some((vector) => vector.length !== OPENAI_EMBEDDING_DIMENSIONS)) {
+      throw new PhoenixOpenAiError("failed", "The meaning model answered with the wrong shape.");
+    }
+    recordAiCall({
+      component,
+      latencyMs: Date.now() - startedAt,
+      model: OPENAI_EMBEDDING_MODEL,
+      provider: "openai",
+      purpose: params.purpose,
+      status: "success",
+    });
+    return { model: OPENAI_EMBEDDING_MODEL, vectors };
+  } catch (error) {
+    const normalized = normalizeOpenAiError(error, params.purpose);
+    recordAiCall({
+      component,
+      errorCode: normalized.code,
+      latencyMs: Date.now() - startedAt,
+      model: OPENAI_EMBEDDING_MODEL,
+      provider: "openai",
+      purpose: params.purpose,
+      status: "error",
+    });
+    throw normalized;
+  }
+}

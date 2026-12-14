@@ -66,6 +66,16 @@ import { fetchCvLookupApplication, saveBytesAsPdf } from "@/lib/recruitment/what
 /** What the one box reads, said once under it so nobody has to guess what a search can find. */
 const SEARCHABLE_FIELDS = ["Name", "Phone", "E-mail", "University", "Employer", "Anything on the CV"] as const;
 
+/**
+ * Words: the CV or application CONTAINS what was typed. Meaning: the CV is ABOUT it, in Arabic or English
+ * (pgvector, src/lib/recruitment/cv-meaning-search.ts) — the same gate, the same fence, the same audit row.
+ */
+type SearchMode = "words" | "meaning";
+const SEARCH_MODES: ReadonlyArray<{ hint: string; label: string; mode: SearchMode }> = [
+  { hint: "The CV or application contains these words.", label: "Words", mode: "words" },
+  { hint: "The CV is about this, in Arabic or English — a role, a speciality, an experience.", label: "Meaning", mode: "meaning" },
+];
+
 const MIN_QUERY_LENGTH = 3;
 
 type SearchState = {
@@ -113,6 +123,7 @@ export function CvLookupSearch() {
   const [error, setError] = React.useState("");
   const [result, setResult] = React.useState<SearchState | null>(null);
   const [openingId, setOpeningId] = React.useState("");
+  const [mode, setMode] = React.useState<SearchMode>("words");
   const requestRef = React.useRef(0);
 
   const trimmed = query.trim();
@@ -130,7 +141,8 @@ export function CvLookupSearch() {
     setSearching(true);
     setError("");
     try {
-      const response = await fetch(`/api/recruitment/cv-lookup?q=${encodeURIComponent(needle)}`, {
+      const modeParam = mode === "meaning" ? "&mode=meaning" : "";
+      const response = await fetch(`/api/recruitment/cv-lookup?q=${encodeURIComponent(needle)}${modeParam}`, {
         credentials: "same-origin",
       });
       const body = (await response.json().catch(() => null)) as
@@ -152,7 +164,7 @@ export function CvLookupSearch() {
     } finally {
       if (requestRef.current === ticket) setSearching(false);
     }
-  }, [query]);
+  }, [mode, query]);
 
   const openApplication = React.useCallback(async (hit: CvLookupHit) => {
     setOpeningId(hit.candidateId);
@@ -245,7 +257,11 @@ export function CvLookupSearch() {
                 className={cn(portalInputClassName, "pl-9")}
                 id="cv-lookup-query"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Name, phone, e-mail, university, employer, speciality…"
+                placeholder={
+                  mode === "meaning"
+                    ? "e.g. pharmacist with sales experience · صيدلي خبرة مبيعات"
+                    : "Name, phone, e-mail, university, employer, speciality…"
+                }
                 type="search"
                 value={query}
               />
@@ -259,6 +275,37 @@ export function CvLookupSearch() {
               Search
             </button>
           </form>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Match by">
+            <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Match by</span>
+            <div className="flex">
+              {SEARCH_MODES.map((option) => (
+                <button
+                  aria-pressed={mode === option.mode}
+                  className={cn(
+                    "-ml-px h-8 border px-3 text-xs font-bold first:ml-0",
+                    mode === option.mode
+                      ? "relative z-10 border-slate-800 bg-slate-800 text-white"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                  )}
+                  key={option.mode}
+                  onClick={() => {
+                    if (option.mode === mode) return;
+                    setMode(option.mode);
+                    setResult(null);
+                    setError("");
+                  }}
+                  title={option.hint}
+                  type="button"
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <span className="min-w-0 text-xs font-semibold text-slate-500">
+              {SEARCH_MODES.find((option) => option.mode === mode)?.hint}
+            </span>
+          </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <span className="text-phx-2xs font-black uppercase tracking-[0.14em] text-slate-400">Searches</span>

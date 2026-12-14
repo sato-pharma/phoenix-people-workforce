@@ -3834,6 +3834,30 @@ ALTER FUNCTION public.ats_cv_work_text(v jsonb) OWNER TO postgres;
 COMMENT ON FUNCTION public.ats_cv_work_text(v jsonb) IS 'Work history as "Job title — Employer (YYYY-MM→YYYY-MM)", joined by a middle dot.';
 
 --
+-- Name: ats_match_cv_embeddings(extensions.vector, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer DEFAULT 25) RETURNS TABLE(candidate_id uuid, similarity double precision)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public', 'extensions'
+    SET statement_timeout TO '10s'
+    AS $$
+  select e.candidate_id,
+         1 - (e.embedding <=> p_query) as similarity
+    from public.ats_candidate_cv_embeddings e
+   order by e.embedding <=> p_query
+   limit greatest(1, least(coalesce(p_limit, 25), 100));
+$$;
+
+ALTER FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_match_cv_embeddings(p_query extensions.vector, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) IS 'Candidates nearest in meaning to a query vector, best first, at most 100. Service role only; gated in the app by cv_lookup:read.';
+
+--
 -- Name: ats_merge_screening_answer(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -53923,6 +53947,26 @@ ALTER TABLE public.ats_candidate_comments ALTER COLUMN id ADD GENERATED ALWAYS A
 );
 
 --
+-- Name: ats_candidate_cv_embeddings; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.ats_candidate_cv_embeddings (
+    candidate_id uuid NOT NULL,
+    embedding extensions.vector(1536) NOT NULL,
+    source_hash text NOT NULL,
+    model text NOT NULL,
+    embedded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.ats_candidate_cv_embeddings OWNER TO postgres;
+
+--
+-- Name: TABLE ats_candidate_cv_embeddings; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.ats_candidate_cv_embeddings IS 'One meaning vector per candidate CV (OpenAI text-embedding-3-small, 1536 dims), built from professional content only — never name, phone, e-mail, national ID or address. Service role only. src/lib/recruitment/cv-meaning-search.ts';
+
+--
 -- Name: ats_candidate_cv_extractions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -62091,6 +62135,31 @@ COMMENT ON TABLE public.doctor_coverage_config IS 'Singleton: Doctor Coverage vi
 --
 
 COMMENT ON COLUMN public.doctor_coverage_config.line_overrides IS 'Per-viewer line scope for Doctor Coverage: {"<canonical hr id>": [line_id, ...]}. Replaces the line on the employee record for line-scoped roles only; never widens a team/self scope or grants access to a role that has none.';
+
+--
+-- Name: document_trusted_timestamps; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.document_trusted_timestamps (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    subject_type text NOT NULL,
+    subject_id text NOT NULL,
+    document text NOT NULL,
+    sha256 text NOT NULL,
+    authority text,
+    status text DEFAULT 'stamped'::text NOT NULL,
+    gen_time timestamp with time zone,
+    serial_number text,
+    token_base64 text,
+    error text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT document_trusted_timestamps_sha256_shape CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT document_trusted_timestamps_stamped_has_token CHECK (((status <> 'stamped'::text) OR ((token_base64 IS NOT NULL) AND (gen_time IS NOT NULL) AND (authority IS NOT NULL)))),
+    CONSTRAINT document_trusted_timestamps_status_check CHECK ((status = ANY (ARRAY['stamped'::text, 'failed'::text]))),
+    CONSTRAINT document_trusted_timestamps_subject_type_check CHECK ((subject_type = ANY (ARRAY['offer_acceptance'::text, 'resignation'::text])))
+);
+
+ALTER TABLE public.document_trusted_timestamps OWNER TO postgres;
 
 --
 -- Name: early_birds_audit; Type: TABLE; Schema: public; Owner: postgres
@@ -79020,6 +79089,13 @@ ALTER TABLE ONLY public.ats_candidate_comments
     ADD CONSTRAINT ats_candidate_comments_pkey PRIMARY KEY (id);
 
 --
+-- Name: ats_candidate_cv_embeddings ats_candidate_cv_embeddings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_candidate_cv_embeddings
+    ADD CONSTRAINT ats_candidate_cv_embeddings_pkey PRIMARY KEY (candidate_id);
+
+--
 -- Name: ats_candidate_cv_extractions ats_candidate_cv_extractions_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -80418,6 +80494,13 @@ ALTER TABLE ONLY public.distribution_lists
 
 ALTER TABLE ONLY public.doctor_coverage_config
     ADD CONSTRAINT doctor_coverage_config_pkey PRIMARY KEY (id);
+
+--
+-- Name: document_trusted_timestamps document_trusted_timestamps_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.document_trusted_timestamps
+    ADD CONSTRAINT document_trusted_timestamps_pkey PRIMARY KEY (id);
 
 --
 -- Name: early_birds_audit early_birds_audit_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -85118,6 +85201,12 @@ CREATE INDEX ats_candidate_call_results_candidate_idx ON public.ats_candidate_ca
 CREATE INDEX ats_candidate_comments_candidate_idx ON public.ats_candidate_comments USING btree (candidate_id, created_at DESC);
 
 --
+-- Name: ats_candidate_cv_embeddings_embedding_hnsw_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_candidate_cv_embeddings_embedding_hnsw_idx ON public.ats_candidate_cv_embeddings USING hnsw (embedding extensions.vector_cosine_ops);
+
+--
 -- Name: ats_candidate_cv_extractions_candidate_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -87084,6 +87173,12 @@ CREATE UNIQUE INDEX dispute_refunds_one_live_per_case ON public.dispute_refunds 
 --
 
 CREATE INDEX dispute_refunds_target_idx ON public.dispute_refunds USING btree (target_month_key) WHERE (status = 'recommended'::text);
+
+--
+-- Name: document_trusted_timestamps_subject_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX document_trusted_timestamps_subject_idx ON public.document_trusted_timestamps USING btree (subject_type, subject_id, created_at DESC);
 
 --
 -- Name: dop_dist_codes_pharmacy_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94835,6 +94930,13 @@ ALTER TABLE ONLY public.ats_candidate_call_results
     ADD CONSTRAINT ats_candidate_call_results_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
 
 --
+-- Name: ats_candidate_cv_embeddings ats_candidate_cv_embeddings_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_candidate_cv_embeddings
+    ADD CONSTRAINT ats_candidate_cv_embeddings_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
+
+--
 -- Name: ats_candidate_cv_extractions ats_candidate_cv_extractions_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -99092,6 +99194,12 @@ ALTER TABLE public.ats_candidate_call_results ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ats_candidate_comments ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: ats_candidate_cv_embeddings; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.ats_candidate_cv_embeddings ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ats_candidate_cv_extractions; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -100792,6 +100900,12 @@ ALTER TABLE public.distribution_lists ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.doctor_coverage_config ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: document_trusted_timestamps; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.document_trusted_timestamps ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: early_birds_audit; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -106606,6 +106720,13 @@ REVOKE ALL ON FUNCTION public.ats_cv_work_text(v jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.ats_cv_work_text(v jsonb) TO service_role;
 
 --
+-- Name: FUNCTION ats_match_cv_embeddings(p_query extensions.vector, p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) TO service_role;
+
+--
 -- Name: FUNCTION ats_merge_screening_answer(p_candidate_id uuid, p_key text, p_value text, p_marked_by_hr_id text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -111588,6 +111709,12 @@ GRANT ALL ON TABLE public.ats_candidate_comments TO service_role;
 GRANT ALL ON SEQUENCE public.ats_candidate_comments_id_seq TO service_role;
 
 --
+-- Name: TABLE ats_candidate_cv_embeddings; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ats_candidate_cv_embeddings TO service_role;
+
+--
 -- Name: TABLE ats_candidate_cv_extractions; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -112980,6 +113107,12 @@ GRANT ALL ON TABLE public.distribution_lists TO service_role;
 --
 
 GRANT ALL ON TABLE public.doctor_coverage_config TO service_role;
+
+--
+-- Name: TABLE document_trusted_timestamps; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.document_trusted_timestamps TO service_role;
 
 --
 -- Name: TABLE early_birds_audit; Type: ACL; Schema: public; Owner: postgres

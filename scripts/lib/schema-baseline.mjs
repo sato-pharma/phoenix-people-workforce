@@ -277,6 +277,7 @@ export const RESTORE_PG_MAJOR = 17;
  * with -n never dumps an extension, yet the file uses them: extensions.gin_trgm_ops and
  * extensions.similarity (pg_trgm) and extensions.pg_stat_statements. plpgsql ships with every database.
  * A new extension a migration starts using turns the weekly restore red until it is added here.
+ * vector (pgvector) since 15 Dec 2026: the CV meaning search (20261215002416_cv_meaning_search_pgvector.sql).
  */
 export const PRODUCTION_EXTENSIONS = [
   { name: "pg_cron", schema: "pg_catalog" },
@@ -285,6 +286,7 @@ export const PRODUCTION_EXTENSIONS = [
   { name: "pgcrypto", schema: "extensions" },
   { name: "supabase_vault", schema: "vault" },
   { name: "uuid-ossp", schema: "extensions" },
+  { name: "vector", schema: "extensions" },
 ];
 
 /** Not roles: the grantee keywords pg_dump may write. */
