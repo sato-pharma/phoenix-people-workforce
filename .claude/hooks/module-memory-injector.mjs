@@ -2,7 +2,8 @@
 // that module but no file of it has been opened yet.
 //
 // WHY
-// Module memory (`.claude/rules/<id>.md`, docs/module-memory.md) is loaded by Claude Code itself the
+// Module memory (`.claude/rules/<id>.md`, its notes list in `.claude/module-notes/<id>.md`,
+// docs/module-memory.md) is loaded by Claude Code itself the
 // moment a session READS a file matching the module's `paths:`. That covers most work — but not a
 // question in chat, a SQL query through the Supabase MCP, a shell `cat`/`git grep`, or a Write of a
 // brand-new file. This hook covers those: it matches the owner's message (keywords), shell commands
@@ -178,16 +179,23 @@ export function ruleHeadlines(text) {
   return out;
 }
 
+// The rules file carries one pointer line, `**Memory notes (N):** .claude/module-notes/<id>.md`, since
+// 2026-12-14 (the list itself moved out so the auto-loaded file stays small). The older in-file heading
+// `## Memory notes (N)` is still read, so a checkout from before the move counts right too.
 function noteCount(text) {
-  const m = /## Memory notes \((\d+)\)/.exec(text);
-  return m ? Number(m[1]) : 0;
+  const m = /\*\*Memory notes \((\d+)\):\*\*|## Memory notes \((\d+)\)/.exec(text);
+  return m ? Number(m[1] ?? m[2]) : 0;
 }
 
 export function renderPointer(mod, text) {
   const heads = ruleHeadlines(text);
   const shown = heads.slice(0, MAX_HEADLINES);
+  const notes = noteCount(text);
   return [
-    `**${mod.title}** (\`${mod.id}\`) — ${heads.length} rule(s) and ${noteCount(text)} memory note(s) in \`.claude/rules/${mod.id}.md\`.`,
+    // 🔴 THIS LINE MAY NOT GROW: the pointer is capped at 4,000 bytes and several modules sat within
+    // 10 bytes of it on 2026-12-14. Since then the notes list lives in `.claude/module-notes/<id>.md`
+    // and the rules file carries the one line naming it, so "via" the rules file is exact.
+    `**${mod.title}** (\`${mod.id}\`) — ${heads.length} rule(s) and ${notes} note(s) via \`.claude/rules/${mod.id}.md\`.`,
     ...shown.map((h) => `  - ${h}`),
     ...(heads.length > shown.length ? [`  - …and ${heads.length - shown.length} more in the file`] : []),
   ].join('\n');
@@ -232,7 +240,7 @@ async function main() {
       hookEventName: event,
       additionalContext: [
         'MODULE MEMORY — this work touches the module(s) below (delivered once per session; AGENTS.md §2.2).',
-        'Each file binds like AGENTS.md. **Read the file before you change anything in that module or answer about it** — the headlines are cues, the file holds the rules and the memory notes.',
+        'Each file binds like AGENTS.md. **Read the file before you change anything in that module or answer about it** — the headlines are cues, the file holds the rules and names its notes file (`.claude/module-notes/<id>.md`); open that before acting on anything its notes may cover.',
         '',
         ...parts,
       ].join('\n'),

@@ -242,6 +242,18 @@ function testQuotedTextAndSearchPatternsDeliverNothingOfTheirOwn(root: string) {
     false,
     "a Grep pattern must not deliver the validation cluster",
   );
+  // 🔴 A multi-line script body (node -e '…') is prose too: its words are not the work (2026-12-14).
+  const database = "Database, grants and RLS";
+  assert.equal(
+    delivered(run({ command: "node -e '\nconst re=/supabase|grant|policy/;\nconsole.log(re)'" }), database),
+    false,
+    "words inside a multi-line node -e script must not deliver the database cluster",
+  );
+  assert.equal(
+    delivered(run({ command: 'node -e "\nconst x = \\"supabase\\";\nconsole.log(x)"' }), database),
+    false,
+    "words inside a multi-line double-quoted script must not deliver the database cluster",
+  );
   assert.ok(delivered(run({ command: "railway status" }), production), "a bare railway command still delivers it");
   assert.ok(delivered(run({ command: 'cd "F:/Phoenix Workforce/_wt-x" && ls' }), "Worktrees"),
     "a quoted PATH is real work and still delivers its cluster");

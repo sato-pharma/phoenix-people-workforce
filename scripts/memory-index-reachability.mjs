@@ -300,18 +300,29 @@ function readTextOr(file, fallback = "") {
 }
 
 /**
- * Module memory (docs/module-memory.md, 2026-10-02): every `.claude/rules/<id>.md` plus the history
- * list. A note named there in backticks is as reachable as one named in AGENTS.md — the module file
- * loads the moment a session works in that module. Missing or unreadable reads as "" (under-claims).
+ * The two folders module memory lives in. Since 2026-12-14 each module's notes list is in
+ * `.claude/module-notes/<id>.md` (opened on demand from the one pointer line its rules file carries),
+ * so the auto-loaded `.claude/rules/<id>.md` stays small. Both are read at every ref, so a ref from
+ * before the move (notes still inside the rules file) and one after it answer the same.
+ */
+const MODULE_MEMORY_DIRS = [".claude/rules", ".claude/module-notes"];
+
+/**
+ * Module memory (docs/module-memory.md, 2026-10-02): every `.claude/rules/<id>.md`, every
+ * `.claude/module-notes/<id>.md`, plus the history list. A note named there in backticks is as
+ * reachable as one named in AGENTS.md — the rules file loads the moment a session works in that
+ * module and names its notes file. Missing or unreadable reads as "" (under-claims).
  */
 export function readModuleMemoryText(root) {
   let text = readTextOr(join(root, "docs", "module-memory", "history.md"));
-  try {
-    for (const f of readdirSync(join(root, ".claude", "rules"))) {
-      if (f.endsWith(".md")) text += "\n" + readTextOr(join(root, ".claude", "rules", f));
+  for (const dir of MODULE_MEMORY_DIRS) {
+    try {
+      for (const f of readdirSync(join(root, ...dir.split("/")))) {
+        if (f.endsWith(".md")) text += "\n" + readTextOr(join(root, ...dir.split("/"), f));
+      }
+    } catch {
+      /* no module memory of this kind in this checkout */
     }
-  } catch {
-    /* no module memory in this checkout */
   }
   return text;
 }
@@ -365,19 +376,21 @@ export function readModuleMemoryTextAtRef(root, ref) {
   };
 
   let text = show("docs/module-memory/history.md");
-  let names = "";
-  try {
-    names = execFileSync("git", ["ls-tree", "--name-only", ref + ":.claude/rules"], {
-      cwd: root,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-      maxBuffer: 1 << 24,
-    });
-  } catch {
-    return text; // no module memory at that ref — "" plus whatever history.md gave, never a throw
-  }
-  for (const name of names.split(/\r?\n/)) {
-    if (name.endsWith(".md")) text += "\n" + show(".claude/rules/" + name);
+  for (const dir of MODULE_MEMORY_DIRS) {
+    let names = "";
+    try {
+      names = execFileSync("git", ["ls-tree", "--name-only", ref + ":" + dir], {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        maxBuffer: 1 << 24,
+      });
+    } catch {
+      continue; // no module memory of this kind at that ref — never a throw
+    }
+    for (const name of names.split(/\r?\n/)) {
+      if (name.endsWith(".md")) text += "\n" + show(dir + "/" + name);
+    }
   }
   return text;
 }
