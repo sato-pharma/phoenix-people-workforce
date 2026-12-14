@@ -1270,6 +1270,7 @@ import { runOrganogramGodmodeTests } from "./organogram-godmode.test.ts";
 import { runOrganogramHeadOfficeBranchTests } from "./organogram-head-office-branch.test.ts";
 import { runOrganogramHeadOfficeMarketingAndOpenSeatsTests } from "./organogram-head-office-marketing-and-open-seats.test.ts";
 import { runOrganogramLinePickerHeadOfficeTests } from "./organogram-line-picker-offers-head-office.test.ts";
+import { runOrganogramDepartmentBoxesTests } from "./organogram-department-boxes.test.ts";
 import { runOrganogramPhantomSeatSuppressionTests } from "./organogram-phantom-seat-suppression.test.ts";
 import { runVacancyReportSourceTests } from "./vacancy-report-source.test.ts";
 import { runOrganogramNodeDetailPrivacyTests } from "./organogram-node-detail-privacy.test.ts";
@@ -6170,6 +6171,7 @@ await runTest(
   runOrganogramHeadOfficeMarketingAndOpenSeatsTests,
 );
 await runTest("organogram line picker offers Head Office to viewers cleared for it (the portal picker dropped the branch after the permission gate had allowed it)", runOrganogramLinePickerHeadOfficeTests);
+await runTest("organogram draws Head Office people in one box per department (owner, 2026-12-14)", runOrganogramDepartmentBoxesTests);
 await runTest("organogram phantom seat suppression (stale-manager phantom DSM + same-area placeholder dup + NSM-direct vanish)", runOrganogramPhantomSeatSuppressionTests);
 await runTest("vacancy report source", runVacancyReportSourceTests);
 await runTest("organogram node-detail popup privacy boundary", runOrganogramNodeDetailPrivacyTests);

@@ -562,6 +562,9 @@ function ManagerLane({
   hideVacantResigned?: boolean;
 }) {
   const isVacantManagerSeat = group.dsm?.type === "vacancy";
+  // A department box is headed by the department's name, not a person: it is not pressable and its
+  // name is printed exactly as the department is spelled ("L&D", "QPPV", "R&D").
+  const isDepartment = group.kind === "department";
   const laneCollapsed = collapsedKeys.has(laneKey);
   // Seats, not rows: a seat in handover carries two people and is one filled seat.
   const seatCount = countLaneSeats(group);
@@ -604,7 +607,7 @@ function ManagerLane({
                     : "bg-white/10 text-white ring-1 ring-white/20",
                 )}
               >
-                {isVacantManagerSeat ? <Building2 className="h-4 w-4" /> : initials(group.name)}
+                {isVacantManagerSeat || isDepartment ? <Building2 className="h-4 w-4" /> : initials(group.name)}
               </span>
               <div className="min-w-0 flex-1">
                 <p
@@ -616,7 +619,7 @@ function ManagerLane({
                   {group.title}
                 </p>
                 <p className="mt-0.5 break-words text-phx-md font-bold leading-snug">
-                  {isVacantManagerSeat ? "Open Seat" : formatEmployeeDisplayName(group.name)}
+                  {isVacantManagerSeat ? "Open Seat" : isDepartment ? group.name : formatEmployeeDisplayName(group.name)}
                 </p>
                 {managerScope ? (
                   <p
@@ -1183,7 +1186,10 @@ function OrgChartTreeBody({
 
   const directDsms = groups.filter((group) => group.dsm && !group.rsm);
   const rsmGroups = groups.filter((group) => group.rsm);
-  const otherGroups = groups.filter((group) => !group.dsm && !group.rsm);
+  // Head Office departments get their own tier (owner, 2026-12-14); every other group without a
+  // district or regional manager stays under "Other reporting groups".
+  const departmentGroups = groups.filter((group) => group.kind === "department");
+  const otherGroups = groups.filter((group) => !group.dsm && !group.rsm && group.kind !== "department");
   const hasContent = rows.length > 0;
 
   const handleExportPng = React.useCallback(async () => {
@@ -1229,6 +1235,7 @@ function OrgChartTreeBody({
       const laneKey = tierLaneKey("t2", group, index);
       return (group.childLanes ?? []).map((lane, laneIndex) => childLaneKey(laneKey, lane, laneIndex));
     }),
+    ...departmentGroups.map((group, index) => `department-${group.name}-${index}`),
     ...otherGroups.map((group, index) => `other-${group.name}-${index}`),
   ];
 
@@ -1591,6 +1598,40 @@ function OrgChartTreeBody({
               );
             })}
 
+            {/* Head Office departments — one box per department (owner, 2026-12-14) */}
+            {departmentGroups.length > 0 ? (
+              <div>
+                <TierLabel
+                  count={`${departmentGroups.length} ${departmentGroups.length === 1 ? "department" : "departments"}`}
+                  dotClassName="bg-slate-400"
+                  text="Departments"
+                  textClassName="text-slate-500"
+                />
+                <div
+                  className={LANE_GRID_CLASS_NAME}
+                  style={laneGridStyle(departmentGroups.length)}
+                >
+                  {departmentGroups.map((group, index) => {
+                    const laneKey = `department-${group.name}-${index}`;
+                    if (isLaneHidden(group, hideVacantResigned)) return null;
+                    return (
+                      <div className="flex flex-col" key={laneKey}>
+                        <div aria-hidden className="mx-auto h-3 w-0.5 bg-orange-300/70" />
+                        <ManagerLane
+                          collapsedKeys={collapsedKeys}
+                          group={group}
+                          hideVacantResigned={hideVacantResigned}
+                          laneKey={laneKey}
+                          onSelect={handleSelectNode}
+                          onToggle={toggle}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             {/* Marketing / fallback groups */}
             {otherGroups.length > 0 ? (
               <div>
@@ -1627,6 +1668,9 @@ function OrgChartTreeBody({
 
             <p className="pt-1 text-phx-2xs font-semibold text-slate-400">
               {formatDistrictLaneCount(chartCounts.lanes.district)} shown
+              {chartCounts.lanes.departments > 0
+                ? `, ${chartCounts.lanes.departments} ${chartCounts.lanes.departments === 1 ? "department" : "departments"}`
+                : ""}
               {chartCounts.lanes.other > 0
                 ? ` and ${chartCounts.lanes.other} other reporting ${chartCounts.lanes.other === 1 ? "group" : "groups"}`
                 : ""}

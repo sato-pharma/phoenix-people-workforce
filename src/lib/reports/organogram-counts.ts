@@ -44,7 +44,9 @@ export type OrganogramChartCounts = {
     direct: number;
     /** Every district lane on the chart: `direct` + `underRegional`. */
     district: number;
-    /** Groups that are not a district manager's lane (marketing, an unplaced manager). */
+    /** Head Office department boxes (owner, 2026-12-14). */
+    departments: number;
+    /** Groups that are not a district manager's lane nor a department (an unplaced manager). */
     other: number;
     regionalManagers: number;
     /** District lanes under a Regional Manager. */
@@ -127,10 +129,12 @@ export function buildOrganogramChartCounts(
   const direct = groups.filter((group) => group.dsm && !group.rsm).length;
   const regional = groups.filter((group) => group.rsm);
   const underRegional = regional.reduce((total, group) => total + (group.childLanes?.length ?? 0), 0);
-  const other = groups.filter((group) => !group.dsm && !group.rsm).length;
+  const departments = groups.filter((group) => group.kind === "department").length;
+  const other = groups.filter((group) => !group.dsm && !group.rsm && group.kind !== "department").length;
 
   return {
     lanes: {
+      departments,
       direct,
       district: direct + underRegional,
       other,

@@ -82,12 +82,14 @@ export function runHideVacantResignedSwitchTests() {
     const src = stripComments(readFileSync(ORG_CHART, "utf8"));
     assert.ok(src.includes(`label="Hide vacant and resigned"`), `${ORG_CHART}: the switch must be labelled.`);
     const lanes = src.match(/<ManagerLane\b[\s\S]*?\/>/g) ?? [];
-    assert.equal(lanes.length, 3, `${ORG_CHART}: expected the three lane render sites.`);
+    // Four since 2026-12-14: the Head Office "Departments" tier joined the district, regional and
+    // other-group lanes (owner: "show departments as boxes on the organogram").
+    assert.equal(lanes.length, 4, `${ORG_CHART}: expected the four lane render sites.`);
     for (const site of lanes) {
       assert.ok(site.includes("hideVacantResigned={hideVacantResigned}"), `${ORG_CHART}: every lane must receive the switch.`);
     }
-    assert.equal((src.match(/if \(isLaneHidden\([a-z]+, hideVacantResigned\)\) return null;/g) ?? []).length, 3,
-      `${ORG_CHART}: each of the three lane maps must skip a fully hidden lane.`);
+    assert.equal((src.match(/if \(isLaneHidden\([a-z]+, hideVacantResigned\)\) return null;/g) ?? []).length, 4,
+      `${ORG_CHART}: each of the four lane maps must skip a fully hidden lane.`);
     assert.match(src, /buildMemberTree\(visibleLaneMembers\(group\.members, hideVacantResigned\)\)/,
       `${ORG_CHART}: the member tree must be built from the visible members.`);
     assert.ok(!/calculateOrganogramStructureKpis\([^)]*hideVacantResigned/.test(src),

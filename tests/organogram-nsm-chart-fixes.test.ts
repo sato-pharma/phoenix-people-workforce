@@ -163,7 +163,7 @@ export function runOrganogramNsmChartFixesTests() {
   );
   assert.deepEqual(
     counts.lanes,
-    { direct: 2, district: 3, other: 0, regionalManagers: 1, underRegional: 1 },
+    { departments: 0, direct: 2, district: 3, other: 0, regionalManagers: 1, underRegional: 1 },
     "the district lanes add up: two under the NSM plus one under the Regional Manager",
   );
   assert.equal(

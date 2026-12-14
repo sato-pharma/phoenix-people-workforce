@@ -188,12 +188,21 @@ export function runOrganogramLinePickerHeadOfficeTests() {
       `the ${line} chart must have the CEO behind its top box, with his own row`,
     );
   }
+  // Since 2026-12-14 Head Office people sit in their DEPARTMENT's box (owner: "show departments as
+  // boxes on the organogram"), so the CEO's reports are no longer one "CEO Direct Reports" group —
+  // but they must still never fall into a "Manager AA" lane.
+  const headOfficeGroups = buildOrganogramLanes(filterOrganogramRows(seatVisible, "Head Office", "")).groups;
   assert.equal(
-    buildOrganogramLanes(filterOrganogramRows(seatVisible, "Head Office", "")).groups.some(
-      (group) => group.name === "CEO Direct Reports",
+    headOfficeGroups.some((group) => group.name === "Manager AA"),
+    false,
+    "the Head Office people who report to the CEO are never grouped under \"Manager AA\"",
+  );
+  assert.equal(
+    headOfficeGroups.some(
+      (group) => group.kind === "department" && group.members.some((member) => member.hrId === "HO-1"),
     ),
     true,
-    "the Head Office people who report to the CEO are grouped under him, not under \"Manager AA\"",
+    "a Head Office person who reports to the CEO sits in a department box",
   );
 
   // ── 5. The entitlement the page reads to set the flag ───────────────────────────────
