@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import {
+  EVIDENCE_BUCKETS,
+  FALLING_BEHIND_HOURS,
+  filesToCopy,
+  judgeEvidenceCopy,
+  offsiteKey,
+  type SourceFile,
+} from "../src/lib/backups/evidence-offsite-copy.ts";
+import { encodeKeyPath, readR2Config, signR2Request } from "../src/lib/backups/r2.ts";
+import { JOBS, WORKER } from "../scripts/cronjob-sync.mjs";
+import { stripComments } from "./support/comment-strip.ts";
+
+// The off-site copy of the evidence files in Cloudflare R2 (owner, 14 Dec 2026).
+export function runEvidenceOffsiteCopyTests() {
+  signingMatchesAwsWorkedExamples();
+  planCopiesOnlyWhatR2Lacks();
+  verdictSaysWhatIsWrong();
+  routeAndScheduleAreWiredToTheWorker();
+}
+
+/** AWS's own published Signature Version 4 examples for S3 — if these match, R2 accepts the signature. */
+function signingMatchesAwsWorkedExamples() {
+  const config = { accessKeyId: "AKIAIOSFODNN7EXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" };
+  const now = new Date("2013-05-24T00:00:00Z");
+  const empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+  const getObject = signR2Request({
+    config,
+    extraHeaders: { range: "bytes=0-9" },
+    host: "examplebucket.s3.amazonaws.com",
+    method: "GET",
+    now,
+    path: "/test.txt",
+    payloadHash: empty,
+    region: "us-east-1",
+  });
+  assert.match(
+    getObject.headers.authorization,
+    /SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41$/,
+    "the GET Object example signs exactly as AWS documents it",
+  );
+  const list = signR2Request({
+    config,
+    host: "examplebucket.s3.amazonaws.com",
+    method: "GET",
+    now,
+    path: "/",
+    payloadHash: empty,
+    query: { "max-keys": "2", prefix: "J" },
+    region: "us-east-1",
+  });
+  assert.match(list.headers.authorization, /Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7$/, "and so does the list example, query sorted");
+  assert.equal(list.url, "https://examplebucket.s3.amazonaws.com/?max-keys=2&prefix=J");
+  assert.equal(list.headers.host, undefined, "fetch sets the host itself");
+
+  assert.equal(encodeKeyPath("phoenix-crm-photos/rep 1/صورة (1).jpg"), "phoenix-crm-photos/rep%201/%D8%B5%D9%88%D8%B1%D8%A9%20%281%29.jpg", "every segment encoded, slashes kept");
+
+  assert.equal(readR2Config({ R2_ACCESS_KEY_ID: "a", R2_ACCOUNT_ID: "b", R2_SECRET_ACCESS_KEY: "c" }), null, "three of four settings is not set up");
+  assert.deepEqual(readR2Config({ R2_ACCESS_KEY_ID: " a ", R2_ACCOUNT_ID: "b", R2_EVIDENCE_BUCKET: "d", R2_SECRET_ACCESS_KEY: "c" }), {
+    accessKeyId: "a",
+    accountId: "b",
+    bucket: "d",
+    secretAccessKey: "c",
+  });
+}
+
+function planCopiesOnlyWhatR2Lacks() {
+  const file = (name: string, size: number, createdAt: string): SourceFile => ({ bucket: "phoenix-crm-photos", createdAt, mimetype: "image/jpeg", name, size });
+  const source = [
+    file("new.jpg", 100, "2026-12-14T10:00:00Z"),
+    file("held.jpg", 200, "2026-12-01T10:00:00Z"),
+    file("changed.jpg", 300, "2026-12-02T10:00:00Z"),
+    file("unknown-size.jpg", 0, "2026-12-03T10:00:00Z"),
+    file("oldest-new.jpg", 50, "2026-11-01T10:00:00Z"),
+  ];
+  const offsite = new Map([
+    ["phoenix-crm-photos/held.jpg", 200],
+    ["phoenix-crm-photos/changed.jpg", 299],
+    ["phoenix-crm-photos/unknown-size.jpg", 77],
+    ["phoenix-crm-photos/deleted-in-supabase.jpg", 10],
+  ]);
+  assert.deepEqual(
+    filesToCopy(source, offsite).map(offsiteKey),
+    ["phoenix-crm-photos/oldest-new.jpg", "phoenix-crm-photos/changed.jpg", "phoenix-crm-photos/new.jpg"],
+    "missing and resized files are copied oldest first; a held file is not; an unknown size is never compared",
+  );
+
+  for (const bucket of ["phoenix-crm-photos", "outstation-evidence", "marketing-evidence", "direct-order-evidence", "pharmacy-licenses"]) {
+    assert.ok((EVIDENCE_BUCKETS as readonly string[]).includes(bucket), `${bucket} is evidence and is copied`);
+  }
+  for (const bucket of ["whatsapp-videos", "whatsapp-inbox-media", "recruitment-files", "user-error-screens", "employee-cvs"]) {
+    assert.ok(!(EVIDENCE_BUCKETS as readonly string[]).includes(bucket), `${bucket} is not evidence and is not copied`);
+  }
+
+  // Never a delete: the copy outlives a photo deleted or lost in Supabase.
+  for (const path of ["src/lib/backups/r2.ts", "src/lib/backups/evidence-offsite-copy.ts", "app/api/cron/evidence-offsite-copy/route.ts"]) {
+    const code = stripComments(readFileSync(path, "utf8"));
+    assert.doesNotMatch(code, /"DELETE"|\.remove\(|DeleteObject/, `${path} deletes nothing, in R2 or in Supabase`);
+  }
+}
+
+function verdictSaysWhatIsWrong() {
+  const now = Date.parse("2026-12-14T12:00:00Z");
+  const notSet = judgeEvidenceCopy({ kind: "not_configured", missing: ["R2_ACCOUNT_ID", "R2_EVIDENCE_BUCKET"] }, now);
+  assert.equal(notSet.outcome, "fail", "no off-site copy is a failure, never a quiet success");
+  assert.match(notSet.detail, /not set up.*R2_ACCOUNT_ID, R2_EVIDENCE_BUCKET/);
+
+  const base = { alreadyOffsite: 900, copied: 100, copiedBytes: 1024 ** 3, failed: [], kind: "ran" as const, left: 0, oldestLeftCreatedAt: null, sourceBytes: 4 * 1024 ** 3, sourceFiles: 1000 };
+  const clean = judgeEvidenceCopy(base, now);
+  assert.equal(clean.outcome, "success");
+  assert.match(clean.detail, /1000 of 1000 evidence files are off-site/);
+
+  const broke = judgeEvidenceCopy({ ...base, failed: [{ key: "phoenix-crm-photos/a.jpg", reason: "R2 put answered 403: AccessDenied" }] }, now);
+  assert.equal(broke.outcome, "fail");
+  assert.match(broke.detail, /1 file\(s\) could not be copied — first phoenix-crm-photos\/a\.jpg: R2 put answered 403/);
+
+  const old = new Date(now - (FALLING_BEHIND_HOURS + 5) * 3_600_000).toISOString();
+  assert.equal(judgeEvidenceCopy({ ...base, left: 9000, oldestLeftCreatedAt: old }, now).outcome, "success", "the first fill is catching up while it copies");
+  const stuck = judgeEvidenceCopy({ ...base, copied: 0, left: 3, oldestLeftCreatedAt: old }, now);
+  assert.equal(stuck.outcome, "fail", "a run that copies nothing while a file waits past the limit is behind");
+  assert.match(stuck.detail, /falling behind/);
+}
+
+function routeAndScheduleAreWiredToTheWorker() {
+  const route = readFileSync("app/api/cron/evidence-offsite-copy/route.ts", "utf8");
+  const body = route.slice(route.indexOf("export async function GET"));
+  const auth = body.indexOf("if (denied) return denied;");
+  const refusal = body.indexOf('refuseOnPageServer("cron/evidence-offsite-copy")');
+  assert.ok(auth > -1 && refusal > auth && refusal < body.indexOf("try {"), "the page server refuses it, right after the cron bearer check");
+
+  const job = (JOBS as unknown as Record<string, { base?: string; path: string; schedule: { minutes: number[] } }>)["evidence-offsite-copy"];
+  assert.ok(job, "cron-job.org declares it");
+  assert.equal(job.base, WORKER, "it runs on the worker, never the page server");
+  assert.equal(job.path, "/api/cron/evidence-offsite-copy");
+  assert.deepEqual(job.schedule.minutes, [23]);
+}
