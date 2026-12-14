@@ -190,6 +190,9 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // Hourly: has a tablet held by a rep gone quiet. Reads the Headwind device list only (owner, 2026-11-03).
   // Armed on merge by cron-autoarm.yml, in-house only. NO watchingSince: a new declaration.
   { slug: "phoenix-tablet-fleet-watch", kind: "cron", schedule: "11 * * * *", graceSeconds: 30 * MINUTE },
+  // Hourly on :23, ON THE WORKER (owner, 14 Dec 2026): copies the evidence files Cloudflare R2 lacks. A run
+  // takes up to five minutes. Must match scripts/cronjob-sync.mjs exactly. NO watchingSince: a new declaration.
+  { slug: "phoenix-evidence-offsite-copy", kind: "cron", schedule: "23 * * * *", graceSeconds: 30 * MINUTE },
   // Hourly on :51 (owner, 6 Dec 2026): the Phoenix Support digest. Each fire decides by Cairo's clock
   // whether this is one of the hours the Super Admin set, or the hour the night ends; every other hour it
   // does nothing and still reports, so a stopped job and a quiet hour never look alike. Must match
