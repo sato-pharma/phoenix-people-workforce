@@ -5520,6 +5520,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
         hrefs: [
           "/employees",
           "/employees/record-gaps",
+          "/admin/training-passes",
           "/medical-insurance",
           "/contracts",
           "/resignations",
