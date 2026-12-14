@@ -271,26 +271,54 @@ export async function searchCvLookup(access: AccessContext, query: string): Prom
   const hits: CvLookupHit[] = [];
   for (const id of [...cvOrder, ...applicationOnly]) {
     const row = rowById.get(id);
-    if (!row) continue;
-    const status = text(row.status);
-    hits.push({
-      addedAt: text(row.created_at) || null,
-      appliedFor: text(row.applied_for_job_title),
-      candidateId: id,
-      currentEmployer: text(row.current_employer),
-      currentJobTitle: text(row.current_job_title),
-      email: text(row.email),
-      governorate: text(row.governorate),
-      matchedOn: matchedOnById.get(id) ?? "",
-      name: text(row.full_name) || "Unnamed candidate",
-      phone: text(row.phone),
-      status,
-      statusLabel: candidateStatusLabel(status),
-      university: text(row.university),
-    });
+    if (row) hits.push(toCvLookupHit(id, row, matchedOnById.get(id) ?? ""));
   }
 
   return { hits, query: cleaned, truncated: cvRows.length >= CV_HALF_LIMIT };
+}
+
+function toCvLookupHit(id: string, row: CandidateRow, matchedOn: string): CvLookupHit {
+  const status = text(row.status);
+  return {
+    addedAt: text(row.created_at) || null,
+    appliedFor: text(row.applied_for_job_title),
+    candidateId: id,
+    currentEmployer: text(row.current_employer),
+    currentJobTitle: text(row.current_job_title),
+    email: text(row.email),
+    governorate: text(row.governorate),
+    matchedOn,
+    name: text(row.full_name) || "Unnamed candidate",
+    phone: text(row.phone),
+    status,
+    statusLabel: candidateStatusLabel(status),
+    university: text(row.university),
+  };
+}
+
+/**
+ * The display rows for candidates another search already chose, in the order given — the meaning search
+ * (cv-meaning-search.ts) uses it so both searches show exactly the same row. The CALLER has asserted
+ * `cv_lookup:read`; this reads nothing a caller did not ask for by id. Chunked: an `in` list rides in the URL.
+ */
+export async function loadCvLookupHits(order: Array<{ candidateId: string; matchedOn: string }>): Promise<CvLookupHit[]> {
+  const supabase = recruitmentDb();
+  const rowById = new Map<string, CandidateRow>();
+  const ids = [...new Set(order.map((entry) => entry.candidateId).filter(Boolean))];
+  for (let start = 0; start < ids.length; start += 50) {
+    const { data, error } = await supabase.from("ats_candidates").select(DISPLAY_COLUMNS).in("id", ids.slice(start, start + 50));
+    if (error) throw error;
+    for (const row of (data ?? []) as CandidateRow[]) {
+      const id = text(row.id);
+      if (id) rowById.set(id, row);
+    }
+  }
+  const hits: CvLookupHit[] = [];
+  for (const entry of order) {
+    const row = rowById.get(entry.candidateId);
+    if (row) hits.push(toCvLookupHit(entry.candidateId, row, entry.matchedOn));
+  }
+  return hits;
 }
 
 /**
@@ -310,6 +338,8 @@ export async function searchCvLookup(access: AccessContext, query: string): Prom
  */
 export async function recordCvLookupSearch(input: {
   access: AccessContext;
+  /** "meaning" for the pgvector search (cv-meaning-search.ts); absent = the word search. */
+  mode?: "meaning" | "words";
   query: string;
   resultCount: number;
   truncated: boolean;
@@ -320,10 +350,11 @@ export async function recordCvLookupSearch(input: {
     entityId: actor,
     entityType: "cv_lookup_search",
     newValues: {
+      mode: input.mode ?? "words",
       query: input.query,
       resultCount: input.resultCount,
       truncated: input.truncated,
     },
-    summary: `CV Lookup search "${input.query}" returned ${input.resultCount} candidate(s)`,
+    summary: `CV Lookup ${input.mode === "meaning" ? "meaning " : ""}search "${input.query}" returned ${input.resultCount} candidate(s)`,
   });
 }
