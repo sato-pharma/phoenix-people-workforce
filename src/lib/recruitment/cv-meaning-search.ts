@@ -184,20 +184,6 @@ async function widenWithClaude(typed: string): Promise<string[]> {
   }
 }
 
-/** Claude's widened words, each searched through the CV index. Claude failing still searches what was typed. */
-async function searchWidenedWords(access: AccessContext, typed: string) {
-  let terms: string[];
-  let widened = true;
-  try {
-    terms = await widenWithClaude(typed);
-  } catch {
-    terms = [typed];
-    widened = false;
-  }
-  const perTerm = await Promise.all(terms.map(async (term) => ({ term, ...(await searchCvLookupCvs(access, term)) })));
-  return { ranked: rankCvMeaningMatches(perTerm), terms, truncated: perTerm.some((entry) => entry.truncated), widened };
-}
-
 /**
  * The CVs that match what was typed in meaning, best first: Claude's widened words and the meaning vectors,
  * run at once and merged. `cv_lookup:read`, asserted here as well as at the route. `widenedTo` is the list
@@ -212,8 +198,9 @@ export async function searchCvsByMeaning(
   const cleaned = String(query ?? "").trim().replace(/\s+/g, " ").slice(0, CV_MEANING_MAX_QUERY_LENGTH);
   if (cleaned.length < CV_MEANING_MIN_QUERY_LENGTH) return { hits: [], query: cleaned, truncated: false, widenedTo: [] };
 
-  const [words, near] = await Promise.allSettled([searchWidenedWords(access, cleaned), findCvsNearInMeaning(access, cleaned)]);
-  if (words.status === "rejected") throw words.reason; // the CV index itself failed: a real error, not "unavailable"
+  // Both AI halves first, at once: whether the search can answer is known BEFORE the CV index is read.
+  const [widening, near] = await Promise.allSettled([widenWithClaude(cleaned), findCvsNearInMeaning(access, cleaned)]);
+  const widened = widening.status === "fulfilled";
   const vectorsAnswered = near.status === "fulfilled";
   if (!vectorsAnswered && !(near.reason instanceof CvMeaningVectorsUnavailable)) {
     logWarning("CV meaning vectors failed; the search answered with Claude's words alone", {
@@ -221,13 +208,17 @@ export async function searchCvsByMeaning(
       labels: { event: "cv_meaning_vectors_failed" },
     });
   }
-  if (!words.value.widened && !vectorsAnswered) throw new CvMeaningSearchUnavailable();
+  if (!widened && !vectorsAnswered) throw new CvMeaningSearchUnavailable();
 
-  const hits = await loadCvLookupHits(fuseCvMeaningMatches(words.value.ranked, vectorsAnswered ? near.value : []));
+  // Claude failing still searches what was typed, so the search never finds less than the word search.
+  const terms = widened ? widening.value : [cleaned];
+  const perTerm = await Promise.all(terms.map(async (term) => ({ term, ...(await searchCvLookupCvs(access, term)) })));
+
+  const hits = await loadCvLookupHits(fuseCvMeaningMatches(rankCvMeaningMatches(perTerm), vectorsAnswered ? near.value : []));
   return {
     hits,
     query: cleaned,
-    truncated: words.value.truncated,
-    widenedTo: words.value.widened ? words.value.terms : [],
+    truncated: perTerm.some((entry) => entry.truncated),
+    widenedTo: widened ? terms : [],
   };
 }

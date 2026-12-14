@@ -145,9 +145,10 @@ export async function runCvMeaningSearchTests() {
   assert.ok(/preferProvider: "anthropic"/.test(service), "Claude answers first (owner, 15 Dec 2026)");
   assert.ok(/input: typed,/.test(service), "only what was typed is sent — never a CV");
   assert.ok(/searchCvLookupCvs\(access, term\)/.test(service), "each widened word goes through the gated CV index");
-  assert.ok(/terms = \[typed\];/.test(service), "Claude failing still searches what was typed");
-  assert.ok(/Promise\.allSettled\(\[searchWidenedWords\(access, cleaned\), findCvsNearInMeaning\(access, cleaned\)\]\)/.test(service), "both halves run at once, and one failing never sinks the other");
-  assert.ok(/if \(!words\.value\.widened && !vectorsAnswered\) throw new CvMeaningSearchUnavailable\(\)/.test(service), "unavailable only when both halves are down");
+  assert.ok(/const terms = widened \? widening\.value : \[cleaned\];/.test(service), "Claude failing still searches what was typed");
+  assert.ok(/Promise\.allSettled\(\[widenWithClaude\(cleaned\), findCvsNearInMeaning\(access, cleaned\)\]\)/.test(service), "both halves run at once, and one failing never sinks the other");
+  assert.ok(/if \(!widened && !vectorsAnswered\) throw new CvMeaningSearchUnavailable\(\)/.test(service), "unavailable only when both halves are down");
+  assert.ok(/fuseCvMeaningMatches\(rankCvMeaningMatches\(perTerm\), vectorsAnswered \? near\.value : \[\]\)/.test(service), "the vectors' hits are merged into the answer");
   const vectorsCode = stripComments(read("src/lib/recruitment/cv-meaning-vectors.ts"));
   assert.ok(/await assertPermission\(access, "cv_lookup", "read"\)/.test(vectorsCode), "the vector half asserts the gate");
   assert.ok(/createOpenAiEmbeddings\(/.test(vectorsCode), "the vector comes through the one AI door");
