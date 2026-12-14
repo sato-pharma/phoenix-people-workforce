@@ -130,6 +130,7 @@ const PINNED = [
   "scripts/field-day/print-day.mjs",
   "scripts/field-day/run-nightly.mjs",
   "scripts/fwc-pull.ts",
+  "scripts/generate-egypt-districts.mjs",
   "scripts/headwind-bootstrap.mjs",
   "scripts/headwind-push-apk.ts",
   "scripts/healthchecks-sync.mjs",
