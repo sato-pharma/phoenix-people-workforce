@@ -353,6 +353,59 @@ function theRestoreJobIsPlaceChecksApproveAfterAll() {
   assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
 }
 
+// A waiting validation approved, a building approved and a building declared with no timetable (owner, 14 Dec 2026:
+// Phoenix Support PS-1008 "Approve it after all" and PS-1007 "No-timetable exception"): each is Place checks' own
+// function behind its own route gate, and the runner writes no row itself.
+function theDeskDecisionJobsArePlaceChecksOwnPresses() {
+  assert.deepEqual(plan(["approve-crm-validation", "--review", PHARMACY.toUpperCase()]), { apply: false, job: "approve-crm-validation", reviewId: PHARMACY }, "one review, a dry run until --apply");
+  assert.deepEqual(plan(["approve-crm-building", "--building", PHARMACY, "--apply"]), { apply: true, buildingId: PHARMACY, job: "approve-crm-building" }, "one building");
+  assert.deepEqual(plan(["crm-building-no-timetable", "--building", PHARMACY]), { apply: false, buildingId: PHARMACY, job: "crm-building-no-timetable" }, "one building");
+  refused(["approve-crm-validation"], "the review is named");
+  refused(["approve-crm-validation", "--review", "2b3bbef4"], "a review id is a whole uuid");
+  refused(["approve-crm-validation", "--review", PHARMACY, "--reason", "because"], "no note is sent to the rep");
+  refused(["approve-crm-building"], "the building is named");
+  refused(["crm-building-no-timetable", "--building", "6afea414"], "a building id is a whole uuid");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobOf = (name: string) => {
+    const at = source.indexOf(`async function ${name}(`);
+    assert.ok(at > 0, `${name} is found`);
+    return source.slice(at, source.indexOf("async function ", at + 1));
+  };
+  const review = jobOf("runApproveCrmValidation");
+  assert.match(review, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(review, /decideValidationReview\(viewer, \{ reviewId: plan\.reviewId, decision: "approve" \}\)/, "Place checks' own Approve, with no note");
+  assert.match(review, /before\.review\.status !== "pending"/, "a rejected review is the take-back's, never this job's");
+  const building = jobOf("runApproveCrmBuilding");
+  assert.match(building, /await assertPermission\(owner, "phoenix_crm", "approve"\)/, "the route's own gate");
+  assert.match(building, /decideSharedPlace\(viewer, \{ sharedPlaceId: plan\.buildingId, decision: "approve" \}\)/, "the building's own Approve");
+  const exempt = jobOf("runCrmBuildingNoTimetable");
+  assert.match(exempt, /await assertPermission\(owner, "phoenix_crm", "update"\)/, "the no-timetable route's own gate");
+  assert.match(exempt, /setSharedPlaceNoTimetable\(viewer, \{ sharedPlaceId: plan\.buildingId, declared: true \}\)/, "the one database function's door");
+  for (const job of [review, building, exempt]) assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  for (const name of ["approve-crm-validation", "approve-crm-building", "crm-building-no-timetable"]) assert.ok(source.includes(`plan.job === "${name}") outcome = await`), `${name} is dispatched`);
+}
+
+// The owner's reply on a Phoenix Support ticket (owner, 14 Dec 2026: "Send both" for PS-1007 and PS-1008): the desk's
+// own gate and replyToSupportTicket, and a dry run that never reaches the sender, since the fence holds database
+// writes and not a Telegram send.
+function theSupportReplyJobSendsOnlyOnApply() {
+  assert.deepEqual(plan(["support-reply", "--ticket", "PS-1008", "--text-file", "reply.txt"]), { apply: false, job: "support-reply", textPath: "reply.txt", ticketNumber: 1008 }, "a ticket and a file, a dry run until --apply");
+  assert.deepEqual(plan(["support-reply", "--ticket", "1007", "--text-file", "reply.txt", "--apply"]), { apply: true, job: "support-reply", textPath: "reply.txt", ticketNumber: 1007 }, "the bare number too");
+  refused(["support-reply", "--text-file", "reply.txt"], "the ticket is named");
+  refused(["support-reply", "--ticket", "PS-1008"], "the words come from a file");
+  refused(["support-reply", "--ticket", "ticket-8", "--text-file", "reply.txt"], "a ticket is its number");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const at = source.indexOf("async function runSupportReply(");
+  assert.ok(at > 0, "the support-reply job is found");
+  const job = source.slice(at, source.indexOf("async function ", at + 1));
+  assert.match(job, /await supportChatDesk\(owner\)/, "the desk's own gate");
+  const stop = job.indexOf("if (!plan.apply) {");
+  const send = job.indexOf("await replyToSupportTicket(");
+  assert.ok(stop > 0 && send > stop, "the dry run returns before the sender is called");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.ok(source.includes('plan.job === "support-reply") outcome = await runSupportReply(plan, owner.access)'), "dispatched");
+}
+
 // "Same customer" on the other-line card (owner, 5 Dec 2026: "Approve the 3", Ibrahim Hawas's Pedia doctors in
 // Port Said - Domiat): the card's own answerLineLookalike, one pair a run — the runner writes no row itself.
 function theSameCustomerJobIsTheCardsOwnAnswer() {
@@ -720,6 +773,8 @@ export async function runOwnerOpsRunnerTests() {
   theHiringJobsAreNarrow();
   theMissedVisitsJobIsTheOwnersPanel();
   theRestoreJobIsPlaceChecksApproveAfterAll();
+  theDeskDecisionJobsArePlaceChecksOwnPresses();
+  theSupportReplyJobSendsOnlyOnApply();
   theSameCustomerJobIsTheCardsOwnAnswer();
   theFullNameJobApprovesTheHeldNameAsItStands();
   theFullNameRefusalKeepsTheDoctorsNameAsItStands();
