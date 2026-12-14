@@ -523,6 +523,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     health: { kind: "none", why: NOT_LOGGED_PER_CALL },
   },
   {
+    id: "trusted-timestamps",
+    name: "Trusted timestamps",
+    provider: "FreeTSA, then DigiCert",
+    category: "Hiring",
+    usedFor: "Seals each accepted offer and each recorded resignation with an outside authority's signed time, so anyone can later prove the record existed, unchanged, at that moment.",
+    credential: { kind: "none", why: "Both timestamp authorities are free and public. No key." },
+    health: { kind: "none", why: "Each stamp, and each time neither authority answered, is a row in document_trusted_timestamps." },
+  },
+  {
     id: "sato-website",
     name: "Company website careers feed",
     provider: "Sato Pharma website",

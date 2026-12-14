@@ -9,7 +9,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // geocode, and the public apply form awaits reCAPTCHA — an unbounded hang on Google's side held
 // both requests open with nothing to end them.
 
-const FILES = ["src/lib/google-maps/server.ts", "src/lib/security/recaptcha.ts", "src/lib/security/turnstile.ts"] as const;
+const FILES = ["src/lib/google-maps/server.ts", "src/lib/security/recaptcha.ts", "src/lib/security/turnstile.ts", "src/lib/documents/trusted-timestamp.ts"] as const;
 
 function read(path: string) {
   return stripComments(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));

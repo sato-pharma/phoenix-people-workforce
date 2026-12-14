@@ -1656,6 +1656,23 @@ export const MODULES = [
     keywords: ["complete the resignation", "resignation completed", "resignation workflow", "complete resignation", "vacate the seat", "resign_occupant", "clearance checklist"],
     tables: ["employee_resignations"],
   },
+  // Trusted timestamps (owner, 14 Dec 2026, "Trusted timestamps (FreeTSA, DigiCert)"): an outside RFC 3161
+  // authority seals an accepted offer and a recorded resignation. Its own module, so the offer and
+  // resignation pointers stay under their margins and the rule loads with the code that stamps.
+  {
+    id: "trusted-timestamps",
+    title: "Trusted timestamps — accepted offers and resignations sealed by FreeTSA or DigiCert",
+    scope: "The RFC 3161 stamp on an accepted offer and a recorded resignation: what is hashed, the two authorities, where the token is kept and how anyone verifies it.",
+    globs: [
+      "src/lib/documents/**",
+      "app/api/public/offer-acceptance/**",
+      "app/api/employees/*/resign/**",
+      "tests/*trusted-timestamp*",
+      "supabase/migrations/*trusted_timestamp*",
+    ],
+    keywords: ["trusted timestamp", "freetsa", "digicert", "rfc 3161", "timestamp token", "openssl ts"],
+    tables: ["document_trusted_timestamps"],
+  },
   {
     id: "probation",
     title: "Probation and employee milestones",
