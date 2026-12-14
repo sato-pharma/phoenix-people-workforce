@@ -232,6 +232,7 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, csrfRequired: true, methods: ["POST"], pattern: "/api/admin/seat-view/exit", permission: null, guard: "domain-helper" }),
   tokenApi({ authMode: "webhook-secret", methods: ["POST"], pattern: "/api/webhooks/resend", reason: "Resend webhook signature/secret protected." }),
   tokenApi({ authMode: "webhook-secret", methods: ["POST"], pattern: "/api/webhooks/brevo", reason: "Brevo transactional webhook is protected by a shared secret in the Authorization: Bearer header ONLY, compared in constant time against BREVO_WEBHOOK_SECRET; a request carrying ?token= is refused (audit point 20, 2026-10-26)." }),
+  tokenApi({ authMode: "webhook-secret", methods: ["POST"], pattern: "/api/webhooks/calcom", reason: "Cal.com booking webhook: the X-Cal-Signature-256 HMAC over the raw body is verified against CALCOM_WEBHOOK_SECRET (unset refuses 503) before anything is read; only a BOOKING_CREATED carrying a Phoenix-signed link token books that one CV on the interview calendar." }),
   tokenApi({ authMode: "webhook-secret", methods: ["GET", "POST"], pattern: "/api/webhooks/whatsapp", reason: "GET is Meta's one-time verify-token handshake; POST is protected by the X-Hub-Signature-256 HMAC verified against WHATSAPP_APP_SECRET. Recruitment inbound CV intake." }),
   // Completes WhatsApp coexistence onboarding started on the public /whatsapp-connect page. No Phoenix
   // session exists (the owner runs it on a phone), so it needs a one-time connect link a Super Admin
@@ -2240,6 +2241,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/recruitment/interview-calendar/requests", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "DELETE"], pattern: "/api/recruitment/interview-calendar/requests/*", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/recruitment/interview-calendar/requests/*/schedule", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // Cal.com self-booking link for one CV (14 Dec 2026): book rights + the TA fence in the route; writes nothing.
+  sessionApi({ methods: ["POST"], pattern: "/api/recruitment/interview-calendar/requests/*/calcom-link", permission: null, guard: "domain-helper", csrfRequired: true }),
   // The CV on one request item, read-only — gated by the request itself (getInterviewRequestItemCv).
   sessionApi({ methods: readOnly, pattern: "/api/recruitment/interview-calendar/requests/*/items/*/cv", permission: null, guard: "domain-helper" }),
   // A district manager hands a CV back to the administrator ("area not match — or any other
