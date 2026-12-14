@@ -3,7 +3,9 @@ import type { ReactNode } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { ProductAnalytics } from "@/components/analytics/product-analytics";
 import { AppShell } from "@/components/layout/app-shell";
+import { resolvePostHogKey } from "@/lib/analytics/product-analytics";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { resolveNavigationMode } from "@/lib/auth/permissions";
 import { resolveDocumentTitle } from "@/lib/navigation/module-title";
@@ -74,6 +76,7 @@ export default async function AdminGroupLayout({ children }: { children: ReactNo
 
   return (
     <>
+      <ProductAnalytics projectKey={resolvePostHogKey()} role={access.role ?? null} />
       <AppShell accessContext={access} navigationMode="admin">
               {children}
       </AppShell>
