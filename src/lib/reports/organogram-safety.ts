@@ -121,6 +121,17 @@ export function calculateOrganogramStructureKpis(rows: OrganogramReportRow[]) {
   return summary;
 }
 
+/**
+ * Whether a chart holds any sales seat (medical rep, district, regional or national sales
+ * manager), filled or open. Head Office holds none, so its chart drew four sales-seat cards
+ * reading 0 of 0 and a "National Sales Manager" box that could only repeat the line's name
+ * (owner, 2026-12-14: "fix the Head Office organogram's sales-seat cards"). Read from the seats,
+ * never from the line's name, so any line without a sales force reads the same way.
+ */
+export function organogramHasSalesSeats(kpis: StructureKpiSummary): boolean {
+  return kpis.total.total > 0;
+}
+
 // Base-36 hash of the FULL input string (never a truncated substring), so two
 // distinct DB-unique codes can't collapse to the same suffix just because they
 // share a common tail. This matters concretely for resignation vacancy codes:
