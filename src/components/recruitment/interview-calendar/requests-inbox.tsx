@@ -8,7 +8,7 @@
 // Two panels, each drawn only for who may use it: the INBOX for a caller with book rights (HR and the
 // owners), and MY REQUESTS for a requester (a District Manager and above, or HR). The owner sees both.
 
-import { CalendarCheck2, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Clock3, Inbox, Loader2, Trash2, UserRound, Users } from "lucide-react";
+import { CalendarCheck2, CalendarClock, CheckCircle2, ChevronDown, ChevronRight, Clock3, Inbox, Link2, Loader2, Trash2, UserRound, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { CvPreviewModal } from "@/components/recruitment/cv-preview-modal";
@@ -192,6 +192,7 @@ function RequestCard({
   onOpenBooking,
   readOnly = false,
   request,
+  selfBooking,
   todayKey,
   zoomConnected,
 }: {
@@ -207,6 +208,8 @@ function RequestCard({
    */
   readOnly?: boolean;
   request: InterviewRequest;
+  /** Cal.com is connected: each waiting CV also offers a link the candidate books their own time from. */
+  selfBooking: boolean;
   todayKey: string;
   zoomConnected: boolean;
 }) {
@@ -223,6 +226,31 @@ function RequestCard({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The Cal.com link just made for one CV: "copied", or the link itself when the browser refused the clipboard.
+  const [selfLink, setSelfLink] = useState<{ itemId: string; copied: boolean; url: string } | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
+
+  async function copySelfBookingLink(item: InterviewRequestItem) {
+    setLinking(item.id);
+    setError(null);
+    try {
+      const data = await api.post(`/requests/${encodeURIComponent(request.id)}/calcom-link`, { itemId: item.id });
+      const url = typeof data.url === "string" ? data.url : "";
+      if (!url) throw new Error("No link came back.");
+      let copied = false;
+      try {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+      setSelfLink({ copied, itemId: item.id, url });
+    } catch (reason) {
+      setError(reasonText(reason, "The Cal.com link could not be made."));
+    } finally {
+      setLinking(null);
+    }
+  }
 
   const waiting = request.pendingItemCount;
   const done = request.status !== "cancelled" && waiting === 0;
@@ -326,10 +354,18 @@ function RequestCard({
                 ) : dayPassed && request.status !== "cancelled" ? (
                   <span className="shrink-0 border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[11px] font-bold text-slate-500">Day passed — never booked</span>
                 ) : canBook && request.status !== "cancelled" ? (
-                  <Action onClick={() => setBooking(item)} tone="primary">
-                    <Clock3 className="h-3.5 w-3.5" />
-                    Book time
-                  </Action>
+                  <>
+                    {selfBooking ? (
+                      <Action onClick={() => void copySelfBookingLink(item)} tone="quiet">
+                        {linking === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />}
+                        Copy Cal.com link
+                      </Action>
+                    ) : null}
+                    <Action onClick={() => setBooking(item)} tone="primary">
+                      <Clock3 className="h-3.5 w-3.5" />
+                      Book time
+                    </Action>
+                  </>
                 ) : (
                   <span className="shrink-0 border border-orange-200 bg-orange-50 px-1.5 py-0.5 text-[11px] font-bold text-orange-800">{readOnly ? "Waiting for a time" : "Waiting for HR"}</span>
                 )}
@@ -366,6 +402,15 @@ function RequestCard({
               </div>
             )
           ) : null}
+          {selfLink ? (
+            <div className="mt-2">
+              <NoteLine tone="emerald">
+                {selfLink.copied ? "Cal.com link copied. " : "Copy this link: "}
+                {selfLink.copied ? null : <span className="break-all font-mono text-[11px]">{selfLink.url} </span>}
+                Send it to {request.items.find((item) => item.id === selfLink.itemId)?.candidateName ?? "the candidate"} — the time they pick lands on this calendar by itself. Phoenix sends nothing.
+              </NoteLine>
+            </div>
+          ) : null}
           {error ? <div className="mt-2"><ErrorLine>{error}</ErrorLine></div> : null}
         </div>
       ) : null}
@@ -399,6 +444,7 @@ function RequestCard({
 function useRequests(api: CalendarApi, path: string, enabled: boolean, reloadSignal: number) {
   const [requests, setRequests] = useState<InterviewRequest[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selfBooking, setSelfBooking] = useState(false);
 
   const reload = useCallback(() => {
     if (!enabled) return;
@@ -408,6 +454,7 @@ function useRequests(api: CalendarApi, path: string, enabled: boolean, reloadSig
       .then((data) => {
         if (live) {
           setRequests(Array.isArray(data.requests) ? (data.requests as InterviewRequest[]) : []);
+          setSelfBooking(data.selfBooking === true);
           setError(null);
         }
       })
@@ -428,6 +475,7 @@ function useRequests(api: CalendarApi, path: string, enabled: boolean, reloadSig
     error,
     replace: (next: InterviewRequest) => setRequests((current) => (current ?? []).map((request) => (request.id === next.id ? next : request))),
     requests,
+    selfBooking,
     remove: (id: string) => setRequests((current) => (current ?? []).filter((request) => request.id !== id)),
   };
 }
@@ -522,6 +570,7 @@ export function InterviewRequestPanels({
                     readOnly={!canBook}
                     request={request}
                     todayKey={todayKey}
+                    selfBooking={inbox.selfBooking}
                     zoomConnected={zoomConnected}
                   />
                 ))}
@@ -544,6 +593,7 @@ export function InterviewRequestPanels({
                       readOnly={!canBook}
                       request={request}
                       todayKey={todayKey}
+                      selfBooking={inbox.selfBooking}
                       zoomConnected={zoomConnected}
                     />
                   ))}
@@ -591,6 +641,7 @@ export function InterviewRequestPanels({
                         onOpenBooking={onOpenBooking}
                         request={request}
                         todayKey={todayKey}
+                        selfBooking={inbox.selfBooking}
                         zoomConnected={zoomConnected}
                       />
                     ))}
@@ -612,6 +663,7 @@ export function InterviewRequestPanels({
                           onOpenBooking={onOpenBooking}
                           request={request}
                           todayKey={todayKey}
+                          selfBooking={inbox.selfBooking}
                           zoomConnected={zoomConnected}
                         />
                       ))}
