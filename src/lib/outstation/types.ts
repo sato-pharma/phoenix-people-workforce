@@ -234,7 +234,8 @@ export type OutstationCaptureResult = {
   residenceLongitude: number | null;
   routeAlternatives: OutstationRouteAlternative[];
   routePolyline: string | null;
-  routeProvider: "google_maps";
+  /** Where the road distance came from: Google, or the free backup when Google gave none (14 Dec 2026). */
+  routeProvider: "google_maps" | "openrouteservice";
   routeError: string | null;
   selectedRouteIndex: number | null;
   selectedRouteReason: "fastest_duration" | null;
