@@ -143,6 +143,7 @@ const PINNED = [
   "scripts/marketing-list-check.ts",
   "scripts/marketing-pharmacy-code-questions.ts",
   "scripts/master-map-preview.ts",
+  "scripts/measure-cv-lookup-fit.mjs",
   "scripts/measure-production-planning-fit.mjs",
   "scripts/memory-index-reachability.mjs",
   "scripts/merge-duplicate-cv-candidates.ts",
