@@ -214,6 +214,41 @@ Specs named `*.data-bearing.spec.ts` only run when these environment variables a
 
 These test against real data and require valid credentials.
 
+## AI evals (promptfoo, on demand — never in CI)
+
+`evals/` holds a [promptfoo](https://www.promptfoo.dev) suite that asks: are the answers of **Phoenix
+Support's assistant** (`src/lib/support-bot/assistant.ts`) and of **CV screening** (`extractCvFieldsFromBytes`,
+`src/lib/recruitment/cv-extraction.ts`) as good as they were? Run it after changing a prompt, a model, the
+guide pages or the CV schema, and compare.
+
+```bash
+node scripts/ai-evals.mjs                          # every case (19), through promptfoo 0.128.0
+node scripts/ai-evals.mjs --filter-pattern cv-     # vetted promptfoo flags pass through (-o results.json, --repeat 3, …)
+node scripts/ai-evals.mjs -- --any-promptfoo-flag  # any other promptfoo flag goes after a bare --
+node scripts/ai-evals.mjs --case cv-ar-accountant  # one case without promptfoo: the answer and each check
+node scripts/ai-evals.mjs --list                   # the case ids
+```
+
+- **It needs an AI key**: `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`, from the environment or `.env.local`.
+  Every case asks a real model, so every run costs a few cents; nothing is cached (`--no-cache`).
+- **It is not in CI and not in the required checks** — no workflow runs it, and
+  `tests/ai-evals-suite.test.ts` fails if one ever names it. promptfoo is not a dependency either: the script
+  fetches it at one exact version (`PROMPTFOO_VERSION` in `scripts/ai-evals.mjs`).
+- **Through the one AI door.** The only provider is `evals/providers/phoenix-door.mjs`, which calls the app's
+  own code: the desk's request (`supportAssistantRequest`) sent by `createOpenAiResponseText` and read back by
+  `parseSupportAssistantAnswer`, and the real CV read on a `.docx` made from the case (`forceModel: true`, so a
+  model really reads it). Never a promptfoo `openai:`/`anthropic:` provider and never a model-graded check —
+  every grader is a plain function in `evals/graders.mjs`.
+- **It writes nothing.** The script hands the eval the AI keys and nothing that reaches the database, a mailer,
+  Telegram or Langfuse, and sets `PHOENIX_TEST_SUITE=1` and `NODE_ENV=test` so the AI telemetry and the error
+  log stay silent; the provider refuses to run otherwise. The support bot's two database steps (the daily AI
+  ceiling and the AI-use row) are left out on purpose.
+- **Made-up fixtures only** (`evals/cases/`): invented names, `example.com` e-mails, no phone numbers, no
+  national IDs, links on a made-up host. The guide mode is handed every rep page as written in the code (the
+  owner's own edits live in the database and are not read).
+- Adding a case: append it to `evals/cases/support-bot.mjs` or `evals/cases/cv-screening.mjs` with at least
+  two checks; `tests/ai-evals-suite.test.ts` (in the ordinary suite, no AI) checks the shape.
+
 ## Test Categories
 
 | Category | Examples |
