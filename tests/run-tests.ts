@@ -1471,6 +1471,7 @@ import { runResignationInboxActionsTests } from "./resignation-inbox-actions.tes
 import { runApprovalHistoryFinalStateTests } from "./approval-history-final-state.test.ts";
 import { runApprovePlansPageSpeedTests } from "./approve-plans-page-speed.test.ts";
 import { runAiOneDoorTests } from "./ai-one-door.test.ts";
+import { runAiEvalsSuiteTests } from "./ai-evals-suite.test.ts";
 import { runApprovalsOneDoorTests } from "./approvals-one-door.test.ts";
 import { runApprovalsOneInterfaceTests } from "./approvals-one-interface.test.ts";
 import { runPhoenixPerformanceAccelerationTests } from "./phoenix-performance-acceleration.test.ts";
@@ -3474,7 +3475,6 @@ import { runEvidenceOffsiteCopyTests } from "./evidence-offsite-copy.test.ts";
 import { runOutstationBackupRouteTests } from "./outstation-backup-route.test.ts";
 import { runLangfuseTracesTests } from "./langfuse-traces.test.ts";
 import { runEgyptDistrictsTests } from "./egypt-districts.test.ts";
-import { runAiEvalsSuiteTests } from "./ai-evals-suite.test.ts";
 import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
@@ -6460,6 +6460,7 @@ await runTest("Other Approvals offers Approve, Reject and Mark Under Review from
 await runTest("approval history shows the request's FINAL outcome, every product, names only and readable formats", runApprovalHistoryFinalStateTests);
 await runTest("the approve-plans page reads only the plan module, own plan headers and one role batch (6-13 s on production)", runApprovePlansPageSpeedTests);
 await runTest("every AI call goes through the one door that reaches OpenAI and both Anthropic accounts", runAiOneDoorTests);
+await runTest("the AI evals (evals/, run on demand by node scripts/ai-evals.mjs, never in CI): the promptfoo config parses, its one provider is Phoenix's own door — the support bot's real request and parse, the real CV read — never a promptfoo openai:/anthropic: provider or a model-graded check, every case has deterministic checks, the fixtures are made up, and the eval gets the AI keys but no database address or key", runAiEvalsSuiteTests);
 await runTest("every approval notice goes through the one approvals door, tagged in metadata only (REC-032)", runApprovalsOneDoorTests);
 await runTest("every approval decision wears the one approvals interface — same look and words on every screen (REC-032)", runApprovalsOneInterfaceTests);
 await runTest("signed-out pages go straight to sign-in, the exclusion function reads base tables, and independent page reads run together (performance brief, 2026-10-23)", runPhoenixPerformanceAccelerationTests);
@@ -13597,7 +13598,6 @@ await runTest("the off-site copy of the evidence photos in Cloudflare R2 (owner,
 await runTest("an outstation claim Google could not measure takes its road distance from the free backup (openrouteservice, 14 Dec 2026) — asked only after Google and the stored route, never with no key or a (0, 0) point, never throwing, and the claim always waits for HR with the figure, the policy minimum and the OpenStreetMap credit in its reason", runOutstationBackupRouteTests);
 await runTest("every AI call is traced in Langfuse (owner, 14 Dec 2026): off until LANGFUSE_SECRET_KEY and LANGFUSE_PROJECT_ID are both set, never from the suite or a laptop, sent to the EU cloud written out, one span carrying only the feature, model, account, outcome, time and tokens — never the question or the answer — answered calls capped a Cairo day under the free plan, failures always, and every call reaches the trace before the no-row return", runLangfuseTracesTests);
 await runTest("the district a Place checks photo was taken in (14 Dec 2026): Egypt's 403 official districts, simplified and read with Turf — Tahrir is Qasr El Nil, the Pyramids are Al Ahram, a point at sea or (0, 0) is in none, the licence credit travels with the data, the map is server-only, and the place-check advice is never fed it", runEgyptDistrictsTests);
-await runTest("the AI evals (evals/, run on demand by node scripts/ai-evals.mjs, never in CI): the promptfoo config parses, its one provider is Phoenix's own door — the support bot's real request and parse, the real CV read — never a promptfoo openai:/anthropic: provider or a model-graded check, every case has deterministic checks, the fixtures are made up, and the eval gets the AI keys but no database address or key", runAiEvalsSuiteTests);
 await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
