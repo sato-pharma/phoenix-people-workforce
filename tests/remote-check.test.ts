@@ -101,7 +101,13 @@ export async function runRemoteCheckTests(): Promise<void> {
   assert.match(SRC, /isProtectedDispatchRef\(branch\)/, "the script no longer asks whether it is on a protected branch");
 
   // ── 2. FLAGS: NAMED, NEVER IGNORED ────────────────────────────────────────────────────────────
-  assert.deepEqual(parseArgs(["typecheck"]), { positional: ["typecheck"], dispatch: false, retired: [], unknown: [] });
+  assert.deepEqual(parseArgs(["typecheck"]), { positional: ["typecheck"], dispatch: false, retired: [], unknown: [], pr: null });
+  assert.equal(parseArgs(["all", "--pr", "1138"]).pr, "1138", "--pr takes the next argument as the number");
+  assert.equal(parseArgs(["--pr=#1138"]).pr, "1138", "the inline form, with an optional #");
+  assert.deepEqual(parseArgs(["all", "--pr", "1138"]).positional, ["all"], "the number is not mistaken for a stage");
+  assert.deepEqual(parseArgs(["--pr", "abc"]).unknown, ["--pr abc"], "a value that is not a number is refused, never read as another PR");
+  assert.deepEqual(parseArgs(["lint", "--pr"]).unknown, ["--pr"], "a missing number is refused");
+  assert.equal(parseArgs(["--pr", "1", "--pr", "2"]).unknown.length, 1, "a second --pr is refused, never silently preferred");
   for (const alias of ["--dispatch", "--actions", "--urgent"]) {
     assert.equal(parseArgs(["test", alias]).dispatch, true, `${alias} must arm the dispatch`);
   }
@@ -293,6 +299,8 @@ export async function runRemoteCheckTests(): Promise<void> {
         // error, so a regression to it reads as "no PR" and fails the open-PR cases below.
         'if (argv[0] === "pr" && argv[1] === "list") { console.error("HTTP 403: GraphQL is not available"); process.exit(1); }',
         'if (argv[0] === "api" && /^repos\\/[^?]+\\/pulls\\?/.test(argv[1] || "")) { if (fx.openPr) process.stdout.write(String(fx.openPr) + "\\n"); process.exit(0); }',
+        // `--pr <n>` asks for one PR by number (REST); the fixture's `prByNumber` answers, as the --jq @tsv line would.
+        'if (argv[0] === "api" && /^repos\\/[^?]+\\/pulls\\/\\d+$/.test(argv[1] || "")) { if (!fx.prByNumber) { console.error("HTTP 404: Not Found"); process.exit(1); } const p = fx.prByNumber; process.stdout.write([p.state, p.sha, p.ref, p.mergedAt || ""].join("\\t") + "\\n"); process.exit(0); }',
         'if (argv[0] === "api") {',
         '  const jq = argv[argv.indexOf("--jq") + 1] || "";',
         '  const m = /\\.path == "([^"]+)" and \\.event == "([^"]+)"/.exec(jq);',
@@ -453,6 +461,32 @@ export async function runRemoteCheckTests(): Promise<void> {
       assert.equal(r.code, 0, `main's own green push run answers:\n${r.text}`);
       assert.equal(r.dispatched, false, "a dispatch on main joins the production deploy gate's concurrency group — never");
       assert.doesNotMatch(r.calls.join("\n"), /pr list|\/pulls\?/, "main is not looked up as a PR branch");
+    }
+    // l — `--pr <n>` reads THAT PR's own run for ITS head commit, from a checkout that is on another branch
+    // and has not even been pushed (15 Dec 2026: the fold removed #1138's worktree, so nothing could read it).
+    // A merged PR is still read. Nothing is dispatched and the checkout's branch is never looked up.
+    {
+      const { dir } = repo("l", "codex/unrelated-l", false);
+      const prSha = "a".repeat(40);
+      const r = run(dir, prSha, { prByNumber: { state: "closed", sha: prSha, ref: "codex/memory-fold-x", mergedAt: "2026-12-15T00:00:00Z" }, runs: [prRun(prSha)], jobs: green() }, "all", "--pr", "1138");
+      assert.equal(r.code, 0, `a PR read by number must PASS on its own green run:\n${r.text}`);
+      assert.match(r.text, new RegExp(`remote-check: PASS — ${short(prSha)}`), "the verdict names the PR's head, not this checkout's HEAD");
+      assert.match(r.text, /PR #1138 by number \(merged\)/, "it says which PR, and that it is merged");
+      assert.match(r.text, /build left out/, "a PR never builds, by number too");
+      assert.equal(r.dispatched, false, "reading a PR by number never dispatches");
+      assert.doesNotMatch(r.calls.join("\n"), /\/pulls\?/, "the checkout's branch is never looked up as a PR");
+      assert.ok(r.calls.some((l) => l.startsWith("api repos/{owner}/{repo}/pulls/1138")), "it asks GitHub for PR 1138 by number");
+    }
+    // l2 — by number, refused at once: an unknown PR (exit 2, never a PASS), a non-number, and --dispatch beside it.
+    {
+      const { dir, sha } = repo("l2", "codex/feature-l2", true);
+      const missing = run(dir, sha, { runs: [] }, "lint", "--pr", "999999");
+      assert.equal(missing.code, 2, `a PR GitHub does not have could not start:\n${missing.text}`);
+      assert.doesNotMatch(missing.text, /remote-check: PASS/);
+      assert.equal(run(dir, sha, {}, "lint", "--pr", "abc").code, 2, "a non-numeric PR is refused");
+      const withDispatch = run(dir, sha, {}, "lint", "--pr", "5", "--dispatch");
+      assert.equal(withDispatch.code, 2, "--pr never dispatches");
+      assert.equal(withDispatch.dispatched, false);
     }
     // k — the retired box flags and an unknown flag are refused before git or GitHub are touched.
     {
