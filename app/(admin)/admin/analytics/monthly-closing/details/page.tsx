@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { ClosingDetailsStandalone } from "@/components/sales/closing-details-standalone";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
-import { assertPermission } from "@/lib/auth/permissions";
+import { assertPermission, canAccess } from "@/lib/auth/permissions";
 import { resolveAuthenticatedPageAccess } from "@/lib/auth/page-access";
 import { canOpenClosingDetailsPage } from "@/lib/sales/closing-details-page-access";
 import { canViewRestrictedProducts } from "@/lib/sales/access-scope";
@@ -20,9 +20,16 @@ export default async function ClosingDetailsPage() {
   await assertPermission(access, "sales", "read");
   if (!canOpenClosingDetailsPage(access.role)) redirect(resolveLandingPathForRole(access.role));
 
+  // "Filter in browser" downloads the whole month into the browser, so it asks what the Export XLSX
+  // asks: sales:export. Its routes check the same on the server; this only decides whether to draw it.
+  const browserFilter = await canAccess(access, "sales", "export");
+
   return (
     <div className="space-y-6">
-      <ClosingDetailsStandalone canRevealConfidential={canViewRestrictedProducts(access.role)} />
+      <ClosingDetailsStandalone
+        browserFilter={browserFilter}
+        canRevealConfidential={canViewRestrictedProducts(access.role)}
+      />
     </div>
   );
 }

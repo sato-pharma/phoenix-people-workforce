@@ -4,6 +4,7 @@ import { CalendarRange, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { AdminInsightChip, AdminPageHero, AdminTableShell } from "@/components/admin/admin-design-system";
+import { ClosingDetailsBrowserFilter } from "@/components/sales/closing-details-browser-filter";
 import { ClosingDetailsPanel } from "@/components/sales/closing-details-panel";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
@@ -52,7 +53,14 @@ function PickerOrLocked({
   );
 }
 
-export function ClosingDetailsStandalone({ canRevealConfidential = false }: { canRevealConfidential?: boolean }) {
+export function ClosingDetailsStandalone({
+  browserFilter = false,
+  canRevealConfidential = false,
+}: {
+  /** The "Filter in browser" panel under the table — the admin Details page only. */
+  browserFilter?: boolean;
+  canRevealConfidential?: boolean;
+}) {
   const [lines, setLines] = useState<string[]>([]);
   const [periods, setPeriods] = useState<string[]>([]);
   const [line, setLine] = useState<string>("");
@@ -139,6 +147,8 @@ export function ClosingDetailsStandalone({ canRevealConfidential = false }: { ca
           />
         )}
       </AdminTableShell>
+
+      {browserFilter && isReady ? <ClosingDetailsBrowserFilter line={line || null} period={period || null} /> : null}
     </div>
   );
 }
