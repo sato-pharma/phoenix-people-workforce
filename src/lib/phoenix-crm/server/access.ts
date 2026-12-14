@@ -128,6 +128,25 @@ export const resolvePhoenixCrmViewer = cache(buildPhoenixCrmViewer);
 async function buildPhoenixCrmViewer(access: AccessContext): Promise<PhoenixCrmViewer> {
   const hrId = personKey(access.hrId);
   if (!hrId) throw forbiddenError("Your account is not linked to an HR record.");
+  return buildPhoenixCrmViewerOn(access, hrId);
+}
+
+/**
+ * A READ-ONLY view of the module built on SOMEONE ELSE's HR record, for a login that has none of its own
+ * (14 Dec 2026: a login with no HR record opened Employee 360 and both Phoenix CRM sections read "Could
+ * not be read", because the viewer above refuses an unlinked login — while Employee 360 replaces the
+ * viewer's own person and scope with the subject's anyway). Employee 360 is its ONE caller, and only
+ * after the page itself decided the viewer may open the subject: it narrows the answer to the subject and
+ * switches every write and approval off. Every other screen keeps `resolvePhoenixCrmViewer`, which still
+ * refuses an unlinked login.
+ */
+export const resolvePhoenixCrmViewerOfSubject = cache(async (access: AccessContext, subjectHrId: string): Promise<PhoenixCrmViewer> => {
+  const hrId = personKey(subjectHrId);
+  if (!hrId) throw notFoundError("This person has no HR record.");
+  return buildPhoenixCrmViewerOn(access, hrId);
+});
+
+async function buildPhoenixCrmViewerOn(access: AccessContext, hrId: string): Promise<PhoenixCrmViewer> {
   const [org, config, canCreate, canApprove, canUpdate, productManagers, trainingManagers] = await Promise.all([
     loadPhoenixCrmOrg(),
     loadPhoenixCrmConfig(),
