@@ -591,6 +591,16 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     notes: ["Last success and last failure are the daily check that both files arrived, are recent and are large enough."],
   },
   {
+    id: "evidence-offsite-copy",
+    name: "Off-site copy of the evidence photos",
+    provider: "Cloudflare R2",
+    category: "Monitoring and backup",
+    usedFor: "Every hour, a copy of each new evidence photo and document (field visits, trips, marketing, direct orders, licences) kept outside Supabase. Nothing is ever deleted there.",
+    credential: { kind: "env", anyOf: [["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_EVIDENCE_BUCKET"]] },
+    health: { kind: "heartbeat", slugs: ["phoenix-evidence-offsite-copy"] },
+    notes: ["The four settings live on the worker service. Until they are set, the hourly check fails and says R2 is not set up."],
+  },
+  {
     id: "langfuse",
     name: "AI call traces",
     provider: "Langfuse, EU cloud",

@@ -45463,6 +45463,36 @@ $$;
 ALTER FUNCTION public.phx_stamp_vacancy_seat_from_predecessor() OWNER TO postgres;
 
 --
+-- Name: phx_storage_objects_for_offsite_copy(text[], text, text, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text DEFAULT NULL::text, p_after_name text DEFAULT NULL::text, p_limit integer DEFAULT 5000) RETURNS TABLE(bucket_id text, name text, size bigint, mimetype text, created_at timestamp with time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO ''
+    SET statement_timeout TO '60s'
+    AS $$
+  select o.bucket_id,
+         o.name,
+         coalesce((o.metadata ->> 'size')::bigint, 0) as size,
+         o.metadata ->> 'mimetype' as mimetype,
+         o.created_at
+    from storage.objects o
+   where o.bucket_id = any (p_buckets)
+     and o.name is not null
+     and (p_after_bucket is null or (o.bucket_id, o.name) > (p_after_bucket, p_after_name))
+   order by o.bucket_id, o.name
+   limit least(greatest(coalesce(p_limit, 5000), 1), 10000);
+$$;
+
+ALTER FUNCTION public.phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text, p_after_name text, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text, p_after_name text, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text, p_after_name text, p_limit integer) IS 'The evidence files to copy off-site to Cloudflare R2, a page at a time in (bucket, path) order. Read-only. service_role only. src/lib/offsite-copy/evidence-offsite-copy.ts';
+
+--
 -- Name: phx_suggest_direct_order_pharmacies(text, numeric, integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -110438,6 +110468,13 @@ GRANT ALL ON FUNCTION public.phx_stamp_total_experience_as_of() TO service_role;
 
 REVOKE ALL ON FUNCTION public.phx_stamp_vacancy_seat_from_predecessor() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_stamp_vacancy_seat_from_predecessor() TO service_role;
+
+--
+-- Name: FUNCTION phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text, p_after_name text, p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text, p_after_name text, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text, p_after_name text, p_limit integer) TO service_role;
 
 --
 -- Name: FUNCTION phx_suggest_direct_order_pharmacies(p_name text, p_min_score numeric, p_limit integer); Type: ACL; Schema: public; Owner: postgres

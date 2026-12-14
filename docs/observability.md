@@ -818,6 +818,7 @@ policy):
    | `phoenix-github-workflow-watch` | `21 * * * *` | 30m | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-run-deploy-drift-check` | `9,39 * * * *` | 1h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-tablet-fleet-watch` | `11 * * * *` | 30m | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
+   | `phoenix-evidence-offsite-copy` | `23 * * * *` | 30m | cron-job.org on the WORKER, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-support-digest` | `51 * * * *` | 30m | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-support-watch` | `7,17,29,47 * * * *` | 1h | cron-job.org, armed on merge by `cron-autoarm.yml` · **in-house only** |
    | `phoenix-crm-daily-digest` | `55 6 * * *` | 2h | cron-job.org job `8526396` · **in-house only** |
@@ -963,6 +964,7 @@ policy):
    | `phoenix-github-workflow-watch` | `platform in-house-only silent-when-clean` | Asks GitHub hourly when each scheduled check last succeeded, and alerts on its own when one is overdue. A red means the watch itself is blind: no token, a refusal, or GitHub silent for over three hours. |
    | `phoenix-run-deploy-drift-check` | `platform in-house-only` | Starts `deploy-drift-check.yml` on GitHub every 30 minutes, because GitHub's own schedule for it fired 53 times in 20 days (measured 10 Dec 2026). A red means the dispatch failed (an unset or refused token, or GitHub unreachable), so nothing is checking that production serves `main`. |
    | `phoenix-tablet-fleet-watch` | `platform in-house-only silent-when-clean` | Reads the Headwind device list hourly and tells the Super Admin alone about a tablet held by a rep that is silent or has no location fix for over 72 hours. Nothing reaches a tablet or a rep. A red means the watch is blind: settings missing, a refusal, the custody register unreadable, an empty fleet, or the server silent for over three hours. |
+   | `phoenix-evidence-offsite-copy` | `platform in-house-only silent-when-clean` | Copies every evidence file Cloudflare R2 does not hold yet (field photos, trips, marketing, direct orders, licences), on the worker, hourly; never deletes there. A red means R2 is not set up, a file could not be copied, or a file has waited over 48 hours while a run copied nothing. |
    | `phoenix-support-digest` | `hr in-house-only silent-when-clean` | Phoenix Support's hourly check of whether this is one of the hours the Super Admin set, or the hour the night ends; at those hours it repeats the support chats still waiting for an answer, in the recipient's own chat with the support bot or on the bell, Telegram and the phone. Every other hour, and an hour with nothing waiting, sends nothing. A red means waiting chats were not repeated. |
    | `phoenix-support-watch` | `hr in-house-only silent-when-clean` | Phoenix Support's watch, four times an hour. Every fire looks for a screen failing for several people and proposes an outage notice to the Super Admin alone. The first fire of each Cairo hour sends the reminders for a returned request and a new joiner's next guide page, and on its day the weekly report. A red means a failing screen may go unnoticed, or reminders and the report were not sent. |
    | `phoenix-interview-reminders` | `recruitment in-house-only silent-when-clean` | Reminds each person chosen to conduct an interview, the evening before and an hour before, in-app, email and Telegram. A red means an interviewer may be given no reminder at all. |
@@ -1630,6 +1632,37 @@ A new outside service gets its entry in the pull request that adds it.
   account. It is a setting in Groq's console, under Data Controls, and it is on the owner's list.
 
 Pinned by `tests/integrations-registry.test.ts`.
+
+## The off-site copy of the evidence photos (14 December 2026)
+
+The owner's words: "Cloudflare R2. An off-site copy of the evidence photos. The Drive backup covers only the
+database and the code." The nightly Drive backups (`infra/code-backup/`) hold the database and the code; the
+files in Supabase Storage were in Supabase alone. This job puts a second copy of the evidence files somewhere else.
+
+- **What is copied.** `EVIDENCE_BUCKETS` in `src/lib/offsite-copy/evidence-offsite-copy.ts`: the field-CRM photos,
+  the field camera, outstation evidence, marketing and marketing-finance evidence, direct-order evidence and invoices,
+  and the pharmacy licences. Never WhatsApp media, CVs or error screenshots.
+- **How.** `/api/cron/evidence-offsite-copy` runs on the WORKER at minute 23 of every hour (cron-job.org, slug
+  `phoenix-evidence-offsite-copy`, 30-minute grace). It lists the buckets through
+  `phx_storage_objects_for_offsite_copy` (security definer, `service_role` only, keyset-paged), lists R2, and copies
+  what R2 lacks, oldest first, four at a time, for up to 230 seconds. The R2 key is `<bucket>/<path>`, the file
+  exactly as stored. `?dryRun=1` counts without copying.
+- **It never deletes**, in R2 or in Supabase: a photo deleted or lost in Supabase must survive off-site. Never add
+  a delete.
+- **No S3 library.** R2 is signed by hand with AWS Signature Version 4 in `src/lib/offsite-copy/r2.ts`, pinned
+  against AWS's own worked examples; `@aws-sdk/client-s3` is stubbed in this repo on purpose.
+- **Settings.** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_EVIDENCE_BUCKET` on the worker
+  service only. Until all four are set the heartbeat FAILS and says R2 is not set up; it also fails when a file could
+  not be copied, or when the oldest missing file is more than 48 hours old (the copy is falling behind).
+- **Size and cost.** On 14 December 2026 the evidence buckets held about 4.5 GB and grew about 1.7 GB a month.
+  R2's free 10 GB lasts about three months; after that it is about $0.015 per GB a month, with no charge for reading
+  it back out.
+- **Setting it up is one command** (owner, 14 Dec 2026: "automate this"). In Cloudflare he turns R2 on (a card on
+  file) and makes one custom "setup key" (Account · Workers R2 Storage · Edit, User · API Tokens · Edit); then, in
+  his own PowerShell, `node scripts/setup-r2-evidence-copy.mjs`. It asks for the setup key without showing it, makes
+  the bucket `phoenix-evidence` in Western Europe, makes a key for that bucket only, proves it by listing the bucket,
+  sends the four settings to the worker through stdin, and deletes the setup key. No key is printed or written down.
+- Pinned by `tests/evidence-offsite-copy.test.ts`; module memory `.claude/rules/platform-offsite-copy.md`.
 
 ## The crash screenshot — what the employee saw
 

@@ -331,6 +331,15 @@ const JOBS = {
     // One GitHub call, answered 204 at once.
     requestTimeout: 30,
   },
+  "evidence-offsite-copy": {
+    base: WORKER,
+    title: "Phoenix — copy the evidence photos off-site to Cloudflare R2",
+    path: "/api/cron/evidence-offsite-copy",
+    // Hourly on :23 (owner, 14 Dec 2026), on the worker: it downloads and uploads files for up to four
+    // minutes, which the page server must never carry. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [-1], minutes: [23], mdays: [-1], months: [-1], wdays: [-1] },
+    requestTimeout: 300,
+  },
   "tablet-fleet-watch": {
     title: "Phoenix — watch the rep tablets",
     path: "/api/cron/tablet-fleet-watch",
