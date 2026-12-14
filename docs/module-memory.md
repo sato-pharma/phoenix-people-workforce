@@ -198,6 +198,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `platform-ai` — Platform — the one door to an AI provider, the second provider and where an AI address comes from | `src/lib/ai/**` and 3 more |
 | `platform-design-tokens` — Platform — design tokens, the form kit and the square-edge look | `src/components/ui/{form-kit,form-tokens,brand-tokens}*` and 3 more |
 | `platform-observability` — Platform — structured logging, the error log and the audit trail's own persistence | `src/lib/observability/**` and 17 more |
+| `platform-offsite-copy` — Platform — the off-site copy of the evidence photos (Cloudflare R2) | `src/lib/offsite-copy/**` and 3 more |
 | `database` — Database, migrations and Supabase | `supabase/**` and 2 more |
 | `database-migrations` — Database — migrations, their ledger and the routes that apply them | `supabase/migrations/**` and 11 more |
 | `engineering` — Engineering — CI, tests, scripts and deploys | `.github/**` and 7 more |

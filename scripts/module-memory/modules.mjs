@@ -2291,6 +2291,21 @@ export const MODULES = [
     keywords: ["error monitor", "app_error_events", "system audit", "new error alert", "structured log", "logError", "audit outbox", "audit_logs", "job failure", "integrations page", "integration registry"],
     tables: ["app_error", "audit_log"],
   },
+  // Its own module from the start (14 Dec 2026): its rule would have taken `platform-observability` to a
+  // 4,028-byte pointer against the 4,000-byte margin, and none of it is read while editing the error log.
+  {
+    id: "platform-offsite-copy",
+    title: "Platform — the off-site copy of the evidence photos (Cloudflare R2)",
+    scope: "The hourly copy of the evidence buckets from Supabase Storage into Cloudflare R2: the hand-signed R2 client, the copy job, its worker route and heartbeat, and the storage-listing function it reads.",
+    globs: [
+      "src/lib/offsite-copy/**",
+      "app/api/cron/evidence-offsite-copy/**",
+      "tests/evidence-offsite-copy*",
+      "supabase/migrations/*offsite_copy*",
+    ],
+    keywords: ["cloudflare r2", "r2 bucket", "off-site copy", "offsite copy", "evidence photos backup", "evidence-offsite-copy"],
+    tables: [],
+  },
   {
     id: "database",
     title: "Database, migrations and Supabase",

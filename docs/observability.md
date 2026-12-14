@@ -1633,6 +1633,32 @@ A new outside service gets its entry in the pull request that adds it.
 
 Pinned by `tests/integrations-registry.test.ts`.
 
+## The off-site copy of the evidence photos (14 December 2026)
+
+The owner's words: "Cloudflare R2. An off-site copy of the evidence photos. The Drive backup covers only the
+database and the code." The nightly Drive backups (`infra/code-backup/`) hold the database and the code; the
+files in Supabase Storage were in Supabase alone. This job puts a second copy of the evidence files somewhere else.
+
+- **What is copied.** `EVIDENCE_BUCKETS` in `src/lib/offsite-copy/evidence-offsite-copy.ts`: the field-CRM photos,
+  the field camera, outstation evidence, marketing and marketing-finance evidence, direct-order evidence and invoices,
+  and the pharmacy licences. Never WhatsApp media, CVs or error screenshots.
+- **How.** `/api/cron/evidence-offsite-copy` runs on the WORKER at minute 23 of every hour (cron-job.org, slug
+  `phoenix-evidence-offsite-copy`, 30-minute grace). It lists the buckets through
+  `phx_storage_objects_for_offsite_copy` (security definer, `service_role` only, keyset-paged), lists R2, and copies
+  what R2 lacks, oldest first, four at a time, for up to 230 seconds. The R2 key is `<bucket>/<path>`, the file
+  exactly as stored. `?dryRun=1` counts without copying.
+- **It never deletes**, in R2 or in Supabase: a photo deleted or lost in Supabase must survive off-site. Never add
+  a delete.
+- **No S3 library.** R2 is signed by hand with AWS Signature Version 4 in `src/lib/offsite-copy/r2.ts`, pinned
+  against AWS's own worked examples; `@aws-sdk/client-s3` is stubbed in this repo on purpose.
+- **Settings.** `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_EVIDENCE_BUCKET` on the worker
+  service only. Until all four are set the heartbeat FAILS and says R2 is not set up; it also fails when a file could
+  not be copied, or when the oldest missing file is more than 48 hours old (the copy is falling behind).
+- **Size and cost.** On 14 December 2026 the evidence buckets held about 4.5 GB and grew about 1.7 GB a month.
+  R2's free 10 GB lasts about three months; after that it is about $0.015 per GB a month, with no charge for reading
+  it back out.
+- Pinned by `tests/evidence-offsite-copy.test.ts`; module memory `.claude/rules/platform-offsite-copy.md`.
+
 ## The crash screenshot — what the employee saw
 
 Owner, 23 October 2026: *"the most important thing, I need a screenshot of the error appear to the
