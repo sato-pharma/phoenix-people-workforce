@@ -243,8 +243,10 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
       this.native.touchZoomRotate?.disableRotation?.();
       // A tile that fails to arrive is the map's business, not an error for the page's log.
       this.native.on("error", () => undefined);
+      // The zoom buttons sit bottom-right, where Google kept them: the top edge is where a screen floats
+      // its own search box, and Territory Management's brick search covered them at phone width (15 Dec 2026).
       if (interactive && options.disableDefaultUI !== true) {
-        this.native.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+        this.native.addControl(new maplibre.NavigationControl({ showCompass: false }), "bottom-right");
       }
       if (options.fullscreenControl === true) this.native.addControl(new maplibre.FullscreenControl(), "top-right");
       if (typeof options.draggableCursor === "string") this.native.getCanvas().style.cursor = options.draggableCursor;

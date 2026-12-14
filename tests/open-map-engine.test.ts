@@ -105,6 +105,12 @@ export function runOpenMapEngineTests(): void {
   assert.doesNotMatch(markerClass, /\belement\.style\.position\s*=/, "a pin's own element never overrides MapLibre's absolute position");
   assert.doesNotMatch(markerClass, /\belement\.style\.cssText\s*=/, "nor wipes it with a cssText assignment");
 
+  // ── 4c. The zoom buttons sit bottom-right ──────────────────────────────────────────────────────────
+  // Territory Management floats its brick search across the top of the map; with the zoom buttons
+  // top-right, at 375px the box hid "+" and half of "−" (15 Dec 2026). Google kept them bottom-right.
+  assert.match(engine, /new maplibre\.NavigationControl\(\{ showCompass: false \}\), "bottom-right"\)/, "the zoom buttons sit bottom-right, clear of a screen's search box");
+  assert.doesNotMatch(engine, /NavigationControl\([^)]*\), "top-(left|right)"\)/, "never along the top edge a search box covers");
+
   // ── 5. The pinned version ──────────────────────────────────────────────────────────────────────────
   const version = (JSON.parse(read("package.json")) as { dependencies: Record<string, string> }).dependencies["maplibre-gl"];
   assert.match(version ?? "", /^5\.\d+\.\d+$/, "maplibre-gl is an exact 5.x (6.x cannot find its worker inside a bundled chunk)");
