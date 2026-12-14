@@ -4,26 +4,33 @@
 // this finds one that is ABOUT them. "pharmacist with sales experience" reaches a CV that says
 // "صيدلي" and "مندوب مبيعات", and "مندوب دعاية طبية" reaches one written in English as "medical rep".
 //
-// HOW (owner, 15 Dec 2026: "make the key here the anthropic"). Anthropic offers no embeddings model, so the
-// first build — pgvector vectors made by OpenAI — could not run on the Anthropic key. He chose "Claude widens
-// the words": Claude reads ONLY what was typed and answers with the words and job titles a CV would use for
-// it, in both languages; each of those runs through the word search's own CV index, and a CV that matches
-// more of them ranks higher. The pgvector table from that first build stays in the database, unused.
+// HOW — TWO WAYS AT ONCE, MERGED (owner, 15 Dec 2026, "Both"):
+//   1. Claude widens the words. Claude reads ONLY what was typed and answers with the words and job titles a
+//      CV would use for it, in both languages; each runs through the word search's own CV index, and a CV
+//      that matches more of them ranks higher. (Built first, when production had no working OpenAI key.)
+//   2. The meaning vectors (cv-meaning-vectors.ts, pgvector). The CVs whose stored vector is nearest to the
+//      typed text's — they find a CV that says the same thing in words nobody thought to list.
+// The two lists are merged by rank (fuseCvMeaningMatches): a CV both ways found comes first. Either half can
+// fail and the other still answers; only when both fail is the search "unavailable". If Claude alone fails,
+// what was typed is still searched as words, so the search never finds less than the word search.
 //
-// WHAT LEAVES PHOENIX. Only the search text the reader typed. No CV, no name, no candidate field is ever
-// sent to the AI — the candidates are found by Phoenix's own index, after Claude has answered.
+// WHAT LEAVES PHOENIX. Only the search text the reader typed — to Claude, and to OpenAI for its vector. No
+// CV, no name, no candidate field is sent at search time; the CVs' own vectors were built from professional
+// content only (cv-meaning-vectors.ts).
 //
 // THE SAME GATE AS CV LOOKUP. `cv_lookup:read`, asserted here as well as at the route: this returns
 // candidate identities, and the seat it serves (HR Operations) deliberately does not hold
 // `candidates:read`. Every widened word is searched by `searchCvLookupCvs`, which asserts it again.
 //
-// THE ONE AI DOOR. createOpenAiResponseText, Claude first (Haiku). No AI key, or no answer, says
-// "unavailable" — never a silent empty list that would read as "nobody matches".
+// THE ONE AI DOOR. createOpenAiResponseText, Claude first (Haiku), and createOpenAiEmbeddings for the vector.
+// Both halves failing says "unavailable" — never a silent empty list that would read as "nobody matches".
 
 import { createOpenAiResponseText, hasAiApiKey } from "@/lib/ai/openai-client";
 import { tryParseAiJson } from "@/lib/ai/parse-ai-json";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { logWarning } from "@/lib/observability/log";
 import { loadCvLookupHits, searchCvLookupCvs, type CvLookupResult } from "@/lib/recruitment/cv-lookup";
+import { CvMeaningVectorsUnavailable, findCvsNearInMeaning } from "@/lib/recruitment/cv-meaning-vectors";
 
 export const CV_MEANING_MIN_QUERY_LENGTH = 3;
 export const CV_MEANING_MAX_QUERY_LENGTH = 200;
@@ -110,6 +117,43 @@ export function rankCvMeaningMatches(
     .map(([candidateId, entry]) => ({ candidateId, matchedOn: `Matched on: ${entry.terms.join(" · ")}` }));
 }
 
+/** Reciprocal-rank fusion's constant: the usual 60, so neither list's top few drown out the other. */
+const FUSION_K = 60;
+
+/**
+ * The two halves merged by rank (reciprocal-rank fusion): each list gives a CV 1 / (60 + its place), and a CV
+ * both lists hold adds the two. So a CV found both ways comes first, and neither list's raw scores — word
+ * counts and cosine similarity, which do not compare — have to be weighed against each other. Ties keep the
+ * widened-words order. `matchedOn` says both reasons when there are two.
+ */
+export function fuseCvMeaningMatches(
+  words: ReadonlyArray<{ candidateId: string; matchedOn: string }>,
+  near: ReadonlyArray<{ candidateId: string; similarity: number }>,
+): Array<{ candidateId: string; matchedOn: string }> {
+  const byId = new Map<string, { first: number; score: number; similarity?: number; words?: string }>();
+  words.forEach(({ candidateId, matchedOn }, place) => {
+    byId.set(candidateId, { first: place, score: 1 / (FUSION_K + place), words: matchedOn });
+  });
+  near.forEach(({ candidateId, similarity }, place) => {
+    const held = byId.get(candidateId);
+    if (held) {
+      held.score += 1 / (FUSION_K + place);
+      held.similarity = similarity;
+    } else {
+      byId.set(candidateId, { first: words.length + place, score: 1 / (FUSION_K + place), similarity });
+    }
+  });
+  return [...byId.entries()]
+    .sort(([, a], [, b]) => b.score - a.score || a.first - b.first)
+    .map(([candidateId, entry]) => ({
+      candidateId,
+      matchedOn: [
+        entry.similarity === undefined ? "" : `Meaning match ${Math.round(entry.similarity * 100)}%`,
+        entry.words ?? "",
+      ].filter(Boolean).join(" · "),
+    }));
+}
+
 export class CvMeaningSearchUnavailable extends Error {
   constructor(message = "Meaning search is not available right now. The word search still works.") {
     super(message);
@@ -141,8 +185,9 @@ async function widenWithClaude(typed: string): Promise<string[]> {
 }
 
 /**
- * The CVs that match what was typed in meaning, best first. `cv_lookup:read`, asserted here as well as at
- * the route. `widenedTo` is the list of words actually searched, shown on the screen.
+ * The CVs that match what was typed in meaning, best first: Claude's widened words and the meaning vectors,
+ * run at once and merged. `cv_lookup:read`, asserted here as well as at the route. `widenedTo` is the list
+ * of words actually searched, shown on the screen.
  */
 export async function searchCvsByMeaning(
   access: AccessContext,
@@ -153,11 +198,27 @@ export async function searchCvsByMeaning(
   const cleaned = String(query ?? "").trim().replace(/\s+/g, " ").slice(0, CV_MEANING_MAX_QUERY_LENGTH);
   if (cleaned.length < CV_MEANING_MIN_QUERY_LENGTH) return { hits: [], query: cleaned, truncated: false, widenedTo: [] };
 
-  const terms = await widenWithClaude(cleaned);
-  const perTerm = await Promise.all(
-    terms.map(async (term) => ({ term, ...(await searchCvLookupCvs(access, term)) })),
-  );
+  // Both AI halves first, at once: whether the search can answer is known BEFORE the CV index is read.
+  const [widening, near] = await Promise.allSettled([widenWithClaude(cleaned), findCvsNearInMeaning(access, cleaned)]);
+  const widened = widening.status === "fulfilled";
+  const vectorsAnswered = near.status === "fulfilled";
+  if (!vectorsAnswered && !(near.reason instanceof CvMeaningVectorsUnavailable)) {
+    logWarning("CV meaning vectors failed; the search answered with Claude's words alone", {
+      error: near.reason,
+      labels: { event: "cv_meaning_vectors_failed" },
+    });
+  }
+  if (!widened && !vectorsAnswered) throw new CvMeaningSearchUnavailable();
 
-  const hits = await loadCvLookupHits(rankCvMeaningMatches(perTerm));
-  return { hits, query: cleaned, truncated: perTerm.some((entry) => entry.truncated), widenedTo: terms };
+  // Claude failing still searches what was typed, so the search never finds less than the word search.
+  const terms = widened ? widening.value : [cleaned];
+  const perTerm = await Promise.all(terms.map(async (term) => ({ term, ...(await searchCvLookupCvs(access, term)) })));
+
+  const hits = await loadCvLookupHits(fuseCvMeaningMatches(rankCvMeaningMatches(perTerm), vectorsAnswered ? near.value : []));
+  return {
+    hits,
+    query: cleaned,
+    truncated: perTerm.some((entry) => entry.truncated),
+    widenedTo: widened ? terms : [],
+  };
 }
