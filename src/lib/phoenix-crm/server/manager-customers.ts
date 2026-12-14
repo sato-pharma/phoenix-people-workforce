@@ -205,6 +205,22 @@ export async function loadManagerCustomers(managerHrId: string, isTest: boolean)
     .sort((left, right) => left.name.localeCompare(right.name));
 }
 
+/**
+ * The pins of these own-list customers, by id — the "Best order" button's read (owner, 15 Dec 2026), which keeps
+ * every point on the server and sends the browser only an order. A customer with no pin carries nulls.
+ */
+export async function loadManagerCustomerPins(ids: ReadonlyArray<string>): Promise<Map<string, { lat: unknown; lon: unknown }>> {
+  const pins = new Map<string, { lat: unknown; lon: unknown }>();
+  for (const part of chunk(dedupeIds(ids), 100)) {
+    const rows = await fetchAllRowsKeyset<Row>(
+      () => getSupabaseAdmin().from("phoenix_crm_manager_customers").select("id, pin_lat, pin_lon").in("id", part),
+      { cursorColumn: "id", cursorOf: (row) => String(row.id) },
+    );
+    for (const row of rows) pins.set(String(row.id), { lat: row.pin_lat, lon: row.pin_lon });
+  }
+  return pins;
+}
+
 /** One own-list customer by its id. */
 export async function loadManagerCustomerRow(id: string) {
   const rows = await fetchAllRowsKeyset<Row>(
