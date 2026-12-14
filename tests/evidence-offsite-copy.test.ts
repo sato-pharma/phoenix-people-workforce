@@ -8,8 +8,8 @@ import {
   judgeEvidenceCopy,
   offsiteKey,
   type SourceFile,
-} from "../src/lib/backups/evidence-offsite-copy.ts";
-import { encodeKeyPath, readR2Config, signR2Request } from "../src/lib/backups/r2.ts";
+} from "../src/lib/offsite-copy/evidence-offsite-copy.ts";
+import { encodeKeyPath, readR2Config, signR2Request } from "../src/lib/offsite-copy/r2.ts";
 import { JOBS, WORKER } from "../scripts/cronjob-sync.mjs";
 import { stripComments } from "./support/comment-strip.ts";
 
@@ -95,7 +95,7 @@ function planCopiesOnlyWhatR2Lacks() {
   }
 
   // Never a delete: the copy outlives a photo deleted or lost in Supabase.
-  for (const path of ["src/lib/backups/r2.ts", "src/lib/backups/evidence-offsite-copy.ts", "app/api/cron/evidence-offsite-copy/route.ts"]) {
+  for (const path of ["src/lib/offsite-copy/r2.ts", "src/lib/offsite-copy/evidence-offsite-copy.ts", "app/api/cron/evidence-offsite-copy/route.ts"]) {
     const code = stripComments(readFileSync(path, "utf8"));
     assert.doesNotMatch(code, /"DELETE"|\.remove\(|DeleteObject/, `${path} deletes nothing, in R2 or in Supabase`);
   }

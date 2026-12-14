@@ -45490,7 +45490,7 @@ ALTER FUNCTION public.phx_storage_objects_for_offsite_copy(p_buckets text[], p_a
 -- Name: FUNCTION phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text, p_after_name text, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON FUNCTION public.phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text, p_after_name text, p_limit integer) IS 'The evidence files to copy off-site to Cloudflare R2, a page at a time in (bucket, path) order. Read-only. service_role only. src/lib/backups/evidence-offsite-copy.ts';
+COMMENT ON FUNCTION public.phx_storage_objects_for_offsite_copy(p_buckets text[], p_after_bucket text, p_after_name text, p_limit integer) IS 'The evidence files to copy off-site to Cloudflare R2, a page at a time in (bucket, path) order. Read-only. service_role only. src/lib/offsite-copy/evidence-offsite-copy.ts';
 
 --
 -- Name: phx_suggest_direct_order_pharmacies(text, numeric, integer); Type: FUNCTION; Schema: public; Owner: postgres

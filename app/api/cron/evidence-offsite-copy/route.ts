@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { judgeEvidenceCopy, runEvidenceOffsiteCopy } from "@/lib/backups/evidence-offsite-copy";
+import { judgeEvidenceCopy, runEvidenceOffsiteCopy } from "@/lib/offsite-copy/evidence-offsite-copy";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { pingDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
@@ -15,7 +15,7 @@ const JOB_SLUG = "phoenix-evidence-offsite-copy";
 
 /**
  * Hourly, on the worker: copy the evidence files Cloudflare R2 does not hold yet (owner, 14 Dec 2026).
- * What it copies and why it never deletes: src/lib/backups/evidence-offsite-copy.ts.
+ * What it copies and why it never deletes: src/lib/offsite-copy/evidence-offsite-copy.ts.
  *
  * The switch is pinged directly, never through withDeadMansSwitch, which would report success on a run
  * that copied nothing because R2 is not set up. `?dryRun=1` lists both sides, copies nothing, pings nothing.

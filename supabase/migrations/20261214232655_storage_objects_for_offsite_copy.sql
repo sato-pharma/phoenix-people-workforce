@@ -5,7 +5,7 @@
 --   (bucket, path) order. It reads storage.objects and writes nothing. Only service_role may call it.
 -- WHY: the evidence photos get an off-site copy in Cloudflare R2 (owner, 14 Dec 2026: "an off-site copy of
 --   the evidence photos. The Drive backup covers only the database and the code"). The hourly copy job
---   (src/lib/backups/evidence-offsite-copy.ts) compares this list with what R2 already holds and copies the
+--   (src/lib/offsite-copy/evidence-offsite-copy.ts) compares this list with what R2 already holds and copies the
 --   rest. storage.objects is not exposed through the API, so the job needs this one door to read it.
 -- ROLLBACK: drop function if exists public.phx_storage_objects_for_offsite_copy(text[], text, text, integer);
 --   Nothing else depends on it; the copy job then fails loudly and copies nothing.
@@ -42,7 +42,7 @@ as $$
 $$;
 
 comment on function public.phx_storage_objects_for_offsite_copy(text[], text, text, integer) is
-  'The evidence files to copy off-site to Cloudflare R2, a page at a time in (bucket, path) order. Read-only. service_role only. src/lib/backups/evidence-offsite-copy.ts';
+  'The evidence files to copy off-site to Cloudflare R2, a page at a time in (bucket, path) order. Read-only. service_role only. src/lib/offsite-copy/evidence-offsite-copy.ts';
 
 revoke execute on function public.phx_storage_objects_for_offsite_copy(text[], text, text, integer) from public, anon, authenticated;
 grant execute on function public.phx_storage_objects_for_offsite_copy(text[], text, text, integer) to service_role;
