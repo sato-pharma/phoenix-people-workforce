@@ -532,6 +532,15 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     health: { kind: "none", why: "Each stamp, and each time neither authority answered, is a row in document_trusted_timestamps." },
   },
   {
+    id: "open-badges",
+    name: "Open Badges",
+    provider: "Sato Pharma's own signing key (Open Badges 3.0)",
+    category: "Hiring",
+    usedFor: "A verifiable badge for each field coaching an employee completes, checked by anyone on its public page.",
+    credential: { kind: "env", anyOf: [["OPEN_BADGES_SIGNING_KEY"]] },
+    health: { kind: "none", why: "Each badge is a row in employee_open_badges; a failed one is logged as open_badge_issue_failed." },
+  },
+  {
     id: "sato-website",
     name: "Company website careers feed",
     provider: "Sato Pharma website",

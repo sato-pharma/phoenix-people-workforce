@@ -3477,6 +3477,7 @@ import { runEgyptDistrictsTests } from "./egypt-districts.test.ts";
 import { runPublicTurnstileTests } from "./public-turnstile.test.ts";
 import { runCalcomSelfBookingTests } from "./calcom-self-booking.test.ts";
 import { runTrustedTimestampTests } from "./trusted-timestamp.test.ts";
+import { runOpenBadgesTests } from "./open-badges.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13601,6 +13602,7 @@ await runTest("the district a Place checks photo was taken in (14 Dec 2026): Egy
 await runTest("Cloudflare Turnstile on the public careers form (14 Dec 2026) fails closed like reCAPTCHA: no secret, Cloudflare down, non-200 or its own internal error is our 503; a failed challenge is the applicant's 400; only the word turnstile picks it, an older form keeps reCAPTCHA", runPublicTurnstileTests);
 await runTest("Cal.com self-booking (14 Dec 2026): the copied link names one CV with a signed token (forged, altered, expired or offer-signed refused), opens on the requested day prefilled, the webhook checks its secret then its signature before reading, and a ping, a booking made straight on the page or a forged link places nothing", runCalcomSelfBookingTests);
 await runTest("trusted timestamps (14 Dec 2026): an accepted offer and a recorded resignation are sealed by FreeTSA, else DigiCert, after the reply; a token for another hash, another nonce or a refused status is never saved as a stamp, the record hashes canonically, and ID photos enter as digests only", runTrustedTimestampTests);
+await runTest("Open Badges 3.0 (15 Dec 2026): a completed field coaching earns the coached rep one signed OpenBadgeCredential; only an Ed25519 key signs, a badge edited after signing, signed by another key or unsigned is refused, the work email appears only as a salted hash", runOpenBadgesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

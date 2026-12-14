@@ -21,6 +21,9 @@ import { loadProductNameMap, loadTargetableProducts } from "@/lib/sales/monthly-
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { loadManagerPlanHalfDays } from "@/lib/phoenix-crm/server/manager-plan-readers";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { afterResponse } from "@/lib/http/after-response";
+import { coachingBadgeTitle } from "@/lib/badges/open-badges";
+import { issueBadge } from "@/lib/badges/issue";
 import {
   appraisalClosedToManagerBy,
   buildRepDevelopmentChainIndex,
@@ -1855,6 +1858,10 @@ async function saveCoaching(
       .eq("id", existing.id)
       .is("second_line_acknowledged_at", null);
     if (error) throw error;
+    // The chain is complete (coaching-chain.ts: "completed"), so the coached rep earns the Open Badge
+    // "Coaching completed" (owner, 15 Dec 2026). After the reply; one badge per report, never a second.
+    await afterResponse("open_badge_coaching_completed", () =>
+      issueBadge({ achievement: "coaching-completed", hrId: existing.rep_hr_id, sourceId: existing.id, sourceType: "field_coaching_report", title: coachingBadgeTitle(existing.visit_date) }));
     return null;
   }
 

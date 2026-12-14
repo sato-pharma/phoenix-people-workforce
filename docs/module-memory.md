@@ -167,6 +167,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `employees-history` — Employees — the change history: the two logs and the panel that reads them | `src/lib/employees/change-history*.ts` and 4 more |
 | `resignations` — Resignations — completing an exit and the seat it frees | `src/lib/resignations/**` and 4 more |
 | `trusted-timestamps` — Trusted timestamps — accepted offers and resignations sealed by FreeTSA or DigiCert | `src/lib/documents/**` and 4 more |
+| `open-badges` — Open Badges — the signed badge a completed field coaching earns | `src/lib/badges/**` and 4 more |
 | `probation` — Probation and employee milestones | `src/lib/{probation,milestones}/**` and 4 more |
 | `time-off` — Vacations, attendance and calendars | `src/lib/{vacation,attendance,excuses,early-birds,hr-calendar,private-calendar,calendar}/**` and 7 more |
 | `private-calendar` — Private calendar — its sources, tiles, timeline and disputes | `src/lib/private-calendar/**` and 3 more |
