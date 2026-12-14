@@ -564,6 +564,20 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     notes: ["Last success and last failure are the daily check that both files arrived, are recent and are large enough."],
   },
   {
+    id: "langfuse",
+    name: "AI call traces",
+    provider: "Langfuse, EU cloud",
+    category: "Monitoring and backup",
+    usedFor: "Shows every AI call, the ones that worked included: which feature, model and account, how long it took, how many tokens it used, and which failed.",
+    credential: { kind: "env", anyOf: [["LANGFUSE_SECRET_KEY", "LANGFUSE_PROJECT_ID"]] },
+    health: { kind: "none", why: "Langfuse itself shows each call. Phoenix keeps no row per trace." },
+    notes: [
+      "Data note: only the feature, the model, the account, the outcome, the time taken and the token counts are sent. Never the question or the answer, so no CV, salary, name or comment leaves Phoenix this way.",
+      "Free Hobby plan: 50,000 units a month, two a call. Each server sends at most 700 answered calls a Cairo day; failures are always sent. History is kept 30 days.",
+      "With no keys, nothing is sent and every AI feature works as before.",
+    ],
+  },
+  {
     id: "synthetic-journeys",
     name: "Robot user journeys",
     provider: "GitHub Actions",
