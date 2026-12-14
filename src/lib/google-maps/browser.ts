@@ -34,6 +34,25 @@ export type GooglePolylineHandle = {
   setMap(map: GoogleMapHandle | null): void;
 };
 
+/**
+ * One hexagon a screen hands the map: its closed ring as [lng, lat] pairs, its paint, and the screen's own
+ * ESCAPED html for the popup a tap opens.
+ */
+export type MapHexagonShape = {
+  id: string;
+  boundary: Array<[number, number]>;
+  fill: string;
+  fillOpacity: number;
+  stroke: string;
+  html: string;
+};
+
+/** Every hexagon of a screen, drawn as ONE layer (never one per hexagon). */
+export type MapHexLayerHandle = {
+  setData(hexagons: MapHexagonShape[]): void;
+  setMap(map: GoogleMapHandle | null): void;
+};
+
 type GoogleHeatmapLayerHandle = {
   setMap(map: GoogleMapHandle | null): void;
   setData(data: unknown): void;
@@ -46,6 +65,8 @@ type GoogleGeocoderResult = {
 
 export type GoogleMapsApi = {
   Geocoder?: new () => { geocode(input: { address: string }): Promise<GoogleGeocoderResult> };
+  /** The open map engine's hexagon layer (H3 cells). Google never had one, so it is optional. */
+  HexLayer?: new (options: { hexagons?: MapHexagonShape[]; map?: GoogleMapHandle | null }) => MapHexLayerHandle;
   InfoWindow?: new () => GoogleInfoWindowHandle;
   LatLngBounds?: new () => GoogleLatLngBoundsHandle;
   Map?: new (element: HTMLDivElement, options: Record<string, unknown>) => GoogleMapHandle;

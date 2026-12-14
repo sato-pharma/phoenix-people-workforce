@@ -18,6 +18,7 @@ import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { loadScopeProductManagers } from "@/lib/phoenix-crm/server/scope-product-managers";
 import { seatTierTitle } from "@/lib/phoenix-crm/server/territory";
 import { productManagerOfRowKey } from "@/lib/phoenix-crm/team-calendar";
+import { hasOpenRouteServiceKey } from "@/lib/routing/openrouteservice";
 import { loadApprovedLeaveDays } from "@/lib/vacation/approved-leave-days";
 
 /**
@@ -56,6 +57,11 @@ export type PhoenixCrmManagerDayDetail = {
   isTest: boolean;
   /** The Super Admin may delete any visit on this day as if it never happened (owner, 2026-10-23). */
   adminDeletes: boolean;
+  /**
+   * The "Best order" button may show (owner, 15 Dec 2026: "Both plans") — the openrouteservice key is set. The button
+   * reads nothing until it is pressed; the order itself comes from `/api/phoenix-crm/manager-day/best-order`.
+   */
+  bestOrderAvailable: boolean;
   /**
    * The Super Admin may enter what this manager missed recording — a single visit of his own, or how the day was
    * spent (owner, 2026-10-24: "Visits and days"); null for everyone else and for a day still to come.
@@ -102,10 +108,20 @@ export type PhoenixCrmManagerDayDetail = {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const REFUSED = "This manager is not one you read in Phoenix CRM.";
 
-async function loadPhoenixCrmManagerDayDetail(
-  viewer: PhoenixCrmViewer,
-  raw: { seatId: unknown; date: unknown; test: unknown },
-): Promise<PhoenixCrmManagerDayDetail> {
+/** Whose day, which day, in which world, over which territories — what the page's gate let through. */
+export type ManagerDayGate = {
+  subject: ManagerDaySubject;
+  date: string;
+  isTest: boolean;
+  /** The territories the viewer reads, by seat id: his ride-alongs are kept only inside these. */
+  reads: Set<string>;
+};
+
+/**
+ * 🔴 THE PAGE'S GATE TWO — the organogram — in one place, so the page and the "Best order" button (owner, 15 Dec
+ * 2026) can never disagree about who may open this day. Throws the page's own refusals.
+ */
+async function gateManagerDay(viewer: PhoenixCrmViewer, raw: { seatId: unknown; date: unknown; test: unknown }): Promise<ManagerDayGate> {
   const seatId = typeof raw.seatId === "string" ? raw.seatId.trim() : "";
   const date = typeof raw.date === "string" ? raw.date.trim() : "";
   if (!seatId) throw validationError("Choose a manager.");
@@ -120,6 +136,11 @@ async function loadPhoenixCrmManagerDayDetail(
   const reads = new Set(seats.map((seat) => seat.seatId));
   const subject = await resolveSubject(viewer, seatId, seats);
   if (!subject) throw forbiddenError(REFUSED);
+  return { date, isTest, reads, subject };
+}
+
+async function loadPhoenixCrmManagerDayDetail(viewer: PhoenixCrmViewer, day: ManagerDayGate): Promise<PhoenixCrmManagerDayDetail> {
+  const { date, isTest, reads, subject } = day;
 
   // 🔴 HIS VISITS, HIS LEAVE AND HIS WEEK'S PLAN ARE READ AT ONCE (2026-10-31, "fix the slowest five pages"): each
   // needs only the subject and the date, and the page used to wait for the visits, THEN the leave, THEN the plan. The
@@ -198,6 +219,7 @@ async function loadPhoenixCrmManagerDayDetail(
   const above = subject.aboveHrId;
   return {
     adminDeletes: canEnterMissedRecords(viewer),
+    bestOrderAvailable: hasOpenRouteServiceKey(),
     date,
     dayActivity,
     dayActivityUnread,
@@ -280,6 +302,22 @@ export type PhoenixCrmManagerDayLoad =
   | { kind: "failed"; error: unknown };
 
 /**
+ * The page's two gates, in its order — the `phoenix_crm` read permission, then the organogram (`gateManagerDay`).
+ * The page's load and the "Best order" route (owner, 15 Dec 2026) both open the day HERE, so the button can never
+ * read a day the page would refuse. Gate two's refusals are thrown, as the page has always caught them.
+ */
+export async function openManagerDay(
+  access: AccessContext,
+  raw: { seatId: unknown; date: unknown; test: unknown },
+): Promise<{ kind: "refused"; message: string } | { kind: "open"; viewer: PhoenixCrmViewer; day: ManagerDayGate }> {
+  // Gate one first, as the day page does: a per-account module lock closes the permission, and the organogram
+  // (gate two) knows nothing of it.
+  if (!(await canAccess(access, "phoenix_crm", "read"))) return { kind: "refused", message: REFUSED };
+  const viewer = await resolvePhoenixCrmViewer(access);
+  return { day: await gateManagerDay(viewer, raw), kind: "open", viewer };
+}
+
+/**
  * The page's own load, tagged — a REFUSAL and a FAILURE read differently to whoever followed the link.
  *
  * `withRoute` is the ADMIN day page's (owner, 2026-10-24: "Admin tab plus a map"); the portal page never asks, so
@@ -291,11 +329,11 @@ export async function loadPhoenixCrmManagerDayPage(
   options: { withRoute?: boolean } = {},
 ): Promise<PhoenixCrmManagerDayLoad> {
   try {
-    // Gate one first, as the day page does: a per-account module lock closes the permission, and the organogram
-    // (gate two) knows nothing of it.
-    if (!(await canAccess(access, "phoenix_crm", "read"))) return { kind: "refused", message: REFUSED };
-    const viewer = await resolvePhoenixCrmViewer(access);
-    const view = await loadPhoenixCrmManagerDayDetail(viewer, raw);
+    // Both gates, in the page's order (`openManagerDay`) — the same door the "Best order" route opens.
+    const door = await openManagerDay(access, raw);
+    if (door.kind === "refused") return door;
+    const { viewer } = door;
+    const view = await loadPhoenixCrmManagerDayDetail(viewer, door.day);
     if (!options.withRoute) return { kind: "ready", view, route: null, routeUnread: false };
     const visits = view.visits.flatMap((visit) => {
       const located = dayRouteVisitOf(visit.id);

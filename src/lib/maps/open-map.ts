@@ -30,6 +30,8 @@ import type {
   GoogleMapsApi,
   GoogleMarkerHandle,
   GooglePolylineHandle,
+  MapHexagonShape,
+  MapHexLayerHandle,
 } from "@/lib/google-maps/browser";
 import { iconPathBox } from "@/lib/maps/icon-path";
 
@@ -38,6 +40,9 @@ type NativeMap = import("maplibre-gl").Map;
 type NativeMarker = import("maplibre-gl").Marker;
 type NativePopup = import("maplibre-gl").Popup;
 type LayerSpecification = import("maplibre-gl").LayerSpecification;
+type GeoJSONSource = import("maplibre-gl").GeoJSONSource;
+type MapLayerMouseEvent = import("maplibre-gl").MapLayerMouseEvent;
+type GeoJsonData = Parameters<GeoJSONSource["setData"]>[0];
 
 /** OpenFreeMap's "Liberty" style: streets, towns and buildings, the closest of its looks to a road map. */
 export const OPEN_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
@@ -544,7 +549,138 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
     }
   }
 
+  /**
+   * HEXAGONS (owner, 15 Dec 2026: "H3 hexagons"). Every hexagon a screen hands over is ONE feature of ONE
+   * GeoJSON source, drawn by one `fill` layer and one `line` layer — never a source or a layer per hexagon,
+   * which is what keeps a few thousand cells as cheap as one. Each feature carries its own paint, so a
+   * screen's colour scale stays the screen's. A tap opens the hexagon's own escaped html in a popup.
+   * The layers sit BELOW the screen's own lines (an area's outline stays readable over its cells); pins are
+   * drawn above every layer anyway.
+   */
+  let hexSequence = 0;
+
+  class OpenHexLayer implements MapHexLayerHandle {
+    private readonly id: string;
+    private hexagons: MapHexagonShape[];
+    private attached: OpenMap | null = null;
+    private drawn = false;
+    private readonly popup: NativePopup = new maplibre.Popup({ closeButton: true, closeOnClick: true, maxWidth: "280px" });
+
+    private readonly onClick = (event: MapLayerMouseEvent) => {
+      const map = this.attached;
+      const index = Number(event.features?.[0]?.properties?.index);
+      const hexagon = Number.isInteger(index) ? this.hexagons[index] : undefined;
+      if (!map || map.removed || !hexagon) return;
+      // The pin-press window keeps a screen's own map tap (e.g. "tap to place a pin") from also firing.
+      lastPinPress = Date.now();
+      this.popup.setLngLat(event.lngLat).setHTML(hexagon.html).addTo(map.native);
+    };
+
+    private readonly onEnter = () => {
+      if (this.attached && !this.attached.removed) this.attached.native.getCanvas().style.cursor = "pointer";
+    };
+
+    private readonly onLeave = () => {
+      if (this.attached && !this.attached.removed) this.attached.native.getCanvas().style.cursor = "";
+    };
+
+    constructor(options: { hexagons?: MapHexagonShape[]; map?: GoogleMapHandle | null } = {}) {
+      hexSequence += 1;
+      this.id = `phoenix-hex-${hexSequence}`;
+      this.hexagons = Array.isArray(options.hexagons) ? options.hexagons : [];
+      if (options.map instanceof OpenMap) this.setMap(options.map);
+    }
+
+    private get fillId(): string {
+      return `${this.id}-fill`;
+    }
+
+    private get lineId(): string {
+      return `${this.id}-line`;
+    }
+
+    /** All the hexagons as one collection; a feature's `index` points back at the hexagon it draws. */
+    private collection() {
+      return {
+        features: this.hexagons.map((hexagon, index) => {
+          const ring = hexagon.boundary.map(([lng, lat]) => [lng, lat] as [number, number]);
+          const first = ring[0];
+          const last = ring[ring.length - 1];
+          if (first && last && (first[0] !== last[0] || first[1] !== last[1])) ring.push([first[0], first[1]]);
+          return {
+            geometry: { coordinates: [ring], type: "Polygon" as const },
+            properties: { fill: hexagon.fill, fillOpacity: hexagon.fillOpacity, index, stroke: hexagon.stroke },
+            type: "Feature" as const,
+          };
+        }),
+        type: "FeatureCollection" as const,
+      };
+    }
+
+    setData(hexagons: MapHexagonShape[]): void {
+      this.hexagons = Array.isArray(hexagons) ? hexagons : [];
+      this.popup.remove();
+      const map = this.attached;
+      if (!map || map.removed || !this.drawn) return;
+      const source = map.native.getSource(this.id) as GeoJSONSource | undefined;
+      source?.setData(this.collection() as unknown as GeoJsonData);
+    }
+
+    setMap(map: GoogleMapHandle | null): void {
+      const next = map instanceof OpenMap && !map.removed ? map : null;
+      if (next === this.attached) return;
+      this.detach();
+      if (!next) return;
+      this.attached = next;
+      next.whenStyled(() => {
+        if (this.attached !== next || this.drawn || next.removed) return;
+        const native = next.native;
+        native.addSource(this.id, { data: this.collection() as unknown as GeoJsonData, type: "geojson" });
+        const before = (native.getStyle().layers ?? []).find((layer) => layer.id.startsWith("phoenix-line-"))?.id;
+        const fill = {
+          id: this.fillId,
+          paint: { "fill-color": ["get", "fill"], "fill-opacity": ["get", "fillOpacity"] },
+          source: this.id,
+          type: "fill",
+        };
+        const line = {
+          id: this.lineId,
+          paint: { "line-color": ["get", "stroke"], "line-opacity": 0.9, "line-width": 1 },
+          source: this.id,
+          type: "line",
+        };
+        native.addLayer(fill as unknown as LayerSpecification, before);
+        native.addLayer(line as unknown as LayerSpecification, before);
+        native.on("click", this.fillId, this.onClick);
+        native.on("mouseenter", this.fillId, this.onEnter);
+        native.on("mouseleave", this.fillId, this.onLeave);
+        this.drawn = true;
+      });
+    }
+
+    private detach(): void {
+      const map = this.attached;
+      this.attached = null;
+      this.popup.remove();
+      if (!map || !this.drawn) {
+        this.drawn = false;
+        return;
+      }
+      this.drawn = false;
+      if (map.removed) return;
+      const native = map.native;
+      native.off("click", this.fillId, this.onClick);
+      native.off("mouseenter", this.fillId, this.onEnter);
+      native.off("mouseleave", this.fillId, this.onLeave);
+      native.getCanvas().style.cursor = "";
+      if (native.getLayer(this.lineId)) native.removeLayer(this.lineId);
+      if (native.getLayer(this.fillId)) native.removeLayer(this.fillId);
+      if (native.getSource(this.id)) native.removeSource(this.id);
+    }
+  }
+
   return {
+    HexLayer: OpenHexLayer,
     InfoWindow: OpenInfoWindow,
     LatLng: OpenLatLng,
     LatLngBounds: OpenBounds,

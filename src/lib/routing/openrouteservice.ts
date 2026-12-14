@@ -28,7 +28,7 @@ export type OpenRoadRoute = {
   polyline: string | null;
 };
 
-function getOpenRouteServiceKey(): string {
+export function getOpenRouteServiceKey(): string {
   return (process.env.OPENROUTESERVICE_API_KEY ?? "").trim();
 }
 

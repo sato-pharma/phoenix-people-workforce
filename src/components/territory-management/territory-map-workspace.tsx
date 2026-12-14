@@ -14,8 +14,25 @@ import {
   type GoogleMapsApi,
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
+  type MapHexLayerHandle,
 } from "@/lib/google-maps/browser";
 import { loadOpenMap } from "@/lib/maps/open-map";
+import {
+  MY_MAP_LAYER_COLOUR,
+  MY_MAP_LAYER_LABEL,
+  MY_MAP_LAYERS,
+  myMapPerListText,
+  type MyMapLayer,
+} from "@/lib/phoenix-crm/my-map-rules";
+import {
+  EMPTY_HEXAGON_STROKE,
+  hexagonCount,
+  hexagonLegend,
+  hexagonMax,
+  hexagonPaint,
+  territoryHexagonPopupHtml,
+  type TerritoryHexagonView,
+} from "@/lib/territory-management/hexagon-rules";
 import type {
   BrickSearchHit,
   ScopeOverviewLine,
@@ -39,6 +56,11 @@ type Props = {
   canEditPins: boolean;
   /** Whether this viewer can open the Database Mapping page a finding links to. Computed on the server. */
   canReviewBricks?: boolean;
+  /**
+   * The hexagon view (owner, 15 Dec 2026: "H3 hexagons … Admin only") — drawn only on the admin page; the
+   * route refuses a portal-shell caller as well, so this only decides whether the switch is drawn.
+   */
+  canSeeHexagons?: boolean;
   /** Publishing a passwordless preview link is Super-Admin only. Enforced server-side as well. */
   canPublishPreview: boolean;
   /**
@@ -107,6 +129,7 @@ export function TerritoryMapWorkspace({
   canEditPins,
   canPublishPreview,
   canReviewBricks = false,
+  canSeeHexagons = false,
   chrome = "admin",
   filters,
   initialError,
@@ -140,6 +163,13 @@ export function TerritoryMapWorkspace({
     markers: [],
   });
   const [maps, setMaps] = useState<MapsNamespace | null>(null);
+
+  // ── hexagons: off until pressed; coloured by ONE list at a time, the three counts never added ──
+  const [hexagonsOn, setHexagonsOn] = useState(false);
+  const [hexagonList, setHexagonList] = useState<MyMapLayer>("AM");
+  const [hexagonView, setHexagonView] = useState<TerritoryHexagonView | null>(null);
+  const [hexagonKey, setHexagonKey] = useState("");
+  const hexLayer = useRef<MapHexLayerHandle | null>(null);
 
   // ── scope overview: "this is your patch" the moment the module opens ────────
   useEffect(() => {
@@ -211,6 +241,43 @@ export function TerritoryMapWorkspace({
       cancelled = true;
     };
   }, [lineCode, selectedAreas]);
+
+  // ── hexagons: read only while the switch is on, for the same line and areas as the map ──────
+  useEffect(() => {
+    if (!canSeeHexagons || !hexagonsOn || !lineCode || selectedAreas.length === 0) return;
+    let cancelled = false;
+    const key = `${lineCode}|${selectedAreas.join(",")}`;
+    const query = `lineCode=${encodeURIComponent(lineCode)}&areaCodes=${encodeURIComponent(selectedAreas.join(","))}`;
+    void fetch(`/api/territory-management/hexagons?${query}`)
+      .then(async (response) => {
+        const body = (await response.json().catch(() => null)) as (TerritoryHexagonView & { error?: string }) | null;
+        if (!response.ok || !body || !Array.isArray(body.hexagons)) {
+          throw new Error(body?.error ?? "The hexagons could not be loaded.");
+        }
+        return body;
+      })
+      .then((next) => {
+        if (!cancelled) setHexagonView(next);
+      })
+      .catch((cause: Error) => {
+        if (cancelled) return;
+        // Said in words, never drawn as an empty map.
+        setHexagonView({
+          hexagons: [],
+          note: cause.message,
+          resolution: 0,
+          territories: 0,
+          unavailable: true,
+          withoutPin: { AM: 0, PM: 0, Pharmacy: 0 },
+        });
+      })
+      .finally(() => {
+        if (!cancelled) setHexagonKey(key);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canSeeHexagons, hexagonsOn, lineCode, selectedAreas]);
 
   // ── brick search (debounced) ──────────────────────────────────────────────
   useEffect(() => {
@@ -374,6 +441,41 @@ export function TerritoryMapWorkspace({
 
     if (data.bricks.length > 0) map.fitBounds(bounds, 48);
   }, [colourFor, data, maps]);
+
+  const hexagonsCurrent = hexagonKey === `${lineCode}|${selectedAreas.join(",")}`;
+  const hexagonScaleMax = useMemo(
+    () => (hexagonView ? hexagonMax(hexagonView.hexagons, hexagonList) : 0),
+    [hexagonList, hexagonView],
+  );
+
+  // ── draw the hexagons: one layer for every cell, under the area outlines and the brick pins ──
+  useEffect(() => {
+    const map = mapInstance.current;
+    if (!maps || !map) return;
+    if (!canSeeHexagons || !hexagonsOn || !hexagonsCurrent || !hexagonView || hexagonView.unavailable || !maps.HexLayer) {
+      hexLayer.current?.setMap(null);
+      return;
+    }
+    const shapes = hexagonView.hexagons.map((hexagon) => ({
+      ...hexagonPaint(hexagonCount(hexagon, hexagonList), hexagonScaleMax, hexagonList),
+      boundary: hexagon.boundary,
+      html: territoryHexagonPopupHtml(hexagon, hexagonList),
+      id: hexagon.cell,
+    }));
+    if (hexLayer.current) {
+      hexLayer.current.setData(shapes);
+      hexLayer.current.setMap(map);
+    } else {
+      hexLayer.current = new maps.HexLayer({ hexagons: shapes, map });
+    }
+  }, [canSeeHexagons, hexagonList, hexagonScaleMax, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
+
+  // Let go of the hexagons when the screen goes.
+  useEffect(() => {
+    return () => {
+      hexLayer.current?.setMap(null);
+    };
+  }, []);
 
   // ── pin editing: click the map to place, marker shows the draft position ──
   useEffect(() => {
@@ -628,14 +730,90 @@ export function TerritoryMapWorkspace({
               ? "Loading territory…"
               : "Map"}
           </span>
-          <button
-            className="rounded-md border px-3 py-1 text-sm"
-            onClick={() => setFullscreen((current) => !current)}
-            type="button"
-          >
-            {fullscreen ? "Exit full screen" : "Full screen"}
-          </button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {canSeeHexagons ? (
+              <button
+                aria-pressed={hexagonsOn}
+                className={`border px-3 py-1 text-sm ${hexagonsOn ? "bg-primary text-primary-foreground border-transparent" : ""}`}
+                onClick={() => setHexagonsOn((current) => !current)}
+                type="button"
+              >
+                Hexagons
+              </button>
+            ) : null}
+            <button
+              className="rounded-md border px-3 py-1 text-sm"
+              onClick={() => setFullscreen((current) => !current)}
+              type="button"
+            >
+              {fullscreen ? "Exit full screen" : "Full screen"}
+            </button>
+          </div>
         </div>
+        {canSeeHexagons && hexagonsOn ? (
+          <div className="space-y-2 border-b px-3 py-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">Colour by</span>
+              {MY_MAP_LAYERS.map((list) => {
+                const active = hexagonList === list;
+                return (
+                  <button
+                    aria-pressed={active}
+                    className="border px-3 py-1 text-sm transition"
+                    key={list}
+                    onClick={() => setHexagonList(list)}
+                    style={
+                      active
+                        ? { backgroundColor: MY_MAP_LAYER_COLOUR[list], borderColor: MY_MAP_LAYER_COLOUR[list], color: "#fff" }
+                        : undefined
+                    }
+                    type="button"
+                  >
+                    {MY_MAP_LAYER_LABEL[list]}
+                  </button>
+                );
+              })}
+            </div>
+            {selectedAreas.length === 0 ? (
+              <p className="text-muted-foreground">Pick one or more areas to see their hexagons.</p>
+            ) : !hexagonsCurrent ? (
+              <p className="text-muted-foreground">Loading hexagons…</p>
+            ) : hexagonView?.unavailable ? (
+              <p className="text-destructive">{hexagonView.note ?? "The hexagons could not be loaded."}</p>
+            ) : hexagonView ? (
+              <>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-muted-foreground">{MY_MAP_LAYER_LABEL[hexagonList]} customers in a hexagon:</span>
+                  <span className="flex items-center gap-1">
+                    <span
+                      aria-hidden="true"
+                      className="inline-block size-3 border"
+                      style={{ borderColor: EMPTY_HEXAGON_STROKE }}
+                    />
+                    0
+                  </span>
+                  {hexagonLegend(hexagonScaleMax).map((step) => (
+                    <span className="flex items-center gap-1" key={step.label}>
+                      <span
+                        aria-hidden="true"
+                        className="inline-block size-3"
+                        style={{ backgroundColor: MY_MAP_LAYER_COLOUR[hexagonList], opacity: step.opacity }}
+                      />
+                      {step.label}
+                    </span>
+                  ))}
+                </div>
+                <p className="text-muted-foreground">
+                  Each hexagon is about 5 km². Tap one for its AM, PM and pharmacy counts side by side.
+                  {myMapPerListText(hexagonView.withoutPin) !== "None"
+                    ? ` Not on the map, with no pin yet: ${myMapPerListText(hexagonView.withoutPin)}.`
+                    : ""}
+                  {hexagonView.note ? ` ${hexagonView.note}` : ""}
+                </p>
+              </>
+            ) : null}
+          </div>
+        ) : null}
         <div className={fullscreen ? "fixed inset-0 z-50" : "relative"}>
           {/* Search sits ON the map, like the search box of a phone map app. */}
           <div className="absolute top-3 left-1/2 z-30 w-[min(92%,30rem)] -translate-x-1/2 space-y-2">

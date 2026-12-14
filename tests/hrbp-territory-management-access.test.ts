@@ -149,6 +149,7 @@ export function runHrbpTerritoryManagementAccessTests() {
     "app/employee-portals/territory-management/page.tsx",
     "app/api/territory-management/filters/route.ts",
     "app/api/territory-management/map/route.ts",
+    "app/api/territory-management/hexagons/route.ts",
     "app/api/territory-management/scope/route.ts",
     "app/api/territory-management/search/route.ts",
   ]) {
@@ -165,6 +166,7 @@ export function runHrbpTerritoryManagementAccessTests() {
   for (const pattern of [
     "/api/territory-management/filters",
     "/api/territory-management/map",
+    "/api/territory-management/hexagons",
     "/api/territory-management/scope",
     "/api/territory-management/search",
   ]) {

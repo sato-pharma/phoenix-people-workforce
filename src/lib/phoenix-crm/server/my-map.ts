@@ -103,7 +103,7 @@ function customerFact(row: Row): MyMapCustomerFact {
 const CUSTOMER_COLUMNS = "id, seat_id, name, list_type, speciality, customer_type, grade, validated_at";
 
 /** One world's places, customers and this month's countable visits of these territories, every page of each. */
-async function readWorldFacts(seatIds: ReadonlyArray<string>, isTest: boolean, visitDay: string): Promise<MyMapWorldFacts> {
+export async function readWorldFacts(seatIds: ReadonlyArray<string>, isTest: boolean, visitDay: string): Promise<MyMapWorldFacts> {
   const monthStart = `${visitDay.slice(0, 7)}-01`;
   const [placeRows, customerRows, visitRows] = await Promise.all([
     selectByIds<Row>("phoenix_crm_places", "id, seat_id, customer_id, lat, lon, session, label, brick_name", "seat_id", seatIds, (query) =>

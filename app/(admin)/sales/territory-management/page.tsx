@@ -50,6 +50,9 @@ export default async function TerritoryManagementPage() {
       canPublishPreview={access.role === "Super Admin"}
       // The same bar as the Database Mapping page a finding links to; anyone else would only be bounced.
       canReviewBricks={access.role === "Super Admin" || access.scope === "system"}
+      // The hexagon view is the admin screen's alone (owner, 15 Dec 2026: "Admin only"). Every portal-shell
+      // role was redirected above, and its route refuses one regardless; the portal twin never passes this.
+      canSeeHexagons
       // `admin` is the default, but it is passed explicitly because it is load-bearing: this route
       // renders the workspace BARE, with no shell around it, so the workspace's own header is the
       // only title on the screen and must keep rendering here.
