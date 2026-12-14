@@ -1,0 +1,7 @@
+# AEGIS staff feed (draft integration, URS SL-001–004)
+
+GET /api/integrations/aegis/staff is a dedicated read-only machine endpoint. It is disabled unless a distinct, random 32-byte or stronger AEGIS_STAFF_FEED_TOKEN is configured on Phoenix. Send it only in the HTTPS Authorization: Bearer header. No token in URLs or logs; never reuse CRON_SECRET. AEGIS must not send any write requests to Phoenix.
+
+Response envelope: schemaVersion (1), generatedAt (UTC ISO timestamp), count, staff (array). Per-person fields only: hrId, name, workEmail, jobTitle, department, managerHrId, status, joiningDate, leavingDate. Nullable values remain null; unknown lifecycle states require HR reconciliation, not automatic access. Excludes system aliases and non-person nodes, retains historical people for reconciliation. The consumer must reject failed, empty, duplicate, malformed or partial feeds and retain its last good snapshot; absence alone is not an exit. Explicit leaver and date interpretation requires HR approval. No default password or automatic privileged roles.
+
+503 unconfigured; 401 missing/wrong token; 429 rate limit; 500 read/projection failure. All responses are no-store. 12 authenticated requests per minute per integration; no delivery, no employment-record mutation. Rate-limit metadata is separate from employee data. Only configure secrets after approval of privacy, lifecycle, access and validation controls. Do not merge or deploy before contract tests and required CI are green and Omar authorizes the merge.
