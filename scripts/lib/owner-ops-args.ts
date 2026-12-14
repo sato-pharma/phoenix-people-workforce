@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -47,6 +47,8 @@ export const OWNER_OPS_FLAGS = [
   "--source",
   "--survivor",
   "--tablet",
+  "--text-file",
+  "--ticket",
   "--waiting",
   "-h",
 ] as const;
@@ -75,6 +77,10 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "hiring-facts": ["--employee", "--body"],
   "enter-missed-visits": ["--seat", "--body"],
   "restore-crm-validation": ["--review", "--name"],
+  "approve-crm-validation": ["--review"],
+  "approve-crm-building": ["--building"],
+  "crm-building-no-timetable": ["--building"],
+  "support-reply": ["--ticket", "--text-file"],
   "enter-request-visits": ["--request", "--employee", "--customers"],
   "crm-same-customer": ["--waiting", "--source"],
   "approve-crm-full-name": ["--customer"],
@@ -139,6 +145,10 @@ export type OwnerOpsPlan =
   | { job: "change-manager"; apply: boolean; hrId: string; managerHrId: string }
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
+  | { job: "approve-crm-validation"; apply: boolean; reviewId: string }
+  | { job: "approve-crm-building"; apply: boolean; buildingId: string }
+  | { job: "crm-building-no-timetable"; apply: boolean; buildingId: string }
+  | { job: "support-reply"; apply: boolean; ticketNumber: number; textPath: string }
   | { job: "enter-request-visits"; apply: boolean; requestId: string | null; employeeHrId: string | null; customerKeys: string[] | null }
   | { job: "crm-same-customer"; apply: boolean; waitingCustomerId: string; sourceCustomerId: string }
   | { job: "approve-crm-full-name"; apply: boolean; customerId: string }
@@ -373,6 +383,22 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       (restoreValidation): the place comes back, a dropped customer is put back on the list and he is
       validated in the rep's name. With --name the customer is then renamed through the Super Admin's
       own name edit (editCustomerName), so the list keeps the old and the new name. No note is sent.
+  approve-crm-validation --review <validation review id>
+      Place checks' "Approve" on a validation still WAITING for the Super Admin (decideValidationReview):
+      the customer is validated in the rep's name, or waits for his building if it is still being
+      checked. A rejected review is refused here; that is restore-crm-validation. No note is sent.
+  approve-crm-building --building <building id>
+      Place checks' "Approve" on a polyclinic, hospital or centre (decideSharedPlace): the building is
+      approved and every customer already approved behind it is released. No note is sent.
+  crm-building-no-timetable --building <building id>
+      The Super Admin's "This building has no timetable" (setSharedPlaceNoTimetable): a screen marker on
+      the building's row and its trail row. It validates nobody; a customer seated there is still held
+      for his own Approve, the exception. A rejected building is refused. No note is sent.
+  support-reply --ticket <PS-1008 or 1008> --text-file <file holding the reply, UTF-8>
+      The owner's reply on a Phoenix Support ticket handed to him (replyToSupportTicket, the desk's Send),
+      under his own name. Only on his word for that exact text. The dry run reads the ticket and prints the
+      text and NEVER calls the sender: nothing fences a Telegram send. --apply needs the bot's key, which
+      only Railway production holds: run it with railway run.
   crm-same-customer --waiting <customer id> --source <customer id>
       The Super Admin's "Same customer" on the "Same customer, other line" card (answerLineLookalike):
       the waiting row on one line is validated from the photographed place another line's rep already
@@ -495,6 +521,30 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof name !== "string") return { ok: false, ...name };
     if (name.length < 3 || name.length > 120) return { ok: false, error: "--name must be 3 to 120 characters: the customer's whole name" };
     return { ok: true, plan: { job, apply, customerId: customer.toLowerCase(), name } };
+  }
+
+  if (job === "approve-crm-validation") {
+    const reviewId = need("--review");
+    if (typeof reviewId !== "string") return { ok: false, ...reviewId };
+    if (!UUID.test(reviewId)) return { ok: false, error: `--review must be a validation review id (a uuid), got "${reviewId}"` };
+    return { ok: true, plan: { job, apply, reviewId: reviewId.toLowerCase() } };
+  }
+
+  if (job === "approve-crm-building" || job === "crm-building-no-timetable") {
+    const buildingId = need("--building");
+    if (typeof buildingId !== "string") return { ok: false, ...buildingId };
+    if (!UUID.test(buildingId)) return { ok: false, error: `--building must be a building id from phoenix_crm_shared_places (a uuid), got "${buildingId}"` };
+    return { ok: true, plan: { job, apply, buildingId: buildingId.toLowerCase() } };
+  }
+
+  if (job === "support-reply") {
+    const ticket = need("--ticket");
+    if (typeof ticket !== "string") return { ok: false, ...ticket };
+    const match = /^(?:PS-)?(\d{1,9})$/i.exec(ticket);
+    if (!match) return { ok: false, error: `--ticket must be a Phoenix Support ticket number (PS-1008 or 1008), got "${ticket}"` };
+    const textPath = need("--text-file");
+    if (typeof textPath !== "string") return { ok: false, ...textPath };
+    return { ok: true, plan: { job, apply, ticketNumber: Number(match[1]), textPath } };
   }
 
   if (job === "restore-crm-validation") {
