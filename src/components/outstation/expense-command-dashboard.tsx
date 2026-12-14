@@ -131,7 +131,7 @@ export function ExpenseCommandDashboard({
         eyebrow="Outstation Intelligence"
         icon={<Radar className="h-3.5 w-3.5 text-orange-300" />}
         title="Outstation Expense Command Center"
-        description="Every outstation expense — historical uploads, live employee submissions, and admin manual entries — unified with a live Google Maps heatmap, cross-filters, and one-click export."
+        description="Every outstation expense — historical uploads, live employee submissions, and admin manual entries — unified with a live spend heatmap, cross-filters, and one-click export."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
