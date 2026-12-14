@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -29,10 +29,12 @@ export const OWNER_OPS_FLAGS = [
   "--date",
   "--employee",
   "--help",
+  "--hr-id",
   "--install",
   "--lat",
   "--lng",
   "--loser",
+  "--manager",
   "--month",
   "--name",
   "--pharmacy",
@@ -81,6 +83,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "crm-photo-watch": ["--customer", "--photo"],
   "crm-photo-apply": ["--customer"],
   "replace-venue-codes": ["--pharmacy", "--codes"],
+  "change-manager": ["--hr-id", "--manager"],
 };
 
 /** A Phoenix CRM place photo as its slot names it: <seat>/<yyyy>/<mm>/place/<uuid>.jpg (test/ never). */
@@ -100,6 +103,12 @@ export const SEAT_IN_BUILDING_MAX_CUSTOMERS = 60;
  */
 export const EGYPT_LATITUDE_RANGE = [21.5, 32] as const;
 export const EGYPT_LONGITUDE_RANGE = [24.5, 37] as const;
+
+/**
+ * An HR id as the employee master holds one: letters, then usually a dash and a number (PD-0043, A-3),
+ * and a few senior seats with letters only (AA, the CEO; AB). Never a name.
+ */
+const HR_ID = /^[A-Za-z]{1,4}(?:-\d{1,5})?$/;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A customer key the request-visits list prints: a rep customer's id, or a manager list's c:/m: and an id. */
@@ -127,6 +136,7 @@ export type OwnerOpsPlan =
   | { job: "payroll-deduction"; apply: boolean; month: number; year: number; hrId: string; amount: number; reason: string }
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
+  | { job: "change-manager"; apply: boolean; hrId: string; managerHrId: string }
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
   | { job: "enter-request-visits"; apply: boolean; requestId: string | null; employeeHrId: string | null; customerKeys: string[] | null }
@@ -410,6 +420,13 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       Super Admin"; a key the request's words no longer find is refused and nothing is entered.
       Nobody is told. A re-run enters nothing twice.
 
+  change-manager --hr-id <employee's HR id> --manager <new manager's HR id>
+      Move one employee to report to another manager ("move X to report to Y"), through the app's own
+      bulkUpdateEmployees, which changes manager_hr_id and nothing else. First the checks the Employee
+      Master's save runs on a manager change: the manager exists, is active and on the organogram, and
+      is not the employee. The write is logged in employee_change_log under the owner. Leave and excuse
+      requests still waiting on the OLD manager are listed and left where they are. One employee a run.
+
   --apply      write for real (refused from a tree behind origin/main)
   --employee   whose draft workspace the proof read opens; by default every employee holding a
                doctor linked to the pharmacy
@@ -623,6 +640,17 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof reason !== "string") return { ok: false, ...reason };
     if (reason.length < 3 || reason.length > 200) return { ok: false, error: "--reason must be 3 to 200 characters: it is the reason kept beside the figure" };
     return { ok: true, plan: { job, apply, month: Number(month.slice(5)), year: Number(month.slice(0, 4)), hrId: raw.toUpperCase(), amount: Number(amountText), reason } };
+  }
+
+  if (job === "change-manager") {
+    const employee = need("--hr-id");
+    if (typeof employee !== "string") return { ok: false, ...employee };
+    if (!HR_ID.test(employee)) return { ok: false, error: `--hr-id takes one employee's HR id like A-3 or PD-0043, got "${employee}"` };
+    const manager = need("--manager");
+    if (typeof manager !== "string") return { ok: false, ...manager };
+    if (!HR_ID.test(manager)) return { ok: false, error: `--manager takes the new manager's HR id like AA or PD-0043, got "${manager}"` };
+    if (employee.toUpperCase() === manager.toUpperCase()) return { ok: false, error: "--hr-id and --manager name the same person: nobody reports to themselves" };
+    return { ok: true, plan: { job, apply, hrId: employee.toUpperCase(), managerHrId: manager.toUpperCase() } };
   }
 
   if (job === "reject-expense") {

@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { MISSED_VISITS_MAX_PER_RUN, parseHiringFactsBody, parseMissedVisitsBody, parseOwnerOpsArgs, writesOverAnotherFigure } from "../scripts/lib/owner-ops-args.ts";
 import { installOwnerOpsDryRunFence, type FencedWrite } from "../scripts/lib/owner-ops-fence.ts";
 import { stripComments } from "./support/comment-strip.ts";
+import { withPostgrestStandIn, writesTo } from "./support/postgrest-stand-in.ts";
+import { assertManagerAssignable, bulkUpdateEmployees } from "../src/lib/employees/employee-directory.ts";
 
 // scripts/owner-ops.ts — the owner's desk jobs (link a doctor's pharmacies, merge pharmacy copies,
 // pin a pharmacy) run from the app's own code against the database in .env.local (owner, 25 Nov 2026:
@@ -647,8 +649,70 @@ function thePhotoWatchJobsAreTheScreensOwnSteps() {
   assert.match(source, /plan\.job === "crm-photo-apply"\) outcome = await runCrmPhotoApply\(plan, owner\.access\)/, "dispatched");
 }
 
+// "move X to report to Y" (14 Dec 2026: the QPPV moved from the Toll Manufacturing Manager to the CEO by a
+// one-off script) — saved as a job: the Employee Master's own manager checks, then the app's own PATCH of
+// manager_hr_id alone, named to employee_change_log as the owner. Requests still waiting on the old manager
+// are listed and never moved.
+async function theChangeManagerJobIsTheAppsOwnManagerMove() {
+  const flags = ["change-manager", "--hr-id", "a-3", "--manager", "aa"];
+  assert.deepEqual(plan(flags), { apply: false, hrId: "A-3", job: "change-manager", managerHrId: "AA" }, "one employee and the new manager, in capitals; a dry run until --apply");
+  assert.equal((plan([...flags, "--apply"]) as { apply: boolean }).apply, true);
+  assert.equal((plan(["change-manager", "--hr-id", "PD-0043", "--manager", "B-10"]) as { managerHrId: string }).managerHrId, "B-10", "a numbered HR id is taken as well as a letters-only one");
+  const without = (flag: string) => flags.filter((_, index) => flags[index] !== flag && flags[index - 1] !== flag);
+  refused(without("--hr-id"), "a manager move is never aimed at nobody");
+  refused(without("--manager"), "the new manager is named, never guessed");
+  const swapped = (flag: string, value: string) => flags.map((token, index) => (flags[index - 1] === flag ? value : token));
+  refused(swapped("--hr-id", "Dr. Ahmed"), "an HR id, never a name");
+  refused(swapped("--manager", "the CEO"), "and the manager by HR id too");
+  refused(swapped("--hr-id", "A-3,A-4"), "one employee a run");
+  refused(swapped("--manager", "A-3"), "nobody reports to themselves");
+  refused([...flags.slice(0, 4), "--manager", "a-3"], "whatever the spelling");
+  refused([...flags, "--employee", "A-3"], "--employee belongs to other jobs");
+  refused([...flags, "--reason", "reorganisation"], "a flag of another job is refused");
+  refused(["reject-expense", "--claim", "399", "--reason", "the same ticket three times", "--manager", "AA"], "and --manager is no flag of another job");
+
+  // The write, called: manager_hr_id alone, carrying the owner as the actor the history log names.
+  const employee = { employment_status: "active", hr_id: "A-3", manager_hr_id: "AB", organogram_visible: true };
+  const ceo = { employment_status: "active", hr_id: "AA", manager_hr_id: null, organogram_visible: true };
+  const gone = { employment_status: "resigned", hr_id: "AC", manager_hr_id: "AA", organogram_visible: false };
+  const seen = await withPostgrestStandIn({ tables: { employees: [{ ...employee }, { ...ceo }, { ...gone }] } }, async () => {
+    await assertManagerAssignable("aa", "A-3");
+    await assert.rejects(assertManagerAssignable("ZZ-9", "A-3"), /was not found/, "a manager nobody holds is refused");
+    await assert.rejects(assertManagerAssignable("AC", "A-3"), /not active for hierarchy assignment/, "a manager who left is refused");
+    await assert.rejects(assertManagerAssignable("a-3", "A-3"), /own manager/, "and the employee, whatever the spelling");
+    const rows = await bulkUpdateEmployees(["A-3"], { managerHrId: "aa" }, { actorHrId: "B-10", actorLoginId: "B-10" });
+    assert.equal(rows.length, 1, "one row is changed");
+    await bulkUpdateEmployees(["A-3"], { managerHrId: "AB" });
+  });
+  assert.equal(seen.filter((entry) => entry.kind === "write" && entry.table !== "employees").length, 0, "the checks write nothing");
+  const [moved, unnamed] = writesTo(seen, "employees");
+  assert.ok(moved && unnamed, "both PATCHes reached the employees table");
+  assert.equal(moved.method, "PATCH");
+  assert.deepEqual(Object.keys(moved.body as Record<string, unknown>).sort(), ["manager_hr_id", "updated_at"], "manager_hr_id alone, nothing else of the record");
+  assert.equal((moved.body as Record<string, unknown>).manager_hr_id, "AA", "stored in capitals");
+  assert.equal(moved.headers.get("x-phoenix-actor-hr-id"), "B-10", "the history log names the owner");
+  assert.equal(moved.headers.get("x-phoenix-actor-login-id"), "B-10");
+  assert.equal(unnamed.headers.get("x-phoenix-actor-hr-id"), null, "with no actor passed, nothing is added — every other caller is unchanged");
+
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const jobAt = source.indexOf("async function runChangeManager(");
+  assert.ok(jobAt > 0, "the change-manager job is found");
+  const job = source.slice(jobAt, source.indexOf("\n}\n", jobAt));
+  assert.match(job, /await assertPermission\(owner, "employees", "update"\)/, "the Employee Master save's own gate");
+  assert.match(job, /await assertCanEditEmployeeRecord\(owner, plan\.hrId\)/, "and its edit scope");
+  const checked = job.indexOf("await assertManagerAssignable(plan.managerHrId, before.hr_id)");
+  const listed = job.indexOf("await requestsStillWithManager(before.hr_id, oldManagerHrId)");
+  const written = job.indexOf("await bulkUpdateEmployees([before.hr_id], { managerHrId: plan.managerHrId }, actor)");
+  assert.ok(checked > 0 && written > checked, "the manager checks run before the write");
+  assert.ok(listed > 0 && written > listed, "the requests left with the old manager are read before the write");
+  assert.match(job, /actorHrId: hrIdForStorage\(owner\.hrId\)/, "the actor is the owner, in the stored spelling");
+  assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  assert.match(source, /plan\.job === "change-manager"\) outcome = await runChangeManager\(plan, owner\.access\)/, "dispatched");
+}
+
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
+  await theChangeManagerJobIsTheAppsOwnManagerMove();
   thePayrollDeductionJobIsTheGridsOwnSave();
   theRemovePushedDayJobIsTheAppsOwnRetire();
   theVenueCodesJobIsTheRegistrysOwnEdit();

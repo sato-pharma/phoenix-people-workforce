@@ -88,6 +88,12 @@
 //                 registry's code edit; owner, 6 Dec 2026: "exchange the EGD code with 1559824" on Dina Fadel's
 //                 حمزة السيد اللبودي). The list given becomes the venue's whole code set; a venue merged away
 //                 is refused (its codes live on the survivor). The proof reads the code rows back.
+//   change-manager bulkUpdateEmployees([hrId], { managerHrId }, owner as actor)   (owner, 14 Dec 2026: the
+//                 QPPV moved to report to the CEO). First the manager checks the Employee Master's save runs
+//                 on a manager change (assertManagerAssignable: found, active, on the organogram, not the
+//                 employee), then a PATCH of manager_hr_id alone, carrying x-phoenix-actor-* so
+//                 employee_change_log names B-10 — the one job here whose history row is NOT unattributed.
+//                 Leave and excuse requests still waiting on the OLD manager are listed, never moved.
 //
 // WHO IT ACTS AS. B-10, the owner, built the way a real signed-in request is: his live
 // app_auth_users row (active, not a test account, role read strictly), his employee lifecycle gate,
@@ -1806,6 +1812,131 @@ PROOF — the claim as it stands now${plan.apply ? "" : " (the dry run changed n
   return { employees: [], focus: {}, proofDone: true };
 }
 
+type ManagerChangeEmployee = { hr_id: string; full_name: string | null; nickname: string | null; manager_hr_id: string | null; employment_status: string | null };
+
+/** The employee's row as the Employee Master holds it, in whatever spelling the id is stored under. */
+async function managerChangeEmployee(hrId: string): Promise<ManagerChangeEmployee> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { hrIdLookupKeys } = await import("@/lib/hr-id");
+  const { data, error } = await getSupabaseAdmin()
+    .from("employees")
+    .select("hr_id, full_name, nickname, manager_hr_id, employment_status")
+    .in("hr_id", hrIdLookupKeys(hrId));
+  if (error) throw new Error(`the employee could not be read: ${error.message}`);
+  const rows = (data ?? []) as ManagerChangeEmployee[];
+  if (rows.length !== 1) throw new Error(rows.length === 0 ? `${hrId}: no such employee` : `${hrId}: ${rows.length} employee rows answer to this HR id`);
+  return rows[0]!;
+}
+
+/**
+ * Leave and excuse requests of this employee still waiting, that hold `managerHrId` as their manager.
+ * The change does not move them: each request keeps the manager it was raised under.
+ */
+async function requestsStillWithManager(employeeHrId: string, managerHrId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { canonicalHrIdKey, hrIdLookupKeys } = await import("@/lib/hr-id");
+  const { EXCUSE_OPEN_STATUSES, LEAVE_OPEN_STATUSES } = await import("@/lib/approvals/urgent-whatsapp-rules");
+  const keys = hrIdLookupKeys(employeeHrId);
+  const held = (row: Record<string, unknown>) => canonicalHrIdKey(String(row.manager_hr_id ?? "")) === canonicalHrIdKey(managerHrId);
+  const leave = await getSupabaseAdmin()
+    .from("v2_vacation_requests")
+    .select("id, vacation_type, start_date, end_date, status, manager_hr_id")
+    .in("employee_hr_id", keys)
+    .in("status", [...LEAVE_OPEN_STATUSES]);
+  if (leave.error) throw new Error(`the leave requests could not be read: ${leave.error.message}`);
+  const excuses = await getSupabaseAdmin()
+    .from("v2_excuse_requests")
+    .select("id, excuse_date, excuse_type, status, manager_hr_id")
+    .in("employee_hr_id", keys)
+    .in("status", [...EXCUSE_OPEN_STATUSES]);
+  if (excuses.error) throw new Error(`the excuse requests could not be read: ${excuses.error.message}`);
+  return {
+    leave: ((leave.data ?? []) as Array<Record<string, unknown>>).filter(held),
+    excuses: ((excuses.data ?? []) as Array<Record<string, unknown>>).filter(held),
+  };
+}
+
+async function runChangeManager(plan: Extract<OwnerOpsPlan, { job: "change-manager" }>, owner: AccessContext) {
+  // The gates of the Employee Master's own save (POST /api/employees): the permission, then the edit scope.
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "employees", "update");
+  const { assertCanEditEmployeeRecord } = await import("@/lib/employees/edit-scope");
+  await assertCanEditEmployeeRecord(owner, plan.hrId);
+  const { assertManagerAssignable, bulkUpdateEmployees } = await import("@/lib/employees/employee-directory");
+  const { canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } = await import("@/lib/hr-id");
+  const { namesByHrId } = await import("@/lib/employees/names-by-hr-id");
+
+  const before = await managerChangeEmployee(plan.hrId);
+  const oldManagerHrId = before.manager_hr_id ? hrIdForStorage(before.manager_hr_id) : null;
+  const names = await namesByHrId([before.hr_id, plan.managerHrId, oldManagerHrId]);
+  const person = (hrId: string | null) => (hrId ? `${names.get(hrId) ?? "not an employee"} (${hrId})` : "nobody");
+  console.log(`Employee: ${person(hrIdForStorage(before.hr_id))} — ${before.employment_status ?? "no status"}`);
+  console.log(`  reports to now: ${person(oldManagerHrId)}`);
+  console.log(`  ${plan.apply ? "moving to" : "would move to"}: ${person(plan.managerHrId)}`);
+  if (canonicalHrIdKey(oldManagerHrId) === canonicalHrIdKey(plan.managerHrId)) {
+    throw new Error(`${person(hrIdForStorage(before.hr_id))} already reports to ${person(plan.managerHrId)} — nothing to change`);
+  }
+  // The checks upsertEmployee runs on a manager change, before anything is written.
+  await assertManagerAssignable(plan.managerHrId, before.hr_id);
+
+  // Read before the write: once it lands, nothing on these rows tells them apart from the rest.
+  const waiting = oldManagerHrId ? await requestsStillWithManager(before.hr_id, oldManagerHrId) : { leave: [], excuses: [] };
+
+  // The stored spelling, so the PATCH's hr_id filter meets the row; the owner as the actor, so the
+  // history log names him — a script has no request to carry it (src/lib/supabase/request-actor.ts).
+  const actor = { actorLoginId: owner.loginId ?? null, actorHrId: hrIdForStorage(owner.hrId) };
+  const rows = await bulkUpdateEmployees([before.hr_id], { managerHrId: plan.managerHrId }, actor);
+  if (plan.apply && rows.length !== 1) throw new Error(`the save matched ${rows.length} employee rows, not one`);
+  console.log(`\nThe app ${plan.apply ? "wrote" : "would write"} manager_hr_id ${oldManagerHrId ?? "(none)"} -> ${plan.managerHrId}, as ${actor.actorHrId ?? actor.actorLoginId ?? "nobody"}`);
+
+  console.log(`\nStill waiting on ${person(oldManagerHrId)} — left with that manager, not moved: ${waiting.leave.length + waiting.excuses.length}`);
+  for (const row of waiting.leave) {
+    console.log(`  leave ${String(row.id)} · ${String(row.vacation_type)} · ${String(row.start_date)} to ${String(row.end_date)} · ${String(row.status)}`);
+  }
+  for (const row of waiting.excuses) {
+    console.log(`  excuse ${String(row.id)} · ${String(row.excuse_type)} · ${String(row.excuse_date)} · ${String(row.status)}`);
+  }
+
+  try {
+    const after = await managerChangeEmployee(plan.hrId);
+    const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+    const log = await getSupabaseAdmin()
+      .from("employee_change_log")
+      .select("changed_at, change_kind, actor_hr_id, actor_login_id, actor_source, changed_fields, old_values, new_values")
+      .in("employee_hr_id", hrIdLookupKeys(before.hr_id))
+      .order("changed_at", { ascending: false })
+      .limit(1);
+    if (log.error) throw new Error(`employee_change_log could not be read: ${log.error.message}`);
+    const newest = ((log.data ?? []) as Array<Record<string, unknown>>)[0];
+    const value = (side: unknown) => (side && typeof side === "object" ? String((side as Record<string, unknown>).manager_hr_id ?? "—") : "—");
+    console.log(`\nPROOF — the employee as the database holds them now${plan.apply ? "" : " (the dry run changed nothing)"}`);
+    console.log(`  manager_hr_id: ${after.manager_hr_id ?? "(none)"} — ${person(after.manager_hr_id ? hrIdForStorage(after.manager_hr_id) : null)}`);
+    if (!newest) {
+      console.log("  employee_change_log: no row for this employee");
+    } else {
+      const fields = Array.isArray(newest.changed_fields) ? (newest.changed_fields as unknown[]).map(String) : [];
+      console.log(`  newest employee_change_log row: ${String(newest.changed_at)} · ${String(newest.change_kind)} · actor ${String(newest.actor_hr_id ?? newest.actor_login_id ?? "unattributed")} (${String(newest.actor_source)})`);
+      console.log(`    changed_fields: ${fields.join(", ") || "none"} · manager_hr_id ${value(newest.old_values)} -> ${value(newest.new_values)}`);
+    }
+    if (plan.apply) {
+      const landed = canonicalHrIdKey(after.manager_hr_id) === canonicalHrIdKey(plan.managerHrId);
+      const logged = Boolean(newest)
+        && canonicalHrIdKey(String(newest!.actor_hr_id ?? "")) === canonicalHrIdKey(actor.actorHrId)
+        && Array.isArray(newest!.changed_fields) && (newest!.changed_fields as unknown[]).includes("manager_hr_id")
+        && canonicalHrIdKey(value(newest!.new_values)) === canonicalHrIdKey(plan.managerHrId);
+      if (!landed || !logged) {
+        // Written already, so never exit 1 ("refused"): 3 says look, do not re-run.
+        console.error(`\nPROOF DOES NOT MATCH — ${landed ? "" : "the row does not hold the new manager; "}${logged ? "" : "the newest history row is not this change under the owner"}`);
+        process.exitCode = 3;
+      }
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [], focus: {}, proofDone: true };
+}
+
 /** The live hand-pushed rows of these people on that day, as the proof read lists them. */
 async function livePushedDays(hrIds: string[], date: string): Promise<string[]> {
   const { getSupabaseAdmin } = await import("@/lib/supabase/server");
@@ -2163,6 +2294,7 @@ async function main() {
     else if (plan.job === "reject-expense") outcome = await runRejectExpense(plan, owner.access);
     else if (plan.job === "remove-pushed-day") outcome = await runRemovePushedDay(plan, owner.access);
     else if (plan.job === "payroll-deduction") outcome = await runPayrollDeduction(plan, owner.access);
+    else if (plan.job === "change-manager") outcome = await runChangeManager(plan, owner.access);
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
