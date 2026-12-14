@@ -114,6 +114,11 @@
 //                 A building approved, and a building declared to have no timetable (a screen marker that
 //                 validates nobody). First used 14 Dec 2026 for Mohamed Salah's مستشفى مكه التخصصي, on the
 //                 owner's "No-timetable exception" (Phoenix Support PS-1007).
+//   support-reply replyToSupportTicket   (POST /api/admin/support-bot/reply, the desk's Send)
+//                 The owner's reply on a ticket handed to him, behind the desk's own gate (supportChatDesk). The
+//                 dry run never calls the sender (the fence holds database writes, not a Telegram send); --apply
+//                 runs under railway run, where the support bot's key lives. First used 14 Dec 2026 for PS-1007
+//                 and PS-1008, on the owner's "Send both".
 //   crm-same-customer answerLineLookalike   (POST /api/phoenix-crm/validation-reviews/line-lookalikes)
 //                 The "Same customer, other line" card's "Same customer": a waiting row validated from the
 //                 place another line's rep photographed for the same doctor. First used 5 Dec 2026 for three
@@ -1492,6 +1497,70 @@ PROOF NOT READ — ${errorText(error)}`);
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+/** A Phoenix Support ticket as the desk reads it, with its last few messages. */
+async function supportTicketRows(ticketNumber: number) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const ticket = await supabase
+    .from("support_bot_conversations")
+    .select("id, ticket_number, person_name, status, language, summary")
+    .eq("ticket_number", ticketNumber)
+    .maybeSingle();
+  if (ticket.error) throw ticket.error;
+  const row = ticket.data as Record<string, unknown> | null;
+  if (!row) return { ticket: null, messages: [] as Array<Record<string, unknown>> };
+  const messages = await supabase
+    .from("support_bot_messages")
+    .select("author, direction, send_error, created_at")
+    .eq("conversation_id", String(row.id))
+    .order("created_at", { ascending: false })
+    .limit(3);
+  if (messages.error) throw messages.error;
+  return { ticket: row, messages: (messages.data ?? []) as Array<Record<string, unknown>> };
+}
+
+/**
+ * The owner's reply on a handed-over ticket, through the desk's own gate and its own replyToSupportTicket. The
+ * dry run stops before the sender: the test-account fence holds database writes, not a Telegram send.
+ */
+async function runSupportReply(plan: Extract<OwnerOpsPlan, { job: "support-reply" }>, owner: AccessContext) {
+  const { supportChatDesk } = await import("@/app/api/admin/support-bot/_lib/http");
+  const desk = await supportChatDesk(owner);
+  if (desk.forbidden || !desk.actor) fail("the Phoenix Support desk refused this account", 1);
+  const { SUPPORT_OWNER_REPLY_MAX } = await import("@/lib/support-bot/rules");
+  const { readFileSync } = await import("node:fs");
+  const replyText = readFileSync(plan.textPath, "utf8").replace(/\r\n/g, "\n").trim();
+  if (!replyText) fail(`--text-file ${plan.textPath} is empty`, 2);
+  if (replyText.length > SUPPORT_OWNER_REPLY_MAX) fail(`the reply is ${replyText.length} characters; one message holds ${SUPPORT_OWNER_REPLY_MAX}`, 2);
+
+  const before = await supportTicketRows(plan.ticketNumber);
+  if (!before.ticket) fail(`PS-${plan.ticketNumber}: no such ticket`, 1);
+  console.log(`Ticket PS-${plan.ticketNumber} · ${String(before.ticket.person_name)} · ${String(before.ticket.status)} · ${String(before.ticket.language)}
+  ${String(before.ticket.summary ?? "")}
+Reply (${replyText.length} characters):
+${replyText}`);
+  if (before.ticket.status !== "handed_over") fail(`the ticket is ${String(before.ticket.status)}, not with the owner — nothing is sent`, 1);
+  if (!plan.apply) {
+    console.log("\nWould send it under the owner's name. The dry run never calls the sender.");
+    return { employees: [] as string[], focus: {}, proofDone: true };
+  }
+
+  const { replyToSupportTicket } = await import("@/lib/support-bot/admin");
+  const result = await replyToSupportTicket({ actor: desk.actor, conversationId: String(before.ticket.id), text: replyText });
+  console.log(`\nThe desk answered: ${JSON.stringify(result)}`);
+  try {
+    const after = await supportTicketRows(plan.ticketNumber);
+    console.log(`
+PROOF — the ticket's last messages, newest first:
+${after.messages.map((message) => `  ${String(message.created_at)} ${String(message.direction)} ${String(message.author)}${message.send_error ? ` NOT DELIVERED: ${String(message.send_error)}` : ""}`).join("\n")}`);
+  } catch (error) {
+    console.error(`
+PROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 /** Both customers of a "Same customer" pair as the database holds them, with any active place. */
 async function crmSameCustomerRows(ids: string[]) {
   const { getSupabaseAdmin } = await import("@/lib/supabase/server");
@@ -2420,6 +2489,7 @@ async function main() {
     else if (plan.job === "approve-crm-validation") outcome = await runApproveCrmValidation(plan, owner.access);
     else if (plan.job === "approve-crm-building") outcome = await runApproveCrmBuilding(plan, owner.access);
     else if (plan.job === "crm-building-no-timetable") outcome = await runCrmBuildingNoTimetable(plan, owner.access);
+    else if (plan.job === "support-reply") outcome = await runSupportReply(plan, owner.access);
     else if (plan.job === "enter-request-visits") outcome = await runEnterRequestVisits(plan, owner.access);
     else if (plan.job === "crm-same-customer") outcome = await runCrmSameCustomer(plan, owner.access);
     else if (plan.job === "approve-crm-full-name") outcome = await runApproveCrmFullName(plan, owner.access);

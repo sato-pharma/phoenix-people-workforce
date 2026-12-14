@@ -919,6 +919,21 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   Salah's (CNS, `SEAT-CNS-REP-D22`) مستشفى مكه التخصصي, building `6afea414-3f80-4675-a1b6-38653c8e088d`, for
   عبدالقادر محمد الغرباوي (Sat, Mon, Wed, 1 to 4). He is still to be seated there by the rep.
 
+### Answer a Phoenix Support ticket ("send both", "reply to PS-1008")
+
+- **Only the owner's own word for that exact text.** Put the words to him first, in a multiple-choice question.
+- **Run:** write the reply to a UTF-8 file, then `owner-ops.ts support-reply --ticket PS-<n> --text-file <file>`
+  (a dry run: it reads the ticket and prints the words, and **never calls the sender**, since the fence holds
+  database writes and not a Telegram send). Then the same line with `--apply`, under
+  `railway run --service phoenix-people-workforce --environment production --`: only Railway holds
+  `TELEGRAM_SUPPORT_BOT_TOKEN`. A worktree needs `railway link` once first.
+- **What it calls:** `supportChatDesk` (the desk's gate), then `replyToSupportTicket`, the desk's Send
+  (`POST /api/admin/support-bot/reply`). It goes out under his name, and a ticket that is not `handed_over` is refused.
+- **Proof:** the desk's answer (`delivered: true`) and the ticket's newest message, `out owner` with no send error.
+  🔴 `unrecorded: true` means it ARRIVED. Never send it again.
+- First run 14 Dec 2026 16:28 Cairo, on his "Send both": PS-1008 (Ahmed Ashraf) and PS-1007 (Mohamed Salah). The
+  tickets were left open.
+
 ### Validate one account for every rep of an area ("validate X for all Sharkia reps")
 
 - **Find the rows by the point, not the name.** Each line writes an account its own way, so a name search
