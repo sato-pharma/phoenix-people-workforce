@@ -59,7 +59,10 @@ export function runOutstationReviewMapRasterTests() {
     "utf8",
   );
   assert.match(component, /buildReviewMapOptions\(/);
-  assert.match(component, /hasConfiguredMapId\(mapId\)/);
+  // Since 14 Dec 2026 the screen draws with MapLibre over OpenFreeMap (src/lib/maps/open-map.ts): there is
+  // no Map ID and no Advanced Marker to choose, so the screen asks for none.
+  assert.match(component, /mapId: null,/);
+  assert.match(component, /\bloadOpenMap\(\)/);
   // No second options literal handing `new MapCtor` a bare object.
   assert.doesNotMatch(component, /new MapCtor\(\s*mapElement,\s*\{/);
 }

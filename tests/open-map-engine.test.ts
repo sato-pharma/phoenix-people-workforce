@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+
+import { iconPathBox } from "@/lib/maps/icon-path";
+import { pageContentSecurityPolicy } from "@/lib/security/content-security-policy";
+
+import { stripComments } from "./support/comment-strip.ts";
+
+/**
+ * THE ONE MAP ENGINE (owner, 14 Dec 2026: "MapLibre with OpenFreeMap. Free, unlimited map tiles that cut
+ * the Google Maps bill").
+ *
+ * What it pins:
+ *   1. An icon path is boxed the way Google anchors a symbol, so a square pin is drawn centred on its point.
+ *   2. Every interactive map screen draws through `loadOpenMap()`; no screen and no browser helper loads
+ *      Google's map script any more, so a map is never a paid Google load again.
+ *   3. The tiles are OpenFreeMap's, the © OpenStreetMap credit stays on every map (the condition the tiles
+ *      are free on), and both copies of the page policy let the browser fetch them.
+ *   4. MapLibre's own rounded controls are squared (the square-edge golden rule).
+ *   5. maplibre-gl is pinned to an exact 5.x: 6.x finds its worker beside its own file, which a bundled
+ *      Next chunk does not have.
+ */
+
+const MAP_SCREENS = [
+  "src/components/devices/tablet-fleet-map.tsx",
+  "src/components/field-workforce-compliance/field-workforce-route-map.tsx",
+  "src/components/outstation/outstation-review-map.tsx",
+  "src/components/outstation/expense-heatmap-layer.tsx",
+  "src/components/phoenix-crm/my-map/my-map-canvas.tsx",
+  "src/components/phoenix-crm/my-map/my-map-card-map.tsx",
+  "src/components/phoenix-crm/visit-report/visit-report-map.tsx",
+  "src/components/territory-management/territory-map-workspace.tsx",
+  "src/components/territory-management/shared-territory-view.tsx",
+] as const;
+
+function read(path: string): string {
+  return readFileSync(path, "utf8");
+}
+
+function sourceFiles(root: string): string[] {
+  const found: string[] = [];
+  for (const name of readdirSync(root)) {
+    const path = join(root, name);
+    if (statSync(path).isDirectory()) found.push(...sourceFiles(path));
+    else if (/\.(ts|tsx)$/.test(name)) found.push(path);
+  }
+  return found;
+}
+
+export function runOpenMapEngineTests(): void {
+  // ── 1. The icon box ────────────────────────────────────────────────────────────────────────────────
+  assert.deepEqual(
+    iconPathBox("M -9 -9 L 9 -9 L 9 9 L -9 9 z"),
+    { minX: -9, minY: -9, maxX: 9, maxY: 9 },
+    "the square pin every CRM map draws spans -9..9 both ways, so it is centred on its point",
+  );
+  assert.deepEqual(
+    iconPathBox("M 0,-1 0,1"),
+    { minX: 0, minY: -1, maxX: 0, maxY: 1 },
+    "the visit report's dash symbol (comma-separated, implicit line-to) is read pair by pair",
+  );
+  assert.deepEqual(iconPathBox("M 2.5 -0.5 L 4e1 3"), { minX: 2.5, minY: -0.5, maxX: 40, maxY: 3 }, "decimals and exponents are read whole");
+  assert.deepEqual(iconPathBox("z"), { minX: -1, minY: -1, maxX: 1, maxY: 1 }, "a path with no point falls back to a unit box, never NaN");
+
+  // ── 2. Every screen draws through the one engine; nothing loads Google's map script ────────────────
+  for (const file of MAP_SCREENS) {
+    const code = stripComments(read(file));
+    assert.match(code, /import \{ loadOpenMap \} from "@\/lib\/maps\/open-map";/, `${file} imports the one map engine`);
+    assert.match(code, /\bloadOpenMap\(\)/, `${file} draws its map through loadOpenMap()`);
+    assert.doesNotMatch(code, /\bloadGoogleMaps\b|browserKey/, `${file} needs no Google loader and no browser key`);
+  }
+  const browserHelper = stripComments(read("src/lib/google-maps/browser.ts"));
+  assert.doesNotMatch(browserHelper, /createElement\(\s*["']script["']|maps\.googleapis\.com|export (async )?function loadGoogleMaps/, "the browser helper injects no Google script");
+  const loaders: string[] = [];
+  for (const root of ["src/components", "app"]) {
+    for (const file of sourceFiles(root)) {
+      if (/maps\.googleapis\.com\/maps\/api\/js/.test(stripComments(read(file)))) loaders.push(file);
+    }
+  }
+  assert.deepEqual(loaders, [], "no screen or page loads the Google Maps JavaScript API in the browser");
+
+  // ── 3. OpenFreeMap's tiles, the credit kept, and both page policies allow the host ─────────────────
+  const engine = stripComments(read("src/lib/maps/open-map.ts"));
+  assert.ok(engine.includes('OPEN_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"'), "the streets are OpenFreeMap's Liberty style");
+  assert.ok(engine.includes("attributionControl: { compact: true }"), "every map keeps the © OpenStreetMap credit");
+  assert.ok(engine.includes('import "maplibre-gl/dist/maplibre-gl.css";'), "MapLibre's own stylesheet ships with the engine");
+  const connectSrc = (policy: string) => policy.split(";").map((part) => part.trim()).find((part) => part.startsWith("connect-src ")) ?? "";
+  for (const isProduction of [true, false]) {
+    const policy = pageContentSecurityPolicy("/", "bm9uY2U", { allowedOrigins: "", isProduction });
+    assert.ok(connectSrc(policy).split(" ").includes("https://tiles.openfreemap.org"), `the page policy lets the browser fetch the tiles (production: ${isProduction})`);
+  }
+  const nextConfigConnect = read("next.config.ts").match(/"connect-src 'self' https:\/\/\*\.supabase\.co[^"]*"/)?.[0] ?? "";
+  assert.ok(nextConfigConnect.includes("https://tiles.openfreemap.org"), "next.config.ts's copy of the policy allows the tiles too");
+
+  // ── 4. Square edges ────────────────────────────────────────────────────────────────────────────────
+  assert.match(read("app/globals.css"), /\[class\*="maplibregl-"\] \{\s*border-radius: 0 !important;\s*\}/, "MapLibre's zoom buttons, popup and credit are square");
+
+  // ── 5. The pinned version ──────────────────────────────────────────────────────────────────────────
+  const version = (JSON.parse(read("package.json")) as { dependencies: Record<string, string> }).dependencies["maplibre-gl"];
+  assert.match(version ?? "", /^5\.\d+\.\d+$/, "maplibre-gl is an exact 5.x (6.x cannot find its worker inside a bundled chunk)");
+}

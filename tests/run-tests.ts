@@ -2418,6 +2418,7 @@ import { runPhoenixCrmRepExceptionsTests } from "./phoenix-crm-rep-exceptions.te
 import { runNewHireAccountsTests } from "./new-hire-accounts.test.ts";
 import { runPhoenixCrmDoubleVisitRequestsTests } from "./phoenix-crm-double-visit-requests.test.ts";
 import { runPhoenixCrmMyMapTests } from "./phoenix-crm-my-map.test.ts";
+import { runOpenMapEngineTests } from "./open-map-engine.test.ts";
 import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-product-manager.test.ts";
 import { runPhoenixCrmVisitCompanyTests } from "./phoenix-crm-visit-company.test.ts";
 import { runPhoenixCrmVisitAnyCompanionsTests } from "./phoenix-crm-visit-any-companions.test.ts";
@@ -8744,6 +8745,11 @@ await runTest(
 await runTest(
   "PHOENIX CRM: My map (owner, 2026-10-27 — \"put a pin on the map for every validated customer … give a color for the AM pins and for the PM pins\"). A pin carries the allow-list and nothing else, so no reading, accuracy or distance reaches the browser at any depth; a place is drawn in its session's layer and a pharmacy stays a pharmacy; a pending customer, the other world's and a seat the reader does not hold are never pins, and a place with no usable point is counted, never dropped; AM, PM and pharmacies are three figures side by side, never one total, and a customer with two places is one customer; grouping at a country's zoom loses no pin and counts none twice; the loader reads active places of active customers in the reader's own world and no measurement column; and the sidebar row, its companion declarations, both pages' gate and the four landing cards are declared",
   runPhoenixCrmMyMapTests,
+);
+
+await runTest(
+  "THE ONE MAP ENGINE (owner, 14 Dec 2026: \"MapLibre with OpenFreeMap. Free, unlimited map tiles that cut the Google Maps bill\"). An icon path is boxed the way Google anchors a symbol; all nine interactive map screens draw through loadOpenMap() and none loads Google's map script or needs a browser key; the streets are OpenFreeMap's with the OpenStreetMap credit kept and both page policies allow the host; MapLibre's controls are square; maplibre-gl is an exact 5.x",
+  runOpenMapEngineTests,
 );
 
 await runTest(

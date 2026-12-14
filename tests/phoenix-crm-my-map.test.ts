@@ -221,33 +221,33 @@ export function runPhoenixCrmMyMapTests(): void {
   assert.ok(existsSync("app/employee-portals/my-map/loading.tsx"), "the portal route has its skeleton");
   for (const file of ["app/employee-portals/my-map/page.tsx", "app/(admin)/admin/phoenix-crm/my-map/page.tsx"]) {
     assert.match(read(file), /if \(!viewer \|\| !canReadMyMap\(viewer\)\) redirect\(/, `${file} turns away anyone the gate refuses`);
-    assert.match(read(file), /<MyMapScreen browserKey=\{getBrowserKey\(\)\} view=\{view\} \/>/, `${file} hands the map its key from the server`);
+    assert.match(read(file), /<MyMapScreen view=\{view\} \/>/, `${file} hands the map its view, and no map key`);
   }
-  // The canvas takes the key as a prop, like the territory map, and never reads it from the bundle itself.
+  // The map needs no key since 14 Dec 2026 (MapLibre over OpenFreeMap); the canvas still reads nothing from the bundle.
   assert.doesNotMatch(stripComments(read("src/components/phoenix-crm/my-map/my-map-canvas.tsx")), /process\.env/, "the canvas reads no environment value");
 
   // ── 9. The landing card's map ──────────────────────────────────────────────────────────────────────
   assert.ok(
     read("src/components/employee-portal/dashboards/my-map-snapshot-card.tsx").includes(
-      "<MyMapSnapshotView browserKey={getBrowserKey()} frame={frame} snapshot={snapshot} />",
+      "<MyMapSnapshotView frame={frame} snapshot={snapshot} />",
     ),
-    "the card's loader hands it the browser key, read on the server",
+    "the card's loader hands it the reader's own snapshot",
   );
   assert.match(
     stripComments(read("src/components/phoenix-crm/my-map/my-map-snapshot-card.tsx")),
-    /<MyMapCardMap browserKey=\{browserKey\} points=\{snapshot\.points\}>\s*<Picture snapshot=\{snapshot\} \/>\s*<\/MyMapCardMap>/,
+    /<MyMapCardMap points=\{snapshot\.points\}>\s*<Picture snapshot=\{snapshot\} \/>\s*<\/MyMapCardMap>/,
     "the card draws a real map, with the drawn picture under it",
   );
   const cardMap = stripComments(read("src/components/phoenix-crm/my-map/my-map-card-map.tsx"));
   assert.ok(!cardMap.includes("process.env"), "the card's map reads no environment value");
   assert.ok(cardMap.includes("new IntersectionObserver("), "the card waits until it is on screen");
-  const gate = cardMap.indexOf("if (!browserKey || !inView || !element || points.length === 0) return;");
-  const load = cardMap.indexOf("await loadGoogleMaps(browserKey)");
-  assert.ok(gate > 0 && load > gate, "no map is loaded, and so none is billed, before the card is in view");
-  assert.equal(cardMap.split("loadGoogleMaps(").length - 1, 1, "the map is loaded in one place only");
+  const gate = cardMap.indexOf("if (!inView || !element || points.length === 0) return;");
+  const load = cardMap.indexOf("await loadOpenMap()");
+  assert.ok(gate > 0 && load > gate, "no map is loaded, and no tile fetched, before the card is in view");
+  assert.equal(cardMap.split("loadOpenMap(").length - 1, 1, "the map is loaded in one place only");
   assert.ok(cardMap.includes('gestureHandling: "none"'), "the card's map is a picture: no drag, no zoom");
   assert.doesNotMatch(cardMap, /\blabel:/, "no count is printed on a sampled pin");
-  assert.ok(cardMap.includes("{browserKey && !failed ? ("), "with no key, or a failed load, the drawn picture stays");
+  assert.ok(cardMap.includes("{!failed ? ("), "a failed load leaves the drawn picture in place");
 
   // The four landing pages carry the card, each under its own Suspense.
   for (const file of [

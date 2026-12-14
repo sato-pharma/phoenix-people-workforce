@@ -145,12 +145,9 @@ function Picture({ snapshot }: { snapshot: MyMapSnapshot }) {
 }
 
 export function MyMapSnapshotView({
-  browserKey = "",
   frame = "manager",
   snapshot,
 }: {
-  /** The Google Maps browser key, read on the server by the loader; without it the card keeps the drawn picture. */
-  browserKey?: string;
   frame?: MyMapCardFrame;
   snapshot: MyMapSnapshot;
 }) {
@@ -187,7 +184,7 @@ export function MyMapSnapshotView({
       <div className="@container">
         <div className="grid min-w-0 gap-px bg-slate-200 @xl:grid-cols-2">
           <div className="min-w-0 bg-white p-3">
-            <MyMapCardMap browserKey={browserKey} points={snapshot.points}>
+            <MyMapCardMap points={snapshot.points}>
               <Picture snapshot={snapshot} />
             </MyMapCardMap>
             <ul aria-label="What the colours mean" className="mt-2 flex flex-wrap gap-x-3 gap-y-1">

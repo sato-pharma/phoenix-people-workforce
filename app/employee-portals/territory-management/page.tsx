@@ -8,7 +8,6 @@ import { systemDeployment } from "@/config/system-settings";
 import { resolveLandingPathForRole } from "@/lib/auth/landing";
 import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
-import { getBrowserKey } from "@/lib/google-maps/server";
 import {
   isPortalTerritoryManagementRole,
   loadTerritoryFilters,
@@ -53,7 +52,6 @@ export default async function TerritoryManagementPortalPage() {
       title="Territory Management"
     >
       <TerritoryMapWorkspace
-        browserKey={getBrowserKey() ?? null}
         canEditPins={false}
         // No portal role reaches this module as Super Admin, so the affordance never applies here.
         // The server refuses it regardless; this keeps the portal free of a button that would only
