@@ -277,6 +277,25 @@ export async function searchCvLookup(access: AccessContext, query: string): Prom
   return { hits, query: cleaned, truncated: cvRows.length >= CV_HALF_LIMIT };
 }
 
+/**
+ * The CV half alone, for one term: the candidate ids whose CV reading matches it, best first, through the
+ * same index the word search uses. The meaning search (cv-meaning-search.ts) runs it once per widened word.
+ * `cv_lookup: read`, asserted here too, for the reason searchCvLookup gives.
+ */
+export async function searchCvLookupCvs(
+  access: AccessContext,
+  term: string,
+): Promise<{ candidateIds: string[]; truncated: boolean }> {
+  await assertPermission(access, "cv_lookup", "read");
+  const cleaned = String(term ?? "").trim().replace(/\s+/g, " ");
+  if (cleaned.length < CV_LOOKUP_MIN_LENGTH) return { candidateIds: [], truncated: false };
+  const { data, error } = await recruitmentDb().rpc("ats_search_candidate_cvs", { p_limit: CV_HALF_LIMIT, p_query: cleaned });
+  if (error) throw error;
+  const rows = (data ?? []) as Array<{ candidate_id?: string | null }>;
+  const candidateIds = [...new Set(rows.map((row) => text(row.candidate_id)).filter(Boolean))];
+  return { candidateIds, truncated: rows.length >= CV_HALF_LIMIT };
+}
+
 function toCvLookupHit(id: string, row: CandidateRow, matchedOn: string): CvLookupHit {
   const status = text(row.status);
   return {
