@@ -21,8 +21,7 @@
 import { createHash } from "node:crypto";
 
 import { canCreateEmbeddings, createOpenAiEmbeddings, OPENAI_EMBEDDING_MODEL } from "@/lib/ai/openai-client";
-import { assertPermission } from "@/lib/auth/permissions";
-import type { AccessContext } from "@/lib/auth/types";
+import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { loadCvLookupHits, type CvLookupResult } from "@/lib/recruitment/cv-lookup";
 import { recruitmentDb } from "@/lib/recruitment/db";
 import { fetchAllRows } from "@/lib/supabase/paginated";
