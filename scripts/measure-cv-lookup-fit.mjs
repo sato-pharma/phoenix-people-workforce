@@ -7,7 +7,7 @@
 // (`pnpm run ui:measure-cv-lookup-fit` from the PRIMARY checkout; never `pnpm` inside a worktree —
 // AGENTS.md §5, and `bash-guard.mjs` C6 denies it.)
 //
-// WHY THIS EXISTS. CV Lookup (owner, 2026-09-30) is a new five-column table on a screen an HR seat
+// WHY THIS EXISTS. CV Lookup (owner, 2026-09-30) is a results table (five columns until Contact merged into Candidate, 15 Dec 2026) on a screen an HR seat
 // opens every day, and the fits-the-screen golden rule is MEASURED, never argued. It reuses
 // `needs-you-fit-loader.mjs` and the harness shape of `measure-needs-you-fit.mjs` verbatim, including
 // all four of the traps recorded there — read that file's header before changing anything here:
@@ -22,6 +22,18 @@
 //   4. The 272px SIDEBAR must be in the chain or the worst width reads clean, because content width
 //      does not grow monotonically with the viewport — the rail appears at `lg:`.
 //
+// WHY IT DREW ICON-LESS BUTTONS AND READ CLEAN, AND WHY IT NO LONGER DOES (15 Dec 2026). Until then
+// the harness passed two hand-written `<button>`s with no icon. Production, measured at 1024px with
+// the sidebar open, overflowed the CV column by ~30px on every row: the real buttons carry a 14px icon
+// and an 8px gap each. It now renders `CvLookupActionStack`, `CvLookupOpenButton` and
+// `CvLookupScheduleTrigger` — the very pieces the screen draws — so a stand-in cannot read narrower
+// than the real thing again. It measures at display scale 1 (no `--phx-display-scale`), the STRICT
+// case: the shell's zoom only ever gives <main> MORE CSS pixels, never fewer.
+//
+//   --serve   render and compile exactly as below, then only SERVE the page (no Playwright) on
+//             127.0.0.1:<port>, so it can be measured in the app's browser pane where the owner can
+//             watch. `--port <n>` picks the port (default 4317). Ctrl-C ends it.
+//
 // WHY IT RENDERS `CvLookupResultsView` AND NOT `CvLookupSearch`. A search result is client state, so
 // server-rendering the screen itself would draw the empty box and report it clean — the false-clean
 // reading this whole harness exists to avoid. The results view was split out for exactly this.
@@ -31,6 +43,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+
+import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
+
+// A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
+refuseUnknownFlags({
+  name: "measure-cv-lookup-fit",
+  entry: import.meta.url,
+  known: ["--serve", "--port"],
+  hints: ["--serve [--port <n>] only serves the page, for a browser-pane measurement; no flag measures headless"],
+});
 
 const require = createRequire(import.meta.url);
 
@@ -51,7 +73,13 @@ Object.defineProperty(React, "version", {
 const { renderToStaticMarkup } = require("react-dom/server");
 const { chromium } = require("playwright");
 
-const { CvLookupResultsView } = await import("../src/components/recruitment/cv-lookup-search.tsx");
+const { CvLookupActionStack, CvLookupOpenButton, CvLookupResultsView, CvLookupScheduleTrigger } = await import(
+  "../src/components/recruitment/cv-lookup-search.tsx"
+);
+
+const SERVE_ONLY = process.argv.includes("--serve");
+const portArg = process.argv.indexOf("--port");
+const SERVE_PORT = portArg > -1 ? Number(process.argv[portArg + 1]) : 4317;
 
 const ROOT = process.cwd();
 const REPO_NODE_MODULES_OWNER = path.resolve(ROOT, "app");
@@ -158,28 +186,16 @@ const resultsHtml = renderToStaticMarkup(
   React.createElement(CvLookupResultsView, {
     hits: hitsFixture(),
     query: "clinical pharmacist cardiology",
-    // Plain buttons, so nothing measured depends on a fetch or on the interview calendar's `/me`
-    // gate — but BOTH of them, stacked exactly as the live screen stacks them. Measuring one button
-    // where the screen draws two is the false-clean this harness exists to avoid: the CV column is
-    // 16% of a `table-fixed` table, and the wider label ("Schedule interview") is the one that
-    // decides whether the cell clips.
+    // The REAL buttons, stacked exactly as the live screen stacks them — icon, gap and all. Only the
+    // interview gate is left out: `ScheduleInterviewButton` asks `/me` before it draws, so the
+    // harness hands its trigger straight in. Measuring a stand-in is the false-clean that let a 170px
+    // pair of buttons sit in a 141px column on production (15 Dec 2026).
     renderAction: (hit) =>
       React.createElement(
-        "div",
-        { className: "flex flex-col items-start gap-1.5", key: hit.candidateId },
-        ["CV + application", "Schedule interview"].map((label) =>
-          React.createElement(
-            "button",
-            {
-              className:
-                "gap-2 inline-flex h-7 items-center justify-center rounded-[min(var(--radius-md),12px)] " +
-                "border border-border bg-background px-2.5 text-[0.8rem] font-medium",
-              key: label,
-              type: "button",
-            },
-            label,
-          ),
-        ),
+        CvLookupActionStack,
+        { key: hit.candidateId },
+        React.createElement(CvLookupOpenButton, { busy: false, onClick: () => {} }),
+        React.createElement(CvLookupScheduleTrigger, { onClick: () => {}, title: "Schedule interview" }),
       ),
     truncated: true,
   }),
@@ -196,7 +212,7 @@ const resultsHtml = renderToStaticMarkup(
  */
 function harness(css) {
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>CV Lookup fit harness</title><style>${css}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CV Lookup fit harness</title><style>${css}</style></head>
 <body>
 <div class="min-h-screen text-phx-ink admin-shell bg-[#F3F6FA]">
   <div class="flex min-h-screen">
@@ -230,16 +246,19 @@ ${resultsHtml}
  */
 async function compileCss(html) {
   const storeRoot = findStoreRoot();
-  const nodeApi = path.join(
-    storeRoot,
-    ".pnpm/@tailwindcss+node@4.3.3/node_modules/@tailwindcss/node/dist/index.mjs",
-  );
-  if (!fs.existsSync(nodeApi)) {
+  // The version is READ from the store, never written here: a pinned 4.3.3 stopped the harness
+  // dead once the weekly refresh moved the lockfile to 4.3.5 (15 Dec 2026). Exactly one copy must be
+  // installed, so the CSS compiled is the CSS the app builds with.
+  const installed = fs
+    .readdirSync(path.join(storeRoot, ".pnpm"))
+    .filter((entry) => entry.startsWith("@tailwindcss+node@"));
+  if (installed.length !== 1) {
     throw new Error(
-      `@tailwindcss/node 4.3.3 is not in the pnpm store at ${nodeApi}. This harness compiles the ` +
-        `repo's real globals.css, so it cannot fall back to a CDN build without measuring different CSS.`,
+      `Expected exactly one @tailwindcss/node in the pnpm store, found ${installed.length} (${installed.join(", ")}). ` +
+        `This harness compiles the repo's real globals.css, so it cannot guess or fall back to a CDN build.`,
     );
   }
+  const nodeApi = path.join(storeRoot, ".pnpm", installed[0], "node_modules/@tailwindcss/node/dist/index.mjs");
   const { compile } = await import(pathToFileURL(nodeApi).href);
 
   const globals = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
@@ -252,8 +271,18 @@ async function compileCss(html) {
   });
 
   const candidates = new Set();
+  // 🔴 DECODE THE ATTRIBUTE FIRST. React escapes `&` and `'` inside a class attribute, so a variant
+  // such as `[&_svg]:shrink-0` or `[&_svg:not([class*='size-'])]:size-3.5` reaches Tailwind as
+  // `[&amp;_svg]…` and is never compiled. Until 15 Dec 2026 that left every button icon free to
+  // shrink to 0-3px, so the harness drew the CV buttons ~15px narrower than production and read clean.
   for (const match of html.matchAll(/class="([^"]*)"/g)) {
-    for (const token of (match[1] ?? "").split(/\s+/)) if (token) candidates.add(token);
+    const decoded = (match[1] ?? "")
+      .replaceAll("&#x27;", "'")
+      .replaceAll("&quot;", '"')
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&amp;", "&");
+    for (const token of decoded.split(/\s+/)) if (token) candidates.add(token);
   }
   candidates.add("rounded-lg");
   return { candidateCount: candidates.size, css: compiler.build([...candidates]) };
@@ -302,7 +331,9 @@ const READ = (expectedWidth) => `(() => {
   // <article> — not the <ul>/<li> the Needs You board builds by hand. Reading the wrong shape here
   // is itself a false-clean: a selector matching nothing measures zero cards and zero overflow.
   const cards = document.querySelectorAll("main div.md\\\\:hidden article");
+  const sidebar = document.getElementById("fit-sidebar");
   return {
+    sidebarWidth: sidebar ? Math.round(sidebar.getBoundingClientRect().width) : -1,
     innerWidth: vw,
     widthTook: vw === ${expectedWidth},
     mainClientWidth: main ? main.clientWidth : -1,
@@ -383,7 +414,7 @@ const SWEPT_CLASS_RADIUS = `(() => {
   return radius;
 })()`;
 
-const WIDTHS = [375, 768, 1024, 1280, 1920];
+const WIDTHS = [375, 768, 1024, 1280, 1440, 1920];
 
 // ── Run ─────────────────────────────────────────────────────────────────────────────────────────
 
@@ -394,8 +425,12 @@ const server = http.createServer((_request, response) => {
   response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   response.end(html);
 });
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+await new Promise((resolve) => server.listen(SERVE_ONLY ? SERVE_PORT : 0, "127.0.0.1", resolve));
 const url = `http://127.0.0.1:${server.address().port}/`;
+if (SERVE_ONLY) {
+  console.log(`CV Lookup fit harness served at ${url} — open it in the browser pane; Ctrl-C ends it.`);
+  await new Promise(() => {});
+}
 
 console.log(`\nCV Lookup — fit and square-edge measurement`);
 console.log(`  rendered results: ${resultsHtml.length} bytes · compiled CSS: ${css.length} bytes from ${candidateCount} candidates`);
@@ -418,7 +453,10 @@ for (const width of WIDTHS) {
   await page.setViewportSize({ height: 900, width });
   const reading = await page.evaluate(READ(width));
 
-  console.log(`  ${String(width).padStart(4)}px  main ${String(reading.mainClientWidth).padStart(5)}px content`);
+  console.log(
+    `  ${String(width).padStart(4)}px  main ${String(reading.mainClientWidth).padStart(5)}px content` +
+      (reading.sidebarWidth > 0 ? `   sidebar ${reading.sidebarWidth}px` : "   no sidebar"),
+  );
 
   // ── The instrument is alive, before any absence is believed ─────────────────────────────────────
   if (!reading.widthTook) {
@@ -430,6 +468,12 @@ for (const width of WIDTHS) {
     continue;
   }
   const desktop = width >= 768;
+  // 🔴 The rail is drawn from `lg:` (1024px). If it is missing there, the content box is 272px wider
+  // than the real one and the worst width — 1024 with the sidebar — reads clean for nothing.
+  if (width >= 1024 && reading.sidebarWidth !== 272) {
+    fail(`${width}px: the sidebar measured ${reading.sidebarWidth}px, not 272px — the shell chain is not the real one.`);
+    continue;
+  }
   if (desktop && !reading.tableVisible) {
     fail(`${width}px: the desktop table has zero width, so nothing below was measured.`);
     continue;

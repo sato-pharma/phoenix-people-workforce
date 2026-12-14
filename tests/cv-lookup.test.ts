@@ -205,6 +205,27 @@ export async function runCvLookupTests() {
     "the booking must carry the hit's own id, name and applied-for title onto the calendar.",
   );
 
+  // ── 3c · THE CV COLUMN FITS ITS TWO BUTTONS (fits-the-screen golden rule, 15 Dec 2026) ──────────
+  //
+  // Production at 1024px with the sidebar: a 141px CV column held 141px and 154px buttons, so all 93
+  // result rows pushed the table to 907/893 and it scrolled sideways. Two halves fixed it and both are
+  // pinned here; the GEOMETRY is proven by scripts/measure-cv-lookup-fit.mjs, which CI does not run.
+  // (1) Contact is merged into Candidate, so the table has FOUR columns and the CV one is ≥ 23%.
+  const colgroup = view.slice(view.indexOf("<colgroup>"), view.indexOf("</colgroup>"));
+  const colWidths = [...colgroup.matchAll(/w-\[(\d+)%\]/g)].map((match) => Number(match[1]));
+  assert.equal(colWidths.length, 4, "CV Lookup's table is four columns: Contact lives under the candidate's name.");
+  assert.equal(colWidths.reduce((sum, width) => sum + width, 0), 100, "the colgroup must add up to 100%.");
+  assert.ok(
+    (colWidths.at(-1) ?? 0) >= 23,
+    `the CV column must keep at least 23% (it is ${colWidths.at(-1)}%) — at 16% its buttons overflowed every row.`,
+  );
+  // (2) A row button may WRAP its label instead of clipping it: the shared Button is nowrap + h-7.
+  assert.match(
+    view,
+    /const CV_LOOKUP_ACTION_CLASS = "[^"]*\bh-auto\b[^"]*\bwhitespace-normal\b[^"]*"/,
+    "CV Lookup's row buttons must be allowed to wrap (h-auto + whitespace-normal), never to clip.",
+  );
+
   // ── 4 · THE PAGE LOADS NO CANDIDATES ─────────────────────────────────────────────────────────
   //
   // Asserted against the page's IMPORTS and its CALLS, not against the whole file: the page's own
