@@ -336,7 +336,10 @@ overrides:
 #   section declares the package. That fix lives in the Dockerfile and must stay.
 # - unrs-resolver (via eslint-config-next): napi-postinstall fallback for the
 #   prebuilt native binding.
+# - core-js: false (15 Dec 2026, via posthog-js). Its install script only prints a funding banner;
+#   the library works without it.
 allowBuilds:
+  core-js: false
   sharp: true
   supabase: true
   # false, and verified rather than assumed: free OCR was measured end to end against the six real
