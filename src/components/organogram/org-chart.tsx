@@ -61,7 +61,7 @@ import {
   formatLaneSeatSummary,
 } from "@/lib/reports/organogram-counts";
 import { isLaneHidden, visibleLaneMembers } from "@/lib/reports/organogram-hide-vacant";
-import { calculateOrganogramStructureKpis } from "@/lib/reports/organogram-safety";
+import { calculateOrganogramStructureKpis, organogramHasSalesSeats } from "@/lib/reports/organogram-safety";
 import {
   type ManagerLane,
   type MemberNode,
@@ -1170,6 +1170,9 @@ function OrgChartTreeBody({
   const [isExportingPng, setIsExportingPng] = React.useState(false);
 
   const structureKpis = React.useMemo(() => calculateOrganogramStructureKpis(rows), [rows]);
+  // A line with no sales seat at all (Head Office) shows no sales-seat cards and no National
+  // Sales Manager box — see organogramHasSalesSeats.
+  const hasSalesSeats = organogramHasSalesSeats(structureKpis);
   const { chiefExecutive, groups, laneLeaderName, lineLeader } = React.useMemo(() => {
     const lanes = buildOrganogramLanes(rows);
     return {
@@ -1368,20 +1371,22 @@ function OrgChartTreeBody({
         />
       ) : null}
 
-      {/* KPI strip */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {kpiCards.map((card) => (
-          <KpiCard
-            actual={card.actual}
-            icon={card.icon}
-            key={card.label}
-            label={card.label}
-            tone={card.tone}
-            total={card.total}
-            vacant={card.vacant}
-          />
-        ))}
-      </div>
+      {/* KPI strip — sales seats only, so a line without any (Head Office) shows none */}
+      {hasSalesSeats ? (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {kpiCards.map((card) => (
+            <KpiCard
+              actual={card.actual}
+              icon={card.icon}
+              key={card.label}
+              label={card.label}
+              tone={card.tone}
+              total={card.total}
+              vacant={card.vacant}
+            />
+          ))}
+        </div>
+      ) : null}
 
       <CompletionBar
         actual={structureKpis.total.actual}
@@ -1441,19 +1446,25 @@ function OrgChartTreeBody({
             tone="line"
           />
           <Trunk />
-          <SpineNode
-            icon={<UsersRound className="h-3.5 w-3.5" />}
-            label={
-              lineLeader
-                ? lineLeader.positionTitle ?? lineLeader.jobTitle ?? "National Sales Manager"
-                : "National Sales Manager"
-            }
-            name={laneLeaderName}
-            onSelect={handleSelectNode}
-            row={lineLeader}
-            tone="leader"
-          />
-          <Trunk />
+          {/* No sales seat and no leader (Head Office): the box could only repeat the line's
+              name, so the spine runs from the line straight to its departments. */}
+          {lineLeader || hasSalesSeats ? (
+            <>
+              <SpineNode
+                icon={<UsersRound className="h-3.5 w-3.5" />}
+                label={
+                  lineLeader
+                    ? lineLeader.positionTitle ?? lineLeader.jobTitle ?? "National Sales Manager"
+                    : "National Sales Manager"
+                }
+                name={laneLeaderName}
+                onSelect={handleSelectNode}
+                row={lineLeader}
+                tone="leader"
+              />
+              <Trunk />
+            </>
+          ) : null}
           <div aria-hidden className="relative h-0.5 w-[92%] max-w-5xl bg-orange-300/70">
             <span className="absolute left-1/2 top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-orange-500" />
           </div>
