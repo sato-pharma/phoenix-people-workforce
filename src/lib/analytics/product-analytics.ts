@@ -17,6 +17,8 @@
 // prop, so the one Railway variable works without a rebuild. A PostHog project key is public by design
 // (it can only send events), so passing it to the browser exposes nothing.
 
+import { isUuid } from "@/lib/http/uuid";
+
 export const POSTHOG_EU_API_HOST = "https://eu.i.posthog.com";
 export const POSTHOG_EU_ASSETS_HOST = "https://eu-assets.i.posthog.com";
 export const POSTHOG_KEY_ENV = "POSTHOG_PROJECT_KEY";
@@ -61,7 +63,6 @@ export function mayRecordSession(role: string | null | undefined, pathname: stri
 
 // A path segment that names a record rather than a page: a UUID, a number, an HR ID (B-10, CN-0013,
 // AA), an e-mail, a phone, a national ID (14 digits), or any long token. Replaced by ":id".
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HR_ID = /^[A-Za-z]{1,3}-?\d{1,6}$/;
 const BARE_CODE = /^[A-Z]{2,3}$/;
 const HAS_DIGIT = /\d/;
@@ -74,7 +75,7 @@ function isRecordSegment(segment: string): boolean {
   } catch {
     return true;
   }
-  if (UUID.test(decoded) || HR_ID.test(decoded) || BARE_CODE.test(decoded)) return true;
+  if (isUuid(decoded) || HR_ID.test(decoded) || BARE_CODE.test(decoded)) return true;
   if (decoded.includes("@") || decoded.includes("+")) return true;
   if (HAS_DIGIT.test(decoded)) return true;
   // Anything that is not a plain lowercase route word (an Arabic name, a mixed-case token) is data.
