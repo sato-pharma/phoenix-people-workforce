@@ -23,10 +23,80 @@ export type MemberNode = {
 
 export type ManagerLane = {
   dsm: OrganogramRow | null;
+  /**
+   * "department" = a Head Office department box (owner, 2026-12-14: "show departments as boxes on
+   * the organogram"). Its `name` is the department's own name, never a person, so the chart prints
+   * it as written ("L&D", "QPPV") and never through the person-name formatter.
+   */
+  kind?: "department";
   members: OrganogramRow[];
   name: string;
   title: string;
 };
+
+/** The box a Head Office person lands in when neither they nor anyone above them names a department. */
+export const HEAD_OFFICE_DEPARTMENT_FALLBACK = "Head Office";
+
+/**
+ * Head Office people, one box per DEPARTMENT (owner, 2026-12-14: "show departments as boxes on the
+ * organogram"). Before this the Head Office branch was grouped by MANAGER — "CEO Direct Reports",
+ * then a box per manager — so the department a person belongs to (Finance, L&D, Marketing…) was
+ * printed nowhere on the chart.
+ *
+ * - A person's box is their own `employees.department_id` (`employeeDepartmentName`).
+ * - A row with no department of its own (an open Head Office seat carries none) takes its
+ *   manager's, climbing the chain below the CEO; with none found it lands in "Head Office".
+ * - Inside a box the people are drawn as their own reporting tree: the department's head first,
+ *   their reports nested under them.
+ * - Only Head Office rows are boxed. A sales seat keeps its district lane on every chart.
+ */
+export function buildHeadOfficeDepartmentLanes(
+  officeRows: OrganogramRow[],
+  allRows: OrganogramRow[],
+): ManagerLane[] {
+  const rowByHrId = new Map<string, OrganogramRow>();
+  for (const row of allRows) {
+    const key = normalizeHrIdKey(row.hrId);
+    if (key && !rowByHrId.has(key)) rowByHrId.set(key, row);
+  }
+
+  const departmentOf = (row: OrganogramRow): string => {
+    const seen = new Set<string>();
+    let cursor: OrganogramRow | undefined = row;
+    while (cursor && !isChiefExecutive(cursor)) {
+      const own = cursor.employeeDepartmentName?.trim();
+      if (own) return own;
+      const key = normalizeHrIdKey(cursor.hrId);
+      if (!key || seen.has(key)) break;
+      seen.add(key);
+      const managerKey = normalizeHrIdKey(cursor.managerHrId);
+      cursor = managerKey ? rowByHrId.get(managerKey) : undefined;
+    }
+    return HEAD_OFFICE_DEPARTMENT_FALLBACK;
+  };
+
+  const lanes = groupBy(officeRows, (row) => departmentOf(row)).map(([name, members]) => {
+    const memberIds = new Set(members.map((member) => normalizeHrIdKey(member.hrId)).filter(Boolean));
+    // The department's head (whose manager sits outside the box) first, then by name — the
+    // member tree keeps this order for its roots and for each person's reports.
+    const sorted = [...members].sort((left, right) => {
+      const leftIsHead = !memberIds.has(normalizeHrIdKey(left.managerHrId));
+      const rightIsHead = !memberIds.has(normalizeHrIdKey(right.managerHrId));
+      if (leftIsHead !== rightIsHead) return leftIsHead ? -1 : 1;
+      if (left.type !== right.type) return left.type === "employee" ? -1 : 1;
+      return left.fullName.localeCompare(right.fullName);
+    });
+    return { dsm: null, kind: "department" as const, members: sorted, name, title: "Department" };
+  });
+
+  // Alphabetical, with the catch-all box last.
+  return lanes.sort((left, right) => {
+    const leftIsFallback = left.name === HEAD_OFFICE_DEPARTMENT_FALLBACK;
+    const rightIsFallback = right.name === HEAD_OFFICE_DEPARTMENT_FALLBACK;
+    if (leftIsFallback !== rightIsFallback) return leftIsFallback ? 1 : -1;
+    return left.name.localeCompare(right.name);
+  });
+}
 
 export type TopManagerLane = ManagerLane & {
   childLanes?: ManagerLane[];
@@ -587,8 +657,17 @@ export function buildOrganogramLanes(rows: OrganogramRow[]) {
   });
   const visibleDsmGroups = dsmGroups;
   const directDsmGroups = visibleDsmGroups.filter((lane) => !childDsmLaneKeys.has(dsmLaneKey(lane)));
+  // Head Office people go into their department's box FIRST, so the Marketing and manager
+  // groups below never see them (owner, 2026-12-14). A sales seat never reaches this.
+  const departmentGroups = buildHeadOfficeDepartmentLanes(
+    teamRows.filter((row) => isOfficeLine(row) && !assignedToDsm.has(rowKey(row))),
+    rows,
+  );
+  for (const lane of departmentGroups) {
+    for (const member of lane.members) assignedToDsm.add(rowKey(member));
+  }
   const marketingManagers = teamRows
-    .filter((row) => isMarketingManager(row))
+    .filter((row) => isMarketingManager(row) && !assignedToDsm.has(rowKey(row)))
     .sort((left, right) => left.fullName.localeCompare(right.fullName));
   const marketingGroups = groupBy(marketingManagers, managerIdentityKey).map(([, managers]) => {
     const primaryManager = [...managers].sort((left, right) =>
@@ -598,6 +677,7 @@ export function buildOrganogramLanes(rows: OrganogramRow[]) {
     const members = teamRows
       .filter((row) =>
         !managerHrIds.has(normalizeHrIdKey(row.hrId)) &&
+        !departmentGroups.some((lane) => lane.members.includes(row)) &&
         managers.some((manager) => reportsUpTo(row, manager, byCanonicalHrId)),
       )
       .sort((left, right) => left.fullName.localeCompare(right.fullName));
@@ -740,6 +820,7 @@ export function buildOrganogramLanes(rows: OrganogramRow[]) {
   const allGroups: TopManagerLane[] = [
     ...directDsmGroups,
     ...rsmGroups,
+    ...departmentGroups,
     ...marketingGroups,
     ...fallbackManagerGroups,
     ...(unassignedMembers.length > 0
