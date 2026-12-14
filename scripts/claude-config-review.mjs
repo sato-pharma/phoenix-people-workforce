@@ -204,6 +204,8 @@ section("Settings files", () => {
   for (const l of layers) {
     if (l.error) add("HIGH", "Settings files", `json-broken:${l.file}`, `${l.file} is not valid JSON, so Claude Code ignores the whole file`, l.error);
     if (l.bom) add("LOW", "Settings files", `json-bom:${l.file}`, `${l.file} starts with a byte-order mark`, "Rewrite it as UTF-8 without BOM.");
+    const garbled = (l.raw || "").match(/(?:Ã.|â€.?|â‚¬)+/g) || [];
+    if (garbled.length) add("MEDIUM", "Settings files", `json-garbled:${l.file}`, `${l.file} holds ${garbled.length} garbled character run(s) (${q(garbled[0], 20)}) — text was saved through the wrong code page`, "Restore the original characters (usually a dash) and find the writer that re-encoded the file.");
   }
   const managed = layers.filter((l) => l.kind === "managed");
   if (managed.length) add("INFO", "Settings files", "managed-present", `Managed (policy) settings exist and override everything: ${managed.map((m) => m.file).join(", ")}`);
@@ -412,12 +414,13 @@ section("Hooks", () => {
       if (ev.startsWith("$")) continue;
       for (const g of Array.isArray(groups) ? groups : []) {
         let matcherRe = null;
-        try { matcherRe = g.matcher ? new RegExp(`^(?:${g.matcher})$`) : null; } catch { add("MEDIUM", "Hooks", `hook-bad-matcher:${l.file}:${ev}:${g.matcher}`, `hooks.${ev} matcher ${q(g.matcher)} in ${l.name} is not a valid pattern`); }
+        const matchAll = !g.matcher || g.matcher === "*"; // Claude Code: empty or "*" matches every tool
+        try { matcherRe = matchAll ? null : new RegExp(`^(?:${g.matcher})$`); } catch { add("MEDIUM", "Hooks", `hook-bad-matcher:${l.file}:${ev}:${g.matcher}`, `hooks.${ev} matcher ${q(g.matcher)} in ${l.name} is not a valid pattern`); }
         for (const h of g.hooks || []) {
           if (h.type !== "command") continue;
           const cmd = [h.command, ...(h.args || [])].join(" ");
           HOOK_TEXT.push(cmd);
-          if (ev === "PreToolUse" && (!g.matcher || matcherRe?.test("Bash"))) { if (l.kind === "user") shellHooksUser++; else if (l.root?.toLowerCase() === PHOENIX.toLowerCase()) shellHooksProject++; }
+          if (ev === "PreToolUse" && (matchAll || matcherRe?.test("Bash"))) { if (l.kind === "user") shellHooksUser++; else if (l.root?.toLowerCase() === PHOENIX.toLowerCase()) shellHooksProject++; }
           const refs = scriptRefs(cmd, l.root);
           for (const ref of refs) {
             referenced.add(ref.toLowerCase());
@@ -433,6 +436,30 @@ section("Hooks", () => {
     if (l.data?.statusLine?.command) {
       const refs = scriptRefs(l.data.statusLine.command, l.root);
       for (const ref of refs) { referenced.add(ref.toLowerCase()); if (!exists(ref)) add("MEDIUM", "Hooks", `statusline-missing:${ref}`, `The status line runs ${q(ref)}, which does not exist`); }
+    }
+  }
+  // Hooks registered in the combined-checker tables (14 Dec 2026, Claude-setup audit item 4): hook-dispatch.mjs and
+  // session-start-dispatch.mjs run these in ONE process, so no settings file names them. Without this they all read
+  // as "not registered", and a missing script there went unreported.
+  for (const [table, root, label] of [
+    [`${CLAUDE}/hooks/dispatch.json`, null, "user hook dispatcher"],
+    [`${CLAUDE}/hooks/session-start-hooks.json`, null, "user session-start dispatcher"],
+    [`${PHOENIX}/.claude/hooks/dispatch.json`, PHOENIX, "Phoenix hook dispatcher"],
+  ]) {
+    const t = loadJson(table);
+    if (t.missing) continue;
+    if (t.error) { add("HIGH", "Hooks", `dispatch-broken:${table}`, `${table} is not valid JSON, so the ${label} runs none of its hooks`, t.error); continue; }
+    for (const [ev, groups] of Object.entries(t.data?.hooks || {})) {
+      for (const g of Array.isArray(groups) ? groups : []) {
+        for (const h of g.hooks || []) {
+          const cmd = [h.command, ...(h.args || [])].join(" ");
+          HOOK_TEXT.push(cmd);
+          for (const ref of scriptRefs(cmd, root)) {
+            referenced.add(ref.toLowerCase());
+            if (!exists(ref)) add("HIGH", "Hooks", `hook-missing:${table}:${ev}:${ref}`, `${ev} hook in the ${label} runs ${q(ref)}, which does not exist`);
+          }
+        }
+      }
     }
   }
   notes.push(`Every shell command starts ${shellHooksUser} user-level and ${shellHooksProject} Phoenix PreToolUse hook process(es) before it runs.`);
