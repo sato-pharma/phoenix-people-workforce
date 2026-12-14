@@ -3478,6 +3478,7 @@ import { runPublicTurnstileTests } from "./public-turnstile.test.ts";
 import { runCalcomSelfBookingTests } from "./calcom-self-booking.test.ts";
 import { runTrustedTimestampTests } from "./trusted-timestamp.test.ts";
 import { runOpenBadgesTests } from "./open-badges.test.ts";
+import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13603,6 +13604,7 @@ await runTest("Cloudflare Turnstile on the public careers form (14 Dec 2026) fai
 await runTest("Cal.com self-booking (14 Dec 2026): the copied link names one CV with a signed token (forged, altered, expired or offer-signed refused), opens on the requested day prefilled, the webhook checks its secret then its signature before reading, and a ping, a booking made straight on the page or a forged link places nothing", runCalcomSelfBookingTests);
 await runTest("trusted timestamps (14 Dec 2026): an accepted offer and a recorded resignation are sealed by FreeTSA, else DigiCert, after the reply; a token for another hash, another nonce or a refused status is never saved as a stamp, the record hashes canonically, and ID photos enter as digests only", runTrustedTimestampTests);
 await runTest("Open Badges 3.0 (15 Dec 2026): a completed field coaching earns the coached rep one signed OpenBadgeCredential; only an Ed25519 key signs, a badge edited after signing, signed by another key or unsigned is refused, the work email appears only as a salted hash", runOpenBadgesTests);
+await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { ProductAnalytics } from "@/components/analytics/product-analytics";
 import { EmployeePortalServerShell } from "@/components/employee-portal/employee-portal-server-shell";
+import { resolvePostHogKey } from "@/lib/analytics/product-analytics";
 import { resolveAccessContextFromPage } from "@/lib/auth/server";
 import { resolveDocumentTitle } from "@/lib/navigation/module-title";
 import { PATH_HEADER } from "@/lib/navigation/shell-headers";
@@ -32,6 +34,7 @@ export default async function EmployeePortalLayout({
 
   return (
     <>
+      <ProductAnalytics projectKey={resolvePostHogKey()} role={access.role ?? null} />
       <EmployeePortalServerShell access={access}>
               {children}
       </EmployeePortalServerShell>
