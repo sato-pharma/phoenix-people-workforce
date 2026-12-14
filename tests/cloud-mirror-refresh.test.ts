@@ -32,8 +32,8 @@ export function runCloudMirrorRefreshTests() {
   // ---- what a refresh commit must carry ------------------------------------------------------------
   assert.deepEqual(
     STAGE_PATHS,
-    [".claude/cloud-context", ".claude/rules", "scripts/module-memory/assignments.json"],
-    "all three paths or none: sync-cloud-context.mjs files each new slug in assignments.json and rebuilds every module's notes block, and a note no module claims is an orphan that fails the required validate job",
+    [".claude/cloud-context", ".claude/rules", ".claude/module-notes", "scripts/module-memory/assignments.json"],
+    "all four paths or none: sync-cloud-context.mjs files each new slug in assignments.json and rebuilds every module's notes file (.claude/module-notes) and pointer line (.claude/rules), and a note no module claims is an orphan that fails the required validate job",
   );
 
   // ---- the one-open-PR guard ----------------------------------------------------------------------

@@ -48,13 +48,10 @@ Why each exists: `docs/agents-incident-history.md`.
 - **A merge to `main` SHIPS TO PRODUCTION once that commit's CI is green** — never merge what you would not have serving employees within minutes.
 - 🔴 **THE DEPLOY IS HELD BY THE RELEASE GATE, AND IT FAILS BY NOT SHIPPING — SILENTLY.** The new container answers `/api/readyz` 503 until `ci.yml`'s `release-gate` recorded `checks` (lint, typecheck, suite) passing on that commit — the CI build left the gate 2026-11-04, his "Tests only"; red CI = the old version keeps serving. Read `/api/healthz` `revision`, never the merge; never remove `push: main` or `release-gate`; never cancel a stuck `main` run and walk away — `gh run rerun <id>`. Account: `docs/deployment.md`, "The release gate".
 - **A hand-run typecheck must start cold:** `tsc --incremental false`.
-- **Never foreground-watch a long pipeline** — background it and act on the notification.
 - **Batch look-arounds** — the next few reads, greps or status checks go as parallel calls in ONE step (`docs/hook-dispatcher.md`, "batch-nudge").
 - **Role sweeps use dev-auth request headers** (`PHOENIX_ENABLE_DEV_AUTH_HEADERS=true` + `x-phoenix-role`/`x-phoenix-hr-id`), never the cookie flow.
 - **Merged-branch checks are squash-aware** (`gh pr list --head <branch> --state merged`), and 🔴 a REUSED name returns the OLD PR — ask by NUMBER and check its files on `main`. `a-reused-branch-name-finds-the-old-merged-pr`
-- **A regression test counts only if you break the fix and see its own assertion fire.**
 - **`list_migrations` reports the ledger, not reality** — query `pg_class`/`pg_proc`.
-- **Commit, push and open the PR WITHOUT asking; ALWAYS ask before merge** (owner, 2026-09-16; the scheduled PR merger was REMOVED 2026-10-24, §6). Stage only the task's files.
 
 ### 2.1 Session-level traps
 
@@ -69,7 +66,7 @@ Why each exists: `docs/agents-incident-history.md`.
 How it works: `docs/module-memory.md`.
 
 - 🔴 **A MODULE-MEMORY LIMIT IS NEVER PUT TO THE OWNER** — a pointer over its margin, a file near its cap, an orphan, a dead glob, a stale block: split, file, rebuild and ship it in the PR you are already opening (`docs/module-memory.md`, "Limits").
-- 🔒 **Each module's rules and notes live in `.claude/rules/<module>.md`**, loaded when a session reads a file of that module; `.claude/hooks/module-memory-injector.mjs` covers work that opens none, and fails open — open the file yourself if it has not appeared.
+- 🔒 **Each module's rules live in `.claude/rules/<module>.md`**, loaded when a session reads a file of that module; its notes list is `.claude/module-notes/<module>.md`, read on demand. `.claude/hooks/module-memory-injector.mjs` covers work that opens none, and fails open — open the file yourself if it has not appeared.
 - 🔒 **Route a new rule by where it applies** — one module → its `## Rules` (a changed rule is an EDITED line); true everywhere → here; a session trap → the clusters file. **Never delete a rule to make room.**
 - **A new memory note goes in `MEMORY.md` under `## Inbox`**; the fold (`node scripts/module-memory/fold.mjs --apply`, 09:00, 15:00 and 21:00 Cairo) files it in ONE PR.
 - 🔴 **`tests/module-memory.test.ts` refuses an orphan note, a dead glob, a file over its cap, a stale generated block or a rules file with no `paths:`** — never hand-edit a generated block; edit `scripts/module-memory/modules.mjs` or `assignments.json` and run `node scripts/module-memory/build.mjs`.
@@ -140,20 +137,14 @@ His words: "put it among the golden rules and load all the golden rules … neve
 **How to answer**
 
 - Reply in **English always**, regardless of the language he writes in.
-- Report every time in **Africa/Cairo** local time, never raw UTC.
-- Show **human-readable names**, never raw codes or IDs, in UI and chat.
 - **Never truncate text with an ellipsis** — where it collides with the no-horizontal-scroll rule, wrapping wins.
 - Recommend only what a real confirmed need grounds; **never pad a list to hit a number.**
-- **Open EVERY reply with one `Next step:` line — FIRST, not repeated at the end — ending in curly-quoted words he could send as-is** (owner, 2026-09-18), naming a real target; never filler, a re-check, "continue" or a closing word. `recommendation-goes-first-not-last`
-- 🔴 **The quoted words are a message to CLAUDE** — never a physical act or a message to a person; put those in the prose with the exact path. `never-put-his-physical-actions-in-the-next-step-box`
-- 🔴 **The words go to whichever surface the running build gives** — ghost text, or `mcp__ccd_turn__wrap_up`'s `actions[0].message` verbatim whenever that tool is in the session's own tool list. `the-turn-box-took-the-ghost-text`
+- **The `Next step:` line, the words it ends in and where they go, and the multiple-choice rule for every question — `~/.claude/CLAUDE.md`, "How to answer"** (a cloud session: `.claude/cloud-context/global-standing-rules.md`; one copy, deduplicated 2026-12-14). `recommendation-goes-first-not-last` `never-put-his-physical-actions-in-the-next-step-box` `the-turn-box-took-the-ghost-text` `ask-business-questions-as-in-chat-multiple-choice`
 
 **How to take work**
 
 - When he says he will list several requests, **log each as a task and wait for the go-ahead.**
 - **Ask when the answer changes the outcome; decide when it does not.**
-- Take ownership — automate the work rather than hand back a checklist.
-- 🥇 **EVERY QUESTION TO HIM IS A MULTIPLE-CHOICE QUESTION, NEVER PROSE** (owner, 2026-10-18) — `AskUserQuestion`, 2–4 short options, recommended first; never end a reply with an open question or an offer in prose. `ask-business-questions-as-in-chat-multiple-choice`
 
 **How to build**
 
@@ -164,7 +155,6 @@ His words: "put it among the golden rules and load all the golden rules … neve
 - 🔒 **THE ONE FORM DESIGN — every form wears the Adverse Drug Reaction wizard's skin** (owner, 2026-10-06): strings from `src/components/ui/form-tokens.ts`, parts from `form-kit.tsx`; the ratchet in `tests/form-design-system.test.ts` is at ZERO, never raise it. `the-one-form-design-every-form-wears-the-adr-wizards-skin`
 - 🔒 **THE SQUARE-EDGE GOLDEN RULE — no round corners, anywhere.** Measure computed `border-radius`; restoring polish from history re-rounds corners. Pinned by `tests/admin-shell-palette-scope.test.ts` and `tests/hiring-pack-paper-editor.test.ts`.
 - 🔒 **THE DOCUMENT IDENTITY — every company document wears `SATO-DIS-2026-01 v1.0`**; the ink rule (no filled areas but the 6% zebra), government forms exempt; the papers he ticked "change" wear the HR premium identity; the Arabic logo is never a masthead. Module: `src/lib/hiring-pack/house-identity.ts`. `the-house-document-identity-standard`
-- **One production deployment per task** — bundle the phases into one PR.
 - Use the **`gh` CLI** for all GitHub operations, not the GitHub MCP tools.
 - Before wiring any email recipients, **ask who receives it**.
 - 🔴 **EVERY AI CALL GOES THROUGH ONE DOOR** (owner, 2026-10-24) — `createOpenAiResponseText` (`src/lib/ai/`) or `runWithSalesAiFailover`; ask `hasAiApiKey()`. `tests/ai-one-door.test.ts` refuses a second door.

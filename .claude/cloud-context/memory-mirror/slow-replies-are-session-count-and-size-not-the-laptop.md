@@ -21,3 +21,5 @@ Audit of "Claude Code desktop is slow", 13 Dec 2026 01:30–02:00 Cairo, measure
 
 **Why:** the next "it's slow" report should start from these baselines, not from RAM.
 **How to apply:** rerun the scripts for the new day and compare at equal context and equal session count before blaming the machine. See [[claude-code-effort-max-got-slow-xhigh-is-the-balance]].
+
+**14 Dec 2026 ~05:15 Cairo — the real cause that night was EFFORT, not sessions.** 53 of 84 prompts ran at xhigh (13 Dec: 10 of 235). Whole reply median: xhigh 388–721 s vs high 132–266 s; xhigh = ~2x the steps, ~3x output tokens per step, 2x first-response time. Six sessions flipped high→xhigh at 23:41–23:49 on 13 Dec. Hooks (~0.3 s), quick tools (~0.2 s) and the Claude Code build (2.1.345 since 11 Dec) were unchanged. On his pick "All 6 to High", they were set back with `set_session_effort`. Next "it's slow": run the per-session effort check FIRST (last `output_config.effort` in each `api-request` line of today's transcripts). He said: don't answer slowness with "concurrent sessions".

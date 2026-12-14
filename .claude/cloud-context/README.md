@@ -12,9 +12,9 @@ repo so a cloud session can read them, giving it the same two-tier recall a loca
 
 **Local sessions ignore this mirror** — they have the live originals under `~/.claude/`.
 
-## What is here (generated 13 Dec 2026, 22:41 Cairo)
-- Memory files: **1680** (6.78 MB)
-- Global standing rules: 16.8 KB
+## What is here (generated 14 Dec 2026, 05:34 Cairo)
+- Memory files: **1683** (6.80 MB)
+- Global standing rules: 16.3 KB
 - Pinned laptop hooks: **7** in `laptop-hooks/` (213.9 KB) — scratchpad-guard.mjs, next-step-capture.mjs, risky-allow-guard.mjs, memory-guard.mjs, dev-server-reaper.mjs, weekly-review-readonly.mjs, spawn-probe.mjs
 
 `laptop-hooks/` is **not for a cloud session to read or run.** Those hooks guard every folder on the
