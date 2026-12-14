@@ -9,13 +9,13 @@ import { brickCorrectionHref } from "@/lib/sales/normalizer/brick-area";
 import { TerritoryPreviewLinksPanel } from "@/components/territory-management/preview-links-panel";
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleLatLngBoundsHandle,
   type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { loadOpenMap } from "@/lib/maps/open-map";
 import type {
   BrickSearchHit,
   ScopeOverviewLine,
@@ -28,16 +28,13 @@ import {
   phxSelectClassName,
 } from "@/components/ui/form-tokens";
 
-// One colour per selected area. Chosen to stay distinguishable against Google's roadmap tiles.
+// One colour per selected area. Chosen to stay distinguishable against the street map's tiles.
 const AREA_COLOURS = [
   "#ef4444", "#3b82f6", "#22c55e", "#f59e0b", "#a855f7",
   "#ec4899", "#14b8a6", "#f97316", "#6366f1", "#84cc16",
 ];
 
-// The Maps browser key is resolved server-side and passed down — getBrowserKey() lives in
-// lib/google-maps/server.ts and must never be imported into a client component.
 type Props = {
-  browserKey: string | null;
   /** Pin editing is Super-Admin only — the server enforces it too, this just hides the affordance. */
   canEditPins: boolean;
   /** Whether this viewer can open the Database Mapping page a finding links to. Computed on the server. */
@@ -107,7 +104,6 @@ type MapsNamespace = GoogleMapsApi & {
 };
 
 export function TerritoryMapWorkspace({
-  browserKey,
   canEditPins,
   canPublishPreview,
   canReviewBricks = false,
@@ -275,11 +271,11 @@ export function TerritoryMapWorkspace({
     }
   };
 
-  // ── google maps bootstrap ─────────────────────────────────────────────────
+  // ── map engine bootstrap ──────────────────────────────────────────────────
   useEffect(() => {
-    if (!browserKey || maps) return;
+    if (maps) return;
     let cancelled = false;
-    void loadGoogleMaps(browserKey)
+    void loadOpenMap()
       .then(async (api) => {
         if (cancelled) return;
         const core = await importGoogleLibrary(api, "core", { LatLngBounds: api.LatLngBounds });
@@ -294,11 +290,11 @@ export function TerritoryMapWorkspace({
           Polyline: (mapsLib?.Polyline ?? api.Polyline) as MapsNamespace["Polyline"],
         });
       })
-      .catch(() => setError("Google Maps failed to load — check the browser API key."));
+      .catch(() => setError("The map could not be loaded. Refresh and try again."));
     return () => {
       cancelled = true;
     };
-  }, [browserKey, maps]);
+  }, [maps]);
 
   // ── draw ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -397,8 +393,8 @@ export function TerritoryMapWorkspace({
     return () => listener?.remove?.();
   }, [canEditPins, editing, maps]);
 
-  // The editable pin is DRAGGABLE — grab it and move it, exactly like dropping a pin in Google
-  // Maps. Keyed on the brick only, never on draftPin: rebuilding the marker mid-gesture would
+  // The editable pin is DRAGGABLE — grab it and move it, exactly like dropping a pin in a map app.
+  // Keyed on the brick only, never on draftPin: rebuilding the marker mid-gesture would
   // cancel the drag and the map would pan instead, which is what a fixed marker did before.
   useEffect(() => {
     if (!maps || !mapInstance.current) return;
@@ -640,98 +636,94 @@ export function TerritoryMapWorkspace({
             {fullscreen ? "Exit full screen" : "Full screen"}
           </button>
         </div>
-        {browserKey ? (
-          <div className={fullscreen ? "fixed inset-0 z-50" : "relative"}>
-            {/* Search sits ON the map, like the mobile Google Maps box. */}
-            <div className="absolute top-3 left-1/2 z-30 w-[min(92%,30rem)] -translate-x-1/2 space-y-2">
-              <input
-                aria-label="Search bricks"
-                className={phxFieldClassName}
-                onChange={(event) => {
-                  setSearchTerm(event.target.value);
-                  setSaveState("idle");
-                }}
-                placeholder="Search a brick by name…"
-                value={searchTerm}
-              />
+        <div className={fullscreen ? "fixed inset-0 z-50" : "relative"}>
+          {/* Search sits ON the map, like the search box of a phone map app. */}
+          <div className="absolute top-3 left-1/2 z-30 w-[min(92%,30rem)] -translate-x-1/2 space-y-2">
+            <input
+              aria-label="Search bricks"
+              className={phxFieldClassName}
+              onChange={(event) => {
+                setSearchTerm(event.target.value);
+                setSaveState("idle");
+              }}
+              placeholder="Search a brick by name…"
+              value={searchTerm}
+            />
 
-              {searchHits.length > 0 ? (
-                <ul className="bg-background max-h-72 overflow-auto rounded-xl border shadow-lg">
-                  {searchHits.map((hit) => (
-                    <li key={hit.brickId}>
-                      <button
-                        className="hover:bg-muted flex w-full flex-col items-start gap-0.5 px-4 py-2 text-left text-sm"
-                        onClick={() => beginEditing(hit)}
-                        type="button"
-                      >
-                        <span className="font-medium">{hit.brickName}</span>
-                        <span className="text-muted-foreground text-xs">
-                          {hit.areaName} · {hit.regionName} · block {hit.blockCode}
-                          {hit.lat == null ? " · no pin yet" : ""}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-
-              {editing ? (
-                <div className="bg-background space-y-2 rounded-xl border p-3 shadow-lg">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-medium">{editing.brickName}</p>
-                      <p className="text-muted-foreground text-xs">
-                        {editing.areaName} · block {editing.blockCode}
-                      </p>
-                    </div>
+            {searchHits.length > 0 ? (
+              <ul className="bg-background max-h-72 overflow-auto rounded-xl border shadow-lg">
+                {searchHits.map((hit) => (
+                  <li key={hit.brickId}>
                     <button
-                      className="text-muted-foreground text-xs underline"
-                      onClick={() => {
-                        setEditing(null);
-                        setDraftPin(null);
-                        setSearchTerm("");
-                        setSaveState("idle");
-                      }}
+                      className="hover:bg-muted flex w-full flex-col items-start gap-0.5 px-4 py-2 text-left text-sm"
+                      onClick={() => beginEditing(hit)}
                       type="button"
                     >
-                      Close
+                      <span className="font-medium">{hit.brickName}</span>
+                      <span className="text-muted-foreground text-xs">
+                        {hit.areaName} · {hit.regionName} · block {hit.blockCode}
+                        {hit.lat == null ? " · no pin yet" : ""}
+                      </span>
                     </button>
-                  </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
 
-                  {saveState === "saved" ? (
-                    <p className="text-sm font-medium text-green-600">
-                      ✓ Confirmed — this is now the brick&apos;s actual location (100%). It will not be
-                      overwritten by geocoding.
-                    </p>
-                  ) : canEditPins ? (
-                    <>
-                      <p className="text-muted-foreground text-xs">
-                        Drag the black pin to the right spot, or tap the map to jump it there
-                        {draftPin ? ` — ${draftPin.lat.toFixed(5)}, ${draftPin.lng.toFixed(5)}` : "."}
-                      </p>
-                      <button
-                        className="bg-primary text-primary-foreground w-full rounded-md px-3 py-2 text-sm disabled:opacity-50"
-                        disabled={!draftPin || saveState === "saving"}
-                        onClick={() => void savePin()}
-                        type="button"
-                      >
-                        {saveState === "saving" ? "Saving…" : "Confirm this location"}
-                      </button>
-                    </>
-                  ) : (
+            {editing ? (
+              <div className="bg-background space-y-2 rounded-xl border p-3 shadow-lg">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium">{editing.brickName}</p>
                     <p className="text-muted-foreground text-xs">
-                      Only a Super Admin can move a brick pin.
+                      {editing.areaName} · block {editing.blockCode}
                     </p>
-                  )}
+                  </div>
+                  <button
+                    className="text-muted-foreground text-xs underline"
+                    onClick={() => {
+                      setEditing(null);
+                      setDraftPin(null);
+                      setSearchTerm("");
+                      setSaveState("idle");
+                    }}
+                    type="button"
+                  >
+                    Close
+                  </button>
                 </div>
-              ) : null}
-            </div>
 
-            <div className={fullscreen ? "h-full w-full" : "h-[560px] w-full"} ref={mapRef} />
+                {saveState === "saved" ? (
+                  <p className="text-sm font-medium text-green-600">
+                    ✓ Confirmed — this is now the brick&apos;s actual location (100%). It will not be
+                    overwritten by geocoding.
+                  </p>
+                ) : canEditPins ? (
+                  <>
+                    <p className="text-muted-foreground text-xs">
+                      Drag the black pin to the right spot, or tap the map to jump it there
+                      {draftPin ? ` — ${draftPin.lat.toFixed(5)}, ${draftPin.lng.toFixed(5)}` : "."}
+                    </p>
+                    <button
+                      className="bg-primary text-primary-foreground w-full rounded-md px-3 py-2 text-sm disabled:opacity-50"
+                      disabled={!draftPin || saveState === "saving"}
+                      onClick={() => void savePin()}
+                      type="button"
+                    >
+                      {saveState === "saving" ? "Saving…" : "Confirm this location"}
+                    </button>
+                  </>
+                ) : (
+                  <p className="text-muted-foreground text-xs">
+                    Only a Super Admin can move a brick pin.
+                  </p>
+                )}
+              </div>
+            ) : null}
           </div>
-        ) : (
-          <p className="p-4 text-sm">Google Maps browser key is not configured.</p>
-        )}
+
+          <div className={fullscreen ? "h-full w-full" : "h-[560px] w-full"} ref={mapRef} />
+        </div>
         {fullscreen ? (
           <button
             className="bg-background fixed top-4 right-4 z-[60] rounded-md border px-3 py-1 text-sm shadow"

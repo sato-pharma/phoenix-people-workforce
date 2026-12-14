@@ -172,7 +172,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `national-holidays` — National holidays — the Google source, the confirmed dates and the readers that share them | `src/lib/vacation/{national-holidays,holiday-override-store,holiday-confirmation,company-holidays,employee-holiday-list}.ts` and 6 more |
 | `leave-balance` — Leave balance — how it is worked out, charged and shown on the Vacation Report | `src/lib/vacation/{calculations,report-display,service,types}.ts` and 4 more |
 | `expenses` — Expenses and outstation trips | `src/lib/outstation/**` and 5 more |
-| `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps}/**` and 4 more |
+| `org` — Organogram, territory and geography | `src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps}/**` and 4 more |
 | `portal` — Employee portal, dashboards and command centres | `src/lib/{employee-portal,navigation,overview,dashboard,action-center,needs-you,ceo,company-activity-report,support-requests,workspace,reports,activity}/**` and 5 more |
 | `portal-manager-boards` — A manager's team boards on the portal home | `src/components/employee-portal/dashboards/**` and 4 more |
 | `company-activity-report` — The Company Activity Report and its export | `src/lib/company-activity-report/**` and 3 more |

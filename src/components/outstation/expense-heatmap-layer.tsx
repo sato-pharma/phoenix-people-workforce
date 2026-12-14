@@ -6,13 +6,13 @@ import { AdminCallout } from "@/components/admin/admin-design-system";
 import { compactEgp, egp } from "@/components/outstation/expense-shared/formatters";
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleInfoWindowHandle,
   type GoogleLatLngBoundsHandle,
   type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
 } from "@/lib/google-maps/browser";
+import { loadOpenMap } from "@/lib/maps/open-map";
 
 export type ExpenseBubbleInput = {
   id: string | number;
@@ -96,7 +96,6 @@ function infoContent(point: ExpenseBubbleInput, mode: BubbleMode): string {
 
 export function ExpenseHeatmapLayer({
   points,
-  browserKey,
   height = 520,
   unmappedCount = 0,
   unmappedAmount = 0,
@@ -104,7 +103,6 @@ export function ExpenseHeatmapLayer({
   subtitle = "Each dot is a destination — colour shows total spend (light = low, dark = high).",
 }: {
   points: ExpenseBubbleInput[];
-  browserKey: string;
   height?: number;
   unmappedCount?: number;
   unmappedAmount?: number;
@@ -153,11 +151,10 @@ export function ExpenseHeatmapLayer({
     [displayPoints, mode],
   );
 
-  // Load Google Maps once.
+  // Load the map engine once.
   useEffect(() => {
-    if (!browserKey) return;
     let cancelled = false;
-    void loadGoogleMaps(browserKey)
+    void loadOpenMap()
       .then((maps) => {
         if (cancelled) return;
         setError(null);
@@ -167,28 +164,12 @@ export function ExpenseHeatmapLayer({
       .catch((cause) => {
         if (cancelled) return;
         setReady(false);
-        setError(cause instanceof Error ? cause.message : "Google Maps could not be loaded.");
+        setError(cause instanceof Error ? cause.message : "The map could not be loaded.");
       });
     return () => {
       cancelled = true;
     };
-  }, [browserKey]);
-
-  // A late Maps auth failure (key not authorized for this domain) → honest message.
-  useEffect(() => {
-    if (!browserKey) return;
-    const previous = window.gm_authFailure;
-    window.gm_authFailure = () => {
-      previous?.();
-      setReady(false);
-      setError(
-        "Google Maps is not authorized for this domain. Check the API key's allowed referrers — the map renders on the production domain.",
-      );
-    };
-    return () => {
-      window.gm_authFailure = previous;
-    };
-  }, [browserKey]);
+  }, []);
 
   // Build / refresh the bubbles whenever the point set changes.
   useEffect(() => {
@@ -347,20 +328,13 @@ export function ExpenseHeatmapLayer({
           ref={mapRef}
           style={{ height }}
         >
-          {!browserKey ? (
+          {error ? (
             <div>
               <p className="text-sm font-black text-phx-ink">Map unavailable</p>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-phx-ink-soft">
-                NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY is missing from the environment.
-              </p>
-            </div>
-          ) : error ? (
-            <div>
-              <p className="text-sm font-black text-phx-ink">Google Maps unavailable</p>
               <p className="mt-2 max-w-xl text-sm leading-6 text-phx-ink-soft">{error}</p>
             </div>
           ) : !ready ? (
-            <p className="text-sm font-semibold text-phx-ink-soft">Loading Google Maps…</p>
+            <p className="text-sm font-semibold text-phx-ink-soft">Loading the map…</p>
           ) : !hasPoints ? (
             <p className="text-sm font-semibold text-phx-ink-soft">
               {mode === "approved"

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
 import { SharedTerritoryView } from "@/components/territory-management/shared-territory-view";
-import { getBrowserKey } from "@/lib/google-maps/server";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +23,7 @@ export default async function SharedTerritoryPage({ params }: { params: Promise<
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8">
       <div className="mx-auto max-w-5xl">
-        <SharedTerritoryView browserKey={getBrowserKey() || null} token={token} />
+        <SharedTerritoryView token={token} />
       </div>
     </main>
   );

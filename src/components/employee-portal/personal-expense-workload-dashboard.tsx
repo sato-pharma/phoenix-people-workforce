@@ -2028,7 +2028,6 @@ export function PersonalExpenseWorkloadDashboard({
             </div>
           </div>
           <ExpenseHeatmapLayer
-            browserKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? ""}
             height={420}
             points={personalMapPoints}
             subtitle="Your destinations sized and shaded by spend. Click a dot for details."

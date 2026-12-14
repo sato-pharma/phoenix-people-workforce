@@ -90,7 +90,7 @@ function basePagePolicy(nonce: string, env: PagePolicyEnvironment): string {
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self' https://*.supabase.co https://maps.googleapis.com https://maps.gstatic.com https://routes.googleapis.com https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com",
+    "connect-src 'self' https://*.supabase.co https://tiles.openfreemap.org https://maps.googleapis.com https://maps.gstatic.com https://routes.googleapis.com https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com",
     "media-src 'self' blob: https://*.supabase.co",
     "worker-src 'self' blob:",
     "object-src 'none'",
@@ -157,6 +157,8 @@ export const CSP_REPORTING_ENDPOINTS = `${CSP_REPORT_GROUP}="${CSP_REPORT_PATH}"
  *   *.supabase.co          every evidence, invoice and attachment picture (a signed storage address)
  *   *.googleapis.com, *.gstatic.com, *.google.com, *.googleusercontent.com
  *                          the Maps JavaScript API's tiles and markers (Google's own CSP guide)
+ *   tiles.openfreemap.org  the interactive maps' streets (MapLibre, since 14 Dec 2026) — fetched, so they
+ *                          also sit in connect-src; listed here in case a style ever draws one as a picture
  *   *.onesignal.com        the push-permission prompt's pictures
  */
 const REPORT_ONLY_IMAGE_SOURCES = [
@@ -168,6 +170,7 @@ const REPORT_ONLY_IMAGE_SOURCES = [
   "https://*.gstatic.com",
   "https://*.google.com",
   "https://*.googleusercontent.com",
+  "https://tiles.openfreemap.org",
   "https://*.onesignal.com",
 ] as const;
 

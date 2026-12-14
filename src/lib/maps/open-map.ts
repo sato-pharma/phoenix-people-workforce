@@ -1,0 +1,569 @@
+"use client";
+
+/**
+ * THE ONE MAP ENGINE FOR EVERY INTERACTIVE MAP IN PHOENIX — MapLibre GL drawing OpenFreeMap's free
+ * vector tiles (owner, 14 Dec 2026: "MapLibre with OpenFreeMap. Free, unlimited map tiles that cut the
+ * Google Maps bill").
+ *
+ * Until then every map on a screen was a paid Google "Dynamic Maps" load. The screens were written
+ * against Google's own objects (Map, Marker, Polyline, InfoWindow, LatLngBounds), so this module hands
+ * them the same small surface, built on MapLibre instead — `loadOpenMap()` resolves to an object with
+ * the shape of `@/lib/google-maps/browser`'s `GoogleMapsApi`. Each screen's own rules (which pins, which
+ * colours, what a stale position looks like, what a far visit draws) stay exactly where they were.
+ *
+ * WHAT STAYS ON GOOGLE: geocoding, Places, Routes and the printed trip-review picture are server-side
+ * Google calls this file never touches — tiles cannot replace an address lookup or a driving route.
+ *
+ * NO KEY, NO QUOTA. OpenFreeMap needs no key, no account and no referrer list, so a map can no longer
+ * fail for a missing or mis-restricted browser key. The © OpenStreetMap credit is kept on every map
+ * (the compact attribution button): the tiles are free on that condition.
+ *
+ * Square edges: the house rule zeroes MapLibre's own rounded controls in `app/globals.css`.
+ */
+
+import "maplibre-gl/dist/maplibre-gl.css";
+
+import type {
+  GoogleInfoWindowHandle,
+  GoogleLatLngBoundsHandle,
+  GoogleMapHandle,
+  GoogleMapsApi,
+  GoogleMarkerHandle,
+  GooglePolylineHandle,
+} from "@/lib/google-maps/browser";
+import { iconPathBox } from "@/lib/maps/icon-path";
+
+type MapLibreModule = typeof import("maplibre-gl");
+type NativeMap = import("maplibre-gl").Map;
+type NativeMarker = import("maplibre-gl").Marker;
+type NativePopup = import("maplibre-gl").Popup;
+type LayerSpecification = import("maplibre-gl").LayerSpecification;
+
+/** OpenFreeMap's "Liberty" style: streets, towns and buildings, the closest of its looks to a road map. */
+export const OPEN_MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
+
+/**
+ * Google draws 256-pixel tiles and MapLibre 512-pixel ones, so the same view is one zoom level lower
+ * here. Every zoom a screen sets or reads is in Google's numbers; the conversion lives only in this file.
+ */
+const ZOOM_OFFSET = 1;
+/** A fitted view never comes closer than this (MapLibre's numbers) — a few pins in one building stay readable. */
+const FIT_MAX_ZOOM = 16;
+/** Egypt, where a map with nothing to show opens. */
+const EGYPT_CENTER = { lat: 26.8, lng: 30.8 };
+/** A map tap this soon after a pin was pressed belongs to the pin, never to the map behind it. */
+const PIN_PRESS_WINDOW_MS = 400;
+
+type LatLngLiteral = { lat: number; lng: number };
+type LatLngLike = LatLngLiteral | { lat(): number; lng(): number };
+type LatLngObject = { lat(): number; lng(): number };
+type ListenerHandle = { remove(): void };
+
+/** Google's `SymbolPath.CIRCLE`. Any other icon path is an SVG path string. */
+const CIRCLE = 0;
+
+function readLatLng(value: unknown): LatLngLiteral | null {
+  if (!value || typeof value !== "object") return null;
+  const candidate = value as { lat?: unknown; lng?: unknown };
+  const lat = typeof candidate.lat === "function" ? (candidate.lat as () => number)() : candidate.lat;
+  const lng = typeof candidate.lng === "function" ? (candidate.lng as () => number)() : candidate.lng;
+  if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
+function latLngObject(lat: number, lng: number): LatLngObject {
+  return { lat: () => lat, lng: () => lng };
+}
+
+function toLngLat(point: LatLngLiteral): [number, number] {
+  return [point.lng, point.lat];
+}
+
+let modulePromise: Promise<MapLibreModule> | null = null;
+
+function loadMapLibre(): Promise<MapLibreModule> {
+  modulePromise ??= import("maplibre-gl").then((loaded) => {
+    const withDefault = loaded as MapLibreModule & { default?: MapLibreModule };
+    return withDefault.default ?? withDefault;
+  });
+  return modulePromise;
+}
+
+function canDrawWebGl(): boolean {
+  try {
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+type IconOptions = {
+  fillColor?: string;
+  fillOpacity?: number;
+  path?: string | number;
+  scale?: number;
+  strokeColor?: string;
+  strokeOpacity?: number;
+  strokeWeight?: number;
+};
+
+type LabelOptions = string | { color?: string; fontSize?: string; fontWeight?: string; text?: string };
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** The drawing of one icon, sized in pixels, and how far its own origin sits from its centre. */
+function drawIcon(icon: IconOptions): { element: SVGSVGElement; width: number; height: number; offset: [number, number] } {
+  const scale = typeof icon.scale === "number" && icon.scale > 0 ? icon.scale : 1;
+  const strokeWeight = typeof icon.strokeWeight === "number" ? Math.max(0, icon.strokeWeight) : 1;
+  const svg = document.createElementNS(SVG_NS, "svg");
+  const paint = (shape: SVGElement) => {
+    // Google's symbol defaults: no fill unless asked, a solid black outline.
+    shape.setAttribute("fill", icon.fillColor ?? "#000000");
+    shape.setAttribute("fill-opacity", String(icon.fillOpacity ?? 0));
+    shape.setAttribute("stroke", icon.strokeColor ?? "#000000");
+    shape.setAttribute("stroke-opacity", String(icon.strokeOpacity ?? 1));
+    shape.setAttribute("stroke-width", String(strokeWeight));
+    shape.setAttribute("vector-effect", "non-scaling-stroke");
+  };
+
+  if (typeof icon.path !== "string") {
+    // A circle whose radius is the scale, in pixels — Google's CIRCLE.
+    const size = 2 * (scale + strokeWeight);
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+    const circle = document.createElementNS(SVG_NS, "circle");
+    circle.setAttribute("cx", String(size / 2));
+    circle.setAttribute("cy", String(size / 2));
+    circle.setAttribute("r", String(scale));
+    paint(circle);
+    svg.appendChild(circle);
+    return { element: svg, width: size, height: size, offset: [0, 0] };
+  }
+
+  const box = iconPathBox(icon.path);
+  const pad = strokeWeight / 2 / scale;
+  const viewWidth = box.maxX - box.minX + 2 * pad;
+  const viewHeight = box.maxY - box.minY + 2 * pad;
+  const width = viewWidth * scale;
+  const height = viewHeight * scale;
+  svg.setAttribute("width", String(width));
+  svg.setAttribute("height", String(height));
+  svg.setAttribute("viewBox", `${box.minX - pad} ${box.minY - pad} ${viewWidth} ${viewHeight}`);
+  const shape = document.createElementNS(SVG_NS, "path");
+  shape.setAttribute("d", icon.path);
+  paint(shape);
+  svg.appendChild(shape);
+  // Google anchors a symbol at its path's (0, 0); a path drawn around the origin stays centred.
+  const offset: [number, number] = [-((box.minX + box.maxX) / 2) * scale, -((box.minY + box.maxY) / 2) * scale];
+  return { element: svg, width, height, offset };
+}
+
+/** Google's plain pin, drawn square to the house rule: a red block the label sits on. */
+function drawDefaultPin(): { element: SVGSVGElement; width: number; height: number; offset: [number, number] } {
+  return drawIcon({
+    fillColor: "#dc2626",
+    fillOpacity: 1,
+    path: "M -9 -9 L 9 -9 L 9 9 L -9 9 z",
+    scale: 1,
+    strokeColor: "#ffffff",
+    strokeWeight: 1.5,
+  });
+}
+
+function labelParts(label: LabelOptions | undefined): { text: string; color?: string; fontSize?: string; fontWeight?: string } | null {
+  if (label === undefined || label === null) return null;
+  if (typeof label === "string") return label ? { text: label } : null;
+  return label.text ? { text: label.text, color: label.color, fontSize: label.fontSize, fontWeight: label.fontWeight } : null;
+}
+
+// ── The engine itself ───────────────────────────────────────────────────────────────────────────────
+
+let lastPinPress = 0;
+
+function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
+  /** Every map still drawn, so one whose box has left the page is let go of (a browser keeps only so many). */
+  const live = new Set<OpenMap>();
+  const byElement = new WeakMap<HTMLElement, OpenMap>();
+
+  class OpenBounds implements GoogleLatLngBoundsHandle {
+    north = -Infinity;
+    south = Infinity;
+    east = -Infinity;
+    west = Infinity;
+
+    extend(position: LatLngLike | unknown): void {
+      const point = readLatLng(position);
+      if (!point) return;
+      this.north = Math.max(this.north, point.lat);
+      this.south = Math.min(this.south, point.lat);
+      this.east = Math.max(this.east, point.lng);
+      this.west = Math.min(this.west, point.lng);
+    }
+
+    isEmpty(): boolean {
+      return !(this.north >= this.south && this.east >= this.west);
+    }
+  }
+
+  type LineEntry = { id: string; z: number; added: boolean; removed: boolean };
+
+  class OpenMap implements GoogleMapHandle {
+    readonly native: NativeMap;
+    removed = false;
+    private readonly lines: LineEntry[] = [];
+    private sequence = 0;
+
+    constructor(element: HTMLDivElement, options: Record<string, unknown> = {}) {
+      // A screen that redraws makes a new map on the same box; the old one is let go of first.
+      byElement.get(element)?.release();
+      for (const other of live) if (!other.native.getContainer().isConnected) other.release();
+
+      const center = readLatLng(options.center) ?? EGYPT_CENTER;
+      const zoom = typeof options.zoom === "number" ? options.zoom - ZOOM_OFFSET : 5;
+      const interactive = options.gestureHandling !== "none";
+      this.native = new maplibre.Map({
+        attributionControl: { compact: true },
+        center: toLngLat(center),
+        container: element,
+        dragRotate: false,
+        interactive,
+        keyboard: options.keyboardShortcuts !== false,
+        pitchWithRotate: false,
+        style: OPEN_MAP_STYLE_URL,
+        touchPitch: false,
+        zoom,
+      });
+      this.native.touchZoomRotate?.disableRotation?.();
+      // A tile that fails to arrive is the map's business, not an error for the page's log.
+      this.native.on("error", () => undefined);
+      if (interactive && options.disableDefaultUI !== true) {
+        this.native.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
+      }
+      if (options.fullscreenControl === true) this.native.addControl(new maplibre.FullscreenControl(), "top-right");
+      if (typeof options.draggableCursor === "string") this.native.getCanvas().style.cursor = options.draggableCursor;
+      if (hidesPlaces(options.styles)) {
+        this.whenStyled(() => {
+          for (const layer of this.native.getStyle().layers ?? []) {
+            if (/poi/i.test(layer.id)) this.native.setLayoutProperty(layer.id, "visibility", "none");
+          }
+        });
+      }
+      byElement.set(element, this);
+      live.add(this);
+    }
+
+    release(): void {
+      if (this.removed) return;
+      this.removed = true;
+      live.delete(this);
+      this.native.remove();
+    }
+
+    whenStyled(run: () => void): void {
+      if (this.removed) return;
+      if (this.native.isStyleLoaded()) run();
+      else this.native.once("load", () => !this.removed && run());
+    }
+
+    fitBounds(bounds: GoogleLatLngBoundsHandle, padding = 40): void {
+      if (!(bounds instanceof OpenBounds) || bounds.isEmpty() || this.removed) return;
+      if (bounds.north === bounds.south && bounds.east === bounds.west) {
+        this.native.jumpTo({ center: [bounds.east, bounds.north], zoom: 15 - ZOOM_OFFSET });
+        return;
+      }
+      const container = this.native.getContainer();
+      // Padding wider than the box leaves no room to fit, and MapLibre then refuses to move at all.
+      const room = Math.max(0, Math.min(container.clientWidth, container.clientHeight) / 2 - 8);
+      this.native.fitBounds(
+        [
+          [bounds.west, bounds.south],
+          [bounds.east, bounds.north],
+        ],
+        { duration: 0, maxZoom: FIT_MAX_ZOOM, padding: Math.min(padding, room) },
+      );
+    }
+
+    setCenter(latLng: LatLngLiteral): void {
+      const point = readLatLng(latLng);
+      if (point && !this.removed) this.native.jumpTo({ center: toLngLat(point) });
+    }
+
+    setZoom(zoom: number): void {
+      if (Number.isFinite(zoom) && !this.removed) this.native.jumpTo({ zoom: zoom - ZOOM_OFFSET });
+    }
+
+    getZoom(): number {
+      return this.native.getZoom() + ZOOM_OFFSET;
+    }
+
+    getBounds() {
+      const bounds = this.native.getBounds();
+      return {
+        getNorthEast: () => latLngObject(bounds.getNorth(), bounds.getEast()),
+        getSouthWest: () => latLngObject(bounds.getSouth(), bounds.getWest()),
+      };
+    }
+
+    addListener(eventName: string, handler: (event?: { latLng?: LatLngObject }) => void): ListenerHandle {
+      const native = this.native;
+      if (eventName === "click") {
+        const onClick = (event: { lngLat: { lat: number; lng: number } }) => {
+          if (Date.now() - lastPinPress < PIN_PRESS_WINDOW_MS) return;
+          handler({ latLng: latLngObject(event.lngLat.lat, event.lngLat.lng) });
+        };
+        native.on("click", onClick);
+        return { remove: () => native.off("click", onClick) };
+      }
+      if (eventName === "idle") {
+        // Google's "idle" follows the first drawing and every pan or zoom once it settles.
+        const onIdle = () => handler();
+        native.once("load", onIdle);
+        native.on("moveend", onIdle);
+        return {
+          remove: () => {
+            native.off("load", onIdle);
+            native.off("moveend", onIdle);
+          },
+        };
+      }
+      if (eventName === "tilesloaded") {
+        const onTiles = () => handler();
+        native.on("idle", onTiles);
+        return { remove: () => native.off("idle", onTiles) };
+      }
+      const other = () => handler();
+      native.on(eventName as "load", other);
+      return { remove: () => native.off(eventName as "load", other) };
+    }
+
+    /** Lines are drawn above the map's own labels, in the order of their zIndex, like Google's. */
+    addLine(path: LatLngLiteral[], paint: Record<string, unknown>, z: number): LineEntry {
+      this.sequence += 1;
+      const entry: LineEntry = { id: `phoenix-line-${this.sequence}`, z, added: false, removed: false };
+      this.lines.push(entry);
+      this.whenStyled(() => {
+        if (entry.removed || this.removed) return;
+        const before = this.lines.find((other) => other.added && !other.removed && other.z > z);
+        this.native.addSource(entry.id, {
+          data: { geometry: { coordinates: path.map(toLngLat), type: "LineString" }, properties: {}, type: "Feature" },
+          type: "geojson",
+        });
+        // The paint is built from Google-shaped options at run time, so it is typed loosely until here.
+        const layer = { id: entry.id, layout: { "line-cap": "round", "line-join": "round" }, paint, source: entry.id, type: "line" };
+        this.native.addLayer(layer as unknown as LayerSpecification, before?.id);
+        entry.added = true;
+      });
+      return entry;
+    }
+
+    removeLine(entry: LineEntry): void {
+      entry.removed = true;
+      const index = this.lines.indexOf(entry);
+      if (index >= 0) this.lines.splice(index, 1);
+      if (!entry.added || this.removed) return;
+      if (this.native.getLayer(entry.id)) this.native.removeLayer(entry.id);
+      if (this.native.getSource(entry.id)) this.native.removeSource(entry.id);
+    }
+  }
+
+  function hidesPlaces(styles: unknown): boolean {
+    if (!Array.isArray(styles)) return false;
+    return styles.some((style: { featureType?: string; stylers?: Array<{ visibility?: string }> }) =>
+      style?.featureType === "poi" && (style.stylers ?? []).some((styler) => styler.visibility === "off"),
+    );
+  }
+
+  class OpenMarker implements GoogleMarkerHandle {
+    readonly native: NativeMarker;
+    private attached: OpenMap | null = null;
+
+    constructor(options: Record<string, unknown> = {}) {
+      const element = document.createElement("div");
+      const icon = options.icon && typeof options.icon === "object" ? (options.icon as IconOptions) : null;
+      const drawing = icon ? drawIcon(icon) : drawDefaultPin();
+      element.style.position = "relative";
+      element.style.width = `${drawing.width}px`;
+      element.style.height = `${drawing.height}px`;
+      element.style.lineHeight = "0";
+      drawing.element.style.display = "block";
+      element.appendChild(drawing.element);
+
+      const label = labelParts(options.label as LabelOptions | undefined);
+      if (label) {
+        const text = document.createElement("span");
+        text.textContent = label.text;
+        text.style.cssText =
+          "position:absolute;inset:0;display:flex;align-items:center;justify-content:center;line-height:1;white-space:nowrap;pointer-events:none;font-family:inherit";
+        text.style.color = label.color ?? (icon ? "#000000" : "#ffffff");
+        text.style.fontSize = label.fontSize ?? "12px";
+        text.style.fontWeight = label.fontWeight ?? "700";
+        element.appendChild(text);
+      }
+
+      if (typeof options.title === "string") element.title = options.title;
+      if (typeof options.zIndex === "number") element.style.zIndex = String(Math.round(options.zIndex));
+      const clickable = options.clickable !== false;
+      element.style.cursor = typeof options.cursor === "string" ? options.cursor : clickable ? "pointer" : "";
+      if (!clickable) element.style.pointerEvents = "none";
+      element.addEventListener("pointerdown", () => {
+        lastPinPress = Date.now();
+      });
+
+      this.native = new maplibre.Marker({
+        anchor: "center",
+        draggable: options.draggable === true,
+        element,
+        offset: drawing.offset,
+        opacity: typeof options.opacity === "number" ? String(options.opacity) : undefined,
+      });
+      const position = readLatLng(options.position);
+      if (position) this.native.setLngLat(toLngLat(position));
+      if (options.map instanceof OpenMap) this.setMap(options.map);
+    }
+
+    get map(): OpenMap | null {
+      return this.attached;
+    }
+
+    set map(next: GoogleMapHandle | null | undefined) {
+      this.setMap(next ?? null);
+    }
+
+    setMap(map: GoogleMapHandle | null): void {
+      if (map instanceof OpenMap && !map.removed) {
+        this.attached = map;
+        this.native.addTo(map.native);
+      } else {
+        this.attached = null;
+        this.native.remove();
+      }
+    }
+
+    setPosition(position: LatLngLike): void {
+      const point = readLatLng(position);
+      if (point) this.native.setLngLat(toLngLat(point));
+    }
+
+    addListener(eventName: string, handler: (event?: { latLng?: LatLngObject }) => void): ListenerHandle {
+      if (eventName === "click") {
+        const element = this.native.getElement();
+        const onClick = (event: MouseEvent) => {
+          event.stopPropagation();
+          lastPinPress = Date.now();
+          handler();
+        };
+        element.addEventListener("click", onClick);
+        return { remove: () => element.removeEventListener("click", onClick) };
+      }
+      const onMarkerEvent = () => {
+        const at = this.native.getLngLat();
+        handler({ latLng: latLngObject(at.lat, at.lng) });
+      };
+      this.native.on(eventName as "dragend", onMarkerEvent);
+      return { remove: () => this.native.off(eventName as "dragend", onMarkerEvent) };
+    }
+  }
+
+  class OpenPolyline implements GooglePolylineHandle {
+    private readonly path: LatLngLiteral[];
+    private readonly paint: Record<string, unknown>;
+    private readonly z: number;
+    private attached: { map: OpenMap; entry: LineEntry } | null = null;
+
+    constructor(options: Record<string, unknown> = {}) {
+      this.path = (Array.isArray(options.path) ? options.path : []).map(readLatLng).filter((point): point is LatLngLiteral => point !== null);
+      this.z = typeof options.zIndex === "number" ? options.zIndex : 0;
+      const icons = Array.isArray(options.icons) ? (options.icons as Array<{ icon?: IconOptions }>) : [];
+      const dash = icons[0]?.icon;
+      if (dash && options.strokeOpacity === 0) {
+        // Google draws a dashed line as a repeated dash symbol over an invisible stroke.
+        this.paint = {
+          "line-color": dash.strokeColor ?? (options.strokeColor as string | undefined) ?? "#000000",
+          "line-dasharray": [3, 2],
+          "line-opacity": dash.strokeOpacity ?? 1,
+          "line-width": 2,
+        };
+      } else {
+        this.paint = {
+          "line-color": (options.strokeColor as string | undefined) ?? "#000000",
+          "line-opacity": typeof options.strokeOpacity === "number" ? options.strokeOpacity : 1,
+          "line-width": typeof options.strokeWeight === "number" ? options.strokeWeight : 3,
+        };
+      }
+      if (options.map instanceof OpenMap) this.setMap(options.map);
+    }
+
+    setMap(map: GoogleMapHandle | null): void {
+      if (this.attached) {
+        this.attached.map.removeLine(this.attached.entry);
+        this.attached = null;
+      }
+      if (map instanceof OpenMap && !map.removed && this.path.length > 1) {
+        this.attached = { map, entry: map.addLine(this.path, this.paint, this.z) };
+      }
+    }
+  }
+
+  class OpenInfoWindow implements GoogleInfoWindowHandle {
+    private readonly popup: NativePopup = new maplibre.Popup({ closeButton: true, closeOnClick: true, maxWidth: "280px", offset: 12 });
+    private html = "";
+
+    setContent(content: string): void {
+      this.html = content;
+    }
+
+    open(options: { anchor: GoogleMarkerHandle; map: GoogleMapHandle }): void {
+      if (!(options.anchor instanceof OpenMarker) || !(options.map instanceof OpenMap) || options.map.removed) return;
+      // The content is the screen's own escaped HTML, the same string Google's InfoWindow was handed.
+      this.popup.setLngLat(options.anchor.native.getLngLat()).setHTML(this.html).addTo(options.map.native);
+    }
+
+    close(): void {
+      this.popup.remove();
+    }
+  }
+
+  class OpenLatLng {
+    constructor(
+      private readonly latitude: number,
+      private readonly longitude: number,
+    ) {}
+
+    lat(): number {
+      return this.latitude;
+    }
+
+    lng(): number {
+      return this.longitude;
+    }
+  }
+
+  return {
+    InfoWindow: OpenInfoWindow,
+    LatLng: OpenLatLng,
+    LatLngBounds: OpenBounds,
+    Map: OpenMap,
+    Marker: OpenMarker,
+    Polyline: OpenPolyline,
+    SymbolPath: { CIRCLE },
+  };
+}
+
+let apiPromise: Promise<GoogleMapsApi> | null = null;
+
+/**
+ * The map engine, loaded once per page. It rejects with a sentence a person can read when this browser
+ * cannot draw a map at all (WebGL switched off), so every screen keeps its own "the map could not load".
+ */
+export function loadOpenMap(): Promise<GoogleMapsApi> {
+  apiPromise ??= (async () => {
+    if (!canDrawWebGl()) throw new Error("This browser cannot draw the map (its graphics support, WebGL, is switched off).");
+    return buildApi(await loadMapLibre());
+  })().catch((error) => {
+    apiPromise = null;
+    throw error;
+  });
+  return apiPromise;
+}

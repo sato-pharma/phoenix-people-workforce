@@ -5,13 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { loadOpenMap } from "@/lib/maps/open-map";
 import { isUnresolvedResidenceCoordinate } from "@/lib/outstation/distance-failure";
-import { buildReviewMapOptions, hasConfiguredMapId } from "@/lib/outstation/review-map-options";
+import { buildReviewMapOptions } from "@/lib/outstation/review-map-options";
 import type { OutstationExpenseRequest, OutstationRouteAlternative } from "@/lib/outstation/types";
 
 type GoogleMapsNamespace = GoogleMapsApi;
@@ -115,8 +115,6 @@ export function OutstationReviewMap({
 }: {
   request: OutstationExpenseRequest | null;
 }) {
-  const browserKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? "";
-  const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID ?? "";
   const mapRef = useRef<HTMLDivElement | null>(null);
   const markersRef = useRef<GoogleMarkerHandle[]>([]);
   const polylinesRef = useRef<GooglePolylineHandle[]>([]);
@@ -127,13 +125,13 @@ export function OutstationReviewMap({
   const routeCount = request?.routeAlternatives?.length ?? (request?.routePolyline ? 1 : 0);
 
   useEffect(() => {
-    if (!browserKey || !coordinatesReady(request)) {
+    if (!coordinatesReady(request)) {
       return;
     }
 
     let cancelled = false;
 
-    void loadGoogleMaps(browserKey)
+    void loadOpenMap()
       .then((maps) => {
         if (cancelled) return;
         setGoogleMaps(maps as GoogleMapsNamespace);
@@ -141,13 +139,13 @@ export function OutstationReviewMap({
       })
       .catch(() => {
         if (cancelled) return;
-        setError("Google Maps failed to load. Check browser key referrer restrictions.");
+        setError("The map could not be loaded. Refresh the page and retry.");
       });
 
     return () => {
       cancelled = true;
     };
-  }, [browserKey, request]);
+  }, [request]);
 
   useEffect(() => {
     if (!request) {
@@ -183,16 +181,12 @@ export function OutstationReviewMap({
           Polyline: googleMaps.Polyline,
         });
         const markerLibrary = await importGoogleLibrary(googleMaps, "marker", {
-          AdvancedMarkerElement: googleMaps.marker?.AdvancedMarkerElement,
           Marker: googleMaps.Marker,
         });
         if (cancelled) return;
 
         const MapCtor = mapsLibrary?.Map as GoogleMapsNamespace["Map"];
-        const useAdvancedMarkers = hasConfiguredMapId(mapId);
-        const MarkerCtor = useAdvancedMarkers
-          ? markerLibrary?.AdvancedMarkerElement as GoogleMapsNamespace["Marker"] ?? googleMaps.marker?.AdvancedMarkerElement
-          : markerLibrary?.Marker as GoogleMapsNamespace["Marker"] ?? googleMaps.Marker;
+        const MarkerCtor = markerLibrary?.Marker as GoogleMapsNamespace["Marker"] ?? googleMaps.Marker;
         const LatLngBoundsCtor =
           coreLibrary?.LatLngBounds as GoogleMapsNamespace["LatLngBounds"] ??
           googleMaps.LatLngBounds;
@@ -201,7 +195,7 @@ export function OutstationReviewMap({
           googleMaps.Polyline;
 
         if (!MapCtor) {
-          setError("Google Maps loaded, but the map renderer is unavailable. Refresh the page and retry.");
+          setError("The map loaded, but it could not be drawn. Refresh the page and retry.");
           return;
         }
 
@@ -223,7 +217,7 @@ export function OutstationReviewMap({
               lat: (currentRequest.residenceLatitude! + currentRequest.capturedLatitude) / 2,
               lng: (currentRequest.residenceLongitude! + currentRequest.capturedLongitude) / 2,
             },
-            mapId,
+            mapId: null,
             zoom: 8,
           }),
         );
@@ -302,7 +296,7 @@ export function OutstationReviewMap({
         });
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Google Maps could not render this route.");
+        setError(cause instanceof Error ? cause.message : "The map could not draw this route.");
       }
     };
 
@@ -310,18 +304,7 @@ export function OutstationReviewMap({
     return () => {
       cancelled = true;
     };
-  }, [googleMaps, mapId, ready, request]);
-
-  if (!browserKey) {
-    return (
-      <Card className="rounded-lg border border-gray-100 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] sm:p-5">
-        <p className="text-sm font-semibold text-slate-800">Map unavailable</p>
-        <p className="mt-1 text-phx-md text-slate-500">
-          NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY is missing from the environment.
-        </p>
-      </Card>
-    );
-  }
+  }, [googleMaps, ready, request]);
 
   return (
     <Card className="rounded-lg border border-gray-100 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.06)] sm:p-5">
@@ -376,7 +359,7 @@ export function OutstationReviewMap({
             ref={mapRef}
           />
           {!ready ? (
-            <p className="text-phx-md text-slate-500">Loading Google Maps...</p>
+            <p className="text-phx-md text-slate-500">Loading the map...</p>
           ) : null}
           {error ? <p className="text-phx-md text-amber-700">{error}</p> : null}
         </div>

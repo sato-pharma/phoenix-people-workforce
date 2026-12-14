@@ -144,7 +144,7 @@ function Legend({ colourBy, planShown }: { colourBy: ColourBy; planShown: boolea
   );
 }
 
-export function MyMapScreen({ browserKey, view }: { browserKey: string; view: MyMapView }) {
+export function MyMapScreen({ view }: { view: MyMapView }) {
   const router = useRouter();
   const [layers, setLayers] = useState<ReadonlySet<MyMapLayer>>(() => new Set(MY_MAP_LAYERS));
   const [colourBy, setColourBy] = useState<ColourBy>("list");
@@ -505,7 +505,6 @@ export function MyMapScreen({ browserKey, view }: { browserKey: string; view: My
               </CrmNote>
             ) : null}
             <MyMapCanvas
-              browserKey={browserKey}
               fitKey={fitKey}
               focus={focus}
               onPick={pickFromMap}

@@ -1168,6 +1168,14 @@ a[aria-current="page"] .nav-badge-alarm-glass {
   font-family: var(--font-display), serif;
 }
 
+/* THE MAP'S OWN CONTROLS ARE SQUARE TOO (square-edge golden rule). MapLibre's stylesheet
+   (imported by src/lib/maps/open-map.ts) rounds the zoom buttons, the popup and the
+   compact attribution pill. Unscoped on purpose: the shared territory link renders
+   outside both shells. */
+[class*="maplibregl-"] {
+  border-radius: 0 !important;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    PERMANENT ADMIN-SHELL DESIGN RULES — LOCKED. Do not change or override these.
    They apply to every current and future page inside `.admin-shell`. The employee

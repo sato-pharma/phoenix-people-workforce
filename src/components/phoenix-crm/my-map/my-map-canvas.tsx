@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Phoenix CRM — My map's Google map: one square pin per validated place, grouped into count tiles at a wide zoom.
+ * Phoenix CRM — My map's street map: one square pin per validated place, grouped into count tiles at a wide zoom.
  *
  * 🔴 ONE MAP FOR THE ELEMENT'S LIFE. A filter, a pick or a pan redraws the markers on the map that is already
  * there; a new map each time reloaded every tile and threw away the reader's own pan and zoom. The view is fitted
@@ -23,8 +23,8 @@
  * still wanted stays on the map untouched, so panning a national map no longer tears down and rebuilds every
  * pin, and only the ones that came on screen, went off it or changed are touched.
  *
- * The browser key comes from the page (`getBrowserKey()`, read on the server for each request), the same way
- * Territory Management gets it, so the map does not depend on the key having been baked into the build.
+ * The map is drawn by `@/lib/maps/open-map` (MapLibre over OpenFreeMap's free tiles, since 14 Dec 2026): no key,
+ * no per-load charge, so the map no longer depends on a browser key at all.
  *
  * Square markers throughout: the square-edge rule applies to a map pin as much as to a card.
  */
@@ -36,11 +36,11 @@ import { countText } from "@/components/phoenix-crm/format";
 import { CrmButton, CrmNote } from "@/components/phoenix-crm/ui";
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
 } from "@/lib/google-maps/browser";
+import { loadOpenMap } from "@/lib/maps/open-map";
 import { groupPins, insideBounds, type GeoBounds } from "@/lib/phoenix-crm/my-map-geometry";
 
 const SQUARE = "M -9 -9 L 9 -9 L 9 9 L -9 9 z";
@@ -131,7 +131,6 @@ function pinKey(pin: DrawnPin, picked: boolean): string {
 }
 
 export function MyMapCanvas({
-  browserKey,
   fitKey,
   focus,
   onPick,
@@ -139,8 +138,6 @@ export function MyMapCanvas({
   pickedId,
   pins,
 }: {
-  /** The Google Maps browser key, read on the server by the page. */
-  browserKey: string;
   /** What is shown; the view is fitted again only when this changes. */
   fitKey: string;
   /** A pin to bring into view and zoom to — a search result or a row of the list. */
@@ -171,19 +168,18 @@ export function MyMapCanvas({
   }, [onPick, onView]);
 
   useEffect(() => {
-    if (!browserKey) return;
     let cancelled = false;
-    void loadGoogleMaps(browserKey)
+    void loadOpenMap()
       .then((maps) => {
         if (!cancelled) setGoogleMaps(maps);
       })
       .catch(() => {
-        if (!cancelled) setError("Google Maps could not load. The list below still holds every customer.");
+        if (!cancelled) setError("The map could not load. The list below still holds every customer.");
       });
     return () => {
       cancelled = true;
     };
-  }, [browserKey]);
+  }, []);
 
   // The map itself, once.
   useEffect(() => {
@@ -200,7 +196,7 @@ export function MyMapCanvas({
         const MarkerCtor = (marker?.Marker as GoogleMapsApi["Marker"]) ?? googleMaps.Marker;
         const BoundsCtor = (core?.LatLngBounds as GoogleMapsApi["LatLngBounds"]) ?? googleMaps.LatLngBounds;
         if (!MapCtor || !MarkerCtor) {
-          setError("Google Maps loaded, but the map could not be drawn. Refresh and try again.");
+          setError("The map loaded, but it could not be drawn. Refresh and try again.");
           return;
         }
         const map = new MapCtor(element, {
@@ -222,7 +218,7 @@ export function MyMapCanvas({
         map.addListener?.("click", () => pickRef.current(null));
         setReady(true);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Google Maps could not draw the map.");
+        setError(cause instanceof Error ? cause.message : "The map could not be drawn.");
       }
     })();
     return () => {
@@ -347,14 +343,6 @@ export function MyMapCanvas({
     );
   };
 
-  if (!browserKey) {
-    return (
-      <CrmNote tone="warn" title="The map is unavailable">
-        The Google Maps browser key is missing from this environment. The list below still holds every customer.
-      </CrmNote>
-    );
-  }
-
   const showAll = () => {
     const live = mapRef.current;
     const ctors = ctorRef.current;
@@ -366,7 +354,7 @@ export function MyMapCanvas({
       <div className="relative min-w-0">
         <div className="h-[420px] min-w-0 border border-slate-200 bg-slate-100 sm:h-[560px]" ref={elementRef} />
         {ready ? (
-          // Along the top, clear of Google's full-screen button on the right and its logo and terms along the bottom.
+          // Along the top, clear of the map's zoom and full-screen buttons on the right and its credit along the bottom.
           <div className="pointer-events-none absolute left-3 right-14 top-3 flex flex-wrap gap-2">
             <CrmButton busy={me === "finding"} className="pointer-events-auto border-slate-300" onClick={showMe} size="sm">
               {me === "finding" ? null : <LocateFixed aria-hidden className="h-4 w-4" />}
