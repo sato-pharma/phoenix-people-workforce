@@ -3,15 +3,15 @@
 /**
  * The tablets on a map — the whole fleet's last-known positions, or one tablet's movement trail.
  *
- * It reuses the same Google Maps browser loader as the field-visit and outstation maps
- * (`@/lib/google-maps/browser`); Phoenix never draws tiles itself. The data is the fleet the page
+ * It reuses the same map engine as the field-visit and outstation maps (`@/lib/maps/open-map`:
+ * MapLibre over OpenFreeMap's free tiles). The data is the fleet the page
  * already read, reshaped by `@/lib/devices/headwind/dashboard` — this component only renders it.
  *
  * DESIGN IDENTITY is the devices sections around it: a slate border, square corners (the admin shell
  * zeroes every radius), nothing truncated. It is NOT the field map's rounded Card — a one-off look on
  * this page would read as pasted in.
  *
- * 🔴 IT FAILS TO A SENTENCE, NEVER A BROKEN FRAME. No browser key, no positions, or a Maps load error
+ * 🔴 IT FAILS TO A SENTENCE, NEVER A BROKEN FRAME. No positions, or a map load error
  * each render as a plain line where the map would be, so a tablet nobody can place never reads as a
  * tablet at (0, 0).
  */
@@ -22,11 +22,11 @@ import { type MapPoint } from "@/lib/devices/headwind/dashboard";
 import { cairoDateTime } from "@/lib/format/cairo-datetime";
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { loadOpenMap } from "@/lib/maps/open-map";
 
 const FRAME = "border border-slate-200 bg-white px-4 py-3";
 const MICRO_LABEL = "text-[9px] font-black uppercase tracking-[0.14em] text-slate-500";
@@ -56,7 +56,6 @@ export function TabletFleetMap({
   title: string;
   caption: string;
 }) {
-  const browserKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? "";
   const mapRef = useRef<HTMLDivElement | null>(null);
   const markersRef = useRef<GoogleMarkerHandle[]>([]);
   const polylinesRef = useRef<GooglePolylineHandle[]>([]);
@@ -71,21 +70,21 @@ export function TabletFleetMap({
   );
 
   useEffect(() => {
-    if (!browserKey || points.length === 0) return;
+    if (points.length === 0) return;
     let cancelled = false;
-    void loadGoogleMaps(browserKey)
+    void loadOpenMap()
       .then((maps) => {
         if (cancelled) return;
         setGoogleMaps(maps);
         setReady(true);
       })
-      .catch(() => {
-        if (!cancelled) setError("Google Maps failed to load. Check the browser key restrictions.");
+      .catch((cause) => {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : "The map could not be loaded.");
       });
     return () => {
       cancelled = true;
     };
-  }, [browserKey, points.length]);
+  }, [points.length]);
 
   useEffect(() => {
     const mapElement = mapRef.current;
@@ -104,7 +103,7 @@ export function TabletFleetMap({
         const PolylineCtor = (mapsLibrary?.Polyline as GoogleMapsApi["Polyline"]) ?? googleMaps.Polyline;
         const LatLngBoundsCtor = (coreLibrary?.LatLngBounds as GoogleMapsApi["LatLngBounds"]) ?? googleMaps.LatLngBounds;
         if (!MapCtor) {
-          setError("Google Maps loaded, but the map renderer is unavailable. Refresh and retry.");
+          setError("The map loaded, but it could not be drawn. Refresh and retry.");
           return;
         }
 
@@ -156,7 +155,7 @@ export function TabletFleetMap({
         }
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Google Maps could not draw the tablets.");
+        setError(cause instanceof Error ? cause.message : "The map could not draw the tablets.");
       }
     };
 
@@ -165,18 +164,6 @@ export function TabletFleetMap({
       cancelled = true;
     };
   }, [googleMaps, kind, points, ready, signature]);
-
-  if (!browserKey) {
-    return (
-      <div className={FRAME}>
-        <p className={MICRO_LABEL}>{title}</p>
-        <p className="mt-2 break-words text-[11px] font-semibold text-slate-500">
-          The map needs a Google Maps browser key (NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY) that is not set here.
-          Every tablet&rsquo;s position is still listed below.
-        </p>
-      </div>
-    );
-  }
 
   return (
     <div className={FRAME}>
@@ -189,7 +176,7 @@ export function TabletFleetMap({
       ) : (
         <div className="mt-2 space-y-2">
           <div className="h-[320px] border border-slate-100 bg-slate-50 sm:h-[400px]" ref={mapRef} />
-          {!ready && !error ? <p className="text-[11px] font-semibold text-slate-500">Loading Google Maps&hellip;</p> : null}
+          {!ready && !error ? <p className="text-[11px] font-semibold text-slate-500">Loading the map&hellip;</p> : null}
           {error ? <p className="break-words text-[11px] font-bold text-amber-700">{error}</p> : null}
         </div>
       )}

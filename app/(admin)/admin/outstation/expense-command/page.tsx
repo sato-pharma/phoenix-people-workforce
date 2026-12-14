@@ -134,7 +134,6 @@ export default async function ExpenseCommandPage({
         initialData={data}
         initialError={initialError}
         initialFilters={filters}
-        mapsBrowserKey={process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? ""}
         variant="admin"
       />
     </ExpenseCommandTabs>

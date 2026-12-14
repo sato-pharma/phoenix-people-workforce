@@ -1772,7 +1772,7 @@ export const MODULES = [
     title: "Organogram, territory and geography",
     scope: "The organogram and AU seat model, lines, regions and areas, territory management, field workforce compliance, Egypt place vocabulary and geocoding.",
     globs: [
-      "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps}/**",
+      "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps}/**",
       "src/components/{organogram,field-workforce-compliance,territory-management}/**",
       "app/**/{organogram,territory-management,field-workforce-compliance,scope-visibility}/**",
       "tests/*{organogram,org-,seat,territory,geo,region,area-}*",
