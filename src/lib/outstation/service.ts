@@ -279,6 +279,8 @@ import {
   googleGeocodeAddress,
   googleReverseGeocode,
 } from "@/lib/google-maps/server";
+import { openRouteServiceDrive } from "@/lib/routing/openrouteservice";
+import { backupRouteReason } from "@/lib/outstation/backup-route-reason";
 import { selectStrandedAcceptedClaims } from "@/lib/outstation/stranded-release";
 import { fetchAllRows } from "@/lib/supabase/paginated";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -1527,6 +1529,22 @@ async function validateCapturedLocation(
     }
   }
 
+  // The free backup (owner, 14 Dec 2026): only when Google AND the stored route gave no distance.
+  // Its figure never prices or refuses the claim alone — see backup-route-reason.ts.
+  let backupDistanceKm: number | null = null;
+  if (distanceKm == null) {
+    const backup = await openRouteServiceDrive(
+      { lat: residence.residenceLatitude, lng: residence.residenceLongitude },
+      { lat: params.capturedLatitude, lng: params.capturedLongitude },
+    );
+    if (backup) {
+      backupDistanceKm = Number((backup.distanceMeters / 1000).toFixed(2));
+      distanceKm = backupDistanceKm;
+      durationMinutes = durationMinutes ?? minutesFromSeconds(backup.durationSeconds);
+      polyline = polyline ?? backup.polyline;
+    }
+  }
+
   const distanceEligibility = classifyOutstationExpenseEligibility({
     actualDistanceKm: distanceKm,
     policy: {
@@ -1546,6 +1564,12 @@ async function validateCapturedLocation(
     // tolerance / missing / invalid / manual-exception — accept but flag for review.
     eligibilityStatus = "needs_review";
     eligibilityReason = distanceReason;
+  }
+  if (backupDistanceKm != null) {
+    // A backup distance is evidence for a person, never a verdict: not eligible, under the minimum
+    // or over it, the claim waits for a decision with the figure and its source in words.
+    eligibilityStatus = "needs_review";
+    eligibilityReason = backupRouteReason({ distanceKm: backupDistanceKm, minimumDistanceKm: policy.minimumDistanceKm });
   }
 
   const reverse = await googleReverseGeocode({
@@ -1611,7 +1635,7 @@ async function validateCapturedLocation(
     residenceLongitude: residence.residenceLongitude,
     routeAlternatives,
     routePolyline: polyline,
-    routeProvider: "google_maps",
+    routeProvider: backupDistanceKm != null ? "openrouteservice" : "google_maps",
     routeError,
     selectedRouteIndex,
     selectedRouteReason,
