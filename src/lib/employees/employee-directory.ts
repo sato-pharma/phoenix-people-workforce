@@ -2476,6 +2476,21 @@ async function ensureManagerIsValid(managerHrId: string | null, employeeHrId: st
   }
 }
 
+/**
+ * The manager checks upsertEmployee runs before it changes someone's manager (ensureManagerIsValid), for a
+ * caller that changes the manager alone — scripts/owner-ops.ts `change-manager`, which writes through
+ * bulkUpdateEmployees. Both ids are read the way upsertEmployee reads them (normalizeHrId), so "a-3" and
+ * "A-3" are the same person and an employee is never made his own manager by a spelling. Throws the same
+ * errors: the manager is not found, is not active or not on the organogram, or is the employee himself.
+ */
+export async function assertManagerAssignable(managerHrIdInput: string, employeeHrIdInput: string): Promise<void> {
+  const managerHrId = normalizeHrId(managerHrIdInput);
+  const employeeHrId = normalizeHrId(employeeHrIdInput);
+  if (!managerHrId) throw new Error("A manager HR_ID is required.");
+  if (!employeeHrId) throw new Error("HR_ID is required.");
+  await ensureManagerIsValid(managerHrId, employeeHrId);
+}
+
 async function ensureCrmIdIsUnique(crmId: string | null, employeeHrId: string) {
   if (!crmId) {
     return;
@@ -3563,6 +3578,10 @@ export async function bulkUpdateEmployees(
     | "managerHrId"
     | "positionId"
   >,
+  // Who decided it, for the history logs. A write made inside a signed-in request already names its
+  // person (requestActorHeaders); a script has no request, so it passes the actor here, as
+  // patchEmployeeColumns does. Absent, nothing is added and the write is logged exactly as before.
+  actor?: EmployeeMutationActor,
 ) {
   const cleanedHrIds = Array.from(new Set(hrIds.map(compact).filter(Boolean))) as string[];
 
@@ -3624,6 +3643,7 @@ export async function bulkUpdateEmployees(
       body: JSON.stringify(payload),
       headers: {
         Prefer: "return=representation",
+        ...salaryAuditActorHeaders(actor),
       },
       method: "PATCH",
     },
