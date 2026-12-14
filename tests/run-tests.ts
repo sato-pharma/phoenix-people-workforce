@@ -3475,6 +3475,7 @@ import { runOutstationBackupRouteTests } from "./outstation-backup-route.test.ts
 import { runLangfuseTracesTests } from "./langfuse-traces.test.ts";
 import { runEgyptDistrictsTests } from "./egypt-districts.test.ts";
 import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
+import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13597,6 +13598,7 @@ await runTest("an outstation claim Google could not measure takes its road dista
 await runTest("every AI call is traced in Langfuse (owner, 14 Dec 2026): off until LANGFUSE_SECRET_KEY and LANGFUSE_PROJECT_ID are both set, never from the suite or a laptop, sent to the EU cloud written out, one span carrying only the feature, model, account, outcome, time and tokens — never the question or the answer — answered calls capped a Cairo day under the free plan, failures always, and every call reaches the trace before the no-row return", runLangfuseTracesTests);
 await runTest("the district a Place checks photo was taken in (14 Dec 2026): Egypt's 403 official districts, simplified and read with Turf — Tahrir is Qasr El Nil, the Pyramids are Al Ahram, a point at sea or (0, 0) is in none, the licence credit travels with the data, the map is server-only, and the place-check advice is never fed it", runEgyptDistrictsTests);
 await runTest("CV meaning search with pgvector (15 Dec 2026): only a CV's professional content is read for meaning — never a name, phone, e-mail, national ID or address, even nested; the CV Lookup gate is asserted in the service before any AI call; no OpenAI key says unavailable, never an empty list; the route keeps the fence and audits the meaning mode; the table and its function stay away from the browser roles, and the weekly rebuild knows pgvector", runCvMeaningSearchTests);
+await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
