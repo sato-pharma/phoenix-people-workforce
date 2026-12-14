@@ -680,6 +680,17 @@ export function canCreateEmbeddings(env: OpenAiEnv = process.env): boolean {
   return hasOpenAiApiKey(env);
 }
 
+/**
+ * The tokens an embedding call read, as OpenAI counted them (`usage.prompt_tokens`). An embedding has no
+ * output tokens, so this is the whole bill: without it Langfuse prices the call at $0 (15 Dec 2026, the
+ * first night of traces showed CV meaning search's vector calls as free). A count OpenAI did not report is
+ * left out, never sent as a zero that would read as "free".
+ */
+export function embeddingInputTokens(usage: unknown): number | undefined {
+  const tokens = usage && typeof usage === "object" ? (usage as { prompt_tokens?: unknown }).prompt_tokens : undefined;
+  return aiCallUsage("openai", tokens, null).inputTokens ?? undefined;
+}
+
 export type CreateEmbeddingsParams = {
   component?: AiCallComponent;
   input: string[];
@@ -712,6 +723,7 @@ export async function createOpenAiEmbeddings(params: CreateEmbeddingsParams): Pr
     }
     recordAiCall({
       component,
+      inputTokens: embeddingInputTokens(response.usage),
       latencyMs: Date.now() - startedAt,
       model: OPENAI_EMBEDDING_MODEL,
       provider: "openai",

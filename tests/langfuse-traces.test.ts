@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { embeddingInputTokens } from "../src/lib/ai/openai-client.ts";
 import { dispatchAiCall, type AiCallRecord, type AiCallSinks, type AiCallState } from "../src/lib/observability/ai-metrics.ts";
 import {
   buildAiCallSpan,
@@ -138,4 +139,17 @@ export function runLangfuseTracesTests() {
   assert.deepEqual(traced, ["success", "error", "error"], "every call is traced, and the failure-row throttle does not thin the traces");
   const metrics = readFileSync("src/lib/observability/ai-metrics.ts", "utf8");
   assert.ok(metrics.includes("traceCall: (record) => sendAiCallTrace(record)"), "the live recorder sends to Langfuse");
+
+  // --- an embedding call carries the tokens it read, or Langfuse prices it at $0 (15 Dec 2026) --------------
+  assert.equal(embeddingInputTokens({ prompt_tokens: 412, total_tokens: 412 }), 412);
+  assert.equal(embeddingInputTokens(undefined), undefined, "no usage reported is left out, never a zero");
+  assert.equal(embeddingInputTokens({ prompt_tokens: Number.NaN }), undefined);
+  assert.equal(embeddingInputTokens({ prompt_tokens: -3 }), undefined);
+  const client = readFileSync("src/lib/ai/openai-client.ts", "utf8");
+  const embeddings = client.slice(client.indexOf("export async function createOpenAiEmbeddings"));
+  const success = embeddings.slice(0, embeddings.indexOf('status: "success"'));
+  assert.ok(
+    success.includes("inputTokens: embeddingInputTokens(response.usage)"),
+    "the embedding success record passes OpenAI's token count to the trace",
+  );
 }
