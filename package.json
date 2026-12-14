@@ -186,6 +186,7 @@
     "pdfjs-dist": "6.5.438",
     "pdfmake": "^0.3.13",
     "postgres": "^4.1.1",
+    "posthog-js": "1.460.0",
     "puppeteer-core": "^25.13.0",
     "qrcode.react": "4.2.0",
     "radix-ui": "^1.6.7",

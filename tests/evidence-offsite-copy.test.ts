@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  copyPending,
   EVIDENCE_BUCKETS,
   FALLING_BEHIND_HOURS,
   filesToCopy,
@@ -23,12 +24,13 @@ import {
 import { stripComments } from "./support/comment-strip.ts";
 
 // The off-site copy of the evidence files in Cloudflare R2 (owner, 14 Dec 2026).
-export function runEvidenceOffsiteCopyTests() {
+export async function runEvidenceOffsiteCopyTests() {
   signingMatchesAwsWorkedExamples();
   planCopiesOnlyWhatR2Lacks();
   verdictSaysWhatIsWrong();
   routeAndScheduleAreWiredToTheWorker();
   setupScriptMakesWhatTheWorkerReads();
+  await copiedSizeCountsEveryFileWithFourInFlight();
 }
 
 /** AWS's own published Signature Version 4 examples for S3 — if these match, R2 accepts the signature. */
@@ -180,4 +182,35 @@ function setupScriptMakesWhatTheWorkerReads() {
     assert.ok(!/secretAccessKey|accessKeyId|\bkey\b|\bvalue\b|token\.result|config/.test(expression), `no key is ever printed: ${expression}`);
   }
   assert.ok(!/DELETE", `\/accounts\/[^`]*\/r2\/buckets/.test(source), "it never deletes a bucket");
+}
+
+/**
+ * The run's "copied" size is the sum of EVERY file copied, with four copies in flight at once. The first live
+ * run (15 Dec 2026) reported 0.08 GB while R2 held 0.35 GB: `total += await copy(file)` read the total before
+ * the await, so the copies running beside it were overwritten.
+ */
+async function copiedSizeCountsEveryFileWithFourInFlight() {
+  const files: SourceFile[] = Array.from({ length: 20 }, (_, i) => ({
+    bucket: "phoenix-crm-photos",
+    createdAt: `2026-01-${String(i + 1).padStart(2, "0")}T00:00:00Z`,
+    mimetype: "image/jpeg",
+    name: `visit/${i}.jpg`,
+    size: 1000 + i,
+  }));
+  const failing = new Set(["visit/7.jpg"]);
+  const copy = async (file: SourceFile) => {
+    await new Promise((resolve) => setTimeout(resolve, 1 + (Number(file.name.match(/\d+/)?.[0]) % 3)));
+    if (failing.has(file.name)) throw new Error("R2 refused it");
+    return file.size;
+  };
+  const run = await copyPending(files, copy, { budgetMs: 60_000, concurrency: 4, started: Date.now() });
+  const expected = files.filter((f) => !failing.has(f.name)).reduce((sum, f) => sum + f.size, 0);
+  assert.equal(run.copied, 19, "every file but the refused one is counted");
+  assert.equal(run.copiedBytes, expected, "the copied size is the sum of every copied file, not a quarter of it");
+  assert.equal(run.failed.length, 1);
+  assert.equal(run.failed[0].key, "phoenix-crm-photos/visit/7.jpg");
+  assert.equal(run.done.size, 20, "a refused file is done for this run too, so it is not tried twice in one run");
+
+  const spent = await copyPending(files, copy, { budgetMs: 0, concurrency: 4, started: Date.now() });
+  assert.equal(spent.copied, 0, "a spent budget copies nothing");
 }
