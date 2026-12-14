@@ -27,6 +27,7 @@ import {
 import {
   EMPTY_HEXAGON_STROKE,
   hexagonCount,
+  hexagonCustomerWord,
   hexagonLegend,
   hexagonMax,
   hexagonPaint,
@@ -783,7 +784,7 @@ export function TerritoryMapWorkspace({
             ) : hexagonView ? (
               <>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-muted-foreground">{MY_MAP_LAYER_LABEL[hexagonList]} customers in a hexagon:</span>
+                  <span className="text-muted-foreground">{hexagonCustomerWord(hexagonList)} customers in a hexagon:</span>
                   <span className="flex items-center gap-1">
                     <span
                       aria-hidden="true"
