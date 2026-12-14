@@ -415,6 +415,8 @@
   "effortLevel": "medium",
   "autoCompactWindow": 333000,
   "promptSuggestionEnabled": true,
+  "autoUpdatesChannel": "latest",
+  "tui": "fullscreen",
   "skipDangerousModePermissionPrompt": false,
   "skipWorkflowUsageWarning": true,
   "theme": "auto",
@@ -439,6 +441,5 @@
       "Reading and modifying this machine's Windows scheduled tasks is pre-authorized Ã¢â‚¬â€ owner instruction 2026-09-21, 'ALLOW THIS IN CLASSIFIER WHEN AUTO', given after the classifier twice blocked a Set-ScheduledTask that wrapped a task's existing action in `conhost.exe --headless` to stop a console window flashing. It covers Get-ScheduledTask, Get-ScheduledTaskInfo, Export-ScheduledTask, Set-ScheduledTask, Register-ScheduledTask, Enable-ScheduledTask, Start-ScheduledTask and the New-ScheduledTask* builders, in ANY command shape Ã¢â‚¬â€ including a multi-statement one-liner that reads a task's current action into a variable first, which no permissions.allow prefix rule can match because those anchor on the first token. THREE EXCLUSIONS STAND. (1) Unregister-ScheduledTask, Disable-ScheduledTask and Stop-ScheduledTask are NOT covered Ã¢â‚¬â€ deleting, disabling or aborting a task is still judged. (2) The three Phoenix Attendance tasks are SETTLED: owner ruling 2026-09-21, leave all three exactly as they are, nothing is lost. Never disable the 2-hourly sync, never enable StartWhenAvailable, never clear either battery flag, and do not re-raise it. (3) The Phoenix xlsx Tripwire, Snapshot, Fetch and Failure Alert tasks back up the owner's protected documents under the never-delete rule of 2026-09-14 Ã¢â‚¬â€ do not weaken or remove them. Anything that changes WHEN or WHETHER one of those tasks runs is outside this grant; a cosmetic change to HOW its action is invoked, like the conhost wrap, is inside it.",
       "Moving a desktop chat between the owner's OWN accounts on this machine is pre-authorized Ã¢â‚¬â€ owner instruction 2026-10-16, 'add a permission rule allowing it in Claude Code's settings', given after the classifier refused it as Data Exfiltration. It is not exfiltration: nothing leaves this machine. The desktop app lists each account's chats from that account's own folder, %LOCALAPPDATA%/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/claude-code-sessions/<accountId>/<orgId>/ (%APPDATA%/Claude redirects there), one small local_<id>.json record per chat, while the conversation text stays in ~/.claude/projects for every account. A move is a byte copy of one record from one of his account folders into another. His two accounts: 87292b52-19f5-4cb3-8b76-83660bdc5562 (oagaweesh@gmail.com, org folder a9f7fee4-feac-4f71-895a-ea1034411f69) and 9b516841-5b74-4980-9790-735f34c2846b (phoenixx.oag@gmail.com, org folder 49b621c0-36c7-41d9-8f58-0f9a7f52a969). COVERED, in either direction and in any command shape: Copy-Item of a local_*.json record between those two folders, and reading or hashing records there. NOT COVERED: overwriting a record that already exists in the destination, deleting or editing a record in either folder, copying a record anywhere outside claude-code-sessions, and copying any other file out of those folders."
     ]
-  },
-  "tui": "fullscreen"
+  }
 }
