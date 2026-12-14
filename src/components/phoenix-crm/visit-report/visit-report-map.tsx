@@ -28,12 +28,12 @@ import { cairoClock, countText, dayLabel } from "@/components/phoenix-crm/format
 import { CrmBlock, CrmButton, CrmNote, CrmPanel } from "@/components/phoenix-crm/ui";
 import {
   importGoogleLibrary,
-  loadGoogleMaps,
   type GoogleMapHandle,
   type GoogleMapsApi,
   type GoogleMarkerHandle,
   type GooglePolylineHandle,
 } from "@/lib/google-maps/browser";
+import { loadOpenMap } from "@/lib/maps/open-map";
 import { formatDistance } from "@/lib/phoenix-crm/geo";
 import type { VisitReportRow } from "@/lib/phoenix-crm/visit-report-fields";
 
@@ -82,7 +82,6 @@ export function VisitReportMap({
   onPick: (visitId: string) => void;
   rows: ReadonlyArray<VisitReportRow>;
 }) {
-  const browserKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY ?? "";
   const mapRef = useRef<HTMLDivElement | null>(null);
   const markersRef = useRef<GoogleMarkerHandle[]>([]);
   const linesRef = useRef<GooglePolylineHandle[]>([]);
@@ -141,19 +140,19 @@ export function VisitReportMap({
   const fitKey = useMemo(() => `${day}|${shown.map((row) => row.visitId).join(",")}`, [day, shown]);
 
   useEffect(() => {
-    if (!browserKey || located.length === 0) return;
+    if (located.length === 0) return;
     let cancelled = false;
-    void loadGoogleMaps(browserKey)
+    void loadOpenMap()
       .then((maps) => {
         if (!cancelled) setGoogleMaps(maps);
       })
       .catch(() => {
-        if (!cancelled) setError("Google Maps could not load. The visits table below still holds every position.");
+        if (!cancelled) setError("The map could not load. The visits table below still holds every position.");
       });
     return () => {
       cancelled = true;
     };
-  }, [browserKey, located.length]);
+  }, [located.length]);
 
   useEffect(() => {
     const element = mapRef.current;
@@ -171,7 +170,7 @@ export function VisitReportMap({
         const PolylineCtor = (maps?.Polyline as GoogleMapsApi["Polyline"]) ?? googleMaps.Polyline;
         const BoundsCtor = (core?.LatLngBounds as GoogleMapsApi["LatLngBounds"]) ?? googleMaps.LatLngBounds;
         if (!MapCtor || !MarkerCtor) {
-          setError("Google Maps loaded, but the map renderer is unavailable. Refresh and try again.");
+          setError("The map loaded, but it could not be drawn. Refresh and try again.");
           return;
         }
 
@@ -266,7 +265,7 @@ export function VisitReportMap({
         }
         setError(null);
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : "Google Maps could not draw the visits.");
+        setError(cause instanceof Error ? cause.message : "The map could not draw the visits.");
       }
     };
 
@@ -284,16 +283,6 @@ export function VisitReportMap({
     () => (routes.length === 0 ? null : routes.reduce((sum, path) => sum + straightLineMetres(path), 0)),
     [routes],
   );
-
-  if (!browserKey) {
-    return (
-      <CrmPanel eyebrow="Map" title="The map is unavailable">
-        <CrmBlock>
-          <CrmNote tone="warn">The Google Maps browser key is missing from this environment. The visits table below still holds every position.</CrmNote>
-        </CrmBlock>
-      </CrmPanel>
-    );
-  }
 
   return (
     <CrmPanel

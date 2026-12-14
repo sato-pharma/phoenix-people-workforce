@@ -77,7 +77,9 @@ export async function runCspHeaderTests() {
     "script-src must not enable full 'unsafe-eval' unconditionally — 'wasm-unsafe-eval' covers WebAssembly without re-enabling eval().",
   );
 
-  // The Maps JS API is loaded from these hosts (src/lib/google-maps/browser.ts).
+  // The Maps JS API hosts. No screen loads Google's map script since 14 Dec 2026 (the interactive maps are
+  // MapLibre over OpenFreeMap, src/lib/maps/open-map.ts); the hosts stay allowed, and are pinned, so nothing
+  // that still asks Google directly breaks.
   for (const host of ["https://maps.googleapis.com", "https://maps.gstatic.com"]) {
     assert.ok(
       scriptSrc.includes(host),

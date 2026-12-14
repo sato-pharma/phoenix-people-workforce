@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * Phoenix CRM — the real Google map on My map's landing card (owner, 2026-10-28, on the drawn picture: he asked
+ * Phoenix CRM — the real street map on My map's landing card (owner, 2026-10-28, on the drawn picture: he asked
  * where the map view was). The card's pins on streets and towns, in the full map's square markers and colours.
  *
- * 🔴 LOADED ONLY WHEN THE CARD COMES INTO VIEW. Every map drawn is a billed Google map load, so nothing is loaded
- * until the card is on screen (an `IntersectionObserver`), and then once for the card's life.
+ * 🔴 LOADED ONLY WHEN THE CARD COMES INTO VIEW. The tiles are free since 14 Dec 2026 (`@/lib/maps/open-map`), but a
+ * map is still the heaviest thing on the landing, so nothing is loaded until the card is on screen (an
+ * `IntersectionObserver`), and then once for the card's life.
  *
  * 🔴 THE DRAWN PICTURE STAYS UNDERNEATH. It is the card's picture until the map has drawn its first tiles, and it
- * stays the picture when there is no browser key or the map fails to load, so the card is never a blank box.
+ * stays the picture when the map fails to load, so the card is never a blank box.
  *
  * 🔴 NO COUNT IS PRINTED ON THE MAP. The snapshot is an even sample of the pins (`SNAPSHOT_POINTS`), so a number
  * on a stack would undercount a big territory; the counts beside the map are the whole truth, and the full map
@@ -20,7 +21,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { importGoogleLibrary, loadGoogleMaps, type GoogleMapHandle, type GoogleMapsApi, type GoogleMarkerHandle } from "@/lib/google-maps/browser";
+import { importGoogleLibrary, type GoogleMapHandle, type GoogleMapsApi, type GoogleMarkerHandle } from "@/lib/google-maps/browser";
+import { loadOpenMap } from "@/lib/maps/open-map";
 import { MY_MAP_LAYER_COLOUR, type MyMapSnapshot } from "@/lib/phoenix-crm/my-map-rules";
 
 const SQUARE = "M -9 -9 L 9 -9 L 9 9 L -9 9 z";
@@ -34,12 +36,9 @@ type LiveMap = GoogleMapHandle & {
 };
 
 export function MyMapCardMap({
-  browserKey,
   children,
   points,
 }: {
-  /** The Google Maps browser key, read on the server by the card's loader. */
-  browserKey: string;
   /** The drawn picture: shown until the map is ready, and instead of it when the map cannot load. */
   children: ReactNode;
   points: MyMapSnapshot["points"];
@@ -55,7 +54,7 @@ export function MyMapCardMap({
   // Wait for the card to be on screen before a map is loaded at all.
   useEffect(() => {
     const holder = holderRef.current;
-    if (!browserKey || !holder || inView) return;
+    if (!holder || inView) return;
     if (typeof IntersectionObserver === "undefined") {
       // A browser that cannot say when the card is on screen loads the map straight away.
       const timer = window.setTimeout(() => setInView(true), 0);
@@ -72,15 +71,15 @@ export function MyMapCardMap({
     );
     observer.observe(holder);
     return () => observer.disconnect();
-  }, [browserKey, inView]);
+  }, [inView]);
 
   useEffect(() => {
     const element = elementRef.current;
-    if (!browserKey || !inView || !element || points.length === 0) return;
+    if (!inView || !element || points.length === 0) return;
     let cancelled = false;
     void (async () => {
       try {
-        const googleMaps: GoogleMapsApi = await loadGoogleMaps(browserKey);
+        const googleMaps: GoogleMapsApi = await loadOpenMap();
         const core = await importGoogleLibrary(googleMaps, "core", { LatLngBounds: googleMaps.LatLngBounds });
         const maps = await importGoogleLibrary(googleMaps, "maps", { Map: googleMaps.Map });
         const marker = await importGoogleLibrary(googleMaps, "marker", { Marker: googleMaps.Marker });
@@ -133,7 +132,7 @@ export function MyMapCardMap({
       markersRef.current.forEach((handle) => handle.setMap?.(null));
       markersRef.current = [];
     };
-  }, [browserKey, inView, points, router]);
+  }, [inView, points, router]);
 
   const showMap = ready && !failed;
   return (
@@ -141,7 +140,7 @@ export function MyMapCardMap({
       <div aria-hidden={showMap ? true : undefined} className={showMap ? "invisible" : undefined}>
         {children}
       </div>
-      {browserKey && !failed ? (
+      {!failed ? (
         <div
           aria-label="Map of where the validated customers are. Opens My map."
           className={`absolute inset-0 border border-slate-200 bg-slate-100 ${showMap ? "" : "pointer-events-none opacity-0"}`}
