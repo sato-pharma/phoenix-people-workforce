@@ -23,3 +23,20 @@ Audit of "Claude Code desktop is slow", 13 Dec 2026 01:30–02:00 Cairo, measure
 **How to apply:** rerun the scripts for the new day and compare at equal context and equal session count before blaming the machine. See [[claude-code-effort-max-got-slow-xhigh-is-the-balance]].
 
 **14 Dec 2026 ~05:15 Cairo — the real cause that night was EFFORT, not sessions.** 53 of 84 prompts ran at xhigh (13 Dec: 10 of 235). Whole reply median: xhigh 388–721 s vs high 132–266 s; xhigh = ~2x the steps, ~3x output tokens per step, 2x first-response time. Six sessions flipped high→xhigh at 23:41–23:49 on 13 Dec. Hooks (~0.3 s), quick tools (~0.2 s) and the Claude Code build (2.1.345 since 11 Dec) were unchanged. On his pick "All 6 to High", they were set back with `set_session_effort`. Next "it's slow": run the per-session effort check FIRST (last `output_config.effort` in each `api-request` line of today's transcripts). He said: don't answer slowness with "concurrent sessions".
+
+**14 Dec 2026 — the deeper cause, fixed in PR 1105 (merged 05:46 Cairo, live 05:51, clean).** Every Phoenix session started at ~97k tokens; 0% of steps ran under 100k; sessions compacted every 4.5 prompts (247 compactions, 157 min frozen, 1–14 Dec). Fixes: module notes moved to `.claude/module-notes/` (read on demand; `.claude/rules` 2.59→1.80 MB); multi-line `node -e '…'` bodies no longer trigger trap/module injections (`harness-text.mjs`); AGENTS.md ↔ global CLAUDE.md deduplicated; start-up TASK RULES 3.2→1.2 KB. To judge it, compare compactions per prompt and the share of steps above 200k before/after 14 Dec.
+
+## 14 Dec 2026 — the COMMANDS themselves (his words: "the working itself, the commands, the code work is so slow")
+Measured, all sessions 1–14 Dec:
+- **Edit with no matching allow rule waits on the auto-mode safety check**: 2.2 s median, 8.5 s p90, up to 59 s
+  (383 edits into F:\SOS-wt-* since 11 Dec). Edits a rule allows: 0.36 s. Since Claude Code 2.1.345 (11 Dec) even
+  edits inside the session's own folder went 0.53 → 2.3 s. Allow rules are HIS to add (Claude may not loosen its
+  own safety checks); open SOS/AEGIS work in its own folder, not from Phoenix.
+- Shell snapshot: 98 KB, 146 functions (Git prompt/completion), PATH 67 folders. Trimmed by a CLAUDECODE-only block in
+  `~/.bashrc` (his approval, 14 Dec; backup `.bashrc.bak-20261214-pre-lean`) to 3.8 KB, 2 functions, 48 folders.
+  CLEAN re-measure: load 66 → 52 ms (bare bash 51 ms) — a SMALL win; the first reading (0.45–0.70 s) was taken under load.
+  A trivial Bash call still costs ~0.5 s end to end: hooks (~0.2 s, parallel) plus Claude Code itself.
+- **npx adds 1.3–1.7 s a call** (5–10 s for a tool the project lacks, e.g. tsx); rule added to ~/.claude/CLAUDE.md.
+- **Disks full**: C: 2.1 GB free of 293 (100%), F: 1.5 GB of 42 (97%), D: 4.4 GB, E: 5.3 GB. Cold read of 3,488
+  files 3.6 s vs 0.76 s warm. Paging file is a fixed 64 GB on C:, so paging itself is not blocked.
+- Hooks are NOT it: each 0.07–0.25 s, run in parallel. Bash calls in one message run one after another (~0.8 s each).

@@ -66,3 +66,5 @@ AEGIS, 14 Dec 2026. The owner named the QMS "AEGIS - Sato QMS": a separate syste
 
 **Why:** a later "build the QMS" request should start from this map and these versions, not from scratch.
 **How to apply:** re-check the version of each guideline before quoting it; EDA re-issues them often.
+
+**Where AEGIS files live (from 14 Dec 2026, his pick):** `F:\AEGIS\QMS` holds every AEGIS / Sato QMS paper, including Dr Nour El-Din's originals in `QMS\Sources from Quality - Dr Nour El-Din`; the AEGIS release 1 app is `F:\AEGIS`. The old `F:\Phoenix Workforce\Sato QMS` is a frozen copy: write new papers to `F:\AEGIS\QMS`.
