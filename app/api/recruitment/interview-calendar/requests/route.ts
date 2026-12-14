@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { assertSameOriginMutation, readJsonObject, recruitmentApiError } from "@/app/api/recruitment/_lib/http";
 import { resolveAccessContext } from "@/lib/auth/server";
+import { isCalcomConfigured } from "@/lib/recruitment/calcom";
 import { CV_UPLOAD_LIMIT_BYTES, interviewCalendarCaller } from "@/lib/recruitment/interview-calendar";
 import {
   createInterviewRequest,
@@ -36,7 +37,8 @@ export async function GET(request: Request) {
     }
     const includeCancelled = Boolean(params.get("includeCancelled"));
     const inbox = await listInterviewRequestsInbox(caller, { includeCancelled });
-    return NextResponse.json({ requests: await fenceInterviewRequests(access, inbox), success: true }, { headers });
+    // selfBooking: Cal.com is connected, so each waiting CV also offers "Copy Cal.com link" (14 Dec 2026).
+    return NextResponse.json({ requests: await fenceInterviewRequests(access, inbox), selfBooking: isCalcomConfigured(), success: true }, { headers });
   } catch (error) {
     return recruitmentApiError(error, "Could not load the interview requests.");
   }

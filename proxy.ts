@@ -317,6 +317,9 @@ function securityProxy(request: NextRequest): NextResponse | null {
       // route verifies that signature itself, so this is CSRF-exempt by the same shared-secret
       // pattern as the other provider webhooks above.
       request.nextUrl.pathname === "/api/webhooks/whatsapp" ||
+      // Cal.com booking webhook (14 Dec 2026): Cal.com POSTs server-to-server with no Origin; the route
+      // verifies X-Cal-Signature-256 against CALCOM_WEBHOOK_SECRET before it reads anything.
+      request.nextUrl.pathname === "/api/webhooks/calcom" ||
       // The Future Talents Portal claiming the WhatsApp videos it has copied: a server-to-server
       // POST with no Origin header, authorised by FTP_VIDEO_HANDOFF_SECRET inside the route, so it
       // is CSRF-exempt by the same shared-secret pattern as the provider webhooks above.

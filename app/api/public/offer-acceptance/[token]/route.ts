@@ -8,6 +8,8 @@ import { runHandoffStep, syncOutcomeFailure } from "@/lib/employees/hire-handoff
 import { ApiRateLimitError, assertApiRateLimit, rateLimitIdentity } from "@/lib/security/api-rate-limit";
 import { clientAddress } from "@/lib/security/client-address";
 import { errorMessageOf } from "@/lib/http/api-errors";
+import { afterResponse } from "@/lib/http/after-response";
+import { sha256Hex, stampRecord } from "@/lib/documents/trusted-timestamp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -78,6 +80,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ tok
       ip: clientAddress(request),
       userAgent: request.headers.get("user-agent"),
     });
+    if (result.ok) {
+      // The acceptance gets a trusted timestamp (owner, 14 Dec 2026, "Trusted timestamps (FreeTSA,
+      // DigiCert)"): the answers exactly as sent, and each ID photo by its SHA-256 only. After the
+      // response, never failing it — stampRecord never throws.
+      const acceptedOfferId = result.offerId;
+      const photoSha256 = Object.fromEntries(Object.entries(photos).map(([field, photo]) => [field, photo ? sha256Hex(photo.bytes) : null]));
+      await afterResponse("trusted_timestamp_offer_acceptance", () =>
+        stampRecord({ record: { answers, offerId: acceptedOfferId, pending: result.pending === true, photoSha256 }, subjectId: acceptedOfferId, subjectType: "offer_acceptance" }));
+    }
     if (result.ok && result.pending) {
       // Accepted with a required hiring document missing (owner, 2026-12-09): no record yet, so no
       // offer link either — that runs when the last document arrives (…/documents, action=complete).

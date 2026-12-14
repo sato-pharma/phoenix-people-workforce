@@ -89,6 +89,14 @@ export const KEY_SHAPES = [
     pattern: /^[A-Za-z0-9_-]{32,}$/,
     describe: "must be at least 32 characters of letters, digits, _ and - only — no spaces, dots or line breaks. The 6L prefix on Google classic keys is NOT required, because Enterprise keys do not carry it",
   },
+  {
+    // Cloudflare Turnstile secret for the same form (14 Dec 2026), registered before a key exists so a
+    // truncated or masked paste is caught. Real ones begin "0x" and run ~35 characters; the prefix is not
+    // anchored for the same reason as reCAPTCHA above — a false reject would read as a bad key.
+    name: "TURNSTILE_SECRET_KEY",
+    pattern: /^[A-Za-z0-9_-]{30,}$/,
+    describe: "must be at least 30 characters of letters, digits, _ and - only — no spaces, dots or line breaks",
+  },
 ];
 
 /**
