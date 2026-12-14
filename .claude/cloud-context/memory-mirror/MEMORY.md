@@ -32,16 +32,10 @@
 
 
 ## Inbox — new notes land here
-- [AEGIS lives in F:\AEGIS](aegis-lives-in-f-aegis.md) - the app plus every QMS paper in F:\AEGIS\QMS; he starts it with Start AEGIS.cmd (14 Dec 2026).
-- [AEGIS live read + owner Admin until Validation](aegis-live-read-and-owner-admin-until-validation.md) - `aegis-live.sh "<SELECT>"` read-only; builder rule lifted 14 Dec, he steps down before VP-001 (14 Dec 2026).
-- [hr-premium-identity repo skill header needs quotes](hr-premium-identity-skill-header-needs-quotes.md) - strict YAML fails at line 2; quote it in the next PR touching .claude/ (user copy fixed 14 Dec 2026).
-- [Prompt hooks all failing with exit 66 = Windows shutting down](prompt-hook-exit-66-means-windows-was-shutting-down.md) - battery power-off or Start-menu restart killed them mid-run; the hooks are fine (14 Dec 2026).
-- [Laptop battery holds 49% and dies under load](laptop-battery-holds-half-and-dies-under-load.md) - a Kernel-Power 41 with no dump is power loss; 5 Dec and 8 Dec crashes were the battery (14 Dec 2026).
-- [AEGIS papers load through domain functions over ssh](aegis-papers-are-loaded-through-domain-functions-over-ssh.md) - 34 Phase 0 drafts loaded 14 Dec 2026; codes can't be chosen; appendices and reports have no type yet.
-- [Spare CHAOS disk stays unmounted after a crash](spare-chaos-disk-stays-unmounted-after-a-crash.md) - dirty NTFS after an unclean shutdown; `sudo ntfsfix -d /dev/nvme0n1p6` then mount (14 Dec 2026).
-- [No frame of a video may show Claude](no-frame-of-a-video-may-show-claude.md) - owner rule 14 Dec 2026: no Claude app, chat, model name or extension in any video; audit the rendered frames before sending.
-- [The app ignores disabledMcpServers for claude.ai connectors](the-app-ignores-disabledmcpservers-for-claude-ai-connectors.md) - Supabase PHAROS stayed connected in Phoenix sessions though listed off; pharos-sql-guard.mjs now refuses its writes there, reads stay (14 Dec 2026).
-- [AEGIS backup buttons + laptop copy](aegis-backup-buttons-and-laptop-copy.md) - aegis#13 live (1.4.0); laptop task installed; a scheduled task must never run a script from AppData\Local (the app's private copy) (14 Dec 2026).
+- [Scratchpad Archive lives on D: behind a junction](scratchpad-archive-lives-on-d-behind-a-junction.md) - since 15 Dec 2026 F:\Claude Scratchpad Archive is a junction to D:; never replace or delete it (F: was under the 6 GB worktree floor).
+- [Spare runs Gotenberg, DocuSeal, Arabic OCR in Docker](spare-runs-the-document-services-in-docker.md) - 127.0.0.1:3100/3200, RAM-capped, `phoenix-ocr`; DocuSeal admin unclaimed; no tunnel yet (15 Dec 2026).
+- [Open Badges key made on his word](open-badges-signing-key-was-made-on-his-word.md) - ~/.phoenix-secrets is the ONLY copy; never make a second; open-badges.md line 20 is stale, edit it in the next badges PR (15 Dec 2026).
+- [Cal.com + Turnstile switched on](calcom-and-turnstile-are-switched-on.md) - his Cal.com omar-dtfzn1 interview page + webhook, Cloudflare widget "Sato careers"; secrets on Railway (15 Dec 2026).
 
 
 
