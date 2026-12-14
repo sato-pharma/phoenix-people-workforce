@@ -4,7 +4,7 @@
  * lines; that file re-exports everything here that it exported, so import from it.
  */
 
-import { districtLabel } from "@/lib/geo/egypt-districts";
+import { photoPlaceLabel } from "@/lib/geo/egypt-districts";
 import { validationError } from "@/lib/http/api-errors";
 import { distanceMeters, type GeoPoint } from "@/lib/phoenix-crm/geo";
 import type { GoogleListing } from "@/lib/phoenix-crm/google-place-rules";
@@ -148,10 +148,10 @@ export function reading(lat: unknown, lon: unknown, accuracy: unknown): Validati
   return latitude === null || longitude === null ? null : { lat: latitude, lon: longitude, accuracyMeters: numberOrNull(accuracy) };
 }
 
-/** "Al Tebin, Cairo" — the district the photo's own GPS falls in, as evidence on the card (`photoDistrict`). */
+/** "in Al Tebin, Cairo" or "near Al Mareg / Ein Shams, Cairo" — where the photo's own GPS falls, as evidence on the card (`photoDistrict`), read after "Photo taken". */
 export function photoDistrictOf(lat: unknown, lon: unknown): string | null {
   const photo = reading(lat, lon, null);
-  return photo ? districtLabel(photo.lat, photo.lon) : null;
+  return photo ? photoPlaceLabel(photo.lat, photo.lon) : null;
 }
 
 export function listingsOf(google: Row, point: GeoPoint): Array<GoogleListing & { distanceMeters: number }> {

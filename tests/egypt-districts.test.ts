@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { districtAt, districtLabel, EGYPT_DISTRICTS_SOURCE } from "../src/lib/geo/egypt-districts.ts";
+import { districtAt, districtLabel, EGYPT_DISTRICTS_SOURCE, NEAR_BORDER_METRES, photoPlaceLabel } from "../src/lib/geo/egypt-districts.ts";
 
 // The district a Place checks photo was taken in (14 Dec 2026). Landmarks whose district nobody disputes,
 // checked against the full-resolution official boundaries before the map was simplified.
@@ -33,6 +33,28 @@ export function runEgyptDistrictsTests() {
   assert.equal(districtAt(30.0, undefined), null);
   assert.equal(districtAt(Number.NaN, 31.2), null);
   assert.equal(districtLabel(48.85, 2.35), null, "outside Egypt is said as nothing, never a guess");
+
+  // Near a border the card names both (owner, 15 Dec 2026). The first four are real Place checks photos
+  // whose written address named a different district from the map's (History, 14 Dec 2026).
+  assert.equal(NEAR_BORDER_METRES, 400, "232 m and 354 m were the two border disagreements seen; 400 m covers both");
+  assert.equal(photoPlaceLabel(30.13994, 31.34254), "near Al Mareg / Ein Shams, Cairo", "232 m from Ein Shams, whose name the address carried");
+  assert.equal(photoPlaceLabel(31.03176, 31.38985), "near Kesm First Mansoura / Kesm Second Mansoura, Dakahlia", "354 m from the district its address named");
+  assert.equal(photoPlaceLabel(31.0359, 31.39635), "near Kesm Second Mansoura / Kesm First Mansoura, Dakahlia", "the district the point falls in is named first");
+  assert.equal(photoPlaceLabel(31.26861, 30.026), "in Second Al Montaza, Alexandria", "well inside one district: no second name");
+  assert.equal(photoPlaceLabel(29.9792, 31.1342), "in Al Ahram, Giza");
+  assert.equal(photoPlaceLabel(30.09081, 31.32843), "in Masr Al Jadidah, Cairo");
+  assert.equal(photoPlaceLabel(30.0566, 31.2166), "near Al Agouzah, Giza / Zamalik, Cairo", "across a governorate line each side carries its own governorate");
+  assert.equal(photoPlaceLabel(32.2, 30.0), null, "at sea: nothing");
+  assert.equal(photoPlaceLabel(0, 0), null);
+  assert.equal(photoPlaceLabel(null, 31.2), null);
+  assert.equal(photoPlaceLabel(48.85, 2.35), null, "outside Egypt: nothing, never the nearest district");
+  const sharm = photoPlaceLabel(27.9158, 34.33);
+  assert.equal(sharm, "in First Sharm El Sheikh, South Sinai", "a coastline or a national border is not a district border");
+  // The card reads it after "Photo taken", so the label carries its own "in" or "near".
+  for (const file of ["src/components/phoenix-crm/validated-place-list-evidence.tsx", "src/components/phoenix-crm/validation-review-queue-evidence.tsx"]) {
+    const source = readFileSync(file, "utf8");
+    assert.ok(source.includes("Photo taken {row.photoDistrict}") && !source.includes("Photo taken in {row.photoDistrict}"), `${file} reads "Photo taken near …" and never "Photo taken in near …"`);
+  }
 
   // Evidence, never a rule: the advice that is calibrated on his own decisions is not fed the district,
   // and nothing on the rep's side ever reads the map.
