@@ -883,6 +883,42 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   correct.
 - **Proof:** the customer is `active` with `validated_at`, the place is `active`, the review is `approved` by `B-10`.
 
+### Approve a validation still waiting on Place checks ("approve it", a Phoenix Support "validation not showing")
+
+- **Run:** `owner-ops.ts approve-crm-validation --review <validation review id>`. Dry run first, then the same line
+  with `--apply`. One review per run. No note is sent to the rep.
+- **What it calls:** `decideValidationReview(viewer, { reviewId, decision: "approve" })`, Place checks' own
+  Approve (`POST /api/phoenix-crm/validation-reviews`, gate `phoenix_crm` / `approve`). The customer is validated in
+  the rep's name, or waits for his building if it is still being checked; the line copies follow after.
+- **Refused:** a review that is not `pending`. A rejected one is `restore-crm-validation` above.
+- **Finding it from a support ticket:** `support_bot_conversations` by `ticket_number` gives the rep's HR id; his
+  seat from `au_v_org_tree.occupant_hr_id`; then his customers' places created that day and the review by
+  `place_id`. A rep who says "I validated, it still says Not validated yet" just after a save is usually waiting
+  on the Super Admin: read `signboard_check` and the review's history before putting it to the owner.
+- **Proof:** the customer is `active` with `validated_at`, the review `approved` by `B-10`.
+- First run 14 Dec 2026 16:23 Cairo (Phoenix Support PS-1008), on the owner's "Approve it after all": Ahmed Ashraf's
+  (CNS, Alexandria 3, `SEAT-CNS-REP-AB3`) احمد سعيد الطابولي, ENT, review `2b3bbef4-c742-44d6-84a4-20de8e89a677`.
+  The door's board names د. سعيد سالم الطبولي (his father's clinic); the same door was rejected as the wrong name
+  on 23 Nov.
+
+### A hospital or polyclinic with no timetable ("No-timetable exception")
+
+- **Run, in order** (dry run first, then `--apply`, each one):
+  1. `owner-ops.ts crm-building-no-timetable --building <shared place id>`: `setSharedPlaceNoTimetable(viewer,
+     { sharedPlaceId, declared: true })` (`POST /api/phoenix-crm/validation-reviews/shared-place/no-timetable`, gate
+     `phoenix_crm` / `update`), which calls the one database function that writes the two columns and the trail row.
+  2. `owner-ops.ts approve-crm-building --building <shared place id>`: `decideSharedPlace(viewer, { sharedPlaceId,
+     decision: "approve" })` (`POST …/shared-place`, gate `approve`). On a retired building it is the take-back.
+- **What it does NOT do:** validate anybody. The marker is for the screen. The rep still seats the doctor in the
+  building at the door. With no timetable on file his photo is held for the Super Admin after the door's tries, and
+  the owner's Approve on that review (`approve-crm-validation`) is the exception.
+- **The ids:** the building from `phoenix_crm_shared_places` by seat and name; a building rejected earlier is a
+  separate, `retired` row.
+- **Proof:** the runner reads the building back: `decided_at` and `timetable_exempt_at` set by `B-10`.
+- First run 14 Dec 2026 16:24 Cairo (Phoenix Support PS-1007), on the owner's "No-timetable exception": Mohamed
+  Salah's (CNS, `SEAT-CNS-REP-D22`) مستشفى مكه التخصصي, building `6afea414-3f80-4675-a1b6-38653c8e088d`, for
+  عبدالقادر محمد الغرباوي (Sat, Mon, Wed, 1 to 4). He is still to be seated there by the rep.
+
 ### Validate one account for every rep of an area ("validate X for all Sharkia reps")
 
 - **Find the rows by the point, not the name.** Each line writes an account its own way, so a name search

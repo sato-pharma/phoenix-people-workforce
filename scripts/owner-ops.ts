@@ -105,6 +105,15 @@
 //                 Place checks' "Approve it after all" (POST /api/phoenix-crm/validation-reviews/restore),
 //                 then the Super Admin's name edit (POST /api/phoenix-crm/customer-name). First used
 //                 5 Dec 2026 for Ahmed Helal's hospital, rejected for its name and renamed on his word.
+//   approve-crm-validation decideValidationReview   (POST /api/phoenix-crm/validation-reviews, "Approve")
+//                 A validation still waiting on Place checks, approved as his press does. First used 14 Dec 2026
+//                 for Ahmed Ashraf's Dr Ahmed Saeed El-Tabouly (Alexandria 3), whose door sign is his father's
+//                 clinic, on the owner's "Approve it after all" (Phoenix Support PS-1008).
+//   approve-crm-building decideSharedPlace   (POST /api/phoenix-crm/validation-reviews/shared-place, "Approve")
+//   crm-building-no-timetable setSharedPlaceNoTimetable   (POST …/shared-place/no-timetable)
+//                 A building approved, and a building declared to have no timetable (a screen marker that
+//                 validates nobody). First used 14 Dec 2026 for Mohamed Salah's مستشفى مكه التخصصي, on the
+//                 owner's "No-timetable exception" (Phoenix Support PS-1007).
 //   crm-same-customer answerLineLookalike   (POST /api/phoenix-crm/validation-reviews/line-lookalikes)
 //                 The "Same customer, other line" card's "Same customer": a waiting row validated from the
 //                 place another line's rep photographed for the same doctor. First used 5 Dec 2026 for three
@@ -1373,6 +1382,116 @@ PROOF NOT READ — ${errorText(error)}`);
   return { employees: [] as string[], focus: {}, proofDone: true };
 }
 
+/**
+ * A validation still waiting for the Super Admin, approved through Place checks' own decideValidationReview (the
+ * route's gate first). A rejected review is refused: taking a rejection back is restore-crm-validation.
+ */
+async function runApproveCrmValidation(plan: Extract<OwnerOpsPlan, { job: "approve-crm-validation" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideValidationReview } = await import("@/lib/phoenix-crm/server/validation-reviews");
+
+  const before = await crmRestoreRows(plan.reviewId);
+  if (!before.review || !before.customer) fail(`--review ${plan.reviewId}: no such validation review`, 1);
+  console.log(`Before:
+${describeCrmRestore(before)}`);
+  if (before.review.status !== "pending") fail(`the review is ${String(before.review.status)}, not waiting — ${before.review.status === "rejected" ? "use restore-crm-validation" : "there is nothing to approve"}`, 1);
+
+  const decided = await decideValidationReview(viewer, { reviewId: plan.reviewId, decision: "approve" });
+  console.log(`
+The app ${plan.apply ? "approved" : "would approve"} it: ${decided.status}${decided.waitingForBuilding ? ", waiting for its building" : ""}`);
+
+  try {
+    console.log(`
+PROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:
+${describeCrmRestore(await crmRestoreRows(plan.reviewId))}`);
+  } catch (error) {
+    console.error(`
+PROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/** A building as the database holds it, with who is seated in it. */
+async function crmBuildingRows(buildingId: string) {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const supabase = getSupabaseAdmin();
+  const building = await supabase
+    .from("phoenix_crm_shared_places")
+    .select("id, name, kind, seat_id, status, decided_by_hr_id, decided_at, timetable_exempt_at, timetable_exempt_by_hr_id, schedule_photo_path")
+    .eq("id", buildingId)
+    .maybeSingle();
+  if (building.error) throw building.error;
+  const seated = await supabase.from("phoenix_crm_places").select("customer_id, status").eq("shared_place_id", buildingId);
+  if (seated.error) throw seated.error;
+  return { building: building.data as Record<string, unknown> | null, seated: (seated.data ?? []) as Array<Record<string, unknown>> };
+}
+
+function describeCrmBuilding(read: Awaited<ReturnType<typeof crmBuildingRows>>): string {
+  const row = read.building;
+  if (!row) return "  no such building";
+  return [
+    `  building  ${String(row.name)} · ${String(row.kind)} · ${String(row.seat_id)} · ${String(row.status)}`,
+    `            decided ${row.decided_at ? `${String(row.decided_at)} by ${String(row.decided_by_hr_id ?? "—")}` : "not yet"}`,
+    `            timetable ${row.schedule_photo_path ? "on file" : "none on file"}; no-timetable marker ${row.timetable_exempt_at ? `set ${String(row.timetable_exempt_at)} by ${String(row.timetable_exempt_by_hr_id ?? "—")}` : "not set"}`,
+    `            seated    ${read.seated.length} place(s), ${read.seated.filter((place) => place.status === "active").length} active`,
+  ].join("\n");
+}
+
+/** Place checks' Approve on a building, through its own decideSharedPlace (the route's gate first). */
+async function runApproveCrmBuilding(plan: Extract<OwnerOpsPlan, { job: "approve-crm-building" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "approve");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { decideSharedPlace } = await import("@/lib/phoenix-crm/server/shared-places");
+
+  const before = await crmBuildingRows(plan.buildingId);
+  if (!before.building) fail(`--building ${plan.buildingId}: no such building`, 1);
+  console.log(`Before:
+${describeCrmBuilding(before)}`);
+
+  const decided = await decideSharedPlace(viewer, { sharedPlaceId: plan.buildingId, decision: "approve" });
+  console.log(`
+The app ${plan.apply ? "approved" : "would approve"} ${decided.name}: ${decided.status}`);
+  return proveCrmBuilding(plan);
+}
+
+/** The Super Admin's "This building has no timetable", through its own setSharedPlaceNoTimetable (the route's gate first). */
+async function runCrmBuildingNoTimetable(plan: Extract<OwnerOpsPlan, { job: "crm-building-no-timetable" }>, owner: AccessContext) {
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "phoenix_crm", "update");
+  const { resolvePhoenixCrmViewer } = await import("@/lib/phoenix-crm/server/access");
+  const viewer = await resolvePhoenixCrmViewer(owner);
+  const { setSharedPlaceNoTimetable } = await import("@/lib/phoenix-crm/server/failing-timetables");
+
+  const before = await crmBuildingRows(plan.buildingId);
+  if (!before.building) fail(`--building ${plan.buildingId}: no such building`, 1);
+  console.log(`Before:
+${describeCrmBuilding(before)}`);
+
+  const declared = await setSharedPlaceNoTimetable(viewer, { sharedPlaceId: plan.buildingId, declared: true });
+  console.log(`
+The app ${plan.apply ? "declared" : "would declare"} that ${declared.name} has no timetable`);
+  return proveCrmBuilding(plan);
+}
+
+async function proveCrmBuilding(plan: { apply: boolean; buildingId: string }) {
+  try {
+    console.log(`
+PROOF — as the database holds it now${plan.apply ? "" : " (the dry run changed nothing)"}:
+${describeCrmBuilding(await crmBuildingRows(plan.buildingId))}`);
+  } catch (error) {
+    console.error(`
+PROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 /** Both customers of a "Same customer" pair as the database holds them, with any active place. */
 async function crmSameCustomerRows(ids: string[]) {
   const { getSupabaseAdmin } = await import("@/lib/supabase/server");
@@ -2298,6 +2417,9 @@ async function main() {
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);
+    else if (plan.job === "approve-crm-validation") outcome = await runApproveCrmValidation(plan, owner.access);
+    else if (plan.job === "approve-crm-building") outcome = await runApproveCrmBuilding(plan, owner.access);
+    else if (plan.job === "crm-building-no-timetable") outcome = await runCrmBuildingNoTimetable(plan, owner.access);
     else if (plan.job === "enter-request-visits") outcome = await runEnterRequestVisits(plan, owner.access);
     else if (plan.job === "crm-same-customer") outcome = await runCrmSameCustomer(plan, owner.access);
     else if (plan.job === "approve-crm-full-name") outcome = await runApproveCrmFullName(plan, owner.access);
