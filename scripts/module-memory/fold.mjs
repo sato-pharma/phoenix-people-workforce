@@ -274,7 +274,7 @@ async function main() {
     execFileSync("node", ["scripts/sync-cloud-context.mjs"], { cwd: wt, stdio: "inherit" });
     execFileSync("node", ["scripts/module-memory/build.mjs"], { cwd: wt, stdio: "inherit" });
     execFileSync("node", ["scripts/module-memory/build.mjs", "--check"], { cwd: wt, stdio: "inherit" });
-    git(["add", "-A", "scripts/module-memory", ".claude/rules", ".claude/cloud-context", "docs/module-memory", "AGENTS.md"], wt);
+    git(["add", "-A", "scripts/module-memory", ".claude/rules", ".claude/module-notes", ".claude/cloud-context", "docs/module-memory", "AGENTS.md"], wt);
 
     // 🔴 THE MIRROR'S README IS REWRITTEN BY EVERY SYNC — it carries the generated-at stamp and the
     // counts, so it is staged on a run where nothing drifted at all. Counting it as a change would

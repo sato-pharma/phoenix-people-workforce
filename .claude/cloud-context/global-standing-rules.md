@@ -20,7 +20,8 @@ every golden rule is listed in AGENTS.md §4, "THE GOLDEN RULES".
 - **Open every reply with one `**Next step:**` line** — one specific action, never a menu, never repeated at the
   bottom, ALWAYS ending in the exact words he would type with the real target (“merge 3805 when green”; never a
   bare “yes” or a placeholder). Never filler: re-checks, re-runs, status reads, "continue" and closing words are
-  done in the turn. Nothing needs him → say what finished and quote the next REAL action.
+  done in the turn. Nothing needs him → say what finished and quote the next REAL action. 🔴 The quoted words are a
+  message to CLAUDE — never a physical act or a message to a person; those go in the prose with the exact path.
 - 🔴 **The target must be LIVE** — read it in the same turn (`gh pr view <n> --json state,mergedAt`, `git worktree list`).
 - **Where the words go:** ghost text (build 2.31226.1 mounts no turn box); where the session's own tool list has
   `mcp__ccd_turn__wrap_up`, ship them verbatim as `actions[0].message`. `next-step-capture.mjs` WARNS, never
@@ -53,11 +54,10 @@ every golden rule is listed in AGENTS.md §4, "THE GOLDEN RULES".
 - **Money is never decided in chat** (2026-09-18) — never offer a change that moves, pays, holds or re-dates money
   as quoted words or a chat OK; report and name the screen where it is decided.
 - **Commit, push and open the PR automatically; ALWAYS ask before merge** (2026-09-16). Branch first, stage only
-  the task's files, never `--auto`. 🔴 **The scheduled `pr-merger` is REMOVED — never rebuild it** (2026-10-24).
-  Merges are his word, by number, one at a time, roll-up first (`node scripts/rollup-prs.mjs`).
+  the task's files, never `--auto`. Merges are his word, by number, one at a time (Phoenix: AGENTS.md §6).
 - **Never fire bulk emails, test sends or any real outbound email** from a business system.
 - **Never publish or announce** a month, closing or dataset without his explicit confirmation.
-- **One production deployment per task.** A terse approval can reach several sessions — confirm it was meant for this one.
+- **One production deployment per task** — bundle the phases into one PR. A terse approval can reach several sessions — confirm it was meant for this one.
 - **Never control his screen** (2026-09-18) — no computer-use tools. The in-app browser pane is allowed; his Chrome
   only through the Claude in Chrome extension, in the browser he picks.
 
@@ -162,14 +162,10 @@ saying you do not remember.
 
 ## 🥇 MODULE MEMORY, and the trimming that is FORBIDDEN (owner, 2026-10-02)
 
-Every folder, repository and cloud session. Account: `docs/module-memory.md`; enforced half: `AGENTS.md` §2.2.
+Only Phoenix has module memory; its rules are `AGENTS.md` §2.2 (account `docs/module-memory.md`), one copy
+(deduplicated 2026-12-14). True in every folder:
 
-- 🔒 Each module's rules and notes live in `.claude/rules/<module>.md`; if its memory has not appeared when you
-  change a module, OPEN the file yourself (the injector fails open).
 - 🔴 **NO MEMORY LIMIT IS EVER PUT TO HIM** — split, rebuild and ship it in the PR you are already opening.
-- 🔴 **`MEMORY.md` IS NEVER TRIMMED, AND NOTHING MAY ASK HIM TO FREE SPACE IN IT.** Never delete a hook to make room.
-- 🔒 Route a new rule by where it applies (one module → its `## Rules`; everywhere → AGENTS.md or here; a trap →
-  `docs/agents-session-traps-clusters.md`); 🔴 never re-add a module fact to `MEMORY.md` or AGENTS.md.
-- A new memory note lands under `## Inbox` in `MEMORY.md`; the fold files it (09:00, 15:00, 21:00 Cairo).
-- 🔴 Never hand-edit a generated block — edit `modules.mjs`/`assignments.json` and run `build.mjs`. A module file
-  nearing its cap is SPLIT, not trimmed.
+- 🔴 **`MEMORY.md` IS NEVER TRIMMED, AND NOTHING MAY ASK HIM TO FREE SPACE IN IT.** Never delete a hook to make room;
+  never re-add a module fact to `MEMORY.md` or AGENTS.md.
+

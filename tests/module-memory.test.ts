@@ -10,14 +10,15 @@
 //   - a memory note filed under nothing (an orphan nobody will ever be shown)
 //   - a glob that matches no file (a module that can never load)
 //   - a rules file with no `paths:` (it would load at STARTUP — the cost this exists to end)
-//   - a generated block edited by hand, or a module file over its cap
+//   - a generated block edited by hand, or a module file (or its notes file) over its cap
+//   - the notes list creeping back into the auto-loaded rules file (2026-12-14: it was most of its bytes)
 //   - the glob dialect drifting from what the route groups need
 //   - the hook losing its routing (prompt, SQL, shell, file tools)
 //   - a single-module rule written back into AGENTS.md, which re-grows the startup file
 import { strict as assert } from "node:assert";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
-import { MODULES, globToRegExp, modulesForPath, mentions } from "../scripts/module-memory/modules.mjs";
+import { MODULES, globToRegExp, modulesForPath, mentions, notesFileOf } from "../scripts/module-memory/modules.mjs";
 import { checkModuleMemory } from "../scripts/module-memory/build.mjs";
 import { classify, settleIndex } from "../scripts/module-memory/fold.mjs";
 import {
@@ -137,6 +138,13 @@ export function runModuleMemoryTests() {
   const biggest = MODULES.map((m) => renderPointer(m, readFileSync(`.claude/rules/${m.id}.md`, "utf8")));
   for (const p of biggest) assert.ok(Buffer.byteLength(p) < 4_000, `a module pointer is ${Buffer.byteLength(p)} bytes, over the 4,000 margin before the 4,500 preview cliff — SPLIT that module (see phoenix-crm-approvals), do not trim its rules:\n${p.slice(0, 200)}`);
   assert.ok(ruleHeadlines(readFileSync(".claude/rules/payroll.md", "utf8")).length > 0, "rule headlines must parse");
+  // The notes count now comes from the rules file's one pointer line, not from an in-file list. A
+  // parser left on the old `## Memory notes (N)` heading would report 0 for every module, silently.
+  assert.match(
+    renderPointer(MODULES.find((m) => m.id === "payroll")!, readFileSync(".claude/rules/payroll.md", "utf8")),
+    /— \d+ rule\(s\) and [1-9]\d* note\(s\) via/,
+    "the pointer must count payroll's notes from the rules file's `**Memory notes (N):**` line",
+  );
 
   // 5. The fold files a note by its own words when its session left no record.
   const filed = classify("a-held-payroll-row-test", "---\nname: x\n---\nThe salary batch drops a held payroll row at publish.", lib);
@@ -254,8 +262,7 @@ export function runModuleMemoryTests() {
       ["its `# Module memory` heading", /^# Module memory/gm],
       ["the rules:begin marker", /<!-- module-memory:rules:begin/g],
       ["the rules:end marker", /<!-- module-memory:rules:end/g],
-      ["the notes:begin marker", /<!-- module-memory:notes:begin/g],
-      ["the notes:end marker", /<!-- module-memory:notes:end/g],
+      ["its `**Memory notes (N):**` pointer line", /^\*\*Memory notes \(\d+\):\*\*/gm],
     ] as const) {
       const seen = (text.match(needle) ?? []).length;
       assert.equal(
@@ -264,8 +271,25 @@ export function runModuleMemoryTests() {
         `${path} carries ${label} ${seen} times, not once. More than one means a COPY OF THE FILE was `
           + "spliced into it, which severs whichever rule it landed in and leaves that rule's tail orphaned "
           + "(devices.md, 2026-10-22) — repair the file by hand, rejoining the broken bullet; "
-          + "`build.mjs` regenerates only the notes block and will not fix this.",
+          + "`build.mjs` regenerates only the generated parts and will not fix this.",
       );
+    }
+    // 🔴 THE NOTES LIST NEVER RETURNS TO THE RULES FILE (2026-12-14). Claude Code loads the WHOLE
+    // rules file on every read of a module file; the generated notes list was most of its bytes
+    // (sessions: 56 KB of 72 KB). It lives in `.claude/module-notes/<id>.md`, which has no `paths:`
+    // and is opened on demand from the pointer line counted above.
+    assert.doesNotMatch(text, /<!-- module-memory:notes:(begin|end)/,
+      `${path} carries the notes markers — the notes list belongs in ${notesFileOf(m.id)}, never in the auto-loaded rules file`);
+    const notesPath = notesFileOf(m.id);
+    if (!existsSync(notesPath)) continue;
+    const notesText = readFileSync(notesPath, "utf8").replace(/\r\n/g, "\n");
+    assert.ok(!notesText.startsWith("---"), `${notesPath} must carry NO frontmatter — with \`paths:\` it would auto-load again`);
+    for (const [label, needle] of [
+      ["the notes:begin marker", /<!-- module-memory:notes:begin/g],
+      ["the notes:end marker", /<!-- module-memory:notes:end/g],
+    ] as const) {
+      const seen = (notesText.match(needle) ?? []).length;
+      assert.equal(seen, 1, `${notesPath} carries ${label} ${seen} times, not once — rebuild it with node scripts/module-memory/build.mjs`);
     }
   }
 }

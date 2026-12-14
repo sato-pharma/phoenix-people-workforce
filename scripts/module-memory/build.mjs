@@ -1,21 +1,26 @@
 #!/usr/bin/env node
-// Build (or check) module memory: `.claude/rules/<id>.md` for every module, the module directory in
-// AGENTS.md §2.2, and docs/module-memory/history.md.
+// Build (or check) module memory: `.claude/rules/<id>.md` for every module, its notes list in
+// `.claude/module-notes/<id>.md`, the module directory in AGENTS.md §2.2, and docs/module-memory/history.md.
 //
 //   node scripts/module-memory/build.mjs            write every generated part
 //   node scripts/module-memory/build.mjs --check    exit 1 and name every problem; writes nothing
 //
 // WHAT IS GENERATED AND WHAT IS NOT. In each rules file only the frontmatter (`paths:` from the
-// module map), the header and the block between the NOTES markers are generated. The `## Rules`
-// section between the RULES markers is hand-written and PRESERVED — that is where a session adds a
-// rule it learned in this module, in the same PR as its work. Never hand-edit a generated block:
-// the next build rewrites it and `--check` (in the required `validate` job) fails until you do.
+// module map), the short header and the one-line pointer to the notes file are generated. The
+// `## Rules` section between the RULES markers is hand-written and PRESERVED — that is where a session
+// adds a rule it learned in this module, in the same PR as its work. The notes list itself (the block
+// between the NOTES markers) is generated into `.claude/module-notes/<id>.md`, which carries NO
+// `paths:` and so is never auto-loaded: Claude Code loads the WHOLE rules file the moment a session
+// reads one of the module's files, and the notes list was most of its bytes (2026-12-14, 18-35k tokens
+// per load on the big modules). Never hand-edit a generated part: the next build rewrites it and
+// `--check` (in the required `validate` job) fails until you do.
 //
 // WHAT --check REFUSES (each one is a way module memory silently stops working):
 //   - a memory note in the mirror that no module, the index or history claims (an ORPHAN)
 //   - an assignment to a note that does not exist, or to a bucket that is not a module
 //   - a glob that matches no tracked file (a module that can never load)
 //   - a rules file over MODULE_FILE_MAX_BYTES, or one whose generated parts are stale
+//   - a notes file over NOTES_FILE_MAX_BYTES, stale, missing, carrying `paths:`, or left for no module
 //   - a rules file with no `paths:` (it would load at STARTUP, which is the cost this exists to end)
 //   - a module missing from the AGENTS.md directory
 // Account: docs/module-memory.md.
@@ -25,6 +30,7 @@ import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   MODULES, MODULE_IDS, GLOBAL, HISTORY, NOTES_DIR, MODULE_FILE_MAX_BYTES, rulesFileOf, globToRegExp,
+  MODULE_NOTES_DIR, notesFileOf, NOTES_FILE_MAX_BYTES,
 } from "./modules.mjs";
 
 import { refuseUnknownFlags } from "../lib/refuse-arguments.mjs";
@@ -94,24 +100,34 @@ function frontmatter(mod) {
   return ["---", "paths:", ...mod.globs.map((g) => `  - "${g}"`), "---"].join("\n");
 }
 
+// The rules file's header is kept SHORT on purpose: it is re-read in full on every load of the module,
+// across 119 files. Its long how-it-works paragraphs (the 1,200-byte bullet limit, the first-bold-span
+// rule, the pointer cap) live word for word in docs/module-memory.md, "The rules-file header".
 function header(mod) {
   return [
     `# Module memory — ${mod.title}`,
     "",
     `**Scope:** ${mod.scope}`,
     "",
-    "This file is loaded because this session opened a file of this module (or the module-memory hook matched the work to it). **It binds exactly like AGENTS.md.** First the module's rules, then every memory note filed under it: each note line is the cue, and the whole note is `" + NOTES_DIR + "/<name>.md` (identical to the laptop memory folder). **Before acting on a line that bears on your change, open its note.**",
-    "",
-    "**Keeping it current:** a rule or fact you learn while working in this module goes into **Rules** below, in the same PR as the work. If a rule changed, EDIT its line — never add a second line that contradicts it. The notes block is generated (`node scripts/module-memory/build.mjs`); a new note reaches it through the fold, which runs three times a day — 09:00, 15:00 and 21:00 Cairo (docs/module-memory.md).",
-    "",
-    "🔴 **A RULE BULLET OVER 1,200 BYTES MUST NAME ITS `docs/` ACCOUNT, or the required `validate` job goes RED** — `tests/agents-long-hooks-cite-docs.test.ts` measures every line starting `- ` inside the Rules block below, and this module file can sit far under its size cap while one bullet is over this limit. **Relocate FIRST, trim second:** write the evidence into a `docs/` file, then cut the bullet to the cue plus that pointer. Trimming first destroys the account while reading as a tidy-up. 🔴 **AND CITING docs/ IS NOT ENOUGH — the same test caps HOW MANY bullets may be over 1,200 at a tenth of all of them, which has about ONE bullet of slack**, so a long bullet reddens `validate` with its pointer in place (2026-10-04: 26 of 263 against a limit of 26.3). The fix is to shorten YOUR OWN long bullet, never to delete anyone's rule.",
-    "",
-    "🔴 **PUT THE OPERATIVE CLAIM IN THE BULLET'S FIRST `**bold**` SPAN.** A session that never opens this file sees only that one span: `ruleHeadlines()` in `.claude/hooks/module-memory-injector.mjs` takes the FIRST `**…**` match per bullet (`/\\*\\*(.+?)\\*\\*/`) and nothing else, so a boundary, an exception or a date written in a later bold clause of the same bullet does not travel. A first span that states an absolute the rest of the bullet then qualifies is the worst case — it is read as the whole rule. 🔴 **Those spans are also the only thing that grows the pointer, which `tests/module-memory.test.ts` caps at 4,000 bytes (hard cliff 4,500) — a module that passes it is SPLIT, never trimmed** (`phoenix-crm` → `phoenix-crm-approvals`, 2026-10-03).",
+    "Loaded because this session opened a file of this module (or the module-memory hook matched the work). **It binds exactly like AGENTS.md.** A rule or fact learned here goes into **Rules** below, in the same PR as the work; if a rule changed, EDIT its line — never add a second one that contradicts it. How it all works — the 1,200-byte bullet limit, the first-bold-span rule, the notes and the fold: `docs/module-memory.md`.",
   ].join("\n");
 }
 
+/** The slugs filed under one module, sorted. */
+function slugsOf(mod, assignments) {
+  return Object.keys(assignments).filter((s) => assignments[s] === mod.id).sort();
+}
+
+/** The one line in the rules file that stands in for the notes list. */
+function notesPointer(mod, assignments) {
+  const n = slugsOf(mod, assignments).length;
+  return n
+    ? `**Memory notes (${n}):** \`${notesFileOf(mod.id)}\` — open it before acting on anything this module's notes may cover.`
+    : "**Memory notes (0):** none filed under this module yet.";
+}
+
 function notesBlock(mod, assignments, notes) {
-  const slugs = Object.keys(assignments).filter((s) => assignments[s] === mod.id).sort();
+  const slugs = slugsOf(mod, assignments);
   const lines = slugs.map((s) => `- \`${s}\` — ${notes.get(s) || "(note missing from the mirror)"}`);
   return [
     NOTES_BEGIN,
@@ -134,7 +150,23 @@ function rulesSection(existing, seed) {
 }
 
 export function renderModuleFile(mod, assignments, notes, existing, seed) {
-  return [frontmatter(mod), "", header(mod), "", rulesSection(existing, seed), "", notesBlock(mod, assignments, notes), ""].join("\n");
+  return [frontmatter(mod), "", header(mod), "", rulesSection(existing, seed), "", notesPointer(mod, assignments), ""].join("\n");
+}
+
+/**
+ * The module's notes file, or null when no note is filed under it (then no file exists). No
+ * frontmatter: it must never auto-load — a session opens it from the rules file's pointer line.
+ */
+export function renderNotesFile(mod, assignments, notes) {
+  if (!slugsOf(mod, assignments).length) return null;
+  return [
+    `# Module memory notes — ${mod.title}`,
+    "",
+    `The memory notes filed under \`${mod.id}\`; its rules are in \`${rulesFileOf(mod.id)}\`, which binds exactly like AGENTS.md. Generated by \`node scripts/module-memory/build.mjs\` — never edit by hand. Each line is the cue, and the whole note is \`${NOTES_DIR}/<name>.md\` (identical to the laptop memory folder). **Before acting on a line that bears on your change, open its note.**`,
+    "",
+    notesBlock(mod, assignments, notes),
+    "",
+  ].join("\n");
 }
 
 export function renderHistory(assignments, notes) {
@@ -220,6 +252,25 @@ export function checkModuleMemory() {
     if (current !== want) problems.push(`module ${mod.id}: ${rel} is stale — run node scripts/module-memory/build.mjs`);
     const bytes = Buffer.byteLength(current);
     if (bytes > MODULE_FILE_MAX_BYTES) problems.push(`module ${mod.id}: ${rel} is ${bytes} bytes, over ${MODULE_FILE_MAX_BYTES} — split the module`);
+
+    const notesRel = notesFileOf(mod.id);
+    const wantNotes = renderNotesFile(mod, assignments, notes);
+    if (wantNotes === null) {
+      if (exists(notesRel)) problems.push(`module ${mod.id}: ${notesRel} exists but no note is filed under the module — run node scripts/module-memory/build.mjs`);
+    } else if (!exists(notesRel)) {
+      problems.push(`module ${mod.id}: ${notesRel} is missing — run node scripts/module-memory/build.mjs`);
+    } else {
+      const notesText = read(notesRel);
+      if (notesText !== wantNotes) problems.push(`module ${mod.id}: ${notesRel} is stale — run node scripts/module-memory/build.mjs`);
+      const notesBytes = Buffer.byteLength(notesText);
+      if (notesBytes > NOTES_FILE_MAX_BYTES) problems.push(`module ${mod.id}: ${notesRel} is ${notesBytes} bytes, over ${NOTES_FILE_MAX_BYTES} — split the module`);
+    }
+  }
+
+  for (const f of fs.existsSync(path.join(ROOT, MODULE_NOTES_DIR)) ? fs.readdirSync(path.join(ROOT, MODULE_NOTES_DIR)) : []) {
+    const rel = `${MODULE_NOTES_DIR}/${f}`;
+    if (!f.endsWith(".md") || !MODULE_IDS.includes(f.slice(0, -3))) { problems.push(`${rel} is not a module in scripts/module-memory/modules.mjs`); continue; }
+    if (/^---\r?\n(?:[\s\S]*?\n)?paths:/.test(read(rel))) problems.push(`${rel} carries paths: — a notes file must never auto-load`);
   }
 
   for (const f of fs.existsSync(path.join(ROOT, ".claude/rules")) ? fs.readdirSync(path.join(ROOT, ".claude/rules")) : []) {
@@ -259,7 +310,17 @@ function build(seedDir) {
     const seed = seedPath && fs.existsSync(seedPath) ? fs.readFileSync(seedPath, "utf8") : null;
     const text = renderModuleFile(mod, assignments, notes, existing, seed);
     fs.writeFileSync(path.join(ROOT, rel), text);
-    report.push(`${mod.id.padEnd(17)} ${String(Buffer.byteLength(text)).padStart(6)} bytes  ${Object.values(assignments).filter((b) => b === mod.id).length} notes`);
+    // The notes file is generated whole; one for a module with no notes left is a generated file
+    // gone stale, removed here so --check stays clean (it is never a hand-written document).
+    const notesRel = notesFileOf(mod.id);
+    const notesText = renderNotesFile(mod, assignments, notes);
+    if (notesText === null) {
+      if (exists(notesRel)) fs.rmSync(path.join(ROOT, notesRel));
+    } else {
+      fs.mkdirSync(path.join(ROOT, MODULE_NOTES_DIR), { recursive: true });
+      fs.writeFileSync(path.join(ROOT, notesRel), notesText);
+    }
+    report.push(`${mod.id.padEnd(17)} ${String(Buffer.byteLength(text)).padStart(6)} bytes  ${Object.values(assignments).filter((b) => b === mod.id).length} notes${notesText ? ` (${Buffer.byteLength(notesText)} bytes in ${notesRel})` : ""}`);
   }
   fs.mkdirSync(path.join(ROOT, path.dirname(HISTORY_FILE)), { recursive: true });
   fs.writeFileSync(path.join(ROOT, HISTORY_FILE), renderHistory(assignments, notes));

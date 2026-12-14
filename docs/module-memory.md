@@ -2,7 +2,9 @@
 
 **Owner decision, 2026-10-02.** Each module of Phoenix Workforce carries its own memory — its rules
 and every memory note about it — in `.claude/rules/<module>.md`. Claude Code loads that file by
-itself the moment a session opens a file of the module. The startup files (`AGENTS.md`, the laptop's
+itself the moment a session opens a file of the module. **Since 2026-12-14 the notes list itself is
+in `.claude/module-notes/<module>.md`**, read on demand: the rules file carries one pointer line to
+it (see "The notes file" below). The startup files (`AGENTS.md`, the laptop's
 `MEMORY.md` index) keep only what is true everywhere. AGENTS.md §2.2 holds the hooks; this file is the
 account.
 
@@ -62,8 +64,9 @@ Read of a module file is recorded but never injected, because Claude Code alread
 | --- | --- |
 | `scripts/module-memory/modules.mjs` | The module map: id, title, scope, globs, keywords, table names. The one definition everything reads. |
 | `scripts/module-memory/assignments.json` | Every memory note -> a module, `global` (stays in `MEMORY.md`) or `history` (never loaded). |
-| `scripts/module-memory/build.mjs` | Writes each rules file's frontmatter, header and notes block, the history list and the AGENTS.md directory. `--check` is the CI gate. |
-| `.claude/rules/<module>.md` | The module memory. `## Rules` is hand-written and preserved; the notes block is generated. |
+| `scripts/module-memory/build.mjs` | Writes each rules file's frontmatter, short header and notes pointer line, each module's notes file, the history list and the AGENTS.md directory. `--check` is the CI gate. |
+| `.claude/rules/<module>.md` | The module memory, auto-loaded by `paths:`. `## Rules` is hand-written and preserved; the one `**Memory notes (N):**` line after it is generated. |
+| `.claude/module-notes/<module>.md` | The module's generated notes list (since 2026-12-14). No frontmatter, so it never auto-loads; a session opens it from the rules file's pointer line. Only a module with notes has one. |
 | `docs/module-memory/history.md` | Notes about retired platforms and frozen areas. Never loaded; never act on it. |
 | `.claude/hooks/module-memory-injector.mjs` | The pointer hook above. Also records the modules each session touched. |
 | `scripts/module-memory/fold.mjs` | The fold below — three times a day. |
@@ -207,6 +210,39 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `sessions` — Sessions — the Claude Code harness, this laptop and the memory system | `.claude/hooks/**` and 5 more |
 <!-- module-memory:directory-table:end -->
 
+## The notes file
+
+🔴 **Since 2026-12-14 each module's notes list lives in `.claude/module-notes/<module>.md`, read on
+demand — never back in the rules file.** Claude Code loads the WHOLE `.claude/rules/<module>.md` the
+moment a session reads any file of the module, and the generated notes list was most of its bytes:
+measured that day, `sessions` was 3.2 KB of header + 11.6 KB of Rules + **56 KB of notes list**, and
+`engineering`, `database`, `platform`, `sales-closing` and `crm` each carried 26-38 KB of it — 18-35k
+tokens on every load, most of it one-line cues the change in hand never needed. The rules file now
+ends with one generated line, `**Memory notes (N):** .claude/module-notes/<id>.md — open it before
+acting on anything this module's notes may cover.`, and the notes file holds the same
+`module-memory:notes` block as before, with no `paths:` (so it never auto-loads). `build.mjs --check`
+refuses a missing, stale or over-cap notes file (`NOTES_FILE_MAX_BYTES`, 72,000 — so the whole list
+still opens in one Read), one left for a module with no notes, and one carrying `paths:`;
+`tests/module-memory.test.ts` refuses the notes markers back in a rules file. Reachability
+(`scripts/memory-index-reachability.mjs`) reads both folders at both refs. Nothing was removed: every
+note line moved byte for byte, and every Rules block is unchanged.
+
+## The rules-file header
+
+Every rules file used to open with four paragraphs of the same how-it-works text (~3 KB, 119 times).
+Since 2026-12-14 it carries one short paragraph instead — the file binds exactly like AGENTS.md, a
+rule learned in the module goes into **Rules** in the same PR, a changed rule is an EDITED line, and a
+pointer here. The four paragraphs, word for word as every rules file carried them until then (the
+first one's note-reading instruction now heads each notes file):
+
+> This file is loaded because this session opened a file of this module (or the module-memory hook matched the work to it). **It binds exactly like AGENTS.md.** First the module's rules, then every memory note filed under it: each note line is the cue, and the whole note is `.claude/cloud-context/memory-mirror/<name>.md` (identical to the laptop memory folder). **Before acting on a line that bears on your change, open its note.**
+
+> **Keeping it current:** a rule or fact you learn while working in this module goes into **Rules** below, in the same PR as the work. If a rule changed, EDIT its line — never add a second line that contradicts it. The notes block is generated (`node scripts/module-memory/build.mjs`); a new note reaches it through the fold, which runs three times a day — 09:00, 15:00 and 21:00 Cairo (docs/module-memory.md).
+
+> 🔴 **A RULE BULLET OVER 1,200 BYTES MUST NAME ITS `docs/` ACCOUNT, or the required `validate` job goes RED** — `tests/agents-long-hooks-cite-docs.test.ts` measures every line starting `- ` inside the Rules block below, and this module file can sit far under its size cap while one bullet is over this limit. **Relocate FIRST, trim second:** write the evidence into a `docs/` file, then cut the bullet to the cue plus that pointer. Trimming first destroys the account while reading as a tidy-up. 🔴 **AND CITING docs/ IS NOT ENOUGH — the same test caps HOW MANY bullets may be over 1,200 at a tenth of all of them, which has about ONE bullet of slack**, so a long bullet reddens `validate` with its pointer in place (2026-10-04: 26 of 263 against a limit of 26.3). The fix is to shorten YOUR OWN long bullet, never to delete anyone's rule.
+
+> 🔴 **PUT THE OPERATIVE CLAIM IN THE BULLET'S FIRST `**bold**` SPAN.** A session that never opens this file sees only that one span: `ruleHeadlines()` in `.claude/hooks/module-memory-injector.mjs` takes the FIRST `**…**` match per bullet (`/\*\*(.+?)\*\*/`) and nothing else, so a boundary, an exception or a date written in a later bold clause of the same bullet does not travel. A first span that states an absolute the rest of the bullet then qualifies is the worst case — it is read as the whole rule. 🔴 **Those spans are also the only thing that grows the pointer, which `tests/module-memory.test.ts` caps at 4,000 bytes (hard cliff 4,500) — a module that passes it is SPLIT, never trimmed** (`phoenix-crm` → `phoenix-crm-approvals`, 2026-10-03).
+
 ## How memory stays current
 
 1. **Work that ends in a PR.** A rule or fact learned in a module goes into that module's `## Rules`
@@ -314,7 +350,7 @@ and never ask him to free space in `MEMORY.md`.
 - A session that opens no module file AND whose words match no module's keywords gets nothing from
   that module. The AGENTS.md directory (§2.2) is the backstop: it lists every module and its file.
 - The hook fails open and silent. If a module's memory has not appeared before you change it, open
-  `.claude/rules/<module>.md` yourself.
+  `.claude/rules/<module>.md` yourself — and its notes file, `.claude/module-notes/<module>.md`.
 - The first sort of 1,064 notes was done by eight Sonnet passes plus review; a note can sit in the
   wrong module. Moving it is one line in `assignments.json` and a rebuild.
 - Claude Code updates can change how path-scoped rules load. `proof.mjs` is how you find out.
@@ -337,8 +373,8 @@ and never ask him to free space in `MEMORY.md`.
   #5169, by a session whose two new bullets were 1,243 and 1,376 bytes. **Relocate FIRST, trim
   second:** write the evidence into a `docs/` file, then cut the bullet to its cue plus that pointer.
   Trimming first destroys an account that exists nowhere else, while reading as a tidy-up. Every
-  module file now carries this in its own header (generated by `build.mjs`), so a session adding a
-  rule reads it before it writes one.
+  module file carried this in its own header (generated by `build.mjs`) until 2026-12-14; it now
+  carries a one-line pointer here, and the full paragraph is under "The rules-file header" above.
 - 🔴 **ONLY A BULLET'S FIRST `**bold**` SPAN TRAVELS TO A SESSION THAT NEVER OPENS THE FILE.**
   `ruleHeadlines()` takes the first `**…**` match per bullet (`/\*\*(.+?)\*\*/`) for the hook's
   pointer, and nothing after it — so a boundary, an exception or a date written in a later bold

@@ -42,7 +42,19 @@ export function ownerText(prompt) {
 }
 
 // Heredoc bodies (`<<'EOF' … EOF`) and PowerShell here-strings (@' … '@ and @" … "@): always prose.
-const BODIES = [/<<-?\s*(['"]?)(\w+)\1[\s\S]*?^\s*\2\s*$/gm, /@'[\s\S]*?^'@/gm, /@"[\s\S]*?^"@/gm];
+// 🔴 And a quoted run that SPANS LINES is a script body too — `node -e '…'`, `python -c "…"`, a
+// multi-line `psql -c`. QUOTED below matches on one line only, so until 2026-12-14 such a body was
+// never blanked: every word in it (a regex alternative, a string, a variable name) was matched as
+// the work. Measured that day in one session that touched none of them: the Database cluster, the
+// Approvals module and others, ~12 KB, came from words inside `node -e` scripts. A bash single-quoted
+// string cannot contain a single quote, so `'[^']*\n[^']*'` is exactly a multi-line single-quoted run.
+const BODIES = [
+  /<<-?\s*(['"]?)(\w+)\1[\s\S]*?^\s*\2\s*$/gm,
+  /@'[\s\S]*?^'@/gm,
+  /@"[\s\S]*?^"@/gm,
+  /'[^']*\n[^']*'/g,
+  /"(?:[^"\\]|\\[\s\S])*\n(?:[^"\\]|\\[\s\S])*"/g,
+];
 
 // Single- and double-quoted runs on one line.
 const QUOTED = [/'[^'\n]*'/g, /"[^"\n]*"/g];

@@ -2535,8 +2535,19 @@ export const rulesFileOf = (id) => `.claude/rules/${id}.md`;
 /** Full memory notes, repo-relative: the cloud mirror of the laptop memory folder (identical content). */
 export const NOTES_DIR = ".claude/cloud-context/memory-mirror";
 
+/**
+ * Where each module's generated memory-notes list lives, repo-relative. NO `paths:` frontmatter and
+ * outside `.claude/rules/`, so Claude Code never auto-loads it: the rules file carries one pointer line
+ * to it and a session opens it on demand (docs/module-memory.md, "The notes file").
+ */
+export const MODULE_NOTES_DIR = ".claude/module-notes";
+export const notesFileOf = (id) => `${MODULE_NOTES_DIR}/${id}.md`;
+
 /** Ceiling for one module file — CI refuses a bigger one; split the module instead. */
 export const MODULE_FILE_MAX_BYTES = 72_000;
+
+/** Ceiling for one module's notes file — kept so the whole list still opens in ONE Read. Split the module instead. */
+export const NOTES_FILE_MAX_BYTES = 72_000;
 
 /**
  * Glob -> RegExp. Supports `**` (any depth, including none when followed by `/`), `*` (one

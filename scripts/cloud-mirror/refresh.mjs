@@ -55,11 +55,12 @@ refuseUnknownFlags({
 export const BRANCH_PREFIX = "codex/cloud-mirror-refresh";
 
 /**
- * The three paths a refresh commit must carry, together.
+ * The four paths a refresh commit must carry, together.
  * 🔴 Staging the mirror alone is the defect this list exists to prevent: a new note no module claims is
- * an orphan, and `build.mjs --check` is inside the required `validate` job.
+ * an orphan, and `build.mjs --check` is inside the required `validate` job. `.claude/module-notes`
+ * joined on 2026-12-14, when each module's notes list moved out of its rules file into it.
  */
-export const STAGE_PATHS = [".claude/cloud-context", ".claude/rules", "scripts/module-memory/assignments.json"];
+export const STAGE_PATHS = [".claude/cloud-context", ".claude/rules", ".claude/module-notes", "scripts/module-memory/assignments.json"];
 
 /**
  * Key material that must never ride into a public branch inside a memory note. Names, not just
