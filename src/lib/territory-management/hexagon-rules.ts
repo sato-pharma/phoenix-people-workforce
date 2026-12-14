@@ -202,10 +202,19 @@ export function territoryHexagonText(hexagon: Pick<TerritoryHexagon, "am" | "pm"
   ].join(" · ");
 }
 
+/**
+ * One list named as a kind of customer: "AM customers", "Pharmacy customers" — the list LABEL "Pharmacies" is a
+ * plural and read "Pharmacies customers" (owner review, 15 Dec 2026). Mid-sentence the pharmacy is lower case.
+ */
+export function hexagonCustomerWord(list: MyMapLayer, midSentence = false): string {
+  if (list !== "Pharmacy") return MY_MAP_LAYER_LABEL[list];
+  return midSentence ? "pharmacy" : "Pharmacy";
+}
+
 /** The popup a tap on a hexagon opens: the chosen list first in its own colour, then the line of four. */
 export function territoryHexagonPopupHtml(hexagon: Pick<TerritoryHexagon, "am" | "pm" | "pharmacy" | "bricks">, list: MyMapLayer): string {
   const count = hexagonCount(hexagon, list);
-  const headline = count === 0 ? `No ${MY_MAP_LAYER_LABEL[list]} customer here` : `${MY_MAP_LAYER_LABEL[list]}: ${COUNT.format(count)}`;
+  const headline = count === 0 ? `No ${hexagonCustomerWord(list, true)} customer here` : `${MY_MAP_LAYER_LABEL[list]}: ${COUNT.format(count)}`;
   return `<div style="min-width:160px;font-family:system-ui,-apple-system,sans-serif">
     <div style="font-weight:800;color:${MY_MAP_LAYER_COLOUR[list]};font-size:13px">${escapeHtml(headline)}</div>
     <div style="margin-top:3px;color:#0F172A;font-size:12px">${escapeHtml(territoryHexagonText(hexagon))}</div>

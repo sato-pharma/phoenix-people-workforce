@@ -43,7 +43,7 @@ export function BestOrderList({
           {route.map((stop, index) => (
             <li className="flex min-w-0 items-baseline gap-2" key={stop.id}>
               <span className="w-6 shrink-0 text-right text-phx-sm font-black tabular-nums text-orange-700">{index + 1}</span>
-              <bdi className="min-w-0 flex-1 break-words text-phx-md font-semibold leading-snug text-slate-900" dir="auto">
+              <bdi className="min-w-0 break-words text-phx-md font-semibold leading-snug text-slate-900" dir="auto">
                 {stop.name}
               </bdi>
             </li>
@@ -58,8 +58,8 @@ export function BestOrderList({
           <p className="break-words text-phx-xs font-semibold text-slate-500">Not on the suggested route, kept in your order:</p>
           <ul className="mt-0.5 grid min-w-0 gap-0.5">
             {left.map((stop) => (
-              <li className="min-w-0 break-words text-phx-sm text-slate-700" dir="auto" key={stop.id}>
-                <bdi>{stop.name}</bdi>
+              <li className="min-w-0 break-words text-phx-sm text-slate-700" key={stop.id}>
+                <bdi dir="auto">{stop.name}</bdi>
               </li>
             ))}
           </ul>
@@ -70,8 +70,8 @@ export function BestOrderList({
           <p className="break-words text-phx-xs font-semibold text-slate-500">{doneLabel}:</p>
           <ul className="mt-0.5 grid min-w-0 gap-0.5">
             {visited.map((stop) => (
-              <li className="min-w-0 break-words text-phx-sm text-emerald-800" dir="auto" key={stop.id}>
-                <bdi>{stop.name}</bdi>
+              <li className="min-w-0 break-words text-phx-sm text-emerald-800" key={stop.id}>
+                <bdi dir="auto">{stop.name}</bdi>
               </li>
             ))}
           </ul>
