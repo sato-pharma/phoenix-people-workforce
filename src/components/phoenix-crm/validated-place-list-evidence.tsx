@@ -107,7 +107,7 @@ function Who({ row, mode }: { row: ValidatedPlaceRow; mode: PlaceCheckNotesMode 
 /** The fields the evidence block reads: a Place checks row, or a place another screen draws the same way. */
 type PlaceEvidence = Pick<
   ValidatedPlaceRow,
-  "photoKind" | "photo" | "pin" | "placeLabel" | "sharedPlaceName" | "address" | "brickName" | "areaName" | "mapsLink" | "schedule" | "signboard"
+  "photoKind" | "photo" | "photoDistrict" | "pin" | "placeLabel" | "sharedPlaceName" | "address" | "brickName" | "areaName" | "mapsLink" | "schedule" | "signboard"
 >;
 
 function Place({ row }: { row: PlaceEvidence }) {
