@@ -128,6 +128,7 @@ export function aiProviderLabel(provider: AiCallProvider): string {
 // Owner rule: human-readable names, never raw codes. These reach a screen someone triages from.
 const COMPONENT_LABELS: Record<AiCallComponent, string> = {
   chatgpt_connector_film_voice: "ChatGPT connector — the voice-over of a Phoenix film",
+  cv_meaning_search: "CV Lookup — widening a meaning search into the words a CV would use",
   dispute_case_briefing: "Disputes — the case briefing and its questions",
   gemini_transcription: "CRM spoken comment — Gemini speech to text",
   groq_transcription: "CRM spoken comment — Groq speech to text",
