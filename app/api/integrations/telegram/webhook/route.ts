@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 
 import { linkTelegramConnection } from "@/lib/notifications/settings";
+import { answerTelegramCallback } from "@/lib/notifications/telegram";
+import { handleOneTapPress, handleOneTapReason, type OneTapOutcome } from "@/lib/notifications/telegram-one-tap/handle";
+import { liveOneTapDeps } from "@/lib/notifications/telegram-one-tap/server";
 import { sendTelegramNotification, telegramWebhookSecretToken } from "@/lib/notifications/telegram";
 import {
   classifyTelegramInbound,
@@ -29,6 +32,43 @@ async function replyInChat(chatId: unknown, reply: TelegramReply | null) {
   await sendTelegramNotification({ chatId: String(chatId), message: reply.message, title: reply.title }).catch(() => {});
 }
 
+function logOneTap(event: "press" | "reason", outcome: OneTapOutcome) {
+  // Kind of event and outcome only — never the token, the request, the chat or the person.
+  logInfo("Telegram one-tap update.", { labels: { event: `telegram_one_tap_${event}`, outcome } });
+}
+
+/**
+ * The one-tap Approve / Reject buttons (14 Dec 2026). Always answered 200: Telegram re-sends an update
+ * it was refused, and a decision must never be made twice by a retry. A failure is told to the person
+ * in the chat and logged, and the request stays as it was.
+ */
+async function handleOneTapUpdate(body: Record<string, unknown> | null): Promise<NextResponse | null> {
+  const query = body?.callback_query as Parameters<typeof handleOneTapPress>[0] | undefined;
+  if (query && typeof query === "object") {
+    try {
+      const outcome = await handleOneTapPress(query, liveOneTapDeps());
+      logOneTap("press", outcome);
+    } catch (error) {
+      logError("Telegram one-tap press failed.", { error, labels: { event: "telegram_one_tap_press_failed" } });
+      if (typeof query.id === "string") await answerTelegramCallback(query.id, "This could not be decided here. Open it in Phoenix to decide.", true);
+    }
+    return NextResponse.json({ ok: true });
+  }
+  const message = body?.message as Parameters<typeof handleOneTapReason>[0] | undefined;
+  if (message && typeof message === "object" && message.reply_to_message) {
+    try {
+      const outcome = await handleOneTapReason(message, liveOneTapDeps());
+      if (outcome === "not_one_tap") return null;
+      logOneTap("reason", outcome);
+    } catch (error) {
+      logError("Telegram one-tap reason failed.", { error, labels: { event: "telegram_one_tap_reason_failed" } });
+      await replyInChat(message.chat?.id, { message: "This could not be decided here. Open it in Phoenix to decide.", title: "Not decided" });
+    }
+    return NextResponse.json({ ok: true });
+  }
+  return null;
+}
+
 export async function POST(request: Request) {
   // Must match the token registered with Telegram in provisionTelegramBot's setWebhook —
   // both derive from NOTIFICATION_WEBHOOK_SECRET via telegramWebhookSecretToken().
@@ -48,6 +88,8 @@ export async function POST(request: Request) {
   let chatId: unknown = null;
   try {
     const body = await request.json();
+    const oneTap = await handleOneTapUpdate(body && typeof body === "object" ? body : null);
+    if (oneTap) return oneTap;
     const message = body?.message ?? body?.edited_message ?? null;
     const kind = classifyTelegramInbound(message?.text);
     const token = extractStartToken(message?.text);

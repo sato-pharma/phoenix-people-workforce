@@ -22,6 +22,7 @@ import { OUTBOX_FIRST_ATTEMPT_TIMEOUT_MS, OUTBOX_RETRY_TIMEOUT_MS } from "@/lib/
 import { renderNotificationTemplate } from "@/lib/notifications/templates";
 import { notificationHrefForViewerRole } from "@/lib/notifications/hrefs";
 import { sendTelegramNotification } from "@/lib/notifications/telegram";
+import { isOneTapKind, type OneTapSendTarget, type OneTapTarget } from "@/lib/notifications/telegram-one-tap/token";
 import { isPermanentTelegramDeliveryError } from "@/lib/notifications/telegram-delivery-errors";
 import { sendPushNotification } from "@/lib/notifications/push";
 import { enforcePayslipEmailBlock } from "@/lib/notifications/payslip-channel-guard";
@@ -90,6 +91,12 @@ export type CreateSystemNotificationInput = {
     buttons?: Array<{ label: string; url: string }> | null;
     ctaLabel?: string | null;
     ctaUrl?: string | null;
+    /**
+     * Telegram one-tap approvals (14 Dec 2026): the request the RECIPIENT decides. Set it only on the
+     * decider's own copy; the engine signs the buttons for that recipient and drops them on a generic
+     * or payroll notice.
+     */
+    oneTap?: OneTapTarget | null;
   };
   title: string;
 };
@@ -1535,6 +1542,7 @@ export async function processTelegramDeliveryRetries(limit = 10) {
         ctaUrl: governance.genericOnly ? null : telegram.ctaUrl ?? null,
         keepParagraphs: !governance.genericOnly && telegramKeepsParagraphs(telegram.module),
         message: governance.genericOnly ? GENERIC_PAYSLIP_MESSAGE : String(telegram.message),
+        oneTap: governance.genericOnly ? null : telegram.oneTap ?? null,
         title: governance.genericOnly ? GENERIC_NOTIFICATION_TITLE : String(telegram.title),
       });
       if (result.skipped) throw new Error(result.reason);
@@ -1805,6 +1813,7 @@ export async function retryTelegramDeliveryById(id: string): Promise<SystemNotif
         ctaUrl: governance.genericOnly ? null : telegram.ctaUrl ?? null,
       keepParagraphs: !governance.genericOnly && telegramKeepsParagraphs(telegram.module),
       message: governance.genericOnly ? GENERIC_PAYSLIP_MESSAGE : String(telegram.message),
+      oneTap: governance.genericOnly ? null : telegram.oneTap ?? null,
       title: governance.genericOnly ? GENERIC_NOTIFICATION_TITLE : String(telegram.title),
     });
     if (result.skipped) throw new Error(result.reason);
@@ -1857,8 +1866,21 @@ type TelegramRetryPayload = {
   eventType?: string | null;
   message: string;
   module?: string | null;
+  /** The one-tap buttons, already resolved to this recipient (telegram-one-tap/token.ts). */
+  oneTap?: OneTapSendTarget | null;
   title: string;
 };
+
+/**
+ * The one-tap buttons for ONE recipient: the notice's target signed for him. Null when the notice asks
+ * for none, or when there is no HR ID to sign it for.
+ */
+export function oneTapForRecipient(input: Pick<CreateSystemNotificationInput, "telegram">, recipientHrId: string | null | undefined): OneTapSendTarget | null {
+  const target = input.telegram?.oneTap;
+  const hrId = cleanHrId(recipientHrId);
+  if (!target || !hrId || !isOneTapKind(target.kind) || typeof target.id !== "string") return null;
+  return { approverHrId: hrId, id: target.id, kind: target.kind, version: target.version ?? 0 };
+}
 
 /**
  * What processTelegramDeliveryRetries needs before it will send a row: a chat, a title and a
@@ -2050,6 +2072,7 @@ async function buildDeferredTelegramPayload(
     eventType: input.eventType,
     message: generic ? GENERIC_PAYSLIP_MESSAGE : content.message,
     module: input.module,
+    oneTap: generic ? null : oneTapForRecipient(input, recipient.hrId),
     title: generic ? GENERIC_NOTIFICATION_TITLE : content.title,
   };
 }
@@ -2354,6 +2377,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
           ctaUrl: genericTelegram ? null : input.telegram?.ctaUrl ?? telegramContent.ctaUrl ?? null,
           keepParagraphs: !genericTelegram && telegramKeepsParagraphs(input.module),
           message: genericTelegram ? GENERIC_PAYSLIP_MESSAGE : telegramContent.message,
+          oneTap: genericTelegram ? null : oneTapForRecipient(input, recipient.hrId),
           title: genericTelegram ? GENERIC_NOTIFICATION_TITLE : telegramContent.title,
         });
         const status = result.skipped ? "skipped" : "sent";
@@ -2440,6 +2464,7 @@ async function createSystemNotificationForRecipient(input: CreateSystemNotificat
               eventType: input.eventType,
               message: isSensitivePayroll(input) || telegramGovernance.genericOnly ? GENERIC_PAYSLIP_MESSAGE : telegramContent?.message ?? telegramMessageFor(input),
               module: input.module,
+              oneTap: isSensitivePayroll(input) || telegramGovernance.genericOnly ? null : oneTapForRecipient(input, recipient.hrId),
               title: isSensitivePayroll(input) || telegramGovernance.genericOnly ? GENERIC_NOTIFICATION_TITLE : telegramContent?.title ?? input.title,
             },
           },

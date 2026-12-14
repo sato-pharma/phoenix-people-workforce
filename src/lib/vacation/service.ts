@@ -2476,6 +2476,9 @@ async function notifyVacationSubmittedByGovernance(input: {
         subjectHrId: input.request.employeeHrId,
         telegram: {
           buttons: telegramButtons,
+          // One-tap Approve / Reject (14 Dec 2026) on the copy of the person whose turn it is — never on
+          // an FYI copy to a later step, which cannot decide yet.
+          ...(copy.status === "Action required" ? { oneTap: { id: input.request.id, kind: "leave" as const } } : {}),
         },
         title: input.title,
       } });
@@ -2732,7 +2735,11 @@ async function dispatchVacationNextManagerStep(input: {
     priority: "high",
     recipientHrId: input.nextApproverHrId,
     subjectHrId: input.request.employeeHrId,
-    telegram: { buttons: [{ label: "Review Request", url: actionHref }] },
+    telegram: {
+      buttons: [{ label: "Review Request", url: actionHref }],
+      // One-tap Approve / Reject (14 Dec 2026): it is this approver's turn now.
+      oneTap: { id: input.request.id, kind: "leave" },
+    },
     title: `${input.request.employeeName}'s vacation request needs your approval`,
   } });
   await notifyRecipients({

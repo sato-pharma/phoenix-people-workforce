@@ -146,7 +146,8 @@ export function runTelegramTemplateManagementTests() {
   assert.match(telegramAdapter, /buttons\?: Array<\{ label: string; url: string \}> \| null/);
   assert.match(telegramAdapter, /ctaLabel\?: string \| null/);
   assert.match(telegramAdapter, /ctaUrl\?: string \| null/);
-  assert.match(telegramAdapter, /inline_keyboard: actionButtons\.buttons\.map/, "Telegram adapter must send safe buttons as inline keyboard");
+  assert.match(telegramAdapter, /\(actionButtons\.buttons \?\? \[\]\)\.map\(\(button\) => \[button\]\)/, "Telegram adapter must send safe buttons as inline keyboard");
+  assert.match(telegramAdapter, /inline_keyboard: keyboard/, "the safe link buttons and the one-tap row go out as one inline keyboard");
   assert.match(centralTemplates, /select\("title_template,message_template,is_active,metadata,event_type"\)/, "central renderer must load Telegram template metadata");
   assert.match(centralTemplates, /\.in\("event_type", \[input\.eventType, "\*"\]\)/, "central renderer must match module-wide templates");
 
