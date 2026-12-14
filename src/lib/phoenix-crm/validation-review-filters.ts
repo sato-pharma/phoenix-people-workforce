@@ -67,6 +67,12 @@ export type ValidationReviewFilterable = {
   address: string | null;
   brickName: string | null;
   areaName: string | null;
+  /**
+   * The district the signboard photo was taken in ("Al Mareg, Cairo"), read from the official boundaries.
+   * The free-text search finds it, so a manager can type a district and see every check photographed there.
+   * Optional: a reopened customer and the older fixtures carry none.
+   */
+  photoDistrict?: string | null;
 };
 
 /** The distinct, non-empty values of a column across every row, sorted for a dropdown. */
@@ -108,7 +114,7 @@ export function matchesValidationReviewFilters(row: ValidationReviewFilterable, 
   if (filters.list && row.listType !== filters.list) return false;
   const wanted = filters.text.trim().toLowerCase();
   if (wanted) {
-    const haystack = [row.customerName, row.repName, row.territory, row.speciality, row.placeLabel, row.brickName, row.areaName, row.address];
+    const haystack = [row.customerName, row.repName, row.territory, row.speciality, row.placeLabel, row.brickName, row.areaName, row.address, row.photoDistrict];
     if (!haystack.some((value) => typeof value === "string" && value.toLowerCase().includes(wanted))) return false;
   }
   return true;
