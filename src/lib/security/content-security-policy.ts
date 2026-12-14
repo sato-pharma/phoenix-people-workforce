@@ -86,11 +86,11 @@ function basePagePolicy(nonce: string, env: PagePolicyEnvironment): string {
   return [
     "default-src 'self'",
     // next.config.ts explains every host and 'wasm-unsafe-eval' (the Maps vector renderer).
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval' blob: https://maps.googleapis.com https://maps.gstatic.com https://cdn.onesignal.com https://api.onesignal.com${env.isProduction ? "" : " 'unsafe-eval'"}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'wasm-unsafe-eval' blob: https://maps.googleapis.com https://maps.gstatic.com https://cdn.onesignal.com https://api.onesignal.com https://eu-assets.i.posthog.com${env.isProduction ? "" : " 'unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self' https://*.supabase.co https://tiles.openfreemap.org https://maps.googleapis.com https://maps.gstatic.com https://routes.googleapis.com https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com",
+    "connect-src 'self' https://*.supabase.co https://tiles.openfreemap.org https://maps.googleapis.com https://maps.gstatic.com https://routes.googleapis.com https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com https://eu.i.posthog.com https://eu-assets.i.posthog.com",
     "media-src 'self' blob: https://*.supabase.co",
     "worker-src 'self' blob:",
     "object-src 'none'",
