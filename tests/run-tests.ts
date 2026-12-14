@@ -3467,6 +3467,7 @@ import { runPerformanceRecordTests } from "./performance-record.test.ts";
 import { runDeductionsFieldDayReviewTests } from "./deductions-field-day-review.test.ts";
 import { runDeductionsFieldDayEntriesTests } from "./deductions-field-day-entries.test.ts";
 import { runDeductionRowDisputeStateTests } from "./deduction-row-dispute-state.test.ts";
+import { runPhoneNumbersTests } from "./phone-numbers.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13574,6 +13575,7 @@ await runTest("Performance Record (owner, 6 Dec 2026): one district or national 
 await runTest("the field day review (owner, 8 Dec 2026): a rep's admin day, fewer than three PM visits, a rep's meeting off a Thursday, a manager's admin day and a rejected leave taken anyway are FLAGGED and charge nothing; a flagged day cannot be approved, published, paid or shown to the employee until a day value is typed, a tick never stands in for one, 0.5 day prices at half the one-day figure, and the connector runs last on its own source", runDeductionsFieldDayReviewTests);
 await runTest("a flagged day shows what was entered (owner, 9 Dec 2026): the Other tab prints, under a flagged day's reason, the kind of day activity recorded in Phoenix CRM, whole or half day, and the comment exactly as typed — found by person and day, only for a flagged day, read live by the screen's own route with no read when the tab holds none, a failed read said and never shown as no comment, on the desktop row and the phone card, and deciding nothing", runDeductionsFieldDayEntriesTests);
 await runTest("a deduction row shows its dispute (owner, 9 Dec 2026): the employee's dispute on a deduction and its answer — not decided yet, accepted, rejected, reduced, reopened — read on the deduction's own row exactly as the Dispute Center reads it, a dispute on a released daily deduction reads on the month row that holds its day and no other, a failed read is said and never shown as no dispute, and the tab draws it on the desktop row and the phone card", runDeductionRowDisputeStateTests);
+await runTest("phone numbers in any digits (14 Dec 2026): Arabic-Indic and Persian digits fold to 0–9 before any cleaner strips non-digits, so a CV or approvals phone typed ٠١٢٢… is kept instead of lost; one shared fold; the world phone plan reads mobile, landline and country, refuses a landline with no area code, and Satoslim's mobile reader answers exactly as it did before", runPhoneNumbersTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

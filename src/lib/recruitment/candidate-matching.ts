@@ -23,6 +23,8 @@
 // and the rematch below would find nothing to fall back to, so the import would fail outright
 // instead of merging. Removing one without the other breaks CV intake.
 
+import { westernDigits } from "@/lib/phone/digits";
+
 export function normalizeNationalId(value: string | null | undefined): string | null {
   const digits = String(value ?? "").replace(/\D/g, "");
   return digits.length > 0 ? digits : null;
@@ -51,7 +53,8 @@ export function normalizePhone(value: string | null | undefined): string | null 
   // Canonical form is the international one, because that is the form Meta sends and cannot be
   // asked to change. Every other shape is left exactly as-is on purpose: over-normalizing risks
   // false-merging distinct people, which is far worse than a duplicate a human can merge.
-  const digits = String(value ?? "").replace(/\D/g, "");
+  // Arabic-Indic digits (٠١٢٢…) are folded to 0–9 FIRST: stripping \D alone threw them away and kept nothing.
+  const digits = westernDigits(String(value ?? "")).replace(/\D/g, "");
   if (digits.length === 0) return null;
   const egyptianMobile = EGYPT_MOBILE.exec(digits);
   return egyptianMobile ? `20${egyptianMobile[1]}` : digits;

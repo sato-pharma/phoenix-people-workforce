@@ -6,6 +6,7 @@
 // network, so every rule here is tested directly (tests/approvals-whatsapp.test.ts).
 
 import type { AccessContext } from "@/lib/auth/permissions";
+import { westernDigits } from "@/lib/phone/digits";
 
 
 // ── Who may open it ──
@@ -27,7 +28,8 @@ export function canUseApprovalsWhatsApp(access: Pick<AccessContext, "role" | "so
  * country code. A local landline (02…, 03…) is refused: it cannot hold WhatsApp.
  */
 export function normaliseApprovalsPhone(value: string | null | undefined): string | null {
-  let digits = String(value ?? "").replace(/\D+/g, "");
+  // Arabic-Indic digits (٠١٢٢…) are folded to 0–9 FIRST: stripping \D alone threw them away and kept nothing.
+  let digits = westernDigits(String(value ?? "")).replace(/\D+/g, "");
   if (!digits) return null;
   if (digits.startsWith("00")) digits = digits.slice(2);
   if (/^01[0125]\d{8}$/.test(digits)) return `2${digits}`;
