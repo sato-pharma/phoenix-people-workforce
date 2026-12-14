@@ -22,12 +22,33 @@
 // EVERY ZERO IS EARNED. Three positive controls run at each width, each failing in the direction
 // being tested — a harness reporting "no overflow" looks identical to one that is silently not
 // measuring (Tailwind never loaded, the viewport never took, the selector matched nothing).
+//   --serve   render and compile exactly as below, then only SERVE the page (no Playwright) on
+//             127.0.0.1:<port>, so it can be measured in the app's browser pane where the owner can
+//             watch; the page carries this script's own READ and controls as `window.__fit`
+//             (scripts/lib/fit-harness-pane.mjs). `--port <n>` picks the port (default 4319).
+//             Ctrl-C ends it.
+//
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+
+import { paneMeasureScript } from "./lib/fit-harness-pane.mjs";
+import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
+
+// A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
+refuseUnknownFlags({
+  name: "measure-rankings-fit",
+  entry: import.meta.url,
+  known: ["--serve", "--port"],
+  hints: ["--serve [--port <n>] only serves the page, for a browser-pane measurement; no flag measures headless"],
+});
+
+const SERVE_ONLY = process.argv.includes("--serve");
+const portArg = process.argv.indexOf("--port");
+const SERVE_PORT = portArg > -1 ? Number(process.argv[portArg + 1]) : 4319;
 
 const require = createRequire(import.meta.url);
 
@@ -102,6 +123,18 @@ function entry(index) {
 // a 4-row fixture would measure a shape the page no longer renders.
 const overall = Array.from({ length: 120 }, (_, index) => entry(index));
 
+// The District Manager board (owner, 2026-10-20) and the manager filter it came with. Until 15 Dec
+// 2026 this fixture carried neither, so the explorer threw on `data.managerOptions.length` before a
+// single pixel was measured — and a fixture without the board would measure a page that no longer
+// exists. Thirty managers, each the longest real name and title the board can print.
+const districtManagers = Array.from({ length: 30 }, (_, index) => ({
+  ...entry(index),
+  key: `DM${100 + index}`,
+  hrId: `DM-${100 + index}`,
+  title: "District Manager",
+  rank: index + 1,
+}));
+
 const DATA = {
   mode: "quarter",
   window: {
@@ -114,7 +147,7 @@ const DATA = {
     rangeLabel: "Jul – Aug 2026",
     prior: { periods: ["2026-04"], from: "2026-04", to: "2026-06", label: "Q2 2026" },
   },
-  filters: { lines: [], titles: [], regions: [], query: "" },
+  filters: { lines: [], titles: [], regions: [], query: "", manager: "" },
   boards: {
     overall,
     byLine: LINES.map((line, index) => ({
@@ -125,6 +158,7 @@ const DATA = {
       vacant: [9, 12, 14][index],
     })),
     ranked: overall.length,
+    districtManagers,
     seats: 111,
     vacant: 35,
   },
@@ -144,6 +178,8 @@ const DATA = {
     label: region,
     value: region,
   })),
+  // Present, so the manager select is drawn — the widest the filter bar gets.
+  managerOptions: LONGEST_REAL_NAMES.map((name) => ({ label: name, value: name })),
   nothingPublished: false,
 };
 
@@ -152,9 +188,9 @@ const DATA = {
 const boardHtml = renderToStaticMarkup(React.createElement(RankingsExplorer, { data: DATA }));
 
 /** `app-shell.tsx`'s own container chain plus the 272px rail — geometry only. */
-function harness(css) {
+function harness(css, paneTag = "") {
   return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Rankings fit harness</title><style>${css}</style></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rankings fit harness</title><style>${css}</style>${paneTag}</head>
 <body>
 <div class="min-h-screen text-phx-ink admin-shell bg-[#F3F6FA]">
   <div class="flex min-h-screen">
@@ -178,14 +214,21 @@ ${boardHtml}
 /** The repo's own globals.css, compiled by the repo's own Tailwind against the emitted markup. */
 async function compileCss(html) {
   const storeRoot = findStoreRoot();
-  const nodeApi = path.join(storeRoot, ".pnpm/@tailwindcss+node@4.3.3/node_modules/@tailwindcss/node/dist/index.mjs");
-  if (!fs.existsSync(nodeApi)) {
+  // The version is READ from the store, never written here: a pinned 4.3.3 stopped the harness
+  // dead once the weekly refresh moved the lockfile to 4.3.5 (15 Dec 2026). Exactly one copy must be
+  // installed, so the CSS compiled is the CSS the app builds with.
+  const installed = fs
+    .readdirSync(path.join(storeRoot, ".pnpm"))
+    .filter((entry) => entry.startsWith("@tailwindcss+node@"));
+  if (installed.length !== 1) {
     throw new Error(
-      `@tailwindcss/node 4.3.3 is not in the pnpm store at ${nodeApi}. This harness compiles the ` +
-        `repo's real globals.css, so it cannot fall back to a CDN build without measuring different CSS.`,
+      `Expected exactly one @tailwindcss/node in the pnpm store, found ${installed.length} (${installed.join(", ")}). ` +
+        `This harness compiles the repo's real globals.css, so it cannot guess or fall back to a CDN build.`,
     );
   }
+  const nodeApi = path.join(storeRoot, ".pnpm", installed[0], "node_modules/@tailwindcss/node/dist/index.mjs");
   const { compile } = await import(pathToFileURL(nodeApi).href);
+
   const globals = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
   if (!globals.includes('@import "tailwindcss";')) {
     throw new Error('app/globals.css no longer contains `@import "tailwindcss";` — update the source(none) patch.');
@@ -194,9 +237,20 @@ async function compileCss(html) {
     base: REPO_NODE_MODULES_OWNER,
     onDependency: () => {},
   });
+
   const candidates = new Set();
+  // 🔴 DECODE THE ATTRIBUTE FIRST. React escapes `&` and `'` inside a class attribute, so a variant
+  // such as `[&_svg]:shrink-0` or `[&_svg:not([class*='size-'])]:size-3.5` reaches Tailwind as
+  // `[&amp;_svg]…` and is never compiled. Until 15 Dec 2026 that left every button icon free to
+  // shrink to 0-3px, so the harness drew the CV buttons ~15px narrower than production and read clean.
   for (const match of html.matchAll(/class="([^"]*)"/g)) {
-    for (const token of (match[1] ?? "").split(/\s+/)) if (token) candidates.add(token);
+    const decoded = (match[1] ?? "")
+      .replaceAll("&#x27;", "'")
+      .replaceAll("&quot;", '"')
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&amp;", "&");
+    for (const token of decoded.split(/\s+/)) if (token) candidates.add(token);
   }
   candidates.add("rounded-lg");
   return { candidateCount: candidates.size, css: compiler.build([...candidates]) };
@@ -324,14 +378,18 @@ const WIDTHS = [375, 768, 1024, 1280, 1920];
 // ── Run ─────────────────────────────────────────────────────────────────────────────────────────
 
 const { candidateCount, css } = await compileCss(harness(""));
-const html = harness(css);
+const html = harness(css, SERVE_ONLY ? paneMeasureScript({ READ, CONTROL_LEFT_PROBE, CONTROL_LEFT_PROBE_REMOVE, CONTROL_CELL_CLIP, CONTROL_RADIUS }) : "");
 
 const server = http.createServer((_request, response) => {
   response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
   response.end(html);
 });
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+await new Promise((resolve) => server.listen(SERVE_ONLY ? SERVE_PORT : 0, "127.0.0.1", resolve));
 const url = `http://127.0.0.1:${server.address().port}/`;
+if (SERVE_ONLY) {
+  console.log(`Rankings fit harness served at ${url} — open it in the browser pane; window.__fit holds the readings. Ctrl-C ends it.`);
+  await new Promise(() => {});
+}
 
 console.log(`\nRankings — fit and square-edge measurement`);
 console.log(`  rendered page: ${boardHtml.length} bytes · compiled CSS: ${css.length} bytes from ${candidateCount} candidates`);

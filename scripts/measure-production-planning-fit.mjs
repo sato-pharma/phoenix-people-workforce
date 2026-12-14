@@ -37,6 +37,12 @@
 // the direction being tested, because a harness that is silently not measuring — Tailwind never
 // loaded, the viewport never took, the selector matched nothing — looks exactly like a page that
 // fits.
+//   --serve   render and compile exactly as below, then only SERVE the four pages (no Playwright) on
+//             127.0.0.1:<port> — /admin/ar, /admin/en, /portal/ar, /portal/en — so they can be
+//             measured in the app's browser pane where the owner can watch; each page carries this
+//             script's own READ and controls as `window.__fit` (scripts/lib/fit-harness-pane.mjs).
+//             `--port <n>` picks the port (default 4320). Needs `--fixture` like a measuring run.
+//
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 import fs from "node:fs";
 import http from "node:http";
@@ -44,20 +50,23 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
+import { paneMeasureScript } from "./lib/fit-harness-pane.mjs";
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
 // A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
 refuseUnknownFlags({
   name: "measure-production-planning-fit",
   entry: import.meta.url,
-  known: ["--capture", "--fixture", "--phx-display-scale"],
+  known: ["--capture", "--fixture", "--phx-display-scale", "--serve", "--port"],
   hints: [
     "--capture <file> writes the fixture; --fixture <file> measures it",
+    "--fixture <file> --serve [--port <n>] only serves the pages, for a browser-pane measurement",
   ],
 });
 
 const require = createRequire(import.meta.url);
 const ROOT = process.cwd();
+const REPO_NODE_MODULES_OWNER = path.resolve(ROOT, "app");
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -66,6 +75,8 @@ const flag = (name) => {
 };
 const capturePath = flag("--capture");
 const fixturePath = flag("--fixture");
+const SERVE_ONLY = args.includes("--serve");
+const SERVE_PORT = args.includes("--port") ? Number(flag("--port")) : 4320;
 
 // ── --capture: write the real workspace payload, so the measurement runs on real data ───────────
 //
@@ -295,38 +306,54 @@ const PORTAL_CHAIN = (inner) => `
   </div>
 </div>`;
 
-function page(chain, css, inner, lang) {
+function page(chain, css, inner, lang, paneTag = "") {
   const S = productionPlanningStrings(lang);
   return `<!doctype html>
-<html lang="${S.lang}" dir="${S.dir}"><head><meta charset="utf-8"><title>Production Planner fit harness</title>
-<style>${css}</style></head><body>${chain(inner)}</body></html>`;
+<html lang="${S.lang}" dir="${S.dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Production Planner fit harness</title>
+<style>${css}</style>${paneTag}</head><body>${chain(inner)}</body></html>`;
 }
 
 /** The repo's own globals.css, compiled by the repo's own Tailwind against the emitted markup. */
 async function compileCss(html) {
   const storeRoot = findStoreRoot();
-  const nodeApi = path.join(storeRoot, ".pnpm/@tailwindcss+node@4.3.3/node_modules/@tailwindcss/node/dist/index.mjs");
-  if (!fs.existsSync(nodeApi)) {
+  // The version is READ from the store, never written here: a pinned 4.3.3 stopped the harness
+  // dead once the weekly refresh moved the lockfile to 4.3.5 (15 Dec 2026). Exactly one copy must be
+  // installed, so the CSS compiled is the CSS the app builds with.
+  const installed = fs
+    .readdirSync(path.join(storeRoot, ".pnpm"))
+    .filter((entry) => entry.startsWith("@tailwindcss+node@"));
+  if (installed.length !== 1) {
     throw new Error(
-      `@tailwindcss/node 4.3.3 is not in the pnpm store at ${nodeApi}. This harness compiles the ` +
-        `repo's real globals.css, so it cannot fall back to a CDN build without measuring different CSS.`,
+      `Expected exactly one @tailwindcss/node in the pnpm store, found ${installed.length} (${installed.join(", ")}). ` +
+        `This harness compiles the repo's real globals.css, so it cannot guess or fall back to a CDN build.`,
     );
   }
+  const nodeApi = path.join(storeRoot, ".pnpm", installed[0], "node_modules/@tailwindcss/node/dist/index.mjs");
   const { compile } = await import(pathToFileURL(nodeApi).href);
+
   const globals = fs.readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
   if (!globals.includes('@import "tailwindcss";')) {
     throw new Error('app/globals.css no longer contains `@import "tailwindcss";` — update the source(none) patch.');
   }
   const compiler = await compile(globals.replace('@import "tailwindcss";', '@import "tailwindcss" source(none);'), {
-    base: path.resolve(ROOT, "app"),
+    base: REPO_NODE_MODULES_OWNER,
     onDependency: () => {},
   });
+
   const candidates = new Set();
+  // 🔴 DECODE THE ATTRIBUTE FIRST. React escapes `&` and `'` inside a class attribute, so a variant
+  // such as `[&_svg]:shrink-0` or `[&_svg:not([class*='size-'])]:size-3.5` reaches Tailwind as
+  // `[&amp;_svg]…` and is never compiled. Until 15 Dec 2026 that left every button icon free to
+  // shrink to 0-3px, so the harness drew the CV buttons ~15px narrower than production and read clean.
   for (const match of html.matchAll(/class="([^"]*)"/g)) {
-    for (const token of (match[1] ?? "").split(/\s+/)) if (token) candidates.add(token);
+    const decoded = (match[1] ?? "")
+      .replaceAll("&#x27;", "'")
+      .replaceAll("&quot;", '"')
+      .replaceAll("&lt;", "<")
+      .replaceAll("&gt;", ">")
+      .replaceAll("&amp;", "&");
+    for (const token of decoded.split(/\s+/)) if (token) candidates.add(token);
   }
-  // Not emitted by this module — it is the radius control's own class, and the control has to be
-  // able to come back non-zero for its zero to mean anything.
   candidates.add("rounded-lg");
   return { candidateCount: candidates.size, css: compiler.build([...candidates]) };
 }
@@ -511,6 +538,27 @@ const fail = (line) => {
   failures += 1;
   console.log(`  FAIL  ${line}`);
 };
+
+if (SERVE_ONLY) {
+  const paneTag = paneMeasureScript({ READ, CTRL_PROBE, CTRL_CELL, CTRL_DIGITS, CTRL_RADIUS });
+  const pages = new Map();
+  for (const [shellName, chain] of SHELLS) {
+    for (const lang of LANGS) {
+      pages.set(`/${shellName.split(" ")[0]}/${lang}`, page(chain, css, MODULE_HTML.get(lang), lang, paneTag));
+    }
+  }
+  const server = http.createServer((request, response) => {
+    const html = pages.get(request.url ?? "");
+    response.writeHead(html ? 200 : 404, { "Content-Type": "text/html; charset=utf-8" });
+    response.end(html ?? `not a harness page — try ${[...pages.keys()].join(" ")}`);
+  });
+  await new Promise((resolve) => server.listen(SERVE_PORT, "127.0.0.1", resolve));
+  console.log(
+    `Production Planner fit harness served at http://127.0.0.1:${SERVE_PORT} — ${[...pages.keys()].join(" ")}; ` +
+      `window.__fit holds the readings. Ctrl-C ends it.`,
+  );
+  await new Promise(() => {});
+}
 
 const browser = await chromium.launch();
 
