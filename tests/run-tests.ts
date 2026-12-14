@@ -1471,6 +1471,7 @@ import { runResignationInboxActionsTests } from "./resignation-inbox-actions.tes
 import { runApprovalHistoryFinalStateTests } from "./approval-history-final-state.test.ts";
 import { runApprovePlansPageSpeedTests } from "./approve-plans-page-speed.test.ts";
 import { runAiOneDoorTests } from "./ai-one-door.test.ts";
+import { runAiEvalsSuiteTests } from "./ai-evals-suite.test.ts";
 import { runApprovalsOneDoorTests } from "./approvals-one-door.test.ts";
 import { runApprovalsOneInterfaceTests } from "./approvals-one-interface.test.ts";
 import { runPhoenixPerformanceAccelerationTests } from "./phoenix-performance-acceleration.test.ts";
@@ -3480,6 +3481,7 @@ import { runPublicTurnstileTests } from "./public-turnstile.test.ts";
 import { runCalcomSelfBookingTests } from "./calcom-self-booking.test.ts";
 import { runTrustedTimestampTests } from "./trusted-timestamp.test.ts";
 import { runOpenBadgesTests } from "./open-badges.test.ts";
+import { runClosingDetailsBrowserFilterTests } from "./closing-details-browser-filter.test.ts";
 import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
 import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
@@ -6466,6 +6468,7 @@ await runTest("Other Approvals offers Approve, Reject and Mark Under Review from
 await runTest("approval history shows the request's FINAL outcome, every product, names only and readable formats", runApprovalHistoryFinalStateTests);
 await runTest("the approve-plans page reads only the plan module, own plan headers and one role batch (6-13 s on production)", runApprovePlansPageSpeedTests);
 await runTest("every AI call goes through the one door that reaches OpenAI and both Anthropic accounts", runAiOneDoorTests);
+await runTest("the AI evals (evals/, run on demand by node scripts/ai-evals.mjs, never in CI): the promptfoo config parses, its one provider is Phoenix's own door — the support bot's real request and parse, the real CV read — never a promptfoo openai:/anthropic: provider or a model-graded check, every case has deterministic checks, the fixtures are made up, and the eval gets the AI keys but no database address or key", runAiEvalsSuiteTests);
 await runTest("every approval notice goes through the one approvals door, tagged in metadata only (REC-032)", runApprovalsOneDoorTests);
 await runTest("every approval decision wears the one approvals interface — same look and words on every screen (REC-032)", runApprovalsOneInterfaceTests);
 await runTest("signed-out pages go straight to sign-in, the exclusion function reads base tables, and independent page reads run together (performance brief, 2026-10-23)", runPhoenixPerformanceAccelerationTests);
@@ -13613,6 +13616,7 @@ await runTest("Cloudflare Turnstile on the public careers form (14 Dec 2026) fai
 await runTest("Cal.com self-booking (14 Dec 2026): the copied link names one CV with a signed token (forged, altered, expired or offer-signed refused), opens on the requested day prefilled, the webhook checks its secret then its signature before reading, and a ping, a booking made straight on the page or a forged link places nothing", runCalcomSelfBookingTests);
 await runTest("trusted timestamps (14 Dec 2026): an accepted offer and a recorded resignation are sealed by FreeTSA, else DigiCert, after the reply; a token for another hash, another nonce or a refused status is never saved as a stamp, the record hashes canonically, and ID photos enter as digests only", runTrustedTimestampTests);
 await runTest("Open Badges 3.0 (15 Dec 2026): a completed field coaching earns the coached rep one signed OpenBadgeCredential; only an Ed25519 key signs, a badge edited after signing, signed by another key or unsigned is refused, the work email appears only as a salted hash", runOpenBadgesTests);
+await runTest("Monthly Closing Details filtered in the browser (DuckDB-WASM): user text is always a bound parameter, an unknown column is refused, nothing ever sums, averages, groups or counts a figure, the rows are the Details loader's own, and the engine is served from our origin and loaded only on demand", runClosingDetailsBrowserFilterTests);
 await runTest("CV meaning search with pgvector (15 Dec 2026): only a CV's professional content is read for meaning — never a name, phone, e-mail, national ID or address, even nested; the CV Lookup gate is asserted in the service before any AI call; no OpenAI key says unavailable, never an empty list; the route keeps the fence and audits the meaning mode; the table and its function stay away from the browser roles, and the weekly rebuild knows pgvector", runCvMeaningSearchTests);
 await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { loadPublicBadge } from "@/lib/badges/issue";
+import { DOWNLOAD_NO_STORE_HEADERS } from "@/lib/http/download-headers";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (badge.revokedAt) return NextResponse.json({ message: "This badge was withdrawn." }, { status: 410, headers: { "X-Robots-Tag": "noindex" } });
   if (new URL(request.url).searchParams.get("format") === "jwt") {
     return new NextResponse(badge.jwt, {
-      headers: { "Content-Disposition": `attachment; filename="sato-badge-${badge.id}.jwt"`, "Content-Type": "application/jwt", "X-Robots-Tag": "noindex" },
+      headers: { ...DOWNLOAD_NO_STORE_HEADERS, "Content-Disposition": `attachment; filename="sato-badge-${badge.id}.jwt"`, "Content-Type": "application/jwt", "X-Robots-Tag": "noindex" },
     });
   }
   const payload = JSON.parse(Buffer.from(badge.jwt.split(".")[1] ?? "", "base64url").toString("utf8")) as { vc?: unknown };

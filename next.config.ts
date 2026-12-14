@@ -353,6 +353,19 @@ const nextConfig: NextConfig = {
       // (src/lib/chatgpt-connector/browser/fence.ts). Missing, the fence fails CLOSED and no capture runs.
       "./scripts/phoenix-inspect/generated/side-effect-routes.json",
     ],
+    // The in-browser DuckDB engine for Monthly Closing → Details → "Filter in browser" — two
+    // WebAssembly modules and their two worker scripts, served from our own origin by this route
+    // (app/api/sales/monthly-closing/details/browser-engine/[asset]/route.ts) so the CSP needs no CDN
+    // host. The route reads them by a path built at run time, which the tracer cannot follow, so they
+    // ship only if listed here — at their .pnpm path, the only place the trace puts a package's files
+    // (see the pdf-parse note above). The key avoids the route's `[asset]` segment, which a glob would
+    // read as a character class. Pinned by tests/closing-details-browser-filter.test.ts.
+    "/api/sales/monthly-closing/details/browser-engine/**/*": [
+      "./node_modules/.pnpm/@duckdb+duckdb-wasm@*/node_modules/@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm",
+      "./node_modules/.pnpm/@duckdb+duckdb-wasm@*/node_modules/@duckdb/duckdb-wasm/dist/duckdb-eh.wasm",
+      "./node_modules/.pnpm/@duckdb+duckdb-wasm@*/node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js",
+      "./node_modules/.pnpm/@duckdb+duckdb-wasm@*/node_modules/@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js",
+    ],
   },
   experimental: {
     // 🔴 THE PAGE-DATA WORKER POOL, CAPPED ONLY WHERE THE HOST LIES ABOUT ITS CPUs.
