@@ -10,9 +10,10 @@ import type { OrganogramReportRow } from "../src/lib/reports/vacancies.ts";
 /**
  * The Head Office organogram holds no sales seat, yet it drew the four sales-seat cards (Medical
  * Sales Representatives, District, Regional and National Sales Managers) and "Total Line
- * Structure", every one reading 0 of 0, and a "National Sales Manager" box on the spine that could
+ * Structure", every one reading 0 of 0, a "Structure Completion" panel reading "0 of 0 sales seats
+ * filled" over an empty bar, and a "National Sales Manager" box on the spine that could
  * only repeat "Head Office" (owner, 2026-12-14: "fix the Head Office organogram's sales-seat
- * cards"). A line with no sales seat now shows neither; a sales line keeps both, an open seat
+ * cards"). A line with no sales seat now shows none of them; a sales line keeps both, an open seat
  * counting as a seat.
  */
 
@@ -58,6 +59,16 @@ export function runOrganogramHeadOfficeSalesSeatCardsTests() {
   const stripGate = chart.indexOf("{hasSalesSeats ? (");
   assert.ok(stripGate > 0, "the KPI strip must render only when the line has a sales seat");
   assert.ok(chart.indexOf("<KpiCard", stripGate) > stripGate, "the KpiCards must sit inside the hasSalesSeats gate");
+  const completionGate = chart.indexOf("{hasSalesSeats ? (", stripGate + 1);
+  assert.ok(
+    completionGate > stripGate && chart.indexOf("<CompletionBar", completionGate) > completionGate,
+    "Structure Completion must render only when the line has a sales seat (it would read 0 of 0)",
+  );
+  assert.equal(
+    chart.indexOf("<CompletionBar", completionGate),
+    chart.indexOf("<CompletionBar", stripGate),
+    "no ungated Structure Completion may sit before the gated one",
+  );
   const spineGate = chart.indexOf("{lineLeader || hasSalesSeats ? (");
   assert.ok(spineGate > 0, "the National Sales Manager box must render only with a leader or a sales seat");
   assert.ok(

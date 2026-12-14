@@ -1388,12 +1388,16 @@ function OrgChartTreeBody({
         </div>
       ) : null}
 
-      <CompletionBar
-        actual={structureKpis.total.actual}
-        summary={describeOrganogramCounts(chartCounts)}
-        total={structureKpis.total.total}
-        vacant={structureKpis.total.vacant}
-      />
+      {/* Structure Completion measures sales seats filled, so a line with none would only print
+          "0 of 0" over an empty bar; the people count is already in the scope panel above. */}
+      {hasSalesSeats ? (
+        <CompletionBar
+          actual={structureKpis.total.actual}
+          summary={describeOrganogramCounts(chartCounts)}
+          total={structureKpis.total.total}
+          vacant={structureKpis.total.vacant}
+        />
+      ) : null}
 
       {/* Chart canvas — overflow-x-auto (not -hidden) so a structure wider than the
           viewport (common on mobile, where zooming out to 50% often still isn't
