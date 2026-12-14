@@ -527,6 +527,8 @@ async function deliverManagerOfExcuseNotice(input: {
     recipientHrId: input.manager.hrId,
     recordId: input.request.id,
     subjectHrId: input.request.employeeHrId,
+    // One-tap Approve / Reject (14 Dec 2026): the manager is the only person who decides an excuse.
+    telegram: { oneTap: { id: input.request.id, kind: "excuse" } },
     title,
   } });
 
