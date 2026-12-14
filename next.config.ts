@@ -46,7 +46,7 @@ const contentSecurityPolicy = [
   // Google documents it as a CSP requirement for the Maps JS API, same source as the
   // style-src/font-src entries below:
   // https://developers.google.com/maps/documentation/javascript/content-security-policy
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://maps.googleapis.com https://maps.gstatic.com https://cdn.onesignal.com https://api.onesignal.com${isProduction ? "" : " 'unsafe-eval'"}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://maps.googleapis.com https://maps.gstatic.com https://cdn.onesignal.com https://api.onesignal.com https://eu-assets.i.posthog.com${isProduction ? "" : " 'unsafe-eval'"}`,
   // fonts.googleapis.com: the Maps JavaScript API (loaded above for outstation expense
   // heatmaps/location review — see src/lib/google-maps/browser.ts) injects its own
   // <link rel="stylesheet"> for the "Google Sans" font used by its UI controls
@@ -63,7 +63,9 @@ const contentSecurityPolicy = [
   // a CSP violation for a different OneSignal subdomain, add it here too.
   // tiles.openfreemap.org: the interactive maps' streets, style, labels and symbols, fetched by
   // MapLibre (src/lib/maps/open-map.ts) since 14 Dec 2026 — no key, no Google map load.
-  "connect-src 'self' https://*.supabase.co https://tiles.openfreemap.org https://maps.googleapis.com https://maps.gstatic.com https://routes.googleapis.com https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com",
+  // eu.i.posthog.com / eu-assets.i.posthog.com: product analytics, EU cloud only, and only when
+  // POSTHOG_PROJECT_KEY is set (src/lib/analytics/product-analytics.ts) — events, switches, recorder.
+  "connect-src 'self' https://*.supabase.co https://tiles.openfreemap.org https://maps.googleapis.com https://maps.gstatic.com https://routes.googleapis.com https://cdn.onesignal.com https://api.onesignal.com https://onesignal.com https://eu.i.posthog.com https://eu-assets.i.posthog.com",
   // https://*.supabase.co: a saved CRM visit voice note plays from a signed Supabase Storage URL set
   // directly as an <audio src> (src/components/phoenix-crm/voice-playback.tsx). connect-src already
   // allows Supabase, but an <audio> element's source is governed by media-src, not connect-src, so
