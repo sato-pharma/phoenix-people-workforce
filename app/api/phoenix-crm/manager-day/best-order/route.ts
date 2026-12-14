@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { assertPermission } from "@/lib/auth/permissions";
 import { resolveAccessContext } from "@/lib/auth/server";
 import { forbiddenError } from "@/lib/http/api-errors";
 import type { ManagerBestOrderResponse } from "@/lib/phoenix-crm/best-order-rules";
@@ -17,11 +18,13 @@ const PRESSES_PER_HOUR = 12;
 // GET ?seatId=&date= = one manager's planned day, the AM half and the PM half each put into the shortest drive — a
 //       suggestion (owner, 15 Dec 2026: "Both plans"). Nothing is saved and nothing is changed.
 //
-// 🔴 THE GATE IS THE MANAGER-DAY PAGE'S OWN, BY THE SAME FUNCTION: `openManagerDay` asks the `phoenix_crm` read
-//    permission and then the organogram (the managers the team calendar draws a row for), before any read.
+// 🔴 THE GATE IS THE MANAGER-DAY PAGE'S OWN, BY THE SAME FUNCTION: the `phoenix_crm` read permission first (as every
+//    Phoenix CRM route asserts it), then `openManagerDay` asks it again and then the
+//    organogram (the managers the team calendar draws a row for), before any read.
 export async function GET(request: Request) {
   try {
     const access = await resolveAccessContext(request);
+    await assertPermission(access, "phoenix_crm", "read");
     const search = searchOf(request);
     const door = await openManagerDay(access, { date: search.get("date"), seatId: search.get("seatId"), test: search.get("test") });
     if (door.kind === "refused") throw forbiddenError(door.message);
