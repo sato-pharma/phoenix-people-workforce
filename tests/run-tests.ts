@@ -2420,6 +2420,7 @@ import { runNewHireAccountsTests } from "./new-hire-accounts.test.ts";
 import { runPhoenixCrmDoubleVisitRequestsTests } from "./phoenix-crm-double-visit-requests.test.ts";
 import { runPhoenixCrmMyMapTests } from "./phoenix-crm-my-map.test.ts";
 import { runOpenMapEngineTests } from "./open-map-engine.test.ts";
+import { runH3HexagonsTests } from "./h3-hexagons.test.ts";
 import { runPhoenixCrmVisitProductManagerTests } from "./phoenix-crm-visit-product-manager.test.ts";
 import { runPhoenixCrmVisitCompanyTests } from "./phoenix-crm-visit-company.test.ts";
 import { runPhoenixCrmVisitAnyCompanionsTests } from "./phoenix-crm-visit-any-companions.test.ts";
@@ -8759,6 +8760,11 @@ await runTest(
 await runTest(
   "THE ONE MAP ENGINE (owner, 14 Dec 2026: \"MapLibre with OpenFreeMap. Free, unlimited map tiles that cut the Google Maps bill\"). An icon path is boxed the way Google anchors a symbol; all nine interactive map screens draw through loadOpenMap() and none loads Google's map script or needs a browser key; the streets are OpenFreeMap's with the OpenStreetMap credit kept and both page policies allow the host; MapLibre's controls are square; maplibre-gl is an exact 5.x",
   runOpenMapEngineTests,
+);
+
+await runTest(
+  "H3 HEXAGONS (owner, 15 Dec 2026: \"H3 hexagons\", on both screens). The Expense heatmap sums spend and trips per hexagon and keeps approved and pending apart; Territory Management's hexagons carry AM, PM and Pharmacies as three counts with no total in the shape, the popup or the colour scale, count a customer once per hexagon and list, keep the empty hexagons and drop no customer; the route asserts territory:read and refuses a portal-shell caller; the reader counts the real world only through My map's own rules; the engine draws every hexagon from one source; hexagons start off and the heatmap on Dots; h3-js is never imported statically and is pinned exactly",
+  runH3HexagonsTests,
 );
 
 await runTest(

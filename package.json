@@ -168,6 +168,7 @@
     "dommatrix": "^1.0.3",
     "exceljs": "^4.4.0",
     "framer-motion": "^14.11.1",
+    "h3-js": "4.5.0",
     "heic-to": "1.6.7",
     "html-to-image": "^1.11.13",
     "imapflow": "^2.1.2",
