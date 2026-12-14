@@ -383,7 +383,11 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
       const element = document.createElement("div");
       const icon = options.icon && typeof options.icon === "object" ? (options.icon as IconOptions) : null;
       const drawing = icon ? drawIcon(icon) : drawDefaultPin();
-      element.style.position = "relative";
+      // Never set `position` on this element: it IS the element MapLibre places, and its own stylesheet
+      // makes it `position: absolute` at the map's top-left corner before moving it by `transform`. An
+      // inline `relative` here put every pin back in the page flow, so each one slid down by the height of
+      // every pin before it: on 15 Dec 2026 the Expense Center's 349 spend dots sat over Jordan and Saudi
+      // Arabia. `absolute` already anchors the label span below.
       element.style.width = `${drawing.width}px`;
       element.style.height = `${drawing.height}px`;
       element.style.lineHeight = "0";

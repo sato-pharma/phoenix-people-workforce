@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 // The standalone heatmaps page has been superseded by the Outstation Expense
-// Command Center, which includes a weighted Google Maps heatmap plus full
+// Command Center, which includes a weighted spend heatmap plus full
 // expense intelligence. Keep this route so existing bookmarks/links resolve.
 export const dynamic = "force-dynamic";
 

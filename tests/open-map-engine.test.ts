@@ -96,6 +96,15 @@ export function runOpenMapEngineTests(): void {
   // ── 4. Square edges ────────────────────────────────────────────────────────────────────────────────
   assert.match(read("app/globals.css"), /\[class\*="maplibregl-"\] \{\s*border-radius: 0 !important;\s*\}/, "MapLibre's zoom buttons, popup and credit are square");
 
+  // ── 4b. A pin stays where MapLibre puts it ─────────────────────────────────────────────────────────
+  // MapLibre places a marker by making its element `position: absolute` and moving it with `transform`.
+  // An inline `position` on that element (it was `relative`) put every pin back in the page flow, so the
+  // nth pin slid down by the height of the n-1 before it: 349 spend dots over Jordan, 15 Dec 2026.
+  const markerClass = engine.slice(engine.indexOf("class OpenMarker"), engine.indexOf("this.native = new maplibre.Marker("));
+  assert.ok(markerClass.length > 0, "the engine still builds its pins in OpenMarker");
+  assert.doesNotMatch(markerClass, /\belement\.style\.position\s*=/, "a pin's own element never overrides MapLibre's absolute position");
+  assert.doesNotMatch(markerClass, /\belement\.style\.cssText\s*=/, "nor wipes it with a cssText assignment");
+
   // ── 5. The pinned version ──────────────────────────────────────────────────────────────────────────
   const version = (JSON.parse(read("package.json")) as { dependencies: Record<string, string> }).dependencies["maplibre-gl"];
   assert.match(version ?? "", /^5\.\d+\.\d+$/, "maplibre-gl is an exact 5.x (6.x cannot find its worker inside a bundled chunk)");
