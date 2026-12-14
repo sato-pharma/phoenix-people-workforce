@@ -2231,8 +2231,12 @@ export const MODULES = [
       "src/lib/sales/ai/**",
       "tests/ai-{one-door,provider-failover,failure-visibility}*",
       "tests/sales-ai-failover*",
+      // Every AI call's trace to Langfuse (14 Dec 2026): about the calls this module makes, so its rule lives
+      // here — `platform-observability`'s pointer was at its margin when it landed.
+      "src/lib/observability/langfuse-traces.ts",
+      "tests/langfuse-traces*",
     ],
-    keywords: ["ai provider", "one door", "createOpenAiResponseText", "runWithSalesAiFailover", "resolveAiProvider", "failed_over", "out of credit", "AI_BASE_URL"],
+    keywords: ["ai provider", "one door", "langfuse", "createOpenAiResponseText", "runWithSalesAiFailover", "resolveAiProvider", "failed_over", "out of credit", "AI_BASE_URL"],
     tables: [],
   },
   // 🔴 SPLIT 2026-10-18, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: `platform` reached 29

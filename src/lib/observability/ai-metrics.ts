@@ -20,6 +20,7 @@
 // to show.
 
 import { logAppError } from "@/lib/error-monitor/service";
+import { sendAiCallTrace } from "@/lib/observability/langfuse-traces";
 
 // One entry per distinct call-site family (openai-client.ts covers several consumers behind one
 // choke point; the sales AI paths are separate because they hit different providers).
@@ -333,6 +334,11 @@ export type AiCallSinks = {
   pageAlarm: (record: AiCallRecord) => void;
   /** The failure row, already throttled. */
   writeRow: (event: NonNullable<ReturnType<typeof buildAiFailureEvent>>) => void;
+  /**
+   * Every call, answered or not, to Langfuse (langfuse-traces.ts) — the one place the calls that WORKED are
+   * seen. Optional so the suite's fakes need not name it; live, it is always set.
+   */
+  traceCall?: (record: AiCallRecord) => void;
 };
 
 /** What one process remembers between calls. Bounded: a handful of accounts, and the throttle prunes itself. */
@@ -347,6 +353,8 @@ export type AiCallState = {
  * reach the answering check BEFORE the early return that writes no row for it, or no success ever would.
  */
 export function dispatchAiCall(record: AiCallRecord, sinks: AiCallSinks, state: AiCallState, nowMs: number = Date.now()): void {
+  // First, before any early return: a success writes no row, and the trace is the only place it is seen.
+  sinks.traceCall?.(record);
   // An account the out-of-credit or refused-key alarm named may have come back: ask, at most once per
   // account per process until it refuses again (takeAnsweringCheckSlot).
   if (takeAnsweringCheckSlot(record, state.answeringChecked, state.refusedSinceCheck)) sinks.askAnswering(record);
@@ -386,6 +394,7 @@ const LIVE_SINKS: AiCallSinks = {
         // Best-effort by contract, like the row below.
       });
   },
+  traceCall: (record) => sendAiCallTrace(record),
   writeRow: (event) => {
     void logAppError(event).catch(() => {
       // Best-effort by contract. logAppError already swallows its own failures; this is the belt for
