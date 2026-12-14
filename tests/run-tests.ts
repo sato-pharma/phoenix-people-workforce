@@ -1471,6 +1471,7 @@ import { runResignationInboxActionsTests } from "./resignation-inbox-actions.tes
 import { runApprovalHistoryFinalStateTests } from "./approval-history-final-state.test.ts";
 import { runApprovePlansPageSpeedTests } from "./approve-plans-page-speed.test.ts";
 import { runAiOneDoorTests } from "./ai-one-door.test.ts";
+import { runAiEvalsSuiteTests } from "./ai-evals-suite.test.ts";
 import { runApprovalsOneDoorTests } from "./approvals-one-door.test.ts";
 import { runApprovalsOneInterfaceTests } from "./approvals-one-interface.test.ts";
 import { runPhoenixPerformanceAccelerationTests } from "./phoenix-performance-acceleration.test.ts";
@@ -6462,6 +6463,7 @@ await runTest("Other Approvals offers Approve, Reject and Mark Under Review from
 await runTest("approval history shows the request's FINAL outcome, every product, names only and readable formats", runApprovalHistoryFinalStateTests);
 await runTest("the approve-plans page reads only the plan module, own plan headers and one role batch (6-13 s on production)", runApprovePlansPageSpeedTests);
 await runTest("every AI call goes through the one door that reaches OpenAI and both Anthropic accounts", runAiOneDoorTests);
+await runTest("the AI evals (evals/, run on demand by node scripts/ai-evals.mjs, never in CI): the promptfoo config parses, its one provider is Phoenix's own door — the support bot's real request and parse, the real CV read — never a promptfoo openai:/anthropic: provider or a model-graded check, every case has deterministic checks, the fixtures are made up, and the eval gets the AI keys but no database address or key", runAiEvalsSuiteTests);
 await runTest("every approval notice goes through the one approvals door, tagged in metadata only (REC-032)", runApprovalsOneDoorTests);
 await runTest("every approval decision wears the one approvals interface — same look and words on every screen (REC-032)", runApprovalsOneInterfaceTests);
 await runTest("signed-out pages go straight to sign-in, the exclusion function reads base tables, and independent page reads run together (performance brief, 2026-10-23)", runPhoenixPerformanceAccelerationTests);
