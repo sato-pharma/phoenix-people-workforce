@@ -214,10 +214,11 @@ function shortFiguresAreMasked(core: MaskCore) {
       "450-500", "Total:450", "450/500", "REQ-4821", "010-1234-5678", "010-2015-5678", "+20 100 123 4567", "٠١٠١٢٣٤٥٦٧٨",
     ]) {
       const out = mask(real);
+      const shown: string[] = out.match(/[\d٠-٩](?:[\d٠-٩,.]*[\d٠-٩])?/g) ?? [];
       for (const figure of real.match(/[\d٠-٩](?:[\d٠-٩,.]*[\d٠-٩])?/g) ?? []) {
         // A piece of a phone number may land on the same digits by chance; the number as a whole may not.
         if (/^\+?0?\d+[ -]\d+[ -]/.test(real)) continue;
-        assert.ok(!(out.match(/[\d٠-٩](?:[\d٠-٩,.]*[\d٠-٩])?/g) ?? []).includes(figure), `"${real}" still shows ${figure}: "${out}" (${seed})`);
+        assert.ok(!shown.includes(figure), `"${real}" still shows ${figure}: "${out}" (${seed})`);
       }
       assert.notEqual(out, real, `"${real}" is changed (${seed})`);
       assert.equal(out.replace(/[\d٠-٩,.]/g, ""), real.replace(/[\d٠-٩,.]/g, ""), `only the digits of "${real}" change`);
