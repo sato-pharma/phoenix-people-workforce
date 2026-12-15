@@ -561,6 +561,7 @@ function buildRepRows(data: CoachingAnalyticsPayload) {
       latestScore: latest.finalScorePercent,
       latestZone: latest.performanceZone,
       lineName: latest.lineName,
+      left: Boolean(latest.medicalRepLeft),
       medicalRep: latest.medicalRepName || hrId,
     };
   }).sort((left, right) => right.improvementScore - left.improvementScore);
@@ -659,6 +660,7 @@ function RepDetailCard({ coachingReportBase, row }: { coachingReportBase: string
           <Band band={band} />
         </span>
       }
+      meta={row.left ? "Left the company" : undefined}
       title={row.medicalRep}
     >
       <PortalRecordFields
@@ -907,7 +909,13 @@ export function CoachingAnalyticsDashboard({
     () => [...data.scoreItemAverageScores].sort((left, right) => right.averagePercent - left.averagePercent),
     [data.scoreItemAverageScores],
   );
-  const repRows = useMemo(() => buildRepRows(data), [data]);
+  const [showLeftReps, setShowLeftReps] = useState(false);
+  const allRepRows = useMemo(() => buildRepRows(data), [data]);
+  const leftRepCount = allRepRows.filter((row) => row.left).length;
+  // The averages above are a record of reports and stay whole; this table is about people, so it opens
+  // on those who work here now (owner, 15 Dec 2026). A list that is only leavers is the one asked for.
+  const onlyLeftReps = leftRepCount > 0 && leftRepCount === allRepRows.length;
+  const repRows = showLeftReps || onlyLeftReps ? allRepRows : allRepRows.filter((row) => !row.left);
   const comparison = data.trainingManagerComparison;
   const acknowledgedCount = completed.filter((report) => report.acknowledged).length;
   const acknowledgmentRate = completed.length > 0 ? (acknowledgedCount / completed.length) * 100 : 0;
@@ -1157,7 +1165,21 @@ export function CoachingAnalyticsDashboard({
           ) : null}
 
           {/* Per-rep detail */}
-          <ReportSection title="Per-Rep Coaching Detail" hint="open a rep to view the latest report">
+          <ReportSection
+            action={
+              leftRepCount > 0 && !onlyLeftReps ? (
+                <button
+                  className="border border-phx-line-strong bg-white px-3 py-1.5 text-xs font-black text-phx-ink transition hover:border-phx-accent/60 hover:text-phx-accent"
+                  onClick={() => setShowLeftReps((current) => !current)}
+                  type="button"
+                >
+                  {showLeftReps ? "Hide reps who have left" : `Show ${formatNumber(leftRepCount)} who ${leftRepCount === 1 ? "has" : "have"} left`}
+                </button>
+              ) : null
+            }
+            hint="open a rep to view the latest report"
+            title="Per-Rep Coaching Detail"
+          >
             <PortalResponsiveDataList
               breakpoint="lg"
               empty={<TableEmptyNotice>No per-rep coaching rows are available for the current filters.</TableEmptyNotice>}
@@ -1205,6 +1227,7 @@ export function CoachingAnalyticsDashboard({
                             href={`${coachingReportBase}/${row.latestReportId}`}
                           >
                             <p className="break-words font-black text-phx-ink">{row.medicalRep}</p>
+                            {row.left ? <p className="text-xs font-semibold text-phx-ink-soft">Left the company</p> : null}
                           </Link>
                         </td>
                         <td className="break-words px-2 py-3 text-phx-md font-semibold text-phx-ink-2">{row.areaName || "Not assigned"}</td>

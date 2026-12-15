@@ -1,12 +1,22 @@
 ---
 name: the-next-step-box-must-not-manufacture-the-next-task
-description: "The Next step box is for what genuinely needs the owner - never a task Claude invented, because he sends whatever is in the box and it costs him a whole session"
+description: "🥇 OWNER RULE 2026-12-15 - the Next step box stays EMPTY unless something really needs him (a merge, a decision, an approval, information only he has); it reverses 2026-09-18's 'always put something in the box'. He sends whatever is in the box: 542 of 968 prompts on 14-15 Dec were Claude's own words sent back, about 18 of the 62 weekly-limit points - the root cause of 'something is eating my weekly limit'"
 metadata:
   node_type: memory
   type: feedback
   originSessionId: 58f3e480-4d78-4e33-bc7c-c27f8b77f55d
   modified: 2026-11-15T08:49:37.183Z
 ---
+
+🥇 **2026-12-15, his words: "keep the Next step box empty unless something really needs me".** Nothing needs him →
+`nothing needs you — <what finished>`, no quoted words, no button. This replaces every line below that says the box
+cannot be empty. **Why:** he asked twice in one night what was eating his weekly limit. Measured from the transcripts
+(unique requests, 14–15 Dec against 8–9 Dec): suggested words sent back 166 → 542 turns = 43% of the increase; his own
+requests 151 → 365 = 34%; background jobs waking a session 204 → 509 = 21%. No hidden drain, and steps per prompt did not
+rise. The first audit stopped at "more requests"; the cause showed only when each prompt was matched against the
+previous reply's quoted words. **How to apply:** on the next usage complaint run that match first.
+`docs/agents-owner-rules.md` in the repo still tells the 18 Sep version in two places — correct it in the next wide PR,
+never in a PR of its own.
 
 🔴 **THE `Next step:` BOX IS FOR WHAT GENUINELY NEEDS HIM — NEVER A TASK CLAUDE THOUGHT OF. He sends
 whatever is in the box, so an invented suggestion becomes a real instruction and the session loops.**

@@ -1,11 +1,11 @@
 import type { CoachingAnalyticsFilterOptions } from "@/components/coaching/coaching-analytics-dashboard";
+import { isActiveMedicalRep } from "@/lib/coaching/analytics";
+import { coachingPersonLabel } from "@/lib/coaching/report-people";
 import type {
   CoachingQuarterlySummaryRow,
   CoachingReportSummaryRow,
 } from "@/lib/coaching/types";
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
-import { formatHrIdForDisplay } from "@/lib/hr-id";
-import { formatEmployeeDisplayName } from "@/lib/utils";
 
 function toOptionMap(
   rows: { label: string | null | undefined; value: number | string | null | undefined }[],
@@ -43,12 +43,13 @@ export function buildCoachingAnalyticsFilterOptions(
       ...reports.map((report) => ({ label: report.lineName, value: report.lineId })),
     ]),
     medicalReps: toOptionMap([
-      ...employees.map((employee) => ({
-        label: `${formatEmployeeDisplayName(employee.displayName, employee.hrId)} (${formatHrIdForDisplay(employee.hrId) ?? employee.hrId})`,
+      // Reps only: the whole directory put office staff and managers under "Medical Rep".
+      ...employees.filter(isActiveMedicalRep).map((employee) => ({
+        label: coachingPersonLabel(employee.displayName, employee.hrId),
         value: employee.hrId,
       })),
       ...reports.map((report) => ({
-        label: `${formatEmployeeDisplayName(report.medicalRepName, report.medicalRepHrId)} (${formatHrIdForDisplay(report.medicalRepHrId) ?? report.medicalRepHrId})`,
+        label: `${coachingPersonLabel(report.medicalRepName, report.medicalRepHrId)}${report.medicalRepLeft ? " · Left" : ""}`,
         value: report.medicalRepHrId,
       })),
     ]),
