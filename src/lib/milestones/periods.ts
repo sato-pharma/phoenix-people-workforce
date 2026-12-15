@@ -209,11 +209,14 @@ export function birthdayStripLabel(ordinal: number): string {
 /**
  * The sentence under the name on a birthday card. NO PRONOUNS (like `milestoneCitation`), and NO
  * AGE — it marks the birthday and names the ordinal at Sato Pharma, never a number of years lived.
- * "marks", never "completes": nobody completes a birthday.
+ * "marks", never "completes": nobody completes a birthday. It takes its article ("a first birthday",
+ * "an eighth birthday"), as the service sentence does ("completes a first year").
  */
 export function birthdayCitation(input: { firstName: string; ordinal: number; on: PlainDate }): string {
   const { firstName, ordinal, on } = input;
-  return `On ${formatPlainDateWords(on)}, ${firstName} marks ${ordinalWord(ordinal)} birthday at Sato Pharma — a day the whole company is glad to share.`;
+  const word = ordinalWord(ordinal);
+  const article = /^[aeiou]/i.test(word) ? "an" : "a";
+  return `On ${formatPlainDateWords(on)}, ${firstName} marks ${article} ${word} birthday at Sato Pharma — a day the whole company is glad to share.`;
 }
 
 // ── The calendar's milestone ladder ──────────────────────────────────────────

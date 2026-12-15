@@ -101,6 +101,14 @@ export async function runMilestoneEnhancementsTests() {
     twoCardHtml.includes('id="c1-card-name"'),
     "the second card's name id is prefixed — cards 2..N are individually addressable",
   );
+  // A margin after a forced page break is KEPT, so any gap here prints a blank sheet before every card
+  // after the first: 2 cards came out as 3 pages, 3 as 5 (15 Dec 2026).
+  const sheetRules = [...twoCardHtml.matchAll(/\.sheet[^{}]*\{([^}]*)\}/g)].map((rule) => rule[1]);
+  assert.ok(sheetRules.some((rule) => /break-before:\s*page/.test(rule)), "each card after the first starts a new page");
+  assert.ok(
+    sheetRules.every((rule) => !/(margin|padding|top)\b/.test(rule)),
+    "no gap between two cards — it would print as a blank page",
+  );
 
   // 🔴 BREAK-THE-FIX target. The layout pass must WALK every card, not reach for one fixed id — with
   // a singleton getElementById, cards 2..N print unfitted and render.ts's guard never catches it
@@ -151,7 +159,11 @@ export async function runMilestoneEnhancementsTests() {
   assert.equal(birthdayEyebrow(1), "first birthday at Sato Pharma", "the eyebrow names the ordinal, not an age");
   const citation = birthdayCitation({ firstName: "Omar", ordinal: 4, on: { year: 2027, month: 9, day: 5 } });
   assert.ok(citation.includes("marks"), "a birthday is MARKED, never completed");
-  assert.ok(citation.includes("fourth birthday at Sato Pharma"), "it names which Sato birthday it is");
+  assert.ok(citation.includes("marks a fourth birthday at Sato Pharma"), "it names which Sato birthday it is, with its article");
+  const birthdaySentence = (ordinal: number) => birthdayCitation({ firstName: "Omar", ordinal, on: { year: 2027, month: 9, day: 5 } });
+  assert.ok(birthdaySentence(1).includes(" marks a first birthday "), "a first birthday, never 'marks first birthday'");
+  assert.ok(birthdaySentence(8).includes(" marks an eighth birthday "), "an eighth birthday, never 'a eighth'");
+  assert.ok(birthdaySentence(11).includes(" marks an eleventh birthday "), "an eleventh birthday, never 'a eleventh'");
   assert.ok(
     !/\bage\b/i.test(citation) && !/years old/i.test(citation) && !/\baged\b/i.test(citation),
     "a birthday card never states the person's age",
