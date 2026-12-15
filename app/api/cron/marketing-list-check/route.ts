@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { completeCustomersFromCrmProof } from "@/lib/marketing-requests/crm-doctor-completion";
 import { runMarketingListCheck } from "@/lib/marketing-requests/crm-list-check";
 import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
@@ -9,6 +10,29 @@ import { assertCronAuthorized } from "@/lib/security/cron-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
+
+/** What the completions may spend after the list check; whoever is left waits for the next hour. */
+const COMPLETION_BUDGET_MS = 45_000;
+
+/**
+ * Then the customers waiting only for a Save complete by themselves (owner, 2026-12-15). It runs after the
+ * list check and apart from it: a fault here is logged and never costs the check its heartbeat.
+ */
+async function completeWaitingCustomers() {
+  try {
+    const outcomes = await completeCustomersFromCrmProof({ timeBudgetMs: COMPLETION_BUDGET_MS });
+    for (const row of outcomes) {
+      if (row.result !== "completed") console.info(`[marketing-crm-completion] ${row.customerCode} ${row.result}: ${row.reason}`);
+    }
+    return { completed: outcomes.filter((row) => row.result === "completed").length, notCompleted: outcomes.filter((row) => row.result !== "completed").length };
+  } catch (error) {
+    logError("Marketing customers could not be completed from Phoenix CRM", {
+      error,
+      labels: { event: "cron_failed", job: "marketing-crm-completion" },
+    });
+    return null;
+  }
+}
 
 /**
  * Re-checks every validated marketing customer against the reps' Phoenix CRM lists (owner, 2026-11-03).
@@ -25,7 +49,8 @@ export async function GET(request: Request) {
   if (denied) return denied;
   try {
     const result = await withDeadMansSwitch("phoenix-marketing-list-check", () => runMarketingListCheck());
-    return NextResponse.json({ checks: result.checks, customers: result.customers, success: true });
+    const completion = await completeWaitingCustomers();
+    return NextResponse.json({ checks: result.checks, completion, customers: result.customers, success: true });
   } catch (error) {
     logError("Marketing list check failed", {
       error,
