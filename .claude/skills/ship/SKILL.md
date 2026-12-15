@@ -71,7 +71,7 @@ gh api repos/sato-pharma/phoenix-people-workforce/branches/main/protection/requi
 
 As of **2026-09-29** that returns **two**: **`validate`, `checks`** (`enforce_admins: true`).
 `validate` holds the build and the login smoke test, so on a PR it is short and holds no tests. **`checks`
-stands for the `static` job** (lint, `next typegen`, typecheck, the audit) **and the two `unit` jobs** (the
+stands for the `static` job** (lint, `next typegen`, typecheck, the audit) **and the four `unit` jobs** (the
 suite): it does no work of its own and is green only when both succeeded and every test ran exactly once.
 They left `validate` on 2026-10-19 so the slowest job on `main` is the build alone. #4527 had merged
 the three former jobs to stop paying per-job minute rounding four times, so **`lint`, `typecheck` and

@@ -108,6 +108,8 @@ function prJobs(): Json[] {
     ]),
     timed("unit (1)", 3, [ok("Set up job"), ok("Install dependencies"), ok("Test"), ok("Complete job")]),
     timed("unit (2)", 3, [ok("Set up job"), ok("Install dependencies"), ok("Test"), ok("Complete job")]),
+    timed("unit (3)", 3, [ok("Set up job"), ok("Install dependencies"), ok("Test"), ok("Complete job")]),
+    timed("unit (4)", 3, [ok("Set up job"), ok("Install dependencies"), ok("Test"), ok("Complete job")]),
     timed("checks", 1, [ok("Set up job"), ok("Complete job")]),
     { name: "mobile", status: "completed", conclusion: "skipped", run_attempt: 1, steps: [] },
   ];
@@ -182,8 +184,8 @@ function leaves(value: unknown, path: (string | number)[] = []): (string | numbe
 export function runCiTreeReuseDryrunTests() {
   // ── 1. The classifier: his 14 cases ─────────────────────────────────────────────────────────
   assert.deepEqual(CLASSES, ["ELIGIBLE_FOR_REUSE", "NOT_ELIGIBLE", "INSUFFICIENT_EVIDENCE", "SAFETY_CHECK_FAILED", "HISTORICAL_DATA_UNAVAILABLE"]);
-  assert.deepEqual(REQUIRED_JOBS, ["validate", "static", "unit (1)", "unit (2)", "checks"]);
-  assert.deepEqual(REUSABLE_JOBS, ["static", "unit (1)", "unit (2)"], "validate is required green but is NEVER reusable");
+  assert.deepEqual(REQUIRED_JOBS, ["validate", "static", "unit (1)", "unit (2)", "unit (3)", "unit (4)", "checks"]);
+  assert.deepEqual(REUSABLE_JOBS, ["static", "unit (1)", "unit (2)", "unit (3)", "unit (4)"], "validate is required green but is NEVER reusable");
 
   // 1 · identical trees, every job and work step green (non-verifying steps skipped)
   assert.equal(classify(eligible()).decision, "ELIGIBLE_FOR_REUSE", "case 1: identical tree, green checks");
@@ -294,6 +296,12 @@ export function runCiTreeReuseDryrunTests() {
 
   // THE PROPERTY: corrupt or remove any one evidence field of the ELIGIBLE fixture and it is never
   // ELIGIBLE. The only fields allowed not to matter are named here, with why.
+  // Found by NAME: a matrix leg added in front of `checks` moves every index after it (15 Dec 2026).
+  const at = (name: string) => {
+    const index = eligible().jobs.findIndex((entry: Json) => entry.name === name);
+    assert.ok(index >= 0, `the fixture has no job named ${name}`);
+    return index;
+  };
   const irrelevant = [
     /^subject$/, //                              a cross-check only; a merge or rebase subject has no (#N)
     /^errors$/, //                               gather always writes an array; a non-array is not an error list
@@ -301,8 +309,8 @@ export function runCiTreeReuseDryrunTests() {
     /^runs\.0\.(?:id|created_at)$/, //           ordering between runs only
     /^jobs\.\d+\.(?:started_at|completed_at)$/, // minutes for the estimate, not evidence
     /^jobs\.\d+\.steps\.\d+\.name$/, //          a renamed work step still ran (the tree step is checked below)
-    /^jobs\.5\.(?:name|status|steps)$/, //       the skipped `mobile` job: only its conclusion is evidence
-    /^jobs\.[04]\.steps\./, //                  validate and checks are judged by their job conclusion: never reused
+    new RegExp(`^jobs\\.${at("mobile")}\\.(?:name|status|steps)$`), // the skipped `mobile` job: only its conclusion is evidence
+    new RegExp(`^jobs\\.(?:${at("validate")}|${at("checks")})\\.steps\\.`), // validate and checks are judged by their job conclusion: never reused
   ];
   let corrupted = 0;
   for (const path of leaves(eligible())) {
@@ -367,7 +375,7 @@ export function runCiTreeReuseDryrunTests() {
   const squash = live("fix(x): a thing (#6491)");
   assert.equal(squash.result.decision, "ELIGIBLE_FOR_REUSE", "end to end: a squash merge with an identical tree");
   assert.equal(squash.record.api_calls, 3, "three GET reads, the same count as the 14 Oct dry run");
-  assert.equal(squash.record.estimated_avoidable_minutes, 9, "static 3 + unit 3 + unit 3, an estimate from the PR run");
+  assert.equal(squash.record.estimated_avoidable_minutes, 15, "static 3 + four unit legs of 3, an estimate from the PR run");
   assert.equal(live("Merge pull request #6491 from owner/codex/x").result.decision, "ELIGIBLE_FOR_REUSE", "end to end: a merge commit");
   assert.equal(live("fix(x)", world(), TREE_B).record.estimated_avoidable_minutes, 0, "minutes are counted only when ELIGIBLE");
   assert.equal(live("fix(x)", world({ [PULLS]: [] })).result.decision, "NOT_ELIGIBLE", "end to end: a direct push");
@@ -723,9 +731,10 @@ export function runCiTreeReuseDryrunTests() {
   }
 
   // The verdict counting itself is unchanged: the 14 Oct words apart, false-eligible, minutes, overhead.
+  // Run 1 is an old run with two unit legs (never false-eligible for lacking four); run 2 fails in its fourth.
   const pushJobs: Record<number, Json[]> = {
     1: [{ name: "static", conclusion: "success", steps: [{ name: SHADOW_LOG_STEP, conclusion: "success", started_at: "2026-10-26T10:00:00Z", completed_at: "2026-10-26T10:00:02Z" }, { name: SHADOW_PREFIX + "ELIGIBLE_FOR_REUSE ~8 min" }] }, { name: "unit (1)", conclusion: "success" }, { name: "unit (2)", conclusion: "success" }],
-    2: [{ name: "static", conclusion: "success", steps: [{ name: SHADOW_PREFIX + "ELIGIBLE_FOR_REUSE ~8 min" }] }, { name: "unit (1)", conclusion: "failure" }, { name: "unit (2)", conclusion: "success" }],
+    2: [{ name: "static", conclusion: "success", steps: [{ name: SHADOW_PREFIX + "ELIGIBLE_FOR_REUSE ~8 min" }] }, { name: "unit (1)", conclusion: "success" }, { name: "unit (2)", conclusion: "success" }, { name: "unit (3)", conclusion: "success" }, { name: "unit (4)", conclusion: "failure" }],
     3: [{ name: "static", steps: [{ name: SHADOW_PREFIX + "NOT_ELIGIBLE ~0 min" }] }],
     4: [{ name: "static", steps: [{ name: "Tree reuse dry run MATCH" }] }],
     5: [{ name: "static", steps: [{ name: "Install" }] }],
