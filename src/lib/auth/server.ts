@@ -381,8 +381,10 @@ export async function resolveSessionState(
   // One behaviour deliberately differs, and it is strictly safer: the gate is keyed on the
   // FRESH account row's hr_id inside the RPC rather than speculatively on payload.hrId, so
   // the old "guess, then re-read on a mismatch" fourth round trip is gone for the ordinary
-  // case. The RPC reports the key it actually used, and the check below re-reads only when
-  // the effective HR id differs from it (a test persona mirroring another employee).
+  // case. For a test account it is keyed on the employee it MIRRORS (15 Dec 2026: the RPC used to
+  // key on its own blank hr_id, so every request of a test login paid that extra read). The RPC
+  // reports the key it actually used, and the check below re-reads only when the effective HR id
+  // differs from it.
   //
   // payload.hrId is deliberately NOT passed: the RPC keys on the account row alone, which is
   // the same expression effectiveHrId uses below. Handing it the token's hr_id as a fallback
@@ -597,8 +599,9 @@ export async function resolveSessionState(
   // The bundle RPC already keyed its employees lookup on the fresh account row's hr_id and
   // REPORTS that key, so this compares against the key actually used rather than against
   // payload.hrId, which the old code could only guess with. A mismatch means the effective id
-  // is not what was read — in practice a test persona mirroring someone else — and only then
-  // is a second read paid, keyed on the effective id exactly as the sequential code was.
+  // is not what was read, and only then is a second read paid, keyed on the effective id exactly
+  // as the sequential code was. Since 15 Dec 2026 the RPC keys a test account on the employee it
+  // mirrors, so this is the safety net for a database that does not.
   const lifecycleGate =
     String(effectiveHrId ?? "").trim() === String(bundle.employeeKey ?? "").trim()
       ? speculativeLifecycleGate

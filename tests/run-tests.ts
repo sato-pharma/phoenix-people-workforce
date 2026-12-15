@@ -5661,7 +5661,7 @@ await runTest(
   runMarketingCrmDoctorCompletionTests,
 );
 await runTest(
-  "a face on a page costs no manager read for a seat that sees the whole company, a narrower seat is still checked and refused, and thirty requests at once read the CRM planner roster once",
+  "a face on a page costs no manager read for a seat that sees the whole company, a narrower seat is still checked and refused, and thirty requests at once read the CRM planner roster once, and a test account's login check reads the employee it mirrors once and loses no check",
   runFewerEmployeesReadsTests,
 );
 await runTest(

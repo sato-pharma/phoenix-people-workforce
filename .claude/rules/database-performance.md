@@ -4,7 +4,7 @@ paths:
   - "app/api/cron/db-health-snapshot/**"
   - "scripts/index-advice.mjs"
   - "scripts/lib/index-advice.mjs"
-  - "supabase/migrations/*{index_advice,pgaudit,saved_queries}*"
+  - "supabase/migrations/*{index_advice,pgaudit,saved_queries,auth_bundle}*"
   - "tests/index-advice-and-pgaudit*"
   - "tests/api-connections-keep-no-saved-queries*"
   - "src/lib/phoenix-crm/server/manager-plan-writers.ts"
@@ -26,6 +26,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **POSTGREST KEEPS NO PREPARED STATEMENTS ON PRODUCTION — NEVER TURN `pgrst.db_prepared_statements` BACK ON** (15 Dec 2026, `20261215172035`). It drops one only when the connection is recycled (30 minutes), and Phoenix sends ~977 query shapes: 29 connections filled the 3,864 MB machine until it stopped answering at 16:49 Cairo, 42 requests failed. Planning each time costs ~1.3 ms a call. The setting lives on the role `authenticator`, so a restored or new project comes back without it. 🔴 A fall in free memory that ends when the pool is replaced is memory held by connections, not a heavy query: read the worker's `db_host` lines beside `pg_stat_activity.backend_start`. Account: `docs/observability.md`, "Memory held by the API's connections".
 - 🔴 **THE PHOENIX CRM PLANNER ROSTERS ARE READ ONCE FOR EVERYBODY WHO ASKS TOGETHER — `unstable_cache` DOES NOT JOIN CALLERS** (15 Dec 2026). Every Phoenix CRM page builds its viewer through `loadProductManagerRoster` and `loadTrainingManagerRoster`; each time their five minutes ran out, every request in that moment read them again (28 in ten seconds at 16:55 Cairo). `readRoleRosterOnce` (`memoInFlight`, zero lifetime) sits INSIDE the cached function, because the cache starts its own refresh per caller: outside it would join nobody. Never give it a lifetime — the roster would grow older than five minutes. Pinned by `tests/fewer-employees-reads.test.ts`.
 - 🔴 **AN EMPLOYEE'S PICTURE IS SHOWN WITHOUT READING HIS MANAGER WHEN THE SEAT CANNOT DEPEND ON IT — CHANGING ONE ALWAYS READS THE RECORD** (15 Dec 2026). `GET /api/employees/:hrId/photo` runs once per face, and read `employees` each time: 2,128 of the 7,449 reads between 16:00 and 17:00 Cairo. `assertCanViewTargetPhoto` now asks `canSeeEmployee` with no manager first, so a whole-company seat and a person's own picture cost no read; every other seat still reads the manager and is still refused. `POST` and `DELETE` keep the read: it is what answers "not found" before a write. Pinned by `tests/fewer-employees-reads.test.ts`.
+- 🔴 **`phx_auth_session_bundle` KEYS A TEST ACCOUNT ON THE EMPLOYEE IT MIRRORS — A KEY, NEVER A DECISION** (15 Dec 2026, `20261215174808`). It used to key on the test account's own blank `hr_id`, so the app read that employee in a second call on every request (265 in an hour for one test login). The mirrored person is still read fresh each time, so a test account stops the day that person leaves; every refusal stays in `resolveSessionState`, and its second read stays as the safety net when the key differs. A change to this function is rehearsed over every account in a rolled-back block first: each sign-in runs it. Pinned by `tests/auth-session-bundle.test.ts` and `tests/fewer-employees-reads.test.ts`.
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.

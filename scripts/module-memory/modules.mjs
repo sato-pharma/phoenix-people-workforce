@@ -2398,7 +2398,7 @@ export const MODULES = [
       "app/api/cron/db-health-snapshot/**",
       "scripts/index-advice.mjs",
       "scripts/lib/index-advice.mjs",
-      "supabase/migrations/*{index_advice,pgaudit,saved_queries}*",
+      "supabase/migrations/*{index_advice,pgaudit,saved_queries,auth_bundle}*",
       "tests/index-advice-and-pgaudit*",
       "tests/api-connections-keep-no-saved-queries*",
       "src/lib/phoenix-crm/server/manager-plan-writers.ts",

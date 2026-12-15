@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 
 import { DELETE, GET } from "../app/api/employees/[hrId]/photo/route.ts";
+import { resolveSessionState } from "../src/lib/auth/server.ts";
+import { createSessionToken } from "../src/lib/auth/session-token.ts";
 import { clearEmployeePhoto } from "../src/lib/employees/employee-photo.ts";
 import { loadProductManagerRoster, loadTrainingManagerRoster } from "../src/lib/phoenix-crm/server/manager-plan-writers.ts";
 import { DEV_AUTH_ENV, withPostgrestStandIn, writesTo, type Row, type Seen } from "./support/postgrest-stand-in.ts";
 
 /**
- * Two reads of `employees` that were made far more often than the answer changed (owner, 15 Dec 2026:
+ * Three reads of `employees` that were made far more often than the answer changed (owner, 15 Dec 2026:
  * "find why employees table reads doubled today and cut them"). A page of 61 faces read the table 61
  * times to learn a manager the viewer's seat never depended on, and the Phoenix CRM planner roster was
- * read once per request when its five minutes ran out, 28 times in ten seconds.
+ * read once per request when its five minutes ran out, 28 times in ten seconds. The third is the login
+ * check of a TEST ACCOUNT, which read the employee it mirrors in a second call on every request.
  */
 
 const person = (hrId: string, manager: string | null, jobTitle: string): Row => ({
@@ -77,7 +80,54 @@ async function rosterChecks() {
   });
 }
 
+/**
+ * The login check of a test account, against the real `resolveSessionState`. What the DATABASE answers is
+ * pinned in tests/auth-session-bundle.test.ts (the key is the mirrored employee); this is what the app
+ * does with that answer: no second read, and not one check fewer.
+ */
+async function testAccountLoginChecks() {
+  const live = () => new Date(Date.now() + 3_600_000).toISOString();
+  const account = (over: Row = {}): Row => ({
+    hr_id: null, is_active: true, is_test_persona: true, login_id: "TEST-dm", role: "District Manager", session_version: 1, test_persona_of_hr_id: "DM-1", ...over,
+  });
+  const check = async (sessionId: string, over: { account?: Row; employee?: Row | null; failed?: boolean; key?: string | null } = {}) => {
+    let answer: string | null = null;
+    const seen = await withPostgrestStandIn({
+      rpc: {
+        phx_auth_session_bundle: () => ({
+          app_session: {
+            absolute_expires_at: live(), created_at: new Date().toISOString(), hr_id: null, id: sessionId, idle_expires_at: live(), last_seen_at: new Date().toISOString(),
+            login_id: "TEST-dm", revoked_at: null, revoked_reason: null, role: "District Manager", session_version: 1,
+          },
+          auth_user: over.account ?? account(),
+          employee: over.employee === undefined ? { employment_status: "active", last_working_date: null } : over.employee,
+          employee_key: over.key === undefined ? "DM-1" : over.key,
+          employee_lookup_failed: over.failed ?? false,
+        }),
+      },
+      tables: { app_error_events: [], audit_logs: [], employees: [person("DM-1", null, "District Manager")] },
+    }, async () => {
+      const token = createSessionToken({ hrId: null, loginId: "TEST-dm", maxAgeSeconds: 600, role: "District Manager", sessionId, sessionVersion: 1 });
+      try {
+        const state = await resolveSessionState(token, { allowRecentCopy: false });
+        answer = state ? String(state.access.hrId).toUpperCase() : "refused";
+      } catch {
+        answer = "try again";
+      }
+    }, { env: { PHOENIX_AUTH_SECRET: "fewer-employees-reads-test-only-secret" } });
+    return [answer, seen.filter((entry) => entry.kind === "read" && entry.table === "employees").length];
+  };
+  assert.deepEqual(await check("persona-1"), ["DM-1", 0], "the employee she mirrors came with the login call, so nothing is read again");
+  assert.deepEqual(await check("persona-2", { employee: { employment_status: "resigned", last_working_date: "2026-01-01" } }), ["refused", 0], "a test account still stops the day that person leaves");
+  assert.deepEqual(await check("persona-3", { employee: null, failed: true }), ["try again", 0], "an employee who could not be read never lets the test account in");
+  assert.deepEqual(await check("persona-4", { employee: null, key: null }), ["DM-1", 1], "a database that did not read the mirrored person is never trusted: she is read here");
+  assert.deepEqual(await check("persona-5", { key: "DM-9" }), ["DM-1", 1], "nor is an answer about somebody else");
+  assert.deepEqual(await check("persona-6", { account: account({ hr_id: "DM-1" }) }), ["refused", 0], "a test account with an HR id of its own is still refused");
+  assert.deepEqual(await check("persona-7", { account: account({ test_persona_of_hr_id: null }), employee: null, key: null }), ["refused", 0], "and one that mirrors nobody");
+}
+
 export async function runFewerEmployeesReadsTests() {
   await photoChecks();
   await rosterChecks();
+  await testAccountLoginChecks();
 }
