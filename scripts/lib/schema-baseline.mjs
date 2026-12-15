@@ -278,6 +278,7 @@ export const RESTORE_PG_MAJOR = 17;
  * extensions.similarity (pg_trgm) and extensions.pg_stat_statements. plpgsql ships with every database.
  * A new extension a migration starts using turns the weekly restore red until it is added here.
  * vector (pgvector) since 15 Dec 2026: the CV meaning search (20261215002416_cv_meaning_search_pgvector.sql).
+ * pgroonga since 15 Dec 2026: CV Lookup's Arabic name search (20261215021605_cv_lookup_arabic_name_search.sql).
  */
 export const PRODUCTION_EXTENSIONS = [
   // hypopg BEFORE index_advisor, which requires it; pgaudit sits in public, where production installed it
@@ -289,6 +290,7 @@ export const PRODUCTION_EXTENSIONS = [
   { name: "pg_stat_statements", schema: "extensions" },
   { name: "pg_trgm", schema: "extensions" },
   { name: "pgcrypto", schema: "extensions" },
+  { name: "pgroonga", schema: "extensions" },
   { name: "supabase_vault", schema: "vault" },
   { name: "uuid-ossp", schema: "extensions" },
   { name: "vector", schema: "extensions" },

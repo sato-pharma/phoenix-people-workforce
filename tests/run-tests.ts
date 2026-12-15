@@ -3127,6 +3127,7 @@ import { runNeedsYouCeoSingleProducerTests } from "./needs-you-ceo-single-produc
 import { runNeedsYouSourceSchedulingTests } from "./needs-you-source-scheduling.test.ts";
 import { runUnpublishedClosingsTests } from "./unpublished-closings.test.ts";
 import { runPayrollAwaitingPublishTests } from "./payroll-awaiting-publish.test.ts";
+import { runNeedsYouReadsSideBySideTests } from "./needs-you-reads-side-by-side.test.ts";
 import { runSeniorDistrictManagerTitleTests } from "./senior-district-manager-title.test.ts";
 import { runHiringDocumentsExportWorkbookTests } from "./hiring-documents-export-workbook.test.ts";
 import { runSeniorMedicalRepresentativeTitleTests } from "./senior-medical-representative-title.test.ts";
@@ -3486,6 +3487,11 @@ import { runTrainingBadgesTests } from "./training-badges.test.ts";
 import { runClosingDetailsBrowserFilterTests } from "./closing-details-browser-filter.test.ts";
 import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
 import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
+import { runArabicFoldTests } from "./arabic-fold.test.ts";
+import { runTelegramMiniAppTests } from "./telegram-mini-app.test.ts";
+import { runRecruitmentIndexnowTests } from "./recruitment-indexnow.test.ts";
+import { runCvDoclingTests } from "./cv-docling.test.ts";
+import { runSearchConsoleIndexWatchTests } from "./search-console-index-watch.test.ts";
 import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
 import { runPhotonGeocoderTests } from "./photon-geocoder.test.ts";
 import { runMapArabicTextTests } from "./map-arabic-text.test.ts";
@@ -12508,6 +12514,10 @@ await runTest(
   runPayrollAwaitingPublishTests,
 );
 await runTest(
+  "the two Needs You sources that kept timing out ask their independent reads together, counted in rounds rather than milliseconds: payroll awaiting publish starts the held balances beside the open runs and loadHeldBalances reads the months, every month's settlements, releases, corrections and entered amounts at once (3 rounds where the chain was 11 plus one per published month), and the contract renewals dashboard reads the two contract tables beside the employee list and every 50-date recommendation chunk at once (one round more than the employee list, where it was one more plus a round per chunk), with the same answers and every table still read",
+  runNeedsYouReadsSideBySideTests,
+);
+await runTest(
   "the Needs You board never under-reports: one dead source among fifteen live ones makes the clean board UNPROVABLE and keeps the all-clear sentence off the render (which is gated on allClearProvable and never on yours.length, also zero when every source is dead), a permission refusal stays a TRUE zero that does NOT spend the all-clear so nine refusals cannot become nine permanent amber rows, a failed source reports itemCount null rather than 0, the every-source band carries one row per NeedsYouSourceId for all-ok, all-failed, mixed AND nothing-reported-at-all (classify.ts walks the registry, so a source lost to a dropped await arrives as amber instead of vanishing), the adapter registry and the source union are the same set in both directions, every yours row has an href or an externalUrl, the headline counts only what is his, oldest sorts first with an undated row last, nothing printed carries an ellipsis, and could-not-be-read is band ONE",
   runNeedsYouNeverUnderReportsTests,
 );
@@ -13631,6 +13641,11 @@ await runTest("Training passed badges (15 Dec 2026): HR records a pass (a named 
 await runTest("Monthly Closing Details filtered in the browser (DuckDB-WASM): user text is always a bound parameter, an unknown column is refused, nothing ever sums, averages, groups or counts a figure, the rows are the Details loader's own, and the engine is served from our origin and loaded only on demand", runClosingDetailsBrowserFilterTests);
 await runTest("CV meaning search, two halves merged (15 Dec 2026): Claude's widened words (typed text first, contact-like words dropped, capped; more words matched ranks higher) and the pgvector meaning vectors run at once and merge by rank, a CV found both ways first with both reasons; unavailable only when both halves are down; the CV Lookup gate is asserted in both halves before any AI call; a CV is read for meaning from professional content only and never from the job applied for alone; the route keeps the fence, the audit row and the throttled background refresh; the vector table stays away from the browser roles", runCvMeaningSearchTests);
 await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
+await runTest("Arabic name fold (alef, yaa, taa marbuta, diacritics; the SQL fold matches the TS fold)", runArabicFoldTests);
+await runTest("Telegram Mini App (signed init data, freshness, linked approver, money stays on its screen)", runTelegramMiniAppTests);
+await runTest("IndexNow ping after a careers card is published or closed (satopharma.com addresses only, after the website answered, never fails the press)", runRecruitmentIndexnowTests);
+await runTest("Docling CV reader (dormant until DOCLING_URL; https only off this machine; any failure falls back to the local reader)", runCvDoclingTests);
+await runTest("Search Console: every open careers page is checked on Google weekly, never by email", runSearchConsoleIndexWatchTests);
 await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
 await runTest("Photon, the free OpenStreetMap geocoder (15 Dec 2026): the outstation destination map's last backup after Google and its only caller — only a place-level answer inside Egypt is taken, a shop, an answer abroad or outside Egypt's box is refused, the search is held to Egypt's box, an empty name asks nothing, and an error or a network failure is null, never a throw", runPhotonGeocoderTests);
 await runTest("Arabic on the maps reads the right way round (15 Dec 2026): the map engine loads the same-origin right-to-left shaper once and lazily, and every brick name inside an English sentence on Territory Management and in the residence reasons is isolated, so its brackets and kilometres stay put", runMapArabicTextTests);
