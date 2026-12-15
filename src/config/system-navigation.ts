@@ -2892,6 +2892,10 @@ const hrNavigationSectionSeeds = [
       // so this one reads "Fingerprint Report" as it does for the Finance Manager.
       { href: "/hr/workspace", icon: Briefcase, label: "My Workspace", permissions: [{ resource: "employee_profile" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
       { href: "/hr/workspace/leave-management/vacation-request", icon: CalendarCheck, label: "Request Vacation", permissions: [{ resource: "leave", action: "create" }] },
+      // Her OWN payslips (owner, 2026-12-15: "a payslip page to be able to check her own payslips"). The
+      // page reads the signed-in person's record alone. Like the report below it was only a tab inside
+      // My Workspace, with no row; the company Payslips Center stays fenced for her.
+      { href: "/hr/workspace/payslips", icon: ScrollText, label: "My Payslips", permissions: [{ resource: "payslips", action: "read" }], roles: ["HR Resourcing"], excludedRoles: ["Super Admin"] },
       // Her OWN vacation report (owner, 2026-12-01: "to track her requests not the company requests")
       // — each request with its approval steps, and the My Balance tab with how her balance moved.
       // The page reads her alone: getVacationVisibilityScope gives HR Resourcing SELF. It was only a
