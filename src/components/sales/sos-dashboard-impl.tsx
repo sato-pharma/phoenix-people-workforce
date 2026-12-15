@@ -517,27 +517,27 @@ export function SosDashboard({
         }
         aside={
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-[6px] border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-              <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-300">Total Value</p>
-              <p className="mt-1 text-xl font-black text-white">{summary ? compactEGP(summary.totalValue) : "—"}</p>
+            <div className="rounded-[6px] border border-phx-line bg-white px-4 py-3">
+              <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-500">Total Value</p>
+              <p className="mt-1 text-xl font-black text-phx-ink">{summary ? compactEGP(summary.totalValue) : "—"}</p>
               {deltas?.totalValue.deltaPct != null ? (
-                <p className={`mt-0.5 flex items-center gap-1 text-phx-xs font-black ${deltas.totalValue.deltaPct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                <p className={`mt-0.5 flex items-center gap-1 text-phx-xs font-black ${deltas.totalValue.deltaPct >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
                   {deltas.totalValue.deltaPct >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                   {`${deltas.totalValue.deltaPct >= 0 ? "+" : ""}${(deltas.totalValue.deltaPct * 100).toFixed(1)}% MoM`}
                 </p>
               ) : null}
               {yoyDeltas?.totalValue.deltaPct != null ? (
-                <p className={`mt-0.5 flex items-center gap-1 text-phx-xs font-black ${yoyDeltas.totalValue.deltaPct >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                <p className={`mt-0.5 flex items-center gap-1 text-phx-xs font-black ${yoyDeltas.totalValue.deltaPct >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
                   {yoyDeltas.totalValue.deltaPct >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
                   {`${yoyDeltas.totalValue.deltaPct >= 0 ? "+" : ""}${(yoyDeltas.totalValue.deltaPct * 100).toFixed(1)}% YoY`}
                 </p>
               ) : null}
             </div>
-            <div className="rounded-[6px] border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-              <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-300">Top Distributor</p>
-              <p className="mt-1 text-sm font-black text-white whitespace-nowrap">{topDistributor?.label ?? "—"}</p>
+            <div className="rounded-[6px] border border-phx-line bg-white px-4 py-3">
+              <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-500">Top Distributor</p>
+              <p className="mt-1 text-sm font-black text-phx-ink whitespace-nowrap">{topDistributor?.label ?? "—"}</p>
               {topDistributor ? (
-                <p className="mt-0.5 text-phx-xs font-bold text-slate-300">{formatPercent(topDistributor.share, { digits: 1 })} of value</p>
+                <p className="mt-0.5 text-phx-xs font-bold text-slate-600">{formatPercent(topDistributor.share, { digits: 1 })} of value</p>
               ) : null}
             </div>
           </div>

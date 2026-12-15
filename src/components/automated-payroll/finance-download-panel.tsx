@@ -137,7 +137,7 @@ export function FinanceDownloadPanel({ initialMonth, initialYear }: { initialMon
         variant="outline"
         disabled={busy}
         onClick={() => void load(month, year)}
-        className="h-10 border-white/25 bg-white/10 font-bold text-white hover:bg-white/20"
+        className="h-10 border-phx-line bg-white font-bold text-phx-ink-2 hover:bg-phx-paper"
       >
         {busy ? "Checking…" : "Check again"}
       </Button>

@@ -44,20 +44,20 @@ export default async function AdminWeeklyPlansPage({
         icon={<CalendarDays className="h-3.5 w-3.5" />}
         title="Weekly / Monthly Plans"
         aside={
-          <div className="grid min-w-[260px] gap-2 text-xs font-bold text-slate-200 sm:grid-cols-2 lg:grid-cols-1">
-            <div className="border border-white/15 bg-white/10 p-3 backdrop-blur">
-              <div className="flex items-center gap-2 text-orange-100">
+          <div className="grid min-w-[260px] gap-2 text-xs font-bold text-phx-ink-2 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="border border-phx-line bg-white p-3">
+              <div className="flex items-center gap-2 text-orange-700">
                 <ClipboardCheck className="h-4 w-4" />
                 Plans moved
               </div>
-              <p className="mt-1 text-phx-xs leading-4 text-slate-300">Weekly plans are made and approved in Phoenix CRM.</p>
+              <p className="mt-1 text-phx-xs leading-4 text-slate-600">Weekly plans are made and approved in Phoenix CRM.</p>
             </div>
-            <div className="border border-white/15 bg-white/10 p-3 backdrop-blur">
-              <div className="flex items-center gap-2 text-emerald-100">
+            <div className="border border-phx-line bg-white p-3">
+              <div className="flex items-center gap-2 text-emerald-700">
                 <ShieldCheck className="h-4 w-4" />
                 HR acknowledgement
               </div>
-              <p className="mt-1 text-phx-xs leading-4 text-slate-300">Every decision and acknowledgement here stays visible.</p>
+              <p className="mt-1 text-phx-xs leading-4 text-slate-600">Every decision and acknowledgement here stays visible.</p>
             </div>
           </div>
         }

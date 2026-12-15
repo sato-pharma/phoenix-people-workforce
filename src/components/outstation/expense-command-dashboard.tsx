@@ -129,7 +129,7 @@ export function ExpenseCommandDashboard({
     <div className="space-y-5">
       <AdminPageHero
         eyebrow="Outstation Intelligence"
-        icon={<Radar className="h-3.5 w-3.5 text-orange-300" />}
+        icon={<Radar className="h-3.5 w-3.5" />}
         title="Outstation Expense Command Center"
         description="Every outstation expense — historical uploads, live employee submissions, and admin manual entries — unified with a live spend heatmap, cross-filters, and one-click export."
         actions={
@@ -137,7 +137,7 @@ export function ExpenseCommandDashboard({
             <button
               type="button"
               onClick={() => setRefreshKey((key) => key + 1)}
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-phx-paper transition-colors hover:border-white/30"
+              className="inline-flex items-center gap-2 rounded-full border border-phx-line bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-phx-ink-2 transition-colors hover:bg-phx-paper"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
             </button>

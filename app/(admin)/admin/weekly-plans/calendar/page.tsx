@@ -37,20 +37,20 @@ export default async function AdminPlanningCalendarPage() {
         icon={<CalendarRange className="h-3.5 w-3.5" />}
         title="Company Planning Calendar"
         aside={
-          <div className="grid min-w-[260px] gap-2 text-xs font-bold text-slate-200 sm:grid-cols-2 lg:grid-cols-1">
-            <div className="border border-white/15 bg-white/10 p-3 backdrop-blur">
-              <div className="flex items-center gap-2 text-orange-100">
+          <div className="grid min-w-[260px] gap-2 text-xs font-bold text-phx-ink-2 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="border border-phx-line bg-white p-3">
+              <div className="flex items-center gap-2 text-orange-700">
                 <CalendarDays className="h-4 w-4" />
                 Plan coverage
               </div>
-              <p className="mt-1 text-phx-xs leading-4 text-slate-300">Weekly and monthly submissions in one calendar.</p>
+              <p className="mt-1 text-phx-xs leading-4 text-slate-600">Weekly and monthly submissions in one calendar.</p>
             </div>
-            <div className="border border-white/15 bg-white/10 p-3 backdrop-blur">
-              <div className="flex items-center gap-2 text-amber-100">
+            <div className="border border-phx-line bg-white p-3">
+              <div className="flex items-center gap-2 text-amber-700">
                 <TriangleAlert className="h-4 w-4" />
                 Conflict signals
               </div>
-              <p className="mt-1 text-phx-xs leading-4 text-slate-300">Same-line overlaps stay visible for review.</p>
+              <p className="mt-1 text-phx-xs leading-4 text-slate-600">Same-line overlaps stay visible for review.</p>
             </div>
           </div>
         }

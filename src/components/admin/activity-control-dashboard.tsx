@@ -983,14 +983,14 @@ export function ActivityControlDashboard({
 
   const heroActions = (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="inline-flex items-center rounded-full border border-white/20 bg-white/10 p-0.5 backdrop-blur">
+      <div className="inline-flex items-center rounded-full border border-phx-line bg-white p-0.5">
         {RANGE_OPTIONS.map((option) => (
           <button
             key={option.days}
             type="button"
             onClick={() => changeRange(option.days)}
             className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-              option.days === days ? "bg-phx-accent text-white" : "text-slate-200 hover:text-white"
+              option.days === days ? "bg-phx-accent text-white" : "text-phx-ink-2 hover:text-phx-ink"
             }`}
           >
             {option.label}
@@ -1007,7 +1007,7 @@ export function ActivityControlDashboard({
       <button
         type="button"
         onClick={() => changeRange(days)}
-        className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold text-phx-paper backdrop-blur transition hover:bg-white/[0.16]"
+        className="inline-flex items-center gap-2 rounded-full border border-phx-line bg-white px-3 py-2 text-sm font-semibold text-phx-ink-2 transition hover:bg-phx-paper"
       >
         {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
         Refresh

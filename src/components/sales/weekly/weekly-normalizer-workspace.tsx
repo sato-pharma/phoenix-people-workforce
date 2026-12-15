@@ -346,8 +346,8 @@ export function WeeklyNormalizerWorkspace({
           <>
             <AdminInsightChip>Codes Product / Branch → Region / Area</AdminInsightChip>
             <AdminInsightChip tone="orange">Drop the raw weekly file as-is</AdminInsightChip>
-            <Link className="inline-flex items-center gap-1 text-xs font-semibold text-orange-400 transition hover:text-orange-300 hover:underline" href="/sales/weekly/mapping"><Database className="h-3.5 w-3.5" /> Weekly Mapping</Link>
-            <Link className="inline-flex items-center gap-1 text-xs font-semibold text-white/70 transition hover:text-white hover:underline" href="/sales/weekly"><Upload className="h-3.5 w-3.5" /> Weekly Upload</Link>
+            <Link className="inline-flex items-center gap-1 text-xs font-semibold text-orange-700 transition hover:text-orange-800 hover:underline" href="/sales/weekly/mapping"><Database className="h-3.5 w-3.5" /> Weekly Mapping</Link>
+            <Link className="inline-flex items-center gap-1 text-xs font-semibold text-phx-ink-2 transition hover:text-phx-ink hover:underline" href="/sales/weekly"><Upload className="h-3.5 w-3.5" /> Weekly Upload</Link>
           </>
         )}
         description="Drop a raw weekly distributor sheet untouched. The normalizer translates the distributor's own item codes into Phoenix products and its own branches into Region + Area, then shows exactly what did not resolve. Map each unknown once (in bulk) and it is remembered for every future weekly upload. Nothing is imported here — this only teaches the dictionary."
