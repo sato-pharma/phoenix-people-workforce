@@ -92,6 +92,20 @@ export function runRecruitmentHiringAnalyticsLayoutTests() {
       + "reader to divide the two",
   );
 
+  // Every bar is drawn on the same length, or a smaller count can draw a longer bar: at 375px the share's
+  // width came out of its own row's bar, and 97 offers (34px) outdrew 127 interviewed (28px).
+  const funnelRows = view.slice(view.indexOf("function FunnelRows("), view.indexOf("function SourceOfHireSection("));
+  const barColumn = funnelRows.slice(funnelRows.indexOf('<div className="min-w-0">'), funnelRows.indexOf("</div>"));
+  assert.match(barColumn, /% of \{previousLabel\}/, "the share sits under the bar, never in a column that narrows it");
+  assert.match(funnelRows, /<span className="w-12 text-right/, "and the count's column is one width on every row");
+
+  // A step with no honest share shows its count and the reason, under the name where it can wrap.
+  assert.match(
+    view,
+    /className="[^"]*break-words[^"]*">\{step\.whyNoShare\}/,
+    "a bare count with nothing beside it reads as a missing figure - the card must print why there is no share",
+  );
+
   // ── the page itself: no portal twin, and the permission is the gate ─────────────────────────
   const page = readFileSync("app/(admin)/recruitment/hiring-analytics/page.tsx", "utf8");
   assert.match(
