@@ -18,19 +18,21 @@ import {
 } from "@/lib/google-maps/browser";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import {
-  MY_MAP_LAYER_COLOUR,
-  MY_MAP_LAYER_LABEL,
   MY_MAP_LAYERS,
   myMapPerListText,
-  type MyMapLayer,
 } from "@/lib/phoenix-crm/my-map-rules";
 import {
   EMPTY_HEXAGON_STROKE,
-  hexagonCount,
+  HEXAGON_COLOUR,
+  HEXAGON_COLOUR_BY_LABEL,
+  HEXAGON_OPEN_DATA,
+  HEXAGON_OPEN_DATA_SOURCE,
+  type HexagonColourBy,
   hexagonCustomerWord,
   hexagonLegend,
   hexagonMax,
   hexagonPaint,
+  hexagonValue,
   territoryHexagonPopupHtml,
   type TerritoryHexagonView,
 } from "@/lib/territory-management/hexagon-rules";
@@ -167,7 +169,8 @@ export function TerritoryMapWorkspace({
 
   // ── hexagons: off until pressed; coloured by ONE list at a time, the three counts never added ──
   const [hexagonsOn, setHexagonsOn] = useState(false);
-  const [hexagonList, setHexagonList] = useState<MyMapLayer>("AM");
+  // One figure at a time: a customer list, or one open-data fact (population, pharmacies on the open map).
+  const [hexagonList, setHexagonList] = useState<HexagonColourBy>("AM");
   const [hexagonView, setHexagonView] = useState<TerritoryHexagonView | null>(null);
   const [hexagonKey, setHexagonKey] = useState("");
   const hexLayer = useRef<MapHexLayerHandle | null>(null);
@@ -270,6 +273,7 @@ export function TerritoryMapWorkspace({
           territories: 0,
           unavailable: true,
           withoutPin: { AM: 0, PM: 0, Pharmacy: 0 },
+          openData: false,
         });
       })
       .finally(() => {
@@ -444,9 +448,13 @@ export function TerritoryMapWorkspace({
   }, [colourFor, data, maps]);
 
   const hexagonsCurrent = hexagonKey === `${lineCode}|${selectedAreas.join(",")}`;
+  // An open-data choice falls back to AM when those figures could not be read.
+  const hexagonColourBy: HexagonColourBy =
+    hexagonView && !hexagonView.openData && (HEXAGON_OPEN_DATA as readonly string[]).includes(hexagonList) ? "AM" : hexagonList;
+  const hexagonOpenChoice = hexagonColourBy === "Population" || hexagonColourBy === "OpenPharmacies" ? hexagonColourBy : null;
   const hexagonScaleMax = useMemo(
-    () => (hexagonView ? hexagonMax(hexagonView.hexagons, hexagonList) : 0),
-    [hexagonList, hexagonView],
+    () => (hexagonView ? hexagonMax(hexagonView.hexagons, hexagonColourBy) : 0),
+    [hexagonColourBy, hexagonView],
   );
 
   // ── draw the hexagons: one layer for every cell, under the area outlines and the brick pins ──
@@ -458,9 +466,9 @@ export function TerritoryMapWorkspace({
       return;
     }
     const shapes = hexagonView.hexagons.map((hexagon) => ({
-      ...hexagonPaint(hexagonCount(hexagon, hexagonList), hexagonScaleMax, hexagonList),
+      ...hexagonPaint(hexagonValue(hexagon, hexagonColourBy), hexagonScaleMax, hexagonColourBy),
       boundary: hexagon.boundary,
-      html: territoryHexagonPopupHtml(hexagon, hexagonList),
+      html: territoryHexagonPopupHtml(hexagon, hexagonColourBy, hexagonView.openData),
       id: hexagon.cell,
     }));
     if (hexLayer.current) {
@@ -469,7 +477,7 @@ export function TerritoryMapWorkspace({
     } else {
       hexLayer.current = new maps.HexLayer({ hexagons: shapes, map });
     }
-  }, [canSeeHexagons, hexagonList, hexagonScaleMax, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
+  }, [canSeeHexagons, hexagonColourBy, hexagonScaleMax, hexagonView, hexagonsCurrent, hexagonsOn, maps]);
 
   // Let go of the hexagons when the screen goes.
   useEffect(() => {
@@ -755,22 +763,18 @@ export function TerritoryMapWorkspace({
           <div className="space-y-2 border-b px-3 py-2 text-sm">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">Colour by</span>
-              {MY_MAP_LAYERS.map((list) => {
-                const active = hexagonList === list;
+              {[...MY_MAP_LAYERS, ...(hexagonView?.openData ? HEXAGON_OPEN_DATA : [])].map((by) => {
+                const active = hexagonColourBy === by;
                 return (
                   <button
                     aria-pressed={active}
                     className="border px-3 py-1 text-sm transition"
-                    key={list}
-                    onClick={() => setHexagonList(list)}
-                    style={
-                      active
-                        ? { backgroundColor: MY_MAP_LAYER_COLOUR[list], borderColor: MY_MAP_LAYER_COLOUR[list], color: "#fff" }
-                        : undefined
-                    }
+                    key={by}
+                    onClick={() => setHexagonList(by)}
+                    style={active ? { backgroundColor: HEXAGON_COLOUR[by], borderColor: HEXAGON_COLOUR[by], color: "#fff" } : undefined}
                     type="button"
                   >
-                    {MY_MAP_LAYER_LABEL[list]}
+                    {HEXAGON_COLOUR_BY_LABEL[by]}
                   </button>
                 );
               })}
@@ -784,7 +788,13 @@ export function TerritoryMapWorkspace({
             ) : hexagonView ? (
               <>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="text-muted-foreground">{hexagonCustomerWord(hexagonList)} customers in a hexagon:</span>
+                  <span className="text-muted-foreground">
+                    {hexagonColourBy === "Population"
+                      ? "People in a hexagon:"
+                      : hexagonColourBy === "OpenPharmacies"
+                        ? "Pharmacies on the open map in a hexagon:"
+                        : `${hexagonCustomerWord(hexagonColourBy)} customers in a hexagon:`}
+                  </span>
                   <span className="flex items-center gap-1">
                     <span
                       aria-hidden="true"
@@ -798,14 +808,16 @@ export function TerritoryMapWorkspace({
                       <span
                         aria-hidden="true"
                         className="inline-block size-3"
-                        style={{ backgroundColor: MY_MAP_LAYER_COLOUR[hexagonList], opacity: step.opacity }}
+                        style={{ backgroundColor: HEXAGON_COLOUR[hexagonColourBy], opacity: step.opacity }}
                       />
                       {step.label}
                     </span>
                   ))}
                 </div>
                 <p className="text-muted-foreground">
-                  Each hexagon is about 5 km². Tap one for its AM, PM and pharmacy counts side by side.
+                  Each hexagon is about 5 km². Tap one for its AM, PM and pharmacy counts side by side
+                  {hexagonView.openData ? ", with its population and the pharmacies on the open map on a line of their own." : "."}
+                  {hexagonOpenChoice ? ` ${HEXAGON_OPEN_DATA_SOURCE[hexagonOpenChoice]}` : ""}
                   {myMapPerListText(hexagonView.withoutPin) !== "None"
                     ? ` Not on the map, with no pin yet: ${myMapPerListText(hexagonView.withoutPin)}.`
                     : ""}
