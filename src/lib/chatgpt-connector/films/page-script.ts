@@ -135,6 +135,8 @@ function makeMasker(nameIndex) {
 }
 `;
 
+// The caption strip is centred by its margins: centred by `left: 50%` it could only ever be half the screen wide,
+// so a caption that fits on one line dropped its last word onto a second (measured 15 Dec 2026 at 1440).
 const OVERLAY_CSS = `
 :host { all: initial; }
 .film-title { position: fixed; inset: 0; z-index: 2147483646; display: none; background: #000000; color: #fafafa;
@@ -144,13 +146,14 @@ const OVERLAY_CSS = `
 .film-title .rule { width: 72px; height: 4px; background: #f97316; margin-bottom: 3.2vh; }
 .film-title h1 { font-size: clamp(30px, 5.2vw, 76px); line-height: 1.08; font-weight: 700; margin: 0; letter-spacing: -0.01em; max-width: 18ch; }
 .film-title p { font-size: clamp(14px, 1.5vw, 22px); color: #a1a1aa; margin: 2.6vh 0 0; letter-spacing: 0.08em; text-transform: uppercase; }
-.film-cap { position: fixed; left: 50%; bottom: 5.5vh; transform: translateX(-50%); z-index: 2147483647; display: none;
+.film-cap { position: fixed; left: 0; right: 0; bottom: 5.5vh; margin: 0 auto; width: fit-content; box-sizing: border-box; z-index: 2147483647; display: none;
   max-width: min(1100px, 86vw); background: rgba(11, 11, 12, 0.86); color: #fafafa; padding: 14px 26px 16px;
   font-family: "Noto Sans", "Noto Sans Arabic", "Segoe UI", Arial, sans-serif; text-align: center; border-top: 3px solid #f97316; }
 .film-cap.on { display: block; }
 .film-cap .label { display: block; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: #fdba74; margin-bottom: 6px; }
+.film-cap[dir="rtl"] .label { font-size: 18px; letter-spacing: 0; }
 .film-cap .label:empty { display: none; }
-.film-cap .text { font-size: clamp(18px, 1.9vw, 28px); line-height: 1.35; font-weight: 500; }
+.film-cap .text { font-size: clamp(18px, 1.9vw, 28px); line-height: 1.35; font-weight: 500; text-wrap: balance; }
 .film-cap .text:empty { display: none; }
 `;
 

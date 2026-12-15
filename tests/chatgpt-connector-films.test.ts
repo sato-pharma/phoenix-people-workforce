@@ -8,7 +8,8 @@
  *
  *   1. The script check: twenty minutes at most, a page scene must name its page, and the capture
  *      fence's own refusal is passed through word for word.
- *   2. The captions: no cue longer than two lines, and the last one ends exactly with the voice.
+ *   2. The captions: no cue longer than two lines, the last one ends exactly with the voice, and the strip
+ *      they are drawn on may use the screen's width.
  *   3. The masker, evaluated from the SAME string the page runs: names swapped the same way every time,
  *      emails swapped, runs of three digits or more changed, dates, times and years kept.
  *   4. The ffmpeg helpers: each frame held until the next, and the duration read from ffmpeg's report.
@@ -35,7 +36,7 @@ import {
   type SpeechSocket,
 } from "@/lib/ai/gemini-speech";
 import { CONNECTOR_STREAM_DIRECT_BYTES, connectorFileGoesBySignedAddress } from "@/lib/chatgpt-connector/files";
-import { MASK_CORE } from "@/lib/chatgpt-connector/films/page-script";
+import { buildFilmPageScript, MASK_CORE } from "@/lib/chatgpt-connector/films/page-script";
 import { englishNamesIn, NARRATION_TAKES, narrationSlips, recordNarration, type NarrationTools } from "@/lib/chatgpt-connector/films/narration";
 import { frameConcatList, parseFfmpegDurationMs, segmentArgs } from "@/lib/chatgpt-connector/films/render";
 import {
@@ -114,6 +115,14 @@ function captions() {
   assert.equal(cues.map((c) => c.text).join(" ").replace(/\s+/g, " "), narration.replace(/\s+/g, " ").trim(), "no word is lost or added");
   assert.deepEqual(splitCaptionCues("", 5_000), [], "a silent scene has no captions");
   assert.deepEqual(splitCaptionCues("Hello.", 0), [], "no voice, no captions");
+
+  // Centred by `left: 50%`, the strip could never be wider than half the screen and dropped its last word onto a
+  // second line (the first film, 15 Dec 2026).
+  const page = buildFilmPageScript({ names: [], lockupDataUri: null, rtl: true });
+  const strip = /\.film-cap \{[^}]*\}/.exec(page)?.[0] ?? "";
+  assert.match(strip, /left: 0; right: 0;.*margin: 0 auto;/, "the caption strip is centred by its margins");
+  assert.doesNotMatch(strip, /left: 50%/, "never by half the screen");
+  assert.match(page, /\.film-cap\[dir=\\"rtl\\"\] \.label \{ font-size: 18px; letter-spacing: 0; \}/, "an Arabic label is large enough to read");
 }
 
 type MaskCore = { buildNameIndex: (names: string[]) => unknown; makeMasker: (index: unknown) => (text: string) => string };
