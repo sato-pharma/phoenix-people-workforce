@@ -3628,11 +3628,11 @@ async function runTest(name: string, execute: () => void | Promise<void>) {
     console.error(`FAIL ${name}`);
     console.error(error);
   } finally {
+    writeWatchMarker?.(`PHX_TEST_END ${watchId}\n`);
     if (globalThis.fetch !== suiteFetch) {
       globalThis.fetch = suiteFetch;
       console.log(`NOTE ${execute.name} left its stand-in fetch behind; the real one is back.`);
     }
-    writeWatchMarker?.(`PHX_TEST_END ${watchId}\n`);
   }
 }
 
