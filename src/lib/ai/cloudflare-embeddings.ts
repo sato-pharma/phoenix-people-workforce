@@ -22,6 +22,10 @@
 // same overflow on synthetic text), while each CV alone and ten together were read fine. So a batch is cut by
 // its total length (CLOUDFLARE_EMBEDDING_BATCH_CHARS), never by a count alone.
 //
+// WHAT IT COSTS IS TRACED (15 Dec 2026). Every answer carries the tokens it read in `result.meta` (measured on
+// production: `cost_metric_name_1: "input_tokens"`, `cost_metric_value_1: 16` for two short texts), and the call
+// passes their total to its trace, so Langfuse prices it ($0.012 per million input tokens, Cloudflare's price).
+//
 // A Cloudflare refusal of the daily allowance is `rate_limited` (it ends by itself at midnight UTC), never
 // `quota_exceeded`, so it never pages the owner to top up an account that has nothing to top up.
 
@@ -84,6 +88,23 @@ export function cloudflareRefusalFrom(body: unknown): string | null {
   return code ? `${message} (code ${code})`.trim() : message;
 }
 
+/**
+ * The input tokens one Workers AI answer says it read (`result.meta`, the cost metric named "input_tokens"), or
+ * undefined when it does not say — never a zero. Pure, so the test reads the real shape.
+ */
+export function cloudflareInputTokensFrom(body: unknown): number | undefined {
+  const result = body && typeof body === "object" ? (body as { result?: unknown }).result : undefined;
+  const meta = result && typeof result === "object" ? (result as { meta?: unknown }).meta : undefined;
+  if (!meta || typeof meta !== "object") return undefined;
+  const fields = meta as Record<string, unknown>;
+  for (const slot of [1, 2, 3]) {
+    if (fields[`cost_metric_name_${slot}`] !== "input_tokens") continue;
+    const value = fields[`cost_metric_value_${slot}`];
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+  }
+  return undefined;
+}
+
 /** Whether Workers AI can make a meaning vector at all: its token is set. */
 export function canCreateCloudflareEmbeddings(env: CloudflareEnv = process.env): boolean {
   return Boolean(env.CLOUDFLARE_AI_TOKEN?.trim());
@@ -130,13 +151,14 @@ export type CreateCloudflareEmbeddingsParams = {
 export async function createCloudflareEmbeddings(
   params: CreateCloudflareEmbeddingsParams,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ model: string; vectors: number[][] }> {
+): Promise<{ inputTokens?: number; model: string; vectors: number[][] }> {
   const component = params.component ?? "openai_client";
   const startedAt = Date.now();
-  const record = (status: "error" | "success", errorCode?: PhoenixOpenAiErrorCode) =>
+  const record = (status: "error" | "success", errorCode?: PhoenixOpenAiErrorCode, inputTokens?: number) =>
     recordAiCall({
       component,
       ...(errorCode ? { errorCode } : {}),
+      ...(inputTokens !== undefined ? { inputTokens } : {}),
       latencyMs: Date.now() - startedAt,
       model: CLOUDFLARE_EMBEDDING_MODEL,
       provider: "cloudflare",
@@ -152,21 +174,25 @@ export async function createCloudflareEmbeddings(
   }
 
   const vectors: number[][] = [];
+  // The tokens every request read, for the trace; one request that does not say leaves the total unknown, never short.
+  let inputTokens: number | undefined = 0;
   for (const request of cloudflareRequestsFor(input)) {
-    vectors.push(...(await readOneRequest(request, token, params.timeoutMs, fetchImpl, record)));
+    const answer = await readOneRequest(request, token, params.timeoutMs, fetchImpl, record);
+    vectors.push(...answer.vectors);
+    inputTokens = inputTokens === undefined || answer.inputTokens === undefined ? undefined : inputTokens + answer.inputTokens;
   }
-  record("success");
-  return { model: CLOUDFLARE_EMBEDDING_MODEL, vectors };
+  record("success", undefined, inputTokens);
+  return { ...(inputTokens !== undefined ? { inputTokens } : {}), model: CLOUDFLARE_EMBEDDING_MODEL, vectors };
 }
 
-/** One Workers AI request: its vectors in order, or a thrown PhoenixOpenAiError recorded on the AI board. */
+/** One Workers AI request: its vectors in order and the tokens it read, or a thrown PhoenixOpenAiError recorded on the AI board. */
 async function readOneRequest(
   input: string[],
   token: string,
   timeoutMs: number | undefined,
   fetchImpl: typeof fetch,
   record: (status: "error" | "success", errorCode?: PhoenixOpenAiErrorCode) => void,
-): Promise<number[][]> {
+): Promise<{ inputTokens?: number; vectors: number[][] }> {
   let response: Response;
   try {
     response = await fetchImpl(CLOUDFLARE_EMBEDDING_URL, {
@@ -191,10 +217,11 @@ async function readOneRequest(
     });
   }
 
-  const vectors = cloudflareVectorsFrom(await response.json().catch(() => null), input.length);
+  const body: unknown = await response.json().catch(() => null);
+  const vectors = cloudflareVectorsFrom(body, input.length);
   if (!vectors) {
     record("error", "failed");
     throw new PhoenixOpenAiError("failed", "Workers AI answered with the wrong shape.");
   }
-  return vectors;
+  return { inputTokens: cloudflareInputTokensFrom(body), vectors };
 }

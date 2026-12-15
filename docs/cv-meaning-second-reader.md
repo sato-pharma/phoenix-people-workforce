@@ -77,3 +77,17 @@ breaks before anything runs. The run is safe to repeat, because an unchanged CV 
 
 On 15 Dec 2026 it stored 654 of 654 CVs in the bge-m3 space. The 53 candidates with no CV text have no vector
 in either space.
+
+## What it costs, in Langfuse
+
+Every Workers AI answer says how many tokens it read, in `result.meta`. Measured on production on 15 Dec 2026, two
+short texts came back with `cost_metric_name_1: "input_tokens"` and `cost_metric_value_1: 16`, next to the
+`neurons` it used. `cloudflareInputTokensFrom` reads that count. The call adds it up across every request it was
+split into and passes it to its trace as `inputTokens`. If one request does not say, the call sends no count
+rather than an undercount.
+
+Langfuse prices the model from a project model definition added on 15 Dec 2026: `@cf/baai/bge-m3`, match pattern
+`(?i)^(@cf/baai/bge-m3)$`, input at $0.000000012 a token. That is Cloudflare's published $0.012 per million input
+tokens (1,075 neurons a million). The free allowance of 10,000 neurons a day is not taken off, so Langfuse shows
+what the calls would cost on the paid plan. Langfuse prices a call when it arrives, so the calls made before this
+change stay unpriced.
