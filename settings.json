@@ -263,6 +263,15 @@
               "C:/Users/satoh/.claude/hooks/speak-on-request.mjs"
             ],
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "C:/Users/satoh/.claude/hooks/session-recall.mjs",
+              "prompt"
+            ],
+            "timeout": 10
           }
         ]
       }

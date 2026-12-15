@@ -249,3 +249,15 @@ a cloud session** (which reads the repo's own copy). The account of it:
 - **A module file nearing its cap is SPLIT, not trimmed** — and the broad glob stays with the module
   holding the golden rules, so the narrower siblings load *in addition* to it, never instead of it.
   Sales was the first: `sales-closing` + `sales-imports` + `sales-attribution` (2026-10-02).
+
+## Never answer him like a newcomer (owner, 2026-12-16)
+
+His words: "الميموري بتاعت السيشنز بقت ضعيفه جدا … انا ببقى في نص السيشن بسال سؤال، انا بحس ان هو مش عارف ان هو اول مره يشتغل في البروجكت … لازم يبقى يعني فاهم وعارف وفاكر."
+
+Measured over the four days before, in the Phoenix transcripts:
+- 385 compactions; one session 34 times. About 300,000 tokens became a summary of about 9,000 characters, and nothing sent the session back to its transcript before it answered.
+- The module-memory and trap hooks mark a module "seen" in `~/.claude/relay/state` and deliver once. A compaction removed the text but not the mark, so those rules never came back in that session.
+- 20 of 1,010 module keywords were Arabic: 8 of 84 Arabic messages reached a module, 355 of 988 English ones.
+- A resumed session holding 238,000 tokens of its own history answered "this session opened with your question and nothing before it".
+
+Fix: `~/.claude/hooks/session-recall.mjs` (SessionStart source compact, through `session-start-hooks.json`; UserPromptSubmit, in `settings.json`) and `hooks/lib/recall-glossary.mjs`. Checks: `--selftest`, `--explain "<message>"`, `--story <transcript>`. Off: `PHX_RECALL_OFF=1`. A message that misses its module gets its word added to the glossary.

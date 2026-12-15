@@ -5,8 +5,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 11907 | `534829bf71b5caa9` |
-| `docs/standing-rules-account.md` | 22849 | `b0eb26c48bb67472` |
+| `CLAUDE.md` | 12392 | `2349185eb56916c6` |
+| `docs/standing-rules-account.md` | 24244 | `e08861502619e4a2` |
 | `hooks/cloud-first-router.mjs` | 7651 | `1d21e968b7b785bc` |
 | `hooks/compact-summary-log.mjs` | 4793 | `3a0a55fdeba8da84` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
@@ -16,6 +16,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/hook-dispatch.mjs` | 19624 | `ebb6d5829dfda238` |
 | `hooks/lib-readonly.mjs` | 19845 | `8d9b48b705d1fa79` |
 | `hooks/lib-speak-launch.mjs` | 1088 | `017e622cf6ce2da0` |
+| `hooks/lib/recall-glossary.mjs` | 7712 | `0198bab97e5f7350` |
 | `hooks/memory-guard.mjs` | 25589 | `17623bfedd6aa98f` |
 | `hooks/merge-checks-guard.mjs` | 21011 | `5b772ca6e3235ee4` |
 | `hooks/needs-you-refresh.mjs` | 5091 | `0b998d5b05d63dc4` |
@@ -33,7 +34,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/risky-allow-guard.mjs` | 9320 | `fac0a156d3459fcf` |
 | `hooks/scratchpad-guard.mjs` | 44614 | `0b44eb7c90c9d361` |
 | `hooks/session-census.mjs` | 13231 | `255cc0191545ab46` |
-| `hooks/session-start-dispatch.mjs` | 13235 | `13f1f75576642dde` |
+| `hooks/session-recall.mjs` | 29206 | `0c17edcf7b42dc60` |
+| `hooks/session-start-dispatch.mjs` | 13249 | `2ea403e4c623ac5f` |
 | `hooks/spare-screen-mirror.mjs` | 5002 | `21eef274298a9e8a` |
 | `hooks/spawn-probe.mjs` | 2523 | `8201ad53322df322` |
 | `hooks/speak-arabic-reply.mjs` | 1580 | `becd27f0c48b6d25` |
@@ -192,4 +194,4 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/xlsx-snapshot-watch.ps1` | 14496 | `5ad89fa2d06b8a4b` |
 | `scripts/xlsx-snapshot.cmd` | 3542 | `e5634c4dda32d8a9` |
 | `scripts/xlsx-tripwire.ps1` | 25606 | `2e060f5e3887bc24` |
-| `settings.json` | 20431 | `8e50dfcf7f5a7b8e` |
+| `settings.json` | 20669 | `944a9d2ae5fe185d` |

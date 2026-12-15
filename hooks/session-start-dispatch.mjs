@@ -175,7 +175,7 @@ async function selftest() {
   };
   check('a fresh-start matcher fits startup, resume and clear only', ['startup', 'resume', 'clear'].every((s) => sourceFits('startup|resume|clear', s)) && !sourceFits('startup|resume|clear', 'compact'));
   check('an empty matcher fits every source', SOURCES.every((s) => sourceFits('', s)));
-  check('compact runs only the every-source hooks', tableFor(table, 'compact').hooks.SessionStart.flatMap((g) => g.hooks).length === 4);
+  check('compact runs the every-source hooks and session-recall', tableFor(table, 'compact').hooks.SessionStart.flatMap((g) => g.hooks).length === 5);
   check('startup runs all six', tableFor(table, 'startup').hooks.SessionStart.flatMap((g) => g.hooks).length === 6);
   check('plain stdout becomes context', JSON.parse(foldPlain({ code: 0, stdout: 'hello' }).stdout).hookSpecificOutput.additionalContext === 'hello');
   {
