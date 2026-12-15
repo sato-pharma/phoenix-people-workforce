@@ -8,8 +8,8 @@
  *     voiced.
  *  2. PICTURES — the same read-only, fenced, signed-in browser the screenshot tool uses (browser/capture.ts),
  *     with the masking and the film's overlays added to every page (page-script.ts). A title scene shows the
- *     Phoenix title card; a page scene opens the page (its loading is never filmed), then scrolls it down and
- *     back while the narration plays. The captions are drawn in the page, so they are in every frame.
+ *     Phoenix title card; a page scene opens the page, waits for its skeletons to go (its loading is never
+ *     filmed), then scrolls it down and back while the narration plays. The captions are drawn in the page, so they are in every frame.
  *     Frames are JPEGs on disk, stamped with the moment they were taken, so the film plays at real speed.
  *  3. SOUND AND PICTURE — each scene becomes one MP4 segment (H.264 + AAC) cut to the scene's exact length,
  *     its frames deleted as soon as it is made; the segments are then joined without re-encoding.
@@ -36,9 +36,19 @@ const GRAB_MIN_GAP_MS = 1000 / 14;
 /** The whole render must end inside this, or it stops with what it has as a failure. */
 export const FILM_RENDER_DEADLINE_MS = 75 * 60_000;
 const PAGE_LOAD_BUDGET_MS = 25_000;
+/**
+ * How long a page may go on filling in before it is opened a second time, and then filmed as it is. The worker
+ * answers its own pages with nothing remembered, so the home page took 34 seconds where 17 were allowed, and the
+ * first film showed three pages as grey bars (15 Dec 2026).
+ */
+export const PAGE_READY_BUDGET_MS = 60_000;
+/** Looks at the page this often, and believes it after this many calm looks in a row: parts arrive one by one. */
+const PAGE_READY_LOOK_MS = 400;
+const PAGE_READY_CALM_LOOKS = 3;
 
 export type FilmProgress = { scene: number; scenes: number; stage: string };
-export type RenderedFilm = { body: Buffer; durationSeconds: number; voiceUsed: boolean; writesStopped: number };
+/** `unfinishedPages`: the pages still loading when they were filmed, so the answer names them. */
+export type RenderedFilm = { body: Buffer; durationSeconds: number; voiceUsed: boolean; writesStopped: number; unfinishedPages: string[] };
 
 // ── Small pure helpers, exported for the tests ───────────────────────────────────────────────────
 
@@ -149,6 +159,23 @@ async function filmCall(page: CapturePage, call: string) {
   await page.evaluate(`window.__phoenixFilm ? window.__phoenixFilm.${call} : false`).catch(() => false);
 }
 
+/** Waits until nothing on the page is still loading; false when the time ran out first. */
+export async function pageIsReady(
+  page: Pick<CapturePage, "evaluate">,
+  budgetMs = PAGE_READY_BUDGET_MS,
+  clock: { now: () => number; wait: (ms: number) => Promise<void> } = { now: Date.now, wait: (ms) => new Promise((done) => setTimeout(done, ms)) },
+): Promise<boolean> {
+  const until = clock.now() + budgetMs;
+  for (let calm = 0; ; ) {
+    // A page that cannot answer is between two documents, which is loading too.
+    const loading = await page.evaluate("window.__phoenixFilm ? window.__phoenixFilm.loading() : true").catch(() => true);
+    calm = loading ? 0 : calm + 1;
+    if (calm >= PAGE_READY_CALM_LOOKS) return true;
+    if (clock.now() >= until) return false;
+    await clock.wait(PAGE_READY_LOOK_MS);
+  }
+}
+
 async function shootScene(input: {
   page: CapturePage;
   scene: FilmScene;
@@ -216,8 +243,9 @@ export async function renderFilm(ctx: AccessContext, script: FilmScript, report:
     const totalMs = lengths.reduce((sum, ms) => sum + ms, 0);
     const pageScript = buildFilmPageScript({ names, lockupDataUri: lockup, rtl: script.language === "ar" });
     const routes = loadSideEffectRoutes();
-    const sessionSeconds = Math.ceil(totalMs / 1000) + script.scenes.length * 40 + 300;
+    const sessionSeconds = Math.ceil(totalMs / 1000) + script.scenes.length * (2 * Math.ceil((PAGE_LOAD_BUDGET_MS + PAGE_READY_BUDGET_MS) / 1000)) + 300;
     const segments: string[] = [];
+    const unfinishedPages: string[] = [];
     let writesStopped = 0;
 
     await withChromiumSlot(async () => {
@@ -231,6 +259,13 @@ export async function renderFilm(ctx: AccessContext, script: FilmScript, report:
           await report({ scene: index + 1, scenes: script.scenes.length, stage: scene.kind === "page" ? `Filming ${scene.path}` : "Filming a title card" });
           if (scene.kind === "page" && scene.path) {
             await goTo(opened.page, scene.path, Date.now() + PAGE_LOAD_BUDGET_MS);
+            let ready = await pageIsReady(opened.page);
+            if (!ready) {
+              // The second opening finds what the first one already worked out.
+              await goTo(opened.page, scene.path, Date.now() + PAGE_LOAD_BUDGET_MS);
+              ready = await pageIsReady(opened.page);
+            }
+            if (!ready) unfinishedPages.push(scene.path);
             await filmCall(opened.page, "remask()");
             await new Promise((done) => setTimeout(done, 400));
           }
@@ -271,7 +306,7 @@ export async function renderFilm(ctx: AccessContext, script: FilmScript, report:
     );
     if (joined.code !== 0) throw new Error(`The scenes could not be joined: ${joined.stderr.split("\n")[0] ?? ""}`);
     const body = await readFile(outFile);
-    return { body, durationSeconds: Math.round(totalMs / 100) / 10, voiceUsed, writesStopped };
+    return { body, durationSeconds: Math.round(totalMs / 100) / 10, voiceUsed, writesStopped, unfinishedPages };
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }

@@ -45,7 +45,7 @@ export async function runFilmJob(job: FilmJobRow): Promise<void> {
       await reportFilmProgress(job.id, progress).catch(() => undefined);
     });
     const file = await storeConnectorFile(access.ctx, { kind: "mp4", title: `Phoenix film ${job.title}`.slice(0, 150), body: rendered.body });
-    await finishFilmJob(job.id, { fileId: file.id, durationSeconds: rendered.durationSeconds, voiceUsed: rendered.voiceUsed });
+    await finishFilmJob(job.id, { fileId: file.id, durationSeconds: rendered.durationSeconds, voiceUsed: rendered.voiceUsed, unfinishedPages: rendered.unfinishedPages });
   } catch (error) {
     const reason =
       error instanceof ToolRefusal

@@ -6,20 +6,25 @@
  * made-up ones, safe to post). Every text the page shows is rewritten before it is painted, and again
  * whenever the page changes it (a MutationObserver), so no frame carries the real value:
  *   - NAMES — every person, doctor, customer and pharmacy name of two words or more Phoenix holds
- *     (connector_film_mask_names(), ~97,000) is swapped, whole words only, for a made-up name in the same
+ *     (connector_film_mask_names(), ~130,000) is swapped, whole words only, for a made-up name in the same
  *     script (Arabic for Arabic). The same real name always gets the same made-up one, so a film stays
- *     consistent from frame to frame, and a made-up name that happens to be a real one is skipped.
+ *     consistent from frame to frame, and a made-up name that happens to be a real one is skipped. The list
+ *     holds the SHORT names too: until 15 Dec 2026 it held the full legal names alone, so 141 staff stood in
+ *     the first film under the name every screen prints. FILM_KEEP is what the customer list holds that is
+ *     no person: the company's own name and two labels the screens print.
  *   - EMAILS — swapped for personNNNN@example.com.
  *   - NUMBERS — every run of three digits or more (salaries, sales, counts, phone numbers, national ids)
- *     gets new digits, the same way every time; dates, times and years (1900–2099) are left alone.
- *   - PHOTOS from Phoenix's file store are blurred. Input boxes are masked like text.
+ *     gets new digits, the same way every time; dates, times and years (1900–2099) are left alone, and so are
+ *     100, the top of a scale, and the 360 of Employee 360 and Customer 360.
+ *   - PICTURES are blurred, and so are videos and embedded documents, unless the file is one of the logos in
+ *     /brand/. Input boxes are masked like text.
  * What it cannot reach: a picture drawn on a canvas, and text inside a picture. The tool's answer says so.
  *
  * Overlays live in a CLOSED shadow root on the document element, so the page's styles cannot touch them
  * and the masking observer never sees (or rewrites) the film's own words.
  *
- * MASK_CORE is plain JavaScript in a string, not a compiled function, so what runs in the page is exactly
- * what the tests run (tests/chatgpt-connector-films.test.ts evaluates the same string).
+ * MASK_CORE and LOADING_CORE are plain JavaScript in a string, not compiled functions, so what runs in the
+ * page is exactly what the tests run (tests/chatgpt-connector-films.test.ts evaluates the same strings).
  */
 
 /** The masking functions, self-contained. Defines foldText, buildNameIndex, makeMasker. */
@@ -42,12 +47,13 @@ var FAKE_EN_FIRST = ["Liam","Nora","Adam","Lina","Omar","Maya","Karim","Hana","S
 var FAKE_EN_LAST = ["Carter","Haddad","Morgan","Fares","Bennett","Saleh","Hayes","Nassar","Brooks","Khoury","Ellis","Mansour","Reed","Azar","Porter","Darwish","Shaw","Rizk","Hale","Tawfik","Lane","Barakat","Wells","Sabri"];
 var FAKE_AR_FIRST = ["لينا","آدم","نورا","زياد","ميا","كريم","هنا","سامي","دينا","يوسف","رنا","طارق","ميرا","نديم","جنى","فادي","نور","هادي","ريتا","رامي"];
 var FAKE_AR_LAST = ["الحداد","فارس","صالح","نصار","الخوري","منصور","عازر","درويش","رزق","توفيق","بركات","صبري","الشامي","نعيم","سليم","شاكر"];
+var FILM_KEEP = { "sato pharma": 1, "ساتو فارما": 1, "unnamed customer": 1, "whatsapp business": 1 };
 function buildNameIndex(names) {
   var index = new Map();
   var known = new Set();
   for (var i = 0; i < names.length; i++) {
     var toks = tokensOf(names[i]);
-    if (toks.length < 2) continue;
+    if (toks.length < 2 || FILM_KEEP[toks.join(" ")] === 1) continue;
     known.add(toks.join(" "));
     var list = index.get(toks[0]);
     if (!list) { list = []; index.set(toks[0], list); }
@@ -117,7 +123,8 @@ function makeMasker(nameIndex) {
       if (m.replace(/\D/g, "").length < 3) return m;
       var before = whole.charAt(offset - 1), after = whole.charAt(offset + m.length);
       if (/[\/:\-]/.test(before) || /[\/:\-]/.test(after)) return m;
-      if (/^(19|20)\d\d$/.test(m)) return m;
+      if (/^(19|20)\d\d$/.test(m) || /^100(\.0+)?$/.test(m)) return m;
+      if (m === "360" && /(employee|customer)\s$/i.test(whole.slice(0, offset))) return m;
       var h = filmHash(m), first = true;
       return m.replace(/\d/g, function (d) {
         h = (Math.imul(h, 1103515245) + 12345) >>> 0;
@@ -134,6 +141,36 @@ function makeMasker(nameIndex) {
   };
 }
 `;
+
+/**
+ * Whether the page in front of the camera is still loading: a skeleton, a spinner, or a part that says it is
+ * busy, on screen now. The small live dots some pages keep pulsing are not loading. Defines stillLoading.
+ */
+export const LOADING_CORE = String.raw`
+function stillLoading(doc, view) {
+  function onScreen(el, width, height) {
+    var r = el.getBoundingClientRect();
+    return r.width >= width && r.height >= height && r.bottom > 0 && r.right > 0 && r.top < view.innerHeight && r.left < view.innerWidth;
+  }
+  function any(selector, width, height, emptyOnly) {
+    var found = doc.querySelectorAll(selector);
+    for (var i = 0; i < found.length; i++) {
+      if (emptyOnly && /\S/.test(found[i].textContent || "")) continue;
+      if (onScreen(found[i], width, height)) return true;
+    }
+    return false;
+  }
+  return any('[aria-busy="true"]', 40, 8, false) || any(".animate-spin", 12, 12, false) || any(".animate-pulse", 40, 8, true);
+}
+`;
+
+/**
+ * Blurs every picture but the logos — a staff photo, an evidence photo, a scanned paper, a chat picture —
+ * and every video and embedded document. It names what is SAFE, never what is private: staff photos come from
+ * the file store, from /api/ addresses and from plain files under /images/hr/ and /people/ alike.
+ */
+export const FILM_BLUR_CSS =
+  'img:not([src^="/brand/"]):not([src^="/_next/image?url=%2Fbrand%2F"]):not([src^="data:image/svg"]), video, iframe, embed, object { filter: blur(28px) saturate(0.5) !important; }';
 
 // The caption strip is centred by its margins: centred by `left: 50%` it could only ever be half the screen wide,
 // so a caption that fits on one line dropped its last word onto a second (measured 15 Dec 2026 at 1440).
@@ -168,6 +205,7 @@ export function buildFilmPageScript(input: { names: string[]; lockupDataUri: str
   return `(() => {
   if (window.__phoenixFilm) return;
   ${MASK_CORE}
+  ${LOADING_CORE}
   var maskText = makeMasker(buildNameIndex(${names}));
   var done = new WeakMap();
   var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1 };
@@ -210,11 +248,18 @@ export function buildFilmPageScript(input: { names: string[]; lockupDataUri: str
   });
   observer.observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["value"] });
   document.addEventListener("input", function (e) { maskField(e.target); }, true);
+  // On the document itself, never a <style> in its head: the masked text no longer matches what the server sent,
+  // so React draws the page again from nothing and throws out any element it did not put there. That is how the
+  // first film showed three staff photos plainly (15 Dec 2026).
+  var blurSheet = null;
   function addBlur() {
-    var style = document.createElement("style");
-    style.textContent = 'img[src*="supabase"], img[src*="/storage/v1/"], img[src*="photo"], img[src*="avatar"] { filter: blur(18px) saturate(0.6) !important; }';
-    (document.head || document.documentElement).appendChild(style);
+    if (!blurSheet) {
+      blurSheet = new CSSStyleSheet();
+      blurSheet.replaceSync(${JSON.stringify(FILM_BLUR_CSS)});
+    }
+    if (document.adoptedStyleSheets.indexOf(blurSheet) < 0) document.adoptedStyleSheets = document.adoptedStyleSheets.concat(blurSheet);
   }
+  addBlur();
   var host = null, titleEl = null, capEl = null;
   function overlays() {
     if (host && host.isConnected) return true;
@@ -263,7 +308,8 @@ export function buildFilmPageScript(input: { names: string[]; lockupDataUri: str
         if (label || text) capEl.classList.add("on"); else capEl.classList.remove("on");
         return true;
       },
-      remask: function () { maskTree(document.documentElement); return true; }
+      remask: function () { maskTree(document.documentElement); addBlur(); return true; },
+      loading: function () { return document.readyState === "loading" || stillLoading(document, window); }
     }
   });
 })();`;
