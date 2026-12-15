@@ -17,6 +17,12 @@
  * improve Google's products — a rep's voice and a doctor's name. With no key, or a key that refuses, every
  * note still goes to Whisper exactly as before, so nothing breaks while the key is missing.
  *
+ * 🔴 SO NO RECORDING LEAVES FOR GOOGLE UNTIL GEMINI_VOICE_NOTES_PAID SAYS THE PROJECT IS PAID (owner, 15 Dec
+ * 2026: "send voice notes to Groq only until Google is paid"). Production's key turned out to belong to a
+ * project nobody had ever paid for. Google's answers never say which plan a key is on until it refuses, so the
+ * key's presence cannot stand for it. Films keep their Google voice (./gemini-speech.ts): they send a script,
+ * never a person's recording.
+ *
  * WHY A RAW FETCH. One JSON POST does not need Google's SDK, and the same reasoning as the Groq file holds:
  * the address is written out here and nowhere else (tests/ai-one-door.test.ts), so no setting elsewhere can
  * point a rep's voice at a different service.
@@ -54,8 +60,18 @@ export class GeminiTranscriptionError extends GroqTranscriptionError {
   }
 }
 
-export function hasGeminiApiKey(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY?.trim());
+/**
+ * The key, but only once the owner's switch says its Google project is paid (see the header). Unset, or any word
+ * but "true", keeps every recording with Whisper: forgetting the switch costs accuracy, never a rep's privacy.
+ */
+function voiceNoteKey(): string | null {
+  if (process.env.GEMINI_VOICE_NOTES_PAID?.trim().toLowerCase() !== "true") return null;
+  return process.env.GEMINI_API_KEY?.trim() || null;
+}
+
+/** Whether a voice note may go to Google at all: there is a key AND its project is paid. */
+export function geminiMayHearVoiceNotes(): boolean {
+  return voiceNoteKey() !== null;
 }
 
 /**
@@ -135,8 +151,8 @@ export type GeminiTranscriptionRequest = {
 
 /** Transcribes one recording, or throws a `GeminiTranscriptionError`. An empty answer is `empty`. */
 export async function transcribeWithGemini(request: GeminiTranscriptionRequest): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) throw new GeminiTranscriptionError("not_configured", "GEMINI_API_KEY is not configured.");
+  const apiKey = voiceNoteKey();
+  if (!apiKey) throw new GeminiTranscriptionError("not_configured", "No paid Google key is configured for voice notes.");
   if (request.audio.byteLength > GEMINI_TRANSCRIPTION_MAX_BYTES) {
     throw new GeminiTranscriptionError("too_large", "The recording is larger than the speech service accepts.");
   }

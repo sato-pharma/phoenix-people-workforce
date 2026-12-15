@@ -9,7 +9,7 @@
 // never an error: the buyer gets the "please type your message" reply, as before this file existed. The webhook is
 // waiting on this call, so it has one short budget (SATOSLIM_VOICE_TIMEOUT_MS) for the download and the writing-out.
 
-import { hasGeminiApiKey, transcribeWithGemini } from "@/lib/ai/gemini-transcription";
+import { geminiMayHearVoiceNotes, transcribeWithGemini } from "@/lib/ai/gemini-transcription";
 import { hasGroqApiKey, transcribeWithGroq } from "@/lib/ai/groq-transcription";
 import { logWarning } from "@/lib/observability/log";
 import { writeOutRecording } from "@/lib/phoenix-crm/server/voice-transcribe";
@@ -32,7 +32,7 @@ type Recording = { audio: Uint8Array; contentType: string; filename: string };
 
 const ENGINES = {
   gemini: {
-    configured: hasGeminiApiKey,
+    configured: geminiMayHearVoiceNotes,
     transcribe: (request: Recording & { fallback?: "groq" }) => transcribeWithGemini({ ...request, productNames: SPOKEN_NAMES, purpose: PURPOSE }),
   },
   groq: {
@@ -42,7 +42,7 @@ const ENGINES = {
 };
 
 export function isSatoslimVoiceConfigured(): boolean {
-  return hasGeminiApiKey() || hasGroqApiKey();
+  return geminiMayHearVoiceNotes() || hasGroqApiKey();
 }
 
 /** True for a voice note or an audio file that carries something to listen to. */
