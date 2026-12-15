@@ -26887,6 +26887,7 @@ declare
   fresh text[];
   already text[];
   n integer := 0;
+  started timestamptz := clock_timestamp();
 begin
   -- hypopg keeps its own pool of object ids, and on this Postgres it is dry before the first index ("hypopg:
   -- not more oid available" on a one-table read, production and staging, 15 Dec 2026). use_real_oids takes
@@ -26919,6 +26920,12 @@ begin
      order by max(st.mean_exec_time) desc
      limit greatest(1, least(coalesce(p_top, 15), 50))
   loop
+    -- A query costs 4 to 8 seconds whatever it reads (see the header), so a long list could pass the job's
+    -- limit, and a run stopped by the limit keeps nothing. Stop in time and keep the slowest reads' answers.
+    if clock_timestamp() - started > interval '60 seconds' then
+      raise warning 'phx_capture_index_advice: stopped after % read(s), its 60 second budget is spent', n;
+      exit;
+    end if;
     begin
       select a.total_cost_before::double precision as before,
              a.total_cost_after::double precision as after,
@@ -26958,7 +26965,51 @@ ALTER FUNCTION public.phx_capture_index_advice(p_top integer) OWNER TO postgres;
 -- Name: FUNCTION phx_capture_index_advice(p_top integer); Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON FUNCTION public.phx_capture_index_advice(p_top integer) IS 'Asks index_advisor about the app''s slowest plain reads in pg_stat_statements (function calls and catalogue reads left out) and records the answer in pg_index_advice, with suggestions an existing index already covers moved to the covered column. Builds nothing. Called by the db-health-snapshot cron after its snapshot.';
+COMMENT ON FUNCTION public.phx_capture_index_advice(p_top integer) IS 'Asks index_advisor about the app''s slowest plain reads in pg_stat_statements and records the answer in pg_index_advice, with suggestions an existing index already covers moved to the covered column. Builds nothing. Stops asking after 60 seconds. Run ONLY by pg_cron job phoenix-index-advice: index_advisor runs DEALLOCATE ALL, which breaks any pooled connection it runs on, so service_role must never hold EXECUTE.';
+
+--
+-- Name: phx_capture_index_advice_run(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_capture_index_advice_run() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_started timestamptz := clock_timestamp();
+  v_asked integer;
+  v_unplanned integer;
+begin
+  -- Uncaught on purpose: see the header. A raise here fails the run, and no success is recorded.
+  v_asked := public.phx_capture_index_advice(15);
+
+  -- One run writes its rows in one transaction, so they all carry this transaction's now().
+  select count(*) into v_unplanned
+    from public.pg_index_advice
+   where captured_at = now() and errors <> '{}';
+
+  perform public.phx_record_job_heartbeat(
+    'phoenix-index-advice',
+    'success',
+    format(
+      'asked about %s slow read(s) in %s s; the advisor could not plan %s of them',
+      v_asked,
+      round(extract(epoch from clock_timestamp() - v_started)::numeric, 1),
+      v_unplanned
+    )
+  );
+
+  return v_asked;
+end
+$$;
+
+ALTER FUNCTION public.phx_capture_index_advice_run() OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_capture_index_advice_run(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_capture_index_advice_run() IS 'pg_cron job phoenix-index-advice: runs phx_capture_index_advice and records success in job_heartbeats. Never granted to service_role, for the reason on that function.';
 
 --
 -- Name: phx_capture_marketing_request_event(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -109442,7 +109493,12 @@ GRANT ALL ON FUNCTION public.phx_capture_deduction_dispute_state(p_candidate_id 
 --
 
 REVOKE ALL ON FUNCTION public.phx_capture_index_advice(p_top integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.phx_capture_index_advice(p_top integer) TO service_role;
+
+--
+-- Name: FUNCTION phx_capture_index_advice_run(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_capture_index_advice_run() FROM PUBLIC;
 
 --
 -- Name: FUNCTION phx_capture_marketing_request_event(); Type: ACL; Schema: public; Owner: postgres

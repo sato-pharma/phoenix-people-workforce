@@ -2841,6 +2841,15 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // md5(prosrc) eefd285d437402baafd917952497ce37 is 20261215025035's own. Production's ledger records this file. Only
   // this file is listed: 20261215023720 and 20261215025035 re-apply cleanly, so the job records them itself.
   "20261215023127_pgaudit_and_index_advisor.sql",
+  // The index advice moved off the API onto its own pg_cron job (15 Dec 2026). The production MCP declined it (its
+  // function body keeps the 90-day `delete` it always had), so on the owner's "Apply it" it went to production through
+  // scripts/apply-sql-file.mjs, which writes no ledger row (file md5 d0b43916c65c0e0fde3fbd75d0f5fd4f, LF). Read back on
+  // ozucdzovmcqvepbozvqf (project name Phoenix HR) the same day, and on staging (cifwmndunmlxjhyjugxa, applied twice by
+  // the same script): md5(prosrc) of the capture ce6d7d68644b2440349468ef7f368346 and of its _run() wrapper
+  // 8469036c2707de6977dcd64ae713c9dc, both the file's own bodies; the ACL of each {postgres=X/postgres}, so service_role
+  // holds no EXECUTE; one cron.job row phoenix-index-advice at 33 4,10,16,22 with the 90 s limit in its command. One real
+  // pg_cron run on each succeeded. Re-applying is a no-op (create or replace, and cron.schedule updates a job by name).
+  "20261215132258_index_advice_runs_on_its_own_connection.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { pingDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
-import { captureIndexAdvice, captureQueryStatsSnapshot } from "@/lib/observability/query-stats-snapshot";
+import { captureQueryStatsSnapshot } from "@/lib/observability/query-stats-snapshot";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 
@@ -20,6 +20,11 @@ const JOB_SLUG = "phoenix-db-health-snapshot";
  * Read `public.v_slow_query_deltas` afterwards to see what did the most work between the
  * two most recent captures — that is the view that would have surfaced the 17.5s monthly
  * closing call the 2026-08-10 audit found by hand.
+ *
+ * 🔴 IT NEVER RUNS THE INDEX ADVICE, AND NOTHING IN THE APP MAY. From 15 Dec 2026 this route also called the
+ * index advisor through PostgREST; the advisor runs `deallocate all`, which broke the prepared statements of
+ * the pooled connection it used and failed the next requests on it (26000). pg_cron job `phoenix-index-advice`
+ * runs it inside the database now (20261215132258_index_advice_runs_on_its_own_connection.sql).
  *
  * Scheduled on cron-job.org as job 8242721, every 6 hours at :17 Africa/Cairo, alongside the
  * outbox drain and iReports sync; the GCP Cloud Scheduler jobs 401 on every route and are not
@@ -50,21 +55,8 @@ export async function GET(request: Request) {
 
   try {
     const result = await captureQueryStatsSnapshot();
-    // Then ask the index advisor about the slowest plain reads (advice only, builds nothing). Its failure is
-    // logged — a new error reaches the Super Admin's Telegram through the error log — but never fails the
-    // snapshot, which is the history this job exists to keep.
-    let advice: { advised: number } | { adviceError: string };
-    try {
-      advice = await captureIndexAdvice();
-    } catch (error) {
-      logError("index advice capture failed — the slow-query snapshot itself was kept", {
-        labels: { event: "index_advice_failed", job: "db-health-snapshot" },
-        error,
-      });
-      advice = { adviceError: clientSafeErrorMessage(error, "Index advice failed.", { report: false }) };
-    }
     await pingDeadMansSwitch(JOB_SLUG, "success");
-    return NextResponse.json({ success: true, ...result, ...advice });
+    return NextResponse.json({ success: true, ...result });
   } catch (error) {
     logError("pg_stat_statements snapshot failed — slow-query history has a gap", {
       labels: { event: "cron_failed", job: "db-health-snapshot" },

@@ -4,19 +4,119 @@ import path from "node:path";
 
 import { PRODUCTION_EXTENSIONS } from "../scripts/lib/schema-baseline.mjs";
 import { costDrop, sortAdvice, WORTHWHILE_DROP } from "../scripts/lib/index-advice.mjs";
+import { findJobSchedule } from "../src/lib/observability/job-schedule.ts";
 import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
+import { cachedIsDirectory, cachedReaddir, cachedReadFile } from "./support/source-corpus.ts";
 
 const ROOT = process.cwd();
 const INSTALL = "supabase/migrations/20261215023127_pgaudit_and_index_advisor.sql";
 const CAPTURE = "supabase/migrations/20261215023720_index_advice_plain_reads_only.sql";
 const SKIPS = "supabase/migrations/20261215025035_index_advice_skips_covered.sql";
+const OWN_CONNECTION = "supabase/migrations/20261215132258_index_advice_runs_on_its_own_connection.sql";
 const ROUTE = "app/api/cron/db-health-snapshot/route.ts";
+/** Every folder whose code can reach the database over a connection somebody else also uses. */
+const CODE_ROOTS = ["app", "src", "scripts", "cloudflare", "infra", "supabase/functions"];
+const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/;
+/** A CALL to the capture or its wrapper: the RPC name as a string, its REST path, or SQL text that runs it. */
+const CAPTURE_CALL = /["'`]phx_capture_index_advice(?:_run)?["'`]|rpc\/phx_capture_index_advice|phx_capture_index_advice(?:_run)?\s*\(/i;
 
 function read(rel: string) {
   return fs.readFileSync(path.join(ROOT, rel), "utf8");
 }
 
 type AdviceRow = { index_statements: string[] };
+
+function codeFilesUnder(rel: string): string[] {
+  const found: string[] = [];
+  for (const name of cachedReaddir(path.join(ROOT, rel))) {
+    if (name === "node_modules" || name.startsWith(".")) continue;
+    const child = `${rel}/${name}`;
+    if (cachedIsDirectory(path.join(ROOT, child))) found.push(...codeFilesUnder(child));
+    else if (CODE_FILE.test(name)) found.push(child);
+  }
+  return found;
+}
+
+/**
+ * The capture runs on a connection nothing else uses (15 Dec 2026).
+ *
+ * extensions.index_advisor() runs `deallocate all`. The db-health-snapshot route called the capture through
+ * PostgREST, on one of PostgREST's pooled connections, so it dropped the prepared statements PostgREST keeps
+ * there and the next requests on that connection failed with 26000 "prepared statement does not exist"
+ * (/api/auth/pulse on production; 26 of 120 reads on staging after one capture). pg_cron runs it now.
+ */
+function assertTheCaptureRunsOnItsOwnConnection() {
+  // 1. No code calls it: not the route that did, not any other route, service or script.
+  const callers = CODE_ROOTS.flatMap(codeFilesUnder).filter((file) => {
+    const source = cachedReadFile(path.join(ROOT, file));
+    return source.includes("phx_capture_index_advice") && CAPTURE_CALL.test(stripComments(source));
+  });
+  assert.deepEqual(
+    callers,
+    [],
+    "nothing in the code may run the index advice capture: index_advisor runs DEALLOCATE ALL, which breaks the pooled connection it is called through for every later request on it — pg_cron job phoenix-index-advice runs it",
+  );
+  const route = stripComments(read(ROUTE));
+  assert.match(route, /await captureQueryStatsSnapshot\(\)/, "the route still takes the slow-query snapshot");
+  assert.doesNotMatch(route, /index_?advice/i, "the snapshot route does not touch the index advice at all");
+
+  // 2. The API cannot run it even if code tried: in migration order, the last word on each function's
+  //    privileges takes EXECUTE from service_role, and a file that (re)defines one says so itself — a
+  //    dropped and re-created function starts with service_role's default grant.
+  const first = path.basename(OWN_CONNECTION);
+  const since = cachedReaddir(path.join(ROOT, "supabase/migrations"))
+    .filter((name) => name.endsWith(".sql") && name >= first)
+    .sort()
+    .map((name) => ({ name, sql: stripSqlComments(cachedReadFile(path.join(ROOT, "supabase/migrations", name))) }));
+  assert.equal(since[0]?.name, first, "the migration that moved the capture is in the history");
+  for (const fn of ["phx_capture_index_advice", "phx_capture_index_advice_run"]) {
+    const privilege = new RegExp(`\\b(grant|revoke)\\b[^;]*\\bon function public\\.${fn}\\([^;]*;`, "gi");
+    const defines = new RegExp(`\\b(?:create(?: or replace)?|drop) function (?:if exists )?public\\.${fn}\\(`, "i");
+    let last = "";
+    for (const { name, sql } of since) {
+      const own = [...sql.matchAll(privilege)].map((match) => match[0].replace(/\s+/g, " "));
+      if (defines.test(sql)) {
+        assert.ok(own.some((statement) => /^revoke\b.*\bservice_role\b/i.test(statement)), `${name} defines ${fn} without taking EXECUTE from service_role`);
+      }
+      last = own.at(-1) ?? last;
+    }
+    assert.match(
+      last,
+      /^revoke execute on function .* from public, anon, authenticated, service_role;$/i,
+      `${fn}: service_role must not hold EXECUTE, or PostgREST can run the capture on a pooled connection again`,
+    );
+  }
+  for (const { name, sql } of since) {
+    assert.doesNotMatch(
+      sql,
+      /\bgrant\b[^;]*\bon all (?:functions|routines) in schema public\b[^;]*\bservice_role\b/i,
+      `${name} grants every public function to service_role, the index advice capture among them`,
+    );
+  }
+
+  // 3. The newest body still only asks, and stops asking well inside the limit its own cron command sets.
+  const newest = since.filter(({ sql }) => /create or replace function public\.phx_capture_index_advice\(/i.test(sql)).at(-1);
+  assert.ok(newest, "the capture is defined");
+  const bodyAt = newest.sql.search(/create or replace function public\.phx_capture_index_advice\(/i);
+  const body = newest.sql.slice(bodyAt, newest.sql.indexOf("$$;", bodyAt));
+  assert.doesNotMatch(body, /\bexecute\b/i, "the capture never runs dynamic SQL");
+  assert.doesNotMatch(body, /\bcreate\s+(?:unique\s+)?index\b/i, "the capture never builds an index");
+  assert.match(body, /phx_index_suggestion_covered_by\(stmt\)/, "every suggestion still goes through the coverage check");
+  assert.match(body, /set_config\('hypopg\.use_real_oids',\s*'on',\s*true\)/i, "the body still sets use_real_oids");
+  assert.match(body, /hypopg_reset\(\)/i, "every hypothetical index is still dropped after its query");
+  const budget = /clock_timestamp\(\) - started > interval '(\d+) seconds' then\s+raise warning [^;]+;\s+exit;/i.exec(body);
+  assert.ok(budget, "the capture stops asking once its time budget is spent, and keeps the answers it has");
+
+  // 4. The limit is in the cron COMMAND: a `set statement_timeout` on a function does nothing over a
+  //    direct connection, which is what pg_cron uses.
+  const schedule = /cron\.schedule\(\s*'phoenix-index-advice',\s*'([^']+)',\s*'set statement_timeout = ''(\d+)s''; select public\.phx_capture_index_advice_run\(\);'\s*\)/i.exec(since[0].sql);
+  assert.ok(schedule, "pg_cron job phoenix-index-advice runs the reporting wrapper under a statement limit of its own");
+  assert.equal(schedule[1], "33 4,10,16,22 * * *", "four times a day, as the route did");
+  assert.ok(Number(schedule[2]) - Number(budget[1]) >= 20, "the budget leaves room for the read in hand to finish before the limit cancels the whole run");
+
+  // 5. A run that stops is noticed: the job is declared, so its silence is judged.
+  assert.ok(findJobSchedule("phoenix-index-advice"), "phoenix-index-advice is declared in JOB_SCHEDULES");
+}
 
 export function runIndexAdviceAndPgauditTests() {
   // Comments are taken out first, so an assertion can never be satisfied by the comment explaining a line.
@@ -80,16 +180,7 @@ export function runIndexAdviceAndPgauditTests() {
   const script = stripComments(read("scripts/index-advice.mjs"));
   assert.match(script, /index_statements,covered,errors/, "the script reads the covered column");
 
-  // The nightly route: the snapshot first, then the advice, and an advice failure never fails the job.
-  const route = stripComments(read(ROUTE));
-  const snapshotAt = route.indexOf("await captureQueryStatsSnapshot()");
-  const adviceAt = route.indexOf("await captureIndexAdvice()");
-  const pingAt = route.indexOf('pingDeadMansSwitch(JOB_SLUG, "success")');
-  assert.ok(snapshotAt > 0 && adviceAt > snapshotAt, "the advice runs after the snapshot is kept");
-  assert.ok(pingAt > adviceAt, "the success ping comes after the advice attempt");
-  const adviceTry = route.slice(route.lastIndexOf("try", adviceAt), pingAt);
-  assert.match(adviceTry, /catch \(error\)/, "the advice has its own catch, so its failure cannot reach the job's catch");
-  assert.match(adviceTry, /index_advice_failed/, "an advice failure is logged under its own event");
+  assertTheCaptureRunsOnItsOwnConnection();
 
   // The restore baseline creates hypopg before index_advisor, which requires it.
   const names = PRODUCTION_EXTENSIONS.map((e: { name: string }) => e.name);
