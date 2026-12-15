@@ -160,7 +160,7 @@ masked data (made-up names and numbers, safe to post), a voice-over with caption
 twenty minutes. **ChatGPT writes the script and calls the tool. Phoenix renders the film in the
 background and returns a private link.** No one in Phoenix makes the film by hand.
 
-- **`phoenix_make_film`** takes `{ title, language? (en|ar), voice?, tone?, viewport?, scenes[1..80] }`.
+- **`phoenix_make_film`** takes `{ title, language? (en|ar), tone?, viewport?, scenes[1..80] }`.
   Each scene is a **title** card (the Phoenix black ground, the heading, the narration read over it) or a
   **page** (a live Phoenix page opened read-only and scrolled while the narration is read). A scene
   has a heading, up to 1,500 characters of narration, and for a page its `path`. `seconds` (3 to 180)
@@ -182,9 +182,27 @@ A film that has not ended in 75 minutes is stopped. A job left rendering for 90 
 Each person may have 3 films waiting at once.
 
 **How it is made** (`films/render.ts`).
-1. **Voice.** Each scene's narration is read aloud through the one AI door (`createOpenAiSpeech` in
-   `src/lib/ai/openai-client.ts`) before the browser opens. If no voice can be had, the film is made
-   with captions only and the status says so.
+1. **Voice** (`films/narration.ts`). Every film is read by **Charon**, the Google voice the owner picked on
+   15 Dec 2026 ("use voice 5 for the Phoenix films") after rejecting the OpenAI voices the films had until
+   then, whose engine OpenAI shuts on 6 Jan 2027. There is no voice to choose. `src/lib/ai/gemini-speech.ts`
+   asks the live model he heard, `gemini-3.8-live`, and tells it to say the narration word for word, in
+   everyday Egyptian when the film is in Arabic. All of it is recorded before the browser opens, two scenes
+   at a time.
+   - **Each take is checked.** It is played back to a second line of the same Google model
+     (`listenWithGemini`), which writes down what was said, and that is compared with the script. Three words
+     or more in a row added or missing, and the scene is recorded again, three takes at most; then the closest
+     one is used. On 15 Dec 2026, 17 of 18 takes were word for word and one said its last phrase twice. When
+     nobody can listen, the takes are used unchecked. Never Groq's Whisper: its free plan answers 100 requests
+     a day for the whole of Phoenix, the reps' spoken notes included, and one film would use them up.
+   - **A line has ended at `generationComplete`**, when all the sound is in. `turnComplete` comes only once the
+     speech would have been played, up to a minute later on a long scene.
+   - **A take that fails** (a dropped connection, a busy minute) is tried again after 5 seconds, then after 30.
+   - **One voice for the whole film.** If `gemini-3.8-live` still refuses, `gemini-4-live` (Charon too) records
+     the whole film from the start. If neither answers, the film is made with captions only and the status
+     says so.
+   - **Every scene at one loudness** (-16 LUFS, `segmentArgs`): takes of the same voice were up to 7 dB apart.
+   - **The key** is `GEMINI_API_KEY`, and the film is made on the **worker** service, so the worker needs its
+     own reference to it. Without it, every film comes out with captions only.
 2. **Pictures.** Each scene is filmed in the capture browser behind the GET-only fence, at up to 14
    frames a second. Each frame is held until the next one (`frameConcatList`) and written at 24 frames a
    second.

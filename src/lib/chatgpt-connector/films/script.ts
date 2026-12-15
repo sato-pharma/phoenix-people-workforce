@@ -11,8 +11,6 @@
  */
 import { z } from "zod";
 
-import { OPENAI_SPEECH_VOICES } from "@/lib/ai/openai-client";
-
 import { CAPTURE_VIEWPORTS, type CaptureViewport } from "../browser/capture";
 
 /** The longest film, in seconds (owner: "up to 20 min"). */
@@ -35,7 +33,9 @@ export const filmSceneSchema = z.object({
   narration: z
     .string()
     .max(NARRATION_MAX_CHARS)
-    .describe("What the voice says during this scene, in the film's language. It is also shown as captions. Empty for a silent scene."),
+    .describe(
+      "What the voice says during this scene, in the film's language, as a person would say it out loud. In Arabic write it in everyday Egyptian, never formal Arabic. It is also shown as captions. Empty for a silent scene.",
+    ),
   path: z
     .string()
     .min(1)
@@ -54,8 +54,7 @@ export type FilmScene = z.infer<typeof filmSceneSchema>;
 
 export const filmScriptShape = {
   title: z.string().min(1).max(150).describe('The film\'s title, for example "Phoenix at a glance" or "Phoenix — Episode 2: Recruitment".'),
-  language: z.enum(["en", "ar"]).optional().describe("The narration's language: en (English, the default) or ar (Arabic)."),
-  voice: z.enum(OPENAI_SPEECH_VOICES).optional().describe("The narrator's voice. marin (the default) and cedar sound the most natural."),
+  language: z.enum(["en", "ar"]).optional().describe("The narration's language: en (English, the default) or ar (Egyptian Arabic). The narrator is always the same man; there is no voice to choose."),
   tone: z
     .string()
     .max(300)
@@ -70,7 +69,6 @@ export const filmScriptShape = {
 export type FilmScript = {
   title: string;
   language: FilmLanguage;
-  voice: (typeof OPENAI_SPEECH_VOICES)[number];
   tone?: string;
   viewport: CaptureViewport;
   scenes: FilmScene[];
@@ -104,7 +102,6 @@ export function checkFilmScript(
   input: {
     title: string;
     language?: FilmLanguage;
-    voice?: FilmScript["voice"];
     tone?: string;
     viewport?: CaptureViewport;
     scenes: FilmScene[];
@@ -138,7 +135,6 @@ export function checkFilmScript(
     script: {
       title: input.title.trim(),
       language,
-      voice: input.voice ?? "marin",
       ...(input.tone?.trim() ? { tone: input.tone.trim() } : {}),
       viewport: input.viewport ?? "desktop",
       scenes,

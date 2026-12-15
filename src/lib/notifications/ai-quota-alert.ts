@@ -106,8 +106,8 @@ export function aiQuotaIdempotencyKey(provider: AiCallProvider, day: string, hrI
 export function buildAiQuotaExhaustedMessage(record: AiCallRecord): string {
   const provider = aiQuotaProviderLabel(record.provider);
   const affected =
-    record.component === "gemini_transcription"
-      ? "CRM spoken visit comments are being written out by Groq's Whisper instead, which mishears names and numbers, until it is topped up."
+    record.provider === "google"
+      ? "CRM spoken visit comments are being written out by Groq's Whisper instead, which mishears names and numbers, and films of Phoenix are made with captions and no voice, until it is topped up."
       : record.component === "groq_transcription"
       ? "Speech to text for CRM spoken visit comments is failing until it is topped up — on a browser with no speech engine of its own, that is the only way a rep can dictate one."
       : record.provider === "anthropic" || record.provider === "anthropic_backup"
@@ -176,8 +176,8 @@ export function aiKeyAlertIdempotencyKey(provider: AiCallProvider, day: string, 
 export function buildAiKeyRejectedMessage(record: AiCallRecord): string {
   const provider = aiQuotaProviderLabel(record.provider);
   const affected =
-    record.component === "gemini_transcription"
-      ? "CRM spoken visit comments are being written out by Groq's Whisper instead, which mishears names and numbers, until the key is replaced."
+    record.provider === "google"
+      ? "CRM spoken visit comments are being written out by Groq's Whisper instead, which mishears names and numbers, and films of Phoenix are made with captions and no voice, until the key is replaced."
       : record.component === "groq_transcription"
       ? "Speech to text for CRM spoken visit comments is failing until the key is replaced — on a browser with no speech engine of its own, that is the only way a rep can dictate one."
       : record.provider === "openai"

@@ -14,18 +14,35 @@
  *   4. The ffmpeg helpers: each frame held until the next, and the duration read from ffmpeg's report.
  *   5. Where films render: only a production build, on Railway, on a process that runs background jobs.
  *   6. The download route hands a big file over by a signed address (a 303) only above the threshold.
+ *   7. The voice (owner, 15 Dec 2026: "use voice 5 for the Phoenix films"): Charon on every film and no other
+ *      to choose, each take checked against its script, one voice from start to end or captions alone.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { z } from "zod";
+
+import {
+  GEMINI_SPEECH_MODELS,
+  GeminiSpeechError,
+  geminiSpeechCodeForClose,
+  geminiSpeechInstruction,
+  listenWithGemini,
+  speakWithGemini,
+  wavFromPcm16,
+  type GeminiSpeechRequest,
+  type SpeechSocket,
+} from "@/lib/ai/gemini-speech";
 import { CONNECTOR_STREAM_DIRECT_BYTES, connectorFileGoesBySignedAddress } from "@/lib/chatgpt-connector/files";
 import { MASK_CORE } from "@/lib/chatgpt-connector/films/page-script";
-import { frameConcatList, parseFfmpegDurationMs } from "@/lib/chatgpt-connector/films/render";
+import { englishNamesIn, NARRATION_TAKES, narrationSlips, recordNarration, type NarrationTools } from "@/lib/chatgpt-connector/films/narration";
+import { frameConcatList, parseFfmpegDurationMs, segmentArgs } from "@/lib/chatgpt-connector/films/render";
 import {
   CAPTION_MAX_CHARS,
   checkFilmScript,
   FILM_MAX_SECONDS,
+  filmScriptShape,
   SCENE_MAX_SECONDS,
   splitCaptionCues,
   type FilmScene,
@@ -48,7 +65,6 @@ function scriptCheck() {
   if (ok.ok) {
     assert.equal(ok.estimatedSeconds, fit * SCENE_MAX_SECONDS);
     assert.equal(ok.script.language, "en");
-    assert.equal(ok.script.voice, "marin");
     assert.equal(ok.script.viewport, "desktop");
   }
   const long = checkFilmScript({ title: "Too long", scenes: Array.from({ length: fit + 1 }, () => titleScene(SCENE_MAX_SECONDS)) }, anyPath);
@@ -201,6 +217,211 @@ function signedAddressThreshold() {
   assert.doesNotMatch(route, /CONNECTOR_STREAM_DIRECT_BYTES/, "the threshold is one constant, never a second literal in the route");
 }
 
+/** Stands in for Google's live line: answers each message Phoenix sends with whatever the test says. */
+function fakeLine(answer: (sent: Record<string, unknown>, line: SpeechSocket) => void) {
+  const opened: { url: string; headers: Record<string, string>; sent: Record<string, unknown>[] }[] = [];
+  const open = (url: string, headers: Record<string, string>): SpeechSocket => {
+    const entry = { url, headers, sent: [] as Record<string, unknown>[] };
+    opened.push(entry);
+    const line: SpeechSocket = {
+      binaryType: "",
+      onopen: null,
+      onmessage: null,
+      onclose: null,
+      onerror: null,
+      close: () => undefined,
+      send: (data) => {
+        const message = JSON.parse(data) as Record<string, unknown>;
+        entry.sent.push(message);
+        queueMicrotask(() => answer(message, line));
+      },
+    };
+    queueMicrotask(() => line.onopen?.());
+    return line;
+  };
+  return { opened, open };
+}
+
+const SPEECH_REQUEST: GeminiSpeechRequest = {
+  text: "دي صفحة الموظفين.",
+  language: "ar",
+  model: GEMINI_SPEECH_MODELS[0],
+  component: "chatgpt_connector_film_voice",
+  purpose: "test",
+};
+
+async function charonReadsTheScript() {
+  const kept = process.env.GEMINI_API_KEY;
+  process.env.GEMINI_API_KEY = "test-key";
+  try {
+    const pcm = [Buffer.alloc(24_000, 1), Buffer.alloc(24_000, 2)];
+    const google = fakeLine((sent, line) => {
+      if (sent.setup) return line.onmessage?.({ data: JSON.stringify({ setupComplete: {} }) });
+      for (const chunk of pcm) {
+        const part = { inlineData: { data: chunk.toString("base64"), mimeType: "audio/pcm;rate=24000" } };
+        line.onmessage?.({ data: new TextEncoder().encode(JSON.stringify({ serverContent: { modelTurn: { parts: [part] } } })).buffer });
+      }
+      // The end of the sound. The first model's "turnComplete" follows only once the speech would have been
+      // played, up to a minute later, so a reader that waits for it takes a long scene for a dead line.
+      line.onmessage?.({ data: JSON.stringify({ serverContent: { generationComplete: true } }) });
+    });
+    const speech = await speakWithGemini(SPEECH_REQUEST, google.open);
+    assert.equal(speech.seconds, 1, "48,000 bytes of 16-bit sound at 24,000 a second last one second");
+    assert.equal(speech.audio.toString("latin1", 0, 4), "RIFF", "the sound comes back as a WAV file");
+    assert.equal(speech.audio.readUInt32LE(24), 24_000);
+    assert.deepEqual(speech.audio.subarray(44), Buffer.concat(pcm), "every piece of sound, in order");
+
+    const [line] = google.opened;
+    assert.doesNotMatch(line.url, /key/i, "the key is never in the address");
+    assert.equal(line.headers["x-goog-api-key"], "test-key");
+    const setup = line.sent[0].setup as { model: string; generationConfig: { speechConfig: unknown } };
+    assert.equal(setup.model, `models/${GEMINI_SPEECH_MODELS[0]}`);
+    assert.deepEqual(
+      setup.generationConfig.speechConfig,
+      { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Charon" } } },
+      "the voice the owner picked",
+    );
+    assert.deepEqual(
+      line.sent[1].clientContent,
+      { turns: [{ role: "user", parts: [{ text: SPEECH_REQUEST.text }] }], turnComplete: true },
+      "the message is the narration and nothing else, or the voice would read the extra words out",
+    );
+
+    // The check: the recording is played to a second line, whole, and its note of the words comes back.
+    const ear = fakeLine((sent, l) => {
+      if (sent.setup) return l.onmessage?.({ data: JSON.stringify({ setupComplete: {} }) });
+      if (!(sent.realtimeInput as { activityEnd?: unknown }).activityEnd) return;
+      for (const text of [" دي صفحه", " الموظفين. "]) l.onmessage?.({ data: JSON.stringify({ serverContent: { inputTranscription: { text } } }) });
+      l.onmessage?.({ data: JSON.stringify({ serverContent: { generationComplete: true } }) });
+    });
+    const sound = Buffer.from(Array.from({ length: 70_000 }, (_, index) => index % 251));
+    const { component, model, purpose } = SPEECH_REQUEST;
+    const heard = await listenWithGemini({ component, model, purpose, names: ["Monthly Closing"], audio: wavFromPcm16(sound, 24_000) }, ear.open);
+    assert.equal(heard, "دي صفحه الموظفين.");
+    const [first, start, ...played] = ear.opened[0].sent as Record<string, Record<string, unknown>>[];
+    assert.deepEqual(first.setup.inputAudioTranscription, { adaptationPhrases: ["Monthly Closing"] }, "the listener is told the script's English names");
+    assert.ok(start.realtimeInput.activityStart);
+    const pieces = played.slice(0, -1).map((sent) => sent.realtimeInput.audio as { data: string; mimeType: string });
+    assert.ok(pieces.every((piece) => piece.mimeType === "audio/pcm;rate=24000"));
+    assert.deepEqual(Buffer.concat(pieces.map((piece) => Buffer.from(piece.data, "base64"))), sound, "the whole recording is played, without its file header");
+
+    // A line that closes before the voice finished is a failure, never a half-read scene.
+    const cut = fakeLine((sent, l) => (sent.setup ? l.onmessage?.({ data: '{"setupComplete":{}}' }) : l.onclose?.({ reason: "You exceeded your current quota" })));
+    await assert.rejects(speakWithGemini(SPEECH_REQUEST, cut.open), (error) => error instanceof GeminiSpeechError && error.code === "rate_limited");
+    delete process.env.GEMINI_API_KEY;
+    await assert.rejects(speakWithGemini(SPEECH_REQUEST, google.open), (error) => error instanceof GeminiSpeechError && error.code === "not_configured");
+  } finally {
+    if (kept === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = kept;
+  }
+  assert.equal(geminiSpeechCodeForClose("API key not valid. Please pass a valid API key."), "auth_failed");
+  assert.equal(geminiSpeechCodeForClose(""), "failed");
+  assert.match(geminiSpeechInstruction("ar", "هادي"), /ممنوع نطق فصحى[\s\S]*هادي$/u, "Arabic is read as Egyptian, with the mood asked for");
+}
+
+function takesAreChecked() {
+  const script = "Who is on leave, who has visits, and what needs an approval, all on one screen.";
+  // The real slip of 15 Dec 2026: the last phrase said twice.
+  assert.equal(narrationSlips(script, `${script} All on one screen.`).longestRun, 4, "a phrase said twice is seen");
+  assert.equal(narrationSlips(script, "Who is on leave, all on one screen.").longestRun, 8, "a phrase left out is seen");
+  assert.deepEqual(narrationSlips(script, script.toUpperCase().replace(/,/g, "")), { longestRun: 0, wrong: 0 }, "case and commas are not slips");
+  assert.deepEqual(narrationSlips("مين في إجازة، وعنده رصيد؟", "مين في أجازه وعنده رصيد"), { longestRun: 0, wrong: 0 }, "the listener's Arabic spelling is not a slip");
+  // What the listener really wrote for a take that said every word (15 Dec 2026).
+  const closing = "وهنا الـ Monthly Closing. كل المبيعات بتتجمع هنا.";
+  assert.ok(narrationSlips(closing, "كل المبيعات بتتجمع هنا").longestRun < 3, "an English name the listener left out is not a slip of the voice");
+  assert.deepEqual(englishNamesIn(`${closing} افتح Customer 360 أو Monthly Closing.`), ["Monthly Closing", "Customer 360"]);
+  assert.deepEqual(englishNamesIn("All on one screen."), [], "an English film has no names to point out");
+  assert.deepEqual(narrationSlips("كلمة", ""), { longestRun: 1, wrong: 1 });
+}
+
+async function oneVoiceOrNone() {
+  const scenes: FilmScene[] = [
+    { kind: "title", heading: "A", narration: "one two three four five six" },
+    { kind: "title", heading: "B", narration: "" },
+    { kind: "title", heading: "C", narration: "seven eight nine ten eleven twelve" },
+  ];
+  const script = { language: "en" as const, scenes };
+  type Call = { text: string; model: string };
+  // A take is its own words, so `listen` can read back exactly what that take "said".
+  function studio(said: (call: Call, take: number) => string | GeminiSpeechError) {
+    const calls: Call[] = [];
+    const waits: number[] = [];
+    const tools: NarrationTools = {
+      now: () => 0,
+      wait: async (ms) => void waits.push(ms),
+      speak: async ({ text, model }) => {
+        const call = { text, model };
+        calls.push(call);
+        const answer = said(call, calls.filter((c) => c.text === text && c.model === model).length);
+        if (answer instanceof GeminiSpeechError) throw answer;
+        return { audio: Buffer.from(answer), seconds: 1 };
+      },
+      listen: async ({ audio }) => audio.toString(),
+    };
+    return { calls, tools, waits };
+  }
+  const words = (film: Awaited<ReturnType<typeof recordNarration>>) => film?.map((scene) => scene?.audio.toString() ?? null);
+  const whole = [scenes[0].narration, null, scenes[2].narration];
+  const ready: number[] = [];
+  const onScene = async (count: number) => void ready.push(count);
+
+  const clean = studio(({ text }) => text);
+  assert.deepEqual(words(await recordNarration(script, onScene, clean.tools)), whole, "one recording a scene, none for a silent one");
+  assert.equal(clean.calls.length, 2, "a clean take is used at once");
+  assert.equal(ready.length, 2);
+
+  const slipped = studio(({ text }, take) => (take === 1 ? `${text} ${text}` : text));
+  assert.deepEqual(words(await recordNarration(script, onScene, slipped.tools)), whole, "a take that repeated itself is recorded again");
+  assert.equal(slipped.calls.length, 4);
+
+  const doubtful = studio(({ text }, take) => `${text}${" again".repeat(6 - take)}`);
+  const kept = words(await recordNarration(script, onScene, doubtful.tools));
+  assert.equal(kept?.[0], `${scenes[0].narration}${" again".repeat(3)}`, "three takes in doubt: the closest one is used, never silence");
+  assert.equal(doubtful.calls.length, 2 * NARRATION_TAKES);
+
+  // A checker that is down never costs the film its voice, and is not asked again.
+  const unheard = studio(({ text }) => `${text} ${text}`);
+  let asked = 0;
+  unheard.tools.listen = async () => {
+    asked += 1;
+    throw new GeminiSpeechError("rate_limited", "busy");
+  };
+  const long = { language: "en" as const, scenes: Array.from({ length: 10 }, () => scenes[0]) };
+  assert.equal((await recordNarration(long, onScene, unheard.tools))?.length, 10);
+  assert.ok(asked <= 3, `the checker is left alone after it refuses (asked ${asked} times)`);
+
+  // A dropped connection passes: the scene is recorded again after a wait, on the same model.
+  const dropped = studio(({ text }, take) => (take === 1 && text === scenes[0].narration ? new GeminiSpeechError("failed", "offline") : text));
+  assert.deepEqual(words(await recordNarration(script, onScene, dropped.tools)), whole);
+  assert.deepEqual(dropped.waits, [5_000], "a take that failed waits before the next one");
+  assert.ok(dropped.calls.every((call) => call.model === GEMINI_SPEECH_MODELS[0]), "one dropped line does not change the model");
+
+  // The first model refuses at the last scene: the second records the WHOLE film, so the sound never changes inside it.
+  const [first, second] = GEMINI_SPEECH_MODELS;
+  const busy = studio(({ text, model }) =>
+    model === first && text === scenes[2].narration ? new GeminiSpeechError("rate_limited", "busy") : `${text}`,
+  );
+  assert.deepEqual(words(await recordNarration(script, onScene, busy.tools)), whole);
+  assert.equal(busy.calls.filter((call) => call.model === second).length, 2, "every scene again on the second model");
+  assert.deepEqual(busy.waits, [5_000, 30_000], "a busy minute is given time to pass before the model is given up");
+
+  const refused = studio(() => new GeminiSpeechError("auth_failed", "no"));
+  assert.equal(await recordNarration(script, onScene, refused.tools), null);
+  assert.equal(refused.waits.length, 0, "a refused key is not waited on");
+
+  const gone = studio(({ text }) => (text === scenes[2].narration ? new GeminiSpeechError("failed", "down") : text));
+  assert.equal(await recordNarration(script, onScene, gone.tools), null, "no voice for one scene is no voice for the film");
+}
+
+function noOtherVoice() {
+  const shape = z.object(filmScriptShape);
+  const parsed = shape.parse({ title: "T", voice: "marin", scenes: [titleScene(5)] });
+  assert.equal("voice" in parsed, false, "ChatGPT cannot choose another voice for a film");
+  const args = { listFile: "l", seconds: 3, outFile: "o" };
+  assert.match(segmentArgs({ ...args, audioFile: "v.wav" }).join(" "), /loudnorm=I=-16/, "every scene's voice is brought to one loudness");
+  assert.doesNotMatch(segmentArgs({ ...args, audioFile: null }).join(" "), /loudnorm/, "silence is left as it is");
+}
+
 export async function runChatgptConnectorFilmsTests() {
   scriptCheck();
   captions();
@@ -208,4 +429,8 @@ export async function runChatgptConnectorFilmsTests() {
   ffmpegHelpers();
   workerPlace();
   signedAddressThreshold();
+  noOtherVoice();
+  takesAreChecked();
+  await charonReadsTheScript();
+  await oneVoiceOrNone();
 }

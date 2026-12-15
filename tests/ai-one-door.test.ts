@@ -25,6 +25,8 @@ const AI_LIBRARY = "src/lib/ai/";
 const SALES_PROVIDER = "src/lib/sales/ai/provider.ts";
 const GROQ_SPEECH = "src/lib/ai/groq-transcription.ts";
 const GEMINI_SPEECH = "src/lib/ai/gemini-transcription.ts";
+// The voice of Phoenix's films (owner, 15 Dec 2026: "use voice 5"): the same Google key, text to speech.
+const GEMINI_READER = "src/lib/ai/gemini-speech.ts";
 // Workers AI, the second reader of text for meaning behind OpenAI (owner, 15 Dec 2026). Its address and its token.
 const CLOUDFLARE_EMBEDDINGS = "src/lib/ai/cloudflare-embeddings.ts";
 // The AI library's list of provider HOST NAMES — names the test-account fence lets through, never a call.
@@ -64,9 +66,9 @@ const RULES: DoorRule[] = [
     what: "a Groq or OpenRouter address",
   },
   {
-    allowed: (file) => file === GEMINI_SPEECH || file === AI_HOST_NAMES,
+    allowed: (file) => file === GEMINI_SPEECH || file === GEMINI_READER || file === AI_HOST_NAMES,
     pattern: /generativelanguage\.googleapis\.com|env\s*(?:\.\s*|\[\s*["'])GEMINI_API_KEY/,
-    what: "the Gemini address or key (speech to text goes through src/lib/ai/gemini-transcription.ts)",
+    what: "the Gemini address or key (speech to text goes through src/lib/ai/gemini-transcription.ts, reading aloud through src/lib/ai/gemini-speech.ts)",
   },
   {
     allowed: (file) => file === CLOUDFLARE_EMBEDDINGS,

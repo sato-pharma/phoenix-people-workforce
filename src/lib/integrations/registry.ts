@@ -357,16 +357,17 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
   },
   {
     id: "gemini",
-    name: "Gemini voice transcription",
+    name: "Gemini voice: writing notes out, reading films aloud",
     provider: "Google",
     category: "AI",
-    usedFor: "Writes a CRM visit voice note out in Egyptian Arabic, with English words in English letters, for browsers with no dictation of their own.",
+    usedFor: "Writes a CRM visit voice note out in Egyptian Arabic, with English words in English letters, for browsers with no dictation of their own, and reads the voice-over of a Phoenix film aloud.",
     credential: { kind: "env", anyOf: [["GEMINI_API_KEY"]] },
     health: { kind: "ai-failures", routePrefix: "/ai/gemini_transcription/" },
     notes: [
       "Data note: a dictated clip may hold a doctor's or an employee's name. It is sent to Google's Gemini API.",
       "The key must be on a paid (billing-enabled) Google project. On the free tier Google may use what it is sent to improve its products, and it allows only 20 notes a day (measured 24 Nov 2026).",
       "With no key, or a key that refuses, every note goes to Groq's Whisper as before.",
+      "Since 15 Dec 2026 the films ChatGPT asks Phoenix to make speak in Google's Charon voice. The film's narration is what is sent; the pages filmed never are. With no key, a film has captions and no voice.",
     ],
   },
 
