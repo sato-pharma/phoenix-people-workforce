@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 /**
  * The admin topbar's employee quick card: `?q=` part of a name or an HR ID, at most eight cards
  * back. The same read check as `GET /api/employees`; who a seat finds is `quickCardPeopleForAccess`
- * (the people its directory shows it, plus the company-wide lookup of the four seats it names), and each
+ * (the people its directory shows it, plus the company-wide lookup of the seats it names), and each
  * card is built by `toQuickCard` (src/lib/employees/quick-card.ts), which copies no pay, bank or national ID — only the work email and the mobile he asked for.
  */
 export async function GET(request: Request) {

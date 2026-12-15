@@ -4,13 +4,16 @@
 // with the exceptions below. That filter answers "whose RECORD may this seat open or edit", so a seat
 // with no personnel records gets one row back: its own.
 //
-// FOUR SEATS SEARCH EVERYONE WHO WORKS HERE: Talent Acquisition (`HR Resourcing`; owner, 15 Dec 2026:
+// FIVE SEATS SEARCH EVERYONE WHO WORKS HERE: Talent Acquisition (`HR Resourcing`; owner, 15 Dec 2026:
 // "whatever she puts in the search only her name appears") and, the same day, the CEO, the Finance Manager
-// and the SFE Manager ("fix the card search for the CEO, Finance Manager and SFE Manager"). It is done here
+// and the SFE Manager ("fix the card search for the CEO, Finance Manager and SFE Manager"), then the
+// Financial Advisor ("add the Financial Advisor to the card search"). It is done here
 // and NEVER in `canSeeEmployee`, which also decides the employee master, the employee photo and the
-// overview: no seat's personnel records widened. Nothing new is shown either — the full organogram, Head
-// Office included, already carries the same people with their contacts to all four (`canAccessHeadOffice`,
-// src/lib/reports/organogram.ts; pinned by tests/employee-quick-card.test.ts). The organogram shows nobody
+// overview: no seat's personnel records widened. The first four are shown nothing new — the full
+// organogram, Head Office included, already carries the same people with their contacts to them
+// (`canAccessHeadOffice`, src/lib/reports/organogram.ts; pinned by tests/employee-quick-card.test.ts). The
+// Financial Advisor has no company chart, so for that seat the contacts ARE new: the owner was told so and
+// asked for it, and the chart stays closed to it. The organogram shows nobody
 // who has left, so neither does this search; a leaver is found only by a seat whose directory holds them.
 
 import { filterEmployeeDirectoryForAccess, type AccessContext, type PhoenixRole } from "@/lib/auth/permissions";
@@ -23,6 +26,7 @@ import { hrIdsMatch } from "@/lib/hr-id";
 const COMPANY_LOOKUP_ROLES: ReadonlySet<PhoenixRole> = new Set<PhoenixRole>([
   "CEO",
   "Finance Manager",
+  "Financial Advisor",
   "HR Resourcing",
   "SFE Manager",
 ]);
