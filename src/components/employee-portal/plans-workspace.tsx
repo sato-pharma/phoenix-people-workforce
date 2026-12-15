@@ -2777,8 +2777,9 @@ export function PlansWorkspace({
                   <col />
                   <col />
                   <col />
-                  {/* 5.5rem: the tracked uppercase "Actions" header is ~66px and overflows a 72px cell. */}
-                  <col className="w-[5.5rem]" />
+                  {/* 6.5rem: the tracked uppercase "Actions" heading is 66px and its padding 24px. At 5.5rem
+                      the cell left 63px, so the heading broke as "ACTION / S" (15 Dec 2026). */}
+                  <col className="w-[6.5rem]" />
                 </colgroup>
                 <thead className="sticky top-0 z-10 bg-slate-50">
                   <tr className="border-b border-slate-200 text-left text-phx-xs font-black uppercase tracking-[0.16em] text-slate-500">
