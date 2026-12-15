@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { describeThrown } from "@/lib/error-monitor/describe-thrown";
 import { pingDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
-import { captureQueryStatsSnapshot } from "@/lib/observability/query-stats-snapshot";
+import { captureIndexAdvice, captureQueryStatsSnapshot } from "@/lib/observability/query-stats-snapshot";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 
@@ -50,8 +50,21 @@ export async function GET(request: Request) {
 
   try {
     const result = await captureQueryStatsSnapshot();
+    // Then ask the index advisor about the slowest plain reads (advice only, builds nothing). Its failure is
+    // logged — a new error reaches the Super Admin's Telegram through the error log — but never fails the
+    // snapshot, which is the history this job exists to keep.
+    let advice: { advised: number } | { adviceError: string };
+    try {
+      advice = await captureIndexAdvice();
+    } catch (error) {
+      logError("index advice capture failed — the slow-query snapshot itself was kept", {
+        labels: { event: "index_advice_failed", job: "db-health-snapshot" },
+        error,
+      });
+      advice = { adviceError: clientSafeErrorMessage(error, "Index advice failed.", { report: false }) };
+    }
     await pingDeadMansSwitch(JOB_SLUG, "success");
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({ success: true, ...result, ...advice });
   } catch (error) {
     logError("pg_stat_statements snapshot failed — slow-query history has a gap", {
       labels: { event: "cron_failed", job: "db-health-snapshot" },

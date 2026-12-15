@@ -2367,6 +2367,26 @@ export const MODULES = [
     keywords: ["migration", "migrations", "supabase", "rls", "postgrest", "apply_migration", "execute_sql"],
     tables: [],
   },
+  // 🔴 SPLIT, 2026-12-15, FOR THE REASON `phoenix-crm-approvals` RECORDS: the index advisor and pgaudit rule
+  // measured 4,065 bytes in `platform-observability`'s pointer and 4,070 in `database`'s, against the 4,000
+  // margin `tests/module-memory.test.ts` holds. How fast the database is and what it records about itself —
+  // the slow-query snapshot, the index advice, the pgaudit log — is one family with its own files, so it gets
+  // its own module. `database` and `platform-observability` keep every glob they had.
+  {
+    id: "database-performance",
+    title: "Database — slow queries, index advice and the pgaudit log",
+    scope: "The nightly pg_stat_statements snapshot, the index advisor's capture and what may be built from it, and pgaudit's record of schema and permission changes.",
+    globs: [
+      "src/lib/observability/query-stats-snapshot.ts",
+      "app/api/cron/db-health-snapshot/**",
+      "scripts/index-advice.mjs",
+      "scripts/lib/index-advice.mjs",
+      "supabase/migrations/*{index_advice,pgaudit}*",
+      "tests/index-advice-and-pgaudit*",
+    ],
+    keywords: ["index advisor", "index_advisor", "index advice", "hypopg", "pgaudit", "slow query", "slow queries", "pg_stat_statements"],
+    tables: ["pg_index_advice", "pg_stat_statements_snapshots"],
+  },
   // 🔴 SPLIT, 2026-11-01, FOR THE REASON `phoenix-crm-approvals` RECORDS: `database` measured a 4,014-byte
   // pointer against the 4,000 margin `tests/module-memory.test.ts` holds, the moment the touch trail's
   // retirement reworded the retention line (15 bytes longer) on top of the three planner rules #6759 added
