@@ -113,7 +113,7 @@ export function NearbyPharmaciesPanel({
                       <bdi>{pharmacy.name}</bdi>
                     </p>
                     <p className="mt-0.5 break-words text-phx-sm font-semibold text-slate-600">
-                      {[`${pharmacy.approximate ? "About " : ""}${formatDistance(pharmacy.metres)}`, ...codes].join(" · ")}
+                      {[pharmacy.metres === null ? "Nearby" : formatDistance(pharmacy.metres), ...codes].join(" · ")}
                       {" · "}
                       <span className={`font-bold ${pharmacy.validated ? "text-emerald-700" : "text-amber-700"}`}>{pharmacy.standing}</span>
                     </p>

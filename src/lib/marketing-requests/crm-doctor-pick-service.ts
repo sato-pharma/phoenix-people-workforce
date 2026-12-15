@@ -16,6 +16,7 @@ import type { AccessContext } from "@/lib/auth/permissions";
 import { forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import {
   crmCopiedPlace,
+  crmCoveredAreaCodes,
   crmDoctorAreaChoices,
   crmDoctorAreaIsFixed,
   crmSeatsOfArea,
@@ -51,15 +52,15 @@ export async function crmDoctorReach(access: Pick<AccessContext, "hrId" | "role"
 }
 
 /**
- * Where a pharmacy he may use can come from: every line's territories in the areas he reaches, and those areas'
- * codes. A manager's own record holds an old region no pharmacy is filed under, so his areas are read here.
+ * Where a pharmacy he may use can come from: every line's territories in the areas he reaches, and the codes of
+ * the areas he covers. A manager's own record holds an old region no pharmacy is filed under, so his areas are read here.
  */
 export async function crmPharmacyReach(
   access: Pick<AccessContext, "hrId" | "role" | "scope">,
 ): Promise<{ areaCodes: string[]; seatIds: string[] }> {
   const [reach, org] = await Promise.all([crmDoctorReach(access), loadPhoenixCrmOrg()]);
   return {
-    areaCodes: dedupeIds(reach.map((seat) => seat.areaCode ?? null)),
+    areaCodes: crmCoveredAreaCodes(reach, access),
     seatIds: crmSeatsSharingAreas(reach, territoriesInScope(org, null, "all")).map((seat) => seat.seatId),
   };
 }

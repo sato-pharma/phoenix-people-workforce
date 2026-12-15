@@ -330,6 +330,15 @@ export function crmSeatsSharingAreas(reach: ReadonlyArray<OrgSeat>, everySeat: R
 }
 
 /**
+ * The areas whose filed pharmacies come with this reach: those of the territories he covers. A role that only
+ * chooses from every area covers none, so it gains nothing here and keeps what it could already open.
+ */
+export function crmCoveredAreaCodes(reach: ReadonlyArray<OrgSeat>, viewer: { role: string; scope?: string | null }): string[] {
+  if (readsEveryCrmDoctorArea(viewer.role, viewer.scope)) return [];
+  return [...new Set(reach.flatMap((seat) => (seat.isOtherPseudoDm || !seat.areaCode ? [] : [seat.areaCode])))];
+}
+
+/**
  * The doctor field is one type-to-search box: a value from the rep's list OR a name typed over it
  * (owner, 2026-10-26: "choose customer from rep list or free type outside of his list"). A typed name
  * travels through the field's string value behind this prefix, so it can never be mistaken for a CRM id.

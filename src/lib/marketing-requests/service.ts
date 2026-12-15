@@ -6390,10 +6390,10 @@ function canReuseMarketingPharmacy(
 }
 
 /**
- * The areas whose pharmacies this viewer may reuse: the one on his own record and every area he covers.
- * For a rep they are one and the same. A manager's record holds a REGION no pharmacy is filed under, so
- * until 2026-12-15 the area half above never reached him: 97 of 97 validated doctors in Gharbia 1 showed
- * Dina Hamdy no pharmacy. Customers keep `viewerAreaIdFor` alone; only pharmacies are shared this way.
+ * The areas whose pharmacies this viewer may reuse: the one on his own record and every area he covers. For a
+ * rep they are one and the same; a role that only chooses from every area covers none. A manager's record holds
+ * a REGION no pharmacy is filed under, so until 2026-12-15 the area half above never reached him: 97 of 97
+ * validated doctors showed one manager no pharmacy. Customers keep `viewerAreaIdFor` alone; only pharmacies are shared this way.
  */
 async function reusablePharmacyAreaIds(
   access: AccessContext,
@@ -6414,7 +6414,7 @@ function ownPharmacyAreaIds(access: AccessContext, employeeRows: EmployeeDirecto
   return new Set(own === null ? [] : [own]);
 }
 
-/** For a list that only offers: when the areas he covers cannot be read it is shorter, never an error. */
+/** For My Venues, which only offers: when the areas he covers cannot be read it is shorter, never an error. */
 async function offeredPharmacyAreaIds(access: AccessContext, employeeRows: EmployeeDirectoryRow[]) {
   return reusablePharmacyAreaIds(access, employeeRows).catch((error: unknown) => {
     console.error("[marketing-pharmacies] the areas this viewer covers could not be read; only the one on record is offered", error);
@@ -6556,7 +6556,8 @@ export async function loadAttachableMarketingPharmaciesNear(
     loadEmployeeDirectoryRows(),
   ]);
   if (near.error) throw near.error;
-  const areaIds = await offeredPharmacyAreaIds(access, employeeRows);
+  // Thrown, not shortened: the box says it could not load, and a doctor's number is never a short count.
+  const areaIds = await reusablePharmacyAreaIds(access, employeeRows);
   const rows = ((near.data ?? []) as MarketingPharmacyDbRow[]).filter((row) =>
     canReuseMarketingPharmacy(access, row, employeeRows, areaIds)
     && !isCertainWholesalerVenue(row.display_name)

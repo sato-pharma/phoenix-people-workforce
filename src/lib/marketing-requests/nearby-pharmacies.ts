@@ -41,9 +41,6 @@ const ONE_SHOP_ESTIMATED_METRES = 500;
 /** Calls on one pharmacy this close together were made at one door. */
 const ONE_DOOR_METRES = 300;
 
-/** An estimated distance is told in hundreds of metres, so it never reads as a measured one. */
-const ESTIMATE_STEP_METRES = 100;
-
 /** How many show before "Show all": the nearest few, so the venue below stays in sight on a phone. */
 export const NEARBY_PHARMACIES_SHOWN = 5;
 
@@ -55,15 +52,14 @@ export type NearbyPharmacyCode = { code: string; distributorId: number };
 
 export type NearbyPharmacy = {
   address: string | null;
-  /**
-   * True when no location is saved for it and the distance is an estimate. 🔴 It fills no location into the form
-   * and never says where the estimate comes from: the box is on a rep's screen too (Golden Rule #1).
-   */
-  approximate: boolean;
   codes: NearbyPharmacyCode[];
   /** Its id in the list it comes from. Only an `on_file` id may be attached. */
   id: string;
-  metres: number;
+  /**
+   * Null when no location is saved for it: it is within reach by an estimate, and 🔴 the estimate is never told,
+   * because the box is on a rep's screen and a distance to a shop nobody located says his visits are (Golden Rule #1).
+   */
+  metres: number | null;
   name: string;
   /** Where it stands, copied into the form at the desk. Null for one on file, which carries its own. */
   place: CrmCopiedPlace | null;
@@ -74,7 +70,8 @@ export type NearbyPharmacy = {
   validated: boolean;
 };
 
-export type NearbyPharmacyCandidate = Omit<NearbyPharmacy, "metres"> & { point: NearbyPoint };
+/** `approximate`: no location is saved for it and `point` is an estimate. Neither one leaves the server. */
+export type NearbyPharmacyCandidate = Omit<NearbyPharmacy, "metres"> & { approximate: boolean; point: NearbyPoint };
 
 export type NearbyPharmaciesPayload = {
   /** False when Phoenix CRM has not validated the doctor: there is no place to measure from. */
@@ -157,13 +154,14 @@ export type PharmacyCall = NearbyPoint & { atDoctor: boolean };
 export function estimatePharmacyPoint(calls: readonly PharmacyCall[]): NearbyPoint | null {
   for (const atDoctor of [false, true]) {
     const group = calls.filter((call) => call.atDoctor === atDoctor);
+    if (group.length === 0) continue;
     let best: NearbyPoint | null = null;
     let agreed = 0;
     for (const call of group) {
       const near = group.filter((other) => (distanceBetweenFixesMeters(call, other) ?? Infinity) <= ONE_DOOR_METRES).length;
       if (near > agreed) [best, agreed] = [call, near];
     }
-    if (best && agreed * 2 > group.length) return { latitude: best.latitude, longitude: best.longitude };
+    return best && agreed * 2 > group.length ? { latitude: best.latitude, longitude: best.longitude } : null;
   }
   return null;
 }
@@ -205,11 +203,9 @@ export function rankNearbyPharmacies(
       Number(right.candidate.validated) - Number(left.candidate.validated)
       || left.metres - right.metres
       || left.candidate.name.localeCompare(right.candidate.name))
-    .map(({ candidate: { point: _point, ...pharmacy }, metres }) => ({
+    .map(({ candidate: { approximate, point: _point, ...pharmacy }, metres }) => ({
       ...pharmacy,
-      metres: pharmacy.approximate
-        ? Math.max(Math.ceil(metres / ESTIMATE_STEP_METRES), 1) * ESTIMATE_STEP_METRES
-        : Math.round(metres),
+      metres: approximate ? null : Math.round(metres),
     }));
 }
 

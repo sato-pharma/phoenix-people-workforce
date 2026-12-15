@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 
-import { crmSeatsSharingAreas } from "../src/lib/marketing-requests/crm-doctor-pick.ts";
+import { crmCoveredAreaCodes, crmSeatsSharingAreas } from "../src/lib/marketing-requests/crm-doctor-pick.ts";
 import {
   countNearbyPharmacies,
   crmDoctorValidatedMark,
@@ -69,7 +69,7 @@ export function runMarketingNearbyPharmaciesTests() {
       pharmacy({ id: "out", point: north(2_010) }),
     ]);
     assert.deepEqual(found.map((entry) => entry.id), ["in"], "2,000 m is the reach");
-    assert.ok(Math.abs(found[0].metres - 1_990) <= 2, "the distance shown is the real one");
+    assert.ok(Math.abs(Number(found[0].metres) - 1_990) <= 2, "the distance shown is the real one");
     assert.ok(!("point" in found[0]), "the raw point stays on the server");
   }
 
@@ -91,7 +91,7 @@ export function runMarketingNearbyPharmaciesTests() {
       pharmacy({ id: "by-second", point: north(300, second) }),
     ]);
     assert.deepEqual(found.map((entry) => entry.id), ["by-second", "far", "waiting-near"]);
-    assert.ok(Math.abs(found[0].metres - 300) <= 2, "the nearer clinic counts");
+    assert.ok(Math.abs(Number(found[0].metres) - 300) <= 2, "the nearer clinic counts");
   }
   assert.deepEqual(rankNearbyPharmacies([], [pharmacy({ id: "a" })]), [], "a doctor with no place suggests nothing");
 
@@ -147,15 +147,19 @@ export function runMarketingNearbyPharmaciesTests() {
     assert.equal(at([call(700), call(760), call(9_000)]), 700, "the call made elsewhere is left out");
     assert.equal(at([call(700), call(9_000)]), null, "two calls that disagree place it nowhere");
     assert.equal(at([call(100, true), call(120, true), call(700)]), 700, "its own call outranks a doctor's door");
+    assert.equal(at([call(700), call(9_000), call(100, true)]), null, "and no doctor's door settles calls that disagree");
     assert.equal(at([call(100, true)]), 100, "named at a doctor's is better than nothing");
     assert.equal(at([]), null);
   }
 
-  // Two: an estimated distance reads as one, and is the same shop as a saved copy a little further away.
+  // Two: an estimate is told without a distance, and is the same shop as a saved copy a little further away.
   {
     const estimated = { approximate: true, source: "phoenix_crm" as const, standing: "Needs its location", validated: false };
-    const metresOf = (metres: number) => rankNearbyPharmacies([CLINIC], [pharmacy({ ...estimated, id: "e", point: north(metres) })])[0]?.metres;
-    assert.deepEqual([0, 12, 340, 1_990].map(metresOf), [100, 100, 400, 2_000], "told in hundreds of metres, never as 0 m");
+    // 🔴 Golden Rule #1: "300 m" beside "Needs its location" tells a rep that Phoenix knows where he stood.
+    const [sentRow] = rankNearbyPharmacies([CLINIC], [pharmacy({ ...estimated, id: "e", point: north(340) })]);
+    assert.equal(sentRow.metres, null, "an estimated distance is never sent");
+    assert.ok(!("approximate" in sentRow) && !("point" in sentRow), "nor that it is an estimate, nor its point");
+    assert.deepEqual(rankNearbyPharmacies([CLINIC], [pharmacy({ ...estimated, id: "e", point: north(2_010) })]), [], "and 2,000 m is its reach too");
     const ids = (apart: number, approximate: boolean) => rankNearbyPharmacies([CLINIC], [
       pharmacy({ ...estimated, approximate, id: "other", name: "صيدلية الشروق", point: north(50) }),
       pharmacy({ ...estimated, approximate: false, id: "saved", name: "الشروق", point: north(50 + apart) }),
@@ -178,6 +182,11 @@ export function runMarketingNearbyPharmaciesTests() {
     assert.deepEqual(from("cns-d14"), ["cns-d14", "pedia-d14"], "the other line's list of his own area is read");
     assert.deepEqual(from("loose"), ["loose"], "a territory with no area shares with nobody");
     assert.deepEqual(from(), [], "and nobody's reach is nobody's pharmacies");
+    // Filed pharmacies come with the areas he COVERS. A role that only chooses from every area gains none.
+    assert.deepEqual(crmCoveredAreaCodes(every, { role: "District Manager", scope: "team" }), ["D14", "D15"]);
+    for (const role of ["Product Manager", "Group Product Manager", "Marketing Manager"]) {
+      assert.deepEqual(crmCoveredAreaCodes(every, { role, scope: "team" }), [], `${role}: no area's filed pharmacies are added`);
+    }
   }
 
   // The number beside each doctor (owner, 2026-12-15) is the box's own list, counted.
@@ -306,13 +315,14 @@ export function runMarketingNearbyPharmaciesTests() {
     const sent = service.slice(service.indexOf("out.push({"), service.indexOf("return out;"));
     assert.ok(sent.includes("approximate: !place") && !/visit|call/i.test(sent.replace(/\/\/.*/g, "")), "nothing sent says where an estimate comes from");
     const panelWords = read("src/components/marketing-requests/nearby-pharmacies-panel.tsx");
-    assert.ok(panelWords.includes('pharmacy.approximate ? "About " : ""') && !/visit/i.test(panelWords));
+    assert.ok(panelWords.includes('pharmacy.metres === null ? "Nearby" : formatDistance(pharmacy.metres)') && !/visit|estimat|about /i.test(panelWords));
     // One area rule for what is offered and what a save accepts, or the box offers a shop the save refuses.
     const marketing = read("src/lib/marketing-requests/service.ts");
     assert.equal(marketing.match(/canReuseMarketingPharmacy\(access, \w+, employeeRows, areaIds\)/g)?.length, 4);
-    assert.equal(marketing.match(/const areaIds = await offeredPharmacyAreaIds\(access, employeeRows\);/g)?.length, 2, "the two lists that offer");
-    assert.equal(marketing.match(/const areaIds = await reusablePharmacyAreaIds\(access, employeeRows\);/g)?.length, 2, "the two doors of the save");
+    assert.equal(marketing.match(/const areaIds = await offeredPharmacyAreaIds\(access, employeeRows\);/g)?.length, 1, "My Venues, shorter when unread");
+    assert.equal(marketing.match(/const areaIds = await reusablePharmacyAreaIds\(access, employeeRows\);/g)?.length, 3, "the box, which never shows a short list as the whole, and the two doors of the save");
     assert.ok(route.includes("assertMarketingRequestAccess(access)"));
+    assert.ok(read("src/lib/marketing-requests/crm-doctor-pick-service.ts").includes("areaCodes: crmCoveredAreaCodes(reach, access)"));
     const pick = read("src/lib/marketing-requests/crm-doctor-pick-service.ts");
     const places = pick.slice(pick.indexOf("export async function loadPickedDoctorPlaces("), pick.indexOf("Re-checks a submitted pick"));
     assert.ok(places.includes("crmDoctorReach(access)") && places.includes("forbiddenError(") && places.includes("notFoundError("),
