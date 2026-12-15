@@ -1,0 +1,51 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/**/*.{mjs,ts,js,cjs}",
+    "tests/run-tests.ts",
+    "tests/**/*.test.ts",
+    "tests/synthetic/**/*.ts",
+    "tests/e2e/**/*.ts",
+    "tests/scripts/**/*.{mjs,ts}",
+    "evals/**/*.mjs",
+    "infra/**/*.{mjs,ts,js}",
+    "tests/support/**/*.{mjs,ts}",
+    "tests/stubs/**/*.ts",
+    "playwright.*.config.ts"
+  ],
+  "project": [
+    "app/**/*.{ts,tsx,mjs}",
+    "src/**/*.{ts,tsx,mjs}",
+    "lib/**/*.ts",
+    "scripts/**/*.{mjs,ts,js,cjs}",
+    "tests/**/*.{ts,tsx,mjs}",
+    "evals/**/*.mjs",
+    "infra/**/*.{mjs,ts,js}",
+    "*.{ts,mjs}"
+  ],
+  "ignore": [
+    "mobile/**",
+    "supabase/functions/**",
+    "google-apps-script/**",
+    "local-attendance-agent/**",
+    "xlsx/**",
+    "artifacts/**",
+    "templates/**"
+  ],
+  "ignoreWorkspaces": [
+    "mobile"
+  ],
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": [
+    "server-only",
+    "jscpd",
+    "supabase"
+  ],
+  "ignoreBinaries": [
+    "gcloud",
+    "gcloud.cmd",
+    "psql",
+    "openssl",
+    "reg"
+  ]
+}
