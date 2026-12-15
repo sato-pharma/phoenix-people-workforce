@@ -1,3 +1,4 @@
+import { photonGeocodePlace } from "@/lib/geocoding/photon";
 import { googleGeocodeAddress, hasGoogleServerKey } from "@/lib/google-maps/server";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
@@ -72,27 +73,34 @@ export async function resolveDestinationCoords(destinations: string[]): Promise<
     // geo_locations missing — proceed with live geocoding only (no persistent cache).
   }
 
-  // Without a server key, geocoding can only return null — which we must NOT persist
-  // (it would poison the cache for every later load). Return whatever is already cached.
-  if (!hasGoogleServerKey()) return result;
-
-  // 2. Geocode the not-yet-attempted destinations in small parallel batches.
+  // 2. Geocode the not-yet-attempted destinations in small parallel batches: Google first, and for a
+  // destination Google cannot place, Photon (free OpenStreetMap, src/lib/geocoding/photon.ts) — asked one
+  // at a time, because its public server is fair-use, and only for this map, which moves no money.
   const misses = distinct.filter((key) => !cachedKeys.has(key));
+  const googleOn = hasGoogleServerKey();
   for (let index = 0; index < misses.length; index += GEOCODE_CONCURRENCY) {
     const batch = misses.slice(index, index + GEOCODE_CONCURRENCY);
     const geocoded = await Promise.all(
       batch.map(async (key) => {
         try {
-          const coords = await googleGeocodeAddress(`${key}, Egypt`);
-          return { key, coords };
+          const coords = googleOn ? await googleGeocodeAddress(`${key}, Egypt`) : null;
+          return { key, coords, provider: "google" };
         } catch {
-          return { key, coords: null as Coords | null };
+          return { key, coords: null as Coords | null, provider: "google" };
         }
       }),
     );
+    for (const entry of geocoded) {
+      if (entry.coords) continue;
+      const backup = await photonGeocodePlace(entry.key);
+      if (backup) {
+        entry.coords = backup;
+        entry.provider = "photon";
+      }
+    }
 
     const toCache: CacheRow[] = [];
-    geocoded.forEach(({ key, coords }) => {
+    geocoded.forEach(({ key, coords, provider }) => {
       if (!coords) return; // don't cache failures — let them retry on a later load
       result.set(key, coords);
       toCache.push({
@@ -102,7 +110,7 @@ export async function resolveDestinationCoords(destinations: string[]): Promise<
         latitude: coords.lat,
         longitude: coords.lng,
         geocode_status: "success",
-        geocode_provider: "google",
+        geocode_provider: provider,
       });
     });
 

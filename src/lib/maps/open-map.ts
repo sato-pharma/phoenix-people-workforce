@@ -23,6 +23,8 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
+import { MAP_RTL_TEXT_PLUGIN_URL } from "@/lib/maps/rtl-text-plugin";
+
 import type {
   GoogleInfoWindowHandle,
   GoogleLatLngBoundsHandle,
@@ -86,10 +88,22 @@ function toLngLat(point: LatLngLiteral): [number, number] {
 
 let modulePromise: Promise<MapLibreModule> | null = null;
 
+/** Loads the Arabic shaper once, lazily: it is fetched only when a tile actually holds right-to-left text. */
+function loadArabicShaping(maplibre: MapLibreModule): void {
+  try {
+    if (maplibre.getRTLTextPluginStatus() !== "unavailable") return;
+    void maplibre.setRTLTextPlugin(MAP_RTL_TEXT_PLUGIN_URL, true).catch(() => undefined);
+  } catch {
+    // A map with reversed Arabic labels is still a working map; never let the shaper stop it drawing.
+  }
+}
+
 function loadMapLibre(): Promise<MapLibreModule> {
   modulePromise ??= import("maplibre-gl").then((loaded) => {
     const withDefault = loaded as MapLibreModule & { default?: MapLibreModule };
-    return withDefault.default ?? withDefault;
+    const maplibre = withDefault.default ?? withDefault;
+    loadArabicShaping(maplibre);
+    return maplibre;
   });
   return modulePromise;
 }
