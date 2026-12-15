@@ -1015,6 +1015,7 @@ import { runMarketingValidationSaveGateTests } from "./marketing-validation-save
 import { runMarketingCrmDoctorPickTests } from "./marketing-crm-doctor-pick.test.ts";
 import { runMarketingCrmDoctorProofTests } from "./marketing-crm-doctor-proof.test.ts";
 import { runMarketingCrmDoctorCompletionTests } from "./marketing-crm-doctor-completion.test.ts";
+import { runMarketingPharmacyOnRecordTests } from "./marketing-pharmacy-on-record.test.ts";
 import { runMarketingVenueTerritoryTests } from "./marketing-venue-territory.test.ts";
 import { runReportRpcGuardrailTests } from "./report-rpc-guardrails.test.ts";
 import { runMarketingReviewRoutingTests } from "./marketing-review-routing.test.ts";
@@ -5630,8 +5631,12 @@ await runTest(
   runMarketingCrmDoctorProofTests,
 );
 await runTest(
-  "a customer waiting only for a Save completes by himself from his doctor's Phoenix CRM validation, and nothing a person held, removed or rejected is touched",
+  "a customer takes his doctor's Phoenix CRM location and photo by himself, the desk's verdict stands, and nothing a person held or rejected is touched",
   runMarketingCrmDoctorCompletionTests,
+);
+await runTest(
+  "a pharmacy with a location and a recognised Ibn Sina or POS code is validated without a photo, and the requester sees the signboard",
+  runMarketingPharmacyOnRecordTests,
 );
 await runTest("marketing ROI live lifecycle stages (rejected never counts as committed)", runMarketingRoiLiveStagesTests);
 await runTest("marketing ROI tracker + coverage report audit (2026-10-09): attributed data, shared-sale dedupe, units, access", runMarketingRoiCoverageAuditTests);

@@ -11,8 +11,8 @@
  * `marketing-evidence`. The stored file name carries the place id, which is how every screen can say where
  * the photo came from.
  *
- * 🔴 The DOCTOR only. A pharmacy still needs its own GPS and live photo; a doctor's photo is never
- * borrowed for one.
+ * 🔴 The DOCTOR only: his photo is never borrowed for a pharmacy, which stands by its own rule
+ * (`pharmacy-on-record.ts`).
  *
  * Pure: no database, no React. The reads are `crm-doctor-proof-service.ts` and `crm-doctor-validation.ts`.
  */

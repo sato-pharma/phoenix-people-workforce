@@ -416,6 +416,8 @@ export type MarketingReusablePharmacy = {
   ownerHrId: string | null;
   ownerName: string | null;
   pharmacyCode: string;
+  /** Whether it stands without a photo, and what is missing when it does not (`pharmacy-on-record.ts`). */
+  pharmacyRecord: PharmacyRecordCheck;
   validationStatus: MarketingValidationStatus;
   /**
    * Every active distributor code on the pharmacy. Picking it links all of them, as capturing would.
@@ -734,6 +736,8 @@ export type MarketingValidationReportRow = {
    */
   inferredFromHistory: boolean;
   pharmacy: MarketingPharmacy;
+  /** Whether the pharmacy stands without a photo: its location and its codes (`pharmacy-on-record.ts`). */
+  pharmacyRecord: PharmacyRecordCheck;
   /**
    * True when this link is one of the 81 the 2026-09-08 hand backfill wrote: a second distributor
    * code added onto a pairing that already existed, its status copied from that pairing's existing

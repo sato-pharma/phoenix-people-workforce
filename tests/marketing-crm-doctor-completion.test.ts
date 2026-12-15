@@ -3,13 +3,16 @@ import { readFileSync } from "node:fs";
 
 import { parseOwnerOpsArgs } from "../scripts/lib/owner-ops-args.ts";
 import { completeCustomersFromCrmProof, planCrmCompletions } from "../src/lib/marketing-requests/crm-doctor-completion.ts";
-import { MARKETING_MANUAL_HOLD_MARKER } from "../src/lib/marketing-requests/types.ts";
+import { createAccessContext } from "../src/lib/auth/permissions.ts";
+import { createMarketingValidationRecord, MARKETING_PAST_LIMIT_NOTE } from "../src/lib/marketing-requests/service.ts";
+import { MARKETING_MANUAL_HOLD_MARKER, type MarketingValidationInput } from "../src/lib/marketing-requests/types.ts";
 import { registryModuleRow, withPostgrestStandIn, writesTo, writtenRow, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
 
 /**
- * A customer waiting on "Not Usable Yet" completes by himself once his doctor is validated in Phoenix CRM
- * and his pharmacy is complete (owner, 2026-12-15: "since they have a validation photo approved in phoenix
- * crm then in customer validation in marketing request he is already validated", and "Finish both + automatic").
+ * A customer takes his doctor's Phoenix CRM validation by himself: the location, the signboard photo and
+ * the verdict (owner, 2026-12-15: "if a chosen customer is already validated in phx crm then validate him
+ * and in marketing request must appear the signboard photo of customer"). No pharmacy has to be ready; each
+ * of his links is then decided on its own pharmacy.
  */
 
 const customer = (over: Row = {}): Row => ({
@@ -72,14 +75,12 @@ export async function runMarketingCrmDoctorCompletionTests() {
   const ready = (over: { customers?: Row[]; links?: Row[]; pharmacies?: Row[] } = {}) =>
     planCrmCompletions({ customers: [customer()], links: [link()], pharmacies: [shop()], ...over }).map((row) => row.customerId);
   assert.deepEqual(ready(), ["customer-1"]);
-  assert.deepEqual(ready({ pharmacies: [shop({ evidence_status: "pending" })] }), [], "a pharmacy without its own proof is never enough");
-  assert.deepEqual(ready({ pharmacies: [shop({ active: false })] }), [], "nor a pharmacy switched off");
-  assert.deepEqual(ready({ links: [link({ validation_notes: `Held ${MARKETING_MANUAL_HOLD_MARKER} wrong code.` })] }), [], "a link the owner holds is his to release");
-  assert.deepEqual(ready({ links: [link({ validation_status: "rejected" })] }), [], "a rejected link is not reopened");
-  assert.deepEqual(ready({ links: [link({ active: false })] }), [], "a removed link is not put back");
-  assert.deepEqual(ready({ links: [link({ distributor_code_id: null })] }), [], "a pharmacy with no distributor code never reaches Marketing");
-  assert.deepEqual(ready({ customers: [customer({ validation_status: "sfe_validated" })] }), [], "a customer the desk validated is not waiting");
-  assert.deepEqual(ready({ customers: [customer({ validated_by_hr_id: "B-10" })] }), [], "nor one a person answered");
+  assert.deepEqual(ready({ pharmacies: [shop({ evidence_status: "pending" })] }), ["customer-1"], "his own validation never waits for a pharmacy");
+  assert.deepEqual(ready({ links: [], pharmacies: [] }), ["customer-1"], "nor needs one at all");
+  assert.deepEqual(ready({ customers: [customer({ validation_status: "sfe_validated", validated_by_hr_id: "B-10" })] }), ["customer-1"], "a customer the desk validated without a photo gains it");
+  assert.deepEqual(ready({ customers: [customer({ evidence_status: "complete" })] }), [], "one with his own photo keeps it");
+  assert.deepEqual(ready({ customers: [customer({ validation_status: "rejected" })] }), [], "a rejected customer is never reopened");
+  assert.deepEqual(ready({ customers: [customer({ validated_by_hr_id: "B-10" })] }), [], "nor one whose verdict a person took back");
   assert.deepEqual(ready({ customers: [customer({ phoenix_crm_customer_id: null })] }), [], "nor one with no Phoenix CRM doctor");
   const copy = customer({ id: "customer-0", evidence_status: "complete", validation_status: "system_validated" });
   assert.deepEqual(ready({ customers: [customer(), copy] }), [], "a doctor the owner already holds complete is never validated a second time");
@@ -89,12 +90,17 @@ export async function runMarketingCrmDoctorCompletionTests() {
     ["customer-1"],
     "of two waiting copies only the first completes",
   );
-  const two = planCrmCompletions({
+  assert.deepEqual(
+    ready({ customers: [customer(), customer({ created_at: "2026-12-15T10:00:00+00:00", id: "desk", validation_status: "sfe_validated" })] }),
+    ["desk"],
+    "and the copy already validated comes before an older one that waits",
+  );
+  const near = planCrmCompletions({
     customers: [customer()],
-    links: [link(), link({ distributor_code_id: "code-9", pharmacy_id: "pharmacy-2" })],
-    pharmacies: [shop(), shop({ id: "pharmacy-2", evidence_status: "missing" })],
+    links: [link(), link({ pharmacy_id: "pharmacy-2", validation_status: "rejected" }), link({ active: false, pharmacy_id: "pharmacy-3" })],
+    pharmacies: [shop(), shop({ id: "pharmacy-2" }), shop({ id: "pharmacy-3" })],
   });
-  assert.deepEqual(two[0].pharmacies.map((row) => row.id), ["pharmacy-1"], "one complete pharmacy is enough, and the short one is never sent");
+  assert.deepEqual(near[0].pharmacies.map((row) => row.id), ["pharmacy-1"], "a rejected or removed pharmacy never chooses which of his clinics it is");
 
   // ---- the whole pass ----------------------------------------------------------------------------
   await withPostgrestStandIn(standIn(), async (seen) => {
@@ -113,6 +119,35 @@ export async function runMarketingCrmDoctorCompletionTests() {
     assert.deepEqual(await completeCustomersFromCrmProof(), [], "a second pass finds nobody waiting");
   });
 
+  // His own half is settled whatever his pharmacy lacks, and the link keeps waiting on its own gap.
+  const passOver = async (over: Record<string, Row[]>, check: (tables: Record<string, Row[]>, seen: Seen[]) => void) => {
+    const world = standIn(over);
+    await withPostgrestStandIn(world, async (seen) => {
+      assert.deepEqual((await completeCustomersFromCrmProof()).map((row) => row.result), ["completed"]);
+      check(world.tables, seen);
+    });
+  };
+  await passOver({ marketing_pharmacies: [shop({ captured_latitude: null, captured_longitude: null, evidence_status: "missing", validation_status: "pending" })] }, (tables) => {
+    assert.equal(tables.marketing_customers[0].evidence_status, "complete", "a pharmacy with no location never holds the doctor back");
+    assert.equal(tables.marketing_customers[0].validation_status, "system_validated");
+    assert.equal(tables.marketing_customer_pharmacies[0].validation_status, "pending", "but that pharmacy still cannot be requested");
+  });
+  await passOver({ marketing_pharmacies: [shop({ captured_latitude: 30.0444, captured_longitude: 31.2357 })] }, (tables) => {
+    assert.equal(tables.marketing_customers[0].evidence_status, "complete");
+    assert.equal(tables.marketing_customer_pharmacies[0].validation_status, "pending", "a pharmacy in another city is never released with nobody looking");
+    assert.equal(tables.marketing_customer_pharmacies[0].validation_notes, MARKETING_PAST_LIMIT_NOTE, "and the link says why");
+  });
+  await passOver({ marketing_customer_pharmacies: [link({ validation_notes: `Held ${MARKETING_MANUAL_HOLD_MARKER} wrong code.` })] }, (tables) => {
+    assert.equal(tables.marketing_customer_pharmacies[0].validation_status, "pending", "a link the owner holds stays his to release");
+  });
+  // The desk's verdict stands, name and date included: the photo is all that is added.
+  const deskVerdict = { validated_at: "2026-09-01T09:00:00+00:00", validated_by_hr_id: "B-10", validation_notes: "Validated at the desk.", validation_status: "sfe_validated" };
+  await passOver({ marketing_customers: [customer(deskVerdict)] }, (tables) => {
+    const saved = tables.marketing_customers[0];
+    assert.equal(saved.evidence_photo_name, "phoenix-crm-place-place-1.jpg", "the signboard photo reaches his requests");
+    for (const [column, value] of Object.entries(deskVerdict)) assert.equal(saved[column], value, `${column} is the desk's and is kept`);
+  });
+
   // ---- what stops one ------------------------------------------------------------------------------
   const stopped = async (label: string, reason: RegExp, over: Record<string, Row[]>, photo = true) => {
     await withPostgrestStandIn(standIn(over, photo), async (seen) => {
@@ -126,12 +161,21 @@ export async function runMarketingCrmDoctorCompletionTests() {
   const base = standIn().tables;
   await stopped("a doctor not validated", /no Phoenix CRM validation/, { phoenix_crm_customers: [{ ...base.phoenix_crm_customers[0], status: "pending" }] });
   await stopped("a doctor on another team's list", /no Phoenix CRM validation/, { phoenix_crm_customers: [{ ...base.phoenix_crm_customers[0], seat_id: "S-REP-2" }] });
-  await stopped("a pharmacy in another city", /4 km/, { marketing_pharmacies: [shop({ captured_latitude: 30.0444, captured_longitude: 31.2357 })] });
   await stopped("an owner whose account is closed", /no active Phoenix account/, { app_auth_users: [{ ...base.app_auth_users[0], is_active: false }] });
   await stopped("an owner who left", /no active Phoenix account/, {
     employees: base.employees.map((row) => (row.hr_id === "DM-1" ? { ...row, employment_status: "resigned", last_working_date: "2026-01-01" } : row)),
   });
   await stopped("a photo that cannot be opened", /could not be opened/, {}, false);
+
+  // The save itself refuses too: with no photo to copy its capture is empty, and an empty capture written
+  // over a customer would wipe the location already on file.
+  await withPostgrestStandIn(standIn({ phoenix_crm_customers: [{ ...base.phoenix_crm_customers[0], status: "pending" }] }), async (seen) => {
+    const owner = createAccessContext({ hrId: "DM-1", loginId: "DM-1", role: "District Manager", source: "system" });
+    const input = { customers: [{ customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: "customer-1", pharmacies: [] }] } as unknown as MarketingValidationInput;
+    await assert.rejects(createMarketingValidationRecord(input, owner, { customerProofOnly: { nearPharmacies: [] } }), /no Phoenix CRM validation/);
+    assert.equal(dataWrites(seen).length, 0, "and nothing is written");
+    await assert.rejects(createMarketingValidationRecord(input, owner), /At least one pharmacy is required/, "the form itself still needs a pharmacy");
+  });
 
   // One refusal never stops the next customer, and a name list narrows the pass to that list.
   const pair = (): Record<string, Row[]> => ({
