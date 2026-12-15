@@ -46,6 +46,11 @@ export const PAGE_READY_BUDGET_MS = 60_000;
 /** Looks at the page this often, and believes it after this many calm looks in a row: parts arrive one by one. */
 const PAGE_READY_LOOK_MS = 400;
 const PAGE_READY_CALM_LOOKS = 3;
+/**
+ * A page that does not answer inside this is frozen: the browser itself only says so after three minutes, for
+ * every question, so the film of 15 Dec 2026, 14:50, stood still on /employees.
+ */
+const PAGE_ANSWER_MS = 15_000;
 
 export type FilmProgress = { scene: number; scenes: number; stage: string };
 /** `unfinishedPages`: the pages still loading when they were filmed, so the answer names them. */
@@ -160,16 +165,29 @@ async function filmCall(page: CapturePage, call: string) {
   await page.evaluate(`window.__phoenixFilm ? window.__phoenixFilm.${call} : false`).catch(() => false);
 }
 
+/** What the page answers, or `silent` when it answers nothing in time. */
+async function askPage<T>(page: Pick<CapturePage, "evaluate">, question: string, silent: T, withinMs: number): Promise<unknown> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((done) => void (timer = setTimeout(() => done(silent), withinMs)));
+  return Promise.race([page.evaluate(question), late]).finally(() => clearTimeout(timer));
+}
+
+/** False when the page is frozen. A page between two documents answers with an error, which is an answer. */
+export async function pageAnswers(page: Pick<CapturePage, "evaluate">, withinMs = PAGE_ANSWER_MS): Promise<boolean> {
+  return (await askPage(page, "1", "silent", withinMs).catch(() => "error")) !== "silent";
+}
+
 /** Waits until nothing on the page is still loading; false when the time ran out first. */
 export async function pageIsReady(
   page: Pick<CapturePage, "evaluate">,
   budgetMs = PAGE_READY_BUDGET_MS,
   clock: { now: () => number; wait: (ms: number) => Promise<void> } = { now: Date.now, wait: (ms) => new Promise((done) => setTimeout(done, ms)) },
+  answerMs = PAGE_ANSWER_MS,
 ): Promise<boolean> {
   const until = clock.now() + budgetMs;
   for (let calm = 0; ; ) {
     // A page that cannot answer is between two documents, which is loading too.
-    const loading = await page.evaluate("window.__phoenixFilm ? window.__phoenixFilm.loading() : true").catch(() => true);
+    const loading = await askPage(page, "window.__phoenixFilm ? window.__phoenixFilm.loading() : true", true, answerMs).catch(() => true);
     calm = loading ? 0 : calm + 1;
     if (calm >= PAGE_READY_CALM_LOOKS) return true;
     if (clock.now() >= until) return false;
@@ -265,6 +283,9 @@ export async function renderFilm(ctx: AccessContext, script: FilmScript, report:
               // The second opening finds what the first one already worked out.
               await goTo(opened.page, scene.path, Date.now() + PAGE_LOAD_BUDGET_MS);
               ready = await pageIsReady(opened.page);
+            }
+            if (!ready && !(await pageAnswers(opened.page))) {
+              throw new ToolRefusal(`${scene.path} stopped answering while it was filmed, so no film was made. Leave that page out, or ask again later.`);
             }
             if (!ready) unfinishedPages.push(scene.path);
             await filmCall(opened.page, "remask()");
