@@ -36,30 +36,30 @@ export function PersonalWorkspaceTabs({ tabs }: { tabs: readonly PersonalWorkspa
   const active = activePersonalWorkspaceTab(pathname);
 
   return (
-    <div className="-mx-1 overflow-x-auto px-1">
-      <div className="inline-flex min-w-max border border-slate-300 bg-white p-1" role="tablist">
-        {tabs.map((tab, index) => {
-          const isActive = active?.href === tab.href;
-          // A hairline wherever the run of work changes — pay, then time, then planning. It keeps
-          // fifteen tabs readable as five short groups without adding a second row of chrome.
-          const startsGroup = index > 0 && tabs[index - 1]?.group !== tab.group;
-          return (
-            <div className="flex items-center" key={tab.href}>
-              {startsGroup ? <span aria-hidden className="mx-1 h-5 w-px bg-slate-200" /> : null}
-              <Link
-                aria-selected={isActive}
-                className={`min-h-[40px] whitespace-nowrap px-3 py-1.5 text-phx-sm font-black uppercase tracking-wide transition-colors ${
-                  isActive ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"
-                }`}
-                href={tab.href}
-                role="tab"
-              >
-                {tab.label}
-              </Link>
-            </div>
-          );
-        })}
-      </div>
+    // The tabs WRAP onto further rows rather than scroll sideways (fits-the-screen golden rule).
+    <div className="inline-flex max-w-full flex-wrap border border-slate-300 bg-white p-1" role="tablist">
+      {tabs.map((tab, index) => {
+        const isActive = active?.href === tab.href;
+        // A hairline wherever the run of work changes — pay, then time, then planning — so fifteen
+        // tabs read as five short groups. It CLOSES a group rather than opening the next one: at the
+        // head of a wrapped row it would push that row's first tab out of line with the rows above.
+        const endsGroup = index < tabs.length - 1 && tabs[index + 1]?.group !== tab.group;
+        return (
+          <div className="flex items-center" key={tab.href}>
+            <Link
+              aria-selected={isActive}
+              className={`min-h-[40px] px-3 py-1.5 text-phx-sm font-black uppercase tracking-wide transition-colors ${
+                isActive ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"
+              }`}
+              href={tab.href}
+              role="tab"
+            >
+              {tab.label}
+            </Link>
+            {endsGroup ? <span aria-hidden className="mx-1 h-5 w-px bg-slate-200" /> : null}
+          </div>
+        );
+      })}
     </div>
   );
 }

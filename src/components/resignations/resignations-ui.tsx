@@ -129,7 +129,9 @@ export function RgTabs<T extends string>({ onChange, tabs, value }: {
   value: T;
 }) {
   return (
-    <div className="flex w-full border-b border-slate-200 bg-white" role="tablist">
+    // The tabs WRAP onto a second row: on one line at 375px the names printed over each other and the
+    // last count left the screen.
+    <div className="flex w-full flex-wrap border-b border-slate-200 bg-white" role="tablist">
       {tabs.map((tab) => {
         const active = tab.id === value;
         return (

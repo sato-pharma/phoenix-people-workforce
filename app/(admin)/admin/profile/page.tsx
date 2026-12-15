@@ -51,25 +51,24 @@ function resolveProfileTab(value: string | string[] | undefined): ProfileTabKey 
  */
 function ProfileTabStrip({ active }: { active: ProfileTabKey }) {
   return (
-    <div className="-mx-1 overflow-x-auto px-1">
-      <div className="inline-flex min-w-max border border-slate-300 bg-white p-1" role="tablist">
-        {PROFILE_TABS.map((tab) => {
-          const isActive = tab.key === active;
-          return (
-            <Link
-              aria-selected={isActive}
-              className={`min-h-[40px] whitespace-nowrap px-3 py-1.5 text-phx-sm font-black uppercase tracking-wide transition-colors ${
-                isActive ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"
-              }`}
-              href={tab.key === "profile" ? "/admin/profile" : `/admin/profile?tab=${tab.key}`}
-              key={tab.key}
-              role="tab"
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </div>
+    // The tabs WRAP onto a second row rather than scroll sideways (fits-the-screen golden rule).
+    <div className="inline-flex max-w-full flex-wrap border border-slate-300 bg-white p-1" role="tablist">
+      {PROFILE_TABS.map((tab) => {
+        const isActive = tab.key === active;
+        return (
+          <Link
+            aria-selected={isActive}
+            className={`min-h-[40px] px-3 py-1.5 text-phx-sm font-black uppercase tracking-wide transition-colors ${
+              isActive ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"
+            }`}
+            href={tab.key === "profile" ? "/admin/profile" : `/admin/profile?tab=${tab.key}`}
+            key={tab.key}
+            role="tab"
+          >
+            {tab.label}
+          </Link>
+        );
+      })}
     </div>
   );
 }

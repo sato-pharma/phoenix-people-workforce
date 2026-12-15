@@ -12,7 +12,7 @@ type DistributorOption = { code: string; name: string };
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button className={cn("border px-4 py-2 text-sm font-black uppercase tracking-wide transition", active ? "border-slate-900 bg-slate-900 text-white" : "border-transparent text-slate-500 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900")} onClick={onClick} type="button">{children}</button>
+    <button className={cn("min-h-11 border px-4 py-2 text-sm font-black uppercase tracking-wide transition sm:min-h-0", active ? "border-slate-900 bg-slate-900 text-white" : "border-transparent text-slate-500 hover:border-slate-200 hover:bg-slate-50 hover:text-slate-900")} onClick={onClick} type="button">{children}</button>
   );
 }
 
@@ -42,7 +42,9 @@ export function NormalizerTabs({
   const [tab, setTab] = useState<"monthly" | "weekly" | "unmapped">("monthly");
   return (
     <div className="space-y-4">
-      <div className="inline-flex gap-1 border border-slate-200 bg-white p-1 shadow-sm">
+      {/* One tab per line on a phone: side by side the third one ran to 457px of a 375px screen, with
+          nothing to scroll. From `sm` up it is the same single row as before. */}
+      <div className="grid gap-1 border border-slate-200 bg-white p-1 shadow-sm sm:inline-flex">
         <TabButton active={tab === "monthly"} onClick={() => setTab("monthly")}>Monthly Normalization</TabButton>
         <TabButton active={tab === "weekly"} onClick={() => setTab("weekly")}>Weekly Normalization</TabButton>
         <TabButton active={tab === "unmapped"} onClick={() => setTab("unmapped")}>Unmapped customers</TabButton>
