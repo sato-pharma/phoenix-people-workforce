@@ -280,6 +280,11 @@ export const RESTORE_PG_MAJOR = 17;
  * vector (pgvector) since 15 Dec 2026: the CV meaning search (20261215002416_cv_meaning_search_pgvector.sql).
  */
 export const PRODUCTION_EXTENSIONS = [
+  // hypopg BEFORE index_advisor, which requires it; pgaudit sits in public, where production installed it
+  // (20261215023127_pgaudit_and_index_advisor.sql). All three ship in the supabase/postgres image.
+  { name: "hypopg", schema: "extensions" },
+  { name: "index_advisor", schema: "extensions" },
+  { name: "pgaudit", schema: "public" },
   { name: "pg_cron", schema: "pg_catalog" },
   { name: "pg_stat_statements", schema: "extensions" },
   { name: "pg_trgm", schema: "extensions" },
