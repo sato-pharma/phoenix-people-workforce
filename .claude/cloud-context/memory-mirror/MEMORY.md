@@ -33,6 +33,8 @@
 
 ## Inbox — new notes land here
 
+- [Milestone cards: made from the code, one at a time](milestone-cards-are-made-from-the-code-one-at-a-time.md) - due list, card, join with pdf-lib, then RECORD the print or the reminder repeats.
+
 
 
 

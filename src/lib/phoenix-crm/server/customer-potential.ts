@@ -22,7 +22,7 @@
  * edited in a browser can put a pharmacy inside 1,500 m. A pharmacy added by hand carries the phone's own
  * captured reading, read by the same parser as Add a pharmacy (`parsePharmacyPin`).
  *
- * 🔴 PHOENIX NEVER MAKES A SATO CODE HERE. A direct-order pharmacy already holds its DOP-###### from the
+ * 🔴 PHOENIX NEVER MAKES A SATO CODE HERE. A direct-order pharmacy already holds its code (`SATO_CODE_SHAPE`) from the
  * direct-order desk; this file finds it or takes it from the manager, and refuses a code no direct-order
  * pharmacy holds.
  */
@@ -50,6 +50,7 @@ import {
   matchDirectOrderPharmacy,
   nearestClinicMeters,
   normalizeSatoCode,
+  SATO_CODE_EXAMPLES,
   parsePotentialEntries,
   pharmaciesStillNeeded,
   pharmacyTooFarText,
@@ -620,7 +621,7 @@ export async function setPharmacySatoCode(
   const linkId = typeof raw.linkId === "string" ? raw.linkId.trim() : "";
   if (!isUuid(linkId)) throw validationError("Choose a pharmacy.");
   const code = normalizeSatoCode(raw.code);
-  if (!code) throw validationError("Write the Sato code as it stands on the direct-order desk, for example DOP-000123.");
+  if (!code) throw validationError(`Write the Sato code as it stands on the direct-order desk, for example ${SATO_CODE_EXAMPLES}.`);
 
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase.from(LINKS).select("id, direct_order, sato_code, pharmacy_key").eq("id", linkId).eq("seat_id", seat.seatId).eq("is_test", isTest).is("removed_at", null).maybeSingle();
