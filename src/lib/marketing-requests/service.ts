@@ -6374,7 +6374,7 @@ function canReuseMarketingPharmacy(
   access: AccessContext,
   row: MarketingPharmacyDbRow,
   employeeRows: EmployeeDirectoryRow[],
-  viewerAreaId: number | null,
+  areaIds: ReadonlySet<number>,
 ) {
   if (
     canSeeMarketingHierarchyRecord(
@@ -6385,8 +6385,41 @@ function canReuseMarketingPharmacy(
   ) {
     return true;
   }
-  if (viewerAreaId === null || row.area_id === null || row.area_id === undefined) return false;
-  return Number(row.area_id) === viewerAreaId;
+  if (row.area_id === null || row.area_id === undefined) return false;
+  return areaIds.has(Number(row.area_id));
+}
+
+/**
+ * The areas whose pharmacies this viewer may reuse: the one on his own record and every area he covers.
+ * For a rep they are one and the same. A manager's record holds a REGION no pharmacy is filed under, so
+ * until 2026-12-15 the area half above never reached him: 97 of 97 validated doctors in Gharbia 1 showed
+ * Dina Hamdy no pharmacy. Customers keep `viewerAreaIdFor` alone; only pharmacies are shared this way.
+ */
+async function reusablePharmacyAreaIds(
+  access: AccessContext,
+  employeeRows: EmployeeDirectoryRow[],
+): Promise<ReadonlySet<number>> {
+  const { crmPharmacyReach } = await import("@/lib/marketing-requests/crm-doctor-pick-service");
+  const { areaCodes } = await crmPharmacyReach(access);
+  const ids = new Set<number>(ownPharmacyAreaIds(access, employeeRows));
+  if (areaCodes.length === 0) return ids;
+  const { data, error } = await getSupabaseAdmin().from("areas").select("id").in("code", areaCodes);
+  if (error) throw error;
+  for (const row of data ?? []) ids.add(Number(row.id));
+  return ids;
+}
+
+function ownPharmacyAreaIds(access: AccessContext, employeeRows: EmployeeDirectoryRow[]): ReadonlySet<number> {
+  const own = viewerAreaIdFor(access, employeeRows);
+  return new Set(own === null ? [] : [own]);
+}
+
+/** For a list that only offers: when the areas he covers cannot be read it is shorter, never an error. */
+async function offeredPharmacyAreaIds(access: AccessContext, employeeRows: EmployeeDirectoryRow[]) {
+  return reusablePharmacyAreaIds(access, employeeRows).catch((error: unknown) => {
+    console.error("[marketing-pharmacies] the areas this viewer covers could not be read; only the one on record is offered", error);
+    return ownPharmacyAreaIds(access, employeeRows);
+  });
 }
 
 /**
@@ -6436,9 +6469,9 @@ async function buildReusableMarketingPharmacies(params: {
 
   const employeesByHrId = employeeRowByHrId(employeeRows);
   const viewerHrId = normalizeHrId(access.hrId);
-  const viewerAreaId = employeesByHrId.get(viewerHrId ?? "")?.areaId ?? null;
+  const areaIds = await offeredPharmacyAreaIds(access, employeeRows);
   const visible = pharmacyRows.filter((row) =>
-    canReuseMarketingPharmacy(access, row, employeeRows, viewerAreaId),
+    canReuseMarketingPharmacy(access, row, employeeRows, areaIds),
   );
   if (visible.length === 0) return [];
 
@@ -6523,9 +6556,9 @@ export async function loadAttachableMarketingPharmaciesNear(
     loadEmployeeDirectoryRows(),
   ]);
   if (near.error) throw near.error;
-  const viewerAreaId = employeeRowByHrId(employeeRows).get(normalizeHrId(access.hrId) ?? "")?.areaId ?? null;
+  const areaIds = await offeredPharmacyAreaIds(access, employeeRows);
   const rows = ((near.data ?? []) as MarketingPharmacyDbRow[]).filter((row) =>
-    canReuseMarketingPharmacy(access, row, employeeRows, viewerAreaId)
+    canReuseMarketingPharmacy(access, row, employeeRows, areaIds)
     && !isCertainWholesalerVenue(row.display_name)
     && venueRequiresDistributorCode(normalizeVenueType(row.venue_type)));
   if (rows.length === 0) return [];
@@ -7202,7 +7235,7 @@ export async function createMarketingValidationRecord(
       const reusable = new Map(candidates
         .filter((row) => row.active !== false && !(row as { merged_into_pharmacy_id?: string | null }).merged_into_pharmacy_id)
         .map((row) => [row.id, row]));
-      const viewerArea = employeeRowByHrId(employeeRows).get(normalizeHrId(access.hrId) ?? "")?.areaId ?? null;
+      const areaIds = await reusablePharmacyAreaIds(access, employeeRows);
       for (const entry of normalized.customers) {
         entry.pharmacies = entry.pharmacies.map((pharmacy, index) => {
           if (pharmacy.existingPharmacyId || pharmacy.vendorCodes.length === 0) return pharmacy;
@@ -7211,7 +7244,7 @@ export async function createMarketingValidationRecord(
           const venueIds = new Set(venueSets.map((ids) => [...(ids as Set<string>)][0]));
           if (venueIds.size !== 1) return pharmacy;
           const venue = reusable.get([...venueIds][0]);
-          if (!venue?.owner_hr_id || !canReuseMarketingPharmacy(access, venue, employeeRows, viewerArea)) return pharmacy;
+          if (!venue?.owner_hr_id || !canReuseMarketingPharmacy(access, venue, employeeRows, areaIds)) return pharmacy;
           // The capture the form carried still completes the venue if it is short of proof.
           return normalizeReusedValidationPharmacy(
             venue.id,
@@ -7255,7 +7288,7 @@ export async function createMarketingValidationRecord(
       reusedPharmacyIds,
     );
     const rowsById = new Map(rows.map((row) => [row.id, row]));
-    const viewerAreaId = employeeRowByHrId(employeeRows).get(normalizeHrId(access.hrId) ?? "")?.areaId ?? null;
+    const areaIds = await reusablePharmacyAreaIds(access, employeeRows);
     for (const pharmacyId of reusedPharmacyIds) {
       const row = rowsById.get(pharmacyId);
       if (!row) throw notFoundError("That pharmacy was not found.", "pharmacy_not_found");
@@ -7264,7 +7297,7 @@ export async function createMarketingValidationRecord(
       }
       // Re-checked on the server, never trusted from the payload: the picker is a convenience, the
       // visibility rule is the boundary. Same rule that built the list — own, team, or same area.
-      if (!row.owner_hr_id || !canReuseMarketingPharmacy(access, row, employeeRows, viewerAreaId)) {
+      if (!row.owner_hr_id || !canReuseMarketingPharmacy(access, row, employeeRows, areaIds)) {
         throw forbiddenError("Forbidden: that pharmacy is not one you can attach to a customer.");
       }
       // Owner rule 2026-09-22 ("never never never"): a wholesaler / makhzan is never accepted as a

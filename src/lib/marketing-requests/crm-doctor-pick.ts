@@ -320,6 +320,16 @@ export function crmSeatsOfArea(reach: ReadonlyArray<OrgSeat>, chosenSeatId: stri
 }
 
 /**
+ * Every line's territories in the areas this viewer reaches. A pharmacy belongs to its AREA and to every line
+ * that works it (owner, 2026-08-19), so the pharmacies near a doctor are read from all of them; the doctors
+ * themselves never are. A territory with no area shares with nobody.
+ */
+export function crmSeatsSharingAreas(reach: ReadonlyArray<OrgSeat>, everySeat: ReadonlyArray<OrgSeat>): OrgSeat[] {
+  const areas = new Set(reach.filter((seat) => !seat.isOtherPseudoDm).map(crmAreaKeyOf));
+  return everySeat.filter((seat) => !seat.isOtherPseudoDm && areas.has(crmAreaKeyOf(seat)));
+}
+
+/**
  * The doctor field is one type-to-search box: a value from the rep's list OR a name typed over it
  * (owner, 2026-10-26: "choose customer from rep list or free type outside of his list"). A typed name
  * travels through the field's string value behind this prefix, so it can never be mistaken for a CRM id.

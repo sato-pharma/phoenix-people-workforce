@@ -11,7 +11,8 @@
  *
  * The pharmacies come from two lists, the first one winning when both hold one shop:
  *  1. `on_file`      already in Marketing, attached in one tap;
- *  2. `phoenix_crm`  on a rep's pharmacy list with its place or the rep's pin, filled in as a new venue.
+ *  2. `phoenix_crm`  on a pharmacy list of any line in his areas, filled in as a new venue. Its place is its
+ *                    saved pin; with none, it is ESTIMATED from where it was called on (`estimatePharmacyPoint`).
  * Direct Orders is not a third: on 2026-12-15 all 116 of its located pharmacies with an Ibn Sina or POS
  * code already stood in Marketing at the same place, and reading it gave nobody a pharmacy more.
  *
@@ -34,6 +35,15 @@ export const NEARBY_PHARMACY_METRES = 2_000;
 /** Two rows with one name this close together are one shop on two lists. */
 const ONE_SHOP_METRES = 200;
 
+/** The same, when one of the two stands on an estimate: 96 of 100 estimates fall this near the saved pin. */
+const ONE_SHOP_ESTIMATED_METRES = 500;
+
+/** Calls on one pharmacy this close together were made at one door. */
+const ONE_DOOR_METRES = 300;
+
+/** An estimated distance is told in hundreds of metres, so it never reads as a measured one. */
+const ESTIMATE_STEP_METRES = 100;
+
 /** How many show before "Show all": the nearest few, so the venue below stays in sight on a phone. */
 export const NEARBY_PHARMACIES_SHOWN = 5;
 
@@ -45,6 +55,11 @@ export type NearbyPharmacyCode = { code: string; distributorId: number };
 
 export type NearbyPharmacy = {
   address: string | null;
+  /**
+   * True when no location is saved for it and the distance is an estimate. 🔴 It fills no location into the form
+   * and never says where the estimate comes from: the box is on a rep's screen too (Golden Rule #1).
+   */
+  approximate: boolean;
   codes: NearbyPharmacyCode[];
   /** Its id in the list it comes from. Only an `on_file` id may be attached. */
   id: string;
@@ -111,6 +126,48 @@ export function nearbyBoxOf(point: NearbyPoint, metres: number = NEARBY_PHARMACY
   };
 }
 
+/** Doctors this near one another are read in one square; one far from the rest gets his own. */
+const SQUARE_DEGREES = 0.2;
+
+/** The squares that hold everything in reach of these points: few reads for a whole area, and no point left out. */
+export function nearbyBoxesOf(points: readonly NearbyPoint[]): NearbyBox[] {
+  const squares = new Map<string, NearbyBox>();
+  for (const point of points) {
+    const key = `${Math.floor(point.latitude / SQUARE_DEGREES)}:${Math.floor(point.longitude / SQUARE_DEGREES)}`;
+    const box = nearbyBoxOf(point);
+    const held = squares.get(key);
+    squares.set(key, held ? {
+      maxLatitude: Math.max(held.maxLatitude, box.maxLatitude),
+      maxLongitude: Math.max(held.maxLongitude, box.maxLongitude),
+      minLatitude: Math.min(held.minLatitude, box.minLatitude),
+      minLongitude: Math.min(held.minLongitude, box.minLongitude),
+    } : box);
+  }
+  return [...squares.values()];
+}
+
+export type PharmacyCall = NearbyPoint & { atDoctor: boolean };
+
+/**
+ * Where a pharmacy with no saved location stands, from the calls made on it: the point most of them agree on
+ * within 300 m. A call on the pharmacy itself outranks one where it was only named at a doctor's, which stands
+ * at the doctor's door. Calls that do not agree say nothing: null, never a guess between two places.
+ * Measured 2026-12-15 against the 361 pharmacies that have both: half within 12 m of the saved pin, 96% within 500 m.
+ */
+export function estimatePharmacyPoint(calls: readonly PharmacyCall[]): NearbyPoint | null {
+  for (const atDoctor of [false, true]) {
+    const group = calls.filter((call) => call.atDoctor === atDoctor);
+    let best: NearbyPoint | null = null;
+    let agreed = 0;
+    for (const call of group) {
+      const near = group.filter((other) => (distanceBetweenFixesMeters(call, other) ?? Infinity) <= ONE_DOOR_METRES).length;
+      if (near > agreed) [best, agreed] = [call, near];
+    }
+    if (best && agreed * 2 > group.length) return { latitude: best.latitude, longitude: best.longitude };
+  }
+  return null;
+}
+
 const SOURCE_ORDER: Readonly<Record<NearbyPharmacySource, number>> = { on_file: 0, phoenix_crm: 1 };
 
 /**
@@ -134,6 +191,8 @@ export function rankNearbyPharmacies(
     .sort((left, right) =>
       SOURCE_ORDER[left.candidate.source] - SOURCE_ORDER[right.candidate.source]
       || Number(right.candidate.validated) - Number(left.candidate.validated)
+      || Number(left.candidate.approximate) - Number(right.candidate.approximate)
+      || Number(right.candidate.codes.length > 0) - Number(left.candidate.codes.length > 0)
       || left.metres - right.metres);
 
   const kept: typeof inReach = [];
@@ -146,12 +205,35 @@ export function rankNearbyPharmacies(
       Number(right.candidate.validated) - Number(left.candidate.validated)
       || left.metres - right.metres
       || left.candidate.name.localeCompare(right.candidate.name))
-    .map(({ candidate: { point: _point, ...pharmacy }, metres }) => ({ ...pharmacy, metres: Math.round(metres) }));
+    .map(({ candidate: { point: _point, ...pharmacy }, metres }) => ({
+      ...pharmacy,
+      metres: pharmacy.approximate
+        ? Math.max(Math.ceil(metres / ESTIMATE_STEP_METRES), 1) * ESTIMATE_STEP_METRES
+        : Math.round(metres),
+    }));
+}
+
+/**
+ * How many pharmacies the box will list for each doctor, beside his name in the list (owner, 2026-12-15: "the
+ * doctor, and beside him for example the number 2"). Counted by the box's own rule, so the two never disagree.
+ */
+export function countNearbyPharmacies(
+  doctorPlaces: ReadonlyMap<string, readonly NearbyPoint[]>,
+  candidates: readonly NearbyPharmacyCandidate[],
+): Record<string, number> {
+  return Object.fromEntries([...doctorPlaces].map(([id, places]) => [id, rankNearbyPharmacies(places, candidates).length]));
+}
+
+/** The count in words, or null while it is not known: an unread count never shows as 0. */
+export function nearbyPharmacyCountMark(count: number | undefined): string | null {
+  if (count === undefined) return null;
+  return count === 1 ? "1 pharmacy" : `${count} pharmacies`;
 }
 
 function isOneShop(left: NearbyPharmacyCandidate, right: NearbyPharmacyCandidate): boolean {
   const apart = distanceBetweenFixesMeters(left.point, right.point);
-  const together = apart !== null && apart <= ONE_SHOP_METRES;
+  const together = apart !== null
+    && apart <= (left.approximate || right.approximate ? ONE_SHOP_ESTIMATED_METRES : ONE_SHOP_METRES);
   const bothOnFile = left.source === "on_file" && right.source === "on_file";
   const codes = new Set(left.codes.map((line) => distributorCodeMatchKey(line.distributorId, line.code)));
   if (right.codes.some((line) => codes.has(distributorCodeMatchKey(line.distributorId, line.code)))) return together || !bothOnFile;

@@ -1,18 +1,24 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 
+import { crmSeatsSharingAreas } from "../src/lib/marketing-requests/crm-doctor-pick.ts";
 import {
+  countNearbyPharmacies,
   crmDoctorValidatedMark,
   emptyVenueLine,
+  estimatePharmacyPoint,
+  nearbyBoxesOf,
   nearbyBoxOf,
   nearbyPharmaciesNotice,
   NEARBY_PHARMACY_METRES,
+  nearbyPharmacyCountMark,
   nearbyPharmacyIsOnForm,
   type NearbyPharmacyCandidate,
   type NearbyVenueLine,
   rankNearbyPharmacies,
   splitCrmDoctorsByValidation,
 } from "../src/lib/marketing-requests/nearby-pharmacies.ts";
+import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 
 /**
  * Customer Validation (owner, 2026-12-15): "in customer validation from the drs droplist that appear show
@@ -27,6 +33,7 @@ const north = (metres: number, from = CLINIC) => ({ latitude: from.latitude + me
 function pharmacy(overrides: Partial<NearbyPharmacyCandidate> & { id: string }): NearbyPharmacyCandidate {
   return {
     address: null,
+    approximate: false,
     codes: [],
     name: `Pharmacy ${overrides.id}`,
     place: null,
@@ -128,6 +135,77 @@ export function runMarketingNearbyPharmaciesTests() {
     assert.equal(copies(900), 2, "one code on two places far apart is a question for a person: both show");
   }
 
+  // 🔴 "every pharmacy is showing this" (owner, 2026-12-15, the empty box on every doctor of a manager). One: a
+  // pharmacy with no saved location stands where the calls on it agree, and nowhere when they do not.
+  {
+    const call = (metres: number, atDoctor = false) => ({ ...north(metres), atDoctor });
+    const at = (calls: Parameters<typeof estimatePharmacyPoint>[0]) => {
+      const point = estimatePharmacyPoint(calls);
+      return point && Math.round((point.latitude - CLINIC.latitude) * 111_195);
+    };
+    assert.equal(at([call(700)]), 700, "one call places it");
+    assert.equal(at([call(700), call(760), call(9_000)]), 700, "the call made elsewhere is left out");
+    assert.equal(at([call(700), call(9_000)]), null, "two calls that disagree place it nowhere");
+    assert.equal(at([call(100, true), call(120, true), call(700)]), 700, "its own call outranks a doctor's door");
+    assert.equal(at([call(100, true)]), 100, "named at a doctor's is better than nothing");
+    assert.equal(at([]), null);
+  }
+
+  // Two: an estimated distance reads as one, and is the same shop as a saved copy a little further away.
+  {
+    const estimated = { approximate: true, source: "phoenix_crm" as const, standing: "Needs its location", validated: false };
+    const metresOf = (metres: number) => rankNearbyPharmacies([CLINIC], [pharmacy({ ...estimated, id: "e", point: north(metres) })])[0]?.metres;
+    assert.deepEqual([0, 12, 340, 1_990].map(metresOf), [100, 100, 400, 2_000], "told in hundreds of metres, never as 0 m");
+    const ids = (apart: number, approximate: boolean) => rankNearbyPharmacies([CLINIC], [
+      pharmacy({ ...estimated, approximate, id: "other", name: "صيدلية الشروق", point: north(50) }),
+      pharmacy({ ...estimated, approximate: false, id: "saved", name: "الشروق", point: north(50 + apart) }),
+    ]).map((entry) => entry.id);
+    assert.deepEqual(ids(400, true), ["saved"], "one shop on two reps' lists shows once, as the one with a saved location");
+    assert.equal(ids(400, false).length, 2, "two saved locations 400 m apart stay two shops");
+    const withCode = rankNearbyPharmacies([CLINIC], [
+      pharmacy({ ...estimated, id: "bare", name: "الشروق", point: north(50) }),
+      pharmacy({ ...estimated, codes: [{ code: "444420", distributorId: 17 }], id: "coded", name: "الشروق", point: north(90) }),
+    ]);
+    assert.deepEqual(withCode.map((entry) => entry.id), ["coded"], "of two estimated copies the one with a code is shown");
+  }
+
+  // Three: a pharmacy belongs to its area, whatever line holds it (owner, 2026-08-19). Doctors do not travel.
+  {
+    const seat = (seatId: string, areaCode: string | null, extra: Partial<OrgSeat> = {}) =>
+      ({ areaCode, areaName: areaCode, isOtherPseudoDm: false, seatId, ...extra }) as OrgSeat;
+    const every = [seat("cns-d14", "D14"), seat("pedia-d14", "D14"), seat("ai-d15", "D15"), seat("loose", null), seat("other", "D14", { isOtherPseudoDm: true })];
+    const from = (...ids: string[]) => crmSeatsSharingAreas(every.filter((entry) => ids.includes(entry.seatId)), every).map((entry) => entry.seatId);
+    assert.deepEqual(from("cns-d14"), ["cns-d14", "pedia-d14"], "the other line's list of his own area is read");
+    assert.deepEqual(from("loose"), ["loose"], "a territory with no area shares with nobody");
+    assert.deepEqual(from(), [], "and nobody's reach is nobody's pharmacies");
+  }
+
+  // The number beside each doctor (owner, 2026-12-15) is the box's own list, counted.
+  {
+    const far = north(40_000);
+    const around = [
+      pharmacy({ id: "a", point: north(100) }),
+      pharmacy({ id: "b", point: north(1_900) }),
+      pharmacy({ id: "a-again", name: "Pharmacy a", point: north(120), source: "phoenix_crm" }),
+      pharmacy({ id: "c", point: north(200, far) }),
+    ];
+    const places = new Map([["two", [CLINIC]], ["both", [CLINIC, far]], ["none", [north(20_000)]]]);
+    const counts = countNearbyPharmacies(places, around);
+    assert.deepEqual(counts, { both: 3, none: 0, two: 2 });
+    for (const [id, points] of places) assert.equal(counts[id], rankNearbyPharmacies(points, around).length, "the number is what the box lists");
+    assert.deepEqual([0, 1, 2, undefined].map(nearbyPharmacyCountMark), ["0 pharmacies", "1 pharmacy", "2 pharmacies", null],
+      "a number not known yet says nothing, never 0");
+
+    const points = [CLINIC, north(3_000), north(-9_000), far, { latitude: 24.09, longitude: 32.9 }];
+    const boxes = nearbyBoxesOf(points);
+    assert.ok(boxes.length < points.length, "neighbours are read together");
+    for (const point of points) {
+      const own = nearbyBoxOf(point);
+      assert.ok(boxes.some((box) => box.minLatitude <= own.minLatitude && box.maxLatitude >= own.maxLatitude
+        && box.minLongitude <= own.minLongitude && box.maxLongitude >= own.maxLongitude), "and nobody's circle is cut");
+    }
+  }
+
   // A suggestion fills the venue he has not started, and never one he has.
   {
     assert.equal(emptyVenueLine([venue()])?.key, "v-1");
@@ -171,7 +249,9 @@ export function runMarketingNearbyPharmaciesTests() {
     const service = read("src/lib/marketing-requests/nearby-pharmacies-service.ts");
     const guarded = service.slice(service.indexOf("async function phoenixCrmOrUnread("), service.indexOf("/** GET:"));
     assert.ok(guarded.includes("return null;") && !guarded.includes("return [];"), "a failed read is never handed on as an empty list");
-    assert.ok(service.includes("phoenixCrmUnread: perPlace.some(([, crm]) => crm === null)"), "one clinic's failed read is enough to say so");
+    assert.ok(service.includes("phoenixCrmUnread: perBox.some(([, crm]) => crm === null)"), "one square's failed read is enough to say so");
+    assert.ok(service.slice(service.indexOf("export async function countPharmaciesNearDoctors(")).includes("if (phoenixCrmUnread) throw"),
+      "and a short count is never sent as the number");
     const panel = read("src/components/marketing-requests/nearby-pharmacies-panel.tsx");
     assert.ok(panel.includes("nearbyPharmaciesNotice(answer, pharmacies.length)") && !panel.includes("No pharmacy on file"),
       "the box takes its words from the one rule");
@@ -191,10 +271,12 @@ export function runMarketingNearbyPharmaciesTests() {
   {
     const form = read("src/components/employee-portal/marketing-validation-workspace.tsx");
     const label = form.slice(form.indexOf("function crmDoctorOptionLabel("), form.indexOf("function crmDoctorOptions("));
-    assert.ok(label.includes("[doctor.name, crmDoctorValidatedMark(doctor),"), "the mark stands right after the name, so a phone shows it");
+    assert.ok(/doctor\.name,\s+crmDoctorValidatedMark\(doctor\),\s+nearbyPharmacyCountMark\(pharmacies\),/.test(label),
+      "the mark and the number stand right after the name, so a phone shows them");
+    assert.ok(form.includes("crmDoctorOptions(list, saveOwnerHrId, crmPharmacyCounts[customer.crmAreaSeatId])"), "the list draws the area's numbers");
     const options = form.slice(form.indexOf("function crmDoctorOptions("));
     assert.ok(options.includes('data-tone="heading" disabled') && options.includes("half.doctors.length})`"), "each half carries its title and its count");
-    const picker = form.slice(form.indexOf("return typedCrmDoctorOffer(typed, "), form.indexOf("crmDoctorOptions(list, saveOwnerHrId)"));
+    const picker = form.slice(form.indexOf("return typedCrmDoctorOffer(typed, "), form.indexOf("crmDoctorOptions(list, saveOwnerHrId,"));
     assert.ok(picker.includes("maxResults={Number.POSITIVE_INFINITY}"),
       "an area holds up to 424 doctors: at the default 100 rows the ones not validated never came up");
     const panel = form.slice(form.indexOf("<NearbyPharmaciesPanel"));
@@ -214,10 +296,22 @@ export function runMarketingNearbyPharmaciesTests() {
     for (const [name, source] of Object.entries({ route, service })) {
       assert.ok(!/\.(insert|update|upsert|delete|rpc)\(/.test(source), `${name} only reads`);
     }
-    assert.ok(service.indexOf("loadPickedDoctorPlaces(access, input)") < service.indexOf("onFile(access, box)"),
-      "the doctor is checked before any pharmacy is read");
-    assert.ok(service.includes("!reach.has(") && service.includes("isCertainWholesalerVenue(name)"),
-      "a Phoenix CRM pharmacy only from a list in his reach, and never a wholesaler");
+    for (const [door, check] of [["loadPharmaciesNearDoctor", "loadPickedDoctorPlaces(access, input)"], ["countPharmaciesNearDoctors", "loadAreaDoctorPlaces(access, input.areaSeatId)"]]) {
+      const body = service.slice(service.indexOf(`export async function ${door}(`));
+      assert.ok(body.includes(check) && body.indexOf(check) < body.indexOf("pharmaciesAround("), `${door}: his reach is checked before any pharmacy is read`);
+    }
+    assert.ok(service.includes("await crmPharmacyReach(access)") && service.includes("!reach.has(") && service.includes("isCertainWholesalerVenue(name)"),
+      "a Phoenix CRM pharmacy only from a list of an area he reaches, and never a wholesaler");
+    // Golden Rule #1: the box is on a rep's screen, and a field a browser receives counts as shown.
+    const sent = service.slice(service.indexOf("out.push({"), service.indexOf("return out;"));
+    assert.ok(sent.includes("approximate: !place") && !/visit|call/i.test(sent.replace(/\/\/.*/g, "")), "nothing sent says where an estimate comes from");
+    const panelWords = read("src/components/marketing-requests/nearby-pharmacies-panel.tsx");
+    assert.ok(panelWords.includes('pharmacy.approximate ? "About " : ""') && !/visit/i.test(panelWords));
+    // One area rule for what is offered and what a save accepts, or the box offers a shop the save refuses.
+    const marketing = read("src/lib/marketing-requests/service.ts");
+    assert.equal(marketing.match(/canReuseMarketingPharmacy\(access, \w+, employeeRows, areaIds\)/g)?.length, 4);
+    assert.equal(marketing.match(/const areaIds = await offeredPharmacyAreaIds\(access, employeeRows\);/g)?.length, 2, "the two lists that offer");
+    assert.equal(marketing.match(/const areaIds = await reusablePharmacyAreaIds\(access, employeeRows\);/g)?.length, 2, "the two doors of the save");
     assert.ok(route.includes("assertMarketingRequestAccess(access)"));
     const pick = read("src/lib/marketing-requests/crm-doctor-pick-service.ts");
     const places = pick.slice(pick.indexOf("export async function loadPickedDoctorPlaces("), pick.indexOf("Re-checks a submitted pick"));
