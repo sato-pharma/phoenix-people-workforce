@@ -6,13 +6,18 @@ import ts from "typescript";
 import { cachedIsDirectory, cachedReadFile, cachedReaddir } from "./support/source-corpus.ts";
 
 /**
- * Nothing in an `AdminPageHero` slot is near-white, or see-through white, on the page's own surface.
+ * Nothing in a page header is near-white, or see-through white, on the page's own surface.
  *
  * WHY. Until 3 September 2026 `AdminPageHero` was a black banner, and 131 pages filled its slots with
  * controls styled for black: `text-slate-100`, `border-white/20`, `bg-white/10`. The owner had the band
  * removed, the header now sits on the light page, and those slots became white text on white. Nothing
  * failed: the button was there, it worked, and nobody could see it. Employee Records' Export and Upload
  * were found like that on 15 December 2026, three months later, and 14 more files the same day.
+ *
+ * EVERY HEADER, NOT ONLY THE SHARED ONE. This read `AdminPageHero` alone for its first hours, and
+ * Resignations' "New resignation" and "Refresh" stayed white on white behind a green test: that page
+ * draws its own header, `RgHero`, flattened the same September day. So a header is found by what every
+ * one of them wears, `pageHeaderTitleClassName`, wherever it is drawn, and its callers are read too.
  *
  * WHAT IT READS. The parsed source, not a grep: a slot may hold its classes in a `cn()` call, a
  * template, a ternary, a constant, a variable or a small component, and the same classes are correct
@@ -26,6 +31,10 @@ import { cachedIsDirectory, cachedReadFile, cachedReaddir } from "./support/sour
 const ROOT = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const HERO = "AdminPageHero";
 const SLOTS = new Set(["actions", "aside", "badges", "icon"]);
+
+/** What a page header's title and the rule under it wear, wherever the header is drawn. */
+const TITLE = "pageHeaderTitleClassName";
+const RULE = "pageHeaderRuleClassName";
 
 /** How far a slot is followed through components and constants before giving up. */
 const MAX_DEPTH = 8;
@@ -70,6 +79,9 @@ const arbitrary = (utility: string) => utility.match(/\[(.+)\]/)?.[1] ?? "";
 /** Brighter than this is under 1.7 to 1 against white: `slate-300` is 0.64 and cannot be read there. */
 const NEAR_WHITE = 0.6;
 
+/** The house orange buttons carry white text, and their palest shade, `#FB923C`, is 0.41. */
+const CARRIES_WHITE = 0.45;
+
 function isNearWhiteText(utility: string): boolean {
   const colour = utility.match(/^text-([a-z][\w-]*)(?:\/|$)/)?.[1];
   if (colour === "white" || /^[a-z]+-(?:50|100|200|300)$/.test(colour ?? "")) return true;
@@ -90,10 +102,11 @@ function isDarkGround(utility: string): boolean {
   if (colour === "black" || colour === "primary" || colour === "destructive") return true;
   const step = colour?.match(/^[a-z]+-(\d{3})$/)?.[1];
   if (step !== undefined) return Number(step) >= 500;
-  if (colour !== undefined) return (TOKENS.get(colour) ?? 1) < 0.4;
+  if (colour !== undefined) return (TOKENS.get(colour) ?? 1) < CARRIES_WHITE;
   if (!/^(?:bg|from|via)-\[/.test(utility)) return false;
-  const colours = arbitrary(utility).match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi) ?? [];
-  return colours.length > 0 && colours.every((one) => (luminance(one) ?? 1) < 0.4);
+  // A space inside brackets is written `_`, which is a word character, so `\b` never ends `#FB923C_0%`.
+  const colours = arbitrary(utility).match(/#[0-9a-f]{3,8}(?![0-9a-z])|rgba?\([^)]*\)/gi) ?? [];
+  return colours.length > 0 && colours.every((one) => (luminance(one) ?? 1) < CARRIES_WHITE);
 }
 
 // ── Reading the source ──────────────────────────────────────────────────────────────────────────
@@ -129,6 +142,7 @@ class HeroReader {
   private slot = "";
   readonly findings = new Map<string, Finding>();
   slotsRead = 0;
+  headersRead = 0;
 
   constructor(sourceOf: SourceOf) {
     this.sourceOf = sourceOf;
@@ -396,23 +410,47 @@ class HeroReader {
         const same = hero.node === null || this.component(hero.name, node, outside(file))?.node === hero.node;
         for (const one of same ? node.attributes.properties : []) {
           if (!ts.isJsxAttribute(one) || !one.initializer || !hero.slots.has(one.name.getText())) continue;
-          this.slot = one.name.getText();
           this.slotsRead += 1;
-          this.unbound = [];
-          this.walk(one.initializer, outside(file), 0);
-          for (const { parameter, name } of this.unbound) {
-            const owner = parameter.parent;
-            const wrapper = componentName(owner);
-            if (!wrapper || !/^[A-Z]/.test(wrapper)) continue;
-            const known = wrappers.get(owner) ?? { name: wrapper, node: owner, slots: new Set<string>() };
-            wrappers.set(owner, { ...known, slots: new Set([...known.slots, propName(parameter, name)]) });
-          }
+          this.read(one.name.getText(), one.initializer, file, wrappers);
         }
       }
       ts.forEachChild(node, visit);
     };
     visit(this.parse(file));
     return [...wrappers.values()];
+  }
+
+  /**
+   * Reads every page header `file` draws for itself. It is found by its title, which wears the shared
+   * `pageHeaderTitleClassName`, and read from the block that holds the title and the rule under it.
+   */
+  readHeaders(file: string): Wrapper[] {
+    const wrappers = new Map<ts.Node, Wrapper>();
+    const blocks = new Set<ts.Node>();
+    const visit = (node: ts.Node) => {
+      if (ts.isJsxOpeningElement(node) && node.attributes.properties.some((one) => ts.isJsxAttribute(one) && one.name.getText() === "className" && one.getText().includes(TITLE))) {
+        blocks.add(headerBlock(node.parent));
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(this.parse(file));
+    this.headersRead += blocks.size;
+    for (const block of blocks) this.read("header", block, file, wrappers);
+    return [...wrappers.values()];
+  }
+
+  /** Walks one slot or header, and names the component whose own props it draws, if it draws any. */
+  private read(slot: string, node: ts.Node, file: string, wrappers: Map<ts.Node, Wrapper>): void {
+    this.slot = slot;
+    this.unbound = [];
+    this.walk(node, outside(file), 0);
+    for (const { parameter, name } of this.unbound) {
+      const owner = parameter.parent;
+      const wrapper = componentName(owner);
+      if (!wrapper || !/^[A-Z]/.test(wrapper)) continue;
+      const known = wrappers.get(owner) ?? { name: wrapper, node: owner, slots: new Set<string>() };
+      wrappers.set(owner, { ...known, slots: new Set([...known.slots, propName(parameter, name)]) });
+    }
   }
 }
 
@@ -447,6 +485,14 @@ function propName(parameter: ts.ParameterDeclaration, name: string): string {
   return element?.propertyName?.getText() ?? name;
 }
 
+/** The smallest block around a header's title that also holds the rule under it: the whole header. */
+function headerBlock(title: ts.Node): ts.Node {
+  const around: ts.JsxElement[] = [];
+  for (let at: ts.Node | undefined = title.parent; at && !ts.isFunctionLike(at); at = at.parent) if (ts.isJsxElement(at)) around.push(at);
+  const named = (one: ts.JsxElement) => /^(?:header|section)$/.test(one.openingElement.tagName.getText());
+  return around.find((one) => one.getText().includes(RULE)) ?? around.find(named) ?? around[0] ?? title;
+}
+
 function componentName(owner: ts.Node): string | null {
   if (ts.isFunctionDeclaration(owner)) return owner.name?.text ?? null;
   const declared = owner.parent;
@@ -473,6 +519,7 @@ function readHeroes(files: readonly string[], sourceOf: SourceOf) {
   const reader = new HeroReader(sourceOf);
   const queue: Wrapper[] = [{ name: HERO, node: null, slots: new Set(SLOTS) }];
   const pages = new Set<string>();
+  for (const file of files) if ((sourceOf(file) ?? "").includes(TITLE)) queue.push(...reader.readHeaders(file));
   for (const hero of queue) {
     for (const file of files) {
       if (!new RegExp(`<${hero.name}\\b`).test(sourceOf(file) ?? "")) continue;
@@ -485,7 +532,7 @@ function readHeroes(files: readonly string[], sourceOf: SourceOf) {
     }
   }
   const wrappers = queue.slice(1).map((one) => `${one.name}: ${[...one.slots].join(", ")}`);
-  return { findings: [...reader.findings.values()], pages: pages.size, slotsRead: reader.slotsRead, wrappers };
+  return { findings: [...reader.findings.values()], pages: pages.size, slotsRead: reader.slotsRead, headersRead: reader.headersRead, wrappers };
 }
 
 function screens(directory: string): string[] {
@@ -520,6 +567,10 @@ function found(screen: string, others: Record<string, string> = {}): string[] {
 
 const hero = (slot: string, before = "") => `${before}\nexport default function Page() { return <AdminPageHero title="T" ${slot} />; }`;
 
+/** A page that draws its header by hand: the title and the rule in one block, `below` outside it. */
+const ownHeader = (inside: string, below = "") =>
+  `export default function Page() { return <div><div><h1 className={cn(pageHeaderTitleClassName, "mt-1")}>T</h1>${inside}<i className={pageHeaderRuleClassName} /></div>${below}</div>; }`;
+
 /** The reader itself, on shapes the pages really use. A reader that finds nothing would pass below. */
 function readerTests() {
   const invisible: [string, string, Record<string, string>?][] = [
@@ -537,6 +588,14 @@ function readerTests() {
       "a component from another file",
       hero("actions={<Export />}", 'import { Export } from "@/components/export";'),
       { "src/components/export.tsx": 'export function Export() { return <a className="text-white/30">Export</a>; }' },
+    ],
+    ["in a header the page draws for itself", ownHeader('<a className="text-slate-100">Export</a>')],
+    [
+      "handed to a page's own header",
+      `import { Own } from "@/components/own"; export default function Page() { return <Own actions={<Pill kind="onDark" />} />; }
+      const kinds = { onDark: "bg-white/10 text-white", quiet: "bg-white text-slate-700" };
+      function Pill({ kind = "quiet" }) { return <button className={kinds[kind]}>Refresh</button>; }`,
+      { "src/components/own.tsx": `export function Own({ actions }) { return <section><h1 className={pageHeaderTitleClassName}>T</h1>{actions}<i className={pageHeaderRuleClassName} /></section>; }` },
     ],
     [
       "a page header that wraps this one",
@@ -561,6 +620,9 @@ function readerTests() {
       "a component's other tone",
       hero('actions={<Chip tone="ink" />}', 'const tones = { ink: "text-slate-700", pale: "text-slate-100" }; function Chip({ tone }) { return <i className={tones[tone]} />; }'),
     ],
+    ["a page's own header in ink", ownHeader('<a className="bg-white text-slate-700">Export</a>')],
+    ["white on the house orange gradient", ownHeader('<a className="bg-[linear-gradient(180deg,#FB923C_0%,#EA580C_100%)] text-white">New chat</a>')],
+    ["a dark panel under a page's own header", ownHeader("", '<div className="text-white" />')],
     ["white text outside the header", `export default function Page() { return <><AdminPageHero title="T" /><b className="text-white" /></>; }`],
   ];
   for (const [shape, screen, others] of readable) {
@@ -579,15 +641,19 @@ export function runAdminPageHeroInkOnWhiteTests() {
   assert.ok(start > 0 && drawn.includes("{actions}"), "AdminPageHero is still drawn in admin-design-system.tsx");
   assert.doesNotMatch(drawn, /AdminHeroFrame|DarkSurfaceContext/, "the page header sits on the page's own light surface");
 
-  // 188 screens and 396 slots on 15 December 2026. Far fewer means the walk stopped reaching them.
-  const { findings, pages, slotsRead, wrappers } = surveyAdminPageHeroes();
-  assert.ok(pages >= 150 && slotsRead >= 300, `read only ${slotsRead} slots on ${pages} screens: the walk is not reaching the pages`);
-  assert.ok(wrappers.some((one) => one.startsWith("RecruitmentPageHeader:")), "a header that wraps this one is read through to its callers");
+  // 188 screens on `AdminPageHero`, 1,574 slots and 48 headers drawn by hand on 15 December 2026. Far
+  // fewer means the walk stopped reaching them.
+  const { findings, pages, slotsRead, headersRead, wrappers } = surveyAdminPageHeroes();
+  assert.ok(pages >= 150 && slotsRead >= 1000, `read only ${slotsRead} slots on ${pages} screens: the walk is not reaching the pages`);
+  assert.ok(headersRead >= 40, `read only ${headersRead} headers drawn by hand: they are found by ${TITLE}, so check what they wear now`);
+  for (const [name, slot] of [["RecruitmentPageHeader", "actions"], ["RgHero", "actions"], ["PremiumHero", "badge"]]) {
+    assert.ok(wrappers.some((one) => one.startsWith(`${name}:`) && one.includes(slot)), `${name} hands its ${slot} to a page header, so its callers are read`);
+  }
 
   assert.deepEqual(
     findings.map((one) => `${one.file}:${one.line} [${one.slot}] ${one.classes}`).sort(),
     [],
-    "near-white text or see-through white in an AdminPageHero slot cannot be seen: the header has had no dark band " +
+    "near-white text or see-through white in a page header cannot be seen: the header has had no dark band " +
       "since 3 Sep 2026. Use ink on white: border border-phx-line bg-white text-phx-ink-2 hover:bg-phx-paper.",
   );
 }
