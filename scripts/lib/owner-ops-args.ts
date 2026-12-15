@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "make-film", "film-file"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -37,6 +37,7 @@ export const OWNER_OPS_FLAGS = [
   "--manager",
   "--month",
   "--name",
+  "--out",
   "--pharmacy",
   "--photo",
   "--reason",
@@ -90,6 +91,8 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "crm-photo-apply": ["--customer"],
   "replace-venue-codes": ["--pharmacy", "--codes"],
   "change-manager": ["--hr-id", "--manager"],
+  "make-film": ["--body"],
+  "film-file": ["--out"],
 };
 
 /** A Phoenix CRM place photo as its slot names it: <seat>/<yyyy>/<mm>/place/<uuid>.jpg (test/ never). */
@@ -143,6 +146,8 @@ export type OwnerOpsPlan =
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "change-manager"; apply: boolean; hrId: string; managerHrId: string }
+  | { job: "make-film"; apply: boolean; bodyPath: string }
+  | { job: "film-file"; apply: boolean; outPath: string | null }
   | { job: "enter-missed-visits"; apply: boolean; seatId: string; bodyPath: string }
   | { job: "restore-crm-validation"; apply: boolean; reviewId: string; name: string | null }
   | { job: "approve-crm-validation"; apply: boolean; reviewId: string }
@@ -453,6 +458,14 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       is not the employee. The write is logged in employee_change_log under the owner. Leave and excuse
       requests still waiting on the OLD manager are listed and left where they are. One employee a run.
 
+  make-film --body <film.json>
+      Order a narrated film of Phoenix ("make the film in Egyptian Arabic") through the ChatGPT tool's own
+      phoenix_make_film: the same script shape, the same page checks, one waiting row. The film server makes
+      it as the owner, with every name and number on the pages swapped for made-up ones. Nothing is sent.
+  film-file [--out <file.mp4>]
+      Where the owner's newest film stands (phoenix_film_status), and with --out the finished MP4 saved to a
+      new file on this computer. A read: --apply changes nothing.
+
   --apply      write for real (refused from a tree behind origin/main)
   --employee   whose draft workspace the proof read opens; by default every employee holding a
                doctor linked to the pharmacy
@@ -545,6 +558,18 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     const textPath = need("--text-file");
     if (typeof textPath !== "string") return { ok: false, ...textPath };
     return { ok: true, plan: { job, apply, ticketNumber: Number(match[1]), textPath } };
+  }
+
+  if (job === "make-film") {
+    const bodyPath = need("--body");
+    if (typeof bodyPath !== "string") return { ok: false, ...bodyPath };
+    return { ok: true, plan: { job, apply, bodyPath } };
+  }
+
+  if (job === "film-file") {
+    const outPath = values.get("--out") ?? null;
+    if (outPath !== null && !/\.mp4$/i.test(outPath)) return { ok: false, error: `--out must be an .mp4 file, got "${outPath}"` };
+    return { ok: true, plan: { job, apply, outPath } };
   }
 
   if (job === "restore-crm-validation") {

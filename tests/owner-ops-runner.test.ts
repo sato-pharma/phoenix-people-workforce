@@ -406,6 +406,32 @@ function theSupportReplyJobSendsOnlyOnApply() {
   assert.ok(source.includes('plan.job === "support-reply") outcome = await runSupportReply(plan, owner.access)'), "dispatched");
 }
 
+// A film of Phoenix (owner, 15 Dec 2026: "make the Phoenix at a glance film in Egyptian Arabic"): ordered and read
+// through the ChatGPT connector's own two tools, so the page checks, the masking and the limit of three stay theirs.
+function theFilmJobsUseTheConnectorsOwnTools() {
+  assert.deepEqual(plan(["make-film", "--body", "film.json"]), { apply: false, bodyPath: "film.json", job: "make-film" }, "a script file, a dry run until --apply");
+  assert.deepEqual(plan(["make-film", "--body", "film.json", "--apply"]), { apply: true, bodyPath: "film.json", job: "make-film" }, "and --apply orders it");
+  refused(["make-film"], "the script file is named");
+  refused(["make-film", "--body", "film.json", "--out", "film.mp4"], "an order saves no file");
+  assert.deepEqual(plan(["film-file"]), { apply: false, job: "film-file", outPath: null }, "where the newest film stands");
+  assert.deepEqual(plan(["film-file", "--out", "C:/films/glance.mp4"]), { apply: false, job: "film-file", outPath: "C:/films/glance.mp4" }, "and its file on this computer");
+  refused(["film-file", "--out", "film.json"], "a film is saved as an .mp4, never over a script");
+  const source = stripComments(readFileSync(RUNNER, "utf8"));
+  const bodyOf = (name: string) => {
+    const at = source.indexOf(`async function ${name}(`);
+    assert.ok(at > 0, `${name} is found`);
+    return source.slice(at, source.indexOf("async function ", at + 1));
+  };
+  const make = bodyOf("runMakeFilm");
+  assert.match(make, /z\.object\(filmScriptShape\)\.strict\(\)/, "the tool's own script shape, no unknown field");
+  assert.match(make, /await makeFilmTool\.run\(owner, parsed\.data\)/, "ordered as the owner through the tool");
+  const file = bodyOf("runFilmFile");
+  assert.match(file, /await filmStatusTool\.run\(owner, \{\}\)/, "read through the tool");
+  assert.match(file, /flag: "wx"/, "a film already on the disk is never overwritten");
+  for (const job of [make, file]) assert.doesNotMatch(job, /\.(?:insert|update|upsert|delete|rpc)\(/, "and the runner itself writes no row");
+  for (const [name, run] of [["make-film", "runMakeFilm"], ["film-file", "runFilmFile"]]) assert.ok(source.includes(`plan.job === "${name}") outcome = await ${run}(plan, owner.access)`), `${name} is dispatched`);
+}
+
 // "Same customer" on the other-line card (owner, 5 Dec 2026: "Approve the 3", Ibrahim Hawas's Pedia doctors in
 // Port Said - Domiat): the card's own answerLineLookalike, one pair a run — the runner writes no row itself.
 function theSameCustomerJobIsTheCardsOwnAnswer() {
@@ -775,6 +801,7 @@ export async function runOwnerOpsRunnerTests() {
   theRestoreJobIsPlaceChecksApproveAfterAll();
   theDeskDecisionJobsArePlaceChecksOwnPresses();
   theSupportReplyJobSendsOnlyOnApply();
+  theFilmJobsUseTheConnectorsOwnTools();
   theSameCustomerJobIsTheCardsOwnAnswer();
   theFullNameJobApprovesTheHeldNameAsItStands();
   theFullNameRefusalKeepsTheDoctorsNameAsItStands();

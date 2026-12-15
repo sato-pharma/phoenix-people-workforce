@@ -4699,30 +4699,76 @@ ALTER FUNCTION public.claim_next_inbound_intake(p_limit integer) OWNER TO postgr
 CREATE FUNCTION public.connector_film_mask_names() RETURNS jsonb
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
-    AS $$
+    AS $_$
+  with staff as materialized (
+    select btrim(v) as v
+    from (
+      select full_name as v from public.employees
+      union select name_ar from public.employees
+      union select nickname from public.employees
+      union select name from public.app_auth_users
+      union select full_name from public.salary_records
+      union select name_ar from public.salary_records
+      union select name_ar from public.employee_id_card_names
+      union select full_name_ar from public.automated_payroll_non_employees
+      union select payee_full_name_ar from public.automated_payroll_standing_transfers
+      union select contract_signatory_name_ar from public.employee_hiring_profile
+      union select employee_name from public.employee_resignations
+      union select employee_name from public.hr_ops_report_lines
+      union select manager_name from public.hr_ops_report_lines
+      union select employee_name from public.sales_records
+      union select employee_name from public.v2_vacation_requests
+      union select employee_name from public.expense_claims
+      union select manager_name from public.position_vacancies
+      union select rep_name from public.rep_rank_standings
+      union select agent_name from public.phoenix_crm_visit_archive
+    ) s
+    where v is not null
+      -- An account's own title ("Phoenix System Administrator") is not a person's name.
+      and v !~* '^phoenix\s'
+  )
   select coalesce(jsonb_agg(distinct n), '[]'::jsonb)
   from (
     select btrim(v) as n
     from (
-      select full_name as v from public.employees
-      union all select name_ar from public.employees
+      select v from staff
+      union all
+      select w[1] || ' ' || w[2]
+      from (select regexp_split_to_array(v, '\s+') as w from staff) parts
+      where array_length(w, 1) >= 3
+        and w[1] ~ '^[[:alpha:]]{3,}$'
+        and w[2] ~ '^[[:alpha:]]{3,}$'
+        and w[2] !~* '^(abd|abdel|abdul|abo|abou|abu|ibn|bin|عبد|ابو|أبو)$'
       union all select full_name from public.ats_candidates
+      union all select cv_reference_name from public.ats_candidates
+      union all select full_name from public.ats_whatsapp_cv_archive
+      union all select external_name from public.ats_interview_bookings
       union all select candidate_name from public.offers
       union all select full_name from public.medical_insurance_members
+      union all select contact_name from public.whatsapp_inbox_conversations
       union all select name from public.crm_contacts
       union all select name_ar from public.crm_contacts
       union all select contact_name from public.ireports360_contacts
       union all select contact_name_ar from public.ireports360_contacts
       union all select name from public.phoenix_crm_customers
       union all select primary_pharmacy_name from public.phoenix_crm_customers
+      union all select name from public.phoenix_crm_manager_customers
+      union all select name from public.phoenix_crm_shared_places
+      union all select pharmacy_name from public.phoenix_crm_visits
+      union all select customer_name from public.phoenix_crm_visit_archive
       union all select pharmacy_name from public.direct_order_pharmacies
       union all select doctor_name from public.direct_order_pharmacies
+      union all select display_name from public.marketing_customers
+      union all select contact_name from public.marketing_customer_contacts
+      union all select display_name from public.marketing_pharmacies
       union all select customer_name from public.source_of_sales_customer_map
+      union all select client_name from public.source_of_sales_channel_customer_rollup
+      union all select customer_name from public.satoslim_online_orders
     ) raw
     where v is not null
   ) names
   where length(n) >= 5 and n ~ '\s';
-$$;
+$_$;
 
 ALTER FUNCTION public.connector_film_mask_names() OWNER TO postgres;
 
@@ -4730,7 +4776,7 @@ ALTER FUNCTION public.connector_film_mask_names() OWNER TO postgres;
 -- Name: FUNCTION connector_film_mask_names(); Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON FUNCTION public.connector_film_mask_names() IS 'Every distinct person, doctor, customer and pharmacy name (two words or more) the ChatGPT connector''s film masking swaps for a made-up one. Service role only.';
+COMMENT ON FUNCTION public.connector_film_mask_names() IS 'Every distinct person, doctor, customer and pharmacy name (two words or more), short names included, the ChatGPT connector''s film masking swaps for a made-up one. Service role only.';
 
 --
 -- Name: create_lifecycle_notification_event(text, text, date, text, jsonb); Type: FUNCTION; Schema: public; Owner: postgres

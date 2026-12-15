@@ -1342,6 +1342,23 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
     copies back onto the brick their sister feed holds (80). That left 26.
   - Every past sales row of the 38 was already in the mapped area, so no area's figures moved.
 
+## Films
+
+### Make a narrated film of Phoenix ("make the Phoenix at a glance film in Egyptian Arabic")
+
+- **Run:** write the script to a JSON file, then `owner-ops.ts make-film --body <film.json>` (a dry run: every page
+  address is checked and nothing is ordered), then the same line with `--apply`. Follow it with
+  `owner-ops.ts film-file`, and save it with `owner-ops.ts film-file --out <file.mp4>`.
+- **What it calls:** `makeFilmTool` and `filmStatusTool` (`src/lib/chatgpt-connector/tools/films.ts`), the tools ChatGPT
+  uses. One row goes into `connector_film_jobs`; the **worker** service films it as the owner and stores the MP4 for 7 days.
+- **Script:** `{ "title", "language": "ar", "tone", "scenes": [{ "kind": "title"|"page", "heading", "narration", "path" }] }`
+  (`films/script.ts`). Sentences of about 55 characters, so a caption stays on one line.
+- 🔴 **Read the worker's deployment first:** a film dies with the process, so never order one while the worker is
+  `DEPLOYING` (`railway deployment list --service phoenix-workforce-worker --environment production --json`).
+- **Scout the pages first:** the same pages with no narration, six seconds each, show what masking leaves on screen.
+- **Proof:** look at frames of every page scene and listen to the sound before he gets it. The masking does not reach
+  text inside pictures.
+
 ## Database
 
 ### Read what the index advisor suggests ("which index would help", "index advice")
