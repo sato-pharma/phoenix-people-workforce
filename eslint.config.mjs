@@ -59,6 +59,8 @@ const eslintConfig = defineConfig([
     // viewer (see scripts/sync-pdfjs-assets.mjs). Minified third-party code — linting it produces
     // thousands of irrelevant findings, same rationale as build/** above.
     "public/pdfjs/**",
+    // Vendored Arabic shaper for the map labels (src/lib/maps/rtl-text-plugin.ts). Minified third-party code.
+    "public/maplibre/**",
     // Gitignored local snapshot/export directory (e.g. audit-tool code dumps). Not part of the
     // project source — same rationale as the worktree ignores above.
     "artifacts/**",

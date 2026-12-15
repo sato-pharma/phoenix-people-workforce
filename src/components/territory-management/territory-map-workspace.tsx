@@ -16,6 +16,7 @@ import {
   type GooglePolylineHandle,
   type MapHexLayerHandle,
 } from "@/lib/google-maps/browser";
+import { bidiIsolate } from "@/emails/bidi";
 import { loadOpenMap } from "@/lib/maps/open-map";
 import {
   MY_MAP_LAYERS,
@@ -438,7 +439,7 @@ export function TerritoryMapWorkspace({
         },
         map,
         position: { lat: brick.lat, lng: brick.lng },
-        title: `${brick.brickName} · ${brick.areaName} · block ${brick.blockCode}\n${brick.confidence.percent}% — ${brick.confidence.label}`,
+        title: `${bidiIsolate(brick.brickName)} · ${bidiIsolate(brick.areaName)} · block ${brick.blockCode}\n${brick.confidence.percent}% — ${brick.confidence.label}`,
       });
       overlays.current.markers.push(marker);
       bounds.extend({ lat: brick.lat, lng: brick.lng });
@@ -531,7 +532,7 @@ export function TerritoryMapWorkspace({
       },
       map: mapInstance.current,
       position: start,
-      title: `${editing.brickName} — drag me`,
+      title: `${bidiIsolate(editing.brickName)} — drag me`,
       zIndex: 9999,
     });
 
@@ -623,7 +624,7 @@ export function TerritoryMapWorkspace({
                         <ul className="mt-1 grid gap-x-4 gap-y-1 border-l pl-3 sm:grid-cols-2 lg:grid-cols-3">
                           {region.areas.map((area) => (
                             <li className="text-muted-foreground text-sm" key={area.areaCode}>
-                              {area.areaName} <span className="text-xs">({area.brickCount} bricks)</span>
+                              <bdi>{area.areaName}</bdi> <span className="text-xs">({area.brickCount} bricks)</span>
                             </li>
                           ))}
                         </ul>
@@ -673,7 +674,7 @@ export function TerritoryMapWorkspace({
               <option value="">Select a region…</option>
               {lineFilters.regions.map((region) => (
                 <option key={region.regionCode} value={region.regionCode}>
-                  {region.regionName} ({region.areaCount} areas)
+                  <bdi>{region.regionName}</bdi> ({region.areaCount} areas)
                 </option>
               ))}
             </select>
@@ -850,9 +851,9 @@ export function TerritoryMapWorkspace({
                       onClick={() => beginEditing(hit)}
                       type="button"
                     >
-                      <span className="font-medium">{hit.brickName}</span>
+                      <bdi className="font-medium">{hit.brickName}</bdi>
                       <span className="text-muted-foreground text-xs">
-                        {hit.areaName} · {hit.regionName} · block {hit.blockCode}
+                        <bdi>{hit.areaName}</bdi> · <bdi>{hit.regionName}</bdi> · block {hit.blockCode}
                         {hit.lat == null ? " · no pin yet" : ""}
                       </span>
                     </button>
@@ -865,9 +866,9 @@ export function TerritoryMapWorkspace({
               <div className="bg-background space-y-2 rounded-xl border p-3 shadow-lg">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-medium">{editing.brickName}</p>
+                    <p className="text-sm font-medium"><bdi>{editing.brickName}</bdi></p>
                     <p className="text-muted-foreground text-xs">
-                      {editing.areaName} · block {editing.blockCode}
+                      <bdi>{editing.areaName}</bdi> · block {editing.blockCode}
                     </p>
                   </div>
                   <button
@@ -953,7 +954,7 @@ export function TerritoryMapWorkspace({
                   // "Review", not "Fix": the finding rests on pins, and a pin can be a guess.
                   href: canReviewBricks ? brickCorrectionHref(overlap.brickId) : undefined,
                   key: overlap.brickId,
-                  text: `${overlap.brickName} — ${overlap.kmToOwnCentre} km from ${area.areaName}, but ${overlap.kmToOtherCentre} km from ${overlap.nearerAreaName}`,
+                  text: `${bidiIsolate(overlap.brickName)} — ${overlap.kmToOwnCentre} km from ${bidiIsolate(area.areaName)}, but ${overlap.kmToOtherCentre} km from ${bidiIsolate(overlap.nearerAreaName)}`,
                 }))}
               />
             </div>
@@ -972,7 +973,7 @@ export function TerritoryMapWorkspace({
               <FindingList
                 items={area.orphans.map((orphan) => ({
                   key: orphan.brickId,
-                  text: `${orphan.brickName} — ${orphan.kmFromCentre} km from the area centre`,
+                  text: `${bidiIsolate(orphan.brickName)} — ${orphan.kmFromCentre} km from the area centre`,
                 }))}
               />
             </div>
@@ -984,7 +985,7 @@ export function TerritoryMapWorkspace({
             const [best, ...runnersUp] = rec.options;
             return (
               <div className="border-t pt-2 text-sm">
-                <p className="font-medium">Best residence for a Medical Rep hired here: {best.brickName}</p>
+                <p className="font-medium">Best residence for a Medical Rep hired here: <bdi>{best.brickName}</bdi></p>
                 <ul className="text-muted-foreground list-disc pl-5">
                   {best.reasons.map((reason) => (
                     <li key={reason}>{reason}</li>
@@ -996,7 +997,7 @@ export function TerritoryMapWorkspace({
                     <ul className="mt-1 list-disc pl-5">
                       {runnersUp.map((option) => (
                         <li key={option.brickId}>
-                          <span className="font-medium">{option.brickName}</span>:{" "}
+                          <bdi className="font-medium">{option.brickName}</bdi>:{" "}
                           {option.reasons.join(" ")}
                         </li>
                       ))}
@@ -1020,7 +1021,7 @@ export function TerritoryMapWorkspace({
           <ul className="text-muted-foreground grid gap-1 text-sm sm:grid-cols-2">
             {data.unlocated.map((brick) => (
               <li key={brick.brickId}>
-                {brick.brickName} — {brick.areaName}{" "}
+                <bdi>{brick.brickName}</bdi> — <bdi>{brick.areaName}</bdi>{" "}
                 <span className="text-xs">
                   (
                   {brick.reason === "shared-fallback"
