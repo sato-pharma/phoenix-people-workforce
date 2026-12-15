@@ -865,6 +865,7 @@ policy):
    | `phoenix-marketing-roi-refresh` | `20 * * * *` | 1h | pg_cron job `phoenix-marketing-roi-refresh`, inside the database · **in-house only** |
    | `phoenix-recovery-snapshot` | `5 * * * *` | 1h | pg_cron job `phoenix-recovery-snapshot`, inside the database · **in-house only** |
    | `phoenix-analyze-tables-without-statistics` | `20 4 * * *` | 2h | pg_cron job `phoenix-analyze-tables-without-statistics` at 02:20 UTC (04:20 Cairo in winter, 05:20 in summer — declared at the earlier), inside the database · **in-house only** |
+   | `phoenix-index-advice` | `33 0,6,12,18 * * *` | 2h | pg_cron job `phoenix-index-advice` at 04:33, 10:33, 16:33 and 22:33 UTC (an hour later in Cairo's summer — declared at the earlier), inside the database · **in-house only** |
    | `phoenix-job-heartbeat-sweep` | `*/15 * * * *` | 30m | cron-job.org job `8351275` |
    | `phoenix-cloudflare-standby` | `*/10 * * * *` | 30m | Cloudflare Worker `phoenix-standby-scheduler` (cloudflare/standby-scheduler/, deployed by scripts/cloudflare-standby-deploy.mjs), not cron-job.org · **in-house only** |
 
@@ -1015,6 +1016,7 @@ policy):
    | `phoenix-marketing-roi-refresh` | `marketing in-house-only` | The hourly :20 pg_cron rebuild of the Marketing ROI fact tables the ROI dashboard reads. A run that finds another rebuild holding the lock reports skipped, which is normal; a red means the dashboard's figures have stopped moving. |
    | `phoenix-recovery-snapshot` | `platform in-house-only` | The hourly :05 pg_cron capture of the protected tables into the recovery undo log, which stands in for the point-in-time recovery production does not have. It reports a failure when any one table could not be captured. A red means the undo log has stopped being a recovery path. |
    | `phoenix-analyze-tables-without-statistics` | `platform in-house-only` | The nightly pg_cron ANALYZE of every table that holds data and has no column statistics, so the database never plans a query from its built-in guess of 350 rows. Most nights it analyzes nothing, which is correct. A red means a new or refilled table can sit with that guess until its own traffic reaches autovacuum. |
+   | `phoenix-index-advice` | `platform in-house-only` | The pg_cron run, four times a day, that asks the index advisor about the slowest plain reads and keeps its answers for `node scripts/index-advice.mjs`. It builds nothing. A red means the advice has stopped being refreshed; no screen depends on it. The reason is in `cron.job_run_details`. |
    | `phoenix-job-heartbeat-sweep` | `platform` | The sweeper for the in-house dead-man's switch: it judges every declared job against its schedule and pages a human when one stops reporting. A red here means the thing that watches everything else has stopped. |
    | `phoenix-cloudflare-standby` | `platform in-house-only` | The standby tick a Cloudflare Worker calls every 10 minutes, independent of cron-job.org. It starts the heartbeat sweep only when the sweep has not succeeded for 35 minutes, so it is the one thing that notices cron-job.org itself going quiet. A red means the Worker stopped or its CRON_SECRET is out of date (re-run scripts/cloudflare-standby-deploy.mjs after a rotation). |
 
@@ -1316,9 +1318,27 @@ judged. Three things in it are deliberate:
   run as an hour early and the job as stranded.
 
 Pinned by `tests/pg-cron-heartbeats.test.ts`, which also asserts that every `cron.schedule` in any
-migration names one of these seven jobs or `phoenix-analyze-tables-without-statistics` (the nightly
-statistics sweep, `20261025230153`, pinned by `tests/phoenix-crm-team-starts-statistics.test.ts`) —
-a new pg_cron job must be declared here too.
+migration names one of these seven jobs, `phoenix-analyze-tables-without-statistics` (the nightly
+statistics sweep, `20261025230153`, pinned by `tests/phoenix-crm-team-starts-statistics.test.ts`) or
+`phoenix-index-advice` (below) — a new pg_cron job must be declared here too.
+
+**The index advice runs here because it cannot run through the API** (15 Dec 2026, `20261215132258`).
+`extensions.index_advisor()` runs `deallocate all`, twice per query it answers. The db-health-snapshot
+route called it through PostgREST, on one of PostgREST's pooled connections, so it dropped the prepared
+statements PostgREST keeps on that connection and the next requests there failed with `26000 prepared
+statement "N" does not exist`: on production `/api/auth/pulse` did, six seconds after a capture. Measured
+on staging through its own API, 120 of 120 reads were fine before one capture and 26 of 120 were refused
+after it. pg_cron opens a connection for the run and closes it after, so nothing shares it.
+
+- **`service_role` holds no EXECUTE on either function**, so no route, script or key can put it back on
+  the API. `tests/index-advice-and-pgaudit.test.ts` refuses a call to it anywhere in the code.
+- **It is bounded, not fast.** For every query it answers, the advisor builds a hypothetical index on
+  every column of every table: 15,218 on production that day, more than half of them in dated backup
+  schemas, about 4 seconds a query and 7.5 for the dearest. The capture stops asking after 60 seconds and
+  keeps what it has; the job's own command sets a 90-second limit. Fewer tables would make it quicker, so each
+  backup schema dropped helps.
+- **The limit is in the cron command** because a `set statement_timeout` on a function does nothing over
+  a direct connection, which is what pg_cron uses.
 
    🔴 **A check created through the management API is stored with an EMPTY slug unless one is sent
    explicitly** — and the app pings by slug (`hc-ping.com/<ping-key>/<slug>?create=1`), never by name.
