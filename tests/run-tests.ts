@@ -3487,6 +3487,7 @@ import { runClosingDetailsBrowserFilterTests } from "./closing-details-browser-f
 import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
 import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
 import { runDevQualityToolsTests } from "./dev-quality-tools.test.ts";
+import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13628,6 +13629,7 @@ await runTest("Monthly Closing Details filtered in the browser (DuckDB-WASM): us
 await runTest("CV meaning search, two halves merged (15 Dec 2026): Claude's widened words (typed text first, contact-like words dropped, capped; more words matched ranks higher) and the pgvector meaning vectors run at once and merge by rank, a CV found both ways first with both reasons; unavailable only when both halves are down; the CV Lookup gate is asserted in both halves before any AI call; a CV is read for meaning from professional content only and never from the job applied for alone; the route keeps the fence, the audit row and the throttled background refresh; the vector table stays away from the browser roles", runCvMeaningSearchTests);
 await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
 await runTest("Knip, axe-core and Lighthouse (15 Dec 2026): Knip is a report and never a gate and never reads the mobile app; axe-core fails a fit harness only on serious or critical findings, after a control that must fire, and rides along in the browser pane; Lighthouse reads production once a day, only pages the journeys already open, numbers only in the public summary, and its step can never withhold a deploy", runDevQualityToolsTests);
+await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);
