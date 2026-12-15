@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 /**
  * The script a film adds to every page it opens, before the page's own code runs: the MASKING, and the
  * film's own OVERLAYS (the title card and the captions).
@@ -13,9 +15,12 @@
  *     the first film under the name every screen prints. FILM_KEEP is what the customer list holds that is
  *     no person: the company's own name and two labels the screens print.
  *   - EMAILS — swapped for personNNNN@example.com.
- *   - NUMBERS — every run of three digits or more (salaries, sales, counts, phone numbers, national ids)
- *     gets new digits, the same way every time; dates, times and years (1900–2099) are left alone, and so are
- *     100, the top of a scale, and the 360 of Employee 360 and Customer 360.
+ *   - NUMBERS — every run of three digits or more (salaries, sales, counts) becomes a made-up one that keeps
+ *     its place: the larger real number is still the larger one, and what was under 100% stays under it. With
+ *     random digits a ranking ran 40, 58, 22 and sales stood at three times a target "75.8%" met (15 Dec 2026).
+ *     How far each number moves is drawn anew for every film and written nowhere. Phone numbers, national ids
+ *     and codes get random digits. Dates, times and years (1900–2099) are left alone, and so are
+ *     100, the top of a scale, the strength of a medicine (500 mg), and the 360 of Employee 360 and Customer 360.
  *   - PICTURES are blurred, and so are videos and embedded documents, unless the file is one of the logos in
  *     /brand/. Input boxes are masked like text.
  * What it cannot reach: a picture drawn on a canvas, and text inside a picture. The tool's answer says so.
@@ -77,8 +82,24 @@ function fakeName(original, tokenCount, known) {
   }
   return arabic ? "اسم مخفي" : "Name Hidden";
 }
-function makeMasker(nameIndex) {
+function makeMasker(nameIndex, seed) {
   var index = nameIndex.index, known = nameIndex.known;
+  var phase = (filmHash("phase:" + seed) % 6283) / 1000;
+  var bend = 0.6 + (filmHash("bend:" + seed) % 1000) / 1000 * 0.14;
+  // An amount grows by 15% to 65%, by how much depends on its size; the slope stays above zero, so order holds.
+  function movedAmount(value) { return value * Math.exp(0.32 + 0.18 * Math.sin(3 * Math.log(value) + phase)); }
+  // A percentage or a score is bent around 100, which stays 100.
+  function movedShare(value) { return 100 * Math.pow(value / 100, bend); }
+  function newDigits(m) {
+    var h = filmHash(m), first = true;
+    return m.replace(/\d/g, function (d) {
+      h = (Math.imul(h, 1103515245) + 12345) >>> 0;
+      var n = (h >>> 16) % 10;
+      if (first && d !== "0" && n === 0) n = 1 + (h % 9);
+      first = false;
+      return String(n);
+    });
+  }
   function maskNames(text) {
     if (!index.size) return text;
     var spans = [];
@@ -125,14 +146,22 @@ function makeMasker(nameIndex) {
       if (/[\/:\-]/.test(before) || /[\/:\-]/.test(after)) return m;
       if (/^(19|20)\d\d$/.test(m) || /^100(\.0+)?$/.test(m)) return m;
       if (m === "360" && /(employee|customer)\s$/i.test(whole.slice(0, offset))) return m;
-      var h = filmHash(m), first = true;
-      return m.replace(/\d/g, function (d) {
-        h = (Math.imul(h, 1103515245) + 12345) >>> 0;
-        var n = (h >>> 16) % 10;
-        if (first && d !== "0" && n === 0) n = 1 + (h % 9);
-        first = false;
-        return String(n);
-      });
+      var rest = whole.slice(offset + m.length);
+      if (/^\s?(mg|mcg|ml|gm|iu)(?![A-Za-z])/i.test(rest)) return m;
+      var money = /(EGP|USD|LE|\$|ج\.?م\.?)\s?$/i.test(whole.slice(0, offset));
+      var plain = m.replace(/,/g, ""), parts = plain.split(".");
+      // A phone number, a national id, a code or a version is not a quantity.
+      if (/^0\d/.test(plain) || (/\p{L}/u.test(before) && !money) || parts.length > 2 || (parts[0].length >= 9 && m.indexOf(",") < 0)) return newDigits(m);
+      var places = (parts[1] || "").length, value = Number(plain);
+      if (!(value > 0)) return m;
+      var unit = /^\s?([KMB])(?![A-Za-z])/i.exec(rest);
+      var scale = unit ? { k: 1e3, m: 1e6, b: 1e9 }[unit[1].toLowerCase()] : 1;
+      var share = /^\s?[%٪]/.test(rest) || (places > 0 && value < 1000 && !unit && !money);
+      var out = (share ? movedShare(value) : movedAmount(value * scale) / scale).toFixed(places);
+      if (m.indexOf(",") < 0) return out;
+      var halves = out.split(".");
+      halves[0] = halves[0].replace(/\B(?=(\d{3})+$)/g, ",");
+      return halves.join(".");
     });
   }
   return function maskText(text) {
@@ -198,7 +227,7 @@ const OVERLAY_CSS = `
  * The whole init script: masking on, overlays ready, and `window.__phoenixFilm` for the renderer —
  * title(heading, subtitle), untitle(), caption(label, text).
  */
-export function buildFilmPageScript(input: { names: string[]; lockupDataUri: string | null; rtl: boolean }): string {
+export function buildFilmPageScript(input: { names: string[]; lockupDataUri: string | null; rtl: boolean; seed?: string }): string {
   const names = JSON.stringify(input.names);
   const lockup = JSON.stringify(input.lockupDataUri ?? "");
   const css = JSON.stringify(OVERLAY_CSS);
@@ -206,7 +235,7 @@ export function buildFilmPageScript(input: { names: string[]; lockupDataUri: str
   if (window.__phoenixFilm) return;
   ${MASK_CORE}
   ${LOADING_CORE}
-  var maskText = makeMasker(buildNameIndex(${names}));
+  var maskText = makeMasker(buildNameIndex(${names}), ${JSON.stringify(input.seed ?? randomUUID())});
   var done = new WeakMap();
   var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1 };
   function maskNode(node) {

@@ -129,11 +129,39 @@ function captions() {
   assert.match(page, /\.film-cap\[dir=\\"rtl\\"\] \.label \{ font-size: 18px; letter-spacing: 0; \}/, "an Arabic label is large enough to read");
 }
 
-type MaskCore = { buildNameIndex: (names: string[]) => unknown; makeMasker: (index: unknown) => (text: string) => string };
+type MaskCore = { buildNameIndex: (names: string[]) => unknown; makeMasker: (index: unknown, seed?: string) => (text: string) => string };
 
 function loadMaskCore(): MaskCore {
   // The very string the film's page script runs, evaluated as the browser would.
   return new Function(`${MASK_CORE}\nreturn { buildNameIndex: buildNameIndex, makeMasker: makeMasker };`)() as MaskCore;
+}
+
+/** A made-up number says as little as before and still makes sense beside the others (15 Dec 2026). */
+function made_up_numbers_keep_their_order(core: MaskCore) {
+  const figure = (text: string) => Number(text.replace(/[^\d.]/g, ""));
+  for (const seed of ["one film", "another", "a third", "4", "5"]) {
+    const mask = core.makeMasker(core.buildNameIndex([]), seed);
+    const amount = (n: number) => figure(mask(`EGP ${n.toLocaleString("en-US")}`));
+    let before = 99;
+    for (let n = 100; n < 90_000_000; n = Math.ceil(n * 1.13)) {
+      if (n === 100) continue;
+      const shown = amount(n);
+      assert.ok(shown > before, `EGP ${n} is still above the one before it (${seed})`);
+      assert.ok(shown >= n * 1.13 && shown <= n * 1.67, `EGP ${n} is moved well away from the truth, and not out of sight (${seed})`);
+      before = shown;
+    }
+    const scores = ["98.4", "91.5", "72.0", "40.4"].map((score) => figure(mask(score)));
+    assert.deepEqual([...scores].sort((a, b) => b - a), scores, `a ranking still runs from the top down (${seed})`);
+    for (const percent of ["81.8%", "45.6%", "99.0%"]) assert.ok(figure(mask(percent)) < 100, "a target not met is not shown as met");
+    assert.ok(figure(mask("328.9%")) > 100, "a target beaten is shown as beaten");
+    assert.notEqual(mask("81.8%"), "81.8%");
+    const short = figure(mask("EGP 60.60M"));
+    assert.ok(Math.abs(short - amount(60_600_000) / 1e6) < 0.01, "the same amount written short or in full reads the same");
+  }
+  const films = ["a", "b", "c", "d", "e", "f"].map((seed) => core.makeMasker(core.buildNameIndex([]), seed)("EGP 60,600,000"));
+  assert.ok(new Set(films).size > 3, "each film moves the numbers by its own amount");
+  const script = (): string => buildFilmPageScript({ names: [], lockupDataUri: null, rtl: false });
+  assert.notEqual(script(), script(), "and that amount is drawn anew for every film");
 }
 
 function masker() {
@@ -160,15 +188,15 @@ function masker() {
   assert.match(mailed, /^Write to person\d{4}@example\.com today$/, "an email is swapped for an example.com address");
   assert.equal(mask("Write to sara.hassan@satopharma.com today"), mailed);
 
-  // Numbers of three digits or more change, keeping their shape.
+  // Numbers of three digits or more change, the same way every time.
   for (const value of ["12,500", "01012345678", "450", "29801011234567"]) {
     const out = mask(`Value ${value} EGP`);
-    const masked = out.slice("Value ".length, out.length - " EGP".length);
-    assert.notEqual(masked, value, `${value} is changed`);
-    assert.equal(masked.length, value.length, `${value} keeps its length`);
-    assert.equal(masked.replace(/\d/g, "9"), value.replace(/\d/g, "9"), `${value} keeps its separators`);
+    assert.notEqual(out, `Value ${value} EGP`, `${value} is changed`);
     assert.equal(mask(`Value ${value} EGP`), out, `${value} is changed the same way every time`);
   }
+  for (const code of ["01012345678", "29801011234567", "DOP984"]) assert.equal(mask(code).length, code.length, `${code} is a code, so it keeps its length`);
+  assert.match(mask("12,500.75 EGP"), /^\d{2},\d{3}\.\d{2} EGP$/, "an amount keeps its comma and its piastres");
+  made_up_numbers_keep_their_order(core);
   assert.equal(mask("Room 12 and 7"), "Room 12 and 7", "a one- or two-digit number is kept");
 
   // Dates, times and years are kept.
@@ -176,7 +204,7 @@ function masker() {
     assert.equal(mask(kept), kept, `"${kept}" is kept`);
   }
   // Not anybody's figure: the top of a scale, and the two modules called 360.
-  for (const kept of ["100%", "40 of 100", "100.0%", "Employee 360", "Loading Customer 360"]) assert.equal(mask(kept), kept, `"${kept}" is kept`);
+  for (const kept of ["100%", "40 of 100", "100.0%", "Employee 360", "Loading Customer 360", "Tablets 500 mg", "Vial 1000ml"]) assert.equal(mask(kept), kept, `"${kept}" is kept`);
   // The customer list really holds these three (15 Dec 2026): a film would have renamed the company on its own screens.
   const company = core.makeMasker(core.buildNameIndex(["Sato Pharma", "ساتو فارما", "Unnamed Customer", "WhatsApp Business", "Sara Hassan"]));
   for (const kept of ["Sato Pharma business cards", "ساتو فارما", "Unnamed customer", "WhatsApp Business"]) assert.equal(company(kept), kept, `"${kept}" is no person and is kept`);

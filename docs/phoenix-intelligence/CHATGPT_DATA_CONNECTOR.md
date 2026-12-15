@@ -221,9 +221,13 @@ Each person may have 3 films waiting at once.
      the full legal names alone, and the screens print the short ones, so 141 staff were on no list.
      `FILM_KEEP` holds what the customer list has that is no person: the company's own name and two labels.
    - **Emails:** swapped for `personNNNN@example.com`.
-   - **Numbers:** every run of three digits or more gets new digits, the same way every time.
-   - Kept as they are: dates, times, years (1900–2099), 100 (the top of a scale) and the 360 of Employee
-     360 and Customer 360.
+   - **Numbers:** every run of three digits or more becomes a made-up number that keeps its place. An amount
+     grows by 15% to 65%, by how much depends on its size, and a percentage is bent around 100. So a ranking
+     still runs from the top down and a target not met is not shown as met. How far the numbers move is drawn
+     anew for every film and written nowhere. Phone numbers, national ids and codes get random digits. Until
+     15 Dec 2026 every number did, and the first film ranked 40, 58, 22.
+   - Kept as they are: dates, times, years (1900–2099), 100 (the top of a scale), a medicine's strength
+     (500 mg), and the 360 of Employee 360 and Customer 360.
    - **Pictures:** every picture, video and embedded document is blurred, except the logos in `/brand/` and
      drawn icons. The rule names what is safe, never what is private. The blur sits in
      `document.adoptedStyleSheets`: a style tag in the page's head is thrown away when the app redraws the
