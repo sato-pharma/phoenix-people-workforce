@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 
 import { POST as recordingUploadPost } from "../app/api/devices/recordings/upload/route.ts";
 import {
@@ -170,6 +169,7 @@ import { isRustDeskConfigured, rustDeskConfig, rustDeskPackageName, RustDeskNotC
 import { rustDeskTarget } from "../src/lib/devices/rustdesk/session.ts";
 import { findAccessRegistryEntry } from "../src/lib/security/access-registry.ts";
 import { stripComments, stripHashComments } from "./support/comment-strip.ts";
+import { listenForFetch } from "./support/listen-for-fetch.ts";
 import type { RegisterTablet } from "../src/lib/devices/managed-tablets.ts";
 
 /** Full env so `headwindAuthConfig` and the relay config are both satisfied. */
@@ -4909,7 +4909,7 @@ async function runRecordingUploadDoorTests() {
     });
   };
 
-  await new Promise<void>((resolve) => stand.listen(0, "127.0.0.1", () => resolve()));
+  const port = await listenForFetch(stand);
   try {
     // ── 1. refused on the header alone, before a byte of the body is read ──
     for (const name of SUPABASE_SETTINGS) delete process.env[name];
@@ -4934,7 +4934,6 @@ async function runRecordingUploadDoorTests() {
     }
 
     // ── 2. against the stand-in store ──
-    const { port } = stand.address() as AddressInfo;
     process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
     process.env.SUPABASE_SERVICE_ROLE_KEY = "stand-in-not-a-key";
     {
