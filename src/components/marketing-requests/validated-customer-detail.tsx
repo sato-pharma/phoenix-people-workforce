@@ -35,6 +35,7 @@ import {
   venueTypeLabel,
   type VenueTypeChoice,
 } from "@/lib/venues/venue-type";
+import { crmProofPlaceId, customerPhotoLabel } from "@/lib/marketing-requests/crm-doctor-proof";
 import { venueWithoutDistributorCodeMessage } from "@/lib/marketing-requests/coded-venues-only";
 import type {
   ValidatedCustomerCompletenessItem,
@@ -535,8 +536,8 @@ export function ValidatedCustomerDetailView({
           {detail.photoUrl ? (
             <div className="max-w-md">
               <ZoomablePhoto
-                alt={`Live capture for ${customer.displayName ?? "this customer"}`}
-                caption={`Captured ${cairoDateTime(customer.evidencePhotoCapturedAt ?? customer.capturedAt)} — Cairo time`}
+                alt={`${customerPhotoLabel(customer.evidencePhotoName)} for ${customer.displayName ?? "this customer"}`}
+                caption={`${crmProofPlaceId(customer.evidencePhotoName) ? "Phoenix CRM validation, captured" : "Captured"} ${cairoDateTime(customer.evidencePhotoCapturedAt ?? customer.capturedAt)} — Cairo time`}
                 src={detail.photoUrl}
               />
             </div>
