@@ -65,10 +65,12 @@ import {
   normalizeRatings,
   normalizeText,
   normalizeTexts,
+  normalizeTrainingManagerActions,
   previousFieldCoachingReport,
   readStoredKpiFigures,
   REP_DEVELOPMENT_FIRST_YEAR,
   repDevelopmentYears,
+  sameTrainingManagerActions,
   strengthFields,
   summarizeCompetencySurvey,
   summarizeFieldCoaching,
@@ -98,6 +100,7 @@ import {
   isCoachingSecondLine,
   maySecondLineAcknowledge,
   mayTrainingManagerAcknowledge,
+  mayWriteTrainingManagerActions,
   type CoachingChainFacts,
 } from "@/lib/coaching/rep-development/coaching-chain";
 import {
@@ -217,11 +220,15 @@ type ReportDbRow = {
   not_observed: unknown;
   /** The previous visit's agreed actions and how each went (part C). */
   previous_actions_review: unknown;
+  /** The Training Manager's action for the next visit, per skill key, and when and by whom it was last sent. */
+  tm_actions: unknown;
+  tm_actions_at: string | null;
+  tm_actions_by: string | null;
   updated_at: string | null;
 };
 
 const reportColumns =
-  "id,rep_hr_id,coach_hr_id,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,tm_acknowledged_at,tm_acknowledged_by,second_line_acknowledged_at,second_line_acknowledged_by,not_held_reason,not_held_reason_code,off_plan_reason_code,off_plan_reason,updated_at,not_observed,previous_actions_review";
+  "id,rep_hr_id,coach_hr_id,visit_date,visit_type,territory,line_name,calls_observed,specialties,scores,observations,key_strengths,priority_areas,action_plan,next_visit_date,follow_up_focus,shared_at,rep_comments,rep_acknowledged_at,tm_acknowledged_at,tm_acknowledged_by,second_line_acknowledged_at,second_line_acknowledged_by,not_held_reason,not_held_reason_code,off_plan_reason_code,off_plan_reason,updated_at,not_observed,previous_actions_review,tm_actions,tm_actions_at,tm_actions_by";
 
 type SurveyDbRow = {
   id: string;
@@ -351,6 +358,12 @@ export type FieldCoachingReportView = {
   sharedAt: string | null;
   repComments: string;
   repAcknowledgedAt: string | null;
+  /** The Training Manager's action for the next visit, per skill; empty when none is written. */
+  tmActions: TextMap;
+  tmActionsAt: string | null;
+  tmActionsName: string | null;
+  /** The Training Manager (or the Super Admin) may write them now. */
+  canWriteTmActions: boolean;
   /** The Training Manager's acknowledgement, after the rep's (coaching-chain.ts). */
   tmAcknowledgedAt: string | null;
   tmName: string | null;
@@ -708,6 +721,10 @@ function toReportView(
     canEdit: viewer.canFill && !facts.notHeld && !acknowledged && hrIdsMatch(row.coach_hr_id, viewer.hrId),
     canSecondLineAcknowledge: !viewer.isRep && maySecondLineAcknowledge(facts, secondLine),
     canTmAcknowledge: !viewer.isRep && mayTrainingManagerAcknowledge(facts, viewer),
+    canWriteTmActions: !viewer.isRep && mayWriteTrainingManagerActions(facts, viewer),
+    tmActions: normalizeTrainingManagerActions(row.tm_actions),
+    tmActionsAt: row.tm_actions_at,
+    tmActionsName: nameOf(row.tm_actions_by),
     notHeldReason: row.not_held_reason,
     offPlanReason: row.off_plan_reason,
     secondLineAcknowledgedAt: row.second_line_acknowledged_at,
@@ -1816,6 +1833,37 @@ async function saveCoaching(
     return acknowledge ? { coachHrId: existing.coach_hr_id, kind: "coachingRepAcknowledged", report: existing.id } : null;
   }
 
+  if (action === "tm-actions") {
+    if (!existing) throw new RepDevelopmentError("Choose the report to write on.");
+    if (access.role !== "Training Manager" && access.role !== "Super Admin") forbidden("only the Training Manager writes the actions for the next visit.");
+    if (!mayWriteTrainingManagerActions(chainFacts(existing), access)) {
+      throw new RepDevelopmentError(
+        existing.tm_acknowledged_at
+          ? "The Training Manager has acknowledged this report. Its actions can no longer be changed."
+          : "This report has not been shared yet.",
+        409,
+      );
+    }
+    const before = normalizeTrainingManagerActions(existing.tm_actions);
+    const actions = normalizeTrainingManagerActions(payload.actions);
+    if (sameTrainingManagerActions(before, actions)) {
+      if (Object.keys(actions).length === 0) throw new RepDevelopmentError("Write an action under at least one skill.");
+      return null;
+    }
+    const { data, error } = await supabase
+      .from("rep_field_coaching_reports")
+      .update({ tm_actions: actions, tm_actions_at: now, tm_actions_by: actor, updated_at: now, updated_by: actor })
+      .eq("id", existing.id)
+      .is("tm_acknowledged_at", null)
+      .select("id");
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      throw new RepDevelopmentError("The Training Manager has acknowledged this report. Its actions can no longer be changed.", 409);
+    }
+    // Taking every action back tells nobody: there is nothing to work on.
+    return Object.keys(actions).length > 0 ? { coachHrId: existing.coach_hr_id, kind: "coachingActionsSent", report: existing.id } : null;
+  }
+
   if (action === "tm-acknowledge") {
     if (!existing) throw new RepDevelopmentError("Choose the report to acknowledge.");
     if (access.role !== "Training Manager" && access.role !== "Super Admin") forbidden("only the Training Manager acknowledges here.");
@@ -2249,6 +2297,7 @@ async function saveAppraisal(
 const eventTabs: Record<RepDevelopmentSaveEventKind, RepDevelopmentSaveEvent["tab"]> = {
   appraisalShared: "appraisal",
   appraisalSigned: "appraisal",
+  coachingActionsSent: "coaching",
   coachingRepAcknowledged: "coaching",
   coachingShared: "coaching",
   coachingTrainingManagerAcknowledged: "coaching",
