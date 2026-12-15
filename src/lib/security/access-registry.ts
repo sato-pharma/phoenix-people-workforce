@@ -1031,6 +1031,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["POST"], pattern: "/api/marketing-requests/roi-tracking", permission: null, guard: "domain-helper", csrfExemptReason: "Read-only filtered ROI report; uses POST only to carry a complex filter body, persists nothing." }),
   // Customer Validation's area → doctor pick: reads the reps' Phoenix CRM lists inside the viewer's reach (crm-doctor-pick-service.ts).
   sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/marketing-requests/crm-doctors", permission: { resource: "expenses", action: "read" }, guard: "domain-helper" }),
+  // The pharmacies within 2 km of the doctor picked there: the same reach, checked again (nearby-pharmacies-service.ts).
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: ["GET"], pattern: "/api/marketing-requests/nearby-pharmacies", permission: { resource: "expenses", action: "read" }, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/marketing-requests/validation", permission: { resource: "expenses", action: "read" }, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST", "DELETE"], pattern: "/api/marketing-requests/roi-tracking/presets", permission: null, guard: "domain-helper", csrfRequired: true }),
   // Direct Orders module — the service enforces the precise permission + per-step approver binding (domain-helper guard).

@@ -31,6 +31,7 @@ import {
   UNPICKED_CRM_DOCTOR,
 } from "@/lib/marketing-requests/crm-doctor-pick";
 import { CRM_PROOF_PLACE_COLUMNS, crmDoctorProofs, crmDoctorProofSummary } from "@/lib/marketing-requests/crm-doctor-proof";
+import { hasUsableLocation } from "@/lib/marketing-requests/pharmacy-on-record";
 import { personKey, territoriesInScope, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { chunk, dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
@@ -189,6 +190,7 @@ export async function loadCrmDoctorsForArea(access: AccessContext, areaSeatId: u
           name,
           speciality: customerKindText(textOrNull(row.customer_type), textOrNull(row.speciality)),
           listType,
+          validated: row.status === "active",
           repName: seat.occupantHrId ? nameOf(names, seat.occupantHrId) : null,
           lineName: seat.lineName,
           place: crmCopiedPlace({ kind: "doctor", status: row.status, places: places.get(crmCustomerId) ?? [] }),
@@ -221,6 +223,34 @@ export async function loadCrmDoctorsForArea(access: AccessContext, areaSeatId: u
     })
     .sort((left, right) => left.name.localeCompare(right.name) || (left.repName ?? "").localeCompare(right.repName ?? ""));
   return { area: areaOf(seats), doctors, pharmacies };
+}
+
+/**
+ * Where a picked doctor stands, for the pharmacies around him (`nearby-pharmacies-service.ts`). The same
+ * boundary as the pick itself: he must be on a list of the chosen area inside the viewer's reach. Only a
+ * validated doctor has places, and a doctor with several clinics answers with all of them.
+ */
+export async function loadPickedDoctorPlaces(
+  access: AccessContext,
+  input: { areaSeatId: unknown; crmCustomerId: unknown },
+): Promise<{ places: Array<{ latitude: number; longitude: number }>; reachSeatIds: string[]; validated: boolean }> {
+  const reach = await crmDoctorReach(access);
+  const seats = crmSeatsOfArea(reach, textOrNull(input.areaSeatId));
+  if (!seats || seats.length === 0) throw forbiddenError("Choose one of your own areas.");
+  const crmCustomerId = textOrNull(input.crmCustomerId);
+  const rows = crmCustomerId ? await loadListRows(seats.map((seat) => seat.seatId), { ids: [crmCustomerId] }) : [];
+  if (!crmCustomerId || rows.length === 0) {
+    throw notFoundError("That doctor is no longer on a rep's list in this area. Choose the doctor again.", "crm_doctor_not_in_area");
+  }
+  const validated = rows[0].status === "active";
+  const live = validated ? (await loadLivePlaces([crmCustomerId])).get(crmCustomerId) ?? [] : [];
+  return {
+    places: live
+      .filter((place) => hasUsableLocation(place.lat, place.lon))
+      .map((place) => ({ latitude: Number(place.lat), longitude: Number(place.lon) })),
+    reachSeatIds: reach.map((seat) => seat.seatId),
+    validated,
+  };
 }
 
 /**
