@@ -37,6 +37,7 @@
 // Only the arithmetic lives here so it can be tested against fixed rows. The database reads live in
 // hiring-analytics.ts, which already loads the candidate pool this shares.
 
+import { intakeSourceLabel } from "@/lib/recruitment/intake-source";
 import { normalizeChannelCode } from "@/lib/recruitment/outreach/channel-code";
 
 /** One hired application, flattened to just what attribution needs. */
@@ -112,22 +113,12 @@ export function channelGroupForKind(kind: string | null | undefined): string {
  */
 export function channelGroupForCoarseSource(source: string | null | undefined): string {
   const normalized = String(source ?? "").trim().toLowerCase();
-  switch (normalized) {
-    case "whatsapp":
-      return "WhatsApp";
-    case "email":
-      return "Email";
-    case "website":
-      return "Website";
-    case "referral":
-      return "Referral";
-    case "":
-      return "Unrecorded";
-    default:
-      // A free-text source that is not one of the known channels — shown as itself, title-cased,
-      // rather than swept into "Other", because an unexpected value is worth seeing, not hiding.
-      return normalized.charAt(0).toUpperCase() + normalized.slice(1);
-  }
+  if (!normalized) return "Unrecorded";
+  // The sources Phoenix writes itself have their words in one place ("interview_calendar" was printed here as
+  // "Interview_calendar"). Any other is shown as itself, title-cased, rather than swept into "Other", because an
+  // unexpected value is worth seeing, not hiding.
+  const label = intakeSourceLabel(normalized);
+  return label === normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : label;
 }
 
 type SourceOfHireAdvertRow = {

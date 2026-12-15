@@ -227,8 +227,15 @@ Each person may have 3 films waiting at once.
      still runs from the top down and a target not met is not shown as met. How far the numbers move is drawn
      anew for every film and written nowhere. Phone numbers, national ids and codes get random digits. Until
      15 Dec 2026 every number did, and the first film ranked 40, 58, 22.
-   - Kept as they are: dates, times, years (1900–2099), 100 (the top of a scale), a medicine's strength
-     (500 mg), and the 360 of Employee 360 and Customer 360.
+   - **Short numbers:** one or two digits change too when they are money, a percentage or a shortened amount
+     (EGP 27, 81%, 3.4M), and so do the digits of an HR id (B-10). The sign is also looked for in the text
+     beside the number, because a screen often prints "81" and "%" as two pieces. A short number was always
+     kept until 15 Dec 2026, and the second film showed the company's real net payroll. That film was never sent.
+   - **Initials:** the letters in the box beside a masked name become those of the made-up name.
+   - Kept as they are: real dates and times, years (1900–2099), 100 (the top of a scale), a medicine's strength
+     (500 mg), the 360 of Employee 360 and Customer 360, a plain short count (Room 12), and a leave balance in
+     quarter days (17.5 used), which has to add up with the days beside it. A hyphen, a slash or a colon beside
+     a number does not make it a date, so a range like 450-500 is masked.
    - **Pictures:** every picture, video and embedded document is blurred, except the logos in `/brand/` and
      drawn icons. The rule names what is safe, never what is private. The blur sits in
      `document.adoptedStyleSheets`: a style tag in the page's head is thrown away when the app redraws the

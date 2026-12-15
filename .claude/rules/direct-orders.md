@@ -34,6 +34,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 ### The campaign picker
 
+- 🔴 **AN ORDER NAMES ITS PEOPLE FROM EVERYBODY, NEVER FROM CURRENT STAFF** (15 Dec 2026). `nameLookup` and the requester search read `getEmployeeDirectoryRows({ includeInactive: true })`: `getEmployeeDirectory()` holds current staff only, so 92 of 379 orders, raised by five people who have since resigned, showed an HR id where the name goes. Pinned by `tests/direct-orders-approval-detail-names.test.ts`.
 - 🔒 **THE "CAME FROM A CAMPAIGN" PICKER LISTS ONLY THE CAMPAIGNS THE REQUESTER RAISED HIMSELF — NEVER EVERY LIVE CAMPAIGN ON THE LINE** (owner, 2026-10-23: "show the campaigns of the requester himself only"). `listDirectOrderCampaignOptions` keeps a row only when `isCampaignRaisedBy(requester_hr_id, access.hrId)` (case-insensitive, a blank id never matches) and `resolveSubmittedCampaignId` refuses any other person's campaign server-side, so a hand-posted body cannot reach past the list. This reverses the earlier "offer the whole line" scope; do not widen it back. Pinned by `tests/direct-order-campaign-link.test.ts`.
 
 ### The returned lane

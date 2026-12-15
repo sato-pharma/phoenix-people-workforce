@@ -13,7 +13,9 @@
  *   3. The masker, evaluated from the SAME string the page runs: names swapped the same way every time,
  *      emails swapped, runs of three digits or more changed, dates, times and years kept. Its list holds the
  *      short names the screens print, and every picture but a logo is blurred (the first film, 15 Dec 2026,
- *      showed staff under their real names and three of their photos).
+ *      showed staff under their real names and three of their photos). A short amount, a percentage, an HR id and
+ *      the letters in a person's box are changed too, the sign beside a number read across pieces of the screen
+ *      (the second film showed the company's real net payroll, written short).
  *   4. The ffmpeg helpers: each frame held until the next, and the duration read from ffmpeg's report; and a page
  *      is filmed once nothing on it is still loading, or the answer names it.
  *   5. Where films render: only a production build, on Railway, on a process that runs background jobs.
@@ -129,11 +131,48 @@ function captions() {
   assert.match(page, /\.film-cap\[dir=\\"rtl\\"\] \.label \{ font-size: 18px; letter-spacing: 0; \}/, "an Arabic label is large enough to read");
 }
 
-type MaskCore = { buildNameIndex: (names: string[]) => unknown; makeMasker: (index: unknown, seed?: string) => (text: string) => string };
+type Swap = { from: string; to: string };
+/** As much of a page as the masking reads: pieces of text (3), comments (8) and the boxes that hold them (1). */
+type Piece = {
+  nodeType: number;
+  nodeName: string;
+  nodeValue: string | null;
+  textContent: string;
+  parentNode: Piece | null;
+  firstChild: Piece | null;
+  nextSibling: Piece | null;
+  previousSibling: Piece | null;
+};
+type MaskCore = {
+  buildNameIndex: (names: string[]) => unknown;
+  makeMasker: (index: unknown, seed?: string) => (text: string, before?: string, after?: string, swaps?: Swap[]) => string;
+  initialsFor: (letters: string, from: string, to: string) => string | null;
+  textBeside: (node: Piece, forward: boolean) => string;
+  swapInitials: (node: Piece, seen: Map<Piece, { swaps: Swap[] }>) => string | null;
+};
 
 function loadMaskCore(): MaskCore {
   // The very string the film's page script runs, evaluated as the browser would.
-  return new Function(`${MASK_CORE}\nreturn { buildNameIndex: buildNameIndex, makeMasker: makeMasker };`)() as MaskCore;
+  return new Function(
+    `${MASK_CORE}\nreturn { buildNameIndex: buildNameIndex, makeMasker: makeMasker, initialsFor: initialsFor, textBeside: textBeside, swapInitials: swapInitials };`,
+  )() as MaskCore;
+}
+
+function box(nodeName: string, ...children: (Piece | string)[]): Piece {
+  const el: Piece = { nodeType: 1, nodeName, nodeValue: null, textContent: "", parentNode: null, firstChild: null, nextSibling: null, previousSibling: null };
+  const pieces = children.map((child): Piece =>
+    typeof child !== "string"
+      ? child
+      : { ...el, nodeType: child === "<!-- -->" ? 8 : 3, nodeName: child === "<!-- -->" ? "#comment" : "#text", nodeValue: child, textContent: child },
+  );
+  pieces.forEach((piece, i) => {
+    piece.parentNode = el;
+    piece.previousSibling = pieces[i - 1] ?? null;
+    piece.nextSibling = pieces[i + 1] ?? null;
+  });
+  el.firstChild = pieces[0] ?? null;
+  el.textContent = pieces.filter((piece) => piece.nodeType !== 8).map((piece) => piece.textContent).join("");
+  return el;
 }
 
 /** A made-up number says as little as before and still makes sense beside the others (15 Dec 2026). */
@@ -164,8 +203,98 @@ function madeUpNumbersKeepTheirOrder(core: MaskCore) {
   assert.notEqual(script(), script(), "and that amount is drawn anew for every film");
 }
 
+/** The film of 15 Dec 2026, 13:30: 93 seconds, every name masked, and the company's real net payroll on screen. */
+function shortFiguresAreMasked(core: MaskCore) {
+  for (const seed of ["a", "b", "c", "d", "e", "f", "g", "h"]) {
+    const mask = core.makeMasker(core.buildNameIndex([]), seed);
+    for (const real of [
+      "EGP 3.4M", "EGP 1M", "3.4M", "41K", "EGP 27", "27 EGP", "EGP -27", "$5", "٢٧ ج.م", "27 جنيه", "3 million", "EGP 2026", "EGP 100M",
+      "81%", "4%", "81 %", "+12%", "-12%", "٨١٪",
+      "B-10", "B-76", "AI-0014", "(B-154)", "PD-0010 · B-12",
+      "450-500", "Total:450", "450/500", "REQ-4821", "010-1234-5678", "010-2015-5678", "+20 100 123 4567", "٠١٠١٢٣٤٥٦٧٨",
+    ]) {
+      const out = mask(real);
+      const shown: string[] = out.match(/[\d٠-٩](?:[\d٠-٩,.]*[\d٠-٩])?/g) ?? [];
+      for (const figure of real.match(/[\d٠-٩](?:[\d٠-٩,.]*[\d٠-٩])?/g) ?? []) {
+        // A piece of a phone number may land on the same digits by chance; the number as a whole may not.
+        if (/^\+?0?\d+[ -]\d+[ -]/.test(real)) continue;
+        assert.ok(!shown.includes(figure), `"${real}" still shows ${figure}: "${out}" (${seed})`);
+      }
+      assert.notEqual(out, real, `"${real}" is changed (${seed})`);
+      assert.equal(out.replace(/[\d٠-٩,.]/g, ""), real.replace(/[\d٠-٩,.]/g, ""), `only the digits of "${real}" change`);
+    }
+    assert.doesNotMatch(mask("010-2015-5678"), /2015/, "a year inside a phone number is no year");
+    for (let n = 1; n < 160; n += 1) assert.notEqual(mask(`B-${n}`), `B-${n}`, `the random digits of B-${n} are never its own (${seed})`);
+    assert.match(mask("٠١٠١٢٣٤٥٦٧٨"), /^[٠-٩]{11}$/, "Arabic digits come back as Arabic digits");
+    const [low, high] = mask("450-500").split("-").map(Number);
+    assert.ok(low > 450 && high > low, "a range is still a range");
+
+    // What a person reads as no figure at all stays as it is.
+    for (const kept of ["Room 12 and 7", "12 of 14", "2h 15m", "Day 30/60/75", "15.12.2026", "15-12-2026", "09-12-2026", "2026-12", "B-10".replace("10", "x"), "UE-Delta", "100%", "0%", "Table 12", "Rated 4.5"]) {
+      assert.equal(mask(kept), kept, `"${kept}" is kept (${seed})`);
+    }
+
+    // The leave report of 15 Dec 2026: 17.5 days used of 21 was filmed as 30.9 used, beside "3.5 days left".
+    for (const days of ["17.5 used", "21 total / 17.5 used", "12.5 total / 9 used", "OF 8.75", "USED 17.5 OF 21", "13.75 days remaining"]) {
+      assert.equal(mask(days), days, `"${days}" still adds up (${seed})`);
+    }
+    assert.equal(mask("17.5", "total /", "used"), "17.5", "also when the screen prints it in pieces");
+    for (const other of ["17.5", "17.5% used", "EGP 17.5 total", "17.6 used", "87.5 used", "17.50 used", "117.5 used", "Total 17.5"]) {
+      assert.notEqual(mask(other), other, `"${other}" is no leave balance (${seed})`);
+    }
+
+    // React prints "{n}%" as two pieces of text with a comment between them, and a tile its currency in a box of its own.
+    const two = box("SPAN", "81", "<!-- -->", "%");
+    const number = two.firstChild as Piece;
+    assert.equal(core.textBeside(number, true), "%");
+    assert.notEqual(mask("81", core.textBeside(number, false), core.textBeside(number, true)), "81", "a percentage in two pieces is changed");
+    const tile = box("DIV", box("SPAN", "EGP"), box("B", "27"));
+    const value = (tile.firstChild?.nextSibling as Piece).firstChild as Piece;
+    assert.equal(core.textBeside(value, false), "EGP");
+    assert.notEqual(mask("27", core.textBeside(value, false), ""), "27", "so is an amount beside its currency");
+    const row = box("TR", box("TD", "12"), box("TD", "% of target"));
+    assert.equal(core.textBeside((row.firstChild as Piece).firstChild as Piece, true), "", "the next cell of a table is another figure");
+    assert.equal(mask("12", "", ""), "12");
+  }
+}
+
+function initialsFollowTheName(core: MaskCore) {
+  assert.equal(core.initialsFor("SH", "Sara Hassan", "Nora Wells"), "NW");
+  assert.equal(core.initialsFor("S", "Sara Hassan", "Nora Wells"), "N");
+  assert.equal(core.initialsFor("SA", "Sara Hassan", "Nora Wells"), "NO", "some boxes hold the first two letters of the first name");
+  assert.equal(core.initialsFor("SM", "Sara Mohamed Hassan", "Nora Adam Wells"), "NW", "some hold the first two names'");
+  assert.equal(core.initialsFor("PM", "Sara Hassan", "Nora Wells"), null, "letters that are not the person's stay");
+
+  const mask = core.makeMasker(core.buildNameIndex(["Sara Hassan", "Omar Fathy"]), "x");
+  const person = (letters: string, name: string) => box("DIV", box("SPAN", letters), box("DIV", box("B", name), box("P", "Finance")));
+  const list = box("DIV", person("OF", "Omar Fathy"), person("SH", "Sara Hassan"), person("PM", "Sara Hassan"));
+  const seen = new Map<Piece, { swaps: Swap[] }>();
+  const visit = (el: Piece, each: (text: Piece) => void) => {
+    for (let c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 1) visit(c, each); else each(c);
+  };
+  visit(list, (text) => {
+    const swaps: Swap[] = [];
+    mask(text.nodeValue ?? "", "", "", swaps);
+    seen.set(text, { swaps });
+  });
+  const shown: (string | null)[] = [];
+  visit(list, (text) => {
+    if (/^[A-Z]{2}$/.test(text.nodeValue ?? "")) shown.push(core.swapInitials(text, seen));
+  });
+  const letters = (name: string) => mask(name).split(" ").map((word) => word[0]).join("");
+  assert.deepEqual(shown, [letters("Omar Fathy"), letters("Sara Hassan"), null], "each box takes the letters of the name beside it");
+
+  const page = buildFilmPageScript({ names: [], lockupDataUri: null, rtl: true });
+  assert.match(page, /remask: function \(\) \{ maskTree\(document\.documentElement\); maskInitials\(\);/, "and every scene is checked again before it is filmed");
+  // The mark's picture is 7% empty on the left and 15% on the right, so in Arabic it stood 40 pixels in from the heading.
+  assert.match(page, /\.film-title\[dir=\\"rtl\\"\] img \{ margin-inline-start: calc\(-0\.152 \* min\(260px, 34vw\)\); \}/, "the mark lines up with the heading in Arabic");
+  new Function("window", "document", page);
+}
+
 function masker() {
   const core = loadMaskCore();
+  shortFiguresAreMasked(core);
+  initialsFollowTheName(core);
   const mask = core.makeMasker(core.buildNameIndex(["Sara Hassan", "Ahmed Mohamed Ali", "محمد جمال عبد الرحمن", "Madonna"]));
 
   // A two-word name is replaced, by the same made-up name every time.
