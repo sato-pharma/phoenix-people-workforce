@@ -820,6 +820,28 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   and the screen read 0 after. The 7 refused: three with a speciality word, one that dropped a name the sign
   shows, one naming another person, one changing a name the sign shows, one changing the family name.
 
+### Refuse approved places, remove a saved-twice place, join two copies of a building ("review all <rep>'s validations")
+
+First used 15 Dec 2026, on one Nasr City rep's list. Run as him (`resolvePhoenixCrmViewer` on the `B-10` login), dry run
+first behind `scripts/lib/owner-ops-fence.ts`, and save the places, buildings, customers, reviews and visits to a file before.
+
+- **Take back an approved photo:** `refuseValidatedPlace(viewer, { placeId, refusalReason })` (`server/validation-reviews`).
+- **Refuse a building:** `decideSharedPlace(viewer, { sharedPlaceId, decision: "reject", refusalReason, note })`
+  (`server/shared-places`). The note is read by the rep. A doctor with another active place stays validated; only the rest
+  go back to To validate. Earlier visits keep their distance.
+- **What a lost validation costs:** the doctor's earlier visits leave every KPI (`customer_validated` is read live from
+  `validated_at`) until he is validated again. Count them and say so BEFORE he decides.
+- **Remove one of two copies of the same door:** `retirePlace(viewer, { seatId, placeId, reason })` (`server/place-move`).
+  🔴 Any other line's copy (`trusted_basis ->> 'source_place_id'`) is retired with it and its doctor goes back to pending.
+  `shareAcrossLinesQuietly` brings him back only while the two names still match; a doctor renamed since then is skipped in
+  silence. Read the other line's customer afterwards; if he is pending, call `applyLineTwinShares` with that one share,
+  its `sourcePlaceIds` naming the place that was kept.
+- **Join two copies of one building:** the app has no function. One SQL transaction: lock the seat
+  (`pg_advisory_xact_lock(hashtext('phoenix_crm:seat:' || seat))`), repoint each seated place to the kept building
+  (`shared_place_id`, `photo_path` = its `schedule_photo_path`, and its point, address, brick, area and region), leave the
+  hours, session and review alone, refuse if anybody is still seated in the other one, retire it, and write one
+  `place_moved` list event per doctor with `why: shared_places_joined`, before and after. Nobody is notified.
+
 ### Rename a doctor on a rep's list ("remove the speciality word from <name>", "fix the name of <doctor>")
 
 - **Run:** `owner-ops.ts rename-crm-customer --customer <customer id> --name "<the whole new name>"`. Dry run
