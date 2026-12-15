@@ -1,0 +1,489 @@
+#!/usr/bin/env node
+// A session that is asked something mid-way answers like someone who was there.
+//
+// WHY (2026-12-16, owner: in the middle of a session he asks a question and it feels like the first time
+// it has ever worked on the project). Measured over the four days before:
+//   1. A long session is compacted over and over (385 times in four days, one session 34 times). 300,000
+//      tokens become a ~9,000-character summary, and nothing sent the session back to the full transcript
+//      before it answered. His own earlier messages were the first thing to go.
+//   2. The module-memory and trap hooks deliver "once per session" and remember that in
+//      ~/.claude/relay/state. A compaction wiped the text out of the context but not the "seen" mark, so
+//      those rules never came back for the rest of the session.
+//   3. He writes in Egyptian Arabic. Of 1,010 module keywords 20 were Arabic: 8 of 84 Arabic messages
+//      reached a module, against 355 of 988 English ones. And nothing searched the memory notes at all.
+//
+// WHAT
+//   compact (SessionStart, source compact): clears the "seen" marks (keeps "touched", which the memory
+//     fold files notes by), scans the transcript once and saves THE STORY: every message he typed with
+//     the line each answer opened with. Prints nothing.
+//   prompt (UserPromptSubmit): with his first message after a compaction, hands over that story and the
+//     transcript's path; with any message, names the modules and memory notes it is about, Arabic
+//     included (lib/recall-glossary.mjs). Each note or module is named once until the next compaction.
+//
+// Only ever adds context, under CAP characters (Claude Code swaps anything over ~10,000 for a 2 KB
+// preview). Fails open and silent. PHX_RECALL_OFF=1 stands it down.
+//
+//   node session-recall.mjs --explain "<message>"     what a message would bring up
+//   node session-recall.mjs --story <transcript>      the story of a transcript
+//   node session-recall.mjs --selftest
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { toEnglish, lookup, plainArabic } from './lib/recall-glossary.mjs';
+
+const HOME = process.env.USERPROFILE || os.homedir();
+// A cloud session is a clone of the repo with no laptop behind it: it reads the memory mirror the repo
+// carries, and its own rules files, which are as new as its clone. There this file runs as the copy
+// `scripts/sync-cloud-context.mjs` pins in .claude/cloud-context/laptop-hooks/, started by the repo's
+// .claude/hooks/session-recall-cloud.mjs. Change it HERE, on the laptop; the mirror carries it over.
+const CLOUD = process.env.CLAUDE_CODE_REMOTE === 'true';
+const PRIMARY = CLOUD ? (process.env.CLAUDE_PROJECT_DIR || process.cwd()) : 'F:\\Phoenix Workforce\\phoenix-workforce';
+const MEMORY = CLOUD
+  ? path.join(PRIMARY, '.claude', 'cloud-context', 'memory-mirror')
+  : path.join(HOME, '.claude', 'projects', 'F--Phoenix-Workforce-phoenix-workforce', 'memory');
+const STATE_DIR = path.join(HOME, '.claude', 'state', 'recall');
+const SEEN_DIR = path.join(HOME, '.claude', 'relay', 'state');
+const RULES_INDEX = path.join(STATE_DIR, 'rules-index.json');
+const CAP = 9000;
+const STORY_CAP = 5200;
+const KEEP_MS = 14 * 864e5;
+const SCAN_MS = 9000;
+
+const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const writeJson = (f, v) => {
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  const tmp = `${f}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(v));
+  fs.renameSync(tmp, f);
+};
+const cleanId = (s) => String(s || '').replace(/[^\w.-]/g, '').slice(0, 64);
+const oneLine = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n).trimEnd()}…` : t; };
+
+/** His own words: harness envelopes (<task-notification>, <system-reminder>, …) and file blobs cut out. */
+export function ownWords(prompt) {
+  let t = String(prompt || '');
+  t = t.replace(/<([a-z][a-z0-9]*(?:-[a-z0-9]+)+)(?=[\s/>])[^>]*>[\s\S]*?(<\/\1>|$)/g, ' ').replace(/<\/?pasted_content[^>]*>/g, ' ');
+  t = t.replace(/\[SYSTEM NOTIFICATION[^\]\n]*\][\s\S]*?(?:\n[ \t]*\n|$)/g, ' ').trim();
+  return /^(\[Request interrupted|Tool loaded\.|Stop hook feedback|This session is being continued|Caveat:)/.test(t) ? '' : t;
+}
+
+// ---------------------------------------------------------------- the story of this session
+
+const cairo = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((x) => x?.type === 'text').map((x) => x.text).join(' ') : '');
+
+/** The line an answer opened with: his "**Next step:**" line names what finished; else its first words. */
+export function gist(text) {
+  const lines = String(text).split('\n').map((l) => l.replace(/[*#>`]/g, '').trim()).filter((l) => l && !l.startsWith('⚠'));
+  const step = lines.find((l) => /^next step:/i.test(l));
+  const did = step?.replace(/^next step:\s*(nothing needs you\s*[—-]\s*)?/i, '') || '';
+  const rest = lines.find((l) => !/^next step:/i.test(l)) || '';
+  return oneLine([did, rest].filter(Boolean).join(' | '), 190);
+}
+
+/** Every message he typed, in order, with what the session answered. Reads a transcript once. */
+export async function scanStory(file, deadline = Date.now() + SCAN_MS) {
+  const turns = [];
+  turns.compactions = 0;
+  const seen = new Set();
+  let reply = '';
+  const close = () => { if (turns.length && reply) turns[turns.length - 1].did = gist(reply); reply = ''; };
+  const add = (raw, at) => {
+    const said = ownWords(raw);
+    if (!said) return;
+    const key = `${at}|${said.slice(0, 80)}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    close();
+    turns.push({ at, said: oneLine(said, 400), did: '' });
+  };
+  let n = 0;
+  for await (const l of readline.createInterface({ input: fs.createReadStream(file, { highWaterMark: 1 << 20 }), crlfDelay: Infinity })) {
+    if ((++n & 1023) === 0 && Date.now() > deadline) break;
+    if (l.includes('"subtype":"compact_boundary"')) { turns.compactions++; continue; }
+    const user = l.includes('"type":"user"');
+    const said = l.includes('"type":"assistant"') && l.includes('"type":"text"');
+    const queued = l.includes('"queued_command"');
+    if (!user && !said && !queued) continue;
+    if (user && l.includes('"tool_use_id"') && !queued) continue;
+    let j;
+    try { j = JSON.parse(l); } catch { continue; }
+    if (j.isSidechain || j.isMeta || j.isCompactSummary) continue;
+    if (j.type === 'attachment') {
+      const a = j.attachment;
+      if (a?.type === 'queued_command' && a.origin?.kind === 'human') add(textOf(a.prompt), a.timestamp || j.timestamp);
+    } else if (j.type === 'user' && !j.toolUseResult) add(textOf(j.message?.content), j.timestamp);
+    else if (j.type === 'assistant') { const t = textOf(j.message?.content); if (t.trim()) reply = t; }
+  }
+  close();
+  return turns;
+}
+
+/** The story as text under `cap`: the first two messages, then as many of the latest as fit. */
+export function storyText(turns, cap = STORY_CAP) {
+  const row = (t) => `- ${t.at ? `${cairo.format(new Date(t.at))} — ` : ''}he: "${oneLine(t.said, 170)}"${t.did ? `\n    answered: ${t.did}` : ''}`;
+  if (!turns.length) return '';
+  const head = turns.slice(0, 2).map(row);
+  let used = head.join('\n').length;
+  const tail = [];
+  let i = turns.length - 1;
+  for (; i >= 2; i--) {
+    const r = row(turns[i]);
+    if (used + r.length + 1 > cap) break;
+    used += r.length + 1;
+    tail.unshift(r);
+  }
+  const left = i - 1;
+  return [...head, ...(left > 0 ? [`- (${left} more messages between these — in the transcript)`] : []), ...tail].join('\n');
+}
+
+// ---------------------------------------------------------------- what memory holds about a message
+
+const STOP = new Set(('the a an and or of to in on at for with from by is are was be it its this that these those as not no never always only every each one two '
+  + 'he she his her him they them their you your we our i me my do does did done how what why when where who which can could will would should must may might '
+  + 'make made get got give show tell see look read check find fix add new now then than so if but all any some more most very also just still yet too into out up down over '
+  + 'use used using need needs want work works working works run runs page pages screen thing things please ok yes go let same other own set put time day days '
+  + 'after before again first last next back off own per via has have had been being were there here about deep audit full real live open close closed close '
+  + 'merge green pr branch worktree retire delete continue send put start stop ready ok thing way many much because since while phoenix owner rule rules file files note word words 2026 system list manager result error cause session saved told person people message question answer asked sent date company production account dec nov oct sep aug jul jun apr mar feb jan anyone someone everyone anything something nothing enter entered bring create created change changed exactly outside under local locally main automate took didn').split(/\s+/));
+
+const stem = (w) => (w.length > 4 && w.endsWith('ies') ? `${w.slice(0, -3)}y` : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
+export const words = (s) => [...new Set((String(s).toLowerCase().match(/[a-z][a-z0-9]{2,}/g) || []).filter((w) => !STOP.has(w)).map(stem).filter((w) => !STOP.has(w)))];
+
+/** The memory a folder's sessions use: its own when it has one, else Phoenix's (same owner, same work). */
+export function memoryFor(cwd) {
+  const c = String(cwd || '');
+  if (CLOUD || !c || /phoenix workforce/i.test(c)) return { dir: MEMORY, phoenix: true };
+  const own = path.join(HOME, '.claude', 'projects', c.replace(/[^A-Za-z0-9]/g, '-'), 'memory');
+  return fs.existsSync(path.join(own, 'MEMORY.md')) ? { dir: own, phoenix: false } : { dir: MEMORY, phoenix: true };
+}
+
+/** name + description of every memory note, cached until the folder changes. */
+function notesIndex(dir = MEMORY) {
+  const INDEX = path.join(STATE_DIR, `notes-index-${path.basename(path.dirname(dir)).slice(0, 80)}.json`);
+  let stamp = 0;
+  try { stamp = fs.statSync(dir).mtimeMs; } catch { return []; }
+  const hit = readJson(INDEX, null);
+  if (hit?.stamp === stamp && hit.v === 2) return hit.notes;
+  const notes = [];
+  const home = dir === MEMORY ? readJson(path.join(PRIMARY, 'scripts', 'module-memory', 'assignments.json'), {}) : {};
+  for (const f of fs.readdirSync(dir)) {
+    if (!f.endsWith('.md') || /^MEMORY/.test(f)) continue;
+    let head = '';
+    try {
+      const fd = fs.openSync(path.join(dir, f), 'r');
+      const b = Buffer.alloc(1600);
+      head = b.toString('utf8', 0, fs.readSync(fd, b, 0, 1600, 0));
+      fs.closeSync(fd);
+    } catch { continue; }
+    const d = /^description:\s*(.+)$/m.exec(head);
+    notes.push({ f, m: home[f.slice(0, -3)], d: oneLine((d?.[1] || '').replace(/^["']|["']\s*$/g, ''), 230) });
+  }
+  try { writeJson(INDEX, { v: 2, stamp, notes }); } catch {}
+  return notes;
+}
+
+/** The commit origin/main points at, read from .git without starting git. */
+function mainRev() {
+  const git = path.join(PRIMARY, '.git');
+  try { return fs.readFileSync(path.join(git, 'refs', 'remotes', 'origin', 'main'), 'utf8').trim(); } catch {}
+  try { return /^([0-9a-f]{40}) refs\/remotes\/origin\/main$/m.exec(fs.readFileSync(path.join(git, 'packed-refs'), 'utf8'))?.[1] || ''; } catch { return ''; }
+}
+
+/** One rule bullet as an index entry: its bold headline names it. */
+function ruleOf(module, line) {
+  const head = /\*\*(.+?)\*\*/.exec(line)?.[1];
+  return head ? { m: module, f: head.replace(/[*`]/g, ''), d: oneLine(line.replace(/[*`]/g, ''), 900) } : null;
+}
+
+/** The rules of the checkout this session runs in (cloud: the clone is the newest copy it has). */
+function rulesOnDisk() {
+  const dir = path.join(PRIMARY, '.claude', 'rules');
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.md')).flatMap((f) => fs.readFileSync(path.join(dir, f), 'utf8').split(/\r?\n/)
+    .filter((l) => l.startsWith('- ')).map((l) => ruleOf(f.slice(0, -3), l.slice(2))).filter(Boolean));
+}
+
+/**
+ * Every module rule as it stands on origin/main — the shared checkout can sit days behind, and a session
+ * there reads the old files. One git call per new commit, then cached.
+ */
+function rulesIndex() {
+  if (CLOUD) return rulesOnDisk();
+  const rev = mainRev();
+  if (!rev) return [];
+  const hit = readJson(RULES_INDEX, null);
+  if (hit?.rev === rev) return hit.rules;
+  const out = execFileSync('git', ['-C', PRIMARY, 'grep', '-E', '^- ', rev, '--', '.claude/rules'], { encoding: 'utf8', windowsHide: true, timeout: 5000, maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] });
+  const rules = [];
+  for (const l of out.split(/\r?\n/)) {
+    const m = /^[0-9a-f]{40}:\.claude\/rules\/([\w-]+)\.md:- (.*)$/.exec(l);
+    const rule = m && ruleOf(m[1], m[2]);
+    if (rule) rules.push(rule);
+  }
+  try { writeJson(RULES_INDEX, { rev, rules }); } catch {}
+  return rules;
+}
+
+/** The message as IDEAS: one word each, and an Arabic word with all its English is still one idea. */
+export function ideas(text) {
+  const out = words(text).map((w) => [w]);
+  const have = new Set(out.flat());
+  for (const t of plainArabic(text).match(/[ء-ي]{3,}/g) || []) {
+    const en = words(lookup(t) || '').filter((w) => !have.has(w));
+    if (en.length) { out.push(en); en.forEach((w) => have.add(w)); }
+  }
+  return out;
+}
+
+/** A module's family: "payroll" for payroll-disputes, "phoenix" for every Phoenix CRM module. */
+const family = (id) => String(id || '').split('-')[0];
+
+/** word -> the module family most entries using it belong to, and what share of them that is. */
+function homesOf(docs, asked) {
+  const out = new Map();
+  for (const w of asked) {
+    const by = new Map();
+    let n = 0;
+    for (const d of docs) if (d.n.m && d.all.has(w)) { n++; by.set(family(d.n.m), (by.get(family(d.n.m)) || 0) + 1); }
+    const top = [...by].sort((x, y) => y[1] - x[1])[0];
+    if (top) out.set(w, { fam: top[0], share: top[1] / n });
+  }
+  return out;
+}
+
+/**
+ * The entries this message is really about, best first. Until 2026-12-16 any two shared words were
+ * enough, so a vague message pulled in rules that only happened to use the same ordinary words
+ * ("office spare laptop" brought the badge-signing key). Three things decide now:
+ *   cover — how much of what he said the entry shares; an idea nothing here knows counts against it.
+ *   named — at least one shared idea is in the entry's own name.
+ *   home  — the entry is in a module he named, or in the one family a word of his belongs to: "receipt"
+ *           and "hexagon" live in one module, "trace" and "card" are everywhere. Away from home an
+ *           entry must share more; one shared idea is enough only at home, when it is most of the message.
+ * Thresholds were set on 226 hand-marked lines from his real messages and checked on fresh ones.
+ */
+export function rankNotes(notes, ask, max = 5, mods = [], size = 8) {
+  if (!ask.length || !notes.length) return [];
+  const docs = notes.map((n) => {
+    const nm = words(n.f.replace(/[-.]/g, ' '));
+    return { n, name: new Set(nm), all: new Set([...nm, ...words(n.d)]) };
+  });
+  const asked = [...new Set(ask.flat())];
+  const idf = new Map(asked.map((w) => [w, Math.log(docs.length / Math.max(1, docs.filter((d) => d.all.has(w)).length))]));
+  const homes = homesOf(docs, asked);
+  const fams = new Set(mods.map(family));
+  const whole = ask.map((i) => Math.max(...i.map((w) => idf.get(w)))).sort((x, y) => y - x).slice(0, 7).reduce((t, w) => t + w, 0);
+  const out = [];
+  for (const d of docs) {
+    let hits = 0, named = 0, plain = 0, score = 0, own = false;
+    const fam = family(d.n.m);
+    for (const i of ask) {
+      let best = 0, bare = 0, inName = false;
+      for (const w of i) {
+        if (!d.all.has(w)) continue;
+        const v = idf.get(w) * (d.name.has(w) ? 1.6 : 1);
+        if (v > best) { best = v; bare = idf.get(w); inName = d.name.has(w); }
+        const h = homes.get(w);
+        if (idf.get(w) >= 4 && h?.fam === fam && h.share >= 0.5) own = true;
+      }
+      if (bare < 2.2) continue; // a word one entry in nine uses says nothing
+      hits++; score += best; plain += bare; if (inName) named++;
+    }
+    if (!hits || !named) continue;
+    const home = own || fams.has(fam);
+    const cover = plain / whole;
+    const enough = hits >= 2
+      ? (home ? score >= 8 && cover >= 0.34 : score >= 11 && cover >= 0.5)
+      : own && plain >= 4.5 && cover >= (size <= 12 ? 0.4 : 0.5);
+    if (enough) out.push({ ...d.n, score: score * (home ? 1.3 : 1), hits, cover });
+  }
+  out.sort((x, y) => y.score - x.score);
+  return out.filter((x) => x.score >= out[0].score * 0.6).slice(0, size > 60 ? Math.min(2, max) : max);
+}
+
+/** Modules this message is about: the repo's own keywords, matched on his words and on their English. */
+async function modulesFor(said, english) {
+  const lib = await import(pathToFileURL(path.join(PRIMARY, 'scripts', 'module-memory', 'modules.mjs')).href);
+  const both = `${said} ${english}`;
+  return lib.MODULES
+    .map((m) => ({ id: m.id, title: m.title, n: m.keywords.filter((k) => lib.mentions(both, k)).length, long: Math.max(0, ...m.keywords.filter((k) => lib.mentions(both, k)).map((k) => k.length)) }))
+    .filter((m) => m.n)
+    .sort((a, b) => b.n - a.n || b.long - a.long)
+    .slice(0, 3);
+}
+
+/** The shared checkout can sit days behind main, and the session reads ITS rules files. Say so when it does. */
+function newerOnMain(id) {
+  if (CLOUD) return false;
+  const rel = `.claude/rules/${id}.md`;
+  try {
+    const main = execFileSync('git', ['-C', PRIMARY, 'show', `origin/main:${rel}`], { encoding: 'utf8', windowsHide: true, timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'] });
+    return main.replace(/\r/g, '') !== fs.readFileSync(path.join(PRIMARY, rel), 'utf8').replace(/\r/g, '');
+  } catch { return false; }
+}
+
+/** Landing or tidying finished work ("merge 1199 when green", "retire _wt-x") asks memory nothing. */
+export const housekeeping = (t) => /^\s*merge\b/i.test(t) || (/^\s*(retire|strip|delete|remove)\b/i.test(t) && /worktree|branch|_wt-/i.test(t));
+
+async function recall(said, shown, { phoenix = true, dir = MEMORY } = {}) {
+  const text = said.slice(0, 1500).replace(/\bphx\b/gi, 'phoenix');
+  const english = toEnglish(text);
+  // A worktree or branch name is a label he is tidying away, not what the message is about.
+  const ask = ideas(text.replace(/(_wt-|codex\/|claude\/)\S+|\S*-worktrees\S*/gi, ' '));
+  const size = (text.match(/[\p{L}\p{N}]+/gu) || []).length;
+  const lines = [];
+  let about = [];
+  if (phoenix) { try { about = await modulesFor(text, english); } catch {} }
+  const ids = about.map((m) => m.id);
+  const mods = about.filter((m) => !shown.has(`m:${m.id}`));
+  for (const m of mods) {
+    shown.add(`m:${m.id}`);
+    lines.push(`- Module **${m.title}**: ${path.join(PRIMARY, '.claude', 'rules', `${m.id}.md`)}${newerOnMain(m.id) ? ` — this copy is OLDER than main; read MSYS_NO_PATHCONV=1 git show origin/main:.claude/rules/${m.id}.md instead` : ''}`);
+  }
+  const tidy = housekeeping(text) && size <= 25;
+  let rules = [];
+  if (phoenix && !tidy) { try { rules = rankNotes(rulesIndex(), ask, 4, ids, size).filter((r) => !shown.has(`r:${r.f.slice(0, 60)}`)); } catch {} }
+  for (const r of rules) { shown.add(`r:${r.f.slice(0, 60)}`); lines.push(`- Rule (${r.m}): ${oneLine(r.f, 260)}`); }
+  const notes = (tidy ? [] : rankNotes(notesIndex(dir), ask, 4, ids, size)).filter((n) => !shown.has(`n:${n.f}`));
+  for (const n of notes) { shown.add(`n:${n.f}`); lines.push(`- Note ${n.f}: ${n.d}`); }
+  return { lines, english, ask, mods, notes };
+}
+
+// ---------------------------------------------------------------- the two hook modes
+
+const stateFile = (sid) => path.join(STATE_DIR, `${sid}.json`);
+
+/** Compaction took the delivered text away: forget that it was delivered, keep what was touched. */
+export function clearSeen(sid, dir = SEEN_DIR) {
+  const key = String(sid).slice(0, 36);
+  let cleared = 0;
+  let names = [];
+  try { names = fs.readdirSync(dir).filter((f) => f.endsWith('.json') && f.includes(key) && !f.includes('.tmp')); } catch { return 0; }
+  for (const f of names) {
+    const p = path.join(dir, f);
+    const s = readJson(p, null);
+    if (!s || !Array.isArray(s.seen) || !s.seen.length) continue;
+    try { writeJson(p, { ...s, seen: [] }); cleared++; } catch {}
+  }
+  return cleared;
+}
+
+async function onCompact(input) {
+  const sid = cleanId(input.session_id);
+  if (!sid) return;
+  clearSeen(sid);
+  let turns = [];
+  try { turns = await scanStory(input.transcript_path); } catch {}
+  writeJson(stateFile(sid), { pending: true, story: storyText(turns), count: turns.length, n: turns.length, shown: [], at: Date.now() });
+  for (const f of fs.readdirSync(STATE_DIR)) {
+    const p = path.join(STATE_DIR, f);
+    try { if (!/-index/.test(f) && Date.now() - fs.statSync(p).mtimeMs > KEEP_MS) fs.unlinkSync(p); } catch {}
+  }
+}
+
+async function onPrompt(input) {
+  const said = ownWords(input.prompt);
+  const sid = cleanId(input.session_id);
+  if (!said || !sid) return '';
+  let state = readJson(stateFile(sid), null);
+  let unread = false;
+  if (!state || state.unread) {
+    // First message this hook sees here. A session compacted before the hook existed, or a fork of one,
+    // has no story saved: read its transcript once. A session never compacted still has it all in context.
+    state = { shown: [], ...state };
+    unread = true; // a resumed copy's file may not be on disk yet: look again at the next message
+    try {
+      const turns = await scanStory(input.transcript_path, Date.now() + 5000);
+      if (turns.length) { unread = false; state.n = turns.length; }
+      if (turns.compactions) { clearSeen(sid); state = { pending: true, story: storyText(turns), count: turns.length, n: turns.length, shown: [] }; }
+    } catch {}
+  }
+  const shown = new Set(state.shown || []);
+  const parts = [];
+  if (state.pending && state.story) {
+    parts.push([
+      `YOU ARE MID-SESSION WITH THE OWNER — this session was compacted, so what follows is what you and he already did here (${state.count} messages of his, Cairo time). It is YOUR work, not someone else's.`,
+      'Answer his new message as the one who did it. If it touches anything earlier that your summary does not settle, search the full transcript FIRST and answer from it:',
+      `  ${input.transcript_path}  (Grep it for his words or the file, PR or person he names)`,
+      'Never answer as if new to the project, never ask him to explain again what he already told you, never say you do not remember before you have searched.',
+      '',
+      state.story,
+    ].join('\n'));
+  }
+  const n = (state.n || 0) + 1;
+  if (!parts.length && n > 1) {
+    // Measured 2026-12-16: asked about its own earlier work, a resumed session holding 238,000 tokens of it
+    // answered "this session opened with your question and nothing before it".
+    parts.push(`MID-SESSION: this is message ${n} from the owner in THIS session — the messages above are your own work with him. Answer from them; for anything not in view, Grep ${input.transcript_path} before you say you do not know or ask him to repeat it.`);
+  }
+  const mem = memoryFor(input.cwd);
+  const r = await recall(said, shown, mem);
+  if (r.lines.length) {
+    parts.push([
+      `WHAT YOUR MEMORY ALREADY HOLDS ABOUT THIS MESSAGE (matched by words, so ignore a line that is off the subject). Read the ones that bear on it BEFORE you answer. Notes are in ${mem.dir}${path.sep}`,
+      ...r.lines,
+    ].join('\n'));
+  }
+  writeJson(stateFile(sid), { ...state, n, unread, pending: false, story: '', shown: [...shown], at: Date.now() });
+  const text = parts.join('\n\n');
+  return text.length > CAP ? `${text.slice(0, CAP)}…` : text;
+}
+
+async function selftest() {
+  let bad = 0;
+  const check = (label, ok, got = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${ok ? '' : ` — ${got}`}`); };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'recall-'));
+  check('an Arabic word is found under its article and joined letter', lookup('والمرتبات').includes('salary') && lookup('بالاجازات').includes('leave'));
+  check('English written in Arabic letters is found', toEnglish('الكاستمر بوتنشال').includes('customer potential'));
+  check('a word that is not in the glossary says nothing', toEnglish('يعني كده بقى') === '', toEnglish('يعني كده بقى'));
+  check('harness text is not his words', ownWords('<task-notification>payroll</task-notification>') === '' && ownWords('[Request interrupted by user]') === '');
+  fs.writeFileSync(path.join(tmp, 'modules-abc.json'), JSON.stringify({ seen: ['payroll'], touched: ['payroll'] }));
+  clearSeen('abc', tmp);
+  const after = readJson(path.join(tmp, 'modules-abc.json'), {});
+  check('a compaction clears seen and keeps touched', after.seen.length === 0 && after.touched[0] === 'payroll', JSON.stringify(after));
+  const pool = [
+    { f: 'A RECEIPT PROVES ONE ORDER', m: 'direct-order-receipts', d: 'a receipt proves one order for ever' },
+    { f: 'EVERY RECEIPT SHEET HAS A SEAL', m: 'direct-order-receipts', d: 'the receipt sheet carries a seal' },
+    { f: 'THE SIGNING KEY WAS MADE ON THE LAPTOP', m: 'open-badges', d: 'the spare key for badges was made on a laptop in the office' },
+    ...Array.from({ length: 400 }, (_, i) => ({ f: `FILLER ${i}`, m: `mod${i % 20}`, d: `filler entry ${i} ${i % 30 ? '' : 'laptop'}` })),
+  ];
+  const named = (q, size = 4) => rankNotes(pool, ideas(q), 4, [], size).map((x) => x.m);
+  check('a word that lives in one module finds it', named('change the receipt').includes('direct-order-receipts'), named('change the receipt').join());
+  check('ordinary words that happen to meet find nothing', !named('find why the laptop crashed').includes('open-badges'), named('find why the laptop crashed').join());
+  check('one Arabic word is one idea', ideas('السبير').length === 1, JSON.stringify(ideas('السبير')));
+  check('a merge or a worktree clean-up asks memory nothing; a page does', housekeeping('merge 1199 when green') && housekeeping('retire _wt-receipt and delete its branch') && !housekeeping('remove the receipt column'));
+  const t = path.join(tmp, 't.jsonl');
+  const at = '2026-12-16T00:00:00Z';
+  fs.writeFileSync(t, [
+    { type: 'user', timestamp: at, message: { content: 'fix the closing page' } },
+    { type: 'assistant', timestamp: at, message: { content: [{ type: 'text', text: '**Next step:** nothing needs you — the closing page is fixed' }] } },
+    { type: 'user', timestamp: at, toolUseResult: {}, message: { content: [{ type: 'tool_result', tool_use_id: 'x' }] } },
+    { type: 'attachment', timestamp: at, attachment: { type: 'queued_command', prompt: 'and the mobile one', origin: { kind: 'human' } } },
+    { type: 'attachment', timestamp: at, attachment: { type: 'queued_command', prompt: 'a helper reports', origin: { kind: 'peer' } } },
+  ].map((x) => JSON.stringify(x)).join('\n'));
+  const s = await scanStory(t);
+  check('the story holds his messages, one typed mid-work included, and nobody else\'s', s.length === 2 && s[1].said === 'and the mobile one', JSON.stringify(s));
+  check('the story says what was answered', s[0].did === 'the closing page is fixed', s[0].did);
+  const long = storyText(Array.from({ length: 200 }, (_, i) => ({ at, said: `message ${i} ${'x'.repeat(150)}`, did: 'done' })));
+  check('a long story keeps the first and the latest and stays under its cap', long.length < STORY_CAP + 200 && long.includes('message 0 ') && long.includes('message 199 ') && /more messages between/.test(long), String(long.length));
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log(`${bad} failed`);
+  process.exitCode = bad ? 1 : 0;
+}
+
+async function main() {
+  const mode = process.argv[2];
+  if (mode === '--selftest') return selftest();
+  if (mode === '--story') { const t = await scanStory(process.argv[3], Infinity); console.log(`${t.length} messages\n${storyText(t)}`); return; }
+  if (mode === '--explain') { const r = await recall(process.argv[3] || '', new Set()); console.log(`english: ${r.english}\n${r.lines.join('\n') || '(nothing)'}`); return; }
+  if (process.env.PHX_RECALL_OFF === '1') return;
+  const input = JSON.parse(fs.readFileSync(0, 'utf8').replace(/^﻿/, '') || '{}');
+  if (mode === 'compact') { await onCompact(input); return; }
+  const ctx = await onPrompt(input);
+  if (ctx) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: ctx } }));
+}
+
+// Awaited at top level: hook-dispatch.mjs needs the work finished when this module finishes loading.
+await main().catch((e) => { if (process.argv[2]?.startsWith('--')) console.error(e); });
