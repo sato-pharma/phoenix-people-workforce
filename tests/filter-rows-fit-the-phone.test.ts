@@ -64,7 +64,7 @@ function filterPanelsAreMeasuredOntoTheScreen() {
     [CLOSING_FILTERS, "a Monthly Closing filter panel", "w-64", 256],
   ] as const) {
     const source = code(file);
-    assert.match(source, /= useDropdownPanelPlacement\(PANEL_WIDTH\);/, `${what} is placed by the shared hook, or it hangs from its button's left edge and leaves the screen`);
+    assert.match(source, /= useDropdownPanelPlacement\(\{\s*keepLeft: true,\s*preferredWidth: PANEL_WIDTH,\s*\}\);/, `${what} is placed by the shared hook, or it runs off a phone; and it keeps its button's left edge wherever it already fits`);
     assert.match(source, new RegExp(`const PANEL_WIDTH = ${width};`), `${what} keeps its ${width}px width: the desktop look was not to change`);
     assert.match(source, /<details [^>]*onToggle=\{onPanelToggle\} ref=\{detailsRef\}>/, `${what} is measured again whenever it opens`);
     assert.match(source, /<summary\s[^>]*onClick=\{onSummaryClick\}/, `${what} is measured before it opens, so it never flashes off the screen`);
@@ -96,21 +96,29 @@ function theMeasuredPanelsNowStayInside() {
   ] as const) {
     assert.ok(button.left + width > screen, `${what}: hung from its button's left edge this panel leaves the screen, which is the fault being pinned`);
     const main = box("MAIN", null, { left: 0, right: screen });
-    const placed = measureDropdownPanel(box("DETAILS", main, button), screen, () => "visible", width);
+    const placed = measureDropdownPanel(box("DETAILS", main, button), screen, () => "visible", { keepLeft: true, preferredWidth: width });
     assert.ok(placed, `${what}: the panel was not placed`);
     const left = button.left + placed.offsetLeft;
     assert.equal(placed.width, width, `${what}: the screen has room for the whole panel`);
+    assert.ok(left < button.left, `${what}: the panel moved left, and only left`);
     assert.ok(left >= 0 && left + placed.width <= screen, `${what}: the panel spans ${left}–${left + placed.width}px of ${screen}`);
   }
 
-  // A desktop button with room to its right keeps its panel exactly where it was.
-  const main = box("MAIN", null, { left: 290, right: 1430 });
-  const desktop = measureDropdownPanel(box("DETAILS", main, { left: 595.5, right: 713 }), 1430, () => "visible", 288);
-  assert.deepEqual(desktop, { offsetLeft: 0, width: 288 }, "at 1440px the Distributors panel still hangs from its button's left edge");
+  // A panel that already fits stays exactly where it was. At 1024px the Distributors button sits in the
+  // right half of the page, where the shared filters would hang its panel from the other edge.
+  for (const [screen, right, button] of [
+    [1440, 1430, { left: 595.5, right: 713 }],
+    [1024, 1014, { left: 592.3, right: 709.8 }],
+  ] as const) {
+    const page = box("MAIN", null, { left: 286, right });
+    const desktop = measureDropdownPanel(box("DETAILS", page, button), right, () => "visible", { keepLeft: true, preferredWidth: 288 });
+    assert.deepEqual(desktop, { offsetLeft: 0, width: 288 }, `at ${screen}px the Distributors panel still hangs from its button's left edge`);
+  }
 
-  // The shared filters pass no width, and theirs must not move.
-  const shared = measureDropdownPanel(box("DETAILS", main, { left: 400, right: 520 }), 1430, () => "visible");
-  assert.equal(shared?.width, DROPDOWN_PANEL_WIDTH, "a dropdown that names no width keeps the shared one");
+  // The shared filters ask for nothing, and theirs must not move: 320px, hung from the nearer edge.
+  const main = box("MAIN", null, { left: 290, right: 1430 });
+  const shared = measureDropdownPanel(box("DETAILS", main, { left: 1000, right: 1120 }), 1430, () => "visible");
+  assert.deepEqual(shared, { offsetLeft: 120 - DROPDOWN_PANEL_WIDTH, width: DROPDOWN_PANEL_WIDTH }, "a dropdown that asks for nothing keeps the shared width and the nearer edge");
 }
 
 function periodHasALineOfItsOwnOnAPhone() {

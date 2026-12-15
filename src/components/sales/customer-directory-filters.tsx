@@ -56,7 +56,10 @@ function MultiSelect({
   selected: string[];
 }) {
   const count = selected.length;
-  const { detailsRef, onSummaryClick, onToggle: onPanelToggle, panelStyle } = useDropdownPanelPlacement(PANEL_WIDTH);
+  const { detailsRef, onSummaryClick, onToggle: onPanelToggle, panelStyle } = useDropdownPanelPlacement({
+    keepLeft: true,
+    preferredWidth: PANEL_WIDTH,
+  });
   return (
     <details className="group relative" onToggle={onPanelToggle} ref={detailsRef}>
       <summary

@@ -51,6 +51,9 @@ export const DROPDOWN_PANEL_EDGE_SAFETY = 1;
 
 export type HorizontalEdges = { left: number; right: number };
 
+/** What one dropdown may ask for. Both are optional, and leaving them out is the shared filters' look. */
+export type DropdownPanelOptions = { keepLeft?: boolean; preferredWidth?: number };
+
 /**
  * Place the panel of a trigger whose edges are `trigger`, inside `room`. Both are screen pixels, as
  * `getBoundingClientRect` reports them; `zoom` is screen pixels per CSS pixel at the trigger.
@@ -59,16 +62,19 @@ export type HorizontalEdges = { left: number; right: number };
  * half from its left edge. Either way the clamp then keeps the whole panel inside the room, and a room
  * narrower than the panel narrows the panel: the labels inside wrap, and the type never shrinks.
  *
+ * `keepLeft` hangs the panel from the trigger's left edge in both halves, so a panel that already fits
+ * stays exactly where its CSS puts it and only one that would leave the room is moved.
+ *
  * Returns CSS pixels in the trigger's own coordinates, ready for `marginLeft` and `width` on a `left-0`
  * panel.
  */
 export function placeDropdownPanel({
+  keepLeft = false,
   preferredWidth = DROPDOWN_PANEL_WIDTH,
   room,
   trigger,
   zoom,
-}: {
-  preferredWidth?: number;
+}: DropdownPanelOptions & {
   room: HorizontalEdges;
   trigger: HorizontalEdges;
   zoom: number;
@@ -80,7 +86,8 @@ export function placeDropdownPanel({
   const edges = room.right - room.left < trigger.right - trigger.left ? trigger : room;
   const width = Math.min(preferredWidth, (edges.right - edges.left) / scale);
   const onScreen = width * scale;
-  const flush = trigger.left + trigger.right > edges.left + edges.right ? trigger.right - onScreen : trigger.left;
+  const fromRight = !keepLeft && trigger.left + trigger.right > edges.left + edges.right;
+  const flush = fromRight ? trigger.right - onScreen : trigger.left;
   // `onScreen` never exceeds the room, so this interval is never empty.
   const left = Math.min(Math.max(flush, edges.left), edges.right - onScreen);
   return { offsetLeft: (left - trigger.left) / scale, width };
@@ -133,12 +140,12 @@ export function measureDropdownPanel(
   anchor: MeasuredBox,
   viewportWidth: number,
   overflowX: (box: MeasuredBox) => string,
-  preferredWidth: number = DROPDOWN_PANEL_WIDTH,
+  options: DropdownPanelOptions = {},
 ): PanelPlacement | null {
   const rect = anchor.getBoundingClientRect();
   if (!anchor.offsetWidth || !rect.width) return null;
   return placeDropdownPanel({
-    preferredWidth,
+    ...options,
     room: measureDropdownRoom(anchor, viewportWidth, overflowX),
     trigger: rect,
     zoom: rect.width / anchor.offsetWidth,
