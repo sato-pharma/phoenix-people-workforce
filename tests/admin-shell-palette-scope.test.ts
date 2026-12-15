@@ -141,13 +141,13 @@ export async function runAdminShellPaletteScopeTests(): Promise<void> {
   // --- 1. the remap never escapes the admin shell ---------------------------
   // Every --color-slate-* declaration in globals.css must sit inside the admin-scoped block.
   // One declared at :root would repaint the employee portal.
-  // ONE declaration may sit outside it: the plain `@theme` block's slate-500, the PORTAL's own
-  // grey darkened for contrast (owner, 15 Dec 2026). It keeps Tailwind's COOL hue, so it cannot be
+  // TWO declarations may sit outside it: the plain `@theme` block's slate-400 and slate-500, the
+  // PORTAL's own greys darkened for contrast (owner, 15 Dec 2026). It keeps Tailwind's COOL hue, so it cannot be
   // the warm remap leaking into the portal — asserted here rather than taken on trust.
   const themeAt = GLOBALS_SOURCE.search(/@theme\s*\{/);
   const themeBlock = themeAt < 0 ? "" : GLOBALS_SOURCE.slice(themeAt, GLOBALS_SOURCE.indexOf("}", themeAt));
   const themeSlate = [...themeBlock.matchAll(/--color-slate-(\d+)\s*:\s*oklch\(\s*[0-9.]+%\s+[0-9.]+\s+([0-9.]+)\s*\)/g)];
-  assert.deepEqual(themeSlate.map((m) => m[1]), themeSlate.length ? ["500"] : [], "the @theme block may darken the portal's slate-500 and nothing else");
+  assert.deepEqual(themeSlate.map((m) => m[1]), themeSlate.length ? ["400", "500"] : [], "the @theme block may darken the portal's slate-400 and slate-500 and nothing else");
   for (const m of themeSlate) {
     assert.ok(Number(m[2]) > 200, `the portal's slate-${m[1]} must keep Tailwind's cool hue, read ${m[2]}deg — a warm one is the remap escaping the admin shell`);
   }
@@ -191,11 +191,11 @@ export async function runAdminShellPaletteScopeTests(): Promise<void> {
   );
 
   // --- 4. lightness is identical to Tailwind's slate ------------------------
-  // ONE named exception, and only ever DARKER: slate-500 (owner, 15 Dec 2026, "darken the house
-  // colours to pass contrast") — Tailwind's 55.4% read 4.33:1 on the page ground slate-100 and
-  // axe-core flagged it 270 times on Rankings. Darker text only gains contrast, so the defect this
+  // TWO named exceptions, and only ever DARKER: slate-400 and slate-500 (owner, 15 Dec 2026,
+  // "darken the house colours to pass contrast", then "Darken it too" for the pale grey) —
+  // Tailwind's 55.4% slate-500 read 4.33:1 on the page ground slate-100 and the 70.4% slate-400 2.5:1. Darker text only gains contrast, so the defect this
   // section guards (a nudge that DIMS text) cannot come in through it.
-  const DARKENED_FOR_CONTRAST = new Map([["500", 51.2]]);
+  const DARKENED_FOR_CONTRAST = new Map([["400", 54], ["500", 48.5]]);
   const reference = tailwindSlateLightness();
   const drifted: string[] = [];
   for (const shade of SHADES) {

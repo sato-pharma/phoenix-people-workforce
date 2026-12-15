@@ -71,6 +71,8 @@ export function runHouseAccentContrastTests(): void {
   const admin = GLOBALS.slice(adminStart, GLOBALS.indexOf("}", adminStart));
   const pageGround = declared(admin, "slate-100"); // the admin page ground, #f6f4f0
   const slate500 = declared(admin, "slate-500");
+  const slate400 = declared(admin, "slate-400");
+  const portalGround = parseOklch("oklch(97.2% 0.0062 255.5)", "portal ground");
 
   const roles: { name: string; on: Oklch; ground: string; color: Oklch }[] = [
     { name: "white text on orange-500", on: WHITE, ground: "an orange-500 fill", color: declared(block, "orange-500") },
@@ -78,9 +80,35 @@ export function runHouseAccentContrastTests(): void {
     { name: "emerald-600 text", on: pageGround, ground: "slate-100", color: declared(block, "emerald-600") },
     { name: "amber-600 text", on: pageGround, ground: "slate-100", color: declared(block, "amber-600") },
     { name: "slate-500 text", on: pageGround, ground: "slate-100", color: slate500 },
+    { name: "the pale slate-400 label", on: pageGround, ground: "slate-100", color: slate400 },
     // The employee portal keeps Tailwind's cool greys on its own ground, #f3f6fa.
-    { name: "the portal's slate-500 text", on: parseOklch("oklch(97.2% 0.0062 255.5)", "portal ground"), ground: "the portal ground #f3f6fa", color: declared(block, "slate-500") },
+    { name: "the portal's slate-500 text", on: portalGround, ground: "the portal ground #f3f6fa", color: declared(block, "slate-500") },
+    { name: "the portal's pale slate-400 label", on: portalGround, ground: "the portal ground #f3f6fa", color: declared(block, "slate-400") },
   ];
+  // The pale grey on a dark band keeps its old light value, in both shells (Needs You's section
+  // heads are bg-slate-900, where the darkened slate-400 read 3.5:1).
+  const darkRule = GLOBALS.match(/:is\(([^)]*)\)\s*\.text-slate-400\s*\{\s*color:\s*var\(--phx-pale-on-dark\);/);
+  assert.ok(darkRule, "the rule that keeps the pale grey light on a dark band is gone");
+  for (const ground of [".bg-slate-900", ".bg-slate-950", ".bg-black"]) {
+    assert.ok(darkRule[1].includes(ground), `${ground} is no longer one of the dark grounds the pale grey stays light on`);
+  }
+  const rootPale = GLOBALS.match(/:root\s*\{\s*--phx-pale-on-dark:\s*([^;]+);/);
+  assert.ok(rootPale, "the portal's --phx-pale-on-dark is not declared on :root");
+  const adminPale = admin.match(/--phx-pale-on-dark:\s*([^;]+);/);
+  assert.ok(adminPale, "the admin shell's --phx-pale-on-dark is not declared in its palette block");
+  const adminDark = declared(admin, "slate-900");
+  const portalDark = parseOklch("oklch(20.8% 0.042 265.755)", "Tailwind slate-900");
+  for (const [name, pale, ground] of [
+    ["admin", parseOklch(adminPale[1], "admin pale-on-dark"), adminDark],
+    ["portal", parseOklch(rootPale[1], "portal pale-on-dark"), portalDark],
+  ] as const) {
+    const r = ratio(pale, ground);
+    assert.ok(r >= 4.5, `the ${name} pale grey on slate-900 reads ${r.toFixed(2)}:1 — under 4.5:1`);
+  }
+
+  // The faint grey and the muted grey must stay two greys, in both shells.
+  assert.ok((slate400.l - slate500.l) * 100 >= 4, "admin slate-400 and slate-500 have drifted into one grey");
+  assert.ok((declared(block, "slate-400").l - declared(block, "slate-500").l) * 100 >= 4, "the portal's slate-400 and slate-500 have drifted into one grey");
   for (const role of roles) {
     const r = ratio(role.color, role.on);
     assert.ok(

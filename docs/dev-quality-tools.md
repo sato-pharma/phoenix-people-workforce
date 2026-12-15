@@ -56,10 +56,11 @@ They now also run axe-core on `<main>` at 375 px and at 1280 px (`scripts/lib/fi
 
   The owner had the colours darkened the same day ("darken the house colours to pass contrast"):
   `app/globals.css` darkens orange 500-900, emerald and amber 600-900 in one `@theme` block and
-  slate-500 in the admin shell, each solved for at least 4.6:1 and kept inside sRGB, and
-  `tests/house-accent-contrast.test.ts` recomputes the ratios from the file. Colour contrast
-  therefore FAILS a harness like any other serious finding; `AXE_NOTE_ONLY_RULES` is empty, and
-  the test refuses an entry.
+  the two lightest text greys, slate-400 and slate-500, in both the admin shell and the employee
+  portal (the pale field-label grey on the owner's second word, "Darken it too"), each solved for
+  at least 4.6:1 and kept inside sRGB. `tests/house-accent-contrast.test.ts` recomputes the
+  ratios from the file. Colour contrast therefore FAILS a harness like any other serious finding;
+  `AXE_NOTE_ONLY_RULES` is empty, and the test refuses an entry.
 
 ## Lighthouse: page speed on production, once a day
 
