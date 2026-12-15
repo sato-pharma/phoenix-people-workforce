@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, Search } from "lucide-react";
 
 import { phxSelectClassName } from "@/components/ui/form-tokens";
+import { filterOptionsByTypedText, isSameTypedText, searchKey } from "@/lib/text/option-search";
 import { cn } from "@/lib/utils";
 
 const emptySubscribe = () => () => {};
@@ -204,15 +205,18 @@ export function SearchableSelect({
     return internalValue;
   }, [isControlled, internalValue, value]);
 
-  const normalizedQuery = query.trim().toLowerCase();
+  // Spelling every label one way costs something on a long list, and this parses on every render of
+  // the caller — so it is done only once somebody is typing, and kept while he types.
+  const isSearching = query.trim() !== "";
+  const labelKeys = React.useMemo(
+    () => (isSearching ? options.map((option) => searchKey(option.label)) : []),
+    [isSearching, options],
+  );
 
-  const filteredOptions = React.useMemo(() => {
-    if (!normalizedQuery) return options.slice(0, maxResults);
-    const filtered = options.filter((option) => {
-      return option.lowerValue.includes(normalizedQuery) || option.lowerLabel.includes(normalizedQuery);
-    });
-    return filtered.slice(0, maxResults);
-  }, [options, normalizedQuery, maxResults]);
+  const filteredOptions = React.useMemo(
+    () => filterOptionsByTypedText(options, query, labelKeys).slice(0, maxResults),
+    [options, query, labelKeys, maxResults],
+  );
 
   // The extra "use what I typed" row: only when free typing is on, something readable was typed and no
   // row already reads exactly that (typing a listed name picks the listed one, never a duplicate).
@@ -220,8 +224,7 @@ export function SearchableSelect({
     if (!freeTextValue) return null;
     const typed = query.replace(/\s+/g, " ").trim();
     if (!typed) return null;
-    const lowerTyped = typed.toLowerCase();
-    if (options.some((option) => option.lowerLabel === lowerTyped)) return null;
+    if (options.some((option) => isSameTypedText(option.label, typed))) return null;
     const emitted = freeTextValue(typed);
     if (!emitted) return null;
     return { value: emitted, label: freeTextLabel ? freeTextLabel(typed) : `Use "${typed}"` };

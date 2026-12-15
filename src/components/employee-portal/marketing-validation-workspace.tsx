@@ -86,6 +86,7 @@ import {
   doctorOnFileMark,
   doctorOnFileNotice,
   readTypedCrmDoctorName,
+  typedCrmDoctorOffer,
   typedCrmDoctorValue,
   type CrmCopiedPlace,
   type CrmDoctorAreasPayload,
@@ -3654,7 +3655,10 @@ export function MarketingValidationWorkspace() {
                           <SelectField
                             disabled={!customer.crmAreaSeatId}
                             freeTextLabel={(typed) => `Use "${typed}" — not on the list`}
-                            freeTextValue={typedCrmDoctorValue}
+                            freeTextValue={(typed) => {
+                              const list = crmDoctors[customer.crmAreaSeatId];
+                              return typedCrmDoctorOffer(typed, Array.isArray(list) ? list : []);
+                            }}
                             // Every doctor of the area: at 100 rows the ones not validated never came up.
                             maxResults={Number.POSITIVE_INFINITY}
                             onChange={(value) => chooseCrmDoctor(customer, value)}

@@ -23,6 +23,7 @@
 import { hrIdsMatch } from "@/lib/hr-id";
 import type { CrmDoctorProofSummary } from "@/lib/marketing-requests/crm-doctor-proof";
 import type { OrgSeat } from "@/lib/phoenix-crm/scope";
+import { isSameTypedText } from "@/lib/text/option-search";
 
 /** The roles that choose from every area in the company — none of them holds a team of reps. */
 const CRM_DOCTOR_COMPANY_ROLES: ReadonlySet<string> = new Set([
@@ -332,6 +333,16 @@ export const TYPED_CRM_DOCTOR_MAX_LENGTH = 160;
 export function typedCrmDoctorValue(name: string): string {
   const clean = name.replace(/\s+/g, " ").trim().slice(0, TYPED_CRM_DOCTOR_MAX_LENGTH);
   return clean ? `${TYPED_CRM_DOCTOR_PREFIX}${clean}` : "";
+}
+
+/**
+ * What the doctor box offers for a typed name: nothing when the area's list already holds that doctor,
+ * however he is spelled, so the only row he can press is the doctor himself and never "not on the list"
+ * (owner, 2026-12-15). A second doctor of the same name is still added through the list's own "Not on
+ * the list — type the name" row.
+ */
+export function typedCrmDoctorOffer(typed: string, listed: ReadonlyArray<{ name: string }>): string {
+  return listed.some((doctor) => isSameTypedText(doctor.name, typed)) ? "" : typedCrmDoctorValue(typed);
 }
 
 /** The typed name inside a field value, or null when the value is a CRM id, the placeholder or the "not on the list" row. */
