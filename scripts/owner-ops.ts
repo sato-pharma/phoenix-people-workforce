@@ -158,6 +158,10 @@
 //                 negative"). Refused when the step already shows another figure for her. First used
 //                 9 Dec 2026 for a Medical Rep's November sick leave (15 days at 25% of base), on the
 //                 owner's "implement this calculation for her".
+//   make-film / film-file  phoenix_make_film · phoenix_film_status (the ChatGPT connector's own film tools)
+//                 Orders a narrated film from a script file, and says where the newest one stands or saves
+//                 the finished MP4. The film server renders it as the owner. First used 15 Dec 2026 on his
+//                 "make the Phoenix at a glance film in Egyptian Arabic".
 //
 // 🔴 A DRY RUN UNLESS `--apply` IS ON THE COMMAND LINE. The dry run is the app's own test-account fence
 // (scripts/lib/owner-ops-fence.ts): the job runs fully, every write it tries is listed and answered
@@ -2428,6 +2432,40 @@ async function runHiringFacts(plan: Extract<OwnerOpsPlan, { job: "hiring-facts" 
   return { employees: [], focus: {}, proofDone: true };
 }
 
+/** Orders a film through the connector's own tool, so its page checks and its three-films limit apply. */
+async function runMakeFilm(plan: Extract<OwnerOpsPlan, { job: "make-film" }>, owner: AccessContext) {
+  const { z } = await import("zod");
+  const { filmScriptShape } = await import("@/lib/chatgpt-connector/films/script");
+  const { makeFilmTool } = await import("@/lib/chatgpt-connector/tools/films");
+  const parsed = z.object(filmScriptShape).strict().safeParse(JSON.parse(fs.readFileSync(plan.bodyPath, "utf8")));
+  if (!parsed.success) fail(`--body: ${parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")}`, 2);
+  const answer = await makeFilmTool.run(owner, parsed.data);
+  console.log(`\n${answer.summary}`);
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
+/** Where the owner's newest film stands, and the finished MP4 on this computer when a file is named. */
+async function runFilmFile(plan: Extract<OwnerOpsPlan, { job: "film-file" }>, owner: AccessContext) {
+  const { filmStatusTool } = await import("@/lib/chatgpt-connector/tools/films");
+  const answer = await filmStatusTool.run(owner, {});
+  console.log(`\n${answer.summary}`);
+  if (!plan.outPath) return { employees: [] as string[], focus: {}, proofDone: true };
+  const { readFilmJob } = await import("@/lib/chatgpt-connector/films/jobs");
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const job = await readFilmJob(owner, undefined);
+  if (job?.status !== "done" || !job.file_id) fail("the newest film is not finished, so there is no file to save", 1);
+  const supabase = getSupabaseAdmin();
+  const { JOB_EXPORTS_BUCKET } = await import("@/lib/background-jobs/service");
+  const file = await supabase.from("connector_files").select("storage_path").eq("id", job.file_id).single();
+  if (file.error) throw file.error;
+  const body = await supabase.storage.from(JOB_EXPORTS_BUCKET).download(String(file.data.storage_path));
+  if (body.error) throw body.error;
+  // "wx": a film already on the disk is never overwritten.
+  fs.writeFileSync(plan.outPath, Buffer.from(await body.data.arrayBuffer()), { flag: "wx" });
+  console.log(`Saved: ${plan.outPath}`);
+  return { employees: [] as string[], focus: {}, proofDone: true };
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -2482,6 +2520,8 @@ async function main() {
     else if (plan.job === "reject-expense") outcome = await runRejectExpense(plan, owner.access);
     else if (plan.job === "remove-pushed-day") outcome = await runRemovePushedDay(plan, owner.access);
     else if (plan.job === "payroll-deduction") outcome = await runPayrollDeduction(plan, owner.access);
+    else if (plan.job === "make-film") outcome = await runMakeFilm(plan, owner.access);
+    else if (plan.job === "film-file") outcome = await runFilmFile(plan, owner.access);
     else if (plan.job === "change-manager") outcome = await runChangeManager(plan, owner.access);
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);

@@ -163,7 +163,8 @@ background and returns a private link.** No one in Phoenix makes the film by han
 - **`phoenix_make_film`** takes `{ title, language? (en|ar), tone?, viewport?, scenes[1..80] }`.
   Each scene is a **title** card (the Phoenix black ground, the heading, the narration read over it) or a
   **page** (a live Phoenix page opened read-only and scrolled while the narration is read). A scene
-  has a heading, up to 1,500 characters of narration, and for a page its `path`. `seconds` (3 to 180)
+  has a heading, up to 1,500 characters of narration, and for a page its `path`. `still: true` holds the camera on the
+  top of a page instead of scrolling it, when what the voice speaks of is there. `seconds` (3 to 180)
   is optional and sets how long the scene lasts at least. Before anything is queued, every page scene
   must name a page. Each `path` goes through the same capture fence as the screenshots (its refusal goes
   back to ChatGPT word for word). The whole film must fit in twenty minutes by a reading estimate
@@ -203,7 +204,11 @@ Each person may have 3 films waiting at once.
    - **Every scene at one loudness** (-16 LUFS, `segmentArgs`): takes of the same voice were up to 7 dB apart.
    - **The key** is `GEMINI_API_KEY`, and the film is made on the **worker** service, so the worker needs its
      own reference to it. Without it, every film comes out with captions only.
-2. **Pictures.** Each scene is filmed in the capture browser behind the GET-only fence, at up to 14
+2. **Pictures.** A page is filmed only once nothing on it is still loading (`pageIsReady`: no grey bar, no
+   spinner and no part that says it is busy, three looks in a row). It gets 60 seconds, then one more opening
+   and 60 more, and after that it is filmed as it is and the status names it. The worker answers its own pages
+   with nothing remembered: on 15 Dec 2026 the home page took 34 seconds where 17 were allowed, and three pages
+   of the first film were grey bars. Each scene is filmed in the capture browser behind the GET-only fence, at up to 14
    frames a second. Each frame is held until the next one (`frameConcatList`) and written at 24 frames a
    second.
 3. **Captions.** The narration is cut into cues of two lines at most (90 characters), by sentence,
@@ -212,11 +217,22 @@ Each person may have 3 films waiting at once.
 4. **Masking** (`films/page-script.ts`, `MASK_CORE`). Before a page's own code runs, every text it
    shows is rewritten, and rewritten again whenever the page changes it:
    - **Names:** every name of two words or more that Phoenix holds (`connector_film_mask_names()`) is
-     swapped for a made-up name in the same script, the same one every time.
+     swapped for a made-up name in the same script, the same one every time. The list holds the **short**
+     names of staff too (the nickname, and the first two words of a longer name). Until 15 Dec 2026 it held
+     the full legal names alone, and the screens print the short ones, so 141 staff were on no list.
+     `FILM_KEEP` holds what the customer list has that is no person: the company's own name and two labels.
    - **Emails:** swapped for `personNNNN@example.com`.
-   - **Numbers:** every run of three digits or more gets new digits, the same way every time.
-   - Kept as they are: dates, times and years (1900–2099).
-   - Staff photos are blurred.
+   - **Numbers:** every run of three digits or more becomes a made-up number that keeps its place. An amount
+     grows by 15% to 65%, by how much depends on its size, and a percentage is bent around 100. So a ranking
+     still runs from the top down and a target not met is not shown as met. How far the numbers move is drawn
+     anew for every film and written nowhere. Phone numbers, national ids and codes get random digits. Until
+     15 Dec 2026 every number did, and the first film ranked 40, 58, 22.
+   - Kept as they are: dates, times, years (1900–2099), 100 (the top of a scale), a medicine's strength
+     (500 mg), and the 360 of Employee 360 and Customer 360.
+   - **Pictures:** every picture, video and embedded document is blurred, except the logos in `/brand/` and
+     drawn icons. The rule names what is safe, never what is private. The blur sits in
+     `document.adoptedStyleSheets`: a style tag in the page's head is thrown away when the app redraws the
+     page, and the first film then showed three staff faces.
    - **Not reached:** a chart drawn on a canvas and text inside a picture. The tool says so, so watch
      the film before posting it.
 5. **The file.** One MP4 is stored like every connector file: a `connector_files` row, a link only

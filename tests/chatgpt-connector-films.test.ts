@@ -8,17 +8,21 @@
  *
  *   1. The script check: twenty minutes at most, a page scene must name its page, and the capture
  *      fence's own refusal is passed through word for word.
- *   2. The captions: no cue longer than two lines, and the last one ends exactly with the voice.
+ *   2. The captions: no cue longer than two lines, the last one ends exactly with the voice, and the strip
+ *      they are drawn on may use the screen's width.
  *   3. The masker, evaluated from the SAME string the page runs: names swapped the same way every time,
- *      emails swapped, runs of three digits or more changed, dates, times and years kept.
- *   4. The ffmpeg helpers: each frame held until the next, and the duration read from ffmpeg's report.
+ *      emails swapped, runs of three digits or more changed, dates, times and years kept. Its list holds the
+ *      short names the screens print, and every picture but a logo is blurred (the first film, 15 Dec 2026,
+ *      showed staff under their real names and three of their photos).
+ *   4. The ffmpeg helpers: each frame held until the next, and the duration read from ffmpeg's report; and a page
+ *      is filmed once nothing on it is still loading, or the answer names it.
  *   5. Where films render: only a production build, on Railway, on a process that runs background jobs.
  *   6. The download route hands a big file over by a signed address (a 303) only above the threshold.
  *   7. The voice (owner, 15 Dec 2026: "use voice 5 for the Phoenix films"): Charon on every film and no other
  *      to choose, each take checked against its script, one voice from start to end or captions alone.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { z } from "zod";
@@ -35,9 +39,9 @@ import {
   type SpeechSocket,
 } from "@/lib/ai/gemini-speech";
 import { CONNECTOR_STREAM_DIRECT_BYTES, connectorFileGoesBySignedAddress } from "@/lib/chatgpt-connector/files";
-import { MASK_CORE } from "@/lib/chatgpt-connector/films/page-script";
+import { buildFilmPageScript, FILM_BLUR_CSS, LOADING_CORE, MASK_CORE } from "@/lib/chatgpt-connector/films/page-script";
 import { englishNamesIn, NARRATION_TAKES, narrationSlips, recordNarration, type NarrationTools } from "@/lib/chatgpt-connector/films/narration";
-import { frameConcatList, parseFfmpegDurationMs, segmentArgs } from "@/lib/chatgpt-connector/films/render";
+import { frameConcatList, PAGE_READY_BUDGET_MS, pageIsReady, parseFfmpegDurationMs, segmentArgs } from "@/lib/chatgpt-connector/films/render";
 import {
   CAPTION_MAX_CHARS,
   checkFilmScript,
@@ -48,6 +52,7 @@ import {
   type FilmScene,
 } from "@/lib/chatgpt-connector/films/script";
 import { filmWorkerRefusal } from "@/lib/chatgpt-connector/films/worker";
+import { filmFaults } from "@/lib/chatgpt-connector/tools/films";
 
 import { stripComments } from "./support/comment-strip";
 
@@ -114,13 +119,49 @@ function captions() {
   assert.equal(cues.map((c) => c.text).join(" ").replace(/\s+/g, " "), narration.replace(/\s+/g, " ").trim(), "no word is lost or added");
   assert.deepEqual(splitCaptionCues("", 5_000), [], "a silent scene has no captions");
   assert.deepEqual(splitCaptionCues("Hello.", 0), [], "no voice, no captions");
+
+  // Centred by `left: 50%`, the strip could never be wider than half the screen and dropped its last word onto a
+  // second line (the first film, 15 Dec 2026).
+  const page = buildFilmPageScript({ names: [], lockupDataUri: null, rtl: true });
+  const strip = /\.film-cap \{[^}]*\}/.exec(page)?.[0] ?? "";
+  assert.match(strip, /left: 0; right: 0;.*margin: 0 auto;/, "the caption strip is centred by its margins");
+  assert.doesNotMatch(strip, /left: 50%/, "never by half the screen");
+  assert.match(page, /\.film-cap\[dir=\\"rtl\\"\] \.label \{ font-size: 18px; letter-spacing: 0; \}/, "an Arabic label is large enough to read");
 }
 
-type MaskCore = { buildNameIndex: (names: string[]) => unknown; makeMasker: (index: unknown) => (text: string) => string };
+type MaskCore = { buildNameIndex: (names: string[]) => unknown; makeMasker: (index: unknown, seed?: string) => (text: string) => string };
 
 function loadMaskCore(): MaskCore {
   // The very string the film's page script runs, evaluated as the browser would.
   return new Function(`${MASK_CORE}\nreturn { buildNameIndex: buildNameIndex, makeMasker: makeMasker };`)() as MaskCore;
+}
+
+/** A made-up number says as little as before and still makes sense beside the others (15 Dec 2026). */
+function madeUpNumbersKeepTheirOrder(core: MaskCore) {
+  const figure = (text: string) => Number(text.replace(/[^\d.]/g, ""));
+  for (const seed of ["one film", "another", "a third", "4", "5"]) {
+    const mask = core.makeMasker(core.buildNameIndex([]), seed);
+    const amount = (n: number) => figure(mask(`EGP ${n.toLocaleString("en-US")}`));
+    let before = 99;
+    for (let n = 100; n < 90_000_000; n = Math.ceil(n * 1.13)) {
+      if (n === 100) continue;
+      const shown = amount(n);
+      assert.ok(shown > before, `EGP ${n} is still above the one before it (${seed})`);
+      assert.ok(shown >= n * 1.13 && shown <= n * 1.67, `EGP ${n} is moved well away from the truth, and not out of sight (${seed})`);
+      before = shown;
+    }
+    const scores = ["98.4", "91.5", "72.0", "40.4"].map((score) => figure(mask(score)));
+    assert.deepEqual([...scores].sort((a, b) => b - a), scores, `a ranking still runs from the top down (${seed})`);
+    for (const percent of ["81.8%", "45.6%", "99.0%"]) assert.ok(figure(mask(percent)) < 100, "a target not met is not shown as met");
+    assert.ok(figure(mask("328.9%")) > 100, "a target beaten is shown as beaten");
+    assert.notEqual(mask("81.8%"), "81.8%");
+    const short = figure(mask("EGP 60.60M"));
+    assert.ok(Math.abs(short - amount(60_600_000) / 1e6) < 0.01, "the same amount written short or in full reads the same");
+  }
+  const films = ["a", "b", "c", "d", "e", "f"].map((seed) => core.makeMasker(core.buildNameIndex([]), seed)("EGP 60,600,000"));
+  assert.ok(new Set(films).size > 3, "each film moves the numbers by its own amount");
+  const script = (): string => buildFilmPageScript({ names: [], lockupDataUri: null, rtl: false });
+  assert.notEqual(script(), script(), "and that amount is drawn anew for every film");
 }
 
 function masker() {
@@ -147,21 +188,104 @@ function masker() {
   assert.match(mailed, /^Write to person\d{4}@example\.com today$/, "an email is swapped for an example.com address");
   assert.equal(mask("Write to sara.hassan@satopharma.com today"), mailed);
 
-  // Numbers of three digits or more change, keeping their shape.
+  // Numbers of three digits or more change, the same way every time.
   for (const value of ["12,500", "01012345678", "450", "29801011234567"]) {
     const out = mask(`Value ${value} EGP`);
-    const masked = out.slice("Value ".length, out.length - " EGP".length);
-    assert.notEqual(masked, value, `${value} is changed`);
-    assert.equal(masked.length, value.length, `${value} keeps its length`);
-    assert.equal(masked.replace(/\d/g, "9"), value.replace(/\d/g, "9"), `${value} keeps its separators`);
+    assert.notEqual(out, `Value ${value} EGP`, `${value} is changed`);
     assert.equal(mask(`Value ${value} EGP`), out, `${value} is changed the same way every time`);
   }
+  for (const code of ["01012345678", "29801011234567", "DOP984"]) assert.equal(mask(code).length, code.length, `${code} is a code, so it keeps its length`);
+  assert.match(mask("12,500.75 EGP"), /^\d{2},\d{3}\.\d{2} EGP$/, "an amount keeps its comma and its piastres");
+  madeUpNumbersKeepTheirOrder(core);
   assert.equal(mask("Room 12 and 7"), "Room 12 and 7", "a one- or two-digit number is kept");
 
   // Dates, times and years are kept.
   for (const kept of ["On 2026-11-20 at 10:30", "Paid 20/11/2026", "Since 2019", "Shift 08:00:15", "Year 1999 to 2099", "Hijri 1447-05-29", "At 10:30:45.250"]) {
     assert.equal(mask(kept), kept, `"${kept}" is kept`);
   }
+  // Not anybody's figure: the top of a scale, and the two modules called 360.
+  for (const kept of ["100%", "40 of 100", "100.0%", "Employee 360", "Loading Customer 360", "Tablets 500 mg", "Vial 1000ml"]) assert.equal(mask(kept), kept, `"${kept}" is kept`);
+  // The customer list really holds these three (15 Dec 2026): a film would have renamed the company on its own screens.
+  const company = core.makeMasker(core.buildNameIndex(["Sato Pharma", "ساتو فارما", "Unnamed Customer", "WhatsApp Business", "Sara Hassan"]));
+  for (const kept of ["Sato Pharma business cards", "ساتو فارما", "Unnamed customer", "WhatsApp Business"]) assert.equal(company(kept), kept, `"${kept}" is no person and is kept`);
+  assert.notEqual(company("Sara Hassan"), "Sara Hassan", "a person beside them is still masked");
+  for (const hidden of ["360 visits", "EGP 360", "100,000", "1000", "100.5%"]) assert.notEqual(mask(hidden), hidden, `"${hidden}" is changed`);
+}
+
+/** The newest migration that defines the name list: what production runs. */
+function maskListHoldsShortNames() {
+  const folder = path.join(process.cwd(), "supabase/migrations");
+  const files = readdirSync(folder).filter((file) => file.endsWith(".sql")).sort().reverse();
+  const defines = /create or replace function public\.connector_film_mask_names\(\)[\s\S]*?as \$\$([\s\S]*?)\$\$;/;
+  const body = files.map((file) => defines.exec(readFileSync(path.join(folder, file), "utf8"))?.[1]).find(Boolean) ?? "";
+  for (const source of ["nickname from public.employees", "full_name as v from public.employees", "name from public.app_auth_users", "contact_name from public.whatsapp_inbox_conversations", "customer_name from public.satoslim_online_orders"]) {
+    assert.ok(body.includes(source), `the masking list reads ${source}`);
+  }
+}
+
+function picturesAreBlurred() {
+  // The rule names what is safe; anything else a page draws is blurred, whatever address it comes from.
+  const [images, rest] = [FILM_BLUR_CSS.slice(0, FILM_BLUR_CSS.indexOf(",")), FILM_BLUR_CSS.slice(FILM_BLUR_CSS.indexOf(","))];
+  const safe = [...images.matchAll(/:not\(\[src\^="([^"]+)"\]\)/g)].map((match) => match[1]);
+  const blurred = (src: string) => !safe.some((prefix) => src.startsWith(prefix));
+  assert.equal(images.replace(/:not\(\[src\^="[^"]+"\]\)/g, ""), "img", "every picture, less the safe addresses");
+  for (const src of ["/api/employees/AB-1/photo", "/images/hr/AB-1.jpg", "/people/someone.png", "https://x.supabase.co/storage/v1/a.jpg", "blob:https://x/1", "data:image/jpeg;base64,AA", "/_next/image?url=%2Fpeople%2Fa.png&w=64"]) {
+    assert.ok(blurred(src), `${src} is blurred`);
+  }
+  for (const src of ["/brand/phoenix-bird-icon.png", "/_next/image?url=%2Fbrand%2Fphoenix-sidebar-lockup.png&w=640"]) assert.ok(!blurred(src), `${src} is a logo`);
+  for (const element of ["video", "iframe", "embed", "object"]) assert.match(rest, new RegExp(`, ${element}\\b`), `a ${element} is blurred`);
+  // A <style> in the head is thrown out when React draws the page again; the document's own sheets are not.
+  const page = buildFilmPageScript({ names: [], lockupDataUri: null, rtl: false });
+  assert.match(page, /document\.adoptedStyleSheets = document\.adoptedStyleSheets\.concat\(blurSheet\)/);
+  assert.doesNotMatch(page, /document\.head/, "nothing the film relies on is put in the head");
+}
+
+async function pagesAreReady() {
+  type Box = { selector: string; width: number; height: number; top?: number; text?: string };
+  const stillLoading = new Function(`${LOADING_CORE}\nreturn stillLoading;`)() as (doc: unknown, view: unknown) => boolean;
+  const look = (...boxes: Box[]) =>
+    stillLoading(
+      {
+        querySelectorAll: (selector: string) =>
+          boxes
+            .filter((box) => box.selector === selector)
+            .map((box) => ({
+              textContent: box.text ?? "",
+              getBoundingClientRect: () => ({ width: box.width, height: box.height, top: box.top ?? 100, bottom: (box.top ?? 100) + box.height, left: 100, right: 100 + box.width }),
+            })),
+      },
+      { innerHeight: 900, innerWidth: 1440 },
+    );
+  assert.equal(look(), false, "a page with nothing waiting is ready");
+  assert.equal(look({ selector: ".animate-pulse", width: 176, height: 20 }), true, "a grey bar is a page still loading");
+  assert.equal(look({ selector: ".animate-spin", width: 24, height: 24 }), true, "so is a spinner");
+  assert.equal(look({ selector: '[aria-busy="true"]', width: 600, height: 300, text: "Working" }), true, "so is a part that says it is busy");
+  assert.equal(look({ selector: ".animate-pulse", width: 8, height: 8 }), false, "a small live dot is not");
+  assert.equal(look({ selector: ".animate-pulse", width: 120, height: 24, text: "Live" }), false, "nor a pulsing word");
+  assert.equal(look({ selector: ".animate-pulse", width: 176, height: 20, top: 2_000 }), false, "nor a bar far below the screen");
+
+  const visit = async (answers: (look: number) => unknown) => {
+    let clock = 0;
+    let looks = 0;
+    const ready = await pageIsReady(
+      { evaluate: async () => answers((looks += 1)) },
+      PAGE_READY_BUDGET_MS,
+      { now: () => clock, wait: async (ms) => void (clock += ms) },
+    );
+    return { ready, seconds: clock / 1000 };
+  };
+  const slow = await visit((n) => n <= 85);
+  assert.equal(slow.ready, true, "the home page, 34 seconds to fill, is waited for");
+  assert.ok(slow.seconds >= 34 && slow.seconds < 36);
+  assert.equal((await visit((n) => n === 2)).seconds, 1.6, "parts arrive one by one, so one calm look is not enough");
+  assert.deepEqual(await visit(() => true), { ready: false, seconds: PAGE_READY_BUDGET_MS / 1000 }, "a page that never finishes is given up");
+  assert.equal((await visit(() => { throw new Error("between two documents"); })).ready, false, "a page that cannot answer is not ready");
+
+  const silent = { script: { title: "T", language: "ar" as const, viewport: "desktop" as const, scenes: [titleScene(5)] }, voice_used: false, progress: {} };
+  assert.equal(filmFaults(silent), "", "a film with nothing to say lost no voice");
+  const spoken = { ...silent, script: { ...silent.script, scenes: [{ ...titleScene(5), narration: "Hello." }] } };
+  assert.match(filmFaults(spoken), /voice-over could not be recorded/);
+  assert.match(filmFaults({ ...silent, progress: { unfinished_pages: ["/admin"] } }), /still loading when they were filmed.*: \/admin\./, "the answer names the page");
 }
 
 function ffmpegHelpers() {
@@ -417,15 +541,24 @@ function noOtherVoice() {
   const shape = z.object(filmScriptShape);
   const parsed = shape.parse({ title: "T", voice: "marin", scenes: [titleScene(5)] });
   assert.equal("voice" in parsed, false, "ChatGPT cannot choose another voice for a film");
-  const args = { listFile: "l", seconds: 3, outFile: "o" };
+  const args = { listFile: "l", seconds: 3, outFile: "o", fade: false };
   assert.match(segmentArgs({ ...args, audioFile: "v.wav" }).join(" "), /loudnorm=I=-16/, "every scene's voice is brought to one loudness");
   assert.doesNotMatch(segmentArgs({ ...args, audioFile: null }).join(" "), /loudnorm/, "silence is left as it is");
+  assert.match(segmentArgs({ ...args, audioFile: null, seconds: 4, fade: true }).join(" "), /fade=t=in:st=0:d=0\.35,fade=t=out:st=3\.650:d=0\.35,format/, "a title card fades in and out");
+  assert.doesNotMatch(segmentArgs({ ...args, audioFile: null }).join(" "), /fade=/, "a page cuts straight in");
+  const source = readFileSync(path.join(process.cwd(), "src/lib/chatgpt-connector/films/render.ts"), "utf8");
+  assert.match(source, /scene\.kind === "page" && !scene\.still \? 1_800 : Number\.POSITIVE_INFINITY/, "a still scene is never scrolled");
+  const held = checkFilmScript({ title: "T", scenes: [{ kind: "page", heading: "H", narration: "", path: "/employees", still: true }] }, (p) => ({ ok: true, path: p }));
+  assert.ok(held.ok && held.script.scenes[0].still === true, "and the choice reaches the renderer");
 }
 
 export async function runChatgptConnectorFilmsTests() {
   scriptCheck();
   captions();
   masker();
+  maskListHoldsShortNames();
+  picturesAreBlurred();
+  await pagesAreReady();
   ffmpegHelpers();
   workerPlace();
   signedAddressThreshold();
