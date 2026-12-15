@@ -194,7 +194,7 @@ export function runMarketingNearbyPharmaciesTests() {
     assert.ok(label.includes("[doctor.name, crmDoctorValidatedMark(doctor),"), "the mark stands right after the name, so a phone shows it");
     const options = form.slice(form.indexOf("function crmDoctorOptions("));
     assert.ok(options.includes('data-tone="heading" disabled') && options.includes("half.doctors.length})`"), "each half carries its title and its count");
-    const picker = form.slice(form.indexOf("freeTextValue={typedCrmDoctorValue}"), form.indexOf("crmDoctorOptions(list, saveOwnerHrId)"));
+    const picker = form.slice(form.indexOf("return typedCrmDoctorOffer(typed, "), form.indexOf("crmDoctorOptions(list, saveOwnerHrId)"));
     assert.ok(picker.includes("maxResults={Number.POSITIVE_INFINITY}"),
       "an area holds up to 424 doctors: at the default 100 rows the ones not validated never came up");
     const panel = form.slice(form.indexOf("<NearbyPharmaciesPanel"));

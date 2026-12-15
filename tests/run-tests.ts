@@ -3500,6 +3500,7 @@ import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.tes
 import { runDevQualityToolsTests } from "./dev-quality-tools.test.ts";
 import { runHouseAccentContrastTests } from "./house-accent-contrast.test.ts";
 import { runArabicFoldTests } from "./arabic-fold.test.ts";
+import { runOptionSearchTests } from "./option-search.test.ts";
 import { runTelegramMiniAppTests } from "./telegram-mini-app.test.ts";
 import { runRecruitmentIndexnowTests } from "./recruitment-indexnow.test.ts";
 import { runCvDoclingTests } from "./cv-docling.test.ts";
@@ -13714,6 +13715,7 @@ await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): n
 await runTest("Knip, axe-core and Lighthouse (15 Dec 2026): Knip is a report and never a gate and never reads the mobile app; axe-core fails a fit harness only on serious or critical findings, after a control that must fire, and rides along in the browser pane; Lighthouse reads production once a day, only pages the journeys already open, numbers only in the public summary, and its step can never withhold a deploy", runDevQualityToolsTests);
 await runTest("the house accents pass contrast (owner, 15 Dec 2026): white on orange-500, and orange-600, emerald-600, amber-600 and slate-500 on the admin page ground each clear 4.5:1, recomputed from app/globals.css; every darkened step is inside sRGB, and each ramp still steps at least 4 lightness darker so a hover shade differs", runHouseAccentContrastTests);
 await runTest("Arabic name fold (alef, yaa, taa marbuta, diacritics; the SQL fold matches the TS fold)", runArabicFoldTests);
+await runTest("Dropdown search finds a name whatever its spaces and hamza, and never calls a listed doctor not on the list", runOptionSearchTests);
 await runTest("Telegram Mini App (signed init data, freshness, linked approver, money stays on its screen)", runTelegramMiniAppTests);
 await runTest("IndexNow ping after a careers card is published or closed (satopharma.com addresses only, after the website answered, never fails the press)", runRecruitmentIndexnowTests);
 await runTest("Docling CV reader (dormant until DOCLING_URL; https only off this machine; any failure falls back to the local reader)", runCvDoclingTests);
