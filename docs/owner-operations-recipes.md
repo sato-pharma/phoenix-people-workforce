@@ -879,6 +879,25 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
   `crm-same-customer` (the other line writes them ناصف عبد السلام رزق and احمد ناصف). She ended with 79 validated
   and 42 waiting: 8 with no located check-in, 20 with 1 to 4, 14 with 5 or more that do not agree.
 
+### Validate a doctor on a map link the owner gives ("use this location as his trusted location")
+
+- **Only on his own words for that one customer.** It validates with no photo and no readings, so
+  `applyTrustedPointFor` refuses it (it needs 5 readings on 3 days). A link alone is never that word.
+- **Check first:** open the link and take the place marker's `lat` and `lon`, not the map's centre. Tell him the
+  name and town Google shows and how far the rep's visits were, because a rep's visit logged more than 300 m
+  from the point is refused afterwards (500 m at an AM account).
+- **Not on the list yet:** `load-crm-list` first (recipe above), dry run then `--apply`.
+- **Run:** a one-off script, run with the runner's command line from a tree on `origin/main`, repeating
+  `applyTrustedPointFor` with his point in place of the computed one: `blockedReasonFor`; `seatAreaCodes` and
+  `resolvePlaceLocation` for the brick and area; the RPC `phoenix_crm_place_on_trusted_point` with
+  `actor_hr_id: "B-10"`; then `restampVisitLocationsQuietly` (scope `unplaced`), `withdrawValidationNotConfirmed`
+  and `shareAcrossLinesQuietly`.
+- **The basis tells the truth:** `{ source: "owner_supplied_pin", readings: 0, given_by, given_on, link,
+  google_place_name, note }`. Never invent readings.
+- **Proof:** the customer `active` with `validated_at`, and one active place, `point_source trusted`, at his point.
+- First done 15 Dec 2026 for Ahmed Farag (`SEAT-AIF-REP-D14`): إسماعيل الوكيل,
+  customer `a8268db6-3975-4a31-b682-c2bc40d9aa57`, place `62ac6097-905b-45bc-950e-fadfa2b69169`, brick باسيون.
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.
