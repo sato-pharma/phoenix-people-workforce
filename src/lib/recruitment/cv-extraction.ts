@@ -29,7 +29,7 @@ import {
   createOpenAiResponseText,
   hasAiApiKey,
   OPENAI_COPILOT_DEFAULT_MODEL,
-  OPENAI_NANO_MODEL,
+  OPENAI_FAST_MODEL,
   OPENAI_ROUTE_BUDGET_MS,
   PhoenixOpenAiError,
   type PhoenixOpenAiErrorCode,
@@ -210,11 +210,12 @@ export function cvReasoningEffortForRoute(route: CvExtractionRoute): "low" | "me
 /**
  * WHICH model reads the document, chosen per route for the same reason the effort above is.
  *
- * gpt-5.4 costs $2.50 / $15.00 per million input / output tokens; the nano tier costs $0.20 /
- * $1.25 — 12.5x the input and 12x the output. Until 2026-08-27 every CV paid the premium tier,
- * and that single call site was the entire OpenAI bill: 514 of the account's billed calls between
- * 24 July and 26 August came from here, every other consumer in the codebase being nano or
- * gpt-4o-mini. It is also the wrong tier for the common case, on this module's own evidence —
+ * gpt-5.4 costs $2.50 / $15.00 per million input / output tokens; the fast tier costs $0.10 / $0.50
+ * ($0.20 / $1.25 until 15 Dec 2026, when it was gpt-5.4-nano, which is what "nano" means below). Until
+ * 2026-08-27 every CV paid the premium tier, and that single call site was the entire OpenAI bill: 514
+ * of the account's billed calls between 24 July and 26 August came from here, every other consumer in
+ * the codebase being on the fast tier. It is also the wrong tier for the common case, on this module's own
+ * evidence —
  * the rules engine has ALREADY won the deterministic fields (email, phone, summary, governorate:
  * 93-98%) before the model is asked anything, and what is left is gap-filling out of clean text.
  *
@@ -225,7 +226,7 @@ export function cvReasoningEffortForRoute(route: CvExtractionRoute): "low" | "me
  * what the escalation in runAiExtraction was already shaped to do.
  */
 export function cvModelForRoute(route: CvExtractionRoute): string {
-  return route === "text" ? OPENAI_NANO_MODEL : OPENAI_COPILOT_DEFAULT_MODEL;
+  return route === "text" ? OPENAI_FAST_MODEL : OPENAI_COPILOT_DEFAULT_MODEL;
 }
 
 /**

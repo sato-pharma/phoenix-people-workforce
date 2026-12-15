@@ -17,7 +17,7 @@
 
 import ExcelJS from "exceljs";
 
-import { anthropicJson, DEFAULT_AI_MODELS, hasAiProvider, runWithSalesAiFailover, salesAiFailureCodeFor, salesLegOutcome, SalesAiError } from "@/lib/sales/ai/provider";
+import { anthropicJson, chatRequestSettings, DEFAULT_AI_MODELS, hasAiProvider, runWithSalesAiFailover, salesAiFailureCodeFor, salesLegOutcome, SalesAiError } from "@/lib/sales/ai/provider";
 import { aiErrorCodeForResponse, recordAiCall } from "@/lib/observability/ai-metrics";
 import { logError } from "@/lib/observability/log";
 import { type WeeklyContractSheet, type WeeklyDistributorContract } from "@/lib/sales/weekly/column-contract";
@@ -28,7 +28,7 @@ import type { WeeklyVerifyColumn, WeeklyVerifyMatrix, WeeklyVerifyResult } from 
 import type { WeeklyVerifyAiState } from "@/lib/sales/weekly/verify-ai-state";
 
 // ── AI provider planning (shared with src/lib/sales/ai/provider.ts) ────────────────────────────────
-// ai-verify uses the shared "mini" model defaults exactly.
+// ai-verify uses the shared fast-model defaults exactly.
 
 // The whole wait for one column check: the first account gets all of it, Claude standing in only what is left.
 const VERIFY_BUDGET_MS = 45_000;
@@ -113,7 +113,7 @@ export async function judgeWithAi(
     const startedAt = Date.now();
     const res = await fetch(`${provider.baseUrl}/chat/completions`, {
       body: JSON.stringify({
-        max_completion_tokens: 2000,
+        ...chatRequestSettings(provider.model, 2000),
         messages: [
           { content: system, role: "system" },
           { content: user, role: "user" },

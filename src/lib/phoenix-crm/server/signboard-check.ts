@@ -1,7 +1,7 @@
 import {
   createOpenAiResponseText,
   hasAiApiKey,
-  OPENAI_NANO_MODEL,
+  OPENAI_FAST_MODEL,
   OPENAI_STRONG_MODEL,
 } from "@/lib/ai/openai-client";
 import { parseAiJson } from "@/lib/ai/parse-ai-json";
@@ -136,7 +136,7 @@ export const PHOENIX_CRM_SIGNBOARD_DOOR_READER: SignboardReader = {
 const CLAUDE_FAST_MODEL = "claude-haiku-5-5";
 const DOOR_READERS = [
   PHOENIX_CRM_SIGNBOARD_DOOR_READER,
-  { anthropicModel: CLAUDE_FAST_MODEL, model: OPENAI_NANO_MODEL },
+  { anthropicModel: CLAUDE_FAST_MODEL, model: OPENAI_FAST_MODEL },
 ] as const;
 
 /**

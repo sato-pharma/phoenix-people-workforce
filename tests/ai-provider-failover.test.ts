@@ -34,6 +34,8 @@ import {
   isOpenAiUnavailable,
   noteOpenAiAvailable,
   noteOpenAiUnavailable,
+  OPENAI_FAST_MODEL,
+  OPENAI_STRONG_MODEL,
   OPENAI_UNAVAILABLE_MAX_WINDOW_MS,
   OPENAI_UNAVAILABLE_WINDOW_MS,
   openAiUnavailableWindowMs,
@@ -173,6 +175,14 @@ function planningTests() {
 function modelTests() {
   assert.equal(resolveAnthropicModel("gpt-5.4-nano", {}), ANTHROPIC_FAST_MODEL);
   assert.equal(resolveAnthropicModel("gpt-5.4-mini", {}), ANTHROPIC_FAST_MODEL);
+  // 🔴 Production's text is answered by Claude, whose tier is read off the OpenAI name. A fast OpenAI name this
+  //    mapping does not know is answered by the strong Claude at 20 times the price, and nothing fails.
+  assert.equal(
+    resolveAnthropicModel(OPENAI_FAST_MODEL, {}),
+    ANTHROPIC_FAST_MODEL,
+    `🔴 the fast OpenAI model (${OPENAI_FAST_MODEL}) must be answered by the fast Claude: add its name to resolveAnthropicModel`,
+  );
+  assert.equal(resolveAnthropicModel(OPENAI_STRONG_MODEL, {}), ANTHROPIC_STRONG_MODEL, "and the strong one by the strong Claude");
   assert.equal(resolveAnthropicModel("gpt-5.4", {}), ANTHROPIC_STRONG_MODEL);
   assert.equal(resolveAnthropicModel("gpt-5.5", {}), ANTHROPIC_STRONG_MODEL);
   assert.equal(resolveAnthropicModel("claude-opus-5-5", {}), "claude-opus-5-5", "a Claude name is left alone");

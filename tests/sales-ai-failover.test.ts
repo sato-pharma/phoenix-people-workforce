@@ -6,11 +6,13 @@ import { ANTHROPIC_FAST_MODEL, ANTHROPIC_MESSAGES_URL, ANTHROPIC_STRONG_MODEL } 
 import {
   isOpenAiUnavailable,
   noteOpenAiUnavailable,
+  OPENAI_FAST_MODEL,
   OPENAI_UNAVAILABLE_WINDOW_MS,
   resetOpenAiAvailability,
 } from "@/lib/ai/openai-client.ts";
 import {
   aiChatJson,
+  chatRequestSettings,
   DEFAULT_AI_MODELS,
   firstSalesAiModel,
   hasAiProvider,
@@ -85,7 +87,16 @@ const claudeOutOfCredit = () =>
 
 type Seen = { body: Record<string, unknown>; headers: Record<string, string>; url: string };
 
-function installFetch(routes: { anthropic?: () => Response; openai?: () => Response }) {
+/**
+ * A thinking OpenAI model as it is served: `temperature` beside any effort but "none" — and no effort sent means
+ * "medium" — is HTTP 400. That is not a dead account, so nothing fails over and the caller simply gets no answer.
+ */
+const thinkingModelAsServed = (content: string) => (body: Record<string, unknown>) =>
+  "temperature" in body && body.reasoning_effort !== "none"
+    ? json(400, { error: { message: "Unsupported value: 'temperature' does not support 0 with this model.", param: "temperature", type: "invalid_request_error" } })
+    : openAiOk(content);
+
+function installFetch(routes: { anthropic?: () => Response; openai?: (body: Record<string, unknown>) => Response }) {
   const saved = globalThis.fetch;
   const calls = { anthropic: 0, openai: 0 };
   const anthropicSeen: Seen[] = [];
@@ -103,7 +114,7 @@ function installFetch(routes: { anthropic?: () => Response; openai?: () => Respo
       calls.openai += 1;
       openAiSeen.push(seen);
       assert.ok(routes.openai, "this scenario must not reach OpenAI");
-      return routes.openai();
+      return routes.openai(seen.body);
     }
     throw new Error(`unexpected network call to ${url}`);
   }) as typeof fetch;
@@ -119,20 +130,25 @@ function planningTests() {
   const openAi = { OPENAI_API_KEY: OPENAI_KEY };
   const claude = { ANTHROPIC_API_KEY: CLAUDE_KEY };
   const both = { ...openAi, ...claude };
-  const suggestModels = { generic: "gpt-4o", groq: "llama-3.3-70b-versatile", openai: "gpt-4o", openrouter: "openai/gpt-4o" };
+  const suggestModels = { ...DEFAULT_AI_MODELS, claudeTier: "strong" as const };
   const shape = (plan: ReturnType<typeof planSalesAi>) => plan.map((leg) => leg.kind);
 
   const today = planSalesAi(DEFAULT_AI_MODELS, openAi, 0);
   assert.deepEqual(shape(today), ["chat"], "today's environment, OpenAI alone, is unchanged");
   assert.equal(today[0].kind === "chat" && today[0].provider.name, "openai");
-  assert.equal(today[0].kind === "chat" && today[0].provider.model, "gpt-4o-mini");
+  assert.equal(today[0].kind === "chat" && today[0].provider.model, OPENAI_FAST_MODEL);
   assert.deepEqual(planSalesAi(DEFAULT_AI_MODELS, {}, 0), [], "no key at all plans nothing, so the callers degrade to a no-op");
 
   assert.deepEqual(planSalesAi(DEFAULT_AI_MODELS, claude, 0), [{ kind: "anthropic", model: ANTHROPIC_FAST_MODEL }]);
   assert.deepEqual(
     planSalesAi(suggestModels, claude, 0),
     [{ kind: "anthropic", model: ANTHROPIC_STRONG_MODEL }],
-    "ai-suggest's gpt-4o tier is Claude's strong model",
+    "a path that asks for the strong tier gets Claude's strong model, though its OpenAI model is the fast one",
+  );
+  assert.deepEqual(
+    planSalesAi(suggestModels, { ...claude, ANTHROPIC_STRONG_MODEL: "strong-x" }, 0),
+    [{ kind: "anthropic", model: "strong-x" }],
+    "and the strong tier's own override still moves it",
   );
 
   assert.deepEqual(shape(planSalesAi(DEFAULT_AI_MODELS, both, 0)), ["chat", "anthropic"], "OpenAI first, Claude as the second resort");
@@ -202,11 +218,45 @@ function gateTests() {
 
   restore = withEnv({ OPENAI_API_KEY: OPENAI_KEY });
   try {
-    assert.equal(aiSuggestModel(), "gpt-4o", "OpenAI alone is exactly today's answer");
+    assert.equal(aiSuggestModel(), OPENAI_FAST_MODEL, "OpenAI alone answers with its own model");
     noteOpenAiUnavailable();
-    assert.equal(aiSuggestModel(), "gpt-4o", "the memory means nothing without a Claude key to go to");
+    assert.equal(aiSuggestModel(), OPENAI_FAST_MODEL, "the memory means nothing without a Claude key to go to");
   } finally {
     restore();
+  }
+}
+
+/** 🔴 Each of the three sales paths, answered by a healthy OpenAI whose model refuses a temperature while it thinks. */
+async function thinkingModelTests() {
+  assert.deepEqual(chatRequestSettings(OPENAI_FAST_MODEL), { reasoning_effort: "low" }, "a path with no answer limit sends none");
+  for (const model of ["gpt-5.4-mini", "gpt-6-luna", "gpt-10", "o4-mini"]) {
+    assert.ok(!("temperature" in chatRequestSettings(model, 100)), `${model} thinks, so it is never sent a temperature`);
+  }
+  for (const model of ["llama-3.3-70b-versatile", "openai/gpt-oss-120b"]) {
+    assert.deepEqual(chatRequestSettings(model, 100), { max_completion_tokens: 100, temperature: 0 }, `${model} keeps no-sampling and its exact limit`);
+  }
+
+  const items = [{ columnIndex: 3, expectedHeaderHint: "Qty", id: 0, label: "Quantity", observedHeader: "الكمية", sheetRole: "sales" }];
+  const verdict = JSON.stringify({ items: [{ id: 0, status: "match" }], summary: "The file lines up." });
+  const paths: { answer: string; ask: () => Promise<unknown>; expected: unknown; limit?: number; name: string }[] = [
+    { answer: matchJson, ask: () => aiSuggest("product", unknowns, candidates), expected: expectedMatch, name: "the name matching" },
+    { answer: verdict, ask: async () => (await judgeWithAi("Ibn Sina", items)).summary, expected: "The file lines up.", limit: 2000, name: "the weekly column check" },
+    { answer: '{"ok":true}', ask: () => aiChatJson("Reply with JSON.", "Go.", { maxTokens: 500 }), expected: '{"ok":true}', limit: 500, name: "the header explainer" },
+  ];
+  for (const { answer, ask, expected, limit, name } of paths) {
+    const restoreEnv = withEnv({ ANTHROPIC_API_KEY: CLAUDE_KEY, OPENAI_API_KEY: OPENAI_KEY });
+    const net = installFetch({ openai: thinkingModelAsServed(answer) });
+    try {
+      assert.deepEqual(await ask(), expected, `🔴 ${name} must be answered by ${OPENAI_FAST_MODEL}`);
+      assert.deepEqual(net.calls, { anthropic: 0, openai: 1 });
+      const { body } = net.openAiSeen[0];
+      assert.equal(body.model, OPENAI_FAST_MODEL);
+      assert.equal(body.reasoning_effort, "low", `${name} says how hard to think, or it thinks at medium`);
+      if (limit !== undefined) assert.ok(Number(body.max_completion_tokens) > limit, `${name} leaves room to think on top of the ${limit} tokens of answer`);
+    } finally {
+      net.restore();
+      restoreEnv();
+    }
   }
 }
 
@@ -594,6 +644,7 @@ function censusTests() {
 export async function runSalesAiFailoverTests() {
   planningTests();
   gateTests();
+  await thinkingModelTests();
   await suggestTests();
   await verifyTests();
   await explainTests();

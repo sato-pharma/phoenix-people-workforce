@@ -27,7 +27,7 @@
  *
  * Rules first, on purpose: this pass is free, deterministic and testable, and it settles the great
  * majority of notes. What it cannot split is handed to the cheap model in `campaign-note-assist.ts`
- * — the same gpt-5.4-nano tier the rest of the app uses — under the same anti-fabrication gate.
+ * — the same fast tier the rest of the app uses — under the same anti-fabrication gate.
  */
 
 import { KNOWN_SP_SPECIALITIES } from "@/lib/crm/contact-taxonomy";

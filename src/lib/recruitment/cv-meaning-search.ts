@@ -25,7 +25,7 @@
 // THE ONE AI DOOR. createOpenAiResponseText, Claude first (Haiku), and createOpenAiEmbeddings for the vector.
 // Both halves failing says "unavailable" — never a silent empty list that would read as "nobody matches".
 
-import { createOpenAiResponseText, hasAiApiKey } from "@/lib/ai/openai-client";
+import { createOpenAiResponseText, hasAiApiKey, OPENAI_FAST_MODEL } from "@/lib/ai/openai-client";
 import { tryParseAiJson } from "@/lib/ai/parse-ai-json";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { logWarning } from "@/lib/observability/log";
@@ -38,7 +38,6 @@ export const CV_MEANING_MAX_QUERY_LENGTH = 200;
 export const CV_MEANING_MAX_TERMS = 10;
 const CV_MEANING_TERM_MAX_LENGTH = 40;
 const CV_MEANING_CLAUDE_MODEL = "claude-haiku-5-5";
-const CV_MEANING_OPENAI_MODEL = "gpt-5.4-nano";
 const CV_MEANING_TIMEOUT_MS = 15_000;
 
 export const CV_MEANING_INSTRUCTIONS = [
@@ -171,7 +170,7 @@ async function widenWithClaude(typed: string): Promise<string[]> {
       instructions: CV_MEANING_INSTRUCTIONS,
       maxOutputTokens: 600,
       maxRetries: 0,
-      model: CV_MEANING_OPENAI_MODEL,
+      model: OPENAI_FAST_MODEL,
       preferProvider: "anthropic",
       purpose: "cv-meaning-search",
       reasoning: { effort: "low" },

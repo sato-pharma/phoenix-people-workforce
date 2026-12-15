@@ -15,21 +15,26 @@ type ResponseCreateInput = Parameters<OpenAI["responses"]["create"]>[0];
 // The cheap tier, named after the TIER rather than after one of its consumers. It stopped being
 // only the email default on 2026-08-27: CV extraction's text route reads on it too, and a constant
 // called "email" is not something recruitment should have to import to say "the cheap model".
-// $0.20/$1.25 per million input/output tokens, against gpt-5.4's $2.50/$15.00.
-export const OPENAI_NANO_MODEL = "gpt-5.4-nano";
-export const OPENAI_EMAIL_DEFAULT_MODEL = OPENAI_NANO_MODEL;
+// $0.10/$0.50 per million input/output tokens (read 15 Dec 2026), against gpt-5.4's $2.50/$15.00.
+//
+// 🔴 EVERY FEATURE READS THIS NAME, NONE SPELLS THE MODEL ITSELF (owner, 15 Dec 2026: "replace the retiring
+// OpenAI models with GPT-6 Luna"). Six features had the old name written out, and OpenAI closes three of the
+// names Phoenix used: gpt-4o and gpt-4o-mini on 14 Jan 2027, gpt-5.4-nano on 1 Apr 2027. The next change is
+// this one line — plus `resolveAnthropicModel`, which must know the new name as the FAST tier.
+export const OPENAI_FAST_MODEL = "gpt-6-luna";
+export const OPENAI_EMAIL_DEFAULT_MODEL = OPENAI_FAST_MODEL;
 export const OPENAI_EMAIL_TIMEOUT_MS = 25_000;
 export const OPENAI_MAX_RETRIES = 1;
 export const OPENAI_ROUTE_BUDGET_MS = 60_000;
 const OPENAI_EMAIL_MAX_OUTPUT_TOKENS = 4_096;
 
-// Deliberately its OWN tier, not the email nano default: parsing a CEO's free-
+// Deliberately its OWN tier, not the email fast default: parsing a CEO's free-
 // text payroll instructions (resolving names against a 100+ person roster,
 // splitting compound clauses, inferring intent) is a much harder task than
 // drafting a short email, and this call happens a handful of times per
 // payroll run — not per-email volume — so accuracy is worth far more than
 // speed/cost here.
-// The strong tier, named after the TIER for the reason the nano constant above gives: the nightly
+// The strong tier, named after the TIER for the reason the fast constant above gives: the nightly
 // signboard reader is not a copilot and should not have to import a copilot constant to say "the
 // model that can actually read a faded board".
 export const OPENAI_STRONG_MODEL = "gpt-5.4";
@@ -355,7 +360,7 @@ export type CreateResponseTextParams = {
   reasoning?: ResponseCreateInput["reasoning"];
   text: NonNullable<ResponseCreateInput["text"]>;
   /**
-   * Overrides the default (email-nano-tier) request timeout — OPENAI_EMAIL_TIMEOUT_MS (25s)
+   * Overrides the default (email, fast-tier) request timeout — OPENAI_EMAIL_TIMEOUT_MS (25s)
    * is calibrated for the fast/cheap default model and a "high" effort gpt-5.4 call routinely
    * exceeds it (owner report, 2026-07-22: the email-template AI Assist's first real call
    * timed out after the model upgrade). Any caller passing a stronger model + higher

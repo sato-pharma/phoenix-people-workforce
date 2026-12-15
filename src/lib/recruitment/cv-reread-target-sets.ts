@@ -21,7 +21,8 @@ const modelOf = (row: CvExtractionModelRow) => String(row.ai_model ?? "");
  *
  * A read is attributed to whatever did it: Phoenix's own free engine stamps `ai_model` with its own
  * name ("phoenix-rules", "phoenix-rules+ocr"), while a read the model did carries the MODEL's name —
- * "gpt-5.4-nano", or the model plus a "+rules" suffix when the rules filled the gaps. So "not one of
+ * "gpt-6-luna" ("gpt-5.4-nano" before 15 Dec 2026), or the model plus a "+rules" suffix when the rules
+ * filled the gaps. So "not one of
  * the free names" is the discriminator, and a hybrid row counts as a real read, because it is one.
  */
 export function selectReadCandidateIds(

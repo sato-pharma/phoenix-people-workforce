@@ -23,7 +23,7 @@
 // With no key configured planSalesAi returns [] and callers degrade to a no-op (aiUsed=false).
 
 import { callAnthropicMessages, AnthropicRequestError, hasAnthropicApiKey, resolveAnthropicModel } from "@/lib/ai/anthropic-fallback";
-import { failoverLegTimeoutMs, isOpenAiUnavailable, noteOpenAiAvailable, noteOpenAiUnavailable, resolveAiProviderMode, shouldFailOverToNextProvider } from "@/lib/ai/openai-client";
+import { failoverLegTimeoutMs, isOpenAiUnavailable, noteOpenAiAvailable, noteOpenAiUnavailable, OPENAI_FAST_MODEL, OPENAI_STRONG_MODEL, resolveAiProviderMode, shouldFailOverToNextProvider } from "@/lib/ai/openai-client";
 import {
   aiErrorCodeForResponse,
   isQuotaExhaustedBody,
@@ -38,14 +38,38 @@ type AiEnv = Record<string, string | undefined>;
 export type AiProviderName = "generic" | "groq" | "openai" | "openrouter";
 export type AiProvider = { baseUrl: string; key: string; model: string; name: AiProviderName };
 
-export type AiModelDefaults = { openai: string; groq: string; openrouter: string; generic: string };
+export type AiModelDefaults = {
+  openai: string;
+  groq: string;
+  openrouter: string;
+  generic: string;
+  /** "strong" when this path needs Claude's larger model whatever its OpenAI name is. Unset follows that name. */
+  claudeTier?: "strong";
+};
 
 export const DEFAULT_AI_MODELS: AiModelDefaults = {
-  openai: "gpt-4o-mini",
+  openai: OPENAI_FAST_MODEL,
   groq: "llama-3.3-70b-versatile",
-  openrouter: "openai/gpt-4o-mini",
-  generic: "gpt-4o-mini",
+  openrouter: `openai/${OPENAI_FAST_MODEL}`,
+  generic: OPENAI_FAST_MODEL,
 };
+
+/** Room a thinking model gets on top of the answer's own limit: its thinking is counted inside it. Only what is used is paid for. */
+const CHAT_THINKING_ROOM_TOKENS = 2_000;
+
+/**
+ * The settings beside the messages on an OpenAI-compatible chat call, by the model asked.
+ *
+ * 🔴 GPT-6 LUNA REFUSES `temperature: 0` WHILE IT THINKS (HTTP 400), and it thinks at medium unless told
+ * otherwise. A 400 is not a dead account, so nothing fails over: the sales path would simply stop. A thinking
+ * model (gpt-5 and later, the o family) is therefore told how hard to think and never sent a temperature; any
+ * other model keeps `temperature: 0`. "low" and not "none", because some of the family have no "none".
+ */
+export function chatRequestSettings(model: string, maxAnswerTokens?: number) {
+  const thinks = /^(?:gpt-(?:[5-9]|\d\d)|o\d)/i.test(model);
+  const limit = maxAnswerTokens === undefined ? {} : { max_completion_tokens: maxAnswerTokens + (thinks ? CHAT_THINKING_ROOM_TOKENS : 0) };
+  return thinks ? { ...limit, reasoning_effort: "low" as const } : { ...limit, temperature: 0 };
+}
 
 export function resolveAiProvider(models: AiModelDefaults = DEFAULT_AI_MODELS, env: AiEnv = process.env): AiProvider | null {
   const modelOverride = env.AI_MODEL || env.OPENAI_MODEL;
@@ -84,8 +108,9 @@ export function salesLegOutcome(
 
 /**
  * The providers to try, in order. `models` is the calling path's own default tier: Anthropic's model is
- * chosen from the OPENAI name in `models.openai` (a "mini" path gets the fast Claude model, ai-suggest's
- * gpt-4o gets the strong one) and NOT from AI_MODEL, which is an override for the OpenAI-compatible side only.
+ * chosen from the OPENAI name in `models.openai` (the fast name gets the fast Claude model), or is the strong
+ * one when the path asks for it (`claudeTier`, which is how ai-suggest keeps it now that its OpenAI model is the
+ * fast one) — and NOT from AI_MODEL, which is an override for the OpenAI-compatible side only.
  * Only an environment with BOTH an OpenAI-compatible key and an Anthropic key ever gets a second entry.
  */
 export function planSalesAi(
@@ -98,7 +123,7 @@ export function planSalesAi(
   const chat: SalesAiLeg | null = provider ? { kind: "chat", provider } : null;
   const claude: SalesAiLeg | null =
     mode !== "openai" && hasAnthropicApiKey(env)
-      ? { kind: "anthropic", model: resolveAnthropicModel(models.openai, env) }
+      ? { kind: "anthropic", model: resolveAnthropicModel(models.claudeTier === "strong" ? OPENAI_STRONG_MODEL : models.openai, env) }
       : null;
   if (chat && claude) {
     // The shared memory is about the OpenAI ACCOUNT, so it only reorders when the chat leg IS OpenAI.
@@ -287,14 +312,13 @@ export async function aiChatJson(
     try {
       const res = await fetch(`${provider.baseUrl}/chat/completions`, {
         body: JSON.stringify({
-          max_completion_tokens: maxTokens,
+          ...chatRequestSettings(provider.model, maxTokens),
           messages: [
             { content: system, role: "system" },
             { content: user, role: "user" },
           ],
           model: provider.model,
           response_format: { type: "json_object" },
-          temperature: 0,
         }),
         headers: { Authorization: `Bearer ${provider.key}`, "Content-Type": "application/json" },
         method: "POST",
