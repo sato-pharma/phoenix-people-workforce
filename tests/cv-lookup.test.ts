@@ -226,6 +226,28 @@ export async function runCvLookupTests() {
     "CV Lookup's row buttons must be allowed to wrap (h-auto + whitespace-normal), never to clip.",
   );
 
+  // ── 3d · THE SEARCH HINT FITS THE BOX ON A PHONE (fits-the-screen golden rule, 15 Dec 2026) ─────
+  //
+  // A placeholder cannot wrap. Measured on production at 375px: the input has 267px for text at
+  // 16px, and the old hints measured 382px (Words) and 405px (Meaning), so the reader saw "Name,
+  // phone, e-mail, university, em". The replacements measure 220px and 208px. Pixels need a browser,
+  // so this pins the proxy: each hint is a named constant of at most 32 characters (the old ones
+  // were 53 and 57), and the input reads the constants, never an inline string.
+  for (const name of ["CV_LOOKUP_HINT_WORDS", "CV_LOOKUP_HINT_MEANING"]) {
+    const hint = view.match(new RegExp(`const ${name} = "([^"]+)";`));
+    assert.ok(hint, `cv-lookup-search.tsx: ${name} is missing — the search box's hint must be a named constant.`);
+    assert.ok(
+      [...hint[1]].length <= 32,
+      `cv-lookup-search.tsx: ${name} is ${[...hint[1]].length} characters ("${hint[1]}"). A placeholder ` +
+        `cannot wrap, and at 375px the box holds about 267px — keep it to 32 characters or fewer.`,
+    );
+  }
+  assert.match(
+    view,
+    /placeholder=\{mode === "meaning" \? CV_LOOKUP_HINT_MEANING : CV_LOOKUP_HINT_WORDS\}/,
+    "cv-lookup-search.tsx: the search box must read its hint from the two constants, not an inline string.",
+  );
+
   // ── 4 · THE PAGE LOADS NO CANDIDATES ─────────────────────────────────────────────────────────
   //
   // Asserted against the page's IMPORTS and its CALLS, not against the whole file: the page's own
