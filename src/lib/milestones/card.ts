@@ -587,8 +587,9 @@ export function milestoneCardHtml(input: MilestoneCardInput, options: MilestoneC
  * `c1-`, `c2-`, … so their ids never collide.
  *
  * Page breaks are `break-before: page` on the SECOND sheet onward, never `break-after` (which emits a
- * blank trailing page) and the gap is `margin-top`, never `margin-bottom` (which would grow a single
- * card's `fullPage` PNG by a white strip below the art).
+ * blank trailing page). 🔴 NO GAP BETWEEN SHEETS: a margin after a forced break is kept, not collapsed,
+ * so the page-high `margin-top` that used to sit here pushed every card after the first one page further
+ * down, and "Print all due" came out with a blank sheet before each of them (2 cards = 3 pages, 3 = 5).
  */
 export function milestoneCardsHtml(
   inputs: MilestoneCardInput[],
@@ -614,7 +615,7 @@ export function milestoneCardsHtml(
   html, body { width: ${n(size.w)}pt; background: #FFF;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sheet { width: ${n(size.w)}pt; height: ${n(size.h)}pt; overflow: hidden; position: relative; }
-  .sheet + .sheet { break-before: page; margin-top: ${n(size.h)}pt; }
+  .sheet + .sheet { break-before: page; }
   svg { display: block; }
   /* The identity's own stacks. "Noto Sans" is what the container has; the Windows and macOS
      names follow so a local render looks the same as the deployed one. */
