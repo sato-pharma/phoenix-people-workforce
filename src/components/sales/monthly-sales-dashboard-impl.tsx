@@ -549,13 +549,13 @@ export function MonthlySalesDashboard({
         }
         aside={
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-              <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-300">Total Sales</p>
-              <p className="mt-1 text-xl font-black text-white">{compactEGP(totalSales)}</p>
+            <div className="rounded-xl border border-phx-line bg-white px-4 py-3">
+              <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-500">Total Sales</p>
+              <p className="mt-1 text-xl font-black text-phx-ink">{compactEGP(totalSales)}</p>
             </div>
-            <div className="rounded-xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-              <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-300">Top Manager</p>
-              <p className="mt-1 truncate text-sm font-black text-white">{topManager}</p>
+            <div className="rounded-xl border border-phx-line bg-white px-4 py-3">
+              <p className="text-phx-sm font-black uppercase tracking-[0.15em] text-slate-500">Top Manager</p>
+              <p className="mt-1 break-words text-sm font-black text-phx-ink">{topManager}</p>
             </div>
           </div>
         }

@@ -2879,6 +2879,7 @@ import { runEmployeeCvActionGateTests } from "./employee-cv-action-gate.test.ts"
 import { runEmployeeCvCarryFromRecruitmentTests } from "./employee-cv-carry-from-recruitment.test.ts";
 import { runEmployeeDirectoryCvFilterTests } from "./employee-directory-cv-filter.test.ts";
 import { runAdminFilterFieldsLineUpTests } from "./admin-filter-fields-line-up.test.ts";
+import { runAdminPageHeroInkOnWhiteTests } from "./admin-page-hero-ink-on-white.test.ts";
 import { runEmployeeCvBulkMatchTests } from "./employee-cv-bulk-match.test.ts";
 import { runEmployeeLineIsReadFromTheLinkTests } from "./employee-line-is-read-from-the-link.test.ts";
 import { runSeatHireCandidatePickerTests } from "./seat-hire-candidate-picker.test.ts";
@@ -11230,6 +11231,11 @@ await runTest(
 await runTest(
   "two admin screens keep their filters and table head in line (Employee Records: head cells padded like the body so ORGANIZATION is never split, ten filters five to a row, one icon in a select; HR Calendar: the search box has a heading like its neighbours and its icon sits in the middle of it)",
   runAdminFilterFieldsLineUpTests,
+);
+
+await runTest(
+  "every admin page header can be read (no near-white text and no see-through white in an AdminPageHero slot on its own light surface, followed through cn(), ternaries, constants, components and wrapper headers)",
+  runAdminPageHeroInkOnWhiteTests,
 );
 
 await runTest(

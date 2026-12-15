@@ -11,7 +11,7 @@ export function ExpenseExportButton({
 }) {
   if (disabled) {
     return (
-      <span className="inline-flex cursor-not-allowed items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-white/30">
+      <span className="inline-flex cursor-not-allowed items-center gap-2 rounded-full border border-phx-line bg-phx-paper px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-phx-ink-soft">
         <Download className="h-4 w-4" /> Export
       </span>
     );
