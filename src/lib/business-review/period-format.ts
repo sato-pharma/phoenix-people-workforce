@@ -70,6 +70,13 @@ export function windowLabel(from: string, to: string): string {
     : `${periodLabel(from)} – ${periodLabel(to)}`;
 }
 
+/** A window's name, then its months when they say something the name does not: "Q3 2026 · Jul –
+ *  Sep 2026", but "Aug 2026" once. One month, and every published month, are NAMED by their months,
+ *  so printing both parts read "Aug 2026 · Aug 2026" on the Rankings page (15 Dec 2026). */
+export function windowCaption(label: string, rangeLabel: string): string {
+  return [...new Set([label, rangeLabel])].filter(Boolean).join(" · ");
+}
+
 /** Calendar quarters the window touches, in order. A quarter the window only partly covers is
  *  still reported, with `complete: false`, so a Q2 column built from two of its three months can
  *  never be read as a full quarter. */

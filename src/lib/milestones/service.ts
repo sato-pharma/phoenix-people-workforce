@@ -302,7 +302,7 @@ export async function listMilestonesDue(options: MilestoneDueOptions = {}): Prom
         hireDate: hireIso,
         kind: "service",
         spec,
-        specLabel: milestoneStripLabel(hit.spec),
+        specLabel: sentenceCase(milestoneStripLabel(hit.spec)),
         on: onIso,
         daysAway: daysBetween(today, hit.on),
         hasPhoto: employee.hasPhoto,
