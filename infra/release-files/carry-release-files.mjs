@@ -139,6 +139,9 @@ async function get(fetcher, url, timeoutMs, budget) {
 /**
  * The whole step. Returns what happened, as the fields of the one log line; it throws only when this release's
  * own list could not be written.
+ *
+ * @param {{ budgetMs?: number, fetcher?: typeof fetch, now?: number, origin?: string | null, secret?: string, staticDir: string }} input
+ * @returns {Promise<{ outcome: string, reason?: string, ownFiles?: number, carriedFiles?: number, carriedBytes?: number, notCarried?: number, failed?: number, firstFailure?: string, ms?: number }>}
  */
 export async function carryReleaseFiles({
   budgetMs = CARRY_BUDGET_MS,

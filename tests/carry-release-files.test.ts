@@ -200,7 +200,12 @@ async function testTheImageRunsItAndAlwaysStarts(root: string) {
   await carry(previous, liveRelease(join(root, "nothing")).fetcher);
 
   const run = (cwd: string, env: Record<string, string>) =>
-    spawnSync(process.execPath, [script], { cwd, encoding: "utf8", env: { PATH: process.env.PATH ?? "", SystemRoot: process.env.SystemRoot ?? "", ...env } });
+    spawnSync(process.execPath, [script], {
+      cwd,
+      encoding: "utf8",
+      // Nothing of this machine's own settings: a real address or secret here would be used.
+      env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, ...env } as unknown as NodeJS.ProcessEnv,
+    });
   const noFolder = run(root, { CRON_SECRET: SECRET });
   assert.equal(noFolder.status, 0, "🔴 even with no files folder at all it must hand over to the server");
   assert.equal(JSON.parse(noFolder.stdout).outcome, "failed", "and say so in one line the log can be searched for");
