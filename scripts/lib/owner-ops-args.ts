@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "make-film", "film-file"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -58,6 +58,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "link-doctor": ["--body"],
   "merge-venues": ["--survivor", "--loser", "--reason", "--employee"],
   "merge-customers": ["--survivor", "--retired", "--reason"],
+  "finish-crm-proof": ["--customers"],
   "remove-customer-pharmacy": ["--customer", "--pharmacy", "--reason"],
   "pin-pharmacy": ["--pharmacy", "--lat", "--lng", "--employee"],
   "load-crm-list": ["--seat", "--body"],
@@ -126,6 +127,7 @@ const NAMED_VISIT_KEY = /^(?:[cm]:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 export type OwnerOpsPlan =
   | { job: "link-doctor"; apply: boolean; bodyPath: string }
   | { job: "merge-venues"; apply: boolean; survivorId: string; loserId: string; reason: string; employeeHrId: string | null }
+  | { job: "finish-crm-proof"; apply: boolean; customerCodes: string[] }
   | { job: "merge-customers"; apply: boolean; survivorId: string; retiredId: string; reason: string }
   | { job: "remove-customer-pharmacy"; apply: boolean; customerId: string; pharmacyId: string; reason: string }
   | { job: "pin-pharmacy"; apply: boolean; pharmacyId: string; latitude: number; longitude: number; employeeHrId: string | null }
@@ -297,6 +299,9 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
   merge-customers --survivor <customer id> --retired <customer id> --reason "<why they are one customer>"
       Fold a customer saved twice into the one that stays (the Customer Database's "Merge duplicate
       customers"). Same line, kind and area only; the database refuses anything else. One pair per run.
+  finish-crm-proof --customers <MKT-HCP code,code,...>
+      Complete customers waiting on "Not Usable Yet" whose doctor is validated in Phoenix CRM and whose
+      pharmacy is complete, through their owner's own save (the hourly pass does the same by itself).
   remove-customer-pharmacy --customer <customer id> --pharmacy <pharmacy id> --reason "<why it comes off>"
       Switch off one pharmacy on one customer (the Customer Check page's "Remove"), e.g. the second
       copy of a pharmacy the customer already holds. Switched off, never deleted.
@@ -828,6 +833,15 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (typeof reason !== "string") return { ok: false, ...reason };
     if (reason.length < 10 || reason.length > 500) return { ok: false, error: "--reason must be 10 to 500 characters: it is the only record of why the pharmacy came off" };
     return { ok: true, plan: { job, apply, customerId, pharmacyId, reason } };
+  }
+
+  if (job === "finish-crm-proof") {
+    const given = need("--customers");
+    if (typeof given !== "string") return { ok: false, ...given };
+    const customerCodes = [...new Set(given.split(",").map((code) => code.trim().toUpperCase()).filter(Boolean))];
+    const wrong = customerCodes.find((code) => !/^MKT-HCP-\d{8}-[0-9A-F]{8}$/.test(code));
+    if (customerCodes.length === 0 || wrong) return { ok: false, error: `--customers must be customer codes like MKT-HCP-20261215-6030BE51, got "${wrong ?? given}"` };
+    return { ok: true, plan: { job, apply, customerCodes } };
   }
 
   if (job === "merge-customers") {

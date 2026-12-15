@@ -16,6 +16,9 @@
 //                 The screen's merge asks "are you sure?" in a browser OK box, which the app's browser
 //                 pane closes unanswered, so the press never reached the server (26 Nov 2026). The owner's
 //                 word in chat is the decision; this sends it through the same function and its refusals.
+//   finish-crm-proof completeCustomersFromCrmProof (the hourly marketing-list-check pass runs the same one)
+//                 Completes a customer waiting on "Not Usable Yet" from his doctor's Phoenix CRM validation, as
+//                 the customer's owner. First used 15 Dec 2026 for two of Mohamed Saad's customers.
 //   remove-customer-pharmacy removePharmacyFromMarketingCustomer (the Customer Check page's "Remove")
 //                 Switches one pharmacy off one customer, with the reason in the link's notes and the audit.
 //                 First used for the customers holding one pharmacy twice through two venue copies.
@@ -459,6 +462,19 @@ async function runMergeCustomers(plan: Extract<OwnerOpsPlan, { job: "merge-custo
     process.exitCode = 3;
   }
   return { employees: [], focus: {}, proofDone: true };
+}
+
+/** Every waiting customer named, completed by its owner's own save; the rows are read back as the proof. */
+async function runFinishCrmProof(plan: Extract<OwnerOpsPlan, { job: "finish-crm-proof" }>) {
+  const { completeCustomersFromCrmProof } = await import("@/lib/marketing-requests/crm-doctor-completion");
+  const outcomes = await completeCustomersFromCrmProof({ customerCodes: plan.customerCodes });
+  for (const code of plan.customerCodes) {
+    const outcome = outcomes.find((row) => row.customerCode === code);
+    const said = outcome ? `${outcome.displayName} (owner ${outcome.ownerHrId}): ${outcome.result}${outcome.reason ? ` — ${outcome.reason}` : ""}` : "not ready: not waiting, no Phoenix CRM doctor, no complete pharmacy, or a second copy";
+    console.log(`  ${code}  ${said}`);
+  }
+  if (outcomes.filter((row) => row.result === "completed").length !== plan.customerCodes.length) process.exitCode = 3;
+  return { employees: [...new Set(outcomes.map((row) => row.ownerHrId))], focus: { doctorNames: outcomes.map((row) => row.displayName) } };
 }
 
 type CustomerLinkRow = { active: boolean; distributor_code_id: string | null; id: string; pharmacy_id: string; validation_status: string };
@@ -2504,6 +2520,7 @@ async function main() {
     if (plan.job === "link-doctor") outcome = await runLinkDoctor(plan, owner.access);
     else if (plan.job === "merge-venues") outcome = await runMergeVenues(plan, owner.access);
     else if (plan.job === "merge-customers") outcome = await runMergeCustomers(plan, owner.access);
+    else if (plan.job === "finish-crm-proof") outcome = await runFinishCrmProof(plan);
     else if (plan.job === "remove-customer-pharmacy") outcome = await runRemoveCustomerPharmacy(plan, owner.access);
     else if (plan.job === "load-crm-list") outcome = await runLoadCrmList(plan, owner.access);
     else if (plan.job === "seat-in-building") outcome = await runSeatInBuilding(plan, owner.access);

@@ -102,6 +102,18 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - **Proof:** the workspace of every employee holding a doctor linked to either pharmacy, or of
   `--employee` if given.
 
+### Finish a customer whose doctor is already validated in Phoenix CRM ("he is already validated in phoenix crm")
+
+- **Run:** `owner-ops.ts finish-crm-proof --customers <MKT-HCP code[,code...]>` — a dry run first, then the same line
+  with `--apply`. It prints each customer as completed, waiting or refused with the reason, then opens the owner's
+  request form as the proof. Exit 3 means at least one named customer was not completed.
+- **Function:** `completeCustomersFromCrmProof` in `src/lib/marketing-requests/crm-doctor-completion.ts`. It runs the
+  form's own save as the customer's OWNER, never as B-10: a desk save (`link-doctor`) skips the Phoenix CRM proof.
+- The hourly `marketing-list-check` pass does this by itself, so the job is only for "now". "Not ready" means not
+  waiting, no linked Phoenix CRM doctor, no complete pharmacy, or a second copy of a doctor that owner already holds.
+- **Done this way first:** عمرو درويش محمد and حسام الصباغ محمد (Mohamed Saad), 15 Dec 2026: both
+  `evidence_status` complete, their 3 pharmacy links `system_validated`, the photo credited to Basma Saiid.
+
 ### Merge a duplicate customer (a doctor saved twice)
 
 - **Run:** `owner-ops.ts merge-customers --survivor <kept customer id> --retired <copy id> --reason "<why: same doctor, same mobile, same pharmacy>"`
