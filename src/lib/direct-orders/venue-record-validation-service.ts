@@ -19,7 +19,7 @@ import {
   crmListAnswersVenue,
   isCustomerProofClaim,
   ownCapturedLocation,
-  provenRecordCode,
+  provenRecordCodes,
   VENUE_VALIDATED_IN_CRM_NOTE,
   VENUE_VALIDATED_IN_MARKETING_NOTE,
   VENUE_VALIDATED_ON_CODE_NOTE,
@@ -358,16 +358,18 @@ export async function validateDirectOrderVenuesOnRecord(options: {
     }, claims);
     const venueType = normalizeVenueType(row.venue_type);
     const placed = ownCapturedLocation(claims) !== null || hasUsableLocation(row.record_latitude, row.record_longitude);
+    const provenCodes = venueType === "pharmacy" ? provenRecordCodes(textOrNull(row.brick_id), codes) : [];
     const onlyNeedsPlace = status === "verified" && row.active !== false && !row.merged_into_pharmacy_id && !placed;
     if (!waits && !onlyNeedsPlace) return [];
     return [{
       areaCode: textOrNull(row.area_code),
       brickId: textOrNull(row.brick_id),
       claims,
-      code: venueType === "pharmacy" ? provenRecordCode(textOrNull(row.brick_id), codes) : null,
+      code: provenCodes[0] ?? null,
       contactId: Number(row.crm_contact_id ?? 0) > 0 ? Number(row.crm_contact_id) : null,
       id,
       placed,
+      provenCodes,
       row,
       venueType,
       waits,
@@ -377,10 +379,11 @@ export async function validateDirectOrderVenuesOnRecord(options: {
   const proofs = await loadCustomerProofs(venues.filter((venue) => venue.waits && !venue.claims.some(isCustomerProofClaim)));
   const locations = await findPharmacyLocations(
     venues.flatMap((venue) => {
-      const distributor = venue.code ? pharmacyCodeFamily(venue.code.distributorCode) : null;
-      if (venue.placed || !venue.code || !distributor) return [];
-      const codes: PharmacyCodeOnFile[] = [{ distributor, key: pharmacyCodeKey(venue.code.customerCode) }];
-      return [{ codes, id: venue.id }];
+      const codes = venue.provenCodes.flatMap((code): PharmacyCodeOnFile[] => {
+        const distributor = pharmacyCodeFamily(code.distributorCode);
+        return distributor ? [{ distributor, key: pharmacyCodeKey(code.customerCode) }] : [];
+      });
+      return venue.placed || codes.length === 0 ? [] : [{ codes, id: venue.id }];
     }),
     // A dry run asks Google nothing: an answer is kept, and keeping one is a write.
     { except: "direct_orders", lookups: options.lookups, maxPinLookups: options.dryRun ? 0 : options.maxPinLookups ?? 0 },

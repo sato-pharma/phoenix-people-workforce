@@ -117,6 +117,18 @@ export function provenRecordCode(
   return decision.ground === "code_proven" ? decision.provenBy : null;
 }
 
+/**
+ * Every code of this pharmacy that passes the same test. One is enough to prove it, but its location may be
+ * on file under the other: Marketing knew a pharmacy by its Ibn Sina code alone while the venue's first code
+ * was Pharma Overseas', and nobody found it (2026-12-15).
+ */
+export function provenRecordCodes(
+  declaredBrickId: string | null,
+  codes: ReadonlyArray<VenueRecordCode>,
+): Array<{ customerCode: string; distributorCode: string }> {
+  return codes.flatMap((code) => provenRecordCode(declaredBrickId, [code]) ?? []);
+}
+
 /** The newest location somebody captured for this venue in Direct Orders itself. */
 export function ownCapturedLocation(claims: readonly VenueClaimRow[]): { latitude: number; longitude: number } | null {
   const [newest] = claims

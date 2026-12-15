@@ -9,6 +9,7 @@ import {
   automaticVenueDecisionLabel,
   crmListAnswersVenue,
   provenRecordCode,
+  provenRecordCodes,
   VENUE_VALIDATED_IN_CRM_NOTE,
   VENUE_VALIDATED_IN_MARKETING_NOTE,
   VENUE_VALIDATED_ON_CODE_NOTE,
@@ -31,6 +32,7 @@ import { withPostgrestStandIn, writesTo, writtenRow, type Row, type Seen, type S
 const SHOP = { lat: 31.2158, lon: 29.9555 };
 const CONTACT = 97003;
 const IBN_SINA = 17;
+const PHARMA_OVERSEAS = 19;
 const ADDRESS = "12 شارع بورسعيد سبورتنج";
 
 const venue = (over: Row = {}): Row => ({
@@ -123,6 +125,11 @@ function theRule() {
   assert.equal(provenRecordCode("BR-1", held({ mappedBrickId: null })), null, "nor one the sales master does not hold");
   assert.equal(provenRecordCode("BR-1", held({ ownedByOtherPharmacyId: "venue-2" })), null, "nor one another venue has");
   assert.equal(provenRecordCode("BR-1", held({ distributorCode: "EG" })), null, "nor another distributor's: he named these two");
+
+  const [ibnSina] = held();
+  const [overseas] = held({ customerCode: "0001582952", distributorCode: "PS" });
+  assert.deepEqual(provenRecordCodes("BR-1", [overseas, ibnSina]).map((code) => code.distributorCode), ["PS", "IS"], "each code it carries is recognised by itself");
+  assert.deepEqual(provenRecordCodes("BR-1", [{ ...overseas, mappedBrickId: "BR-2" }, ibnSina]).map((code) => code.distributorCode), ["IS"], "and one of another brick is left out");
 }
 
 /** The approval window names no reviewer nobody had, and says when a location was not captured. */
@@ -326,6 +333,19 @@ async function validatedByItsCode() {
     assert.equal(tables.direct_order_pharmacies[0].verified_by_hr_id, "B-10");
     assert.equal(writesTo(seen, "direct_order_pharmacies").length, 1);
     assert.equal("verification_status" in writtenRow(writesTo(seen, "direct_order_pharmacies")[0]), false);
+  });
+
+  // Two recognised codes, and its place is on file under the second alone (DOP-000114, 2026-12-15).
+  const twoCodes: Tables = { ...placed, direct_order_pharmacy_distributor_codes: [venueCode({ customer_code: "0001582952", distributor_code: "PS" }), venueCode()] };
+  await pass(twoCodes, ({ outcomes, tables }) => {
+    assert.deepEqual(outcomes.map((row) => [row.ground, row.locationFrom]), [["code", "marketing"]], "every code it carries is searched, not only the first");
+    assert.deepEqual([tables.direct_order_pharmacies[0].record_latitude, tables.direct_order_pharmacies[0].trusted_reason], [SHOP.lat, "Recognised code PS/0001582952"]);
+  });
+  await unplaced("a second code of another brick lends it no location", { ...twoCodes, direct_order_pharmacy_distributor_codes: [venueCode({ customer_code: "0001582952", distributor_code: "PS" }), venueCode({ mapped_brick_id: "BR-2" })] });
+  await unplaced("two codes whose records stand two kilometres apart: nobody knows which is the shop", {
+    ...twoCodes,
+    marketing_pharmacies: [marketingPharmacy(), marketingPharmacy({ captured_latitude: SHOP.lat + 0.02, id: "mp-2" })],
+    marketing_pharmacy_distributor_codes: [marketingCode(), marketingCode({ distributor_id: PHARMA_OVERSEAS, id: "mc-2", normalized_pharmacy_code: "0001582952", pharmacy_id: "mp-2" })],
   });
 }
 
