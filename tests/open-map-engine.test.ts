@@ -111,6 +111,15 @@ export function runOpenMapEngineTests(): void {
   assert.match(engine, /new maplibre\.NavigationControl\(\{ showCompass: false \}\), "bottom-right"\)/, "the zoom buttons sit bottom-right, clear of a screen's search box");
   assert.doesNotMatch(engine, /NavigationControl\([^)]*\), "top-(left|right)"\)/, "never along the top edge a search box covers");
 
+  // ── 4d. On a phone the credit starts folded ────────────────────────────────────────────────────────
+  // MapLibre opens the compact © OpenStreetMap credit in full until the first drag; at 375px it covered
+  // about 40px at the foot of every map (15 Dec 2026). The engine folds it behind its "i" on a narrow map.
+  const folder = engine.slice(engine.indexOf("const foldCreditOnPhones"), engine.indexOf('this.native.once("idle", foldCreditOnPhones)'));
+  assert.ok(folder.length > 0, "the engine still folds the credit on a phone-width map");
+  assert.match(folder, /offsetWidth > 640\) return/, "only a narrow map (MapLibre's own 640px line) folds it; a wide map keeps it open");
+  assert.match(folder, /\.classList\.remove\("maplibregl-compact-show"\)/, "it folds the credit, never removes it");
+  assert.match(engine, /this\.native\.once\("load", foldCreditOnPhones\)/, "it folds once the map has loaded");
+
   // ── 5. The pinned version ──────────────────────────────────────────────────────────────────────────
   const version = (JSON.parse(read("package.json")) as { dependencies: Record<string, string> }).dependencies["maplibre-gl"];
   assert.match(version ?? "", /^5\.\d+\.\d+$/, "maplibre-gl is an exact 5.x (6.x cannot find its worker inside a bundled chunk)");
