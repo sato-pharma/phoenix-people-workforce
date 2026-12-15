@@ -140,6 +140,7 @@ const PINNED = [
   "scripts/import-pharmacy-code-references.ts",
   "scripts/issue-pv-training-badges.ts",
   "scripts/learn-from-cleaned-dry-run.ts",
+  "scripts/lighthouse-production.mjs",
   "scripts/market-awareness-refire-pending-notices.ts",
   "scripts/marketing-list-check.ts",
   "scripts/marketing-pharmacy-code-questions.ts",
