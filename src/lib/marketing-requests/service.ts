@@ -168,6 +168,8 @@ import type {
 } from "@/lib/marketing-requests/types";
 import { resolveMarketingCustomerValidationBadge } from "@/lib/marketing-requests/customer-validation-badge";
 import { crmListFlag, UNPICKED_CRM_DOCTOR, type CrmListFlagCheck, type ResolvedCrmDoctorPick } from "@/lib/marketing-requests/crm-doctor-pick";
+import type { CrmDoctorValidation } from "@/lib/marketing-requests/crm-doctor-proof";
+import { loadCrmDoctorValidation } from "@/lib/marketing-requests/crm-doctor-validation";
 import { loadListCheckFlagFacts, loadListCheckTwoPhotos, type ListCheckTwoPhotos } from "@/lib/marketing-requests/crm-list-check-flags";
 import {
   resolveTargetCustomerLink,
@@ -367,6 +369,8 @@ export type MarketingRequestDecisionSummary = {
   customerCrmListFlag: string | null;
   /** The customer's photo beside the doctor's on the rep's list, when the list check tied them. Never blocks. */
   customerListCheckPhotos: ListCheckTwoPhotos | null;
+  /** The doctor's own Phoenix CRM validation by the rep (owner, 2026-12-15); null when he has none. */
+  customerCrmValidation: CrmDoctorValidation | null;
   estimatedCost: number;
   expectedRoiValue: number;
   lineName: string | null;
@@ -493,6 +497,8 @@ type MarketingCustomerDbRow = {
   normalized_name?: string | null;
   other_type_description?: string | null;
   owner_hr_id: string | null;
+  /** The doctor on a rep's Phoenix CRM list this customer is, once picked or matched. */
+  phoenix_crm_customer_id?: string | null;
   region_name?: string | null;
   updated_at?: string | null;
   updated_by_hr_id?: string | null;
@@ -2400,6 +2406,29 @@ function normalizeValidationPharmacy(
   };
 }
 
+/** The 4 km rule over the pharmacies captured on this form. Throws before anything is written. */
+function assertNewPharmaciesNearCustomer(
+  customer: { capturedLatitude: number | null; capturedLongitude: number | null; displayName: string },
+  pharmacies: ReadonlyArray<NormalizedMarketingValidationPharmacy>,
+): void {
+  for (const pharmacy of pharmacies) {
+    if (pharmacy.existingPharmacyId) continue;
+    const distance = checkCustomerPharmacyDistance(
+      { latitude: customer.capturedLatitude, longitude: customer.capturedLongitude },
+      { latitude: pharmacy.capturedLatitude, longitude: pharmacy.capturedLongitude },
+    );
+    if (!distance.refused) continue;
+    throw validationError(
+      venueTooFarMessage({
+        customerName: customer.displayName || "this customer",
+        distanceMeters: distance.distanceMeters ?? 0,
+        pharmacyName: pharmacy.displayName || "That pharmacy",
+      }),
+      "pharmacy_too_far_from_customer",
+    );
+  }
+}
+
 function normalizeValidationCustomer(
   inputCustomer: MarketingValidationCustomerInput | undefined,
   inputPharmacies: MarketingValidationPharmacyEntry[],
@@ -2491,22 +2520,7 @@ function normalizeValidationCustomer(
   // database and every other field on that input object is meaningless by contract (see
   // `NormalizedMarketingValidationPharmacy.existingPharmacyId`), so comparing against the client's
   // blank coordinates would refuse a reuse that is very probably correct.
-  for (const pharmacy of pharmacies) {
-    if (pharmacy.existingPharmacyId) continue;
-    const distance = checkCustomerPharmacyDistance(
-      { latitude: customer.capturedLatitude, longitude: customer.capturedLongitude },
-      { latitude: pharmacy.capturedLatitude, longitude: pharmacy.capturedLongitude },
-    );
-    if (!distance.refused) continue;
-    throw validationError(
-      venueTooFarMessage({
-        customerName: customer.displayName || "this customer",
-        distanceMeters: distance.distanceMeters ?? 0,
-        pharmacyName: pharmacy.displayName || "That pharmacy",
-      }),
-      "pharmacy_too_far_from_customer",
-    );
-  }
+  assertNewPharmaciesNearCustomer(customer, pharmacies);
 
   return {
     ...customer,
@@ -4371,7 +4385,7 @@ export async function getMarketingRequestDecisionSummary(
         // `speciality` does NOT exist on marketing_customers — naming it here threw
         // "column does not exist" and took the whole approval window down to its safe state.
         // The real column for the free-text qualifier is `other_type_description`.
-        .select("display_name, customer_code, customer_type, other_type_description, captured_address, extracted_area_name, extracted_governorate_name, evidence_photo_name, validation_status, validated_at, validated_by_hr_id, evidence_photo_captured_at, crm_list_status, crm_list_source")
+        .select("display_name, customer_code, customer_type, other_type_description, captured_address, extracted_area_name, extracted_governorate_name, evidence_photo_name, validation_status, validated_at, validated_by_hr_id, evidence_photo_captured_at, crm_list_status, crm_list_source, phoenix_crm_customer_id, captured_latitude, captured_longitude")
         .eq("id", request.customerId)
         .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -4460,8 +4474,11 @@ export async function getMarketingRequestDecisionSummary(
     validation_status?: MarketingValidationStatus | null;
     validated_at?: string | null;
     validated_by_hr_id?: string | null;
+    captured_latitude?: unknown;
+    captured_longitude?: unknown;
     crm_list_source?: string | null;
     crm_list_status?: string | null;
+    phoenix_crm_customer_id?: string | null;
   } | null;
   const contactRow = contactResult.data as { contact_name?: string | null; mobile_number?: string | null } | null;
   const customerName = cleanText(customerRow?.display_name);
@@ -4478,6 +4495,7 @@ export async function getMarketingRequestDecisionSummary(
     entityType: "customer",
     supabase,
   }).catch(() => null);
+  const crmValidation = await loadCrmDoctorValidation(supabase, customerRow, evidencePhoto?.signedUrl ?? null);
 
   // Double-count check. Never allowed to break the approval screen: an approver must always be
   // able to decide, so a failure here degrades to "no overlaps known" rather than a dead page.
@@ -4532,7 +4550,9 @@ export async function getMarketingRequestDecisionSummary(
       check: listCheckFacts.get(request.customerId ?? ""),
       source: customerRow?.crm_list_source,
     }),
-    customerListCheckPhotos: listCheckPhotos,
+    // When the customer stands on the doctor's own validation the two photos are one photo.
+    customerListCheckPhotos: crmValidation?.standsAsProof ? null : listCheckPhotos,
+    customerCrmValidation: crmValidation,
     estimatedCost: request.estimatedCost,
     expectedRoiValue: request.expectedRoiValue,
     lineName: requester?.lineName ?? null,
@@ -6378,6 +6398,7 @@ export async function getMarketingValidationWorkspace(access: AccessContext): Pr
       canValidateOnBehalf: canActOnBehalf,
       distributors,
       onBehalfEmployees: canActOnBehalf ? buildMarketingOnBehalfEmployees(employeeRows) : [],
+      crmDoctorProofs: {},
       reusablePharmacies: emptyWorkspacePharmacies,
       rows: [],
       summary: emptyValidationSummary(),
@@ -6437,8 +6458,16 @@ export async function getMarketingValidationWorkspace(access: AccessContext): Pr
     pharmacies: pharmacyRows,
   });
 
+  // The doctors a rep has already validated need no second photo, and the form says so before he walks.
+  // Loaded only when a customer is still waiting: the read brings the organogram with it.
+  const waitingOnDoctor = visibleCustomers.filter((row) => row.phoenix_crm_customer_id && row.evidence_status !== "complete");
+  const crmDoctorProofs = waitingOnDoctor.length > 0
+    ? await (await import("@/lib/marketing-requests/crm-doctor-proof-service")).loadCrmProofsForCustomers(access, waitingOnDoctor)
+    : {};
+
   return {
     canValidateOnBehalf: canActOnBehalf,
+    crmDoctorProofs,
     distributors,
     onBehalfEmployees: canActOnBehalf ? buildMarketingOnBehalfEmployees(employeeRows) : [],
     reusablePharmacies,
@@ -7240,6 +7269,51 @@ export async function createMarketingValidationRecord(
     }
   }
 
+  // --- A doctor already validated in Phoenix CRM is not photographed again (owner, 2026-12-15) ---
+  // Field saves only: the desk places a doctor without a photo already. A complete capture made on
+  // this form always wins; anything short of one gives way to the rep's own validation of the doctor,
+  // whose location and photo are copied here. His pharmacies still need their own capture, and the
+  // 4 km rule runs again because the customer had no location when the form was normalized.
+  const crmProofUploaders = new Map<NormalizedMarketingValidationCustomer, string | null>();
+  if (!isOnBehalf) {
+    const linkedDoctor = (entry: NormalizedMarketingValidationCustomer): string | null =>
+      cleanText(entry.existingCustomerId
+        ? completedCustomerRows.get(entry.existingCustomerId)?.phoenix_crm_customer_id
+        : doctorPicks.get(entry)?.phoenixCrmCustomerId);
+    const waiting = normalized.customers.filter((entry) =>
+      entry.evidenceStatus !== "complete"
+      && !(entry.existingCustomerId && venueOnlyCustomerIds.has(entry.existingCustomerId))
+      && linkedDoctor(entry));
+    if (waiting.length > 0) {
+      const { buildCrmProofEvidence, loadCrmDoctorProofs } = await import("@/lib/marketing-requests/crm-doctor-proof-service");
+      const proofs = await loadCrmDoctorProofs(access, waiting.map((entry) => linkedDoctor(entry) as string), doctorPickReach);
+      for (const entry of waiting) {
+        const evidence = await buildCrmProofEvidence({
+          customerName: entry.displayName,
+          pharmacies: entry.pharmacies.map((pharmacy) => {
+            const onFile = pharmacy.existingPharmacyId ? reusedPharmacyRows.get(pharmacy.existingPharmacyId) : null;
+            return {
+              latitude: pharmacy.capturedLatitude ?? onFile?.captured_latitude ?? null,
+              longitude: pharmacy.capturedLongitude ?? onFile?.captured_longitude ?? null,
+            };
+          }),
+          proofs: proofs.get(linkedDoctor(entry) as string) ?? [],
+        });
+        if (!evidence) continue;
+        const onFile = entry.existingCustomerId ? completedCustomerRows.get(entry.existingCustomerId) : null;
+        Object.assign(entry, evidence.capture, {
+          extractedAreaName: evidence.extractedAreaName ?? cleanText(onFile?.extracted_area_name),
+          extractedGovernorateName: evidence.extractedGovernorateName ?? cleanText(onFile?.extracted_governorate_name),
+          regionName: evidence.regionName ?? cleanText(onFile?.region_name),
+        });
+        entry.evidenceStatus = evidenceStatusFromInput(entry);
+        entry.validationStatus = systemStatusFromEvidence(entry.evidenceStatus);
+        crmProofUploaders.set(entry, evidence.capturedByHrId);
+        assertNewPharmaciesNearCustomer(entry, entry.pharmacies);
+      }
+    }
+  }
+
   // Every customer and pharmacy minted by THIS submission, so a failure part-way through a
   // multi-customer save removes all of them rather than leaving the earlier ones stranded in the
   // owner's book with no pharmacies attached.
@@ -7402,7 +7476,8 @@ export async function createMarketingValidationRecord(
           entityType: "customer",
           hasTimestamp: normalizedCustomer.evidenceHasTimestamp,
           originalFileName: normalizedCustomer.evidencePhotoName,
-          uploadedByHrId: actorHrId,
+          // A photo copied from Phoenix CRM was taken by the rep, never by whoever pressed Save.
+          uploadedByHrId: crmProofUploaders.get(normalizedCustomer) ?? actorHrId,
         },
         supabase,
       }));

@@ -30,6 +30,7 @@ import {
   type ResolvedCrmDoctorPick,
   UNPICKED_CRM_DOCTOR,
 } from "@/lib/marketing-requests/crm-doctor-pick";
+import { CRM_PROOF_PLACE_COLUMNS, crmDoctorProofs, crmDoctorProofSummary } from "@/lib/marketing-requests/crm-doctor-proof";
 import { personKey, territoriesInScope, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { chunk, dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPhoenixCrmOrg } from "@/lib/phoenix-crm/server/org";
@@ -80,19 +81,22 @@ async function loadListRows(
   return rows;
 }
 
+type LivePlace = CrmPlaceCandidate & { row: Row };
+
 /**
- * Each customer's live places, for the desk-mode copy (`crmCopiedPlace`). Only an active,
- * non-retired place is ever copied. Read in chunks of ids, every page of each.
+ * Each customer's live places, for the desk-mode copy (`crmCopiedPlace`) and the proof the form shows
+ * (`crmDoctorProofs`). Only an active, non-retired place ever counts. Read in chunks of ids, every page of each.
  */
-async function loadLivePlaces(customerIds: ReadonlyArray<string>): Promise<Map<string, CrmPlaceCandidate[]>> {
-  const byCustomer = new Map<string, CrmPlaceCandidate[]>();
+async function loadLivePlaces(customerIds: ReadonlyArray<string>): Promise<Map<string, LivePlace[]>> {
+  const byCustomer = new Map<string, LivePlace[]>();
   for (const part of chunk(dedupeIds(customerIds), 150)) {
     const rows = await fetchAllRowsKeyset<Row>(
       () =>
         getSupabaseAdmin()
           .from("phoenix_crm_places")
-          .select("id, customer_id, lat, lon, address, captured_at")
+          .select(CRM_PROOF_PLACE_COLUMNS)
           .in("customer_id", part)
+          .eq("is_test", false)
           .eq("status", "active")
           .is("retired_at", null),
       { cursorColumn: "id", cursorOf: (row) => String(row.id) },
@@ -101,7 +105,7 @@ async function loadLivePlaces(customerIds: ReadonlyArray<string>): Promise<Map<s
       const customerId = textOrNull(row.customer_id);
       if (!customerId) continue;
       const list = byCustomer.get(customerId) ?? [];
-      list.push({ lat: row.lat, lon: row.lon, address: row.address, capturedAt: row.captured_at });
+      list.push({ lat: row.lat, lon: row.lon, address: row.address, capturedAt: row.captured_at, row });
       byCustomer.set(customerId, list);
     }
   }
@@ -167,6 +171,11 @@ export async function loadCrmDoctorsForArea(access: AccessContext, areaSeatId: u
     loadDoctorsOnFile(rows.map((row) => String(row.id))),
   ]);
   const seatById = new Map(seats.map((seat) => [seat.seatId, seat]));
+  const proofsByDoctor = new Map(rows.map((row) => [
+    String(row.id),
+    crmDoctorProofs({ places: (places.get(String(row.id)) ?? []).map((place) => place.row), status: row.status }),
+  ]));
+  const proofNames = await loadPeopleNames([...proofsByDoctor.values()].flat().map((proof) => proof.capturedByHrId));
   const doctors = rows
     .flatMap((row): CrmDoctorOption[] => {
       const crmCustomerId = textOrNull(row.id);
@@ -183,6 +192,7 @@ export async function loadCrmDoctorsForArea(access: AccessContext, areaSeatId: u
           repName: seat.occupantHrId ? nameOf(names, seat.occupantHrId) : null,
           lineName: seat.lineName,
           place: crmCopiedPlace({ kind: "doctor", status: row.status, places: places.get(crmCustomerId) ?? [] }),
+          proof: crmDoctorProofSummary(proofsByDoctor.get(crmCustomerId) ?? [], (hrId) => nameOf(proofNames, hrId, "") || null),
           onFile: onFile.get(crmCustomerId) ?? [],
         },
       ];
