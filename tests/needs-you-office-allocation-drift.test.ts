@@ -175,6 +175,17 @@ export function runNeedsYouOfficeAllocationDriftTests() {
     /already respreads September 2026's Office units on today's shares/,
     `the note must say the closing figures are right: ${covered[0]?.note}`,
   );
+  // 🔒 "here to be known, not acted on" is said ONCE, whichever reasons apply (owner, 2026-12-15:
+  // "Fix the repeat"). Production's November 2026 row is both respread and published, and printed it
+  // twice. A month that is still his decision says it not at all.
+  const knownOnly = (note: string | undefined) => (note ?? "").split("known, not acted on").length - 1;
+  const both = officeAllocationDriftItems([respreadCovered], ["2026-09"], now)[0];
+  assert.equal(knownOnly(both?.note), 1, `respread AND published says it once: ${both?.note}`);
+  assert.match(both?.note ?? "", /already respreads September 2026's/, `both reasons stay: ${both?.note}`);
+  assert.match(both?.note ?? "", /September 2026 is published/, `both reasons stay: ${both?.note}`);
+  assert.equal(knownOnly(covered[0]?.note), 1, `respread alone says it once: ${covered[0]?.note}`);
+  assert.equal(knownOnly(published[0]?.note), 1, `published alone says it once: ${published[0]?.note}`);
+  assert.equal(knownOnly(row.note), 0, `a month still his to decide never says it: ${row.note}`);
   // And the lane is NOT moved for a month the rule does not cover — December 2025 stays his.
   assert.equal(
     officeAllocationDriftItems([drifted], [], now)[0]?.lane,

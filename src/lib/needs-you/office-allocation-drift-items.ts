@@ -98,15 +98,19 @@ export function officeAllocationDriftItems(
         note.push(
           `The closing already respreads ${month}'s Office units on today's shares, so every `
           + "closing figure, tab and workbook is right and this difference is in the stored rows "
-          + "only — here to be known, not acted on.",
+          + "only.",
         );
       }
       if (published) {
         note.push(
           `${month} is published, so re-committing its Office book would restate an `
-          + "announced figure — this row is here to be known, not acted on.",
+          + "announced figure.",
         );
       }
+      // 🔒 SAID ONCE (owner, 2026-12-15: "Fix the repeat"). A published month the respread also
+      // covers carried both reasons, and each ended "here to be known, not acted on", so the board
+      // printed it twice in one row. Either reason is enough; the conclusion is one sentence.
+      if (respread || published) note.push("This row is here to be known, not acted on.");
       // 🔒 NO FILE NAME ON THE BOARD (owner, 2026-12-15: "fix the … script file name"). The reader of
       // this row is the Super Admin, not a developer; the check behind the sentence is
       // scripts/check-office-allocation-drift.ts, named here and never on the screen.
