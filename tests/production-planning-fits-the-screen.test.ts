@@ -371,4 +371,31 @@ export function runProductionPlanningFitsTheScreenTests() {
     `${WORKSPACE}: nothing reads canWrite. Mr. Ahmed Al Maraghi and Reham Elwiy are read-only — ` +
       `"read only, read only" — and a 403 they cannot act on is worse than a control never offered.`,
   );
+
+  // 15. THE REQUEST MODE IS THREE TILES, NEVER A <select>. Measured 15 Dec 2026 in the browser pane:
+  //     the select sat in one third of a three-column row, ~200px at 1024, and its first option
+  //     "Total boxes (samples come out of it) — 12 sachets per box" needs ~360px. A native select
+  //     cannot wrap, so the reader saw "Total boxes (samples come" with nothing saying the rest was
+  //     missing — and no fit reading counts it, because the cut is INSIDE the control's own box.
+  //     The fix is tiles across the whole row that wrap; and they are role="radio" BUTTONS, not
+  //     <input type="radio">, because a native radio dot computes border-radius 50% and the
+  //     square-edge rule (and the fit harness's radius reading) refuses it.
+  // From the mode's label to the next field's, so the block is found whatever control it holds.
+  const modeBlock = code.match(/\{t\.requestModeLabel\}[\s\S]*?\{t\.requestedQtyLabel\}/);
+  assert.ok(modeBlock, `${WORKSPACE}: the Request mode block ({t.requestModeLabel}) was not found.`);
+  assert.ok(
+    !/<select/.test(modeBlock[0]),
+    `${WORKSPACE}: the Request mode is a <select> again. A select cannot wrap, and its longest option ` +
+      `needs ~360px where the field has ~200px at 1024 — the reader sees "Total boxes (samples come".`,
+  );
+  assert.ok(
+    /role="radiogroup"/.test(modeBlock[0]) && /role="radio"/.test(modeBlock[0]) && /aria-checked=/.test(modeBlock[0]),
+    `${WORKSPACE}: the Request mode tiles lost role="radiogroup" / role="radio" / aria-checked — a screen ` +
+      `reader then hears three unrelated buttons and not which mode is chosen.`,
+  );
+  assert.ok(
+    !/type="radio"/.test(modeBlock[0]),
+    `${WORKSPACE}: the Request mode uses a native radio input. Its dot computes border-radius 50%, ` +
+      `which the square-edge rule refuses; use role="radio" buttons in the form kit's tile skin.`,
+  );
 }
