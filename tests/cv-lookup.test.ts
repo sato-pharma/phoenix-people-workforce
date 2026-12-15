@@ -351,4 +351,63 @@ export async function runCvLookupTests() {
     `${VIEWER} must build its picker from the whole catalogue — the hand-kept list that hid these ` +
       "two is what this asserts against coming back.",
   );
+
+  // ── 7 · THE FOLDED ARABIC NAME HALF: ARABIC QUERIES ONLY, AND IT FAILS SOFT (15 Dec 2026) ─────────
+  //
+  // A third parallel half finds أحمد when she types احمد (migration 20261215021605, PGroonga over
+  // phx_arabic_fold). Two things are pinned by behaviour against a stand-in database: a Latin query
+  // costs no round trip, and an error in this half is logged and swallowed — a missing migration must
+  // never take the CV and application halves down with it.
+  const { searchFoldedCandidateNames } = await import("../src/lib/recruitment/cv-lookup.ts");
+  type FoldedDb = Parameters<typeof searchFoldedCandidateNames>[0];
+  const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
+  const answering = (answer: () => unknown) =>
+    ({
+      rpc: (fn: string, args: Record<string, unknown>) => {
+        calls.push({ args, fn });
+        return answer();
+      },
+    }) as unknown as FoldedDb;
+
+  const latin = await searchFoldedCandidateNames(answering(() => Promise.resolve({ data: [], error: null })), "Ahmed");
+  assert.deepEqual(latin, { candidateIds: [], truncated: false });
+  assert.equal(calls.length, 0, "a Latin query must not run the folded-name search — folding changes nothing for it");
+
+  const found = await searchFoldedCandidateNames(
+    answering(() =>
+      Promise.resolve({ data: [{ candidate_id: "c-1" }, { candidate_id: "c-2" }, { candidate_id: "c-1" }], error: null }),
+    ),
+    "احمد",
+  );
+  assert.deepEqual(found, { candidateIds: ["c-1", "c-2"], truncated: false }, "an Arabic query returns the ids, once each");
+  assert.equal(calls.length, 1, "an Arabic query runs the folded-name search exactly once");
+  assert.equal(calls[0]?.fn, "ats_search_candidate_names_folded");
+  assert.deepEqual(calls[0]?.args, { p_limit: 500, p_query: "احمد" });
+
+  const warnings: unknown[] = [];
+  const realWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args);
+  };
+  try {
+    const errored = await searchFoldedCandidateNames(
+      answering(() => Promise.resolve({ data: null, error: { message: "function does not exist" } })),
+      "فاطمة",
+    );
+    assert.deepEqual(errored, { candidateIds: [], truncated: false }, "an RPC error is answered as nothing extra found");
+    const thrown = await searchFoldedCandidateNames(
+      answering(() => Promise.reject(new Error("socket hang up"))),
+      "فاطمة",
+    );
+    assert.deepEqual(thrown, { candidateIds: [], truncated: false }, "a thrown RPC is answered as nothing extra found");
+  } finally {
+    console.warn = realWarn;
+  }
+  assert.equal(warnings.length, 2, "each soft failure is LOGGED, never silent");
+
+  // And searchCvLookup runs it as a THIRD parallel half, merges its ids, and still throws on the CV half.
+  const parallel = serviceSource.slice(serviceSource.indexOf("await Promise.all(["), serviceSource.indexOf("]);", serviceSource.indexOf("await Promise.all([")));
+  assert.match(parallel, /searchFoldedCandidateNames\(supabase, cleaned\)/, `${SERVICE}: the folded-name half must run inside the same Promise.all`);
+  assert.match(serviceSource, /\.\.\.foldedNames\.candidateIds/, `${SERVICE}: folded-name ids must be merged into the loaded rows`);
+  assert.match(serviceSource, /if \(cvHalf\.error\) throw cvHalf\.error;/, `${SERVICE}: the CV half must still THROW — only the folded half fails soft`);
 }

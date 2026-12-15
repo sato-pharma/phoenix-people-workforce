@@ -144,6 +144,16 @@ const managedPlayCsp = contentSecurityPolicy
   )
   .concat("; frame-src 'self' https://play.google.com https://apis.google.com");
 
+// A CSP for the Telegram Mini App ONLY — /telegram-app, the Approvals screen the Phoenix bot's menu button
+// opens (15 Dec 2026). Telegram's WEB client (web.telegram.org) shows a Mini App inside an <iframe>, which
+// the site-wide `frame-ancestors 'none'` refuses; the phone and desktop apps use their own webview and need
+// nothing. So exactly one directive changes, for one page: Telegram Web may frame it, nobody else (not even
+// Phoenix itself, which never frames it). Browsers ignore X-Frame-Options when frame-ancestors is present,
+// so the site-wide DENY stays in place for every other page and for old browsers. Mirrored in
+// pageContentSecurityPolicy (src/lib/security/content-security-policy.ts) and held equal by
+// tests/csp-headers.test.ts.
+const telegramMiniAppCsp = contentSecurityPolicy.replace(/frame-ancestors [^;]+/, "frame-ancestors https://web.telegram.org");
+
 // A CSP for Customer 360 ONLY — it shows one place on Google's own map through the Maps Embed API
 // (src/lib/maps/place-embed.ts), an iframe from www.google.com that the base policy refuses (no frame-src,
 // so framing falls back to default-src 'self'). Same string as PLACE_EMBED_FRAME_SRC in
@@ -641,6 +651,12 @@ const nextConfig: NextConfig = {
       {
         headers: [{ key: "Content-Security-Policy", value: milestonePreviewCsp }],
         source: "/hr/milestones",
+      },
+      // The Telegram Mini App — see telegramMiniAppCsp above. One spelling: it is not under /admin, so the
+      // /hr rewrite never reaches it.
+      {
+        headers: [{ key: "Content-Security-Policy", value: telegramMiniAppCsp }],
+        source: "/telegram-app",
       },
       // Customer 360 — see placeEmbedCsp above. BOTH spellings, for the same reason as the two above.
       {

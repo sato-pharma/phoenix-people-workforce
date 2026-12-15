@@ -175,7 +175,7 @@ function configPolicies(env: PagePolicyEnvironment): Record<string, string> {
   const block = stripTypeScriptTypes(nextConfigSource.slice(start, end + 1), { mode: "strip" });
   const evaluate = new Function(
     "process",
-    `${block}\nreturn { siteContentSecurityPolicy: ${siteName}, whatsappConnectCsp, managedPlayCsp, milestonePreviewCsp, placeEmbedCsp };`,
+    `${block}\nreturn { siteContentSecurityPolicy: ${siteName}, whatsappConnectCsp, managedPlayCsp, milestonePreviewCsp, placeEmbedCsp, telegramMiniAppCsp };`,
   ) as (process: { env: Record<string, string> }) => Record<string, string>;
   return evaluate({
     env: {
@@ -225,7 +225,7 @@ function testThePagePolicyIsTheConfigPolicyWithANonce() {
   // proxy's page header would silently replace it with the default — this list is the reminder.
   assert.deepEqual(
     overrides.map(([source]) => source).sort(),
-    ["/customer-360/:path*", "/devices/managed-play", "/hr/customer-360/:path*", "/hr/devices/managed-play", "/hr/milestones", "/milestones", "/whatsapp-connect"],
+    ["/customer-360/:path*", "/devices/managed-play", "/hr/customer-360/:path*", "/hr/devices/managed-play", "/hr/milestones", "/milestones", "/telegram-app", "/whatsapp-connect"],
     "🔴 a page CSP override in next.config.ts must be mirrored in pageContentSecurityPolicy (src/lib/security/content-security-policy.ts)",
   );
 

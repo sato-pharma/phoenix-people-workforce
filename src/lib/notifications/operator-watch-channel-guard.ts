@@ -18,6 +18,8 @@ const OPERATOR_WATCH_EVENTS: ReadonlySet<string> = new Set([
   "email_block_new",
   "github_workflow_overdue",
   "marketing_pharmacy_code_sync_notice",
+  // Built for him on 15 Dec 2026: the weekly careers-page index check.
+  "search_console_not_indexed",
   "tablet_fleet_watch",
   "whatsapp_handset_echoes_off",
   "whatsapp_handset_open_reminder",

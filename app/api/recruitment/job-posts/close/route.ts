@@ -8,6 +8,7 @@ import {
 import { writeAuditLog } from "@/lib/admin/audit";
 import { assertRealSessionForDecision } from "@/lib/auth/preview-session-guard";
 import { canPublishJobPosts } from "@/lib/recruitment/access";
+import { indexNowUrlsFor, pingIndexNow } from "@/lib/recruitment/job-posts/indexnow";
 import { closeJobCardOnWebsite, WebsiteCareersError } from "@/lib/recruitment/job-posts/website";
 
 export const runtime = "nodejs";
@@ -40,6 +41,10 @@ export async function POST(request: Request) {
       newValues: { action: "close", title },
       summary: `Closed “${title}” on the careers page`,
     });
+
+    // The careers lists changed: tell the search engines (IndexNow). The slug is not known here, so the
+    // closed apply form drops out on the engines' own recrawl. Never throws, never fails the press.
+    await pingIndexNow(indexNowUrlsFor(null));
 
     return Response.json({ success: true });
   } catch (error) {

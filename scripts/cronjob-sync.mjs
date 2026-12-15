@@ -470,6 +470,18 @@ const JOBS = {
     schedule: { hours: [9], minutes: [37], mdays: [-1], months: [-1], wdays: [6] },
     requestTimeout: 300,
   },
+  "search-console-index-watch": {
+    title: "Phoenix — careers pages on Google check",
+    path: "/api/cron/search-console-index-watch",
+    // 09:41 Cairo on Sunday (owner, 15 Dec 2026): is every open job on the satopharma.com careers page on
+    // Google. On wday 0 (Sunday — cron-job.org counts 0=Sunday, matching the `41 9 * * 0` in JOB_SCHEDULES
+    // and docs/observability.md). Dormant until a Google key is set and Search Console lets the service
+    // account in. Matches JOB_SCHEDULES exactly.
+    schedule: { hours: [9], minutes: [41], mdays: [-1], months: [-1], wdays: [0] },
+    // One careers-list read, one Google sign-in, then at most 40 inspections four at a time, each cut at
+    // 15 seconds, and at most one message.
+    requestTimeout: 300,
+  },
   "job-heartbeat-sweep": {
     title: "Phoenix — job heartbeat sweep",
     path: "/api/cron/job-heartbeat-sweep",

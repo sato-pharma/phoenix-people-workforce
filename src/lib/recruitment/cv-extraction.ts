@@ -66,6 +66,7 @@ import {
   mergeRuleAndAiExtractions,
   shouldEscalateToAi,
 } from "@/lib/recruitment/cv-extraction-merge";
+import { readCvTextWithDocling } from "@/lib/recruitment/cv-docling";
 import { extractTextByOcr } from "@/lib/recruitment/cv-ocr";
 import { runRuleCvExtraction, type CvRuleContext, type RuleExtractionResult } from "@/lib/recruitment/rule-extraction";
 import { correctWebmailEnding } from "@/lib/recruitment/rule-extraction/patterns";
@@ -398,6 +399,10 @@ export async function extractRawTextFromFile(
 ): Promise<string> {
   const kind = detectCvFileKind(mimeType, fileName);
   if (kind !== "pdf" && kind !== "docx") return extractRawTextInProcess(bytes, mimeType, fileName);
+  // Docling first, when DOCLING_URL names one (cv-docling.ts): reading-order text for two-column CVs. Any
+  // failure answers null and the bounded local reader below runs exactly as before.
+  const docling = await readCvTextWithDocling({ bytes, fileName, mimeType });
+  if (docling) return docling;
   const isolatedKind = kind === "pdf" ? "pdf" : isLegacyDocBytes(bytes) ? "doc" : "docx";
   try {
     return await extractCvTextIsolated(bytes, isolatedKind, isolation);
