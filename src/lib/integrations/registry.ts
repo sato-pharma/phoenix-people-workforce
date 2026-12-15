@@ -549,6 +549,36 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     credential: { kind: "env", anyOf: [["SATO_WEBSITE_INTEGRATION_TOKEN"]] },
     health: { kind: "none", why: NOT_LOGGED_PER_CALL },
   },
+  {
+    id: "indexnow",
+    name: "IndexNow",
+    provider: "Microsoft Bing and partners",
+    category: "Hiring",
+    usedFor: "Tells Bing and the other search engines within minutes when a job opens or closes on the careers page.",
+    credential: { kind: "outside", where: "A public key file the website serves at satopharma.com, by design; there is no secret." },
+    health: { kind: "none", why: "It is a single best-effort ping after a person's publish or close press; a refusal is logged and never fails the press." },
+  },
+  {
+    id: "docling",
+    name: "Docling",
+    provider: "Self-hosted (IBM, MIT licence)",
+    category: "Hiring",
+    usedFor: "Turns a PDF or Word CV into clean reading-order text before it is screened, when a Docling server is set up.",
+    credential: { kind: "env", anyOf: [["DOCLING_URL"]] },
+    health: { kind: "none", why: "Dormant until DOCLING_URL is set; any failure falls back to the built-in CV reader, so nothing waits on it." },
+  },
+  {
+    id: "google-search-console",
+    name: "Google Search Console",
+    provider: "Google",
+    category: "Hiring",
+    usedFor: "Checks every Sunday that each open job on the company careers page is on Google.",
+    credential: { kind: "env", anyOf: [["GOOGLE_SEARCH_CONSOLE_KEY"], ["ANDROID_MANAGEMENT_KEY"]] },
+    health: { kind: "heartbeat", slugs: ["phoenix-search-console-index-watch"] },
+    notes: [
+      "With no key of its own it borrows the Managed Google Play key; that service account must be added as a Restricted user of the satopharma.com property inside Search Console.",
+    ],
+  },
 
   // ── Devices and attendance ─────────────────────────────────────────────────────────────────────────────
   {

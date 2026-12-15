@@ -4067,6 +4067,30 @@ ALTER FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) OW
 COMMENT ON FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) IS 'Candidates whose newest CV reading contains EVERY term in the query (substring, case-insensitive). AND not OR, because "pharmacist cairo" means both. Substring and not tsvector, because a recruiter types "cardio" and a lexeme match would silently return nothing. Returns the candidate id and a snippet of what was searched. Reads only; applies no permission of its own — the caller is the service, which asserts candidates:read first.';
 
 --
+-- Name: ats_search_candidate_names_folded(text, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer DEFAULT 200) RETURNS TABLE(candidate_id uuid)
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  select c.id
+    from public.ats_candidates c
+   where public.phx_arabic_fold(p_query) <> ''
+     and public.phx_arabic_fold(coalesce(c.full_name, '')) operator(extensions.&@) public.phx_arabic_fold(p_query)
+   order by extensions.pgroonga_score(c.tableoid, c.ctid) desc, c.id
+   limit greatest(1, least(coalesce(p_limit, 200), 1000));
+$$;
+
+ALTER FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_search_candidate_names_folded(p_query text, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) IS 'Candidates whose folded full_name contains the folded query (PGroonga &@), best first, at most 1,000. Reads only; applies no permission of its own — the caller is CV Lookup, which asserts cv_lookup:read first.';
+
+--
 -- Name: ats_set_answer_mark(uuid, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -24573,6 +24597,38 @@ CREATE FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by
 $$;
 
 ALTER FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by_hr_id text, p_employee_hr_id text, p_gross_salary numeric, p_fuel_allowance numeric, p_extra_cost_of_living numeric, p_base_salary numeric, p_basic_salary numeric, p_net_salary numeric, p_social_insurance numeric, p_taxes numeric, p_compensation_lines jsonb) OWNER TO postgres;
+
+--
+-- Name: phx_arabic_fold(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_arabic_fold(p_text text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $$
+  select btrim(
+    regexp_replace(
+      lower(
+        translate(
+          translate(
+            translate(
+              regexp_replace(normalize(coalesce(p_text, ''), NFKC), '[ً-ْٰـ]', '', 'g'),
+              U&'\0623\0625\0622\0671', U&'\0627\0627\0627\0627'),
+            U&'\0649', U&'\064A'),
+          U&'\0629', U&'\0647')
+      ),
+      '\s+', ' ', 'g'
+    )
+  );
+$$;
+
+ALTER FUNCTION public.phx_arabic_fold(p_text text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_arabic_fold(p_text text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_arabic_fold(p_text text) IS 'One spelling for an Arabic (or Latin) name: NFKC, harakat/superscript alef/tatweel removed, أ إ آ ٱ → ا, ى → ي, ة → ه, lower-cased, whitespace collapsed. CAMeL Tools normalisation (MIT, CAMeL Lab, NYU Abu Dhabi). SQL twin of foldArabic (src/lib/text/arabic-fold.ts); tests/arabic-fold.test.ts pins the two together.';
 
 --
 -- Name: phx_assert_master_brick_in_block(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -85535,6 +85591,12 @@ CREATE INDEX ats_candidates_current_job_title_idx ON public.ats_candidates USING
 CREATE INDEX ats_candidates_folder_idx ON public.ats_candidates USING btree (folder_kind, folder_key) WHERE (folder_filed_at IS NOT NULL);
 
 --
+-- Name: ats_candidates_full_name_folded_pgroonga_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_candidates_full_name_folded_pgroonga_idx ON public.ats_candidates USING pgroonga (public.phx_arabic_fold(COALESCE(full_name, ''::text))) WITH (tokenizer='TokenBigramSplitSymbolAlphaDigit');
+
+--
 -- Name: ats_candidates_manager_notified_group_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -107007,6 +107069,13 @@ REVOKE ALL ON FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit int
 GRANT ALL ON FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) TO service_role;
 
 --
+-- Name: FUNCTION ats_search_candidate_names_folded(p_query text, p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) TO service_role;
+
+--
 -- Name: FUNCTION ats_set_answer_mark(p_candidate_id uuid, p_key text, p_marked_by_hr_id text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -108880,6 +108949,12 @@ GRANT ALL ON FUNCTION public.phx_apply_vacation_step_decision(p_request_id uuid,
 
 REVOKE ALL ON FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by_hr_id text, p_employee_hr_id text, p_gross_salary numeric, p_fuel_allowance numeric, p_extra_cost_of_living numeric, p_base_salary numeric, p_basic_salary numeric, p_net_salary numeric, p_social_insurance numeric, p_taxes numeric, p_compensation_lines jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by_hr_id text, p_employee_hr_id text, p_gross_salary numeric, p_fuel_allowance numeric, p_extra_cost_of_living numeric, p_base_salary numeric, p_basic_salary numeric, p_net_salary numeric, p_social_insurance numeric, p_taxes numeric, p_compensation_lines jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_arabic_fold(p_text text); Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON FUNCTION public.phx_arabic_fold(p_text text) TO service_role;
 
 --
 -- Name: FUNCTION phx_assert_master_brick_in_block(); Type: ACL; Schema: public; Owner: postgres
