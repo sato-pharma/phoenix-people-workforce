@@ -375,6 +375,11 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // (20261025230153_analyze_tables_with_no_statistics_nightly.sql). 02:20 UTC, declared at the
   // EARLIER Cairo reading for the same reason as the retention job. NO watchingSince: new.
   { slug: "phoenix-analyze-tables-without-statistics", kind: "cron", schedule: "20 4 * * *", graceSeconds: 2 * HOUR },
+  // The index advisor's capture (20261215132258_index_advice_runs_on_its_own_connection.sql): pg_cron at 04:33,
+  // 10:33, 16:33 and 22:33 UTC, declared at the EARLIER Cairo reading like the two above. It runs inside the
+  // database because the advisor's `deallocate all` breaks any pooled connection it is called through.
+  // NO watchingSince: new.
+  { slug: "phoenix-index-advice", kind: "cron", schedule: "33 0,6,12,18 * * *", graceSeconds: 2 * HOUR },
   // The sweeper itself. Declared like any other job so it holds a row and verifies itself on every
   // run. It cannot report its OWN silence — see the migration header and docs/observability.md.
   { slug: "phoenix-job-heartbeat-sweep", kind: "cron", schedule: "*/15 * * * *", graceSeconds: 30 * MINUTE },

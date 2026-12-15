@@ -1,4 +1,4 @@
-// scripts/index-advice.mjs: what the nightly index advisor said about production's slowest plain reads.
+// scripts/index-advice.mjs: what the index advisor last said about production's slowest plain reads.
 //
 // Usage:
 //   node scripts/index-advice.mjs          the newest capture, the worthwhile suggestions first
@@ -10,8 +10,9 @@
 // Suggestions an existing index already covers are not offered: the capture moves them to `covered` and this
 // script lists them under the row they came from (20261215025035_index_advice_skips_covered.sql).
 //
-// Where the rows come from: /api/cron/db-health-snapshot runs public.phx_capture_index_advice() every night after
-// the query-stats snapshot (supabase/migrations/20261215023720_index_advice_plain_reads_only.sql).
+// Where the rows come from: pg_cron job phoenix-index-advice, four times a day inside the database. Nothing here or
+// in the app may run that capture: it breaks the pooled connection it runs on
+// (supabase/migrations/20261215132258_index_advice_runs_on_its_own_connection.sql).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -26,7 +27,7 @@ refuseArguments({
   usage: [
     "node scripts/index-advice.mjs",
     "",
-    "Prints the newest nightly index advice for production's slowest plain reads (public.pg_index_advice),",
+    "Prints the newest index advice for production's slowest plain reads (public.pg_index_advice),",
     "the suggestions that cut the planned cost by 20% or more first. Read-only; it builds nothing.",
   ].join("\n"),
 });
@@ -71,7 +72,7 @@ if (!newestRes.ok) {
 }
 const newest = await newestRes.json();
 if (newest.length === 0) {
-  console.log("index-advice: no capture yet. The nightly db-health-snapshot cron writes the first one.");
+  console.log("index-advice: no capture yet. The pg_cron job phoenix-index-advice writes one at 33 minutes past 00, 06, 12 and 18 Cairo.");
   process.exit(0);
 }
 

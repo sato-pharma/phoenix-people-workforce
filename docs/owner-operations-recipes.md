@@ -1363,8 +1363,9 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 
 ### Read what the index advisor suggests ("which index would help", "index advice")
 
-The nightly `/api/cron/db-health-snapshot` asks `index_advisor` about production's slowest plain reads (3+ calls,
-20 ms+ a call) and keeps the answer in `public.pg_index_advice`. Read the newest capture:
+pg_cron job `phoenix-index-advice` asks `index_advisor` about production's slowest plain reads (3+ calls, 20 ms+ a
+call) four times a day, at 33 minutes past 00, 06, 12 and 18 Cairo in winter (an hour later in summer), and keeps the
+answer in `public.pg_index_advice`. Read the newest capture:
 
 ```bash
 node scripts/index-advice.mjs
@@ -1374,8 +1375,24 @@ It prints the suggestions that cut the planned cost by 20% or more first, then t
 advisor could not plan. A suggestion production already has in another form (an existing index that starts
 with the same columns) is listed as "already there", never offered. It is read-only. A suggestion worth building ships as a migration (skill `new-migration`),
 never by hand. Function calls are not in it: production tracks top-level statements only, so their inside is
-invisible to the advisor. To capture now instead of waiting for the night, run on production:
-`select public.phx_capture_index_advice(15);`
+invisible to the advisor.
+
+🔴 **Never run the capture yourself through the API, the pooler's port 6543 or the Supabase MCP.** The advisor runs
+`deallocate all`, which breaks the connection it is on for whoever uses it next (15 Dec 2026: a sign-in check on
+production failed that way), and `service_role` cannot run it any more. To capture now instead of waiting, let pg_cron
+do it: move the job a few minutes ahead (pg_cron reads UTC), and put the schedule back once the run has started.
+
+```sql
+select cron.alter_job((select jobid from cron.job where jobname = 'phoenix-index-advice'), schedule := '<minute> <hour> * * *');
+-- after it has run:
+select cron.alter_job((select jobid from cron.job where jobname = 'phoenix-index-advice'), schedule := '33 4,10,16,22 * * *');
+select d.status, d.return_message, d.start_time, d.end_time
+  from cron.job_run_details d join cron.job j using (jobid)
+ where j.jobname = 'phoenix-index-advice' order by d.start_time desc limit 3;
+```
+
+A failed run says why in `return_message` there. It also leaves no success in `job_heartbeats`, so the scheduled-jobs
+board shows `phoenix-index-advice` as stranded two hours after the run it missed.
 
 ### Read who changed the schema or a permission ("who changed this table", "audit log")
 

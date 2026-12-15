@@ -45,6 +45,10 @@ type Job = {
   migration?: string;
   /** Set when that migration CREATES the job with cron.schedule, already on its wrapper: the UTC schedule. */
   scheduledAt?: string;
+  /** The statement limit the job's command sets first, as written in SQL. Only with `scheduledAt`. */
+  statementTimeout?: string;
+  /** The service role must NOT hold EXECUTE: the API running this would break its own pooled connection. */
+  notForTheServiceRole?: boolean;
 };
 
 const JOBS: Job[] = [
@@ -115,6 +119,22 @@ const JOBS: Job[] = [
     migration: "20261025230153_analyze_tables_with_no_statistics_nightly.sql",
     scheduledAt: "20 2 * * *",
   },
+  {
+    // 04:33, 10:33, 16:33 and 22:33 UTC: 06:33, 12:33, 18:33 and 00:33 Cairo in winter, an hour later in
+    // summer. Declared at the EARLIER reading. Why the service role is refused, and what else is pinned about
+    // this one: tests/index-advice-and-pgaudit.test.ts.
+    job: "phoenix-index-advice",
+    slug: "phoenix-index-advice",
+    bare: "public.phx_capture_index_advice(15)",
+    wrapper: "public.phx_capture_index_advice_run()",
+    schedule: "33 0,6,12,18 * * *",
+    graceSeconds: 7200,
+    tags: ["platform", "in-house-only"],
+    migration: "20261215132258_index_advice_runs_on_its_own_connection.sql",
+    scheduledAt: "33 4,10,16,22 * * *",
+    statementTimeout: "90s",
+    notForTheServiceRole: true,
+  },
 ];
 
 /** The departed-agent cache's job, wired by 20261023220000 and pinned by its own test. */
@@ -176,9 +196,10 @@ export async function runPgCronHeartbeatsTests(): Promise<void> {
 
     // ── 4. Re-pointed by alter_job, from the known bare command only — or born on its wrapper ────
     if (job.scheduledAt) {
+      const limit = job.statementTimeout ? `set statement_timeout = ''${job.statementTimeout}''; ` : "";
       assert.ok(
-        jobFlatSql.includes(`cron.schedule( '${job.job}', '${job.scheduledAt}', 'select ${job.wrapper};' )`),
-        `${file} schedules ${job.job} at ${job.scheduledAt} UTC on 'select ${job.wrapper};'`,
+        jobFlatSql.includes(`cron.schedule( '${job.job}', '${job.scheduledAt}', '${limit}select ${job.wrapper};' )`),
+        `${file} schedules ${job.job} at ${job.scheduledAt} UTC on '${limit}select ${job.wrapper};'`,
       );
     } else {
       assert.ok(
@@ -187,12 +208,20 @@ export async function runPgCronHeartbeatsTests(): Promise<void> {
       );
     }
 
-    // ── Reachable by the service role only ──────────────────────────────────────────────────────
-    assert.ok(
-      jobSql.includes(`revoke execute on function ${job.wrapper} from public, anon, authenticated;`) &&
-        jobSql.includes(`grant execute on function ${job.wrapper} to service_role;`),
-      `${job.wrapper} is revoked from the browser roles and granted to service_role`,
-    );
+    // ── Reachable by the service role only, or by nobody but its owner ──────────────────────────
+    if (job.notForTheServiceRole) {
+      assert.ok(
+        jobSql.includes(`revoke execute on function ${job.wrapper} from public, anon, authenticated, service_role;`) &&
+          !jobSql.includes(`grant execute on function ${job.wrapper}`),
+        `${job.wrapper} is revoked from the service role too, and granted to nobody`,
+      );
+    } else {
+      assert.ok(
+        jobSql.includes(`revoke execute on function ${job.wrapper} from public, anon, authenticated;`) &&
+          jobSql.includes(`grant execute on function ${job.wrapper} to service_role;`),
+        `${job.wrapper} is revoked from the browser roles and granted to service_role`,
+      );
+    }
 
     // ── 5. Declared on the real cadence, in-house only ──────────────────────────────────────────
     const declared = findJobSchedule(job.slug);

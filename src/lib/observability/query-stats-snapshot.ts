@@ -34,30 +34,3 @@ export async function captureQueryStatsSnapshot(
 
   return { captured: typeof data === "number" ? data : 0 };
 }
-
-export type IndexAdviceResult = {
-  advised: number;
-};
-
-/**
- * Asks Supabase's index_advisor about the app's slowest PLAIN reads and records each answer in
- * `public.pg_index_advice` (migrations 20261215023127 and 20261215023720). It builds nothing: an index is
- * still a migration a person reviews. Read the answers with `node scripts/index-advice.mjs`.
- *
- * Function calls (an RPC, PostgREST's pgrst_call wrapper) are left out on purpose: their work is inside the
- * function, and production tracks top-level statements only (pg_stat_statements.track = top), so the
- * advisor cannot see the statements that are slow.
- */
-export async function captureIndexAdvice(topN = 15): Promise<IndexAdviceResult> {
-  const supabase = getSupabaseAdmin();
-
-  const { data, error } = await supabase.rpc("phx_capture_index_advice", {
-    p_top: topN,
-  });
-
-  if (error) {
-    throw new Error(`index advice capture failed: ${error.message}`);
-  }
-
-  return { advised: typeof data === "number" ? data : 0 };
-}
