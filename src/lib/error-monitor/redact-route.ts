@@ -34,6 +34,7 @@ export const CREDENTIAL_ROUTE_PREFIXES: readonly string[] = [
   "/api/share/direct-orders",
   "/api/share/marketing-requests",
   "/api/share/territory",
+  "/api/vacation/team-leave-calendar/ics",
   "/join",
   "/password-setup",
   "/share/card",

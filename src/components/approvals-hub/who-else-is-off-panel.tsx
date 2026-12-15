@@ -1,4 +1,5 @@
 import { adminPanelClassName, adminPanelHeaderClassName } from "@/components/admin/admin-design-tokens";
+import { TeamLeaveCalendarLink } from "@/components/approvals-hub/team-leave-calendar-link";
 import type { WhoElseIsOff } from "@/lib/vacation/who-else-is-off";
 
 /** A stored calendar day as a person reads it. UTC on purpose: a date has no time of day to place in a zone. */
@@ -55,6 +56,9 @@ export function WhoElseIsOffPanel({ data }: { data: WhoElseIsOff }) {
             ) : null}
           </div>
         )}
+        <div className="mt-3">
+          <TeamLeaveCalendarLink />
+        </div>
       </div>
     </section>
   );

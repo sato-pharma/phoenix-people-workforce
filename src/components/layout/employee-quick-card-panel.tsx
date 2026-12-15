@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Mail, Phone, Search } from "lucide-react";
+import { ArrowRight, Mail, Phone, Search, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -180,13 +180,26 @@ export function EmployeeQuickCardPanel({ isAdminMode, onClose, onTogglePin, pinn
                       </div>
                     ) : null}
                   </dl>
-                  <Link
-                    className={cn("mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold leading-none underline-offset-2 hover:underline", tone.accentText)}
-                    href={card.profileHref}
-                  >
-                    Open Employee 360
-                    <ArrowRight className="h-3 w-3" />
-                  </Link>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Link
+                      className={cn("inline-flex items-center gap-1 text-[11px] font-bold leading-none underline-offset-2 hover:underline", tone.accentText)}
+                      href={card.profileHref}
+                    >
+                      Open Employee 360
+                      <ArrowRight className="h-3 w-3" />
+                    </Link>
+                    {card.emailHref || card.mobileHref ? (
+                      // A vCard of this same card: one tap saves the colleague to the phone's contacts (src/lib/employees/vcard.ts).
+                      <a
+                        className={cn("inline-flex items-center gap-1 text-[11px] font-bold leading-none underline-offset-2 hover:underline", tone.accentText)}
+                        download
+                        href={`/api/employees/quick-card/vcard?hrId=${encodeURIComponent(card.hrId)}`}
+                      >
+                        <UserPlus aria-hidden className="h-3 w-3" />
+                        Save contact
+                      </a>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>

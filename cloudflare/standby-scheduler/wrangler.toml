@@ -1,0 +1,14 @@
+# Phoenix standby scheduler — deployed by scripts/cloudflare-standby-deploy.mjs (owner, 15 Dec 2026).
+name = "phoenix-standby-scheduler"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+PHOENIX_URL = "https://phoenix-hr.satopharma.com"
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[observability]
+enabled = true
