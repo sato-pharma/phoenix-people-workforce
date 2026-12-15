@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/components/layout/theme-provider";
 import { CspNonceProvider } from "@/components/security/csp-nonce-provider";
 import { systemIdentity } from "@/config/system-settings";
 import { DOM_TRANSLATE_GUARD_BOOT_SCRIPT } from "@/lib/error-monitor/dom-translate-guard";
+import { PAGE_FILE_RETRY_BOOT_SCRIPT } from "@/lib/error-monitor/page-file-retry";
 import { CSP_NONCE_HEADER } from "@/lib/security/content-security-policy";
 import { CSP_NONCE_CAPTURE_BOOT_SCRIPT } from "@/lib/security/csp-nonce";
 import { inlineScriptLiteral } from "@/lib/security/inline-script-literal";
@@ -145,6 +146,9 @@ export default async function RootLayout({
         {/* FIRST, and before anything renders — see DISPLAY_SCALE_BOOT_SCRIPT. Moving this below
             the shell reintroduces the paint-at-100%-then-snap flash it exists to prevent. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DISPLAY_SCALE_BOOT_SCRIPT }} />
+        {/* Before any bundle too: a page file lost on a weak connection is fetched again here, and only a
+            file that stays lost reaches the reload. See src/lib/error-monitor/page-file-retry.ts. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PAGE_FILE_RETRY_BOOT_SCRIPT }} />
         {/* Also before any bundle: React's first DOM write must already see the guarded prototype.
             See src/lib/error-monitor/dom-translate-guard.ts. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DOM_TRANSLATE_GUARD_BOOT_SCRIPT }} />

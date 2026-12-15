@@ -352,7 +352,7 @@ function testTheLayoutAndTheClientScriptsCarryTheNonce() {
   assert.match(layout, /export default async function RootLayout/u, "the root layout reads the request, so it is async");
   assert.match(layout, /\(await headers\(\)\)\.get\(CSP_NONCE_HEADER\)/u, "🔴 the root layout must read the proxy's nonce");
   const scriptTags = layout.match(/<script\s[^>]*/gu) ?? [];
-  assert.equal(scriptTags.length, 3, "the root layout has three boot scripts");
+  assert.equal(scriptTags.length, 4, "the root layout has four boot scripts");
   for (const tag of scriptTags) {
     assert.match(tag, /^<script nonce=\{nonce\} /u, `🔴 every boot script must carry the nonce or the page policy blocks it: ${tag}`);
   }

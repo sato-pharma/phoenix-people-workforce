@@ -119,7 +119,7 @@ export async function runTrustedTimestampTests() {
       { id: "freetsa", url: hangUp.url },
       { id: "digicert", url: authority.url },
     ]);
-    assert.equal(fallback.ok, true, "when the first authority is down the second one stamps");
+    assert.equal(fallback.ok, true, `when the first authority is down the second one stamps${fallback.ok ? "" : ` (${fallback.error})`}`);
     assert.equal(fallback.ok && fallback.authority, "digicert");
 
     const none = await requestTimestamp(HASH, [

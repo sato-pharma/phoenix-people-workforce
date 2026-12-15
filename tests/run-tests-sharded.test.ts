@@ -482,6 +482,11 @@ export async function runRunTestsShardedTests() {
     assert.match(body, /writeWatchMarker\?\.\(`PHX_TEST_START \$\{watchId\} /, "runTest must announce a test before it runs");
     assert.match(body, /\} finally \{\n\s+writeWatchMarker\?\.\(`PHX_TEST_END \$\{watchId\}\\n`\);/, "runTest must announce the end in a finally, so a FAILED test ends too");
     assert.match(
+      body.slice(body.indexOf("} finally {")),
+      /if \(globalThis\.fetch !== suiteFetch\) \{\n\s+globalThis\.fetch = suiteFetch;/,
+      "runTest must put the real fetch back after every test: one stand-in left behind failed an unrelated test twice (15 Dec 2026)",
+    );
+    assert.match(
       runner,
       /const writeWatchMarker = shardSpec \? process\.stdout\.write\.bind\(process\.stdout\) : null;/,
       "the markers are written through the real stdout taken before any test runs, and only in a sharded run",

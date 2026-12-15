@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 
 import { bareMessageId } from "../src/lib/email/brevo-webhook-events.ts";
 import { DOM_TRANSLATE_GUARD_BOOT_SCRIPT } from "../src/lib/error-monitor/dom-translate-guard.ts";
+import { PAGE_FILE_RETRY_BOOT_SCRIPT } from "../src/lib/error-monitor/page-file-retry.ts";
 import { downloadFromApiRoute, sameOriginApiPath } from "../src/lib/navigation/browser-navigation.ts";
 import { normalizeSpeciality } from "../src/lib/phoenix-crm/speciality-list.ts";
 import { findLinkedInUrl } from "../src/lib/recruitment/linkedin-profile.ts";
@@ -51,13 +52,14 @@ export function runCodeqlHardeningTests() {
     ["app/layout.tsx", "const DISPLAY_SCALE_BOOT_SCRIPT ="],
     ["src/lib/security/csp-nonce.ts", "export const CSP_NONCE_CAPTURE_BOOT_SCRIPT ="],
     ["src/lib/error-monitor/dom-translate-guard.ts", "export const DOM_TRANSLATE_GUARD_BOOT_SCRIPT ="],
+    ["src/lib/error-monitor/page-file-retry.ts", "export const PAGE_FILE_RETRY_BOOT_SCRIPT ="],
   ];
   for (const [file, declaration] of bootScripts) {
     const script = bootScriptSource(file, declaration);
     assert.ok(!script.includes("JSON.stringify("), `${declaration.split(" ").at(-2)} writes no value with a bare JSON.stringify`);
     assert.ok(script.includes("inlineScriptLiteral("), `${declaration.split(" ").at(-2)} writes its values with inlineScriptLiteral`);
   }
-  for (const script of [CSP_NONCE_CAPTURE_BOOT_SCRIPT, DOM_TRANSLATE_GUARD_BOOT_SCRIPT]) {
+  for (const script of [CSP_NONCE_CAPTURE_BOOT_SCRIPT, DOM_TRANSLATE_GUARD_BOOT_SCRIPT, PAGE_FILE_RETRY_BOOT_SCRIPT]) {
     assert.ok(!script.toLowerCase().includes("</script"), "the rendered boot script never closes its own script tag");
   }
 

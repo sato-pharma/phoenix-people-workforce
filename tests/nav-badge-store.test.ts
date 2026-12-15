@@ -47,6 +47,15 @@ const flush = (): Promise<void> => new Promise((r) => setImmediate(r));
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 export async function runNavBadgeStoreTests() {
+  const realFetch = globalThis.fetch;
+  try {
+    await runNavBadgeStoreCases();
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+}
+
+async function runNavBadgeStoreCases() {
   // ── 1. First subscriber triggers exactly one fetch ──────────────────────────
   {
     setupFetch(5);

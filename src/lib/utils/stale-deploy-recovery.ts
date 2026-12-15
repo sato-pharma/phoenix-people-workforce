@@ -20,6 +20,9 @@ const RELOAD_GUARD_WINDOW_MS = 10_000;
  * the reporter builds `new Error(message)` when the event carries no Error object, and that name is
  * "Error". A detector that misses the message the platform actually produces is a detector that
  * only works on the failures nobody had.
+ *
+ * Since 2026-12-15 a file lost on a weak connection is fetched again first, so what reaches here is a
+ * file the server no longer has or one every attempt lost (src/lib/error-monitor/page-file-retry.ts).
  */
 export function isStaleDeployChunkError(error: Error) {
   return (

@@ -48,6 +48,15 @@ Since 17 Nov 2026 the app's own error log is the only place an error is recorded
 - **After a deploy**, `node scripts/post-deploy-errors.mjs <pr> --wait` (the ship skill's phase 7b) reads only `app_error_events` for the errors the merge brought. Pinned by `tests/post-deploy-errors.test.ts`.
 - **Pinned by** `tests/new-error-alert.test.ts`.
 
+## A page file lost on the way ("Failed to load chunk")
+
+- **What it is:** a page is many small script files. When one does not arrive, the row reads "Failed to load chunk <url> from module <id>". From 12 Nov to 15 Dec 2026 there were 30 such failures. Each was read against Railway's request log: 23 were files the server had and never refused (most likely the connection, which our side cannot prove), 3 were files a release had just replaced (404), and 4 were older than the log.
+- **How to tell them apart:** `railway logs <deployment id> --http --json --since <time> --until <time> -f '@path:"/_next/static/chunks/<file>"'`. A REMOVED deployment answers only with an explicit `--since`/`--until`; without them it returns nothing and no error. The row's `release` is the SERVER that took the report, never the build the tab was on.
+- **The retry** (`src/lib/error-monitor/page-file-retry.ts`, 15 Dec 2026): Next's own loader asks twice inside 0.6 s and gives up, and the app then reloaded the page. An early inline script now holds the failure and fetches the file again after 0.3, 1, 2 and 4 seconds; an offline device waits for its connection. A 404 goes straight to the reload (`recoverFromStaleDeployOnce`), because a replaced file never comes back.
+- **It also rescues a first load:** a file lost before the loader was running used to leave the page waiting for ever, with no row at all.
+- **Not covered:** the release switch itself still costs one reload. Keeping the previous release's files available would end that, and is not built.
+- **Pinned by** `tests/page-file-retry.test.ts`.
+
 ## What the production request traces found (October 2026)
 
 These findings came from the production request traces and error reports of October 2026. The fixes are still in the code.

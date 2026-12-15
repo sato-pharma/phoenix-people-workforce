@@ -3256,6 +3256,7 @@ import { runClosingRepRankingTests } from "./closing-rep-ranking.test.ts";
 import { runClosingRowsSheetTests } from "./closing-rows-sheet.test.ts";
 import { runPhoenixCrmAddPharmacyMatchesByResolvedIdTests } from "./phoenix-crm-add-pharmacy-matches-by-resolved-id.test.ts";
 import { runDomTranslateGuardTests } from "./dom-translate-guard.test.ts";
+import { runPageFileRetryTests } from "./page-file-retry.test.ts";
 import { runServerFreezeGuardsTests } from "./server-freeze-guards.test.ts";
 import { runSharedReadCacheTests } from "./shared-read-cache.test.ts";
 import { runReferenceListCacheTests } from "./reference-list-cache.test.ts";
@@ -3593,6 +3594,14 @@ const failedTests: string[] = [];
  */
 const writeWatchMarker = shardSpec ? process.stdout.write.bind(process.stdout) : null;
 
+/**
+ * The real `fetch`, put back after every test. One test that leaves its stand-in behind breaks whichever later
+ * test in the same shard makes a real request, and WHICH test that is moves every time a test is added: the sidebar
+ * badge test's stand-in failed the trusted-timestamp test twice on a pull request that had touched neither
+ * (15 Dec 2026).
+ */
+const suiteFetch = globalThis.fetch;
+
 async function runTest(name: string, execute: () => void | Promise<void>) {
   seenCount += 1;
   const mine = dealShard(execute.name) === shardIndex - 1;
@@ -3621,6 +3630,10 @@ async function runTest(name: string, execute: () => void | Promise<void>) {
     console.error(error);
   } finally {
     writeWatchMarker?.(`PHX_TEST_END ${watchId}\n`);
+    if (globalThis.fetch !== suiteFetch) {
+      globalThis.fetch = suiteFetch;
+      console.log(`NOTE ${execute.name} left its stand-in fetch behind; the real one is back.`);
+    }
   }
 }
 
@@ -13095,6 +13108,10 @@ await runTest(
 await runTest(
   "Google Translate guard (a translated page survives React removing or inserting beside a node the translation moved; each redirect is counted and the Error Monitor row says domGuard=N; it renders before any bundle)",
   runDomTranslateGuardTests,
+);
+await runTest(
+  "a page file lost on a weak connection is fetched again before the page is reloaded for it (the loader never hears the failure, a file the server no longer has goes straight to the reload, an offline device waits, and the attempts are bounded)",
+  runPageFileRetryTests,
 );
 await runTest(
   "a new error reaches the Super Admin's Telegram once — ids, numbers and HR ids fold into one signature while another source or other words stay apart, production only by APP_ENV (staging builds as NODE_ENV=production), browser noise and the browser's redacted copy of a server render error never send, the message is scrubbed of HR ids, addresses, bot tokens and ids in paths and cut to 300 characters, ten messages per process per ten minutes at most, and the alert rides behind the written error row, Telegram only, on the technical-health audience, once per error and recipient",
