@@ -4,7 +4,7 @@ import { useCallback, useRef, useState, type CSSProperties, type SyntheticEvent 
 
 import { useRepositionOnViewportChange } from "@/hooks/use-reposition-on-viewport-change";
 import type { PanelPlacement } from "@/lib/navigation/panel-position";
-import { measureDropdownPanel } from "@/lib/ui/dropdown-panel-placement";
+import { measureDropdownPanel, type DropdownPanelOptions } from "@/lib/ui/dropdown-panel-placement";
 
 /**
  * Keeps a `<details>` dropdown's panel inside the screen and inside `main`. The account, and the
@@ -24,8 +24,11 @@ import { measureDropdownPanel } from "@/lib/ui/dropdown-panel-placement";
  *
  * Until the first measurement `panelStyle` is undefined, and the panel keeps its CSS fallback. Keep
  * that fallback `max-w-full`: no wider than the trigger, which is already on the screen.
+ *
+ * `preferredWidth` is the panel's full width in CSS pixels, taken whenever the room allows it.
+ * `keepLeft` leaves a panel that already fits under its button's left edge, and moves only one that does not.
  */
-export function useDropdownPanelPlacement() {
+export function useDropdownPanelPlacement({ keepLeft, preferredWidth }: DropdownPanelOptions = {}) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<PanelPlacement | null>(null);
@@ -37,11 +40,12 @@ export function useDropdownPanelPlacement() {
       details,
       document.documentElement.clientWidth,
       (box) => window.getComputedStyle(box as HTMLElement).overflowX,
+      { keepLeft, preferredWidth },
     );
     setPlacement((current) =>
       current && next && current.offsetLeft === next.offsetLeft && current.width === next.width ? current : next,
     );
-  }, []);
+  }, [keepLeft, preferredWidth]);
 
   useRepositionOnViewportChange(open, reposition);
 

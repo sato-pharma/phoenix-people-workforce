@@ -3080,6 +3080,7 @@ import { runMilestoneCardTests } from "./milestone-card.test.ts";
 import { runMilestoneEnhancementsTests, runMilestonePrintHistoryAndPagingTests } from "./milestone-enhancements.test.ts";
 import { runMilestoneGroupCardTests } from "./milestone-group-card.test.ts";
 import { runFitsTheScreenRatchetTests } from "./fits-the-screen-ratchet.test.ts";
+import { runFilterRowsFitThePhoneTests } from "./filter-rows-fit-the-phone.test.ts";
 import { runCodeLabelTests } from "./code-label.test.ts";
 import { runPrivateCalendarSaidOnceTests } from "./private-calendar-said-once.test.ts";
 import { runAttendanceDayReasonSaidOnceTests } from "./attendance-day-reason-said-once.test.ts";
@@ -12418,6 +12419,10 @@ await runTest(
 await runTest(
   "fits-the-screen ratchet: the count of overflow-x-auto/scroll sites across app/ and src/components/ may fall and may never rise, so no new screen is given permission to scroll sideways (AGENTS.md §4: \"overflow-x-auto over a min-width IS the bug\")",
   runFitsTheScreenRatchetTests,
+);
+await runTest(
+  "three admin rows fit a 375px phone (15 Dec 2026): the Customer Mapping and Monthly Closing filter panels open on the screen with Clear in reach, the word Period clears its month boxes, and the CEO's region/product row wraps — never smaller type, a cut word or a sideways scroll",
+  runFilterRowsFitThePhoneTests,
 );
 await runTest(
   "code label: humanizeCode, codeOrWords and requestStatusLabel turn a stored code into words, an unnamed code in a domain humanizer falls back to them, and a label a domain already returned is unchanged (names, never codes)",

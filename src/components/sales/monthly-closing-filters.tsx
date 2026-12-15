@@ -3,6 +3,7 @@
 import { ChevronDown, RotateCcw, Search } from "lucide-react";
 import { useMemo } from "react";
 
+import { useDropdownPanelPlacement } from "@/hooks/use-dropdown-panel-placement";
 import { cn } from "@/lib/utils";
 import { phxFieldClassName } from "@/components/ui/form-tokens";
 
@@ -26,6 +27,9 @@ function toggle(list: string[], code: string) {
   return list.includes(code) ? list.filter((item) => item !== code) : [...list, code];
 }
 
+/** The panel's full width in CSS pixels. On a phone the hook keeps the whole panel on the screen. */
+const PANEL_WIDTH = 256;
+
 function MultiSelect({
   label,
   onClear,
@@ -40,9 +44,16 @@ function MultiSelect({
   selected: string[];
 }) {
   const count = selected.length;
+  const { detailsRef, onSummaryClick, onToggle: onPanelToggle, panelStyle } = useDropdownPanelPlacement({
+    keepLeft: true,
+    preferredWidth: PANEL_WIDTH,
+  });
   return (
-    <details className="group relative">
-      <summary className="flex h-10 cursor-pointer list-none items-center gap-2 border border-phx-line bg-white px-3 text-sm font-semibold text-phx-ink transition hover:border-phx-accent-line [&::-webkit-details-marker]:hidden">
+    <details className="group relative" onToggle={onPanelToggle} ref={detailsRef}>
+      <summary
+        className="flex h-10 cursor-pointer list-none items-center gap-2 border border-phx-line bg-white px-3 text-sm font-semibold text-phx-ink transition hover:border-phx-accent-line [&::-webkit-details-marker]:hidden"
+        onClick={onSummaryClick}
+      >
         {label}
         {count > 0 ? (
           <span className="bg-phx-accent px-1.5 text-xs font-black text-white">{count}</span>
@@ -54,7 +65,10 @@ function MultiSelect({
       {/* z-50 on purpose: the closing matrix's sticky Area / Area Name headers sit at z-40, and an
           equal z-index would let the later-in-DOM table header paint over this panel and eat its
           clicks. Keep this above whatever the table uses. */}
-      <div className="absolute left-0 z-50 mt-1 max-h-72 w-64 overflow-auto border border-phx-line bg-white p-2 shadow-[0_18px_42px_rgba(15,23,42,0.16)]">
+      <div
+        className="absolute left-0 z-50 mt-1 max-h-72 w-64 max-w-full overflow-y-auto border border-phx-line bg-white p-2 shadow-[0_18px_42px_rgba(15,23,42,0.16)]"
+        style={panelStyle}
+      >
         <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
           <span className="text-phx-sm font-bold uppercase tracking-[0.16em] text-slate-500">{count} selected</span>
           <button className="text-xs font-bold text-phx-accent hover:underline" onClick={onClear} type="button">Clear</button>
