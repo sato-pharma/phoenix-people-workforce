@@ -152,8 +152,8 @@ export function runOutageStandbyTests(): void {
     assert.ok(gating.length >= 13, `ci.yml's static job is read (${gating.length} gating commands)`);
     for (const command of gating) assert.ok(gitlab.includes(command), `🔒 the standby pipeline runs "${command}", as ci.yml's static job does`);
     const unitJob = ci.slice(ci.indexOf("\n  unit:\n"), ci.indexOf("\n  checks:\n"));
-    assert.ok(/part: \[1, 2\]/.test(unitJob) && /PHX_TEST_SHARDS: "2"/.test(unitJob), "ci.yml's suite is two parts of two shards");
-    assert.ok(/PHX_PART: \["1", "2"\]/.test(gitlab) && /PHX_TEST_SHARDS: "2"/.test(gitlab) && gitlab.includes('PHX_TEST_PART="$PHX_PART/2"'), "and so is the standby's");
+    assert.ok(/part: \[1, 2, 3, 4\]/.test(unitJob) && /PHX_TEST_SHARDS: "2"/.test(unitJob), "ci.yml's suite is four parts of two shards");
+    assert.ok(/PHX_PART: \["1", "2"\]/.test(gitlab) && /PHX_TEST_SHARDS: "2"/.test(gitlab) && gitlab.includes('PHX_TEST_PART="$PHX_PART/2"'), "the standby runs the same suite as two parts of two: its GitLab project is private, so its minutes are counted");
     assert.ok(gitlab.includes("pnpm run test:sharded") && gitlab.includes("node scripts/ci-unit-coverage.mjs unit-coverage"), "with the proof that every test ran exactly once");
     assert.ok(gitlab.includes("pnpm install --frozen-lockfile"), "from the locked dependencies");
     assert.match(gitlab, /workflow:\s*\n\s*rules:\s*\n\s*- if: '\$CI_COMMIT_BRANCH =~ \/\^standby\\\/\/'/, "🔒 it runs on a standby branch and on nothing else");

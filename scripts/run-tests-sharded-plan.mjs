@@ -36,6 +36,9 @@ export const MAX_SHARDS = 4;
  *
  * More shards than CPUs is slower, not faster — each one re-pays the whole ~8s import.
  *
+ * (15 Dec 2026: the repository is public since 7 Nov, so a hosted runner is the larger tier again. The
+ * paragraph below is the private-repository reasoning; the cap stays for the self-hosted machine.)
+ *
  * 🔴 AND MEMORY IS THE OTHER CEILING, BECAUSE THIS REPO'S RUNNERS ARE 7 GB, NOT 16. The first
  * version of this cap said "4, because a hosted runner has 16 GB" — that is the PUBLIC repo tier.
  * This repository is private (`gh api repos/<owner>/<repo>` → `"private": true`), whose standard

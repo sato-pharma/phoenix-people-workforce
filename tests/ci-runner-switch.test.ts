@@ -288,20 +288,20 @@ export const CI_TRIGGERS = { pull_request: [] as string[], push: ["main", "maste
 
 export const CI_JOBS_BY_EVENT: Record<keyof typeof CI_TRIGGERS, LedgerEntry> = {
   pull_request: {
-    jobs: ["validate", "static", "unit (1)", "unit (2)", "checks"],
-    billedPerRun: 13.86,
-    note: "2026-10-27: measured over the 26 Oct PR runs, 13.86 billed min/run (validate 3.26, static 2.79, unit (1) + unit (2) 6.84, checks 0.97). The owner kept this shape on 27 Oct.",
+    jobs: ["validate", "static", "unit (1)", "unit (2)", "unit (3)", "unit (4)", "checks"],
+    billedPerRun: 17,
+    note: "2026-12-15: estimated from the 15 Dec job times with the suite in four legs, 17 billed min/run if the repository were private (validate 1, static 3, unit x4 12, checks 1). It is public since 7 Nov 2026, so GitHub bills 0; the owner asked for a faster CI on 15 Dec.",
   },
   push: {
-    jobs: ["validate", "static", "unit (1)", "unit (2)", "checks", "release-gate", "mobile"],
-    billedPerRun: 19.36,
-    note: "2026-10-27: measured over the 26 Oct main pushes, 19.36 billed min/run (validate 6.55 with the build and smoke, static 2.74, unit x2 7.06, checks 1.00, release-gate 1.00, mobile 1.01).",
+    jobs: ["validate", "static", "unit (1)", "unit (2)", "unit (3)", "unit (4)", "checks", "release-gate", "mobile"],
+    billedPerRun: 25,
+    note: "2026-12-15: estimated the same way, 25 billed min/run if private (validate 7 with the build and smoke, static 3, unit x4 12, checks 1, release-gate 1, mobile 1); billed 0 while the repository is public.",
   },
   workflow_dispatch: {
-    jobs: ["validate", "static", "unit (1)", "unit (2)", "checks", "mobile"],
+    jobs: ["validate", "static", "unit (1)", "unit (2)", "unit (3)", "unit (4)", "checks", "mobile"],
     optional: ["full-e2e"],
-    billedPerRun: 18.36,
-    note: "2026-10-27: not measured, dispatch is rare; estimated as the push run without release-gate, 18.36 billed min/run.",
+    billedPerRun: 24,
+    note: "2026-12-15: not measured, dispatch is rare; estimated as the push run without release-gate, 24 billed min/run if private, 0 while public.",
   },
 };
 
