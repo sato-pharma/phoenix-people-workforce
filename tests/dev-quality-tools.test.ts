@@ -78,11 +78,11 @@ export function runDevQualityToolsTests() {
     { id: "button-name", impact: "critical", help: "Buttons must have discernible text", count: 1, targets: [] },
     { id: "heading-order", impact: "moderate", help: "Heading levels should only increase by one", count: 1, targets: ["h3"] },
   ]);
-  assert.deepEqual(failing.map((violation) => violation.id), ["image-alt", "button-name"], "serious and critical fail");
-  assert.deepEqual(notes.map((violation) => violation.id), ["color-contrast", "heading-order"], "a moderate finding is a note, and so is colour contrast until the owner rules on the house colours");
-  assert.deepEqual(Object.keys(AXE_NOTE_ONLY_RULES), ["color-contrast"], "colour contrast is the ONE rule counted but not failed — no other serious finding may join it unnoticed");
+  assert.deepEqual(failing.map((violation) => violation.id), ["color-contrast", "image-alt", "button-name"], "serious and critical fail — colour contrast included, since the house colours were darkened (owner, 15 Dec 2026)");
+  assert.deepEqual(notes.map((violation) => violation.id), ["heading-order"], "a moderate finding is a note");
+  assert.deepEqual(Object.keys(AXE_NOTE_ONLY_RULES), [], "no serious rule is counted-but-not-failed — one may join only on the owner's word");
   assert.equal(
-    axeViolationLine(notes[0]),
+    axeViolationLine(failing[0]),
     "serious  color-contrast ×4 — Elements must meet minimum color contrast ratio thresholds (td > span)",
     "a finding prints its impact, rule, count, help and where",
   );

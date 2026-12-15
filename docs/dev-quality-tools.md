@@ -44,8 +44,8 @@ They now also run axe-core on `<main>` at 375 px and at 1280 px (`scripts/lib/fi
   The reading counts only if axe names both.
 - **In the browser pane:** every page a harness serves with `--serve` carries `await window.__axe()`
   and `await window.__axeControl()`. That way the check runs where the owner can watch it.
-- 🔴 **Colour contrast is counted, not failed, until the owner rules on the house colours.** The first
-  reading (Rankings) found 333 places under WCAG's 4.5:1. Nearly all of them are the palette itself:
+- 🔴 **Colour contrast fails, like every serious finding.** The first reading (Rankings, 15 Dec 2026)
+  found 333 places under WCAG's 4.5:1. Nearly all of them were the palette itself:
 
   | Colour pair | Contrast | Places |
   | --- | --- | --- |
@@ -54,7 +54,12 @@ They now also run axe-core on `<main>` at 375 px and at 1280 px (`scripts/lib/fi
   | Orange `#f54900` / `#e17100` text | 3.1–3.6:1 | |
   | White on the orange button `#ff6900` | 2.9:1 | |
 
-  `AXE_NOTE_ONLY_RULES` holds that one exception, and the test refuses a second.
+  The owner had the colours darkened the same day ("darken the house colours to pass contrast"):
+  `app/globals.css` darkens orange 500-900, emerald and amber 600-900 in one `@theme` block and
+  slate-500 in the admin shell, each solved for at least 4.6:1 and kept inside sRGB, and
+  `tests/house-accent-contrast.test.ts` recomputes the ratios from the file. Colour contrast
+  therefore FAILS a harness like any other serious finding; `AXE_NOTE_ONLY_RULES` is empty, and
+  the test refuses an entry.
 
 ## Lighthouse: page speed on production, once a day
 

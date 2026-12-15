@@ -12,13 +12,13 @@
 // they stop somebody using the page. `moderate` and `minor` are printed as notes, never failures.
 // `AXE_FAILING_IMPACTS` is the one place that line is drawn (tests/dev-quality-tools.test.ts pins it).
 //
-// 🔴 COLOUR CONTRAST IS COUNTED, NOT FAILED — FOR NOW. The first reading (Rankings, 15 Dec 2026) found
-// 333 places under WCAG's 4.5:1, nearly all of them the house colours themselves: the muted grey label
-// #797266 on the #f6f4f0 zebra row (4.33:1, 270 places), the green #009966 (3.6:1), the orange text
-// #f54900 / #e17100 (3.1–3.6:1) and white on the orange button #ff6900 (2.9:1). Those are the look of
-// every page, so changing them is the owner's call, not a harness's — until he makes it, the rule is
-// printed with its count and its colour pairs (`AXE_NOTE_ONLY_RULES`), and every OTHER serious or
-// critical finding still fails.
+// 🔴 COLOUR CONTRAST FAILS LIKE EVERY OTHER SERIOUS FINDING. The first reading (Rankings, 15 Dec 2026)
+// found 333 places under WCAG's 4.5:1, nearly all of them the house colours themselves: the muted grey
+// label #797266 on the #f6f4f0 zebra row (4.33:1, 270 places), the green #009966 (3.6:1), the orange
+// text #f54900 / #e17100 (3.1–3.6:1) and white on the orange button #ff6900 (2.9:1). The owner had the
+// colours darkened the same day ("darken the house colours to pass contrast"; app/globals.css, the
+// @theme block, pinned by tests/house-accent-contrast.test.ts), so the rule was taken off the
+// note-only list. A contrast finding now names its colour pairs and fails the harness.
 //
 // EVERY ZERO IS EARNED, the harnesses' own rule. Before the real reading, `CONTROL_AXE` puts an image
 // with no alternative text and a button with no name into <main>, runs axe, takes them out again, and
@@ -40,10 +40,11 @@ const require = createRequire(import.meta.url);
 /** The impacts that fail a harness. Everything else axe reports is printed as a note. */
 export const AXE_FAILING_IMPACTS = Object.freeze(["critical", "serious"]);
 
-/** Rules printed with their count but never failed, each with the reason. */
-export const AXE_NOTE_ONLY_RULES = Object.freeze({
-  "color-contrast": "the house colours themselves sit under 4.5:1 — a look decision that is the owner's",
-});
+/**
+ * Rules printed with their count but never failed, each with the reason. EMPTY since the house
+ * colours were darkened (15 Dec 2026); a rule added here needs the owner's word and a reason.
+ */
+export const AXE_NOTE_ONLY_RULES = Object.freeze({});
 
 /** The viewport widths an accessibility reading is taken at: the phone, and an ordinary laptop. */
 export const AXE_WIDTHS = Object.freeze([375, 1280]);

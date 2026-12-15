@@ -181,11 +181,22 @@ export async function runAdminShellPaletteScopeTests(): Promise<void> {
   );
 
   // --- 4. lightness is identical to Tailwind's slate ------------------------
+  // ONE named exception, and only ever DARKER: slate-500 (owner, 15 Dec 2026, "darken the house
+  // colours to pass contrast") — Tailwind's 55.4% read 4.33:1 on the page ground slate-100 and
+  // axe-core flagged it 270 times on Rankings. Darker text only gains contrast, so the defect this
+  // section guards (a nudge that DIMS text) cannot come in through it.
+  const DARKENED_FOR_CONTRAST = new Map([["500", 51.2]]);
   const reference = tailwindSlateLightness();
   const drifted: string[] = [];
   for (const shade of SHADES) {
     const ours = remapped.get(shade)!.l;
     const theirs = reference.get(shade)!;
+    const darkened = DARKENED_FOR_CONTRAST.get(shade);
+    if (darkened !== undefined) {
+      assert.ok(darkened < theirs, `slate-${shade}'s exception must stay darker than Tailwind's ${theirs}%`);
+      if (ours !== darkened) drifted.push(`slate-${shade}: ${ours}% vs the darkened ${darkened}%`);
+      continue;
+    }
     if (ours !== theirs) drifted.push(`slate-${shade}: ${ours}% vs Tailwind's ${theirs}%`);
   }
   assert.deepEqual(
