@@ -262,7 +262,7 @@ export function parseDirectOrderEvidencePhotoDataUrl(dataUrl: string): { bytes: 
  * area's customers map to. Returns null when either side is unknown — an unknown distance must
  * read as unknown on the desk, never as "inside".
  */
-async function resolveAreaProximity(input: {
+export async function resolveAreaProximity(input: {
   areaCode: string | null;
   latitude: number | null;
   longitude: number | null;
@@ -774,6 +774,13 @@ export async function requestDirectOrderPharmacyValidation(
     },
     summary: `Pharmacy validation requested by ${access.hrId ?? "unknown"} for ${claimedName}${isInvoiceRoute ? " on a distributor invoice" : ""}${license ? ", with a pharmacy licence attached" : ""}.`,
   });
+
+  // His location may be all a pharmacy with a recognised code waited for (owner, 2026-12-15). Never throws:
+  // the evidence is filed either way, and a venue it does not settle stays on the desk.
+  if (!isInvoiceRoute) {
+    const { validateDirectOrderVenueOnRecordQuietly } = await import("@/lib/direct-orders/venue-record-validation-service");
+    await validateDirectOrderVenueOnRecordQuietly(pharmacyId);
+  }
 
   return { validationId };
 }
@@ -1405,13 +1412,23 @@ export type DirectOrderVenueFieldEvidence = {
   hasFieldCapture: boolean;
   validatedByInvoice: boolean;
   entrySource: string | null;
+  recordLocationSource: string | null;
 };
+
+/** What the venue's own row adds to its claims: where it came from, and any location it holds on record. */
+type VenueEvidenceSource = { entry_source?: string | null; record_location_source?: string | null };
 
 const NO_VENUE_EVIDENCE: DirectOrderVenueFieldEvidence = {
   hasFieldCapture: false,
   validatedByInvoice: false,
   entrySource: null,
+  recordLocationSource: null,
 };
+
+const venueEvidenceSource = (venue: VenueEvidenceSource | null | undefined) => ({
+  entrySource: venue?.entry_source ?? null,
+  recordLocationSource: venue?.record_location_source ?? null,
+});
 
 /**
  * Does this ONE claim carry a live photo and a GPS fix that still stands?
@@ -1446,9 +1463,12 @@ function claimIsADecidedInvoiceValidation(row: VenueEvidenceRow): boolean {
   );
 }
 
-function foldVenueEvidence(rows: VenueEvidenceRow[], entrySource: string | null): DirectOrderVenueFieldEvidence {
+function foldVenueEvidence(
+  rows: VenueEvidenceRow[],
+  source: ReturnType<typeof venueEvidenceSource>,
+): DirectOrderVenueFieldEvidence {
   return {
-    entrySource,
+    ...source,
     hasFieldCapture: rows.some(claimIsAStandingFieldCapture),
     validatedByInvoice: rows.some(claimIsADecidedInvoiceValidation),
   };
@@ -1469,13 +1489,13 @@ export async function loadDirectOrderVenueFieldEvidence(
     // `marketing_transfer` into `catalogue`, which would tell an approver a hand-captured transfer
     // came off a distributor list. Read here rather than widening that mapper's two-value type,
     // which several other screens already read.
-    supabase.from("direct_order_pharmacies").select("entry_source").eq("id", pharmacyId).maybeSingle(),
+    supabase.from("direct_order_pharmacies").select("entry_source, record_location_source").eq("id", pharmacyId).maybeSingle(),
   ]);
-  const entrySource = (venueRow as { entry_source?: string | null } | null)?.entry_source ?? null;
+  const source = venueEvidenceSource(venueRow as VenueEvidenceSource | null);
   // Never throws: this decorates an approval screen, and an approver must not lose the whole order
   // because a decoration could not be read. Absent evidence is what the empty answer already says.
-  if (error) return { ...NO_VENUE_EVIDENCE, entrySource };
-  return foldVenueEvidence((data ?? []) as VenueEvidenceRow[], entrySource);
+  if (error) return { ...NO_VENUE_EVIDENCE, ...source };
+  return foldVenueEvidence((data ?? []) as VenueEvidenceRow[], source);
 }
 
 /**
@@ -1500,14 +1520,14 @@ export async function loadDirectOrderVenueFieldEvidenceBatch(
 
   const supabase = getSupabaseAdmin();
   const claimsByVenue = new Map<string, VenueEvidenceRow[]>();
-  const entrySourceByVenue = new Map<string, string | null>();
+  const sourceByVenue = new Map<string, ReturnType<typeof venueEvidenceSource>>();
   let readFailed = false;
 
   for (let index = 0; index < ids.length; index += 50) {
     const slice = ids.slice(index, index + 50);
     const [{ data: claims, error }, { data: venues }] = await Promise.all([
       supabase.from("direct_order_pharmacy_validations").select(VENUE_EVIDENCE_COLUMNS).in("pharmacy_id", slice),
-      supabase.from("direct_order_pharmacies").select("id, entry_source").in("id", slice),
+      supabase.from("direct_order_pharmacies").select("id, entry_source, record_location_source").in("id", slice),
     ]);
     // Same posture as the single loader: a decoration that cannot be read must never cost the desk
     // its rows. The venues in a failed slice simply answer "no evidence".
@@ -1519,19 +1539,19 @@ export async function loadDirectOrderVenueFieldEvidenceBatch(
       list.push(row);
       claimsByVenue.set(key, list);
     }
-    for (const venue of ((venues ?? []) as Array<{ id?: string | null; entry_source?: string | null }>)) {
+    for (const venue of ((venues ?? []) as Array<VenueEvidenceSource & { id?: string | null }>)) {
       const key = String(venue.id ?? "");
-      if (key) entrySourceByVenue.set(key, venue.entry_source ?? null);
+      if (key) sourceByVenue.set(key, venueEvidenceSource(venue));
     }
   }
 
   for (const id of ids) {
-    const entrySource = entrySourceByVenue.get(id) ?? null;
+    const source = sourceByVenue.get(id) ?? venueEvidenceSource(null);
     out.set(
       id,
       readFailed && !claimsByVenue.has(id)
-        ? { ...NO_VENUE_EVIDENCE, entrySource }
-        : foldVenueEvidence(claimsByVenue.get(id) ?? [], entrySource),
+        ? { ...NO_VENUE_EVIDENCE, ...source }
+        : foldVenueEvidence(claimsByVenue.get(id) ?? [], source),
     );
   }
   return out;

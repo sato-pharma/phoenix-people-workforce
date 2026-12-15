@@ -27,7 +27,7 @@ import { stripComments } from "./support/comment-strip.ts";
 // `invoice`. 104 of those 123 read `verified` while nobody had ever stood in front of them.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const KINDS: DirectOrderFieldEvidenceGap[] = ["catalogue", "hand_entered", "invoice"];
+const KINDS: DirectOrderFieldEvidenceGap[] = ["catalogue", "hand_entered", "invoice", "location_on_file", "sheet_address"];
 
 function read(rel: string) {
   return readFileSync(new URL(rel, import.meta.url), "utf8");
@@ -58,7 +58,7 @@ function aFieldCaptureSilencesIt() {
 }
 
 /** Which gap, when there is no capture — the invoice fact is the more specific one, so it wins. */
-function theThreeKinds() {
+function theKinds() {
   assert.equal(
     directOrderFieldEvidenceGap({ entrySource: "catalogue", hasFieldCapture: false, validatedByInvoice: false }),
     "catalogue",
@@ -98,6 +98,21 @@ function theThreeKinds() {
       `an unrecognised entry source must not read as the distributor catalogue (${String(unknown)})`,
     );
   }
+  // A location nobody took for Direct Orders (owner, 2026-12-15) is said as exactly that, whatever list the
+  // venue came from — and one read off the sheet's address is never said to be a location somebody took.
+  const onRecord = (recordLocationSource: string, over: { hasFieldCapture?: boolean; validatedByInvoice?: boolean } = {}) =>
+    directOrderFieldEvidenceGap({ entrySource: "catalogue", hasFieldCapture: false, recordLocationSource, validatedByInvoice: false, ...over });
+  assert.equal(onRecord("distributor_address"), "sheet_address");
+  assert.equal(onRecord("marketing"), "location_on_file");
+  assert.equal(onRecord("phoenix_crm"), "location_on_file");
+  assert.equal(onRecord("marketing", { validatedByInvoice: true }), "invoice", "the invoice is still read first");
+  assert.equal(onRecord("marketing", { hasFieldCapture: true }), null, "and a capture still silences every line");
+  assert.match(DIRECT_ORDER_FIELD_EVIDENCE_GAP_SENTENCES.sheet_address, /can be off by a few hundred metres/);
+  assert.doesNotMatch(
+    `${DIRECT_ORDER_FIELD_EVIDENCE_GAP_LABELS.location_on_file} ${DIRECT_ORDER_FIELD_EVIDENCE_GAP_SENTENCES.location_on_file}`,
+    /visit|CRM|tablet|track/i,
+    "no screen hints that a location comes from a rep's visits",
+  );
 }
 
 /**
@@ -167,8 +182,8 @@ function loaderRules() {
   const singleBody = source.slice(singleStart, source.indexOf("\n}", singleStart) + 2);
   assert.match(singleBody, /\.eq\("pharmacy_id", pharmacyId\)/);
   assert.match(singleBody, /\.limit\(200\)/);
-  assert.match(singleBody, /\.from\("direct_order_pharmacies"\)\s*\.select\("entry_source"\)/);
-  assert.match(singleBody, /if \(error\) return \{ \.\.\.NO_VENUE_EVIDENCE, entrySource \}/);
+  assert.match(singleBody, /\.from\("direct_order_pharmacies"\)\s*\.select\("entry_source, record_location_source"\)/);
+  assert.match(singleBody, /if \(error\) return \{ \.\.\.NO_VENUE_EVIDENCE, \.\.\.source \}/);
 }
 
 /** The service asks the VENUE, not the single most-recent claim, and hands the answer to the screen. */
@@ -414,7 +429,7 @@ function theLineOnTheValidationDesk() {
 
 export async function runDirectOrderFieldEvidenceGapTests() {
   aFieldCaptureSilencesIt();
-  theThreeKinds();
+  theKinds();
   everyKindHasWords();
   loaderRules();
   serviceWiring();
