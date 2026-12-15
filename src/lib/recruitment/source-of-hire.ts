@@ -39,9 +39,10 @@
 
 import { normalizeChannelCode } from "@/lib/recruitment/outreach/channel-code";
 
-/** One hired application, flattened to just what attribution needs. */
+/** One hire, flattened to just what attribution needs. */
 export type HiredApplicationInput = {
-  applicationId: string;
+  /** Null for the many hires whose CV was never filed against a vacancy. */
+  applicationId: string | null;
   candidateId: string;
   employeeHrId: string | null;
   hiredAt: string | null;

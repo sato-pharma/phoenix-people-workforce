@@ -6,6 +6,8 @@ import {
   buildChannelEffectiveness,
   buildFunnel,
   firstHumanDecisionAt,
+  hiredCandidates,
+  interviewedCandidateIds,
   MIN_CHANNEL_CANDIDATES,
   offersMade,
 } from "../src/lib/recruitment/hiring-analytics.ts";
@@ -24,6 +26,8 @@ import {
  */
 export function runRecruitmentHiringAnalyticsTests() {
   const t = (hours: number) => new Date(Date.UTC(2026, 0, 1, hours)).toISOString();
+  /** The first `size` people of one pool, so a smaller group is always inside a larger one. */
+  const people = (size: number, from = 0) => new Set(Array.from({ length: size }, (_, index) => `p${from + index}`));
 
   // ── a batch sweep is not a decision ──────────────────────────────────────────────────────────
   {
@@ -179,11 +183,12 @@ export function runRecruitmentHiringAnalyticsTests() {
   // ── the funnel converts from the step ABOVE, not from the top ────────────────────────────────
   {
     const funnel = buildFunnel([
-      { label: "Candidates", count: 745 },
-      { label: "Applications", count: 14 },
-      { label: "Interviews", count: 1 },
-      { label: "Offers", count: 0 },
+      { label: "Candidates", people: people(745) },
+      { label: "Shortlisted", people: people(14) },
+      { label: "Interviewed", people: people(1) },
+      { label: "Hired", people: people(0) },
     ]);
+    assert.deepEqual(funnel.map((step) => step.count), [745, 14, 1, 0], "a step counts the people in it");
     assert.equal(funnel[0].conversionFromPrevious, null, "the first step has nothing to convert from");
     assert.ok(Math.abs((funnel[1].conversionFromPrevious ?? 0) - 14 / 745) < 1e-9);
     assert.ok(
@@ -192,13 +197,125 @@ export function runRecruitmentHiringAnalyticsTests() {
         + "is small",
     );
     assert.equal(funnel[3].conversionFromPrevious, 0, "a real zero is a zero, not a null");
+    assert.ok(funnel.every((step) => step.whyNoShare === null), "and a step with a share needs no excuse for one");
+  }
+
+  // ── "97 offers, 9700.0% of interviews" ───────────────────────────────────────────────────────
+  //
+  // What the card read on production on 2026-12-15: 712 candidates, 1 interview, 97 offers, 2 hired. Each
+  // count was divided by the one before it, and they came from tables that do not contain each other.
+  {
+    const funnel = buildFunnel([
+      { label: "Candidates", people: people(712) },
+      { label: "Interviewed", people: people(1) },
+      { label: "Offers", count: 97, whyNoShare: "Counts every offer letter." },
+      { label: "Hired", people: people(55) },
+    ]);
+    for (const step of funnel) {
+      assert.ok((step.conversionFromPrevious ?? 0) <= 1, `${step.label} must never print a share above 100%`);
+    }
+    const [, , offers, hired] = funnel;
+    assert.equal(offers.count, 97, "the count itself is right and stays on the card");
+    assert.equal(offers.conversionFromPrevious, null, "letters are not people out of the interview step");
+    assert.equal(offers.whyNoShare, "Counts every offer letter.", "and the card says so in the step's own words");
+    assert.equal(
+      hired.conversionFromPrevious,
+      null,
+      "55 of 97 would look believable and is still untrue - the step above cannot show these people are in it",
+    );
+    assert.match(hired.whyNoShare ?? "", /not a share of offers/, "a step given no words of its own still explains itself");
+  }
+
+  // ── a SMALLER count is not a subset, so size alone can never earn a share ────────────────────
+  {
+    const [, overlapping] = buildFunnel([
+      { label: "Interviewed", people: people(10) },
+      { label: "Hired", people: people(4, 8) }, // p8 to p11: two were interviewed, two never were
+    ]);
+    assert.equal(overlapping.count, 4);
+    assert.equal(
+      overlapping.conversionFromPrevious,
+      null,
+      "4 of 10 is under 100% and still false: two of the four did not come through the step above",
+    );
+    assert.ok(overlapping.whyNoShare, "so it says why instead");
+  }
+
+  // ── who sat an interview: people, from both places one is recorded ───────────────────────────
+  {
+    const now = new Date(t(10));
+    const booking = (candidate_id: string | null, hour: number, outcome: string | null) => ({
+      candidate_id,
+      outcome,
+      starts_at: t(hour),
+    });
+    const sat = interviewedCandidateIds(
+      [
+        booking("two-rounds", 1, "shortlisted"),
+        booking("two-rounds", 5, "rejected"),
+        booking("not-answered-yet", 2, null),
+        booking("did-not-come", 3, "did_not_come"),
+        booking("withdrew", 3, "withdrew"),
+        booking("no-answer", 3, "no_answer"),
+        booking("came-the-second-time", 3, "will_reschedule"),
+        booking("came-the-second-time", 6, "attended"),
+        booking("booked-for-later", 20, null),
+        booking(null, 4, "attended"), // somebody from outside Recruitment: no candidate record
+      ],
+      [
+        { candidateId: "two-rounds", scheduledAt: t(1), outcome: "passed" },
+        { candidateId: "only-on-the-application", scheduledAt: t(1), outcome: null },
+        { candidateId: "never-replied", scheduledAt: t(1), outcome: "no_response" },
+        { candidateId: "no-time-set", scheduledAt: null, outcome: null },
+      ],
+      now,
+    );
+    assert.deepEqual(
+      [...sat].sort(),
+      ["came-the-second-time", "not-answered-yet", "only-on-the-application", "two-rounds"],
+      "one person however many rounds, from either door; never a no-show, an interview still to come, or an outsider",
+    );
+  }
+
+  // ── a hire is the candidate's own status, with the application behind it where there is one ──
+  {
+    const application = (id: string, candidate_id: string, tag: string | null) => ({
+      attributed_channel_code: tag,
+      candidate_id,
+      converted_employee_hr_id: null,
+      id,
+      last_stage_changed_at: null,
+    });
+    const hired = hiredCandidates(
+      [
+        { id: "no-application", status: "hired" },
+        { id: "tagged", status: "hired" },
+        { id: "record-lags", status: "shortlisted" },
+        { id: "not-hired", status: "shortlisted" },
+      ],
+      [
+        application("a1", "tagged", null),
+        application("a2", "tagged", "PX-MRE"),
+        application("a3", "record-lags", null),
+      ],
+    );
+    assert.deepEqual(
+      hired.map(({ application: behind, candidate }) => [candidate.id, behind?.attributed_channel_code ?? null]),
+      [
+        ["no-application", null],
+        ["tagged", "PX-MRE"],
+        ["record-lags", null],
+      ],
+      "55 people were hired while 2 applications said so - a hire must not need an application, and one person "
+        + "with two of them is one hire that keeps its tag",
+    );
   }
 
   // ── a zero denominator mid-funnel must not divide ────────────────────────────────────────────
   {
     const funnel = buildFunnel([
-      { label: "Offers", count: 0 },
-      { label: "Hires", count: 0 },
+      { label: "Offers", people: people(0) },
+      { label: "Hires", people: people(0) },
     ]);
     assert.equal(
       funnel[1].conversionFromPrevious,
@@ -241,5 +358,9 @@ export function runRecruitmentHiringAnalyticsTests() {
       source.includes("offersMade("),
       "the Offers step must go through offersMade, so the rule stays testable",
     );
+    // The same defect on the interview step: 1 row in `ats_interviews` against 206 on the calendar.
+    for (const table of ['from("ats_interview_bookings")', 'from("ats_interviews")']) {
+      assert.ok(source.includes(table), `the interview step must read ${table} - an interview is recorded in two places`);
+    }
   }
 }
