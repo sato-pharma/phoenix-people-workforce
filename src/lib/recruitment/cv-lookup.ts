@@ -112,8 +112,12 @@ export const CV_LOOKUP_MIN_LENGTH = 3;
  */
 const CV_HALF_LIMIT = 1000;
 
-/** The folded-name function clamps at 1,000 too (its own `least(..., 1000)`); asked for exactly that, for the same reason. */
-const FOLDED_NAME_LIMIT = 1000;
+/**
+ * The folded-name search asks for the best 500 by PGroonga score. It is a ranked search, not a table read:
+ * a name typed into CV Lookup that matches more than 500 candidates is too short to be useful, and the
+ * result says so (`truncated`) exactly as the other two halves do.
+ */
+const FOLDED_NAME_LIMIT = 500;
 
 /**
  * The candidate's own row, as the application half searches it.
