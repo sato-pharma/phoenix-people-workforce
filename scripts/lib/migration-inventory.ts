@@ -2822,6 +2822,14 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // scripts/apply-sql-file.mjs on 13 Dec 2026 ({"applied":true}; the columns and index were already there).
   // Re-applying is a no-op (`add column if not exists`, `drop constraint if exists`, `create index if not exists`).
   "20261213223254_rep_field_coaching_acknowledgements.sql",
+  // A Satoslim chat marked answered by the team (owner, 15 Dec 2026). Three new nullable columns on
+  // public.satoslim_whatsapp_conversations (team_answered_through, team_answered_at, team_answered_by_hr_id); no row
+  // touched. Applied to both databases by scripts/apply-sql-file.mjs, which writes no ledger row (file md5
+  // 77030edc7369be8442903e01faabab3a). Read back on ozucdzovmcqvepbozvqf (project name Phoenix HR) on 15 Dec 2026:
+  // 3 of 3 columns in pg_attribute with the file's types, all nullable, and the md5 of each column comment equal to
+  // the file's. Staging (cifwmndunmlxjhyjugxa): the script reported it applied; NOT read back, its MCP refuses reads
+  // (-32600). Re-applying is a no-op (`add column if not exists`).
+  "20261215110224_satoslim_chat_answered_by_team.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };
