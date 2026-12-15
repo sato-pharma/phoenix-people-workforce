@@ -21,6 +21,7 @@
  */
 
 import { hrIdsMatch } from "@/lib/hr-id";
+import type { CrmDoctorProofSummary } from "@/lib/marketing-requests/crm-doctor-proof";
 import type { OrgSeat } from "@/lib/phoenix-crm/scope";
 
 /** The roles that choose from every area in the company — none of them holds a team of reps. */
@@ -117,6 +118,8 @@ export type CrmDoctorOption = {
   lineName: string | null;
   /** His validated place, copied into the desk-mode form when he is picked; null when he has none. */
   place: CrmCopiedPlace | null;
+  /** His Phoenix CRM validations with a location and a photo; null when he has none and must be captured. */
+  proof: CrmDoctorProofSummary | null;
   /**
    * The validated customers on file that already carry this CRM doctor — one per employee who
    * validated him (live, not merged away). Empty when nobody has validated him yet. The picker marks

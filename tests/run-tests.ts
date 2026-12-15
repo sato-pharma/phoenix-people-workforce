@@ -1013,6 +1013,7 @@ import { runMarketingRequestServiceTests } from "./marketing-request-service.tes
 import { runMarketingValidationDraftTests } from "./marketing-validation-draft.test.ts";
 import { runMarketingValidationSaveGateTests } from "./marketing-validation-save-gate.test.ts";
 import { runMarketingCrmDoctorPickTests } from "./marketing-crm-doctor-pick.test.ts";
+import { runMarketingCrmDoctorProofTests } from "./marketing-crm-doctor-proof.test.ts";
 import { runMarketingVenueTerritoryTests } from "./marketing-venue-territory.test.ts";
 import { runReportRpcGuardrailTests } from "./report-rpc-guardrails.test.ts";
 import { runMarketingReviewRoutingTests } from "./marketing-review-routing.test.ts";
@@ -5622,6 +5623,10 @@ await runTest(
 await runTest(
   "marketing customer validation picks the doctor from a rep's CRM list (area first, by hand; a typed doctor is flagged on every approval step; the GPS area is never replaced)",
   runMarketingCrmDoctorPickTests,
+);
+await runTest(
+  "a doctor a rep validated in Phoenix CRM needs no second photo in Customer Validation, and the approver sees that validation",
+  runMarketingCrmDoctorProofTests,
 );
 await runTest("marketing ROI live lifecycle stages (rejected never counts as committed)", runMarketingRoiLiveStagesTests);
 await runTest("marketing ROI tracker + coverage report audit (2026-10-09): attributed data, shared-sale dedupe, units, access", runMarketingRoiCoverageAuditTests);
