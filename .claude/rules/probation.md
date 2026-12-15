@@ -31,4 +31,4 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **A PROBATION THAT ENDED WITH NO DECISION STAYS ON THE EMPLOYEE-PORTAL TRACKER AS "OVERDUE DECISION", SORTED FIRST — `getProbationTrackerRows`, NEVER A CHANGE TO `getProbationRows`** (owner, 2026-10-26). The 90-day filter used to drop the row the day it ended while "Score a probationer" (it reads `probation_cases`) still listed the person. The tracker list adds back a lapsed row only when the person is still employed, has no pass/terminate decision and has an OPEN `probation_cases` row, flagged `overdue_decision`. The reminder sweep, CEO/HR tiles, Needs You count, exports and Double-Visit analytics keep `getProbationRows`; the admin tracker keeps it too. The tracker prints names, never the HR id. Pinned by `tests/probation-overdue-decision-tracker.test.ts`.
 <!-- module-memory:rules:end -->
 
-**Memory notes (6):** `.claude/module-notes/probation.md` — open it before acting on anything this module's notes may cover.
+**Memory notes (7):** `.claude/module-notes/probation.md` — open it before acting on anything this module's notes may cover.

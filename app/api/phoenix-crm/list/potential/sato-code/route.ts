@@ -10,7 +10,7 @@ import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// POST = the rep's manager writes the Sato code (DOP-######) of a linked direct-order pharmacy the system
+// POST = the rep's manager writes the Sato code of a linked direct-order pharmacy the system
 // could not match (owner, 13 Dec 2026). The code must already exist on the direct-order desk: Phoenix never
 // makes one here. Once written, only the System Administrator changes it.
 export async function POST(request: Request) {

@@ -905,6 +905,7 @@
   "migration-ledger-version-never-matches-the-filename": "database",
   "migration-timestamp-collides-across-parallel-branches": "database",
   "migration-timestamp-collision-hazard": "database",
+  "milestone-cards-are-made-from-the-code-one-at-a-time": "probation",
   "mm-incentive-hidden-policy": "incentives",
   "mm-portal-audit-2026-06-27": "portal",
   "module-audit-2026-08-01-digest": "platform",

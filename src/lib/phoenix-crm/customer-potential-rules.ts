@@ -15,7 +15,7 @@
  *   - recommended pharmacies are every pharmacy with a known location, nearest first;
  *   - a pharmacy added by hand needs its name, its location, and a Pharma Overseas code, an Ibn Sina code or
  *     the direct-order mark — and is refused past 1,500 m too;
- *   - a direct-order pharmacy already holds a Sato code (DOP-######): the system finds it, or the rep's
+ *   - a direct-order pharmacy already holds a Sato code (`SATO_CODE_SHAPE`): the system finds it, or the rep's
  *     manager writes it; Phoenix never makes a new one here;
  *   - a direct-order pharmacy the rep adds by hand needs only its name and its captured location — never a
  *     Pharma Overseas or an Ibn Sina code from him. It is NOT linked until its Sato code is on it: then the
@@ -130,14 +130,35 @@ export function firstAlreadySaved(entries: ReadonlyArray<PotentialEntry>, saved:
 // ── The Sato code ──────────────────────────────────────────────────────────────────────────────
 
 /**
+ * The shape of a Sato code: a direct-order pharmacy's own code on the direct-order desk. Three kinds are live:
+ *   - DOP-000123 — registered on the desk itself;
+ *   - PHX-MP-021AD25EE2 — validated in marketing and crossed over by itself (`buildMarketingVenuePhoenixCode`:
+ *     up to ten letters or digits, then -2, -3 … when that code is already taken);
+ *   - PHX-MT-133F06A467 — moved over from marketing by hand.
+ * 🔴 The check on `phoenix_crm_customer_pharmacy_links.sato_code` holds this same text. While it knew only the
+ * first kind, linking any of the other two was refused ("Could not link the pharmacies", 15 Dec 2026). A new kind
+ * of code goes here and in a migration together.
+ */
+export const SATO_CODE_SHAPE = /^(DOP-[0-9]{6}|PHX-M[PT]-[A-Z0-9]{1,10}(-[2-9])?)$/;
+
+/** How a Sato code looks, for the manager who types one. */
+export const SATO_CODE_EXAMPLES = "DOP-000123 or PHX-MP-021AD25EE2";
+
+/**
  * A direct-order pharmacy's Sato code as the manager typed it: "DOP-000123", "dop 123", "123" all read as
- * "DOP-000123". Anything else is not a code. Phoenix never makes a code here — the code must already exist.
+ * "DOP-000123", and "phx mp 021ad25ee2" as "PHX-MP-021AD25EE2". Anything else is not a code. Phoenix never makes
+ * a code here — the code must already exist.
  */
 export function normalizeSatoCode(raw: unknown): string | null {
   const text = String(raw ?? "")
     .trim()
     .toUpperCase()
     .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+  const marketing = /^PHX[\s\-_]*(M[PT])[\s\-_]*([A-Z0-9]+)(?:[\s\-_]+([0-9]))?$/.exec(text);
+  if (marketing) {
+    const code = `PHX-${marketing[1]}-${marketing[2]}${marketing[3] ? `-${marketing[3]}` : ""}`;
+    return SATO_CODE_SHAPE.test(code) ? code : null;
+  }
   const match = /^(?:DOP)?[\s\-_]*0*(\d{1,6})$/.exec(text);
   if (!match) return null;
   const digits = match[1];

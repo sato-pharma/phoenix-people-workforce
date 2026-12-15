@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
@@ -22,11 +22,13 @@ import {
   pharmacyTooFarText,
   potentialByPharmacy,
   potentialText,
+  SATO_CODE_SHAPE,
   slotsLeft,
   type PotentialEntry,
 } from "../src/lib/phoenix-crm/customer-potential-rules.ts";
 import { buildPotentialBoard, POTENTIAL_BOARD_PATHS, potentialBoardAudience } from "../src/lib/phoenix-crm/server/customer-potential-board.ts";
 import { manualLinkRow } from "../src/lib/phoenix-crm/server/customer-potential.ts";
+import { buildMarketingVenuePhoenixCode } from "../src/lib/marketing-requests/direct-order-venue-sync.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
 function read(path: string): string {
@@ -170,6 +172,56 @@ function aDirectOrderPharmacyIsLinkedOnlyWithItsSatoCode() {
   assert.match(server, /insert\(await withDeskCodes\(rows\)\)/, "a link saved with its Sato code carries the desk's codes");
   assert.match(server, /readDirectOrderDistributorCodes\(\[found\.id\]\)/, "the manager's Sato code brings the desk's codes");
   assert.match(server, /\.\.\.deskCodeStamp\(desk\.get\(found\.id\) \?\? \[\]\)/, "and they ride the same stamp to every customer waiting on it");
+}
+
+// 🔴 EVERY CODE THE DIRECT-ORDER DESK HOLDS CAN BE LINKED (15 Dec 2026). The table accepted only DOP-######, so a rep who
+// picked a pharmacy that crossed from marketing was told "Could not link the pharmacies" — 166 live pharmacies.
+function everyDeskCodeCanBeLinked() {
+  // The check as the database holds it: the newest migration that writes it.
+  const folder = "supabase/migrations";
+  const checks = readdirSync(folder)
+    .filter((file) => file.endsWith(".sql"))
+    .sort()
+    .map((file) => readFileSync(`${folder}/${file}`, "utf8").replace(/--.*$/gm, ""))
+    .filter((sql) => sql.includes("phoenix_crm_customer_pharmacy_links"))
+    .flatMap((sql) => [...sql.matchAll(/check \(sato_code is null or sato_code ~ '([^']+)'\)/g)].map((match) => match[1]));
+  assert.ok(checks.length > 0, "the table's check on the Sato code is found");
+  const accepted = new RegExp(checks[checks.length - 1]);
+
+  const marketingId = "6c1f0000-0000-0000-0000-00000000abcd";
+  const deskCodes = [
+    "DOP-000123",
+    "PHX-MP-021AD25EE2", // صيدلية نبيل, the one refused on 15 Dec 2026
+    "PHX-MT-133F06A467",
+    buildMarketingVenuePhoenixCode(null, marketingId),
+    buildMarketingVenuePhoenixCode("142301", marketingId),
+    buildMarketingVenuePhoenixCode("GIZ000123", marketingId),
+    buildMarketingVenuePhoenixCode("MP-00012", marketingId, 1),
+    buildMarketingVenuePhoenixCode(null, marketingId, 3),
+  ];
+  for (const code of deskCodes) {
+    assert.ok(accepted.test(code), `🔴 the table accepts ${code}`);
+    assert.equal(normalizeSatoCode(code), code, `a manager can type ${code}`);
+  }
+  for (const code of ["", "DOP-123", "PHX-MP-", "PHX-MX-021AD25EE2", "PHX-MP-021AD25EE2F", "phx-mp-021ad25ee2", "0001513103"]) {
+    assert.equal(accepted.test(code), false, `the table still refuses "${code}"`);
+  }
+  assert.equal(checks[checks.length - 1], SATO_CODE_SHAPE.source, "🔴 the table and the screen hold one shape");
+
+  assert.equal(normalizeSatoCode("phx mp 021ad25ee2"), "PHX-MP-021AD25EE2");
+  assert.equal(normalizeSatoCode("phx-mp-٠٢١ad25ee2"), "PHX-MP-021AD25EE2", "Arabic digits read as the same code");
+  assert.equal(normalizeSatoCode("PHX-MP-"), null);
+  assert.equal(normalizeSatoCode("PHX-MP-021AD25EE2F"), null, "eleven letters is no code");
+
+  // Added by hand, matched by the system: the same code goes on the link.
+  const point = { lat: 30.045, lon: 31.2357 };
+  const matched = manualLinkRow(
+    { name: "صيدلية نبيل", codes: {}, directOrder: true, pin: { ...point, accuracyMeters: 12 } },
+    [{ lat: 30.0444, lon: 31.2357 }],
+    [{ kind: "marketing_pharmacy", id: "m1", name: "صيدلية نبيل", ...point, directOrderPharmacyId: "d1", satoCode: "PHX-MP-021AD25EE2" }],
+  );
+  assert.equal(matched.sato_code, "PHX-MP-021AD25EE2");
+  assert.ok(accepted.test(String(matched.sato_code)), "🔴 and the table accepts it");
 }
 
 function whoReadsTheBoard() {
@@ -327,6 +379,7 @@ function atLeastTwoPharmaciesBeforeThePotential() {
 export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theRules();
   aDirectOrderPharmacyIsLinkedOnlyWithItsSatoCode();
+  everyDeskCodeCanBeLinked();
   whoReadsTheBoard();
   theBoard();
   theScreensHoldTheirGates();
