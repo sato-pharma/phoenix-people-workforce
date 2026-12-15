@@ -3858,6 +3858,30 @@ ALTER FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit
 COMMENT ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) IS 'Candidates nearest in meaning to a query vector, best first, at most 100. Service role only; gated in the app by cv_lookup:read.';
 
 --
+-- Name: ats_match_cv_embeddings_bge_m3(extensions.vector, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer DEFAULT 25) RETURNS TABLE(candidate_id uuid, similarity double precision)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public', 'extensions'
+    SET statement_timeout TO '10s'
+    AS $$
+  select e.candidate_id,
+         1 - (e.embedding <=> p_query) as similarity
+    from public.ats_candidate_cv_embeddings_bge_m3 e
+   order by e.embedding <=> p_query
+   limit greatest(1, least(coalesce(p_limit, 25), 100));
+$$;
+
+ALTER FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) IS 'Candidates nearest in meaning to a bge-m3 query vector, best first, at most 100. Service role only; gated in the app by cv_lookup:read.';
+
+--
 -- Name: ats_merge_screening_answer(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -4041,6 +4065,30 @@ ALTER FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) OW
 --
 
 COMMENT ON FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) IS 'Candidates whose newest CV reading contains EVERY term in the query (substring, case-insensitive). AND not OR, because "pharmacist cairo" means both. Substring and not tsvector, because a recruiter types "cardio" and a lexeme match would silently return nothing. Returns the candidate id and a snippet of what was searched. Reads only; applies no permission of its own — the caller is the service, which asserts candidates:read first.';
+
+--
+-- Name: ats_search_candidate_names_folded(text, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer DEFAULT 200) RETURNS TABLE(candidate_id uuid)
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  select c.id
+    from public.ats_candidates c
+   where public.phx_arabic_fold(p_query) <> ''
+     and public.phx_arabic_fold(coalesce(c.full_name, '')) operator(extensions.&@) public.phx_arabic_fold(p_query)
+   order by extensions.pgroonga_score(c.tableoid, c.ctid) desc, c.id
+   limit greatest(1, least(coalesce(p_limit, 200), 1000));
+$$;
+
+ALTER FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_search_candidate_names_folded(p_query text, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) IS 'Candidates whose folded full_name contains the folded query (PGroonga &@), best first, at most 1,000. Reads only; applies no permission of its own — the caller is CV Lookup, which asserts cv_lookup:read first.';
 
 --
 -- Name: ats_set_answer_mark(uuid, text, text); Type: FUNCTION; Schema: public; Owner: postgres
@@ -7107,6 +7155,21 @@ end;
 $$;
 
 ALTER FUNCTION public.generate_report_it_number() OWNER TO postgres;
+
+--
+-- Name: geo_open_hexagon_facts_for(text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.geo_open_hexagon_facts_for(cells text[]) RETURNS TABLE(cell text, population integer, pharmacies integer)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select f.cell, f.population, f.pharmacies
+  from public.geo_open_hexagon_facts f
+  where f.cell = any(cells);
+$$;
+
+ALTER FUNCTION public.geo_open_hexagon_facts_for(cells text[]) OWNER TO postgres;
 
 --
 -- Name: hiring_pack_custom_templates_archived_is_permanent(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -24534,6 +24597,38 @@ CREATE FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by
 $$;
 
 ALTER FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by_hr_id text, p_employee_hr_id text, p_gross_salary numeric, p_fuel_allowance numeric, p_extra_cost_of_living numeric, p_base_salary numeric, p_basic_salary numeric, p_net_salary numeric, p_social_insurance numeric, p_taxes numeric, p_compensation_lines jsonb) OWNER TO postgres;
+
+--
+-- Name: phx_arabic_fold(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_arabic_fold(p_text text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $$
+  select btrim(
+    regexp_replace(
+      lower(
+        translate(
+          translate(
+            translate(
+              regexp_replace(normalize(coalesce(p_text, ''), NFKC), '[ً-ْٰـ]', '', 'g'),
+              U&'\0623\0625\0622\0671', U&'\0627\0627\0627\0627'),
+            U&'\0649', U&'\064A'),
+          U&'\0629', U&'\0647')
+      ),
+      '\s+', ' ', 'g'
+    )
+  );
+$$;
+
+ALTER FUNCTION public.phx_arabic_fold(p_text text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_arabic_fold(p_text text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_arabic_fold(p_text text) IS 'One spelling for an Arabic (or Latin) name: NFKC, harakat/superscript alef/tatweel removed, أ إ آ ٱ → ا, ى → ي, ة → ه, lower-cased, whitespace collapsed. CAMeL Tools normalisation (MIT, CAMeL Lab, NYU Abu Dhabi). SQL twin of foldArabic (src/lib/text/arabic-fold.ts); tests/arabic-fold.test.ts pins the two together.';
 
 --
 -- Name: phx_assert_master_brick_in_block(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -53967,6 +54062,26 @@ ALTER TABLE public.ats_candidate_cv_embeddings OWNER TO postgres;
 COMMENT ON TABLE public.ats_candidate_cv_embeddings IS 'One meaning vector per candidate CV (OpenAI text-embedding-3-small, 1536 dims), built from professional content only — never name, phone, e-mail, national ID or address. Service role only. src/lib/recruitment/cv-meaning-search.ts';
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.ats_candidate_cv_embeddings_bge_m3 (
+    candidate_id uuid NOT NULL,
+    embedding extensions.vector(1024) NOT NULL,
+    source_hash text NOT NULL,
+    model text NOT NULL,
+    embedded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.ats_candidate_cv_embeddings_bge_m3 OWNER TO postgres;
+
+--
+-- Name: TABLE ats_candidate_cv_embeddings_bge_m3; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.ats_candidate_cv_embeddings_bge_m3 IS 'One meaning vector per candidate CV in Cloudflare Workers AI bge-m3 space (1024 dims), the second reader behind OpenAI. Built from professional content only — never name, phone, e-mail, national ID or address. Service role only. src/lib/recruitment/cv-meaning-vectors.ts';
+
+--
 -- Name: ats_candidate_cv_extractions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -63941,6 +64056,30 @@ ALTER TABLE public.geo_locations ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDE
     NO MAXVALUE
     CACHE 1
 );
+
+--
+-- Name: geo_open_hexagon_facts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.geo_open_hexagon_facts (
+    cell text NOT NULL,
+    population integer DEFAULT 0 NOT NULL,
+    pharmacies integer DEFAULT 0 NOT NULL,
+    population_release text,
+    pharmacies_release text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT geo_open_hexagon_facts_cell_check CHECK ((cell ~ '^[0-9a-f]{15}$'::text)),
+    CONSTRAINT geo_open_hexagon_facts_pharmacies_check CHECK ((pharmacies >= 0)),
+    CONSTRAINT geo_open_hexagon_facts_population_check CHECK ((population >= 0))
+);
+
+ALTER TABLE public.geo_open_hexagon_facts OWNER TO postgres;
+
+--
+-- Name: TABLE geo_open_hexagon_facts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.geo_open_hexagon_facts IS 'Open-data facts per H3 resolution-7 cell in Egypt: Kontur population (CC BY 4.0) and Overture Maps pharmacy places. Market facts only — never added to the AM, PM or Pharmacies customer counts.';
 
 --
 -- Name: headwind_enrollment_template; Type: TABLE; Schema: public; Owner: postgres
@@ -79140,6 +79279,13 @@ ALTER TABLE ONLY public.ats_candidate_comments
     ADD CONSTRAINT ats_candidate_comments_pkey PRIMARY KEY (id);
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3 ats_candidate_cv_embeddings_bge_m3_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_candidate_cv_embeddings_bge_m3
+    ADD CONSTRAINT ats_candidate_cv_embeddings_bge_m3_pkey PRIMARY KEY (candidate_id);
+
+--
 -- Name: ats_candidate_cv_embeddings ats_candidate_cv_embeddings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -80986,6 +81132,13 @@ ALTER TABLE ONLY public.field_workforce_compliance_monthly_summary
 
 ALTER TABLE ONLY public.geo_locations
     ADD CONSTRAINT geo_locations_pkey PRIMARY KEY (id);
+
+--
+-- Name: geo_open_hexagon_facts geo_open_hexagon_facts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.geo_open_hexagon_facts
+    ADD CONSTRAINT geo_open_hexagon_facts_pkey PRIMARY KEY (cell);
 
 --
 -- Name: headwind_enrollment_template headwind_enrollment_template_configuration_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -85294,6 +85447,12 @@ CREATE INDEX ats_candidate_call_results_candidate_idx ON public.ats_candidate_ca
 CREATE INDEX ats_candidate_comments_candidate_idx ON public.ats_candidate_comments USING btree (candidate_id, created_at DESC);
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3_embedding_hnsw_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_candidate_cv_embeddings_bge_m3_embedding_hnsw_idx ON public.ats_candidate_cv_embeddings_bge_m3 USING hnsw (embedding extensions.vector_cosine_ops);
+
+--
 -- Name: ats_candidate_cv_embeddings_embedding_hnsw_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -85430,6 +85589,12 @@ CREATE INDEX ats_candidates_current_job_title_idx ON public.ats_candidates USING
 --
 
 CREATE INDEX ats_candidates_folder_idx ON public.ats_candidates USING btree (folder_kind, folder_key) WHERE (folder_filed_at IS NOT NULL);
+
+--
+-- Name: ats_candidates_full_name_folded_pgroonga_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_candidates_full_name_folded_pgroonga_idx ON public.ats_candidates USING pgroonga (public.phx_arabic_fold(COALESCE(full_name, ''::text))) WITH (tokenizer='TokenBigramSplitSymbolAlphaDigit');
 
 --
 -- Name: ats_candidates_manager_notified_group_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95035,6 +95200,13 @@ ALTER TABLE ONLY public.ats_candidate_call_results
     ADD CONSTRAINT ats_candidate_call_results_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3 ats_candidate_cv_embeddings_bge_m3_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_candidate_cv_embeddings_bge_m3
+    ADD CONSTRAINT ats_candidate_cv_embeddings_bge_m3_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
+
+--
 -- Name: ats_candidate_cv_embeddings ats_candidate_cv_embeddings_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -99305,6 +99477,12 @@ ALTER TABLE public.ats_candidate_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ats_candidate_cv_embeddings ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.ats_candidate_cv_embeddings_bge_m3 ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ats_candidate_cv_extractions; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -101611,6 +101789,12 @@ CREATE POLICY geo_locations_write_insert ON public.geo_locations FOR INSERT TO a
 --
 
 CREATE POLICY geo_locations_write_update ON public.geo_locations FOR UPDATE TO authenticated USING (private.phx_can_manage_geo()) WITH CHECK (private.phx_can_manage_geo());
+
+--
+-- Name: geo_open_hexagon_facts; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.geo_open_hexagon_facts ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: headwind_enrollment_template; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -106850,6 +107034,13 @@ REVOKE ALL ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector,
 GRANT ALL ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) TO service_role;
 
 --
+-- Name: FUNCTION ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) TO service_role;
+
+--
 -- Name: FUNCTION ats_merge_screening_answer(p_candidate_id uuid, p_key text, p_value text, p_marked_by_hr_id text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -106876,6 +107067,13 @@ GRANT ALL ON FUNCTION public.ats_revert_candidate_status(p_candidate_ids uuid[],
 
 REVOKE ALL ON FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) TO service_role;
+
+--
+-- Name: FUNCTION ats_search_candidate_names_folded(p_query text, p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) TO service_role;
 
 --
 -- Name: FUNCTION ats_set_answer_mark(p_candidate_id uuid, p_key text, p_marked_by_hr_id text); Type: ACL; Schema: public; Owner: postgres
@@ -107354,6 +107552,13 @@ GRANT ALL ON FUNCTION public.generate_employee_lifecycle_notifications(p_employe
 REVOKE ALL ON FUNCTION public.generate_report_it_number() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.generate_report_it_number() TO authenticated;
 GRANT ALL ON FUNCTION public.generate_report_it_number() TO service_role;
+
+--
+-- Name: FUNCTION geo_open_hexagon_facts_for(cells text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.geo_open_hexagon_facts_for(cells text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.geo_open_hexagon_facts_for(cells text[]) TO service_role;
 
 --
 -- Name: FUNCTION hiring_pack_custom_templates_archived_is_permanent(); Type: ACL; Schema: public; Owner: postgres
@@ -108744,6 +108949,12 @@ GRANT ALL ON FUNCTION public.phx_apply_vacation_step_decision(p_request_id uuid,
 
 REVOKE ALL ON FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by_hr_id text, p_employee_hr_id text, p_gross_salary numeric, p_fuel_allowance numeric, p_extra_cost_of_living numeric, p_base_salary numeric, p_basic_salary numeric, p_net_salary numeric, p_social_insurance numeric, p_taxes numeric, p_compensation_lines jsonb) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by_hr_id text, p_employee_hr_id text, p_gross_salary numeric, p_fuel_allowance numeric, p_extra_cost_of_living numeric, p_base_salary numeric, p_basic_salary numeric, p_net_salary numeric, p_social_insurance numeric, p_taxes numeric, p_compensation_lines jsonb) TO service_role;
+
+--
+-- Name: FUNCTION phx_arabic_fold(p_text text); Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON FUNCTION public.phx_arabic_fold(p_text text) TO service_role;
 
 --
 -- Name: FUNCTION phx_assert_master_brick_in_block(); Type: ACL; Schema: public; Owner: postgres
@@ -111838,6 +112049,12 @@ GRANT ALL ON SEQUENCE public.ats_candidate_comments_id_seq TO service_role;
 GRANT ALL ON TABLE public.ats_candidate_cv_embeddings TO service_role;
 
 --
+-- Name: TABLE ats_candidate_cv_embeddings_bge_m3; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ats_candidate_cv_embeddings_bge_m3 TO service_role;
+
+--
 -- Name: TABLE ats_candidate_cv_extractions; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113588,6 +113805,12 @@ GRANT ALL ON TABLE public.geo_locations TO service_role;
 GRANT ALL ON SEQUENCE public.geo_locations_id_seq TO anon;
 GRANT ALL ON SEQUENCE public.geo_locations_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.geo_locations_id_seq TO service_role;
+
+--
+-- Name: TABLE geo_open_hexagon_facts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.geo_open_hexagon_facts TO service_role;
 
 --
 -- Name: TABLE headwind_enrollment_template; Type: ACL; Schema: public; Owner: postgres
