@@ -12,10 +12,17 @@
 //
 // Import-free on purpose: the test loads it with no alias loader, and nothing in it touches IO.
 
-/** Under this much available memory the host has no room left before it swaps hard. */
-export const LOW_MEMORY_MB = 100;
+/**
+ * Under this much available memory the host is on its way to a freeze. It was 100 until 15 Dec 2026, when
+ * production stopped answering at 157 MB with the alarm still silent: free memory fell from 1,904 MB to 313
+ * in seven minutes, and the freeze came twelve minutes after it passed this line. Of that day's 977 readings
+ * 21 were under it, in four runs, and only the run that ended in the freeze lasted five minutes.
+ */
+export const LOW_MEMORY_MB = 400;
 /** Consecutive one-minute readings under LOW_MEMORY_MB before anyone is paged. */
 export const LOW_MEMORY_MINUTES = 5;
+/** The shortest time between two connection refreshes. That day's fastest fall filled the host in five minutes. */
+export const CONNECTION_REFRESH_GAP_MINUTES = 5;
 /** The ROOT disk (system, logs), not /data. It sat at 1,210 MB free on 28 Oct, 88 % full. */
 export const LOW_ROOT_DISK_MB = 500;
 
@@ -319,6 +326,16 @@ export function assessDbHostAlarms(state: DbHostAlarmState, sample: DbHostSample
   return raised;
 }
 
+/**
+ * Whether this reading should make Phoenix refresh the API's database connections, which hand their memory
+ * back when they close. The FIRST low reading is enough: a refresh costs nobody anything (no request failed
+ * in the five of 15 Dec 2026), and waiting for five readings is what the alarm is for.
+ */
+export function shouldRefreshConnections(sample: DbHostSample, lastRefreshAtMs: number | null, nowMs: number): boolean {
+  if (sample.memAvailableMb == null || sample.memAvailableMb >= LOW_MEMORY_MB) return false;
+  return lastRefreshAtMs == null || nowMs - lastRefreshAtMs >= CONNECTION_REFRESH_GAP_MINUTES * 60_000;
+}
+
 function mb(value: number | null): string {
   return value == null ? "unknown" : `${value.toLocaleString("en-US")} MB`;
 }
@@ -330,9 +347,11 @@ export function dbHostAlarmMessage(kind: DbHostAlarmKind, sample: DbHostSample):
       message:
         `The production database server has had less than ${LOW_MEMORY_MB} MB of memory available for ` +
         `${LOW_MEMORY_MINUTES} minutes in a row: ${mb(sample.memAvailableMb)} available of ${mb(sample.memTotalMb)}, ` +
-        `swap ${mb(sample.swapUsedMb)} used of ${mb(sample.swapTotalMb)}. Nothing is changed automatically. ` +
-        `The database's size is decided on Supabase's Compute and Disk screen.`,
-      title: "The production database server is almost out of memory",
+        `swap ${mb(sample.swapUsedMb)} used of ${mb(sample.swapTotalMb)}. Phoenix has tried refreshing the database's ` +
+        `connections, which normally frees memory within a minute or two, and it is still low. If it keeps ` +
+        `falling, Phoenix stops answering until the database restarts. The database's size is decided on ` +
+        `Supabase's Compute and Disk screen.`,
+      title: "The production database server is running out of memory",
     };
   }
   return {
