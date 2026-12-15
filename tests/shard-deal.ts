@@ -41,7 +41,8 @@ export const KNOWN_SLOW_TESTS_MS: Readonly<Record<string, number>> = {
   runUnknownFlagGatesTests: 12_000,
   // Grown since the October table and missing from it: read off the "Slowest:" lines of run 49599265858
   // (15 Dec 2026). An unlisted slow test is dealt as 95 ms, so its shard runs long and sets the wait.
-  runSecretScanPushGuardTests: 12_700,
+  // 12,700 until its cases shared one process; scaled by the spare laptop's 6.5 s to 3.0 s, not yet read on CI.
+  runSecretScanPushGuardTests: 5_900,
   runMemoryIndexReachabilityTests: 11_300,
   runNotificationTypeRegistryTests: 5_800,
   runLocalTypecheckGuardTests: 11_200,

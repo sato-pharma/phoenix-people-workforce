@@ -10,9 +10,12 @@
 //
 // The end-to-end cases drive the real hook as a subprocess with a FAKE gitleaks first on PATH that
 // only records the folder it ran in, so they pass the same on a runner with no gitleaks at all.
+//
+// They run in ONE process, `tests/support/bash-guard-driver.mjs`: 131 starts of the hook were most of this
+// test's 12.7 s on CI (15 Dec 2026). Section 5b starts it for real and holds the two to the same answer.
 
 import { strict as assert } from "node:assert";
-import { execFileSync } from "node:child_process";
+import { type ChildProcess, execFileSync, fork } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
@@ -123,15 +126,55 @@ function fakeGitleaksEnv(root: string, log: string): NodeJS.ProcessEnv {
   return env;
 }
 
-function runGuard(cwd: string, command: string, env: NodeJS.ProcessEnv, toolName = "Bash"): string {
+const guardPayload = (cwd: string, command: string, toolName: string) =>
+  JSON.stringify({ tool_name: toolName, cwd, tool_input: { command } });
+
+/** The hook started as a process of its own, the way Claude Code starts one. */
+function startGuard(cwd: string, command: string, env: NodeJS.ProcessEnv, toolName = "Bash"): string {
   return execFileSync(process.execPath, [guardPath], {
     cwd,
-    input: JSON.stringify({ tool_name: toolName, cwd, tool_input: { command } }),
+    input: guardPayload(cwd, command, toolName),
     encoding: "utf8",
     env,
     stdio: ["pipe", "pipe", "pipe"],
     timeout: 60000,
   });
+}
+
+type GuardRunner = (cwd: string, command: string, env: NodeJS.ProcessEnv, toolName?: string) => Promise<string>;
+
+/** The same hook file run from the top for each command, in one process. A guard that did not finish rejects. */
+function sharedGuard(): { runGuard: GuardRunner; stop: () => Promise<void> } {
+  const child: ChildProcess = fork(resolve("tests/support/bash-guard-driver.mjs"), [], { execArgv: [], stdio: ["ignore", "ignore", "inherit", "ipc"] });
+  const gone = new Promise<void>((done) => child.once("exit", () => done()));
+  let runs = 0;
+  return {
+    runGuard: (cwd, command, env, toolName = "Bash") =>
+      new Promise((answered, failed) => {
+        const id = ++runs;
+        const settle = (act: () => void) => {
+          clearTimeout(timer);
+          child.off("message", onMessage);
+          child.off("exit", onExit);
+          act();
+        };
+        const onMessage = (reply: { id: number; stdout?: string; error?: string }) => {
+          if (reply.id !== id) return;
+          const { stdout, error } = reply;
+          settle(() => (stdout === undefined ? failed(new Error(`${error} — on: ${command}`)) : answered(stdout)));
+        };
+        const onExit = () => settle(() => failed(new Error(`the guard's process ended — on: ${command}`)));
+        const timer = setTimeout(() => settle(() => failed(new Error(`no answer in 60 s — on: ${command}`))), 60000);
+        child.on("message", onMessage);
+        child.on("exit", onExit);
+        child.send({ id, cwd, env, payload: guardPayload(cwd, command, toolName) });
+      }),
+    // Waited for, because Windows will not remove a folder a live process is sitting in.
+    stop: async () => {
+      child.kill();
+      await gone;
+    },
+  };
 }
 
 /** The command bash-guard rewrote it to, or "" when it did not rewrite it. */
@@ -174,8 +217,9 @@ function processAlive(pid: number): boolean {
   }
 }
 
-export function runSecretScanPushGuardTests(): void {
+export async function runSecretScanPushGuardTests(): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), "phx-secret-scan-"));
+  const { runGuard, stop } = sharedGuard();
   try {
     // 1. The cap fits inside the dispatcher's 90s budget, with room for every other guard.
     assert.ok(
@@ -236,24 +280,48 @@ export function runSecretScanPushGuardTests(): void {
     const elsewhere = join(root, "elsewhere"); // the session's cwd: no .gitleaks.toml
     mkdirSync(elsewhere, { recursive: true });
 
-    runGuard(elsewhere, `cd "${ahead}" && git push -u origin codex/probe`, env);
+    await runGuard(elsewhere, `cd "${ahead}" && git push -u origin codex/probe`, env);
     let seen = scannedFolders(log);
     assert.equal(seen.length, 1, `cd <repo> && git push must scan that repo once; scanned: ${JSON.stringify(seen)}`);
     assert.ok(same(seen[0], ahead), `it must scan the cd target, not the session cwd; scanned ${seen[0]}`);
 
     rmSync(log, { force: true });
-    runGuard(ahead, "git push -u origin codex/probe", env);
+    await runGuard(ahead, "git push -u origin codex/probe", env);
     seen = scannedFolders(log);
     assert.equal(seen.length, 1, "a push with no cd still scans the session's own folder");
 
+    // 5b. The shared process answers as a hook started on its own does: a scan, a scan that found something, a
+    // push with nothing to scan, a refusal, a rewrite, and a command that is not a push.
+    const bothWays: Array<[string, string, string, NodeJS.ProcessEnv]> = [
+      ["a scan", elsewhere, `cd "${ahead}" && git push`, env],
+      ["a finding", ahead, "git push", { ...env, PHX_FAKE_GITLEAKS_EXIT: "1" }],
+      ["nothing to scan", behind, "git push", env],
+      ["a refusal", ahead, 'git commit -m "add it" && git push -f', env],
+      ["a rewrite", ahead, 'git commit -m "add it" && git push', env],
+      ["not a push", ahead, "git status", env],
+    ];
+    const answers = new Set<string>();
+    for (const [label, cwd, command, caseEnv] of bothWays) {
+      const reads: Array<{ stdout: string; folders: string[]; ranges: string[] }> = [];
+      for (const run of [startGuard, runGuard]) {
+        rmSync(log, { force: true });
+        rmSync(`${log}.ranges`, { force: true });
+        const stdout = await run(cwd, command, caseEnv);
+        reads.push({ stdout, folders: scannedFolders(log), ranges: scannedRanges(log) });
+      }
+      assert.deepEqual(reads[1], reads[0], `HEADLINE: ${label}: the shared process must answer as a real start does`);
+      answers.add(JSON.stringify(reads[0]));
+    }
+    assert.ok(answers.size >= 5, `these cases must not all be one answer; got ${answers.size}`);
+
     // 6. ...and a branch with nothing past origin/main is not scanned at all.
     rmSync(log, { force: true });
-    runGuard(elsewhere, `cd "${behind}" && git push`, env);
+    await runGuard(elsewhere, `cd "${behind}" && git push`, env);
     assert.deepEqual(scannedFolders(log), [], "a push with no new commits must not run the scanner");
 
     // 7. The stand-down still skips it.
     rmSync(log, { force: true });
-    runGuard(elsewhere, `PHX_SECRETS_OK=1 cd "${ahead}" && git push`, env);
+    await runGuard(elsewhere, `PHX_SECRETS_OK=1 cd "${ahead}" && git push`, env);
     assert.deepEqual(scannedFolders(log), [], "PHX_SECRETS_OK=1 skips the scan");
 
     // 8. The gap of 3 Nov 2026: one command that commits AND pushes. The hook runs before any of it,
@@ -266,7 +334,7 @@ export function runSecretScanPushGuardTests(): void {
     // refused. `behind` sits on `main`, which is never a rewrite target, so it stays refused.
     const exactShape = 'git add leak.ts && git commit -m "add it" && git push -u origin codex/probe';
     rmSync(log, { force: true });
-    const onMain = refusalOf(runGuard(behind, exactShape, env));
+    const onMain = refusalOf(await runGuard(behind, exactShape, env));
     assert.match(onMain, /C12/, "git add && git commit && git push from main must still be refused");
     assert.match(onMain, /two commands/i, "the refusal must say how to get past it");
     assert.deepEqual(scannedFolders(log), [], "there is nothing worth scanning yet, so it refuses without scanning");
@@ -277,7 +345,7 @@ export function runSecretScanPushGuardTests(): void {
         command,
       );
     rmSync(log, { force: true });
-    const rewritten = rewriteOf(runGuard(ahead, exactShape, env));
+    const rewritten = rewriteOf(await runGuard(ahead, exactShape, env));
     assert.ok(scanThenPush(rewritten), `a branch already ahead must be rewritten with the scan before the push; got ${rewritten}`);
     assert.deepEqual(scannedFolders(log), [], "the hook itself scans nothing: the scan runs inside the command");
 
@@ -295,7 +363,7 @@ export function runSecretScanPushGuardTests(): void {
       ["a comment holding an apostrophe", `# don't forget\ngit commit -m "add it"\ngit push`],
     ];
     for (const [label, command] of rewrites) {
-      const out = runGuard(ahead, command, env);
+      const out = await runGuard(ahead, command, env);
       assert.equal(refusalOf(out), "", `commit then push must not be refused: ${label}`);
       const into = rewriteOf(out);
       assert.ok(scanThenPush(into), `commit then push must be rewritten with the scan first: ${label}; got ${into}`);
@@ -321,12 +389,12 @@ export function runSecretScanPushGuardTests(): void {
       ["PowerShell's try block", 'try { git commit -m "add it"\n git push -u origin HEAD } finally { Pop-Location }', "PowerShell"],
     ];
     for (const [label, command, tool] of refused) {
-      assert.match(refusalOf(runGuard(ahead, command, env, tool)), /C12/, `commit then push must be refused: ${label}`);
+      assert.match(refusalOf(await runGuard(ahead, command, env, tool)), /C12/, `commit then push must be refused: ${label}`);
     }
 
     // A `cd` into the repo counts, because that is where the push runs.
     assert.ok(
-      scanThenPush(rewriteOf(runGuard(elsewhere, `cd "${ahead}" && ${exactShape}`, env))),
+      scanThenPush(rewriteOf(await runGuard(elsewhere, `cd "${ahead}" && ${exactShape}`, env))),
       "cd <repo> && git add && git commit && git push from another folder must be rewritten",
     );
 
@@ -348,7 +416,7 @@ export function runSecretScanPushGuardTests(): void {
     for (const [label, exit, sent] of [["a finding", "1", false], ["a clean scan", "0", true]] as const) {
       writeFileSync(join(live, `${exit}.txt`), `${label}\n`);
       const command = `git add ${exit}.txt && git commit -q -m "${label}" && git push -q -u origin codex/probe`;
-      const run = rewriteOf(runGuard(live, command, env));
+      const run = rewriteOf(await runGuard(live, command, env));
       assert.ok(run, `${label}: the plain shape must be rewritten`);
       rmSync(`${log}.ranges`, { force: true });
       let status = 0;
@@ -384,20 +452,20 @@ export function runSecretScanPushGuardTests(): void {
       ["the PowerShell stand-down", '$env:PHX_SECRETS_OK=1; git commit -m "add it"; git push', "PowerShell"],
     ];
     for (const [label, command, tool] of allowed) {
-      assert.equal(refusalOf(runGuard(ahead, command, env, tool)), "", `must not be refused: ${label}`);
+      assert.equal(refusalOf(await runGuard(ahead, command, env, tool)), "", `must not be refused: ${label}`);
     }
     assert.equal(
-      refusalOf(runGuard(ahead, exactShape, { ...env, PHX_SECRETS_OK: "1" })),
+      refusalOf(await runGuard(ahead, exactShape, { ...env, PHX_SECRETS_OK: "1" })),
       "",
       "the stand-down set in the environment still skips the clause",
     );
-    assert.equal(refusalOf(runGuard(elsewhere, exactShape, env)), "", "a repository with no .gitleaks.toml is not ours to refuse");
+    assert.equal(refusalOf(await runGuard(elsewhere, exactShape, env)), "", "a repository with no .gitleaks.toml is not ours to refuse");
 
     // 10–15. The gaps left after 8 and 9, measured on 7,616 real commands on 3 Nov 2026. Every case
     // goes through the real hook, and a failure is collected rather than thrown, so that running
     // these against the old hook lists every case that fails rather than stopping at the first.
     const failures: string[] = [];
-    const expectScan = (
+    const expectScan = async (
       label: string,
       session: string,
       command: string,
@@ -407,7 +475,7 @@ export function runSecretScanPushGuardTests(): void {
     ) => {
       rmSync(log, { force: true });
       rmSync(`${log}.ranges`, { force: true });
-      const reason = refusalOf(runGuard(session, command, env, tool));
+      const reason = refusalOf(await runGuard(session, command, env, tool));
       const folders = scannedFolders(log);
       if (reason) failures.push(`${label}: must scan, was refused: ${reason.slice(0, 90)}`);
       else if (folders.length !== 1 || !same(folders[0], repo)) {
@@ -416,15 +484,15 @@ export function runSecretScanPushGuardTests(): void {
         failures.push(`${label}: must read ${range}; read ${scannedRanges(log)[0]}`);
       }
     };
-    const expectRefusal = (label: string, session: string, command: string, words: RegExp, tool?: string) => {
+    const expectRefusal = async (label: string, session: string, command: string, words: RegExp, tool?: string) => {
       rmSync(log, { force: true });
-      const reason = refusalOf(runGuard(session, command, env, tool));
+      const reason = refusalOf(await runGuard(session, command, env, tool));
       if (!/C12/.test(reason) || !words.test(reason)) failures.push(`${label}: must be refused with ${words}; got "${reason.slice(0, 90)}"`);
       if (scannedFolders(log).length) failures.push(`${label}: a refusal has nothing to scan`);
     };
-    const expectQuiet = (label: string, session: string, command: string, tool?: string, extra?: Record<string, string>) => {
+    const expectQuiet = async (label: string, session: string, command: string, tool?: string, extra?: Record<string, string>) => {
       rmSync(log, { force: true });
-      const reason = refusalOf(runGuard(session, command, { ...env, ...extra }, tool));
+      const reason = refusalOf(await runGuard(session, command, { ...env, ...extra }, tool));
       if (reason) failures.push(`${label}: must not be refused: ${reason.slice(0, 90)}`);
       if (scannedFolders(log).length) failures.push(`${label}: must not scan; scanned ${scannedFolders(log)}`);
     };
@@ -461,8 +529,8 @@ export function runSecretScanPushGuardTests(): void {
       ["Set-Location through a variable", `$WT = "${ahead}"; Set-Location $WT; git push`, "PowerShell"],
       ["Push-Location through $env", `$env:WT = "${ahead}"; Push-Location $env:WT; git push`, "PowerShell"],
     ];
-    for (const [label, command, tool] of folderCases) expectScan(label, elsewhere, command, ahead, "origin/main..HEAD", tool);
-    expectScan("git -C with bash-escaped spaces", elsewhere, `git -C ${ahead.replace(/ /g, "\\ ")} push`, ahead);
+    for (const [label, command, tool] of folderCases) await expectScan(label, elsewhere, command, ahead, "origin/main..HEAD", tool);
+    await expectScan("git -C with bash-escaped spaces", elsewhere, `git -C ${ahead.replace(/ /g, "\\ ")} push`, ahead);
 
     // 11. A lone push the old pattern never recognised, so no scan ran at all.
     const shapeCases: Array<[string, string, string?]> = [
@@ -476,39 +544,39 @@ export function runSecretScanPushGuardTests(): void {
       ["PowerShell's try block", "try { git push -u origin HEAD } finally { Pop-Location }", "PowerShell"],
       ["PowerShell's call operator on a full path", '& "C:/Program Files/Git/cmd/git.exe" -c a.b=c push', "PowerShell"],
     ];
-    for (const [label, command, tool] of shapeCases) expectScan(label, ahead, command, ahead, "origin/main..HEAD", tool);
+    for (const [label, command, tool] of shapeCases) await expectScan(label, ahead, command, ahead, "origin/main..HEAD", tool);
 
     // 12. The scan reads what the push sends, not HEAD.
     const other = "origin/main..other";
-    expectScan("a named branch", atMain, "git push origin other", atMain, other);
-    expectScan("a forced named branch", atMain, "git push origin +other", atMain, other);
-    expectScan("a named branch to another name", atMain, "git push origin other:refs/heads/elsewhere", atMain, other);
-    expectScan("a full ref name", atMain, "git push origin refs/heads/other:refs/backups/other", atMain, "origin/main..refs/heads/other");
-    expectScan("a branch through a variable", atMain, 'BR=other; git push origin "$BR"', atMain, other);
-    expectScan("a commit named outright", atMain, `git push origin ${otherSha}:refs/backups/x`, atMain, `origin/main..${otherSha}`);
-    expectScan("a commit read by rev-parse", atMain, 'TIP=$(git rev-parse other); git push origin "$TIP:refs/backups/x"', atMain, other);
-    expectScan("rev-parse inside the refspec", atMain, 'git push origin "$(git rev-parse other):refs/backups/x"', atMain, other);
-    expectScan("two refs at once", atMain, "git push origin other main", atMain, `${other} origin/main..main`);
-    expectScan("a move, and the branch named", atMain, "git switch other && git push origin other", atMain, other);
-    expectScan("the current branch by substitution", ahead, 'git push -u origin "$(git branch --show-current)"', ahead);
-    expectScan("two repositories", atMain, `git -C "${ahead}" push`, ahead);
+    await expectScan("a named branch", atMain, "git push origin other", atMain, other);
+    await expectScan("a forced named branch", atMain, "git push origin +other", atMain, other);
+    await expectScan("a named branch to another name", atMain, "git push origin other:refs/heads/elsewhere", atMain, other);
+    await expectScan("a full ref name", atMain, "git push origin refs/heads/other:refs/backups/other", atMain, "origin/main..refs/heads/other");
+    await expectScan("a branch through a variable", atMain, 'BR=other; git push origin "$BR"', atMain, other);
+    await expectScan("a commit named outright", atMain, `git push origin ${otherSha}:refs/backups/x`, atMain, `origin/main..${otherSha}`);
+    await expectScan("a commit read by rev-parse", atMain, 'TIP=$(git rev-parse other); git push origin "$TIP:refs/backups/x"', atMain, other);
+    await expectScan("rev-parse inside the refspec", atMain, 'git push origin "$(git rev-parse other):refs/backups/x"', atMain, other);
+    await expectScan("two refs at once", atMain, "git push origin other main", atMain, `${other} origin/main..main`);
+    await expectScan("a move, and the branch named", atMain, "git switch other && git push origin other", atMain, other);
+    await expectScan("the current branch by substitution", ahead, 'git push -u origin "$(git branch --show-current)"', ahead);
+    await expectScan("two repositories", atMain, `git -C "${ahead}" push`, ahead);
     rmSync(log, { force: true });
-    refusalOf(runGuard(elsewhere, `git -C "${ahead}" push; git -C "${atMain}" push origin other`, env));
+    refusalOf(await runGuard(elsewhere, `git -C "${ahead}" push; git -C "${atMain}" push origin other`, env));
     if (scannedFolders(log).length !== 2) failures.push(`two repositories must scan both; scanned ${scannedFolders(log)}`);
 
     const notReadable = /not a commit/;
-    expectRefusal("a move, then HEAD", atMain, "git switch other && git push", /moves HEAD/);
-    expectRefusal("a checkout, then HEAD by name", atMain, "git checkout other; git push origin HEAD", /moves HEAD/);
-    expectRefusal("a reset, then HEAD", atMain, "git reset --hard other && git push", /moves HEAD/);
-    expectRefusal("a branch made in this command", atMain, "git switch -c fresh && git push -u origin fresh", notReadable);
-    expectRefusal("a branch that does not exist", atMain, "git push origin no-such-branch", notReadable);
-    expectRefusal("a ref no one set", atMain, 'git push origin "$NOT_SET_ANYWHERE"', notReadable);
-    expectRefusal("a loop variable", atMain, 'for b in a c; do git push origin "$b"; done', notReadable);
-    expectRefusal("a variable that may be empty", atMain, 'T=$(cat f) || T=""; git push origin "$T:refs/backups/x"', notReadable);
-    expectRefusal("--all", atMain, "git push --all", /one at a time/);
-    expectRefusal("--mirror", atMain, "git push --mirror", /one at a time/);
-    expectRefusal("--tags", atMain, "git push origin --tags", /one at a time/);
-    expectRefusal(
+    await expectRefusal("a move, then HEAD", atMain, "git switch other && git push", /moves HEAD/);
+    await expectRefusal("a checkout, then HEAD by name", atMain, "git checkout other; git push origin HEAD", /moves HEAD/);
+    await expectRefusal("a reset, then HEAD", atMain, "git reset --hard other && git push", /moves HEAD/);
+    await expectRefusal("a branch made in this command", atMain, "git switch -c fresh && git push -u origin fresh", notReadable);
+    await expectRefusal("a branch that does not exist", atMain, "git push origin no-such-branch", notReadable);
+    await expectRefusal("a ref no one set", atMain, 'git push origin "$NOT_SET_ANYWHERE"', notReadable);
+    await expectRefusal("a loop variable", atMain, 'for b in a c; do git push origin "$b"; done', notReadable);
+    await expectRefusal("a variable that may be empty", atMain, 'T=$(cat f) || T=""; git push origin "$T:refs/backups/x"', notReadable);
+    await expectRefusal("--all", atMain, "git push --all", /one at a time/);
+    await expectRefusal("--mirror", atMain, "git push --mirror", /one at a time/);
+    await expectRefusal("--tags", atMain, "git push origin --tags", /one at a time/);
+    await expectRefusal(
       "three repositories",
       elsewhere,
       `git -C "${ahead}" push; git -C "${atMain}" push origin other; git -C "${behind}" push`,
@@ -516,22 +584,22 @@ export function runSecretScanPushGuardTests(): void {
     );
 
     // 13. A folder it cannot name is refused, not read as the session's.
-    expectRefusal("git -C on a variable no one set", ahead, 'git -C "$NOT_SET_ANYWHERE" push', /folder/);
-    expectRefusal("cd on a variable no one set", ahead, 'cd "$NOT_SET_ANYWHERE" && git push', /folder/);
-    expectRefusal("git -C on a loop variable", ahead, 'for wt in a b; do git -C "$wt" push; done', /folder/);
-    expectRefusal("git -C on a substitution", ahead, 'git -C "$(mktemp -d)" push', /folder/);
-    expectRefusal("git -C on a folder not there", ahead, `git -C "${missing}" push`, /folder/);
-    expectQuiet("an unknown folder from a session outside this repository", elsewhere, 'git -C "$NOT_SET_ANYWHERE" push');
-    expectQuiet("a repository with no .gitleaks.toml", elsewhere, `git -C "${foreign}" push`);
+    await expectRefusal("git -C on a variable no one set", ahead, 'git -C "$NOT_SET_ANYWHERE" push', /folder/);
+    await expectRefusal("cd on a variable no one set", ahead, 'cd "$NOT_SET_ANYWHERE" && git push', /folder/);
+    await expectRefusal("git -C on a loop variable", ahead, 'for wt in a b; do git -C "$wt" push; done', /folder/);
+    await expectRefusal("git -C on a substitution", ahead, 'git -C "$(mktemp -d)" push', /folder/);
+    await expectRefusal("git -C on a folder not there", ahead, `git -C "${missing}" push`, /folder/);
+    await expectQuiet("an unknown folder from a session outside this repository", elsewhere, 'git -C "$NOT_SET_ANYWHERE" push');
+    await expectQuiet("a repository with no .gitleaks.toml", elsewhere, `git -C "${foreign}" push`);
 
     // 14. A subfolder is in the repository, and `.gitleaks.toml` is at the repository's root.
-    expectScan("a session in a subfolder", sub, "git push", ahead);
-    expectScan("git -C on a subfolder", elsewhere, `git -C "${sub}" push`, ahead);
-    expectScan("cd into a subfolder", ahead, 'cd "sub folder" && git push', ahead);
-    if (!scanThenPush(rewriteOf(runGuard(sub, 'git commit -m "add it" && git push', env)))) {
+    await expectScan("a session in a subfolder", sub, "git push", ahead);
+    await expectScan("git -C on a subfolder", elsewhere, `git -C "${sub}" push`, ahead);
+    await expectScan("cd into a subfolder", ahead, 'cd "sub folder" && git push', ahead);
+    if (!scanThenPush(rewriteOf(await runGuard(sub, 'git commit -m "add it" && git push', env)))) {
       failures.push("commit then push from a subfolder: must be rewritten with the scan first");
     }
-    expectRefusal("commit then push with a flag, from a subfolder", sub, 'git -c a.b=c commit -m "add it" && git push', /both commits and pushes/);
+    await expectRefusal("commit then push with a flag, from a subfolder", sub, 'git -c a.b=c commit -m "add it" && git push', /both commits and pushes/);
 
     // 15. What sends nothing, or is not a push at all, costs nothing, and the stand-down is unchanged.
     const quietCases: Array<[string, string, string?, Record<string, string>?]> = [
@@ -553,8 +621,8 @@ export function runSecretScanPushGuardTests(): void {
       ["PowerShell's stand-down", "$env:PHX_SECRETS_OK=1; timeout 60 git push", "PowerShell"],
       ["the stand-down from the environment", 'git -C "$NOT_SET_ANYWHERE" push', undefined, { PHX_SECRETS_OK: "1" }],
     ];
-    for (const [label, command, tool, extra] of quietCases) expectQuiet(label, ahead, command, tool, extra);
-    expectQuiet("HEAD at main, with one file checked out", atMain, "git checkout other -- other.txt && git push");
+    for (const [label, command, tool, extra] of quietCases) await expectQuiet(label, ahead, command, tool, extra);
+    await expectQuiet("HEAD at main, with one file checked out", atMain, "git checkout other -- other.txt && git push");
 
     // 16. The folder a push runs in, read directly.
     const dirA = join(root, "dir a");
@@ -582,6 +650,7 @@ export function runSecretScanPushGuardTests(): void {
 
     assert.deepEqual(failures, [], `${failures.length} C12 case(s) failed:\n${failures.join("\n")}`);
   } finally {
+    await stop();
     rmSync(root, { recursive: true, force: true });
   }
 }
