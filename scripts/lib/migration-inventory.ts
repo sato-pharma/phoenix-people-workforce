@@ -2830,6 +2830,17 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // the file's. Staging (cifwmndunmlxjhyjugxa): the script reported it applied; NOT read back, its MCP refuses reads
   // (-32600). Re-applying is a no-op (`add column if not exists`).
   "20261215110224_satoslim_chat_answered_by_team.sql",
+  // pgaudit and the index advisor (15 Dec 2026): applied to staging by hand before its merge, with no ledger row, so
+  // "Apply Migrations to Staging" ran it again on every merge and stopped there (42501 "permission denied to set
+  // parameter hypopg.use_real_oids"), which blocked every later file. Its function carries that setting as a SET clause,
+  // which Postgres accepts from postgres only when hypopg is loaded in the session; `create extension if not exists`
+  // loads it only when it really creates it. Measured on cifwmndunmlxjhyjugxa in rolled-back transactions: refused with
+  // the extension already there, accepted with it dropped first. Read back on staging, 15 Dec 2026: pgaudit 17.1, hypopg
+  // 1.4.1 and index_advisor 0.2.0 installed, pgaudit.log "ddl, role" and log_relation "off" on postgres, pg_index_advice
+  // with row security on, both indexes and no grant to anon or authenticated. Its function body is superseded:
+  // md5(prosrc) eefd285d437402baafd917952497ce37 is 20261215025035's own. Production's ledger records this file. Only
+  // this file is listed: 20261215023720 and 20261215025035 re-apply cleanly, so the job records them itself.
+  "20261215023127_pgaudit_and_index_advisor.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };
