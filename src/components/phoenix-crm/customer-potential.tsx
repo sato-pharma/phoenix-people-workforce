@@ -50,6 +50,7 @@ import {
   POTENTIAL_HINT,
   POTENTIAL_LOCKED,
   POTENTIAL_TITLE,
+  SATO_CODE_EXAMPLES,
   SATO_CODE_WAITING,
   SATO_CODE_WAITING_MANAGER,
   pharmaciesStillNeededText,
@@ -271,7 +272,7 @@ function LinkedPharmacyCard({ onChanged, pharmacy, props, view }: { onChanged: (
       </p>
       {writesCode ? (
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <CrmField hint="As it stands on the direct-order desk, for example DOP-000123." htmlFor={`sato-${pharmacy.linkId}`} label={pharmacy.satoCode ? "Change the Sato code" : "Sato code"}>
+          <CrmField hint={`As it stands on the direct-order desk, for example ${SATO_CODE_EXAMPLES}.`} htmlFor={`sato-${pharmacy.linkId}`} label={pharmacy.satoCode ? "Change the Sato code" : "Sato code"}>
             <input autoCapitalize="characters" autoComplete="off" className={crmInputClassName} dir="ltr" id={`sato-${pharmacy.linkId}`} maxLength={40} onChange={(event) => setCode(event.target.value)} value={code} />
           </CrmField>
           <CrmButton busy={busy} disabled={code.trim() === ""} onClick={() => void send(`${BASE}/sato-code`, { linkId: pharmacy.linkId, code })} variant="primary">

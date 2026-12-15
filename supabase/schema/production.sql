@@ -70052,7 +70052,7 @@ CREATE TABLE public.phoenix_crm_customer_pharmacy_links (
     CONSTRAINT phoenix_crm_customer_pharmacy_links_pharma_overseas_code_check CHECK (((pharma_overseas_code IS NULL) OR ((char_length(pharma_overseas_code) >= 3) AND (char_length(pharma_overseas_code) <= 30)))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_pharmacy_key_check CHECK (((char_length(pharmacy_key) >= 1) AND (char_length(pharmacy_key) <= 200))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_pharmacy_name_check CHECK (((char_length(pharmacy_name) >= 1) AND (char_length(pharmacy_name) <= 200))),
-    CONSTRAINT phoenix_crm_customer_pharmacy_links_sato_code_check CHECK (((sato_code IS NULL) OR (sato_code ~ '^DOP-[0-9]{6}$'::text))),
+    CONSTRAINT phoenix_crm_customer_pharmacy_links_sato_code_check CHECK (((sato_code IS NULL) OR (sato_code ~ '^(DOP-[0-9]{6}|PHX-M[PT]-[A-Z0-9]{1,10}(-[2-9])?)$'::text))),
     CONSTRAINT phoenix_crm_customer_pharmacy_links_source_kind_check CHECK ((source_kind = ANY (ARRAY['crm_pharmacy'::text, 'marketing_pharmacy'::text, 'direct_order'::text, 'manual'::text])))
 );
 
