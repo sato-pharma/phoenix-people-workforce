@@ -10,7 +10,8 @@ no `~/.claude/CLAUDE.md`, no auto-memory. Both are mirrored into the repo so it 
 
 - `.claude/cloud-context/memory-mirror/` — the laptop's memory index and every note
 - `.claude/cloud-context/global-standing-rules.md` — the owner's standing rules
-- `.claude/cloud-context/laptop-hooks/` — the handful of `~/.claude/hooks/*.mjs` a repo test pins
+- `.claude/cloud-context/laptop-hooks/` — the handful of `~/.claude/hooks/*.mjs` a repo test pins, and
+  `session-recall.mjs`, the one a cloud session runs (below)
 
 A cloud session reads the mirror **as of the commit it clones**, so the mirror is only ever as fresh as
 its last *merged* refresh. Until 23 October 2026 refreshing it was something a person had to remember:
@@ -125,3 +126,30 @@ node scripts/cloud-mirror/refresh.mjs
 The SessionStart banner remains the independent reading — it measures the mirror against live memory and
 owes nothing to this job, so a banner that still says the mirror is stale after a night means the
 refresh PR has not **merged** yet, which is the one part no automation here will do.
+
+## The hook a cloud session runs from the mirror (16 December 2026)
+
+The owner, 16 Dec 2026: asked something in the middle of a session, Claude answers as if it were its first
+time on the project. Measured on the laptop that night: 385 compactions in four days, each turning about
+300,000 tokens into a summary of about 9,000 characters; the module and trap hooks counted a rule as
+"already read" after the compaction had dropped it; and 8 of 84 Egyptian-Arabic messages reached a module
+against 355 of 988 English ones.
+
+`~/.claude/hooks/session-recall.mjs` answers all three on the laptop. A cloud session has no
+`~/.claude`, so `.claude/hooks/session-recall-cloud.mjs` runs the mirrored copy there, and does nothing
+on the laptop:
+
+- **after a compaction** it clears the "already read" marks and saves the session's story: every message
+  the owner typed and what was answered; his next message brings it back with the transcript's path;
+- **with any message** it names the modules, rules and notes it is about, Arabic included
+  (`lib/recall-glossary.mjs`), read from this repo's `.claude/rules/` and `memory-mirror/`.
+
+**It must not bring up rules that are off the subject.** Two shared words used to be enough. On 427 lines
+from his real messages, marked by hand without seeing which version had produced them, 310 of the 431
+lines shown were off the subject; the version here shows 29 of those. Three things decide: how much of
+the message an entry shares, whether a shared word is in the entry's own name, and whether that word
+belongs to one module ("receipt") or is everywhere ("card"). A merge or a worktree clean-up asks nothing.
+
+Change the engine on the laptop, never the copy here: the next mirror refresh carries it over. Off:
+`PHX_RECALL_OFF=1`. What a message would bring up: `node ~/.claude/hooks/session-recall.mjs --explain
+"<message>"`. Pinned by `tests/session-recall-cloud.test.ts`.

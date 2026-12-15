@@ -27,6 +27,10 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
 - **Where the words go:** ghost text; where the session's tool list has `mcp__ccd_turn__wrap_up`, verbatim as
   `actions[0].message`. `next-step-capture.mjs` WARNS — 🔴 never restore `{decision:"block"}`.
 - Track multi-step work visibly; **finish every phase**; never silently drop anything.
+- 🥇 **NEVER ANSWER HIM LIKE A NEWCOMER** (2026-12-16) — a question mid-session is about YOUR OWN work with him: answer from it;
+  not in view → Grep this session's transcript, then the memory notes and the module's rules, BEFORE saying you do not know
+  or asking him to repeat. `hooks/session-recall.mjs` hands over the session's story after a compaction and names the
+  matching rules and notes (Arabic too: `hooks/lib/recall-glossary.mjs`) — read the ones that bear on it.
 - **Names, never codes or IDs; times in Cairo.** 🔴 A name for an HR ID is READ in the same turn, never from memory
   (`node ~/.claude/scripts/hr-names.mjs <ids>`, production; skill `employee-names`); not found = "not an employee".
   AA = the CEO.

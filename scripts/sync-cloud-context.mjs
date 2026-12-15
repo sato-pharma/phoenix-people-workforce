@@ -8,10 +8,12 @@
 // Copies, into <repo>/.claude/cloud-context/ :
 //   memory-mirror/           <- ~/.claude/projects/<slug>/memory/   (index + every file)
 //   global-standing-rules.md <- ~/.claude/CLAUDE.md                 (verbatim, but LF)
-//   laptop-hooks/            <- the ~/.claude/hooks/*.mjs a REPO TEST pins (see below)
+//   laptop-hooks/            <- the ~/.claude/hooks/*.mjs a REPO TEST pins (see below), and the one
+//                               a cloud session RUNS: session-recall.mjs
 //   README.md                <- generated metadata (counts, bytes, when)
 //
-// 🔴 `laptop-hooks/` IS NOT FOR CLOUD TO READ — it is here so CI can test a guard that does not live
+// 🔴 `laptop-hooks/` IS NOT FOR CLOUD TO READ (session-recall.mjs apart, which
+// `.claude/hooks/session-recall-cloud.mjs` runs there) — it is here so CI can test a guard that does not live
 // in this repository. `~/.claude/hooks/scratchpad-guard.mjs` enforces the owner's never-delete rule in
 // EVERY folder on the laptop, so it cannot move into one repo; but that also meant nothing anywhere
 // could go red when it weakened, and on 2026-10-06 it gained its first stand-down
@@ -81,6 +83,12 @@ const PINNED_HOOKS = [
   // 09:00 Cairo. A spawn probe added beside a pinned hook has to be pinned with it. It is inert
   // unless SPAWN_PROBE_OUT is set, so it starts and records nothing in CI.
   'spawn-probe.mjs',
+  // The one a CLOUD SESSION RUNS (owner, 2026-12-16): it hands a compacted session its own story back
+  // and names the notes and rules a message is about. `.claude/hooks/session-recall-cloud.mjs` starts
+  // this copy, so there is one engine and it is changed on the laptop. Its word list goes with it.
+  // Pinned by tests/session-recall-cloud.test.ts.
+  'session-recall.mjs',
+  'lib/recall-glossary.mjs',
 ];
 const HOOKS_DIR = process.env.PHX_HOOKS_DIR || path.join(os.homedir(), '.claude', 'hooks');
 
@@ -179,9 +187,10 @@ let hookBytes = 0;
 for (const name of PINNED_HOOKS) {
   const src = path.join(HOOKS_DIR, name);
   if (!fs.existsSync(src)) fail(`pinned hook not found: ${src} (set PHX_HOOKS_DIR, or drop it from PINNED_HOOKS)`);
-  fs.mkdirSync(OUT_HOOKS, { recursive: true });
+  const out = path.join(OUT_HOOKS, name);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
   const buf = crlfToLf(fs.readFileSync(src));
-  fs.writeFileSync(path.join(OUT_HOOKS, name), buf);
+  fs.writeFileSync(out, buf);
   hookBytes += buf.length;
 }
 
@@ -212,9 +221,10 @@ repo so a cloud session can read them, giving it the same two-tier recall a loca
 - Global standing rules: ${rulesBytes ? `${(rulesBytes / 1024).toFixed(1)} KB` : 'MISSING at generation time'}
 - Pinned laptop hooks: **${PINNED_HOOKS.length}** in \`laptop-hooks/\` (${(hookBytes / 1024).toFixed(1)} KB) — ${PINNED_HOOKS.join(', ')}
 
-\`laptop-hooks/\` is **not for a cloud session to read or run.** Those hooks guard every folder on the
-laptop, so they cannot live in one repository — which also meant nothing could go red when one
-weakened. \`tests/delete-guard-stand-down.test.ts\` imports the pinned copy and pins its decision
+\`laptop-hooks/\` is **not for a cloud session to read.** One of them runs there by itself:
+\`session-recall.mjs\`, started by \`.claude/hooks/session-recall-cloud.mjs\`, which gives a compacted
+session its own story back. The others guard every folder on the laptop, so they cannot live in one
+repository — which also meant nothing could go red when one weakened. \`tests/delete-guard-stand-down.test.ts\` imports the pinned copy and pins its decision
 table in the required \`validate\` job. The copy is only worth its freshness, so the live hook also
 runs its own \`selftest\` hourly on the laptop, where the real file is.
 
