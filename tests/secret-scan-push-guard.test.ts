@@ -15,7 +15,7 @@
 // test's 12.7 s on CI (15 Dec 2026). Section 5b starts it for real and holds the two to the same answer.
 
 import { strict as assert } from "node:assert";
-import { type ChildProcess, execFileSync, fork } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
   chmodSync,
   copyFileSync,
@@ -29,7 +29,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import {
   commitsAhead,
@@ -40,8 +40,8 @@ import {
 } from "../.claude/hooks/lib/secret-scan.mjs";
 
 import { commandSegments } from "../.claude/hooks/lib/git-command.mjs";
+import { sharedBashGuard, startBashGuard } from "./support/shared-bash-guard.ts";
 
-const guardPath = resolve(".claude/hooks/bash-guard.mjs");
 const isWin = process.platform === "win32";
 
 function git(cwd: string, args: string[]): void {
@@ -126,57 +126,6 @@ function fakeGitleaksEnv(root: string, log: string): NodeJS.ProcessEnv {
   return env;
 }
 
-const guardPayload = (cwd: string, command: string, toolName: string) =>
-  JSON.stringify({ tool_name: toolName, cwd, tool_input: { command } });
-
-/** The hook started as a process of its own, the way Claude Code starts one. */
-function startGuard(cwd: string, command: string, env: NodeJS.ProcessEnv, toolName = "Bash"): string {
-  return execFileSync(process.execPath, [guardPath], {
-    cwd,
-    input: guardPayload(cwd, command, toolName),
-    encoding: "utf8",
-    env,
-    stdio: ["pipe", "pipe", "pipe"],
-    timeout: 60000,
-  });
-}
-
-type GuardRunner = (cwd: string, command: string, env: NodeJS.ProcessEnv, toolName?: string) => Promise<string>;
-
-/** The same hook file run from the top for each command, in one process. A guard that did not finish rejects. */
-function sharedGuard(): { runGuard: GuardRunner; stop: () => Promise<void> } {
-  const child: ChildProcess = fork(resolve("tests/support/bash-guard-driver.mjs"), [], { execArgv: [], stdio: ["ignore", "ignore", "inherit", "ipc"] });
-  const gone = new Promise<void>((done) => child.once("exit", () => done()));
-  let runs = 0;
-  return {
-    runGuard: (cwd, command, env, toolName = "Bash") =>
-      new Promise((answered, failed) => {
-        const id = ++runs;
-        const settle = (act: () => void) => {
-          clearTimeout(timer);
-          child.off("message", onMessage);
-          child.off("exit", onExit);
-          act();
-        };
-        const onMessage = (reply: { id: number; stdout?: string; error?: string }) => {
-          if (reply.id !== id) return;
-          const { stdout, error } = reply;
-          settle(() => (stdout === undefined ? failed(new Error(`${error} — on: ${command}`)) : answered(stdout)));
-        };
-        const onExit = () => settle(() => failed(new Error(`the guard's process ended — on: ${command}`)));
-        const timer = setTimeout(() => settle(() => failed(new Error(`no answer in 60 s — on: ${command}`))), 60000);
-        child.on("message", onMessage);
-        child.on("exit", onExit);
-        child.send({ id, cwd, env, payload: guardPayload(cwd, command, toolName) });
-      }),
-    // Waited for, because Windows will not remove a folder a live process is sitting in.
-    stop: async () => {
-      child.kill();
-      await gone;
-    },
-  };
-}
-
 /** The command bash-guard rewrote it to, or "" when it did not rewrite it. */
 function rewriteOf(stdout: string): string {
   const start = stdout.indexOf('{"hookSpecificOutput"');
@@ -219,7 +168,7 @@ function processAlive(pid: number): boolean {
 
 export async function runSecretScanPushGuardTests(): Promise<void> {
   const root = mkdtempSync(join(tmpdir(), "phx-secret-scan-"));
-  const { runGuard, stop } = sharedGuard();
+  const { run: runGuard, stop } = sharedBashGuard();
   try {
     // 1. The cap fits inside the dispatcher's 90s budget, with room for every other guard.
     assert.ok(
@@ -303,7 +252,7 @@ export async function runSecretScanPushGuardTests(): Promise<void> {
     const answers = new Set<string>();
     for (const [label, cwd, command, caseEnv] of bothWays) {
       const reads: Array<{ stdout: string; folders: string[]; ranges: string[] }> = [];
-      for (const run of [startGuard, runGuard]) {
+      for (const run of [startBashGuard, runGuard]) {
         rmSync(log, { force: true });
         rmSync(`${log}.ranges`, { force: true });
         const stdout = await run(cwd, command, caseEnv);

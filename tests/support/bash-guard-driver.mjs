@@ -5,13 +5,16 @@
 // tests/secret-scan-push-guard.test.ts started the guard 131 times, 4.7 s of its 6.5 s on the spare laptop and
 // 12.7 s in all on CI (15 Dec 2026), and about half of every start was node loading before the guard ran.
 //
-// The parent forks this file and sends { id, cwd, env, payload }. Each one runs the REAL guard file from the
+// `shared-bash-guard.ts` forks this file and sends { id, cwd, env, skipPauses, payload }. Each one runs the REAL guard file from the
 // top, the way hook-dispatch.mjs runs it in a session: stdin answered from memory, stdout captured, and
 // process.exit() ending the guard instead of the process. The `?run=` makes the module evaluate again, so no
 // case sees a variable another case left behind.
 //
 // 🔴 It never judges a case. A guard that ended any way but its own process.exit() is sent back as an ERROR,
 // because an empty answer means "allowed" and half the cases assert exactly that.
+//
+// `skipPauses` fires the guard's own short waits at once and reports each one it asked for: C10 waits 1.5 s before
+// it asks GitHub a second time, and four such cases were 6 of the 8 s of tests/merge-cooldown-guard.test.ts.
 // ---------------------------------------------------------------------------
 import fs from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
@@ -23,6 +26,10 @@ const guardUrl = pathToFileURL(guard).href;
 const realExit = process.exit;
 const realWrite = process.stdout.write;
 const realRead = fs.readFileSync;
+const realSetTimeout = globalThis.setTimeout;
+
+// A longer timer is a deadline, not a pause, and keeps its real delay.
+const LONGEST_PAUSE_MS = 2_000;
 
 let stdin = "";
 fs.readFileSync = function readFileSync(target, options) {
@@ -34,7 +41,7 @@ syncBuiltinESMExports();
 
 class GuardExit extends Error {}
 
-async function answer({ id, cwd, env, payload }) {
+async function answer({ id, cwd, env, skipPauses, payload }) {
   for (const key of Object.keys(process.env)) if (!(key in env)) delete process.env[key];
   Object.assign(process.env, env);
   process.chdir(cwd);
@@ -43,11 +50,17 @@ async function answer({ id, cwd, env, payload }) {
   let stdout = "";
   let code = null;
   let thrown = null;
+  const pauses = [];
   process.argv = [process.execPath, guard];
   process.stdout.write = (chunk) => {
     // After the guard's first exit a real process is gone, so nothing later may reach the answer.
     if (code === null) stdout += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
     return true;
+  };
+  globalThis.setTimeout = (handler, ms = 0, ...args) => {
+    const pause = ms > 0 && ms <= LONGEST_PAUSE_MS;
+    if (pause) pauses.push(ms);
+    return realSetTimeout(handler, pause && skipPauses ? 0 : ms, ...args);
   };
   process.exit = (value) => {
     if (code === null) code = Number(value ?? 0);
@@ -60,10 +73,11 @@ async function answer({ id, cwd, env, payload }) {
   } finally {
     process.stdout.write = realWrite;
     process.exit = realExit;
+    globalThis.setTimeout = realSetTimeout;
   }
   if (thrown) return { id, error: `the guard threw: ${thrown}` };
   if (code !== 0) return { id, error: code === null ? "the guard ended without process.exit()" : `the guard exited ${code}` };
-  return { id, stdout };
+  return { id, stdout, pauses };
 }
 
 let queue = Promise.resolve();
