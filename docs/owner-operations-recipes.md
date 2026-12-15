@@ -1422,6 +1422,18 @@ order by timestamp desc limit 100
 
 The Management API's old `analytics/endpoints/logs.all` answers 410; the MCP is the route.
 
+### Free the database's memory by hand ("the database is freezing", "memory is low")
+
+The worker does this by itself on the first reading under 400 MB (`docs/observability.md`, "When memory runs low").
+By hand, on production's project ref, it changes no data and no setting:
+
+```sql
+select public.refresh_rest_connections();
+```
+
+Read the result a minute or two later in the worker's `db_host` lines (`memAvailableMb`). If it stays low, the
+memory is not in the API's connections: look at `pg_stat_activity` for a long query before anything else.
+
 ## Deploys
 
 ### Ship a pull request while GitHub Actions is down ("ship 989 through the standby")

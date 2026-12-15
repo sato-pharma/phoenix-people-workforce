@@ -1951,7 +1951,8 @@ fix and watching that section's own headline assertion fire.
 ## Memory held by the API's connections (15 December 2026)
 
 Production's database machine stopped answering at 16:49 Cairo and restarted at 16:52. 157 MB was available of
-3,864 MB and the 1 GB swap was full. 42 requests failed with a 5xx, sign-ins among them.
+3,864 MB and the 1 GB swap was full. Supabase's request log counts 1,919 failed requests; 42 errors reached the
+app's own error table, sign-ins among them.
 
 **Cause.** PostgREST prepares each different query once per connection and drops none of them until the
 connection is recycled after 30 minutes. Phoenix sent 976 query shapes in the 20 minutes after the restart, about
@@ -2026,12 +2027,40 @@ database must not travel through an outbox that lives in that same database.
 
 | Alarm | Fires when |
 | --- | --- |
-| `low_memory` | under 100 MB available for **5 readings in a row** — one bad minute is a spike, five is the server living there; a missing reading breaks the run |
+| `low_memory` | under 400 MB available for **5 readings in a row** — one bad minute is a spike, five is the server living there; a missing reading breaks the run. It was 100 MB until 15 December 2026 |
 | `low_root_disk` | the system disk under 500 MB free, on one reading |
 
 Each fires **at most once per Cairo day**. The in-process rule says so, and the idempotency key
 `database-host-<kind>:<day>:<hrId>` says so again, so a redeploy mid-day cannot send the same
 standing fault twice. Each alarm also writes a `db_host_alarm` error line and an audit-log row.
+
+### When memory runs low (15 December 2026)
+
+Production froze at 157 MB available with the alarm silent, because it waited for under 100 MB. The line is now
+400 MB, and the first reading under it also makes the worker refresh the API's database connections.
+
+| 15 December, Cairo | Available |
+| --- | --- |
+| 16:30 | 1,904 MB |
+| 16:37, the refresh would run here | 313 MB |
+| 16:41, the alarm would go out here | 302 MB |
+| 16:49, the freeze | 157 MB |
+
+**Why 400.** Of the 977 readings from 00:58 to 17:26 that day, 21 were under it, in four runs of 4, 2, 13 and 2
+minutes. Only the 13-minute run, the one that froze, is long enough to send the alarm.
+
+**The refresh.** `public.refresh_rest_connections()` asks PostgREST to reload its schema, which closes its pooled
+connections and returns their memory. At 17:12 that took available memory from 382 to 1,503 MB. Five reloads that
+day, at 15:31, 16:30, 17:12, 17:21 and 17:36 (the last through this function), failed no request. It runs at
+most once in 5 minutes and writes `db_host_refresh`, or `db_host_refresh_failed` with the error.
+`PHOENIX_DB_HOST_METRICS=off` stops it with the sampler. The cause was removed the same day ("Memory held by the API's connections", above), so this is the net
+under it: an alarm now means a refresh did not help.
+
+**What one connection holds** can only be read from inside it: `pg_log_backend_memory_contexts()` is refused to
+`postgres` here. `public.rest_connection_memory()`, called through the API, answers for the connection it lands on:
+its age, its total, its saved queries and its largest memory contexts. Call it several times at once to reach
+several. With saved queries off, production's connections levelled out at about 30 MB each after 12 minutes, almost
+all of it Postgres's cache of table definitions, so the pool's maximum of 40 holds about 1.2 GB.
 
 **Where it runs.** One process only, decided by `dbHostSamplerRefusal` in
 `src/lib/observability/db-host-metrics.ts`, which also says why when it does not start:
@@ -2062,5 +2091,5 @@ Pinned by `tests/db-host-metrics.test.ts`: the parser against a sample in Supaba
 rates on the CPU clock, the doubled minute and the stale repeat, a counter reset, both alarm rules and their once-a-day limit, the start-up gate, the URL and
 the wiring (timeout, no overlap, named agent, no email, no static import). A live read through the
 same parser on 28 October returned every field. The
-five-minute rule and the strict "under 100 MB" line were each confirmed by breaking them and
-watching their own assertion fire.
+five-minute rule, the strict "under 400 MB" line, the 15 December replay and the refresh were each confirmed by
+breaking them and watching their own assertion fire.

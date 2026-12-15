@@ -48887,6 +48887,28 @@ $$;
 ALTER FUNCTION public.protect_base_salary() OWNER TO postgres;
 
 --
+-- Name: refresh_rest_connections(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.refresh_rest_connections() RETURNS timestamp with time zone
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+begin
+  perform pg_notify('pgrst', 'reload schema');
+  return clock_timestamp();
+end;
+$$;
+
+ALTER FUNCTION public.refresh_rest_connections() OWNER TO postgres;
+
+--
+-- Name: FUNCTION refresh_rest_connections(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.refresh_rest_connections() IS 'Asks PostgREST to reload its schema cache, which closes its pooled connections and returns their memory. Called by the app''s database sampler when the server runs low; service_role only.';
+
+--
 -- Name: report_it_lifecycle_defaults(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -49099,6 +49121,43 @@ end;
 $$;
 
 ALTER FUNCTION public.resign_employee_and_open_vacancy(p_employee_hr_id text, p_resignation_date date, p_last_working_date date, p_reason text, p_notes text, p_submitted_by_hr_id text, p_create_vacancy boolean) OWNER TO postgres;
+
+--
+-- Name: rest_connection_memory(); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.rest_connection_memory() RETURNS jsonb
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+  select jsonb_build_object(
+    'pid', pg_backend_pid(),
+    'connected_at', (select a.backend_start from pg_stat_activity a where a.pid = pg_backend_pid()),
+    'total_bytes', (select sum(m.total_bytes) from pg_backend_memory_contexts m),
+    'used_bytes', (select sum(m.used_bytes) from pg_backend_memory_contexts m),
+    'prepared_statements', (select count(*) from pg_prepared_statements),
+    'generic_plans', (select coalesce(sum(p.generic_plans), 0) from pg_prepared_statements p),
+    'custom_plans', (select coalesce(sum(p.custom_plans), 0) from pg_prepared_statements p),
+    'by_context', (
+      select jsonb_agg(jsonb_build_object('name', t.name, 'contexts', t.contexts, 'bytes', t.bytes) order by t.bytes desc)
+      from (
+        select m.name, count(*) as contexts, sum(m.total_bytes) as bytes
+        from pg_backend_memory_contexts m
+        group by m.name
+        order by sum(m.total_bytes) desc
+        limit 12
+      ) t
+    )
+  );
+$$;
+
+ALTER FUNCTION public.rest_connection_memory() OWNER TO postgres;
+
+--
+-- Name: FUNCTION rest_connection_memory(); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.rest_connection_memory() IS 'Memory held by the database connection answering this call, grouped by Postgres memory context. Call it through the API to measure a pooled connection. No query text, no business data; service_role only.';
 
 --
 -- Name: set_area_consolidation_updated_at(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -111607,6 +111666,13 @@ GRANT ALL ON FUNCTION public.protect_base_salary() TO authenticated;
 GRANT ALL ON FUNCTION public.protect_base_salary() TO service_role;
 
 --
+-- Name: FUNCTION refresh_rest_connections(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.refresh_rest_connections() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.refresh_rest_connections() TO service_role;
+
+--
 -- Name: FUNCTION report_it_lifecycle_defaults(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -111627,6 +111693,13 @@ GRANT ALL ON FUNCTION public.report_it_set_updated_at() TO service_role;
 
 REVOKE ALL ON FUNCTION public.resign_employee_and_open_vacancy(p_employee_hr_id text, p_resignation_date date, p_last_working_date date, p_reason text, p_notes text, p_submitted_by_hr_id text, p_create_vacancy boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.resign_employee_and_open_vacancy(p_employee_hr_id text, p_resignation_date date, p_last_working_date date, p_reason text, p_notes text, p_submitted_by_hr_id text, p_create_vacancy boolean) TO service_role;
+
+--
+-- Name: FUNCTION rest_connection_memory(); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.rest_connection_memory() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.rest_connection_memory() TO service_role;
 
 --
 -- Name: FUNCTION set_area_consolidation_updated_at(); Type: ACL; Schema: public; Owner: postgres
