@@ -6139,8 +6139,8 @@ await runTest(
   runStatCardAmountClearsItsIconTests,
 );
 await runTest(
-  "fingerprint report date fits one line (Date was 7% of a 1386px table, 97px, and a date needs 106px, "
-  + "so every row read \"12/14/20 / 26\"; ten column widths that still total 100%)",
+  "fingerprint report date fits one line and its table never scrolls sideways (a date needs 106px and had 97px; "
+  + "ten columns need 1,000px and had 874px at a 1024px screen, so below 68rem each row is a six-column grid)",
   runFingerprintReportDateFitsOneLineTests,
 );
 await runTest(

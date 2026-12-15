@@ -51,7 +51,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 /**
  * A `<table>` is safe on a phone when it is hidden below `md`, or when it stops being a table
- * below `md`. Five spellings are in use and all five are correct:
+ * below `md`. Six spellings are in use and all six are correct:
  *   - `data-portal-desktop-table` — the attribute enterprise-shell.tsx display:none's
  *   - `hidden … md:block` on a wrapper div
  *   - `hidden … md:table` on the table itself
@@ -60,6 +60,9 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
  *     OWN list is 48rem (768px) wide or more, which a phone's window can never give it — stricter than
  *     `md`, never looser. The Offers list switched this way on 2026-11-10, when its seventh column
  *     broke headings mid-word in a 725px list that `md` read as desktop.
+ *   - `block … @[48rem]:table` or wider on the table itself, inside an `@container`: the same rule for a
+ *     table that stacks. Fingerprint Report's Daily Report, 2026-12-15: ten columns need 1,000px and
+ *     `md` gave them 874px on a 1024px screen. Under 48rem it is not a gate, a phone could reach it.
  */
 const DESKTOP_GATES = [
   /data-portal-desktop-table/,
@@ -67,6 +70,7 @@ const DESKTOP_GATES = [
   /\bmd:table\b/,
   /\bportalStackingTableClassName\b/,
   /(?<![\w-])@[3-7]xl:block\b/,
+  /<table className="(?:block|hidden)\b[^"]* @\[(?:4[89]|[5-9]\d|\d{3})rem\]:table[\s"]/,
 ];
 
 /**
