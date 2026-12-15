@@ -231,6 +231,65 @@
   --radius-4xl: 0;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   THE HOUSE ACCENTS, DARKENED TO PASS CONTRAST (owner, 15 Dec 2026: "darken the house colours to
+   pass contrast").
+
+   axe-core measured the Rankings page and found 333 text pairs under WCAG AA (4.5:1). Tailwind's
+   stock accents are too light to carry small text on the app's warm grounds: emerald-600 3.6:1,
+   orange-600 3.5:1, amber-600 3.1:1, and white on an orange-500 fill 2.9:1.
+
+   Each ramp is moved from the step that failed downwards, so a hover shade stays visibly darker
+   than the shade it sits on (hover:bg-orange-600 over bg-orange-500, hover:bg-emerald-700 over
+   bg-emerald-600). Lightness was solved per step for at least 4.6:1; the hue is Tailwind's own and
+   the chroma is the most each lightness holds inside sRGB, so no browser clips them to a different
+   colour (orange-500 turns 6 degrees toward red to keep its strength at the darker lightness).
+   Measured contrast: orange-500 under white 4.6; orange-600, emerald-600 and amber-600 on the
+   admin page ground (#f6f4f0) 5.2, 4.6 and 4.6; every 700-900 step higher still.
+
+   The 50-400 steps (tints, chips, borders, dark-ground text) and 950 are left as Tailwind ships
+   them. tests/house-accent-contrast.test.ts pins the values and recomputes the ratios.
+
+   slate-400 and slate-500 are here too, for the EMPLOYEE PORTAL only. Tailwind's cool #62748e read
+   4.39:1 on the portal ground #f3f6fa (Production Planner fit harness), and the pale #90a1b9 that
+   labels fields read 2.6:1; the owner chose to darken the pale grey too (15 Dec 2026, "Darken it
+   too"). 400 at 54.3% reads 4.6:1 on that ground and 500 steps on to 48.5% (5.9:1), both in
+   Tailwind's cool hue. Inside the admin shell the warm ramp below sets its own 400 and 500, which
+   win there.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@theme {
+  --color-orange-500: oklch(58.1% 0.176 42);
+  --color-orange-600: oklch(52.8% 0.163 41.116);
+  --color-orange-700: oklch(46.8% 0.154 38.402);
+  --color-orange-800: oklch(41.3% 0.14 37.304);
+  --color-orange-900: oklch(35.8% 0.12 38.172);
+
+  --color-emerald-600: oklch(52.6% 0.114 163.225);
+  --color-emerald-700: oklch(46.6% 0.098 165.612);
+  --color-emerald-800: oklch(41.1% 0.085 166.913);
+  --color-emerald-900: oklch(35.6% 0.072 168.94);
+
+  --color-amber-600: oklch(55% 0.132 58.318);
+  --color-amber-700: oklch(49% 0.133 48.998);
+  --color-amber-800: oklch(43.5% 0.124 46.201);
+  --color-amber-900: oklch(38% 0.109 45.904);
+
+  --color-slate-400: oklch(54.3% 0.04 256.788);
+  --color-slate-500: oklch(48.5% 0.046 257.417);
+}
+
+/* THE PALE GREY ON A DARK BAND KEEPS ITS LIGHT VALUE. The darker slate-400 above is for light grounds;
+   on a near-black band header (Needs You's section heads are bg-slate-900) it fell to 3.5:1. Inside
+   a dark band the pale grey is the OLD light value again — 6.8:1 there — in the shell's own hue
+   (--phx-pale-on-dark: cool here, warm in the admin-shell block). Only these named dark grounds;
+   tests/house-accent-contrast.test.ts holds the list and the ratio. */
+:root {
+  --phx-pale-on-dark: oklch(70.4% 0.04 256.788);
+}
+:is(.bg-slate-800, .bg-slate-900, .bg-slate-950, .bg-gray-800, .bg-gray-900, .bg-gray-950, .bg-zinc-800, .bg-zinc-900, .bg-zinc-950, .bg-neutral-800, .bg-neutral-900, .bg-neutral-950, .bg-stone-800, .bg-stone-900, .bg-stone-950, .bg-black) .text-slate-400 {
+  color: var(--phx-pale-on-dark);
+}
+
 /* DARK
    Only the names that do NOT already follow a --phx- token are listed here.
 
@@ -1613,8 +1672,14 @@ html:has(.admin-shell):not(:has(.employee-portal-shell)) {
   --color-slate-100: oklch(96.8% 0.006 90); /* was slate -> #f6f4f0 */
   --color-slate-200: oklch(92.9% 0.011 86); /* was slate -> #ebe7df */
   --color-slate-300: oklch(86.9% 0.015 85); /* was slate -> #d8d3c9 */
-  --color-slate-400: oklch(70.4% 0.018 82); /* was slate -> #a59f93 */
-  --color-slate-500: oklch(55.4% 0.019 80); /* was slate -> #797266 */
+  /* slate-400 and slate-500 are the TWO steps darker than Tailwind (owner, 15 Dec 2026: "darken
+     the house colours to pass contrast", then "Darken it too" for the pale grey). slate-500 at
+     55.4% read 4.33:1 on the page ground slate-100, which axe-core flagged 270 times on Rankings;
+     the pale slate-400 that labels fields read 2.5:1. 400 at 54% reads 4.6:1 on slate-100 and
+     500 steps on to 48.5% (5.8:1), so the faint and the muted grey stay two different greys. */
+  --color-slate-400: oklch(54% 0.018 82); /* -> #746e63 (was #a59f93) */
+  --color-slate-500: oklch(48.5% 0.019 80); /* -> #655e53 (was #797266) */
+  --phx-pale-on-dark: oklch(70.4% 0.018 82); /* the old pale grey, kept for text on a dark band */
   --color-slate-600: oklch(44.6% 0.018 78); /* was slate -> #5a5349 */
   --color-slate-700: oklch(37.2% 0.016 76); /* was slate -> #453f37 */
   --color-slate-800: oklch(27.9% 0.013 74); /* was slate -> #2d2822 */

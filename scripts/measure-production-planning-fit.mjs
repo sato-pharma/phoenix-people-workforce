@@ -50,6 +50,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
+import { AXE_WIDTHS, auditAccessibility } from "./lib/fit-harness-axe.mjs";
 import { paneMeasureScript } from "./lib/fit-harness-pane.mjs";
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
@@ -678,6 +679,13 @@ for (const [shellName, chain] of SHELLS) {
     }
   }
   console.log("");
+  }
+  // Accessibility (axe-core) at the phone and at a laptop, at the default display scale.
+  await tab.evaluate(`document.documentElement.style.setProperty("--phx-display-scale", "1")`);
+  for (const width of AXE_WIDTHS) {
+    await tab.setViewportSize({ height: 1200, width });
+    console.log(`    ${width}px  accessibility`);
+    await auditAccessibility(tab, { label: `${name} ${width}px`, fail });
   }
   await tab.close();
   server.close();

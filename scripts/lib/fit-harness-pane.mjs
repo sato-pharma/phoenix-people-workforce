@@ -17,11 +17,15 @@
 // so they see the page's global scope exactly as `page.evaluate` does.
 //
 // The tag sits in <head>, outside <main>, so it adds nothing any reading sweeps.
+//
+// axe-core rides along (fit-harness-axe.mjs): every served page also carries `window.__axe()` and
+// `window.__axeControl()`, so the accessibility reading is taken in the pane too.
 // ---------------------------------------------------------------------------
+import { axePaneScript } from "./fit-harness-axe.mjs";
 
 /**
  * @param {Record<string, string | ((...args: unknown[]) => string)>} expressions
- * @returns {string} one inline <script> tag
+ * @returns {string} the inline <script> tag, then axe-core's own tags
  */
 export function paneMeasureScript(expressions) {
   const entries = Object.entries(expressions).map(([name, value]) => {
@@ -35,5 +39,5 @@ export function paneMeasureScript(expressions) {
   if (/<\/script/i.test(body)) {
     throw new Error("A measurement expression contains </script, which would end the inline tag early.");
   }
-  return `<script>${body}</script>`;
+  return `<script>${body}</script>${axePaneScript()}`;
 }
