@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { filterEmployeeDirectoryForAccess, type AccessContext, type PhoenixRole } from "../src/lib/auth/permissions.ts";
 import type { EmployeeDirectoryData, EmployeeDirectoryRow } from "../src/lib/employees/employee-directory.ts";
 import { quickCardPeopleForAccess } from "../src/lib/employees/quick-card-access.ts";
+import { canAccessHeadOffice } from "../src/lib/reports/organogram.ts";
 import {
   findEmployeeQuickCards,
   QUICK_CARD_LIMIT,
@@ -82,8 +83,25 @@ async function quickCardPeopleTests() {
 
   // The lookup is the card's alone: her employee directory, and so every record and edit behind it, is still herself.
   assert.deepEqual(ids(filterEmployeeDirectoryForAccess(directory, her).employees), ["HR-011"], "her personnel records did not widen");
+  // The CEO, the Finance Manager and the SFE Manager search the company too (owner, the same day). Each is
+  // linked only to the Employee 360 reports that open for that seat, and no seat's records widened.
+  for (const [role, hrId, linked] of [
+    ["CEO", "AA", ["CN-0013"]],
+    ["Finance Manager", "B-185", []],
+    ["SFE Manager", "A-2", ["CN-0013"]],
+  ] as const) {
+    const viewer = access(role, hrId);
+    const found = await quickCardPeopleForAccess(directory, viewer);
+    assert.deepEqual(ids(found.rows), ["HR-011", "CN-0013", "A-2"], `${role} finds everyone who works here, and nobody who left`);
+    assert.deepEqual(ids(found.rows.filter(found.opensProfile)), [...linked], `${role} is linked only to reports that open`);
+    assert.ok(filterEmployeeDirectoryForAccess(directory, viewer).employees.every((entry) => entry.hrId === hrId), `${role}'s personnel records did not widen`);
+  }
+  // The card shows these seats nothing their full organogram does not: lose that, and this lookup must go too.
+  for (const role of ["CEO", "Finance Manager", "HR Resourcing", "SFE Manager"] as const) {
+    assert.ok(canAccessHeadOffice(access(role, "X-1")), `${role} already holds the whole company chart`);
+  }
   // Every other seat finds what its directory shows it, as before.
-  for (const [role, hrId] of [["Finance Manager", "A-2"], ["Medical Rep", "CN-0013"], ["Super Admin", "B-10"], ["HR Operations", "HR-011"]] as const) {
+  for (const [role, hrId] of [["Marketing Manager", "A-2"], ["Training Manager", "A-2"], ["Medical Rep", "CN-0013"], ["Super Admin", "B-10"], ["HR Operations", "HR-011"]] as const) {
     const viewer = access(role, hrId);
     assert.deepEqual(
       ids((await quickCardPeopleForAccess(directory, viewer)).rows),
