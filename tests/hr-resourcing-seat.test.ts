@@ -12,6 +12,7 @@ import {
 import { resolveLandingPathForRole } from "../src/lib/auth/landing.ts";
 import {
   buildPermissionLookup,
+  getPayrollScope,
   hrAuthorityRoles,
   hrNamespaceRoles,
   permissionMatrix,
@@ -539,13 +540,19 @@ export async function runHrResourcingSeatTests() {
     [
       "My Workspace → /hr/workspace",
       "Request Vacation → /hr/workspace/leave-management/vacation-request",
+      "My Payslips → /hr/workspace/payslips",
       "Vacation Report → /hr/workspace/leave-management/vacation-report",
       "Submit Excuse → /hr/workspace/excuses",
       "Fingerprint Report → /hr/workspace/fingerprint-report",
       "Report It → /hr/admin/report-it/new",
     ],
-    "My Requests carries her own Vacation Report",
+    "My Requests carries her own Payslips and Vacation Report",
   );
+  // Her own payslips (owner, 2026-12-15). The page and the payslip file both read her alone, and the
+  // company Payslips Center stays shut.
+  assert.ok(!isPageFencedForRole(SEAT, "/hr/workspace/payslips"), "her own payslips are open to her");
+  assert.ok(isPageFencedForRole(SEAT, "/hr/admin/payslips-center"), "the company Payslips Center is not");
+  assert.equal(getPayrollScope({ role: SEAT }), "SELF", "a payslip she opens can only be her own");
   assert.ok(!isPageFencedForRole(SEAT, "/hr/workspace/leave-management/vacation-report"), "her own vacation report is open to her");
   assert.equal(getVacationVisibilityScope({ role: SEAT, scope: "company" }), "SELF", "her vacation report lists her requests only, never the company's");
   assert.ok(

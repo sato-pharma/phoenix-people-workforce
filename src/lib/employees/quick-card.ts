@@ -11,8 +11,8 @@
 // here — pinned by tests/employee-quick-card.test.ts, which fails if a pay, bank or national-ID
 // field, or the personal email, appears.
 //
-// Who may search whom is decided before this file is called, by the employees API's own read check
-// and `filterEmployeeDirectoryForAccess` (app/api/employees/quick-card/route.ts).
+// Who may search whom is decided before this file is called, by the employees API's own read check and
+// `quickCardPeopleForAccess` (src/lib/employees/quick-card-access.ts).
 
 import { deskCalendarShortDate } from "@/lib/desk-calendar/month-grid";
 import { deskDateDifference, deskDifferenceLabel } from "@/lib/desk-calendar/working-days";
@@ -71,13 +71,19 @@ export type EmployeeQuickCard = {
   placeLabel: string | null;
   /** "Probation ends 3 January 2027", only while that date is still ahead. */
   probationLabel: string | null;
-  profileHref: string;
+  /** Null when the viewer's seat cannot open this person's Employee 360: no link rather than a refusal. */
+  profileHref: string | null;
   /** "2 years 9 months" — to today for current staff, to the last working day for a leaver. */
   serviceLabel: string | null;
   statusLabel: string;
 };
 
 const NOT_CURRENT = new Set(["declined_offer", "historical_payroll_record", "resigned", "system_placeholder", "terminated"]);
+
+/** Somebody who works here now: not resigned, terminated, never joined, or a system record. */
+export function isCurrentQuickCardStatus(status: string | null | undefined): boolean {
+  return !NOT_CURRENT.has(status ?? "");
+}
 
 const STATUS_LABELS: Record<string, string> = {
   active: "Active",
@@ -139,8 +145,8 @@ function dialable(value: string | null | undefined): string | null {
 }
 
 /** The one place a directory row becomes what the browser is sent. Fields are copied by name. */
-export function toQuickCard(row: EmployeeQuickCardSource, todayIso: string): EmployeeQuickCard {
-  const current = !NOT_CURRENT.has(row.employmentStatus ?? "");
+export function toQuickCard(row: EmployeeQuickCardSource, todayIso: string, opensProfile = true): EmployeeQuickCard {
+  const current = isCurrentQuickCardStatus(row.employmentStatus);
   const hire = isoDay(row.hireDate);
   const leftOn = isoDay(row.lastWorkingDate) ?? isoDay(row.resignationDate);
   const serviceEnd = current ? todayIso : leftOn;
@@ -165,7 +171,7 @@ export function toQuickCard(row: EmployeeQuickCardSource, todayIso: string): Emp
     mobileHref: dial ? `tel:${dial}` : null,
     placeLabel: place.length ? place.join(" · ") : null,
     probationLabel: current && probationEnd && probationEnd >= todayIso ? `Probation ends ${deskCalendarShortDate(probationEnd)}` : null,
-    profileHref: `/employee-360/${encodeURIComponent(shownId)}`,
+    profileHref: opensProfile ? `/employee-360/${encodeURIComponent(shownId)}` : null,
     serviceLabel: hire && serviceEnd ? serviceLabel(hire, serviceEnd) : null,
     statusLabel: statusLabel(row.employmentStatus),
   };
@@ -200,6 +206,7 @@ export function findEmployeeQuickCards(
   query: string,
   todayIso: string,
   limit: number = QUICK_CARD_LIMIT,
+  opensProfile: (row: EmployeeQuickCardSource) => boolean = () => true,
 ): EmployeeQuickCard[] {
   const trimmed = query.slice(0, QUICK_CARD_MAX_QUERY).trim();
   if (trimmed.length < QUICK_CARD_MIN_QUERY) return [];
@@ -210,7 +217,7 @@ export function findEmployeeQuickCards(
   for (const row of rows) {
     const score = matchScore(row, foldedQuery, idQuery, hasDigit);
     if (score === null) continue;
-    scored.push({ card: toQuickCard(row, todayIso), score });
+    scored.push({ card: toQuickCard(row, todayIso, opensProfile(row)), score });
   }
   scored.sort(
     (left, right) =>

@@ -300,6 +300,11 @@ const FILES_NAMING_AN_HR_SEAT: readonly string[] = [
   // rank-bounded door, and the retry keeps that door's own seat — never a wider one. A Super Admin
   // add replays as the system flow; any other seat keeps its own role and is refused again.
   "src/lib/employees/hire-handoff-reconciler.ts",
+  // Names HR Resourcing, added 2026-12-15: the top-bar Employee Quick Card found only herself, whatever
+  // she typed. Reviewed verdict: it GRANTS the card on current staff (no leavers), the same people the
+  // Head Office chart already shows her. canSeeEmployee is untouched, and Employee 360 stays linked only
+  // where that page admits her.
+  "src/lib/employees/quick-card-access.ts",
   "src/lib/excuses/service.ts",
   "src/lib/hiring-documents/service.ts",
   // Names HR Operations and HR Resourcing in REMINDER_TEAM_ROLES, added 2026-10-17, and HR
