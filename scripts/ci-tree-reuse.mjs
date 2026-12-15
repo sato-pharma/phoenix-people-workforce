@@ -29,7 +29,7 @@
 //                                required job green AND every work step of the reusable jobs green
 //
 // "SUCCESS IS NOT EVIDENCE." A job's conclusion is the job's, not its steps': a step skipped by an `if:`
-// still leaves the job green. So the reusable jobs (static, unit (1), unit (2)) are judged step by step;
+// still leaves the job green. So the reusable jobs (static, unit (1) to unit (4)) are judged step by step;
 // the only steps allowed not to run are the ones that verify nothing (NON_VERIFYING_STEPS).
 // `validate` is required green but is NEVER counted as reusable: on a push it runs the build, the
 // standalone assembly and the Playwright smoke, which a PR run skips by design.
@@ -94,9 +94,9 @@ export const CLASSES = [
 
 export const WORKFLOW_PATH = ".github/workflows/ci.yml";
 /** Every job a PR run must have finished with success. `checks` and `validate` are the required checks. */
-export const REQUIRED_JOBS = ["validate", "static", "unit (1)", "unit (2)", "checks"];
+export const REQUIRED_JOBS = ["validate", "static", "unit (1)", "unit (2)", "unit (3)", "unit (4)", "checks"];
 /** The jobs a reuse could stand in for. `validate` is never one: its push-only steps never ran on the PR. */
-export const REUSABLE_JOBS = ["static", "unit (1)", "unit (2)"];
+export const REUSABLE_JOBS = ["static", "unit (1)", "unit (2)", "unit (3)", "unit (4)"];
 /**
  * The only steps of a reusable job allowed NOT to conclude success on the PR run, because none of them
  * verifies anything: the tree recording (PR-only), this shadow (push-only), the 14 Oct dry run's names,
