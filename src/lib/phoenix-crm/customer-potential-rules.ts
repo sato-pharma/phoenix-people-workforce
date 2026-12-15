@@ -12,7 +12,8 @@
  *     measured from);
  *   - every product family of the rep's line, a whole number of prescriptions a month each;
  *   - each box locks the moment it is saved — an empty box can still be filled later;
- *   - recommended pharmacies are every pharmacy with a known location, nearest first;
+ *   - recommended pharmacies are the VALIDATED ones with a known location, nearest first (owner, 15 Dec 2026:
+ *     "do not show all pharmacies, show only validated recommendations"); before that day it was every located one;
  *   - a pharmacy added by hand needs its name, its location, and a Pharma Overseas code, an Ibn Sina code or
  *     the direct-order mark — and is refused past 1,500 m too;
  *   - a direct-order pharmacy already holds a Sato code (`SATO_CODE_SHAPE`): the system finds it, or the rep's
@@ -257,6 +258,13 @@ export type PharmacySighting = {
    * pharmacy carry the sum of their potentials.
    */
   linkKey?: string;
+  /**
+   * Validated by its own source: the direct-order desk verified it, Marketing validated it, or it stands on a
+   * list or a link with its location AND a Pharma Overseas, Ibn Sina or Sato code (owner, 15 Dec 2026: "if a
+   * pharmacy have a location and have a distributor code in pharma overseas or Ibn Sina, then this pharmacy
+   * is validated").
+   */
+  validated: boolean;
 };
 
 /** A pharmacy offered to the rep: one shop, however many sources saw it. */
@@ -279,6 +287,12 @@ export function linkKeyOf(candidate: Pick<PharmacySighting, "kind" | "id" | "dir
 
 /** The order sources are preferred in when two of them saw one shop: the one that carries a Sato code first. */
 const SOURCE_RANK: Record<PharmacySourceKind, number> = { linked: 0, direct_order: 1, marketing_pharmacy: 2, crm_pharmacy: 3 };
+
+/** Which sighting a shop is shown by: one already linked (it carries the key), then a validated one, then the rest. */
+function offerRank(sighting: PharmacySighting): number {
+  if (sighting.kind === "linked") return 0;
+  return sighting.validated ? 1 : 2;
+}
 
 /** The words every pharmacy's name carries, which say nothing about WHICH pharmacy it is. */
 const PHARMACY_WORDS = new Set(["صيدليه", "صيدليات", "اجزخانه", "pharmacy", "pharmacies", "pharma", "ph", "phcy"]);
@@ -308,6 +322,10 @@ const namesAgree = pharmacyNamesAgree;
  * Two sightings are one shop when they name the same direct-order pharmacy, or stand within 80 m with
  * names that agree. The shop keeps the sighting that carries a Sato code, so a direct-order pharmacy is
  * always offered with its code. A pharmacy already linked to this customer is left out.
+ *
+ * 🔴 ONLY A VALIDATED SHOP IS OFFERED (owner, 15 Dec 2026). The SHOP is judged, not the sighting: one validated
+ * sighting validates it, so a pharmacy linked to another customer keeps the key it is held under there. The same
+ * list answers the save, so one left out here cannot be linked from an older screen either.
  */
 export function recommendPharmacies(
   sightings: ReadonlyArray<PharmacySighting>,
@@ -322,7 +340,7 @@ export function recommendPharmacies(
     if (meters === null || meters > PHARMACY_LINK_RADIUS_METERS) continue;
     near.push({ ...sighting, key: candidateKey(sighting.kind, sighting.id), distanceMeters: meters });
   }
-  near.sort((left, right) => SOURCE_RANK[left.kind] - SOURCE_RANK[right.kind] || left.distanceMeters - right.distanceMeters);
+  near.sort((left, right) => offerRank(left) - offerRank(right) || SOURCE_RANK[left.kind] - SOURCE_RANK[right.kind] || left.distanceMeters - right.distanceMeters);
   const shops: PharmacyCandidate[] = [];
   for (const candidate of near) {
     const same = shops.find(
@@ -336,11 +354,13 @@ export function recommendPharmacies(
         same.satoCode = candidate.satoCode;
         same.directOrderPharmacyId = candidate.directOrderPharmacyId;
       }
+      same.validated ||= candidate.validated;
       continue;
     }
     shops.push({ ...candidate });
   }
   return shops
+    .filter((shop) => shop.validated)
     .filter((shop) => !linkedKeys.has(linkKeyOf(shop)) && !linkedKeys.has(candidateKey(shop.kind, shop.id)) && !(shop.directOrderPharmacyId && linkedKeys.has(`direct_order:${shop.directOrderPharmacyId}`)))
     .sort((left, right) => left.distanceMeters - right.distanceMeters || left.name.localeCompare(right.name))
     .slice(0, limit);

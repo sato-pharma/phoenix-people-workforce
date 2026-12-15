@@ -22,8 +22,10 @@ import {
   pharmacyTooFarText,
   potentialByPharmacy,
   potentialText,
+  recommendPharmacies,
   SATO_CODE_SHAPE,
   slotsLeft,
+  type PharmacySighting,
   type PotentialEntry,
 } from "../src/lib/phoenix-crm/customer-potential-rules.ts";
 import { buildPotentialBoard, POTENTIAL_BOARD_PATHS, potentialBoardAudience } from "../src/lib/phoenix-crm/server/customer-potential-board.ts";
@@ -376,6 +378,48 @@ function atLeastTwoPharmaciesBeforeThePotential() {
   assert.match(section, /view\.pharmaciesNeeded > 0 \? <CrmNote tone="warn">\{pharmaciesStillNeededText\(view\.pharmacies\.filter\(\(pharmacy\) => !pharmacy\.waitingForSatoCode\)\.length\)\}/);
 }
 
+// 🔴 ONLY VALIDATED PHARMACIES ARE RECOMMENDED (owner, 15 Dec 2026: "do not show all pharmacies, show only validated
+// recommendations"). Validated is his own definition: verified or validated at its source, or a location with a code.
+function onlyValidatedPharmaciesAreRecommended() {
+  const clinics = [{ lat: 30.0444, lon: 31.2357 }];
+  const sighting = (extra: Partial<PharmacySighting>): PharmacySighting => ({
+    kind: "crm_pharmacy",
+    id: "a",
+    name: "صيدلية النور",
+    lat: 30.045,
+    lon: 31.2357,
+    directOrderPharmacyId: null,
+    satoCode: null,
+    validated: false,
+    ...extra,
+  });
+  assert.deepEqual(recommendPharmacies([sighting({})], clinics), [], "🔴 a pharmacy that is not validated is never offered");
+  const offered = recommendPharmacies(
+    [
+      sighting({}),
+      sighting({ id: "b", name: "صيدلية الشفاء", lat: 30.047, validated: true }),
+      sighting({ kind: "marketing_pharmacy", id: "c", name: "صيدلية الحياة", lat: 30.049 }),
+      sighting({ kind: "direct_order", id: "d", name: "صيدلية السلام", lat: 30.046, directOrderPharmacyId: "d", satoCode: "DOP-000001", validated: true }),
+    ],
+    clinics,
+  );
+  assert.deepEqual(offered.map((shop) => shop.key), ["direct_order:d", "crm_pharmacy:b"], "the validated ones alone, nearest first");
+
+  // The SHOP is judged: one validated sighting is enough, it is the one shown, and a shared pharmacy keeps its key.
+  const twice = [sighting({ kind: "marketing_pharmacy", id: "m" }), sighting({ id: "v", lat: 30.0451, validated: true })];
+  assert.deepEqual(recommendPharmacies(twice, clinics).map((shop) => shop.key), ["crm_pharmacy:v"], "one shop, shown by its validated sighting");
+  const shared = recommendPharmacies([...twice, sighting({ kind: "linked", id: "l", linkKey: "crm_pharmacy:old" })], clinics);
+  assert.equal(shared.length, 1);
+  assert.equal(shared[0].linkKey, "crm_pharmacy:old", "🔴 a pharmacy shared with another customer keeps the key it is held under there");
+
+  // Each source says whether it is validated, and the save reads the same list as the screen.
+  const server = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
+  assert.match(server, /validated: codesOnFile\.has\(String\(row\.id\)\)/, "a Phoenix CRM pharmacy needs a distributor code beside its location");
+  assert.match(server, /validated: row\.validated \|\| linkedPharmacy\?\.verified === true/, "a marketing pharmacy is validated there or at the direct-order desk");
+  assert.match(server, /validated: pharmacy\.verified/, "a direct-order pharmacy is verified by its desk");
+  assert.match(server, /new Map\(recommendPharmacies\(sightings, clinics/, "the save finds a pick in the same validated list");
+}
+
 export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theRules();
   aDirectOrderPharmacyIsLinkedOnlyWithItsSatoCode();
@@ -384,5 +428,6 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theBoard();
   theScreensHoldTheirGates();
   atLeastTwoPharmaciesBeforeThePotential();
+  onlyValidatedPharmaciesAreRecommended();
   console.log("phoenix-crm-customer-potential: PASS");
 }
