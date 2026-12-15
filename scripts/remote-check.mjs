@@ -21,6 +21,7 @@
 //   node scripts/remote-check.mjs lint test
 //   node scripts/remote-check.mjs all            # lint, typecheck, unit suite, build (on an open PR: build is left out — a PR never builds)
 //   node scripts/remote-check.mjs test --dispatch    # no PR yet: START a ci.yml run on the branch
+//   node scripts/remote-check.mjs all --pr 1138      # a PR by NUMBER, from any folder (its worktree may be gone)
 //
 // WHAT IT DOES, in this order:
 //   1. The commit must be on origin (pushing a branch is free — ci.yml runs on a pull request and on a
@@ -355,7 +356,7 @@ if (parsed.retired.length > 0) {
   );
 }
 if (parsed.unknown.length > 0) {
-  die("unknown flag(s): " + parsed.unknown.join(", ") + ". Known: --dispatch (aliases --actions, --urgent).");
+  die("unknown flag(s): " + parsed.unknown.join(", ") + ". Known: --dispatch (aliases --actions, --urgent), --pr <number>.");
 }
 const requested = parsed.positional;
 
@@ -370,6 +371,38 @@ for (const name of names) {
 }
 if (requested.length > 1 && requested.includes("lockfile")) {
   die("`lockfile` regenerates files and cannot be combined with a check. Run it on its own, commit, then check.");
+}
+
+// ---------------------------------------------------------------------------------------------
+// BY NUMBER — `--pr <n>`
+// ---------------------------------------------------------------------------------------------
+// 🔴 A PR IS READ BY ITS NUMBER WHEN THE CHECKOUT CANNOT NAME IT. Every other route takes the commit from
+// THIS checkout's HEAD, so a PR whose folder is gone could not be read at all: on 15 Dec 2026 the memory
+// fold opened #1138 and removed its own worktree, and `remote-check` from the primary checked `main` instead.
+// With `--pr`, GitHub says which commit is the PR's head and the PR's own run for it is read — never this
+// checkout's HEAD, never a dispatch (a PR run is already billed), and a closed or merged PR is still read,
+// so "did it pass?" has an answer after the merge too. Pinned in tests/remote-check.test.ts (l, l2).
+if (parsed.pr !== null) {
+  if (LOCKFILE_MODE) die("`lockfile` regenerates files in this checkout and cannot be pointed at a PR by number.");
+  if (parsed.dispatch) die("--pr reads a PR's own run and never dispatches; drop --dispatch.");
+  let head;
+  try {
+    // REST, never `gh pr view`: that one is GraphQL, which a cloud session is refused (see the branch route).
+    head = execFileSync(
+      "gh",
+      ["api", "repos/{owner}/{repo}/pulls/" + parsed.pr, "--jq", '[.state, .head.sha, .head.ref, (.merged_at // "")] | @tsv'],
+      { encoding: "utf8" },
+    ).trim().split("\t");
+  } catch (error) {
+    die("could not read PR #" + parsed.pr + " from GitHub: " + String(error?.stderr || error?.message || error).trim().split("\n").slice(-1)[0]);
+  }
+  const [prState, prSha, prRef, mergedAt] = head;
+  if (!/^[0-9a-f]{40}$/.test(String(prSha ?? ""))) die("PR #" + parsed.pr + " came back without a head commit.");
+  verdictSha = prSha;
+  const shown = mergedAt ? "merged" : prState;
+  console.log("remote-check: " + names.join(" + ") + "  on GitHub Actions — PR #" + parsed.pr + " by number (" + shown + ")");
+  console.log("             " + prRef + " @ " + prSha.slice(0, 9) + "  — the PR's head, not this checkout");
+  readPullRequestRun(parsed.pr, prSha);
 }
 
 let sha;
@@ -511,6 +544,19 @@ try {
 if (openPr) {
   console.log("remote-check: #" + openPr + " is open on " + branch + " — reading its own ci.yml run for this commit");
   console.log("    (already running and already billed; a dispatch beside it would pay twice for one answer)");
+  readPullRequestRun(openPr, sha);
+}
+
+/**
+ * Read pull request `prNumber`'s own ci.yml run for `commitSha` and exit with its verdict. Shared by the
+ * branch route (the checkout's branch has an open PR) and `--pr <n>` (the PR named by number).
+ *
+ * @param {string} prNumber
+ * @param {string} commitSha the PR's head commit — the run is graded only if it is about this commit.
+ */
+function readPullRequestRun(prNumber, commitSha) {
+  const openPr = prNumber;
+  const sha = commitSha;
   // 🔴 A PULL REQUEST NEVER BUILDS (owner, 2026-11-05: "Yes, skip the PR build") — ci.yml's Build step is
   // skipped on every PR, so a PR run can never answer `build`. Before this, a bare run or `all` on a PR
   // waited out the whole run and ended NO VERDICT (exit 6) on EVERY PR, with three green stages thrown into

@@ -76,21 +76,32 @@ export const RETIRED_FLAGS = ["--wait", "--no-wait", "--free", "--no-actions", "
  * workflow, so ~14 billable minutes). `--actions` and `--urgent` are accepted as the names it had when
  * the box was the default and Actions the exception; they mean the same thing.
  *
+ * `--pr <n>` (or `--pr=<n>`, `#` allowed) reads PR n's own run by number, from any checkout. A missing or
+ * non-numeric value, or a second `--pr`, is returned as unknown and so refused.
+ *
  * @param {string[]} argv the arguments after the script name.
- * @returns {{ positional: string[], dispatch: boolean, retired: string[], unknown: string[] }}
+ * @returns {{ positional: string[], dispatch: boolean, retired: string[], unknown: string[], pr: string | null }}
  */
 export function parseArgs(argv) {
   const positional = [];
   const retired = [];
   const unknown = [];
   let dispatch = false;
-  for (const arg of argv) {
-    if (!arg.startsWith("-")) positional.push(arg);
+  // `--pr <n>` / `--pr=<n>`: read PR n's own run, whatever this checkout holds (see remote-check.mjs, "BY
+  // NUMBER"). A value that is not a plain number comes back as unknown, so a typo never reads another PR.
+  let pr = null;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--pr" || arg.startsWith("--pr=")) {
+      const value = arg === "--pr" ? argv[(i += 1)] : arg.slice("--pr=".length);
+      if (/^#?\d+$/.test(String(value ?? "")) && pr === null) pr = String(value).replace(/^#/, "");
+      else unknown.push(arg === "--pr" ? ("--pr " + (value ?? "")).trim() : arg);
+    } else if (!arg.startsWith("-")) positional.push(arg);
     else if (arg === "--dispatch" || arg === "--actions" || arg === "--urgent") dispatch = true;
     else if (RETIRED_FLAGS.includes(arg) || arg.startsWith("--wait=")) retired.push(arg);
     else unknown.push(arg);
   }
-  return { positional, dispatch, retired, unknown };
+  return { positional, dispatch, retired, unknown, pr };
 }
 
 /**
