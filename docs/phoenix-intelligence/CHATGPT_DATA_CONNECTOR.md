@@ -163,7 +163,8 @@ background and returns a private link.** No one in Phoenix makes the film by han
 - **`phoenix_make_film`** takes `{ title, language? (en|ar), tone?, viewport?, scenes[1..80] }`.
   Each scene is a **title** card (the Phoenix black ground, the heading, the narration read over it) or a
   **page** (a live Phoenix page opened read-only and scrolled while the narration is read). A scene
-  has a heading, up to 1,500 characters of narration, and for a page its `path`. `seconds` (3 to 180)
+  has a heading, up to 1,500 characters of narration, and for a page its `path`. `still: true` holds the camera on the
+  top of a page instead of scrolling it, when what the voice speaks of is there. `seconds` (3 to 180)
   is optional and sets how long the scene lasts at least. Before anything is queued, every page scene
   must name a page. Each `path` goes through the same capture fence as the screenshots (its refusal goes
   back to ChatGPT word for word). The whole film must fit in twenty minutes by a reading estimate

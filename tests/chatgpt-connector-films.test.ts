@@ -137,7 +137,7 @@ function loadMaskCore(): MaskCore {
 }
 
 /** A made-up number says as little as before and still makes sense beside the others (15 Dec 2026). */
-function made_up_numbers_keep_their_order(core: MaskCore) {
+function madeUpNumbersKeepTheirOrder(core: MaskCore) {
   const figure = (text: string) => Number(text.replace(/[^\d.]/g, ""));
   for (const seed of ["one film", "another", "a third", "4", "5"]) {
     const mask = core.makeMasker(core.buildNameIndex([]), seed);
@@ -196,7 +196,7 @@ function masker() {
   }
   for (const code of ["01012345678", "29801011234567", "DOP984"]) assert.equal(mask(code).length, code.length, `${code} is a code, so it keeps its length`);
   assert.match(mask("12,500.75 EGP"), /^\d{2},\d{3}\.\d{2} EGP$/, "an amount keeps its comma and its piastres");
-  made_up_numbers_keep_their_order(core);
+  madeUpNumbersKeepTheirOrder(core);
   assert.equal(mask("Room 12 and 7"), "Room 12 and 7", "a one- or two-digit number is kept");
 
   // Dates, times and years are kept.
@@ -541,9 +541,15 @@ function noOtherVoice() {
   const shape = z.object(filmScriptShape);
   const parsed = shape.parse({ title: "T", voice: "marin", scenes: [titleScene(5)] });
   assert.equal("voice" in parsed, false, "ChatGPT cannot choose another voice for a film");
-  const args = { listFile: "l", seconds: 3, outFile: "o" };
+  const args = { listFile: "l", seconds: 3, outFile: "o", fade: false };
   assert.match(segmentArgs({ ...args, audioFile: "v.wav" }).join(" "), /loudnorm=I=-16/, "every scene's voice is brought to one loudness");
   assert.doesNotMatch(segmentArgs({ ...args, audioFile: null }).join(" "), /loudnorm/, "silence is left as it is");
+  assert.match(segmentArgs({ ...args, audioFile: null, seconds: 4, fade: true }).join(" "), /fade=t=in:st=0:d=0\.35,fade=t=out:st=3\.650:d=0\.35,format/, "a title card fades in and out");
+  assert.doesNotMatch(segmentArgs({ ...args, audioFile: null }).join(" "), /fade=/, "a page cuts straight in");
+  const source = readFileSync(path.join(process.cwd(), "src/lib/chatgpt-connector/films/render.ts"), "utf8");
+  assert.match(source, /scene\.kind === "page" && !scene\.still \? 1_800 : Number\.POSITIVE_INFINITY/, "a still scene is never scrolled");
+  const held = checkFilmScript({ title: "T", scenes: [{ kind: "page", heading: "H", narration: "", path: "/employees", still: true }] }, (p) => ({ ok: true, path: p }));
+  assert.ok(held.ok && held.script.scenes[0].still === true, "and the choice reaches the renderer");
 }
 
 export async function runChatgptConnectorFilmsTests() {

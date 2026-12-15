@@ -49,6 +49,10 @@ export const filmSceneSchema = z.object({
     .max(SCENE_MAX_SECONDS)
     .optional()
     .describe(`How long the scene lasts at least, ${SCENE_MIN_SECONDS} to ${SCENE_MAX_SECONDS} seconds. Left out, it lasts as long as its narration.`),
+  still: z
+    .boolean()
+    .optional()
+    .describe("For a page scene: true holds the camera on the top of the page, when what the voice speaks of is there. Left out, the page is scrolled while the voice reads."),
 });
 export type FilmScene = z.infer<typeof filmSceneSchema>;
 
