@@ -59,6 +59,15 @@ function clip(text: string): string {
   return text.length > DETAIL_MAX ? `${text.slice(0, DETAIL_MAX)} [+${text.length - DETAIL_MAX} characters]` : text;
 }
 
+/**
+ * 🔴 TELEGRAM CARRIES ITS BOT KEY IN THE ADDRESS ITSELF (`/bot<key>/sendMessage`), so a path printed as it
+ * stands prints the live key into the terminal and the session log, as it did on 15 Dec 2026.
+ */
+function hideBotKey(url: URL): string {
+  if (url.hostname !== "api.telegram.org") return url.pathname;
+  return url.pathname.replace(/\/bot[^/]+/g, "/bot(key hidden)");
+}
+
 /** One line saying what a write would have done, for the dry run's list. */
 export function describeFencedWrite(input: RequestInfo | URL, init?: RequestInit): FencedWrite {
   const method = methodOf(input, init);
@@ -78,7 +87,7 @@ export function describeFencedWrite(input: RequestInfo | URL, init?: RequestInit
     return { method, target: rest[1]!, detail: clip([filters && `where ${filters}`, body].filter(Boolean).join("  ")) };
   }
   if (url.pathname.startsWith("/storage/v1/")) return { method, target: `storage ${url.pathname.slice(12)}`, detail: "" };
-  return { method, target: `${url.hostname}${url.pathname}`, detail: "not sent" };
+  return { method, target: `${url.hostname}${hideBotKey(url)}`, detail: "not sent" };
 }
 
 /**

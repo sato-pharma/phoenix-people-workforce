@@ -196,7 +196,7 @@ async function theFenceSendsNoWrite() {
     });
     assert.equal(inserted.status, 201, "an insert is answered as PostgREST would answer it");
     await fetch(`${table}?id=eq.${OTHER}`, { method: "DELETE" });
-    await fetch("https://api.telegram.org/bot0/sendMessage", { method: "POST", body: "{}" });
+    await fetch("https://api.telegram.org/bot0:stand-in-key/sendMessage", { method: "POST", body: "{}" });
     await fetch("https://api.resend.com/emails", { method: "POST", body: "{}" });
 
     // 🔴 THE TABLET SERVER'S SIGN-IN IS THE ONE POST THAT PASSES — it mints the token every Headwind
@@ -243,7 +243,8 @@ async function theFenceSendsNoWrite() {
         "PATCH marketing_pharmacies",
         "POST marketing_customer_pharmacy_links",
         "DELETE marketing_pharmacies",
-        "POST api.telegram.org/bot0/sendMessage",
+        // The bot key is part of Telegram's address, and the list is printed: the address shows, the key never does.
+        "POST api.telegram.org/bot(key hidden)/sendMessage",
         "POST api.resend.com/emails",
         "PUT mdm-console.satopharma.com/rest/private/configurations",
         "POST mdm-console.satopharma.com/rest/public/jwt/login/extra",
