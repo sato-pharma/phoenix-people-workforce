@@ -16,6 +16,7 @@ import {
   satoslimCandidateSenders,
   splitSatoslimDelivery,
   wasHandled,
+  withAskedAt,
   withHandled,
   withVoiceNote,
   type SatoslimConversationState,
@@ -130,7 +131,8 @@ async function handleOne(inbound: SatoslimInbound, now: Date): Promise<string> {
 
     // The answer lands first: a send that fails, or a crash after it, must never cost the buyer what they said.
     const at = new Date().toISOString();
-    const handled = withHandled(step.patch.answers ?? before, inbound.wamid);
+    // A question passed to the team is stamped with this turn's time, so one asked after "Answered" waits again.
+    const handled = withHandled(withAskedAt(before, step.patch.answers ?? before, at), inbound.wamid);
     // What the bot heard in a voice note is kept, so the chats page shows the words in place of the recording.
     const answers = heard ? withVoiceNote(handled, inbound.wamid, heard) : handled;
     const saved = smartRead ? { ...answers, smart_reads: (typeof before.smart_reads === "number" ? before.smart_reads : 0) + 1 } : answers;
