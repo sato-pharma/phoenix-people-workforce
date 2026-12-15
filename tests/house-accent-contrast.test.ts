@@ -78,6 +78,8 @@ export function runHouseAccentContrastTests(): void {
     { name: "emerald-600 text", on: pageGround, ground: "slate-100", color: declared(block, "emerald-600") },
     { name: "amber-600 text", on: pageGround, ground: "slate-100", color: declared(block, "amber-600") },
     { name: "slate-500 text", on: pageGround, ground: "slate-100", color: slate500 },
+    // The employee portal keeps Tailwind's cool greys on its own ground, #f3f6fa.
+    { name: "the portal's slate-500 text", on: parseOklch("oklch(97.2% 0.0062 255.5)", "portal ground"), ground: "the portal ground #f3f6fa", color: declared(block, "slate-500") },
   ];
   for (const role of roles) {
     const r = ratio(role.color, role.on);

@@ -141,7 +141,17 @@ export async function runAdminShellPaletteScopeTests(): Promise<void> {
   // --- 1. the remap never escapes the admin shell ---------------------------
   // Every --color-slate-* declaration in globals.css must sit inside the admin-scoped block.
   // One declared at :root would repaint the employee portal.
-  const allSlateDecls = [...GLOBALS_SOURCE.matchAll(/--color-slate-\d+\s*:/g)].length;
+  // ONE declaration may sit outside it: the plain `@theme` block's slate-500, the PORTAL's own
+  // grey darkened for contrast (owner, 15 Dec 2026). It keeps Tailwind's COOL hue, so it cannot be
+  // the warm remap leaking into the portal — asserted here rather than taken on trust.
+  const themeAt = GLOBALS_SOURCE.search(/@theme\s*\{/);
+  const themeBlock = themeAt < 0 ? "" : GLOBALS_SOURCE.slice(themeAt, GLOBALS_SOURCE.indexOf("}", themeAt));
+  const themeSlate = [...themeBlock.matchAll(/--color-slate-(\d+)\s*:\s*oklch\(\s*[0-9.]+%\s+[0-9.]+\s+([0-9.]+)\s*\)/g)];
+  assert.deepEqual(themeSlate.map((m) => m[1]), themeSlate.length ? ["500"] : [], "the @theme block may darken the portal's slate-500 and nothing else");
+  for (const m of themeSlate) {
+    assert.ok(Number(m[2]) > 200, `the portal's slate-${m[1]} must keep Tailwind's cool hue, read ${m[2]}deg — a warm one is the remap escaping the admin shell`);
+  }
+  const allSlateDecls = [...GLOBALS_SOURCE.matchAll(/--color-slate-\d+\s*:/g)].length - themeSlate.length;
   const scopedSlateDecls = [...block.matchAll(/--color-slate-\d+\s*:/g)].length;
   assert.equal(
     allSlateDecls,

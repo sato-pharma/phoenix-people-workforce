@@ -249,6 +249,10 @@
 
    The 50-400 steps (tints, chips, borders, dark-ground text) and 950 are left as Tailwind ships
    them. tests/house-accent-contrast.test.ts pins the values and recomputes the ratios.
+
+   slate-500 is here too, for the EMPLOYEE PORTAL only: Tailwind's cool #62748e read 4.39:1 on the
+   portal ground #f3f6fa (Production Planner fit harness). 53% keeps its cool hue and reads 4.87:1.
+   Inside the admin shell the warm ramp below still sets its own slate-500, which wins there.
    ═══════════════════════════════════════════════════════════════════════════ */
 @theme {
   --color-orange-500: oklch(58.1% 0.176 42);
@@ -266,6 +270,8 @@
   --color-amber-700: oklch(49% 0.133 48.998);
   --color-amber-800: oklch(43.5% 0.124 46.201);
   --color-amber-900: oklch(38% 0.109 45.904);
+
+  --color-slate-500: oklch(53% 0.046 257.417);
 }
 
 /* DARK
