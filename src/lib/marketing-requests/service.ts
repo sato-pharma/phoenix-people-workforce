@@ -90,6 +90,7 @@ import { cairoDateTime } from "@/lib/marketing-requests/request-report-columns";
 import {
   findCustomerTargetLink,
   LINK_STATUS_PRECEDENCE,
+  linkStatusIsSelectable,
   requestTargetKind,
   type CustomerTargetLink,
 } from "@/lib/marketing-requests/code-link-reach";
@@ -2188,6 +2189,17 @@ export function marketingPairIsPastLimit(
     { latitude: Number(customer.latitude), longitude: Number(customer.longitude) },
     { latitude: Number(pharmacy.captured_latitude), longitude: Number(pharmacy.captured_longitude) },
   ).refused;
+}
+
+/**
+ * The 4 km rule for a pharmacy that stands on its record alone, in every save. With a photo of its own
+ * somebody stood in front of it; without one, nothing but this says it serves this customer.
+ */
+function onRecordPairIsPastLimit(
+  customer: { latitude: unknown; longitude: unknown },
+  pharmacyRow: MarketingPharmacyDbRow,
+): boolean {
+  return pharmacyRow.evidence_status !== "complete" && marketingPairIsPastLimit(customer, pharmacyRow);
 }
 
 /** Why a field-captured link is still pending, when what is missing is the evidence itself. */
@@ -5716,12 +5728,14 @@ async function refreshLinksAfterCustomerCompletion(input: {
   actorHrId: string | null;
   customerEvidenceStatus: MarketingEvidenceStatus;
   customerId: string;
-  /** With nobody looking, the clinic's point: a pharmacy past the 4 km limit from it keeps its link waiting. */
-  holdPastLimitFrom?: { latitude: number | null; longitude: number | null } | null;
+  /** The customer's own point: a pharmacy past the 4 km limit from it keeps its link waiting. */
+  customerPoint: { latitude: number | null; longitude: number | null };
+  /** Nobody is looking: the limit holds back a photographed pharmacy too. */
+  isAutomatic: boolean;
   isOnBehalf: boolean;
   supabase: SupabaseClient;
 }): Promise<number> {
-  const { actorHrId, customerEvidenceStatus, customerId, holdPastLimitFrom, isOnBehalf, supabase } = input;
+  const { actorHrId, customerEvidenceStatus, customerId, customerPoint, isAutomatic, isOnBehalf, supabase } = input;
 
   const linkQuery = await supabase
     .from("marketing_customer_pharmacies")
@@ -5819,7 +5833,7 @@ async function refreshLinksAfterCustomerCompletion(input: {
       }),
     });
     if (nextStatus === "pending") continue;
-    if (holdPastLimitFrom && marketingPairIsPastLimit(holdPastLimitFrom, pharmacyRow)) {
+    if (isAutomatic ? marketingPairIsPastLimit(customerPoint, pharmacyRow) : onRecordPairIsPastLimit(customerPoint, pharmacyRow)) {
       if (existingNotes.includes(MARKETING_PAST_LIMIT_NOTE)) continue;
       const held = await supabase
         .from("marketing_customer_pharmacies")
@@ -5873,16 +5887,19 @@ async function refreshLinksAfterCustomerCompletion(input: {
  * of this submission's business. The governorate check is re-run too, against the fix just taken in
  * front of the shop — the previous verdict was computed with no captured address at all.
  *
+ * 🔴 These are OTHER customers, so whoever is saving decides nothing about them: a Super Admin placing a
+ * shop for one doctor is not validating everybody else linked to it. Each link is judged as the field's
+ * own rule would, on its customer's proof, the governorate and, for a shop with no photo, the 4 km limit.
+ *
  * Promotion only. A `rejected` link and a manual hold are human decisions; the hold is annotated so
  * the next reader sees a decision to make rather than a row waiting for a photograph.
  */
 async function refreshLinksAfterPharmacyCompletion(input: {
   actorHrId: string | null;
-  isOnBehalf: boolean;
   pharmacyRow: MarketingPharmacyDbRow;
   supabase: SupabaseClient;
 }): Promise<number> {
-  const { actorHrId, isOnBehalf, pharmacyRow, supabase } = input;
+  const { actorHrId, pharmacyRow, supabase } = input;
 
   const linkQuery = await supabase
     .from("marketing_customer_pharmacies")
@@ -5963,17 +5980,14 @@ async function refreshLinksAfterPharmacyCompletion(input: {
       registeredAddress: reference?.raw_pharmacy_address,
       registeredRegion: reference?.raw_region,
     });
-    const nextStatus = resolveMarketingValidationRecordStatus({
-      isOnBehalf,
-      pharmacyHolds: pharmacyStands(pharmacyEvidenceStatus, record),
-      systemStatus: resolveMarketingSystemValidationStatus({
-        customerEvidenceStatus: marketingCustomerHalf(customerRow),
-        governorateVerdict: governorateCheck.verdict,
-        pharmacyOnRecord: record.onRecord,
-        pharmacyEvidenceStatus,
-      }),
+    const nextStatus = resolveMarketingSystemValidationStatus({
+      customerEvidenceStatus: marketingCustomerHalf(customerRow),
+      governorateVerdict: governorateCheck.verdict,
+      pharmacyOnRecord: record.onRecord,
+      pharmacyEvidenceStatus,
     });
     if (nextStatus === "pending") continue;
+    if (onRecordPairIsPastLimit({ latitude: customerRow.captured_latitude, longitude: customerRow.captured_longitude }, pharmacyRow)) continue;
 
     const update = await supabase
       .from("marketing_customer_pharmacies")
@@ -7809,10 +7823,14 @@ export async function createMarketingValidationRecord(
             registeredAddress: reusedReference?.raw_pharmacy_address,
             registeredRegion: reusedReference?.raw_region,
           });
+          const isPastLimit = onRecordPairIsPastLimit(
+            { latitude: customer.capturedLatitude, longitude: customer.capturedLongitude },
+            reusedRow,
+          );
           const linkValidationStatus: MarketingValidationStatus = resolveMarketingValidationRecordStatus({
             isOnBehalf,
-            pharmacyHolds: pharmacyStands(pharmacy.evidenceStatus, pharmacyRecord),
-            systemStatus: resolveMarketingSystemValidationStatus({
+            pharmacyHolds: pharmacyStands(pharmacy.evidenceStatus, pharmacyRecord) && !isPastLimit,
+            systemStatus: isPastLimit ? "pending" : resolveMarketingSystemValidationStatus({
               customerEvidenceStatus,
               governorateVerdict: governorateCheck.verdict,
               pharmacyEvidenceStatus: pharmacy.evidenceStatus,
@@ -7826,6 +7844,7 @@ export async function createMarketingValidationRecord(
               pharmacyEvidenceStatus: pharmacy.evidenceStatus,
               pharmacyRecord,
             }),
+            isPastLimit ? MARKETING_PAST_LIMIT_NOTE : null,
             distributorCode ? buildUntrackedDistributorCodeNote(distributorCode.referenceStatus) : null,
             buildGovernorateMismatchNote(governorateCheck),
             distributorCode ? null : venueNonAttributableReason(pharmacy.venueType),
@@ -7867,11 +7886,15 @@ export async function createMarketingValidationRecord(
             );
           }
 
-          // An approved link, or one the Super Admin last decided, keeps its verdict and its author.
-          const linkVerdictStands = Boolean(existingLinkRow) && access.role !== "Super Admin" && (
+          // An approved link, or one the Super Admin last decided, keeps its verdict and its author. The
+          // Super Admin's own save may raise a verdict, and never takes one away by itself: a link already
+          // usable stays so when the pharmacy still lacks its location or code (a removed link put back is new).
+          const isDeskDemotion = access.role === "Super Admin" && linkValidationStatus === "pending"
+            && existingLinkRow?.active !== false && linkStatusIsSelectable(existingLinkRow?.validation_status);
+          const linkVerdictStands = Boolean(existingLinkRow) && (isDeskDemotion || (access.role !== "Super Admin" && (
             existingLinkRow?.validation_status === "admin_approved" ||
             (existingLinkRow?.validation_status !== "pending" && await isSuperAdminsVerdict(existingLinkRow?.updated_by_hr_id))
-          );
+          )));
           const reusedLinkInsert = existingLinkRow
             ? await supabase
               .from("marketing_customer_pharmacies")
@@ -8215,9 +8238,8 @@ export async function createMarketingValidationRecord(
         actorHrId,
         customerEvidenceStatus: normalizedCustomer.evidenceStatus,
         customerId: customer.id,
-        holdPastLimitFrom: proofOnly
-          ? { latitude: normalizedCustomer.capturedLatitude, longitude: normalizedCustomer.capturedLongitude }
-          : null,
+        customerPoint: { latitude: normalizedCustomer.capturedLatitude, longitude: normalizedCustomer.capturedLongitude },
+        isAutomatic: proofOnly,
         isOnBehalf,
         supabase,
       });
@@ -8234,7 +8256,6 @@ export async function createMarketingValidationRecord(
       if (!completedRow) continue;
       await refreshLinksAfterPharmacyCompletion({
         actorHrId,
-        isOnBehalf,
         pharmacyRow: completedRow,
         supabase,
       });

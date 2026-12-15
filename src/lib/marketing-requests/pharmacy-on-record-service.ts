@@ -9,10 +9,11 @@
  *  2. marks it validated once it has both a location and a recognised code;
  *  3. releases the customers' links that waited only for it, and the customer with them.
  *
- * 🔴 It only ever moves `pending` forward. It never touches a rejected or removed link, a link a person
- * holds, a pharmacy in another governorate than its code, or one more than 4 km from the customer; it
- * never replaces a location, never marks a photo as taken, and writes nothing to Direct Orders or
- * Phoenix CRM tables. A failure costs the save nothing: the next hour tries again.
+ * 🔴 It only ever moves `pending` forward. It never releases a rejected or removed link, a link a person
+ * holds, one whose pharmacy is in another governorate than its code or more than 4 km from the customer,
+ * or a customer a person took back; it never validates a wholesaler, never replaces a location, never
+ * marks a photo as taken, and writes nothing to Direct Orders or Phoenix CRM tables. A failure costs the
+ * save nothing: the next hour tries again.
  */
 
 import { writeAuditLog } from "@/lib/admin/audit";
@@ -27,6 +28,7 @@ import {
 } from "@/lib/marketing-requests/pharmacy-on-record";
 import {
   checkCapturedGovernorate,
+  MARKETING_PAST_LIMIT_NOTE,
   MARKETING_PENDING_CUSTOMER_NOTE,
   marketingCustomerHalf,
   marketingPairIsPastLimit,
@@ -37,6 +39,7 @@ import { PHARMACY_CODE_LINK_FAMILY, pharmacyCodeKey } from "@/lib/phoenix-crm/ph
 import { chunk, dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { distanceBetweenFixesMeters } from "@/lib/evidence/capture-trust";
+import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 
 type Row = Record<string, unknown>;
 
@@ -49,7 +52,7 @@ const CODE_COLUMNS =
   "id, pharmacy_id, distributor_id, normalized_pharmacy_code, reference_id, reference_status, master_match_kind, active";
 const LINK_COLUMNS = "id, customer_id, pharmacy_id, distributor_code_id, active, validation_status, validation_notes";
 const CUSTOMER_COLUMNS =
-  "id, active, merged_into_customer_id, evidence_status, validation_status, captured_latitude, captured_longitude";
+  "id, active, merged_into_customer_id, evidence_status, validation_status, validated_by_hr_id, captured_latitude, captured_longitude";
 
 export type PharmacyLocationFound = {
   address: string | null;
@@ -100,6 +103,8 @@ export function planOnRecordReleases(input: {
     const customer = customers.get(String(link.customer_id));
     const code = codes.get(String(link.distributor_code_id ?? ""));
     if (!customer || !code || customer.active === false || customer.merged_into_customer_id || customer.validation_status === "rejected") return [];
+    // Pending with a name beside it is a verdict a person took back, whatever photo he has.
+    if (customer.validation_status === "pending" && textOrNull(customer.validated_by_hr_id)) return [];
     if (marketingCustomerHalf(customer as never) !== "complete") return [];
     const reference = references.get(Number(code.reference_id ?? 0));
     const governorate = checkCapturedGovernorate({
@@ -118,6 +123,7 @@ export function onRecordLinkNote(existing: unknown): string {
   const kept = String(existing ?? "")
     .replace("Waiting for a complete live photo and location on both the customer and the pharmacy.", "")
     .replace(MARKETING_PENDING_CUSTOMER_NOTE, "")
+    .replace(MARKETING_PAST_LIMIT_NOTE, "")
     .replace(/The pharmacy is not validated yet:[^.]*\./g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -227,7 +233,8 @@ export async function validatePharmaciesOnRecord(options: {
   const ids = options.pharmacyIds ? dedupeIds(options.pharmacyIds) : await loadWaitingPharmacyIds();
   if (ids.length === 0) return [];
   const pharmacies = (await readIn("marketing_pharmacies", PHARMACY_COLUMNS, "id", ids))
-    .filter((row) => row.active !== false && !row.merged_into_pharmacy_id && row.validation_status !== "rejected");
+    .filter((row) => row.active !== false && !row.merged_into_pharmacy_id && row.validation_status !== "rejected"
+      && !isCertainWholesalerVenue(textOrNull(row.display_name)));
   const codes = (await readIn("marketing_pharmacy_distributor_codes", CODE_COLUMNS, "pharmacy_id", pharmacies.map((row) => String(row.id))))
     .filter((row) => row.active !== false);
   const codesOf = (pharmacyId: unknown) => codes.filter((row) => row.pharmacy_id === pharmacyId);

@@ -1,4 +1,5 @@
 import type { CrmDoctorProofSummary } from "@/lib/marketing-requests/crm-doctor-proof";
+import type { PharmacyRecordCheck } from "@/lib/marketing-requests/pharmacy-on-record";
 import type { VenueType, VenueTypeChoice } from "@/lib/venues/venue-type";
 
 /**

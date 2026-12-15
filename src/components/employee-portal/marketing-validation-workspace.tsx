@@ -116,6 +116,7 @@ import {
   venueTypeLabel,
   type VenueTypeChoice,
 } from "@/lib/venues/venue-type";
+import { checkCustomerPharmacyDistance } from "@/lib/venues/customer-pharmacy-distance";
 import {
   PHARMACY_LICENSE_ACCEPT_ATTRIBUTE,
   PHARMACY_LICENSE_MAX_BYTES,
@@ -691,6 +692,14 @@ function hasGovernorateHold(rows: MarketingValidationReportRow[]): boolean {
   return rows.some((row) => (row.validationNotes ?? "").includes(MARKETING_GOVERNORATE_HOLD_PREFIX));
 }
 
+/** Whether a waiting row is held by the 4 km rule: both halves stand, and the two places are too far apart. */
+function hasDistanceHold(rows: MarketingValidationReportRow[]): boolean {
+  return rows.some((row) => row.validationStatus === "pending" && checkCustomerPharmacyDistance(
+    { latitude: row.customer.capturedLatitude, longitude: row.customer.capturedLongitude },
+    { latitude: row.pharmacy.capturedLatitude, longitude: row.pharmacy.capturedLongitude },
+  ).refused);
+}
+
 /** The pharmacy holds its half: its own live photo and location, or its location and a recognised code. */
 function rowPharmacyStands(row: MarketingValidationReportRow): boolean {
   return pharmacyStands(row.pharmacy.evidenceStatus, row.pharmacyRecord);
@@ -729,6 +738,9 @@ function pendingBlockReason(rows: MarketingValidationReportRow[]): string {
   if (hasLicenseOnlyHold(rows)) {
     return "This pharmacy has no distributor code and was saved on its licence, so it is not usable in requests yet. A Super Admin or the CEO reads the licence and releases it from Customer Pharmacy Mapping.";
   }
+  if (hasDistanceHold(rows)) {
+    return "The pharmacy's location on file is more than 4 km from this customer. Pick the pharmacy near the customer, or ask a Super Admin to read the location.";
+  }
   return "Waiting for a Super Admin or the CEO to release it.";
 }
 
@@ -737,7 +749,8 @@ function pendingBlockReason(rows: MarketingValidationReportRow[]): string {
  *
  * The prose explanation lives once in the tab's banner and each row carries only this short label.
  * Text is never cut with an ellipsis; where that collides with the no-sideways-scroll rule, WRAPPING
- * WINS (the old "never wrap" rule is superseded), so a long label wraps inside its cell.
+ * WINS (the old "never wrap" rule is superseded), so a long label wraps inside its cell. Two findings
+ * stand on two lines, which is why both places that print it keep line breaks.
  */
 function pendingBlockLabel(rows: MarketingValidationReportRow[], doctorIsValidated: boolean): string {
   const customerShort = !doctorIsValidated && rows.some((row) => row.customer.evidenceStatus !== "complete");
@@ -748,9 +761,10 @@ function pendingBlockLabel(rows: MarketingValidationReportRow[], doctorIsValidat
     return [
       customerShort ? "Customer capture incomplete" : null,
       ...pharmacyGaps(rows, pharmacyRecordGapLabel),
-    ].filter(Boolean).join(" · ");
+    ].filter(Boolean).join("\n");
   }
   if (hasLicenseOnlyHold(rows)) return "Licence only, no code";
+  if (hasDistanceHold(rows)) return "Pharmacy over 4 km away";
   return "Awaiting release";
 }
 
@@ -4315,7 +4329,7 @@ export function MarketingValidationWorkspace() {
                         <div className="mt-2 space-y-1 text-phx-sm">
                           <div className="flex justify-between gap-2">
                             <span className="shrink-0 font-medium text-slate-500">Blocked by</span>
-                            <span className="min-w-0 break-words text-right font-semibold text-amber-700">{pendingBlockLabel(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))}</span>
+                            <span className="min-w-0 whitespace-pre-line break-words text-right font-semibold text-amber-700">{pendingBlockLabel(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))}</span>
                           </div>
                           <div className="flex justify-between gap-2">
                             <span className="shrink-0 font-medium text-slate-500">Area</span>
@@ -4374,7 +4388,7 @@ export function MarketingValidationWorkspace() {
                                 </div>
                               </div>
                             </td>
-                            <td className="break-words border-r border-slate-100 px-3 py-2.5 font-semibold text-amber-700">
+                            <td className="whitespace-pre-line break-words border-r border-slate-100 px-3 py-2.5 font-semibold text-amber-700">
                               {pendingBlockLabel(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))}
                             </td>
                             <td className="break-words border-r border-slate-100 px-3 py-2.5 font-medium text-slate-700">

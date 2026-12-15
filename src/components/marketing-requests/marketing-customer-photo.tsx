@@ -77,16 +77,22 @@ export function MarketingCustomerPhotoBlock({
   const { capturedAt, label, url } = current.photo;
   const takenAt = cairoDateTime(capturedAt);
   return (
-    <figure className="border border-slate-200 bg-white">
+    <figure className="border border-slate-200 bg-white sm:flex">
       <ZoomablePhoto
         alt={`Signboard of ${name}`}
         caption={`${label} · ${name}`}
-        className="h-56 w-full bg-slate-50 object-contain"
+        className="h-56 w-full bg-slate-50 object-contain sm:w-auto sm:min-w-40 sm:max-w-[60%] sm:shrink-0"
         src={url}
       />
-      <figcaption className="border-t border-slate-200 px-3 py-1.5 text-phx-xs font-semibold text-slate-600">
-        {label}
-        {takenAt ? ` · ${takenAt}` : ""}
+      <figcaption className="min-w-0 border-t border-slate-200 px-3 py-2 sm:flex sm:flex-col sm:justify-center sm:border-l sm:border-t-0 sm:px-4">
+        <p className="text-phx-sm font-bold text-slate-800">
+          Signboard of <bdi>{name}</bdi>
+        </p>
+        <p className="mt-0.5 text-phx-xs font-semibold text-slate-600">
+          {label}
+          {takenAt ? ` · ${takenAt}` : ""}
+        </p>
+        <p className="mt-0.5 text-phx-xs font-medium text-slate-500">Tap the photo to open it full size.</p>
       </figcaption>
     </figure>
   );

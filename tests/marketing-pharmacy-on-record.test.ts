@@ -6,7 +6,7 @@ import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directo
 import { getMarketingCustomerPhoto } from "../src/lib/marketing-requests/customer-photo-service.ts";
 import { checkPharmacyOnRecord, MARKETING_PHARMACY_ON_RECORD_NOTE, pharmacyRecordGapLabel, pharmacyRecordGapSentence } from "../src/lib/marketing-requests/pharmacy-on-record.ts";
 import { agreedLocation, validatePharmaciesOnRecord, type PharmacyLocationFound } from "../src/lib/marketing-requests/pharmacy-on-record-service.ts";
-import { createMarketingValidationRecord, resolveMarketingValidationRecordStatus } from "../src/lib/marketing-requests/service.ts";
+import { createMarketingValidationRecord, MARKETING_PAST_LIMIT_NOTE, resolveMarketingValidationRecordStatus } from "../src/lib/marketing-requests/service.ts";
 import { MARKETING_MANUAL_HOLD_MARKER, type MarketingValidationInput } from "../src/lib/marketing-requests/types.ts";
 import { placesAnUnplacedPharmacy } from "../src/lib/marketing-requests/validation-save-gate.ts";
 import { registryModuleRow, withPostgrestStandIn, writesTo, writtenRow, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
@@ -66,7 +66,7 @@ function standIn(over: Record<string, Row[]> = {}): StandIn {
       phoenix_crm_customers: [],
       phoenix_crm_pharmacy_codes: [],
       phoenix_crm_places: [],
-      workflow_registry_modules: [registryModuleRow("marketing_requests", [{ key: "create_validation_record", from: ["validation_pending"], to: "validation_pending", roles: ["Medical Rep"] }])],
+      workflow_registry_modules: [registryModuleRow("marketing_requests", [{ key: "create_validation_record", from: ["validation_pending"], to: "validation_pending", roles: ["Medical Rep", "Super Admin"] }])],
       ...over,
     },
   };
@@ -171,6 +171,7 @@ export async function runMarketingPharmacyOnRecordTests() {
   await waits("no code", { marketing_pharmacy_distributor_codes: [] });
   await waits("a code Phoenix does not recognise", { marketing_pharmacy_distributor_codes: [code({ reference_status: "not_found" })] });
   await waits("a pharmacy a person rejected", { marketing_pharmacies: [shop({ validation_status: "rejected" })] });
+  await waits("a wholesaler", { marketing_pharmacies: [shop({ display_name: "مخزن ادوية النور" })] });
   await waits("a pharmacy switched off", { marketing_pharmacies: [shop({ active: false })] });
 
   // The pharmacy is validated and the link still waits, because the link has a reason of its own.
@@ -188,13 +189,12 @@ export async function runMarketingPharmacyOnRecordTests() {
     marketing_pharmacy_code_references: [{ id: 7, raw_pharmacy_address: "شارع الهرم، الجيزة", raw_region: "الجيزة" }],
     marketing_pharmacy_distributor_codes: [code({ reference_id: 7 })],
   });
-  await pass({ marketing_customers: [customer({ validated_by_hr_id: "B-10" })] }, ({ tables }) =>
-    assert.equal(tables.marketing_customers[0].validation_status, "pending", "a verdict a person took back is never given again by itself"));
+  await linkWaits("a customer whose verdict a person took back", { marketing_customers: [customer({ validated_by_hr_id: "B-10" })] });
 
   // ---- the form: attaching such a pharmacy needs no photo ----------------------------------------------
   const REP = { hrId: "REP-1", loginId: "REP-1", role: "Medical Rep", scope: "self", source: "session" } as unknown as AccessContext;
   const person = (hrId: string, areaId: number, managerHrId: string | null = null): EmployeeDirectoryRow =>
-    ({ areaId, displayName: `Employee ${hrId}`, employmentStatus: "active", fullName: `Employee ${hrId}`, hrId, lineId: 1, managerHrId, systemRole: managerHrId ? "Medical Rep" : "District Manager" }) as unknown as EmployeeDirectoryRow;
+    ({ areaId, displayName: `Employee ${hrId}`, employmentStatus: "active", fullName: `Employee ${hrId}`, hrId, jobTitle: managerHrId ? "Medical Representative" : "District Manager", lineId: 1, managerHrId, systemRole: managerHrId ? "Medical Rep" : "District Manager" }) as unknown as EmployeeDirectoryRow;
   const employeeRows = [person("REP-1", 5, "DM-1"), person("DM-1", 90), person("DM-2", 91), person("DM-3", 5)];
   const capture = {
     capturedAt: "2026-12-15T10:00:00.000Z", capturedLatitude: 31.2157, capturedLongitude: 29.9554, evidenceHasTimestamp: true,
@@ -217,6 +217,57 @@ export async function runMarketingPharmacyOnRecordTests() {
   assert.equal(placed.pharmacy.evidence_status, "pending");
   const moved = await saveWith({}, { capturedAt: "2026-12-15T10:00:00.000Z", capturedLatitude: 31.2, capturedLongitude: 29.95 });
   assert.equal(moved.pharmacy.captured_latitude, SHOP.lat, "a location already on file is never replaced by one without a photo");
+
+  // The 4 km limit holds on the form too: no photo says anybody stood at this shop.
+  const FAR = { captured_latitude: 31.6 };
+  assert.deepEqual((await saveWith({ marketing_pharmacies: [shop(FAR)] })).statuses, ["pending"], "a pharmacy on record, 40 km away, is not linked as validated");
+  assert.deepEqual((await saveWith({ marketing_pharmacies: [unplaced()] }, { capturedAt: capture.capturedAt, capturedLatitude: 31.6, capturedLongitude: SHOP.lon })).statuses, ["pending"], "nor one placed 40 km away in this save");
+  const alreadyLinkedFar = standIn({
+    marketing_customer_pharmacies: [link({ distributor_code_id: "code-2", id: "link-2", pharmacy_id: "pharmacy-2" })],
+    marketing_customers: [customer({ evidence_photo_name: null, evidence_status: "missing" })],
+    marketing_pharmacies: [shop(), shop({ ...FAR, id: "pharmacy-2" })],
+    marketing_pharmacy_distributor_codes: [code(), code({ id: "code-2", normalized_pharmacy_code: "9902", pharmacy_id: "pharmacy-2" })],
+  });
+  await withPostgrestStandIn(alreadyLinkedFar, async () => {
+    await createMarketingValidationRecord({ customers: [{ ...capture, customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1" }] }] } as unknown as MarketingValidationInput, REP, { employeeRows });
+    const far = alreadyLinkedFar.tables.marketing_customer_pharmacies.find((row) => row.id === "link-2");
+    assert.equal(far?.validation_status, "pending", "a far pharmacy he was already linked to is not released by his photo");
+    assert.equal(far?.validation_notes, MARKETING_PAST_LIMIT_NOTE);
+  });
+
+  // ---- the desk decides the customer in front of it, and nobody else ------------------------------------
+  const DESK = { ...REP, hrId: "B-10", loginId: "B-10", role: "Super Admin", scope: "all" } as unknown as AccessContext;
+  const OTHER_ID = "33333333-3333-4333-8333-333333333333";
+  const deskSave = async (over: Tables, pharmacy: Record<string, unknown> = {}) => {
+    const world = standIn(over);
+    for (const row of world.tables.marketing_customers) row.owner_hr_id = "DM-1";
+    await withPostgrestStandIn(world, async () => {
+      const input = { onBehalfOfHrId: "DM-1", customers: [{ capturedAt: capture.capturedAt, capturedLatitude: capture.capturedLatitude, capturedLongitude: capture.capturedLongitude, customerType: "clinic", displayName: "عمرو درويش محمد", existingCustomerId: CUSTOMER_ID, pharmacies: [{ existingPharmacyId: "pharmacy-1", ...pharmacy }] }] };
+      await createMarketingValidationRecord(input as unknown as MarketingValidationInput, DESK, { employeeRows });
+    });
+    return (id: string) => world.tables.marketing_customer_pharmacies.find((row) => row.id === id)?.validation_status;
+  };
+  const pinned = { capturedAt: capture.capturedAt, capturedLatitude: SHOP.lat, capturedLongitude: SHOP.lon };
+  const withOther = (other: Row): Tables => ({
+    marketing_customer_pharmacies: [link(), link({ customer_id: OTHER_ID, id: "link-other" })],
+    marketing_customers: [customer(), customer({ customer_code: "MKT-HCP-2", display_name: "محمد متولى", id: OTHER_ID, ...other })],
+    marketing_pharmacies: [unplaced()],
+  });
+  let after = await deskSave(withOther({ evidence_status: "missing" }), pinned);
+  assert.equal(after("link-1"), "sfe_validated", "control: the desk placed the pharmacy and validated its own customer");
+  assert.equal(after("link-other"), "pending", "another customer with no photo of his own is not validated by somebody else's desk save");
+  after = await deskSave(withOther({ captured_latitude: 31.6 }), pinned);
+  assert.equal(after("link-other"), "pending", "nor one more than 4 km from the pharmacy just placed");
+  after = await deskSave(withOther({}), pinned);
+  assert.equal(after("link-other"), "system_validated", "and one who holds his half is released, as the system's decision and not the desk's");
+  for (const verdict of ["admin_approved", "sfe_validated", "system_validated"]) {
+    after = await deskSave({ marketing_customer_pharmacies: [link({ validation_status: verdict })], marketing_pharmacies: [unplaced()] });
+    assert.equal(after("link-1"), verdict, "saving him again without the missing location never takes a verdict away");
+  }
+  after = await deskSave({ marketing_pharmacies: [shop(FAR)] });
+  assert.equal(after("link-1"), "pending", "the 4 km limit holds at the desk as well");
+  after = await deskSave({ marketing_customer_pharmacies: [link()], marketing_pharmacies: [unplaced()] });
+  assert.equal(after("link-1"), "pending", "and gives none to a pharmacy still short of its location");
 
   // ---- the signboard photo, for the person raising the request -------------------------------------------
   const photoFile = { captured_at: "2026-11-11T18:01:00+00:00", created_at: "2026-12-15T10:00:00+00:00", entity_id: CUSTOMER_ID, entity_type: "customer", evidence_type: "location_photo", storage_path: "customer/photo.jpg" };
