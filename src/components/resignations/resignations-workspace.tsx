@@ -457,18 +457,12 @@ export function ResignationsWorkspace({
     }
   }
 
+  // Ink on white in both shells: `RgHero` has had no dark band since 3 Sep 2026, so `onDark` is for
+  // `RgPanel`'s black bar only.
   const toolbar = (
     <>
-      {canCreate ? (
-        <RgButton kind={surface === "admin" ? "onDark" : "quiet"} onClick={() => setCreating(true)}>
-          New resignation
-        </RgButton>
-      ) : null}
-      <RgButton
-        disabled={busy === "reload"}
-        kind={surface === "admin" ? "onDark" : "quiet"}
-        onClick={() => void reload()}
-      >
+      {canCreate ? <RgButton onClick={() => setCreating(true)}>New resignation</RgButton> : null}
+      <RgButton disabled={busy === "reload"} onClick={() => void reload()}>
         {busy === "reload" ? "Refreshing…" : "Refresh"}
       </RgButton>
     </>
