@@ -3858,6 +3858,30 @@ ALTER FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit
 COMMENT ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) IS 'Candidates nearest in meaning to a query vector, best first, at most 100. Service role only; gated in the app by cv_lookup:read.';
 
 --
+-- Name: ats_match_cv_embeddings_bge_m3(extensions.vector, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer DEFAULT 25) RETURNS TABLE(candidate_id uuid, similarity double precision)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public', 'extensions'
+    SET statement_timeout TO '10s'
+    AS $$
+  select e.candidate_id,
+         1 - (e.embedding <=> p_query) as similarity
+    from public.ats_candidate_cv_embeddings_bge_m3 e
+   order by e.embedding <=> p_query
+   limit greatest(1, least(coalesce(p_limit, 25), 100));
+$$;
+
+ALTER FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) IS 'Candidates nearest in meaning to a bge-m3 query vector, best first, at most 100. Service role only; gated in the app by cv_lookup:read.';
+
+--
 -- Name: ats_merge_screening_answer(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -7107,6 +7131,21 @@ end;
 $$;
 
 ALTER FUNCTION public.generate_report_it_number() OWNER TO postgres;
+
+--
+-- Name: geo_open_hexagon_facts_for(text[]); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.geo_open_hexagon_facts_for(cells text[]) RETURNS TABLE(cell text, population integer, pharmacies integer)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select f.cell, f.population, f.pharmacies
+  from public.geo_open_hexagon_facts f
+  where f.cell = any(cells);
+$$;
+
+ALTER FUNCTION public.geo_open_hexagon_facts_for(cells text[]) OWNER TO postgres;
 
 --
 -- Name: hiring_pack_custom_templates_archived_is_permanent(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -53967,6 +54006,26 @@ ALTER TABLE public.ats_candidate_cv_embeddings OWNER TO postgres;
 COMMENT ON TABLE public.ats_candidate_cv_embeddings IS 'One meaning vector per candidate CV (OpenAI text-embedding-3-small, 1536 dims), built from professional content only — never name, phone, e-mail, national ID or address. Service role only. src/lib/recruitment/cv-meaning-search.ts';
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.ats_candidate_cv_embeddings_bge_m3 (
+    candidate_id uuid NOT NULL,
+    embedding extensions.vector(1024) NOT NULL,
+    source_hash text NOT NULL,
+    model text NOT NULL,
+    embedded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.ats_candidate_cv_embeddings_bge_m3 OWNER TO postgres;
+
+--
+-- Name: TABLE ats_candidate_cv_embeddings_bge_m3; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.ats_candidate_cv_embeddings_bge_m3 IS 'One meaning vector per candidate CV in Cloudflare Workers AI bge-m3 space (1024 dims), the second reader behind OpenAI. Built from professional content only — never name, phone, e-mail, national ID or address. Service role only. src/lib/recruitment/cv-meaning-vectors.ts';
+
+--
 -- Name: ats_candidate_cv_extractions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -63045,6 +63104,28 @@ COMMENT ON TABLE public.employee_offboarding_profile IS 'Statutory fields requir
 COMMENT ON COLUMN public.employee_offboarding_profile.last_working_date IS 'Override for employee_resignations.last_working_date, which is one date copied into four columns. NULL means use the resignation record.';
 
 --
+-- Name: employee_open_badges; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.employee_open_badges (
+    id uuid NOT NULL,
+    hr_id text NOT NULL,
+    achievement text NOT NULL,
+    source_type text NOT NULL,
+    source_id text NOT NULL,
+    title text NOT NULL,
+    issued_at timestamp with time zone DEFAULT now() NOT NULL,
+    credential jsonb NOT NULL,
+    jwt text NOT NULL,
+    key_id text NOT NULL,
+    revoked_at timestamp with time zone,
+    revoked_reason text,
+    CONSTRAINT employee_open_badges_achievement_check CHECK ((achievement = ANY (ARRAY['coaching-completed'::text, 'training-passed'::text, 'pv-training-completed'::text])))
+);
+
+ALTER TABLE public.employee_open_badges OWNER TO postgres;
+
+--
 -- Name: employee_plan_comments; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -63476,6 +63557,22 @@ COMMENT ON COLUMN public.employee_support_requests.attachments IS 'JSON array of
 COMMENT ON COLUMN public.employee_support_requests.status IS 'Pending | In Progress | Resolved | Closed.';
 
 --
+-- Name: employee_training_passes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.employee_training_passes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    hr_id text NOT NULL,
+    training_title text NOT NULL,
+    passed_on date NOT NULL,
+    recorded_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT employee_training_passes_title_length CHECK (((char_length(btrim(training_title)) >= 3) AND (char_length(btrim(training_title)) <= 120)))
+);
+
+ALTER TABLE public.employee_training_passes OWNER TO postgres;
+
+--
 -- Name: expense_claim_events; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -63903,6 +64000,30 @@ ALTER TABLE public.geo_locations ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDE
     NO MAXVALUE
     CACHE 1
 );
+
+--
+-- Name: geo_open_hexagon_facts; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.geo_open_hexagon_facts (
+    cell text NOT NULL,
+    population integer DEFAULT 0 NOT NULL,
+    pharmacies integer DEFAULT 0 NOT NULL,
+    population_release text,
+    pharmacies_release text,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT geo_open_hexagon_facts_cell_check CHECK ((cell ~ '^[0-9a-f]{15}$'::text)),
+    CONSTRAINT geo_open_hexagon_facts_pharmacies_check CHECK ((pharmacies >= 0)),
+    CONSTRAINT geo_open_hexagon_facts_population_check CHECK ((population >= 0))
+);
+
+ALTER TABLE public.geo_open_hexagon_facts OWNER TO postgres;
+
+--
+-- Name: TABLE geo_open_hexagon_facts; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.geo_open_hexagon_facts IS 'Open-data facts per H3 resolution-7 cell in Egypt: Kontur population (CC BY 4.0) and Overture Maps pharmacy places. Market facts only — never added to the AM, PM or Pharmacies customer counts.';
 
 --
 -- Name: headwind_enrollment_template; Type: TABLE; Schema: public; Owner: postgres
@@ -77939,6 +78060,19 @@ ALTER VIEW public.v_slow_query_deltas OWNER TO postgres;
 COMMENT ON VIEW public.v_slow_query_deltas IS 'Per-query work done between the two most recent captures. This is the view that would have surfaced the 17.5s closing call.';
 
 --
+-- Name: vacation_team_leave_ics_feed_tokens; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.vacation_team_leave_ics_feed_tokens (
+    hr_id text NOT NULL,
+    token text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.vacation_team_leave_ics_feed_tokens OWNER TO postgres;
+
+--
 -- Name: visual_aids; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -79087,6 +79221,13 @@ ALTER TABLE ONLY public.ats_candidate_call_results
 
 ALTER TABLE ONLY public.ats_candidate_comments
     ADD CONSTRAINT ats_candidate_comments_pkey PRIMARY KEY (id);
+
+--
+-- Name: ats_candidate_cv_embeddings_bge_m3 ats_candidate_cv_embeddings_bge_m3_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_candidate_cv_embeddings_bge_m3
+    ADD CONSTRAINT ats_candidate_cv_embeddings_bge_m3_pkey PRIMARY KEY (candidate_id);
 
 --
 -- Name: ats_candidate_cv_embeddings ats_candidate_cv_embeddings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -80706,6 +80847,20 @@ ALTER TABLE ONLY public.employee_offboarding_profile
     ADD CONSTRAINT employee_offboarding_profile_pkey PRIMARY KEY (hr_id);
 
 --
+-- Name: employee_open_badges employee_open_badges_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_open_badges
+    ADD CONSTRAINT employee_open_badges_once UNIQUE (achievement, source_type, source_id, hr_id);
+
+--
+-- Name: employee_open_badges employee_open_badges_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_open_badges
+    ADD CONSTRAINT employee_open_badges_pkey PRIMARY KEY (id);
+
+--
 -- Name: employee_plan_comments employee_plan_comments_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -80802,6 +80957,20 @@ ALTER TABLE ONLY public.employee_salary_structure
 
 ALTER TABLE ONLY public.employee_support_requests
     ADD CONSTRAINT employee_support_requests_pkey PRIMARY KEY (id);
+
+--
+-- Name: employee_training_passes employee_training_passes_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_training_passes
+    ADD CONSTRAINT employee_training_passes_once UNIQUE (hr_id, training_title, passed_on);
+
+--
+-- Name: employee_training_passes employee_training_passes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_training_passes
+    ADD CONSTRAINT employee_training_passes_pkey PRIMARY KEY (id);
 
 --
 -- Name: employees employees_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -80907,6 +81076,13 @@ ALTER TABLE ONLY public.field_workforce_compliance_monthly_summary
 
 ALTER TABLE ONLY public.geo_locations
     ADD CONSTRAINT geo_locations_pkey PRIMARY KEY (id);
+
+--
+-- Name: geo_open_hexagon_facts geo_open_hexagon_facts_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.geo_open_hexagon_facts
+    ADD CONSTRAINT geo_open_hexagon_facts_pkey PRIMARY KEY (cell);
 
 --
 -- Name: headwind_enrollment_template headwind_enrollment_template_configuration_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -84597,6 +84773,20 @@ ALTER TABLE ONLY public.v2_vacation_weekly_off_policies
     ADD CONSTRAINT v2_vacation_weekly_off_policies_title_unique UNIQUE (job_title);
 
 --
+-- Name: vacation_team_leave_ics_feed_tokens vacation_team_leave_ics_feed_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.vacation_team_leave_ics_feed_tokens
+    ADD CONSTRAINT vacation_team_leave_ics_feed_tokens_pkey PRIMARY KEY (hr_id);
+
+--
+-- Name: vacation_team_leave_ics_feed_tokens vacation_team_leave_ics_feed_tokens_token_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.vacation_team_leave_ics_feed_tokens
+    ADD CONSTRAINT vacation_team_leave_ics_feed_tokens_token_key UNIQUE (token);
+
+--
 -- Name: visual_aids visual_aids_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -85199,6 +85389,12 @@ CREATE INDEX ats_candidate_call_results_candidate_idx ON public.ats_candidate_ca
 --
 
 CREATE INDEX ats_candidate_comments_candidate_idx ON public.ats_candidate_comments USING btree (candidate_id, created_at DESC);
+
+--
+-- Name: ats_candidate_cv_embeddings_bge_m3_embedding_hnsw_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_candidate_cv_embeddings_bge_m3_embedding_hnsw_idx ON public.ats_candidate_cv_embeddings_bge_m3 USING hnsw (embedding extensions.vector_cosine_ops);
 
 --
 -- Name: ats_candidate_cv_embeddings_embedding_hnsw_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -87517,6 +87713,12 @@ CREATE UNIQUE INDEX employee_locations_employee_hr_id_uidx ON public.employee_lo
 CREATE INDEX employee_offboarding_profile_unsigned_idx ON public.employee_offboarding_profile USING btree (hr_id) WHERE (form6_signed_date IS NULL);
 
 --
+-- Name: employee_open_badges_hr_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX employee_open_badges_hr_idx ON public.employee_open_badges USING btree (hr_id, issued_at DESC);
+
+--
 -- Name: employee_plan_comments_item_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -87689,6 +87891,12 @@ CREATE INDEX employee_support_requests_hr_id_created_at_idx ON public.employee_s
 --
 
 CREATE INDEX employee_support_requests_status_idx ON public.employee_support_requests USING btree (status);
+
+--
+-- Name: employee_training_passes_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX employee_training_passes_recent_idx ON public.employee_training_passes USING btree (passed_on DESC, created_at DESC);
 
 --
 -- Name: employees_area_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -94930,6 +95138,13 @@ ALTER TABLE ONLY public.ats_candidate_call_results
     ADD CONSTRAINT ats_candidate_call_results_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3 ats_candidate_cv_embeddings_bge_m3_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_candidate_cv_embeddings_bge_m3
+    ADD CONSTRAINT ats_candidate_cv_embeddings_bge_m3_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
+
+--
 -- Name: ats_candidate_cv_embeddings ats_candidate_cv_embeddings_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -99200,6 +99415,12 @@ ALTER TABLE public.ats_candidate_comments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ats_candidate_cv_embeddings ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.ats_candidate_cv_embeddings_bge_m3 ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: ats_candidate_cv_extractions; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -101166,6 +101387,12 @@ CREATE POLICY employee_locations_update_access ON public.employee_locations FOR 
 ALTER TABLE public.employee_offboarding_profile ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: employee_open_badges; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.employee_open_badges ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: employee_plan_comments; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -101308,6 +101535,12 @@ ALTER TABLE public.employee_support_requests ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY employee_support_requests_service_role_all ON public.employee_support_requests TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: employee_training_passes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.employee_training_passes ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: employees; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -101494,6 +101727,12 @@ CREATE POLICY geo_locations_write_insert ON public.geo_locations FOR INSERT TO a
 --
 
 CREATE POLICY geo_locations_write_update ON public.geo_locations FOR UPDATE TO authenticated USING (private.phx_can_manage_geo()) WITH CHECK (private.phx_can_manage_geo());
+
+--
+-- Name: geo_open_hexagon_facts; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.geo_open_hexagon_facts ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: headwind_enrollment_template; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -106102,6 +106341,12 @@ ALTER TABLE public.v2_vacation_weekly_off_policies ENABLE ROW LEVEL SECURITY;
 CREATE POLICY v2_vacation_weekly_off_policies_service_role_all ON public.v2_vacation_weekly_off_policies TO service_role USING (true) WITH CHECK (true);
 
 --
+-- Name: vacation_team_leave_ics_feed_tokens; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.vacation_team_leave_ics_feed_tokens ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: visual_aids; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -106727,6 +106972,13 @@ REVOKE ALL ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector,
 GRANT ALL ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) TO service_role;
 
 --
+-- Name: FUNCTION ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) TO service_role;
+
+--
 -- Name: FUNCTION ats_merge_screening_answer(p_candidate_id uuid, p_key text, p_value text, p_marked_by_hr_id text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -107231,6 +107483,13 @@ GRANT ALL ON FUNCTION public.generate_employee_lifecycle_notifications(p_employe
 REVOKE ALL ON FUNCTION public.generate_report_it_number() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.generate_report_it_number() TO authenticated;
 GRANT ALL ON FUNCTION public.generate_report_it_number() TO service_role;
+
+--
+-- Name: FUNCTION geo_open_hexagon_facts_for(cells text[]); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.geo_open_hexagon_facts_for(cells text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.geo_open_hexagon_facts_for(cells text[]) TO service_role;
 
 --
 -- Name: FUNCTION hiring_pack_custom_templates_archived_is_permanent(); Type: ACL; Schema: public; Owner: postgres
@@ -111715,6 +111974,12 @@ GRANT ALL ON SEQUENCE public.ats_candidate_comments_id_seq TO service_role;
 GRANT ALL ON TABLE public.ats_candidate_cv_embeddings TO service_role;
 
 --
+-- Name: TABLE ats_candidate_cv_embeddings_bge_m3; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ats_candidate_cv_embeddings_bge_m3 TO service_role;
+
+--
 -- Name: TABLE ats_candidate_cv_extractions; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113305,6 +113570,12 @@ GRANT ALL ON SEQUENCE public.employee_locations_id_seq TO service_role;
 GRANT ALL ON TABLE public.employee_offboarding_profile TO service_role;
 
 --
+-- Name: TABLE employee_open_badges; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.employee_open_badges TO service_role;
+
+--
 -- Name: TABLE employee_plan_comments; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113385,6 +113656,12 @@ GRANT ALL ON TABLE public.employee_salary_structure TO service_role;
 GRANT ALL ON TABLE public.employee_support_requests TO service_role;
 
 --
+-- Name: TABLE employee_training_passes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.employee_training_passes TO service_role;
+
+--
 -- Name: TABLE expense_claim_events; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113453,6 +113730,12 @@ GRANT ALL ON TABLE public.geo_locations TO service_role;
 GRANT ALL ON SEQUENCE public.geo_locations_id_seq TO anon;
 GRANT ALL ON SEQUENCE public.geo_locations_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.geo_locations_id_seq TO service_role;
+
+--
+-- Name: TABLE geo_open_hexagon_facts; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.geo_open_hexagon_facts TO service_role;
 
 --
 -- Name: TABLE headwind_enrollment_template; Type: ACL; Schema: public; Owner: postgres
@@ -116197,6 +116480,12 @@ GRANT ALL ON TABLE public.v_payroll_eligible_employees TO service_role;
 --
 
 GRANT ALL ON TABLE public.v_slow_query_deltas TO service_role;
+
+--
+-- Name: TABLE vacation_team_leave_ics_feed_tokens; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.vacation_team_leave_ics_feed_tokens TO service_role;
 
 --
 -- Name: TABLE visual_aids; Type: ACL; Schema: public; Owner: postgres

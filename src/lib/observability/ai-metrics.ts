@@ -89,7 +89,8 @@ type AiCallStatus = "success" | "error" | "failed_over";
  * client and the sales paths the other way round — so a Claude account out of credit paged him to top up
  * OpenAI. Every call site says which leg it ran.
  */
-export type AiCallProvider = "anthropic" | "anthropic_backup" | "generic" | "google" | "groq" | "openai" | "openrouter";
+// `cloudflare` is Workers AI (15 Dec 2026): the second reader of CVs for meaning, behind OpenAI (src/lib/ai/cloudflare-embeddings.ts).
+export type AiCallProvider = "anthropic" | "anthropic_backup" | "cloudflare" | "generic" | "google" | "groq" | "openai" | "openrouter";
 
 export type AiCallRecord = {
   component: AiCallComponent;
@@ -114,6 +115,7 @@ export type AiCallRecord = {
 const PROVIDER_LABELS: Record<AiCallProvider, string> = {
   anthropic: "Anthropic",
   anthropic_backup: "Anthropic backup",
+  cloudflare: "Cloudflare Workers AI",
   generic: "The AI provider",
   google: "Google Gemini",
   groq: "Groq",
