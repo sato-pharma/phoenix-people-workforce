@@ -17,6 +17,8 @@ import {
   isHallucinatedTranscript,
   stripPromptEcho,
 } from "../src/lib/ai/groq-transcription.ts";
+import { aiQuotaAlertTitle } from "../src/lib/notifications/ai-quota-alert.ts";
+import { dispatchAiCall, isQuotaExhaustedRecord } from "../src/lib/observability/ai-metrics.ts";
 import { DICTATION_LANG } from "../src/lib/phoenix-crm/dictation.ts";
 import { foldArabicLetters, normalizeArabic } from "../src/lib/phoenix-crm/dictation-correct.ts";
 import { PRODUCT_VOCABULARY } from "../src/lib/phoenix-crm/dictation-vocabulary.ts";
@@ -500,6 +502,76 @@ export async function runPhoenixCrmVoiceGeminiTests() {
   assert.equal(geminiCodeForStatus(429, '"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"'), "quota_exceeded", "a used-up day is out of credit, which pages him");
   assert.equal(geminiCodeForStatus(429, '"quotaId": "GenerateRequestsPerMinutePerProjectPerModel"'), "rate_limited", "a per-minute limit is only busy");
   assert.equal(geminiCodeForStatus(400, '{"error":{"status":"INVALID_ARGUMENT","message":"Unsupported MIME type"}}'), "failed", "an audio format Gemini refuses goes to Whisper");
+
+  // ── 7b. An account with no money pages him (15 Dec 2026) ───────────────────────
+  // Google moved an empty prepaid balance from 429 to 402 on 18 Sep 2026. A 402 was read as an ordinary
+  // failure, which pages nobody: Whisper would have answered every note and the outage would have stayed unseen.
+  const emptyBalance = JSON.stringify({
+    error: {
+      code: 402,
+      message: "Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing.",
+      status: "RESOURCE_EXHAUSTED",
+    },
+  });
+  assert.equal(geminiCodeForStatus(402, emptyBalance), "quota_exceeded", "an empty prepaid balance is out of credit");
+  assert.equal(geminiCodeForStatus(402, ""), "quota_exceeded", "a 402 is out of credit whatever its body says");
+  assert.equal(geminiCodeForStatus(429, emptyBalance), "quota_exceeded", "the same refusal under its old status still pages");
+  assert.equal(
+    geminiCodeForStatus(400, '{"error":{"status":"FAILED_PRECONDITION","message":"Please enable billing on your project."}}'),
+    "quota_exceeded",
+    "billing switched off ends on the billing page, so it pages as out of credit",
+  );
+  assert.equal(
+    geminiCodeForStatus(403, '{"error":{"status":"PERMISSION_DENIED","message":"The billing account for this project is not in good standing."}}'),
+    "quota_exceeded",
+    "an unpaid billing account is never reported as a bad key — a new key would not end it",
+  );
+  assert.equal(
+    geminiCodeForStatus(403, '{"error":{"status":"PERMISSION_DENIED","message":"Your API key was reported as leaked. Please use another API key."}}'),
+    "auth_failed",
+    "a blocked key is still a bad key",
+  );
+  {
+    // The whole way: Google's 402, through the real call, to the alarm a person receives.
+    const saved = { fetch: globalThis.fetch, log: console.log, key: process.env.GEMINI_API_KEY, env: process.env.NODE_ENV };
+    let refusal: unknown;
+    try {
+      process.env.GEMINI_API_KEY = "test-gemini-key";
+      (process.env as Record<string, string>).NODE_ENV = "test";
+      globalThis.fetch = (async () => new Response(emptyBalance, { status: 402 })) as typeof fetch;
+      console.log = () => undefined;
+      refusal = await refusalOf(
+        transcribeWithGemini({ ...RECORDING, productNames: [], purpose: "crm_visit_comment", fallback: "groq" }),
+      );
+    } finally {
+      globalThis.fetch = saved.fetch;
+      console.log = saved.log;
+      if (saved.key === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = saved.key;
+      (process.env as Record<string, string | undefined>).NODE_ENV = saved.env;
+    }
+    assert.ok(refusal instanceof GeminiTranscriptionError && refusal.status === 402, "the 402 is refused, so Whisper is asked");
+    const paged: string[] = [];
+    dispatchAiCall(
+      {
+        component: "gemini_transcription",
+        errorCode: refusal.code,
+        failedOverTo: "groq",
+        latencyMs: 1,
+        model: GEMINI_TRANSCRIPTION_MODEL,
+        provider: "google",
+        purpose: "crm_visit_comment",
+        status: "failed_over",
+      },
+      {
+        askAnswering: () => undefined,
+        pageAlarm: (record) => void paged.push(isQuotaExhaustedRecord(record) ? aiQuotaAlertTitle(record.provider) : "key"),
+        writeRow: () => undefined,
+      },
+      { answeringChecked: new Set(), lastReportedAt: new Map(), refusedSinceCheck: new Set() },
+    );
+    assert.deepEqual(paged, ["Google Gemini account is out of credit"], "an empty Google balance pages him even though Whisper wrote the note");
+  }
 
   // ── 8. A rescued failure is failed_over, and the client stays in its lane ──────
   const gemini = stripComments(readFileSync(GEMINI_CLIENT, "utf8"));

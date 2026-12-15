@@ -35,6 +35,7 @@
 import { BarChart3, Clock3, Filter, Megaphone, Radio, Trophy, UsersRound, UserRoundCheck } from "lucide-react";
 
 import type { ChannelEffectiveness, FunnelStep, HiringAnalytics } from "@/lib/recruitment/hiring-analytics";
+import { intakeSourceLabel } from "@/lib/recruitment/intake-source";
 import type { SourceOfHire } from "@/lib/recruitment/source-of-hire";
 import { adminRecessedDepthClassName, adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import {
@@ -113,7 +114,7 @@ function ChannelRows({ channels }: { channels: readonly ChannelEffectiveness[] }
         <tbody className="divide-y divide-slate-100">
           {channels.map((channel) => (
             <tr key={channel.channel} className="text-sm text-slate-700 transition-colors hover:bg-orange-50/40">
-              <td className={`${bodyCellClassName} break-words font-bold text-slate-900`}>{channel.channel}</td>
+              <td className={`${bodyCellClassName} break-words font-bold text-slate-900`}>{intakeSourceLabel(channel.channel)}</td>
               <td className={`${bodyCellClassName} tabular-nums`}>{channel.candidates}</td>
               <td className={`${bodyCellClassName} tabular-nums`}>{channel.decidedByAPerson}</td>
               <td className={`${bodyCellClassName} break-words`}>
@@ -136,7 +137,7 @@ function ChannelRows({ channels }: { channels: readonly ChannelEffectiveness[] }
         <div className="space-y-3 md:hidden">
           {channels.map((channel) => (
             <div key={channel.channel} className={`border border-slate-200 bg-white p-3 ${adminSoftDepthClassName}`}>
-              <div className="break-words text-sm font-black text-slate-900">{channel.channel}</div>
+              <div className="break-words text-sm font-black text-slate-900">{intakeSourceLabel(channel.channel)}</div>
               <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                 <div>
                   <dt className="text-slate-500">Candidates</dt>

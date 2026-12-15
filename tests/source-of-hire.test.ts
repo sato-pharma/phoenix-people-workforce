@@ -71,6 +71,8 @@ export function runSourceOfHireTests() {
     assert.equal(channelGroupForCoarseSource("whatsapp"), "WhatsApp");
     assert.equal(channelGroupForCoarseSource(" Email "), "Email");
     assert.equal(channelGroupForCoarseSource("website"), "Website");
+    assert.equal(channelGroupForCoarseSource("interview_calendar"), "Interview calendar", "words, never the stored code");
+    assert.equal(channelGroupForCoarseSource("referral"), "Referral");
     assert.equal(channelGroupForCoarseSource(null), "Unrecorded", "a missing source is named, never dropped");
     assert.equal(channelGroupForCoarseSource("linkedin"), "Linkedin", "an unexpected source is shown, not hidden");
   }

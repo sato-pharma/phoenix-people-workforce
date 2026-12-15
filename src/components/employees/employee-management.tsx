@@ -3199,13 +3199,13 @@ export function EmployeeManagement({
             <PortalDesktopTable
               cols={
                 <colgroup>
-                  <col className="w-[24%]" />
+                  <col className="w-[19%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[16%]" />
                   <col className="w-[14%]" />
+                  <col className="w-[13%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[16%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[20%]" />
+                  <col className="w-[14%]" />
                 </colgroup>
               }
               maxHeight="70vh"
@@ -3339,7 +3339,7 @@ export function EmployeeManagement({
                         </div>
                       </td>
                       <td className="px-3 py-4 text-right">
-                        <div className="flex justify-end gap-1.5 transition-all duration-200">
+                        <div className="flex flex-wrap justify-end gap-1.5 transition-all duration-200">
                           <Button
                             className="h-8 w-8 rounded-xl p-0 text-phx-ink-soft hover:bg-phx-paper-2 hover:text-phx-ink hover:scale-110 transition-all focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1"
                             onClick={() => setMasterDetailsEmployee(employee)}

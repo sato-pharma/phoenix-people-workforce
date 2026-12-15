@@ -66,6 +66,15 @@ export function runEmployeeManagementCanEditTests() {
     "a `canEdit = true` default must never come back; that is the exact shape of the original defect",
   );
 
+  // Five 32 px icons stood in a column of 10%, so on every row they covered the end of the email beside them
+  // (measured on all 126 rows at 1440, 1280 and 1024 px, 15 Dec 2026). The column is 14% and the icons wrap.
+  const widths = [...component.slice(component.indexOf("<PortalDesktopTable")).split("</colgroup>")[0].matchAll(/w-\[(\d+)%\]/g)].map((match) => Number(match[1]));
+  assert.equal(widths.length, 7, "the employee table has seven columns");
+  assert.equal(widths.reduce((sum, width) => sum + width, 0), 100, "that fill it exactly");
+  assert.ok(widths[6] >= 14, "the actions column holds its icons");
+  const actions = component.slice(component.indexOf('title="View Master Details"') - 700, component.indexOf('title="View Master Details"'));
+  assert.match(actions, /className="flex flex-wrap justify-end/, "and what does not fit goes on a second line, never over the email");
+
   // ── 2. EVERY page rendering the screen passes it, and derives it from the right grant ─────
   // The list is SCANNED, not written down. A hardcoded list is how the portal mirror escaped
   // notice in the first place: it simply was not on anybody's list.

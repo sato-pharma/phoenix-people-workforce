@@ -5784,10 +5784,14 @@ async function loadPharmaciesByIds(pharmacyIds: string[]): Promise<Map<string, D
   return map;
 }
 
+/**
+ * Everybody, the people who have left included: an order outlives the person who raised it. Read from the default
+ * directory, which holds current staff alone, 92 of 379 orders showed an HR id where the name goes (15 Dec 2026).
+ */
 function nameLookup(): Promise<(hrId: string | null | undefined) => string | null> {
-  return getEmployeeDirectory().then((directory) => {
+  return getEmployeeDirectoryRows({ includeInactive: true }).then((employees) => {
     const byHr = new Map<string, string>();
-    for (const employee of directory.employees) {
+    for (const employee of employees) {
       const key = canonicalHrIdKey(employee.hrId);
       if (key) byHr.set(key, employee.displayName || employee.fullName);
     }
@@ -7052,16 +7056,17 @@ async function findPharmacyIdsMatchingSearch(term: string): Promise<SearchMatche
 /**
  * People whose name matches, as the requester_hr_id values actually stored on the row.
  *
- * Costs no query: `getEmployeeDirectory` is cached and every other path here already warms it.
+ * Costs no query: it is the cached list `nameLookup` reads, so whoever is named on a row can be searched for,
+ * a person who has left included.
  * Each match is expanded through `hrIdLookupKeys` for the same reason the scope predicate is —
  * the column's casing is not guaranteed, and an exact match would silently lose rows.
  */
 async function findRequesterHrIdsMatchingSearch(term: string): Promise<SearchMatches> {
   const needle = term.trim().toLowerCase();
-  const directory = await getEmployeeDirectory();
+  const employees = await getEmployeeDirectoryRows({ includeInactive: true });
   const keys = new Set<string>();
   let matched = 0;
-  for (const employee of directory.employees) {
+  for (const employee of employees) {
     const haystack = `${employee.displayName ?? ""} ${employee.fullName ?? ""}`.toLowerCase();
     if (!haystack.includes(needle)) continue;
     matched += 1;
