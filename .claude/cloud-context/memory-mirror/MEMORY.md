@@ -35,6 +35,7 @@
 - [Scratchpad Archive lives on D: behind a junction](scratchpad-archive-lives-on-d-behind-a-junction.md) - since 15 Dec 2026 F:\Claude Scratchpad Archive is a junction to D:; never replace or delete it (F: was under the 6 GB worktree floor).
 - [Spare runs Gotenberg, DocuSeal, Arabic OCR in Docker](spare-runs-the-document-services-in-docker.md) - 127.0.0.1:3100/3200, RAM-capped, `phoenix-ocr`; DocuSeal admin unclaimed; no tunnel yet (15 Dec 2026).
 - [Open Badges key made on his word](open-badges-signing-key-was-made-on-his-word.md) - ~/.phoenix-secrets is the ONLY copy; never make a second; open-badges.md line 20 is stale, edit it in the next badges PR (15 Dec 2026).
+- [robocopy /MOVE follows junctions — always /XJ](robocopy-move-follows-junctions.md) - it emptied F:\SOS\node_modules on 15 Dec 2026 (rebuilt from the pnpm store); list links before any move.
 - [Cal.com + Turnstile switched on](calcom-and-turnstile-are-switched-on.md) - his Cal.com omar-dtfzn1 interview page + webhook, Cloudflare widget "Sato careers"; secrets on Railway (15 Dec 2026).
 
 
