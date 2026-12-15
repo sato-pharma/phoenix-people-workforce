@@ -81,6 +81,12 @@ measured against a round robin (29.3 / 40.6 s) and a weight-balanced split (39.3
 `NODE_COMPILE_CACHE` was measured and made it worse; dropping the strip-types loader per probe is
 worth ~50 ms and is not the lever.
 
+**The same cure for a test that starts one hook many times** (15 Dec 2026). `tests/secret-scan-push-guard.test.ts`
+started `bash-guard.mjs` 131 times, 4.7 s of its 6.5 s on the spare laptop (12.7 s in all on CI).
+`tests/support/bash-guard-driver.mjs` runs the real guard file from the top for every case in one process: 3.0 s on
+the same laptop. An empty answer means "allowed", so a guard that ends without its own `process.exit()` is an error
+and never an answer, and section 5b of the test starts the hook for real six times and holds both to the same answer.
+
 ### Adding a Test
 
 1. Create `tests/your-feature.test.ts`
