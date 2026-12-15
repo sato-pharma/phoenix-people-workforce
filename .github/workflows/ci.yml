@@ -48,7 +48,7 @@ name: CI
 #   validate  the production Build and the Playwright login smoke against it — on main and a dispatch
 #             only; on a pull request it is one step that says why (owner, 2026-11-05)
 #   static    the check:* contracts, the dependency audit, ESLint, the type gate, the tree-reuse dry run
-#   unit      the unit suite as 2 parallel jobs of 2 shards, every test in exactly one shard
+#   unit      the unit suite as 4 parallel jobs of 2 shards, every test in exactly one shard
 #   checks    the gate for static + unit: green only when both are literally `success` AND the parts'
 #             coverage records add up to every test the runner declares (scripts/ci-unit-coverage.mjs)
 #
@@ -930,8 +930,12 @@ jobs:
         continue-on-error: true
         run: echo "recorded"
 
-  # unit — the unit suite, as TWO jobs of TWO shards each (three from 2026-10-19, two since 2026-10-23).
-  # One runner has two CPUs, so the old single-job run (`test:sharded`, two shards) cost 170-320 s on
+  # unit — the unit suite, as FOUR jobs of TWO shards each (three from 2026-10-19, two from 2026-10-23,
+  # four since 2026-12-15). WHY FOUR: two was a COST decision for a private repository. The repository is
+  # public since 7 Nov 2026, so these minutes are not billed, and the suite had grown to 3,382 tests: on
+  # 15 Dec the two jobs took 204-246 s and set every pull request's wait, while `static` took 122-133 s.
+  # 🔴 If the repository ever goes private again, put this back to [1, 2]: a leg is then billed whole minutes.
+  # The history below is the private-repository reasoning. One runner had two CPUs, so the old single-job run (`test:sharded`, two shards) cost 170-320 s on
   # every event. Three jobs billed ~9.8 minutes a run, because each re-pays ~70 s of setup and rounds up
   # to a whole minute; two bill ~7.4 and, with the slow tests dealt by estimated time
   # (tests/shard-deal.ts) instead of round-robin, the slower job finishes sooner than three did (~190 s
@@ -962,7 +966,7 @@ jobs:
       # not cancel a second red one out of view.
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4]
 
     steps:
       - name: Check out repository

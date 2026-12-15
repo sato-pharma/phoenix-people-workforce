@@ -22,9 +22,16 @@ import { stripComments } from "./support/comment-strip.ts";
 
 const ENV_NAMES = ["NEXT_PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] as const;
 
+// The database client waits 1, 2 and 4 seconds between its retries of a read that never arrives. Three such
+// reads made this test 21 seconds of waiting, so those waits are skipped here: every retry still happens.
+// A longer timer keeps its real delay — the 15-second request budget in `supabase/server.ts` is one, and
+// firing it at once would turn the network failure under test into a timeout.
+const LONGEST_RETRY_WAIT_MS = 4_000;
+
 async function withStubbedDatabase(answer: () => Response | Promise<Response>, run: () => Promise<void>) {
   const savedEnv = Object.fromEntries(ENV_NAMES.map((name) => [name, process.env[name]]));
   const savedFetch = globalThis.fetch;
+  const savedSetTimeout = globalThis.setTimeout;
   const asked: string[] = [];
   process.env.NEXT_PUBLIC_SUPABASE_URL = "http://blocklist-test.invalid";
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only-not-a-key";
@@ -32,10 +39,13 @@ async function withStubbedDatabase(answer: () => Response | Promise<Response>, r
     asked.push(String(input instanceof Request ? input.url : input));
     return answer();
   }) as typeof fetch;
+  globalThis.setTimeout = ((handler: (...args: unknown[]) => void, ms = 0, ...args: unknown[]) =>
+    savedSetTimeout(handler, ms <= LONGEST_RETRY_WAIT_MS ? 0 : ms, ...args)) as unknown as typeof setTimeout;
   try {
     await run();
   } finally {
     globalThis.fetch = savedFetch;
+    globalThis.setTimeout = savedSetTimeout;
     for (const name of ENV_NAMES) {
       if (savedEnv[name] === undefined) delete process.env[name];
       else process.env[name] = savedEnv[name];
@@ -67,7 +77,7 @@ async function testTheModes() {
   );
 
   // A read that never reaches the database at all.
-  await withStubbedDatabase(
+  const tried = await withStubbedDatabase(
     () => {
       throw new TypeError("fetch failed");
     },
@@ -77,6 +87,7 @@ async function testTheModes() {
       assert.equal(await isIpBlocked(ip), false);
     },
   );
+  assert.equal(tried.length, 12, "each of the three reads is tried four times before it is called unreadable");
 
   // A healthy read: closed mode changes nothing about the answer.
   await withStubbedDatabase(

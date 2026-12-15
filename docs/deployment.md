@@ -1058,7 +1058,7 @@ the change goes LIVE first and MERGES after, the same order the urgent route use
 
 **What GitLab runs** (`.gitlab-ci.yml`, only on a `standby/*` branch): every command the `static` job of
 `ci.yml` gates on (the six contract checks, the MCP bundle build, the dependency audit, lint, `next typegen`,
-the typecheck), the whole suite in the same two parts of two shards, and the same proof that every test ran
+the typecheck), the whole suite (two parts of two shards here, four of two in `ci.yml`), and the same proof that every test ran
 exactly once. The report-only steps and the caches are left out. 🔒 `tests/outage-standby.test.ts` reads
 both files and refuses a gating command `ci.yml` runs and the standby does not, so a gate added to CI later
 cannot be missing here.
