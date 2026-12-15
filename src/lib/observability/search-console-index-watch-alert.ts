@@ -60,7 +60,7 @@ export async function notifySearchConsoleIndex(verdict: SearchConsoleVerdict): P
           ? "A careers page is not on Google"
           : `${verdict.pages.length} careers pages are not on Google`
         : "Search Console needs one click before Phoenix can check the careers pages";
-    const setKey = verdict.state === "not_indexed" ? urls.join(",") : `not-authorised-${verdict.status}`;
+    const setKey = verdict.state === "not_authorised" ? `not-authorised-${verdict.status}` : urls.join(",");
     const idempotencyBase = `search-console-not-indexed:${cairoIsoWeekKey(Date.now())}:${setKey}`;
     const message = buildSearchConsoleMessage(verdict);
 
