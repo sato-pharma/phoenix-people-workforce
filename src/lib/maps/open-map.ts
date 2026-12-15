@@ -86,6 +86,9 @@ function toLngLat(point: LatLngLiteral): [number, number] {
   return [point.lng, point.lat];
 }
 
+/** MapLibre's own class on a map box: it holds `overflow: hidden`, which keeps the pins inside the map. */
+const MAP_EDGE_CLASS = "maplibregl-map";
+
 let modulePromise: Promise<MapLibreModule> | null = null;
 
 /** Loads the Arabic shaper once, lazily: it is fetched only when a tile actually holds right-to-left text. */
@@ -233,6 +236,7 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
     removed = false;
     private readonly lines: LineEntry[] = [];
     private sequence = 0;
+    private readonly keepEdge: MutationObserver | null;
 
     constructor(element: HTMLDivElement, options: Record<string, unknown> = {}) {
       // A screen that redraws makes a new map on the same box; the old one is let go of first.
@@ -281,6 +285,15 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
           }
         });
       }
+      // The box keeps MapLibre's own `maplibregl-map` class, which is what clips the map: its pins, popups and
+      // drawings are cut at the box's edge. React owns the box's className, and a screen that changes it
+      // (Territory Management's Full screen swaps "h-[560px] w-full" for "h-full w-full") writes the whole
+      // attribute again and wipes MapLibre's class. The pins then spilled out of the map over the legend above
+      // it (production, 15 Dec 2026). The class is put back the moment it goes; adding it changes nothing else.
+      this.keepEdge = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => {
+        if (!this.removed && !element.classList.contains(MAP_EDGE_CLASS)) element.classList.add(MAP_EDGE_CLASS);
+      });
+      this.keepEdge?.observe(element, { attributeFilter: ["class"], attributes: true });
       byElement.set(element, this);
       live.add(this);
     }
@@ -289,6 +302,7 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
       if (this.removed) return;
       this.removed = true;
       live.delete(this);
+      this.keepEdge?.disconnect();
       this.native.remove();
     }
 
