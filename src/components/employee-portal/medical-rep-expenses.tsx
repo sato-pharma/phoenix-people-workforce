@@ -47,13 +47,31 @@ import {
   MEDICAL_REP_MAX_PHOTOS,
   MEDICAL_REP_MIN_PHOTOS,
   MEDICAL_REP_OTHER_MAX_FILES,
+  isSameMedicalRepFile,
   medicalRepOtherFileProblem,
   medicalRepPhotoProblem,
   type MedicalRepExpenseKind,
 } from "@/lib/outstation/medical-rep-expenses";
 
 /** One photo on the form: the shrunk JPEG that is sent, and a local preview of it. */
-type PickedPhoto = { file: File; key: string; previewUrl: string };
+type PickedPhoto = { bytes: Uint8Array; file: File; key: string; previewUrl: string };
+
+/**
+ * The file's content — or a refusal when it is already on the form. Read after shrinking, so one photo
+ * picked twice compares equal whatever name the phone gave it.
+ */
+async function readNewFile(
+  ready: File,
+  pickedName: string,
+  already: ReadonlyArray<{ bytes: Uint8Array }>,
+  noun: "file" | "photo",
+): Promise<Uint8Array> {
+  const bytes = new Uint8Array(await ready.arrayBuffer());
+  if (already.some((earlier) => isSameMedicalRepFile(earlier.bytes, bytes))) {
+    throw new Error(`"${pickedName}" is already added. Choose a different ${noun}.`);
+  }
+  return bytes;
+}
 
 /**
  * One picked photo, shrunk to a JPEG in the browser (the submit wizard's own helper), so two to
@@ -68,7 +86,7 @@ async function shrinkPhoto(file: File): Promise<File> {
 }
 
 /** One invoice file on the Other form: a shrunk JPEG photo, or a PDF sent as it is. */
-type PickedInvoice = { file: File; isPdf: boolean; key: string; previewUrl: string | null };
+type PickedInvoice = { bytes: Uint8Array; file: File; isPdf: boolean; key: string; previewUrl: string | null };
 
 /** An Other claim (owner, 2026-11-23): an invoice he paid, with no destination and no tickets. */
 function isOtherRequest(request: OutstationExpenseRequest) {
@@ -364,6 +382,8 @@ export function MedicalRepExpensesWorkspace({
   const [isPreparingPhotos, setIsPreparingPhotos] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  /** Why a picked file was not added, shown beside the picker: the page's own message can be off a phone's screen. */
+  const [pickRefusal, setPickRefusal] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<ExpenseStatusFilter>("all");
   const [orderBy, setOrderBy] = useState<ExpenseOrder>("newest");
@@ -474,6 +494,7 @@ export function MedicalRepExpensesWorkspace({
     if (picked.length === 0) return;
     setIsPreparingInvoices(true);
     setMessage(null);
+    setPickRefusal(null);
     let refusal: string | null = null;
     const added: PickedInvoice[] = [];
     try {
@@ -488,7 +509,9 @@ export function MedicalRepExpensesWorkspace({
           const blob = dataUrlToBlob(prepared.dataUrl);
           const isPdf = blob.type === "application/pdf";
           const ready = new File([blob], prepared.name, { type: blob.type || "image/jpeg" });
+          const bytes = await readNewFile(ready, file.name, [...invoices, ...added], "file");
           added.push({
+            bytes,
             file: ready,
             isPdf,
             key: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -499,7 +522,7 @@ export function MedicalRepExpensesWorkspace({
         }
       }
       setInvoices((current) => [...current, ...added].slice(0, MEDICAL_REP_OTHER_MAX_FILES));
-      setMessage(refusal);
+      setPickRefusal(refusal);
     } finally {
       setIsPreparingInvoices(false);
       setInvoiceInputKey((value) => value + 1);
@@ -507,6 +530,7 @@ export function MedicalRepExpensesWorkspace({
   }
 
   function removeInvoice(key: string) {
+    setPickRefusal(null);
     setInvoices((current) => {
       const gone = current.find((invoice) => invoice.key === key);
       if (gone?.previewUrl) URL.revokeObjectURL(gone.previewUrl);
@@ -520,6 +544,7 @@ export function MedicalRepExpensesWorkspace({
     if (picked.length === 0) return;
     setIsPreparingPhotos(true);
     setMessage(null);
+    setPickRefusal(null);
     let refusal: string | null = null;
     const added: PickedPhoto[] = [];
     try {
@@ -535,7 +560,9 @@ export function MedicalRepExpensesWorkspace({
         }
         try {
           const shrunk = await shrinkPhoto(file);
+          const bytes = await readNewFile(shrunk, file.name, [...attachments, ...added], "photo");
           added.push({
+            bytes,
             file: shrunk,
             key: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
             previewUrl: URL.createObjectURL(shrunk),
@@ -545,7 +572,7 @@ export function MedicalRepExpensesWorkspace({
         }
       }
       setAttachments((current) => [...current, ...added].slice(0, MEDICAL_REP_MAX_PHOTOS));
-      setMessage(refusal);
+      setPickRefusal(refusal);
     } finally {
       setIsPreparingPhotos(false);
       // A new key clears the picker, so choosing the SAME photo again still fires change.
@@ -554,6 +581,7 @@ export function MedicalRepExpensesWorkspace({
   }
 
   function removePhoto(key: string) {
+    setPickRefusal(null);
     setAttachments((current) => {
       const gone = current.find((photo) => photo.key === key);
       if (gone) URL.revokeObjectURL(gone.previewUrl);
@@ -618,6 +646,7 @@ export function MedicalRepExpensesWorkspace({
         });
         setInvoices([]);
         setInvoiceInputKey((value) => value + 1);
+        setPickRefusal(null);
         setMessage("Expense submitted. It waits for the system administrator to approve or reject it.");
         setActiveTab("history");
         return;
@@ -634,6 +663,7 @@ export function MedicalRepExpensesWorkspace({
       attachments.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
       setAttachments([]);
       setFileInputKey((value) => value + 1);
+      setPickRefusal(null);
       setMessage("Expense submitted.");
       setActiveTab("history");
     } catch {
@@ -700,6 +730,7 @@ export function MedicalRepExpensesWorkspace({
                       onClick={() => {
                         setKind("traveling");
                         setMessage(null);
+                        setPickRefusal(null);
                       }}
                       type="button"
                     >
@@ -712,6 +743,7 @@ export function MedicalRepExpensesWorkspace({
                       onClick={() => {
                         setKind("other");
                         setMessage(null);
+                        setPickRefusal(null);
                       }}
                       type="button"
                     >
@@ -809,6 +841,11 @@ export function MedicalRepExpensesWorkspace({
                           ))}
                         </ul>
                       ) : null}
+                      {pickRefusal ? (
+                        <p className="mt-2 break-words text-sm font-semibold text-rose-700" role="alert">
+                          {pickRefusal}
+                        </p>
+                      ) : null}
                       <p
                         className={cn(
                           "mt-2 text-sm font-semibold",
@@ -901,6 +938,11 @@ export function MedicalRepExpensesWorkspace({
                         </li>
                       ))}
                     </ul>
+                  ) : null}
+                  {pickRefusal ? (
+                    <p className="mt-2 break-words text-sm font-semibold text-rose-700" role="alert">
+                      {pickRefusal}
+                    </p>
                   ) : null}
                   <p
                     className={cn(

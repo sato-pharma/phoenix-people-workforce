@@ -72,6 +72,29 @@ export function medicalRepPhotoProblem(photos: ReadonlyArray<{ contentType: stri
   return null;
 }
 
+/**
+ * Whether two files are the same one, judged by CONTENT and never by name (owner, 2026-12-15: "refuse
+ * the same photo twice"): a phone gives one photo a new name each time it is picked, and two different
+ * camera shots can share one.
+ */
+export function isSameMedicalRepFile(left: Uint8Array, right: Uint8Array): boolean {
+  return left.length === right.length && left.every((byte, index) => byte === right[index]);
+}
+
+/**
+ * The refusal when one claim carries the same file twice, or null. Without it one photo added twice
+ * passed the two-photo minimum. The words contain "must be", which the route answers as a 400.
+ */
+export function medicalRepRepeatedFileProblem(
+  files: ReadonlyArray<{ bytes: Uint8Array }>,
+  noun: "file" | "photo",
+): string | null {
+  const repeated = files.some((file, index) =>
+    files.slice(0, index).some((earlier) => isSameMedicalRepFile(earlier.bytes, file.bytes)),
+  );
+  return repeated ? `The same ${noun} is attached twice — every ${noun} must be a different one.` : null;
+}
+
 export type NormalizedMedicalRepSimpleExpenseInput = {
   attachments: MedicalRepSimpleExpenseAttachment[];
   /** With `noTicket`, 0 here: the server's fixed fare is the only figure. */
@@ -149,7 +172,7 @@ export function validateMedicalRepSimpleExpenseInput(
   // At least two photos, all of them images (owner, 2026-11-11). The words contain "required" or
   // "must be", which the route answers as a 400 the form shows as it is.
   const attachments = Array.isArray(input.attachments) ? input.attachments : [];
-  const photoProblem = medicalRepPhotoProblem(attachments);
+  const photoProblem = medicalRepPhotoProblem(attachments) ?? medicalRepRepeatedFileProblem(attachments, "photo");
   if (photoProblem) {
     throw new Error(photoProblem);
   }
@@ -277,7 +300,7 @@ export function validateMedicalRepOtherExpenseInput(
   }
 
   const attachments = Array.isArray(input.attachments) ? input.attachments : [];
-  const fileProblem = medicalRepOtherFileProblem(attachments);
+  const fileProblem = medicalRepOtherFileProblem(attachments) ?? medicalRepRepeatedFileProblem(attachments, "file");
   if (fileProblem) {
     throw new Error(fileProblem);
   }
