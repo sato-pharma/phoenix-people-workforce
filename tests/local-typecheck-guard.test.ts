@@ -14,8 +14,9 @@
 // holds 15 plain `tsc` refusals, the last at 20:44 on 2026-09-17 — minus the queue that made it
 // unusable on a 16 GB box.
 //
-// It drives the real hook as a subprocess, exactly as settings.json runs it, because a test that
-// imported the matcher would pass against a hook wired to nothing.
+// It drives the real hook from stdin to stdout, because a test that imported the matcher would pass against a
+// hook wired to nothing. The cases share ONE process (`support/bash-guard-driver.mjs`): 97 starts of the hook were
+// the whole of this test's time (15 Dec 2026). One refusal and one allow also start it for real and must match.
 //
 // The allow half is asserted as hard as the deny half, and it is the half that decides whether this
 // survives. A guard that refused `git grep "--noEmit"`, a commit message describing itself, a real
@@ -23,10 +24,11 @@
 // a day — and then the kills come back.
 
 import { strict as assert } from "node:assert";
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+
+import { sharedBashGuard, startBashGuard } from "./support/shared-bash-guard.ts";
 
 const guardPath = resolve(".claude/hooks/bash-guard.mjs");
 
@@ -38,18 +40,14 @@ type Decision = { decision: "allow" | "deny"; reason: string };
  * so no other clause and no ambient opt-out can be the thing that answered: every deny below is
  * C8's, and every allow is C8 standing aside.
  */
-function runGuard(cwd: string, command: string, tool = "Bash"): Decision {
+function guardEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   delete env.CLAUDE_PROJECT_DIR;
   delete env.PHX_TYPECHECK_OK;
-  const raw = execFileSync(process.execPath, [guardPath], {
-    cwd,
-    input: JSON.stringify({ tool_name: tool, cwd, tool_input: { command } }),
-    encoding: "utf8",
-    env,
-    stdio: ["pipe", "pipe", "pipe"],
-    timeout: 30000,
-  });
+  return env;
+}
+
+function decisionOf(raw: string): Decision {
   if (!raw.trim()) return { decision: "allow", reason: "" };
   const start = raw.indexOf('{"hookSpecificOutput"');
   assert.ok(start >= 0, `hook emitted something that is not a decision:\n${raw}`);
@@ -181,12 +179,22 @@ const NOT_A_LOCAL_TYPECHECK: Array<{ command: string; tool?: string }> = [
   { command: "$env:PHX_TYPECHECK_OK='1'; npx tsc --noEmit", tool: "PowerShell" },
 ];
 
-export function runLocalTypecheckGuardTests() {
+export async function runLocalTypecheckGuardTests() {
   assert.ok(existsSync(guardPath), `bash-guard not found at ${guardPath}`);
   const cwd = mkdtempSync(join(tmpdir(), "phx-local-typecheck-"));
+  const guard = sharedBashGuard();
+  const env = guardEnv();
+  const runGuard = async (folder: string, command: string, tool?: string) =>
+    decisionOf(await guard.run(folder, command, env, tool));
   try {
+    for (const [command, expected] of [["pnpm run typecheck", "deny"], ["pnpm run test", "allow"]] as const) {
+      const real = startBashGuard(cwd, command, env);
+      assert.equal(decisionOf(real).decision, expected, `a hook started on its own must ${expected}: ${command}`);
+      assert.equal(await guard.run(cwd, command, env), real, `HEADLINE: the shared process must answer as a real start does: ${command}`);
+    }
+
     for (const { command, tool } of LOCAL_TYPECHECKS) {
-      const { decision, reason } = runGuard(cwd, command, tool);
+      const { decision, reason } = await runGuard(cwd, command, tool);
       assert.equal(decision, "deny", `a local typecheck must be refused (${tool ?? "Bash"}):\n${command}`);
 
       // The deny has to say WHY, or the next session reads it as a policy it can argue with.
@@ -214,11 +222,11 @@ export function runLocalTypecheckGuardTests() {
         tool === "PowerShell",
         `the stand-down must be in the dialect of the tool that asked (${tool ?? "Bash"}): ${advice}`,
       );
-      assert.equal(runGuard(cwd, advice, tool).decision, "allow", `the stand-down must not be refused: ${advice}`);
+      assert.equal((await runGuard(cwd, advice, tool)).decision, "allow", `the stand-down must not be refused: ${advice}`);
     }
 
     for (const { command, tool } of NOT_A_LOCAL_TYPECHECK) {
-      const { decision, reason } = runGuard(cwd, command, tool);
+      const { decision, reason } = await runGuard(cwd, command, tool);
       assert.equal(
         decision,
         "allow",
@@ -228,11 +236,12 @@ export function runLocalTypecheckGuardTests() {
 
     // Other tools are none of this hook's business.
     assert.equal(
-      runGuard(cwd, "pnpm run typecheck", "Read").decision,
+      (await runGuard(cwd, "pnpm run typecheck", "Read")).decision,
       "allow",
       "the hook must return silently for any tool but Bash and PowerShell",
     );
   } finally {
+    await guard.stop();
     rmSync(cwd, { recursive: true, force: true });
   }
 }

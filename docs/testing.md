@@ -87,6 +87,12 @@ started `bash-guard.mjs` 131 times, 4.7 s of its 6.5 s on the spare laptop (12.7
 the same laptop. An empty answer means "allowed", so a guard that ends without its own `process.exit()` is an error
 and never an answer, and section 5b of the test starts the hook for real six times and holds both to the same answer.
 
+**`tests/support/shared-bash-guard.ts` is the parent half, for any test that drives the guard** (`sharedBashGuard`, and
+`startBashGuard` for the real starts every such test keeps). `tests/local-typecheck-guard.test.ts` went from 3.0 s to
+0.4 s on the spare laptop. `tests/merge-cooldown-guard.test.ts` went from 8.0 s to 0.5 s, and 6 s of that was not
+starts: C10 waits 1.5 s before it asks GitHub again, in four cases. `skipPauses` fires that wait at once and reports
+it, so the test still fails if the guard stops waiting. Time a slow test before choosing the cure.
+
 ### Adding a Test
 
 1. Create `tests/your-feature.test.ts`
