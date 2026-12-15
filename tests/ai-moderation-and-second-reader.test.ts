@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 
 import {
+  CLOUDFLARE_EMBEDDING_BATCH,
+  CLOUDFLARE_EMBEDDING_BATCH_CHARS,
   CLOUDFLARE_EMBEDDING_DIMENSIONS,
   CLOUDFLARE_EMBEDDING_MAX_CHARS,
   CLOUDFLARE_EMBEDDING_MODEL,
   canCreateCloudflareEmbeddings,
   cloudflareErrorCodeFor,
+  cloudflareRefusalFrom,
+  cloudflareRequestsFor,
   cloudflareVectorsFrom,
   createCloudflareEmbeddings,
 } from "../src/lib/ai/cloudflare-embeddings.ts";
@@ -127,6 +131,42 @@ export async function runAiModerationAndSecondReaderTests() {
       createCloudflareEmbeddings({ input: ["a"], purpose: "test" }, async () => new Response("{}", { status: 429 })),
       (error: unknown) => error instanceof PhoenixOpenAiError && error.code === "rate_limited",
     );
+
+    // ── 4b · One request holds at most 60,000 tokens in all (measured on production, 15 Dec 2026) ─────
+    // Fifty real CVs came to 75,550 tokens and Workers AI refused the whole batch, so a batch is cut by length.
+    const fifty = Array.from({ length: 50 }, (_, index) => `${index}`.padEnd(CLOUDFLARE_EMBEDDING_MAX_CHARS, "x"));
+    const requests = cloudflareRequestsFor(fifty);
+    assert.ok(requests.length > 1, "fifty full-length CVs never go in one request");
+    for (const part of requests) {
+      const chars = part.reduce((sum, text) => sum + text.length, 0);
+      assert.ok(chars <= CLOUDFLARE_EMBEDDING_BATCH_CHARS, `a request holds at most ${CLOUDFLARE_EMBEDDING_BATCH_CHARS} characters, got ${chars}`);
+      assert.ok(part.length <= CLOUDFLARE_EMBEDDING_BATCH);
+    }
+    assert.deepEqual(requests.flat(), fifty, "every text is sent once, in order");
+    assert.ok(CLOUDFLARE_EMBEDDING_BATCH_CHARS <= 60_000, "even at one token a character the budget stays inside the model's 60,000");
+    assert.deepEqual(cloudflareRequestsFor(["a".repeat(70_000), "b"]).map((part) => part.length), [1, 1], "an over-long text still goes, alone");
+    assert.equal(cloudflareRequestsFor(Array.from({ length: 120 }, () => "short")).length, 3, "short texts still go fifty at a time");
+    assert.deepEqual(cloudflareRequestsFor([]), []);
+
+    let calls = 0;
+    const split = await createCloudflareEmbeddings({ input: fifty, purpose: "test" }, async (_url, init) => {
+      calls += 1;
+      const texts = (JSON.parse(String(init?.body)) as { text: string[] }).text;
+      return new Response(JSON.stringify({ result: { data: texts.map((text) => vector(CLOUDFLARE_EMBEDDING_DIMENSIONS, Number(text.split("x")[0]))) } }), { status: 200 });
+    });
+    assert.equal(calls, requests.length, "one call per request");
+    assert.equal(split.vectors.length, 50, "one vector per CV across the requests");
+    assert.deepEqual(split.vectors.map((row) => row[0]), fifty.map((_, index) => vector(CLOUDFLARE_EMBEDDING_DIMENSIONS, index)[0]), "the vectors come back in the CVs' order");
+
+    const overflow = { errors: [{ code: 8007, message: "AiError: AiError: Max context reached 75550 tokens but model supports only 60000 (9cabfd76)" }], success: false };
+    assert.equal(cloudflareRefusalFrom(overflow), "AiError: AiError: Max context reached 75550 tokens but model supports only 60000 (9cabfd76) (code 8007)");
+    assert.equal(cloudflareRefusalFrom({}), null);
+    assert.equal(cloudflareRefusalFrom(null), null);
+    await assert.rejects(
+      createCloudflareEmbeddings({ input: ["a"], purpose: "test" }, async () => new Response(JSON.stringify(overflow), { status: 400 })),
+      (error: unknown) => error instanceof PhoenixOpenAiError && error.code === "failed" && /Max context reached/.test(error.message),
+      "the log says WHY Workers AI refused, not only its status",
+    );
   } finally {
     if (savedToken === undefined) delete process.env.CLOUDFLARE_AI_TOKEN;
     else process.env.CLOUDFLARE_AI_TOKEN = savedToken;
@@ -149,6 +189,10 @@ export async function runAiModerationAndSecondReaderTests() {
     "each reader searches only its own table: a bge-m3 vector is never compared with an OpenAI one",
   );
   assert.ok(CV_MEANING_MIN_SIMILARITY_BGE_M3 > CV_MEANING_MIN_SIMILARITY, "bge-m3's space runs higher, so its floor does too");
+  // Measured on the 654 production CVs, 15 Dec 2026: off-topic searches peak at 0.442 in bge-m3's space, and
+  // "quality control chemist" keeps only 13 CVs at 0.55 where OpenAI keeps 100.
+  assert.ok(CV_MEANING_MIN_SIMILARITY_BGE_M3 >= 0.47, "the floor stands clear of the measured off-topic noise (0.442), or a cake recipe finds CVs");
+  assert.ok(CV_MEANING_MIN_SIMILARITY_BGE_M3 <= 0.52, "a floor near 0.55 drops real job searches to a handful of CVs");
   assert.notEqual(cvMeaningHash("a", "text-embedding-3-small"), cvMeaningHash("a", CLOUDFLARE_EMBEDDING_MODEL), "one CV text is due once in each space");
   assert.equal(cvMeaningHash("a"), cvMeaningHash("a", "text-embedding-3-small"), "OpenAI's stored hashes stay valid: no CV is read again for this change");
 

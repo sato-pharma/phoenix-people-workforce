@@ -13,8 +13,14 @@
 //
 // THE ONE AI DOOR. This file is the only place that holds the Workers AI address and reads CLOUDFLARE_AI_TOKEN
 // (tests/ai-one-door.test.ts). The address is written out in full, account included, never read from a
-// variable (platform-ai: "an AI address is written out in the code"). The token needs ONE permission, Workers AI
-// Read, on the Sato Pharma Cloudflare account; with no token this reader is simply off.
+// variable (platform-ai: "an AI address is written out in the code"). The token is made from Cloudflare's
+// "Workers AI" template (Workers AI Read + Edit) on the Sato Pharma Cloudflare account; with no token this
+// reader is simply off.
+//
+// 🔴 ONE REQUEST HOLDS AT MOST 60,000 TOKENS IN ALL — measured 15 Dec 2026 on production: the first 50 real CVs
+// came to 75,550 tokens and Workers AI refused the whole request (400, code 8007; 413 with code 5021 for the
+// same overflow on synthetic text), while each CV alone and ten together were read fine. So a batch is cut by
+// its total length (CLOUDFLARE_EMBEDDING_BATCH_CHARS), never by a count alone.
 //
 // A Cloudflare refusal of the daily allowance is `rate_limited` (it ends by itself at midnight UTC), never
 // `quota_exceeded`, so it never pages the owner to top up an account that has nothing to top up.
@@ -35,6 +41,48 @@ const CLOUDFLARE_EMBEDDING_TIMEOUT_MS = 20_000;
 export const CLOUDFLARE_EMBEDDING_MAX_CHARS = 6_000;
 /** Texts in one request at most (Workers AI accepts a list; kept well under its ceiling). */
 export const CLOUDFLARE_EMBEDDING_BATCH = 50;
+/**
+ * Characters in one request at most, all texts together. The model's ceiling is 60,000 TOKENS per request; real
+ * CVs ran to about half a token a character, so 40,000 characters stays under it even at one token a character.
+ */
+export const CLOUDFLARE_EMBEDDING_BATCH_CHARS = 40_000;
+
+/**
+ * The input cut into requests Workers AI will take: each at most CLOUDFLARE_EMBEDDING_BATCH texts and
+ * CLOUDFLARE_EMBEDDING_BATCH_CHARS characters, in order, every text in exactly one. A text longer than the
+ * character budget on its own still goes, alone. Pure.
+ */
+export function cloudflareRequestsFor(
+  input: readonly string[],
+  maxChars: number = CLOUDFLARE_EMBEDDING_BATCH_CHARS,
+  maxTexts: number = CLOUDFLARE_EMBEDDING_BATCH,
+): string[][] {
+  const requests: string[][] = [];
+  let current: string[] = [];
+  let chars = 0;
+  for (const text of input) {
+    if (current.length > 0 && (current.length >= maxTexts || chars + text.length > maxChars)) {
+      requests.push(current);
+      current = [];
+      chars = 0;
+    }
+    current.push(text);
+    chars += text.length;
+  }
+  if (current.length > 0) requests.push(current);
+  return requests;
+}
+
+/** Cloudflare's own words for a refusal, for the log — its answer never echoes the text sent. Pure. */
+export function cloudflareRefusalFrom(body: unknown): string | null {
+  const errors = body && typeof body === "object" ? (body as { errors?: unknown }).errors : null;
+  if (!Array.isArray(errors) || errors.length === 0) return null;
+  const first = errors[0] as { code?: unknown; message?: unknown } | null;
+  const message = typeof first?.message === "string" ? first.message.replace(/\s+/g, " ").trim().slice(0, 240) : "";
+  const code = typeof first?.code === "number" || typeof first?.code === "string" ? String(first.code) : "";
+  if (!message && !code) return null;
+  return code ? `${message} (code ${code})`.trim() : message;
+}
 
 /** Whether Workers AI can make a meaning vector at all: its token is set. */
 export function canCreateCloudflareEmbeddings(env: CloudflareEnv = process.env): boolean {
@@ -103,13 +151,29 @@ export async function createCloudflareEmbeddings(
     throw new PhoenixOpenAiError("failed", "There is nothing to read for meaning.");
   }
 
+  const vectors: number[][] = [];
+  for (const request of cloudflareRequestsFor(input)) {
+    vectors.push(...(await readOneRequest(request, token, params.timeoutMs, fetchImpl, record)));
+  }
+  record("success");
+  return { model: CLOUDFLARE_EMBEDDING_MODEL, vectors };
+}
+
+/** One Workers AI request: its vectors in order, or a thrown PhoenixOpenAiError recorded on the AI board. */
+async function readOneRequest(
+  input: string[],
+  token: string,
+  timeoutMs: number | undefined,
+  fetchImpl: typeof fetch,
+  record: (status: "error" | "success", errorCode?: PhoenixOpenAiErrorCode) => void,
+): Promise<number[][]> {
   let response: Response;
   try {
     response = await fetchImpl(CLOUDFLARE_EMBEDDING_URL, {
       body: JSON.stringify({ text: input }),
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       method: "POST",
-      signal: AbortSignal.timeout(params.timeoutMs ?? CLOUDFLARE_EMBEDDING_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs ?? CLOUDFLARE_EMBEDDING_TIMEOUT_MS),
     });
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
@@ -120,8 +184,11 @@ export async function createCloudflareEmbeddings(
 
   if (!response.ok) {
     const code = cloudflareErrorCodeFor(response.status);
+    const refusal = cloudflareRefusalFrom(await response.json().catch(() => null));
     record("error", code);
-    throw new PhoenixOpenAiError(code, `Workers AI answered ${response.status}.`, { status: response.status });
+    throw new PhoenixOpenAiError(code, `Workers AI answered ${response.status}${refusal ? `: ${refusal}` : "."}`, {
+      status: response.status,
+    });
   }
 
   const vectors = cloudflareVectorsFrom(await response.json().catch(() => null), input.length);
@@ -129,6 +196,5 @@ export async function createCloudflareEmbeddings(
     record("error", "failed");
     throw new PhoenixOpenAiError("failed", "Workers AI answered with the wrong shape.");
   }
-  record("success");
-  return { model: CLOUDFLARE_EMBEDDING_MODEL, vectors };
+  return vectors;
 }
