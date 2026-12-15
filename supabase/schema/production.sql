@@ -3858,6 +3858,30 @@ ALTER FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit
 COMMENT ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) IS 'Candidates nearest in meaning to a query vector, best first, at most 100. Service role only; gated in the app by cv_lookup:read.';
 
 --
+-- Name: ats_match_cv_embeddings_bge_m3(extensions.vector, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer DEFAULT 25) RETURNS TABLE(candidate_id uuid, similarity double precision)
+    LANGUAGE sql STABLE
+    SET search_path TO 'public', 'extensions'
+    SET statement_timeout TO '10s'
+    AS $$
+  select e.candidate_id,
+         1 - (e.embedding <=> p_query) as similarity
+    from public.ats_candidate_cv_embeddings_bge_m3 e
+   order by e.embedding <=> p_query
+   limit greatest(1, least(coalesce(p_limit, 25), 100));
+$$;
+
+ALTER FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) IS 'Candidates nearest in meaning to a bge-m3 query vector, best first, at most 100. Service role only; gated in the app by cv_lookup:read.';
+
+--
 -- Name: ats_merge_screening_answer(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -53982,6 +54006,26 @@ ALTER TABLE public.ats_candidate_cv_embeddings OWNER TO postgres;
 COMMENT ON TABLE public.ats_candidate_cv_embeddings IS 'One meaning vector per candidate CV (OpenAI text-embedding-3-small, 1536 dims), built from professional content only — never name, phone, e-mail, national ID or address. Service role only. src/lib/recruitment/cv-meaning-search.ts';
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.ats_candidate_cv_embeddings_bge_m3 (
+    candidate_id uuid NOT NULL,
+    embedding extensions.vector(1024) NOT NULL,
+    source_hash text NOT NULL,
+    model text NOT NULL,
+    embedded_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.ats_candidate_cv_embeddings_bge_m3 OWNER TO postgres;
+
+--
+-- Name: TABLE ats_candidate_cv_embeddings_bge_m3; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.ats_candidate_cv_embeddings_bge_m3 IS 'One meaning vector per candidate CV in Cloudflare Workers AI bge-m3 space (1024 dims), the second reader behind OpenAI. Built from professional content only — never name, phone, e-mail, national ID or address. Service role only. src/lib/recruitment/cv-meaning-vectors.ts';
+
+--
 -- Name: ats_candidate_cv_extractions; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -79179,6 +79223,13 @@ ALTER TABLE ONLY public.ats_candidate_comments
     ADD CONSTRAINT ats_candidate_comments_pkey PRIMARY KEY (id);
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3 ats_candidate_cv_embeddings_bge_m3_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_candidate_cv_embeddings_bge_m3
+    ADD CONSTRAINT ats_candidate_cv_embeddings_bge_m3_pkey PRIMARY KEY (candidate_id);
+
+--
 -- Name: ats_candidate_cv_embeddings ats_candidate_cv_embeddings_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -85338,6 +85389,12 @@ CREATE INDEX ats_candidate_call_results_candidate_idx ON public.ats_candidate_ca
 --
 
 CREATE INDEX ats_candidate_comments_candidate_idx ON public.ats_candidate_comments USING btree (candidate_id, created_at DESC);
+
+--
+-- Name: ats_candidate_cv_embeddings_bge_m3_embedding_hnsw_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_candidate_cv_embeddings_bge_m3_embedding_hnsw_idx ON public.ats_candidate_cv_embeddings_bge_m3 USING hnsw (embedding extensions.vector_cosine_ops);
 
 --
 -- Name: ats_candidate_cv_embeddings_embedding_hnsw_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -95081,6 +95138,13 @@ ALTER TABLE ONLY public.ats_candidate_call_results
     ADD CONSTRAINT ats_candidate_call_results_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
 
 --
+-- Name: ats_candidate_cv_embeddings_bge_m3 ats_candidate_cv_embeddings_bge_m3_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ats_candidate_cv_embeddings_bge_m3
+    ADD CONSTRAINT ats_candidate_cv_embeddings_bge_m3_candidate_id_fkey FOREIGN KEY (candidate_id) REFERENCES public.ats_candidates(id) ON DELETE CASCADE;
+
+--
 -- Name: ats_candidate_cv_embeddings ats_candidate_cv_embeddings_candidate_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -99349,6 +99413,12 @@ ALTER TABLE public.ats_candidate_comments ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.ats_candidate_cv_embeddings ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: ats_candidate_cv_embeddings_bge_m3; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.ats_candidate_cv_embeddings_bge_m3 ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: ats_candidate_cv_extractions; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -106902,6 +106972,13 @@ REVOKE ALL ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector,
 GRANT ALL ON FUNCTION public.ats_match_cv_embeddings(p_query extensions.vector, p_limit integer) TO service_role;
 
 --
+-- Name: FUNCTION ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_match_cv_embeddings_bge_m3(p_query extensions.vector, p_limit integer) TO service_role;
+
+--
 -- Name: FUNCTION ats_merge_screening_answer(p_candidate_id uuid, p_key text, p_value text, p_marked_by_hr_id text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -111895,6 +111972,12 @@ GRANT ALL ON SEQUENCE public.ats_candidate_comments_id_seq TO service_role;
 --
 
 GRANT ALL ON TABLE public.ats_candidate_cv_embeddings TO service_role;
+
+--
+-- Name: TABLE ats_candidate_cv_embeddings_bge_m3; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.ats_candidate_cv_embeddings_bge_m3 TO service_role;
 
 --
 -- Name: TABLE ats_candidate_cv_extractions; Type: ACL; Schema: public; Owner: postgres
