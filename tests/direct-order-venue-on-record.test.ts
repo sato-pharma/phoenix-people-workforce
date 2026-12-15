@@ -392,7 +392,20 @@ async function theAddressPin() {
     assert.equal(asked, 1, "so one pharmacy is asked of Google once");
     kept.tables.source_of_sales_customer_map[0].address = "40 شارع أبو قير سبورتنج";
     const after = await loadDistributorAddressPins(customers, { lookups: google(), maxLookups: 1 });
-    assert.equal(after.pins.size, 1, "and again only when the sheet corrects its address");
+    assert.equal(after.pins.size, 1, "and again when the sheet corrects its address");
+  });
+  // هبة يوسف الصديق was looked for in Minya city, found nowhere, and then moved to Mallawi (15 Dec 2026).
+  const moved = world();
+  asked = 0;
+  await withPostgrestStandIn(moved, async () => {
+    await loadDistributorAddressPins(customers, { lookups: counting(), maxLookups: 1 });
+    moved.tables.source_of_sales_bricks.push({ brick_id: "BR-2", brick_name: "ملاوى" });
+    moved.tables.geo_locations.push({ ...moved.tables.geo_locations[0], id: "geo-2", source_key: "BR-2" });
+    moved.tables.source_of_sales_customer_map[0].brick_id = "BR-2";
+    const after = await loadDistributorAddressPins(customers, { lookups: counting({ listings: async (sheet) => { asked += 1; return sheet.brickId === "BR-2" ? [LISTING] : []; } }), maxLookups: 1 });
+    assert.deepEqual([asked, after.pins.size], [2, 1], "a customer moved to another town is looked for again, in that town");
+    assert.equal(moved.tables.distributor_address_pins[0].brick_id, "BR-2");
+    await loadDistributorAddressPins(customers, { lookups: never, maxLookups: 1 });
   });
   const failed = world();
   await withPostgrestStandIn(failed, async () => {
