@@ -234,6 +234,15 @@ function shortFiguresAreMasked(core: MaskCore) {
       assert.equal(mask(kept), kept, `"${kept}" is kept (${seed})`);
     }
 
+    // The leave report of 15 Dec 2026: 17.5 days used of 21 was filmed as 30.9 used, beside "3.5 days left".
+    for (const days of ["17.5 used", "21 total / 17.5 used", "12.5 total / 9 used", "OF 8.75", "USED 17.5 OF 21", "13.75 days remaining"]) {
+      assert.equal(mask(days), days, `"${days}" still adds up (${seed})`);
+    }
+    assert.equal(mask("17.5", "total /", "used"), "17.5", "also when the screen prints it in pieces");
+    for (const other of ["17.5", "17.5% used", "EGP 17.5 total", "17.6 used", "87.5 used", "17.50 used", "117.5 used", "Total 17.5"]) {
+      assert.notEqual(mask(other), other, `"${other}" is no leave balance (${seed})`);
+    }
+
     // React prints "{n}%" as two pieces of text with a comment between them, and a tile its currency in a box of its own.
     const two = box("SPAN", "81", "<!-- -->", "%");
     const number = two.firstChild as Piece;

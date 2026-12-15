@@ -233,8 +233,9 @@ Each person may have 3 films waiting at once.
      kept until 15 Dec 2026, and the second film showed the company's real net payroll. That film was never sent.
    - **Initials:** the letters in the box beside a masked name become those of the made-up name.
    - Kept as they are: real dates and times, years (1900–2099), 100 (the top of a scale), a medicine's strength
-     (500 mg), the 360 of Employee 360 and Customer 360, and a plain short count (Room 12). A hyphen, a slash
-     or a colon beside a number does not make it a date, so a range like 450-500 is masked.
+     (500 mg), the 360 of Employee 360 and Customer 360, a plain short count (Room 12), and a leave balance in
+     quarter days (17.5 used), which has to add up with the days beside it. A hyphen, a slash or a colon beside
+     a number does not make it a date, so a range like 450-500 is masked.
    - **Pictures:** every picture, video and embedded document is blurred, except the logos in `/brand/` and
      drawn icons. The rule names what is safe, never what is private. The blur sits in
      `document.adoptedStyleSheets`: a style tag in the page's head is thrown away when the app redraws the

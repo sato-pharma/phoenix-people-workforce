@@ -24,7 +24,8 @@ import { randomUUID } from "node:crypto";
  *     How far each number moves is drawn anew for every film and written nowhere. Phone numbers, national ids,
  *     HR ids (B-10) and codes get random digits. A real date or time is left alone, and so are the years
  *     1900–2099, 100, the top of a scale, the strength of a medicine (500 mg), and the 360 of Employee 360 and
- *     Customer 360. A hyphen, a slash or a colon beside a number does not make it a date: "450-500" is masked.
+ *     Customer 360. A leave balance in quarter days stays too ("21 total / 17.5 used"), or the days beside it no
+ *     longer add up. A hyphen, a slash or a colon beside a number does not make it a date: "450-500" is masked.
  *   - INITIALS — the letters in the box beside a masked name (OG) become those of the made-up name.
  *   - PICTURES are blurred, and so are videos and embedded documents, unless the file is one of the logos in
  *     /brand/. Input boxes are masked like text.
@@ -171,6 +172,10 @@ function makeMasker(nameIndex, seed) {
   var MONEY_AFTER = /^\s*(?:(?:EGP|USD|LE|L\.E\.?|ج\s?\.?\s?م|جنيه|جنيها|pounds?)(?![\p{L}])|[$£€])/iu;
   var UNIT = /^\s?(?:([KMBk]|[Bb]n|[Mm]n)(?![\p{L}\p{N}\-])|(thousand|million|billion|ألف|الف|مليون|مليار)(?!\p{L}))/u;
   var SCALE = { k: 1e3, thousand: 1e3, "ألف": 1e3, "الف": 1e3, m: 1e6, mn: 1e6, million: 1e6, "مليون": 1e6, b: 1e9, bn: 1e9, billion: 1e9, "مليار": 1e9 };
+  // A leave balance comes in quarter days: 21 total / 17.5 used has to add up with the 3.5 days left beside it.
+  var QUARTER_DAYS = /^[1-5]?\d\.(?:5|25|75)$/;
+  var DAYS_BEFORE = /(?:^|[^\p{L}])(?:used|of)\s*:?\s*$/iu;
+  var DAYS_AFTER = /^\s*(?:days?|used|total|left|remaining|taken)(?!\p{L})/iu;
   function maskNumber(m, offset, whole, before, after, isDate, isPhone) {
     if (isDate(offset)) return m;
     if (isPhone(offset)) return newDigits(m);
@@ -184,6 +189,7 @@ function makeMasker(nameIndex, seed) {
     if (!money && !unit) {
       if (!percent && m.replace(/\D/g, "").length < 3) return m;
       if (/^(19|20)\d\d$/.test(m) || /^100(\.0+)?$/.test(m)) return m;
+      if (!percent && QUARTER_DAYS.test(m) && (DAYS_BEFORE.test(pre) || DAYS_AFTER.test(post))) return m;
       if (m === "360" && /(employee|customer)\s$/i.test(own)) return m;
       if (/^\s?(mg|mcg|ml|gm|iu)(?![A-Za-z])/i.test(rest)) return m;
     }
