@@ -26,11 +26,16 @@ export function CrmDoctorProofPanel({ onCaptureHere, proof }: { onCaptureHere: (
       <ul className="mt-2 space-y-1.5">
         {proof.places.map((place) => (
           <li className="border border-emerald-200 bg-white px-2.5 py-2 text-phx-sm text-slate-700" key={`${place.capturedAt}-${place.address ?? ""}`}>
-            <p className="break-words font-bold text-slate-900" dir="auto">
+            <p className="break-words text-left font-bold text-slate-900" dir="auto">
               {[place.repName, validatedOn(place.capturedAt)].filter(Boolean).join(" · ")}
             </p>
             {place.areaName || place.address ? (
-              <p className="mt-0.5 break-words" dir="auto">{[place.areaName, place.address].filter(Boolean).join(" · ")}</p>
+              <p className="mt-0.5 break-words">
+                {/* Each part isolated: an Arabic address pulls its own street number away from it otherwise. */}
+                {place.areaName ? <bdi>{place.areaName}</bdi> : null}
+                {place.areaName && place.address ? " · " : null}
+                {place.address ? <bdi>{place.address}</bdi> : null}
+              </p>
             ) : null}
           </li>
         ))}
@@ -88,12 +93,12 @@ export function CrmDoctorValidationCard({
         )
       ) : null}
       <div className="space-y-1 border-t border-emerald-200 px-2.5 py-2">
-        <p className="break-words text-phx-md font-bold text-slate-900" dir="auto">{name}</p>
+        <p className="break-words text-left text-phx-md font-bold text-slate-900" dir="auto">{name}</p>
         <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-2">
           {facts.map(([label, value]) => (
             <div className="min-w-0" key={label}>
               <dt className="text-phx-xs font-bold uppercase tracking-[0.08em] text-slate-500">{label}</dt>
-              <dd className="break-words text-phx-sm font-semibold text-slate-900" dir="auto">{value ?? "Not recorded"}</dd>
+              <dd className="break-words text-left text-phx-sm font-semibold text-slate-900" dir="auto">{value ?? "Not recorded"}</dd>
             </div>
           ))}
         </dl>
