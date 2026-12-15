@@ -142,7 +142,7 @@ function matchesIdFilter(employeeId: number | null, filterValue: number | string
   return Number.isFinite(numeric) && employeeId === numeric;
 }
 
-function isActiveMedicalRep(employee: EmployeeDirectoryRow) {
+export function isActiveMedicalRep(employee: EmployeeDirectoryRow) {
   const status = String(employee.employmentStatus ?? "active").trim().toLowerCase();
   const isActive = status === "" || status === "active" || status === "on_leave";
   if (!isActive || employee.organogramVisible === false) return false;

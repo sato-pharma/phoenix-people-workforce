@@ -196,6 +196,12 @@ export function CoachingReportDetail({ detail }: CoachingReportDetailProps) {
   const scoresByKey = scoreMap(detail.scores);
   const displayZone = report.performance_zone ?? summary?.performanceZone ?? null;
   const acknowledged = report.employee_acknowledged || Boolean(report.acknowledged_at);
+  // Someone who has left can never sign it, so it is not "pending" for ever.
+  const acknowledgementText = acknowledged
+    ? "Acknowledged"
+    : summary?.medicalRepLeft
+      ? "Left before acknowledging"
+      : "Not acknowledged yet";
 
   return (
     <div className="space-y-5">
@@ -209,14 +215,15 @@ export function CoachingReportDetail({ detail }: CoachingReportDetailProps) {
               {formatEmployeeDisplayName(summary?.medicalRepName, report.medical_rep_hr_id)}
             </h2>
             <p className="mt-2 text-sm leading-6 text-phx-ink-soft">
-              Read-only coaching report for HR ID {report.medical_rep_hr_id}, coached by {formatEmployeeDisplayName(summary?.coachName, report.coach_hr_id)}.
+              Coached by {formatEmployeeDisplayName(summary?.coachName, report.coach_hr_id)} on {formatDate(report.coaching_date)}.
+              {summary?.medicalRepLeft ? " This rep has since left the company." : ""}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Pill className={zoneClassName(displayZone)}>{zoneLabel(displayZone)}</Pill>
             <Pill className={statusClassName(report.status)}>{statusLabel(report.status)}</Pill>
             <Pill className={acknowledged ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-600"}>
-              {acknowledged ? "Acknowledged" : "Acknowledgment Pending"}
+              {acknowledgementText}
             </Pill>
           </div>
         </div>
@@ -267,7 +274,7 @@ export function CoachingReportDetail({ detail }: CoachingReportDetailProps) {
             action={<CheckCircle2 className="h-5 w-5 text-phx-accent" />}
           />
           <div className={cn(adminInsetPanelClassName, "mt-5 grid gap-3 p-5 sm:grid-cols-2")}>
-            <StatTile label="Acknowledgment Status" value={acknowledged ? "Acknowledged" : "Pending"} />
+            <StatTile label="Acknowledgment Status" value={acknowledgementText} />
             <StatTile label="Submitted At" value={formatDateTime(report.submitted_at)} />
             <StatTile label="Locked At" value={formatDateTime(report.locked_at)} />
             <StatTile label="Last Updated" value={formatDateTime(report.updated_at)} />

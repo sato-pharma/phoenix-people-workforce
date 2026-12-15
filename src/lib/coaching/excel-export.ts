@@ -5,6 +5,7 @@ import { HOUSE_XLSX_DISPLAY_FONT, HOUSE_XLSX_FONT } from "@/lib/export/house-xls
 import { HOUSE_XLSX_COLORS, writeHouseMasthead } from "@/lib/export/house-xlsx-identity";
 
 import { systemDocuments } from "@/config/system-settings";
+import { coachingReportPeopleLabel } from "@/lib/coaching/report-people";
 import type { EmployeeDirectoryRow } from "@/lib/employees/employee-directory";
 import type {
   CoachingPerformanceZone,
@@ -220,7 +221,7 @@ function filterSummary(filters: CoachingReportFilters | undefined) {
   if (!filters) return "No explicit filters applied.";
   const entries = Object.entries(filters)
     .filter(([, value]) => value !== null && typeof value !== "undefined" && String(value).trim())
-    .map(([key, value]) => `${key}: ${sanitizeExcelText(value)}`);
+    .map(([key, value]) => `${key}: ${sanitizeExcelText(key === "people" ? coachingReportPeopleLabel(String(value)) : value)}`);
   return entries.length ? entries.join(" | ") : "No explicit filters applied.";
 }
 
