@@ -382,7 +382,7 @@ export async function runCvLookupTests() {
   assert.deepEqual(found, { candidateIds: ["c-1", "c-2"], truncated: false }, "an Arabic query returns the ids, once each");
   assert.equal(calls.length, 1, "an Arabic query runs the folded-name search exactly once");
   assert.equal(calls[0]?.fn, "ats_search_candidate_names_folded");
-  assert.deepEqual(calls[0]?.args, { p_limit: 1000, p_query: "احمد" });
+  assert.deepEqual(calls[0]?.args, { p_limit: 500, p_query: "احمد" });
 
   const warnings: unknown[] = [];
   const realWarn = console.warn;
