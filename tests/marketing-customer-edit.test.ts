@@ -152,7 +152,7 @@ export function runMarketingCustomerEditTests() {
     assert.equal(doctorOnFileFor(othman, "b-10")?.customerId, "c-1", "HR ids match whatever their case");
     assert.equal(doctorOnFileFor(othman, "X-1"), null);
     assert.equal(doctorOnFileFor(othman, null), null);
-    assert.equal(doctorOnFileMark(othman, "S-5"), "already validated", "the employee's own copy reads as already validated");
+    assert.equal(doctorOnFileMark(othman, "S-5"), "already on file", "the employee's own copy reads as already on file; Validated now means Phoenix CRM");
     assert.equal(doctorOnFileMark(othman, "X-1"), "on file for Omar Gawish", "someone else's copy names who holds him");
     assert.equal(doctorOnFileMark(nobody, "S-5"), null, "a doctor nobody validated carries no mark");
     assert.equal(doctorOnFileNotice(othman, { ownerHrId: "S-5", ownerName: "Sahar ElGallad", isDeskMode: true })?.tone, "ok",
@@ -167,7 +167,7 @@ export function runMarketingCustomerEditTests() {
       assert.ok(!text.includes("MKT-CUS-"), "the notice names people, never a customer code");
     }
     const card = readFileSync(new URL("../src/components/employee-portal/marketing-validation-workspace.tsx", import.meta.url), "utf8");
-    assert.ok(card.includes("crmDoctorOptionLabel(doctor, saveOwnerHrId)") && card.includes("doctorOnFileNotice("), "the picker shows the mark and the notice");
+    assert.ok(card.includes("crmDoctorOptions(list, saveOwnerHrId)") && card.includes("crmDoctorOptionLabel(doctor, ownerHrId)") && card.includes("doctorOnFileNotice("), "the picker shows the mark and the notice");
     const service = readFileSync(new URL("../src/lib/marketing-requests/crm-doctor-pick-service.ts", import.meta.url), "utf8");
     const onFileRead = service.slice(service.indexOf('.from("marketing_customers")'), service.indexOf("const names = await loadPeopleNames(rows"));
     assert.ok(onFileRead.includes('.eq("active", true)') && onFileRead.includes('.is("merged_into_customer_id", null)'),

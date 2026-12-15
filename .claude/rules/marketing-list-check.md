@@ -1,10 +1,10 @@
 ---
 paths:
-  - "src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo}*"
-  - "src/components/marketing-requests/{crm-doctor-proof,marketing-customer-photo,list-check,marketing-list-check,not-on-crm-list,marketing-finance-ageing}*"
-  - "app/**/{list-check,finance-ageing,marketing-list-check,customer-photo}/**"
+  - "src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies}*"
+  - "src/components/marketing-requests/{nearby-pharmacies,crm-doctor-proof,marketing-customer-photo,list-check,marketing-list-check,not-on-crm-list,marketing-finance-ageing}*"
+  - "app/**/{list-check,finance-ageing,marketing-list-check,customer-photo,nearby-pharmacies}/**"
   - "scripts/marketing-list-check*"
-  - "tests/*{marketing-list-check,marketing-finance-ageing,marketing-crm-doctor,marketing-pharmacy-on-record}*"
+  - "tests/*{marketing-list-check,marketing-finance-ageing,marketing-crm-doctor,marketing-pharmacy-on-record,marketing-nearby-pharmacies}*"
   - "supabase/migrations/*marketing_customer_list_checks*"
 ---
 
@@ -31,6 +31,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **A DOCTOR VALIDATED IN PHOENIX CRM IS VALIDATED IN MARKETING BY HIMSELF, WITH HIS SIGNBOARD PHOTO, WHATEVER HIS PHARMACIES ARE** (owner, 2026-12-15). Every hour, after the list check in its cron, `crm-doctor-completion.ts` runs the SAME save as the customer's own owner: for one who waits, and for one the desk validated without a photo, who keeps that verdict and gains the photo. 🔴 Nobody is looking, so it is stricter than the form: never a customer a person rejected or took back, never a link past 4 km, never an owner whose account is closed, never a second copy of a doctor the same owner already holds. The audit row (`marketing_validation_completed_from_phoenix_crm`) says Phoenix did it. By name: `owner-ops.ts finish-crm-proof`. Pinned by `tests/marketing-crm-doctor-completion.test.ts`.
 - 🔒 **A PHARMACY WITH A LOCATION AND A RECOGNISED IBN SINA OR POS CODE IS VALIDATED WITHOUT A PHOTO; ONE OF THE TWO MISSING, OR A CODE PHOENIX DOES NOT KNOW, IS NOT** (owner, 2026-12-15), at the desk too, and the screen says which. Its own live photo and location still pass, whatever the code. A missing location is filled from the same code in Direct Orders or on a Phoenix CRM list, never when they disagree. 🔴 It moves `pending` forward only: never a rejected link, a person's hold, a taken-back customer, a wholesaler, or a LINK in another governorate or past 4 km, which without a photo holds on the form too. A desk save decides its own customer only, and a re-save never demotes a usable link. It never sets `evidence_status = 'complete'`, which means a photo. `pharmacy-on-record.ts`; account `docs/marketing-requests-mvp.md`, "A pharmacy on record needs no photo". Pinned by `tests/marketing-pharmacy-on-record.test.ts`.
 - 🔒 **THE REQUESTER SEES THE CUSTOMER'S SIGNBOARD PHOTO, AS EVERY APPROVER DOES** (owner, 2026-12-15): under the customer he picks, and inside his own In-approval request. `customer-photo-service.ts` serves it by CUSTOMER: he must see that customer or have raised a request for him; anything else reads as not found.
+- 🔒 **THE DOCTOR LIST SAYS WHO IS VALIDATED, AND A VALIDATED DOCTOR BRINGS THE PHARMACIES WITHIN 2,000 M** (owner, 2026-12-15). Validated = Phoenix CRM `active`; the list opens in full in two halves, and "already on file" is the other mark, never "already validated". The suggestions come from Marketing (only what My Venues offers him) and the Phoenix CRM lists in his reach, one shop once, validated first. 🔴 They only SUGGEST: Add fills the form and saves nothing, 2,000 m is never a limit on what he may link (that stays 4 km), and a code on a rep's list is never called validated before the form checks it. Direct Orders is not read: all it had was already in Marketing. `nearby-pharmacies.ts`; account `docs/marketing-requests-mvp.md`, "Pharmacies within 2 km of the chosen doctor". Pinned by `tests/marketing-nearby-pharmacies.test.ts`.
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.

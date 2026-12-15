@@ -6499,6 +6499,53 @@ async function buildReusableMarketingPharmacies(params: {
     });
 }
 
+/**
+ * The pharmacies inside a square on the map that this viewer may attach, for the suggestions near a doctor
+ * (`nearby-pharmacies-service.ts`). Exactly the My Venues rule above, narrowed by place: somebody validated
+ * it, it is his, his team's or his area's, it holds a distributor code, and it is never a wholesaler.
+ */
+export async function loadAttachableMarketingPharmaciesNear(
+  access: AccessContext,
+  box: { maxLatitude: number; maxLongitude: number; minLatitude: number; minLongitude: number },
+) {
+  assertMarketingAccess(access);
+  const supabase = getSupabaseAdmin();
+  const [near, employeeRows] = await Promise.all([
+    supabase
+      .from("marketing_pharmacies")
+      .select("*")
+      .not("owner_hr_id", "is", null)
+      .or("active.is.null,active.eq.true")
+      .gte("captured_latitude", box.minLatitude)
+      .lte("captured_latitude", box.maxLatitude)
+      .gte("captured_longitude", box.minLongitude)
+      .lte("captured_longitude", box.maxLongitude),
+    loadEmployeeDirectoryRows(),
+  ]);
+  if (near.error) throw near.error;
+  const viewerAreaId = employeeRowByHrId(employeeRows).get(normalizeHrId(access.hrId) ?? "")?.areaId ?? null;
+  const rows = ((near.data ?? []) as MarketingPharmacyDbRow[]).filter((row) =>
+    canReuseMarketingPharmacy(access, row, employeeRows, viewerAreaId)
+    && !isCertainWholesalerVenue(row.display_name)
+    && venueRequiresDistributorCode(normalizeVenueType(row.venue_type)));
+  if (rows.length === 0) return [];
+  const codeRows = await fetchDistributorCodesByPharmacyIds(supabase, rows.map((row) => row.id));
+  return rows.flatMap((row) => {
+    const codes = codeRows.filter((code) => String(code.pharmacy_id) === String(row.id));
+    if (codes.length === 0) return [];
+    return [{
+      address: row.captured_address ?? null,
+      codes: codes.map((code) => ({ code: code.distributor_pharmacy_code ?? "", distributorId: Number(code.distributor_id ?? 0) })),
+      evidenceStatus: row.evidence_status ?? "missing",
+      id: row.id,
+      latitude: Number(row.captured_latitude),
+      longitude: Number(row.captured_longitude),
+      name: row.display_name || row.pharmacy_code || "",
+      record: marketingPharmacyRecord(row, codes),
+    }];
+  });
+}
+
 export async function getMarketingValidationWorkspace(access: AccessContext): Promise<MarketingValidationWorkspace> {
   assertMarketingAccess(access);
 

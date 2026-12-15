@@ -1013,6 +1013,7 @@ import { runMarketingRequestServiceTests } from "./marketing-request-service.tes
 import { runMarketingValidationDraftTests } from "./marketing-validation-draft.test.ts";
 import { runMarketingValidationSaveGateTests } from "./marketing-validation-save-gate.test.ts";
 import { runMarketingCrmDoctorPickTests } from "./marketing-crm-doctor-pick.test.ts";
+import { runMarketingNearbyPharmaciesTests } from "./marketing-nearby-pharmacies.test.ts";
 import { runMarketingCrmDoctorProofTests } from "./marketing-crm-doctor-proof.test.ts";
 import { runMarketingCrmDoctorCompletionTests } from "./marketing-crm-doctor-completion.test.ts";
 import { runMarketingPharmacyOnRecordTests } from "./marketing-pharmacy-on-record.test.ts";
@@ -5639,6 +5640,10 @@ await runTest(
 await runTest(
   "marketing customer validation picks the doctor from a rep's CRM list (area first, by hand; a typed doctor is flagged on every approval step; the GPS area is never replaced)",
   runMarketingCrmDoctorPickTests,
+);
+await runTest(
+  "marketing customer validation: the doctor list says who is validated and who is not, and the pharmacies within 2,000 m of a validated doctor are suggested (validated first, then nearest; one shop once; a tap fills the form and saves nothing; read inside the viewer's reach only)",
+  runMarketingNearbyPharmaciesTests,
 );
 await runTest(
   "a doctor a rep validated in Phoenix CRM needs no second photo in Customer Validation, and the approver sees that validation",

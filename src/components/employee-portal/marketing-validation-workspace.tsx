@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -125,6 +125,14 @@ import {
 } from "@/lib/venues/pharmacy-license";
 import { CODELESS_VENUES_GO_TO_DIRECT_ORDERS } from "@/lib/marketing-requests/coded-venues-only";
 import { findVenueOnFileByCode, pharmacyNameAfterSuggestion } from "@/lib/marketing-requests/pharmacy-code-first";
+import {
+  crmDoctorValidatedMark,
+  emptyVenueLine,
+  nearbyPharmacyIsOnForm,
+  splitCrmDoctorsByValidation,
+  type NearbyPharmacy,
+} from "@/lib/marketing-requests/nearby-pharmacies";
+import { NearbyPharmaciesPanel } from "@/components/marketing-requests/nearby-pharmacies-panel";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
 import { phxTextareaClassName } from "@/components/ui/form-tokens";
@@ -630,12 +638,33 @@ function withDoctorPickDefaults(line: CustomerLine): CustomerLine {
 const NOT_ON_CRM_LIST_VALUE = "__not_on_crm_list__";
 
 /**
- * One doctor in the drop-list: name, then what tells two namesakes apart — speciality, list, rep —
- * then whether he is already on file for the employee the save writes for (owner, 26 Nov 2026).
+ * One doctor in the drop-list: name, whether he is validated in Phoenix CRM (owner, 2026-12-15: "show who
+ * is validated and who is not"), then what tells two namesakes apart — speciality, list, rep — then
+ * whether he is already on file for the employee the save writes for (owner, 26 Nov 2026).
  */
 function crmDoctorOptionLabel(doctor: CrmDoctorOption, ownerHrId: string | null): string {
   const rep = doctor.repName ? `${doctor.repName}${doctor.lineName ? ` (${doctor.lineName})` : ""}` : "Vacant territory";
-  return [doctor.name, doctor.speciality, doctor.listType, rep, doctorOnFileMark(doctor, ownerHrId)].filter(Boolean).join(" · ");
+  return [doctor.name, crmDoctorValidatedMark(doctor), doctor.speciality, doctor.listType, rep, doctorOnFileMark(doctor, ownerHrId)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The drop-list's rows: the validated doctors under their own title, then the others under theirs. */
+function crmDoctorOptions(doctors: readonly CrmDoctorOption[], ownerHrId: string | null): ReactNode {
+  const { notValidated, validated } = splitCrmDoctorsByValidation(doctors);
+  return [
+    { doctors: validated, title: "Validated", tone: "good" },
+    { doctors: notValidated, title: "Not validated", tone: "waiting" },
+  ].map((half) => half.doctors.length === 0 ? null : (
+    <Fragment key={half.title}>
+      <option data-tone="heading" disabled value={`__${half.tone}__`}>{`${half.title} (${half.doctors.length})`}</option>
+      {half.doctors.map((doctor) => (
+        <option data-tone={half.tone} key={doctor.crmCustomerId} value={doctor.crmCustomerId}>
+          {crmDoctorOptionLabel(doctor, ownerHrId)}
+        </option>
+      ))}
+    </Fragment>
+  ));
 }
 
 /** A CRM pharmacy row says whose list it is on and whether picking it brings a location. */
@@ -933,11 +962,14 @@ function SelectField({
   disabled,
   freeTextLabel,
   freeTextValue,
+  maxResults,
   onChange,
   value,
 }: {
   children: ReactNode;
   disabled?: boolean;
+  /** How many rows show before he types; the component's own 100 unless a list must show in full. */
+  maxResults?: number;
   /** Opt-in: a typed text that is not a row becomes a row of its own (see SearchableSelect). */
   freeTextLabel?: (typed: string) => string;
   freeTextValue?: (typed: string) => string;
@@ -952,6 +984,7 @@ function SelectField({
       disabled={disabled}
       freeTextLabel={freeTextLabel}
       freeTextValue={freeTextValue}
+      maxResults={maxResults}
       onChange={(event) => onChange(event.target.value)}
       value={value}
       wrapValue
@@ -2921,6 +2954,40 @@ export function MarketingValidationWorkspace() {
     else forgetCopiedPlace(target);
   }
 
+  /** The record a nearby pharmacy already has in Marketing: its own id, or the one holding its code. */
+  function nearbyOnFileId(nearby: NearbyPharmacy): string {
+    if (nearby.source === "on_file") return nearby.id;
+    return nearby.codes
+      .map((line) => findVenueOnFileByCode(workspace.reusablePharmacies, line.distributorId, line.code)?.id)
+      .find(Boolean) ?? "";
+  }
+
+  /**
+   * A pharmacy near the picked doctor goes onto the form: into the venue line he has not used yet, or a
+   * new one. One on file is attached by its id. Any other fills its name and codes as if he had typed
+   * them, and at the desk its place; a code already on file attaches that record instead of a second copy.
+   */
+  function addNearbyPharmacy(customer: CustomerLine, nearby: NearbyPharmacy) {
+    const onFileId = nearbyOnFileId(nearby);
+    const free = emptyVenueLine(customer.pharmacies);
+    const line = free ?? newPharmacyLine(defaultDistributorId);
+    const codeLines = nearby.codes.map((code) => ({
+      ...newVendorCodeLine(String(code.distributorId)),
+      distributorCode: code.code,
+    }));
+    const filled: PharmacyLine = onFileId
+      ? { ...line, existingPharmacyId: onFileId, source: "existing" }
+      : { ...line, name: nearby.name, source: "new", vendorCodes: codeLines.length > 0 ? codeLines : line.vendorCodes };
+    updateCustomer(customer.key, {
+      pharmacies: free
+        ? customer.pharmacies.map((entry) => (entry.key === free.key ? filled : entry))
+        : [...customer.pharmacies, filled],
+    });
+    if (onFileId) return;
+    for (const code of codeLines) checkVendorCode(code.key, code.distributorId, code.distributorCode);
+    if (nearby.place) copyCrmPlace({ customerKey: customer.key, pharmacyKey: filled.key }, nearby.place);
+  }
+
   function applyLivePhoto(dataUrl: string, photoCapturedAt: string, photoFix: ShutterFix) {
     if (cameraTarget) {
       patchLocation(cameraTarget, {
@@ -3588,6 +3655,8 @@ export function MarketingValidationWorkspace() {
                             disabled={!customer.crmAreaSeatId}
                             freeTextLabel={(typed) => `Use "${typed}" — not on the list`}
                             freeTextValue={typedCrmDoctorValue}
+                            // Every doctor of the area: at 100 rows the ones not validated never came up.
+                            maxResults={Number.POSITIVE_INFINITY}
                             onChange={(value) => chooseCrmDoctor(customer, value)}
                             value={
                               customer.notOnCrmList
@@ -3604,13 +3673,7 @@ export function MarketingValidationWorkspace() {
                             </option>
                             {(() => {
                               const list = crmDoctors[customer.crmAreaSeatId];
-                              return Array.isArray(list)
-                                ? list.map((doctor) => (
-                                    <option key={doctor.crmCustomerId} value={doctor.crmCustomerId}>
-                                      {crmDoctorOptionLabel(doctor, saveOwnerHrId)}
-                                    </option>
-                                  ))
-                                : null;
+                              return Array.isArray(list) ? crmDoctorOptions(list, saveOwnerHrId) : null;
                             })()}
                             {customer.notOnCrmList && typedCrmDoctorValue(customer.name) ? (
                               <option value={typedCrmDoctorValue(customer.name)}>{customer.name.trim()}</option>
@@ -3783,6 +3846,20 @@ export function MarketingValidationWorkspace() {
                           Add Venue
                         </Button>
                       </div>
+                      {customer.crmCustomerId && !customer.notOnCrmList && !customer.existingCustomerId ? (
+                        <div className="mt-3">
+                          <NearbyPharmaciesPanel
+                            areaSeatId={customer.crmAreaSeatId}
+                            crmCustomerId={customer.crmCustomerId}
+                            distributorName={(id) => workspace.distributors.find((entry) => Number(entry.id) === id)?.displayName ?? null}
+                            isOnForm={(nearby) => nearbyPharmacyIsOnForm(nearby, customer.pharmacies, nearbyOnFileId(nearby))}
+                            key={customer.crmCustomerId}
+                            mayAttach={(nearby) =>
+                              nearby.source !== "on_file" || workspace.reusablePharmacies.some((option) => option.id === nearby.id)}
+                            onAdd={(nearby) => addNearbyPharmacy(customer, nearby)}
+                          />
+                        </div>
+                      ) : null}
                     </div>
 
                     {/* `min-w-0` on each pharmacy card is load-bearing on mobile. A grid item's
