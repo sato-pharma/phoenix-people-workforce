@@ -220,7 +220,7 @@ function everyDeskCodeCanBeLinked() {
   const matched = manualLinkRow(
     { name: "صيدلية نبيل", codes: {}, directOrder: true, pin: { ...point, accuracyMeters: 12 } },
     [{ lat: 30.0444, lon: 31.2357 }],
-    [{ kind: "marketing_pharmacy", id: "m1", name: "صيدلية نبيل", ...point, directOrderPharmacyId: "d1", satoCode: "PHX-MP-021AD25EE2" }],
+    [{ kind: "marketing_pharmacy", id: "m1", name: "صيدلية نبيل", ...point, directOrderPharmacyId: "d1", satoCode: "PHX-MP-021AD25EE2", validated: true }],
   );
   assert.equal(matched.sato_code, "PHX-MP-021AD25EE2");
   assert.ok(accepted.test(String(matched.sato_code)), "🔴 and the table accepts it");
