@@ -95,9 +95,12 @@ export default defineRailway(() => {
     domains: ["phoenix-hr.satopharma.com"],
     // Once from railway.toml (retired 2026-10-23), which a pull cannot see. The healthcheck is stored
     // on the service since the applies; omitting these would leave production with no readiness gate.
+    // overlapSeconds (owner, 2026-12-15): the old container keeps running 60 s after the new one goes live, so a
+    // request still headed for it is answered instead of refused (docs/deployment.md, "The swap overlap").
     deploy: {
       healthcheckPath: "/api/readyz",
       healthcheckTimeout: 900,
+      overlapSeconds: 60,
       restartPolicyType: "ON_FAILURE",
       restartPolicyMaxRetries: 10,
     },
