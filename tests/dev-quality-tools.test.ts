@@ -16,6 +16,7 @@ import { join } from "node:path";
 
 import {
   AXE_FAILING_IMPACTS,
+  AXE_NOTE_ONLY_RULES,
   AXE_WIDTHS,
   CONTROL_AXE,
   axeViolationLine,
@@ -73,13 +74,15 @@ export function runDevQualityToolsTests() {
   assert.deepEqual([...AXE_WIDTHS], [375, 1280], "accessibility is read at the phone and at a laptop");
   const { failing, notes } = splitAxeViolations([
     { id: "color-contrast", impact: "serious", help: "Elements must meet minimum color contrast ratio thresholds", count: 4, targets: ["td > span"] },
+    { id: "image-alt", impact: "critical", help: "Images must have alternative text", count: 2, targets: ["img"] },
     { id: "button-name", impact: "critical", help: "Buttons must have discernible text", count: 1, targets: [] },
     { id: "heading-order", impact: "moderate", help: "Heading levels should only increase by one", count: 1, targets: ["h3"] },
   ]);
-  assert.deepEqual(failing.map((violation) => violation.id), ["color-contrast", "button-name"], "serious and critical fail");
-  assert.deepEqual(notes.map((violation) => violation.id), ["heading-order"], "a moderate finding is a note, never a failure");
+  assert.deepEqual(failing.map((violation) => violation.id), ["image-alt", "button-name"], "serious and critical fail");
+  assert.deepEqual(notes.map((violation) => violation.id), ["color-contrast", "heading-order"], "a moderate finding is a note, and so is colour contrast until the owner rules on the house colours");
+  assert.deepEqual(Object.keys(AXE_NOTE_ONLY_RULES), ["color-contrast"], "colour contrast is the ONE rule counted but not failed — no other serious finding may join it unnoticed");
   assert.equal(
-    axeViolationLine(failing[0]),
+    axeViolationLine(notes[0]),
     "serious  color-contrast ×4 — Elements must meet minimum color contrast ratio thresholds (td > span)",
     "a finding prints its impact, rule, count, help and where",
   );
