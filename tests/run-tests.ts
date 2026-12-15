@@ -3491,6 +3491,8 @@ import { runTelegramMiniAppTests } from "./telegram-mini-app.test.ts";
 import { runRecruitmentIndexnowTests } from "./recruitment-indexnow.test.ts";
 import { runCvDoclingTests } from "./cv-docling.test.ts";
 import { runSearchConsoleIndexWatchTests } from "./search-console-index-watch.test.ts";
+import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
+import { runAiModerationAndSecondReaderTests } from "./ai-moderation-and-second-reader.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13636,6 +13638,8 @@ await runTest("Telegram Mini App (signed init data, freshness, linked approver, 
 await runTest("IndexNow ping after a careers card is published or closed (satopharma.com addresses only, after the website answered, never fails the press)", runRecruitmentIndexnowTests);
 await runTest("Docling CV reader (dormant until DOCLING_URL; https only off this machine; any failure falls back to the local reader)", runCvDoclingTests);
 await runTest("Search Console: every open careers page is checked on Google weekly, never by email", runSearchConsoleIndexWatchTests);
+await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
+await runTest("OpenAI Moderation screens Phoenix Support before Claude; Workers AI is the second meaning reader, in its own space", runAiModerationAndSecondReaderTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

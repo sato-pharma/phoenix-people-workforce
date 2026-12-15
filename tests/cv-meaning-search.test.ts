@@ -120,10 +120,11 @@ export async function runCvMeaningSearchTests() {
   );
 
   // ── 4 · No key = unavailable (and a short query is answered empty before anything) ─────────────
-  const saved = { anthropic: process.env.ANTHROPIC_API_KEY, openai: process.env.OPENAI_API_KEY };
+  const saved = { anthropic: process.env.ANTHROPIC_API_KEY, cloudflare: process.env.CLOUDFLARE_AI_TOKEN, openai: process.env.OPENAI_API_KEY };
   try {
     process.env.OPENAI_API_KEY = "";
     process.env.ANTHROPIC_API_KEY = "";
+    process.env.CLOUDFLARE_AI_TOKEN = "";
     const short = await searchCvsByMeaning(context("Super Admin"), "ph");
     assert.deepEqual(short.hits, [], "under three characters nothing is asked");
     assert.deepEqual(short.widenedTo, []);
@@ -133,7 +134,7 @@ export async function runCvMeaningSearchTests() {
       "both halves down says 'unavailable' — never an empty list that reads as 'nobody matches'",
     );
   } finally {
-    for (const [name, value] of [["ANTHROPIC_API_KEY", saved.anthropic], ["OPENAI_API_KEY", saved.openai]] as const) {
+    for (const [name, value] of [["ANTHROPIC_API_KEY", saved.anthropic], ["CLOUDFLARE_AI_TOKEN", saved.cloudflare], ["OPENAI_API_KEY", saved.openai]] as const) {
       if (value === undefined) delete process.env[name];
       else process.env[name] = value;
     }
@@ -205,12 +206,17 @@ export async function runCvMeaningSearchTests() {
   assert.notEqual(cvMeaningHash("a"), cvMeaningHash("b"), "a changed CV is read again");
   assert.equal(toVectorLiteral([0.5, -1, 2]), "[0.5,-1,2]");
   assert.throws(() => toVectorLiteral([1, Number.NaN]), /not a number/);
-  assert.ok(/if \(storedHash\.has\(id\)\) stale\.push\(id\)/.test(vectorsCode), "a CV with nothing left to read loses its stored vector");
+  assert.ok(/const stale = \[\.\.\.nothing\]\.filter\(\(id\) => storedHash\.has\(id\)\)/.test(vectorsCode), "a CV with nothing left to read loses its stored vector, in each reader's table");
 
   // ── 7 · The table stays locked, the weekly rebuild knows pgvector, the refresh is throttled ──────
   assert.equal(cvMeaningRefreshDue(CV_MEANING_REFRESH_EVERY_MS, 0, false), true);
   assert.equal(cvMeaningRefreshDue(CV_MEANING_REFRESH_EVERY_MS - 1, 0, false), false);
   assert.equal(cvMeaningRefreshDue(CV_MEANING_REFRESH_EVERY_MS * 5, 0, true), false, "never two refreshes at once");
+  const second = read("supabase/migrations/20261215040939_cv_meaning_bge_m3_second_reader.sql");
+  assert.match(second, /alter table public\.ats_candidate_cv_embeddings_bge_m3 enable row level security/, "the second reader's table is as locked as the first");
+  assert.match(second, /revoke all on table public\.ats_candidate_cv_embeddings_bge_m3 from public, anon, authenticated/);
+  assert.match(second, /revoke execute on function public\.ats_match_cv_embeddings_bge_m3\(extensions\.vector, integer\) from public, anon, authenticated/);
+  assert.match(second, /embedding extensions\.vector\(1024\)/, "bge-m3 vectors are 1,024 numbers");
   const migration = read("supabase/migrations/20261215002416_cv_meaning_search_pgvector.sql");
   assert.match(migration, /alter table public\.ats_candidate_cv_embeddings enable row level security/);
   assert.match(migration, /revoke all on table public\.ats_candidate_cv_embeddings from public, anon, authenticated/);

@@ -378,6 +378,10 @@ const OTHER_JOB_SCHEDULES: readonly JobScheduleDeclaration[] = [
   // The sweeper itself. Declared like any other job so it holds a row and verifies itself on every
   // run. It cannot report its OWN silence — see the migration header and docs/observability.md.
   { slug: "phoenix-job-heartbeat-sweep", kind: "cron", schedule: "*/15 * * * *", graceSeconds: 30 * MINUTE },
+  // Every 10 minutes from a CLOUDFLARE WORKER, not cron-job.org (owner, 15 Dec 2026): the standby tick that
+  // starts the sweep above when cron-job.org has missed it (src/lib/observability/standby-scheduler.ts,
+  // cloudflare/standby-scheduler/). Its row going stale means the Worker stopped. NO watchingSince: new.
+  { slug: "phoenix-cloudflare-standby", kind: "cron", schedule: "*/10 * * * *", graceSeconds: 30 * MINUTE },
 ];
 
 /** Every declaration for one position of the morning-jobs switch. Pure, so tests can read both. */

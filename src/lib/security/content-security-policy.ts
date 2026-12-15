@@ -83,6 +83,9 @@ function configuredOrigins(allowedOrigins: string): Set<string> {
   );
 }
 
+/** The one directive a page that shows a Maps Embed place adds (Customer 360). */
+export const PLACE_EMBED_FRAME_SRC = "; frame-src 'self' https://www.google.com";
+
 function basePagePolicy(nonce: string, env: PagePolicyEnvironment): string {
   const frameAncestorsPolicy = configuredOrigins(env.allowedOrigins).has(BUILDER_PREVIEW_ORIGIN)
     ? `frame-ancestors 'self' ${BUILDER_PREVIEW_ORIGIN}`
@@ -116,6 +119,9 @@ export function pageContentSecurityPolicy(
   env: PagePolicyEnvironment = pagePolicyEnvironment(),
 ): string {
   const base = basePagePolicy(nonce, env);
+  // Customer 360 draws one place on Google's own map through the Maps Embed API (src/lib/maps/place-embed.ts),
+  // which is an iframe from www.google.com: these pages, and only these, may frame it.
+  if (/^\/(hr\/)?customer-360(\/|$)/.test(pathname)) return base.concat(PLACE_EMBED_FRAME_SRC);
   switch (pathname) {
     case "/whatsapp-connect":
       return base

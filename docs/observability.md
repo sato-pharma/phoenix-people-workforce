@@ -866,6 +866,7 @@ policy):
    | `phoenix-recovery-snapshot` | `5 * * * *` | 1h | pg_cron job `phoenix-recovery-snapshot`, inside the database · **in-house only** |
    | `phoenix-analyze-tables-without-statistics` | `20 4 * * *` | 2h | pg_cron job `phoenix-analyze-tables-without-statistics` at 02:20 UTC (04:20 Cairo in winter, 05:20 in summer — declared at the earlier), inside the database · **in-house only** |
    | `phoenix-job-heartbeat-sweep` | `*/15 * * * *` | 30m | cron-job.org job `8351275` |
+   | `phoenix-cloudflare-standby` | `*/10 * * * *` | 30m | Cloudflare Worker `phoenix-standby-scheduler` (cloudflare/standby-scheduler/, deployed by scripts/cloudflare-standby-deploy.mjs), not cron-job.org · **in-house only** |
 
    **This table is machine-read.** `scripts/healthchecks-sync.mjs` parses these rows — slug in
    backticks, then either a backticked cron expression or a **Simple** cell naming its period, then
@@ -1015,6 +1016,7 @@ policy):
    | `phoenix-recovery-snapshot` | `platform in-house-only` | The hourly :05 pg_cron capture of the protected tables into the recovery undo log, which stands in for the point-in-time recovery production does not have. It reports a failure when any one table could not be captured. A red means the undo log has stopped being a recovery path. |
    | `phoenix-analyze-tables-without-statistics` | `platform in-house-only` | The nightly pg_cron ANALYZE of every table that holds data and has no column statistics, so the database never plans a query from its built-in guess of 350 rows. Most nights it analyzes nothing, which is correct. A red means a new or refilled table can sit with that guess until its own traffic reaches autovacuum. |
    | `phoenix-job-heartbeat-sweep` | `platform` | The sweeper for the in-house dead-man's switch: it judges every declared job against its schedule and pages a human when one stops reporting. A red here means the thing that watches everything else has stopped. |
+   | `phoenix-cloudflare-standby` | `platform in-house-only` | The standby tick a Cloudflare Worker calls every 10 minutes, independent of cron-job.org. It starts the heartbeat sweep only when the sweep has not succeeded for 35 minutes, so it is the one thing that notices cron-job.org itself going quiet. A red means the Worker stopped or its CRON_SECRET is out of date (re-run scripts/cloudflare-standby-deploy.mjs after a rotation). |
 
    🔴 **STANDING A JOB DOWN AND BRINGING IT BACK NEEDS `watchingSince`, or the restore alarms about
    the gap.** A `job_heartbeats` row outlives its declaration: removing the slug stops it being
