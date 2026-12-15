@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { filterEmployeeDirectoryForAccess, type AccessContext, type PhoenixRole } from "../src/lib/auth/permissions.ts";
+import type { EmployeeDirectoryData, EmployeeDirectoryRow } from "../src/lib/employees/employee-directory.ts";
+import { quickCardPeopleForAccess } from "../src/lib/employees/quick-card-access.ts";
 import {
   findEmployeeQuickCards,
   QUICK_CARD_LIMIT,
@@ -47,7 +50,54 @@ function row(overrides: Partial<EmployeeQuickCardSource> & { hrId: string; fullN
   };
 }
 
-export function runEmployeeQuickCardTests() {
+function access(role: PhoenixRole, hrId: string, extra: Partial<AccessContext> = {}): AccessContext {
+  return { hrId, loginId: hrId, name: hrId, role, scope: "company", source: "session", ...extra } as AccessContext;
+}
+
+// Who the card finds (owner, 15 Dec 2026: "whatever she puts in the search only her name appears").
+async function quickCardPeopleTests() {
+  const person = (hrId: string, fullName: string, jobTitle: string, extra: Record<string, unknown> = {}) =>
+    ({ ...row({ fullName, hrId, jobTitle }), managerHrId: null, netSalary: 37_900, positionTitle: null, ...extra }) as unknown as EmployeeDirectoryRow;
+  const directory = {
+    employees: [
+      person("HR-011", "Yomna Gamal", "Talent Acquisition"),
+      person("CN-0013", "Mohamed Ali", "Medical Representative"),
+      person("A-2", "Khaled Bedair", "SFE Manager"),
+      person("CN-0002", "Mohamed Kamal", "Medical Representative", { employmentStatus: "resigned" }),
+      person("SYS-1", "Mohamed Placeholder", "System", { employmentStatus: "system_placeholder" }),
+    ],
+    lookups: { managers: [] },
+    summary: {},
+  } as unknown as EmployeeDirectoryData;
+  const her = access("HR Resourcing", "HR-011");
+  const people = await quickCardPeopleForAccess(directory, her);
+  const ids = (rows: readonly { hrId: string }[]) => rows.map((entry) => entry.hrId);
+  const search = (query: string) => findEmployeeQuickCards(people.rows, query, TODAY, QUICK_CARD_LIMIT, people.opensProfile);
+
+  assert.deepEqual(ids(people.rows), ["HR-011", "CN-0013", "A-2"], "Talent Acquisition finds everyone who works here, and nobody who left");
+  assert.deepEqual(ids(search("mohamed")), ["CN-0013"], "a colleague's name finds the colleague, not only herself");
+  assert.equal(search("mohamed")[0].profileHref, "/employee-360/CN-0013", "a medical rep's report is hers to open");
+  assert.deepEqual(search("khaled").map((card) => card.profileHref), [null], "a report that would refuse her is not linked");
+  assert.ok(!JSON.stringify(search("mohamed")).includes("37900"), "and no pay travels with the wider search");
+
+  // The lookup is the card's alone: her employee directory, and so every record and edit behind it, is still herself.
+  assert.deepEqual(ids(filterEmployeeDirectoryForAccess(directory, her).employees), ["HR-011"], "her personnel records did not widen");
+  // Every other seat finds what its directory shows it, as before.
+  for (const [role, hrId] of [["Finance Manager", "A-2"], ["Medical Rep", "CN-0013"], ["Super Admin", "B-10"], ["HR Operations", "HR-011"]] as const) {
+    const viewer = access(role, hrId);
+    assert.deepEqual(
+      ids((await quickCardPeopleForAccess(directory, viewer)).rows),
+      ids(filterEmployeeDirectoryForAccess(directory, viewer).employees),
+      `${role} finds exactly its own directory`,
+    );
+  }
+  assert.deepEqual(ids((await quickCardPeopleForAccess(directory, access("HR Resourcing", "HR-011", { source: "guest" }))).rows), [], "a signed-out request finds nobody");
+  assert.deepEqual(ids((await quickCardPeopleForAccess(directory, access("HR Resourcing", "HR-011", { scope: "none" }))).rows), []);
+}
+
+export async function runEmployeeQuickCardTests() {
+  await quickCardPeopleTests();
+
   // ── 1. A card holds these fields and nothing else ───────────────────────────────────────────
   // The row below carries what a real directory row carries beside the card's fields. None of it
   // may come out the other side.
@@ -182,9 +232,11 @@ export function runEmployeeQuickCardTests() {
   const route = source("app/api/employees/quick-card/route.ts");
   assert.match(route, /if \(!\(await canReadEmployeeDirectory\(access\)\)\) \{\s*await assertPermission\(access, "employees", "read"\);\s*\}/,
     "the same read check as GET /api/employees");
-  assert.match(route, /filterEmployeeDirectoryForAccess\(await getEmployeeDirectory\(\), access\)/, "a seat finds only the people its directory shows it");
-  assert.match(route, /results: findEmployeeQuickCards\(employees, query, deskCalendarTodayIso\(\)\)/, "and only cards leave, never rows");
-  assert.doesNotMatch(route, /NextResponse\.json\(\s*filterEmployeeDirectoryForAccess|NextResponse\.json\(\s*employees/, "the directory itself is never sent");
+  assert.match(route, /quickCardPeopleForAccess\(await getEmployeeDirectory\(\), access\)/, "who a seat finds is decided in one place");
+  assert.match(route, /results: findEmployeeQuickCards\(rows, query, deskCalendarTodayIso\(\), QUICK_CARD_LIMIT, opensProfile\)/, "and only cards leave, never rows");
+  assert.doesNotMatch(route, /NextResponse\.json\(\s*(?:quickCardPeopleForAccess|rows|\{\s*rows)/, "the directory itself is never sent");
+  assert.match(source("app/api/employees/quick-card/vcard/route.ts"), /quickCardPeopleForAccess\(await getEmployeeDirectory\(\), access\)/,
+    "Save contact finds the same people as the card it sits on");
   const panel = source("src/components/layout/employee-quick-card-panel.tsx");
   assert.match(panel, /fetch\(`\/api\/employees\/quick-card\?q=\$\{encodeURIComponent\(trimmed\)\}`/);
   assert.doesNotMatch(panel, /["'`]\/api\/employees["'`?]/, "the panel never asks for the full directory, which carries pay");
