@@ -1114,8 +1114,11 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 ### Ahmed Amin's WhatsApp chats page ("show Ahmed Amin the bot's chats", "who can read the chats")
 
 - **Where:** `/employee-portals/satoslim/chats` (his portal rail: "Satoslim WhatsApp Chats", under Sales Data) and
-  `/admin/satoslim/chats` for the Super Admin. Read-only: every chat newest first with filters (date, WhatsApp
+  `/admin/satoslim/chats` for the Super Admin. Sends nothing: every chat newest first with filters (date, WhatsApp
   status, needs a person, offer picked), and one chat opened as bubbles, both sides.
+- **"He replied but it still shows as pending":** he replies from the team's own phone (01050277042), which Phoenix
+  cannot see. He presses **Answered** beside the question, or at the top of the open chat; a question the buyer asks
+  after that waits again, and **Not answered yet** takes a wrong press back.
 - **Seats:** `canViewSatoslimChats(role, hrId)` in `src/lib/satoslim-orders/access.ts` — the Super Admin by role and
   Ahmed Amin (OF-0001) by HR id in `SATOSLIM_CHATS_HR_IDS`. Adding a person is one HR id in that list, in a PR,
   on his word; never by widening the Employee role.
