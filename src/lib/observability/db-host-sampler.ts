@@ -10,6 +10,10 @@
 // service-role key; it is read from the environment at the moment of the call, never stored, logged or put
 // in a URL. Nothing read from the host is personal: the line keeps host figures and two start times only.
 //
+// A low reading also makes it refresh the API's database connections (15 Dec 2026): each keeps what it has
+// learnt about the database until it closes, and that day they filled the server until it stopped answering.
+// Account: docs/observability.md, "When memory runs low".
+//
 // Cost, measured 28 Oct 2026: one read is ~460 KB of text, sent gzip-compressed, and answers in 1.3–1.8 s.
 // A 10 s timeout and a no-overlap guard keep a slow minute from stacking reads.
 
@@ -20,6 +24,7 @@ import {
   dbHostRates,
   dbHostSamplerRefusal,
   parseDbHostMetrics,
+  shouldRefreshConnections,
   type DbHostAlarmKind,
   type DbHostSample,
 } from "@/lib/observability/db-host-metrics";
@@ -44,6 +49,7 @@ export function startDbHostSampler(): { reason?: string; started: boolean } {
   const alarms = createDbHostAlarmState();
   let previous: { atMs: number; sample: DbHostSample } | null = null;
   let inFlight = false;
+  let lastRefreshAtMs: number | null = null;
 
   const tick = async () => {
     // A read that is still going when the next minute starts is skipped, never doubled.
@@ -106,6 +112,10 @@ export function startDbHostSampler(): { reason?: string; started: boolean } {
         },
       });
 
+      if (shouldRefreshConnections(sample, lastRefreshAtMs, atMs)) {
+        lastRefreshAtMs = atMs;
+        void refreshConnections(sample);
+      }
       for (const kind of assessDbHostAlarms(alarms, sample, atMs)) void raise(kind, sample);
     } catch (error) {
       // A timeout, a dropped connection or a parse surprise costs this minute's line, never the process.
@@ -121,6 +131,23 @@ export function startDbHostSampler(): { reason?: string; started: boolean } {
   }, SAMPLE_INTERVAL_MS);
   (timer as unknown as { unref?: () => void }).unref?.();
   return { started: true };
+}
+
+/** Never throws: it runs on the minute the database is at its least healthy. */
+async function refreshConnections(sample: DbHostSample): Promise<void> {
+  const context = { memAvailableMb: sample.memAvailableMb, swapUsedMb: sample.swapUsedMb };
+  try {
+    const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+    const { error } = await getSupabaseAdmin().rpc("refresh_rest_connections");
+    if (error) throw error;
+    logWarning("database memory low: connections refreshed", { context, labels: { event: "db_host_refresh" } });
+  } catch (error) {
+    logWarning("database memory low: connection refresh failed", {
+      context,
+      error,
+      labels: { event: "db_host_refresh_failed" },
+    });
+  }
 }
 
 async function raise(kind: DbHostAlarmKind, sample: DbHostSample): Promise<void> {
