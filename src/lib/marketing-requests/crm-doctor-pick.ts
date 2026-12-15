@@ -113,6 +113,11 @@ export type CrmDoctorOption = {
   name: string;
   speciality: string | null;
   listType: "AM" | "PM";
+  /**
+   * Validated in Phoenix CRM: a rep stood there with a location. The list says it beside every name, and
+   * only a validated doctor has a place to look for pharmacies around (owner, 2026-12-15).
+   */
+  validated: boolean;
   /** The rep whose list holds him; null when the territory is vacant (the previous rep's list). */
   repName: string | null;
   lineName: string | null;
@@ -148,14 +153,16 @@ export function doctorOnFileFor(
 }
 
 /**
- * The picker's short mark for a doctor already on file: "already validated" when the employee the
- * save writes for holds him, "on file for <name>" when only someone else does, nothing otherwise.
+ * The picker's short mark for a doctor already on file: "already on file" when the employee the save
+ * writes for holds him, "on file for <name>" when only someone else does, nothing otherwise. It read
+ * "already validated" until 2026-12-15; the list now says Validated about Phoenix CRM, and one line must
+ * not use that word for two things.
  */
 export function doctorOnFileMark(
   doctor: Pick<CrmDoctorOption, "onFile">,
   ownerHrId: string | null | undefined,
 ): string | null {
-  if (doctorOnFileFor(doctor, ownerHrId)) return "already validated";
+  if (doctorOnFileFor(doctor, ownerHrId)) return "already on file";
   const other = doctor.onFile[0];
   if (!other) return null;
   return `on file for ${other.ownerName ?? "another employee"}`;

@@ -149,7 +149,7 @@ about the system, not a dependency of it. §2.2 keeps the pointer and the module
 | `marketing-customer-edit` — Editing a marketing customer on file, and find-before-create on Save Validation | `src/lib/marketing-requests/customer-edit*` and 4 more |
 | `marketing-functions` — Monthly Marketing Functions and the Marketing Field Visit Feedback | `src/lib/marketing-functions/**` and 4 more |
 | `marketing-roi` — Marketing ROI — the fact rebuild, the verdict, the Tracker, the Coverage Report and the Scorecard | `src/lib/marketing-requests/{roi,coverage-report,manager-scorecard}*` and 4 more |
-| `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo}*` and 5 more |
+| `marketing-list-check` — Marketing doctor-list check and Finance Ageing | `src/lib/marketing-requests/{crm-list-check,crm-doctor,finance-ageing,pharmacy-on-record,customer-photo,nearby-pharmacies}*` and 5 more |
 | `marketing-approval-chain` — Marketing approval chain — deciding, cancelling, reopening and resubmitting a request | `src/lib/marketing-requests/{cancel,reopen-rule}*` and 6 more |
 | `marketing-request-form` — Marketing request Create form — submitting a new request | `src/components/employee-portal/marketing-request-drafts*` and 3 more |
 | `recruitment-job-posts` — Job Posts and the careers page — the picture, the Publish press and the guard | `src/lib/recruitment/job-posts/**` and 4 more |

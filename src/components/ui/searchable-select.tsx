@@ -64,10 +64,19 @@ type ParsedOption = {
   selected: boolean;
   disabled: boolean;
   // Optional visual tone, read from an <option data-tone="…"> attribute. "planned" paints the row
-  // green — used by the weekly Plan-week picker to mark weeks a plan already exists for. The raw
+  // green — used by the weekly Plan-week picker to mark weeks a plan already exists for. "good" and
+  // "waiting" are a green and an amber square before the label, for a list in two states (Customer
+  // Validation's doctors). "heading" on a DISABLED option makes it a readable section title. The raw
   // <option> is never rendered to the DOM (only parsed), so this attribute never leaks as markup.
   tone: string | undefined;
   node: React.ReactElement;
+};
+
+/** The square a toned row carries before its label. The label says the same in words; colour never says it alone. */
+const OPTION_TONE_SQUARE: Readonly<Record<string, string>> = {
+  good: "bg-emerald-500",
+  planned: "bg-emerald-500",
+  waiting: "bg-amber-500",
 };
 
 function toDisplayText(node: React.ReactNode): string {
@@ -517,6 +526,7 @@ export function SearchableSelect({
                         aria-selected={false}
                         className={cn(
                           "w-full whitespace-normal break-words border-b border-slate-100 px-3 py-2 text-left text-sm text-slate-400",
+                          option.tone === "heading" && "sticky top-0 z-[1] bg-slate-100 font-bold text-slate-700",
                           "last:border-b-0"
                         )}
                       >
@@ -565,8 +575,8 @@ export function SearchableSelect({
                         the scroll comes straight back.
                       */}
                       <span className="flex min-w-0 items-center gap-1.5">
-                        {option.tone === "planned" ? (
-                          <span aria-hidden className="h-2 w-2 shrink-0 bg-emerald-500" />
+                        {option.tone && OPTION_TONE_SQUARE[option.tone] ? (
+                          <span aria-hidden className={cn("h-2 w-2 shrink-0", OPTION_TONE_SQUARE[option.tone])} />
                         ) : null}
                         <span className="min-w-0 whitespace-normal break-words">{option.label}</span>
                       </span>
