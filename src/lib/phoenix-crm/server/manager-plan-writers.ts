@@ -23,6 +23,7 @@ import { unstable_cache } from "next/cache";
 
 import type { PhoenixRole } from "@/lib/auth/permissions";
 import { isTerminalEmploymentStatus } from "@/lib/auth/session-lifecycle";
+import { memoInFlight, type SingleFlightEntry } from "@/lib/crm/ttl-single-flight";
 import { hrIdLookupKeys } from "@/lib/hr-id";
 import { resolveHrIdsForRole } from "@/lib/notifications/role-recipients";
 import { logWarning } from "@/lib/observability/log";
@@ -82,15 +83,28 @@ async function readRoleRoster(roles: ReadonlySet<string>, purpose: string): Prom
   return [...byPerson.values()].sort((left, right) => left.hrId.localeCompare(right.hrId));
 }
 
+/**
+ * ONE READ FOR EVERYBODY WHO ASKS WHILE IT RUNS (15 Dec 2026). `unstable_cache` does not join callers: when the
+ * five minutes ran out, every request that arrived before the new roster was stored read it again — 28 in ten seconds
+ * at 16:55 Cairo, each one a login read and an employees read per role, then the roster. It sits INSIDE the cached function,
+ * because the cache starts its own refresh for each caller. Zero lifetime: a finished read is never served
+ * again from here, so the roster is no older than before, and a failed one is never kept.
+ */
+const rosterReadsInFlight = new Map<string, SingleFlightEntry<ProductManagerPlanner[]>>();
+
+function readRoleRosterOnce(key: string, roles: ReadonlySet<string>, purpose: string): Promise<ProductManagerPlanner[]> {
+  return memoInFlight(rosterReadsInFlight, key, 0, 8, () => readRoleRoster(roles, purpose));
+}
+
 const cachedProductManagerRoster = unstable_cache(
-  () => readRoleRoster(PRODUCT_MANAGER_PLAN_ROLES, "Phoenix CRM — product managers who plan a week"),
+  () => readRoleRosterOnce("product-managers", PRODUCT_MANAGER_PLAN_ROLES, "Phoenix CRM — product managers who plan a week"),
   ["phoenix-crm-product-manager-planners-v2"],
   { revalidate: 300 },
 );
 
 /** The Training Manager's roster (owner, 2026-10-24) — read the same way, under its own key. */
 const cachedTrainingManagerRoster = unstable_cache(
-  () => readRoleRoster(TRAINING_MANAGER_PLAN_ROLES, "Phoenix CRM — the Training Manager who plans a week"),
+  () => readRoleRosterOnce("training-managers", TRAINING_MANAGER_PLAN_ROLES, "Phoenix CRM — the Training Manager who plans a week"),
   ["phoenix-crm-training-manager-planners-v2"],
   { revalidate: 300 },
 );

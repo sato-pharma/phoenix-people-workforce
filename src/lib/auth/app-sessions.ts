@@ -128,7 +128,7 @@ export async function createAppSession(input: {
 /**
  * The app_sessions columns the session rules need.
  *
- * `phx_auth_session_bundle` (supabase/migrations/20261010140000_phx_auth_session_bundle.sql)
+ * `phx_auth_session_bundle` (supabase/migrations/20261215174808_auth_bundle_reads_mirrored_employee.sql)
  * selects this same list, so a column added here must be added there too — otherwise the
  * bundled row arrives without it and the rule reading it silently sees undefined.
  */

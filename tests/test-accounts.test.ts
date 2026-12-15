@@ -187,7 +187,7 @@ export function runTestAccountTests(): void {
     // disarms every persona check after it, silently, because a missing column reads as undefined
     // rather than failing. So it is pinned where the list now lives — in the RPC — and the branch
     // that consumes it is pinned here.
-    const bundleRpc = source("supabase/migrations/20261010140000_phx_auth_session_bundle.sql");
+    const bundleRpc = source("supabase/migrations/20261215174808_auth_bundle_reads_mirrored_employee.sql");
     assert.ok(
       /select login_id, hr_id, role, is_active, session_version,\s+is_test_persona, test_persona_of_hr_id/.test(
         bundleRpc,

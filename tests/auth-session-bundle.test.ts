@@ -27,7 +27,7 @@ import { APP_SESSION_COLUMNS } from "../src/lib/auth/app-sessions.ts";
  */
 export async function runAuthSessionBundleTests() {
   const migrationSource = readFileSync(
-    new URL("../supabase/migrations/20261010140000_phx_auth_session_bundle.sql", import.meta.url),
+    new URL("../supabase/migrations/20261215174808_auth_bundle_reads_mirrored_employee.sql", import.meta.url),
     "utf8",
   );
   const serverSource = readFileSync(new URL("../src/lib/auth/server.ts", import.meta.url), "utf8");
@@ -265,8 +265,8 @@ export async function runAuthSessionBundleTests() {
   );
   assert.match(
     executableSql,
-    /v_employee_key := nullif\(btrim\(coalesce\(v_user->>'hr_id', ''\)\), ''\);/,
-    "the employees lookup must be keyed on the account row's hr_id, with no fallback",
+    /v_employee_key := nullif\(btrim\(coalesce\(\s*case when \(v_user->>'is_test_persona'\)::boolean is true\s+then v_user->>'test_persona_of_hr_id'\s+else v_user->>'hr_id' end, ''\)\), ''\);/,
+    "the employees lookup must be keyed on the account row: its own hr_id, or the employee a test account mirrors",
   );
   assert.ok(
     !serverSource.includes("p_hr_id"),
