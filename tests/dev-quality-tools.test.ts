@@ -91,9 +91,10 @@ export function runDevQualityToolsTests() {
   assert.match(CONTROL_AXE, /probe\.remove\(\)/, "and always takes them out again");
   for (const harness of ["measure-rankings-fit", "measure-needs-you-fit", "measure-cv-lookup-fit", "measure-production-planning-fit"]) {
     const source = read(`scripts/${harness}.mjs`);
-    assert.match(source, /import \{ AXE_WIDTHS, auditAccessibility \} from "\.\/lib\/fit-harness-axe\.mjs";/, `${harness} imports the accessibility check`);
+    assert.match(source, /import \{ AXE_WIDTHS, auditAccessibility(, axePaneScript)? \} from "\.\/lib\/fit-harness-axe\.mjs";/, `${harness} imports the accessibility check`);
     assert.match(source, /await auditAccessibility\((page|tab), \{ label: .*, fail \}\)/, `${harness} runs it, and its findings count as the harness's failures`);
   }
+  assert.match(read("scripts/measure-cv-lookup-fit.mjs"), /harness\(css, SERVE_ONLY \? axePaneScript\(\) : ""\)/, "CV Lookup --serve carries axe too, though it has no fit READ of its own for the pane");
   const pane = paneMeasureScript({ READ: "1" });
   assert.match(pane, /window\.__axe = /, "a page served with --serve carries window.__axe() for the browser pane");
   assert.match(pane, /window\.__axeControl = /, "and the control beside it");
