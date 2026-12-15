@@ -2359,15 +2359,17 @@ export const MODULES = [
   // pointer against the 4,000-byte margin, and it is read while editing the root layout, not the error log.
   {
     id: "platform-page-files",
-    title: "Platform — a page file that does not arrive (the retry, then the reload)",
-    scope: "What the browser does when one of a page's script files is lost on the way or replaced by a release: the early inline retry, and the one guarded reload behind it.",
+    title: "Platform — a page file that does not arrive (the retry, the previous release's files, the reload)",
+    scope: "What the browser does when one of a page's script files is lost on the way or replaced by a release: the early inline retry, the previous release's files each new release keeps, and the one guarded reload behind them.",
     globs: [
       "src/lib/error-monitor/page-file-retry.ts",
       "src/lib/utils/stale-deploy-recovery.ts",
       "tests/page-file-retry.test.ts",
+      "infra/release-files/**",
+      "tests/carry-release-files.test.ts",
       "tests/*stale-deploy*",
     ],
-    keywords: ["failed to load chunk", "chunkloaderror", "page file", "stale deploy", "stale-deploy"],
+    keywords: ["failed to load chunk", "chunkloaderror", "page file", "stale deploy", "stale-deploy", "release files", "release_files_carried"],
     tables: [],
   },
   {

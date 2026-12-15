@@ -36,7 +36,7 @@ export default defineConfig({
     // from the port alone — the silence, the 120 s, the instant success on hosted.
     //
     // WHY THE STANDALONE COMMAND STAYS ANYWAY, on its own merits rather than as the fix: the Dockerfile
-    // ships `CMD ["node", "server.js"]` (Dockerfile:173) with `PORT`/`HOSTNAME` (169, 171), so running
+    // ends its CMD in `exec node server.js` with `PORT`/`HOSTNAME` (169, 171), so running
     // the artifact makes the smoke test exercise what production actually runs instead of a mode that
     // ships nowhere. Its two static copies are made by ci.yml's "Assemble the standalone runtime" step,
     // mirroring Dockerfile:113 and 122. Pinned by tests/next-build-cpu-cap.test.ts.
