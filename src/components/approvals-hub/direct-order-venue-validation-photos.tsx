@@ -41,9 +41,11 @@ export function DirectOrderVenueValidationPhotos({ photos }: { photos: DirectOrd
                 />
               ) : (
                 <p className="border border-amber-200 bg-amber-50 px-3 py-2 text-phx-sm font-semibold text-amber-800">
-                  {photo.details.some((row) => row.label === "Photo")
-                    ? photo.source === "venue_location" ? "No photo was taken with this location." : "No live photo on file."
-                    : "A photo is on file but could not be opened right now — reload the page."}
+                  {photo.source === "venue_location"
+                    ? "Location only — this card has no photo."
+                    : photo.details.some((row) => row.label === "Photo")
+                      ? "No live photo on file."
+                      : "A photo is on file but could not be opened right now — reload the page."}
                 </p>
               )}
               {photo.photoLatitude !== null && photo.photoLongitude !== null ? (
