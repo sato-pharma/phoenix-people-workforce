@@ -78,7 +78,7 @@ export const DIRECT_ORDER_FIELD_EVIDENCE_GAP_LABELS: Record<DirectOrderFieldEvid
   catalogue: "From the distributor catalogue — not GPS field-validated",
   hand_entered: "Entered by hand — not GPS field-validated",
   invoice: "Validated by invoice — not GPS field-validated",
-  location_on_file: "Location already on file in Phoenix — not GPS field-validated",
+  location_on_file: "Location already on file in Phoenix — not GPS field-validated for Direct Orders",
   sheet_address: "Location found from the distributor's address — not GPS field-validated",
 };
 

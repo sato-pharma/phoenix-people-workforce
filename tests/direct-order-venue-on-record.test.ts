@@ -162,6 +162,7 @@ async function theWords() {
     assert.deepEqual(cards.map((card) => [card.source, card.photoUrl, card.photoLatitude]), [["venue_location", null, SHOP.lat]], "an approver can open the location on the map");
     assert.ok(cards[0].details.some((row) => /address in the distributor's sheet/.test(row.value)), "and is told where it came from");
   });
+  await theLocationCardBesideAPhoto();
   await withPostgrestStandIn(world({
     direct_order_pharmacies: [venue({ verification_status: "verified" })],
     direct_order_pharmacy_validations: [claim({ decided_at: "2026-12-15T18:00:00Z", decision_notes: VENUE_VALIDATED_IN_CRM_NOTE, status: "approved_new" })],
@@ -169,6 +170,49 @@ async function theWords() {
     const [card] = await loadDirectOrderVenueValidationPhotos("venue-1");
     assert.equal(card.details.find((row) => row.label === "Decided by")?.value, "Automatic — validated in Phoenix CRM");
   });
+}
+
+/**
+ * The location card says only what it knows. On 2026-12-15 it told the approver of a Marketing pharmacy that
+ * "No photo was taken with this location", right under the photo taken there.
+ */
+async function theLocationCardBesideAPhoto() {
+  const sources = async (over: Tables, check?: (cards: Awaited<ReturnType<typeof loadDirectOrderVenueValidationPhotos>>) => void) => {
+    let found: string[] = [];
+    await withPostgrestStandIn(world({
+      direct_order_pharmacies: [venue({ record_latitude: SHOP.lat, record_location_source: "marketing", record_longitude: SHOP.lon, verification_status: "verified" })],
+      direct_order_pharmacy_distributor_codes: [venueCode()],
+      marketing_pharmacies: [marketingPharmacy()],
+      marketing_pharmacy_distributor_codes: [marketingCode()],
+      ...over,
+    }), async () => {
+      const cards = await loadDirectOrderVenueValidationPhotos("venue-1");
+      check?.(cards);
+      found = cards.map((card) => `${card.source}${card.photoUrl ? " with its photo" : ""}`);
+    });
+    return found;
+  };
+  const photo = (over: Row = {}): Row => ({
+    captured_at: "2026-12-02T10:00:05+00:00", captured_latitude: SHOP.lat + 0.0002, captured_longitude: SHOP.lon, created_at: "2026-12-02T10:00:05+00:00", entity_id: "mp-1",
+    entity_type: "pharmacy", evidence_type: "location_photo", id: "file-1", storage_bucket: "marketing-evidence", storage_path: "pharmacy/photo.jpg", ...over,
+  });
+  assert.deepEqual(await sources({ marketing_evidence_files: [photo()] }), ["marketing_pharmacy with its photo"], "the photo taken there is the card; the same place is not shown twice");
+  assert.deepEqual(
+    await sources({ marketing_evidence_files: [photo()], marketing_pharmacy_distributor_codes: [marketingCode({ mapped_brick_id: null, mapped_customer_code: null, mapped_distributor_code: null, master_match_kind: "ambiguous" })] }),
+    ["marketing_pharmacy with its photo"],
+    "also when the sales master holds its code in two books and Marketing mapped neither",
+  );
+  assert.deepEqual(
+    await sources({ marketing_evidence_files: [photo()], marketing_pharmacies: [marketingPharmacy({ captured_latitude: SHOP.lat + 0.01 })], marketing_pharmacy_distributor_codes: [marketingCode({ mapped_customer_code: null, mapped_distributor_code: null })] }),
+    ["venue_location"],
+    "a pharmacy that only shares the code, at another point, is not taken for this one",
+  );
+  assert.deepEqual(await sources({ marketing_evidence_files: [photo({ captured_latitude: SHOP.lat + 0.01 })] }), ["marketing_pharmacy with its photo", "venue_location"], "a photo taken a kilometre away does not hide where the venue stands");
+  assert.deepEqual(await sources({ marketing_evidence_files: [] }, (cards) => {
+    const location = cards.find((card) => card.source === "venue_location");
+    assert.ok(location && !location.details.some((row) => /photo/i.test(`${row.label} ${row.value}`)), "the location card makes no claim about photos");
+  }), ["marketing_pharmacy", "venue_location"], "with no photo, the approver can still open the place on the map");
+  assert.doesNotMatch(readFileSync(new URL("../src/components/approvals-hub/direct-order-venue-validation-photos.tsx", import.meta.url), "utf8"), /No photo was taken/, "nor does the box beside it");
 }
 
 /** Ground 1: the customer is already validated, with a photo and a location. */

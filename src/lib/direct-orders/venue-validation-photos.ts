@@ -3,7 +3,9 @@ import { hrIdLookupKeys, canonicalHrIdKey } from "@/lib/hr-id";
 import { MARKETING_EVIDENCE_BUCKET } from "@/lib/marketing-requests/evidence-photo-storage";
 import type { DirectOrderVenueValidationPhoto } from "@/lib/direct-orders/types";
 import { automaticVenueDecisionLabel } from "@/lib/direct-orders/venue-record-validation";
+import { distanceBetweenFixesMeters } from "@/lib/evidence/capture-trust";
 import { logError } from "@/lib/observability/log";
+import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { venueTypeLabel, normalizeVenueType } from "@/lib/venues/venue-type";
 
@@ -26,8 +28,9 @@ import { venueTypeLabel, normalizeVenueType } from "@/lib/venues/venue-type";
 //      venue a rep also validated in Marketing shows his photos too;
 //   3. every live photo of every MARKETING CUSTOMER validated at that pharmacy (usually the doctor).
 //
-// And, since 2026-12-15, a pharmacy that stands on a location nobody photographed gets a card with that
-// location and where it came from, so an approver can open it on the map and is never left to guess.
+// And, since 2026-12-15, a pharmacy that stands on a location already on file gets a card with that location
+// and where it came from, so an approver can open it on the map and is never left to guess. Not when a photo
+// of the pharmacy taken at that place is already shown: the photo's own card opens the same map.
 //
 // A Direct Order claim that only REFERENCES a marketing pharmacy photo (the hand-over's own claim) is
 // folded into that pharmacy's card, so the same image never shows twice.
@@ -38,6 +41,9 @@ import { venueTypeLabel, normalizeVenueType } from "@/lib/venues/venue-type";
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
 const DIRECT_ORDER_EVIDENCE_BUCKET = "direct-order-evidence";
+
+/** A photo taken this near the location on file is a photo of that location: the same reach as "one shop" in Marketing. */
+const PHOTO_OF_THE_PLACE_METRES = 200;
 
 type Row = Record<string, unknown>;
 
@@ -187,6 +193,37 @@ export async function findMarketingPharmacyIds(directOrderPharmacyId: string): P
   return Array.from(ids);
 }
 
+/**
+ * The Marketing pharmacy a venue's location on file was copied from: one that holds its code, at that very
+ * point. The search above joins on the code Marketing MAPPED to the sales master, which stays empty while the
+ * master holds that code in two books (DOP-000056), and the photo taken at this very place then showed nowhere.
+ */
+async function marketingPharmacyIdsAtRecord(directOrderPharmacyId: string, venue: Row | null): Promise<string[]> {
+  const latitude = num(venue, "record_latitude");
+  const longitude = num(venue, "record_longitude");
+  if (text(venue, "record_location_source") !== "marketing" || latitude === null || longitude === null) return [];
+  const keys = (await selectIn("direct_order_pharmacy_distributor_codes", "pharmacy_id", [directOrderPharmacyId], "customer_code"))
+    .map((row) => pharmacyCodeKey(text(row, "customer_code") ?? ""))
+    .filter(Boolean);
+  // Overseas prints "0001513103" for the code a rep types as "1513103"; both spellings are asked for.
+  const holders = (await selectIn(
+    "marketing_pharmacy_distributor_codes",
+    "normalized_pharmacy_code",
+    keys.flatMap((key) => [key, key.padStart(10, "0")]),
+    "pharmacy_id, active",
+  )).filter((row) => row.active !== false);
+  const pharmacies = await selectIn(
+    "marketing_pharmacies",
+    "id",
+    holders.map((row) => text(row, "pharmacy_id") ?? ""),
+    "id, active, merged_into_pharmacy_id, captured_latitude, captured_longitude",
+  );
+  return pharmacies
+    .filter((row) => row.active !== false && !row.merged_into_pharmacy_id
+      && num(row, "captured_latitude") === latitude && num(row, "captured_longitude") === longitude)
+    .map((row) => String(row.id));
+}
+
 export async function loadDirectOrderVenueValidationPhotos(
   directOrderPharmacyId: string | null | undefined,
 ): Promise<DirectOrderVenueValidationPhoto[]> {
@@ -206,7 +243,7 @@ export async function loadDirectOrderVenueValidationPhotos(
 async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenueValidationPhoto[]> {
   const supabase = getSupabaseAdmin();
 
-  const [{ data: claimRows }, { data: venueRow }, marketingPharmacyIds] = await Promise.all([
+  const [{ data: claimRows }, { data: venueRow }, knownMarketingPharmacyIds] = await Promise.all([
     supabase
       .from("direct_order_pharmacy_validations")
       .select("*")
@@ -222,6 +259,10 @@ async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenue
     findMarketingPharmacyIds(directOrderPharmacyId),
   ]);
   const claims = (claimRows ?? []) as Row[];
+  const venue = venueRow as Row | null;
+  const marketingPharmacyIds = Array.from(
+    new Set([...knownMarketingPharmacyIds, ...(await marketingPharmacyIdsAtRecord(directOrderPharmacyId, venue))]),
+  );
 
   const pharmacies = marketingPharmacyIds.length ? await selectIn("marketing_pharmacies", "id", marketingPharmacyIds) : [];
   const links = marketingPharmacyIds.length
@@ -406,11 +447,12 @@ async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenue
     });
   }
 
-  // 4 — the location the venue holds on record, which nobody took for Direct Orders.
-  const venue = venueRow as Row | null;
+  // 4 — the location the venue holds on record, unless a photo of the pharmacy taken there is shown above.
   const latitude = num(venue, "record_latitude");
   const longitude = num(venue, "record_longitude");
-  if (latitude !== null && longitude !== null) {
+  const photographedThere = out.some((card) => card.source !== "marketing_customer"
+    && (distanceBetweenFixesMeters({ latitude, longitude }, { latitude: card.photoLatitude, longitude: card.photoLongitude }) ?? Infinity) <= PHOTO_OF_THE_PLACE_METRES);
+  if (latitude !== null && longitude !== null && !photographedThere) {
     out.push({
       key: "do:location",
       source: "venue_location",
@@ -425,7 +467,6 @@ async function assemble(directOrderPharmacyId: string): Promise<DirectOrderVenue
         ["Location", gpsText(latitude, longitude, null)],
         ["Address", text(venue, "record_address")],
         ["Where it came from", statusText(RECORD_LOCATION_TEXT, text(venue, "record_location_source"))],
-        ["Photo", "No photo was taken with this location."],
       ]),
     });
   }
