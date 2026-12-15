@@ -92,6 +92,8 @@ import {
   type CrmDoctorOption,
   type CrmPharmacyOption,
 } from "@/lib/marketing-requests/crm-doctor-pick";
+import { CrmDoctorProofPanel } from "@/components/marketing-requests/crm-doctor-proof";
+import type { CrmDoctorProofSummary } from "@/lib/marketing-requests/crm-doctor-proof";
 import {
   canSaveMarketingValidation,
   withoutBlankCodeRows,
@@ -460,6 +462,11 @@ type CustomerLine = {
    * server leaves that row untouched, so a field the save would ignore is worse than no field.
    */
   customerComplete: boolean;
+  /**
+   * "Capture here instead": he takes the doctor's photo himself although a rep already validated the
+   * doctor in Phoenix CRM. False on every other line, and then that validation is the proof.
+   */
+  captureDoctorHere: boolean;
   governorate: string;
   key: string;
   mobile: string;
@@ -586,6 +593,7 @@ function newCustomerLine(distributorId = "", crmAreaSeatId = ""): CustomerLine {
     notOnCrmList: false,
     existingCustomerId: "",
     customerComplete: false,
+    captureDoctorHere: false,
     governorate: "",
     key: stableKey("customer"),
     mobile: "",
@@ -604,6 +612,7 @@ function withDoctorPickDefaults(line: CustomerLine): CustomerLine {
     crmAreaSeatId: typeof line.crmAreaSeatId === "string" ? line.crmAreaSeatId : "",
     crmCustomerId: typeof line.crmCustomerId === "string" ? line.crmCustomerId : "",
     notOnCrmList: line.notOnCrmList === true,
+    captureDoctorHere: line.captureDoctorHere === true,
     // A draft saved while "What is this?" was still asked may hold an unanswered venue.
     pharmacies: line.pharmacies.map((pharmacy) => ({ ...pharmacy, venueType: customerValidationVenueType(pharmacy.venueType) })),
   };
@@ -631,6 +640,7 @@ function crmPharmacyOptionLabel(shop: CrmPharmacyOption): string {
 function emptyWorkspace(): MarketingValidationWorkspacePayload {
   return {
     canValidateOnBehalf: false,
+    crmDoctorProofs: {},
     distributors: [],
     onBehalfEmployees: [],
     reusablePharmacies: [],
@@ -708,9 +718,10 @@ function pendingBlockReason(rows: MarketingValidationReportRow[]): string {
  * Text is never cut with an ellipsis; where that collides with the no-sideways-scroll rule, WRAPPING
  * WINS (the old "never wrap" rule is superseded), so a long label wraps inside its cell.
  */
-function pendingBlockLabel(rows: MarketingValidationReportRow[]): string {
-  const customerShort = rows.some((row) => row.customer.evidenceStatus !== "complete");
+function pendingBlockLabel(rows: MarketingValidationReportRow[], doctorIsValidated: boolean): string {
+  const customerShort = !doctorIsValidated && rows.some((row) => row.customer.evidenceStatus !== "complete");
   const pharmacyShort = rows.some((row) => row.pharmacy.evidenceStatus !== "complete");
+  if (pendingNeedsOnlySave(rows, doctorIsValidated)) return "Doctor validated in Phoenix CRM, only Save is left";
   // 22 characters — deliberately no longer than the longest label already here ("Customer capture
   // incomplete", 26), so the column stays narrow.
   if (hasGovernorateHold(rows) && !customerShort && !pharmacyShort) return "Code location mismatch";
@@ -730,6 +741,11 @@ function pendingBlockLabel(rows: MarketingValidationReportRow[]): string {
  */
 function pendingHasCapturableGap(rows: MarketingValidationReportRow[]): boolean {
   return rows.some((row) => row.customer.evidenceStatus !== "complete" || row.pharmacy.evidenceStatus !== "complete");
+}
+
+/** The doctor is validated in Phoenix CRM and every venue has its proof: opening the form and saving finishes it. */
+function pendingNeedsOnlySave(rows: MarketingValidationReportRow[], doctorIsValidated: boolean): boolean {
+  return doctorIsValidated && rows.every((row) => row.pharmacy.evidenceStatus === "complete");
 }
 
 /** Distributor codes on these rows that no sale can ever be matched to. */
@@ -2149,6 +2165,7 @@ export function MarketingValidationWorkspace() {
 
       setWorkspace({
         canValidateOnBehalf: payload.canValidateOnBehalf === true,
+        crmDoctorProofs: payload.crmDoctorProofs ?? {},
         distributors: payload.distributors ?? [],
         onBehalfEmployees: payload.onBehalfEmployees ?? [],
         reusablePharmacies: payload.reusablePharmacies ?? [],
@@ -2540,6 +2557,7 @@ export function MarketingValidationWorkspace() {
       ? (doctor.speciality ?? "")
       : "";
     updateCustomer(customer.key, {
+      captureDoctorHere: false,
       crmCustomerId: doctor.crmCustomerId,
       name: doctor.name,
       notOnCrmList: false,
@@ -2891,6 +2909,18 @@ export function MarketingValidationWorkspace() {
     };
   }
 
+  /**
+   * The doctor's Phoenix CRM validation, when it stands in for the camera on this line: field mode, a
+   * doctor a rep validated with a location and a photo, and no capture of his own chosen or finished here.
+   */
+  function crmProofOf(customer: CustomerLine): CrmDoctorProofSummary | null {
+    if (isDeskMode || customer.customerComplete || customer.captureDoctorHere || hasCompleteCapture(customer.capture)) return null;
+    if (customer.existingCustomerId) return workspace.crmDoctorProofs[customer.existingCustomerId] ?? null;
+    if (customer.notOnCrmList || !customer.crmCustomerId) return null;
+    const list = crmDoctors[customer.crmAreaSeatId];
+    return Array.isArray(list) ? list.find((doctor) => doctor.crmCustomerId === customer.crmCustomerId)?.proof ?? null : null;
+  }
+
   function buildSubmissionPayload() {
     return {
       // Only sent in desk mode. The server rejects it with a 403 for any role other than Super
@@ -2899,7 +2929,8 @@ export function MarketingValidationWorkspace() {
       // Each customer carries its own pharmacies — the server keeps them separate too, so nothing
       // pools across customers on either side of the wire.
       customers: customers.map((customer) => ({
-        ...payloadCapture(customer.capture),
+        // Nothing is sent for a doctor who stands on his Phoenix CRM validation: the server copies it.
+        ...payloadCapture(crmProofOf(customer) ? emptyCapture() : customer.capture),
         customerType: customer.type,
         displayName: customer.name,
         // The area → doctor pick. The server re-reads the doctor from the CRM list and takes the name
@@ -3616,6 +3647,16 @@ export function MarketingValidationWorkspace() {
                         />
                       </Field>
                     </div>
+                    {(() => {
+                      const proof = crmProofOf(customer);
+                      return proof ? (
+                        <div className="min-w-0 md:col-span-6">
+                          <CrmDoctorProofPanel
+                            onCaptureHere={() => updateCustomer(customer.key, { captureDoctorHere: true })}
+                            proof={proof}
+                          />
+                        </div>
+                      ) : (<>
                     <div className="md:col-span-3">
                       <Field label={isDeskMode ? "Area (Map)" : "Area (GPS)"}>
                         <ReadOnlyCaptureValue placeholder={isDeskMode ? "From map search" : "From GPS"} value={customer.area} />
@@ -3652,6 +3693,8 @@ export function MarketingValidationWorkspace() {
                         />
                       )}
                     </div>
+                      </>);
+                    })()}
                     </>)}
 
                     {/* Pharmacy section divider — scoped to THIS customer.
@@ -4219,7 +4262,7 @@ export function MarketingValidationWorkspace() {
                         <div className="mt-2 space-y-1 text-phx-sm">
                           <div className="flex justify-between gap-2">
                             <span className="shrink-0 font-medium text-slate-500">Blocked by</span>
-                            <span className="min-w-0 break-words text-right font-semibold text-amber-700">{pendingBlockLabel(group.rows)}</span>
+                            <span className="min-w-0 break-words text-right font-semibold text-amber-700">{pendingBlockLabel(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))}</span>
                           </div>
                           <div className="flex justify-between gap-2">
                             <span className="shrink-0 font-medium text-slate-500">Area</span>
@@ -4232,8 +4275,9 @@ export function MarketingValidationWorkspace() {
                             onClick={() => startCompletingCustomer(group)}
                             type="button"
                           >
-                            <Camera className="h-3.5 w-3.5" />
-                            Capture Evidence
+                            {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
+                              ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
+                              : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
                           </button>
                         ) : null}
                       </div>
@@ -4278,7 +4322,7 @@ export function MarketingValidationWorkspace() {
                               </div>
                             </td>
                             <td className="break-words border-r border-slate-100 px-3 py-2.5 font-semibold text-amber-700">
-                              {pendingBlockLabel(group.rows)}
+                              {pendingBlockLabel(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))}
                             </td>
                             <td className="break-words border-r border-slate-100 px-3 py-2.5 font-medium text-slate-700">
                               {customer?.extractedAreaName || customer?.regionName || "—"}
@@ -4302,8 +4346,9 @@ export function MarketingValidationWorkspace() {
                                   onClick={() => startCompletingCustomer(group)}
                                   type="button"
                                 >
-                                  <Camera className="h-3.5 w-3.5" />
-                                  Capture Evidence
+                                  {pendingNeedsOnlySave(group.rows, Boolean(workspace.crmDoctorProofs[group.key]))
+                                    ? <><ShieldCheck className="h-3.5 w-3.5" />Open and Save</>
+                                    : <><Camera className="h-3.5 w-3.5" />Capture Evidence</>}
                                 </button>
                               ) : (
                                 <span className="text-phx-sm font-medium text-slate-400">Awaiting release</span>

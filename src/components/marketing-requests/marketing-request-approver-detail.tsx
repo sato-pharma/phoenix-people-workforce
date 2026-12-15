@@ -10,6 +10,7 @@ import { ValidatedEvidenceLink } from "@/components/validation/validated-evidenc
 import type { MarketingApproverRequestDetail } from "@/lib/marketing-requests/approver-detail";
 import { PHOENIX_BUSINESS_TIME_ZONE } from "@/lib/i18n/format";
 import { ListCheckTwoPhotos } from "@/components/marketing-requests/list-check-two-photos";
+import { CrmDoctorValidationCard } from "@/components/marketing-requests/crm-doctor-proof";
 import { NotOnCrmListFlag } from "@/components/marketing-requests/not-on-crm-list-flag";
 import { SamePharmacyCrossUseNotice } from "@/components/approvals-hub/same-pharmacy-cross-use-flag";
 import { ZoomablePhoto } from "@/components/ui/zoomable-photo";
@@ -295,6 +296,16 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
         />
       ) : null}
 
+      {/* The rep's own validation of this doctor (owner, 2026-12-15: "show for the approvers the dr
+          validation from phoenix crm"). */}
+      {detail.customerCrmValidation ? (
+        <CrmDoctorValidationCard
+          customerName={detail.customerName}
+          showPhoto={!detail.customerListCheckPhotos?.doctorPhotoUrl}
+          validation={detail.customerCrmValidation}
+        />
+      ) : null}
+
       {detail.customerValidation ? (
         <ValidatedEvidenceLink
           badge={detail.customerValidation}
@@ -435,7 +446,12 @@ export function MarketingRequestApproverDetail({ requestId }: { requestId: strin
               `marketing-evidence` bucket and served through a short-lived signed URL, so the photo
               is shown when one genuinely exists. A name with no image keeps the old honest wording,
               because for every customer validated before 2026-08-04 that is still the whole truth. */}
-          {detail.evidencePhotoUrl ? (
+          {detail.customerCrmValidation?.standsAsProof ? (
+            <p className="flex items-center gap-1.5 text-phx-xs font-medium text-slate-700">
+              <Camera className="h-3 w-3 shrink-0 text-slate-400" />
+              The photo is the doctor&apos;s Phoenix CRM validation, shown at the top.
+            </p>
+          ) : detail.evidencePhotoUrl ? (
             <figure className="rounded-sm border border-slate-200">
               <ZoomablePhoto
                 alt={`Live capture of ${detail.customerName ?? "the customer"} premises`}

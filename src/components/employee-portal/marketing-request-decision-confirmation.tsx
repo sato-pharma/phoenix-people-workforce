@@ -18,6 +18,7 @@ import { phxTextareaClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
 import { adminSoftDepthClassName } from "@/components/admin/admin-design-tokens";
 import { forecastRoiStatusLabel } from "@/lib/marketing-requests/roi-labels";
+import { CrmDoctorValidationCard } from "@/components/marketing-requests/crm-doctor-proof";
 import { NotOnCrmListFlag } from "@/components/marketing-requests/not-on-crm-list-flag";
 import { SamePharmacyCrossUseNotice } from "@/components/approvals-hub/same-pharmacy-cross-use-flag";
 
@@ -295,7 +296,12 @@ export function MarketingRequestDecisionConfirmation({
               bytes were never stored, so every approver who read that line was told proof existed
               when nothing had been retained. The image is now shown when it genuinely exists, and
               a name with no image says so plainly instead of passing for evidence. */}
-          {summary.evidencePhotoUrl ? (
+          {summary.customerCrmValidation ? (
+            <div className="mt-2">
+              <CrmDoctorValidationCard customerName={summary.customerName} validation={summary.customerCrmValidation} />
+            </div>
+          ) : null}
+          {summary.customerCrmValidation?.standsAsProof ? null : summary.evidencePhotoUrl ? (
             <figure className="mt-2 border border-emerald-200 bg-white">
               <ZoomablePhoto
                 alt={`Live capture of ${summary.customerName ?? "the customer"} premises`}

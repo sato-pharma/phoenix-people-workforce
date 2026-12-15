@@ -1,3 +1,4 @@
+import type { CrmDoctorProofSummary } from "@/lib/marketing-requests/crm-doctor-proof";
 import type { VenueType, VenueTypeChoice } from "@/lib/venues/venue-type";
 
 /**
@@ -765,6 +766,11 @@ export type MarketingOnBehalfEmployee = {
 export type MarketingValidationWorkspace = {
   /** True only for Super Admin — drives whether the on-behalf panel renders at all. */
   canValidateOnBehalf: boolean;
+  /**
+   * By customer id: the linked doctor's Phoenix CRM validation, for a customer still short of his own
+   * photo. He needs no second capture (`crm-doctor-proof.ts`). Empty when the read failed.
+   */
+  crmDoctorProofs: Record<string, CrmDoctorProofSummary>;
   distributors: MarketingDistributor[];
   /** Empty unless `canValidateOnBehalf`; active employees holding a marketing-capable role. */
   onBehalfEmployees: MarketingOnBehalfEmployee[];
