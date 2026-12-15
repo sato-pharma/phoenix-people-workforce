@@ -666,7 +666,10 @@ sent once a Cairo day for EACH account, so Claude running dry the afternoon afte
 told; the OpenAI alarm keeps the idempotency key it was always sent under, so the day this shipped did not
 page twice. Anthropic's workspace spend limit answers HTTP 400 ("You have reached your specified API usage
 limits"), not 429: `anthropicErrorCodeFor` reads it as `quota_exceeded`, so it fails over and pages like
-an empty balance, and the Anthropic alarm says to add credit or raise the spend limit.
+an empty balance, and the Anthropic alarm says to add credit or raise the spend limit. Google's empty prepaid
+balance answers HTTP 402 since 18 Sep 2026 (it was a 429), and billing switched off or unpaid is a 400 or a 403
+that names billing: `geminiCodeForStatus` reads all three as `quota_exceeded` since 15 Dec 2026, so a voice
+note Whisper rescued still sends him to the billing page, and only a refused key asks for a new key.
 
 **The alarm has a close: "answering again" (owner, 18 Nov 2026: "build both in one PR").** On 18 Nov the
 first Anthropic account ran out of credit at 03:35 Cairo and the backup answered every call all day. A

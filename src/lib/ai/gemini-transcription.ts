@@ -77,9 +77,18 @@ tidy: the same note made easy for a manager to read — the speaker's own words 
 /**
  * Google answers 429 for a per-minute limit and for a used-up day or spend cap alike; only the body says which.
  * A bad key is a 400 `API_KEY_INVALID` as often as a 401/403, so the body decides that too.
+ *
+ * 🔴 AN EMPTY PREPAID BALANCE IS A 402, NOT A 429 (Google, 18 Sep 2026: "will now return HTTP 402 Payment
+ * Required"). Until 15 Dec 2026 a 402 here was an ordinary `failed`, which pages nobody: every note would
+ * have gone quietly to Whisper. Billing switched off is a 400 `FAILED_PRECONDITION`, and an unpaid or held
+ * billing account a 403; both name billing, and both end on the billing page — never with a new key, which
+ * is what `auth_failed` would tell him to make.
  */
 export function geminiCodeForStatus(status: number, body: string): GroqTranscriptionCode {
-  if (status === 401 || status === 403 || /API_KEY_INVALID|API key not valid|API key expired/i.test(body)) return "auth_failed";
+  if (/API_KEY_INVALID|API key not valid|API key expired/i.test(body)) return "auth_failed";
+  if (status === 402) return "quota_exceeded";
+  if ((status === 400 || status === 403) && /billing|prepay/i.test(body)) return "quota_exceeded";
+  if (status === 401 || status === 403) return "auth_failed";
   if (status === 413) return "too_large";
   if (status !== 429) return "failed";
   return /PerDay|billing|spend|credit|prepayment/i.test(body) ? "quota_exceeded" : "rate_limited";
