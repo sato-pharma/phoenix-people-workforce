@@ -29,7 +29,7 @@
 // Through the one AI door. No key, the switch off, a slow or failed call, an answer that fails the guard: the rules'
 // own reply goes, exactly as before this layer existed. A chat gets at most SATOSLIM_SMART_READS_MAX readings.
 
-import { createOpenAiResponseText, hasAiApiKey, type CreateResponseTextParams } from "@/lib/ai/openai-client";
+import { createOpenAiResponseText, hasAiApiKey, OPENAI_FAST_MODEL, type CreateResponseTextParams } from "@/lib/ai/openai-client";
 import { tryParseAiJson } from "@/lib/ai/parse-ai-json";
 import { logWarning } from "@/lib/observability/log";
 
@@ -54,7 +54,6 @@ import {
 } from "./rules";
 
 const SATOSLIM_SMART_CLAUDE_MODEL = "claude-haiku-5-5";
-const SATOSLIM_SMART_OPENAI_MODEL = "gpt-5.4-nano";
 /** The webhook is waiting on this call: past it, the rules' own reply goes. */
 export const SATOSLIM_SMART_TIMEOUT_MS = 8_000;
 /** Room to think AND write; Claude's thinking is counted inside it. */
@@ -188,7 +187,7 @@ export function satoslimSmartRequest(input: SatoslimSmartInput): CreateResponseT
     maxOutputTokens: SATOSLIM_SMART_MAX_OUTPUT_TOKENS,
     // The timeout IS the budget: a retry would double what the webhook waits.
     maxRetries: 0,
-    model: SATOSLIM_SMART_OPENAI_MODEL,
+    model: OPENAI_FAST_MODEL,
     preferProvider: "anthropic",
     purpose: "satoslim-whatsapp-reading",
     reasoning: { effort: "low" },

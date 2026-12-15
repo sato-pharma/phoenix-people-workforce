@@ -659,7 +659,7 @@ function checkTwoReaders(): void {
   );
   assert.match(
     stripped,
-    /DOOR_READERS = \[\s*PHOENIX_CRM_SIGNBOARD_DOOR_READER,\s*\{ anthropicModel: CLAUDE_FAST_MODEL, model: OPENAI_NANO_MODEL \},\s*\]/,
+    /DOOR_READERS = \[\s*PHOENIX_CRM_SIGNBOARD_DOOR_READER,\s*\{ anthropicModel: CLAUDE_FAST_MODEL, model: OPENAI_FAST_MODEL \},\s*\]/,
     "and falls back to the fast one only when the call is lost",
   );
   // 🔴 The door asks the two side by side (`checkSideBySideDoor`); the night and the held re-read in turn.

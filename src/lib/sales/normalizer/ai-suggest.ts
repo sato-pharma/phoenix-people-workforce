@@ -3,9 +3,9 @@
 // just pre-fills the dropdowns; the user confirms before anything is saved. Privacy: only the
 // item/place names + the candidate names are sent — never customer codes, addresses, or sales rows.
 //
-// Provider-agnostic via the OpenAI-compatible /chat/completions API. Defaults to OpenAI GPT-4o; set
+// Provider-agnostic via the OpenAI-compatible /chat/completions API. Defaults to OpenAI's fast model; set
 // any of these in the env (no code change) to swap engines:
-//   OPENAI_API_KEY      -> OpenAI         (default model gpt-4o)
+//   OPENAI_API_KEY      -> OpenAI         (default model OPENAI_FAST_MODEL)
 //   GROQ_API_KEY        -> Groq           (default model llama-3.3-70b-versatile)
 //   AI_MODEL            -> override the model for whichever provider is active
 // ANTHROPIC_API_KEY is the second provider: when the account above is out of credit or its key is
@@ -14,12 +14,15 @@
 
 import {
   anthropicJson,
+  chatRequestSettings,
+  DEFAULT_AI_MODELS,
   firstSalesAiModel,
   hasAiProvider,
   runWithSalesAiFailover,
   salesAiFailureCodeFor,
   salesLegOutcome,
   SalesAiError,
+  type AiModelDefaults,
   type AiProvider,
 } from "@/lib/sales/ai/provider";
 import { aiErrorCodeForResponse, isQuotaExhaustedBody, recordAiCall, type AiCallProvider } from "@/lib/observability/ai-metrics";
@@ -32,11 +35,10 @@ export type AiUnknown = { raw: string; rawName?: string; rawAddress?: string; ra
 export type AiSuggestion = { code: string; raw: string; confidence?: number; reason?: string };
 export type AiKind = "product" | "territory" | "customer";
 
-// Provider resolution is shared (src/lib/sales/ai/provider.ts). ai-suggest keeps GPT-4o (the heavier
-// model) for the harder name-matching task, overriding the shared "mini" defaults.
-const AI_SUGGEST_MODELS = { openai: "gpt-4o", groq: "llama-3.3-70b-versatile", openrouter: "openai/gpt-4o", generic: "gpt-4o" } as const;
-// The same defaults as a mutable copy, for the planner (it also picks Claude's strong tier from "gpt-4o").
-const SUGGEST_MODELS = { ...AI_SUGGEST_MODELS };
+// Provider resolution is shared (src/lib/sales/ai/provider.ts). 🔴 Name matching is the hard one, so Claude
+// answers it with its STRONG model, asked for here by tier. Until 15 Dec 2026 that came from this path's OpenAI
+// name, gpt-4o; with the fast OpenAI name and no tier, the matching would drop to the small Claude unnoticed.
+const SUGGEST_MODELS: AiModelDefaults = { ...DEFAULT_AI_MODELS, claudeTier: "strong" };
 
 export function hasAiKey(): boolean {
   return hasAiProvider(SUGGEST_MODELS);
@@ -88,7 +90,7 @@ export type AiReferenceAlias = { raw: string; code: string };
 
 // How many historical alias lines we paste into EACH batch prompt. Was 800 — but for CUSTOMER matching
 // those are long (often Arabic) name+address strings, so 800 pushed a single request past ~45k tokens,
-// over OpenAI's per-minute token budget on lower gpt-4o tiers. That surfaced to users as a permanent
+// over OpenAI's per-minute token budget on its lower usage tiers. That surfaced to users as a permanent
 // "AI is rate-limited" error that waiting never cleared. 120 keeps the strongest historical signal while
 // dropping each request to ~15-20k tokens. Raise via AI_SUGGEST_MAX_REFERENCE_ALIASES only on a higher tier.
 const MAX_REFERENCE_ALIASES = Math.max(1, Number(process.env.AI_SUGGEST_MAX_REFERENCE_ALIASES) || 120);
@@ -228,7 +230,7 @@ async function askChatProvider(
     ],
     model: provider.model,
     response_format: { type: "json_object" },
-    temperature: 0,
+    ...chatRequestSettings(provider.model),
   });
 
   const startedAt = Date.now();
