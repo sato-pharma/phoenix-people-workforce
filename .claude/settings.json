@@ -76,11 +76,33 @@
               "${CLAUDE_PROJECT_DIR}/.claude/hooks/module-memory-injector.mjs"
             ],
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/session-recall-cloud.mjs"
+            ],
+            "timeout": 15
           }
         ]
       }
     ],
     "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/session-recall-cloud.mjs",
+              "compact"
+            ],
+            "timeout": 15
+          }
+        ]
+      },
       {
         "hooks": [
           {

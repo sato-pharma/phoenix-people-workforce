@@ -66,6 +66,7 @@ const BLOCKING_START_ALLOWED: Record<string, string> = {
   "memory-index-guard.mjs": "prints the memory-index budget, the footprint and the checkout position",
   "sync-worktree-env.mjs --hook": "writes this worktree's settings.local.json and .env files, which the session reads at once",
   "session-start-remote.sh": "prepares a cloud session's Node and dependencies before its first command",
+  "session-recall-cloud.mjs compact": "cloud only: saves the session's story before the next message asks for it; exits at once on the laptop",
 };
 
 /** A short name for an entry: the script's file name plus its arguments. */
