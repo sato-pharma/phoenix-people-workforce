@@ -2850,6 +2850,16 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // holds no EXECUTE; one cron.job row phoenix-index-advice at 33 4,10,16,22 with the 90 s limit in its command. One real
   // pg_cron run on each succeeded. Re-applying is a no-op (create or replace, and cron.schedule updates a job by name).
   "20261215132258_index_advice_runs_on_its_own_connection.sql",
+  // The login check's one call reads the employee a test account mirrors (15 Dec 2026). The production MCP declined the
+  // file (it says `drop function if exists` for a form that was already gone), so it went to production, and to staging,
+  // through scripts/apply-sql-file.mjs, which writes no ledger row (file md5 53fc641f3b67e97db47e68ced6e2701b, LF). Read
+  // back on ozucdzovmcqvepbozvqf (project name Phoenix HR) the same day: one function, md5(prosrc)
+  // e602e7c74821c7575ca5d05f15f4df2f, the file's own body; stable, security invoker, search_path public, ACL
+  // {postgres=X/postgres,service_role=X/postgres}, all unchanged; called for all 280 accounts, 233 of 233 ordinary ones
+  // keyed on their own HR id and 47 of 47 test accounts on the employee they mirror. The body it replaced
+  // (633f62f64b47a24fa6de1f557bd425e4) is 20261010140000's own with the comment lines out, so that file is the rollback.
+  // Re-applying is a no-op (create or replace, and the same grants stated again).
+  "20261215174808_auth_bundle_reads_mirrored_employee.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };
