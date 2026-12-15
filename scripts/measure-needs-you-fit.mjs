@@ -151,7 +151,7 @@ function boardFixture() {
       oldestAt: "2026-09-01T00:00:00.000Z",
       ageDays: 27,
       href: "/sales/monthly-closing",
-      label: "2026-08 is not published for Anti Infective, CNS, Pedia",
+      label: "August 2026 is not published for Anti Infective, CNS, Pedia",
       note: "Already published for Head Office Consumer Health and Head Office Prescription.",
     }),
     item({

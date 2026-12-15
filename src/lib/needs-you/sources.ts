@@ -87,6 +87,7 @@ import { getProbationRows, isProbationDecisionOutstanding } from "@/lib/probatio
 import type { ProbationRow } from "@/lib/probation/types";
 import { getResignationsDashboardData } from "@/lib/resignations/service";
 import { listUnpublishedClosings } from "@/lib/sales/monthly-closing-publication";
+import { longMonthLabel } from "@/lib/sales/closing-performance-review-regions";
 import { ACTION_HUB_MODULE_LABELS, type ActionHubItem } from "@/components/action-center/types";
 
 import { ageDaysSince, plural } from "./item-fields";
@@ -449,7 +450,10 @@ const monthlyClosings: NeedsYouAdapter = {
         sourceId: "monthly-closings" as const,
         kind: "publish" as const,
         lane: "yours" as const,
-        label: `${period.period} is not published for ${period.unpublishedLines.join(", ")}`,
+        // The month in words, "August 2026" — never the stored key "2026-08", which is a code on a
+        // screen that otherwise writes months as words ("Across July 2026, August 2026" two lanes
+        // down). The key above keeps the code: it is an identity, never read by a person.
+        label: `${longMonthLabel(period.period)} is not published for ${period.unpublishedLines.join(", ")}`,
         count: null,
         people: [],
         href: needsYouDestinations["monthly-closings"].href,
