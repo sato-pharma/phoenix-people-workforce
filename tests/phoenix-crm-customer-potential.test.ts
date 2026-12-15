@@ -220,7 +220,7 @@ function everyDeskCodeCanBeLinked() {
   const matched = manualLinkRow(
     { name: "صيدلية نبيل", codes: {}, directOrder: true, pin: { ...point, accuracyMeters: 12 } },
     [{ lat: 30.0444, lon: 31.2357 }],
-    [{ kind: "marketing_pharmacy", id: "m1", name: "صيدلية نبيل", ...point, directOrderPharmacyId: "d1", satoCode: "PHX-MP-021AD25EE2", validated: true }],
+    [{ kind: "marketing_pharmacy", id: "m1", name: "صيدلية نبيل", ...point, directOrderPharmacyId: "d1", satoCode: "PHX-MP-021AD25EE2", validated: true, nursery: false }],
   );
   assert.equal(matched.sato_code, "PHX-MP-021AD25EE2");
   assert.ok(accepted.test(String(matched.sato_code)), "🔴 and the table accepts it");
@@ -391,6 +391,7 @@ function onlyValidatedPharmaciesAreRecommended() {
     directOrderPharmacyId: null,
     satoCode: null,
     validated: false,
+    nursery: false,
     ...extra,
   });
   assert.deepEqual(recommendPharmacies([sighting({})], clinics), [], "🔴 a pharmacy that is not validated is never offered");
@@ -405,6 +406,13 @@ function onlyValidatedPharmaciesAreRecommended() {
   );
   assert.deepEqual(offered.map((shop) => shop.key), ["direct_order:d", "crm_pharmacy:b"], "the validated ones alone, nearest first");
 
+  // 🔴 PHARMACIES ONLY (owner, 15 Dec 2026): a validated nursery is never recommended, whichever source saw it.
+  for (const kind of ["direct_order", "marketing_pharmacy", "linked"] as const) {
+    assert.deepEqual(recommendPharmacies([sighting({ kind, validated: true, nursery: true })], clinics), [], `🔴 a nursery is never recommended (${kind})`);
+  }
+  assert.deepEqual(recommendPharmacies([sighting({ name: "حضانه دكتور كريم", validated: true })], clinics), [], "🔴 a nursery filed as a pharmacy is read by its name");
+  assert.equal(recommendPharmacies([sighting({ name: "صيدلية الحضانة", validated: true })], clinics).length, 1, "a pharmacy named after a nursery is still a pharmacy");
+
   // The SHOP is judged: one validated sighting is enough, it is the one shown, and a shared pharmacy keeps its key.
   const twice = [sighting({ kind: "marketing_pharmacy", id: "m" }), sighting({ id: "v", lat: 30.0451, validated: true })];
   assert.deepEqual(recommendPharmacies(twice, clinics).map((shop) => shop.key), ["crm_pharmacy:v"], "one shop, shown by its validated sighting");
@@ -416,6 +424,8 @@ function onlyValidatedPharmaciesAreRecommended() {
   const server = stripComments(read("src/lib/phoenix-crm/server/customer-potential.ts"));
   assert.match(server, /validated: codesOnFile\.has\(String\(row\.id\)\)/, "a Phoenix CRM pharmacy needs a distributor code beside its location");
   assert.match(server, /validated: row\.validated \|\| linkedPharmacy\?\.verified === true/, "a marketing pharmacy is validated there or at the direct-order desk");
+  assert.equal((server.match(/nursery: /g) ?? []).length, 4, "every source says whether it is a nursery");
+  assert.match(server, /nursery: row\.nursery \|\| linkedPharmacy\?\.nursery === true/, "a nursery on either side is a nursery");
   assert.match(server, /validated: pharmacy\.verified/, "a direct-order pharmacy is verified by its desk");
   assert.match(server, /new Map\(recommendPharmacies\(sightings, clinics/, "the save finds a pick in the same validated list");
 }

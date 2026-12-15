@@ -214,7 +214,12 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
   // The marketing pharmacies that ARE a direct-order pharmacy, through the venue link the transfer saved.
   const venueByMarketing = await readMarketingDirectOrderVenues(marketingRows.map((row) => row.id));
 
-  const directOrderIds = new Set<string>([...venueByMarketing.values(), ...validationRows.map((row) => row.pharmacyId).filter(Boolean)]);
+  const directOrderIds = new Set<string>([
+    ...venueByMarketing.values(),
+    ...validationRows.map((row) => row.pharmacyId).filter(Boolean),
+    // A nursery linked to another customer is still a nursery: its own record says so.
+    ...((linked.data ?? []) as Row[]).map((row) => textOrNull(row.direct_order_pharmacy_id)).filter((id): id is string => Boolean(id)),
+  ]);
   const [directOrders, codesOnFile] = await Promise.all([
     loadDirectOrderPharmacyRefs([...directOrderIds]),
     // A CRM pharmacy is validated by its location and a distributor code; its pin alone is not enough.
@@ -232,6 +237,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       directOrderPharmacyId: null,
       satoCode: null,
       validated: codesOnFile.has(String(row.id)),
+      nursery: false,
     });
   }
   for (const row of marketingRows) {
@@ -245,6 +251,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       directOrderPharmacyId: linkedPharmacy?.id ?? null,
       satoCode: linkedPharmacy?.code ?? null,
       validated: row.validated || linkedPharmacy?.verified === true,
+      nursery: row.nursery || linkedPharmacy?.nursery === true,
     });
   }
   const seenLinks = new Set<string>();
@@ -262,6 +269,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       satoCode: textOrNull(row.sato_code),
       linkKey: key,
       validated: Boolean(textOrNull(row.sato_code) ?? textOrNull(row.pharma_overseas_code) ?? textOrNull(row.ibn_sina_code)),
+      nursery: directOrders.get(textOrNull(row.direct_order_pharmacy_id) ?? "")?.nursery === true,
     });
   }
   const seenDirect = new Set<string>();
@@ -273,7 +281,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
     const lon = photo ? Number(row.photoLon) : Number(row.capturedLon);
     if (!isUsableFix(lat, lon)) continue;
     seenDirect.add(pharmacy.id);
-    sightings.push({ kind: "direct_order", id: pharmacy.id, name: pharmacy.name || row.claimedName, lat, lon, directOrderPharmacyId: pharmacy.id, satoCode: pharmacy.code, validated: pharmacy.verified });
+    sightings.push({ kind: "direct_order", id: pharmacy.id, name: pharmacy.name || row.claimedName, lat, lon, directOrderPharmacyId: pharmacy.id, satoCode: pharmacy.code, validated: pharmacy.verified, nursery: pharmacy.nursery });
   }
   return sightings;
 }
