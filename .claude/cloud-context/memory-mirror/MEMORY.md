@@ -32,7 +32,8 @@
 
 
 ## Inbox — new notes land here
-- [robocopy /MOVE follows junctions — always /XJ](robocopy-move-follows-junctions.md) - it emptied F:\SOS\node_modules on 15 Dec 2026 (rebuilt from the pnpm store); list links before any move.
+- [Egyptian voices are in Google's extended library](egyptian-voices-live-in-googles-extended-library.md) - 92 native ar-EG voices; he rejected the OpenAI samples and Salma.
+- [Production Gemini key is the FREE plan key](production-gemini-key-is-the-free-plan-key.md) - reps' voice notes go through it; OpenAI shutdown dates and the 15 Dec AI audit page inside.
 
 
 
