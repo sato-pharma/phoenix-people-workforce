@@ -200,8 +200,8 @@ export function runMarketingNearbyPharmaciesTests() {
     ];
     const places = new Map([["two", [CLINIC]], ["both", [CLINIC, far]], ["none", [north(20_000)]]]);
     const counts = countNearbyPharmacies(places, around);
-    assert.deepEqual(counts, { both: 3, none: 0, two: 2 });
     for (const [id, points] of places) assert.equal(counts[id], rankNearbyPharmacies(points, around).length, "the number is what the box lists");
+    assert.deepEqual(counts, { both: 3, none: 0, two: 2 });
     assert.deepEqual([0, 1, 2, undefined].map(nearbyPharmacyCountMark), ["0 pharmacies", "1 pharmacy", "2 pharmacies", null],
       "a number not known yet says nothing, never 0");
 
