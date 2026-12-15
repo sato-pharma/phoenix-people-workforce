@@ -221,8 +221,17 @@ import { stripComments } from "./support/comment-strip.ts";
  * 212 -> 205 on 2026-10-19: the Recruitment premium sweep. Contact Review's phone-card scrollers
  * and the final-selection comparison table in the pipeline's Actions column became wrapping cards
  * and a fixed-layout table; the rest of the drop is cells that now wrap instead of holding one line.
+ *
+ * 205 -> 73 on 2026-12-15. Two of the 132 are this change's: the Customer Mapping and Monthly Closing
+ * filter panels are vertical lists, and went from `overflow-auto` to `overflow-y-auto`. The other 130
+ * were won by two months of other work while this number stood still, so as many new scrollers could
+ * have been added without a red run. CHECKED before lowering, because a blinded detector reads the
+ * same as a win: this same scan over the commit that set 205 still counts 205. Of the 205, 121 left 78
+ * files that still exist and 14 went with 5 deleted files; 5 sites are in files that had fewer before,
+ * all in src/components/layout. In today's tree every raw mention of the four spellings is either
+ * counted or inside a comment, and none moved to an inline style, an arbitrary value or a stylesheet.
  */
-const BASELINE = 205;
+const BASELINE = 73;
 
 /**
  * app/ and src/components/ are where UI class strings live. src/lib/ is excluded on

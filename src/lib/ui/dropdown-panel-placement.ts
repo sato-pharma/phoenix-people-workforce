@@ -33,7 +33,10 @@ import type { PanelPlacement } from "@/lib/navigation/panel-position";
  * `src/hooks/use-dropdown-panel-placement.ts`.
  */
 
-/** The panel's preferred width, in the trigger's own CSS pixels: what both dropdowns always asked for. */
+/**
+ * The panel's preferred width, in the trigger's own CSS pixels: what both shared dropdowns always asked
+ * for. A dropdown whose panel was drawn at another width passes its own `preferredWidth`.
+ */
 export const DROPDOWN_PANEL_WIDTH = 320;
 
 /** Screen pixels kept clear between the panel and each edge of the viewport. */
@@ -130,10 +133,12 @@ export function measureDropdownPanel(
   anchor: MeasuredBox,
   viewportWidth: number,
   overflowX: (box: MeasuredBox) => string,
+  preferredWidth: number = DROPDOWN_PANEL_WIDTH,
 ): PanelPlacement | null {
   const rect = anchor.getBoundingClientRect();
   if (!anchor.offsetWidth || !rect.width) return null;
   return placeDropdownPanel({
+    preferredWidth,
     room: measureDropdownRoom(anchor, viewportWidth, overflowX),
     trigger: rect,
     zoom: rect.width / anchor.offsetWidth,
