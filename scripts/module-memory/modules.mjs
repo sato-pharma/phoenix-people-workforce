@@ -1679,21 +1679,27 @@ export const MODULES = [
     keywords: ["trusted timestamp", "freetsa", "digicert", "rfc 3161", "timestamp token", "openssl ts"],
     tables: ["document_trusted_timestamps"],
   },
-  // Open Badges 3.0 (owner, 15 Dec 2026): the signed badge a completed field coaching earns, its public
+  // Open Badges 3.0 (owner, 15 Dec 2026): the signed badges a field coaching and a training earn, their public
   // check page and the issuer key the owner sets himself.
   {
     id: "open-badges",
-    title: "Open Badges — the signed badge a completed field coaching earns",
-    scope: "Open Badges 3.0 credentials: what earns one, how it is signed (the owner's Ed25519 key), the public check page and the issuer profile.",
+    title: "Open Badges — the signed badges a field coaching and a training earn",
+    scope: "Open Badges 3.0 credentials: what earns one (a completed field coaching, an HR-recorded training pass, a signed PV training sheet), how it is signed (the owner's Ed25519 key), the public check page and the issuer profile.",
     globs: [
       "src/lib/badges/**",
       "app/badges/**",
       "app/api/public/badges/**",
+      "app/api/employees/training-passes/**",
+      "app/(admin)/admin/training-passes/**",
+      "src/components/admin/training-passes/**",
+      "scripts/issue-pv-training-badges*",
       "tests/*open-badges*",
+      "tests/training-badges*",
       "supabase/migrations/*open_badges*",
+      "supabase/migrations/*training_passes*",
     ],
-    keywords: ["open badge", "open badges", "badge check", "openbadgecredential", "verifiable credential", "OPEN_BADGES_SIGNING_KEY"],
-    tables: ["employee_open_badges"],
+    keywords: ["open badge", "open badges", "badge check", "openbadgecredential", "verifiable credential", "OPEN_BADGES_SIGNING_KEY", "training passed", "training pass"],
+    tables: ["employee_open_badges", "employee_training_passes"],
   },
   {
     id: "probation",

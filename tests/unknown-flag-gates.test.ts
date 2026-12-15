@@ -138,6 +138,7 @@ const PINNED = [
   "scripts/import-crm-vacation-backfill.ts",
   "scripts/import-marketing-roi-sheet.ts",
   "scripts/import-pharmacy-code-references.ts",
+  "scripts/issue-pv-training-badges.ts",
   "scripts/learn-from-cleaned-dry-run.ts",
   "scripts/market-awareness-refire-pending-notices.ts",
   "scripts/marketing-list-check.ts",

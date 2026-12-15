@@ -1,5 +1,6 @@
 // Open Badges 3.0 (owner, 15 Dec 2026: "Open Badges 3.0"; earned by "Coaching completed" and "Training
-// passed" — no training result exists in Phoenix yet, so only coaching earns one today; the signing key "I make it myself"). Each badge is a W3C Verifiable Credential of type
+// passed" — the second from BOTH an HR-recorded pass and the signed PV training sheets, his "both").
+// Each badge is a W3C Verifiable Credential of type
 // OpenBadgeCredential, signed as a VC-JWT with Ed25519 (EdDSA). Anyone can check one without Phoenix
 // being asked anything: the issuer profile and its public key are public pages, and the JWT carries the
 // public key in its header.
@@ -9,6 +10,8 @@
 
 import { createHash, createPrivateKey, createPublicKey, randomBytes, sign, verify, type KeyObject } from "node:crypto";
 
+import { badgeDayLabel } from "./badge-day";
+
 export const BADGE_ACHIEVEMENTS = {
   "coaching-completed": {
     achievementType: "Achievement",
@@ -16,16 +19,42 @@ export const BADGE_ACHIEVEMENTS = {
     description: "Awarded by Sato Pharma when an employee completes a field coaching with their manager.",
     name: "Coaching completed",
   },
+  // HR records the pass on /admin/training-passes (owner, 15 Dec 2026: "both").
+  "training-passed": {
+    achievementType: "Achievement",
+    criteria: "Passed a Sato Pharma training, recorded by Human Resources in Phoenix.",
+    description: "Awarded by Sato Pharma when an employee passes one of its trainings.",
+    name: "Training passed",
+  },
+  // A signed pharmacovigilance training sheet (PV-FM-008) names the employee as attending — attendance,
+  // never a score, so the badge says "completed" and not "passed".
+  "pv-training-completed": {
+    achievementType: "Achievement",
+    criteria: "Attended Sato Pharma's pharmacovigilance training, on a training sheet signed by the attendee (PV-FM-008).",
+    description: "Awarded by Sato Pharma when an employee completes its pharmacovigilance training.",
+    name: "Pharmacovigilance training completed",
+  },
 } as const;
 
 export type BadgeAchievementId = keyof typeof BADGE_ACHIEVEMENTS;
 
+export function isBadgeAchievementId(value: unknown): value is BadgeAchievementId {
+  return typeof value === "string" && Object.prototype.hasOwnProperty.call(BADGE_ACHIEVEMENTS, value);
+}
+
+export { badgeDayLabel };
+
 /** "Field coaching, 12 Dec 2026" — the day of the coaching, as the badge shows it. */
 export function coachingBadgeTitle(visitDate: string): string {
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(visitDate) ? new Date(`${visitDate}T00:00:00Z`) : null;
-  if (!day || Number.isNaN(day.getTime())) return "Field coaching";
-  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][day.getUTCMonth()];
-  return `Field coaching, ${day.getUTCDate()} ${month} ${day.getUTCFullYear()}`;
+  const day = badgeDayLabel(visitDate);
+  return day ? `Field coaching, ${day}` : "Field coaching";
+}
+
+/** "Cardiology product training, 14 Dec 2026" — the training and the day it was passed. */
+export function trainingBadgeTitle(trainingTitle: string, passedOn: string): string {
+  const title = trainingTitle.trim().replace(/\s+/g, " ");
+  const day = badgeDayLabel(passedOn);
+  return day ? `${title}, ${day}` : title;
 }
 
 export const ISSUER_NAME = "Sato Pharma";
