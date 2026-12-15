@@ -65,7 +65,34 @@ export type NearbyPharmaciesPayload = {
   /** False when Phoenix CRM has not validated the doctor: there is no place to measure from. */
   doctorValidated: boolean;
   pharmacies: NearbyPharmacy[];
+  /** True when the Phoenix CRM lists could not be read: what is shown may be short, and an empty box proves nothing. */
+  phoenixCrmUnread: boolean;
 };
+
+/**
+ * What the box says besides its list. A list that could not be read is said and can be asked again: "no
+ * pharmacy within 2 km" is claimed only when every list answered.
+ */
+export function nearbyPharmaciesNotice(
+  answer: Pick<NearbyPharmaciesPayload, "doctorValidated" | "phoenixCrmUnread">,
+  shown: number,
+): { mayRetry: boolean; text: string } | null {
+  if (answer.phoenixCrmUnread) {
+    return {
+      mayRetry: true,
+      text: shown > 0
+        ? "Phoenix CRM could not be read, so some pharmacies may be missing here."
+        : "Phoenix CRM could not be read, so the pharmacies near this doctor are not known. You can still add one below.",
+    };
+  }
+  if (shown > 0) return null;
+  return {
+    mayRetry: false,
+    text: answer.doctorValidated
+      ? "No pharmacy on file within 2 km of this doctor. Add one below."
+      : "This doctor is not validated in Phoenix CRM yet, so there is no location to look around. Add the pharmacy below.",
+  };
+}
 
 export type NearbyBox = { maxLatitude: number; maxLongitude: number; minLatitude: number; minLongitude: number };
 

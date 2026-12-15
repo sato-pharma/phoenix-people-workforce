@@ -9,7 +9,7 @@
  *  - a Phoenix CRM pharmacy only from a list inside his reach.
  *
  * 🔴 It only READS. A Phoenix CRM list that cannot be read costs its own rows and never the rest: what is on
- * file is still suggested, and the failure is logged.
+ * file is still suggested, the failure is logged, and the box says the list may be short (never "no pharmacy").
  */
 
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -149,12 +149,13 @@ async function fromPhoenixCrm(reachSeatIds: readonly string[], box: NearbyBox): 
   return out;
 }
 
-async function phoenixCrmOrNothing(reachSeatIds: readonly string[], box: NearbyBox): Promise<NearbyPharmacyCandidate[]> {
+/** Null when the lists could not be read, which is never the same answer as an empty list. */
+async function phoenixCrmOrUnread(reachSeatIds: readonly string[], box: NearbyBox): Promise<NearbyPharmacyCandidate[] | null> {
   try {
     return await fromPhoenixCrm(reachSeatIds, box);
   } catch (error) {
     console.error("[marketing-nearby-pharmacies] the Phoenix CRM lists could not be read; those on file are still suggested", error);
-    return [];
+    return null;
   }
 }
 
@@ -164,14 +165,18 @@ export async function loadPharmaciesNearDoctor(
   input: { areaSeatId: unknown; crmCustomerId: unknown },
 ): Promise<NearbyPharmaciesPayload> {
   const doctor = await loadPickedDoctorPlaces(access, input);
-  if (doctor.places.length === 0) return { doctorValidated: doctor.validated, pharmacies: [] };
+  if (doctor.places.length === 0) return { doctorValidated: doctor.validated, pharmacies: [], phoenixCrmUnread: false };
   const perPlace = await Promise.all(
-    doctor.places.map((place) => nearbyBoxOf(place)).map(async (box) => (await Promise.all([
+    doctor.places.map((place) => nearbyBoxOf(place)).map((box) => Promise.all([
       onFile(access, box),
-      phoenixCrmOrNothing(doctor.reachSeatIds, box),
-    ])).flat()),
+      phoenixCrmOrUnread(doctor.reachSeatIds, box),
+    ])),
   );
   // Two clinics a street apart ask about the same pharmacies: each one counts once.
-  const unique = new Map(perPlace.flat().map((candidate) => [`${candidate.source}:${candidate.id}`, candidate]));
-  return { doctorValidated: doctor.validated, pharmacies: rankNearbyPharmacies(doctor.places, [...unique.values()]) };
+  const unique = new Map(perPlace.flatMap(([filed, crm]) => [...filed, ...(crm ?? [])]).map((candidate) => [`${candidate.source}:${candidate.id}`, candidate]));
+  return {
+    doctorValidated: doctor.validated,
+    pharmacies: rankNearbyPharmacies(doctor.places, [...unique.values()]),
+    phoenixCrmUnread: perPlace.some(([, crm]) => crm === null),
+  };
 }

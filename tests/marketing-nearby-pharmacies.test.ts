@@ -5,6 +5,7 @@ import {
   crmDoctorValidatedMark,
   emptyVenueLine,
   nearbyBoxOf,
+  nearbyPharmaciesNotice,
   NEARBY_PHARMACY_METRES,
   nearbyPharmacyIsOnForm,
   type NearbyPharmacyCandidate,
@@ -153,6 +154,27 @@ export function runMarketingNearbyPharmaciesTests() {
       "a shop from a rep's list attached as the record holding its code reads Added, or a second tap adds it twice");
     const crm = { codes: [], id: "c-1", name: "زمزم", source: "phoenix_crm" as const };
     assert.equal(nearbyPharmacyIsOnForm(crm, [venue({ name: "زمزم" })]), true);
+  }
+
+  // 🔴 A list that could not be read is said, and never reads as "no pharmacy within 2 km".
+  {
+    const answered = { doctorValidated: true, phoenixCrmUnread: false };
+    const unread = { doctorValidated: true, phoenixCrmUnread: true };
+    assert.equal(nearbyPharmaciesNotice(answered, 3), null, "a full answer needs no note");
+    assert.match(nearbyPharmaciesNotice(answered, 0)?.text ?? "", /^No pharmacy on file within 2 km/);
+    assert.match(nearbyPharmaciesNotice({ ...answered, doctorValidated: false }, 0)?.text ?? "", /not validated in Phoenix CRM yet/);
+    for (const shown of [0, 3]) {
+      const notice = nearbyPharmaciesNotice(unread, shown);
+      assert.match(notice?.text ?? "", /^Phoenix CRM could not be read/, "an unread list is said, whatever is shown");
+      assert.equal(notice?.mayRetry, true, "and it can be asked again");
+    }
+    const service = read("src/lib/marketing-requests/nearby-pharmacies-service.ts");
+    const guarded = service.slice(service.indexOf("async function phoenixCrmOrUnread("), service.indexOf("/** GET:"));
+    assert.ok(guarded.includes("return null;") && !guarded.includes("return [];"), "a failed read is never handed on as an empty list");
+    assert.ok(service.includes("phoenixCrmUnread: perPlace.some(([, crm]) => crm === null)"), "one clinic's failed read is enough to say so");
+    const panel = read("src/components/marketing-requests/nearby-pharmacies-panel.tsx");
+    assert.ok(panel.includes("nearbyPharmaciesNotice(answer, pharmacies.length)") && !panel.includes("No pharmacy on file"),
+      "the box takes its words from the one rule");
   }
 
   // Every doctor in the list says which he is, and the validated ones come first.

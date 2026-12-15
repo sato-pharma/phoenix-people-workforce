@@ -6,6 +6,7 @@ import { Check, MapPin, Plus } from "lucide-react";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import {
   NEARBY_PHARMACIES_SHOWN,
+  nearbyPharmaciesNotice,
   type NearbyPharmaciesPayload,
   type NearbyPharmacy,
 } from "@/lib/marketing-requests/nearby-pharmacies";
@@ -57,6 +58,9 @@ export function NearbyPharmaciesPanel({
   }, [areaSeatId, attempt, crmCustomerId]);
 
   const pharmacies = answer && answer !== "failed" ? answer.pharmacies.filter(mayAttach) : [];
+  const notice = answer === "failed"
+    ? { mayRetry: true, text: "The nearby pharmacies could not load. You can still add one below." }
+    : answer && nearbyPharmaciesNotice(answer, pharmacies.length);
   const shown = showAll ? pharmacies : pharmacies.slice(0, NEARBY_PHARMACIES_SHOWN);
 
   return (
@@ -72,9 +76,10 @@ export function NearbyPharmaciesPanel({
           <LoadingSpinner />
           Looking around this doctor
         </p>
-      ) : answer === "failed" ? (
-        <div className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="min-w-0 text-phx-sm font-semibold text-amber-800">The nearby pharmacies could not load. You can still add one below.</p>
+      ) : null}
+      {notice?.mayRetry ? (
+        <div className="flex flex-col gap-2 border-b border-slate-200 px-3 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 text-phx-sm font-semibold text-amber-800">{notice.text}</p>
           <button
             className="min-h-10 shrink-0 border border-slate-300 bg-white px-3 text-phx-sm font-bold text-slate-700 hover:bg-slate-50 sm:min-h-8"
             onClick={() => {
@@ -86,13 +91,10 @@ export function NearbyPharmaciesPanel({
             Try again
           </button>
         </div>
-      ) : pharmacies.length === 0 ? (
-        <p className="px-3 py-3 text-phx-sm font-semibold text-slate-600">
-          {answer.doctorValidated
-            ? "No pharmacy on file within 2 km of this doctor. Add one below."
-            : "This doctor is not validated in Phoenix CRM yet, so there is no location to look around. Add the pharmacy below."}
-        </p>
-      ) : (
+      ) : notice ? (
+        <p className="px-3 py-3 text-phx-sm font-semibold text-slate-600">{notice.text}</p>
+      ) : null}
+      {pharmacies.length > 0 ? (
         <>
           <ul>
             {shown.map((pharmacy) => {
@@ -146,7 +148,7 @@ export function NearbyPharmaciesPanel({
             </button>
           ) : null}
         </>
-      )}
+      ) : null}
     </section>
   );
 }
