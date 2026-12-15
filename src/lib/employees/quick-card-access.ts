@@ -1,16 +1,17 @@
 // WHO THE TOPBAR'S EMPLOYEE QUICK CARD MAY FIND, for the card and its "Save contact" file alike.
 //
 // Every seat finds exactly the people its employee directory shows it (`filterEmployeeDirectoryForAccess`),
-// with one exception, below. That filter answers "whose RECORD may this seat open or edit", so a seat
+// with the exceptions below. That filter answers "whose RECORD may this seat open or edit", so a seat
 // with no personnel records gets one row back: its own.
 //
-// THE TALENT ACQUISITION SEAT (`HR Resourcing`) SEARCHES EVERYONE WHO WORKS HERE (owner, 15 Dec 2026:
-// "whatever she puts in the search only her name appears"). It is done here and NEVER in
-// `canSeeEmployee`, which also decides the employee master, the employee photo and the overview: she was
-// given no personnel records and still has none. Nothing new is shown to her either — the full
-// organogram, Head Office included, already carries the same people with their contacts
-// (`canAccessHeadOffice`, src/lib/reports/organogram.ts). The organogram shows nobody who has left, so
-// neither does her search; a leaver is found only by a seat whose directory holds them.
+// FOUR SEATS SEARCH EVERYONE WHO WORKS HERE: Talent Acquisition (`HR Resourcing`; owner, 15 Dec 2026:
+// "whatever she puts in the search only her name appears") and, the same day, the CEO, the Finance Manager
+// and the SFE Manager ("fix the card search for the CEO, Finance Manager and SFE Manager"). It is done here
+// and NEVER in `canSeeEmployee`, which also decides the employee master, the employee photo and the
+// overview: no seat's personnel records widened. Nothing new is shown either — the full organogram, Head
+// Office included, already carries the same people with their contacts to all four (`canAccessHeadOffice`,
+// src/lib/reports/organogram.ts; pinned by tests/employee-quick-card.test.ts). The organogram shows nobody
+// who has left, so neither does this search; a leaver is found only by a seat whose directory holds them.
 
 import { filterEmployeeDirectoryForAccess, type AccessContext, type PhoenixRole } from "@/lib/auth/permissions";
 import { buildEmployee360Scope, canViewEmployee360Subject, isEmployee360Subject } from "@/lib/employee-360/access";
@@ -19,7 +20,12 @@ import { isCurrentQuickCardStatus, type EmployeeQuickCardSource } from "@/lib/em
 import { hrIdsMatch } from "@/lib/hr-id";
 
 /** Seats that look up every current colleague although their directory holds only themselves. */
-const COMPANY_LOOKUP_ROLES: ReadonlySet<PhoenixRole> = new Set<PhoenixRole>(["HR Resourcing"]);
+const COMPANY_LOOKUP_ROLES: ReadonlySet<PhoenixRole> = new Set<PhoenixRole>([
+  "CEO",
+  "Finance Manager",
+  "HR Resourcing",
+  "SFE Manager",
+]);
 
 export type QuickCardPeople = {
   /** May this viewer open that person's Employee 360? A card whose page would refuse carries no link to it. */
