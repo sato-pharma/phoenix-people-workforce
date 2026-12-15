@@ -79,6 +79,10 @@ const SEARCH_MODES: ReadonlyArray<{ hint: string; label: string; mode: SearchMod
 
 const MIN_QUERY_LENGTH = 3;
 
+/** The search box's hints. Short on purpose: a placeholder cannot wrap (see the input below). */
+const CV_LOOKUP_HINT_WORDS = "Name, phone, e-mail or a word";
+const CV_LOOKUP_HINT_MEANING = "e.g. medical rep · مندوب دعاية";
+
 type SearchState = {
   hits: CvLookupHit[];
   /** The query these hits answer — shown in the result header, never the box's live value. */
@@ -293,11 +297,12 @@ export function CvLookupSearch() {
                 className={cn(portalInputClassName, "pl-9")}
                 id="cv-lookup-query"
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder={
-                  mode === "meaning"
-                    ? "e.g. pharmacist with sales experience · صيدلي خبرة مبيعات"
-                    : "Name, phone, e-mail, university, employer, speciality…"
-                }
+                // A placeholder cannot wrap, so it must fit the box on a phone: at 375px the input
+                // has 267px for text, and the old hints measured 382px and 405px, so the reader saw
+                // "Name, phone, e-mail, university, em". The full list of what Words searches is
+                // the "Searches" chips under the box; this is only the first cue. Both stay under
+                // 230px at the input's 16px, which also fits a 360px phone (252px).
+                placeholder={mode === "meaning" ? CV_LOOKUP_HINT_MEANING : CV_LOOKUP_HINT_WORDS}
                 type="search"
                 value={query}
               />
