@@ -492,11 +492,15 @@ const stepSeconds = (step) => {
   return Number.isFinite(ms) && ms >= 0 ? ms / 1000 : null;
 };
 
-const reusableJobsFailed = (jobs) =>
-  REUSABLE_JOBS.some((name) => {
-    const job = (jobs ?? []).find((j) => j?.name === name);
-    return !job || job.conclusion !== "success";
-  });
+// Judged by the legs the run HAD: a run from before 15 Dec 2026 has two unit legs, not four, and a leg that
+// did not exist yet is not a failure. static and the first two legs are in every run; any other leg present counts.
+const reusableJobsFailed = (jobs) => {
+  const ran = (jobs ?? []).filter((job) => job?.name === "static" || /^unit \(\d+\)$/.test(job?.name ?? ""));
+  return (
+    ["static", "unit (1)", "unit (2)"].some((name) => !ran.some((job) => job.name === name)) ||
+    ran.some((job) => job.conclusion !== "success")
+  );
+};
 
 // ── The observation window and its clock ────────────────────────────────────────────────────────────
 

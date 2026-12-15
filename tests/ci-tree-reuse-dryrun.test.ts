@@ -296,6 +296,12 @@ export function runCiTreeReuseDryrunTests() {
 
   // THE PROPERTY: corrupt or remove any one evidence field of the ELIGIBLE fixture and it is never
   // ELIGIBLE. The only fields allowed not to matter are named here, with why.
+  // Found by NAME: a matrix leg added in front of `checks` moves every index after it (15 Dec 2026).
+  const at = (name: string) => {
+    const index = eligible().jobs.findIndex((entry: Json) => entry.name === name);
+    assert.ok(index >= 0, `the fixture has no job named ${name}`);
+    return index;
+  };
   const irrelevant = [
     /^subject$/, //                              a cross-check only; a merge or rebase subject has no (#N)
     /^errors$/, //                               gather always writes an array; a non-array is not an error list
@@ -303,8 +309,8 @@ export function runCiTreeReuseDryrunTests() {
     /^runs\.0\.(?:id|created_at)$/, //           ordering between runs only
     /^jobs\.\d+\.(?:started_at|completed_at)$/, // minutes for the estimate, not evidence
     /^jobs\.\d+\.steps\.\d+\.name$/, //          a renamed work step still ran (the tree step is checked below)
-    /^jobs\.5\.(?:name|status|steps)$/, //       the skipped `mobile` job: only its conclusion is evidence
-    /^jobs\.[04]\.steps\./, //                  validate and checks are judged by their job conclusion: never reused
+    new RegExp(`^jobs\\.${at("mobile")}\\.(?:name|status|steps)$`), // the skipped `mobile` job: only its conclusion is evidence
+    new RegExp(`^jobs\\.(?:${at("validate")}|${at("checks")})\\.steps\\.`), // validate and checks are judged by their job conclusion: never reused
   ];
   let corrupted = 0;
   for (const path of leaves(eligible())) {
@@ -725,9 +731,10 @@ export function runCiTreeReuseDryrunTests() {
   }
 
   // The verdict counting itself is unchanged: the 14 Oct words apart, false-eligible, minutes, overhead.
+  // Run 1 is an old run with two unit legs (never false-eligible for lacking four); run 2 fails in its fourth.
   const pushJobs: Record<number, Json[]> = {
     1: [{ name: "static", conclusion: "success", steps: [{ name: SHADOW_LOG_STEP, conclusion: "success", started_at: "2026-10-26T10:00:00Z", completed_at: "2026-10-26T10:00:02Z" }, { name: SHADOW_PREFIX + "ELIGIBLE_FOR_REUSE ~8 min" }] }, { name: "unit (1)", conclusion: "success" }, { name: "unit (2)", conclusion: "success" }],
-    2: [{ name: "static", conclusion: "success", steps: [{ name: SHADOW_PREFIX + "ELIGIBLE_FOR_REUSE ~8 min" }] }, { name: "unit (1)", conclusion: "failure" }, { name: "unit (2)", conclusion: "success" }],
+    2: [{ name: "static", conclusion: "success", steps: [{ name: SHADOW_PREFIX + "ELIGIBLE_FOR_REUSE ~8 min" }] }, { name: "unit (1)", conclusion: "success" }, { name: "unit (2)", conclusion: "success" }, { name: "unit (3)", conclusion: "success" }, { name: "unit (4)", conclusion: "failure" }],
     3: [{ name: "static", steps: [{ name: SHADOW_PREFIX + "NOT_ELIGIBLE ~0 min" }] }],
     4: [{ name: "static", steps: [{ name: "Tree reuse dry run MATCH" }] }],
     5: [{ name: "static", steps: [{ name: "Install" }] }],
