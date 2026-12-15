@@ -7,6 +7,7 @@ import {
   GeminiTranscriptionError,
   geminiTranscriptionInstruction,
   geminiVerbatimFrom,
+  geminiMayHearVoiceNotes,
   transcribeWithGemini,
 } from "../src/lib/ai/gemini-transcription.ts";
 import {
@@ -464,7 +465,7 @@ export async function runPhoenixCrmVoiceGeminiTests() {
   );
 
   const service = stripComments(readFileSync(SERVICE, "utf8"));
-  assert.match(service, /return hasGeminiApiKey\(\) \|\| hasGroqApiKey\(\);/, `${SERVICE} offers the server path when either engine has a key`);
+  assert.match(service, /return geminiMayHearVoiceNotes\(\) \|\| hasGroqApiKey\(\);/, `${SERVICE} offers the server path when either engine has a key`);
   assert.match(service, /spoken = await writeOutRecording\(\{/, `${SERVICE} writes the recording out through the Gemini-first chain`);
   assert.doesNotMatch(
     service.slice(service.indexOf("export async function transcribeVoiceNote")),
@@ -533,10 +534,11 @@ export async function runPhoenixCrmVoiceGeminiTests() {
   );
   {
     // The whole way: Google's 402, through the real call, to the alarm a person receives.
-    const saved = { fetch: globalThis.fetch, log: console.log, key: process.env.GEMINI_API_KEY, env: process.env.NODE_ENV };
+    const saved = { fetch: globalThis.fetch, log: console.log, key: process.env.GEMINI_API_KEY, paid: process.env.GEMINI_VOICE_NOTES_PAID, env: process.env.NODE_ENV };
     let refusal: unknown;
     try {
       process.env.GEMINI_API_KEY = "test-gemini-key";
+      process.env.GEMINI_VOICE_NOTES_PAID = "true";
       (process.env as Record<string, string>).NODE_ENV = "test";
       globalThis.fetch = (async () => new Response(emptyBalance, { status: 402 })) as typeof fetch;
       console.log = () => undefined;
@@ -548,6 +550,8 @@ export async function runPhoenixCrmVoiceGeminiTests() {
       console.log = saved.log;
       if (saved.key === undefined) delete process.env.GEMINI_API_KEY;
       else process.env.GEMINI_API_KEY = saved.key;
+      if (saved.paid === undefined) delete process.env.GEMINI_VOICE_NOTES_PAID;
+      else process.env.GEMINI_VOICE_NOTES_PAID = saved.paid;
       (process.env as Record<string, string | undefined>).NODE_ENV = saved.env;
     }
     assert.ok(refusal instanceof GeminiTranscriptionError && refusal.status === 402, "the 402 is refused, so Whisper is asked");
@@ -573,6 +577,56 @@ export async function runPhoenixCrmVoiceGeminiTests() {
     assert.deepEqual(paged, ["Google Gemini account is out of credit"], "an empty Google balance pages him even though Whisper wrote the note");
   }
 
+  // ── 7c. No recording reaches Google until its project is paid (owner, 15 Dec 2026) ──
+  // "send voice notes to Groq only until Google is paid". Production's key was on Google's free plan, where
+  // Google may use a rep's recording to improve its products. A key alone is therefore not permission.
+  {
+    const saved = { fetch: globalThis.fetch, log: console.log, gemini: process.env.GEMINI_API_KEY, paid: process.env.GEMINI_VOICE_NOTES_PAID, groq: process.env.GROQ_API_KEY };
+    const hosts: string[] = [];
+    try {
+      process.env.GEMINI_API_KEY = "test-gemini-key";
+      process.env.GROQ_API_KEY = "test-groq-key";
+      console.log = () => undefined;
+      globalThis.fetch = (async (input: RequestInfo | URL) => {
+        const host = new URL(input instanceof Request ? input.url : String(input)).host;
+        hosts.push(host);
+        return host === "api.groq.com"
+          ? Response.json({ text: "الدكتور هيكتب الدوا" })
+          : Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ tidy: "x", verbatim: "من جوجل" }) }] }, finishReason: "STOP" }] });
+      }) as typeof fetch;
+
+      for (const unpaid of [undefined, "", "false", "no", "1"]) {
+        if (unpaid === undefined) delete process.env.GEMINI_VOICE_NOTES_PAID;
+        else process.env.GEMINI_VOICE_NOTES_PAID = unpaid;
+        hosts.length = 0;
+        assert.equal(geminiMayHearVoiceNotes(), false, `a Google key with GEMINI_VOICE_NOTES_PAID=${unpaid} may not hear a voice note`);
+        assert.equal(await writeOutRecording(RECORDING), "الدكتور هيكتب الدوا", "Whisper writes the note");
+        assert.deepEqual(hosts, ["api.groq.com"], `🔴 with GEMINI_VOICE_NOTES_PAID=${unpaid} the recording goes to Groq and nowhere else`);
+        const refused = await refusalOf(transcribeWithGemini({ ...RECORDING, productNames: [], purpose: "crm_visit_comment" }));
+        assert.ok(refused instanceof GeminiTranscriptionError && refused.code === "not_configured", "a caller that skips the question is refused as well");
+        assert.deepEqual(hosts, ["api.groq.com"], "🔴 and its recording never leaves for Google");
+      }
+
+      process.env.GEMINI_VOICE_NOTES_PAID = "true";
+      hosts.length = 0;
+      assert.equal(geminiMayHearVoiceNotes(), true, "the switch turns Gemini back on");
+      assert.equal(await writeOutRecording(RECORDING), "من جوجل", "and Gemini writes the note first again");
+      assert.deepEqual(hosts, ["generativelanguage.googleapis.com"], "with no second call to Groq");
+      delete process.env.GEMINI_API_KEY;
+      assert.equal(geminiMayHearVoiceNotes(), false, "the switch without a key changes nothing");
+    } finally {
+      globalThis.fetch = saved.fetch;
+      console.log = saved.log;
+      for (const [name, value] of [["GEMINI_API_KEY", saved.gemini], ["GEMINI_VOICE_NOTES_PAID", saved.paid], ["GROQ_API_KEY", saved.groq]] as const) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  }
+  for (const caller of [SERVICE, "src/lib/satoslim-orders/whatsapp/voice.ts", "src/lib/support-bot/voice.ts"]) {
+    assert.match(stripComments(readFileSync(caller, "utf8")), /configured: geminiMayHearVoiceNotes,/, `${caller} asks whether Google is paid, not whether a key exists`);
+  }
+
   // ── 8. A rescued failure is failed_over, and the client stays in its lane ──────
   const gemini = stripComments(readFileSync(GEMINI_CLIENT, "utf8"));
   assert.match(gemini, /const rescued = Boolean\(request\.fallback\) && code !== "empty";/, `${GEMINI_CLIENT} calls a failure Whisper will answer failed over — and never an empty note`);
@@ -589,11 +643,12 @@ export async function runPhoenixCrmVoiceGeminiTests() {
   // failed: timeout" for notes Whisper wrote out in full. An ERROR line is a System Audit row; the rescued leg
   // already has its own failed-over row from recordAiCall, so its log line is a WARNING.
   {
-    const saved = { fetch: globalThis.fetch, error: console.error, log: console.log, key: process.env.GEMINI_API_KEY, env: process.env.NODE_ENV };
+    const saved = { fetch: globalThis.fetch, error: console.error, log: console.log, key: process.env.GEMINI_API_KEY, paid: process.env.GEMINI_VOICE_NOTES_PAID, env: process.env.NODE_ENV };
     const errors: string[] = [];
     const lines: string[] = [];
     try {
       process.env.GEMINI_API_KEY = "test-gemini-key";
+      process.env.GEMINI_VOICE_NOTES_PAID = "true";
       // Never "production" here: an ERROR would then be written to the live error table.
       (process.env as Record<string, string>).NODE_ENV = "test";
       globalThis.fetch = (async () => {
@@ -611,6 +666,8 @@ export async function runPhoenixCrmVoiceGeminiTests() {
       console.log = saved.log;
       if (saved.key === undefined) delete process.env.GEMINI_API_KEY;
       else process.env.GEMINI_API_KEY = saved.key;
+      if (saved.paid === undefined) delete process.env.GEMINI_VOICE_NOTES_PAID;
+      else process.env.GEMINI_VOICE_NOTES_PAID = saved.paid;
       (process.env as Record<string, string | undefined>).NODE_ENV = saved.env;
     }
     assert.equal(

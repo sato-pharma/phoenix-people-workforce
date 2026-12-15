@@ -352,7 +352,7 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
       "Data note: a dictated clip may hold a doctor's or an employee's name. It is sent to Groq, a company in the United States, which stores customer data there.",
       "Groq's published terms (read 13 Nov 2026): it keeps nothing from a request by default, may log a request for up to 30 days to investigate a fault or abuse, and may not train on it.",
       "Not verified: whether Zero Data Retention is switched on for the company's Groq account. It is a setting in Groq's console, under Data Controls.",
-      "Since 24 Nov 2026 it is the second engine: Gemini writes a CRM voice note first, and Groq answers only when Gemini cannot.",
+      "It writes out every voice note until Google is paid (owner, 15 Dec 2026). Once it is, Gemini goes first again and Groq answers only when Gemini cannot.",
     ],
   },
   {
@@ -366,7 +366,7 @@ export const INTEGRATIONS: readonly IntegrationEntry[] = [
     notes: [
       "Data note: a dictated clip may hold a doctor's or an employee's name. It is sent to Google's Gemini API.",
       "The key must be on a paid (billing-enabled) Google project. On the free tier Google may use what it is sent to improve its products, and it allows only 20 notes a day (measured 24 Nov 2026).",
-      "With no key, or a key that refuses, every note goes to Groq's Whisper as before.",
+      "Until the Google project is paid, no voice note is sent to Google: every one goes to Groq's Whisper (owner, 15 Dec 2026). GEMINI_VOICE_NOTES_PAID=true sends them to Gemini first again.",
       "Since 15 Dec 2026 the films ChatGPT asks Phoenix to make speak in Google's Charon voice. The film's narration is what is sent; the pages filmed never are. With no key, a film has captions and no voice.",
     ],
   },

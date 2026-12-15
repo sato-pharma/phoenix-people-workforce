@@ -32,7 +32,7 @@
  * recording can be made in a car an hour later and says nothing about when a visit happened.
  */
 
-import { hasGeminiApiKey, transcribeWithGemini } from "@/lib/ai/gemini-transcription";
+import { geminiMayHearVoiceNotes, transcribeWithGemini } from "@/lib/ai/gemini-transcription";
 import {
   groqTranscriptionMessage,
   GroqTranscriptionError,
@@ -98,7 +98,7 @@ export type VoiceTranscription = { text: string };
  * Either engine is enough: each one answers alone when the other has no key.
  */
 export function isVoiceTranscriptionConfigured(): boolean {
-  return hasGeminiApiKey() || hasGroqApiKey();
+  return geminiMayHearVoiceNotes() || hasGroqApiKey();
 }
 
 export type RecordingToWrite = { audio: Uint8Array; contentType: string; filename: string };
@@ -110,7 +110,7 @@ type SpeechEngines = {
 
 const LIVE_ENGINES: SpeechEngines = {
   gemini: {
-    configured: hasGeminiApiKey,
+    configured: geminiMayHearVoiceNotes,
     transcribe: (request) =>
       transcribeWithGemini({
         ...request,
@@ -128,7 +128,7 @@ const LIVE_ENGINES: SpeechEngines = {
  * 🔴 GEMINI 3.5 FLASH WRITES THE NOTE FIRST, WHISPER ONLY WHEN GEMINI CANNOT (owner, 24 Nov 2026: "Switch to
  * Gemini", after a listening test of 20 real notes — `@/lib/ai/gemini-transcription` has the account).
  *
- * Whisper is asked when Gemini has no key, refuses its key, is out of credit or busy, times out, or answers
+ * Whisper is asked when Gemini has no PAID key (GEMINI_VOICE_NOTES_PAID, off since 15 Dec 2026), refuses its key, is out of credit or busy, times out, or answers
  * in a shape that cannot be read — the recording is already stored, so a second engine costs one call and
  * saves the rep typing. 🔴 It is NEVER asked when Gemini answered "nobody spoke": on exactly those notes
  * Whisper writes a subtitle credit or its own sample sentence, which is the fault the switch removed.
