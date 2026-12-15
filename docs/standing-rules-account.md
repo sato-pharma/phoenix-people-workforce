@@ -15,14 +15,16 @@ Nothing here overrides `CLAUDE.md` — where the two differ, `CLAUDE.md` is curr
   placeholder like `<name>` inside those words: the suggestion echoes it verbatim and he sent one
   unfilled (2026-09-17). When only he knows the target, ask in the line and quote your recommended
   answer, never a placeholder.
-- **ALWAYS PUT SOMETHING IN THE BOX** (owner rule, 2026-09-18 — his words). The line NEVER ends
-  without quoted words. This amends 2026-09-15 ("it keeps me in a loop"): that rule's ban on
-  filler stands in full — re-checks, re-runs, verification, polish, status reads, "continue",
-  "check other pending items" and every closing message are still done in the turn and never
-  suggested — but the empty outcome is retired. It left his box reading `<no suggestion>` turn
-  after turn, which he watched happen and ruled against. **Nothing needs him → say what finished
-  and quote the next REAL action, named with its real target.** Never filler, never invented work.
-  The old "nothing waits on you", with no quoted words, is dead.
+- **THE BOX STAYS EMPTY UNLESS SOMETHING REALLY NEEDS HIM** (owner rule, 2026-12-15 — his words: *"keep the
+  Next step box empty unless something really needs me"*). It REVERSES 2026-09-18 ("always put something in the
+  box"), which had retired the empty ending because the box read `<no suggestion>`. What changed his mind is a
+  measurement: on 14–15 Dec 2026, 542 of his 968 prompts (56%) were Claude's own quoted words sent back, median 26
+  seconds after the reply, 27 in a row in one session — about 18 of the 62 points of the weekly limit used in two
+  days, and 43% of the increase over 8–9 Dec. A box that may never be empty makes every finished task invent the next
+  one. **Needs him = a merge or publish approval, a decision, an approval a rule reserves for him, or information only
+  he has.** Nothing of those → `**Next step:** nothing needs you — <what finished>`, no quoted words, no reply button.
+  The 2026-09-15 ban on filler (re-checks, status reads, "continue", closing words) stands in full. He was offered
+  "retire the worktree with the merge" in the same message and did NOT take it: retiring stays a separate word of his.
 - **That opening line is MECHANICAL since 2026-09-17, not behavioral.** `~/.claude/hooks/next-step-capture.mjs`
   is a Stop hook: a reply carrying no `**Next step:**` line is BLOCKED and the model made to add it —
   any model, any effort, any permission mode. Since the same day it ALSO blocks a line that IS there and

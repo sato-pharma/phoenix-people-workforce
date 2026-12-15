@@ -5,8 +5,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 11688 | `c129d44e590b72b7` |
-| `docs/standing-rules-account.md` | 22427 | `cfb128ad8322e052` |
+| `CLAUDE.md` | 11907 | `534829bf71b5caa9` |
+| `docs/standing-rules-account.md` | 22849 | `b0eb26c48bb67472` |
 | `hooks/cloud-first-router.mjs` | 7651 | `1d21e968b7b785bc` |
 | `hooks/compact-summary-log.mjs` | 4793 | `3a0a55fdeba8da84` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
@@ -20,7 +20,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/merge-checks-guard.mjs` | 21011 | `5b772ca6e3235ee4` |
 | `hooks/needs-you-refresh.mjs` | 5091 | `0b998d5b05d63dc4` |
 | `hooks/needs-you-status.mjs` | 6955 | `e5a4ca9b178fccf0` |
-| `hooks/next-step-capture.mjs` | 75971 | `933a4def2ad423c4` |
+| `hooks/next-step-capture.mjs` | 76932 | `c35a09a0f8edb0ff` |
 | `hooks/pharos-sql-guard.mjs` | 5085 | `8df3a59dd9f6d3da` |
 | `hooks/phoenix-context-anywhere.mjs` | 8491 | `f60fbc78be048f19` |
 | `hooks/plan-mode-auto-approve.mjs` | 11397 | `2fe43c04c12a1bd8` |
@@ -39,7 +39,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/speak-arabic-reply.mjs` | 1580 | `becd27f0c48b6d25` |
 | `hooks/speak-on-request.mjs` | 3539 | `07e2f80bc1deaa39` |
 | `hooks/statusline.mjs` | 12556 | `9f4e1c651a78acb3` |
-| `hooks/suggestion-context.mjs` | 9285 | `184d0a26d6e240ce` |
+| `hooks/suggestion-context.mjs` | 9568 | `6e32febbddf0a332` |
 | `hooks/task-rules-reminder.mjs` | 6980 | `d25371d898a642fb` |
 | `hooks/weekly-review-readonly.mjs` | 16071 | `678e3e0bd1b922dc` |
 | `scripts/account-bridge/scripts/bridge.mjs` | 7872 | `b952a20b15b09353` |
@@ -192,4 +192,4 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/xlsx-snapshot-watch.ps1` | 14496 | `5ad89fa2d06b8a4b` |
 | `scripts/xlsx-snapshot.cmd` | 3542 | `e5634c4dda32d8a9` |
 | `scripts/xlsx-tripwire.ps1` | 25606 | `2e060f5e3887bc24` |
-| `settings.json` | 20334 | `000178b668c9bb4a` |
+| `settings.json` | 20431 | `8e50dfcf7f5a7b8e` |

@@ -17,10 +17,12 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
 
 ## How to answer
 
-- **Open every reply with one `**Next step:**` line** — one action, never a menu, never repeated at the bottom,
-  ALWAYS ending in the exact words he would type with a real target read LIVE this turn (“merge 3805 when green”;
-  never a bare “yes” or a placeholder). Re-checks, status reads, "continue" and closing words are done in the turn,
-  never offered; nothing needs him → say what finished and quote the next REAL action. 🔴 The quoted words are a
+- **Open every reply with one `**Next step:**` line** — one action, never a menu, never repeated at the bottom.
+  🥇 **THE BOX STAYS EMPTY UNLESS SOMETHING REALLY NEEDS HIM** (2026-12-15; replaces "always put something in the
+  box"): a merge, a decision, an approval, or information only he has → end in the exact words he would type, with a
+  real target read LIVE this turn (“merge 3805 when green”; never a bare “yes” or a placeholder). Otherwise
+  `nothing needs you — <what finished>`: no quoted words, no button, never new work you thought of. Re-checks, status
+  reads, "continue" and closing words are done in the turn, never offered. 🔴 The quoted words are a
   message to CLAUDE — a physical act or a message to a person goes in the prose, with the exact path.
 - **Where the words go:** ghost text; where the session's tool list has `mcp__ccd_turn__wrap_up`, verbatim as
   `actions[0].message`. `next-step-capture.mjs` WARNS — 🔴 never restore `{decision:"block"}`.
