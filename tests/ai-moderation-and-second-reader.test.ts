@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import {
   CLOUDFLARE_EMBEDDING_BATCH,
@@ -8,6 +9,7 @@ import {
   CLOUDFLARE_EMBEDDING_MODEL,
   canCreateCloudflareEmbeddings,
   cloudflareErrorCodeFor,
+  cloudflareInputTokensFrom,
   cloudflareRefusalFrom,
   cloudflareRequestsFor,
   cloudflareVectorsFrom,
@@ -167,6 +169,34 @@ export async function runAiModerationAndSecondReaderTests() {
       (error: unknown) => error instanceof PhoenixOpenAiError && error.code === "failed" && /Max context reached/.test(error.message),
       "the log says WHY Workers AI refused, not only its status",
     );
+
+    // ── 4c · What a call read is traced, so Langfuse prices it (15 Dec 2026) ──────────────────────────
+    // The real answer's shape, measured on production: two short texts, 16 tokens, the vectors beside it.
+    const meta = (tokens: number) => ({ cost_metric_name_1: "input_tokens", cost_metric_value_1: tokens, cost_metric_name_2: null, cost_metric_value_2: null, cost_metric_name_3: null, cost_metric_value_3: null, neurons: 0.017193407 });
+    assert.equal(cloudflareInputTokensFrom({ result: { data: [], meta: meta(16) } }), 16);
+    assert.equal(cloudflareInputTokensFrom({ result: { data: [] } }), undefined, "an answer that does not say is left out, never a zero");
+    assert.equal(cloudflareInputTokensFrom({ result: { meta: { cost_metric_name_1: "output_tokens", cost_metric_value_1: 9 } } }), undefined, "only the metric named input_tokens is a token count");
+    assert.equal(cloudflareInputTokensFrom({ result: { meta: { cost_metric_name_2: "input_tokens", cost_metric_value_2: 7 } } }), 7, "whichever of the three slots carries it");
+    assert.equal(cloudflareInputTokensFrom({ result: { meta: meta(Number.NaN) } }), undefined);
+    assert.equal(cloudflareInputTokensFrom({ result: { meta: meta(-1) } }), undefined);
+    assert.equal(cloudflareInputTokensFrom(null), undefined);
+
+    const counted = await createCloudflareEmbeddings({ input: fifty, purpose: "test" }, async (_url, init) => {
+      const texts = (JSON.parse(String(init?.body)) as { text: string[] }).text;
+      return new Response(JSON.stringify({ result: { data: texts.map(() => vector(CLOUDFLARE_EMBEDDING_DIMENSIONS)), meta: meta(texts.length * 100) } }), { status: 200 });
+    });
+    assert.equal(counted.inputTokens, 5_000, "the tokens of every request the call was cut into, added up");
+    let answered2 = 0;
+    const partly = await createCloudflareEmbeddings({ input: fifty, purpose: "test" }, async (_url, init) => {
+      answered2 += 1;
+      const texts = (JSON.parse(String(init?.body)) as { text: string[] }).text;
+      const result = { data: texts.map(() => vector(CLOUDFLARE_EMBEDDING_DIMENSIONS)), ...(answered2 === 1 ? { meta: meta(100) } : {}) };
+      return new Response(JSON.stringify({ result }), { status: 200 });
+    });
+    assert.equal(partly.inputTokens, undefined, "one request that does not say leaves the total unknown, never an undercount");
+    const source = readFileSync("src/lib/ai/cloudflare-embeddings.ts", "utf8");
+    assert.ok(source.includes(`record("success", undefined, inputTokens)`), "the success record carries the total to the trace");
+    assert.ok(source.includes("...(inputTokens !== undefined ? { inputTokens } : {}),"), "the record passes it on as inputTokens, the field Langfuse prices");
   } finally {
     if (savedToken === undefined) delete process.env.CLOUDFLARE_AI_TOKEN;
     else process.env.CLOUDFLARE_AI_TOKEN = savedToken;
