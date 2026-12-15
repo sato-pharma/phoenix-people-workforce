@@ -1143,7 +1143,7 @@ export async function runPhoenixCrmManagerPlanTests(): Promise<void> {
     "a manager of record who has left, or who has no employees row at all, is skipped and the week goes on to the CEO",
   );
   assert.match(functionBody(writers, "async function readRoleRoster("), /byPerson\.get\(hrId\)/, "two spellings of one product or training manager's id plan once");
-  assert.match(writers, /Date\.now\(\) - lastGood\.readAt <= LAST_GOOD_ROSTER_MAX_AGE_MS \? lastGood\.roster : \[\]/, "the last good roster stands in for a short failure only, never for ever");
+  assert.match(writers, /Date\.now\(\) - lastGood\.readAt <= LAST_GOOD_ROSTER_MAX_AGE_MS \? lastGood\.roster : null/, "the last good roster stands in for a short failure only, never for ever");
   for (const [name, text] of [
     ["the week", functionBody(plans, "export async function transitionManagerPlan(")],
     ["the edit ask", functionBody(plans, "export async function raiseManagerPlanEdit(")],
