@@ -17,6 +17,13 @@
 // `next dev`. Best-effort by contract: nothing here throws into the call it describes or makes it wait — the
 // spans are queued and sent a few seconds later in one request.
 //
+// A SCRIPT THAT ENDS SENDS ITS SPANS FIRST (15 Dec 2026). The batch timer never keeps a process alive, so a
+// one-off script that finished inside the wait used to exit with its spans still queued: the meaning cut-off
+// measurement made 30 Cloudflare calls and 9 reached Langfuse. Now a process about to end on its own sends what
+// is queued and waits for the answer (`beforeExit`), and a script that ends itself — `process.exit`, or a
+// top-level `await` that throws — calls `await flushAiCallTraces()` first. The live app never ends, so it
+// keeps the batching unchanged.
+//
 // THE FREE PLAN: Langfuse Hobby includes 50,000 units a month and sells no more; one AI call is two units (its
 // trace and its one observation). So each server process sends at most LANGFUSE_DAILY_ANSWER_CAP answered
 // calls a Cairo day; a failed or failed-over call is always sent, because those are the ones that matter.
@@ -187,6 +194,9 @@ const capState: TraceCapState = { day: "", answered: 0 };
 let pending: OtlpSpan[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let warned = false;
+/** Sends not yet answered, so a script can wait for them before it exits. */
+const inFlight = new Set<Promise<void>>();
+let exitHookInstalled = false;
 
 function flush(config: LangfuseConfig): void {
   timer = null;
@@ -194,7 +204,7 @@ function flush(config: LangfuseConfig): void {
     const batch = pending.slice(0, LANGFUSE_MAX_BATCH);
     pending = pending.slice(LANGFUSE_MAX_BATCH);
     const { url, init } = buildLangfuseRequest(batch, config);
-    void fetch(url, { ...init, signal: AbortSignal.timeout(LANGFUSE_SEND_TIMEOUT_MS) })
+    const send: Promise<void> = fetch(url, { ...init, signal: AbortSignal.timeout(LANGFUSE_SEND_TIMEOUT_MS) })
       .then((response) => {
         // One warning a process, never a row in the error table: a tracing outage is not a Phoenix error,
         // and the first refusal (a wrong key) says everything the next thousand would.
@@ -205,8 +215,47 @@ function flush(config: LangfuseConfig): void {
       })
       .catch(() => {
         // Best-effort by contract: a lost trace costs nothing but the trace.
+      })
+      .finally(() => {
+        inFlight.delete(send);
       });
+    inFlight.add(send);
   }
+}
+
+/**
+ * Send every queued span now and wait until each send has answered or timed out (at most
+ * LANGFUSE_SEND_TIMEOUT_MS). Never throws. A script calls it before `process.exit`; the live app never needs to.
+ */
+export async function flushAiCallTraces(): Promise<void> {
+  try {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (pending.length > 0) {
+      const config = langfuseConfig();
+      if (config) flush(config);
+      else pending = [];
+    }
+    await Promise.allSettled([...inFlight]);
+  } catch {
+    // Best-effort by contract.
+  }
+}
+
+/**
+ * A process that is about to end on its own (its work is done and only the unref'd batch timer is left) sends
+ * what is queued first. The send keeps the process alive until Langfuse answers; then the queue is empty and
+ * the process ends. `beforeExit` never fires for `process.exit` or a crash — those call flushAiCallTraces().
+ */
+function installExitFlush(): void {
+  if (exitHookInstalled) return;
+  exitHookInstalled = true;
+  if (typeof process === "undefined" || typeof process.on !== "function") return;
+  process.on("beforeExit", () => {
+    if (pending.length > 0) void flushAiCallTraces();
+  });
 }
 
 /** Queue one call's trace. Never throws, never awaited, never delays the call it describes. */
@@ -217,6 +266,7 @@ export function sendAiCallTrace(record: AiCallRecord, nowMs: number = Date.now()
     if (!config) return;
     if (!takeTraceSlot(record, capState, nowMs)) return;
     pending.push(buildAiCallSpan(record, nowMs, config.environment));
+    installExitFlush();
     if (pending.length >= LANGFUSE_MAX_BATCH) {
       if (timer) clearTimeout(timer);
       flush(config);

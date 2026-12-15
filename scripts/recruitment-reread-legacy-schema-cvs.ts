@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 
 import { hasAiApiKey } from "@/lib/ai/openai-client";
 import type { AccessContext } from "@/lib/auth/permissions";
+import { flushAiCallTraces } from "@/lib/observability/langfuse-traces";
 import { defaultCvPositionKey, LEGACY_CV_POSITION_KEYS } from "@/lib/recruitment/cv-field-schemas";
 import { CvExtractionError, extractCandidateFieldsFromCv } from "@/lib/recruitment/cv-extraction";
 import { type ExtractedCandidateFields, isEmptyExtractedField } from "@/lib/recruitment/cv-extraction-fields";
@@ -348,4 +349,9 @@ async function main(): Promise<void> {
   console.log(`\nReport           : ${outPath}`);
 }
 
-await main();
+// The AI calls' Langfuse traces are sent before the script ends, a refused call's included.
+try {
+  await main();
+} finally {
+  await flushAiCallTraces();
+}
