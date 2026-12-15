@@ -602,7 +602,12 @@ export async function resolveSessionState(
   // is not what was read, and only then is a second read paid, keyed on the effective id exactly
   // as the sequential code was. Since 15 Dec 2026 the RPC keys a test account on the employee it
   // mirrors, so this is the safety net for a database that does not.
+  //
+  // A TEST ACCOUNT NEVER STANDS ON THE TEN-MINUTE COPY ALONE. When the login call failed and a recent
+  // copy answered instead, the mirrored person is still asked for live, exactly as before that change:
+  // the copy was the owner's decision for people's own sign-ins, not for a login that borrows one.
   const lifecycleGate =
+    !(servedFromRecentCopy && testPersona) &&
     String(effectiveHrId ?? "").trim() === String(bundle.employeeKey ?? "").trim()
       ? speculativeLifecycleGate
       : await resolveEmployeeLifecycleGate(supabase, effectiveHrId);

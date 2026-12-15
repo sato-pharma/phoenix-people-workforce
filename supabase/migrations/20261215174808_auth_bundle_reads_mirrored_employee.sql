@@ -6,7 +6,8 @@
 --   v_employee_key expression differs from 20261010140000; an ordinary account keys exactly as before.
 -- WHY: on 15 Dec 2026, 16:00-17:00 Cairo, 265 of the 4,741 employees reads the live app made were this second
 --   call, for one test account. The check itself is not loosened: the mirrored person is still read fresh on
---   every request, and a test account still stops the day that person leaves.
+--   every request (by the app itself when a remembered answer stands in for a failed login call), and a test
+--   account still stops the day that person leaves.
 -- SAFE IN EITHER ORDER WITH THE APP: src/lib/auth/server.ts compares the key this reports with the person it
 --   settled on and reads again only when they differ, so the code already serving needs no change.
 -- ROLLBACK: run the `create or replace function` of 20261010140000_phx_auth_session_bundle.sql again. The

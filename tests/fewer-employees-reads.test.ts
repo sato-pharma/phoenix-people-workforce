@@ -90,11 +90,11 @@ async function testAccountLoginChecks() {
   const account = (over: Row = {}): Row => ({
     hr_id: null, is_active: true, is_test_persona: true, login_id: "TEST-dm", role: "District Manager", session_version: 1, test_persona_of_hr_id: "DM-1", ...over,
   });
-  const check = async (sessionId: string, over: { account?: Row; employee?: Row | null; failed?: boolean; key?: string | null } = {}) => {
+  const check = async (sessionId: string, over: { account?: Row; allowRecentCopy?: boolean; callFails?: boolean; employee?: Row | null; failed?: boolean; key?: string | null; onRecord?: Row } = {}) => {
     let answer: string | null = null;
     const seen = await withPostgrestStandIn({
       rpc: {
-        phx_auth_session_bundle: () => ({
+        phx_auth_session_bundle: () => over.callFails ? { body: { message: "upstream request timeout" }, status: 504 } : ({
           app_session: {
             absolute_expires_at: live(), created_at: new Date().toISOString(), hr_id: null, id: sessionId, idle_expires_at: live(), last_seen_at: new Date().toISOString(),
             login_id: "TEST-dm", revoked_at: null, revoked_reason: null, role: "District Manager", session_version: 1,
@@ -105,11 +105,11 @@ async function testAccountLoginChecks() {
           employee_lookup_failed: over.failed ?? false,
         }),
       },
-      tables: { app_error_events: [], audit_logs: [], employees: [person("DM-1", null, "District Manager")] },
+      tables: { app_error_events: [], audit_logs: [], employees: [{ ...person("DM-1", null, "District Manager"), ...over.onRecord }] },
     }, async () => {
       const token = createSessionToken({ hrId: null, loginId: "TEST-dm", maxAgeSeconds: 600, role: "District Manager", sessionId, sessionVersion: 1 });
       try {
-        const state = await resolveSessionState(token, { allowRecentCopy: false });
+        const state = await resolveSessionState(token, { allowRecentCopy: over.allowRecentCopy ?? false });
         answer = state ? String(state.access.hrId).toUpperCase() : "refused";
       } catch {
         answer = "try again";
@@ -124,6 +124,11 @@ async function testAccountLoginChecks() {
   assert.deepEqual(await check("persona-5", { key: "DM-9" }), ["DM-1", 1], "nor is an answer about somebody else");
   assert.deepEqual(await check("persona-6", { account: account({ hr_id: "DM-1" }) }), ["refused", 0], "a test account with an HR id of its own is still refused");
   assert.deepEqual(await check("persona-7", { account: account({ test_persona_of_hr_id: null }), employee: null, key: null }), ["refused", 0], "and one that mirrors nobody");
+
+  // The login call is down: the answer accepted a moment ago may stand in for it, but not for the mirrored person.
+  assert.deepEqual(await check("persona-8", { allowRecentCopy: true }), ["DM-1", 0], "accepted live, and remembered");
+  assert.deepEqual(await check("persona-8", { allowRecentCopy: true, callFails: true }), ["DM-1", 1], "on the remembered answer she is still asked for live");
+  assert.deepEqual(await check("persona-8", { allowRecentCopy: true, callFails: true, onRecord: { employment_status: "resigned", last_working_date: "2026-01-01" } }), ["refused", 1], "so a test account stops at once when that person leaves, outage or not");
 }
 
 export async function runFewerEmployeesReadsTests() {
