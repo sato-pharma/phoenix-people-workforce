@@ -52,12 +52,14 @@ The calendar has three tabs: **Month · Count days · Add days**. The arithmetic
 - `GET /api/employees/quick-card?q=` uses the same read check as `GET /api/employees`. It returns at most
   eight cards and never a directory row.
 - Who a seat finds is `quickCardPeopleForAccess` (`src/lib/employees/quick-card-access.ts`), shared with
-  "Save contact": the people its own employee directory shows it. The Talent Acquisition seat
-  (`HR Resourcing`) is the one exception (owner, 15 Dec 2026: "whatever she puts in the search only her
-  name appears"). She has no personnel records, so that filter returned her own row alone; the card now
-  finds everyone who works here for her, and no leavers, which is what her full organogram already
-  shows. Her Employee Master and every record behind it are unchanged. The Employee 360 link is left off
-  a card whose report would refuse her (anyone but a medical rep).
+  "Save contact": the people its own employee directory shows it. Four seats are the
+  exception: Talent Acquisition (`HR Resourcing`; owner, 15 Dec 2026: "whatever she puts in the search
+  only her name appears") and, the same day, the CEO, the Finance Manager and the SFE Manager. None of them
+  has personnel records, so that filter returned their own row alone; the card now finds everyone who
+  works here for them, and no leavers, which is what their full organogram already shows. Their Employee
+  Master and every record behind it are unchanged.
+- The Employee 360 link is left off a card whose report would refuse the viewer. Talent Acquisition opens
+  medical reps only, the CEO and the SFE Manager the whole field force, the Finance Manager nobody.
 - `toQuickCard` (`src/lib/employees/quick-card.ts`) copies the card's fields by name: the display name
   (never the legal full name), the HR ID, the title, the department, line and area, the manager, the
   status, the hire date with length of service, a probation end still ahead, and an Employee 360 link.
