@@ -249,6 +249,13 @@ node scripts/ai-evals.mjs --list                   # the case ids
 - Adding a case: append it to `evals/cases/support-bot.mjs` or `evals/cases/cv-screening.mjs` with at least
   two checks; `tests/ai-evals-suite.test.ts` (in the ordinary suite, no AI) checks the shape.
 
+## Dead code, accessibility and page speed (Knip, axe-core, Lighthouse)
+
+Knip lists code nothing uses (`pnpm run report:dead-code`, a report that never gates). axe-core runs inside
+the four fit harnesses, and in the browser pane as `window.__axe()`. Lighthouse reads production's page
+speed once a day inside the synthetic journeys, numbers only. The full account is in
+[dev-quality-tools.md](dev-quality-tools.md).
+
 ## Test Categories
 
 | Category | Examples |

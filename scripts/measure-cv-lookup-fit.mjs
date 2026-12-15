@@ -44,6 +44,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
+import { AXE_WIDTHS, auditAccessibility, axePaneScript } from "./lib/fit-harness-axe.mjs";
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
 // A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
@@ -210,7 +211,7 @@ const resultsHtml = renderToStaticMarkup(
  * lookup. Only its GEOMETRY matters here: the widths, the paddings and the three `.admin-shell`
  * rules. If the shell's chain changes, both harnesses change together.
  */
-function harness(css) {
+function harness(css, paneTag = "") {
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CV Lookup fit harness</title><style>${css}</style></head>
 <body>
@@ -228,6 +229,7 @@ ${resultsHtml}
     </div>
   </div>
 </div>
+${paneTag}
 </body></html>`;
 }
 
@@ -424,7 +426,8 @@ const WIDTHS = [375, 768, 1024, 1280, 1440, 1920];
 // ── Run ─────────────────────────────────────────────────────────────────────────────────────────
 
 const { candidateCount, css } = await compileCss(harness(""));
-const html = harness(css);
+// --serve carries axe, so `await window.__axe()` runs in the browser pane as on the other three harnesses.
+const html = harness(css, SERVE_ONLY ? axePaneScript() : "");
 
 const server = http.createServer((_request, response) => {
   response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -552,6 +555,13 @@ for (const width of WIDTHS) {
   if (!desktop && reading.cardRadius !== "0px") {
     fail(`${width}px: a mobile card's computed border-radius is "${reading.cardRadius}", not 0px.`);
   }
+}
+
+// Accessibility (axe-core) at the phone and at a laptop, on the same page the fit was read from.
+for (const width of AXE_WIDTHS) {
+  await page.setViewportSize({ height: 900, width });
+  console.log(`  ${String(width).padStart(4)}px  accessibility`);
+  await auditAccessibility(page, { label: `${width}px`, fail });
 }
 
 await browser.close();

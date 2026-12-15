@@ -35,6 +35,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
+import { AXE_WIDTHS, auditAccessibility } from "./lib/fit-harness-axe.mjs";
 import { paneMeasureScript } from "./lib/fit-harness-pane.mjs";
 import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
 
@@ -497,6 +498,13 @@ for (const width of WIDTHS) {
         `The square-edge golden rule is no round or semi-round corners, anywhere.`,
     );
   }
+}
+
+// Accessibility (axe-core) at the phone and at a laptop, on the same page the fit was read from.
+for (const width of AXE_WIDTHS) {
+  await page.setViewportSize({ height: 900, width });
+  console.log(`  ${String(width).padStart(4)}px  accessibility`);
+  await auditAccessibility(page, { label: `${width}px`, fail });
 }
 
 await browser.close();

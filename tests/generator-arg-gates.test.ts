@@ -53,6 +53,7 @@ const GATED = [
   "scripts/export-backup-local.mjs",
   "scripts/export-derived-tables.mjs",
   "scripts/generate-cairo-zone-transitions.mjs",
+  "scripts/lighthouse-production.mjs",
   "scripts/optimize-brand-assets.mjs",
   "scripts/phase14-controlled-mutation-smoke.mjs",
   "scripts/run-tests-sharded.mjs",
