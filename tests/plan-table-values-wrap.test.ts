@@ -68,4 +68,12 @@ export function runPlanTableValuesWrapTests() {
     !/className=\{`\$\{tableSelectClass\} mb-1\.5`\}/.test(workspace),
     "the line dropdown's margin is back in its className; on a wrapValue field it shrinks the field",
   );
+
+  // ---------------------------------------------------------------------------
+  // The last heading fits its column. Measured 2026-12-15 at 1440px: the word "ACTIONS" is 66px in
+  // the shell's heading style and its padding 24px, so 5.5rem (88px) broke it as "ACTION / S".
+  // ---------------------------------------------------------------------------
+  const activities = workspace.slice(workspace.indexOf("data-portal-desktop-table>"), workspace.indexOf(">Actions</th>"));
+  const actionsWidth = activities.match(/<col className="w-\[([\d.]+)rem\]" \/>\s*<\/colgroup>/)?.[1];
+  assert.ok(Number(actionsWidth) >= 6, `the Actions column needs 6rem or more to hold its own heading; it is ${actionsWidth}rem`);
 }
