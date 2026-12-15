@@ -1024,7 +1024,8 @@ export type DirectSalesReconciliationResult = {
 
 /**
  * Where a venue validation photo was taken for: the Direct Order desk, or Marketing's pharmacy or customer
- * capture. `venue_location` is the card of a location on record, which has no photo (owner, 2026-12-15).
+ * capture. `venue_location` is the card of a location on record: a map point and where it came from, shown when
+ * no photo of the pharmacy taken there is on the screen (owner, 2026-12-15).
  */
 export type DirectOrderVenueValidationPhotoSource = "direct_order_claim" | "marketing_pharmacy" | "marketing_customer" | "venue_location";
 
