@@ -3486,6 +3486,11 @@ import { runTrainingBadgesTests } from "./training-badges.test.ts";
 import { runClosingDetailsBrowserFilterTests } from "./closing-details-browser-filter.test.ts";
 import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
 import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
+import { runArabicFoldTests } from "./arabic-fold.test.ts";
+import { runTelegramMiniAppTests } from "./telegram-mini-app.test.ts";
+import { runRecruitmentIndexnowTests } from "./recruitment-indexnow.test.ts";
+import { runCvDoclingTests } from "./cv-docling.test.ts";
+import { runSearchConsoleIndexWatchTests } from "./search-console-index-watch.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13626,6 +13631,11 @@ await runTest("Training passed badges (15 Dec 2026): HR records a pass (a named 
 await runTest("Monthly Closing Details filtered in the browser (DuckDB-WASM): user text is always a bound parameter, an unknown column is refused, nothing ever sums, averages, groups or counts a figure, the rows are the Details loader's own, and the engine is served from our origin and loaded only on demand", runClosingDetailsBrowserFilterTests);
 await runTest("CV meaning search, two halves merged (15 Dec 2026): Claude's widened words (typed text first, contact-like words dropped, capped; more words matched ranks higher) and the pgvector meaning vectors run at once and merge by rank, a CV found both ways first with both reasons; unavailable only when both halves are down; the CV Lookup gate is asserted in both halves before any AI call; a CV is read for meaning from professional content only and never from the job applied for alone; the route keeps the fence, the audit row and the throttled background refresh; the vector table stays away from the browser roles", runCvMeaningSearchTests);
 await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
+await runTest("Arabic name fold (alef, yaa, taa marbuta, diacritics; the SQL fold matches the TS fold)", runArabicFoldTests);
+await runTest("Telegram Mini App (signed init data, freshness, linked approver, money stays on its screen)", runTelegramMiniAppTests);
+await runTest("IndexNow ping after a careers card is published or closed (satopharma.com addresses only, after the website answered, never fails the press)", runRecruitmentIndexnowTests);
+await runTest("Docling CV reader (dormant until DOCLING_URL; https only off this machine; any failure falls back to the local reader)", runCvDoclingTests);
+await runTest("Search Console: every open careers page is checked on Google weekly, never by email", runSearchConsoleIndexWatchTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

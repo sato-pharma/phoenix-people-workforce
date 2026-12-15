@@ -15,6 +15,7 @@ import { JobPostTooLongError, renderJobPostPng } from "@/lib/recruitment/job-pos
 import { getJobPostTitle, saveJobPostTitleArabic } from "@/lib/recruitment/job-posts/service";
 import { JOB_POST_CAREERS, jobPostFileStem, jobPostForArea } from "@/lib/recruitment/job-posts/templates";
 import { coerceAreaNoun, coerceAreas, coerceTextEdits, coerceTitleDraft, contentFromDraft, postRequestViolations } from "@/lib/recruitment/job-posts/titles";
+import { indexNowUrlsFor, pingIndexNow } from "@/lib/recruitment/job-posts/indexnow";
 import { careersApplyUrl, publishJobCardToWebsite, WebsiteCareersError } from "@/lib/recruitment/job-posts/website";
 import { cardTitle, publishCardViolations } from "@/lib/recruitment/job-posts/website-cards";
 import { NEW_CHANNEL_APPLY_WHATSAPP_NUMBER } from "@/lib/recruitment/outreach/job-post-channels";
@@ -108,6 +109,9 @@ export async function POST(request: Request) {
       newValues: { action: "publish", area, design: own ? "own picture" : template, location: card.location, slug: published.slug, title: card.titleEn },
       summary: `Published “${card.titleEn}” to the careers page`,
     });
+
+    // The card is up: tell the search engines (IndexNow). Never throws, never fails the press.
+    await pingIndexNow(indexNowUrlsFor(published.slug));
 
     return Response.json({ applyUrl: careersApplyUrl(published.slug), id: published.id, slug: published.slug, success: true, title: card.titleEn });
   } catch (error) {

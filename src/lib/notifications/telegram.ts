@@ -44,7 +44,7 @@ export type TelegramWebhookStatus = {
   urlMatchesExpected: boolean | null;
 };
 
-function telegramBotToken() {
+export function telegramBotToken() {
   return process.env.TELEGRAM_BOT_TOKEN?.trim() || null;
 }
 
@@ -487,7 +487,10 @@ export async function sendTelegramNotification(input: TelegramSendInput): Promis
   const actionButtons = buildTelegramButtons(input);
   if (actionButtons.error) return { reason: actionButtons.error, skipped: true };
   const oneTapRow = input.oneTap ? oneTapButtonRow(input.oneTap, telegramOneTapSecret(), new Date()) : null;
-  if (oneTapRow) void ensureTelegramCallbackUpdates();
+  if (oneTapRow) {
+    void ensureTelegramCallbackUpdates();
+    void ensureTelegramMiniAppMenuButton();
+  }
   const keyboard: InlineButton[][] = [
     ...(oneTapRow ? [oneTapRow] : []),
     ...(actionButtons.buttons ?? []).map((button) => [button]),
@@ -585,6 +588,43 @@ export function ensureTelegramCallbackUpdates(): Promise<boolean> {
   callbackUpdatesCheck = { at: now, done };
   void done.then((ok) => {
     if (ok && callbackUpdatesCheck) callbackUpdatesCheck.at = Number.POSITIVE_INFINITY;
+  });
+  return done;
+}
+
+/** The Phoenix path the bot's menu button opens: the Approvals Mini App (telegram-mini-app/). */
+export const TELEGRAM_MINI_APP_PATH = "/telegram-app";
+/** The menu button's words in the chat. */
+export const TELEGRAM_MINI_APP_BUTTON_TEXT = "Approvals";
+
+let miniAppMenuCheck: { at: number; done: Promise<boolean> } | null = null;
+
+/**
+ * Puts the Approvals Mini App on the bot's menu button (15 Dec 2026), the same way the callback check
+ * above repairs the webhook: once per process (again after 10 minutes if it failed), and ONLY on the
+ * server whose own address the webhook is registered to — staging and a laptop never move the button
+ * of the production bot. Leaves a button that already opens this address alone.
+ */
+export function ensureTelegramMiniAppMenuButton(): Promise<boolean> {
+  const now = Date.now();
+  if (miniAppMenuCheck && (now - miniAppMenuCheck.at < CALLBACK_CHECK_RETRY_MS)) return miniAppMenuCheck.done;
+  const done = (async () => {
+    const info = await callTelegram<{ url?: string }>("getWebhookInfo");
+    if (!info.ok) return false;
+    const expectedUrl = expectedTelegramWebhookUrl();
+    if (!expectedUrl || String(info.result?.url ?? "").trim() !== expectedUrl) return false;
+    const appUrl = phoenixActionUrl(TELEGRAM_MINI_APP_PATH);
+    if (!appUrl || !appUrl.startsWith("https://")) return false;
+    const current = await callTelegram<{ type?: string; web_app?: { url?: string } }>("getChatMenuButton", {});
+    if (current.ok && current.result?.type === "web_app" && current.result.web_app?.url === appUrl) return true;
+    const set = await callTelegram("setChatMenuButton", {
+      menu_button: { text: TELEGRAM_MINI_APP_BUTTON_TEXT, type: "web_app", web_app: { url: appUrl } },
+    });
+    return set.ok;
+  })().catch(() => false);
+  miniAppMenuCheck = { at: now, done };
+  void done.then((ok) => {
+    if (ok && miniAppMenuCheck) miniAppMenuCheck.at = Number.POSITIVE_INFINITY;
   });
   return done;
 }
