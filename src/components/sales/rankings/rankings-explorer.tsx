@@ -20,7 +20,7 @@
 
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, Crosshair, Search, Users } from "lucide-react";
+import { BarChart3, ChevronDown, Crosshair, Search, Users } from "lucide-react";
 
 import {
   AchievementMeter,
@@ -351,11 +351,16 @@ function BoardTable({ entries, showLine }: { entries: readonly RankingEntry[]; s
         </table>
       </div>
 
-      {/* Anything narrower: one card each, never a table — the columns merge instead of scrolling. */}
+      {/* Anything narrower: one card each, never a table — the columns merge instead of scrolling.
+          🔒 EVERY CARD KEEPS 16px ON BOTH SIDES — the panel's own header inset (SectionCard's px-4).
+          The body has no padding of its own, so a card without px-4 put the ▲ move and the EGP
+          figure flush on the panel's right border: measured 2026-12-15 at 375px, 0px on the right
+          against 15px on the left. A podium card's 3px edge is taken out of its left inset
+          (pl-[13px]), so its rank tile lines up with the cards below it. */}
       <ul className="divide-y divide-slate-100 @min-[660px]:hidden">
         {entries.map((entry) => (
           <li
-            className={cn("flex items-start gap-3 py-3", PODIUM_EDGE[entry.rank] && `${PODIUM_EDGE[entry.rank]} pl-3`)}
+            className={cn("flex items-start gap-3 px-4 py-3", PODIUM_EDGE[entry.rank] && `${PODIUM_EDGE[entry.rank]} pl-[13px]`)}
             key={entry.key}
           >
             <RankTile rank={entry.rank} />
@@ -421,7 +426,12 @@ export function RankingsExplorer({ data }: { data: RankingsPageData }) {
       .join(" · ");
   }, [data.filters.lines, data.lineOptions]);
 
-  const leader = data.boards.overall[0] ?? null;
+  // What the Manager box shows: the same text its <select> would, so the two can never disagree.
+  const chosenManagerLabel = data.filters.manager
+    ? (data.managerOptions.find((option) => option.value === data.filters.manager)?.label ?? data.filters.manager)
+    : "All managers";
+
+  const leader =data.boards.overall[0] ?? null;
   const focus = data.focus;
   // The two cards at the top: the searched person's own standing, or — with no search — the name
   // holding the board, so the pair always says something true about what is on screen.
@@ -564,12 +574,21 @@ export function RankingsExplorer({ data }: { data: RankingsPageData }) {
               chips: every District, Regional and National Sales Manager above the board is offered,
               which is far more names than a chip row can carry legibly. */}
           {data.managerOptions.length > 0 || data.filters.manager ? (
+            /* 🔒 THE CHOSEN MANAGER IS SHOWN IN FULL, NEVER CUT. A closed <select> prints its choice on
+               one line it cannot wrap, and a manager's full name does not fit a phone: measured
+               2026-12-15 at 375px, "Muhammad Muhammad AlMinshawy AbualMaati Muhammad Ismail" needs
+               485px and the box had 176, so it read "Muhammad Muhamm". The native <select> stays —
+               it is what opens the phone's own picker and what a screen reader announces — but it is
+               laid transparently over a box that WRAPS the chosen name (aria-hidden, so the name is
+               read once). On a phone the label sits on its own line so the box gets the full width. */
             <label className="flex flex-wrap items-center gap-2">
-              <span className="whitespace-nowrap text-phx-sm font-black uppercase tracking-[0.18em] text-slate-500">Manager</span>
-              <span className="min-w-0 flex-1 sm:max-w-xs">
+              <span className="basis-full whitespace-nowrap text-phx-sm font-black uppercase tracking-[0.18em] text-slate-500 sm:basis-auto">
+                Manager
+              </span>
+              <span className="relative min-w-0 flex-1 sm:max-w-xs">
                 <select
                   aria-label="Filter by manager"
-                  className={phxSelectClassName}
+                  className={cn(phxSelectClassName, "peer absolute inset-0 h-full opacity-0")}
                   onChange={(event) => push({ manager: event.target.value })}
                   value={data.filters.manager ?? ""}
                 >
@@ -583,6 +602,16 @@ export function RankingsExplorer({ data }: { data: RankingsPageData }) {
                     </option>
                   ))}
                 </select>
+                <span
+                  aria-hidden
+                  className={cn(
+                    phxSelectClassName,
+                    "pointer-events-none flex h-auto min-h-10 items-center justify-between gap-2 py-2 peer-focus:border-orange-500 peer-focus:ring-2 peer-focus:ring-orange-500/20",
+                  )}
+                >
+                  <span className="min-w-0 break-words leading-snug">{chosenManagerLabel}</span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
+                </span>
               </span>
             </label>
           ) : null}
@@ -594,7 +623,12 @@ export function RankingsExplorer({ data }: { data: RankingsPageData }) {
               push({ q: queryDraft });
             }}
           >
-            <span className="whitespace-nowrap text-phx-sm font-black uppercase tracking-[0.18em] text-slate-500">Person</span>
+            {/* On a phone the label takes its own line, as Manager's does: beside the box and the
+                Search button it left the box 96px, and "Search a name" needs 103 — measured
+                2026-12-15 at 375px, the hint read "Search a nam". */}
+            <span className="basis-full whitespace-nowrap text-phx-sm font-black uppercase tracking-[0.18em] text-slate-500 sm:basis-auto">
+              Person
+            </span>
             <span className="flex min-w-0 flex-1 items-center gap-2 border border-slate-200 bg-white px-3 py-1.5 sm:max-w-xs">
               <Search aria-hidden className="h-4 w-4 shrink-0 text-slate-400" />
               <input
