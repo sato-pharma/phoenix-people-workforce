@@ -17,6 +17,7 @@ import { buildMilestonePrintHistoryWorkbook } from "@/lib/milestones/print-histo
 import {
   MilestoneSpecError,
   birthdayCitation,
+  addDays,
   birthdayEyebrow,
   birthdaySpec,
   birthdayTileNumeral,
@@ -24,6 +25,7 @@ import {
   calendarMilestoneSpecs,
   firstSatoBirthday,
   formatMilestoneSpec,
+  formatPlainDateIso,
   monthDayOf,
   parseMilestoneSpec,
   satoBirthdayOrdinal,
@@ -365,4 +367,30 @@ export async function runMilestonePrintHistoryAndPagingTests() {
   assert.ok(Buffer.isBuffer(workbook) && workbook.length > 0, "the export produces bytes");
   assert.equal(workbook[0], 0x50, "the export is a ZIP (xlsx) — byte 0 is 'P'");
   assert.equal(workbook[1], 0x4b, "the export is a ZIP (xlsx) — byte 1 is 'K'");
+
+  // ── A: the default window opens, and a read that fails never reads as "nobody" ─────────────────
+  // The default look-back is addDays(today, -90). addDays only carried forwards, so it asked the
+  // database for "2026-12--75", and the page answered "No cards were printed" (15 Dec 2026).
+  const back = (year: number, month: number, day: number, days: number) =>
+    formatPlainDateIso(addDays({ year, month, day }, days));
+  assert.equal(back(2026, 12, 15, -90), "2026-09-16", "ninety days back crosses three months");
+  assert.equal(back(2027, 1, 1, -1), "2026-12-31", "and the year end");
+  assert.equal(back(2028, 3, 1, -1), "2028-02-29", "and a leap day");
+  assert.equal(back(2026, 12, 15, 0), "2026-12-15", "no days is the same day");
+  assert.equal(back(2026, 12, 15, 90), "2027-03-15", "forwards is unchanged");
+  const root = process.cwd();
+  const ledger = readFileSync(join(root, "src", "lib", "milestones", "ledger.ts"), "utf8");
+  const reader = ledger.slice(
+    ledger.indexOf("export async function loadMilestonePrintHistory("),
+    ledger.indexOf("export async function loadSeenOccurrenceKeys("),
+  );
+  assert.match(reader, /throw error;/, "a history read that fails is passed on, so the page can say so");
+  assert.doesNotMatch(reader, /return \[\];/, "never swapped for an empty list");
+  const screen = readFileSync(join(root, "src", "components", "milestones", "milestones-workspace.tsx"), "utf8");
+  const failed = screen.indexOf(") : historyFailed ? (");
+  assert.ok(failed > 0 && failed < screen.indexOf("No cards were printed{"), "the failure is told before the empty message can be");
+
+  // ── The due list speaks in one voice: "Three years" beside "First year" ────────────────────────
+  const serviceSource = readFileSync(join(root, "src", "lib", "milestones", "service.ts"), "utf8");
+  assert.match(serviceSource, /specLabel: sentenceCase\(milestoneStripLabel\(hit\.spec\)\)/, "a counted milestone starts with a capital");
 }

@@ -75,6 +75,8 @@ export function runRecruitmentHiringAnalyticsLayoutTests() {
   // A candidate's source is stored as a code; the table and the phone cards printed "interview_calendar" (15 Dec 2026).
   assert.equal((view.match(/\{intakeSourceLabel\(channel\.channel\)\}/g) ?? []).length, 2, "both show the source in words");
   assert.doesNotMatch(view, />\{channel\.channel\}</, "and neither prints the stored code");
+  // The "Fastest channel to answer" tile was the third place, and was missed the first time.
+  assert.match(view, /\{best \? intakeSourceLabel\(best\.channel\) : "no answers yet"\}/, "the tile shows it in words too");
 
   // ── the count and its share are not neighbours on one line ──────────────────────────────────
   //

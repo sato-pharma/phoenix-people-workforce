@@ -391,6 +391,11 @@ export async function runMilestoneCardTests() {
   assert.ok(!workspace.includes("overflow-x-auto"), "nothing on the milestones screen scrolls sideways");
   assert.ok(workspace.includes("table-fixed") && workspace.includes("<colgroup>"), "the due list is a fixed table");
   assert.ok(workspace.includes("sm:hidden"), "and it becomes cards on a phone");
+  // The admin shell draws a line round every cell, so a cell with no left padding prints its first
+  // letter on that line. Both tables did, in every column (15 Dec 2026).
+  const cells = workspace.match(/<t[hd]\b[^>]*>/g) ?? [];
+  assert.equal(cells.length, 16, "the due list and the printed history: four columns each, head and body");
+  assert.deepEqual(cells.filter((cell) => !/\bpx-3\b/.test(cell)), [], "every cell keeps its text off the cell line");
   assert.doesNotMatch(
     workspace.replace(/rounded-none/g, ""),
     /\brounded-/,

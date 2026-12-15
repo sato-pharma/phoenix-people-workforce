@@ -33,6 +33,7 @@ import {
 } from "@/components/sales/target-visuals";
 import { phxSelectClassName } from "@/components/ui/form-tokens";
 import { cn } from "@/lib/utils";
+import { windowCaption } from "@/lib/business-review/period-format";
 import type { RankingEntry, RankingWindowMode } from "@/lib/sales/rankings";
 import type { RankingOption, RankingsPageData } from "@/lib/sales/rankings-page";
 
@@ -485,7 +486,7 @@ export function RankingsExplorer({ data }: { data: RankingsPageData }) {
             <p className="text-phx-xs font-black uppercase tracking-[0.24em] text-orange-600">Commercial Performance</p>
             <h1 className="mt-1 text-3xl font-black leading-tight tracking-tight text-slate-900 sm:text-[2.2rem]">Rankings</h1>
             <p className="mt-2 text-sm text-slate-600">
-              {data.window.label} · {data.window.rangeLabel} · {scopeLabel} · Monthly Closing, published months only
+              {windowCaption(data.window.label, data.window.rangeLabel)} · {scopeLabel} · Monthly Closing, published months only
             </p>
           </div>
           <dl className="flex flex-wrap items-end gap-x-6 gap-y-3">

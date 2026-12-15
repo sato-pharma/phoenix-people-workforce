@@ -173,9 +173,9 @@ export type MilestonePrintHistoryRow = {
  * the "already printed" badge answers only "in the current thirty days"; a Super Admin looking back
  * at last quarter's cards needs the log surfaced.
  *
- * 🔴 FAILS TOWARDS AN EMPTY LIST, never a throw. A history view that cannot read the log shows
- * nothing rather than breaking the page; the log is a record, not a control, so a read failure must
- * not cost anyone the rest of the module.
+ * 🔴 A FAILED READ THROWS, so the page can say the log could not be read. It returned an empty list
+ * until 15 Dec 2026, and the page then stated "No cards were printed" over a log holding 102. Nothing
+ * else on the page is lost: only the history panel and its XLSX ask for this, and only on a click.
  *
  * EVERY row of the window is read, page by page. This is a record a Super Admin looks back through,
  * and the XLSX carries the same rows, so a fixed row ceiling would silently drop the OLDEST prints of
@@ -205,7 +205,7 @@ export async function loadMilestonePrintHistory(
     return data.filter((row) => Boolean(row.subject_hr_id));
   } catch (error) {
     logWarning("Milestone print history unreadable", { error, labels: { event: "milestone_print_history_failed" } });
-    return [];
+    throw error;
   }
 }
 

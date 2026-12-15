@@ -438,7 +438,7 @@ export function HiringAnalyticsView({ report }: { report: HiringAnalytics }) {
             icon: <Clock3 aria-hidden="true" className="h-4 w-4" />,
             label: "Fastest channel to answer",
             tone: "orange",
-            value: <span className="break-words">{best ? best.channel : "no answers yet"}</span>,
+            value: <span className="break-words max-sm:text-base">{best ? intakeSourceLabel(best.channel) : "no answers yet"}</span>,
           },
           {
             description:

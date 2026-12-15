@@ -420,15 +420,17 @@ export function HrCalendar({ canPrintCards, initialData, initialError }: Props) 
             </SearchableSelect>
           </label>
 
-          <label className="relative block">
-            <span className="sr-only">Search events</span>
-            <Search className="pointer-events-none absolute left-3 top-9 h-4 w-4 text-phx-ink-soft" />
-            <Input
-              className="pl-9"
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search name, HR ID, manager"
-              value={query}
-            />
+          <label className="block">
+            <span className="mb-1.5 block text-phx-xs font-black uppercase tracking-[0.14em] text-phx-ink-soft">Search</span>
+            <span className="relative block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-phx-ink-soft" />
+              <Input
+                className="pl-9"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Name, HR ID, manager"
+                value={query}
+              />
+            </span>
           </label>
 
           <label className="block">

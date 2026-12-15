@@ -390,6 +390,7 @@ export function MilestonesWorkspace({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<MilestonePrintHistoryEntry[] | null>(null);
   const [historyBusy, setHistoryBusy] = useState(false);
+  const [historyFailed, setHistoryFailed] = useState(false);
   // The window the table and the export both read. Empty means the server's default (last 90 days
   // through today, Cairo). `applied` is the window the shown rows actually belong to, so the caption
   // and the "Reset" affordance describe what is on screen, not what is typed but not yet applied.
@@ -1069,9 +1070,9 @@ export function MilestonesWorkspace({
     return qs ? `?${qs}` : "";
   }, []);
 
-  /** Read the print log for an explicit window. Silent on failure — a log that will not read shows
-   *  nothing rather than breaking the page. Records the window the shown rows belong to. Takes the
-   *  window as arguments so a "Reset" can fetch the default without waiting for a state update. */
+  /** Read the print log for an explicit window. A log that will not read SAYS so in its own panel —
+   *  never "no cards were printed". Records the window the shown rows belong to. Takes the window as
+   *  arguments so a "Reset" can fetch the default without waiting for a state update. */
   const fetchHistory = useCallback(
     async (from: string, to: string) => {
       setHistoryBusy(true);
@@ -1085,9 +1086,11 @@ export function MilestonesWorkspace({
         };
         setHistory(Array.isArray(payload?.entries) ? payload.entries : []);
         setHistoryApplied({ from: payload?.from ?? "", to: payload?.to ?? "" });
+        setHistoryFailed(false);
       } catch {
-        setHistory([]);
+        setHistory(null);
         setHistoryApplied(null);
+        setHistoryFailed(true);
       } finally {
         setHistoryBusy(false);
       }
@@ -1343,10 +1346,10 @@ export function MilestonesWorkspace({
               </colgroup>
               <thead>
                 <tr className="border-b border-slate-200 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-2 pr-2" aria-label="Tick to print" />
-                  <th className="py-2 pr-3">Name</th>
-                  <th className="py-2 pr-3">Milestone</th>
-                  <th className="py-2">Date</th>
+                  <th className="px-3 py-2" aria-label="Tick to print" />
+                  <th className="px-3 py-2">Name</th>
+                  <th className="px-3 py-2">Milestone</th>
+                  <th className="px-3 py-2">Date</th>
                 </tr>
               </thead>
               <tbody>
@@ -1360,7 +1363,7 @@ export function MilestonesWorkspace({
                   >
                     {/* 🔴 stopPropagation, or ticking fires the row's pick() and throws away the card
                         being composed. */}
-                    <td className="py-2 pr-2">
+                    <td className="px-3 py-2">
                       {canExport ? (
                         <input
                           aria-label={`Tick ${entry.displayName} for printing`}
@@ -1372,7 +1375,7 @@ export function MilestonesWorkspace({
                         />
                       ) : null}
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="px-3 py-2">
                       <span className="block break-words font-semibold text-slate-900">
                         {entry.displayName}
                         {entry.printed ? (
@@ -1383,8 +1386,8 @@ export function MilestonesWorkspace({
                       </span>
                       <span className="block break-words text-[11px] text-slate-500">{entry.roleLine}</span>
                     </td>
-                    <td className="py-2 pr-3 break-words text-slate-800">{entry.specLabel}</td>
-                    <td className="py-2 break-words text-slate-800">
+                    <td className="px-3 py-2 break-words text-slate-800">{entry.specLabel}</td>
+                    <td className="px-3 py-2 break-words text-slate-800">
                       {longDate(entry.on)}
                       <span className="block text-[11px] text-slate-500">{whenText(entry.daysAway)}</span>
                     </td>
@@ -1912,6 +1915,10 @@ export function MilestonesWorkspace({
             </div>
             {historyBusy ? (
               <p className="text-[13px] text-slate-600">Reading the log…</p>
+            ) : historyFailed ? (
+              <p className="text-[13px] text-rose-700">
+                The print log could not be read just now. Close this panel and open it again.
+              </p>
             ) : !history || history.length === 0 ? (
               <p className="text-[13px] text-slate-600">
                 No cards were printed{historyRangeCaption ? ` ${historyRangeCaption}` : " in the last 90 days"}.
@@ -1930,10 +1937,10 @@ export function MilestonesWorkspace({
                   </colgroup>
                   <thead>
                     <tr className="border-b border-slate-200 text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                      <th className="py-2 pr-3">Printed</th>
-                      <th className="py-2 pr-3">Employee</th>
-                      <th className="py-2 pr-3">Occasion</th>
-                      <th className="py-2">Milestone date</th>
+                      <th className="px-3 py-2">Printed</th>
+                      <th className="px-3 py-2">Employee</th>
+                      <th className="px-3 py-2">Occasion</th>
+                      <th className="px-3 py-2">Milestone date</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1942,13 +1949,13 @@ export function MilestonesWorkspace({
                         className="border-b border-slate-100 align-top text-[13px]"
                         key={`${row.printedAtIso}-${row.subjectHrId}-${index}`}
                       >
-                        <td className="py-2 pr-3 break-words text-slate-800">{row.printedAt}</td>
-                        <td className="py-2 pr-3 break-words text-slate-900">
+                        <td className="px-3 py-2 break-words text-slate-800">{row.printedAt}</td>
+                        <td className="px-3 py-2 break-words text-slate-900">
                           {row.subjectName}
                           <span className="block text-[11px] text-slate-500">by {row.actorName}</span>
                         </td>
-                        <td className="py-2 pr-3 break-words text-slate-800">{row.occasion}</td>
-                        <td className="py-2 break-words text-slate-800">{row.milestoneOn}</td>
+                        <td className="px-3 py-2 break-words text-slate-800">{row.occasion}</td>
+                        <td className="px-3 py-2 break-words text-slate-800">{row.milestoneOn}</td>
                       </tr>
                     ))}
                   </tbody>

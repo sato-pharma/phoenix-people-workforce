@@ -290,9 +290,21 @@ export function milestoneDate(hire: PlainDate, spec: MilestoneSpec): PlainDate {
   return { year, month, day: Math.min(hire.day, daysInMonth(year, month)) };
 }
 
+/**
+ * `days` may be negative. It once only carried FORWARDS, so the print history's "last 90 days" came
+ * out as `2026-12--75`, the read was refused, and the page said no cards had been printed (15 Dec 2026).
+ */
 export function addDays(date: PlainDate, days: number): PlainDate {
   let { year, month, day } = date;
   day += days;
+  while (day < 1) {
+    month -= 1;
+    if (month < 1) {
+      month = 12;
+      year -= 1;
+    }
+    day += daysInMonth(year, month);
+  }
   for (;;) {
     const size = daysInMonth(year, month);
     if (day <= size) break;

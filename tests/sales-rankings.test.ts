@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { windowCaption } from "../src/lib/business-review/period-format.ts";
 import {
   buildRankingBoards,
   rankingWindow,
@@ -179,6 +180,16 @@ export function runSalesRankingsTests() {
   assert.equal(rankingWindow("month", "2026-12", published)?.anchor, "2026-08", "an unpublished anchor falls back, never empties");
   assert.equal(rankingWindow("month", "2026-01", published)?.anchor, "2026-07", "an anchor before the floor takes the earliest published month");
   assert.equal(rankingWindow("month", "2026-08", []), null, "with nothing published there is no window at all");
+
+  // The page heading names the window, then its months — once each. A single month and the cumulative
+  // board are named by their months, so the heading read "Jul – Aug 2026 · Jul – Aug 2026" (15 Dec 2026).
+  const caption = (window: ReturnType<typeof rankingWindow>) => windowCaption(window?.label ?? "", window?.rangeLabel ?? "");
+  assert.equal(caption(month), "Aug 2026", "one month is said once");
+  assert.equal(caption(cumulative), "Jul – Aug 2026", "and so is every published month");
+  assert.equal(caption(quarter), "Q3 2026 · Jul – Aug 2026", "a quarter keeps both: its name does not say which months are in");
+  const explorer = readFileSync(new URL("../src/components/sales/rankings/rankings-explorer.tsx", import.meta.url), "utf8");
+  assert.ok(explorer.includes("{windowCaption(data.window.label, data.window.rangeLabel)}"), "the heading goes through it");
+  assert.ok(!explorer.includes("{data.window.label} · {data.window.rangeLabel}"), "and never prints the two side by side again");
 
   // ── 2. Summed, then divided ONCE — never an average of monthly ratios ────────────────────────
   // B-1 does 10% of a 1,000 month and then 400% of a 100 month. Averaged he reads 205%; summed and
