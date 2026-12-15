@@ -347,18 +347,23 @@ async function visibleContractEmployees(access?: AccessContext) {
 }
 
 export async function getContractRenewalDashboardData(access?: AccessContext): Promise<ContractRenewalDashboardData> {
-  const employees = await visibleContractEmployees(access);
   let contractsByHrId = new Map<string, ContractDbRow>();
   let requestsByHrId = new Map<string, ContractRenewalRecord>();
 
-  try {
-    [contractsByHrId, requestsByHrId] = await Promise.all([
-      getContractRowsByHrId(),
-      getActiveRequestByHrId(),
-    ]);
-  } catch (error) {
+  // 🔒 THE EMPLOYEE LIST AND THE TWO CONTRACT TABLES ARE READ TOGETHER (owner, 2026-12-15: "Fix both
+  // sources"). Neither needs the other; read in a row they were two rounds before the recommendations
+  // could even start, and on a busy minute that chain ran Needs You's contract-renewals source past its
+  // 8-second budget (8 of the board's 10 timeouts in the 30 days to 15 Dec). The contract reads keep
+  // their own catch, so a missing contract schema still degrades exactly as before.
+  const contractReads = Promise.all([getContractRowsByHrId(), getActiveRequestByHrId()]).catch((error) => {
     if (!isContractRenewalSchemaMissing(error)) throw error;
-  }
+    return null;
+  });
+  // Held here so a contract read that fails while the employee list is still loading is not unhandled.
+  contractReads.catch(() => undefined);
+  const employees = await visibleContractEmployees(access);
+  const contractRead = await contractReads;
+  if (contractRead) [contractsByHrId, requestsByHrId] = contractRead;
 
   const today = todayCairoDate();
   const rows = employees.map((employee) => {

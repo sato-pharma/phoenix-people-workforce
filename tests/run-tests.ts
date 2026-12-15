@@ -3127,6 +3127,7 @@ import { runNeedsYouCeoSingleProducerTests } from "./needs-you-ceo-single-produc
 import { runNeedsYouSourceSchedulingTests } from "./needs-you-source-scheduling.test.ts";
 import { runUnpublishedClosingsTests } from "./unpublished-closings.test.ts";
 import { runPayrollAwaitingPublishTests } from "./payroll-awaiting-publish.test.ts";
+import { runNeedsYouReadsSideBySideTests } from "./needs-you-reads-side-by-side.test.ts";
 import { runSeniorDistrictManagerTitleTests } from "./senior-district-manager-title.test.ts";
 import { runHiringDocumentsExportWorkbookTests } from "./hiring-documents-export-workbook.test.ts";
 import { runSeniorMedicalRepresentativeTitleTests } from "./senior-medical-representative-title.test.ts";
@@ -12510,6 +12511,10 @@ await runTest(
 await runTest(
   "payroll awaiting publish can be asked across ALL months, which nothing in the domain could answer before (findActiveRun takes a month and a year and ends in maybeSingle), and it avoids the four traps of that domain: it gates on the FINANCE actor because it is a read rather than the publisher gate which guards an act, it carries no month or year filter because that absence is the whole new capability, it never derives publish state from salary_batches (written BY publish, so a month reads published the moment finalizeApproved runs) and never re-assembles a settled month, a missing table THROWS instead of returning an empty result that would render as no months are open, the .in() is chunked because several hundred ids return zero rows and no error, an uncountable hold is null rather than zero, and every row carries a month NAME and a person's name with nowhere to put an HR id",
   runPayrollAwaitingPublishTests,
+);
+await runTest(
+  "the two Needs You sources that kept timing out ask their independent reads together, counted in rounds rather than milliseconds: payroll awaiting publish starts the held balances beside the open runs and loadHeldBalances reads the months, every month's settlements, releases, corrections and entered amounts at once (3 rounds where the chain was 11 plus one per published month), and the contract renewals dashboard reads the two contract tables beside the employee list and every 50-date recommendation chunk at once (one round more than the employee list, where it was one more plus a round per chunk), with the same answers and every table still read",
+  runNeedsYouReadsSideBySideTests,
 );
 await runTest(
   "the Needs You board never under-reports: one dead source among fifteen live ones makes the clean board UNPROVABLE and keeps the all-clear sentence off the render (which is gated on allClearProvable and never on yours.length, also zero when every source is dead), a permission refusal stays a TRUE zero that does NOT spend the all-clear so nine refusals cannot become nine permanent amber rows, a failed source reports itemCount null rather than 0, the every-source band carries one row per NeedsYouSourceId for all-ok, all-failed, mixed AND nothing-reported-at-all (classify.ts walks the registry, so a source lost to a dropped await arrives as amber instead of vanishing), the adapter registry and the source union are the same set in both directions, every yours row has an href or an externalUrl, the headline counts only what is his, oldest sorts first with an undated row last, nothing printed carries an ellipsis, and could-not-be-read is band ONE",
