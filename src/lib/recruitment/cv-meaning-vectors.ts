@@ -38,11 +38,13 @@ export const CV_MEANING_RESULT_LIMIT = 50;
 /** Below this cosine similarity a CV is not shown: it shares the language of CVs, not the meaning asked for. */
 export const CV_MEANING_MIN_SIMILARITY = 0.3;
 /**
- * The same floor in bge-m3's space, which runs higher than OpenAI's: two unrelated texts already sit near 0.3
- * there. 🔴 A starting value, not a measurement — set when no Workers AI token existed to measure with; measure it
- * on the real CVs once one does, and edit this line.
+ * The same floor in bge-m3's space, which runs higher than OpenAI's. MEASURED 15 Dec 2026 on all 654 production
+ * CVs: five off-topic searches (a cake recipe in English and Arabic, football, a car engine, a rocket) came
+ * nearest at 0.442, so the first guess of 0.45 sat on the noise; "driver", which OpenAI finds nowhere, still
+ * kept 64 CVs at 0.45 and none at 0.50. At 0.50 every off-topic search and "driver" find nothing while real job
+ * searches still fill the page; at 0.55 "quality control chemist" fell to 13 CVs where OpenAI keeps 100.
  */
-export const CV_MEANING_MIN_SIMILARITY_BGE_M3 = 0.45;
+export const CV_MEANING_MIN_SIMILARITY_BGE_M3 = 0.5;
 const EMBED_BATCH = 50;
 
 type EmbedBatch = (input: string[], purpose: string, component?: AiCallComponent) => Promise<{ model: string; vectors: number[][] }>;
