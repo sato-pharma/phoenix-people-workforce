@@ -208,7 +208,8 @@ Each person may have 3 films waiting at once.
    spinner and no part that says it is busy, three looks in a row). It gets 60 seconds, then one more opening
    and 60 more, and after that it is filmed as it is and the status names it. The worker answers its own pages
    with nothing remembered: on 15 Dec 2026 the home page took 34 seconds where 17 were allowed, and three pages
-   of the first film were grey bars. Each scene is filmed in the capture browser behind the GET-only fence, at up to 14
+   of the first film were grey bars. A page that has stopped answering altogether (15 seconds without a word,
+   `pageAnswers`) ends the film with its name in the message. Each scene is filmed in the capture browser behind the GET-only fence, at up to 14
    frames a second. Each frame is held until the next one (`frameConcatList`) and written at 24 frames a
    second.
 3. **Captions.** The narration is cut into cues of two lines at most (90 characters), by sentence,
@@ -231,7 +232,9 @@ Each person may have 3 films waiting at once.
      (EGP 27, 81%, 3.4M), and so do the digits of an HR id (B-10). The sign is also looked for in the text
      beside the number, because a screen often prints "81" and "%" as two pieces. A short number was always
      kept until 15 Dec 2026, and the second film showed the company's real net payroll. That film was never sent.
-   - **Initials:** the letters in the box beside a masked name become those of the made-up name.
+   - **Initials:** the letters in the box beside a masked name become those of the made-up name. When the two
+     are the same letters the box is left alone. Until 15 Dec 2026 it was written again, the script answered its
+     own change for ever, and the film stood still on Employees.
    - Kept as they are: real dates and times, years (1900–2099), 100 (the top of a scale), a medicine's strength
      (500 mg), the 360 of Employee 360 and Customer 360, a plain short count (Room 12), and a leave balance in
      quarter days (17.5 used), which has to add up with the days beside it. A hyphen, a slash or a colon beside

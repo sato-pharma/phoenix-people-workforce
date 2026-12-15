@@ -363,6 +363,9 @@ export function buildFilmPageScript(input: { names: string[]; lockupDataUri: str
       if (!one.node.isConnected || (one.tries += 1) > 20) return false;
       var v = one.node.nodeValue, letters = v && FILM_INITIALS.test(v) ? swapInitials(one.node, seen) : "";
       if (!letters) return letters === null;
+      // Already these letters: writing them again is a change like any other to the observer, which would bring
+      // the same text back here for ever and freeze the page.
+      if (letters === v) return false;
       seen.set(one.node, { raw: v, shown: letters, before: "", after: "", swaps: [] });
       one.node.nodeValue = letters;
       return false;

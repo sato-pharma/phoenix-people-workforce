@@ -43,7 +43,7 @@ import {
 import { CONNECTOR_STREAM_DIRECT_BYTES, connectorFileGoesBySignedAddress } from "@/lib/chatgpt-connector/files";
 import { buildFilmPageScript, FILM_BLUR_CSS, LOADING_CORE, MASK_CORE } from "@/lib/chatgpt-connector/films/page-script";
 import { englishNamesIn, NARRATION_TAKES, narrationSlips, recordNarration, type NarrationTools } from "@/lib/chatgpt-connector/films/narration";
-import { frameConcatList, PAGE_READY_BUDGET_MS, pageIsReady, parseFfmpegDurationMs, segmentArgs } from "@/lib/chatgpt-connector/films/render";
+import { frameConcatList, PAGE_READY_BUDGET_MS, pageAnswers, pageIsReady, parseFfmpegDurationMs, segmentArgs } from "@/lib/chatgpt-connector/films/render";
 import {
   CAPTION_MAX_CHARS,
   checkFilmScript,
@@ -291,10 +291,79 @@ function initialsFollowTheName(core: MaskCore) {
   new Function("window", "document", page);
 }
 
+/** The boxes above, answering like a real page: a text that is written tells whoever watches, even when nothing changed. */
+function live(piece: Piece, told: (piece: Piece) => void): Piece[] {
+  const texts: Piece[] = [];
+  const inside: Piece[] = [];
+  for (let child = piece.firstChild; child; child = child.nextSibling) {
+    inside.push(child);
+    texts.push(...live(child, told));
+  }
+  let value = piece.nodeValue;
+  Object.defineProperty(piece, "isConnected", { value: true });
+  Object.defineProperty(piece, "textContent", { get: () => (piece.nodeType === 1 ? inside.map((one) => (one.nodeType === 8 ? "" : one.textContent)).join("") : value ?? "") });
+  if (piece.nodeType !== 3) return texts;
+  Object.defineProperty(piece, "nodeValue", { get: () => value, set: (next: string) => { value = next; told(piece); } });
+  return [piece];
+}
+
+/** The film of 15 Dec 2026, 14:50, never came back from /employees: a made-up name had the real one's initials. */
+function thePageScriptComesToRest(core: MaskCore) {
+  const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+  const names = ["ara", "ina", "omar"].flatMap((end) => letters.flatMap((a) => letters.map((b) => `${a}${end} ${b}essan`)));
+  const initials = (name: string) => name.split(" ").map((word) => word[0]).join("");
+  const swapped = core.makeMasker(core.buildNameIndex(names), "x");
+  const alike = names.filter((name) => initials(swapped(name)) === initials(name));
+  assert.ok(alike.length > 0, "some made-up names share the real one's initials, or this proves nothing");
+
+  const people = names.map((name) => box("DIV", box("SPAN", initials(name)), box("DIV", box("B", name), box("P", "PD-0010 · EGP 27"))));
+  const page = box("BODY", ...people);
+  let written: Piece[] = [];
+  const texts = live(page, (piece) => written.push(piece));
+  let watcher: (records: unknown[]) => void = () => undefined;
+  const bare: Record<string, unknown> = { isConnected: true, style: {}, classList: { add() {}, remove() {} }, appendChild() {}, attachShadow: () => bare, querySelector: () => bare };
+  const film = new Function(
+    "window", "document", "NodeFilter", "MutationObserver", "CSSStyleSheet",
+    `${buildFilmPageScript({ names, lockupDataUri: null, rtl: true, seed: "x" })}\nreturn window.__phoenixFilm;`,
+  )(
+    {},
+    {
+      readyState: "complete",
+      documentElement: Object.assign(page, { appendChild() {}, querySelectorAll: () => [] }),
+      adoptedStyleSheets: [],
+      addEventListener() {},
+      createElement: () => bare,
+      createTreeWalker: () => { const left = [...texts]; return { nextNode: () => left.shift() ?? null }; },
+    },
+    { SHOW_TEXT: 4 },
+    class { constructor(tell: typeof watcher) { watcher = tell; } observe() {} },
+    class { replaceSync() {} },
+  ) as { remask: () => boolean };
+  const settle = (when: string) => {
+    let rounds = 0;
+    while (written.length) {
+      const records = written.map((target) => ({ type: "characterData", target }));
+      written = [];
+      watcher(records);
+      rounds += 1;
+      assert.ok(rounds < 10, `${when}, the script stops answering its own changes`);
+    }
+  };
+  settle("after the page is drawn");
+  film.remask();
+  settle("after it is masked again");
+  for (const [i, name] of names.entries()) {
+    const [box1, shown] = [texts[i * 3].nodeValue, texts[i * 3 + 1].nodeValue];
+    assert.equal(shown, swapped(name));
+    assert.equal(box1, initials(swapped(name)), "every box holds the made-up name's letters");
+  }
+}
+
 function masker() {
   const core = loadMaskCore();
   shortFiguresAreMasked(core);
   initialsFollowTheName(core);
+  thePageScriptComesToRest(core);
   const mask = core.makeMasker(core.buildNameIndex(["Sara Hassan", "Ahmed Mohamed Ali", "محمد جمال عبد الرحمن", "Madonna"]));
 
   // A two-word name is replaced, by the same made-up name every time.
@@ -409,6 +478,13 @@ async function pagesAreReady() {
   assert.equal((await visit((n) => n === 2)).seconds, 1.6, "parts arrive one by one, so one calm look is not enough");
   assert.deepEqual(await visit(() => true), { ready: false, seconds: PAGE_READY_BUDGET_MS / 1000 }, "a page that never finishes is given up");
   assert.equal((await visit(() => { throw new Error("between two documents"); })).ready, false, "a page that cannot answer is not ready");
+
+  // A page that froze never answers at all, and the browser itself waits three minutes before it says so.
+  const frozen = { evaluate: () => new Promise<never>(() => undefined) };
+  assert.equal(await pageAnswers(frozen, 5), false, "a frozen page is told apart");
+  assert.equal(await pageAnswers({ evaluate: async () => 1 }, 1_000), true);
+  assert.equal(await pageAnswers({ evaluate: async () => { throw new Error("between two documents"); } }, 1_000), true, "an error is an answer");
+  assert.equal(await pageIsReady(frozen, 10, { now: Date.now, wait: async () => undefined }, 5), false, "and no look at it waits for ever");
 
   const silent = { script: { title: "T", language: "ar" as const, viewport: "desktop" as const, scenes: [titleScene(5)] }, voice_used: false, progress: {} };
   assert.equal(filmFaults(silent), "", "a film with nothing to say lost no voice");
