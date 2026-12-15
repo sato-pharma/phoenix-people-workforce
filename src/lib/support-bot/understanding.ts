@@ -18,6 +18,7 @@ import {
   createOpenAiModeration,
   createOpenAiResponseText,
   hasAiApiKey,
+  OPENAI_FAST_MODEL,
   type CreateResponseTextParams,
   type ModerationVerdict,
 } from "@/lib/ai/openai-client";
@@ -55,7 +56,6 @@ export const SUPPORT_PAGE_QUESTIONS_MAX_CHARS = 300;
  * model. Account: docs/support-bot-question-test-2026-12.md, "The larger model".
  */
 const SUPPORT_CLAUDE_MODEL = "claude-sonnet-5-5";
-const SUPPORT_OPENAI_MODEL = "gpt-5.4-nano";
 // 20 seconds was measured against the larger model and holds (8 Dec 2026): half the readings came back within
 // 1.8 seconds, nine in ten within 2.7, and the slowest of any measured run took 12.1. Past it the person gets the menu.
 const SUPPORT_UNDERSTANDING_TIMEOUT_MS = 20_000;
@@ -218,7 +218,7 @@ export function supportUnderstandingRequest(message: string, topic: "validation"
     instructions: SUPPORT_UNDERSTANDING_INSTRUCTIONS,
     maxOutputTokens: SUPPORT_UNDERSTANDING_MAX_OUTPUT_TOKENS,
     maxRetries: 1,
-    model: SUPPORT_OPENAI_MODEL,
+    model: OPENAI_FAST_MODEL,
     preferProvider: "anthropic",
     purpose: "support-bot-understanding",
     reasoning: { effort: "low" },

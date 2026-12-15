@@ -11,7 +11,7 @@
  * failure.
  */
 
-import { createOpenAiResponseText, hasAiApiKey } from "@/lib/ai/openai-client";
+import { createOpenAiResponseText, hasAiApiKey, OPENAI_FAST_MODEL } from "@/lib/ai/openai-client";
 import { tryParseAiJson } from "@/lib/ai/parse-ai-json";
 import { logError } from "@/lib/observability/log";
 import {
@@ -38,7 +38,6 @@ const TABLE = "phoenix_crm_visit_comment_readings";
 
 /** The model the sample was hand-checked on, asked by name; the OpenAI model only when Claude's account is dead. */
 const COMMENT_READING_CLAUDE_MODEL = "claude-haiku-5-5";
-const COMMENT_READING_OPENAI_MODEL = "gpt-5.4-nano";
 const COMMENT_READING_TIMEOUT_MS = 90_000;
 
 const askTheModel: CommentReadingAsk = async (batch) => {
@@ -50,7 +49,7 @@ const askTheModel: CommentReadingAsk = async (batch) => {
     // A failed batch is split and asked again by the caller, so the door does not also retry it.
     maxRetries: 0,
     maxOutputTokens: COMMENT_READING_MAX_OUTPUT_TOKENS,
-    model: COMMENT_READING_OPENAI_MODEL,
+    model: OPENAI_FAST_MODEL,
     preferProvider: "anthropic",
     purpose: "phoenix-crm-comment-reading",
     reasoning: { effort: "low" },

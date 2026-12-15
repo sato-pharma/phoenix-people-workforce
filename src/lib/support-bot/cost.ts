@@ -127,12 +127,14 @@ export type SupportAiPrice = { inputPerMillionUsd: number; modelPrefix: string; 
  *     prompts are a few thousand). Read on 6 Dec 2026; re-read it before trusting it after a price change.
  *   - claude-sonnet-5-5: the same published page, one rate at every prompt size. Read on 8 Dec 2026, the day
  *     the owner moved the label step to it (understanding.ts): 20 times the small model, a token for a token.
- *   - gpt-5.4-nano: the rate this repository already records in `src/lib/ai/openai-client.ts`.
+ *   - gpt-6-luna: OpenAI's published rate, read on 15 Dec 2026, the day it became Phoenix's fast OpenAI model.
+ *   - gpt-5.4-nano: the fast OpenAI model before it, kept for the readings already stored under its name.
  */
 export const SUPPORT_AI_PRICES: readonly SupportAiPrice[] = [
   { inputPerMillionUsd: 0.1, modelPrefix: "claude-haiku-5-5", outputPerMillionUsd: 0.5, source: "Anthropic published rate, read 6 Dec 2026" },
   { inputPerMillionUsd: 2, modelPrefix: "claude-sonnet-5-5", outputPerMillionUsd: 10, source: "Anthropic published rate, read 8 Dec 2026" },
-  { inputPerMillionUsd: 0.2, modelPrefix: "gpt-5.4-nano", outputPerMillionUsd: 1.25, source: "src/lib/ai/openai-client.ts" },
+  { inputPerMillionUsd: 0.1, modelPrefix: "gpt-6-luna", outputPerMillionUsd: 0.5, source: "OpenAI published rate, read 15 Dec 2026" },
+  { inputPerMillionUsd: 0.2, modelPrefix: "gpt-5.4-nano", outputPerMillionUsd: 1.25, source: "OpenAI rate, kept for readings stored before 15 Dec 2026" },
 ];
 
 export function supportAiPriceOf(model: string | null | undefined): SupportAiPrice | null {

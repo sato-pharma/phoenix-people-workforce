@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+import { OPENAI_FAST_MODEL } from "../src/lib/ai/openai-client.ts";
 import { operatorWatchBlocksTelegramFallback } from "../src/lib/notifications/operator-watch-channel-guard.ts";
 import { JOB_SCHEDULES } from "../src/lib/observability/job-schedule.ts";
 import {
@@ -917,7 +918,8 @@ function testTheCostMeter() {
   // so its readings must be priced, or the meter shows his desk tokens and no dollars.
   assert.deepEqual([supportAiPriceOf("claude-sonnet-5-5")?.inputPerMillionUsd, supportAiPriceOf("claude-sonnet-5-5")?.outputPerMillionUsd], [2, 10], "🔴 the larger model has its published price on file");
   assert.equal(supportAiMeter([row({ calls: 1000, inputTokens: 5_850_000, model: "claude-sonnet-5-5", outputTokens: 31_000 })]).estimatedUsd, 12.01, "a thousand label readings on the larger model are about twelve dollars");
-  assert.equal(supportAiPriceOf("GPT-5.4-nano-2026-11-01")?.modelPrefix, "gpt-5.4-nano");
+  assert.equal(supportAiPriceOf("GPT-5.4-nano-2026-11-01")?.modelPrefix, "gpt-5.4-nano", "readings stored before 15 Dec 2026 keep their price");
+  assert.deepEqual([supportAiPriceOf(OPENAI_FAST_MODEL)?.inputPerMillionUsd, supportAiPriceOf(OPENAI_FAST_MODEL)?.outputPerMillionUsd], [0.1, 0.5], "🔴 the fast OpenAI model the desk falls back to has its published price on file, or the meter shows its tokens and no dollars");
   assert.equal(supportAiPriceOf("gpt-5.4-nanotech"), null, "a model that merely starts with the same letters is not that model");
   assert.equal(supportAiPriceOf(""), null);
   assert.equal(supportAiPriceOf(null), null);

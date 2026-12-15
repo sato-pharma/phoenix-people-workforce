@@ -40,7 +40,7 @@ type AnthropicEnv = Record<string, string | undefined>;
 export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_API_VERSION = "2023-06-01";
 
-// The two tiers the app already thinks in (openai-client.ts: nano for drafting and reading, the strong
+// The two tiers the app already thinks in (openai-client.ts: the fast one for drafting and reading, the strong
 // tier for payroll and faded signboards). Env overrides exist so a model can be changed on Railway
 // without a deploy.
 export const ANTHROPIC_FAST_MODEL = "claude-haiku-5-5";
@@ -135,14 +135,17 @@ export function planAnthropicAccounts(
 
 /**
  * Which Claude model answers a call that asked for `requestedModel` (an OpenAI name, or an env override
- * of one). Nano/mini asks are the cheap tier; everything else is the strong tier. `ANTHROPIC_MODEL`
+ * of one). Nano, mini and luna asks are the cheap tier; everything else is the strong tier. `ANTHROPIC_MODEL`
  * forces one model for every call; a request that already names a Claude model is left alone.
+ *
+ * 🔴 A NEW CHEAP OPENAI NAME IS ADDED HERE IN THE SAME CHANGE. A name this does not know is answered by the
+ * strong model at 20 times the price, and Claude answers production's text: nothing fails, only the bill.
  */
 export function resolveAnthropicModel(requestedModel: string, env: AnthropicEnv = process.env) {
   const forced = env.ANTHROPIC_MODEL?.trim();
   if (forced) return forced;
   if (/^claude-/i.test(requestedModel)) return requestedModel;
-  if (/nano|mini|haiku/i.test(requestedModel)) return env.ANTHROPIC_FAST_MODEL?.trim() || ANTHROPIC_FAST_MODEL;
+  if (/nano|mini|luna|haiku/i.test(requestedModel)) return env.ANTHROPIC_FAST_MODEL?.trim() || ANTHROPIC_FAST_MODEL;
   return env.ANTHROPIC_STRONG_MODEL?.trim() || ANTHROPIC_STRONG_MODEL;
 }
 
