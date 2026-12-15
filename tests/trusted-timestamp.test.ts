@@ -9,7 +9,6 @@ import {
   parseTimeStampResponse,
   requestTimestamp,
 } from "../src/lib/documents/trusted-timestamp.ts";
-import { FETCH_BLOCKED_PORTS, listenForFetch } from "./support/listen-for-fetch.ts";
 
 // Trusted timestamps (owner, 14 Dec 2026: "Trusted timestamps (FreeTSA, DigiCert)") — each accepted offer
 // and each recorded resignation is sealed by an outside RFC 3161 authority. These tests build the
@@ -53,31 +52,13 @@ const NONCE = Buffer.from([0x81, 2, 3, 4, 5, 6, 7, 8]);
 
 async function serve(handler: (req: IncomingMessage, res: ServerResponse) => void) {
   const server = createServer(handler);
-  const port = await listenForFetch(server);
-  return { url: `http://127.0.0.1:${port}/tsr`, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
-}
-
-/** A server handed a port `fetch` refuses must take another one, or the authority reads as down. */
-async function testAStandInAuthorityNeverTakesAPortFetchRefuses() {
-  for (const port of FETCH_BLOCKED_PORTS) {
-    const refusal = await fetch(`http://127.0.0.1:${port}/`).then(() => null, (error: Error) => error.cause as Error | undefined);
-    assert.equal(refusal?.message, "bad port", `fetch refuses port ${port} before it opens a socket`);
-  }
-  const handedOut = [FETCH_BLOCKED_PORTS[0], 10080, 40123];
-  let opened = 0;
-  let closed = 0;
-  const port = await listenForFetch({
-    address: () => ({ address: "127.0.0.1", family: "IPv4", port: handedOut[opened - 1] }),
-    close: (done?: () => void) => { closed += 1; done?.(); },
-    listen: (...args: unknown[]) => { opened += 1; (args.at(-1) as () => void)(); },
-  } as unknown as Parameters<typeof listenForFetch>[0]);
-  assert.equal(port, 40123, "a blocked port is given back until a usable one comes");
-  assert.equal(closed, 2, "and each blocked one is closed, not left listening");
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("expected a TCP address");
+  return { url: `http://127.0.0.1:${address.port}/tsr`, close: () => new Promise<void>((resolve) => server.close(() => resolve())) };
 }
 
 export async function runTrustedTimestampTests() {
-  await testAStandInAuthorityNeverTakesAPortFetchRefuses();
-
   // --- the request carries our hash, our nonce and asks for the certificate ----------------------
   const request = buildTimeStampRequest(HASH, NONCE);
   assert.equal(request[0], 0x30, "a TimeStampReq is a DER SEQUENCE");

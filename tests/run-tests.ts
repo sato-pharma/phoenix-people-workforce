@@ -3593,6 +3593,14 @@ const failedTests: string[] = [];
  */
 const writeWatchMarker = shardSpec ? process.stdout.write.bind(process.stdout) : null;
 
+/**
+ * The real `fetch`, put back after every test. One test that leaves its stand-in behind breaks whichever later
+ * test in the same shard makes a real request, and WHICH test that is moves every time a test is added: the sidebar
+ * badge test's stand-in failed the trusted-timestamp test twice on a pull request that had touched neither
+ * (15 Dec 2026).
+ */
+const suiteFetch = globalThis.fetch;
+
 async function runTest(name: string, execute: () => void | Promise<void>) {
   seenCount += 1;
   const mine = dealShard(execute.name) === shardIndex - 1;
@@ -3620,6 +3628,10 @@ async function runTest(name: string, execute: () => void | Promise<void>) {
     console.error(`FAIL ${name}`);
     console.error(error);
   } finally {
+    if (globalThis.fetch !== suiteFetch) {
+      globalThis.fetch = suiteFetch;
+      console.log(`NOTE ${execute.name} left its stand-in fetch behind; the real one is back.`);
+    }
     writeWatchMarker?.(`PHX_TEST_END ${watchId}\n`);
   }
 }

@@ -17,7 +17,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 import { settingsHookGroups } from "./support/hook-wiring.ts";
-import { listenForFetch } from "./support/listen-for-fetch.ts";
 
 const hookPath = resolve(".claude/hooks/sql-column-hint.mjs");
 
@@ -169,7 +168,9 @@ export async function runSqlColumnHintTests() {
     res.writeHead(200, { "content-type": "application/openapi+json" });
     res.end(JSON.stringify({ definitions: { phoenix_crm_places: { properties: Object.fromEntries(SERVED.map((c) => [c, {}])) } } }));
   });
-  const port = await listenForFetch(server);
+  await new Promise((listening) => server.listen(0, "127.0.0.1", () => listening(null)));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
   assert.ok(port > 0, "the loopback schema server must be listening");
 
   const cachePath = join(cacheDir, CACHE_PROJECT + ".json");

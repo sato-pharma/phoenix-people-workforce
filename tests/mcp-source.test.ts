@@ -4,7 +4,6 @@ import http from "node:http";
 
 import { POST as authorizePost } from "../app/api/mcp-source/authorize/route.ts";
 import { decideLiveIdentity, type LiveInputs } from "../src/lib/mcp-source/live-authorization.ts";
-import { listenForFetch } from "./support/listen-for-fetch.ts";
 import { parseContentRange, runWithReadRecorder, type RecordedRead } from "../src/lib/mcp-source/read-recorder.ts";
 import { SPECS } from "../src/lib/mcp-source/source-registry.ts";
 import {
@@ -98,7 +97,8 @@ async function runSuite() {
     if (req.url?.startsWith("/rest/v1/down")) return void res.writeHead(500).end("{}");
     res.writeHead(200, { "content-range": "0-1/*", "content-type": "application/json" }).end("[1,2]");
   });
-  const base = `http://127.0.0.1:${await listenForFetch(server)}`;
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
   try {
     const run = await runWithReadRecorder(async () => {
       await fetch(`${base}/rest/v1/employees?select=*&limit=2`);
