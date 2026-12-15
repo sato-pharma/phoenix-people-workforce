@@ -40,6 +40,7 @@ const person = (hrId: string, manager: string | null, role: string): Row => ({
 
 function standIn(over: Record<string, Row[]> = {}, photo = true): StandIn {
   return {
+    rpc: { phoenix_crm_super_admin_hr_ids: () => ["B-10"] },
     storage: (seen: Seen) => (seen.method === "GET" && !photo ? null : { body: { Id: "object-1", Key: seen.target }, status: 200 }),
     tables: {
       app_auth_users: [{ login_id: "DM-1", hr_id: "DM-1", role: "District Manager", is_active: true, is_test_persona: false }],

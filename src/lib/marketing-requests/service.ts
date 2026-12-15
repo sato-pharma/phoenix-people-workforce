@@ -7525,10 +7525,11 @@ export async function createMarketingValidationRecord(
     // evidence must not re-label it, or the ROI history would stop pointing at the same record.
     // A customer the Super Admin validated keeps his verdict and its author when the evidence is
     // completed below him; the capture itself is still saved (owner, 2026-11-20).
+    const keepsSuperAdminsVerdict = Boolean(existingCustomerRow) && !isVenueOnly
+      && await isSuperAdminsVerdict(existingCustomerRow?.validated_by_hr_id);
     // The automatic completion only brings the photo: whoever validated him already, that verdict stands.
-    const keepsVerdict = Boolean(existingCustomerRow) && !isVenueOnly && (
-      (proofOnly !== null && (existingCustomerRow?.validation_status ?? "pending") !== "pending")
-      || await isSuperAdminsVerdict(existingCustomerRow?.validated_by_hr_id));
+    const keepsVerdict = keepsSuperAdminsVerdict
+      || (proofOnly !== null && Boolean(existingCustomerRow) && (existingCustomerRow?.validation_status ?? "pending") !== "pending");
     const capturedColumns = {
       captured_accuracy_meters: normalizedCustomer.capturedAccuracyMeters,
       captured_address: normalizedCustomer.capturedAddress,
