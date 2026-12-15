@@ -359,28 +359,61 @@ export function alertDue(answers: SatoslimAnswers, now: Date): boolean {
 
 // ── What the bot could not answer ──
 
-export type SatoslimUnanswered = { orderNumber: number | null; at: string | null; text: string };
+/** `at` is the buyer's last message in that chat: what "Answered" is pressed through. */
+export type SatoslimUnanswered = { chatId: string | null; orderNumber: number | null; at: string | null; text: string };
+
+const WAITING_LISTS = ["needs_human", "unanswered"] as const;
 
 /**
- * The questions the bot passed to the team, newest chat first, each once — what the owner reads to decide which
- * facts to type into "What the bot knows". Pure.
+ * Stamps the words this turn passed to the team with the turn's own time (`answers.asked_at`), so a question asked after
+ * the team pressed "Answered" waits again. `at` is the same value the turn saves as last_inbound_at. Pure.
+ */
+export function withAskedAt(before: SatoslimAnswers, after: SatoslimAnswers, at: string): SatoslimAnswers {
+  const passedOn = WAITING_LISTS.flatMap((key) => {
+    const list: unknown = after[key];
+    return list !== before[key] && Array.isArray(list) && typeof list.at(-1) === "string" ? [list.at(-1) as string] : [];
+  });
+  if (passedOn.length === 0) return after;
+  const held = Array.isArray(after.asked_at) ? (after.asked_at as unknown[]) : [];
+  const kept = held.filter((entry) => !passedOn.includes(String((entry as { text?: unknown } | null)?.text ?? "")));
+  return { ...after, asked_at: [...kept, ...[...new Set(passedOn)].map((text) => ({ at, text }))].slice(-ASKED_AT_KEPT) };
+}
+
+/** More than the two lists hold together, so a waiting question never loses its time. */
+const ASKED_AT_KEPT = 40;
+
+/**
+ * The words of one list that still wait for the team: all of them until somebody presses "Answered", then only those
+ * asked after the message it was pressed through. A question with no time was asked before times were kept, so any press
+ * answers it. Pure.
+ */
+export function stillWaiting(answers: SatoslimAnswers | null | undefined, key: (typeof WAITING_LISTS)[number], answeredThrough: string | null | undefined): string[] {
+  const stored: unknown = answers?.[key];
+  const words = (Array.isArray(stored) ? (stored as unknown[]) : []).filter((entry): entry is string => typeof entry === "string" && entry.trim() !== "");
+  if (!answeredThrough) return words;
+  const times = Array.isArray(answers?.asked_at) ? (answers.asked_at as Array<{ at?: unknown; text?: unknown } | null>) : [];
+  const through = Date.parse(answeredThrough);
+  return [...new Set(words)].filter((word) => times.some((entry) => entry?.text === word && typeof entry.at === "string" && Date.parse(entry.at) > through));
+}
+
+/**
+ * The questions the bot passed to the team and nobody marked answered, newest chat first, each once — what Ahmed Amin
+ * answers, and what the owner reads to decide which facts to type into "What the bot knows". Pure.
  */
 export function collectUnanswered(
-  rows: ReadonlyArray<{ answers: SatoslimAnswers | null; order_number: number | null; last_inbound_at: string | null }>,
+  rows: ReadonlyArray<{ id?: string; answers: SatoslimAnswers | null; order_number: number | null; last_inbound_at: string | null; team_answered_through?: string | null }>,
   limit = 30,
 ): SatoslimUnanswered[] {
   const seen = new Set<string>();
   const out: SatoslimUnanswered[] = [];
   const newestFirst = [...rows].sort((a, b) => String(b.last_inbound_at ?? "").localeCompare(String(a.last_inbound_at ?? "")));
   for (const row of newestFirst) {
-    const stored: unknown = row.answers?.unanswered;
-    const list = Array.isArray(stored) ? (stored as unknown[]) : [];
-    for (const entry of [...list].reverse()) {
-      const text = typeof entry === "string" ? entry.trim() : "";
+    for (const entry of stillWaiting(row.answers, "unanswered", row.team_answered_through).reverse()) {
+      const text = entry.trim();
       const key = normaliseArabic(text);
       if (!text || seen.has(key)) continue;
       seen.add(key);
-      out.push({ at: row.last_inbound_at, orderNumber: row.order_number, text });
+      out.push({ at: row.last_inbound_at, chatId: row.id ?? null, orderNumber: row.order_number, text });
       if (out.length >= limit) return out;
     }
   }

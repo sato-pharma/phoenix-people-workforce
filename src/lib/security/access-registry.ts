@@ -691,6 +691,8 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/settings", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/template", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["GET", "POST"], pattern: "/api/admin/satoslim/whatsapp/replies", permission: null, guard: "domain-helper", csrfRequired: true }),
+  // "Answered" on the chats page (15 Dec 2026): the Super Admin and Ahmed Amin, by canViewSatoslimChats. Sends nothing.
+  sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/satoslim/chats/answered", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/approvals-whatsapp/conversations", permission: null, guard: "domain-helper" }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/admin/approvals-whatsapp/conversations", permission: null, guard: "domain-helper", csrfRequired: true }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/admin/approvals-whatsapp/conversations/*", permission: null, guard: "domain-helper" }),

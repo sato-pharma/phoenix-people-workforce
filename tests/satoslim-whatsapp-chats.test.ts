@@ -18,7 +18,9 @@ import {
   voiceTextsOf,
   type SatoslimChatInboxRow,
 } from "../src/lib/satoslim-orders/whatsapp/chats-shape.ts";
-import { SATOSLIM_DEFAULT_BUTTONS, SATOSLIM_DEFAULT_TEMPLATE_BODY, SATOSLIM_REMINDER_TEMPLATE } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
+import { collectUnanswered, SATOSLIM_DEFAULT_BUTTONS, SATOSLIM_DEFAULT_TEMPLATE_BODY, SATOSLIM_REMINDER_TEMPLATE, stillWaiting, withAskedAt, withHandled } from "../src/lib/satoslim-orders/whatsapp/rules.ts";
+import { markSatoslimChatAnswered } from "../src/lib/satoslim-orders/whatsapp/store.ts";
+import { withPostgrestStandIn, writesTo, type StandIn } from "./support/postgrest-stand-in.ts";
 
 const ORDER = { customer_first_name: "منى", total_value: 495, units: 2 };
 const CTX = { buttons: SATOSLIM_DEFAULT_BUTTONS, order: ORDER, templateBody: SATOSLIM_DEFAULT_TEMPLATE_BODY, voiceTexts: { "wamid.voice": "عايز علبتين" } };
@@ -87,6 +89,7 @@ export async function runSatoslimWhatsAppChatsTests() {
   assert.equal(chatNeedsPerson({ unanswered: ["بتشحنوا للسعودية؟"] }), true);
   assert.equal(chatNeedsPerson({ needs_human: [] }), false);
   assert.equal(chatNeedsPerson(null), false);
+  await checkAnswered();
 
   // ── 🔒 The doors: the Super Admin and Ahmed Amin, on the server, and the page only reads ──
   for (const [file, home] of [["app/(admin)/admin/satoslim/chats/page.tsx", "/admin/satoslim"], ["app/employee-portals/satoslim/chats/page.tsx", "/employee-portals"]] as const) {
@@ -111,4 +114,59 @@ export async function runSatoslimWhatsAppChatsTests() {
   }
   assert.match(view, /<bdi>\{thread\.changeRequest\}<\/bdi>/, "the change the buyer typed is isolated from its English label");
   assert.match(readFileSync("src/lib/employee-portal/navigation.ts", "utf8"), /showSatoslimChatsTab = canViewSatoslimChats\(resolvedRole, viewerHrId\)/, "the portal rail offers the row to exactly the people the page lets in");
+}
+
+// ── "Answered" (15 Dec 2026): the team replies from its own phone, which Phoenix cannot see, so a question it had
+// answered stayed on the page as waiting for ever. A person presses it, and a later question waits again. ──
+async function checkAnswered() {
+  const FIRST = "2026-12-14T14:28:00.000Z";
+  const LATER = "2026-12-15T09:00:00.000Z";
+  const asked = withAskedAt({}, { needs_human: ["مصري ولا مستورد"], unanswered: ["مصري ولا مستورد"] }, FIRST);
+  const row = (answers: Record<string, unknown>, through: string | null) => ({ answers, id: "chat-1", last_inbound_at: FIRST, order_number: 25570, team_answered_through: through });
+
+  assert.equal(chatNeedsPerson(asked), true, "it waits until somebody says it was answered");
+  assert.deepEqual(collectUnanswered([row(asked, null)]), [{ at: FIRST, chatId: "chat-1", orderNumber: 25570, text: "مصري ولا مستورد" }], "with the chat the button marks");
+  assert.equal(chatNeedsPerson(asked, FIRST), false, "🔴 answered, it stops waiting");
+  assert.deepEqual(collectUnanswered([row(asked, FIRST)]), [], "🔴 and leaves the list at the top of the page");
+
+  // The database writes the time its own way ("+00:00", no milliseconds): the same moment is still the same moment.
+  assert.equal(chatNeedsPerson(asked, "2026-12-14T14:28:00+00:00"), false);
+  // Chats from before the times were kept (the seven waiting on 15 Dec 2026), and one holding the alert alone.
+  assert.equal(chatNeedsPerson({ alerted_at: "2026-12-14T14:28:03.000Z", needs_human: ["مش مغشوش"] }, FIRST), false, "an alert stamped seconds after the question does not keep it waiting");
+  assert.equal(chatNeedsPerson({ alerted_at: FIRST }, FIRST), false);
+  assert.equal(chatNeedsPerson({ alerted_at: LATER }, FIRST), true);
+
+  // A thank-you after the answer passes nothing on, so nothing comes back; a new question does, alone.
+  const thanked = withAskedAt(asked, withHandled(asked, "wamid.thanks"), LATER);
+  assert.equal(chatNeedsPerson(thanked, FIRST), false, "a thank-you does not open the question again");
+  const again = withAskedAt(thanked, { ...thanked, needs_human: ["مصري ولا مستورد", "المندوب اتأخر"] }, LATER);
+  assert.deepEqual(stillWaiting(again, "needs_human", FIRST), ["المندوب اتأخر"], "🔴 a question asked after the answer waits, and the answered one stays off");
+  const repeated = withAskedAt(asked, { ...asked, needs_human: ["مصري ولا مستورد", "مصري ولا مستورد"] }, LATER);
+  assert.deepEqual(stillWaiting(repeated, "needs_human", FIRST), ["مصري ولا مستورد"], "the same words asked again wait again, once");
+  assert.match(readFileSync("src/lib/satoslim-orders/whatsapp/inbound.ts", "utf8"), /withHandled\(withAskedAt\(before, step\.patch\.answers \?\? before, at\), inbound\.wamid\)/, "every saved turn stamps what it passed on");
+
+  // ── The press itself, on the in-memory database ──
+  const world: StandIn = { tables: { satoslim_whatsapp_conversations: [{ answers: asked, created_at: "2026-12-11T07:10:00.000Z", id: "chat-1", last_inbound_at: LATER }] } };
+  await withPostgrestStandIn(world, async (seen) => {
+    const chat = world.tables.satoslim_whatsapp_conversations![0]!;
+    const now = new Date("2026-12-15T10:00:00.000Z");
+    assert.equal(await markSatoslimChatAnswered("chat-1", { byHrId: "OF-0001", through: FIRST }, now), true);
+    assert.deepEqual([chat.team_answered_through, chat.team_answered_at, chat.team_answered_by_hr_id], [FIRST, now.toISOString(), "OF-0001"], "🔴 answered through the message on screen, not the one that arrived since");
+    assert.deepEqual([chat.answers, chat.last_inbound_at], [asked, LATER], "🔒 the bot's own half of the chat is untouched");
+    await markSatoslimChatAnswered("chat-1", { byHrId: "OF-0001", through: "2030-01-01T00:00:00.000Z" }, now);
+    assert.equal(chat.team_answered_through, LATER, "🔒 never past the buyer's last message: a date ahead would silence every later question");
+    await markSatoslimChatAnswered("chat-1", { byHrId: "OF-0001", through: null }, now);
+    assert.deepEqual([chat.team_answered_through, chat.team_answered_at, chat.team_answered_by_hr_id], [null, null, null], "a wrong press is taken back");
+    const writes = writesTo(seen, "satoslim_whatsapp_conversations").length;
+    assert.equal(await markSatoslimChatAnswered("no-such-chat", { byHrId: null, through: FIRST }, now), false);
+    assert.equal(writesTo(seen, "satoslim_whatsapp_conversations").length, writes, "a chat that is not there is not written");
+  });
+
+  // ── 🔒 Its door: the page's own two people, checked before the chat is touched, and audited ──
+  const route = readFileSync("app/api/admin/satoslim/chats/answered/route.ts", "utf8");
+  const gate = route.indexOf('if (access.source === "guest" || !canViewSatoslimChats(access.role, access.hrId))');
+  assert.ok(gate > route.indexOf("assertSameOriginMutation(request)") && gate < route.indexOf("await markSatoslimChatAnswered("), "same origin, then the seat, then the write");
+  assert.ok(route.indexOf("await writeAuditLog(") > gate, "every press is audited");
+  const button = readFileSync("src/components/admin/satoslim/satoslim-chat-answered.tsx", "utf8");
+  assert.doesNotMatch(button, /textarea|<input|rounded|truncate/, "🔒 a button and nothing to type a reply in");
 }

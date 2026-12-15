@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 
 import { AdminCallout } from "@/components/admin/admin-design-system";
+import { SatoslimChatAnswered } from "@/components/admin/satoslim/satoslim-chat-answered";
 import { SatoslimPanel } from "@/components/admin/satoslim/satoslim-panel";
 import { FormField } from "@/components/ui/form-kit";
 import { phxButtonGhostClassName, phxButtonPrimaryClassName, phxCheckInputClassName, phxFieldClassName, phxSelectClassName } from "@/components/ui/form-tokens";
@@ -14,8 +15,9 @@ import { cn } from "@/lib/utils";
 
 /**
  * THE SATOSLIM WHATSAPP CHATS PAGE (owner, 8 Dec 2026: "a page for Ahmed Amin with all the WhatsApp conversations so he
- * can review"). Server-drawn and read-only: every chat, newest first, and the one chosen beside the list — both sides,
- * the buttons each message offered and the words each buyer tapped. No reply box, no phone number.
+ * can review"). Server-drawn: every chat, newest first, and the one chosen beside the list — both sides, the buttons
+ * each message offered and the words each buyer tapped. No reply box, no phone number. Its one action is "Answered"
+ * (satoslim-chat-answered.tsx): the team replies from its own phone, which Phoenix cannot see, so a person says it here.
  *
  * Shared by /admin/satoslim/chats (Super Admin) and /employee-portals/satoslim/chats (Ahmed Amin). The CALLER checks
  * canViewSatoslimChats first; nothing here is a boundary.
@@ -143,16 +145,19 @@ function ChatFilters({ basePath, filter }: { basePath: string; filter: SatoslimC
 function Unanswered({ board }: { board: SatoslimChatsBoard }) {
   return (
     <SatoslimPanel
-      description="What buyers asked that the bot passed to the team, newest first. The Super Admin can add the answer to what the bot knows."
+      description="What buyers asked that the bot passed to the team, newest first. Phoenix cannot see a reply sent from the team's own phone: press Answered once you have replied, and the question leaves this list."
       title="Questions the bot could not answer"
     >
       <ul className="divide-y divide-slate-100">
         {board.unanswered.map((item, index) => (
-          <li className="flex flex-col gap-0.5 px-4 py-2.5 sm:px-5" key={`${item.orderNumber ?? "none"}:${index}`}>
-            <span className={cn("whitespace-pre-wrap break-words text-sm text-slate-900", OWN_DIRECTION_PER_LINE)} dir="auto">
-              {item.text}
-            </span>
-            <span className="text-xs text-slate-500">{item.orderNumber !== null ? `Order ${item.orderNumber}` : "Order not in Phoenix yet"}</span>
+          <li className="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-4 sm:px-5" key={`${item.chatId ?? item.orderNumber ?? "none"}:${index}`}>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className={cn("whitespace-pre-wrap break-words text-sm text-slate-900", OWN_DIRECTION_PER_LINE)} dir="auto">
+                {item.text}
+              </span>
+              <span className="text-xs text-slate-500">{item.orderNumber !== null ? `Order ${item.orderNumber}` : "Order not in Phoenix yet"}</span>
+            </div>
+            {item.chatId && item.at ? <SatoslimChatAnswered chatId={item.chatId} through={item.at} /> : null}
           </li>
         ))}
       </ul>
@@ -273,6 +278,15 @@ function ChatThread({ backHref, thread }: { backHref: string; thread: SatoslimCh
             </ul>
           </div>
         ) : null}
+        {chat.needsPerson ? <SatoslimChatAnswered chatId={chat.id} through={thread.answeredThrough} /> : null}
+        {thread.answered ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs leading-snug text-slate-700">
+            <span>
+              Answered by {thread.answered.by ? <bdi>{thread.answered.by}</bdi> : "the team"}, {thread.answered.atText}
+            </span>
+            <SatoslimChatAnswered chatId={chat.id} through={null} />
+          </div>
+        ) : null}
       </header>
 
       <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden bg-slate-50 p-3 sm:p-4 lg:overflow-y-auto">
@@ -283,7 +297,7 @@ function ChatThread({ backHref, thread }: { backHref: string; thread: SatoslimCh
       </ul>
 
       <footer className="shrink-0 border-t border-slate-200 px-3 py-2.5 text-xs text-slate-500 sm:px-4">
-        This page is for reading: nothing here sends a message. Times are Cairo time.
+        Nothing here sends a message. Times are Cairo time.
       </footer>
     </div>
   );

@@ -1,4 +1,5 @@
 import { cairoMidnightUtcIso } from "@/lib/attendance/timezone";
+import { namesByHrId } from "@/lib/employees/names-by-hr-id";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { WHATSAPP_INBOX_MESSAGES_TABLE } from "@/lib/whatsapp-inbox/record";
 import { recruitmentInboxLine } from "@/lib/whatsapp-inbox/lines";
@@ -16,7 +17,7 @@ import {
   type SatoslimChatFilter,
   type SatoslimChatInboxRow,
 } from "./chats-shape";
-import { collectUnanswered, offerPickedLabel, whatsAppStateLabel, type SatoslimUnanswered } from "./rules";
+import { collectUnanswered, offerPickedLabel, stillWaiting, whatsAppStateLabel, type SatoslimUnanswered } from "./rules";
 import { loadSatoslimSettings, type SatoslimConversationRow } from "./store";
 
 /**
@@ -31,7 +32,7 @@ import { loadSatoslimSettings, type SatoslimConversationRow } from "./store";
 const CONVERSATIONS = "satoslim_whatsapp_conversations";
 const ORDERS = "satoslim_online_orders";
 const COLUMNS =
-  "id, easy_orders_id, wa_id, status, current_question_key, answers, buyer_decision, template_sent_at, last_inbound_at, last_outbound_at, done_reply_sent_at, reminder_sent_at, failure, created_at";
+  "id, easy_orders_id, wa_id, status, current_question_key, answers, buyer_decision, template_sent_at, last_inbound_at, last_outbound_at, done_reply_sent_at, reminder_sent_at, team_answered_through, team_answered_at, team_answered_by_hr_id, failure, created_at";
 /** Chats read before the filters: enough for months at today's pace; the list shows the newest 200 that match. */
 const READ_MAX = 2000;
 const MESSAGES_MAX = 400;
@@ -61,6 +62,10 @@ export type SatoslimChatThread = {
   changeRequest: string | null;
   /** What still waits for a person from the team, in the buyer's own words. */
   needsHuman: string[];
+  /** The buyer's last message on this page: what "Answered" is pressed through. */
+  answeredThrough: string;
+  /** Who marked the chat answered and when; null while it waits, or when nobody did. */
+  answered: { by: string | null; atText: string } | null;
 };
 
 export type SatoslimChatsBoard = {
@@ -73,8 +78,6 @@ export type SatoslimChatsBoard = {
   waitingForEasyOrdersKey: boolean;
 };
 
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item.trim() !== "") : []);
-
 function listRow(chat: SatoslimConversationRow, order: OrderBits | undefined, now: Date): SatoslimChatListRow {
   const lastAt = [chat.last_inbound_at, chat.last_outbound_at, chat.template_sent_at, chat.created_at].filter((value): value is string => Boolean(value)).sort().pop() ?? null;
   return {
@@ -84,7 +87,7 @@ function listRow(chat: SatoslimConversationRow, order: OrderBits | undefined, no
     id: chat.id,
     lastAt,
     lastAtText: cairoChatTime(lastAt),
-    needsPerson: chatNeedsPerson(chat.answers),
+    needsPerson: chatNeedsPerson(chat.answers, chat.team_answered_through),
     offerPicked: offerPickedLabel(chat.answers),
     orderNumber: order ? Number(order.order_number) : null,
     sentToEasyOrders: easyOrdersSentLabel(chat, now),
@@ -110,11 +113,16 @@ async function ordersFor(ids: string[]): Promise<Map<string, OrderBits>> {
 async function threadFor(chat: SatoslimConversationRow, row: SatoslimChatListRow, order: OrderBits | undefined): Promise<SatoslimChatThread> {
   const supabase = getSupabaseAdmin();
   const answers = chat.answers ?? {};
+  const marked = !row.needsPerson && chat.team_answered_at ? chat.team_answered_at : null;
   const base = {
+    answered: marked
+      ? { atText: cairoChatTime(marked), by: (await namesByHrId([chat.team_answered_by_hr_id]).catch(() => null))?.get(chat.team_answered_by_hr_id) ?? null }
+      : null,
+    answeredThrough: chat.last_inbound_at ?? chat.created_at,
     bubbles: [] as SatoslimChatBubble[],
     changeRequest: typeof answers.change_request === "string" ? answers.change_request : null,
     chat: row,
-    needsHuman: strings(answers.needs_human),
+    needsHuman: stillWaiting(answers, "needs_human", chat.team_answered_through),
     startedAtText: cairoChatTime(chat.template_sent_at ?? chat.created_at),
   };
   const line = recruitmentInboxLine().phoneNumberId;
@@ -184,7 +192,10 @@ export async function readSatoslimChatsBoard(filter: SatoslimChatFilter, chatId:
     chats: matching.slice(0, SATOSLIM_CHATS_LIST_MAX).map(({ row }) => row),
     matching: matching.length,
     thread,
-    unanswered: collectUnanswered(rows.map(({ chat, row }) => ({ answers: chat.answers, last_inbound_at: chat.last_inbound_at, order_number: row.orderNumber })), 10),
+    unanswered: collectUnanswered(
+      rows.map(({ chat, row }) => ({ answers: chat.answers, id: chat.id, last_inbound_at: chat.last_inbound_at, order_number: row.orderNumber, team_answered_through: chat.team_answered_through })),
+      10,
+    ),
     waitingForEasyOrdersKey: newest ? readEasyOrdersRecord(newest.answers).state === "no_permission" : false,
   };
 }

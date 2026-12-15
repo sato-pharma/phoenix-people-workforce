@@ -75313,6 +75313,9 @@ CREATE TABLE public.satoslim_whatsapp_conversations (
     failure text,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     reminder_sent_at timestamp with time zone,
+    team_answered_through timestamp with time zone,
+    team_answered_at timestamp with time zone,
+    team_answered_by_hr_id text,
     CONSTRAINT satoslim_whatsapp_conversations_buyer_decision_check CHECK (((buyer_decision IS NULL) OR (buyer_decision = ANY (ARRAY['confirmed'::text, 'change'::text, 'cancel'::text])))),
     CONSTRAINT satoslim_whatsapp_conversations_status_check CHECK ((status = ANY (ARRAY['claimed'::text, 'sent'::text, 'open'::text, 'done'::text, 'failed'::text, 'skipped'::text])))
 );
@@ -75330,6 +75333,24 @@ COMMENT ON TABLE public.satoslim_whatsapp_conversations IS 'One row per Satoslim
 --
 
 COMMENT ON COLUMN public.satoslim_whatsapp_conversations.reminder_sent_at IS 'When the one reminder went to a buyer who never answered. Stamped BEFORE the send: it is the claim that keeps a buyer from being reminded twice.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_conversations.team_answered_through; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_conversations.team_answered_through IS 'The buyer''s last message on screen when the team pressed Answered. A question asked after it waits again; null = not marked answered.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_conversations.team_answered_at; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_conversations.team_answered_at IS 'When the team pressed Answered on the Satoslim WhatsApp chats page.';
+
+--
+-- Name: COLUMN satoslim_whatsapp_conversations.team_answered_by_hr_id; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.satoslim_whatsapp_conversations.team_answered_by_hr_id IS 'Who pressed Answered, by HR ID.';
 
 --
 -- Name: satoslim_whatsapp_questions; Type: TABLE; Schema: public; Owner: postgres

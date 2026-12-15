@@ -27,7 +27,7 @@ export default async function SatoslimChatsPortalPage({
     <EmployeePortalPageShell
       badge="Sales"
       title="Satoslim WhatsApp chats"
-      description="Every chat the order-confirmation bot had with a Satoslim buyer, both sides, newest first: what the buyer decided, the offer they picked and what reached Easy Orders. For reading only."
+      description="Every chat the order-confirmation bot had with a Satoslim buyer, both sides, newest first: what the buyer decided, the offer they picked and what reached Easy Orders. Press Answered once you have replied to a waiting buyer."
       errorBoundaryTitle="Satoslim WhatsApp chats unavailable"
     >
       <SatoslimWhatsAppChats basePath="/employee-portals/satoslim/chats" chatId={chat} filter={readSatoslimChatFilter(params)} />
