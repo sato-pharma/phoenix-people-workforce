@@ -1351,7 +1351,8 @@ node scripts/index-advice.mjs
 ```
 
 It prints the suggestions that cut the planned cost by 20% or more first, then the minor ones, then the reads the
-advisor could not plan. It is read-only. A suggestion worth building ships as a migration (skill `new-migration`),
+advisor could not plan. A suggestion production already has in another form (an existing index that starts
+with the same columns) is listed as "already there", never offered. It is read-only. A suggestion worth building ships as a migration (skill `new-migration`),
 never by hand. Function calls are not in it: production tracks top-level statements only, so their inside is
 invisible to the advisor. To capture now instead of waiting for the night, run on production:
 `select public.phx_capture_index_advice(15);`

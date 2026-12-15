@@ -7,6 +7,9 @@
 // the URL beside that key names production (a staging URL would read staging's table and say nothing true about
 // production). It never builds an index: the suggestions are for a person to judge and ship as a migration.
 //
+// Suggestions an existing index already covers are not offered: the capture moves them to `covered` and this
+// script lists them under the row they came from (20261215025035_index_advice_skips_covered.sql).
+//
 // Where the rows come from: /api/cron/db-health-snapshot runs public.phx_capture_index_advice() every night after
 // the query-stats snapshot (supabase/migrations/20261215023720_index_advice_plain_reads_only.sql).
 
@@ -75,7 +78,7 @@ if (newest.length === 0) {
 // One capture run writes all its rows in one transaction, so they share captured_at to the microsecond.
 const capturedAt = newest[0].captured_at;
 const rowsRes = await fetch(
-  `${base}?select=queryid,query_sample,calls,mean_exec_ms,total_cost_before,total_cost_after,index_statements,errors&captured_at=eq.${encodeURIComponent(capturedAt)}`,
+  `${base}?select=queryid,query_sample,calls,mean_exec_ms,total_cost_before,total_cost_after,index_statements,covered,errors&captured_at=eq.${encodeURIComponent(capturedAt)}`,
   { headers },
 );
 if (!rowsRes.ok) {
@@ -95,6 +98,8 @@ function print(r) {
   console.log(`  ${Number(r.mean_exec_ms).toFixed(0)} ms a call, ${r.calls} calls · planned cost ${Number(r.total_cost_before).toFixed(0)} → ${Number(r.total_cost_after).toFixed(0)} (−${pct}%)`);
   console.log(`  query: ${String(r.query_sample ?? "").replace(/\s+/g, " ").slice(0, 400)}`);
   for (const s of r.index_statements) console.log(`  index: ${s}`);
+  for (const c of r.covered ?? []) console.log(`  already there: ${c}`);
+  if ((r.covered ?? []).length) console.log("  (the planned cost above was measured with the covered suggestions included)");
 }
 
 if (worthwhile.length) {
@@ -109,4 +114,6 @@ if (errored.length) {
   console.log(`\n${errored.length} read(s) the advisor could not plan (recorded, not a failure of the capture):`);
   for (const r of errored) console.log(`  ${String(r.query_sample ?? "").replace(/\s+/g, " ").slice(0, 160)} — ${r.errors.join("; ").slice(0, 200)}`);
 }
-if (!withAdvice.length) console.log("\nNo index would help any of them.");
+const coveredCount = rows.reduce((sum, r) => sum + (r.covered ?? []).length, 0);
+if (coveredCount) console.log(`\n${coveredCount} suggestion(s) left out because production already has an index that starts with those columns.`);
+if (!withAdvice.length) console.log("\nNo new index would help any of them.");

@@ -9,6 +9,7 @@ import { stripComments, stripSqlComments } from "./support/comment-strip.ts";
 const ROOT = process.cwd();
 const INSTALL = "supabase/migrations/20261215023127_pgaudit_and_index_advisor.sql";
 const CAPTURE = "supabase/migrations/20261215023720_index_advice_plain_reads_only.sql";
+const SKIPS = "supabase/migrations/20261215025035_index_advice_skips_covered.sql";
 const ROUTE = "app/api/cron/db-health-snapshot/route.ts";
 
 function read(rel: string) {
@@ -53,6 +54,31 @@ export function runIndexAdviceAndPgauditTests() {
   assert.match(capture, /set_config\('hypopg\.use_real_oids',\s*'on',\s*true\)/i, "the body sets use_real_oids for the transaction");
   assert.match(capture, /hypopg_reset\(\)/i, "every hypothetical index is dropped after its query");
   assert.match(capture, /pgrst_call/i, "PostgREST's function-call wrappers are left out (track = top hides their work)");
+
+  // A suggestion an existing index already covers is never offered (owner, 15 Dec 2026). Covered means: same
+  // table, same method, a VALID index with NO predicate, whose leading key columns are the suggested ones.
+  const skips = stripSqlComments(read(SKIPS));
+  const coverAt = skips.search(/create or replace function public\.phx_index_suggestion_covered_by\(p_statement text\)/i);
+  assert.ok(coverAt >= 0, "the coverage check exists");
+  const cover = skips.slice(coverAt, skips.indexOf("$$;", coverAt));
+  assert.match(cover, /\bi\.indisvalid\b/, "an index still being built (invalid) covers nothing");
+  assert.match(cover, /\bi\.indpred is null\b/, "a partial index covers only its own rows, so it never counts");
+  assert.match(cover, /am\.amname = p\.method/, "a btree suggestion is covered only by a btree");
+  assert.match(cover, /i\.indkey\[k\.n\]/, "the suggested columns are compared with the index's LEADING key columns, in order");
+  // (Its pattern names "CREATE INDEX ON …", the text it parses, so only dynamic SQL is ruled out here.)
+  assert.doesNotMatch(cover, /\bexecute\b/i, "the check only reads the catalogue");
+  assert.match(cover, /^\s*language sql\s*$/im, "a plain SQL function: it cannot run a statement it reads");
+  const skipCapture = skips.slice(skips.search(/create or replace function public\.phx_capture_index_advice/i));
+  assert.match(skipCapture, /phx_index_suggestion_covered_by\(stmt\)/, "every suggestion goes through the coverage check");
+  assert.match(skipCapture, /insert into public\.pg_index_advice \([^)]*\bindex_statements, covered\b/, "covered suggestions are kept apart, never dropped silently");
+  assert.doesNotMatch(skipCapture, /\bexecute\s+(?!on\b)/i, "the capture never runs dynamic SQL");
+  assert.doesNotMatch(skipCapture, /\bcreate\s+(unique\s+)?index\b/i, "the capture never builds an index");
+  for (const fn of ["phx_index_suggestion_covered_by\\(text\\)", "phx_capture_index_advice\\(integer\\)"]) {
+    assert.match(skips, new RegExp(`revoke execute on function public\\.${fn} from public, anon, authenticated;`, "i"), `${fn}: no signed-in user runs it`);
+    assert.match(skips, new RegExp(`grant execute on function public\\.${fn} to service_role;`, "i"));
+  }
+  const script = stripComments(read("scripts/index-advice.mjs"));
+  assert.match(script, /index_statements,covered,errors/, "the script reads the covered column");
 
   // The nightly route: the snapshot first, then the advice, and an advice failure never fails the job.
   const route = stripComments(read(ROUTE));

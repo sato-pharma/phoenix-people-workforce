@@ -4067,6 +4067,30 @@ ALTER FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) OW
 COMMENT ON FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) IS 'Candidates whose newest CV reading contains EVERY term in the query (substring, case-insensitive). AND not OR, because "pharmacist cairo" means both. Substring and not tsvector, because a recruiter types "cardio" and a lexeme match would silently return nothing. Returns the candidate id and a snippet of what was searched. Reads only; applies no permission of its own — the caller is the service, which asserts candidates:read first.';
 
 --
+-- Name: ats_search_candidate_names_folded(text, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer DEFAULT 200) RETURNS TABLE(candidate_id uuid)
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  select c.id
+    from public.ats_candidates c
+   where public.phx_arabic_fold(p_query) <> ''
+     and public.phx_arabic_fold(coalesce(c.full_name, '')) operator(extensions.&@) public.phx_arabic_fold(p_query)
+   order by extensions.pgroonga_score(c.tableoid, c.ctid) desc, c.id
+   limit greatest(1, least(coalesce(p_limit, 200), 1000));
+$$;
+
+ALTER FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION ats_search_candidate_names_folded(p_query text, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) IS 'Candidates whose folded full_name contains the folded query (PGroonga &@), best first, at most 1,000. Reads only; applies no permission of its own — the caller is CV Lookup, which asserts cv_lookup:read first.';
+
+--
 -- Name: ats_set_answer_mark(uuid, text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -24575,6 +24599,38 @@ $$;
 ALTER FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by_hr_id text, p_employee_hr_id text, p_gross_salary numeric, p_fuel_allowance numeric, p_extra_cost_of_living numeric, p_base_salary numeric, p_basic_salary numeric, p_net_salary numeric, p_social_insurance numeric, p_taxes numeric, p_compensation_lines jsonb) OWNER TO postgres;
 
 --
+-- Name: phx_arabic_fold(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_arabic_fold(p_text text) RETURNS text
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    SET search_path TO ''
+    AS $$
+  select btrim(
+    regexp_replace(
+      lower(
+        translate(
+          translate(
+            translate(
+              regexp_replace(normalize(coalesce(p_text, ''), NFKC), '[ً-ْٰـ]', '', 'g'),
+              U&'\0623\0625\0622\0671', U&'\0627\0627\0627\0627'),
+            U&'\0649', U&'\064A'),
+          U&'\0629', U&'\0647')
+      ),
+      '\s+', ' ', 'g'
+    )
+  );
+$$;
+
+ALTER FUNCTION public.phx_arabic_fold(p_text text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_arabic_fold(p_text text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_arabic_fold(p_text text) IS 'One spelling for an Arabic (or Latin) name: NFKC, harakat/superscript alef/tatweel removed, أ إ آ ٱ → ا, ى → ي, ة → ه, lower-cased, whitespace collapsed. CAMeL Tools normalisation (MIT, CAMeL Lab, NYU Abu Dhabi). SQL twin of foldArabic (src/lib/text/arabic-fold.ts); tests/arabic-fold.test.ts pins the two together.';
+
+--
 -- Name: phx_assert_master_brick_in_block(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -26770,6 +26826,95 @@ ALTER FUNCTION public.phx_capture_deduction_dispute_state(p_candidate_id uuid) O
 COMMENT ON FUNCTION public.phx_capture_deduction_dispute_state(p_candidate_id uuid) IS 'The before-state of a deduction dispute decision (F-PAY-005): lock, decision row, publication lines, the month''s publications and the case''s refunds. Read by phx_restore_deduction_dispute_state.';
 
 --
+-- Name: phx_capture_index_advice(integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_capture_index_advice(p_top integer DEFAULT 15) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'extensions', 'pg_temp'
+    AS $_$
+declare
+  q record;
+  advice record;
+  stmt text;
+  covering text;
+  fresh text[];
+  already text[];
+  n integer := 0;
+begin
+  -- hypopg keeps its own pool of object ids, and on this Postgres it is dry before the first index ("hypopg:
+  -- not more oid available" on a one-table read, production and staging, 15 Dec 2026). use_real_oids takes
+  -- ordinary ids; a hypothetical index still lives only in this session and hypopg_reset() drops it after
+  -- every query. 🔴 SET HERE, IN THE BODY, NEVER AS A `set hypopg.use_real_oids = on` CLAUSE ON THE FUNCTION:
+  -- CREATE FUNCTION checks that clause against the creating role, and production refuses it to postgres
+  -- (42501) whenever hypopg is already loaded in the connection — while set_config at run time is accepted.
+  -- Refused anyway, the advisor answers "not more oid available" per query and that is recorded, never raised.
+  begin
+    perform set_config('hypopg.use_real_oids', 'on', true);
+  exception when others then
+    null;
+  end;
+  for q in
+    select st.queryid,
+           sum(st.calls)::bigint as calls,
+           max(st.mean_exec_time) as mean_exec_ms,
+           min(st.query) as full_query,
+           left(regexp_replace(min(st.query), '\s+', ' ', 'g'), 300) as query_sample
+      from extensions.pg_stat_statements st
+     where st.dbid = (select oid from pg_database where datname = current_database())
+       and st.queryid is not null
+       and st.calls >= 3
+       and st.mean_exec_time >= 20
+       and st.query ~* '^\s*(select|with)\s'
+       and st.query !~* 'pgrst_call'
+       and st.query !~* '^\s*select\s+([a-z_]+\.)?[a-z_0-9]+\s*\(.*\)\s*(as\s+\w+)?\s*;?\s*$'
+       and st.query !~* '(\mpg_[a-z]|information_schema|index_advisor|hypopg)'
+     group by st.queryid
+     order by max(st.mean_exec_time) desc
+     limit greatest(1, least(coalesce(p_top, 15), 50))
+  loop
+    begin
+      select a.total_cost_before::double precision as before,
+             a.total_cost_after::double precision as after,
+             coalesce(a.index_statements, '{}') as statements,
+             coalesce(a.errors, '{}') as errs
+        into advice
+        from extensions.index_advisor(q.full_query) a;
+      fresh := '{}';
+      already := '{}';
+      foreach stmt in array advice.statements loop
+        covering := public.phx_index_suggestion_covered_by(stmt);
+        if covering is null then
+          fresh := fresh || stmt;
+        else
+          already := already || (stmt || ' — covered by ' || covering);
+        end if;
+      end loop;
+      insert into public.pg_index_advice (queryid, query_sample, calls, mean_exec_ms, total_cost_before, total_cost_after, index_statements, covered, errors)
+      values (q.queryid, q.query_sample, q.calls, q.mean_exec_ms, advice.before, advice.after, fresh, already, advice.errs);
+      n := n + 1;
+    exception when others then
+      insert into public.pg_index_advice (queryid, query_sample, calls, mean_exec_ms, errors)
+      values (q.queryid, q.query_sample, q.calls, q.mean_exec_ms, array[left(sqlerrm, 300)]);
+      n := n + 1;
+    end;
+    perform extensions.hypopg_reset();
+  end loop;
+
+  delete from public.pg_index_advice where captured_at < now() - interval '90 days';
+  return n;
+end;
+$_$;
+
+ALTER FUNCTION public.phx_capture_index_advice(p_top integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_capture_index_advice(p_top integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_capture_index_advice(p_top integer) IS 'Asks index_advisor about the app''s slowest plain reads in pg_stat_statements (function calls and catalogue reads left out) and records the answer in pg_index_advice, with suggestions an existing index already covers moved to the covered column. Builds nothing. Called by the db-health-snapshot cron after its snapshot.';
+
+--
 -- Name: phx_capture_marketing_request_event(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -26825,74 +26970,6 @@ $$;
 ALTER FUNCTION public.phx_capture_marketing_request_event() OWNER TO postgres;
 
 --
---
--- Name: phx_capture_index_advice(integer); Type: FUNCTION; Schema: public; Owner: postgres
---
-
-CREATE FUNCTION public.phx_capture_index_advice(p_top integer DEFAULT 15) RETURNS integer
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'public', 'extensions', 'pg_temp'
-    AS $_$
-declare
-  q record;
-  advice record;
-  n integer := 0;
-begin
-  begin
-    perform set_config('hypopg.use_real_oids', 'on', true);
-  exception when others then
-    null;
-  end;
-  for q in
-    select st.queryid,
-           sum(st.calls)::bigint as calls,
-           max(st.mean_exec_time) as mean_exec_ms,
-           min(st.query) as full_query,
-           left(regexp_replace(min(st.query), '\s+', ' ', 'g'), 300) as query_sample
-      from extensions.pg_stat_statements st
-     where st.dbid = (select oid from pg_database where datname = current_database())
-       and st.queryid is not null
-       and st.calls >= 3
-       and st.mean_exec_time >= 20
-       and st.query ~* '^\s*(select|with)\s'
-       and st.query !~* 'pgrst_call'
-       and st.query !~* '^\s*select\s+([a-z_]+\.)?[a-z_0-9]+\s*\(.*\)\s*(as\s+\w+)?\s*;?\s*$'
-       and st.query !~* '(\mpg_[a-z]|information_schema|index_advisor|hypopg)'
-     group by st.queryid
-     order by max(st.mean_exec_time) desc
-     limit greatest(1, least(coalesce(p_top, 15), 50))
-  loop
-    begin
-      select a.total_cost_before::double precision as before,
-             a.total_cost_after::double precision as after,
-             coalesce(a.index_statements, '{}') as statements,
-             coalesce(a.errors, '{}') as errs
-        into advice
-        from extensions.index_advisor(q.full_query) a;
-      insert into public.pg_index_advice (queryid, query_sample, calls, mean_exec_ms, total_cost_before, total_cost_after, index_statements, errors)
-      values (q.queryid, q.query_sample, q.calls, q.mean_exec_ms, advice.before, advice.after, advice.statements, advice.errs);
-      n := n + 1;
-    exception when others then
-      insert into public.pg_index_advice (queryid, query_sample, calls, mean_exec_ms, errors)
-      values (q.queryid, q.query_sample, q.calls, q.mean_exec_ms, array[left(sqlerrm, 300)]);
-      n := n + 1;
-    end;
-    perform extensions.hypopg_reset();
-  end loop;
-
-  delete from public.pg_index_advice where captured_at < now() - interval '90 days';
-  return n;
-end;
-$_$;
-
-ALTER FUNCTION public.phx_capture_index_advice(p_top integer) OWNER TO postgres;
-
---
--- Name: FUNCTION phx_capture_index_advice(p_top integer); Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON FUNCTION public.phx_capture_index_advice(p_top integer) IS 'Asks index_advisor about the app''s slowest plain reads in pg_stat_statements (function calls and catalogue reads left out) and records the answer in pg_index_advice. Builds nothing. Called by the db-health-snapshot cron after its snapshot.';
-
 -- Name: phx_capture_marketing_step_event(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -34015,6 +34092,48 @@ ALTER FUNCTION public.phx_in_app_notices(p_hr_id text, p_user_id text, p_msg_hr_
 --
 
 COMMENT ON FUNCTION public.phx_in_app_notices(p_hr_id text, p_user_id text, p_msg_hr_id text, p_login_id text, p_categories text[], p_today date, p_limit integer, p_other_kinds boolean, p_flooding_event_type text) IS 'The in-app bell in one statement (1 Nov 2026): the viewer''s notices (own, named, and the flooded seat''s other kinds), each fenced scheduled_for <= p_today; their read/archive states; the unread count of the newest 20 internal messages. Called by listInAppNoticeBundleForViewer; the app keeps every post-read filter.';
+
+--
+-- Name: phx_index_suggestion_covered_by(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_index_suggestion_covered_by(p_statement text) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $_$
+  with parsed as (
+    select to_regclass(m[1]) as rel,
+           m[2] as method,
+           array(select btrim(c, ' "') from unnest(string_to_array(m[3], ',')) c) as cols
+      from regexp_match(p_statement, '^CREATE INDEX ON (\S+) USING (\w+) \((.+)\)$') m
+  )
+  select ic.relname::text
+    from parsed p
+    join pg_catalog.pg_index i on i.indrelid = p.rel
+    join pg_catalog.pg_class ic on ic.oid = i.indexrelid
+    join pg_catalog.pg_am am on am.oid = ic.relam
+   where p.rel is not null
+     and i.indisvalid
+     and i.indpred is null
+     and am.amname = p.method
+     and i.indnkeyatts >= cardinality(p.cols)
+     and array(
+           select a.attname::text
+             from generate_series(0, cardinality(p.cols) - 1) k(n)
+             join pg_catalog.pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[k.n]
+            order by k.n
+         ) = p.cols
+   order by i.indnkeyatts, ic.relname
+   limit 1
+$_$;
+
+ALTER FUNCTION public.phx_index_suggestion_covered_by(p_statement text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_index_suggestion_covered_by(p_statement text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_index_suggestion_covered_by(p_statement text) IS 'The existing index that already covers one index_advisor suggestion (same table and method, suggested columns as its leading columns), or null. Used by phx_capture_index_advice.';
 
 --
 -- Name: phx_insert_attendance_raw_punch(text, text, text, timestamp with time zone, text, text, jsonb, text); Type: FUNCTION; Schema: public; Owner: postgres
@@ -69369,6 +69488,51 @@ CREATE TABLE public.personal_mailbox_connections (
 ALTER TABLE public.personal_mailbox_connections OWNER TO postgres;
 
 --
+-- Name: pg_index_advice; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pg_index_advice (
+    id bigint NOT NULL,
+    captured_at timestamp with time zone DEFAULT now() NOT NULL,
+    queryid bigint NOT NULL,
+    query_sample text NOT NULL,
+    calls bigint NOT NULL,
+    mean_exec_ms double precision NOT NULL,
+    total_cost_before double precision,
+    total_cost_after double precision,
+    index_statements text[] DEFAULT '{}'::text[] NOT NULL,
+    errors text[] DEFAULT '{}'::text[] NOT NULL,
+    covered text[] DEFAULT '{}'::text[] NOT NULL
+);
+
+ALTER TABLE public.pg_index_advice OWNER TO postgres;
+
+--
+-- Name: TABLE pg_index_advice; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pg_index_advice IS 'What Supabase''s index_advisor would add for the slowest reads pg_stat_statements captured. Query text is the normalised form ($1 placeholders), so it carries no literals and no personal data. Advice only: nothing here is ever built automatically.';
+
+--
+-- Name: COLUMN pg_index_advice.covered; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.pg_index_advice.covered IS 'Suggestions the advisor made that an existing index already covers (same table, same kind, the suggested columns are its leading columns), as "<statement> — covered by <index>". Kept for the record, never offered.';
+
+--
+-- Name: pg_index_advice_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pg_index_advice ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.pg_index_advice_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: pg_stat_statements_snapshots; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -69424,44 +69588,6 @@ CREATE TABLE public.pharmacy_search_discoveries (
     snap_distance_km numeric(6,2),
     notes text,
     saved_by_hr_id text,
---
--- Name: pg_index_advice; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.pg_index_advice (
-    id bigint NOT NULL,
-    captured_at timestamp with time zone DEFAULT now() NOT NULL,
-    queryid bigint NOT NULL,
-    query_sample text NOT NULL,
-    calls bigint NOT NULL,
-    mean_exec_ms double precision NOT NULL,
-    total_cost_before double precision,
-    total_cost_after double precision,
-    index_statements text[] DEFAULT '{}'::text[] NOT NULL,
-    errors text[] DEFAULT '{}'::text[] NOT NULL
-);
-
-ALTER TABLE public.pg_index_advice OWNER TO postgres;
-
---
--- Name: TABLE pg_index_advice; Type: COMMENT; Schema: public; Owner: postgres
---
-
-COMMENT ON TABLE public.pg_index_advice IS 'What Supabase''s index_advisor would add for the slowest reads pg_stat_statements captured. Query text is the normalised form ($1 placeholders), so it carries no literals and no personal data. Advice only: nothing here is ever built automatically.';
-
---
--- Name: pg_index_advice_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
---
-
-ALTER TABLE public.pg_index_advice ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME public.pg_index_advice_id_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
-);
-
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -82646,6 +82772,13 @@ ALTER TABLE ONLY public.personal_mailbox_connections
     ADD CONSTRAINT personal_mailbox_connections_pkey PRIMARY KEY (id);
 
 --
+-- Name: pg_index_advice pg_index_advice_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pg_index_advice
+    ADD CONSTRAINT pg_index_advice_pkey PRIMARY KEY (id);
+
+--
 -- Name: pg_stat_statements_snapshots pg_stat_statements_snapshots_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -82700,13 +82833,6 @@ ALTER TABLE ONLY public.phoenix_crm_behaviour_integrity
 
 ALTER TABLE ONLY public.phoenix_crm_camera_day_allowances
     ADD CONSTRAINT phoenix_crm_camera_day_allowances_pkey PRIMARY KEY (rep_hr_id, day, is_test);
-
---
--- Name: pg_index_advice pg_index_advice_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.pg_index_advice
-    ADD CONSTRAINT pg_index_advice_pkey PRIMARY KEY (id);
 
 --
 -- Name: phoenix_crm_camera_items phoenix_crm_camera_items_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -85646,6 +85772,12 @@ CREATE INDEX ats_candidates_current_job_title_idx ON public.ats_candidates USING
 --
 
 CREATE INDEX ats_candidates_folder_idx ON public.ats_candidates USING btree (folder_kind, folder_key) WHERE (folder_filed_at IS NOT NULL);
+
+--
+-- Name: ats_candidates_full_name_folded_pgroonga_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ats_candidates_full_name_folded_pgroonga_idx ON public.ats_candidates USING pgroonga (public.phx_arabic_fold(COALESCE(full_name, ''::text))) WITH (tokenizer='TokenBigramSplitSymbolAlphaDigit');
 
 --
 -- Name: ats_candidates_manager_notified_group_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -90772,6 +90904,18 @@ CREATE INDEX pfs_probation_idx ON public.probation_feedback_submissions USING bt
 CREATE INDEX pfs_submitter_idx ON public.probation_feedback_submissions USING btree (submitter_hr_id);
 
 --
+-- Name: pg_index_advice_captured_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pg_index_advice_captured_idx ON public.pg_index_advice USING btree (captured_at DESC);
+
+--
+-- Name: pg_index_advice_query_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pg_index_advice_query_idx ON public.pg_index_advice USING btree (queryid, captured_at DESC);
+
+--
 -- Name: pg_stat_statements_snapshots_captured_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -90833,18 +90977,6 @@ CREATE INDEX phoenix_crm_behaviour_integrity_board_idx ON public.phoenix_crm_beh
 
 --
 -- Name: phoenix_crm_camera_items_name_review_idx; Type: INDEX; Schema: public; Owner: postgres
---
--- Name: pg_index_advice_captured_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX pg_index_advice_captured_idx ON public.pg_index_advice USING btree (captured_at DESC);
-
---
--- Name: pg_index_advice_query_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX pg_index_advice_query_idx ON public.pg_index_advice USING btree (queryid, captured_at DESC);
-
 --
 
 CREATE INDEX phoenix_crm_camera_items_name_review_idx ON public.phoenix_crm_camera_items USING btree (customer_id) WHERE ((outcome = 'waiting'::text) AND (photo_kind <> 'place'::text));
@@ -103254,6 +103386,12 @@ ALTER TABLE public.permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.personal_mailbox_connections ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: pg_index_advice; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pg_index_advice ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: pg_stat_statements_snapshots; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -103315,12 +103453,6 @@ ALTER TABLE public.phoenix_crm_camera_day_allowances ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: phoenix_crm_camera_day_allowances phoenix_crm_camera_day_allowances_service_role; Type: POLICY; Schema: public; Owner: postgres
---
--- Name: pg_index_advice; Type: ROW SECURITY; Schema: public; Owner: postgres
---
-
-ALTER TABLE public.pg_index_advice ENABLE ROW LEVEL SECURITY;
-
 --
 
 CREATE POLICY phoenix_crm_camera_day_allowances_service_role ON public.phoenix_crm_camera_day_allowances TO service_role USING (true) WITH CHECK (true);
@@ -107138,6 +107270,13 @@ REVOKE ALL ON FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit int
 GRANT ALL ON FUNCTION public.ats_search_candidate_cvs(p_query text, p_limit integer) TO service_role;
 
 --
+-- Name: FUNCTION ats_search_candidate_names_folded(p_query text, p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.ats_search_candidate_names_folded(p_query text, p_limit integer) TO service_role;
+
+--
 -- Name: FUNCTION ats_set_answer_mark(p_candidate_id uuid, p_key text, p_marked_by_hr_id text); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -109013,6 +109152,12 @@ REVOKE ALL ON FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_appr
 GRANT ALL ON FUNCTION public.phx_approve_accepted_offer(p_offer_id uuid, p_approved_by_hr_id text, p_employee_hr_id text, p_gross_salary numeric, p_fuel_allowance numeric, p_extra_cost_of_living numeric, p_base_salary numeric, p_basic_salary numeric, p_net_salary numeric, p_social_insurance numeric, p_taxes numeric, p_compensation_lines jsonb) TO service_role;
 
 --
+-- Name: FUNCTION phx_arabic_fold(p_text text); Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON FUNCTION public.phx_arabic_fold(p_text text) TO service_role;
+
+--
 -- Name: FUNCTION phx_assert_master_brick_in_block(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -109226,6 +109371,13 @@ REVOKE ALL ON FUNCTION public.phx_capture_deduction_dispute_state(p_candidate_id
 GRANT ALL ON FUNCTION public.phx_capture_deduction_dispute_state(p_candidate_id uuid) TO service_role;
 
 --
+-- Name: FUNCTION phx_capture_index_advice(p_top integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_capture_index_advice(p_top integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_capture_index_advice(p_top integer) TO service_role;
+
+--
 -- Name: FUNCTION phx_capture_marketing_request_event(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -109300,13 +109452,6 @@ GRANT ALL ON FUNCTION public.phx_ci_schema_shape() TO service_role;
 --
 
 REVOKE ALL ON FUNCTION public.phx_ci_snapshot_tables_in_public() FROM PUBLIC;
---
--- Name: FUNCTION phx_capture_index_advice(p_top integer); Type: ACL; Schema: public; Owner: postgres
---
-
-REVOKE ALL ON FUNCTION public.phx_capture_index_advice(p_top integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.phx_capture_index_advice(p_top integer) TO service_role;
-
 GRANT ALL ON FUNCTION public.phx_ci_snapshot_tables_in_public() TO service_role;
 
 --
@@ -109958,6 +110103,13 @@ GRANT ALL ON FUNCTION public.phx_import_approved_expenses_to_payroll(p_month int
 
 REVOKE ALL ON FUNCTION public.phx_in_app_notices(p_hr_id text, p_user_id text, p_msg_hr_id text, p_login_id text, p_categories text[], p_today date, p_limit integer, p_other_kinds boolean, p_flooding_event_type text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_in_app_notices(p_hr_id text, p_user_id text, p_msg_hr_id text, p_login_id text, p_categories text[], p_today date, p_limit integer, p_other_kinds boolean, p_flooding_event_type text) TO service_role;
+
+--
+-- Name: FUNCTION phx_index_suggestion_covered_by(p_statement text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_index_suggestion_covered_by(p_statement text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_index_suggestion_covered_by(p_statement text) TO service_role;
 
 --
 -- Name: FUNCTION phx_insert_attendance_raw_punch(p_device_id text, p_device_user_id text, p_employee_hr_id text, p_punch_time timestamp with time zone, p_punch_type text, p_verify_mode text, p_raw_payload jsonb, p_source_run_id text); Type: ACL; Schema: public; Owner: postgres
@@ -114951,6 +115103,18 @@ GRANT ALL ON SEQUENCE public.permissions_id_seq TO service_role;
 GRANT ALL ON TABLE public.personal_mailbox_connections TO service_role;
 
 --
+-- Name: TABLE pg_index_advice; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pg_index_advice TO service_role;
+
+--
+-- Name: SEQUENCE pg_index_advice_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.pg_index_advice_id_seq TO service_role;
+
+--
 -- Name: TABLE pg_stat_statements_snapshots; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -115025,18 +115189,6 @@ GRANT ALL ON TABLE public.phoenix_crm_customer_pharmacy_links TO service_role;
 --
 -- Name: TABLE phoenix_crm_customer_potentials; Type: ACL; Schema: public; Owner: postgres
 --
---
--- Name: TABLE pg_index_advice; Type: ACL; Schema: public; Owner: postgres
---
-
-GRANT ALL ON TABLE public.pg_index_advice TO service_role;
-
---
--- Name: SEQUENCE pg_index_advice_id_seq; Type: ACL; Schema: public; Owner: postgres
---
-
-GRANT ALL ON SEQUENCE public.pg_index_advice_id_seq TO service_role;
-
 
 GRANT ALL ON TABLE public.phoenix_crm_customer_potentials TO service_role;
 
