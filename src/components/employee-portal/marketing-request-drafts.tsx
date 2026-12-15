@@ -36,6 +36,7 @@ import {
   MarketingProgressStrip,
 } from "@/components/employee-portal/marketing-approval-timeline";
 import { RecordConversationThread } from "@/components/conversations/record-conversation-thread";
+import { MarketingCustomerPhotoBlock } from "@/components/marketing-requests/marketing-customer-photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -1756,6 +1757,16 @@ function MarketingRequestDraftWorkspaceInner() {
                   </Field>
                 </div>
 
+                {/* Which clinic this is: the signboard, before any money is asked for it. */}
+                {customerId ? (
+                  <div className="sm:col-span-6">
+                    <MarketingCustomerPhotoBlock
+                      customerId={customerId}
+                      customerName={customerNameMap.get(customerId) ?? null}
+                    />
+                  </div>
+                ) : null}
+
                 {/*
                   Target pharmacies. This is what attribution matches sales against — a request
                   with none can never be credited a single sale, so its ROI reads zero forever.
@@ -2909,6 +2920,12 @@ function MarketingRequestDraftWorkspaceInner() {
 
                     {expanded ? (
                       <div className="mt-2 border-t border-slate-200 pt-2">
+                        <div className="mb-3">
+                          <MarketingCustomerPhotoBlock
+                            customerId={request.customerId}
+                            customerName={customerNameMap.get(request.customerId) ?? null}
+                          />
+                        </div>
                         {loadingDetailId === request.id && !detail ? (
                           <div className="flex items-center gap-2 px-1 py-2 text-phx-xs font-medium text-slate-400">
                             <LoadingSpinner />
