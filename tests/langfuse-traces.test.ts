@@ -163,7 +163,7 @@ export function runLangfuseTracesTests() {
     SystemRoot: process.env.SystemRoot,
     LANGFUSE_SECRET_KEY: "sk-lf-test",
     LANGFUSE_PROJECT_ID: "proj-test",
-    NODE_ENV: "production",
+    NODE_ENV: "production" as const,
     APP_ENV: "script-exit-test",
   };
   const runChild = (body: string) => {
