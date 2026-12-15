@@ -129,6 +129,7 @@ import { findVenueOnFileByCode, pharmacyNameAfterSuggestion } from "@/lib/market
 import {
   crmDoctorValidatedMark,
   emptyVenueLine,
+  nearbyPharmacyCountMark,
   nearbyPharmacyIsOnForm,
   splitCrmDoctorsByValidation,
   type NearbyPharmacy,
@@ -643,15 +644,28 @@ const NOT_ON_CRM_LIST_VALUE = "__not_on_crm_list__";
  * is validated and who is not"), then what tells two namesakes apart — speciality, list, rep — then
  * whether he is already on file for the employee the save writes for (owner, 26 Nov 2026).
  */
-function crmDoctorOptionLabel(doctor: CrmDoctorOption, ownerHrId: string | null): string {
+function crmDoctorOptionLabel(doctor: CrmDoctorOption, ownerHrId: string | null, pharmacies: number | undefined): string {
   const rep = doctor.repName ? `${doctor.repName}${doctor.lineName ? ` (${doctor.lineName})` : ""}` : "Vacant territory";
-  return [doctor.name, crmDoctorValidatedMark(doctor), doctor.speciality, doctor.listType, rep, doctorOnFileMark(doctor, ownerHrId)]
+  return [
+    doctor.name,
+    crmDoctorValidatedMark(doctor),
+    nearbyPharmacyCountMark(pharmacies),
+    doctor.speciality,
+    doctor.listType,
+    rep,
+    doctorOnFileMark(doctor, ownerHrId),
+  ]
     .filter(Boolean)
     .join(" · ");
 }
 
 /** The drop-list's rows: the validated doctors under their own title, then the others under theirs. */
-function crmDoctorOptions(doctors: readonly CrmDoctorOption[], ownerHrId: string | null): ReactNode {
+function crmDoctorOptions(
+  doctors: readonly CrmDoctorOption[],
+  ownerHrId: string | null,
+  /** Pharmacies within 2 km by doctor; empty until they are counted, and a doctor with no place is not in it. */
+  pharmacyCounts: Readonly<Record<string, number>> = {},
+): ReactNode {
   const { notValidated, validated } = splitCrmDoctorsByValidation(doctors);
   return [
     { doctors: validated, title: "Validated", tone: "good" },
@@ -661,7 +675,7 @@ function crmDoctorOptions(doctors: readonly CrmDoctorOption[], ownerHrId: string
       <option data-tone="heading" disabled value={`__${half.tone}__`}>{`${half.title} (${half.doctors.length})`}</option>
       {half.doctors.map((doctor) => (
         <option data-tone={half.tone} key={doctor.crmCustomerId} value={doctor.crmCustomerId}>
-          {crmDoctorOptionLabel(doctor, ownerHrId)}
+          {crmDoctorOptionLabel(doctor, ownerHrId, pharmacyCounts[doctor.crmCustomerId])}
         </option>
       ))}
     </Fragment>
@@ -2194,6 +2208,7 @@ export function MarketingValidationWorkspace() {
   const [crmDoctors, setCrmDoctors] = useState<Record<string, CrmDoctorOption[] | "failed">>({});
   /** The same area's Phoenix CRM pharmacies, for the desk-mode venue pick that copies a shop's place. */
   const [crmPharmacies, setCrmPharmacies] = useState<Record<string, CrmPharmacyOption[]>>({});
+  const [crmPharmacyCounts, setCrmPharmacyCounts] = useState<Record<string, Record<string, number>>>({});
   /**
    * The locations a desk-mode pick copied, by target, each with its own token — a later pick (or a
    * pick of someone with no place) replaces or clears it, and a slow lookup for an earlier pick never
@@ -2332,9 +2347,22 @@ export function MarketingValidationWorkspace() {
           if (!doctors) crmDoctorFetchesRef.current.delete(seatId);
           setCrmDoctors((current) => ({ ...current, [seatId]: doctors ?? "failed" }));
           setCrmPharmacies((current) => ({ ...current, [seatId]: pharmacies }));
+          if (!doctors) return;
         } catch {
           crmDoctorFetchesRef.current.delete(seatId);
           setCrmDoctors((current) => ({ ...current, [seatId]: "failed" }));
+          return;
+        }
+        // The names are on screen first; each doctor's number of pharmacies joins them when it is counted.
+        // Not counted says nothing beside the name, never 0.
+        try {
+          const response = await fetch(`/api/marketing-requests/nearby-pharmacies?area=${encodeURIComponent(seatId)}`, {
+            cache: "no-store",
+          });
+          const counts = response.ok ? ((await response.json())?.counts as Record<string, number> | undefined) : undefined;
+          if (counts) setCrmPharmacyCounts((current) => ({ ...current, [seatId]: counts }));
+        } catch {
+          // The list works without the numbers, and the box still answers for the doctor he picks.
         }
       })();
     }
@@ -3677,7 +3705,7 @@ export function MarketingValidationWorkspace() {
                             </option>
                             {(() => {
                               const list = crmDoctors[customer.crmAreaSeatId];
-                              return Array.isArray(list) ? crmDoctorOptions(list, saveOwnerHrId) : null;
+                              return Array.isArray(list) ? crmDoctorOptions(list, saveOwnerHrId, crmPharmacyCounts[customer.crmAreaSeatId]) : null;
                             })()}
                             {customer.notOnCrmList && typedCrmDoctorValue(customer.name) ? (
                               <option value={typedCrmDoctorValue(customer.name)}>{customer.name.trim()}</option>
