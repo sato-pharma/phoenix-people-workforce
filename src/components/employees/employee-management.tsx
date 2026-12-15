@@ -275,7 +275,9 @@ type EmployeeDirectoryTab = "all" | "missing";
 // the header would have been transparent with employee rows running through it — and Tailwind's
 // preflight collapses table borders, so a `border-b` belongs to the row boundary and stays behind
 // for the same reason. Painted as an inset shadow, the divider travels with the cell.
-const frozenHeaderCellClassName = "sticky top-0 z-10 bg-phx-paper px-6 py-4";
+// `px-3` is the body cells' own padding. At `px-6` the 14% column had less room than the word
+// "ORGANIZATION" needs, and the header broke it as "ORGANIZATIO / N" (15 Dec 2026).
+const frozenHeaderCellClassName = "sticky top-0 z-10 bg-phx-paper px-3 py-4";
 const frozenHeaderCellStyle: React.CSSProperties = { boxShadow: "inset 0 -1px 0 var(--phx-line)" };
 
 const emptyForm: EmployeeFormState = {
@@ -538,38 +540,34 @@ function SelectField({
   // The FIELD's box is the shared token now (form-tokens.ts), so a tone no longer carries a
   // border, a ground or a focus outline: five accent focus rings in one form were five
   // disagreements with the one design. What a tone still carries is the SELECTED state — a
-  // tint on the box and the ink on the label, value and chevron — because that is a state
-  // indicator rather than the skin.
+  // tint on the box and the ink on the label and value — because that is a state indicator
+  // rather than the skin. The icon is SearchableSelect's own magnifier: a chevron drawn here sat
+  // on top of it, and the two read as one smudge on every field of this form (15 Dec 2026).
   const toneStyles = {
     blue: {
       selected: "border-blue-200 bg-blue-50/50",
       text: isSelected ? "text-blue-700" : "text-text",
       label: isSelected ? "text-blue-600" : "text-text-secondary",
-      icon: "text-blue-500",
     },
     emerald: {
       selected: "border-emerald-200 bg-emerald-50/50",
       text: isSelected ? "text-emerald-700" : "text-text",
       label: isSelected ? "text-emerald-600" : "text-text-secondary",
-      icon: "text-emerald-500",
     },
     orange: {
       selected: "border-orange-200 bg-orange-50/50",
       text: isSelected ? "text-orange-700" : "text-text",
       label: isSelected ? "text-orange-600" : "text-text-secondary",
-      icon: "text-orange-500",
     },
     violet: {
       selected: "border-violet-200 bg-violet-50/50",
       text: isSelected ? "text-violet-700" : "text-text",
       label: isSelected ? "text-violet-600" : "text-text-secondary",
-      icon: "text-violet-500",
     },
     slate: {
       selected: "border-slate-300 bg-slate-50/50",
       text: isSelected ? "text-slate-700" : "text-text",
       label: isSelected ? "text-slate-600" : "text-text-secondary",
-      icon: "text-slate-500",
     },
   }[tone];
 
@@ -580,17 +578,17 @@ function SelectField({
           {label}
         </span>
       </div>
-      <div className="relative">
+      <div>
         <SearchableSelect
           className={cn(
-            "w-full px-3 text-xs",
+            "w-full pl-3 text-xs",
             // SearchableSelect renders an <input> (searchable-select.tsx:295). An input is a
             // single-line control that cannot wrap whatever we do to it, so dropping `truncate`
             // here would not give the text room — it would only swap the ellipsis for a silent
             // clip, which is strictly worse for the reader. This is the same exception the
             // fits-the-screen rule already makes for a native <select>. Left deliberately, and it
             // stays counted by tests/no-ellipsis-truncation-ratchet.test.ts rather than hidden.
-            "appearance-none hover:shadow-md cursor-pointer whitespace-nowrap truncate pr-8",
+            "appearance-none hover:shadow-md cursor-pointer whitespace-nowrap truncate pr-9",
             isSelected && toneStyles.selected,
             toneStyles.text,
             disabled && "opacity-50 cursor-not-allowed"
@@ -606,11 +604,6 @@ function SelectField({
             </option>
           ))}
         </SearchableSelect>
-        <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
-          <svg className={cn("h-4 w-4 transition-transform group-hover:translate-y-0.5", toneStyles.icon)} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path d="M19 9l-7 7-7-7" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-          </svg>
-        </div>
       </div>
       {onUseNote ? <IdNote note={note} onUse={onUseNote} /> : null}
     </label>
@@ -2739,9 +2732,11 @@ export function EmployeeManagement({
       <AdminPageHero
         actions={
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1 rounded-2xl border border-white/20 bg-white/10 p-1 shadow-sm backdrop-blur-sm">
+            {/* Ink on white: the page header has had no dark band since 3 Sep 2026, and these kept its
+                near-white text, so Export and Upload could not be seen. */}
+            <div className="flex items-center gap-1 rounded-2xl border border-phx-line bg-white p-1 shadow-sm">
               <a
-                className="inline-flex h-10 items-center justify-center gap-2.5 rounded-xl px-5 text-xs font-semibold text-slate-200 transition-all hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1"
+                className="inline-flex h-10 items-center justify-center gap-2.5 rounded-xl px-5 text-xs font-semibold text-phx-ink-2 transition-all hover:bg-phx-paper hover:text-phx-ink focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1"
                 href="/api/employees/template"
                 title="Export active employee master data"
               >
@@ -2750,9 +2745,9 @@ export function EmployeeManagement({
               </a>
               {/* Export stays for a read-only viewer — employees:export is a separate grant she
                   holds. Upload writes the whole directory from a sheet and is hidden without it. */}
-              {canEdit ? <div className="h-5 w-px bg-white/15" /> : null}
+              {canEdit ? <div className="h-5 w-px bg-phx-line" /> : null}
               {canEdit ? (
-              <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2.5 rounded-xl px-5 text-xs font-semibold text-slate-200 transition-all hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1">
+              <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2.5 rounded-xl px-5 text-xs font-semibold text-phx-ink-2 transition-all hover:bg-phx-paper hover:text-phx-ink focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1">
                 {isImportingTemplate ? (
                   <LoadingSpinner />
                 ) : (
@@ -2770,7 +2765,7 @@ export function EmployeeManagement({
               ) : null}
             </div>
             <Button
-              className="h-10 gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 text-xs font-semibold text-slate-100 backdrop-blur transition-all hover:border-phx-accent-line hover:bg-white/[0.16] hover:text-white focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1"
+              className="h-10 gap-2 rounded-2xl border border-phx-line bg-white px-4 text-xs font-semibold text-phx-ink-2 transition-all hover:border-phx-accent-line hover:bg-phx-paper hover:text-phx-ink focus-visible:outline-2 focus-visible:outline-phx-accent focus-visible:outline-offset-1"
               disabled={isLoading}
               onClick={() => void loadEmployees()}
               variant="secondary"
@@ -2784,7 +2779,7 @@ export function EmployeeManagement({
                 Add Employee
               </Button>
             ) : canEdit ? null : (
-              <span className="inline-flex h-10 items-center rounded-2xl border border-white/20 bg-white/10 px-4 text-xs font-bold uppercase tracking-[0.12em] text-slate-200">
+              <span className="inline-flex h-10 items-center rounded-2xl border border-phx-line bg-white px-4 text-xs font-bold uppercase tracking-[0.12em] text-phx-ink-2">
                 View only
               </span>
             )}
@@ -2948,7 +2943,9 @@ export function EmployeeManagement({
                 </Button>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-9">
+              {/* Ten filters, so five across makes two full rows. Nine across gave each one so little
+                  room that "All Departments" lost its last letters under the icon. */}
+              <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 <SelectField
                   label="Department"
                   onChange={setDepartmentFilter}
@@ -3055,7 +3052,7 @@ export function EmployeeManagement({
             ) : null}
 
             {/* Mobile Card View */}
-            <div className="divide-y divide-slate-100 md:hidden">
+            <div className="divide-y divide-slate-100 lg:hidden">
               {filteredEmployees.length === 0 ? (
                 <PortalEmptyState
                   message={
@@ -3196,16 +3193,20 @@ export function EmployeeManagement({
                 frozen anything: sticky resolves against the nearest scrollport, and the wrapper
                 had no height cap, so the PAGE did the vertical scrolling and the header went with
                 it. The cap is what makes the existing intent real. */}
+            {/* Every heading's longest word fits its column at 1024px: ORGANIZATION needs 126px of the
+                808px the table gets there. Contact keeps 20% so a long address stays on one line at 1440px.
+                Below 1024px the cards take over. */}
             <PortalDesktopTable
+              breakpoint="lg"
               cols={
                 <colgroup>
-                  <col className="w-[19%]" />
+                  <col className="w-[18%]" />
                   <col className="w-[10%]" />
-                  <col className="w-[14%]" />
+                  <col className="w-[16%]" />
                   <col className="w-[13%]" />
                   <col className="w-[10%]" />
                   <col className="w-[20%]" />
-                  <col className="w-[14%]" />
+                  <col className="w-[13%]" />
                 </colgroup>
               }
               maxHeight="70vh"
