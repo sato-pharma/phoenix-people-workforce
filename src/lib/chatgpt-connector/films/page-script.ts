@@ -18,9 +18,14 @@ import { randomUUID } from "node:crypto";
  *   - NUMBERS — every run of three digits or more (salaries, sales, counts) becomes a made-up one that keeps
  *     its place: the larger real number is still the larger one, and what was under 100% stays under it. With
  *     random digits a ranking ran 40, 58, 22 and sales stood at three times a target "75.8%" met (15 Dec 2026).
- *     How far each number moves is drawn anew for every film and written nowhere. Phone numbers, national ids
- *     and codes get random digits. Dates, times and years (1900–2099) are left alone, and so are
- *     100, the top of a scale, the strength of a medicine (500 mg), and the 360 of Employee 360 and Customer 360.
+ *     A SHORTER number changes too when it is money, a percentage or a shortened amount (EGP 27, 81%, 3.4M), and
+ *     the sign is looked for in the text beside it as well, because a screen often prints "81" and "%" as two
+ *     pieces. Until 15 Dec 2026 a short number was always kept, so a film showed the company's real net payroll.
+ *     How far each number moves is drawn anew for every film and written nowhere. Phone numbers, national ids,
+ *     HR ids (B-10) and codes get random digits. A real date or time is left alone, and so are the years
+ *     1900–2099, 100, the top of a scale, the strength of a medicine (500 mg), and the 360 of Employee 360 and
+ *     Customer 360. A hyphen, a slash or a colon beside a number does not make it a date: "450-500" is masked.
+ *   - INITIALS — the letters in the box beside a masked name (OG) become those of the made-up name.
  *   - PICTURES are blurred, and so are videos and embedded documents, unless the file is one of the logos in
  *     /brand/. Input boxes are masked like text.
  * What it cannot reach: a picture drawn on a canvas, and text inside a picture. The tool's answer says so.
@@ -32,7 +37,8 @@ import { randomUUID } from "node:crypto";
  * page is exactly what the tests run (tests/chatgpt-connector-films.test.ts evaluates the same strings).
  */
 
-/** The masking functions, self-contained. Defines foldText, buildNameIndex, makeMasker. */
+/** The masking functions, self-contained. Defines foldText, buildNameIndex, makeMasker, initialsFor,
+ * textBeside, swapInitials. */
 export const MASK_CORE = String.raw`
 function foldText(s) {
   return String(s).toLowerCase()
@@ -91,16 +97,20 @@ function makeMasker(nameIndex, seed) {
   // A percentage or a score is bent around 100, which stays 100.
   function movedShare(value) { return 100 * Math.pow(value / 100, bend); }
   function newDigits(m) {
-    var h = filmHash(m), first = true;
-    return m.replace(/\d/g, function (d) {
-      h = (Math.imul(h, 1103515245) + 12345) >>> 0;
-      var n = (h >>> 16) % 10;
-      if (first && d !== "0" && n === 0) n = 1 + (h % 9);
-      first = false;
-      return String(n);
-    });
+    for (var salt = 0; salt < 9; salt++) {
+      var h = filmHash(seed + ":" + salt + ":" + m), first = true;
+      var out = m.replace(/\d/g, function (d) {
+        h = (Math.imul(h, 1103515245) + 12345) >>> 0;
+        var n = (h >>> 16) % 10;
+        if (first && d !== "0" && n === 0) n = 1 + (h % 9);
+        first = false;
+        return String(n);
+      });
+      if (out !== m) return out;
+    }
+    return out;
   }
-  function maskNames(text) {
+  function maskNames(text, swaps) {
     if (!index.size) return text;
     var spans = [];
     var re = new RegExp(FILM_TOKEN.source, "gu");
@@ -125,7 +135,9 @@ function makeMasker(nameIndex, seed) {
       }
       if (hit) {
         var start = spans[i].start, end = spans[i + hit.length - 1].end;
-        out += text.slice(cursor, start) + fakeName(text.slice(start, end), hit.length, known);
+        var real = text.slice(start, end), madeUp = fakeName(real, hit.length, known);
+        if (swaps) swaps.push({ from: real, to: madeUp });
+        out += text.slice(cursor, start) + madeUp;
         cursor = end;
         i += hit.length;
       } else {
@@ -139,35 +151,111 @@ function makeMasker(nameIndex, seed) {
       return "person" + (1000 + (filmHash(m.toLowerCase()) % 9000)) + "@example.com";
     });
   }
-  function maskNumbers(text) {
-    return text.replace(/\d[\d,.]*\d/g, function (m, offset, whole) {
-      if (m.replace(/\D/g, "").length < 3) return m;
-      var before = whole.charAt(offset - 1), after = whole.charAt(offset + m.length);
-      if (/[\/:\-]/.test(before) || /[\/:\-]/.test(after)) return m;
+  // The only things a hyphen, a slash, a dot or a colon between numbers may mean for the number to be kept.
+  var DATE_OR_TIME = /(?<![\d\/:,\-]|\d\.)(?:(?:1[34]|19|20)\d\d-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?(?:T\d\d:\d\d(?::\d\d(?:\.\d+)?)?)?|(?:0?[1-9]|[12]\d|3[01])([\/.\-])(?:0?[1-9]|[12]\d|3[01])\1(?:19|20)\d\d|(?:[01]?\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?)(?!\d|[\/:\-.,]\d)/g;
+  var PHONE = /(?<![\d\p{L}])(?:\+\d{1,3}|0\d{1,3})(?:[ \-]\d{2,4}){2,}(?!\d)/gu;
+  function spansOf(re, text, least) {
+    var spans = [], m;
+    re.lastIndex = 0;
+    while ((m = re.exec(text))) if (m[0].replace(/\D/g, "").length >= least) spans.push([m.index, m.index + m[0].length]);
+    return function (at) { return spans.some(function (span) { return at >= span[0] && at < span[1]; }); };
+  }
+  // Arabic digits are the same numbers: read as 0-9, one character for one, and written back as they came.
+  function toLatin(text) {
+    return text.replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 1632); }).replace(/٬/g, ",").replace(/٫/g, ".");
+  }
+  function toArabic(text) {
+    return text.replace(/\d/g, function (d) { return String.fromCharCode(1632 + Number(d)); }).replace(/,/g, "٬").replace(/\./g, "٫");
+  }
+  var MONEY_BEFORE = /(?:(?:^|[^\p{L}])(?:EGP|USD|LE|L\.E\.?|ج\s?\.?\s?م\.?|جنيه)|[$£€])\s*[-+−(]?\s*$/iu;
+  var MONEY_AFTER = /^\s*(?:(?:EGP|USD|LE|L\.E\.?|ج\s?\.?\s?م|جنيه|جنيها|pounds?)(?![\p{L}])|[$£€])/iu;
+  var UNIT = /^\s?(?:([KMBk]|[Bb]n|[Mm]n)(?![\p{L}\p{N}\-])|(thousand|million|billion|ألف|الف|مليون|مليار)(?!\p{L}))/u;
+  var SCALE = { k: 1e3, thousand: 1e3, "ألف": 1e3, "الف": 1e3, m: 1e6, mn: 1e6, million: 1e6, "مليون": 1e6, b: 1e9, bn: 1e9, billion: 1e9, "مليار": 1e9 };
+  function maskNumber(m, offset, whole, before, after, isDate, isPhone) {
+    if (isDate(offset)) return m;
+    if (isPhone(offset)) return newDigits(m);
+    var own = whole.slice(0, offset), rest = whole.slice(offset + m.length);
+    // What stands beside the number, in its own text or in the next piece of the screen.
+    var pre = before + own, post = rest + after;
+    var money = MONEY_BEFORE.test(pre) || MONEY_AFTER.test(post);
+    var unit = UNIT.exec(post);
+    var percent = /^\s*[%٪]/.test(post) || /(?:^|\s)[%٪]$/.test(own);
+    if (/^\d{1,4}$/.test(m) && /(?:^|[^\p{L}\p{N}\-])\p{Lu}{1,4}-$/u.test(own) && !/^(19|20)\d\d$/.test(m)) return newDigits(m);
+    if (!money && !unit) {
+      if (!percent && m.replace(/\D/g, "").length < 3) return m;
       if (/^(19|20)\d\d$/.test(m) || /^100(\.0+)?$/.test(m)) return m;
-      if (m === "360" && /(employee|customer)\s$/i.test(whole.slice(0, offset))) return m;
-      var rest = whole.slice(offset + m.length);
+      if (m === "360" && /(employee|customer)\s$/i.test(own)) return m;
       if (/^\s?(mg|mcg|ml|gm|iu)(?![A-Za-z])/i.test(rest)) return m;
-      var money = /(EGP|USD|LE|\$|ج\.?م\.?)\s?$/i.test(whole.slice(0, offset));
-      var plain = m.replace(/,/g, ""), parts = plain.split(".");
-      // A phone number, a national id, a code or a version is not a quantity.
-      if (/^0\d/.test(plain) || (/\p{L}/u.test(before) && !money) || parts.length > 2 || (parts[0].length >= 9 && m.indexOf(",") < 0)) return newDigits(m);
-      var places = (parts[1] || "").length, value = Number(plain);
-      if (!(value > 0)) return m;
-      var unit = /^\s?([KMB])(?![A-Za-z])/i.exec(rest);
-      var scale = unit ? { k: 1e3, m: 1e6, b: 1e9 }[unit[1].toLowerCase()] : 1;
-      var share = /^\s?[%٪]/.test(rest) || (places > 0 && value < 1000 && !unit && !money);
-      var out = (share ? movedShare(value) : movedAmount(value * scale) / scale).toFixed(places);
-      if (m.indexOf(",") < 0) return out;
-      var halves = out.split(".");
-      halves[0] = halves[0].replace(/\B(?=(\d{3})+$)/g, ",");
-      return halves.join(".");
+    }
+    var plain = m.replace(/,/g, ""), parts = plain.split(".");
+    // A phone number, a national id, a code or a version is not a quantity.
+    if (/^0\d/.test(plain) || (/\p{L}[-_#]?$/u.test(own) && !money) || parts.length > 2 || (parts[0].length >= 9 && m.indexOf(",") < 0)) return newDigits(m);
+    var places = (parts[1] || "").length, value = Number(plain);
+    if (!(value > 0)) return m;
+    var scale = unit ? SCALE[(unit[1] || unit[2]).toLowerCase()] : 1;
+    var share = percent || (places > 0 && value < 1000 && !unit && !money);
+    var out = (share ? movedShare(value) : movedAmount(value * scale) / scale).toFixed(places);
+    // "EGP 1M" moved by 15% still rounds to 1: an amount never comes back as itself.
+    if (!share && Number(out) === value) out = (value + Math.pow(10, -places)).toFixed(places);
+    if (m.indexOf(",") < 0) return out;
+    var halves = out.split(".");
+    halves[0] = halves[0].replace(/\B(?=(\d{3})+$)/g, ",");
+    return halves.join(".");
+  }
+  function maskNumbers(text, before, after) {
+    var latin = toLatin(text);
+    var isDate = spansOf(DATE_OR_TIME, latin, 1), isPhone = spansOf(PHONE, latin, 9);
+    return text.replace(/[\d٠-٩](?:[\d٠-٩,.٬٫]*[\d٠-٩])?/g, function (m, offset) {
+      var plain = toLatin(m), out = maskNumber(plain, offset, latin, before, after, isDate, isPhone);
+      return out === plain ? m : /[٠-٩]/.test(m) ? toArabic(out) : out;
     });
   }
-  return function maskText(text) {
+  // "before" and "after" are what stands beside this text on the page; "swaps" collects the names it changed.
+  return function maskText(text, before, after, swaps) {
     if (!text || !/\S/.test(text)) return text;
-    return maskNumbers(maskNames(maskEmails(text)));
+    return maskNumbers(maskNames(maskEmails(text), swaps), toLatin(before || ""), toLatin(after || ""));
   };
+}
+/** The letters of the made-up name for an avatar that held the letters of the real one, or null if they are not its. */
+function initialsFor(letters, from, to) {
+  var real = tokensOf(from), madeUp = tokensOf(to), held = foldText(letters).trim();
+  if (!held || !real.length || !madeUp.length || real[0].charAt(0) !== held.charAt(0)) return null;
+  if (held.length === 1) return madeUp[0].charAt(0).toUpperCase();
+  for (var w = 1; w < real.length; w++) {
+    if (real[w].charAt(0) === held.charAt(1)) return (madeUp[0].charAt(0) + madeUp[madeUp.length - 1].charAt(0)).toUpperCase();
+  }
+  return real[0].charAt(1) === held.charAt(1) ? madeUp[0].slice(0, 2).toUpperCase() : null;
+}
+var FILM_INITIALS = /^\s*(?:\p{Lu}{1,2}|[ء-ي]{1,2})\s*$/u;
+var FILM_CELL = { TD: 1, TH: 1, TR: 1, LI: 1, BODY: 1 };
+/** The text next to this piece: React prints "{n}%" as two pieces with a comment between them. */
+function textBeside(node, forward) {
+  for (var el = node, up = 0; el && up < 3; up++, el = el.parentNode) {
+    if (up && (el.nodeType !== 1 || FILM_CELL[el.nodeName])) return "";
+    for (var s = forward ? el.nextSibling : el.previousSibling; s; s = forward ? s.nextSibling : s.previousSibling) {
+      var t = s.nodeType === 8 ? "" : String(s.textContent || "").trim();
+      if (t) return forward ? t.slice(0, 12) : t.slice(-12);
+    }
+  }
+  return "";
+}
+/** Puts the made-up name's letters in an avatar, from the nearest masked name; "seen" holds what each text was. */
+function swapInitials(node, seen) {
+  var held = String(node.nodeValue).trim(), found = null;
+  function look(el) {
+    for (var c = el.firstChild; c && !found; c = c.nextSibling) {
+      if (c.nodeType === 1) { look(c); continue; }
+      var swaps = (seen.get(c) || {}).swaps || [];
+      for (var i = 0; i < swaps.length && !found; i++) found = initialsFor(held, swaps[i].from, swaps[i].to);
+    }
+  }
+  // One letter alone may be a grade or a size, so only a name right beside it counts.
+  var reach = held.length > 1 ? 4 : 2;
+  for (var el = node.parentNode, up = 0; el && el.nodeType === 1 && up < reach && !found; up++, el = el.parentNode) {
+    if (String(el.textContent || "").length > 600) break;
+    look(el);
+  }
+  return found;
 }
 `;
 
@@ -208,7 +296,10 @@ const OVERLAY_CSS = `
 .film-title { position: fixed; inset: 0; z-index: 2147483646; display: none; background: #000000; color: #fafafa;
   font-family: "Noto Sans", "Noto Sans Arabic", "Segoe UI", Arial, sans-serif; }
 .film-title.on { display: flex; flex-direction: column; justify-content: center; padding: 0 9vw; }
-.film-title img { width: min(260px, 34vw); height: auto; margin-bottom: 5vh; }
+/* The picture has empty space of its own: 7% of its width on the left, 15% on the right. Taken back, the mark
+   starts where the rule and the heading under it start, in either direction. */
+.film-title img { width: min(260px, 34vw); height: auto; margin-bottom: 5vh; margin-inline-start: calc(-0.07 * min(260px, 34vw)); }
+.film-title[dir="rtl"] img { margin-inline-start: calc(-0.152 * min(260px, 34vw)); }
 .film-title .rule { width: 72px; height: 4px; background: #f97316; margin-bottom: 3.2vh; }
 .film-title h1 { font-size: clamp(30px, 5.2vw, 76px); line-height: 1.08; font-weight: 700; margin: 0; letter-spacing: -0.01em; max-width: 18ch; }
 .film-title p { font-size: clamp(14px, 1.5vw, 22px); color: #a1a1aa; margin: 2.6vh 0 0; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -236,24 +327,47 @@ export function buildFilmPageScript(input: { names: string[]; lockupDataUri: str
   ${MASK_CORE}
   ${LOADING_CORE}
   var maskText = makeMasker(buildNameIndex(${names}), ${JSON.stringify(input.seed ?? randomUUID())});
-  var done = new WeakMap();
+  // What each text on the page was, and what it shows now: read again when what stands beside it changes.
+  var seen = new WeakMap();
+  var waiting = [];
   var SKIP = { SCRIPT: 1, STYLE: 1, NOSCRIPT: 1, TEMPLATE: 1 };
+  function masked(node, v) {
+    var was = seen.get(node);
+    var raw = was && was.shown === v ? was.raw : v;
+    var before = /^\\s*[-+−(]?\\s*[\\d٠-٩]/.test(raw) ? textBeside(node, false) : "";
+    var after = /[\\d٠-٩]\\s*$/.test(raw) ? textBeside(node, true) : "";
+    if (was && was.shown === v && was.before === before && was.after === after) return v;
+    var swaps = [];
+    var shown = maskText(raw, before, after, swaps);
+    seen.set(node, { raw: raw, shown: shown, before: before, after: after, swaps: swaps });
+    return shown;
+  }
   function maskNode(node) {
     var v = node.nodeValue;
-    if (!v || done.get(node) === v) return;
+    if (!v) return;
     var p = node.parentNode;
     if (p && SKIP[p.nodeName]) return;
-    var masked = maskText(v);
-    done.set(node, masked);
-    if (masked !== v) node.nodeValue = masked;
+    var shown = masked(node, v);
+    if (shown !== v) node.nodeValue = shown;
+    else if (FILM_INITIALS.test(v) && seen.get(node).raw === v) waiting.push({ node: node, tries: 0 });
+  }
+  // The box with a person's letters may be drawn before the name beside it, so it is tried again for a while.
+  function maskInitials() {
+    waiting = waiting.filter(function (one) {
+      if (!one.node.isConnected || (one.tries += 1) > 20) return false;
+      var v = one.node.nodeValue, letters = v && FILM_INITIALS.test(v) ? swapInitials(one.node, seen) : "";
+      if (!letters) return letters === null;
+      seen.set(one.node, { raw: v, shown: letters, before: "", after: "", swaps: [] });
+      one.node.nodeValue = letters;
+      return false;
+    });
   }
   function maskField(el) {
     try {
       var v = el.value;
-      if (!v || done.get(el) === v) return;
-      var masked = maskText(v);
-      done.set(el, masked);
-      if (masked !== v) el.value = masked;
+      if (!v) return;
+      var shown = masked(el, v);
+      if (shown !== v) el.value = shown;
     } catch (e) {}
   }
   function maskTree(root) {
@@ -272,8 +386,14 @@ export function buildFilmPageScript(input: { names: string[]; lockupDataUri: str
       var rec = records[r];
       if (rec.type === "characterData") maskNode(rec.target);
       else if (rec.type === "attributes") maskField(rec.target);
-      else for (var a = 0; a < rec.addedNodes.length; a++) maskTree(rec.addedNodes[a]);
+      else {
+        for (var a = 0; a < rec.addedNodes.length; a++) maskTree(rec.addedNodes[a]);
+        // A "%" that arrives after its "81" changes what the 81 is.
+        if (rec.previousSibling && rec.previousSibling.nodeType === 3) maskNode(rec.previousSibling);
+        if (rec.nextSibling && rec.nextSibling.nodeType === 3) maskNode(rec.nextSibling);
+      }
     }
+    maskInitials();
   });
   observer.observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["value"] });
   document.addEventListener("input", function (e) { maskField(e.target); }, true);
@@ -314,6 +434,7 @@ export function buildFilmPageScript(input: { names: string[]; lockupDataUri: str
   }
   function ready() {
     maskTree(document.documentElement);
+    maskInitials();
     addBlur();
     overlays();
   }
@@ -337,7 +458,7 @@ export function buildFilmPageScript(input: { names: string[]; lockupDataUri: str
         if (label || text) capEl.classList.add("on"); else capEl.classList.remove("on");
         return true;
       },
-      remask: function () { maskTree(document.documentElement); addBlur(); return true; },
+      remask: function () { maskTree(document.documentElement); maskInitials(); addBlur(); return true; },
       loading: function () { return document.readyState === "loading" || stillLoading(document, window); }
     }
   });
