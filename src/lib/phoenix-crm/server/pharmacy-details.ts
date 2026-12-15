@@ -30,6 +30,8 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 type Row = Record<string, unknown>;
 
+const CODE_DISTRIBUTORS = PHARMACY_CODE_FIELDS.map((field) => field.distributor);
+
 /** Every distributor code that counts as one of the two — the saved links' own vocabulary. */
 const LINKED_CODE_FAMILY = [...PHARMACY_CODE_LINK_FAMILY.pharma_overseas, ...PHARMACY_CODE_LINK_FAMILY.ibn_sina];
 
@@ -58,26 +60,9 @@ export async function loadPharmaciesOnFile(seatId: string, isTest: boolean): Pro
         .is("imported_from_ireports360_at", null),
     { cursorColumn: "id", cursorOf: (row) => String(row.id) },
   );
-  const ids = rows.map((row) => String(row.id));
-  const [given, linked] = await Promise.all([
-    selectByIds<Row>("phoenix_crm_pharmacy_codes", "id, crm_customer_id, distributor", "crm_customer_id", ids),
-    selectByIds<Row>("phoenix_crm_pharmacy_distributor_links", "id, crm_customer_id, distributor_code", "crm_customer_id", ids, (query) =>
-      query.eq("active", true).in("distributor_code", LINKED_CODE_FAMILY),
-    ),
-  ]);
-  const distributors = PHARMACY_CODE_FIELDS.map((field) => field.distributor);
-  const held = new Map<string, Set<PharmacyCodeDistributor>>();
-  const hold = (customerId: unknown, distributor: PharmacyCodeDistributor | undefined) => {
-    if (!distributor) return;
-    const id = String(customerId);
-    held.set(id, (held.get(id) ?? new Set<PharmacyCodeDistributor>()).add(distributor));
-  };
-  for (const row of given) hold(row.crm_customer_id, distributors.find((distributor) => distributor === row.distributor));
-  for (const row of linked) {
-    hold(row.crm_customer_id, distributors.find((distributor) => PHARMACY_CODE_LINK_FAMILY[distributor].includes(String(row.distributor_code))));
-  }
+  const held = await loadCodesOnFile(rows.map((row) => String(row.id)));
   return rows.map((row) => {
-    const codesOnFile = distributors.filter((distributor) => held.get(String(row.id))?.has(distributor));
+    const codesOnFile = CODE_DISTRIBUTORS.filter((distributor) => held.get(String(row.id))?.has(distributor));
     return {
       customerId: String(row.id),
       name: String(row.name ?? ""),
@@ -87,6 +72,31 @@ export async function loadPharmaciesOnFile(seatId: string, isTest: boolean): Pro
       hasPin: row.pharmacy_pin_lat !== null && row.pharmacy_pin_lat !== undefined,
     };
   });
+}
+
+/**
+ * Which of the two distributors' codes each of these pharmacies holds: a code a rep gave, or an active saved
+ * link. A pharmacy with neither is not in the map. Customer potential reads it too: a located pharmacy that
+ * holds one of them is a validated pharmacy (owner, 15 Dec 2026).
+ */
+export async function loadCodesOnFile(ids: string[]): Promise<Map<string, Set<PharmacyCodeDistributor>>> {
+  const [given, linked] = await Promise.all([
+    selectByIds<Row>("phoenix_crm_pharmacy_codes", "id, crm_customer_id, distributor", "crm_customer_id", ids),
+    selectByIds<Row>("phoenix_crm_pharmacy_distributor_links", "id, crm_customer_id, distributor_code", "crm_customer_id", ids, (query) =>
+      query.eq("active", true).in("distributor_code", LINKED_CODE_FAMILY),
+    ),
+  ]);
+  const held = new Map<string, Set<PharmacyCodeDistributor>>();
+  const hold = (customerId: unknown, distributor: PharmacyCodeDistributor | undefined) => {
+    if (!distributor) return;
+    const id = String(customerId);
+    held.set(id, (held.get(id) ?? new Set<PharmacyCodeDistributor>()).add(distributor));
+  };
+  for (const row of given) hold(row.crm_customer_id, CODE_DISTRIBUTORS.find((distributor) => distributor === row.distributor));
+  for (const row of linked) {
+    hold(row.crm_customer_id, CODE_DISTRIBUTORS.find((distributor) => PHARMACY_CODE_LINK_FAMILY[distributor].includes(String(row.distributor_code))));
+  }
+  return held;
 }
 
 /**
