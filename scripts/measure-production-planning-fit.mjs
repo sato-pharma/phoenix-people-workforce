@@ -442,12 +442,17 @@ const READ = (expected, expectedDir) => `(() => {
 })()`;
 
 const CTRL_PROBE = `(() => {
+  // The width is read BEFORE the probe goes in. A browser that emulates a phone (the app's browser
+  // pane below 768px) WIDENS its viewport to fit an over-wide child, so a width read afterwards is
+  // the probe's own width and the control reads zero on a page it just made overflow. Measured
+  // 2026-12-15 on the Production Planner's portal shell at 375px: innerWidth 375 -> 864 with the
+  // probe in. Pinned by tests/fit-harness-probe-viewport.test.ts.
+  const vw = innerWidth;
   const main = document.querySelector("main");
   const p = document.createElement("div");
   p.id = "ctrl-probe";
   p.style.cssText = "width:" + (main.clientWidth + 500) + "px;height:4px;background:red";
   main.prepend(p);
-  const vw = innerWidth;
   let n = 0;
   for (const el of document.querySelectorAll("main *")) {
     const r = el.getBoundingClientRect();
