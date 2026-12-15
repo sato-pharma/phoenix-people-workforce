@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ArrowUpDown,
   CalendarDays,
@@ -13,6 +13,7 @@ import {
   ReceiptText,
   Search,
   Send,
+  TrainFront,
   Upload,
 } from "lucide-react";
 
@@ -28,7 +29,7 @@ import {
 } from "@/components/outstation/places-autocomplete-input";
 import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-state";
-import type { OutstationExpenseRequest } from "@/lib/outstation/types";
+import type { OutstationExpenseRequest, OutstationNoTicketFare } from "@/lib/outstation/types";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { todayInCairo } from "@/lib/date-only";
 import { stableEnGbFormatter } from "@/lib/format/cairo-datetime";
@@ -74,8 +75,72 @@ function isOtherRequest(request: OutstationExpenseRequest) {
   return request.expenseType === "other";
 }
 
+/** A trip with no ticket (owner, 2026-12-15), paid the fixed train fare. */
+function isNoTicketRequest(request: OutstationExpenseRequest) {
+  return request.transportationType === "no_ticket";
+}
+
 function requestTypeLabel(request: OutstationExpenseRequest) {
-  return isOtherRequest(request) ? "Other" : "Traveling";
+  if (isOtherRequest(request)) return "Other";
+  return isNoTicketRequest(request) ? "Traveling (no ticket)" : "Traveling";
+}
+
+/** Where a No-ticket trip's fixed fare stands while the rep fills the form. */
+type FareQuote =
+  | { status: "none" }
+  | { status: "loading" }
+  | { fare: OutstationNoTicketFare; status: "priced" }
+  | { reason: string; status: "refused" };
+
+/**
+ * The fixed train fare, read-only — the same fare a district manager's No-ticket trip is paid. Shown,
+ * never typed: the server works it out again when the claim is sent.
+ */
+function NoTicketFarePanel({ destination, onRetry, quote }: { destination: string; onRetry: () => void; quote: FareQuote }) {
+  return (
+    <section
+      aria-label="Train fare"
+      aria-live="polite"
+      className={`grid gap-2 rounded-none border border-slate-200 bg-slate-50 p-4 ${adminSoftDepthClassName}`}
+    >
+      {quote.status === "priced" ? (
+        <>
+          <p className="text-base font-black text-slate-950">
+            {egp(quote.fare.totalFare)} <span className="text-sm font-semibold text-slate-600">there and back</span>
+          </p>
+          <p className="break-words text-sm font-semibold text-slate-700">
+            {quote.fare.fromStation} → {quote.fare.toStation} · second-class AC train · {egp(quote.fare.oneWayFare)} each way
+          </p>
+          <p className="break-words text-sm text-slate-600">
+            For your trip to <span dir="auto">{destination}</span>.
+          </p>
+          {quote.fare.nearestHadNoTrain ? (
+            <p className="text-sm text-slate-600">
+              No direct second-class AC train runs between your nearest stations, so the nearest stations that have one are used.
+            </p>
+          ) : null}
+          <p className="text-xs font-semibold text-slate-500">
+            Set by Phoenix from the railway fares. It cannot be changed.
+          </p>
+        </>
+      ) : quote.status === "loading" ? (
+        <p className="flex items-center gap-2 text-sm font-semibold text-slate-600">
+          <LoadingSpinner /> Working out the train fare…
+        </p>
+      ) : quote.status === "refused" ? (
+        <>
+          <p className="break-words text-sm font-semibold text-amber-800">{quote.reason}</p>
+          <button className={cn(phxButtonGhostClassName, "justify-self-start")} onClick={onRetry} type="button">
+            Try again
+          </button>
+        </>
+      ) : (
+        <p className="text-sm text-slate-600">
+          Choose the destination in “To”. Phoenix then shows the lowest second-class AC train fare from your home, there and back.
+        </p>
+      )}
+    </section>
+  );
 }
 
 function looksLikePhoto(file: File) {
@@ -287,6 +352,11 @@ export function MedicalRepExpensesWorkspace({
   const [notes, setNotes] = useState("");
   const [goTicketAmount, setGoTicketAmount] = useState("");
   const [returnTicketAmount, setReturnTicketAmount] = useState("");
+  // Ticket is the form as it always was; No ticket is paid the fixed train fare (owner, 2026-12-15).
+  const [noTicket, setNoTicket] = useState(false);
+  const [fareQuote, setFareQuote] = useState<FareQuote>({ status: "none" });
+  // The latest fare asked for: a slow answer for a place he has since changed is dropped.
+  const fareRequestRef = useRef(0);
   const amWorkload = "";
   const pmWorkload = "";
   const [attachments, setAttachments] = useState<PickedPhoto[]>([]);
@@ -298,10 +368,40 @@ export function MedicalRepExpensesWorkspace({
   const [statusFilter, setStatusFilter] = useState<ExpenseStatusFilter>("all");
   const [orderBy, setOrderBy] = useState<ExpenseOrder>("newest");
 
+  const fixedFare = fareQuote.status === "priced" ? fareQuote.fare : null;
   const ticketTotal = useMemo(
-    () => Number(goTicketAmount || 0) + Number(returnTicketAmount || 0),
-    [goTicketAmount, returnTicketAmount],
+    () => (noTicket ? (fixedFare?.totalFare ?? 0) : Number(goTicketAmount || 0) + Number(returnTicketAmount || 0)),
+    [fixedFare, goTicketAmount, noTicket, returnTicketAmount],
   );
+
+  /** Asks the server for the fixed fare to a chosen place. Called by his own press, never by an effect. */
+  async function loadFare(placeId: string) {
+    const requestId = ++fareRequestRef.current;
+    if (!placeId) {
+      setFareQuote({ status: "none" });
+      return;
+    }
+    setFareQuote({ status: "loading" });
+    let next: FareQuote;
+    try {
+      const response = await fetch(`/api/outstation/medical-rep-no-ticket-fare?placeId=${encodeURIComponent(placeId)}`);
+      const payload = (await response.json()) as { fare?: OutstationNoTicketFare; message?: string };
+      next =
+        response.ok && payload.fare
+          ? { fare: payload.fare, status: "priced" }
+          : { reason: payload.message ?? "The train fare could not be worked out.", status: "refused" };
+    } catch {
+      next = { reason: "The train fare could not be worked out. Check your connection.", status: "refused" };
+    }
+    if (fareRequestRef.current === requestId) setFareQuote(next);
+  }
+
+  function chooseTicketMode(nextNoTicket: boolean) {
+    if (nextNoTicket === noTicket) return;
+    setNoTicket(nextNoTicket);
+    setMessage(null);
+    void loadFare(nextNoTicket ? toPlaceId : "");
+  }
 
   const filteredRequests = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -486,8 +586,11 @@ export function MedicalRepExpensesWorkspace({
       formData.set("toLocation", toLocation);
       formData.set("toPlaceId", toPlaceId);
       formData.set("notes", notes);
-      formData.set("goTicketAmount", goTicketAmount);
-      formData.set("returnTicketAmount", returnTicketAmount);
+      formData.set("ticketMode", noTicket ? "no_ticket" : "ticket");
+      if (!noTicket) {
+        formData.set("goTicketAmount", goTicketAmount);
+        formData.set("returnTicketAmount", returnTicketAmount);
+      }
       formData.set("amWorkload", amWorkload || "0");
       formData.set("pmWorkload", pmWorkload || "0");
       attachments.forEach((photo) => formData.append("attachments", photo.file));
@@ -526,6 +629,8 @@ export function MedicalRepExpensesWorkspace({
       setNotes("");
       setGoTicketAmount("");
       setReturnTicketAmount("");
+      setNoTicket(false);
+      void loadFare("");
       attachments.forEach((photo) => URL.revokeObjectURL(photo.previewUrl));
       setAttachments([]);
       setFileInputKey((value) => value + 1);
@@ -832,6 +937,35 @@ export function MedicalRepExpensesWorkspace({
                 </FormField>
               </div>
 
+              {/* Ticket or No ticket (owner, 2026-12-15). No ticket takes the two amounts away: the
+                  fixed train fare under “To” replaces them, exactly as on a district manager's trip. */}
+              <div className="md:col-span-6">
+                <FormField label="Ticket">
+                  <PortalSegmentedTabs className="grid min-h-12 grid-cols-2">
+                    <button
+                      aria-pressed={!noTicket}
+                      className={tabButtonClassName(!noTicket)}
+                      onClick={() => chooseTicketMode(false)}
+                      type="button"
+                    >
+                      <ReceiptText className="h-4 w-4 shrink-0" />
+                      Ticket
+                    </button>
+                    <button
+                      aria-pressed={noTicket}
+                      className={tabButtonClassName(noTicket)}
+                      onClick={() => chooseTicketMode(true)}
+                      type="button"
+                    >
+                      <TrainFront className="h-4 w-4 shrink-0" />
+                      No ticket
+                    </button>
+                  </PortalSegmentedTabs>
+                </FormField>
+              </div>
+
+              {noTicket ? null : (
+                <>
               <div className="md:col-span-3">
                 <FormField label="Go Ticket Amount">
                   <Input
@@ -857,6 +991,8 @@ export function MedicalRepExpensesWorkspace({
                   />
                 </FormField>
               </div>
+                </>
+              )}
 
               <div className="md:col-span-6">
                 <FormField label="To">
@@ -870,12 +1006,25 @@ export function MedicalRepExpensesWorkspace({
                     onSelect={(prediction) => {
                       setToLocation(prediction.description);
                       setToPlaceId(prediction.placeId);
+                      if (noTicket) void loadFare(prediction.placeId);
                     }}
                     placeholder="Search destination…"
                     value={toLocation}
                   />
                 </FormField>
               </div>
+
+              {noTicket ? (
+                <div className="md:col-span-6">
+                  <FormField label="Train fare (fixed)">
+                    <NoTicketFarePanel
+                      destination={toLocation}
+                      onRetry={() => void loadFare(toPlaceId)}
+                      quote={fareQuote}
+                    />
+                  </FormField>
+                </div>
+              ) : null}
 
               <div className="md:col-span-6">
                 <FormField label="Note">
@@ -1096,6 +1245,16 @@ export function MedicalRepExpensesWorkspace({
                             </dl>
                           ) : (
                           <dl className="space-y-1">
+                            {isNoTicketRequest(request) ? (
+                              <div>
+                                <dt className="text-xs font-bold text-slate-600">No ticket · train fare</dt>
+                                {request.noTicketFare ? (
+                                  <dd className="break-words text-xs font-medium text-slate-600">
+                                    {request.noTicketFare.fromStation} → {request.noTicketFare.toStation}
+                                  </dd>
+                                ) : null}
+                              </div>
+                            ) : null}
                             <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                               <dt className="text-xs font-semibold text-slate-500">Go</dt>
                               <dd className="min-w-0 break-words font-semibold tabular-nums text-slate-800">
@@ -1158,6 +1317,14 @@ export function MedicalRepExpensesWorkspace({
                     </div>
                     ) : (
                     <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                      {isNoTicketRequest(request) ? (
+                        <p className="col-span-2 break-words font-semibold text-slate-700">
+                          No ticket · train fare
+                          {request.noTicketFare
+                            ? ` ${request.noTicketFare.fromStation} → ${request.noTicketFare.toStation}`
+                            : ""}
+                        </p>
+                      ) : null}
                       <p className="text-slate-600">
                         Go: <span className="font-bold text-slate-950">{egp(request.goTicketAmount)}</span>
                       </p>
