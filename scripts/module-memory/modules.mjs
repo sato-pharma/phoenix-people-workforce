@@ -2355,6 +2355,21 @@ export const MODULES = [
     keywords: ["cloudflare r2", "r2 bucket", "off-site copy", "offsite copy", "evidence photos backup", "evidence-offsite-copy"],
     tables: [],
   },
+  // Its own module from the start (15 Dec 2026): its rule took `platform-observability` to a 4,154-byte
+  // pointer against the 4,000-byte margin, and it is read while editing the root layout, not the error log.
+  {
+    id: "platform-page-files",
+    title: "Platform — a page file that does not arrive (the retry, then the reload)",
+    scope: "What the browser does when one of a page's script files is lost on the way or replaced by a release: the early inline retry, and the one guarded reload behind it.",
+    globs: [
+      "src/lib/error-monitor/page-file-retry.ts",
+      "src/lib/utils/stale-deploy-recovery.ts",
+      "tests/page-file-retry.test.ts",
+      "tests/*stale-deploy*",
+    ],
+    keywords: ["failed to load chunk", "chunkloaderror", "page file", "stale deploy", "stale-deploy"],
+    tables: [],
+  },
   {
     id: "database",
     title: "Database, migrations and Supabase",
