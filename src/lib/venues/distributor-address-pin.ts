@@ -99,10 +99,13 @@ export function decideAddressPin(input: {
   return { latitude: listing.lat, longitude: listing.lng, placeId: listing.placeId, verdict: "pinned" };
 }
 
-/** Is a stored answer still about this customer? A corrected name or address is a new question. */
+/**
+ * Is a stored answer still about this customer? A corrected name or address is a new question, and so is a
+ * customer moved to another town: both lookups name the town, and the listing is searched around its centre.
+ */
 export function pinAnswersSheet(
-  stored: { sheet_address: unknown; sheet_name: unknown } | null | undefined,
-  sheet: Pick<SheetPharmacy, "address" | "name">,
+  stored: { brick_id: unknown; sheet_address: unknown; sheet_name: unknown } | null | undefined,
+  sheet: Pick<SheetPharmacy, "address" | "brickId" | "name">,
 ): boolean {
-  return Boolean(stored) && stored?.sheet_name === sheet.name && stored?.sheet_address === sheet.address;
+  return Boolean(stored) && stored?.sheet_name === sheet.name && stored?.sheet_address === sheet.address && stored?.brick_id === sheet.brickId;
 }

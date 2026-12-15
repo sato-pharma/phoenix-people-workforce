@@ -3,9 +3,9 @@
  * and the owner's words are in `distributor-address-pin.ts`.
  *
  * One customer is asked of Google ONCE and the answer is kept in `distributor_address_pins`, a "no"
- * included; it is asked again only when the sheet's own name or address changes. A lookup that FAILED is
- * kept nowhere. Every caller states how many lookups it may spend, because the same monthly allowance
- * serves Phoenix CRM's place check.
+ * included; it is asked again only when the sheet's own name or address changes, or the customer is moved to
+ * another town. A lookup that FAILED is kept nowhere. Every caller states how many lookups it may spend,
+ * because the same monthly allowance serves Phoenix CRM's place check.
  */
 
 import { logError } from "@/lib/observability/log";
@@ -113,7 +113,7 @@ async function loadSheetPharmacies(customers: readonly DistributorCustomer[]): P
 }
 
 const PIN_COLUMNS =
-  "distributor_code, customer_code, verdict, sheet_name, sheet_address, google_place_id, latitude, longitude, located_at";
+  "distributor_code, customer_code, verdict, sheet_name, sheet_address, brick_id, google_place_id, latitude, longitude, located_at";
 
 async function readStoredPins(sheets: readonly SheetPharmacy[]): Promise<Map<string, Row>> {
   const rows = await readIn("distributor_address_pins", PIN_COLUMNS, "customer_code", sheets.map((sheet) => sheet.customerCode));

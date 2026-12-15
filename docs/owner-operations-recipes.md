@@ -1365,6 +1365,35 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
     copies back onto the brick their sister feed holds (80). That left 26.
   - Every past sales row of the 38 was already in the mapped area, so no area's figures moved.
 
+### Move customers to another town as final ("move the 47 customers from Minya city to Mallawi as final")
+
+- **What it calls**, in this order:
+  1. `addCustomerMapRow({..., brickId: <the new town>, ruling: {before, source: "owner-ruling-<town>-<date>"}})`
+     (`src/lib/sales/normalizer/customer-map.ts`), once per record. The ruling stamps confidence 100, so no
+     monthly file moves the customer back, and it writes the mapping history with what the record held before.
+  2. `healAddressCorrectionHistory(supabase, corrections)` in the same file. Each correction is
+     `{address, brickId, customerCode, distributorCode, previousBrickId, source: "address"}`. The customer's
+     earlier sales follow it, as he ruled on 13 Oct 2026 ("fix and heal historical and future"). A file that
+     touches a locked closing stays whole, and the 20-minute clock rebuilds the totals of the others.
+     `backfill: true` is not enough: it only fills a sales row that has no brick.
+- **Before:**
+  1. 🔴 **Take every Ibn Sina copy of the customer.** `IS`, `IS-S` and `IS-L` carry the same codes, and his
+     rule is that the copies sit in the same brick. An `IS-S` or `IS-L` record often has no name and no
+     address, so a search by address misses it. Read it by its code, and prove it is the same shop from the
+     name and address on its sales rows.
+  2. A record at confidence 100 is an earlier ruling of his. Never move it without asking him about it by name.
+  3. Read `monthly_closing_locks`.
+  4. Save the records, their sales rows and the area totals of every file they touch.
+- **Proof:**
+  - Every record reads back active, on the new brick, at confidence 100, with its name and address unchanged.
+  - Its sales rows in open files carry the new brick; the rows in locked files did not change.
+  - `source_of_sales_brick_move_files` shows every touched file refreshed, and the totals per file, line and
+    area equal the ones saved before. A move inside one area changes no area's figures.
+- First done 15 Dec 2026:
+  - 48 records of 47 customers moved, with 71 earlier sales rows in 12 open files; 45 rows in locked files stayed.
+  - 12 of the 47 had 18 more records on the sister feeds. 17 moved with them. The last was already final
+    from his own sheet of 13 Sep 2026, so it was put to him, and he chose to move it too.
+
 ## Films
 
 ### Make a narrated film of Phoenix ("make the Phoenix at a glance film in Egyptian Arabic")

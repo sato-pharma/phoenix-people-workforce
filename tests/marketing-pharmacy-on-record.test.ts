@@ -165,7 +165,7 @@ export async function runMarketingPharmacyOnRecordTests() {
   // Nobody in Phoenix has been there: the point its address in the distributor's sheet leads to (owner, same
   // day: "we can pin accurate location to it from its address that came in the distributor sheet").
   const sheet: Tables = {
-    distributor_address_pins: [{ customer_code: "0000004471", distributor_code: "IS", google_place_id: "place-google-1", latitude: SHOP.lat, located_at: "2026-12-15T10:00:00+00:00", longitude: SHOP.lon, sheet_address: "12 شارع بورسعيد سبورتنج", sheet_name: "شوكت", verdict: "pinned" }],
+    distributor_address_pins: [{ brick_id: "BR-1", customer_code: "0000004471", distributor_code: "IS", google_place_id: "place-google-1", latitude: SHOP.lat, located_at: "2026-12-15T10:00:00+00:00", longitude: SHOP.lon, sheet_address: "12 شارع بورسعيد سبورتنج", sheet_name: "شوكت", verdict: "pinned" }],
     geo_locations: [{ geocode_status: "success", latitude: 31.216, longitude: 29.957, source_key: "BR-1", source_type: "brick_centroid" }],
     source_of_sales_bricks: [{ brick_id: "BR-1", brick_name: "سبورتنج" }],
     source_of_sales_customer_map: [{ active: true, address: "12 شارع بورسعيد سبورتنج", brick_id: "BR-1", customer_code: "0000004471", customer_name: "شوكت", distributor_code: "IS" }],
