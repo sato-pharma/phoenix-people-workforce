@@ -3194,19 +3194,19 @@ export function EmployeeManagement({
                 had no height cap, so the PAGE did the vertical scrolling and the header went with
                 it. The cap is what makes the existing intent real. */}
             {/* Every heading's longest word fits its column at 1024px: ORGANIZATION needs 126px of the
-                808px the table gets there. Contact keeps 20% so a long address stays on one line at 1440px.
-                Below 1024px the cards take over. */}
+                808px the table gets there. Contact keeps 20% so a long address stays on one line at 1440px,
+                and Actions its 14% so the icons never reach the address. Below 1024px the cards take over. */}
             <PortalDesktopTable
               breakpoint="lg"
               cols={
                 <colgroup>
-                  <col className="w-[18%]" />
+                  <col className="w-[17%]" />
                   <col className="w-[10%]" />
                   <col className="w-[16%]" />
                   <col className="w-[13%]" />
                   <col className="w-[10%]" />
                   <col className="w-[20%]" />
-                  <col className="w-[13%]" />
+                  <col className="w-[14%]" />
                 </colgroup>
               }
               maxHeight="70vh"
