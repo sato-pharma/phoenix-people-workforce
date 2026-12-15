@@ -18,6 +18,12 @@
  * 🔴 ONLY COUNTS LEAVE THE SERVER. `TERRITORY_HEXAGON_KEYS` is a hexagon's whole allow-list: no customer's
  * name, id or point is in it.
  *
+ * 🔴 TWO OPEN-DATA FACTS RIDE BESIDE THEM, NEVER INSIDE THEM (owner, 15 Dec 2026: "Kontur Population (H3) ·
+ * Overture Maps Places"). `population` (Kontur, CC BY 4.0) and `openPharmacies` (the pharmacies the Overture
+ * open map knows) are MARKET facts: the map may be coloured by one of them, and the popup prints them on their
+ * own line, but nothing adds them to, or subtracts them from, AM, PM or Pharmacies. The open map knows only a
+ * small share of Egypt's pharmacies, so the screen calls it "on the open map", never a market total.
+ *
  * 🔴 EMPTY HEXAGONS ARE THE POINT. Every cell whose centre lies inside a selected area's outline is returned,
  * nobody in it or not; a hexagon with a customer or a brick outside every outline is returned too, so nothing
  * counted is dropped.
@@ -40,10 +46,43 @@ export type TerritoryHexagon = {
   pm: number;
   pharmacy: number;
   bricks: number;
+  /** People living in the hexagon (Kontur Population, 2026-12-01). 0 when the open data could not be read. */
+  population: number;
+  /** Pharmacies the Overture open map knows in the hexagon (release 2026-11-18.0) — a market fact, never a customer count. */
+  openPharmacies: number;
 };
 
-/** A hexagon's whole allow-list. Three customer counts and the bricks, and no total of any of them. */
-export const TERRITORY_HEXAGON_KEYS = ["cell", "boundary", "am", "pm", "pharmacy", "bricks"] as const;
+/** A hexagon's whole allow-list. Three customer counts, the bricks and the two open-data facts — no total of any of them. */
+export const TERRITORY_HEXAGON_KEYS = ["cell", "boundary", "am", "pm", "pharmacy", "bricks", "population", "openPharmacies"] as const;
+
+/** What the map can be coloured by: one customer list, or one of the two open-data facts — always ONE. */
+export type HexagonColourBy = MyMapLayer | "Population" | "OpenPharmacies";
+
+export const HEXAGON_OPEN_DATA: readonly ("Population" | "OpenPharmacies")[] = ["Population", "OpenPharmacies"];
+
+export const HEXAGON_COLOUR_BY_LABEL: Record<HexagonColourBy, string> = {
+  ...MY_MAP_LAYER_LABEL,
+  Population: "Population",
+  OpenPharmacies: "Pharmacies on the open map",
+};
+
+/** Flat colours: the three lists keep My map's own; the two open-data facts get their own, unlike any list's. */
+export const HEXAGON_COLOUR: Record<HexagonColourBy, string> = {
+  ...MY_MAP_LAYER_COLOUR,
+  Population: "#9f1239",
+  OpenPharmacies: "#4d7c0f",
+};
+
+/** Where each open-data fact comes from, printed under the legend when the map is coloured by it. */
+export const HEXAGON_OPEN_DATA_SOURCE: Record<"Population" | "OpenPharmacies", string> = {
+  Population: "People per hexagon from Kontur Population (1 Dec 2026, CC BY 4.0).",
+  OpenPharmacies:
+    "Pharmacies from Overture Maps Places (18 Nov 2026). The open map knows only part of Egypt's pharmacies, so a low number is not proof that a hexagon has few.",
+};
+
+function isList(by: HexagonColourBy): by is MyMapLayer {
+  return by === "AM" || by === "PM" || by === "Pharmacy";
+}
 
 export type TerritoryHexagonView = {
   /** A source could not be read: the screen says so in words and draws no hexagon as if nobody were there. */
@@ -56,6 +95,8 @@ export type TerritoryHexagonView = {
   territories: number;
   /** Validated customers of those territories with no usable pin, per list — never one total. */
   withoutPin: PerList;
+  /** False when the population and open-map pharmacy facts could not be read: the customers still draw. */
+  openData: boolean;
 };
 
 export type HexagonPin = { lat: number; lon: number; layer: MyMapLayer; customer: number };
@@ -66,6 +107,27 @@ const LIST_FIELD: Record<MyMapLayer, "am" | "pm" | "pharmacy"> = { AM: "am", PM:
 /** The count of one list in a hexagon. */
 export function hexagonCount(hexagon: Pick<TerritoryHexagon, "am" | "pm" | "pharmacy">, list: MyMapLayer): number {
   return hexagon[LIST_FIELD[list]];
+}
+
+type HexagonFigures = Pick<TerritoryHexagon, "am" | "pm" | "pharmacy" | "population" | "openPharmacies">;
+
+/** The ONE figure the map is coloured by — a list's count or one open-data fact, never a sum of two. */
+export function hexagonValue(hexagon: HexagonFigures, by: HexagonColourBy): number {
+  if (isList(by)) return hexagonCount(hexagon, by);
+  return by === "Population" ? hexagon.population : hexagon.openPharmacies;
+}
+
+export type OpenHexagonFacts = { population: number; pharmacies: number };
+
+/** Puts the open-data facts on the hexagons; a cell with no row reads 0 for both. */
+export function withOpenHexagonFacts<T extends Omit<TerritoryHexagon, "population" | "openPharmacies">>(
+  hexagons: ReadonlyArray<T>,
+  facts: ReadonlyMap<string, OpenHexagonFacts>,
+): Array<T & Pick<TerritoryHexagon, "population" | "openPharmacies">> {
+  return hexagons.map((hexagon) => {
+    const fact = facts.get(hexagon.cell);
+    return { ...hexagon, population: fact?.population ?? 0, openPharmacies: fact?.pharmacies ?? 0 };
+  });
 }
 
 export function countTerritoryHexagons(input: {
@@ -112,6 +174,8 @@ export function countTerritoryHexagons(input: {
       pm: lists.PM.size,
       pharmacy: lists.Pharmacy.size,
       bricks: bricks.get(cell) ?? 0,
+      population: 0,
+      openPharmacies: 0,
     }));
   return { hexagons, coverDropped };
 }
@@ -156,14 +220,14 @@ export function hexagonStep(count: number, max: number): number {
   return Math.min(steps, Math.max(1, Math.ceil((count * steps) / max)));
 }
 
-/** The paint of one hexagon for the chosen list. */
-export function hexagonPaint(count: number, max: number, list: MyMapLayer): { fill: string; fillOpacity: number; stroke: string } {
+/** The paint of one hexagon for the chosen list or open-data fact. */
+export function hexagonPaint(count: number, max: number, by: HexagonColourBy): { fill: string; fillOpacity: number; stroke: string } {
   const step = hexagonStep(count, max);
   if (step === 0) return { fill: "#ffffff", fillOpacity: 0, stroke: EMPTY_HEXAGON_STROKE };
   const steps = stepCount(max);
   // The darkest step is always the top one, however few steps there are.
   const opacity = STEP_OPACITY[STEP_OPACITY.length - steps + step - 1];
-  return { fill: MY_MAP_LAYER_COLOUR[list], fillOpacity: opacity, stroke: MY_MAP_LAYER_COLOUR[list] };
+  return { fill: HEXAGON_COLOUR[by], fillOpacity: opacity, stroke: HEXAGON_COLOUR[by] };
 }
 
 /** The legend after the hollow "0": each step's range of the chosen list, light to dark. */
@@ -174,15 +238,15 @@ export function hexagonLegend(max: number): HexagonLegendStep[] {
   for (let step = 1; step <= steps; step += 1) {
     const low = Math.floor((max * (step - 1)) / steps) + 1;
     const high = Math.floor((max * step) / steps);
-    out.push({ label: low === high ? String(low) : `${low}–${high}`, opacity: STEP_OPACITY[STEP_OPACITY.length - steps + step - 1] });
+    out.push({ label: low === high ? COUNT.format(low) : `${COUNT.format(low)}–${COUNT.format(high)}`, opacity: STEP_OPACITY[STEP_OPACITY.length - steps + step - 1] });
   }
   return out;
 }
 
-/** The largest count of one list in any hexagon. */
-export function hexagonMax(hexagons: ReadonlyArray<Pick<TerritoryHexagon, "am" | "pm" | "pharmacy">>, list: MyMapLayer): number {
+/** The largest figure of the chosen list or open-data fact in any hexagon. */
+export function hexagonMax(hexagons: ReadonlyArray<HexagonFigures>, by: HexagonColourBy): number {
   let max = 0;
-  for (const hexagon of hexagons) max = Math.max(max, hexagonCount(hexagon, list));
+  for (const hexagon of hexagons) max = Math.max(max, hexagonValue(hexagon, by));
   return max;
 }
 
@@ -211,16 +275,32 @@ export function hexagonCustomerWord(list: MyMapLayer, midSentence = false): stri
   return midSentence ? "pharmacy" : "Pharmacy";
 }
 
-/** The popup a tap on a hexagon opens: the chosen list first in its own colour, then the line of four. */
-export function territoryHexagonPopupHtml(hexagon: Pick<TerritoryHexagon, "am" | "pm" | "pharmacy" | "bricks">, list: MyMapLayer): string {
-  const count = hexagonCount(hexagon, list);
-  const headline = count === 0 ? `No ${hexagonCustomerWord(list, true)} customer here` : `${MY_MAP_LAYER_LABEL[list]}: ${COUNT.format(count)}`;
+/** "Population 12,300 · Pharmacies on the open map 2" — the market line, printed apart from the customers. */
+export function territoryHexagonOpenDataText(hexagon: Pick<TerritoryHexagon, "population" | "openPharmacies">): string {
+  return `${HEXAGON_COLOUR_BY_LABEL.Population} ${COUNT.format(hexagon.population)} · ${HEXAGON_COLOUR_BY_LABEL.OpenPharmacies} ${COUNT.format(hexagon.openPharmacies)}`;
+}
+
+function hexagonHeadline(hexagon: HexagonFigures, by: HexagonColourBy): string {
+  const value = hexagonValue(hexagon, by);
+  if (isList(by)) return value === 0 ? `No ${hexagonCustomerWord(by, true)} customer here` : `${MY_MAP_LAYER_LABEL[by]}: ${COUNT.format(value)}`;
+  if (by === "Population") return value === 0 ? "Nobody lives here on the population map" : `${COUNT.format(value)} people live here`;
+  return value === 0 ? "No pharmacy here on the open map" : `Pharmacies on the open map: ${COUNT.format(value)}`;
+}
+
+/**
+ * The popup a tap on a hexagon opens: the chosen figure first in its own colour, then the line of four
+ * customer and brick counts, then — on its own line, never mixed in — the two open-data facts.
+ */
+export function territoryHexagonPopupHtml(hexagon: Pick<TerritoryHexagon, "am" | "pm" | "pharmacy" | "bricks" | "population" | "openPharmacies">, by: HexagonColourBy, openData = true): string {
+  const market = openData
+    ? `\n    <div style="margin-top:3px;color:#475569;font-size:12px">${escapeHtml(territoryHexagonOpenDataText(hexagon))}</div>`
+    : "";
   return `<div style="min-width:160px;font-family:system-ui,-apple-system,sans-serif">
-    <div style="font-weight:800;color:${MY_MAP_LAYER_COLOUR[list]};font-size:13px">${escapeHtml(headline)}</div>
-    <div style="margin-top:3px;color:#0F172A;font-size:12px">${escapeHtml(territoryHexagonText(hexagon))}</div>
+    <div style="font-weight:800;color:${HEXAGON_COLOUR[by]};font-size:13px">${escapeHtml(hexagonHeadline(hexagon, by))}</div>
+    <div style="margin-top:3px;color:#0F172A;font-size:12px">${escapeHtml(territoryHexagonText(hexagon))}</div>${market}
   </div>`;
 }
 
 export function emptyTerritoryHexagonView(unavailable: boolean, note: string | null): TerritoryHexagonView {
-  return { unavailable, note, resolution: TERRITORY_HEX_RESOLUTION, hexagons: [], territories: 0, withoutPin: { AM: 0, PM: 0, Pharmacy: 0 } };
+  return { unavailable, note, resolution: TERRITORY_HEX_RESOLUTION, hexagons: [], territories: 0, withoutPin: { AM: 0, PM: 0, Pharmacy: 0 }, openData: false };
 }

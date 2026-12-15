@@ -1,3 +1,4 @@
+import { bidiIsolate } from "@/emails/bidi";
 import type { AccessContext, PhoenixRole } from "@/lib/auth/permissions";
 import { todayInCairo } from "@/lib/date-only";
 import { canonicalizeRegionName, resolveSalesAccessScope } from "@/lib/sales/access-scope";
@@ -645,7 +646,7 @@ export function recommendResidence(
         farthestKm: 0,
         lat: only.lat,
         lng: only.lng,
-        reasons: [`${only.brickName} is the only brick in this area with a confirmed location.`],
+        reasons: [`${bidiIsolate(only.brickName)} is the only brick in this area with a confirmed location.`],
         totalKm: 0,
         withinReach: 1,
       }],
@@ -694,18 +695,18 @@ export function recommendResidence(
 
   best.reasons = [
     `Shortest total travel: ${round(best.totalKm)} km to reach all ${usable.length} bricks — ` +
-      `${round(runnerUp.totalKm - best.totalKm)} km less than the next best (${runnerUp.brickName}) ` +
-      `and ${round(worst.totalKm - best.totalKm)} km less than the worst choice (${worst.brickName}).`,
+      `${round(runnerUp.totalKm - best.totalKm)} km less than the next best (${bidiIsolate(runnerUp.brickName)}) ` +
+      `and ${round(worst.totalKm - best.totalKm)} km less than the worst choice (${bidiIsolate(worst.brickName)}).`,
     `Average trip is ${round(best.averageKm)} km; the longest single trip is ` +
-      `${round(best.farthestKm)} km, to ${best.farthestBrickName}.`,
+      `${round(best.farthestKm)} km, to ${bidiIsolate(best.farthestBrickName)}.`,
     `${best.withinReach} of ${usable.length} bricks are within ${DAILY_REACH_KM} km — ` +
       `reachable and returnable in a working day.`,
   ];
 
   for (const option of scored.slice(1, 3)) {
     option.reasons = [
-      `${round(option.totalKm - best.totalKm)} km more total travel than ${best.brickName}.`,
-      `Longest single trip ${round(option.farthestKm)} km, to ${option.farthestBrickName}.`,
+      `${round(option.totalKm - best.totalKm)} km more total travel than ${bidiIsolate(best.brickName)}.`,
+      `Longest single trip ${round(option.farthestKm)} km, to ${bidiIsolate(option.farthestBrickName)}.`,
       `${option.withinReach} of ${usable.length} bricks within ${DAILY_REACH_KM} km.`,
     ];
   }

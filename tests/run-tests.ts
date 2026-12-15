@@ -3487,6 +3487,8 @@ import { runClosingDetailsBrowserFilterTests } from "./closing-details-browser-f
 import { runCvMeaningSearchTests } from "./cv-meaning-search.test.ts";
 import { runProductAnalyticsPosthogTests } from "./product-analytics-posthog.test.ts";
 import { runFiveFreeIntegrationsTests } from "./five-free-integrations.test.ts";
+import { runPhotonGeocoderTests } from "./photon-geocoder.test.ts";
+import { runMapArabicTextTests } from "./map-arabic-text.test.ts";
 import { runAiModerationAndSecondReaderTests } from "./ai-moderation-and-second-reader.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
@@ -8777,7 +8779,7 @@ await runTest(
 );
 
 await runTest(
-  "H3 HEXAGONS (owner, 15 Dec 2026: \"H3 hexagons\", on both screens). The Expense heatmap sums spend and trips per hexagon and keeps approved and pending apart; Territory Management's hexagons carry AM, PM and Pharmacies as three counts with no total in the shape, the popup or the colour scale, count a customer once per hexagon and list, keep the empty hexagons and drop no customer; the route asserts territory:read and refuses a portal-shell caller; the reader counts the real world only through My map's own rules; the engine draws every hexagon from one source; hexagons start off and the heatmap on Dots; h3-js is never imported statically and is pinned exactly",
+  "H3 HEXAGONS (owner, 15 Dec 2026: \"H3 hexagons\", on both screens). The Expense heatmap sums spend and trips per hexagon and keeps approved and pending apart; Territory Management's hexagons carry AM, PM and Pharmacies as three counts with no total in the shape, the popup or the colour scale, count a customer once per hexagon and list, keep the empty hexagons and drop no customer; the route asserts territory:read and refuses a portal-shell caller; the reader counts the real world only through My map's own rules; the engine draws every hexagon from one source; the Kontur population and the pharmacies on the Overture open map ride beside the three lists, each its own colour and popup line, never added to them, credited, and read in one call from a table no browser role can read; hexagons start off and the heatmap on Dots; h3-js is never imported statically and is pinned exactly",
   runH3HexagonsTests,
 );
 
@@ -13629,6 +13631,8 @@ await runTest("Monthly Closing Details filtered in the browser (DuckDB-WASM): us
 await runTest("CV meaning search, two halves merged (15 Dec 2026): Claude's widened words (typed text first, contact-like words dropped, capped; more words matched ranks higher) and the pgvector meaning vectors run at once and merge by rank, a CV found both ways first with both reasons; unavailable only when both halves are down; the CV Lookup gate is asserted in both halves before any AI call; a CV is read for meaning from professional content only and never from the job applied for alone; the route keeps the fence, the audit row and the throttled background refresh; the vector table stays away from the browser roles", runCvMeaningSearchTests);
 await runTest("product analytics through PostHog, EU cloud only (15 Dec 2026): no key loads nothing, a Medical Rep sends no event and is never recorded, no portal screen is ever recorded, no identify and no person profile, autocapture off, every URL reduced to its page shape and every personal field dropped before it is sent", runProductAnalyticsPosthogTests);
 await runTest("five free integrations (vCard, team-leave feed without the leave type, Maps Embed CSP, Cloudflare standby tick)", runFiveFreeIntegrationsTests);
+await runTest("Photon, the free OpenStreetMap geocoder (15 Dec 2026): the outstation destination map's last backup after Google and its only caller — only a place-level answer inside Egypt is taken, a shop, an answer abroad or outside Egypt's box is refused, the search is held to Egypt's box, an empty name asks nothing, and an error or a network failure is null, never a throw", runPhotonGeocoderTests);
+await runTest("Arabic on the maps reads the right way round (15 Dec 2026): the map engine loads the same-origin right-to-left shaper once and lazily, and every brick name inside an English sentence on Territory Management and in the residence reasons is isolated, so its brackets and kilometres stay put", runMapArabicTextTests);
 await runTest("OpenAI Moderation screens Phoenix Support before Claude; Workers AI is the second meaning reader, in its own space", runAiModerationAndSecondReaderTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
