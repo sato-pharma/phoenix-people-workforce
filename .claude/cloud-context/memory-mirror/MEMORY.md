@@ -33,9 +33,7 @@
 
 ## Inbox — new notes land here
 
-- [Milestone cards: made from the code, one at a time](milestone-cards-are-made-from-the-code-one-at-a-time.md) - due list, card, join with pdf-lib, then RECORD the print or the reminder repeats.
-- 🔴 [The 15 Dec database freeze: PostgREST connections fill the 4 GB box](the-15-dec-freeze-was-postgrest-connections-filling-the-4gb-box.md) - cause was saved queries (1192), the net is 1194; low memory = `refresh_rest_connections()`, back in a minute.
-- [AI models audit: one page, updated in place](the-ai-models-audit-page-and-the-signboard-test-of-15-dec.md) - Sonnet stays on signboards (40-photo test); OpenAI out of credit since 15 Dec, re-test before repeating.
+- 🔴 [Videos: titles English, explanation Egyptian Arabic](videos-titles-in-english-explanation-in-egyptian-arabic.md) - ornamented black; the Phoenix logo fixed, never animated or redrawn; nothing flies.
 
 
 
