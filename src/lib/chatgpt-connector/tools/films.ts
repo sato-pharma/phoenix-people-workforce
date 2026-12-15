@@ -44,7 +44,7 @@ export const makeFilmTool = defineTool({
     const job = await queueFilmJob(ctx, checked.script, Number(account.session_version ?? 1));
     const pages = checked.script.scenes.filter((scene) => scene.kind === "page").length;
     return {
-      summary: `The film "${checked.script.title}" is being made: ${checked.script.scenes.length} scenes (${pages} live pages), about ${lengthWords(checked.estimatedSeconds)} long, narrated in ${checked.script.language === "ar" ? "Arabic" : "English"} with captions. Making it takes a few minutes longer than the film itself; ask whether it is ready at any time. ${FILM_MASKED_NOTE}`,
+      summary: `The film "${checked.script.title}" is being made: ${checked.script.scenes.length} scenes (${pages} live pages), about ${lengthWords(checked.estimatedSeconds)} long, narrated in ${checked.script.language === "ar" ? "Egyptian Arabic" : "English"} with captions. Making it takes a few minutes longer than the film itself; ask whether it is ready at any time. ${FILM_MASKED_NOTE}`,
       data: {
         job_id: job.id,
         title: checked.script.title,
@@ -52,7 +52,6 @@ export const makeFilmTool = defineTool({
         page_scenes: pages,
         estimated_seconds: Math.round(checked.estimatedSeconds),
         language: checked.script.language,
-        voice: checked.script.voice,
         viewport: checked.script.viewport,
         status: job.status,
       },
