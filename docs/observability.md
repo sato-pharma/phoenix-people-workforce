@@ -1948,6 +1948,30 @@ landing probe stops the second write) and `tests/notification-outbox.test.ts` (t
 the predicate, and the write that must not be queued). Both sections were confirmed by breaking the
 fix and watching that section's own headline assertion fire.
 
+## Memory held by the API's connections (15 December 2026)
+
+Production's database machine stopped answering at 16:49 Cairo and restarted at 16:52. 157 MB was available of
+3,864 MB and the 1 GB swap was full. 42 requests failed with a 5xx, sign-ins among them.
+
+**Cause.** PostgREST prepares each different query once per connection and drops none of them until the
+connection is recycled after 30 minutes. Phoenix sent 976 query shapes in the 20 minutes after the restart, about
+343 of them on each of the 29 connections.
+
+| Measured | Result |
+| --- | --- |
+| 140 of production's own queries prepared in one session | 2.3 MB became 26.7 MB |
+| Production, 17:12, 25 of 26 connections replaced | available 382 MB became 1,503 MB, swap 564 MB became 105 MB |
+| Staging, a connection after the same 200 table reads, saving on | 28 to 35 MB |
+| Staging, the same with saving off | 6.4 MB |
+| Parsing and planning a query each time, weighted by calls (247 busiest reads) | 1.31 ms, against 8.86 ms to run one |
+
+**Fix.** `alter role authenticator set pgrst.db_prepared_statements = 'false'` (`20261215172035`). Undo it with
+`alter role authenticator reset pgrst.db_prepared_statements; notify pgrst, 'reload config';`.
+
+**It is a role setting, so the schema baseline does not carry it.** A restored or new project needs the migration's
+two statements run on it. Read it with `select rolconfig from pg_roles where rolname = 'authenticator'`. Pinned by
+`tests/api-connections-keep-no-saved-queries.test.ts`.
+
 ## The database host sampler (28 October 2026)
 
 **What it answers.** Production's database server reset itself 14 times between 7 and 25 October.

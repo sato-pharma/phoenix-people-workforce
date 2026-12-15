@@ -4,8 +4,9 @@ paths:
   - "app/api/cron/db-health-snapshot/**"
   - "scripts/index-advice.mjs"
   - "scripts/lib/index-advice.mjs"
-  - "supabase/migrations/*{index_advice,pgaudit}*"
+  - "supabase/migrations/*{index_advice,pgaudit,saved_queries}*"
   - "tests/index-advice-and-pgaudit*"
+  - "tests/api-connections-keep-no-saved-queries*"
 ---
 
 # Module memory — Database — slow queries, index advice and the pgaudit log
@@ -19,6 +20,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 
 - 🔴 **THE INDEX ADVISOR ONLY ADVISES, AND PGAUDIT LOGS SCHEMA AND PERMISSION CHANGES ONLY** (owner, 15 Dec 2026). `node scripts/index-advice.mjs` prints `pg_index_advice`. Never build a suggestion by hand or automatically: a worthwhile one (planned cost down 20%+) ships as a migration; one an existing valid, non-partial index of the same kind already STARTS with moves to `covered`. Function calls are left out (`pg_stat_statements.track = top` hides their work). `hypopg.use_real_oids` is set in the BODY with `set_config`, never as a SET clause: it fails when hypopg is not loaded. `pgaudit.log` stays `ddl, role`; read it with the Supabase MCP `query_logs` (`docs/owner-operations-recipes.md`, "Database").
 - 🔴 **THE INDEX ADVICE RUNS ONLY IN pg_cron JOB `phoenix-index-advice`, NEVER THROUGH THE API OR A POOLED CONNECTION** (15 Dec 2026, `20261215132258`). `index_advisor()` runs `deallocate all`, so called through PostgREST it dropped the prepared statements of the connection it was given and the next requests there failed with 26000 (`/api/auth/pulse` on production; 26 of 120 reads on staging after one capture). Never grant `phx_capture_index_advice` or its `_run()` to `service_role`, never call them from a route or a script. The 90 s limit is in the cron COMMAND, because one on the function does nothing over a direct connection; the body stops asking after 60 s. Run one now: `docs/owner-operations-recipes.md`, "Database". Account: `docs/observability.md`, "The in-house register". Pinned by `tests/index-advice-and-pgaudit.test.ts`.
+- 🔴 **POSTGREST KEEPS NO PREPARED STATEMENTS ON PRODUCTION — NEVER TURN `pgrst.db_prepared_statements` BACK ON** (15 Dec 2026, `20261215172035`). It drops one only when the connection is recycled (30 minutes), and Phoenix sends ~977 query shapes: 29 connections filled the 3,864 MB machine until it stopped answering at 16:49 Cairo, 42 requests failed. Planning each time costs ~1.3 ms a call. The setting lives on the role `authenticator`, so a restored or new project comes back without it. 🔴 A fall in free memory that ends when the pool is replaced is memory held by connections, not a heavy query: read the worker's `db_host` lines beside `pg_stat_activity.backend_start`. Account: `docs/observability.md`, "Memory held by the API's connections".
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.
