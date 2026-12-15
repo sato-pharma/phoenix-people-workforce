@@ -5,6 +5,9 @@
 // A pass is (person, training, day): recording the same one twice is a no-op, never a second row or a
 // second badge. A badge that could not be issued (no signing key yet, a failure) leaves the pass saved;
 // saving again issues the missing badge and changes nothing else.
+//
+// The list also shows every pharmacovigilance badge a signed PV training sheet earned (owner, 15 Dec 2026:
+// "show the PV badges on the Training Passes screen"), read-only: those come from the sheets, never from here.
 
 import { hrIdForStorage, hrIdsMatch } from "@/lib/hr-id";
 import { isActiveLifecycleStatus } from "@/lib/employees/employee-directory";
@@ -12,20 +15,12 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 import { issueBadge, type IssueBadgeOutcome } from "./issue";
 import { trainingBadgeTitle } from "./open-badges";
+import { mergeTrainingRows, pvSheetRows, type PvBadgeRow, type TrainingPassRow } from "./training-pass-list";
 import type { TrainingPassDraft } from "./training-pass-rules";
 
-export type TrainingPassPerson = { hrId: string; name: string; jobTitle: string | null };
+export type { TrainingPassRow };
 
-export type TrainingPassRow = {
-  id: string;
-  trainingTitle: string;
-  passedOn: string;
-  personName: string;
-  jobTitle: string | null;
-  recordedByName: string | null;
-  /** The badge's public page id, or null while none has been issued (e.g. no signing key yet). */
-  badgeId: string | null;
-};
+export type TrainingPassPerson = { hrId: string; name: string; jobTitle: string | null };
 
 export type TrainingPassesView = { passes: TrainingPassRow[]; people: TrainingPassPerson[] };
 
@@ -44,8 +39,9 @@ function nameFor(employees: EmployeeRow[], hrId: string | null): EmployeeRow | n
 
 export async function loadTrainingPassesView(): Promise<TrainingPassesView> {
   const supabase = getSupabaseAdmin();
-  const [employees, passesResult] = await Promise.all([
+  const [employees, pvBadges, passesResult] = await Promise.all([
     loadEmployees(),
+    loadPvBadges(),
     supabase
       .from("employee_training_passes")
       .select("id, hr_id, training_title, passed_on, recorded_by_hr_id")
@@ -62,6 +58,7 @@ export async function loadTrainingPassesView(): Promise<TrainingPassesView> {
       .from("employee_open_badges")
       .select("id, source_id")
       .eq("source_type", "training_pass")
+      .is("revoked_at", null)
       .in("source_id", passes.map((pass) => pass.id));
     if (error) throw new Error(`The badges could not be read: ${error.message}`);
     for (const badge of (data ?? []) as Array<{ id: string; source_id: string }>) badgeByPass.set(badge.source_id, badge.id);
@@ -72,21 +69,32 @@ export async function loadTrainingPassesView(): Promise<TrainingPassesView> {
     .map((row) => ({ hrId: row.hr_id as string, jobTitle: row.job_title?.trim() || null, name: (row.full_name as string).trim() }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  return {
-    passes: passes.map((pass) => {
-      const person = nameFor(employees, pass.hr_id);
-      return {
-        badgeId: badgeByPass.get(pass.id) ?? null,
-        id: pass.id,
-        jobTitle: person?.job_title?.trim() || null,
-        passedOn: pass.passed_on,
-        personName: person?.full_name?.trim() || "Not an employee",
-        recordedByName: nameFor(employees, pass.recorded_by_hr_id)?.full_name?.trim() || null,
-        trainingTitle: pass.training_title,
-      };
-    }),
-    people,
-  };
+  const hrRows: TrainingPassRow[] = passes.map((pass) => {
+    const person = nameFor(employees, pass.hr_id);
+    return {
+      badgeId: badgeByPass.get(pass.id) ?? null,
+      id: pass.id,
+      jobTitle: person?.job_title?.trim() || null,
+      passedOn: pass.passed_on,
+      personName: person?.full_name?.trim() || "Not an employee",
+      recordedByName: nameFor(employees, pass.recorded_by_hr_id)?.full_name?.trim() || null,
+      source: "hr",
+      trainingTitle: pass.training_title,
+    };
+  });
+
+  return { passes: mergeTrainingRows(hrRows, pvSheetRows(pvBadges, employees)), people };
+}
+
+async function loadPvBadges(): Promise<PvBadgeRow[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("employee_open_badges")
+    .select("id, hr_id, source_id")
+    .eq("achievement", "pv-training-completed")
+    .eq("source_type", "pv_training_sheet")
+    .is("revoked_at", null);
+  if (error) throw new Error(`The pharmacovigilance training badges could not be read: ${error.message}`);
+  return (data ?? []) as PvBadgeRow[];
 }
 
 export type RecordTrainingPassesResult = {
