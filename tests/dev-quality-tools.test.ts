@@ -135,7 +135,7 @@ export function runDevQualityToolsTests() {
   assert.ok(!/writeFileSync|createWriteStream|output:\s*"html"/.test(script), "the script writes no report file — only the run summary");
   assert.match(script, /fs\.appendFileSync\(process\.env\.GITHUB_STEP_SUMMARY, summary\)/, "the summary is the one thing it writes");
   assert.match(script, /disableStorageReset: true/, "the session survives, so the page is measured signed in");
-  assert.match(script, /refuseUnknownFlags\(/, "an unknown flag is refused");
+  assert.match(script, /refuseArguments\(\{/, "it takes no arguments, so any flag is refused before it runs");
 
   const workflow = read(".github/workflows/synthetic-journeys.yml");
   const measure = step(workflow, "Measure page speed (Lighthouse)");

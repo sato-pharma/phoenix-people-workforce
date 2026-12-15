@@ -31,9 +31,16 @@ import {
   overBudget,
   readLighthouseResult,
 } from "./lib/lighthouse-budgets.mjs";
-import { refuseUnknownFlags } from "./lib/refuse-arguments.mjs";
+import { refuseArguments } from "./lib/refuse-arguments.mjs";
 
-refuseUnknownFlags({ name: "lighthouse-production", entry: import.meta.url, known: [] });
+refuseArguments({
+  name: "lighthouse-production",
+  usage:
+    "node scripts/lighthouse-production.mjs\n" +
+    "  Measures four production pages against scripts/lib/lighthouse-budgets.mjs. Takes no arguments.\n" +
+    "  Runs only in .github/workflows/synthetic-journeys.yml, after the journeys, never from a laptop.",
+  hints: ["to measure now, dispatch synthetic-journeys.yml with lighthouse=true"],
+});
 
 const AUTH_STATE_PATH = "tests/synthetic/.auth/admin.json";
 const BASE_URL = (process.env.SYNTHETIC_BASE_URL || "https://phoenix-hr.satopharma.com").replace(/\/+$/, "");
