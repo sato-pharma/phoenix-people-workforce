@@ -265,6 +265,8 @@ export type PharmacySighting = {
    * is validated").
    */
   validated: boolean;
+  /** A nursery, which Direct Orders and Marketing keep beside the pharmacies: never recommended (owner, 15 Dec 2026: "Pharmacies only"). */
+  nursery: boolean;
 };
 
 /** A pharmacy offered to the rep: one shop, however many sources saw it. */
@@ -317,6 +319,14 @@ export function pharmacyNamesAgree(left: string, right: string): boolean {
 const namesAgree = pharmacyNamesAgree;
 
 /**
+ * A name that says it is a nursery ("حضان" is the root of every spelling), and not a pharmacy as well. The record's
+ * type is not enough: "حضانه دكتور كريم" (PHX-MP-156C6FA187) is filed as a pharmacy on production (15 Dec 2026).
+ */
+function namesANursery(name: string): boolean {
+  return name.includes("حضان") && !name.includes("صيدل");
+}
+
+/**
  * The pharmacies within the radius of any clinic, one row per shop, nearest first.
  *
  * Two sightings are one shop when they name the same direct-order pharmacy, or stand within 80 m with
@@ -335,7 +345,7 @@ export function recommendPharmacies(
 ): PharmacyCandidate[] {
   const near: PharmacyCandidate[] = [];
   for (const sighting of sightings) {
-    if (!isUsableFix(sighting.lat, sighting.lon)) continue;
+    if (sighting.nursery || namesANursery(sighting.name) || !isUsableFix(sighting.lat, sighting.lon)) continue;
     const meters = nearestClinicMeters(sighting, clinics);
     if (meters === null || meters > PHARMACY_LINK_RADIUS_METERS) continue;
     near.push({ ...sighting, key: candidateKey(sighting.kind, sighting.id), distanceMeters: meters });
