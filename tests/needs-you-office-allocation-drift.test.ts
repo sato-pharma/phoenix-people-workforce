@@ -98,10 +98,16 @@ export function runNeedsYouOfficeAllocationDriftTests() {
     /same units for the line/,
     `the note must say the published-closing check cannot see this: ${row.note}`,
   );
+  // The note still says another month can be checked, in words — never by a file name (owner,
+  // 2026-12-15: the board printed "scripts/check-office-allocation-drift.ts" to the Super Admin).
   assert.match(
     row.note!,
-    /check-office-allocation-drift\.ts/,
-    `the note must name the script that answers for other months: ${row.note}`,
+    /The same check can be run for any other month\./,
+    `the note must say any other month can be checked the same way: ${row.note}`,
+  );
+  assert.ok(
+    !/\.(?:ts|mjs|js)\b|scripts\//.test(row.label + " " + row.note!),
+    `no file name or script path reaches the board: ${row.note}`,
   );
 
   // NO EGP, EVER — the report carries units only and the row must not invent money.
