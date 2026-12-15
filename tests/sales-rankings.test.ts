@@ -627,6 +627,45 @@ export function runSalesRankingsTests() {
     "a VIEWPORT breakpoint cannot decide this — a 1280px viewport holds a 452px board and a 918px one at once",
   );
 
+  // ── 10b. The phone (375px), measured 2026-12-15 by scripts/measure-rankings-fit.mjs --serve ──────
+  // Nothing crossed the screen edge, and still three things did not fit. Each assertion below is
+  // the class that fixed one of them; removing it brings the measured defect back.
+  //
+  // (1) A card's ▲ move and EGP figure sat flush on the panel's right border — 0px against 15px on
+  // the left — because SectionCard's body has no padding and the card had none either.
+  assert.ok(
+    ui.includes('"flex items-start gap-3 px-4 py-3"'),
+    "every phone card keeps SectionCard's 16px inset on BOTH sides, so the move and the figure never touch the border",
+  );
+  assert.ok(
+    ui.includes("pl-[13px]"),
+    "a podium card's 3px edge comes out of its left inset, so its rank tile lines up with the cards below it",
+  );
+  // (2) The closed Manager <select> cut the chosen name: 485px of name in 176px of box read
+  // "Muhammad Muhamm". A closed select cannot wrap, so the select is laid transparently over a box
+  // that does, and that box prints the SAME label the select holds.
+  assert.ok(
+    /className=\{cn\(phxSelectClassName, "peer absolute inset-0 h-full opacity-0"\)\}/.test(ui),
+    "the Manager <select> stays (the phone's own picker, the screen reader's name) but lies transparently over the box",
+  );
+  assert.ok(
+    ui.includes('<span className="min-w-0 break-words leading-snug">{chosenManagerLabel}</span>') &&
+      ui.includes("h-auto min-h-10") &&
+      ui.includes("peer-focus:border-orange-500"),
+    "the box under it WRAPS the chosen manager's full name, grows to fit it, and still shows the field's focus",
+  );
+  assert.ok(
+    ui.includes("data.managerOptions.find((option) => option.value === data.filters.manager)?.label"),
+    "the box prints the label the select itself would show — the two can never disagree",
+  );
+  // (3) Beside its box and the Search button, "PERSON" left the box 96px; "Search a name" needs 103.
+  // On a phone the Manager and Person labels take a line of their own.
+  assert.ok(
+    (ui.match(/basis-full whitespace-nowrap text-phx-sm font-black uppercase tracking-\[0\.18em\] text-slate-500 sm:basis-auto/g) ?? [])
+      .length === 2,
+    "the Manager and Person labels sit on their own line on a phone, giving their boxes the whole width",
+  );
+
   // The colgroup's own arithmetic, re-done from the source the way
   // tests/sales-target-tables-fit-the-screen.test.ts does it for this module's other two tables.
   //
