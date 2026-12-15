@@ -8239,7 +8239,7 @@ export async function createMarketingValidationRecord(
         customerEvidenceStatus: normalizedCustomer.evidenceStatus,
         customerId: customer.id,
         customerPoint: { latitude: normalizedCustomer.capturedLatitude, longitude: normalizedCustomer.capturedLongitude },
-        isAutomatic: proofOnly,
+        isAutomatic: Boolean(proofOnly),
         isOnBehalf,
         supabase,
       });
