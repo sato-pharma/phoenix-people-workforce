@@ -144,6 +144,12 @@ const managedPlayCsp = contentSecurityPolicy
   )
   .concat("; frame-src 'self' https://play.google.com https://apis.google.com");
 
+// A CSP for Customer 360 ONLY — it shows one place on Google's own map through the Maps Embed API
+// (src/lib/maps/place-embed.ts), an iframe from www.google.com that the base policy refuses (no frame-src,
+// so framing falls back to default-src 'self'). Same string as PLACE_EMBED_FRAME_SRC in
+// src/lib/security/content-security-policy.ts, derived from the base the same way as the three above.
+const placeEmbedCsp = contentSecurityPolicy.concat("; frame-src 'self' https://www.google.com");
+
 // A CSP for the Milestones workspace ONLY — /milestones and its /hr spelling. The card preview is
 // built by POSTing to /api/milestones/card and framing the HTML that comes back as a `blob:` URL,
 // which is the one thing the base policy refuses here: there is NO `frame-src` directive in it, so
@@ -635,6 +641,15 @@ const nextConfig: NextConfig = {
       {
         headers: [{ key: "Content-Security-Policy", value: milestonePreviewCsp }],
         source: "/hr/milestones",
+      },
+      // Customer 360 — see placeEmbedCsp above. BOTH spellings, for the same reason as the two above.
+      {
+        headers: [{ key: "Content-Security-Policy", value: placeEmbedCsp }],
+        source: "/customer-360/:path*",
+      },
+      {
+        headers: [{ key: "Content-Security-Policy", value: placeEmbedCsp }],
+        source: "/hr/customer-360/:path*",
       },
       // CvPreviewModal renders a candidate's CV inline via <iframe src={ourOwnDownloadRoute}> —
       // the global X-Frame-Options: DENY / frame-ancestors 'none' above blocks that outright,

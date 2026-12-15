@@ -63045,6 +63045,28 @@ COMMENT ON TABLE public.employee_offboarding_profile IS 'Statutory fields requir
 COMMENT ON COLUMN public.employee_offboarding_profile.last_working_date IS 'Override for employee_resignations.last_working_date, which is one date copied into four columns. NULL means use the resignation record.';
 
 --
+-- Name: employee_open_badges; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.employee_open_badges (
+    id uuid NOT NULL,
+    hr_id text NOT NULL,
+    achievement text NOT NULL,
+    source_type text NOT NULL,
+    source_id text NOT NULL,
+    title text NOT NULL,
+    issued_at timestamp with time zone DEFAULT now() NOT NULL,
+    credential jsonb NOT NULL,
+    jwt text NOT NULL,
+    key_id text NOT NULL,
+    revoked_at timestamp with time zone,
+    revoked_reason text,
+    CONSTRAINT employee_open_badges_achievement_check CHECK ((achievement = ANY (ARRAY['coaching-completed'::text, 'training-passed'::text, 'pv-training-completed'::text])))
+);
+
+ALTER TABLE public.employee_open_badges OWNER TO postgres;
+
+--
 -- Name: employee_plan_comments; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -63474,6 +63496,22 @@ COMMENT ON COLUMN public.employee_support_requests.attachments IS 'JSON array of
 --
 
 COMMENT ON COLUMN public.employee_support_requests.status IS 'Pending | In Progress | Resolved | Closed.';
+
+--
+-- Name: employee_training_passes; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.employee_training_passes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    hr_id text NOT NULL,
+    training_title text NOT NULL,
+    passed_on date NOT NULL,
+    recorded_by_hr_id text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT employee_training_passes_title_length CHECK (((char_length(btrim(training_title)) >= 3) AND (char_length(btrim(training_title)) <= 120)))
+);
+
+ALTER TABLE public.employee_training_passes OWNER TO postgres;
 
 --
 -- Name: expense_claim_events; Type: TABLE; Schema: public; Owner: postgres
@@ -77939,6 +77977,19 @@ ALTER VIEW public.v_slow_query_deltas OWNER TO postgres;
 COMMENT ON VIEW public.v_slow_query_deltas IS 'Per-query work done between the two most recent captures. This is the view that would have surfaced the 17.5s closing call.';
 
 --
+-- Name: vacation_team_leave_ics_feed_tokens; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.vacation_team_leave_ics_feed_tokens (
+    hr_id text NOT NULL,
+    token text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+ALTER TABLE public.vacation_team_leave_ics_feed_tokens OWNER TO postgres;
+
+--
 -- Name: visual_aids; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -80706,6 +80757,20 @@ ALTER TABLE ONLY public.employee_offboarding_profile
     ADD CONSTRAINT employee_offboarding_profile_pkey PRIMARY KEY (hr_id);
 
 --
+-- Name: employee_open_badges employee_open_badges_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_open_badges
+    ADD CONSTRAINT employee_open_badges_once UNIQUE (achievement, source_type, source_id, hr_id);
+
+--
+-- Name: employee_open_badges employee_open_badges_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_open_badges
+    ADD CONSTRAINT employee_open_badges_pkey PRIMARY KEY (id);
+
+--
 -- Name: employee_plan_comments employee_plan_comments_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -80802,6 +80867,20 @@ ALTER TABLE ONLY public.employee_salary_structure
 
 ALTER TABLE ONLY public.employee_support_requests
     ADD CONSTRAINT employee_support_requests_pkey PRIMARY KEY (id);
+
+--
+-- Name: employee_training_passes employee_training_passes_once; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_training_passes
+    ADD CONSTRAINT employee_training_passes_once UNIQUE (hr_id, training_title, passed_on);
+
+--
+-- Name: employee_training_passes employee_training_passes_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.employee_training_passes
+    ADD CONSTRAINT employee_training_passes_pkey PRIMARY KEY (id);
 
 --
 -- Name: employees employees_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -84597,6 +84676,20 @@ ALTER TABLE ONLY public.v2_vacation_weekly_off_policies
     ADD CONSTRAINT v2_vacation_weekly_off_policies_title_unique UNIQUE (job_title);
 
 --
+-- Name: vacation_team_leave_ics_feed_tokens vacation_team_leave_ics_feed_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.vacation_team_leave_ics_feed_tokens
+    ADD CONSTRAINT vacation_team_leave_ics_feed_tokens_pkey PRIMARY KEY (hr_id);
+
+--
+-- Name: vacation_team_leave_ics_feed_tokens vacation_team_leave_ics_feed_tokens_token_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.vacation_team_leave_ics_feed_tokens
+    ADD CONSTRAINT vacation_team_leave_ics_feed_tokens_token_key UNIQUE (token);
+
+--
 -- Name: visual_aids visual_aids_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -87517,6 +87610,12 @@ CREATE UNIQUE INDEX employee_locations_employee_hr_id_uidx ON public.employee_lo
 CREATE INDEX employee_offboarding_profile_unsigned_idx ON public.employee_offboarding_profile USING btree (hr_id) WHERE (form6_signed_date IS NULL);
 
 --
+-- Name: employee_open_badges_hr_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX employee_open_badges_hr_idx ON public.employee_open_badges USING btree (hr_id, issued_at DESC);
+
+--
 -- Name: employee_plan_comments_item_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -87689,6 +87788,12 @@ CREATE INDEX employee_support_requests_hr_id_created_at_idx ON public.employee_s
 --
 
 CREATE INDEX employee_support_requests_status_idx ON public.employee_support_requests USING btree (status);
+
+--
+-- Name: employee_training_passes_recent_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX employee_training_passes_recent_idx ON public.employee_training_passes USING btree (passed_on DESC, created_at DESC);
 
 --
 -- Name: employees_area_id_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -101166,6 +101271,12 @@ CREATE POLICY employee_locations_update_access ON public.employee_locations FOR 
 ALTER TABLE public.employee_offboarding_profile ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: employee_open_badges; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.employee_open_badges ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: employee_plan_comments; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -101308,6 +101419,12 @@ ALTER TABLE public.employee_support_requests ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY employee_support_requests_service_role_all ON public.employee_support_requests TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: employee_training_passes; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.employee_training_passes ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: employees; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -106100,6 +106217,12 @@ ALTER TABLE public.v2_vacation_weekly_off_policies ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY v2_vacation_weekly_off_policies_service_role_all ON public.v2_vacation_weekly_off_policies TO service_role USING (true) WITH CHECK (true);
+
+--
+-- Name: vacation_team_leave_ics_feed_tokens; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.vacation_team_leave_ics_feed_tokens ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: visual_aids; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -113305,6 +113428,12 @@ GRANT ALL ON SEQUENCE public.employee_locations_id_seq TO service_role;
 GRANT ALL ON TABLE public.employee_offboarding_profile TO service_role;
 
 --
+-- Name: TABLE employee_open_badges; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.employee_open_badges TO service_role;
+
+--
 -- Name: TABLE employee_plan_comments; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113383,6 +113512,12 @@ GRANT ALL ON TABLE public.employee_salary_structure TO service_role;
 --
 
 GRANT ALL ON TABLE public.employee_support_requests TO service_role;
+
+--
+-- Name: TABLE employee_training_passes; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.employee_training_passes TO service_role;
 
 --
 -- Name: TABLE expense_claim_events; Type: ACL; Schema: public; Owner: postgres
@@ -116197,6 +116332,12 @@ GRANT ALL ON TABLE public.v_payroll_eligible_employees TO service_role;
 --
 
 GRANT ALL ON TABLE public.v_slow_query_deltas TO service_role;
+
+--
+-- Name: TABLE vacation_team_leave_ics_feed_tokens; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.vacation_team_leave_ics_feed_tokens TO service_role;
 
 --
 -- Name: TABLE visual_aids; Type: ACL; Schema: public; Owner: postgres
