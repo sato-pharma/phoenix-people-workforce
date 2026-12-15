@@ -11,6 +11,7 @@
 //
 // WHAT IT COMPARES, per service declared in the authoring file, against the PRODUCTION environment:
 //   - healthcheckPath and healthcheckTimeout, where the file declares them;
+//   - overlapSeconds, where the file declares it;
 //   - restartPolicyType and restartPolicyMaxRetries, where the file declares them;
 //   - every volume the file mounts: the live volume must exist and be mounted on that service at that
 //     path — a detached disk is how every tablet app download goes 404.
@@ -60,7 +61,7 @@ function stripLineComments(source) {
 
 /**
  * The settings `.railway/railway.ts` declares, per service: `{ services: { name: { healthcheckPath?,
- * healthcheckTimeout?, restartPolicyType?, restartPolicyMaxRetries?, mounts: [{ path, volume }] } },
+ * healthcheckTimeout?, overlapSeconds?, restartPolicyType?, restartPolicyMaxRetries?, mounts: [{ path, volume }] } },
  * volumes: [name] }`. Only what the file states is returned — a field it leaves out is not compared.
  */
 export function parseAuthoringFile(source) {
@@ -78,6 +79,8 @@ export function parseAuthoringFile(source) {
     if (path) entry.healthcheckPath = path[1];
     const timeout = /healthcheckTimeout:\s*(\d+)/.exec(block);
     if (timeout) entry.healthcheckTimeout = Number(timeout[1]);
+    const overlap = /overlapSeconds:\s*(\d+)/.exec(block);
+    if (overlap) entry.overlapSeconds = Number(overlap[1]);
     const policy = /restartPolicyType:\s*"([A-Z_]+)"/.exec(block);
     if (policy) entry.restartPolicyType = policy[1];
     const retries = /restartPolicyMaxRetries:\s*(\d+)/.exec(block);
@@ -95,7 +98,7 @@ export function parseAuthoringFile(source) {
 
 /**
  * Compare what the file declares with what Railway stores. `live` is `{ services: { name: { id,
- * healthcheckPath, healthcheckTimeout, restartPolicyType, restartPolicyMaxRetries } }, volumes: [{
+ * healthcheckPath, healthcheckTimeout, overlapSeconds, restartPolicyType, restartPolicyMaxRetries } }, volumes: [{
  * name, mountPath, serviceId }] }` for ONE environment. Returns one plain-words line per difference.
  * A declared service that is absent from Railway and named in `awaiting` is not a difference.
  */
@@ -109,7 +112,7 @@ export function compareDeploySettings(declared, live, awaiting = AWAITING_CREATI
       drift.push(`${name}: declared in .railway/railway.ts but not found on Railway (a service declared ahead of its creation is named in AWAITING_CREATION in scripts/check-railway-deploy-settings.mjs)`);
       continue;
     }
-    for (const field of ["healthcheckPath", "healthcheckTimeout", "restartPolicyType", "restartPolicyMaxRetries"]) {
+    for (const field of ["healthcheckPath", "healthcheckTimeout", "overlapSeconds", "restartPolicyType", "restartPolicyMaxRetries"]) {
       if (!(field in want)) continue;
       if (have[field] !== want[field]) {
         drift.push(`${name}: ${field} is ${JSON.stringify(have[field] ?? null)} on Railway, ${JSON.stringify(want[field])} in .railway/railway.ts`);
@@ -171,7 +174,7 @@ export async function readLiveSettings(token, projectId, environmentName) {
       environments { edges { node { id name } } }
       volumes { edges { node { name volumeInstances { edges { node { mountPath serviceId environmentId } } } } } }
       services { edges { node { id name serviceInstances { edges { node {
-        environmentId healthcheckPath healthcheckTimeout restartPolicyType restartPolicyMaxRetries } } } } } }
+        environmentId healthcheckPath healthcheckTimeout overlapSeconds restartPolicyType restartPolicyMaxRetries } } } } } }
     } }`,
   );
   const environment = data.project.environments.edges.map((e) => e.node).find((e) => e.name === environmentName);

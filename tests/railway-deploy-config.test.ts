@@ -200,6 +200,16 @@ export function runRailwayDeployConfigTests() {
       "failure restarts for ever instead of stopping where the log says what broke.",
   );
 
+  // The swap overlap (owner, 2026-12-15). Left blank, the old container stopped within seconds of the new one
+  // going live, and a hiring-pack print still headed for it got Railway's 502 page.
+  const overlap = /overlapSeconds:\s*(\d+)/.exec(appBlock);
+  assert.ok(
+    Number(overlap?.[1]) >= 60,
+    `🔴 .railway/railway.ts's overlapSeconds for the app is ${overlap?.[1] ?? "absent"}. Without the 60 s overlap ` +
+      "a request still headed for the old container during a release is refused, and the person sees " +
+      "Railway's \"Application failed to respond\" page.",
+  );
+
   // 10. NO watchPatterns, deliberately. Every merge — docs-only included — pays a full production
   //     build, and that is the accepted cost: a watch pattern wrong by one line stops deploying real
   //     code with nothing red to show it. Only `phoenix-headwind` has one, where it IS load-bearing.

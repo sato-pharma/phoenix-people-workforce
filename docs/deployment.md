@@ -765,6 +765,15 @@ should overlap: the merge then reaches production when the SLOWER of the two end
    connects as the narrow `release_gate_writer` login and reads the row back before it passes. A red check
    means no row, so the new container never takes traffic and the old one keeps serving.
 
+**The swap overlap — 15 December 2026** (owner: *"set a 60 second overlap on phoenix-people-workforce"*). Once
+the new container passes the probe, the old one now keeps running for 60 seconds. The setting was blank before:
+on that day's 16:26 Cairo release the new container took its first request at 16:30:17, and at 16:30:30 a
+hiring-pack print sent to the old one got a 502, "connection refused" — Railway's "Application failed to respond"
+page. Set on the website only, with GraphQL `serviceInstanceUpdate { overlapSeconds: 60 }` at 16:41 Cairo (no apply,
+no restart), and declared in `.railway/railway.ts`. Two `web` containers side by side run no job twice, because
+`web` starts no scheduler; the worker does, so never give it an overlap without checking that first.
+`scripts/check-railway-deploy-settings.mjs` reports it daily if it is cleared. To undo: the same call with `null`.
+
 **Nothing is skipped.** Every check still runs on every merge. What changes is that the build is no longer
 idle while they run.
 
