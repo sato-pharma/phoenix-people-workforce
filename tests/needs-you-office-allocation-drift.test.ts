@@ -178,7 +178,7 @@ export function runNeedsYouOfficeAllocationDriftTests() {
   // 🔒 "here to be known, not acted on" is said ONCE, whichever reasons apply (owner, 2026-12-15:
   // "Fix the repeat"). Production's November 2026 row is both respread and published, and printed it
   // twice. A month that is still his decision says it not at all.
-  const knownOnly = (note: string | undefined) => (note ?? "").split("known, not acted on").length - 1;
+  const knownOnly = (note: string | null | undefined) => (note ?? "").split("known, not acted on").length - 1;
   const both = officeAllocationDriftItems([respreadCovered], ["2026-09"], now)[0];
   assert.equal(knownOnly(both?.note), 1, `respread AND published says it once: ${both?.note}`);
   assert.match(both?.note ?? "", /already respreads September 2026's/, `both reasons stay: ${both?.note}`);
