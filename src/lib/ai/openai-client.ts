@@ -745,3 +745,84 @@ export async function createOpenAiEmbeddings(params: CreateEmbeddingsParams): Pr
     throw normalized;
   }
 }
+
+/**
+ * OpenAI's moderation model (free-integrations list, item 14, owner 15 Dec 2026: "OpenAI Moderation"). It reads a
+ * text for self-harm, violence, threats, harassment, hate and sexual content, in Arabic and English, and costs
+ * nothing per call. Anthropic offers no moderation, so this is OpenAI only, and a caller treats "no verdict" as
+ * "not screened" — the screen never stops a message on its own failure.
+ */
+export const OPENAI_MODERATION_MODEL = "omni-moderation-latest";
+const OPENAI_MODERATION_TIMEOUT_MS = 8_000;
+/** Longer texts are screened by their first part — enough to carry what the screen is for. */
+export const OPENAI_MODERATION_MAX_CHARS = 8_000;
+
+export type ModerationVerdict = { categories: string[]; flagged: boolean; model: string };
+
+/**
+ * The verdict out of a moderation answer: flagged or not, and the names of the categories that fired, in
+ * order. Null when the answer is not the shape asked for. Pure, so the test reads the real shape.
+ */
+export function moderationVerdictFrom(body: unknown): ModerationVerdict | null {
+  if (!body || typeof body !== "object") return null;
+  const results = (body as { results?: unknown }).results;
+  const first = Array.isArray(results) ? (results[0] as { categories?: unknown; flagged?: unknown } | undefined) : undefined;
+  if (!first || typeof first.flagged !== "boolean") return null;
+  const categories =
+    first.categories && typeof first.categories === "object"
+      ? Object.entries(first.categories as Record<string, unknown>)
+          .filter(([, fired]) => fired === true)
+          .map(([name]) => name)
+          .sort()
+      : [];
+  const model = (body as { model?: unknown }).model;
+  return { categories, flagged: first.flagged, model: typeof model === "string" && model ? model : OPENAI_MODERATION_MODEL };
+}
+
+export type CreateModerationParams = {
+  component?: AiCallComponent;
+  input: string;
+  purpose: string;
+  timeoutMs?: number;
+};
+
+/**
+ * Screens one text. Null when there is no OpenAI key, nothing to read, or the call failed — it never throws, so
+ * a caller can put it in front of anything. Recorded on the AI board like every other call; the text itself is
+ * never logged.
+ */
+export async function createOpenAiModeration(params: CreateModerationParams): Promise<ModerationVerdict | null> {
+  const input = params.input.trim().slice(0, OPENAI_MODERATION_MAX_CHARS);
+  if (!input || !hasOpenAiApiKey()) return null;
+  const component = params.component ?? "openai_client";
+  const startedAt = Date.now();
+  try {
+    const response = await openAiClient(undefined, params.timeoutMs ?? OPENAI_MODERATION_TIMEOUT_MS, 0).moderations.create({
+      input,
+      model: OPENAI_MODERATION_MODEL,
+    });
+    const verdict = moderationVerdictFrom(response);
+    if (!verdict) throw new PhoenixOpenAiError("failed", "The moderation model answered with the wrong shape.");
+    recordAiCall({
+      component,
+      latencyMs: Date.now() - startedAt,
+      model: verdict.model,
+      provider: "openai",
+      purpose: params.purpose,
+      status: "success",
+    });
+    return verdict;
+  } catch (error) {
+    const normalized = normalizeOpenAiError(error, params.purpose);
+    recordAiCall({
+      component,
+      errorCode: normalized.code,
+      latencyMs: Date.now() - startedAt,
+      model: OPENAI_MODERATION_MODEL,
+      provider: "openai",
+      purpose: params.purpose,
+      status: "error",
+    });
+    return null;
+  }
+}

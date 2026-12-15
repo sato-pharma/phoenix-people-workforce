@@ -25,6 +25,8 @@ const AI_LIBRARY = "src/lib/ai/";
 const SALES_PROVIDER = "src/lib/sales/ai/provider.ts";
 const GROQ_SPEECH = "src/lib/ai/groq-transcription.ts";
 const GEMINI_SPEECH = "src/lib/ai/gemini-transcription.ts";
+// Workers AI, the second reader of text for meaning behind OpenAI (owner, 15 Dec 2026). Its address and its token.
+const CLOUDFLARE_EMBEDDINGS = "src/lib/ai/cloudflare-embeddings.ts";
 // The AI library's list of provider HOST NAMES — names the test-account fence lets through, never a call.
 const AI_HOST_NAMES = "src/lib/ai/provider-hosts.ts";
 
@@ -65,6 +67,11 @@ const RULES: DoorRule[] = [
     allowed: (file) => file === GEMINI_SPEECH || file === AI_HOST_NAMES,
     pattern: /generativelanguage\.googleapis\.com|env\s*(?:\.\s*|\[\s*["'])GEMINI_API_KEY/,
     what: "the Gemini address or key (speech to text goes through src/lib/ai/gemini-transcription.ts)",
+  },
+  {
+    allowed: (file) => file === CLOUDFLARE_EMBEDDINGS,
+    pattern: /api\.cloudflare\.com\/client\/v4\/accounts\/[^"'`\s]*\/ai\/|env\s*(?:\.\s*|\[\s*["'])CLOUDFLARE_AI_TOKEN/,
+    what: "the Workers AI address or key (meaning vectors go through src/lib/ai/cloudflare-embeddings.ts)",
   },
 ];
 
@@ -116,6 +123,8 @@ export async function runAiOneDoorTests() {
     'await fetch("https://api.groq.com/openai/v1/chat/completions");',
     'await fetch("https://generativelanguage.googleapis.com/v1beta/models/x:generateContent");',
     "const key = process.env.GEMINI_API_KEY;",
+    'await fetch("https://api.cloudflare.com/client/v4/accounts/abc/ai/run/@cf/baai/bge-m3");',
+    "const key = process.env.CLOUDFLARE_AI_TOKEN;",
   ];
   for (const code of planted) {
     assert.equal(findAiDoorBreaches([{ code, file: "src/lib/expenses/notes.ts" }]).length > 0, true, `the sweep must refuse: ${code}`);
@@ -129,6 +138,16 @@ export async function runAiOneDoorTests() {
     findAiDoorBreaches([{ code: 'const k = process.env.GEMINI_API_KEY; await fetch("https://generativelanguage.googleapis.com/v1beta");', file: GEMINI_SPEECH }]),
     [],
     "Gemini speech to text keeps its own door",
+  );
+  assert.deepEqual(
+    findAiDoorBreaches([{ code: 'const k = process.env.CLOUDFLARE_AI_TOKEN; await fetch("https://api.cloudflare.com/client/v4/accounts/abc/ai/run/x");', file: CLOUDFLARE_EMBEDDINGS }]),
+    [],
+    "Workers AI keeps its own door",
+  );
+  assert.deepEqual(
+    findAiDoorBreaches([{ code: 'await fetch("https://api.cloudflare.com/client/v4/zones/abc/dns_records");', file: "scripts/x.ts" }]),
+    [],
+    "a Cloudflare address that is not Workers AI is not an AI door",
   );
   assert.deepEqual(
     findAiDoorBreaches([{ code: 'const k = env.OPENAI_API_KEY; const u = "https://api.openai.com/v1";', file: SALES_PROVIDER }]),

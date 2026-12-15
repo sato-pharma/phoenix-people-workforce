@@ -14,9 +14,15 @@
 // `hasAiApiKey()`, Claude asked first (owner, 5 Dec 2026: "integrated with Claude, so Claude can reply").
 // What is sent is the message itself and the topic so far — never a name, an HR id or a Telegram number.
 
-import { createOpenAiResponseText, hasAiApiKey, type CreateResponseTextParams } from "@/lib/ai/openai-client";
+import {
+  createOpenAiModeration,
+  createOpenAiResponseText,
+  hasAiApiKey,
+  type CreateResponseTextParams,
+  type ModerationVerdict,
+} from "@/lib/ai/openai-client";
 import { tryParseAiJson } from "@/lib/ai/parse-ai-json";
-import { logError } from "@/lib/observability/log";
+import { logError, logInfo } from "@/lib/observability/log";
 import { VALIDATION_REFUSAL_REASON_KEYS, parseValidationRefusalReason } from "@/lib/phoenix-crm/validation-feedback";
 import { ApiRateLimitError, assertApiRateLimit } from "@/lib/security/api-rate-limit";
 import { SUPPORT_INTENTS, type SupportIntent, type SupportPageRef, type SupportUnderstanding } from "@/lib/support-bot/coach";
@@ -221,10 +227,31 @@ export function supportUnderstandingRequest(message: string, topic: "validation"
   };
 }
 
+/**
+ * 🔴 THE SCREEN BEFORE THE LABEL (owner, 15 Dec 2026: "OpenAI Moderation"). Every message is read by OpenAI's free
+ * moderation model BEFORE Claude sees it. One it flags (self-harm, violence, threats, harassment, hate, sexual
+ * content) is a private matter: it goes to the owner at once, in the person's own words, the bot answers nothing
+ * about it, and Claude never reads it. A screen with no verdict (no OpenAI key, a failed call) lets the message
+ * through to the label step as before — it never stops a message on its own failure. Pure.
+ */
+export function supportUnderstandingForModeration(verdict: ModerationVerdict | null): SupportUnderstanding | null {
+  if (!verdict?.flagged) return null;
+  return { confident: true, intent: "private_matter", page: null, reason: null };
+}
+
 /** Reads one message. Null whenever a reading cannot be trusted or made; it never throws. */
 export async function understandSupportMessage(message: string, topic: "validation" | "other" | null, pages: readonly SupportOfferedPage[] = []): Promise<SupportUnderstanding | null> {
   if (!message.trim() || !hasAiApiKey()) return null;
   if (!(await consumeSupportAiRead())) return null;
+  const verdict = await createOpenAiModeration({ component: "support_bot", input: message, purpose: "support-bot-moderation" });
+  const screened = supportUnderstandingForModeration(verdict);
+  if (screened) {
+    // The category names only — never the words, which reach the owner on the ticket and nowhere else.
+    logInfo("Phoenix Support screened a message to the owner.", {
+      labels: { categories: verdict?.categories.join(",") ?? "", event: "support_bot_message_screened" },
+    });
+    return screened;
+  }
   try {
     const response = await createOpenAiResponseText(supportUnderstandingRequest(message, topic, pages));
     await recordSupportAiUse({ model: response.model, purpose: "understanding", usage: response.usage });
