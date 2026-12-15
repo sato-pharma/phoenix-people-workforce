@@ -102,7 +102,10 @@ export function officeAllocationDriftItems(
           + "announced figure — this row is here to be known, not acted on.",
         );
       }
-      note.push("scripts/check-office-allocation-drift.ts answers the same question for any other month.");
+      // 🔒 NO FILE NAME ON THE BOARD (owner, 2026-12-15: "fix the … script file name"). The reader of
+      // this row is the Super Admin, not a developer; the check behind the sentence is
+      // scripts/check-office-allocation-drift.ts, named here and never on the screen.
+      note.push("The same check can be run for any other month.");
 
       items.push({
         key: `office-allocation-drift:${report.period}:${line.lineCode}`,
