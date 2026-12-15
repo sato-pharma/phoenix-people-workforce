@@ -300,8 +300,8 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       Fold a customer saved twice into the one that stays (the Customer Database's "Merge duplicate
       customers"). Same line, kind and area only; the database refuses anything else. One pair per run.
   finish-crm-proof --customers <MKT-HCP code,code,...>
-      Complete customers waiting on "Not Usable Yet" whose doctor is validated in Phoenix CRM and whose
-      pharmacy is complete, through their owner's own save (the hourly pass does the same by itself).
+      Validate customers whose doctor is validated in Phoenix CRM, with his photo, through their owner's
+      own save, whatever their pharmacies are (the hourly pass does the same by itself).
   remove-customer-pharmacy --customer <customer id> --pharmacy <pharmacy id> --reason "<why it comes off>"
       Switch off one pharmacy on one customer (the Customer Check page's "Remove"), e.g. the second
       copy of a pharmacy the customer already holds. Switched off, never deleted.

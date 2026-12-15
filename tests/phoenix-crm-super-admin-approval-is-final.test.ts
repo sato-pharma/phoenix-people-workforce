@@ -312,7 +312,8 @@ function checkDirectOrdersAndMarketing(): void {
 
   const MARKETING = "src/lib/marketing-requests/service.ts";
   guardsBefore(MARKETING, "createMarketingValidationRecord", "const keepsSuperAdminsVerdict = Boolean(existingCustomerRow) && !isVenueOnly", ".update({ ...capturedColumns", "a customer he validated keeps his verdict");
-  assert.match(functionBody(MARKETING, "createMarketingValidationRecord"), /\.\.\.\(keepsSuperAdminsVerdict \? \{\} : \{\n\s+validated_at: adminValidatedAt,/, "the evidence is still saved; only the verdict columns stay his");
+  assert.match(functionBody(MARKETING, "createMarketingValidationRecord"), /const keepsVerdict = keepsSuperAdminsVerdict\s+\|\| /, "his verdict alone is enough to keep it");
+  assert.match(functionBody(MARKETING, "createMarketingValidationRecord"), /\.\.\.\(keepsVerdict \? \{\} : \{\n\s+validated_at: adminValidatedAt,/, "the evidence is still saved; only the verdict columns stay his");
   guardsBefore(MARKETING, "createMarketingValidationRecord", "const linkVerdictStands = Boolean(existingLinkRow)", '.from("marketing_customer_pharmacies")\n              .update(', "an approved link keeps its verdict");
   assert.match(functionBody(MARKETING, "createMarketingValidationRecord"), /existingLinkRow\?\.validation_status === "admin_approved" \|\|/, "an admin-approved link is never rewritten by a capture");
   guardsBefore("src/lib/marketing-requests/pharmacy-license-verdict.ts", "recordMarketingPharmacyLicenseVerdict", "await assertSuperAdminDecisionStands(false, [previous.license_name_checked_by_hr_id]);", "...licenseVerdictColumns(", "his licence verdict is not turned round");

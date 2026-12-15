@@ -59,6 +59,8 @@ export type SaveGatePharmacy = {
    */
   license?: unknown;
   name: string;
+  /** Whether the attached pharmacy has a location on file. Absent on a new one. */
+  storedHasLocation?: boolean;
   source: "new" | "existing";
   vendorCodes: readonly SaveGateVendorCode[];
   venueType: VenueTypeChoice;
@@ -112,6 +114,14 @@ export function hasCompleteCapture(capture: SaveGateCapture): boolean {
 }
 
 /**
+ * A location for an attached pharmacy that has none on file. With a code Phoenix recognises that is all
+ * it was missing (owner, 2026-12-15), so it is sent without a photo. Never for one already placed.
+ */
+export function placesAnUnplacedPharmacy(capture: SaveGateCapture, storedHasLocation: boolean | undefined): boolean {
+  return storedHasLocation === false && hasPin(capture) && Boolean(capture.capturedAt);
+}
+
+/**
  * A customer that is complete and is being saved only to complete its venue, with no venue capture
  * in hand yet. Saving that would write nothing — the customer is never touched and the venue's
  * proof is what was missing — so the form refuses it rather than report a success that did nothing.
@@ -119,7 +129,9 @@ export function hasCompleteCapture(capture: SaveGateCapture): boolean {
 export function customerIsVenueOnlyWithoutCapture(customer: SaveGateCustomer): boolean {
   return (
     customer.customerComplete &&
-    !customer.pharmacies.some((pharmacy) => pharmacy.source === "existing" && hasCompleteCapture(pharmacy.capture))
+    !customer.pharmacies.some((pharmacy) =>
+      pharmacy.source === "existing"
+      && (hasCompleteCapture(pharmacy.capture) || placesAnUnplacedPharmacy(pharmacy.capture, pharmacy.storedHasLocation)))
   );
 }
 

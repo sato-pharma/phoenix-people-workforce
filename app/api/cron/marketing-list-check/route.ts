@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { completeCustomersFromCrmProof } from "@/lib/marketing-requests/crm-doctor-completion";
 import { runMarketingListCheck } from "@/lib/marketing-requests/crm-list-check";
+import { validatePharmaciesOnRecord } from "@/lib/marketing-requests/pharmacy-on-record-service";
 import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
@@ -13,10 +14,13 @@ export const maxDuration = 120;
 
 /** What the completions may spend after the list check; whoever is left waits for the next hour. */
 const COMPLETION_BUDGET_MS = 45_000;
+/** And what the pharmacies may spend after them. */
+const PHARMACY_BUDGET_MS = 30_000;
 
 /**
- * Then the customers waiting only for a Save complete by themselves (owner, 2026-12-15). It runs after the
- * list check and apart from it: a fault here is logged and never costs the check its heartbeat.
+ * Then the customers whose doctor is validated in Phoenix CRM take his location and photo by themselves
+ * (owner, 2026-12-15). It runs after the list check and apart from it: a fault here is logged and never
+ * costs the check its heartbeat.
  */
 async function completeWaitingCustomers() {
   try {
@@ -29,6 +33,28 @@ async function completeWaitingCustomers() {
     logError("Marketing customers could not be completed from Phoenix CRM", {
       error,
       labels: { event: "cron_failed", job: "marketing-crm-completion" },
+    });
+    return null;
+  }
+}
+
+/**
+ * Last, the pharmacies: one with a location and an Ibn Sina or POS code Phoenix recognises is validated,
+ * and the customers waiting only for it are released (owner, 2026-12-15). After the customers, because a
+ * link is released only once its customer holds his half.
+ */
+async function settlePharmaciesOnRecord() {
+  try {
+    const outcomes = await validatePharmaciesOnRecord({ timeBudgetMs: PHARMACY_BUDGET_MS });
+    return {
+      linksReleased: outcomes.reduce((sum, row) => sum + row.releasedLinkIds.length, 0),
+      locationsFilled: outcomes.filter((row) => row.locationFrom !== null).length,
+      validated: outcomes.filter((row) => row.markedValidated).length,
+    };
+  } catch (error) {
+    logError("Marketing pharmacies could not be validated on their record", {
+      error,
+      labels: { event: "cron_failed", job: "marketing-pharmacy-on-record" },
     });
     return null;
   }
@@ -50,7 +76,8 @@ export async function GET(request: Request) {
   try {
     const result = await withDeadMansSwitch("phoenix-marketing-list-check", () => runMarketingListCheck());
     const completion = await completeWaitingCustomers();
-    return NextResponse.json({ checks: result.checks, completion, customers: result.customers, success: true });
+    const pharmacies = await settlePharmaciesOnRecord();
+    return NextResponse.json({ checks: result.checks, completion, customers: result.customers, pharmacies, success: true });
   } catch (error) {
     logError("Marketing list check failed", {
       error,

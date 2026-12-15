@@ -109,8 +109,9 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
   request form as the proof. Exit 3 means at least one named customer was not completed.
 - **Function:** `completeCustomersFromCrmProof` in `src/lib/marketing-requests/crm-doctor-completion.ts`. It runs the
   form's own save as the customer's OWNER, never as B-10: a desk save (`link-doctor`) skips the Phoenix CRM proof.
-- The hourly `marketing-list-check` pass does this by itself, so the job is only for "now". "Not ready" means not
-  waiting, no linked Phoenix CRM doctor, no complete pharmacy, or a second copy of a doctor that owner already holds.
+- The hourly `marketing-list-check` pass does this by itself, so the job is only for "now". "Not ready" means he
+  already has a photo, no linked Phoenix CRM doctor, rejected, or a second copy of a doctor that owner already holds.
+  His pharmacies do not matter here: each is validated by its location and its Ibn Sina or POS code, or its own photo.
 - **Done this way first:** عمرو درويش محمد and حسام الصباغ محمد (Mohamed Saad), 15 Dec 2026: both
   `evidence_status` complete, their 3 pharmacy links `system_validated`, the photo credited to Basma Saiid.
 

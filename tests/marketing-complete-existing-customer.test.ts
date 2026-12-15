@@ -432,10 +432,11 @@ export function runMarketingCompleteExistingCustomerTests() {
   );
   // The button is offered when EITHER half is short: the customer's own evidence or its venue's.
   // Hiding it for a customer that is complete left a rep standing in front of the shop with no way
-  // to record it. Only a block that is neither — a release — has nothing to capture.
+  // to record it. A venue stands on its photo or on its record (`pharmacy-on-record.ts`); only a block
+  // that is neither — a release — has nothing to capture.
   assert.match(
     workspace,
-    /function pendingHasCapturableGap[\s\S]{0,260}row\.customer\.evidenceStatus !== "complete" \|\| row\.pharmacy\.evidenceStatus !== "complete"/,
+    /function pendingHasCapturableGap[\s\S]{0,260}row\.customer\.evidenceStatus !== "complete" \|\| !rowPharmacyStands\(row\)/,
     "the action must appear where the customer's OR the venue's evidence is what is missing",
   );
   assert.equal(

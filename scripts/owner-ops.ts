@@ -470,7 +470,7 @@ async function runFinishCrmProof(plan: Extract<OwnerOpsPlan, { job: "finish-crm-
   const outcomes = await completeCustomersFromCrmProof({ customerCodes: plan.customerCodes });
   for (const code of plan.customerCodes) {
     const outcome = outcomes.find((row) => row.customerCode === code);
-    const said = outcome ? `${outcome.displayName} (owner ${outcome.ownerHrId}): ${outcome.result}${outcome.reason ? ` — ${outcome.reason}` : ""}` : "not ready: not waiting, no Phoenix CRM doctor, no complete pharmacy, or a second copy";
+    const said = outcome ? `${outcome.displayName} (owner ${outcome.ownerHrId}): ${outcome.result}${outcome.reason ? ` — ${outcome.reason}` : ""}` : "not ready: already has a photo, no Phoenix CRM doctor, rejected, or a second copy";
     console.log(`  ${code}  ${said}`);
   }
   if (outcomes.filter((row) => row.result === "completed").length !== plan.customerCodes.length) process.exitCode = 3;

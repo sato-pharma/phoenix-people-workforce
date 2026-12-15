@@ -8,6 +8,7 @@ import type {
   MarketingEvidenceStatus,
   MarketingValidationReportRow,
 } from "@/lib/marketing-requests/types";
+import { pharmacyStands } from "@/lib/marketing-requests/pharmacy-on-record";
 
 /**
  * The narrow slice of a report row this module actually reasons about: three notes-derived flags and
@@ -28,6 +29,8 @@ export type FieldEvidenceGapInput = Pick<
   customerEvidenceStatus: MarketingEvidenceStatus;
   /** The PHARMACY row's evidence as it stands NOW. `complete` means a rep photographed the shop. */
   pharmacyEvidenceStatus: MarketingEvidenceStatus;
+  /** The pharmacy has a location and an Ibn Sina or POS code Phoenix recognises. It is not a capture. */
+  pharmacyOnRecord?: boolean;
 };
 
 /**
@@ -58,6 +61,7 @@ export function fieldEvidenceGapInput(row: MarketingValidationReportRow): FieldE
     deskValidated: row.deskValidated,
     inferredFromHistory: row.inferredFromHistory,
     pharmacyEvidenceStatus: row.pharmacy.evidenceStatus,
+    pharmacyOnRecord: row.pharmacyRecord.onRecord,
     secondCodeBackfill: row.secondCodeBackfill,
   };
 }
@@ -153,7 +157,9 @@ export function customerFieldEvidenceGap(
  * The owner's rule, in his own words: a validated customer is one "we captured a live photo and took
  * location for him AND the pharmacies linked to him." So the bar is `complete` — a GPS fix plus a
  * timestamped live photo that reached the bucket (`evidenceStatusFromInput` on the server) — on the
- * CUSTOMER **and** on **every** linked pharmacy. Anything short of that is not validated; it is a
+ * CUSTOMER **and** on **every** linked pharmacy. Since 2026-12-15 a pharmacy also stands on its RECORD,
+ * a location and an Ibn Sina or POS code Phoenix recognises (`pharmacy-on-record.ts`, his words there);
+ * the customer half is unchanged. Anything short of that is not validated; it is a
  * capture still in progress, and belongs in the Validate queue, not the Validated tab.
  *
  * Why this exists, and why it is `every` not `some`:
@@ -175,6 +181,7 @@ export function customerIsEvidenceValidated(
   if (rows.length === 0) return false;
   return rows.every(
     (row) =>
-      row.customerEvidenceStatus === "complete" && row.pharmacyEvidenceStatus === "complete",
+      row.customerEvidenceStatus === "complete"
+      && pharmacyStands(row.pharmacyEvidenceStatus, { onRecord: row.pharmacyOnRecord === true }),
   );
 }

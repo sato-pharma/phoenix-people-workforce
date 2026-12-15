@@ -1,15 +1,17 @@
 /**
- * A waiting customer completes by himself once his doctor is validated in Phoenix CRM and his pharmacy is
- * complete (owner, 2026-12-15: "since they have a validation photo approved in phoenix crm … he is already
- * validated and the photo appears for the approvers", and his pick "Finish both + automatic … No Save needed").
+ * A customer takes his doctor's Phoenix CRM validation by himself: the location, the signboard photo and
+ * the verdict (owner, 2026-12-15: "if a chosen customer is already validated in phx crm then validate him
+ * and in marketing request must appear the signboard photo of customer"). No Save is needed and no
+ * pharmacy has to be ready: his links are re-decided after, each on its own pharmacy.
  *
- * The rep's own Save already does all of it (`crm-doctor-proof.ts`); this only presses it for the customers
- * who need nothing more. It runs the SAME save, as the customer's own owner, so his reach, the photo copy,
- * the governorate hold and every refusal are the form's. Nothing here writes to Phoenix CRM or e-mails anyone.
+ * It covers the customer who waits, and the one the desk validated without a photo, who keeps that
+ * verdict and gains the photo. It runs the form's SAME save, as the customer's own owner, so his reach,
+ * the photo copy, the governorate hold and every refusal are the form's. Nothing here writes to
+ * Phoenix CRM or e-mails anyone.
  *
- * 🔴 With nobody looking, it is stricter than the form: it never sends a link a person holds, removed or
- * rejected, never a pharmacy without its own proof, never completes when a pharmacy stands past the 4 km
- * limit, and never completes a second copy of a doctor the same owner already holds.
+ * 🔴 With nobody looking, it is stricter than the form: it never touches a customer a person rejected or
+ * took back, never releases a link whose pharmacy stands past the 4 km limit, and never completes a
+ * second copy of a doctor the same owner already holds.
  */
 
 import { writeAuditLog } from "@/lib/admin/audit";
@@ -19,10 +21,9 @@ import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { chooseCrmDoctorProof } from "@/lib/marketing-requests/crm-doctor-proof";
 import { loadCrmDoctorProofs } from "@/lib/marketing-requests/crm-doctor-proof-service";
 import { createMarketingValidationRecord } from "@/lib/marketing-requests/service";
-import { MARKETING_MANUAL_HOLD_MARKER, type MarketingValidationInput } from "@/lib/marketing-requests/types";
+import type { MarketingValidationInput } from "@/lib/marketing-requests/types";
 import { chunk, dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { checkCustomerPharmacyDistance } from "@/lib/venues/customer-pharmacy-distance";
 
 type Row = Record<string, unknown>;
 
@@ -45,8 +46,9 @@ const finite = (value: unknown): number | null =>
   value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
 
 /**
- * Who is ready, oldest first. `customers` are every live customer linked to the doctors involved, so a
- * doctor the same owner already holds complete, or waits for twice, is completed once and never copied.
+ * Who is ready: the copy already validated first, then the oldest. `customers` are every live customer
+ * linked to the doctors involved, so a doctor the same owner already holds complete, or holds twice, is
+ * completed once and never copied. The pharmacies only choose between two clinics of one doctor.
  */
 export function planCrmCompletions(input: {
   customers: ReadonlyArray<Row>;
@@ -55,23 +57,26 @@ export function planCrmCompletions(input: {
 }): CompletionCandidate[] {
   const shops = new Map(input.pharmacies.map((row) => [String(row.id), row]));
   const holder = (row: Row) => `${textOrNull(row.owner_hr_id)}::${textOrNull(row.phoenix_crm_customer_id)}`;
-  const taken = new Set(input.customers.filter((row) => row.evidence_status === "complete" || row.validation_status !== "pending").map(holder));
+  const isWaiting = (row: Row) => row.validation_status === "pending";
+  const taken = new Set(input.customers.filter((row) => row.evidence_status === "complete").map(holder));
   const out: CompletionCandidate[] = [];
-  for (const row of [...input.customers].sort((left, right) => String(left.created_at).localeCompare(String(right.created_at)))) {
+  const ordered = [...input.customers].sort((left, right) =>
+    Number(isWaiting(left)) - Number(isWaiting(right)) || String(left.created_at).localeCompare(String(right.created_at)));
+  for (const row of ordered) {
     const crmCustomerId = textOrNull(row.phoenix_crm_customer_id);
     const ownerHrId = textOrNull(row.owner_hr_id);
     const displayName = textOrNull(row.display_name);
     if (!crmCustomerId || !ownerHrId || !displayName || taken.has(holder(row))) continue;
-    if (row.evidence_status === "complete" || row.validation_status !== "pending" || textOrNull(row.validated_by_hr_id)) continue;
+    if (row.evidence_status === "complete" || row.validation_status === "rejected") continue;
+    // Waiting with a validator's name beside it: a verdict somebody took back. A person decides that one.
+    if (isWaiting(row) && textOrNull(row.validated_by_hr_id)) continue;
     const pharmacies = new Map<string, CompletionPharmacy>();
     for (const link of input.links) {
-      if (link.customer_id !== row.id || link.active === false || link.validation_status !== "pending") continue;
-      if (!link.distributor_code_id || String(link.validation_notes ?? "").includes(MARKETING_MANUAL_HOLD_MARKER)) continue;
+      if (link.customer_id !== row.id || link.active === false || link.validation_status === "rejected") continue;
       const shop = shops.get(String(link.pharmacy_id));
-      if (!shop || shop.active === false || shop.evidence_status !== "complete") continue;
+      if (!shop || shop.active === false) continue;
       pharmacies.set(String(shop.id), { id: String(shop.id), latitude: finite(shop.captured_latitude), longitude: finite(shop.captured_longitude) });
     }
-    if (pharmacies.size === 0) continue;
     taken.add(holder(row));
     out.push({
       crmCustomerId,
@@ -86,14 +91,13 @@ export function planCrmCompletions(input: {
   return out;
 }
 
-/** The waiting customers with a Phoenix CRM doctor and a complete pharmacy. Throws on a failed read. */
+/** The customers with a Phoenix CRM doctor and no photo of their own. Throws on a failed read. */
 export async function loadCrmCompletionCandidates(): Promise<CompletionCandidate[]> {
   const supabase = getSupabaseAdmin();
   const live = () => supabase.from("marketing_customers").select(CUSTOMER_COLUMNS).eq("active", true).is("merged_into_customer_id", null);
   const waiting = await live()
-    .eq("validation_status", "pending")
+    .neq("validation_status", "rejected")
     .neq("evidence_status", "complete")
-    .is("validated_by_hr_id", null)
     .not("phoenix_crm_customer_id", "is", null)
     .order("created_at", { ascending: true })
     .limit(500);
@@ -109,7 +113,7 @@ export async function loadCrmCompletionCandidates(): Promise<CompletionCandidate
   for (const part of chunk(((waiting.data ?? []) as Row[]).map((row) => String(row.id)), 100)) {
     const read = await supabase
       .from("marketing_customer_pharmacies")
-      .select("customer_id, pharmacy_id, distributor_code_id, active, validation_status, validation_notes")
+      .select("customer_id, pharmacy_id, active, validation_status")
       .in("customer_id", part);
     if (read.error) throw read.error;
     links.push(...((read.data ?? []) as Row[]));
@@ -118,7 +122,7 @@ export async function loadCrmCompletionCandidates(): Promise<CompletionCandidate
   for (const part of chunk(dedupeIds(links.map((link) => String(link.pharmacy_id))), 100)) {
     const read = await supabase
       .from("marketing_pharmacies")
-      .select("id, active, evidence_status, captured_latitude, captured_longitude")
+      .select("id, active, captured_latitude, captured_longitude")
       .in("id", part);
     if (read.error) throw read.error;
     pharmacies.push(...((read.data ?? []) as Row[]));
@@ -154,19 +158,18 @@ async function completeOne(candidate: CompletionCandidate): Promise<CompletionOu
   const proofs = (await loadCrmDoctorProofs(access, [candidate.crmCustomerId])).get(candidate.crmCustomerId) ?? [];
   const proof = chooseCrmDoctorProof(proofs, candidate.pharmacies);
   if (!proof) return answer("waiting", "the doctor has no Phoenix CRM validation with a location and a photo in the owner's reach");
-  const clinic = { latitude: proof.lat, longitude: proof.lng };
-  if (candidate.pharmacies.some((pharmacy) => checkCustomerPharmacyDistance(clinic, pharmacy).refused)) {
-    return answer("waiting", "a pharmacy is more than 4 km from the clinic");
-  }
-  const rows = await createMarketingValidationRecord({
+  await createMarketingValidationRecord({
     customers: [{
       customerType: candidate.customerType,
       displayName: candidate.displayName,
       existingCustomerId: candidate.customerId,
-      pharmacies: candidate.pharmacies.map((pharmacy) => ({ existingPharmacyId: pharmacy.id })),
+      pharmacies: [],
     }],
-  } as unknown as MarketingValidationInput, access);
-  if (rows[0]?.customer.evidenceStatus !== "complete") return answer("refused", "the save did not complete the customer");
+  } as unknown as MarketingValidationInput, access, { customerProofOnly: { nearPharmacies: candidate.pharmacies } });
+  // The save returns one row per pharmacy on the form and this form names none, so the customer is read back.
+  const saved = await getSupabaseAdmin().from("marketing_customers").select("evidence_status").eq("id", candidate.customerId).maybeSingle();
+  if (saved.error) throw saved.error;
+  if ((saved.data as Row | null)?.evidence_status !== "complete") return answer("refused", "the save did not complete the customer");
   // The rows name the owner, who pressed nothing: the audit is where it says Phoenix did it.
   await writeAuditLog({
     actorLoginId: null,
@@ -175,11 +178,10 @@ async function completeOne(candidate: CompletionCandidate): Promise<CompletionOu
     newValues: {
       customerCode: candidate.customerCode,
       ownerHrId: candidate.ownerHrId,
-      pharmacyIds: candidate.pharmacies.map((pharmacy) => pharmacy.id),
       phoenixCrmPlaceId: proof.placeId,
       source: "marketing_validation_completed_from_phoenix_crm",
     },
-    summary: `Customer ${candidate.displayName} completed automatically from the doctor's Phoenix CRM validation`,
+    summary: `Customer ${candidate.displayName} took the doctor's Phoenix CRM location and photo automatically`,
   });
   return answer("completed", null);
 }
@@ -188,9 +190,15 @@ async function completeOne(candidate: CompletionCandidate): Promise<CompletionOu
  * Completes every ready customer, or only the named ones, one at a time. A refusal is that customer's
  * alone and is tried again next hour; only a failed read of the list itself throws.
  */
-export async function completeCustomersFromCrmProof(options: { customerCodes?: ReadonlyArray<string>; timeBudgetMs?: number } = {}): Promise<CompletionOutcome[]> {
-  const named = options.customerCodes ? new Set(options.customerCodes) : null;
-  const candidates = (await loadCrmCompletionCandidates()).filter((row) => !named || (row.customerCode !== null && named.has(row.customerCode)));
+export async function completeCustomersFromCrmProof(options: {
+  customerCodes?: ReadonlyArray<string>;
+  customerIds?: ReadonlyArray<string>;
+  timeBudgetMs?: number;
+} = {}): Promise<CompletionOutcome[]> {
+  const codes = options.customerCodes ? new Set(options.customerCodes) : null;
+  const ids = options.customerIds ? new Set(options.customerIds) : null;
+  const candidates = (await loadCrmCompletionCandidates()).filter((row) =>
+    (!codes || (row.customerCode !== null && codes.has(row.customerCode))) && (!ids || ids.has(row.customerId)));
   const stopAt = Date.now() + (options.timeBudgetMs ?? Number.POSITIVE_INFINITY);
   const outcomes: CompletionOutcome[] = [];
   for (const candidate of candidates) {

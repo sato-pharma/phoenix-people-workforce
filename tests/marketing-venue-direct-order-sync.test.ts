@@ -116,7 +116,12 @@ export async function runMarketingVenueDirectOrderSyncTests() {
   const marketingService = stripComments(readFileSync("src/lib/marketing-requests/service.ts", "utf8"));
   assert.match(
     marketingService,
-    /syncMarketingValidationToDirectOrdersQuietly\(rows\.map\(/,
+    /const savedCustomerIds = \[\.\.\.new Set\(\[\s+\.\.\.rows\.map\(\(row\) => String\(row\.customer\.id\)\),/,
+    "every customer of the save is among those carried across",
+  );
+  assert.match(
+    marketingService,
+    /await syncMarketingValidationToDirectOrdersQuietly\(savedCustomerIds\);/,
     "a marketing validation save must carry its customers into Direct Orders",
   );
   const directOrderService = stripComments(readFileSync("src/lib/direct-orders/service.ts", "utf8"));

@@ -64,7 +64,9 @@ const cairo = (iso: string | null) =>
     : null;
 
 const MARKETING_STATUS_TEXT: Record<string, string> = {
-  system_validated: "Validated — GPS and a live photo, checked automatically",
+  // Since 2026-12-15 a pharmacy is also validated on its location and distributor code, with no photo,
+  // so this line names no photo: the evidence line beside it says whether there is one.
+  system_validated: "Validated — checked automatically",
   sfe_validated: "Validated at the SFE desk",
   admin_approved: "Approved by a person",
   pending: "Pending validation",
