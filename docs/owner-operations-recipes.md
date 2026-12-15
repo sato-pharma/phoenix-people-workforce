@@ -1339,6 +1339,39 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
     copies back onto the brick their sister feed holds (80). That left 26.
   - Every past sales row of the 38 was already in the mapped area, so no area's figures moved.
 
+## Database
+
+### Read what the index advisor suggests ("which index would help", "index advice")
+
+The nightly `/api/cron/db-health-snapshot` asks `index_advisor` about production's slowest plain reads (3+ calls,
+20 ms+ a call) and keeps the answer in `public.pg_index_advice`. Read the newest capture:
+
+```bash
+node scripts/index-advice.mjs
+```
+
+It prints the suggestions that cut the planned cost by 20% or more first, then the minor ones, then the reads the
+advisor could not plan. A suggestion production already has in another form (an existing index that starts
+with the same columns) is listed as "already there", never offered. It is read-only. A suggestion worth building ships as a migration (skill `new-migration`),
+never by hand. Function calls are not in it: production tracks top-level statements only, so their inside is
+invisible to the advisor. To capture now instead of waiting for the night, run on production:
+`select public.phx_capture_index_advice(15);`
+
+### Read who changed the schema or a permission ("who changed this table", "audit log")
+
+`pgaudit` writes an `AUDIT:` line to the database log for every schema change (DDL) and every grant or role
+change made by the `postgres` role, which every migration uses. Reads and row writes are not logged. Read it with
+the Supabase MCP `query_logs` on production (`ozucdzovmcqvepbozvqf`), a window of 24 hours or less (one call per
+day for a longer range):
+
+```sql
+select timestamp, event_message from logs
+where source = 'postgres_logs' and position(event_message, 'AUDIT:') > 0
+order by timestamp desc limit 100
+```
+
+The Management API's old `analytics/endpoints/logs.all` answers 410; the MCP is the route.
+
 ## Deploys
 
 ### Ship a pull request while GitHub Actions is down ("ship 989 through the standby")

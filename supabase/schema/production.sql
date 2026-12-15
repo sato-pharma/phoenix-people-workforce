@@ -26826,6 +26826,95 @@ ALTER FUNCTION public.phx_capture_deduction_dispute_state(p_candidate_id uuid) O
 COMMENT ON FUNCTION public.phx_capture_deduction_dispute_state(p_candidate_id uuid) IS 'The before-state of a deduction dispute decision (F-PAY-005): lock, decision row, publication lines, the month''s publications and the case''s refunds. Read by phx_restore_deduction_dispute_state.';
 
 --
+-- Name: phx_capture_index_advice(integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_capture_index_advice(p_top integer DEFAULT 15) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'extensions', 'pg_temp'
+    AS $_$
+declare
+  q record;
+  advice record;
+  stmt text;
+  covering text;
+  fresh text[];
+  already text[];
+  n integer := 0;
+begin
+  -- hypopg keeps its own pool of object ids, and on this Postgres it is dry before the first index ("hypopg:
+  -- not more oid available" on a one-table read, production and staging, 15 Dec 2026). use_real_oids takes
+  -- ordinary ids; a hypothetical index still lives only in this session and hypopg_reset() drops it after
+  -- every query. 🔴 SET HERE, IN THE BODY, NEVER AS A `set hypopg.use_real_oids = on` CLAUSE ON THE FUNCTION:
+  -- CREATE FUNCTION checks that clause against the creating role, and production refuses it to postgres
+  -- (42501) whenever hypopg is already loaded in the connection — while set_config at run time is accepted.
+  -- Refused anyway, the advisor answers "not more oid available" per query and that is recorded, never raised.
+  begin
+    perform set_config('hypopg.use_real_oids', 'on', true);
+  exception when others then
+    null;
+  end;
+  for q in
+    select st.queryid,
+           sum(st.calls)::bigint as calls,
+           max(st.mean_exec_time) as mean_exec_ms,
+           min(st.query) as full_query,
+           left(regexp_replace(min(st.query), '\s+', ' ', 'g'), 300) as query_sample
+      from extensions.pg_stat_statements st
+     where st.dbid = (select oid from pg_database where datname = current_database())
+       and st.queryid is not null
+       and st.calls >= 3
+       and st.mean_exec_time >= 20
+       and st.query ~* '^\s*(select|with)\s'
+       and st.query !~* 'pgrst_call'
+       and st.query !~* '^\s*select\s+([a-z_]+\.)?[a-z_0-9]+\s*\(.*\)\s*(as\s+\w+)?\s*;?\s*$'
+       and st.query !~* '(\mpg_[a-z]|information_schema|index_advisor|hypopg)'
+     group by st.queryid
+     order by max(st.mean_exec_time) desc
+     limit greatest(1, least(coalesce(p_top, 15), 50))
+  loop
+    begin
+      select a.total_cost_before::double precision as before,
+             a.total_cost_after::double precision as after,
+             coalesce(a.index_statements, '{}') as statements,
+             coalesce(a.errors, '{}') as errs
+        into advice
+        from extensions.index_advisor(q.full_query) a;
+      fresh := '{}';
+      already := '{}';
+      foreach stmt in array advice.statements loop
+        covering := public.phx_index_suggestion_covered_by(stmt);
+        if covering is null then
+          fresh := fresh || stmt;
+        else
+          already := already || (stmt || ' — covered by ' || covering);
+        end if;
+      end loop;
+      insert into public.pg_index_advice (queryid, query_sample, calls, mean_exec_ms, total_cost_before, total_cost_after, index_statements, covered, errors)
+      values (q.queryid, q.query_sample, q.calls, q.mean_exec_ms, advice.before, advice.after, fresh, already, advice.errs);
+      n := n + 1;
+    exception when others then
+      insert into public.pg_index_advice (queryid, query_sample, calls, mean_exec_ms, errors)
+      values (q.queryid, q.query_sample, q.calls, q.mean_exec_ms, array[left(sqlerrm, 300)]);
+      n := n + 1;
+    end;
+    perform extensions.hypopg_reset();
+  end loop;
+
+  delete from public.pg_index_advice where captured_at < now() - interval '90 days';
+  return n;
+end;
+$_$;
+
+ALTER FUNCTION public.phx_capture_index_advice(p_top integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_capture_index_advice(p_top integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_capture_index_advice(p_top integer) IS 'Asks index_advisor about the app''s slowest plain reads in pg_stat_statements (function calls and catalogue reads left out) and records the answer in pg_index_advice, with suggestions an existing index already covers moved to the covered column. Builds nothing. Called by the db-health-snapshot cron after its snapshot.';
+
+--
 -- Name: phx_capture_marketing_request_event(); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -34003,6 +34092,48 @@ ALTER FUNCTION public.phx_in_app_notices(p_hr_id text, p_user_id text, p_msg_hr_
 --
 
 COMMENT ON FUNCTION public.phx_in_app_notices(p_hr_id text, p_user_id text, p_msg_hr_id text, p_login_id text, p_categories text[], p_today date, p_limit integer, p_other_kinds boolean, p_flooding_event_type text) IS 'The in-app bell in one statement (1 Nov 2026): the viewer''s notices (own, named, and the flooded seat''s other kinds), each fenced scheduled_for <= p_today; their read/archive states; the unread count of the newest 20 internal messages. Called by listInAppNoticeBundleForViewer; the app keeps every post-read filter.';
+
+--
+-- Name: phx_index_suggestion_covered_by(text); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_index_suggestion_covered_by(p_statement text) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'pg_temp'
+    AS $_$
+  with parsed as (
+    select to_regclass(m[1]) as rel,
+           m[2] as method,
+           array(select btrim(c, ' "') from unnest(string_to_array(m[3], ',')) c) as cols
+      from regexp_match(p_statement, '^CREATE INDEX ON (\S+) USING (\w+) \((.+)\)$') m
+  )
+  select ic.relname::text
+    from parsed p
+    join pg_catalog.pg_index i on i.indrelid = p.rel
+    join pg_catalog.pg_class ic on ic.oid = i.indexrelid
+    join pg_catalog.pg_am am on am.oid = ic.relam
+   where p.rel is not null
+     and i.indisvalid
+     and i.indpred is null
+     and am.amname = p.method
+     and i.indnkeyatts >= cardinality(p.cols)
+     and array(
+           select a.attname::text
+             from generate_series(0, cardinality(p.cols) - 1) k(n)
+             join pg_catalog.pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[k.n]
+            order by k.n
+         ) = p.cols
+   order by i.indnkeyatts, ic.relname
+   limit 1
+$_$;
+
+ALTER FUNCTION public.phx_index_suggestion_covered_by(p_statement text) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_index_suggestion_covered_by(p_statement text); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_index_suggestion_covered_by(p_statement text) IS 'The existing index that already covers one index_advisor suggestion (same table and method, suggested columns as its leading columns), or null. Used by phx_capture_index_advice.';
 
 --
 -- Name: phx_insert_attendance_raw_punch(text, text, text, timestamp with time zone, text, text, jsonb, text); Type: FUNCTION; Schema: public; Owner: postgres
@@ -69357,6 +69488,51 @@ CREATE TABLE public.personal_mailbox_connections (
 ALTER TABLE public.personal_mailbox_connections OWNER TO postgres;
 
 --
+-- Name: pg_index_advice; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.pg_index_advice (
+    id bigint NOT NULL,
+    captured_at timestamp with time zone DEFAULT now() NOT NULL,
+    queryid bigint NOT NULL,
+    query_sample text NOT NULL,
+    calls bigint NOT NULL,
+    mean_exec_ms double precision NOT NULL,
+    total_cost_before double precision,
+    total_cost_after double precision,
+    index_statements text[] DEFAULT '{}'::text[] NOT NULL,
+    errors text[] DEFAULT '{}'::text[] NOT NULL,
+    covered text[] DEFAULT '{}'::text[] NOT NULL
+);
+
+ALTER TABLE public.pg_index_advice OWNER TO postgres;
+
+--
+-- Name: TABLE pg_index_advice; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.pg_index_advice IS 'What Supabase''s index_advisor would add for the slowest reads pg_stat_statements captured. Query text is the normalised form ($1 placeholders), so it carries no literals and no personal data. Advice only: nothing here is ever built automatically.';
+
+--
+-- Name: COLUMN pg_index_advice.covered; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.pg_index_advice.covered IS 'Suggestions the advisor made that an existing index already covers (same table, same kind, the suggested columns are its leading columns), as "<statement> — covered by <index>". Kept for the record, never offered.';
+
+--
+-- Name: pg_index_advice_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pg_index_advice ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.pg_index_advice_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+--
 -- Name: pg_stat_statements_snapshots; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -82596,6 +82772,13 @@ ALTER TABLE ONLY public.personal_mailbox_connections
     ADD CONSTRAINT personal_mailbox_connections_pkey PRIMARY KEY (id);
 
 --
+-- Name: pg_index_advice pg_index_advice_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.pg_index_advice
+    ADD CONSTRAINT pg_index_advice_pkey PRIMARY KEY (id);
+
+--
 -- Name: pg_stat_statements_snapshots pg_stat_statements_snapshots_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -90719,6 +90902,18 @@ CREATE INDEX pfs_probation_idx ON public.probation_feedback_submissions USING bt
 --
 
 CREATE INDEX pfs_submitter_idx ON public.probation_feedback_submissions USING btree (submitter_hr_id);
+
+--
+-- Name: pg_index_advice_captured_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pg_index_advice_captured_idx ON public.pg_index_advice USING btree (captured_at DESC);
+
+--
+-- Name: pg_index_advice_query_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX pg_index_advice_query_idx ON public.pg_index_advice USING btree (queryid, captured_at DESC);
 
 --
 -- Name: pg_stat_statements_snapshots_captured_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -103191,6 +103386,12 @@ ALTER TABLE public.permissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.personal_mailbox_connections ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: pg_index_advice; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.pg_index_advice ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: pg_stat_statements_snapshots; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -109170,6 +109371,13 @@ REVOKE ALL ON FUNCTION public.phx_capture_deduction_dispute_state(p_candidate_id
 GRANT ALL ON FUNCTION public.phx_capture_deduction_dispute_state(p_candidate_id uuid) TO service_role;
 
 --
+-- Name: FUNCTION phx_capture_index_advice(p_top integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_capture_index_advice(p_top integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_capture_index_advice(p_top integer) TO service_role;
+
+--
 -- Name: FUNCTION phx_capture_marketing_request_event(); Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -109895,6 +110103,13 @@ GRANT ALL ON FUNCTION public.phx_import_approved_expenses_to_payroll(p_month int
 
 REVOKE ALL ON FUNCTION public.phx_in_app_notices(p_hr_id text, p_user_id text, p_msg_hr_id text, p_login_id text, p_categories text[], p_today date, p_limit integer, p_other_kinds boolean, p_flooding_event_type text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_in_app_notices(p_hr_id text, p_user_id text, p_msg_hr_id text, p_login_id text, p_categories text[], p_today date, p_limit integer, p_other_kinds boolean, p_flooding_event_type text) TO service_role;
+
+--
+-- Name: FUNCTION phx_index_suggestion_covered_by(p_statement text); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_index_suggestion_covered_by(p_statement text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_index_suggestion_covered_by(p_statement text) TO service_role;
 
 --
 -- Name: FUNCTION phx_insert_attendance_raw_punch(p_device_id text, p_device_user_id text, p_employee_hr_id text, p_punch_time timestamp with time zone, p_punch_type text, p_verify_mode text, p_raw_payload jsonb, p_source_run_id text); Type: ACL; Schema: public; Owner: postgres
@@ -114886,6 +115101,18 @@ GRANT ALL ON SEQUENCE public.permissions_id_seq TO service_role;
 --
 
 GRANT ALL ON TABLE public.personal_mailbox_connections TO service_role;
+
+--
+-- Name: TABLE pg_index_advice; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.pg_index_advice TO service_role;
+
+--
+-- Name: SEQUENCE pg_index_advice_id_seq; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON SEQUENCE public.pg_index_advice_id_seq TO service_role;
 
 --
 -- Name: TABLE pg_stat_statements_snapshots; Type: ACL; Schema: public; Owner: postgres
