@@ -1149,6 +1149,7 @@ import { runOutstationDistanceFailureTests } from "./outstation-distance-failure
 import { runOutstationEmployeeLookupStatusTests } from "./outstation-employee-lookup-status.test.ts";
 import { runMedicalRepExpensesTests } from "./medical-rep-expenses.test.ts";
 import { runMedicalRepOtherExpenseTests } from "./medical-rep-other-expense.test.ts";
+import { runMedicalRepNoTicketTests } from "./medical-rep-no-ticket.test.ts";
 import { runAuthSessionTests } from "./auth-session.test.ts";
 import { runAuthSessionBundleTests } from "./auth-session-bundle.test.ts";
 import { runSessionUnavailableKeepsSessionTests } from "./session-unavailable-keeps-session.test.ts";
@@ -5835,6 +5836,7 @@ await runTest("outstation submit refusals: the odometer count survives a reload,
 await runTest("outstation employee-lookup status (isActive cosmetic field)", runOutstationEmployeeLookupStatusTests);
 await runTest("medical rep expenses", runMedicalRepExpensesTests);
 await runTest("medical rep other expense", runMedicalRepOtherExpenseTests);
+await runTest("a medical rep's No-ticket trip is paid the district manager's fixed train fare, set by the server from the place he chose, and the typed amounts are dropped", runMedicalRepNoTicketTests);
 await runTest("employee portal sales scope", runEmployeePortalSalesScopeTests);
 await runTest("workspace dashboard hides sales panels from non-selling roles", runWorkspaceSalesPanelsScopeTests);
 await runTest("employee portal navigation", runEmployeePortalNavigationTests);

@@ -8,6 +8,7 @@ import {
   submitMedicalRepOtherExpenseRequest,
   submitMedicalRepSimpleExpenseRequest,
 } from "@/lib/outstation/service";
+import { NoTicketFareUnavailableError } from "@/lib/outstation/train-fare";
 import { assertSameOriginMutation } from "@/lib/security/api-csrf";
 import { isWorkflowRegistryTransitionError } from "@/lib/workflow-registry/service";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
@@ -37,6 +38,8 @@ const MedicalRepExpenseFormSchema = z.object({
   notes: z.string().optional(),
   pmWorkload: z.string().optional(),
   returnTicketAmount: z.string().optional(),
+  /** Traveling only: "no_ticket" is paid the fixed train fare; an older client says nothing and means "ticket". */
+  ticketMode: z.enum(["ticket", "no_ticket"]).optional(),
   toLocation: z.string().optional(),
   toPlaceId: z.string().optional(),
   tripEndDate: z.string().optional(),
@@ -61,6 +64,8 @@ function isFormFile(value: FormDataEntryValue): value is File {
 function medicalRepExpenseStatus(error: unknown) {
   if (isForbiddenError(error)) return 403;
   if (isWorkflowRegistryTransitionError(error)) return 409;
+  // A No-ticket trip that cannot be priced names its reason; the rep can act on it.
+  if (error instanceof NoTicketFareUnavailableError) return 400;
 
   const message = error instanceof Error ? error.message.toLowerCase() : "";
   if (
@@ -122,6 +127,7 @@ export async function POST(request: Request) {
       amWorkload: Number(formText(fields.amWorkload) || "0"),
       attachments,
       goTicketAmount: Number(formText(fields.goTicketAmount)),
+      noTicket: fields.ticketMode === "no_ticket",
       notes: formText(fields.notes),
       pmWorkload: Number(formText(fields.pmWorkload) || "0"),
       returnTicketAmount: Number(formText(fields.returnTicketAmount)),

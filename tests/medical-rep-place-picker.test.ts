@@ -55,6 +55,8 @@ export function runMedicalRepPlacePickerTests() {
   // This path refuses nothing — it files a ticket amount and sends the row to a human. Requiring
   // a place id would reject a real expense because a Google lookup was slow or the key was down,
   // which is the same shape as the Maps outage that silently blanked residences in August.
+  // The one exception is a No-ticket trip (owner, 2026-12-15): its fare is worked out from the place,
+  // so medical-rep-no-ticket.ts refuses one with none (tests/medical-rep-no-ticket.test.ts).
   assert.doesNotThrow(() => validateMedicalRepSimpleExpenseInput(baseInput()));
   assert.doesNotThrow(() =>
     validateMedicalRepSimpleExpenseInput({ ...baseInput(), toPlaceId: null }),
@@ -207,7 +209,7 @@ export function runMedicalRepPlacePickerTests() {
   const submitFn = service.slice(
     service.indexOf("export async function submitMedicalRepSimpleExpenseRequest"),
   );
-  const insertBlock = submitFn.slice(0, submitFn.indexOf("transportation_type: \"other\""));
+  const insertBlock = submitFn.slice(0, submitFn.indexOf("transportation_type: noTicketFare ? \"no_ticket\" : \"other\""));
   assert.ok(
     insertBlock.includes("minimum_required_distance_km: 0"),
     "the minimum must stay 0 — this path applies no manager distance rule",

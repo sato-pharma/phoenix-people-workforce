@@ -19,6 +19,12 @@ export type MedicalRepSimpleExpenseInput = {
    */
   attachments: MedicalRepSimpleExpenseAttachment[];
   goTicketAmount: number;
+  /**
+   * True when the rep has no ticket (owner, 2026-12-15). The trip is then paid the fixed train fare a
+   * district manager's No-ticket trip is paid, set by the server (medical-rep-no-ticket.ts) — the two
+   * typed amounts are never read. Absent or false is the form as it always was.
+   */
+  noTicket?: boolean;
   notes: string;
   pmWorkload?: number;
   returnTicketAmount: number;
@@ -68,7 +74,9 @@ export function medicalRepPhotoProblem(photos: ReadonlyArray<{ contentType: stri
 
 export type NormalizedMedicalRepSimpleExpenseInput = {
   attachments: MedicalRepSimpleExpenseAttachment[];
+  /** With `noTicket`, 0 here: the server's fixed fare is the only figure. */
   goTicketAmount: number;
+  noTicket: boolean;
   notes: string;
   returnTicketAmount: number;
   ticketAmount: number;
@@ -125,14 +133,16 @@ export function validateMedicalRepSimpleExpenseInput(
     throw new Error("To date must be after from date.");
   }
 
-  const goTicketAmount = roundMoney(numberValue(input.goTicketAmount));
-  const returnTicketAmount = roundMoney(numberValue(input.returnTicketAmount));
+  // No ticket: whatever amounts the form sent are dropped here, so none can reach the claim.
+  const noTicket = input.noTicket === true;
+  const goTicketAmount = noTicket ? 0 : roundMoney(numberValue(input.goTicketAmount));
+  const returnTicketAmount = noTicket ? 0 : roundMoney(numberValue(input.returnTicketAmount));
   if (goTicketAmount < 0 || returnTicketAmount < 0) {
     throw new Error("Ticket amounts cannot be negative.");
   }
 
   const ticketAmount = roundMoney(goTicketAmount + returnTicketAmount);
-  if (ticketAmount <= 0) {
+  if (!noTicket && ticketAmount <= 0) {
     throw new Error("At least one ticket amount is required.");
   }
 
@@ -147,6 +157,7 @@ export function validateMedicalRepSimpleExpenseInput(
   return {
     attachments,
     goTicketAmount,
+    noTicket,
     notes,
     returnTicketAmount,
     ticketAmount,
