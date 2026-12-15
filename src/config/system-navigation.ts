@@ -4286,6 +4286,15 @@ export const peopleManagementPageItems: readonly AdminToolsPageItem[] = [
     permissions: [{ resource: "employees", action: "read" }],
   },
   {
+    // Training passes earn the Open Badge "Training passed" (owner, 15 Dec 2026). Recording needs
+    // employees:update, which the route checks on its own; this card only needs the read.
+    href: "/admin/training-passes",
+    icon: Award,
+    label: "Training Passes",
+    description: "Record who passed a training; each earns a signed badge anyone can check.",
+    permissions: [{ resource: "employees", action: "read" }],
+  },
+  {
     href: "/medical-insurance",
     icon: HeartPulse,
     label: "Medical Insurance",
@@ -5511,6 +5520,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
         hrefs: [
           "/employees",
           "/employees/record-gaps",
+          "/admin/training-passes",
           "/medical-insurance",
           "/contracts",
           "/resignations",
