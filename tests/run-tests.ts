@@ -3511,6 +3511,7 @@ import { runMapArabicTextTests } from "./map-arabic-text.test.ts";
 import { runAiModerationAndSecondReaderTests } from "./ai-moderation-and-second-reader.test.ts";
 import { runIndexAdviceAndPgauditTests } from "./index-advice-and-pgaudit.test.ts";
 import { runApiConnectionsKeepNoSavedQueriesTests } from "./api-connections-keep-no-saved-queries.test.ts";
+import { runFewerEmployeesReadsTests } from "./fewer-employees-reads.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -5658,6 +5659,10 @@ await runTest(
 await runTest(
   "a customer takes his doctor's Phoenix CRM location and photo by himself, the desk's verdict stands, and nothing a person held or rejected is touched",
   runMarketingCrmDoctorCompletionTests,
+);
+await runTest(
+  "a face on a page costs no manager read for a seat that sees the whole company, a narrower seat is still checked and refused, and thirty requests at once read the CRM planner roster once",
+  runFewerEmployeesReadsTests,
 );
 await runTest(
   "a pharmacy with a location and a recognised Ibn Sina or POS code is validated without a photo, and the requester sees the signboard",
