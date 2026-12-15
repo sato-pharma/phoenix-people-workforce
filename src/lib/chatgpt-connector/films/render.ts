@@ -2,9 +2,9 @@
  * Renders one film: the voice for each scene, then the scenes one by one in the capture browser, then one
  * MP4. Runs on the worker service only (worker.ts), never while anyone waits on a page.
  *
- *  1. VOICE — each scene's narration is read aloud through the one AI door (createOpenAiSpeech) BEFORE the
- *     browser opens, so a slow voice never holds a browser slot. If the voice cannot be had (no key, out of
- *     credit, refused), the whole film is made with captions alone and the answer says so — never half
+ *  1. VOICE — each scene's narration is read by Charon, the voice the owner picked (narration.ts), BEFORE the
+ *     browser opens, so a slow voice never holds a browser slot. If the voice cannot be had (no key, refused,
+ *     its allowance used up), the whole film is made with captions alone and the answer says so — never half
  *     voiced.
  *  2. PICTURES — the same read-only, fenced, signed-in browser the screenshot tool uses (browser/capture.ts),
  *     with the masking and the film's overlays added to every page (page-script.ts). A title scene shows the
@@ -19,7 +19,6 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createOpenAiSpeech } from "@/lib/ai/openai-client";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { withChromiumSlot } from "@/lib/pdf/chromium";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -27,6 +26,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 import { ffmpegPath, goTo, openSignedInPage, run, videoEncoders, type CapturePage } from "../browser/capture";
 import { loadSideEffectRoutes } from "../browser/fence";
 import { ToolRefusal } from "../types";
+import { recordNarration } from "./narration";
 import { buildFilmPageScript } from "./page-script";
 import { cueAt, estimateNarrationSeconds, sceneSeconds, splitCaptionCues, type FilmScene, type FilmScript } from "./script";
 
@@ -64,7 +64,11 @@ export function frameConcatList(frames: Array<{ file: string; atMs: number }>, s
   return `${lines.join("\n")}\n`;
 }
 
-/** The ffmpeg arguments for one scene's segment: the frames, the voice (or silence), cut to the scene. */
+/**
+ * The ffmpeg arguments for one scene's segment: the frames, the voice (or silence), cut to the scene. The voice
+ * is brought to one loudness (-16 LUFS), because each scene is recorded on its own and two takes of the same
+ * voice were up to 7 dB apart (measured 15 Dec 2026).
+ */
 export function segmentArgs(input: { listFile: string; audioFile: string | null; seconds: number; outFile: string }): string[] {
   const audio = input.audioFile ? ["-i", input.audioFile] : ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"];
   return [
@@ -73,7 +77,7 @@ export function segmentArgs(input: { listFile: string; audioFile: string | null;
     ...audio,
     "-map", "0:v:0", "-map", "1:a:0",
     "-vf", `fps=${FILM_FPS},scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1,format=yuv420p`,
-    "-af", "aresample=48000,aformat=channel_layouts=stereo,apad",
+    "-af", `${input.audioFile ? "loudnorm=I=-16:TP=-1.5:LRA=11," : ""}aresample=48000,aformat=channel_layouts=stereo,apad`,
     "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-r", String(FILM_FPS),
     "-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2",
     "-t", input.seconds.toFixed(3),
@@ -122,43 +126,21 @@ type Voiced = { audioFile: string | null; spokenMs: number };
 
 async function voiceScenes(script: FilmScript, dir: string, report: (p: FilmProgress) => Promise<void>): Promise<{ voiced: Voiced[]; voiceUsed: boolean }> {
   const estimate = (scene: FilmScene): Voiced => ({ audioFile: null, spokenMs: Math.round(estimateNarrationSeconds(scene.narration, script.language) * 1000) });
-  const instructions = [
-    script.language === "ar"
-      ? "Speak clear, natural Modern Standard Arabic with an Egyptian warmth."
-      : "Speak natural, clear English.",
-    script.tone ?? "Warm, confident and measured, like a polished product film for a company's own people.",
-  ].join(" ");
+  const scenes = script.scenes.length;
+  const stage = "Recording the voice-over";
+  if (script.scenes.some((scene) => scene.narration)) await report({ scene: 1, scenes, stage });
+  const recorded = await recordNarration(script, (ready) => report({ scene: ready, scenes, stage }));
+  // No voice for one scene means no voice for the film: never half voiced.
+  if (!recorded) return { voiced: script.scenes.map(estimate), voiceUsed: false };
   const voiced: Voiced[] = [];
-  for (const [index, scene] of script.scenes.entries()) {
-    if (!scene.narration) {
+  for (const [index, speech] of recorded.entries()) {
+    if (!speech) {
       voiced.push({ audioFile: null, spokenMs: 0 });
       continue;
     }
-    await report({ scene: index + 1, scenes: script.scenes.length, stage: "Recording the voice-over" });
-    let audio: Buffer | null = null;
-    for (let attempt = 0; attempt < 2 && !audio; attempt++) {
-      try {
-        audio = (
-          await createOpenAiSpeech({
-            text: scene.narration,
-            voice: script.voice,
-            instructions,
-            purpose: "chatgpt_connector_film_voice",
-            component: "chatgpt_connector_film_voice",
-          })
-        ).audio;
-      } catch {
-        audio = null;
-      }
-    }
-    if (!audio) {
-      // No voice for one scene means no voice for the film: never half voiced.
-      return { voiced: script.scenes.map(estimate), voiceUsed: false };
-    }
-    const file = join(dir, `voice-${index}.mp3`);
-    await writeFile(file, audio);
-    const spokenMs = (await audioLengthMs(file)) ?? estimate(scene).spokenMs;
-    voiced.push({ audioFile: file, spokenMs });
+    const file = join(dir, `voice-${index}.wav`);
+    await writeFile(file, speech.audio);
+    voiced.push({ audioFile: file, spokenMs: (await audioLengthMs(file)) ?? Math.round(speech.seconds * 1000) });
   }
   return { voiced, voiceUsed: voiced.some((v) => v.audioFile !== null) };
 }
