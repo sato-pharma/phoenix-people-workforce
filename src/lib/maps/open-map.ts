@@ -249,6 +249,16 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
         this.native.addControl(new maplibre.NavigationControl({ showCompass: false }), "bottom-right");
       }
       if (options.fullscreenControl === true) this.native.addControl(new maplibre.FullscreenControl(), "top-right");
+      // On a phone-width map the © OpenStreetMap credit starts folded behind its "i" button. MapLibre opens
+      // the compact credit in full and folds it only on the first drag, so on a phone it covered about 40px
+      // at the foot of every map (15 Dec 2026). A tap on the "i" still shows it whole; 640px is MapLibre's
+      // own line for a narrow map.
+      const foldCreditOnPhones = () => {
+        if (this.removed || element.offsetWidth > 640) return;
+        element.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show")?.classList.remove("maplibregl-compact-show");
+      };
+      this.native.once("load", foldCreditOnPhones);
+      this.native.once("idle", foldCreditOnPhones);
       if (typeof options.draggableCursor === "string") this.native.getCanvas().style.cursor = options.draggableCursor;
       if (hidesPlaces(options.styles)) {
         this.whenStyled(() => {
