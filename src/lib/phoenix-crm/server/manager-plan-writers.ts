@@ -90,67 +90,80 @@ async function readRoleRoster(roles: ReadonlySet<string>, purpose: string): Prom
  * because the cache starts its own refresh for each caller. Zero lifetime: a finished read is never served
  * again from here, so the roster is no older than before, and a failed one is never kept.
  */
-const rosterReadsInFlight = new Map<string, SingleFlightEntry<ProductManagerPlanner[]>>();
+const rosterReadsInFlight = new Map<string, SingleFlightEntry<StampedRoster>>();
 
-function readRoleRosterOnce(key: string, roles: ReadonlySet<string>, purpose: string): Promise<ProductManagerPlanner[]> {
-  return memoInFlight(rosterReadsInFlight, key, 0, 8, () => readRoleRoster(roles, purpose));
+/** A roster and the moment its read began, so its age travels with it wherever it is kept. */
+type StampedRoster = { roster: ProductManagerPlanner[]; readAt: number };
+
+function readRoleRosterOnce(key: string, roles: ReadonlySet<string>, purpose: string): Promise<StampedRoster> {
+  return memoInFlight(rosterReadsInFlight, key, 0, 8, async () => {
+    const readAt = Date.now();
+    return { roster: await readRoleRoster(roles, purpose), readAt };
+  });
 }
 
-const cachedProductManagerRoster = unstable_cache(
-  () => readRoleRosterOnce("product-managers", PRODUCT_MANAGER_PLAN_ROLES, "Phoenix CRM — product managers who plan a week"),
-  ["phoenix-crm-product-manager-planners-v2"],
-  { revalidate: 300 },
-);
+const readProductManagerRoster = () => readRoleRosterOnce("product-managers", PRODUCT_MANAGER_PLAN_ROLES, "Phoenix CRM — product managers who plan a week");
+const cachedProductManagerRoster = unstable_cache(readProductManagerRoster, ["phoenix-crm-product-manager-planners-v3"], { revalidate: 300 });
 
 /** The Training Manager's roster (owner, 2026-10-24) — read the same way, under its own key. */
-const cachedTrainingManagerRoster = unstable_cache(
-  () => readRoleRosterOnce("training-managers", TRAINING_MANAGER_PLAN_ROLES, "Phoenix CRM — the Training Manager who plans a week"),
-  ["phoenix-crm-training-manager-planners-v2"],
-  { revalidate: 300 },
-);
+const readTrainingManagerRoster = () => readRoleRosterOnce("training-managers", TRAINING_MANAGER_PLAN_ROLES, "Phoenix CRM — the Training Manager who plans a week");
+const cachedTrainingManagerRoster = unstable_cache(readTrainingManagerRoster, ["phoenix-crm-training-manager-planners-v3"], { revalidate: 300 });
 
 /**
- * How long the last roster read stands in for one that cannot be read. Past it the answer is nobody, as
- * before there was a fallback: a product manager who has left must not go on planning through a long
- * outage, and two servers must not disagree for longer than this.
+ * How old a roster may be and still answer, wherever it was kept. Past it, when no new one can be read, the
+ * answer is nobody: a product manager who has left must not go on planning through a long outage, and two
+ * servers must not disagree for longer than this.
  */
 const LAST_GOOD_ROSTER_MAX_AGE_MS = 15 * 60_000;
 
-/** The roster as it last read, kept so a short failed read does not take the product managers' Plan tab away. */
-let lastGoodProductManagerRoster: { roster: ProductManagerPlanner[]; readAt: number } | null = null;
+/** The newest roster this server has seen, so a short failed read does not take the managers' Plan tab away. */
+const lastGoodRosters = new Map<string, StampedRoster>();
 
-/** Every product manager who plans a week here. Five minutes old at most; the last roster read, for up to fifteen minutes, when it cannot be read now. */
-export async function loadProductManagerRoster(): Promise<ProductManagerPlanner[]> {
+/**
+ * The roster, never older than the limit above.
+ *
+ * 🔴 `unstable_cache` DOES NOT THROW WHEN ITS REFRESH FAILS (15 Dec 2026). Once the five minutes are over it
+ * hands back the old copy at once, refreshes behind the request, and only logs a refresh that failed — so in an
+ * outage it goes on answering with the same copy for ever. The age is therefore read from the copy's own stamp,
+ * never from when it was handed over. A copy can also be that old after a quiet spell, with the database well:
+ * so past the limit the roster is read here and waited for, and only if THAT fails is the answer nobody.
+ */
+async function rosterWithinLimit(key: string, cached: () => Promise<StampedRoster>, read: () => Promise<StampedRoster>, onFailure: (error: unknown) => void): Promise<ProductManagerPlanner[]> {
+  const recent = () => {
+    const lastGood = lastGoodRosters.get(key);
+    return lastGood && Date.now() - lastGood.readAt <= LAST_GOOD_ROSTER_MAX_AGE_MS ? lastGood.roster : null;
+  };
+  const keep = (copy: StampedRoster) => {
+    const lastGood = lastGoodRosters.get(key);
+    if (!lastGood || copy.readAt >= lastGood.readAt) lastGoodRosters.set(key, copy);
+  };
   try {
-    const roster = await cachedProductManagerRoster();
-    lastGoodProductManagerRoster = { roster, readAt: Date.now() };
-    return roster;
+    keep(await cached());
+    const roster = recent();
+    if (roster) return roster;
+    keep(await read());
   } catch (error) {
+    onFailure(error);
+  }
+  return recent() ?? [];
+}
+
+/** Every product manager who plans a week here, from a copy at most fifteen minutes old; nobody when there is none and it cannot be read. */
+export async function loadProductManagerRoster(): Promise<ProductManagerPlanner[]> {
+  return rosterWithinLimit("product-managers", cachedProductManagerRoster, readProductManagerRoster, (error) =>
     logWarning("Phoenix CRM could not read the product managers who plan a week", {
       labels: { event: "phoenix_crm_product_manager_roster_failed" },
       error,
-    });
-  }
-  const lastGood = lastGoodProductManagerRoster;
-  return lastGood && Date.now() - lastGood.readAt <= LAST_GOOD_ROSTER_MAX_AGE_MS ? lastGood.roster : [];
+    }));
 }
 
-let lastGoodTrainingManagerRoster: { roster: ProductManagerPlanner[]; readAt: number } | null = null;
-
-/** Every Training Manager who plans a week here (Salma Labib, 2026-10-24), with the same fifteen-minute fallback. */
+/** Every Training Manager who plans a week here (Salma Labib, 2026-10-24), under the same fifteen-minute limit. */
 export async function loadTrainingManagerRoster(): Promise<ProductManagerPlanner[]> {
-  try {
-    const roster = await cachedTrainingManagerRoster();
-    lastGoodTrainingManagerRoster = { roster, readAt: Date.now() };
-    return roster;
-  } catch (error) {
+  return rosterWithinLimit("training-managers", cachedTrainingManagerRoster, readTrainingManagerRoster, (error) =>
     logWarning("Phoenix CRM could not read the Training Manager who plans a week", {
       labels: { event: "phoenix_crm_training_manager_roster_failed" },
       error,
-    });
-  }
-  const lastGood = lastGoodTrainingManagerRoster;
-  return lastGood && Date.now() - lastGood.readAt <= LAST_GOOD_ROSTER_MAX_AGE_MS ? lastGood.roster : [];
+    }));
 }
 
 /**

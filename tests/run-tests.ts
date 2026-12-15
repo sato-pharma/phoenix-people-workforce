@@ -3512,6 +3512,7 @@ import { runAiModerationAndSecondReaderTests } from "./ai-moderation-and-second-
 import { runIndexAdviceAndPgauditTests } from "./index-advice-and-pgaudit.test.ts";
 import { runApiConnectionsKeepNoSavedQueriesTests } from "./api-connections-keep-no-saved-queries.test.ts";
 import { runFewerEmployeesReadsTests } from "./fewer-employees-reads.test.ts";
+import { runCrmRosterAgeLimitTests } from "./crm-roster-age-limit.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -5663,6 +5664,10 @@ await runTest(
 await runTest(
   "a face on a page costs no manager read for a seat that sees the whole company, a narrower seat is still checked and refused, and thirty requests at once read the CRM planner roster once, and a test account's login check reads the employee it mirrors once and loses no check",
   runFewerEmployeesReadsTests,
+);
+await runTest(
+  "in an outage the Phoenix CRM manager lists stop at fifteen minutes, on Next's real cache, and after a quiet spell they are read again",
+  runCrmRosterAgeLimitTests,
 );
 await runTest(
   "a pharmacy with a location and a recognised Ibn Sina or POS code is validated without a photo, and the requester sees the signboard",
