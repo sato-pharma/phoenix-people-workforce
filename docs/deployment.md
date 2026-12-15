@@ -905,6 +905,51 @@ branch rule, `main`, with no reviewers and no wait timer. Railway's own rows sti
 rule only for an Actions job that names the environment: PRs 835, 837 and 829 deployed `success` on both under it.
 The before and after settings, and `restore.sh`, are in the hub's `tasks/PEH-010/`.
 
+## The previous release's page files
+
+Built 15 Dec 2026 on the owner's instruction *"keep the previous release's files available after each release"*.
+
+**Why.** A page is many small script files, and their names change with each release. A tab opened before a release
+asks for the old names, and the new server answered 404, so the page had to reload. Production's log showed three
+of these in a month, on tabs that had been open 13 seconds, 62 seconds and 1.9 hours.
+
+**How it works.** The image starts in two steps (the Dockerfile's `CMD`):
+
+1. `carry-release-files.mjs` (`infra/release-files/`) writes a list of this release's own files into
+   `.next/static`. It then reads the list of the release still answering at `https://$RAILWAY_PUBLIC_DOMAIN`
+   and downloads the files this release does not have.
+2. `exec node server.js`, the same server command as before. It starts whatever step 1 did.
+
+It has to run first, because Next lists `.next/static` once as it starts and answers 404 for anything added later.
+The old release keeps serving until the new one is ready, so nobody waits for the copy.
+
+**What is kept.** The release being replaced, always. Releases before it, for 6 hours after each was replaced. At
+most 5,000 files and 80 MB, newest first. A file is written only if its SHA-256 matches the list, and a release's
+own file is never replaced. The copy may take 20 seconds; `timeout` stops it at 30.
+
+**The list is not public.** It names every script of every screen, so its file name is derived from `CRON_SECRET`,
+which both releases hold. After that secret is changed, one release finds no list and carries nothing.
+
+**Reading it.** One line per start in `railway logs`: `event` is `release_files_carried`, with `outcome`,
+`carriedFiles`, `carriedBytes`, `notCarried` and `ms`.
+
+| `outcome` | Meaning |
+| --- | --- |
+| `carried` | Done. `notCarried` above 0 means some files were left out or failed, and `firstFailure` says why |
+| `no_list` | Nothing to read: the first release with this step, a changed `CRON_SECRET`, or a restart after a crash |
+| `out_of_time` | The live release was slow; what arrived is served |
+| `already_done` | The same container started again |
+| `skipped` / `failed` | No secret or no address, or the folder could not be written; the server started anyway |
+
+**What it does not cover.** The first release that carries this step has no list to read, so it helps from the
+second one on. A container rebuilt from its image after a crash loses what it carried, because no other release is
+answering then. If two releases start close together, the later one reads the release that was live when it started
+and can miss the one in between. In each case the page reloads once, as before.
+
+**Proof.** `tests/carry-release-files.test.ts`, and on every pull request that touches the image,
+`.github/workflows/fallback-image.yml` starts a second container beside the first and reads back a file only the
+first one had.
+
 ## The urgent route — "live in five minutes"
 
 Built 2026-10-18 at the owner's instruction: *"an extra route that you don't ever use except with a

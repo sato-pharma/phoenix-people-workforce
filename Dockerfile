@@ -199,6 +199,9 @@ RUN cd /tmp/runtime-extras \
 # which is exactly how the 2026-08-22 outage was found. This is the check that would have caught it.
 RUN cd /app && node -e "const s=require('sharp'); s({create:{width:1,height:1,channels:3,background:'#000'}}).jpeg().toBuffer().then(()=>console.log('sharp loads and encodes OK'))"
 
+# Brings the previous release's page files over before the server starts (see the CMD below).
+COPY --from=builder --chown=nextjs:nodejs /app/infra/release-files/carry-release-files.mjs ./carry-release-files.mjs
+
 USER nextjs
 
 EXPOSE 8080
@@ -207,4 +210,10 @@ ENV PORT=8080
 # set hostname to 0.0.0.0
 ENV HOSTNAME="0.0.0.0"
 
-CMD ["node", "server.js"]
+# Two steps, and the SECOND IS THE SERVER, unchanged (owner, 15 Dec 2026: "keep the previous release's files
+# available after each release"). The first copies the page files of the release still answering, so a page opened
+# before this release can finish loading. It has to come first, because Next lists .next/static once as it starts.
+# 🔴 `;` AND NEVER `&&`: whatever the first step did — failed, or was stopped at 30 s by `timeout` — the server
+# starts. `exec` makes the server process 1, so Railway's stop signal reaches it as before.
+# docs/deployment.md, "The previous release's page files". Pinned by tests/carry-release-files.test.ts.
+CMD ["sh", "-c", "timeout 30 node carry-release-files.mjs; exec node server.js"]

@@ -135,8 +135,8 @@ export function runNextBuildCpuCapTests() {
   assert.match(
     webServer[1],
     /command:\s*process\.env\.CI\s*\?\s*"node server\.js"/,
-    "in CI the webServer must run `node server.js` — the artifact the Dockerfile ships (`CMD [\"node\", " +
-      '"server.js"]`). `next start` is the mode Next warns does not work with `output: "standalone"`, it ' +
+    "in CI the webServer must run `node server.js` — the command the Dockerfile's CMD ends in (`exec node " +
+      'server.js`). `next start` is the mode Next warns does not work with `output: "standalone"`, it ' +
       "produced no server at all on the self-hosted runner, and using it means the smoke test never exercises " +
       "what production actually runs.",
   );

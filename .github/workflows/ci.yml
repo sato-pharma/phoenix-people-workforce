@@ -429,8 +429,8 @@ jobs:
       # Dockerfile:113 `COPY /app/public ./public` and Dockerfile:122
       # `COPY /app/.next/static ./.next/static`. Next emits neither into `.next/standalone`, so the
       # server starts and then serves a page with no CSS and no client bundle. playwright.config.ts's
-      # webServer runs `node server.js` from that folder in CI, which is the Dockerfile's own
-      # `CMD ["node", "server.js"]` — so this step is what makes the smoke test exercise the artifact
+      # webServer runs `node server.js` from that folder in CI, the command the Dockerfile's own CMD
+      # ends in — so this step is what makes the smoke test exercise the artifact
       # production actually ships, instead of `next start`, a mode Next warns about and production has
       # never used.
       - name: Assemble the standalone runtime (mirrors the Dockerfile)
