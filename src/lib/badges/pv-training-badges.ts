@@ -29,6 +29,18 @@ export function pvSheetDayLabel(printed: string): string {
   return `${Number(match[1])} ${SHORT_MONTH[match[2]]} ${match[3]}`;
 }
 
+const MONTH_NUMBER: Record<string, string> = {
+  April: "04", August: "08", December: "12", February: "02", January: "01", July: "07", June: "06",
+  March: "03", May: "05", November: "11", October: "10", September: "09",
+};
+
+/** "Wednesday, 25 February 2026" → "2026-02-25", so a sheet sorts beside the passes HR records; null if unreadable. */
+export function pvSheetIsoDay(printed: string): string | null {
+  const match = /(\d{1,2}) ([A-Z][a-z]+) (\d{4})/.exec(printed);
+  if (!match || !MONTH_NUMBER[match[2]]) return null;
+  return `${match[3]}-${MONTH_NUMBER[match[2]]}-${match[1].padStart(2, "0")}`;
+}
+
 export function pvTrainingBadgeTitle(sheet: Pick<PvTrainingSheet, "title" | "date">): string {
   return `${sheet.title.trim()}, ${pvSheetDayLabel(sheet.date)}`;
 }

@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 
 import { badgeDayLabel } from "../src/lib/badges/badge-day.ts";
 import { BADGE_ACHIEVEMENTS, isBadgeAchievementId, trainingBadgeTitle } from "../src/lib/badges/open-badges.ts";
-import { pvSheetDayLabel, pvTrainingBadgeCandidates, pvTrainingBadgeTitle } from "../src/lib/badges/pv-training-badges.ts";
+import { pvSheetDayLabel, pvSheetIsoDay, pvTrainingBadgeCandidates, pvTrainingBadgeTitle } from "../src/lib/badges/pv-training-badges.ts";
+import { mergeTrainingRows, pvSheetRows, type TrainingPassRow } from "../src/lib/badges/training-pass-list.ts";
 import { normalizeTrainingTitle, parseTrainingPass, TRAINING_PASS_MAX_PEOPLE } from "../src/lib/badges/training-pass-rules.ts";
 import { PV_TRAINING_SHEETS, type PvTrainingSheet } from "../src/lib/pv-training/training-sheets.ts";
 
@@ -81,6 +82,38 @@ function pvTests() {
   assert.ok(real.every((c) => c.hrId && c.sourceId && c.title), "every real candidate names a person, a session and a title");
 }
 
+// The PV badges on the Training Passes list (owner, 15 Dec 2026: "show the PV badges on the Training Passes screen").
+function pvListTests() {
+  assert.equal(pvSheetIsoDay("Wednesday, 25 February 2026"), "2026-02-25");
+  assert.equal(pvSheetIsoDay("Sunday, 1 March 2026"), "2026-03-01", "a one-digit day is padded so it sorts");
+  assert.equal(pvSheetIsoDay("sometime"), null);
+
+  const sheet: PvTrainingSheet = {
+    attendees: [], date: "Wednesday, 25 February 2026", location: "Cairo", page: 1, serial: "01/2026", time: "10:00", title: " PV awareness ",
+  };
+  const rows = pvSheetRows(
+    [{ hr_id: "cn-0013", id: "badge-1", source_id: "01/2026" }, { hr_id: "ZZ-1", id: "badge-2", source_id: "99/2026" }],
+    [{ full_name: "Nahed Hatab", hr_id: "CN-0013", job_title: "Medical Representative" }],
+    [sheet],
+  );
+  assert.deepEqual(rows[0], {
+    badgeId: "badge-1", id: "badge-1", jobTitle: "Medical Representative", passedOn: "2026-02-25", personName: "Nahed Hatab",
+    recordedByName: null, source: "pv_sheet", trainingTitle: "PV awareness",
+  }, "a PV badge shows its person by name, its session and the sheet's day, marked as from a sheet");
+  assert.equal(rows[1].personName, "Not an employee", "a badge whose person left the master never shows an HR id");
+  assert.equal(rows[1].trainingTitle, "Pharmacovigilance training 99/2026", "a serial no sheet names still says what it is");
+  assert.equal(rows[1].passedOn, "");
+
+  const hr: TrainingPassRow = { badgeId: null, id: "p1", jobTitle: null, passedOn: "2026-12-14", personName: "B", recordedByName: "Omar", source: "hr", trainingTitle: "Cardiology" };
+  assert.deepEqual(mergeTrainingRows([hr], rows).map((row) => row.id), ["p1", "badge-1", "badge-2"], "newest day first, an unknown day last");
+
+  const real = pvSheetRows(
+    pvTrainingBadgeCandidates().map((c, i) => ({ hr_id: c.hrId, id: `b${i}`, source_id: c.sourceId })),
+    [],
+  );
+  assert.ok(real.every((row) => /^\d{4}-\d{2}-\d{2}$/.test(row.passedOn)), "every real PV sheet's printed date reads as a day");
+}
+
 function wiringTests() {
   const migration = readFileSync("supabase/migrations/20261215013946_training_passes_and_badges.sql", "utf8");
   assert.match(migration, /enable row level security/, "the passes table is closed to the browser");
@@ -90,6 +123,9 @@ function wiringTests() {
   }
 
   const screen = readFileSync("src/components/admin/training-passes/training-passes-workspace.tsx", "utf8");
+  assert.match(screen, /Signed PV training sheet/, "a PV row says where it came from");
+  const server = readFileSync("src/lib/badges/training-passes.ts", "utf8");
+  assert.match(server, /\.eq\("achievement", "pv-training-completed"\)[\s\S]*?\.is\("revoked_at", null\)/, "the list reads the PV badges and never a revoked one");
   const valueImports = screen.split("\n").filter((line) => /^import (?!type )/.test(line)).join("\n");
   assert.doesNotMatch(valueImports, /@\/lib\/badges\/(open-badges|training-passes|issue)"/, "the browser never imports the signing code or the database code (type imports aside)");
   assert.match(screen, /^import type \{[^}]*\} from "@\/lib\/badges\/training-passes";$/m, "the database module is reached by its types alone");
@@ -109,5 +145,6 @@ export function runTrainingBadgesTests() {
   parseTests();
   badgeTitleTests();
   pvTests();
+  pvListTests();
   wiringTests();
 }

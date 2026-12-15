@@ -17,6 +17,7 @@ import {
   phxButtonGhostClassName,
   phxFieldClassName,
   phxLabelTextClassName,
+  phxSelectClassName,
 } from "@/components/ui/form-tokens";
 import { LoadingSpinner } from "@/components/ui/loading-state";
 import { badgeDayLabel } from "@/lib/badges/badge-day";
@@ -39,6 +40,17 @@ function resultLine(result: RecordTrainingPassesResult): string {
   if (result.alreadyRecorded > 0) parts.push(`${result.alreadyRecorded} were already recorded`);
   if (result.badgesIssued > 0) parts.push(`${result.badgesIssued} badge(s) issued`);
   return `${parts.join(", ")}.`;
+}
+
+type SourceFilter = "all" | "hr" | "pv_sheet";
+
+function sourceLine(row: TrainingPassRow): string {
+  if (row.source === "pv_sheet") return "Signed PV training sheet";
+  return row.recordedByName ? `Recorded by ${row.recordedByName}` : "Recorded by HR";
+}
+
+function dayLine(row: TrainingPassRow): string {
+  return badgeDayLabel(row.passedOn) ?? (row.passedOn || "Not recorded");
 }
 
 function BadgeLink({ row }: { row: TrainingPassRow }) {
@@ -77,6 +89,8 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
   const [passedOn, setPassedOn] = useState(cairoToday);
   const [search, setSearch] = useState("");
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
+  const [listSearch, setListSearch] = useState("");
+  const [sourceFilter, setSourceFilter] = useState<SourceFilter>("all");
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +119,15 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
     if (!needle) return people;
     return people.filter((person) => `${person.name} ${person.jobTitle ?? ""}`.toLowerCase().includes(needle));
   }, [search, view]);
+
+  const shownPasses = useMemo(() => {
+    const needle = listSearch.trim().toLowerCase();
+    return (view?.passes ?? []).filter((row) =>
+      (sourceFilter === "all" || row.source === sourceFilter) &&
+      (!needle || `${row.personName} ${row.jobTitle ?? ""} ${row.trainingTitle}`.toLowerCase().includes(needle)));
+  }, [listSearch, sourceFilter, view]);
+  const hrCount = view?.passes.filter((row) => row.source === "hr").length ?? 0;
+  const pvCount = view?.passes.filter((row) => row.source === "pv_sheet").length ?? 0;
 
   function toggle(hrId: string, next: boolean) {
     setChosen((current) => {
@@ -247,8 +270,8 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
       ) : null}
 
       <PortalSection
-        actions={view ? <Badge variant="neutral">{`${view.passes.length} pass(es)`}</Badge> : null}
-        description="The newest first. A badge's link opens its public page, which anyone can check."
+        actions={view ? <Badge variant="neutral">{`${hrCount} recorded here · ${pvCount} from PV sheets`}</Badge> : null}
+        description="Every training badge, newest first: the passes recorded here and the pharmacovigilance badges the signed PV training sheets earned. A badge's link opens its public page, which anyone can check."
         eyebrow="Badges"
         title="Training passes"
       >
@@ -260,18 +283,45 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
             </span>
           ) : null}
           {view ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <FormField htmlFor="pass-search" label="Find">
+                <input
+                  className={phxFieldClassName}
+                  id="pass-search"
+                  onChange={(event) => setListSearch(event.target.value)}
+                  placeholder="Person, job title or training"
+                  value={listSearch}
+                />
+              </FormField>
+              <FormField htmlFor="pass-source" label="Source">
+                <select
+                  className={phxSelectClassName}
+                  id="pass-source"
+                  onChange={(event) => setSourceFilter(event.target.value as SourceFilter)}
+                  value={sourceFilter}
+                >
+                  <option value="all">{`All (${hrCount + pvCount})`}</option>
+                  <option value="hr">{`Recorded here (${hrCount})`}</option>
+                  <option value="pv_sheet">{`PV training sheets (${pvCount})`}</option>
+                </select>
+              </FormField>
+            </div>
+          ) : null}
+          {view ? (
             <PortalResponsiveDataList
-              empty={<PortalEmptyState message="Record the first training above." title="No training passes yet" />}
+              empty={view.passes.length === 0
+                ? <PortalEmptyState message="Record the first training above." title="No training passes yet" />
+                : <PortalEmptyState message="Change the search or the source." title="Nothing matches" />}
               getKey={(row) => row.id}
-              items={view.passes}
+              items={shownPasses}
               renderCard={(row) => (
                 <PortalRecordCard actions={<BadgeLink row={row} />} title={row.personName}>
                   <PortalRecordFields
                     fields={[
                       { label: "Training", value: <span className="break-words">{row.trainingTitle}</span> },
-                      { label: "Passed on", value: badgeDayLabel(row.passedOn) ?? row.passedOn },
+                      { label: "Day", value: dayLine(row) },
                       { label: "Job title", value: row.jobTitle ?? "Not recorded" },
-                      { label: "Recorded by", value: row.recordedByName ?? "Not recorded" },
+                      { label: "Source", value: sourceLine(row) },
                     ]}
                   />
                 </PortalRecordCard>
@@ -292,21 +342,21 @@ export function TrainingPassesWorkspace({ canRecord }: { canRecord: boolean }) {
                     <tr>
                       <th className="px-3 py-3">Person</th>
                       <th className="px-3 py-3">Training</th>
-                      <th className="break-words px-3 py-3">Passed on</th>
-                      <th className="break-words px-3 py-3">Recorded by</th>
+                      <th className="break-words px-3 py-3">Day</th>
+                      <th className="break-words px-3 py-3">Source</th>
                       <th className="px-3 py-3">Badge</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
-                    {view.passes.map((row) => (
+                    {shownPasses.map((row) => (
                       <tr className="align-top" key={row.id}>
                         <td className="break-words px-3 py-2">
                           <span className="block font-semibold text-slate-950">{row.personName}</span>
                           {row.jobTitle ? <span className="block text-xs text-slate-500">{row.jobTitle}</span> : null}
                         </td>
                         <td className="break-words px-3 py-2">{row.trainingTitle}</td>
-                        <td className="break-words px-3 py-2">{badgeDayLabel(row.passedOn) ?? row.passedOn}</td>
-                        <td className="break-words px-3 py-2">{row.recordedByName ?? "Not recorded"}</td>
+                        <td className="break-words px-3 py-2">{dayLine(row)}</td>
+                        <td className="break-words px-3 py-2">{sourceLine(row)}</td>
                         <td className="px-3 py-2"><BadgeLink row={row} /></td>
                       </tr>
                     ))}
