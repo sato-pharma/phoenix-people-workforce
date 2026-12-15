@@ -1230,6 +1230,8 @@ import { runTurbifyClickDeliveryTests } from "./turbify-click-delivery.test.ts";
 import { runMailboxRobotSweepHookTests } from "./mailbox-robot-sweep-hook.test.ts";
 import { runMailboxOffboardingTableFitsTheScreenTests } from "./mailbox-offboarding-table-fits-the-screen.test.ts";
 import { runExpenseDashboardTripsTableFitsTheScreenTests } from "./expense-dashboard-trips-table-fits-the-screen.test.ts";
+import { runStatCardAmountClearsItsIconTests } from "./stat-card-amount-clears-its-icon.test.ts";
+import { runFingerprintReportDateFitsOneLineTests } from "./fingerprint-report-date-fits-one-line.test.ts";
 import { runDeviceRegisterTests } from "./device-register.test.ts";
 import { runDeviceReservationTests } from "./device-reservation.test.ts";
 import { runDeviceRegisterFitsTheScreenTests } from "./device-register-fits-the-screen.test.ts";
@@ -6126,6 +6128,17 @@ await runTest(
   + "wrapper put main at 1157px against 1096 at a 1280px viewport; twelve columns merged into "
   + "seven table-fixed ones that fit the 679px box a 768px viewport leaves, and values wrap)",
   runExpenseDashboardTripsTableFitsTheScreenTests,
+);
+await runTest(
+  "summary tile figure clears its icon (on the Expense Center at 375px the icon square covered the "
+  + "end of \"EGP 345,357\"; the figure takes its own line until the tile itself is wide enough for "
+  + "a seven-digit amount, the gap and the icon, never smaller type and never an ellipsis)",
+  runStatCardAmountClearsItsIconTests,
+);
+await runTest(
+  "fingerprint report date fits one line (Date was 7% of a 1386px table, 97px, and a date needs 106px, "
+  + "so every row read \"12/14/20 / 26\"; ten column widths that still total 100%)",
+  runFingerprintReportDateFitsOneLineTests,
 );
 await runTest(
   "company device register (a device signed out to somebody who has LEFT is the flag the register "
