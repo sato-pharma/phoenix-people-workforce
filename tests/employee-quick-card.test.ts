@@ -83,11 +83,12 @@ async function quickCardPeopleTests() {
 
   // The lookup is the card's alone: her employee directory, and so every record and edit behind it, is still herself.
   assert.deepEqual(ids(filterEmployeeDirectoryForAccess(directory, her).employees), ["HR-011"], "her personnel records did not widen");
-  // The CEO, the Finance Manager and the SFE Manager search the company too (owner, the same day). Each is
+  // The CEO, both Finance seats and the SFE Manager search the company too (owner, the same day). Each is
   // linked only to the Employee 360 reports that open for that seat, and no seat's records widened.
   for (const [role, hrId, linked] of [
     ["CEO", "AA", ["CN-0013"]],
     ["Finance Manager", "B-185", []],
+    ["Financial Advisor", "OF-0002", []],
     ["SFE Manager", "A-2", ["CN-0013"]],
   ] as const) {
     const viewer = access(role, hrId);
@@ -96,6 +97,7 @@ async function quickCardPeopleTests() {
     assert.deepEqual(ids(found.rows.filter(found.opensProfile)), [...linked], `${role} is linked only to reports that open`);
     assert.ok(filterEmployeeDirectoryForAccess(directory, viewer).employees.every((entry) => entry.hrId === hrId), `${role}'s personnel records did not widen`);
   }
+  // The Financial Advisor is not in this list on purpose: no company chart, and the contacts were the owner's word.
   // The card shows these seats nothing their full organogram does not: lose that, and this lookup must go too.
   for (const role of ["CEO", "Finance Manager", "HR Resourcing", "SFE Manager"] as const) {
     assert.ok(canAccessHeadOffice(access(role, "X-1")), `${role} already holds the whole company chart`);
