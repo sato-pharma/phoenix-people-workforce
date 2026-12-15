@@ -1,5 +1,6 @@
 import type { DirectOrderPharmacy } from "@/lib/direct-orders/types";
 import type { DirectOrderValidationRow } from "@/lib/direct-orders/pharmacy-validation";
+import { automaticVenueDecisionMethod } from "@/lib/direct-orders/venue-record-validation";
 import { buildValidationBadge, type ValidationBadge } from "@/lib/validation/validation-badge";
 
 /**
@@ -12,17 +13,19 @@ import { buildValidationBadge, type ValidationBadge } from "@/lib/validation/val
  * the stamp reads honestly for each:
  *   - a person adjudicated the held/validation claim (`approved_new`/`matched_existing`) → the
  *     decider's name, the decision time, and the route (field capture vs distributor invoice);
+ *   - the same claim with NO decider was settled by Phoenix itself, from a validation in Marketing or in
+ *     Phoenix CRM, or from the pharmacy's own code and location → "by the system", saying which one;
  *   - otherwise Phoenix already recognised it (a catalogue pharmacy, or a verification with no
  *     separate held-lane row) → "by the system", or the verifier's name when one is on file.
  *
- * Pure (only type imports beyond the shared helper) so the human/system split is testable without a
+ * Pure (it imports types and pure rules only) so the human/system split is testable without a
  * database and without dragging in the direct-orders service graph.
  */
 export function resolveDirectOrderPharmacyValidationBadge(
   pharmacy:
     | Pick<DirectOrderPharmacy, "verificationStatus" | "verifiedByHrId" | "verifiedAt" | "entrySource">
     | null,
-  evidence: Pick<DirectOrderValidationRow, "status" | "decidedByHrId" | "decidedAt" | "validationRoute"> | null,
+  evidence: Pick<DirectOrderValidationRow, "status" | "decidedByHrId" | "decidedAt" | "decisionNotes" | "validationRoute"> | null,
   nameOf: (hrId: string) => string | null | undefined,
 ): ValidationBadge | null {
   // Only a recognised pharmacy carries a stamp. pending_review is the order under review; rejected
@@ -30,12 +33,14 @@ export function resolveDirectOrderPharmacyValidationBadge(
   if (!pharmacy || pharmacy.verificationStatus !== "verified") return null;
 
   if (evidence && (evidence.status === "approved_new" || evidence.status === "matched_existing")) {
+    const { decidedByHrId } = evidence;
+    const route = evidence.validationRoute === "invoice" ? "distributor invoice" : "field capture";
     return buildValidationBadge({
       validated: true,
-      isHuman: true,
-      byName: evidence.decidedByHrId ? nameOf(evidence.decidedByHrId) ?? evidence.decidedByHrId : null,
+      isHuman: Boolean(decidedByHrId),
+      byName: decidedByHrId ? nameOf(decidedByHrId) ?? decidedByHrId : null,
       atIso: evidence.decidedAt,
-      method: evidence.validationRoute === "invoice" ? "distributor invoice" : "field capture",
+      method: decidedByHrId || evidence.validationRoute === "invoice" ? route : automaticVenueDecisionMethod(evidence.decisionNotes),
     });
   }
 

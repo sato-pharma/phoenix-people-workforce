@@ -330,6 +330,24 @@ export const MODULES = [
     keywords: ["direct order", "direct orders", "direct-order"],
     tables: ["direct_order"],
   },
+  // 🔴 SPLIT 2026-12-15, FOR THE REASON `phoenix-crm-approvals` RECORDS: the validated-once-everywhere rules took
+  // `direct-orders` to a 4,204-byte pointer against the 4,000 margin. Whether an order's VENUE is proven is the clean
+  // cut: its own files, its own hourly pass and its own table. `direct-orders` KEEPS EVERY GLOB IT HAD, so a venue
+  // file loads the PAIR and nothing that used to arrive stops arriving.
+  {
+    id: "direct-orders-venue-proof",
+    title: "Direct orders — the venue validated from what Phoenix already holds",
+    scope: "When a waiting direct-order venue is validated without a new capture: its customer validated in Phoenix CRM or Marketing, or its distributor code and a location on file. Also the location found from the distributor sheet's address, and how every screen words a decision Phoenix made by itself.",
+    globs: [
+      "src/lib/direct-orders/{venue-record-validation,pharmacy-validation,venue-validation-photos,field-evidence-gap}*",
+      "src/lib/venues/{distributor-address-pin,pharmacy-location-on-file}*",
+      "src/components/approvals-hub/direct-order-venue-validation-photos*",
+      "tests/{direct-order-venue-on-record,direct-order-field-evidence-gap,validated-evidence-badge}*",
+      "supabase/migrations/*address_pins*",
+    ],
+    keywords: ["validated once", "validated everywhere", "venue on record", "location on file", "sheet address", "distributor address", "address pin"],
+    tables: ["distributor_address_pins"],
+  },
   {
     id: "satoslim-orders",
     title: "Satoslim online orders",

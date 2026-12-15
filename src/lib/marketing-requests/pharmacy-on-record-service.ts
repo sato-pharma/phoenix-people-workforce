@@ -4,8 +4,9 @@
  * and every hour for all the pharmacies still waiting (`/api/cron/marketing-list-check`).
  *
  * For each pharmacy it
- *  1. fills a MISSING location from another part of Phoenix that holds the same Ibn Sina or POS code:
- *     a verified Direct Orders pharmacy, or a pharmacy on a rep's Phoenix CRM list;
+ *  1. fills a MISSING location from another part of Phoenix that holds the same Ibn Sina or POS code
+ *     (`pharmacy-location-on-file.ts`): a verified Direct Orders pharmacy, a pharmacy on a rep's Phoenix
+ *     CRM list, or, when neither knows it, the point its address in the distributor sheet leads to;
  *  2. marks it validated once it has both a location and a recognised code;
  *  3. releases the customers' links that waited only for it, and the customer with them.
  *
@@ -17,14 +18,12 @@
  */
 
 import { writeAuditLog } from "@/lib/admin/audit";
-import { readDirectOrderLocationsByCustomerCode } from "@/lib/direct-orders/pharmacy-location-by-code";
-import { crmCopiedPlace } from "@/lib/marketing-requests/crm-doctor-pick";
 import {
   hasUsableLocation,
   MARKETING_PHARMACY_ON_RECORD_NOTE,
+  MARKETING_PHARMACY_SHEET_LOCATION_NOTE,
   pharmacyCodeIsRecognised,
   pharmacyRecordDistributor,
-  type PharmacyRecordDistributor,
 } from "@/lib/marketing-requests/pharmacy-on-record";
 import {
   checkCapturedGovernorate,
@@ -35,16 +34,13 @@ import {
   marketingPharmacyRecord,
 } from "@/lib/marketing-requests/service";
 import { MARKETING_MANUAL_HOLD_MARKER } from "@/lib/marketing-requests/types";
-import { PHARMACY_CODE_LINK_FAMILY, pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
+import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { chunk, dedupeIds, textOrNull } from "@/lib/phoenix-crm/server/db";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-import { distanceBetweenFixesMeters } from "@/lib/evidence/capture-trust";
+import { findPharmacyLocations, type PharmacyCodeOnFile, type PharmacyLocationSource } from "@/lib/venues/pharmacy-location-on-file";
 import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 
 type Row = Record<string, unknown>;
-
-/** Two records of one code this far apart are not one shop, so neither location is taken. */
-const ONE_SHOP_METRES = 1_000;
 
 const PHARMACY_COLUMNS =
   "id, pharmacy_code, display_name, owner_hr_id, active, merged_into_pharmacy_id, validation_status, validation_notes, evidence_status, captured_latitude, captured_longitude, captured_address, captured_at";
@@ -54,17 +50,9 @@ const LINK_COLUMNS = "id, customer_id, pharmacy_id, distributor_code_id, active,
 const CUSTOMER_COLUMNS =
   "id, active, merged_into_customer_id, evidence_status, validation_status, validated_by_hr_id, captured_latitude, captured_longitude";
 
-export type PharmacyLocationFound = {
-  address: string | null;
-  capturedAt: string | null;
-  latitude: number;
-  longitude: number;
-  source: "direct_orders" | "phoenix_crm";
-};
-
 export type PharmacyOnRecordOutcome = {
   displayName: string;
-  locationFrom: PharmacyLocationFound["source"] | null;
+  locationFrom: PharmacyLocationSource | null;
   /** True when this run moved the pharmacy from waiting to validated. */
   markedValidated: boolean;
   pharmacyCode: string | null;
@@ -72,18 +60,6 @@ export type PharmacyOnRecordOutcome = {
   releasedCustomerIds: string[];
   releasedLinkIds: string[];
 };
-
-/** Are these all the same shop's door, give or take; one far-off point makes the answer "nobody knows". */
-export function agreedLocation(found: readonly PharmacyLocationFound[]): PharmacyLocationFound | null {
-  const usable = found.filter((point) => hasUsableLocation(point.latitude, point.longitude));
-  if (usable.length === 0) return null;
-  for (const left of usable) {
-    for (const right of usable) {
-      if ((distanceBetweenFixesMeters(left, right) ?? 0) > ONE_SHOP_METRES) return null;
-    }
-  }
-  return [...usable].sort((left, right) => String(right.capturedAt ?? "").localeCompare(String(left.capturedAt ?? "")))[0];
-}
 
 /** Which waiting links of a pharmacy that stands on record are released. Pure, so each refusal is pinned. */
 export function planOnRecordReleases(input: {
@@ -140,70 +116,6 @@ async function readIn(table: string, columns: string, column: string, ids: reado
   return rows;
 }
 
-type CodeWanted = { distributor: PharmacyRecordDistributor; key: string };
-
-const wantedKey = (wanted: CodeWanted): string => `${wanted.distributor}::${wanted.key}`;
-
-/** Each code's locations elsewhere in Phoenix, keyed by distributor and code. */
-async function loadLocationsByCode(wanted: readonly CodeWanted[]): Promise<Map<string, PharmacyLocationFound[]>> {
-  const out = new Map<string, PharmacyLocationFound[]>();
-  if (wanted.length === 0) return out;
-  const asked = new Set(wanted.map(wantedKey));
-  const add = (key: string, point: PharmacyLocationFound) => {
-    if (asked.has(key)) out.set(key, [...(out.get(key) ?? []), point]);
-  };
-
-  // Overseas prints "0001513103" for the code a rep types as "1513103"; both spellings are asked for.
-  const spellings = wanted.flatMap((entry) => [entry.key, entry.key.padStart(10, "0")]);
-  for (const row of await readDirectOrderLocationsByCustomerCode(spellings)) {
-    const distributor = (Object.keys(PHARMACY_CODE_LINK_FAMILY) as PharmacyRecordDistributor[])
-      .find((family) => PHARMACY_CODE_LINK_FAMILY[family].includes(row.distributorCode));
-    if (!distributor) continue;
-    add(wantedKey({ distributor, key: pharmacyCodeKey(row.customerCode) }), {
-      address: row.address, capturedAt: row.capturedAt, latitude: row.latitude, longitude: row.longitude, source: "direct_orders",
-    });
-  }
-
-  const crmCodes = await readIn("phoenix_crm_pharmacy_codes", "crm_customer_id, distributor, code_key", "code_key", wanted.map((entry) => entry.key));
-  const crmIds = dedupeIds(crmCodes.map((row) => textOrNull(row.crm_customer_id)));
-  if (crmIds.length === 0) return out;
-  const supabase = getSupabaseAdmin();
-  const [customers, places] = await Promise.all([
-    supabase
-      .from("phoenix_crm_customers")
-      .select("id, status, pharmacy_pin_lat, pharmacy_pin_lon, pharmacy_pin_address")
-      .in("id", crmIds)
-      .eq("is_test", false),
-    supabase
-      .from("phoenix_crm_places")
-      .select("customer_id, lat, lon, address, captured_at")
-      .in("customer_id", crmIds)
-      .eq("is_test", false)
-      .eq("status", "active")
-      .is("retired_at", null),
-  ]);
-  if (customers.error) throw customers.error;
-  if (places.error) throw places.error;
-  const placeRows = (places.data ?? []) as Row[];
-  for (const customer of (customers.data ?? []) as Row[]) {
-    const own = placeRows.filter((place) => place.customer_id === customer.id);
-    const place = crmCopiedPlace({
-      kind: "pharmacy",
-      pin: { address: customer.pharmacy_pin_address, lat: customer.pharmacy_pin_lat, lon: customer.pharmacy_pin_lon },
-      places: own.map((row) => ({ address: row.address, capturedAt: row.captured_at, lat: row.lat, lon: row.lon })),
-      status: customer.status,
-    });
-    if (!place) continue;
-    const capturedAt = own.map((row) => String(row.captured_at ?? "")).sort().at(-1) || null;
-    for (const code of crmCodes.filter((row) => row.crm_customer_id === customer.id)) {
-      add(wantedKey({ distributor: String(code.distributor) as PharmacyRecordDistributor, key: String(code.code_key) }), {
-        address: place.address, capturedAt, latitude: place.lat, longitude: place.lng, source: "phoenix_crm",
-      });
-    }
-  }
-  return out;
-}
-
 /** The pharmacies with something waiting: their own validation, or a customer's link to them. */
 async function loadWaitingPharmacyIds(): Promise<string[]> {
   const supabase = getSupabaseAdmin();
@@ -227,6 +139,8 @@ async function loadWaitingPharmacyIds(): Promise<string[]> {
  */
 export async function validatePharmaciesOnRecord(options: {
   dryRun?: boolean;
+  /** How many pharmacies nobody has placed may be looked up from their sheet address in this run. */
+  maxPinLookups?: number;
   pharmacyIds?: readonly string[];
   timeBudgetMs?: number;
 } = {}): Promise<PharmacyOnRecordOutcome[]> {
@@ -238,7 +152,7 @@ export async function validatePharmaciesOnRecord(options: {
   const codes = (await readIn("marketing_pharmacy_distributor_codes", CODE_COLUMNS, "pharmacy_id", pharmacies.map((row) => String(row.id))))
     .filter((row) => row.active !== false);
   const codesOf = (pharmacyId: unknown) => codes.filter((row) => row.pharmacy_id === pharmacyId);
-  const recognised = (pharmacyId: unknown): CodeWanted[] => codesOf(pharmacyId).flatMap((row) => {
+  const recognised = (pharmacyId: unknown): PharmacyCodeOnFile[] => codesOf(pharmacyId).flatMap((row) => {
     const distributor = pharmacyRecordDistributor(row.distributor_id);
     const known = pharmacyCodeIsRecognised({
       distributorId: row.distributor_id,
@@ -249,7 +163,11 @@ export async function validatePharmaciesOnRecord(options: {
   });
 
   const noLocation = pharmacies.filter((row) => !hasUsableLocation(row.captured_latitude, row.captured_longitude));
-  const locations = await loadLocationsByCode(noLocation.flatMap((row) => recognised(row.id)));
+  const locations = await findPharmacyLocations(
+    noLocation.map((row) => ({ codes: recognised(row.id), id: String(row.id) })),
+    // A dry run asks Google nothing: an answer is kept, and keeping one is a write.
+    { except: "marketing", maxPinLookups: options.dryRun ? 0 : options.maxPinLookups ?? 0 },
+  );
 
   const links = (await readIn("marketing_customer_pharmacies", LINK_COLUMNS, "pharmacy_id", pharmacies.map((row) => String(row.id))))
     .filter((row) => row.active !== false && row.validation_status === "pending");
@@ -267,9 +185,11 @@ export async function validatePharmaciesOnRecord(options: {
   for (const stored of pharmacies) {
     if (Date.now() >= stopAt) break;
     const now = new Date().toISOString();
-    const found = hasUsableLocation(stored.captured_latitude, stored.captured_longitude)
-      ? null
-      : agreedLocation(recognised(stored.id).flatMap((code) => locations.get(wantedKey(code)) ?? []));
+    const found = hasUsableLocation(stored.captured_latitude, stored.captured_longitude) ? null : locations.found.get(String(stored.id)) ?? null;
+    const fromSheet = found?.source === "distributor_address";
+    const notes = fromSheet && !String(stored.validation_notes ?? "").includes(MARKETING_PHARMACY_SHEET_LOCATION_NOTE)
+      ? [textOrNull(stored.validation_notes), MARKETING_PHARMACY_SHEET_LOCATION_NOTE].filter(Boolean).join(" ")
+      : stored.validation_notes;
     let pharmacy: Row = found
       ? { ...stored, captured_address: found.address ?? stored.captured_address, captured_latitude: found.latitude, captured_longitude: found.longitude }
       : stored;
@@ -295,10 +215,12 @@ export async function validatePharmaciesOnRecord(options: {
       const write = await supabase
         .from("marketing_pharmacies")
         .update({
-          captured_at: found.capturedAt ?? now,
+          // Nobody stood at a point read from an address, so it carries no capture time.
+          captured_at: fromSheet ? null : found.capturedAt ?? now,
           captured_latitude: found.latitude,
           captured_longitude: found.longitude,
           ...(found.address ? { captured_address: found.address } : {}),
+          ...(fromSheet ? { validation_notes: notes } : {}),
           // A location without a photo of its own: never "complete".
           ...(stored.evidence_status === "missing" ? { evidence_status: "pending" } : {}),
           updated_at: now,
@@ -317,7 +239,7 @@ export async function validatePharmaciesOnRecord(options: {
         .from("marketing_pharmacies")
         .update({
           updated_at: now,
-          validation_notes: pharmacy.evidence_status === "complete" ? textOrNull(stored.validation_notes) : onRecordLinkNote(stored.validation_notes),
+          validation_notes: pharmacy.evidence_status === "complete" ? textOrNull(notes) : onRecordLinkNote(notes),
           validation_status: "system_validated",
         })
         .eq("id", outcome.pharmacyId)
@@ -377,19 +299,22 @@ export async function validatePharmaciesOnRecord(options: {
   }
   const released = dedupeIds(outcomes.flatMap((row) => row.releasedCustomerIds));
   if (released.length > 0 && !options.dryRun) {
-    // A customer validated here is validated in Direct Orders too. A pharmacy with no photo of its own is
-    // refused there, as it always was. Never throws.
+    // A customer validated here is validated in Direct Orders too, and so is his pharmacy: on its photo, or
+    // on its code and location when it has none (owner, 2026-12-15). Never throws.
     const { syncMarketingValidationToDirectOrdersQuietly } = await import("@/lib/marketing-requests/direct-order-venue-sync");
     await syncMarketingValidationToDirectOrdersQuietly(released);
   }
   return outcomes;
 }
 
+/** One lookup answers in about a second; a form with several unplaced pharmacies leaves the rest to the hour. */
+const SAVE_PIN_LOOKUPS = 1;
+
 /** The same for a save's own pharmacies: never throws, and answers the links it released. */
 export async function validatePharmaciesOnRecordQuietly(pharmacyIds: readonly string[]): Promise<Set<string>> {
   if (pharmacyIds.length === 0) return new Set();
   try {
-    const outcomes = await validatePharmaciesOnRecord({ pharmacyIds });
+    const outcomes = await validatePharmaciesOnRecord({ maxPinLookups: SAVE_PIN_LOOKUPS, pharmacyIds });
     return new Set(outcomes.flatMap((row) => row.releasedLinkIds));
   } catch (error) {
     console.error("[marketing-pharmacy-on-record] the pharmacies of this save were not settled; the hourly pass will cover them", error);

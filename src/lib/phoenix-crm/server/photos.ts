@@ -307,9 +307,11 @@ export async function downloadPhoto(path: string): Promise<Uint8Array | null> {
  * The bytes of one live place's photo, by the PLACE and never by a path.
  *
  * Reachable from a request, unlike `downloadPhoto`, and safe because the caller cannot choose a path: the
- * path is read here from the place row, which must be live, not a test and hold a photo. Its one caller,
- * Customer Validation (`crm-doctor-proof-service.ts`), has already refused a doctor outside the viewer's
- * reach. Null when the place or the object cannot be read.
+ * path is read here from the place row, which must be live, not a test and hold a photo. Its two callers:
+ * Customer Validation (`crm-doctor-proof-service.ts`), which has already refused a doctor outside the
+ * viewer's reach, and the Direct Orders record check (`venue-record-validation-service.ts`), which takes no
+ * place from anybody: it reads the customer already declared on the venue. Null when the place or the
+ * object cannot be read.
  */
 export async function downloadPlacePhotoById(placeId: string): Promise<Uint8Array | null> {
   const { data, error } = await getSupabaseAdmin()

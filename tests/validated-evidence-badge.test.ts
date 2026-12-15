@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import { buildValidationBadge } from "@/lib/validation/validation-badge";
 import { resolveMarketingCustomerValidationBadge } from "@/lib/marketing-requests/customer-validation-badge";
 import { resolveDirectOrderPharmacyValidationBadge } from "@/lib/direct-orders/pharmacy-validation-badge";
+import {
+  VENUE_VALIDATED_IN_CRM_NOTE,
+  VENUE_VALIDATED_IN_MARKETING_NOTE,
+  VENUE_VALIDATED_ON_CODE_NOTE,
+} from "@/lib/direct-orders/venue-record-validation";
 import type { DirectOrderPharmacy } from "@/lib/direct-orders/types";
 import type { DirectOrderValidationRow } from "@/lib/direct-orders/pharmacy-validation";
 
@@ -133,6 +138,25 @@ export function runValidatedEvidenceBadgeTests() {
   assert.equal(decided?.isHuman, true, "a desk decision on the held lane is a human validation");
   assert.equal(decided?.byName, "Mona Adel", "the decider is named");
   assert.equal(decided?.method, "distributor invoice", "the invoice route is labelled honestly");
+
+  // Nobody decided these: Phoenix settled them from a validation it already held (owner, 2026-12-15). On
+  // production the day it shipped, 164 decided claims carried no decider, and the stamp called each one a
+  // person's "field capture".
+  const unattended = (decisionNotes: string | null, over: Partial<DirectOrderValidationRow> = {}) =>
+    resolveDirectOrderPharmacyValidationBadge(pharmacy({}), evidence({ decidedByHrId: null, decisionNotes, ...over }), nameOf);
+  for (const [note, method] of [
+    ["Validated automatically from the Marketing customer validation (owner rule, 2026-10-21).", "validated in Marketing"],
+    [VENUE_VALIDATED_IN_MARKETING_NOTE, "validated in Marketing"],
+    [VENUE_VALIDATED_IN_CRM_NOTE, "validated in Phoenix CRM"],
+    [VENUE_VALIDATED_ON_CODE_NOTE, "its code and location are on file"],
+  ] as const) {
+    assert.deepEqual(
+      [unattended(note)?.isHuman, unattended(note)?.byName, unattended(note)?.method],
+      [false, null, method],
+      `no reviewer is claimed, and where it was validated is said: ${note}`,
+    );
+  }
+  assert.equal(unattended(null, { validationRoute: "invoice" })?.method, "distributor invoice", "an invoice stays an invoice");
 
   // Production reality (verified 2026-09-22 against live data): EVERY catalogue pharmacy carries a
   // real `verified_by_hr_id` — the operator who bulk-accepted the distributor catalogue (A-2 on 63

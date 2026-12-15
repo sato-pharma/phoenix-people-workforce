@@ -25861,6 +25861,9 @@ declare
   v_employee_lookup_failed boolean := false;
   v_employee_key text;
 begin
+  -- Column list is byte-identical to validateAppSession()'s select in
+  -- src/lib/auth/app-sessions.ts -- that function reads these and makes every expiry,
+  -- revocation and mismatch decision itself, so nothing here may drop a column.
   select to_jsonb(s) into v_session
     from (
       select id, login_id, hr_id, role, session_version, created_at, last_seen_at,
@@ -25870,6 +25873,9 @@ begin
        where id = p_sid
     ) s;
 
+  -- Column list is byte-identical to resolveSessionState()'s app_auth_users select.
+  -- is_test_persona / test_persona_of_hr_id carry his persona feature -- ten active accounts
+  -- mirror real employees by design, so dropping them would break all ten.
   select to_jsonb(u) into v_user
     from (
       select login_id, hr_id, role, is_active, session_version,
@@ -25878,7 +25884,18 @@ begin
        where login_id = p_login_id
     ) u;
 
-  v_employee_key := nullif(btrim(coalesce(v_user->>'hr_id', '')), '');
+  -- THE GATE KEY COMES FROM THE FRESH ACCOUNT ROW AND NOTHING ELSE, and it is the same person
+  -- resolveSessionState() settles on as effectiveHrId: the account's own hr_id, or for a TEST
+  -- ACCOUNT the employee it mirrors. The token's hr_id is deliberately never consulted.
+  --
+  -- This is a key, not a decision. The caller still refuses a test account with no mirror, with an
+  -- hr_id of its own or with an admin-shell role, BEFORE it looks at the gate; it still compares the
+  -- key reported here with the person it settled on, and reads the employee itself when they differ.
+  -- No account row at all keys on nothing: the caller rejects with missing_user first.
+  v_employee_key := nullif(btrim(coalesce(
+    case when (v_user->>'is_test_persona')::boolean is true
+         then v_user->>'test_persona_of_hr_id'
+         else v_user->>'hr_id' end, '')), '');
 
   if v_employee_key is not null then
     begin
@@ -25889,11 +25906,18 @@ begin
            where hr_id = v_employee_key
         ) e;
     exception when others then
+      -- resolveEmployeeLifecycleGate() fails CLOSED on an unexpected lookup error, and that
+      -- is reported as a FLAG rather than raised, so a failure here still denies with
+      -- employee_lookup_failed instead of throwing. Raising would turn one unreadable
+      -- employees row into a thrown error for the whole bundle, which is the amplification
+      -- that signed everyone out on 2026-10-10 (a fail-closed gate read as a resignation).
       v_employee_lookup_failed := true;
       v_employee := null;
     end;
   end if;
 
+  -- A NULL member means "no such row", which the caller must distinguish from "not looked
+  -- up": employee_key is null only when there was no hr_id to look up at all.
   return jsonb_build_object(
     'app_session', v_session,
     'auth_user', v_user,
@@ -29159,12 +29183,18 @@ CREATE TABLE public.direct_order_pharmacies (
     crm_contact_id bigint,
     crm_contact_linked_by_hr_id text,
     crm_contact_linked_at timestamp with time zone,
+    record_latitude double precision,
+    record_longitude double precision,
+    record_address text,
+    record_location_source text,
+    record_located_at timestamp with time zone,
     CONSTRAINT direct_order_pharmacies_contested_claims_is_array CHECK ((jsonb_typeof(contested_code_claims) = 'array'::text)),
     CONSTRAINT direct_order_pharmacies_crm_contact_id_positive CHECK (((crm_contact_id IS NULL) OR (crm_contact_id > 0))),
     CONSTRAINT direct_order_pharmacies_entry_source_check CHECK ((entry_source = ANY (ARRAY['catalogue'::text, 'manual'::text, 'marketing_transfer'::text]))),
     CONSTRAINT direct_order_pharmacies_geo_variance_resolution_check CHECK ((geo_variance_resolution = ANY (ARRAY['kept'::text, 'applied'::text]))),
     CONSTRAINT direct_order_pharmacies_hold_release_ground_check CHECK (((hold_release_ground IS NULL) OR (hold_release_ground = ANY (ARRAY['admin_released'::text, 'kept_held'::text])))),
     CONSTRAINT direct_order_pharmacies_merged_not_self_check CHECK (((merged_into_pharmacy_id IS NULL) OR (merged_into_pharmacy_id <> id))),
+    CONSTRAINT direct_order_pharmacies_record_location_check CHECK ((((record_location_source IS NULL) AND (record_latitude IS NULL) AND (record_longitude IS NULL) AND (record_located_at IS NULL)) OR ((record_location_source = ANY (ARRAY['marketing'::text, 'phoenix_crm'::text, 'distributor_address'::text])) AND (record_latitude IS NOT NULL) AND ((record_latitude >= ('-90'::integer)::double precision) AND (record_latitude <= (90)::double precision)) AND (record_longitude IS NOT NULL) AND ((record_longitude >= ('-180'::integer)::double precision) AND (record_longitude <= (180)::double precision)) AND (record_located_at IS NOT NULL)))),
     CONSTRAINT direct_order_pharmacies_rejected_is_inactive CHECK (((verification_status <> 'rejected'::text) OR (active = false))),
     CONSTRAINT direct_order_pharmacies_trust_state_check CHECK ((trust_state = ANY (ARRAY['trusted'::text, 'provisional'::text, 'phantom_suspected'::text]))),
     CONSTRAINT direct_order_pharmacies_venue_type_check CHECK ((venue_type = ANY (ARRAY['pharmacy'::text, 'nursery'::text]))),
@@ -29232,6 +29262,12 @@ COMMENT ON COLUMN public.direct_order_pharmacies.crm_contact_linked_by_hr_id IS 
 --
 
 COMMENT ON COLUMN public.direct_order_pharmacies.crm_contact_linked_at IS 'When crm_contact_id was declared, written once at registration.';
+
+--
+-- Name: COLUMN direct_order_pharmacies.record_location_source; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.direct_order_pharmacies.record_location_source IS 'Where the location on record came from: marketing, phoenix_crm, or distributor_address (a pin made from the distributor sheet''s own address). Null when the venue has none, or has its own captured claim.';
 
 --
 -- Name: phx_create_direct_order_pharmacy(jsonb, jsonb); Type: FUNCTION; Schema: public; Owner: postgres
@@ -62512,6 +62548,34 @@ COMMENT ON TABLE public.distribution_lists IS 'Named recipient groups resolved f
 COMMENT ON COLUMN public.distribution_lists.all_employees IS 'Addresses every active employee. The only way to reach the whole company - a list with no rule resolves to nobody, deliberately.';
 
 --
+-- Name: distributor_address_pins; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.distributor_address_pins (
+    distributor_code text NOT NULL,
+    customer_code text NOT NULL,
+    verdict text NOT NULL,
+    sheet_name text NOT NULL,
+    sheet_address text NOT NULL,
+    brick_id text,
+    google_place_id text,
+    latitude double precision,
+    longitude double precision,
+    looked_up_at timestamp with time zone DEFAULT now() NOT NULL,
+    located_at timestamp with time zone,
+    CONSTRAINT distributor_address_pins_point_check CHECK ((((verdict = 'pinned'::text) AND (google_place_id IS NOT NULL) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision)) AND (located_at IS NOT NULL)) OR ((verdict <> 'pinned'::text) AND (google_place_id IS NULL) AND (latitude IS NULL) AND (longitude IS NULL) AND (located_at IS NULL)))),
+    CONSTRAINT distributor_address_pins_verdict_check CHECK ((verdict = ANY (ARRAY['pinned'::text, 'no_listing'::text, 'several_listings'::text, 'address_elsewhere'::text, 'address_not_found'::text])))
+);
+
+ALTER TABLE public.distributor_address_pins OWNER TO postgres;
+
+--
+-- Name: TABLE distributor_address_pins; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.distributor_address_pins IS 'The point a distributor customer''s sheet address leads to, or why none could be trusted. One row per customer, asked of Google once; asked again only when the sheet''s name or address changes. Written and read by src/lib/venues/distributor-address-pin-service.ts.';
+
+--
 -- Name: doctor_coverage_config; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -81039,6 +81103,13 @@ ALTER TABLE ONLY public.distribution_lists
     ADD CONSTRAINT distribution_lists_pkey PRIMARY KEY (list_key);
 
 --
+-- Name: distributor_address_pins distributor_address_pins_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.distributor_address_pins
+    ADD CONSTRAINT distributor_address_pins_pkey PRIMARY KEY (distributor_code, customer_code);
+
+--
 -- Name: doctor_coverage_config doctor_coverage_config_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -87791,6 +87862,12 @@ CREATE UNIQUE INDEX dispute_refunds_one_live_per_case ON public.dispute_refunds 
 --
 
 CREATE INDEX dispute_refunds_target_idx ON public.dispute_refunds USING btree (target_month_key) WHERE (status = 'recommended'::text);
+
+--
+-- Name: distributor_address_pins_located_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX distributor_address_pins_located_at_idx ON public.distributor_address_pins USING btree (located_at) WHERE (verdict = 'pinned'::text);
 
 --
 -- Name: document_trusted_timestamps_subject_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -101551,6 +101628,12 @@ CREATE POLICY dispute_refunds_service_role_all ON public.dispute_refunds TO serv
 ALTER TABLE public.distribution_lists ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: distributor_address_pins; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.distributor_address_pins ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: doctor_coverage_config; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -113852,6 +113935,12 @@ GRANT ALL ON TABLE public.dispute_refunds TO service_role;
 --
 
 GRANT ALL ON TABLE public.distribution_lists TO service_role;
+
+--
+-- Name: TABLE distributor_address_pins; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.distributor_address_pins TO service_role;
 
 --
 -- Name: TABLE doctor_coverage_config; Type: ACL; Schema: public; Owner: postgres

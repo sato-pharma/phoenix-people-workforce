@@ -11,6 +11,8 @@ import {
 } from "@/lib/marketing-requests/validated-customer-transfer";
 import { logError } from "@/lib/observability/log";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { loadDistributorAddressPins } from "@/lib/venues/distributor-address-pin-service";
+import { pharmacyCodeFamily } from "@/lib/venues/pharmacy-location-on-file";
 import { normalizeVenueType, venueRequiresDistributorCode, type VenueType } from "@/lib/venues/venue-type";
 import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 
@@ -33,8 +35,10 @@ import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 //   • the customer is `system_validated` or `sfe_validated` — the evidence gate or the desk cleared
 //     it (a 2026-07-02 backfilled ROI customer is still `pending`, so its seeded links never cross);
 //   • the link is in `LINK_STATUS_PRECEDENCE` — the SAME set the marketing request picker uses;
-//   • the PHARMACY has its own GPS and its own live photo — the venue rule (GPS + a live picture,
-//     always). A doctor's photo is not a photo of the shop, so it is never borrowed;
+//   • the PHARMACY has its own GPS and its own live photo. A doctor's photo is not a photo of the shop, so
+//     it is never borrowed. Since 2026-12-15 a pharmacy validated in Marketing ON ITS RECORD, a location and
+//     an Ibn Sina or POS code the master holds, crosses without a photo too (owner: "if a pharmacy have a
+//     location and have a distributor code in pharma overseas or Ibn Sina, then this pharmacy is validated");
 //   • it is not a certain wholesaler / makhzan (owner, 2026-09-22: never a venue, either module).
 //
 // WHAT IT WRITES — exactly what the desk's own decision would have written, minus the wait:
@@ -47,7 +51,9 @@ import { isCertainWholesalerVenue } from "@/lib/venues/wholesaler-venue-guard";
 //     the customer so it lands in HIS "My venues". Trusted outright when its code is in the master
 //     (the desk's "match"), provisional on 90-day probation otherwise (the desk's "approve new");
 //   • a decided `approved_new` field claim carrying the marketing photo BY REFERENCE, so every
-//     approver of every order on the venue opens the very image the rep took.
+//     approver of every order on the venue opens the very image the rep took;
+//   • for a pharmacy that crossed on its record, no claim at all: nobody photographed it. It is filed where
+//     the master puts its code, its location goes in the venue's `record_*` columns, and every screen says so.
 //
 // NEVER THROWS INTO THE CALLER. It runs after a marketing validation has already been saved; a
 // failure here must never cost the rep that save. Each venue that could not cross is returned with
@@ -75,7 +81,7 @@ export type MarketingVenueSkipReason =
 export const MARKETING_VENUE_SKIP_TEXT: Readonly<Record<MarketingVenueSkipReason, string>> = {
   pharmacy_inactive: "The marketing pharmacy is no longer active.",
   pharmacy_merged: "The marketing pharmacy was merged into another record.",
-  no_venue_photo: "The pharmacy has no live photo of its own on file.",
+  no_venue_photo: "The pharmacy has no live photo of its own on file, and no Ibn Sina or POS code the master database holds.",
   no_venue_gps: "The pharmacy has no GPS location of its own on file.",
   wholesaler: "The venue is a wholesaler / makhzan, which is never a direct-order venue.",
   no_distributor_code:
@@ -123,6 +129,8 @@ export function planMarketingVenueForDirectOrders(input: {
     distributorCode?: string | null;
     /** True when at least one of this pharmacy's validated links names a distributor code. */
     hasDistributorCode: boolean;
+    /** Validated in Marketing on its location and an Ibn Sina or POS code the master holds, with no photo. */
+    isOnRecord?: boolean;
     venueType: VenueType;
   };
   linkedVenue: DirectOrderVenueState | null;
@@ -156,9 +164,9 @@ export function planMarketingVenueForDirectOrders(input: {
     return { kind: "skip", reason: "direct_order_venue_pending_review" };
   }
 
-  // Minting a venue needs the venue's own evidence: GPS + a live picture, always.
+  // Minting a venue needs its own GPS, and a live picture unless the master vouches for its code.
   if (!pharmacy.hasGps) return { kind: "skip", reason: "no_venue_gps" };
-  if (!pharmacy.hasPhoto) return { kind: "skip", reason: "no_venue_photo" };
+  if (!pharmacy.hasPhoto && !pharmacy.isOnRecord) return { kind: "skip", reason: "no_venue_photo" };
   return { kind: "create" };
 }
 
@@ -365,6 +373,9 @@ export async function syncMarketingCustomersToDirectOrders(input: {
         customerCode: pair?.customerCode ?? null,
         distributorCode: pair?.distributorCode ?? null,
         hasDistributorCode: (linksByPharmacy.get(pharmacyId) ?? []).some((link) => Boolean(text(link, "distributor_code_id"))),
+        isOnRecord:
+          (MARKETING_VALIDATED_CUSTOMER_STATUSES as readonly string[]).includes(String(pharmacy.validation_status ?? "")) &&
+          pair !== null && pharmacyCodeFamily(pair.distributorCode) !== null,
         venueType: normalizeVenueType(pharmacy.venue_type),
       },
       linkedVenue: mapping ? venueState(venueById.get(String(mapping.direct_order_pharmacy_id))) ?? {
@@ -412,11 +423,11 @@ export async function syncMarketingCustomersToDirectOrders(input: {
         link: firstLink,
         pharmacy,
         pair,
-        photo: photo as Row,
+        photo,
         trigger: input.trigger,
       });
-      if (created === "brick_map_unavailable") {
-        result.skipped.push({ marketingPharmacyId: pharmacyId, pharmacyName, reason: "brick_map_unavailable" });
+      if (created === "brick_map_unavailable" || created === "no_venue_photo") {
+        result.skipped.push({ marketingPharmacyId: pharmacyId, pharmacyName, reason: created });
         continue;
       }
       result.created.push({ marketingPharmacyId: pharmacyId, directOrderPharmacyId: created, pharmacyName });
@@ -433,30 +444,14 @@ export async function syncMarketingCustomersToDirectOrders(input: {
   return result;
 }
 
-async function createDirectOrderVenueFromMarketing(input: {
-  customer: Row;
-  link: Row;
-  pharmacy: Row;
-  pair: { distributorCode: string; customerCode: string; codeRow: Row } | null;
-  photo: Row;
-  trigger: string;
-}): Promise<string | "brick_map_unavailable"> {
-  const supabase = getSupabaseAdmin();
-  const { customer, link, pharmacy, pair, photo } = input;
-  const pharmacyId = String(pharmacy.id);
-  const venueType: VenueType = normalizeVenueType(pharmacy.venue_type);
-  const pharmacyName = text(pharmacy, "display_name") ?? "Marketing pharmacy";
-  const latitude = num(pharmacy, "captured_latitude");
-  const longitude = num(pharmacy, "captured_longitude");
+type VenueFiling = {
+  brickId: string | null;
+  geography: { areaCode: string | null; regionCode: string | null; source: string };
+};
 
-  // The pharmacy's own area first; the customer's when the shop row carries none.
-  const areaId = num(pharmacy, "area_id") ?? num(customer, "area_id");
-  let marketingAreaCode: string | null = null;
-  if (areaId !== null) {
-    const { data } = await supabase.from("areas").select("code").eq("id", areaId).maybeSingle();
-    marketingAreaCode = text(data as Row | null, "code");
-  }
-  const codeRow = pair?.codeRow ?? null;
+/** Where the photo itself says the venue is: its own pin first, the code or the marketing area after it. */
+async function fileByPhoto(input: { codeRow: Row | null; latitude: number | null; longitude: number | null; marketingAreaCode: string | null }): Promise<VenueFiling | "brick_map_unavailable"> {
+  const { codeRow, latitude, longitude, marketingAreaCode } = input;
   const resolved = await resolveDirectOrderGeography({
     mappedAreaCode: text(codeRow, "mapped_area_code"),
     mappedBrickId: text(codeRow, "mapped_brick_id"),
@@ -476,6 +471,43 @@ async function createDirectOrderVenueFromMarketing(input: {
     : geography.brickId
       ? { brickId: geography.brickId, brickName: null, distanceKm: null }
       : await suggestBrickForCapture({ areaCode: geography.areaCode, latitude, longitude });
+  return { brickId: brick.brickId, geography };
+}
+
+/**
+ * The columns that keep a location nobody photographed. One that IS the point its sheet address led to says
+ * so, and is then read again with it; any other came from Marketing.
+ */
+async function recordLocationColumns(pharmacy: Row, pair: { customerCode: string; distributorCode: string }, now: string): Promise<Row> {
+  const latitude = num(pharmacy, "captured_latitude");
+  const longitude = num(pharmacy, "captured_longitude");
+  const pin = [...(await loadDistributorAddressPins([pair], { maxLookups: 0 })).pins.values()]
+    .find((point) => point.latitude === latitude && point.longitude === longitude);
+  return {
+    record_address: text(pharmacy, "captured_address"),
+    record_latitude: latitude,
+    record_located_at: pin?.locatedAt ?? text(pharmacy, "captured_at") ?? now,
+    record_location_source: pin ? "distributor_address" : "marketing",
+    record_longitude: longitude,
+  };
+}
+
+async function createDirectOrderVenueFromMarketing(input: {
+  customer: Row;
+  link: Row;
+  pharmacy: Row;
+  pair: { distributorCode: string; customerCode: string; codeRow: Row } | null;
+  /** Null for a pharmacy that stands on its record. */
+  photo: Row | null;
+  trigger: string;
+}): Promise<string | "brick_map_unavailable" | "no_venue_photo"> {
+  const supabase = getSupabaseAdmin();
+  const { customer, link, pharmacy, pair, photo } = input;
+  const pharmacyId = String(pharmacy.id);
+  const venueType: VenueType = normalizeVenueType(pharmacy.venue_type);
+  const pharmacyName = text(pharmacy, "display_name") ?? "Marketing pharmacy";
+  const latitude = num(pharmacy, "captured_latitude");
+  const longitude = num(pharmacy, "captured_longitude");
 
   // Is the code really in the master? Only then is it linked, and only then is the venue trusted.
   let masterPair: { distributorCode: string; customerCode: string; geo: Row } | null = null;
@@ -489,6 +521,26 @@ async function createDirectOrderVenueFromMarketing(input: {
       .maybeSingle();
     if (mapRow) masterPair = { distributorCode: pair.distributorCode, customerCode: pair.customerCode, geo: mapRow as Row };
   }
+
+  // With no photo the master's own row is the whole proof: without it nothing crosses.
+  if (!photo && !masterPair) return "no_venue_photo";
+
+  // The pharmacy's own area first; the customer's when the shop row carries none.
+  const areaId = num(pharmacy, "area_id") ?? num(customer, "area_id");
+  let marketingAreaCode: string | null = null;
+  if (areaId !== null) {
+    const { data } = await supabase.from("areas").select("code").eq("id", areaId).maybeSingle();
+    marketingAreaCode = text(data as Row | null, "code");
+  }
+  const filing: VenueFiling | "brick_map_unavailable" = photo || !masterPair
+    ? await fileByPhoto({ codeRow: pair?.codeRow ?? null, latitude, longitude, marketingAreaCode })
+    // A point read from an address never files a venue: the master says where its code is.
+    : {
+        brickId: text(masterPair.geo, "brick_id"),
+        geography: { areaCode: text(masterPair.geo, "area_code"), regionCode: text(masterPair.geo, "region_code"), source: "master_code" },
+      };
+  if (filing === "brick_map_unavailable") return filing;
+  const { brickId, geography } = filing;
 
   const { data: contactData } = await supabase
     .from("marketing_customer_contacts")
@@ -507,6 +559,7 @@ async function createDirectOrderVenueFromMarketing(input: {
   );
   const now = new Date().toISOString();
   const trusted = masterPair !== null;
+  const recordLocation = !photo && masterPair ? await recordLocationColumns(pharmacy, masterPair, now) : {};
 
   let venueId: string | null = null;
   for (let attempt = 0; attempt < 4 && !venueId; attempt += 1) {
@@ -515,7 +568,7 @@ async function createDirectOrderVenueFromMarketing(input: {
       .insert({
         active: true,
         area_code: geography.areaCode,
-        brick_id: brick.brickId,
+        brick_id: brickId,
         created_by_hr_id: ownerHrId || null,
         doctor_name: doctorName,
         entry_source: "marketing_transfer",
@@ -523,6 +576,7 @@ async function createDirectOrderVenueFromMarketing(input: {
         pharmacy_name: pharmacyName,
         phoenix_pharmacy_code: buildMarketingVenuePhoenixCode(text(pharmacy, "pharmacy_code"), pharmacyId, attempt),
         probation_started_at: trusted ? null : now,
+        ...recordLocation,
         region_code: geography.regionCode,
         trust_state: trusted ? "trusted" : "provisional",
         trusted_at: trusted ? now : null,
@@ -582,14 +636,15 @@ async function createDirectOrderVenueFromMarketing(input: {
   const reason = [
     "Validated automatically from the Marketing customer validation (owner rule, 2026-10-21).",
     `Customer: ${text(customer, "display_name") ?? String(customer.id)} — ${String(customer.validation_status)}; link ${String(link.validation_status)}.`,
-    geography.source === "photo_pin" && brick.brickId
-      ? `Brick ${brick.brickId} and area ${geography.areaCode} come from the pharmacy photo's own GPS pin.`
+    geography.source === "photo_pin" && brickId
+      ? `Brick ${brickId} and area ${geography.areaCode} come from the pharmacy photo's own GPS pin.`
       : geography.areaCode
         ? `Area ${geography.areaCode} comes from ${geography.source === "master_code" ? "the Phoenix master database" : "the marketing area"}.`
         : "No area could be resolved for this venue.",
   ].join(" ");
 
-  const { error: claimError } = await supabase.from("direct_order_pharmacy_validations").insert({
+  // Nobody photographed a pharmacy that crossed on its record, so it gets no claim that says one did.
+  const { error: claimError } = !photo ? { error: null } : await supabase.from("direct_order_pharmacy_validations").insert({
     captured_accuracy_meters: num(pharmacy, "captured_accuracy_meters"),
     captured_address: text(pharmacy, "captured_address"),
     captured_at: text(pharmacy, "captured_at"),
@@ -632,9 +687,10 @@ async function createDirectOrderVenueFromMarketing(input: {
     entityType: "direct_order_request",
     newValues: {
       areaCode: geography.areaCode,
-      brickId: brick.brickId,
+      brickId,
       marketingCustomerId: String(customer.id),
       marketingPharmacyId: pharmacyId,
+      standsOn: photo ? "photo" : "code_and_location",
       trustState: trusted ? "trusted" : "provisional",
       trigger: input.trigger,
     },

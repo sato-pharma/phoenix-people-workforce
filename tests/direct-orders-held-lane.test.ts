@@ -91,7 +91,7 @@ export function runDirectOrdersHeldLaneTests() {
   // ── Door 1 out of held: validation revives, automatically ───────────────────────────────
   assert.match(
     serviceSource,
-    /await reviveHeldDirectOrdersForPharmacy\(access, input\.pharmacyId\);/,
+    /await reviveHeldDirectOrdersForPharmacy\(access, input\.pharmacyId, /,
     "confirming a pharmacy must revive its held orders — validation is the one door out, with no separate button to forget",
   );
   // The gate moved into the shared helper on 2026-08-08 (both doors out of held run it), so the

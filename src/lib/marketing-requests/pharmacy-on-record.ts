@@ -101,6 +101,10 @@ export function pharmacyRecordGapSentence(check: PharmacyRecordCheck): string | 
   return `The pharmacy is not validated yet: ${[location, code].filter(Boolean).join(", and ")}.`;
 }
 
+/** Beside it on a pharmacy whose location was read from the sheet, so nobody takes it for a capture. */
+export const MARKETING_PHARMACY_SHEET_LOCATION_NOTE =
+  "Its location was found from its address in the distributor sheet.";
+
 /** Stamped on a link released because its pharmacy stands on record. */
 export const MARKETING_PHARMACY_ON_RECORD_NOTE =
   "Pharmacy validated on its record: its location and its Ibn Sina or POS code are on file. No pharmacy photo was taken.";

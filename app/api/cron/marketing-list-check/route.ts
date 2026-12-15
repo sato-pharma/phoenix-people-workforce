@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { validateDirectOrderVenuesOnRecord } from "@/lib/direct-orders/venue-record-validation-service";
 import { clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { completeCustomersFromCrmProof } from "@/lib/marketing-requests/crm-doctor-completion";
 import { runMarketingListCheck } from "@/lib/marketing-requests/crm-list-check";
@@ -7,15 +8,25 @@ import { validatePharmaciesOnRecord } from "@/lib/marketing-requests/pharmacy-on
 import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
+import { refreshDistributorAddressPins } from "@/lib/venues/distributor-address-pin-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 180;
 
 /** What the completions may spend after the list check; whoever is left waits for the next hour. */
 const COMPLETION_BUDGET_MS = 45_000;
-/** And what the pharmacies may spend after them. */
+/** And what the pharmacies may spend after them, and the Direct Orders venues after those. */
 const PHARMACY_BUDGET_MS = 30_000;
+const VENUE_BUDGET_MS = 30_000;
+/**
+ * How many pharmacies nobody has placed may be asked of Google by their sheet address each hour. An answer
+ * is kept, a "no" included, so the few hundred waiting are asked once each and the hour then costs nothing.
+ */
+const PHARMACY_PIN_LOOKUPS = 5;
+const VENUE_PIN_LOOKUPS = 10;
+/** And how many points near their 30th day are read again. */
+const PIN_REFRESHES = 10;
 
 /**
  * Then the customers whose doctor is validated in Phoenix CRM take his location and photo by themselves
@@ -39,13 +50,13 @@ async function completeWaitingCustomers() {
 }
 
 /**
- * Last, the pharmacies: one with a location and an Ibn Sina or POS code Phoenix recognises is validated,
+ * Then the pharmacies: one with a location and an Ibn Sina or POS code Phoenix recognises is validated,
  * and the customers waiting only for it are released (owner, 2026-12-15). After the customers, because a
  * link is released only once its customer holds his half.
  */
 async function settlePharmaciesOnRecord() {
   try {
-    const outcomes = await validatePharmaciesOnRecord({ timeBudgetMs: PHARMACY_BUDGET_MS });
+    const outcomes = await validatePharmaciesOnRecord({ maxPinLookups: PHARMACY_PIN_LOOKUPS, timeBudgetMs: PHARMACY_BUDGET_MS });
     return {
       linksReleased: outcomes.reduce((sum, row) => sum + row.releasedLinkIds.length, 0),
       locationsFilled: outcomes.filter((row) => row.locationFrom !== null).length,
@@ -55,6 +66,40 @@ async function settlePharmaciesOnRecord() {
     logError("Marketing pharmacies could not be validated on their record", {
       error,
       labels: { event: "cron_failed", job: "marketing-pharmacy-on-record" },
+    });
+    return null;
+  }
+}
+
+/**
+ * Last, the Direct Orders venues: one whose customer is already validated in Phoenix CRM or in Marketing, or
+ * whose Ibn Sina or POS code and location are on file, is validated there too (owner, 2026-12-15). After the
+ * pharmacies, so a location this same run gave Marketing is found here.
+ */
+async function settleDirectOrderVenues() {
+  try {
+    const outcomes = await validateDirectOrderVenuesOnRecord({ maxPinLookups: VENUE_PIN_LOOKUPS, timeBudgetMs: VENUE_BUDGET_MS });
+    return {
+      located: outcomes.filter((row) => row.ground === "location").length,
+      validated: outcomes.filter((row) => row.ground !== "location").length,
+    };
+  } catch (error) {
+    logError("Direct-order venues could not be validated on their record", {
+      error,
+      labels: { event: "cron_failed", job: "direct-order-venue-on-record" },
+    });
+    return null;
+  }
+}
+
+/** A point read from Google may be kept 30 days: the oldest are read again, and their copies move with them. */
+async function refreshPins() {
+  try {
+    return await refreshDistributorAddressPins({ limit: PIN_REFRESHES });
+  } catch (error) {
+    logError("The sheet-address points could not be read again", {
+      error,
+      labels: { event: "cron_failed", job: "distributor-address-pin-refresh" },
     });
     return null;
   }
@@ -77,7 +122,9 @@ export async function GET(request: Request) {
     const result = await withDeadMansSwitch("phoenix-marketing-list-check", () => runMarketingListCheck());
     const completion = await completeWaitingCustomers();
     const pharmacies = await settlePharmaciesOnRecord();
-    return NextResponse.json({ checks: result.checks, completion, customers: result.customers, pharmacies, success: true });
+    const directOrderVenues = await settleDirectOrderVenues();
+    const pins = await refreshPins();
+    return NextResponse.json({ checks: result.checks, completion, customers: result.customers, directOrderVenues, pharmacies, pins, success: true });
   } catch (error) {
     logError("Marketing list check failed", {
       error,

@@ -115,6 +115,16 @@ node --env-file-if-exists=.env.local --experimental-strip-types --experimental-s
 - **Done this way first:** عمرو درويش محمد and حسام الصباغ محمد (Mohamed Saad), 15 Dec 2026: both
   `evidence_status` complete, their 3 pharmacy links `system_validated`, the photo credited to Basma Saiid.
 
+### Validate a Direct Orders venue Phoenix already knows ("he is already validated", "it has a code and a location")
+
+- **Nothing to run:** the hourly `marketing-list-check` pass does it, and so does raising an order on the venue.
+  `validateDirectOrderVenuesOnRecord({ dryRun: true, venueIds: [<id>] })` in
+  `src/lib/direct-orders/venue-record-validation-service.ts` answers whether it would, writing nothing.
+- **An empty answer names no reason, so read the venue:** a nursery needs its Phoenix CRM contact declared
+  (`crm_contact_id`) and that doctor validated with a photo; a pharmacy needs a code the sales master holds in the
+  venue's own brick, and a location on file. A venue a person refused or kept held is never validated this way.
+- **Marketing pharmacies that should be in Direct Orders:** `scripts/sync-marketing-venues-to-direct-orders.ts`.
+
 ### Merge a duplicate customer (a doctor saved twice)
 
 - **Run:** `owner-ops.ts merge-customers --survivor <kept customer id> --retired <copy id> --reason "<why: same doctor, same mobile, same pharmacy>"`
