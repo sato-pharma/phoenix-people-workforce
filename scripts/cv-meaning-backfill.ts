@@ -9,6 +9,7 @@
 // so this is for the first fill and after a bulk CV import.
 
 import { refuseArguments } from "./lib/refuse-arguments.mjs";
+import { flushAiCallTraces } from "../src/lib/observability/langfuse-traces.ts";
 import { refreshCvMeaningVectors } from "../src/lib/recruitment/cv-meaning-vectors.ts";
 
 refuseArguments({
@@ -17,5 +18,10 @@ refuseArguments({
     "Reads every CV with no meaning vector, or whose text changed, and stores its vector. Takes no arguments.",
 });
 
-const result = await refreshCvMeaningVectors({ limit: 5_000 });
-console.log(JSON.stringify(result));
+// The AI calls' Langfuse traces are sent before the script ends, a refused call's included.
+try {
+  const result = await refreshCvMeaningVectors({ limit: 5_000 });
+  console.log(JSON.stringify(result));
+} finally {
+  await flushAiCallTraces();
+}
