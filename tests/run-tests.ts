@@ -785,6 +785,7 @@ import { runRepDevelopmentPlanGateTests } from "./rep-development-plan-gate.test
 import { runRepDevelopmentCoachingPolishTests } from "./rep-development-coaching-polish.test.ts";
 import { runRepDevelopmentTrainingManagerActionsTests } from "./rep-development-training-manager-actions.test.ts";
 import { runCoachingOldFormRetiredTests } from "./coaching-old-form-retired.test.ts";
+import { runCoachingReportsPeopleTests } from "./coaching-reports-people.test.ts";
 import { runSalesOthersBucketTests } from "./sales-others-bucket.test.ts";
 import { runSalesRoleMappingTests } from "./sales-role-mapping.test.ts";
 import { runSalesPeriodTests } from "./sales-period.test.ts";
@@ -5193,6 +5194,7 @@ await runTest("Rep Development settings: the overdue days, the reminder switches
 await runTest("Rep Development plan gate: a District Manager owes a Field Coaching Report for every day a rep confirmed with him and a picked reason for every planned day the rep did not, from 2 Jan 2027, and cannot send next week's plan until they are done; the rep, the Training Manager and the second line acknowledge in that order", runRepDevelopmentPlanGateTests);
 await runTest("Rep Development Field Coaching Report polish: it cannot be shared until every skill is rated or N/O, a low score explained and the plan written; it follows up the last visit's actions; Phoenix CRM suggests the calls, specialties and next visit; the Training Manager's board counts planned, shared and owed days per District Manager; the paper prints in the house identity; each working morning a District Manager who owes a report is told which, on the bell and Telegram, never email", runRepDevelopmentCoachingPolishTests);
 await runTest("Rep Development: the Training Manager writes an action for the next visit under each skill from the share until the Training Manager acknowledges, never on product and medical knowledge; the rep and the District Manager read it, the next report shows it again, and nobody else may write it", runRepDevelopmentTrainingManagerActionsTests);
+await runTest("the field coaching list opens on the reps who work here now (15 Dec 2026): a leaver is marked and one choice away, the filters offer only people with a report, Red Zone brings both stored red zones, the export follows the list on screen, and an archived sheet with no name never shows its area as a person", runCoachingReportsPeopleTests);
 await runTest("the old coaching form takes no new reports — create and import refuse with 410, acknowledging an old report still works", runCoachingOldFormRetiredTests);
 await runTest("rls gap closure", runRlsGapClosureTests);
 await runTest("sales others bucket", runSalesOthersBucketTests);

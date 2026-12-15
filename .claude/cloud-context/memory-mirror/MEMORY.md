@@ -22,7 +22,7 @@
 - 🥇 [**"do X" = Claude does it ITSELF, from the code**](when-he-says-do-it-claude-does-it-from-the-code.md) - never his Chrome, never click-by-click unless he asks; the app's own `src/lib` function; LEAVE THE RECIPE in the module's rules so the next session doesn't rediscover it (25 Nov).
 - 🥇 [**a refusal is NAMED, never "can't find the cause"**](a-refusal-is-named-never-unexplained.md) - which of the 5 guards (Claude Code safety check · delete check · app archive bug · Supabase · his C-hooks), the action, the next move.
 - 🔴 [click-by-click asked = HE saves it, Claude never does](never-save-a-production-form-he-asked-steps-for.md) - read production first; never a second save under another name.
-- 🔴 [the Next step box is NOT a notepad](the-next-step-box-must-not-manufacture-the-next-task.md) - he SENDS what is in it. Never a task Claude invented; a shipped feature is DONE.
+- 🥇 [the Next step box stays EMPTY unless something really needs him](the-next-step-box-must-not-manufacture-the-next-task.md) - his word, 15 Dec; he SENDS what is in it: 56% of his prompts were Claude's own words, the root cause of the weekly-limit drain. Never a task Claude invented.
 - 🔴 [hand HIM PowerShell, never bash](commands-handed-to-the-owner-must-be-powershell.md) - his Terminal rejects `&&` before anything runs.
 - 🔴 [fix means fix - no unrequested work](fix-means-fix-no-unrequested-work.md)
 - 🔴 [NEVER approve for the CEO](never-approve-for-the-ceo.md) - he INTERRUPTED his own "approve them both". The work up to the decision is mine; the decision is his.
@@ -34,6 +34,7 @@
 ## Inbox — new notes land here
 
 - 🔴 [Videos: titles English, explanation Egyptian Arabic](videos-titles-in-english-explanation-in-egyptian-arabic.md) - ornamented black; the Phoenix logo fixed, never animated or redrawn; nothing flies.
+- 🔴 [Four tools are OFF by his word](four-rarely-used-tools-are-off-by-his-word.md) - Workflow, ScheduleWakeup, web page publishing, inline charts (15 Dec, usage); not a fault, never re-enable unasked.
 
 
 

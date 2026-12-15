@@ -115,6 +115,8 @@ export type CoachingReportSummaryRow = {
   lineName: string | null;
   maxScore: number;
   medicalRepHrId: string;
+  /** The rep has resigned, was terminated or not renewed. Set by the service from the staff directory. */
+  medicalRepLeft?: boolean;
   medicalRepName: string;
   performanceZone: CoachingPerformanceZone | null;
   reportId: string;
@@ -143,6 +145,8 @@ export type CoachingReportFilters = {
   medicalRepHrId?: string | null;
   month?: number | string | null;
   page?: number | string | null;
+  /** Whose reports: "current", "left" or "all". Missing means everyone (report-people.ts). */
+  people?: string | null;
   performanceZone?: CoachingPerformanceZone | string | null;
   quarter?: number | string | null;
   status?: CoachingReportStatus | string | null;

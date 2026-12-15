@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowUpRight, Download, Filter, Loader2, ListChecks, RotateCcw, Search } from "lucide-react";
+import { ArrowUpRight, Download, Filter, Loader2, RotateCcw, Search } from "lucide-react";
 import Link from "next/link";
 
 import { formatDateOnly } from "@/lib/date-only";
@@ -14,6 +14,13 @@ import {
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PaginationControls } from "@/components/ui/pagination-controls";
+import {
+  coachingAcknowledgementNote,
+  coachingReportPeopleOptions,
+  defaultCoachingReportPeople,
+  type CoachingReportPeople,
+  type CoachingReportsFilterOptions,
+} from "@/lib/coaching/report-people";
 import type {
   CoachingPerformanceZone,
   CoachingReportStatus,
@@ -28,20 +35,11 @@ type FilterOption = {
   value: string;
 };
 
-export type CoachingReportsFilterOptions = {
-  areas: FilterOption[];
-  coaches: FilterOption[];
-  lines: FilterOption[];
-  medicalReps: FilterOption[];
-  teams: FilterOption[];
-};
-
 type CoachingReportsCenterProps = {
-  showSkillsSurveyLink: boolean;
   canExport: boolean;
-  skillsSurveyHref?: string;
   detailHrefBase?: string;
   filterOptions: CoachingReportsFilterOptions;
+  /** The rows of the default view: the reps who work here now. */
   initialReports: CoachingReportSummaryRow[];
   lockedCoachHrId?: string | null;
   lockedCoachLabel?: string | null;
@@ -55,6 +53,7 @@ type FilterState = {
   lineId: string;
   medicalRepHrId: string;
   month: string;
+  people: CoachingReportPeople;
   performanceZone: string;
   quarter: string;
   status: string;
@@ -76,6 +75,7 @@ const initialFilters: FilterState = {
   lineId: "",
   medicalRepHrId: "",
   month: "",
+  people: defaultCoachingReportPeople,
   performanceZone: "",
   quarter: "",
   status: "",
@@ -107,8 +107,9 @@ const statusOptions: { label: string; value: CoachingReportStatus }[] = [
   { label: "Cancelled", value: "cancelled" },
 ];
 
+// No "Critical Red" here: it is stored for analytics only and every badge shows it as the Red Zone, so
+// offering it apart made the Red Zone filter drop reports that read "Red Zone" on screen.
 const zoneOptions: { label: string; value: CoachingPerformanceZone }[] = [
-  { label: "Critical Red", value: "critical_red" },
   { label: "Red Zone", value: "red_zone" },
   { label: "Yellow Zone", value: "yellow_zone" },
   { label: "Green Zone", value: "green_zone" },
@@ -166,16 +167,22 @@ function SelectField({
   label,
   onChange,
   options,
+  required = false,
   value,
+  wide = false,
 }: {
   disabled?: boolean;
   label: string;
   onChange: (value: string) => void;
-  options: FilterOption[];
+  options: readonly FilterOption[];
+  /** The choice always has a value, so no "All" row. */
+  required?: boolean;
   value: string;
+  /** A person's name needs the whole row on a phone. */
+  wide?: boolean;
 }) {
   return (
-    <label className="block">
+    <label className={cn("block min-w-0", wide && "col-span-2 xl:col-span-1")}>
       <span className="text-phx-xs font-black uppercase tracking-[0.16em] text-phx-ink-soft">{label}</span>
       <SearchableSelect
         className="mt-2 w-full px-3 disabled:text-phx-ink-faint"
@@ -183,7 +190,7 @@ function SelectField({
         onChange={(event) => onChange(event.target.value)}
         value={value}
       >
-        <option value="">All</option>
+        {required ? null : <option value="">All</option>}
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
@@ -247,10 +254,14 @@ function detailHrefFor(base: string, reportId: string) {
 
 const REPORTS_PAGE_SIZE = 25;
 
+const peopleSummary: Record<CoachingReportPeople, string> = {
+  all: ", of everyone, those who have left included.",
+  current: " of reps who work here now.",
+  left: " of reps who have left the company.",
+};
+
 export function CoachingReportsCenter({
-  showSkillsSurveyLink,
   canExport,
-  skillsSurveyHref = "/coaching/skills-survey",
   detailHrefBase = "/coaching",
   filterOptions,
   initialReports,
@@ -262,6 +273,9 @@ export function CoachingReportsCenter({
     ...initialFilters,
     coachHrId: lockedCoachHrId ?? "",
   }));
+  // What the list on screen was read with. The export follows it, never a choice not applied yet, so the
+  // workbook always holds the reports he is looking at.
+  const [appliedFilters, setAppliedFilters] = useState<FilterState>(filters);
   const [error, setError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -275,21 +289,39 @@ export function CoachingReportsCenter({
 
   const pageReports = reports.slice(page * REPORTS_PAGE_SIZE, (page + 1) * REPORTS_PAGE_SIZE);
 
-  const years = useMemo(() => {
-    const values = new Set(reports.map((report) => String(report.coachingYear)).filter(Boolean));
-    values.add(String(new Date().getFullYear()));
-    return [...values].sort((left, right) => Number(right) - Number(left));
-  }, [reports]);
+  // Only the people the "People" choice would show: a leaver picked under "Working now" finds nothing.
+  const repOptions = useMemo(
+    () =>
+      filterOptions.medicalReps
+        .filter((option) => filters.people === "all" || option.left === (filters.people === "left"))
+        .map((option) => ({
+          label: option.left && filters.people === "all" ? `${option.label} · Left` : option.label,
+          value: option.value,
+        })),
+    [filterOptions.medicalReps, filters.people],
+  );
+  const hasUnappliedChanges = (Object.keys(filters) as (keyof FilterState)[]).some(
+    (key) => filters[key] !== appliedFilters[key],
+  );
 
   const updateFilter = (key: keyof FilterState, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
   };
 
-  const applyFilters = async () => {
+  const updatePeople = (people: CoachingReportPeople) => {
+    setFilters((current) => {
+      const rep = filterOptions.medicalReps.find((option) => option.value === current.medicalRepHrId);
+      const repStaysListed = !rep || people === "all" || rep.left === (people === "left");
+      return { ...current, medicalRepHrId: repStaysListed ? current.medicalRepHrId : "", people };
+    });
+  };
+
+  const loadReports = async (nextFilters: FilterState) => {
     setIsLoading(true);
     setError(null);
     try {
-      setReports(await fetchReports(filters, lockedCoachHrId));
+      setReports(await fetchReports(nextFilters, lockedCoachHrId));
+      setAppliedFilters(nextFilters);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load coaching reports.");
     } finally {
@@ -303,22 +335,14 @@ export function CoachingReportsCenter({
       coachHrId: lockedCoachHrId ?? "",
     };
     setFilters(reset);
-    setIsLoading(true);
-    setError(null);
-    try {
-      setReports(await fetchReports(reset, lockedCoachHrId));
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Unable to load coaching reports.");
-    } finally {
-      setIsLoading(false);
-    }
+    await loadReports(reset);
   };
 
   const exportExcel = async () => {
     setIsExporting(true);
     setError(null);
     try {
-      const params = buildExportParams(filters, lockedCoachHrId);
+      const params = buildExportParams(appliedFilters, lockedCoachHrId);
       const response = await fetch(`/api/coaching/reports/export?${params.toString()}`, {
         headers: {
           Accept: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -350,7 +374,7 @@ export function CoachingReportsCenter({
       <Card className={cn(adminPanelClassName, "p-5 sm:p-6")}>
         <AdminSectionHeader
           title="Report search"
-          description="Filter by employee, coach, organization structure, date, status, and performance zone."
+          description="The list opens on the reps who work here now. Choose People to read the reports of those who have left."
           action={
             lockedCoachHrId ? (
               <span className="rounded-full border border-phx-warn-line bg-phx-warn-bg px-3 py-1.5 text-xs font-black text-phx-warn">
@@ -361,12 +385,21 @@ export function CoachingReportsCenter({
         />
 
         <div className={cn(adminInsetPanelClassName, "mt-5 p-4")}>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 items-end gap-x-3 gap-y-4 xl:grid-cols-4">
+            <SelectField
+              label="People"
+              onChange={(value) => updatePeople(value as CoachingReportPeople)}
+              options={coachingReportPeopleOptions}
+              required
+              value={filters.people}
+              wide
+            />
             <SelectField
               label="Medical Rep"
               onChange={(value) => updateFilter("medicalRepHrId", value)}
-              options={filterOptions.medicalReps}
+              options={repOptions}
               value={filters.medicalRepHrId}
+              wide
             />
             <SelectField
               disabled={Boolean(lockedCoachHrId)}
@@ -374,6 +407,7 @@ export function CoachingReportsCenter({
               onChange={(value) => updateFilter("coachHrId", value)}
               options={filterOptions.coaches}
               value={filters.coachHrId}
+              wide
             />
             <SelectField
               label="Line"
@@ -400,7 +434,7 @@ export function CoachingReportsCenter({
               value={filters.status}
             />
             <SelectField
-              label="Performance Zone"
+              label="Zone"
               onChange={(value) => updateFilter("performanceZone", value)}
               options={zoneOptions}
               value={filters.performanceZone}
@@ -425,7 +459,7 @@ export function CoachingReportsCenter({
             <SelectField
               label="Year"
               onChange={(value) => updateFilter("year", value)}
-              options={years.map((year) => ({ label: year, value: year }))}
+              options={filterOptions.years}
               value={filters.year}
             />
             <label className="block">
@@ -452,7 +486,7 @@ export function CoachingReportsCenter({
             <button
               className="inline-flex items-center justify-center gap-2 rounded-full bg-phx-ink px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_40px_rgba(15,23,42,0.16)] transition hover:bg-phx-accent disabled:cursor-not-allowed disabled:opacity-60"
               disabled={isLoading}
-              onClick={applyFilters}
+              onClick={() => loadReports(filters)}
               type="button"
             >
               {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
@@ -467,6 +501,9 @@ export function CoachingReportsCenter({
               <RotateCcw className="h-4 w-4" />
               Reset
             </button>
+            {hasUnappliedChanges && !isLoading ? (
+              <p className="self-center text-sm text-phx-ink-soft">Press Apply Filters to bring your changes into the list.</p>
+            ) : null}
           </div>
         </div>
       </Card>
@@ -479,7 +516,10 @@ export function CoachingReportsCenter({
               Coaching reports center
             </h2>
             <p className="mt-1 text-sm leading-6 text-phx-ink-soft">
-              {reports.length} report{reports.length === 1 ? "" : "s"} in the current view.
+              {reports.length} report{reports.length === 1 ? "" : "s"}{peopleSummary[appliedFilters.people]}
+                {appliedFilters.people === "current" && filterOptions.leftReportCount > 0
+                  ? ` ${filterOptions.leftReportCount} more belong to reps who have left: choose them under People.`
+                  : ""}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -499,15 +539,6 @@ export function CoachingReportsCenter({
                 Export Excel
               </button>
             ) : null}
-            {showSkillsSurveyLink ? (
-              <Link
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-phx-accent px-4 py-2 text-sm font-black text-white shadow-[0_14px_34px_rgba(249,115,22,0.20)] transition hover:bg-phx-accent-hover"
-                href={skillsSurveyHref}
-              >
-                <ListChecks className="h-4 w-4" />
-                Team Coaching Skills Survey
-              </Link>
-            ) : null}
           </div>
         </div>
 
@@ -521,17 +552,8 @@ export function CoachingReportsCenter({
                 No coaching reports found.
               </h3>
               <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-phx-ink-soft">
-                Try adjusting the filters. New coaching is recorded in the Team Coaching Skills Survey.
+                Try other filters. New field coaching reports are written in Rep Development.
               </p>
-              {showSkillsSurveyLink ? (
-                <Link
-                  className="mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-phx-accent px-5 py-2.5 text-sm font-black text-white shadow-[0_18px_42px_rgba(249,115,22,0.22)] transition hover:bg-phx-accent-hover"
-                  href={skillsSurveyHref}
-                >
-                  <ListChecks className="h-4 w-4" />
-                  Team Coaching Skills Survey
-                </Link>
-              ) : null}
             </div>
           </div>
         ) : (
@@ -553,7 +575,7 @@ export function CoachingReportsCenter({
                   <th className="px-4 py-3">Report #</th>
                   <th className="px-4 py-3">Medical Rep</th>
                   <th className="px-4 py-3">Coach</th>
-                  <th className="px-4 py-3">Org</th>
+                  <th className="px-4 py-3">Line and area</th>
                   <th className="px-4 py-3">Date</th>
                   <th className="px-4 py-3">Score and zone</th>
                   <th className="px-4 py-3">Status</th>
@@ -568,6 +590,7 @@ export function CoachingReportsCenter({
                     </td>
                     <td className="px-4 py-3">
                       <div className="break-words font-semibold text-phx-ink">{formatEmployeeDisplayName(report.medicalRepName)}</div>
+                      {report.medicalRepLeft ? <div className="text-xs text-phx-ink-soft">Left the company</div> : null}
                     </td>
                     <td className="break-words px-4 py-3 font-semibold text-phx-ink">{formatEmployeeDisplayName(report.coachName)}</td>
                     <td className="px-4 py-3 text-xs text-phx-ink-2">
@@ -582,11 +605,9 @@ export function CoachingReportsCenter({
                     </td>
                     <td className="px-4 py-3">
                       <Badge className={statusClassName(report.status)}>{statusLabel(report.status)}</Badge>
-                      <div className="mt-1">
-                        <Badge className={report.acknowledged ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-600"}>
-                          {report.acknowledged ? "Acknowledged" : "Pending"}
-                        </Badge>
-                      </div>
+                      {coachingAcknowledgementNote(report) ? (
+                        <div className="mt-1 text-xs text-phx-ink-soft">{coachingAcknowledgementNote(report)}</div>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3">
                       <Link
@@ -610,6 +631,7 @@ export function CoachingReportsCenter({
                   <div className="min-w-0">
                     <p className="font-black text-phx-ink">{report.reportNumber}</p>
                     <p className="mt-1 break-words font-semibold text-phx-ink">{formatEmployeeDisplayName(report.medicalRepName)}</p>
+                    {report.medicalRepLeft ? <p className="text-xs text-phx-ink-soft">Left the company</p> : null}
                   </div>
                   <Badge className={statusClassName(report.status)}>{statusLabel(report.status)}</Badge>
                 </div>
@@ -624,15 +646,18 @@ export function CoachingReportsCenter({
                     Score: <span className="font-bold text-phx-ink">{formatPercent(report.finalScorePercent)}</span>
                   </p>
                   <p className="text-phx-ink-soft">
-                    Org: <span className="font-bold text-phx-ink">{report.lineName || "—"}</span>
+                    Line and area:{" "}
+                    <span className="font-bold text-phx-ink">
+                      {[report.lineName, report.areaName].filter(Boolean).join(", ") || "—"}
+                    </span>
                   </p>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="min-w-0">
                     <Badge className={zoneClassName(report.performanceZone)}>{zoneLabel(report.performanceZone)}</Badge>
-                    <Badge className={report.acknowledged ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-600"}>
-                      {report.acknowledged ? "Ack" : "Pend"}
-                    </Badge>
+                    {coachingAcknowledgementNote(report) ? (
+                      <p className="mt-1 text-xs text-phx-ink-soft">{coachingAcknowledgementNote(report)}</p>
+                    ) : null}
                   </div>
                   <Link
                     className="inline-flex items-center gap-2 border border-phx-line-strong bg-white px-3 py-1.5 text-xs font-black text-phx-ink shadow-sm transition hover:border-phx-accent/50 hover:text-phx-accent"

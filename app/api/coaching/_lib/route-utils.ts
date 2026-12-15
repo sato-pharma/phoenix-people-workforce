@@ -229,6 +229,7 @@ export function filtersFromRequest(request: Request): CoachingReportFilters {
     medicalRepHrId: optionalSearchParam(searchParams, "medicalRepHrId"),
     month: optionalNumericParam(searchParams, "month"),
     page: optionalNumericParam(searchParams, "page"),
+    people: optionalSearchParam(searchParams, "people"),
     performanceZone: optionalSearchParam(searchParams, "performanceZone") as CoachingPerformanceZone | undefined,
     quarter: optionalNumericParam(searchParams, "quarter"),
     status: optionalSearchParam(searchParams, "status") as CoachingReportStatus | undefined,
