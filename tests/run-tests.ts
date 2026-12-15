@@ -3509,6 +3509,7 @@ import { runPhotonGeocoderTests } from "./photon-geocoder.test.ts";
 import { runMapArabicTextTests } from "./map-arabic-text.test.ts";
 import { runAiModerationAndSecondReaderTests } from "./ai-moderation-and-second-reader.test.ts";
 import { runIndexAdviceAndPgauditTests } from "./index-advice-and-pgaudit.test.ts";
+import { runApiConnectionsKeepNoSavedQueriesTests } from "./api-connections-keep-no-saved-queries.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13722,6 +13723,7 @@ await runTest("Photon, the free OpenStreetMap geocoder (15 Dec 2026): the outsta
 await runTest("Arabic on the maps reads the right way round (15 Dec 2026): the map engine loads the same-origin right-to-left shaper once and lazily, and every brick name inside an English sentence on Territory Management and in the residence reasons is isolated, so its brackets and kilometres stay put", runMapArabicTextTests);
 await runTest("OpenAI Moderation screens Phoenix Support before Claude; Workers AI is the second meaning reader, in its own space", runAiModerationAndSecondReaderTests);
 await runTest("index advice + pgaudit (audit logs DDL and roles only, the capture builds nothing, and only pg_cron runs it: index_advisor's DEALLOCATE ALL broke the API's pooled connection on 15 Dec 2026, so no code calls it and service_role cannot)", runIndexAdviceAndPgauditTests);
+await runTest("PostgREST keeps no prepared statements: saved plans on 29 pooled connections ran production out of memory on 15 Dec 2026", runApiConnectionsKeepNoSavedQueriesTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

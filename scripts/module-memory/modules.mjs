@@ -2398,10 +2398,11 @@ export const MODULES = [
       "app/api/cron/db-health-snapshot/**",
       "scripts/index-advice.mjs",
       "scripts/lib/index-advice.mjs",
-      "supabase/migrations/*{index_advice,pgaudit}*",
+      "supabase/migrations/*{index_advice,pgaudit,saved_queries}*",
       "tests/index-advice-and-pgaudit*",
+      "tests/api-connections-keep-no-saved-queries*",
     ],
-    keywords: ["index advisor", "index_advisor", "index advice", "hypopg", "pgaudit", "slow query", "slow queries", "pg_stat_statements"],
+    keywords: ["index advisor", "index_advisor", "index advice", "hypopg", "pgaudit", "slow query", "slow queries", "pg_stat_statements", "prepared statement", "database memory", "database restart"],
     tables: ["pg_index_advice", "pg_stat_statements_snapshots"],
   },
   // 🔴 SPLIT, 2026-11-01, FOR THE REASON `phoenix-crm-approvals` RECORDS: `database` measured a 4,014-byte
