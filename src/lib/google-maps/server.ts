@@ -368,6 +368,68 @@ export async function googleGeocodeAddress(address: string): Promise<LatLng | nu
   return { lat, lng };
 }
 
+/** A lookup whose "nothing there" is an answer to keep and whose failure is not. */
+export type GooglePointAnswer = { status: "found"; lat: number; lng: number } | { status: "none" } | { status: "failed" };
+
+/**
+ * Where one Egyptian address leads, asked in Arabic and inside Egypt only. Unlike
+ * {@link googleGeocodeAddress} it tells "Google does not know this address" from "Google could not be
+ * asked": a refused key answers HTTP 200 with no results, and a caller that stores its answers
+ * (`distributor-address-pin-service.ts`) must never keep that as a verdict. Never throws.
+ */
+export async function googleLocateEgyptianAddress(address: string): Promise<GooglePointAnswer> {
+  const key = getServerKey();
+  if (!key || !address.trim()) return { status: "failed" };
+  const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
+  url.searchParams.set("address", address);
+  url.searchParams.set("components", "country:EG");
+  url.searchParams.set("language", "ar");
+  url.searchParams.set("region", "eg");
+  url.searchParams.set("key", key);
+  try {
+    const response = await fetch(url.toString(), { cache: "no-store", signal: AbortSignal.timeout(GOOGLE_MAPS_TIMEOUT_MS) });
+    if (!response.ok) return { status: "failed" };
+    const payload = (await response.json()) as {
+      results?: Array<{ geometry?: { location?: { lat?: number; lng?: number } }; types?: string[] }>;
+      status?: string;
+    };
+    if (payload.status === "ZERO_RESULTS") return { status: "none" };
+    if (payload.status !== "OK") return { status: "failed" };
+    const top = payload.results?.[0];
+    const lat = Number(top?.geometry?.location?.lat ?? Number.NaN);
+    const lng = Number(top?.geometry?.location?.lng ?? Number.NaN);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { status: "none" };
+    // "Somewhere in Egypt" is Google's way of not knowing the address.
+    return isCountryLevelGeocode({ lat, lng, types: top?.types }) ? { status: "none" } : { lat, lng, status: "found" };
+  } catch {
+    return { status: "failed" };
+  }
+}
+
+/**
+ * Where one listing stands today, by its place id. "none" is Google saying the listing is gone (404, or
+ * an id it no longer accepts); every other refusal is "failed". Asks for the location alone. Never throws.
+ */
+export async function googlePlaceLocation(placeId: string): Promise<GooglePointAnswer> {
+  const key = getServerKey();
+  if (!key || !placeId.trim()) return { status: "failed" };
+  try {
+    const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
+      cache: "no-store",
+      headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "location" },
+      signal: AbortSignal.timeout(GOOGLE_MAPS_TIMEOUT_MS),
+    });
+    if (response.status === 404) return { status: "none" };
+    if (!response.ok) return { status: "failed" };
+    const payload = (await response.json()) as { location?: { latitude?: number; longitude?: number } };
+    const lat = Number(payload.location?.latitude ?? Number.NaN);
+    const lng = Number(payload.location?.longitude ?? Number.NaN);
+    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng, status: "found" } : { status: "failed" };
+  } catch {
+    return { status: "failed" };
+  }
+}
+
 function extractAddressComponent(
   components: Array<{ long_name?: string; short_name?: string; types?: string[] }> | undefined,
   targetTypes: string[],

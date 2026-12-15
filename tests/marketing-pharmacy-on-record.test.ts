@@ -4,11 +4,12 @@ import { readFileSync } from "node:fs";
 import type { AccessContext } from "../src/lib/auth/permissions.ts";
 import type { EmployeeDirectoryRow } from "../src/lib/employees/employee-directory.ts";
 import { getMarketingCustomerPhoto } from "../src/lib/marketing-requests/customer-photo-service.ts";
-import { checkPharmacyOnRecord, MARKETING_PHARMACY_ON_RECORD_NOTE, pharmacyRecordGapLabel, pharmacyRecordGapSentence } from "../src/lib/marketing-requests/pharmacy-on-record.ts";
-import { agreedLocation, validatePharmaciesOnRecord, type PharmacyLocationFound } from "../src/lib/marketing-requests/pharmacy-on-record-service.ts";
+import { checkPharmacyOnRecord, MARKETING_PHARMACY_ON_RECORD_NOTE, MARKETING_PHARMACY_SHEET_LOCATION_NOTE, pharmacyRecordGapLabel, pharmacyRecordGapSentence } from "../src/lib/marketing-requests/pharmacy-on-record.ts";
+import { validatePharmaciesOnRecord } from "../src/lib/marketing-requests/pharmacy-on-record-service.ts";
 import { createMarketingValidationRecord, MARKETING_PAST_LIMIT_NOTE, resolveMarketingValidationRecordStatus } from "../src/lib/marketing-requests/service.ts";
 import { MARKETING_MANUAL_HOLD_MARKER, type MarketingValidationInput } from "../src/lib/marketing-requests/types.ts";
 import { placesAnUnplacedPharmacy } from "../src/lib/marketing-requests/validation-save-gate.ts";
+import { agreedLocation, type PharmacyLocationFound } from "../src/lib/venues/pharmacy-location-on-file.ts";
 import { registryModuleRow, withPostgrestStandIn, writesTo, writtenRow, type Row, type Seen, type StandIn } from "./support/postgrest-stand-in.ts";
 
 /**
@@ -161,6 +162,23 @@ export async function runMarketingPharmacyOnRecordTests() {
   await pass({ ...directOrders(SHOP.lat), marketing_pharmacies: [unplaced()], direct_order_pharmacy_distributor_codes: [{ customer_code: "4471", distributor_code: "PS", pharmacy_id: "do-1" }] }, ({ outcomes }) =>
     assert.deepEqual(outcomes, [], "the same number at the other distributor is another pharmacy"));
 
+  // Nobody in Phoenix has been there: the point its address in the distributor's sheet leads to (owner, same
+  // day: "we can pin accurate location to it from its address that came in the distributor sheet").
+  const sheet: Tables = {
+    distributor_address_pins: [{ customer_code: "0000004471", distributor_code: "IS", google_place_id: "place-google-1", latitude: SHOP.lat, located_at: "2026-12-15T10:00:00+00:00", longitude: SHOP.lon, sheet_address: "12 شارع بورسعيد سبورتنج", sheet_name: "شوكت", verdict: "pinned" }],
+    geo_locations: [{ geocode_status: "success", latitude: 31.216, longitude: 29.957, source_key: "BR-1", source_type: "brick_centroid" }],
+    source_of_sales_bricks: [{ brick_id: "BR-1", brick_name: "سبورتنج" }],
+    source_of_sales_customer_map: [{ active: true, address: "12 شارع بورسعيد سبورتنج", brick_id: "BR-1", customer_code: "0000004471", customer_name: "شوكت", distributor_code: "IS" }],
+  };
+  await pass({ ...sheet, marketing_pharmacies: [unplaced()] }, ({ outcomes, tables }) => {
+    assert.equal(outcomes[0]?.locationFrom, "distributor_address");
+    const [row] = tables.marketing_pharmacies;
+    assert.deepEqual([row.captured_latitude, row.captured_at, row.validation_status], [SHOP.lat, null, "system_validated"], "validated, with no capture time nobody has");
+    assert.ok(String(row.validation_notes).includes(MARKETING_PHARMACY_SHEET_LOCATION_NOTE), "and its record says where the location came from");
+  });
+  await pass({ ...sheet, ...directOrders(31.2159), marketing_pharmacies: [unplaced()] }, ({ outcomes }) =>
+    assert.equal(outcomes[0]?.locationFrom, "direct_orders", "a location somebody took always comes first"));
+
   // ---- what keeps waiting, with nothing written --------------------------------------------------------
   const waits = async (label: string, over: Tables) =>
     pass(over, ({ outcomes, seen }) => {
@@ -299,5 +317,5 @@ export async function runMarketingPharmacyOnRecordTests() {
     cron.indexOf("await completeWaitingCustomers()") > 0 && cron.indexOf("await completeWaitingCustomers()") < cron.indexOf("await settlePharmaciesOnRecord()"),
     "the pharmacies come after the customers, because a link is released only once its customer holds his half",
   );
-  assert.match(cron, /validatePharmaciesOnRecord\(\{ timeBudgetMs: PHARMACY_BUDGET_MS \}\)[\s\S]*catch \(error\)[\s\S]*return null;/, "a fault here never fails the list check");
+  assert.match(cron, /validatePharmaciesOnRecord\(\{ maxPinLookups: PHARMACY_PIN_LOOKUPS, timeBudgetMs: PHARMACY_BUDGET_MS \}\)[\s\S]*catch \(error\)[\s\S]*return null;/, "a fault here never fails the list check");
 }

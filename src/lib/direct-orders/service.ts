@@ -118,6 +118,14 @@ import {
   type DirectOrderHoldConflict,
   type DirectOrderHoldGround,
 } from "@/lib/direct-orders/hold-decision";
+import {
+  isCustomerProofClaim,
+  ownCapturedLocation,
+  provenRecordCode,
+  VENUE_VALIDATED_ON_CODE_NOTE,
+  venueWaitsForItsRecord,
+  type VenueClaimRow,
+} from "@/lib/direct-orders/venue-record-validation";
 import { checkDirectOrderGeography, type DirectOrderPhotoTerritory } from "@/lib/direct-orders/geography-check";
 import { loadBrickCentroids, resolveBrickForPoint } from "@/lib/crm/brick-geo";
 import { refreshSharedTradeCounterparties } from "@/lib/crm/shared-windows";
@@ -907,11 +915,12 @@ async function attachCodeOwnership(pharmacy: DirectOrderPharmacy): Promise<Direc
   if (pairs.length === 0) return [];
   try {
     const supabase = getSupabaseAdmin();
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("direct_order_pharmacy_distributor_codes")
       .select("pharmacy_id, distributor_code, customer_code")
       .in("customer_code", [...new Set(pairs.map((pair) => pair.customerCode))])
       .neq("pharmacy_id", pharmacy.id);
+    if (error) throw error;
     const owners = new Map<string, string>();
     for (const row of (data ?? []) as Array<Record<string, unknown>>) {
       owners.set(`${String(row.distributor_code ?? "").toLowerCase()}|${String(row.customer_code ?? "")}`, String(row.pharmacy_id));
@@ -1663,6 +1672,50 @@ export async function confirmDirectOrderPharmacyFromInvoiceValidation(
 }
 
 /**
+ * Confirm a venue from what Phoenix already holds about it (owner, 2026-12-15: "to be placed once is
+ * enough"). The caller is `venue-record-validation-service.ts`, which writes the proof first.
+ *
+ * Nobody presses this, so it is as narrow as the invoice door above: it reads the proof again here, from
+ * the rows themselves, and refuses a venue that has none. A venue a person refused or ruled held, a merged
+ * or inactive one and a wholesaler are refused by the same test the caller used, read afresh, so a ruling
+ * made while the caller was working wins.
+ */
+export async function confirmDirectOrderPharmacyOnRecord(pharmacyId: string): Promise<void> {
+  const supabase = getSupabaseAdmin();
+  const [venues, claimRead, recordRead] = await Promise.all([
+    loadPharmaciesByIds([pharmacyId]),
+    supabase
+      .from("direct_order_pharmacy_validations")
+      .select("id, status, validation_route, decided_by_hr_id, decision_notes, storage_path, captured_at, captured_latitude, captured_longitude")
+      .eq("pharmacy_id", pharmacyId),
+    supabase
+      .from("direct_order_pharmacies")
+      .select("merged_into_pharmacy_id, record_location_source")
+      .eq("id", pharmacyId)
+      .maybeSingle(),
+  ]);
+  if (claimRead.error) throw claimRead.error;
+  if (recordRead.error) throw recordRead.error;
+  const pharmacy = venues.get(pharmacyId);
+  const record = recordRead.data as { merged_into_pharmacy_id?: string | null; record_location_source?: string | null } | null;
+  const claims = (claimRead.data ?? []) as VenueClaimRow[];
+  if (!pharmacy || !venueWaitsForItsRecord({ ...pharmacy, mergedIntoPharmacyId: record?.merged_into_pharmacy_id ?? null }, claims)) {
+    throw new Error("This venue is not waiting to be validated on its record.");
+  }
+  const customerProof = claims.find(isCustomerProofClaim) ?? null;
+  const codeStands =
+    venueRequiresDistributorCode(pharmacy.venueType) &&
+    (Boolean(record?.record_location_source) || ownCapturedLocation(claims) !== null) &&
+    provenRecordCode(pharmacy.brickId, await attachCodeOwnership(pharmacy)) !== null;
+  if (!customerProof && !codeStands) throw new Error("Nothing on file validates this venue.");
+  await markDirectOrderPharmacyVerified(systemAccessContext, {
+    pharmacyId,
+    onRecord: customerProof?.decision_notes ?? VENUE_VALIDATED_ON_CODE_NOTE,
+  });
+  pingDirectOrderSheet("pharmacy_verified");
+}
+
+/**
  * Mark a pharmacy REJECTED — examined and found not to be real.
  *
  * A separate, deliberate act, and specifically NOT a consequence of rejecting a validation.
@@ -1793,7 +1846,7 @@ export async function rejectDirectOrderPharmacy(
 /**
  * The pharmacy write itself, with NO role check of its own.
  *
- * Two callers, authorized two different ways, which is exactly why the check cannot live in here:
+ * Its callers are authorized in different ways, which is exactly why the check cannot live in here:
  * {@link acknowledgeDirectOrderPharmacy} (the standalone registry action) gates on holding Super
  * Admin, while the approval flow gates on *being the assigned approver of the confirming rung* —
  * a District Manager can never reach it, but the SFE Manager whose rung this is must.
@@ -1803,7 +1856,8 @@ export async function rejectDirectOrderPharmacy(
  */
 async function markDirectOrderPharmacyVerified(
   access: AccessContext,
-  input: { pharmacyId: string },
+  /** `onRecord`: why Phoenix validated it itself, when no person did ({@link confirmDirectOrderPharmacyOnRecord}). */
+  input: { onRecord?: string; pharmacyId: string },
 ): Promise<void> {
   const supabase = getSupabaseAdmin();
   const { data: before } = await supabase
@@ -1841,13 +1895,13 @@ async function markDirectOrderPharmacyVerified(
     entityId: `pharmacy:${input.pharmacyId}`,
     oldValues: { verificationStatus: (before as { verification_status?: string }).verification_status ?? null },
     newValues: { verificationStatus: "verified" },
-    summary: `Direct-order venue acknowledged by ${access.hrId ?? "unknown"}.`,
+    summary: input.onRecord ? `Direct-order venue: ${input.onRecord}` : `Direct-order venue acknowledged by ${access.hrId ?? "unknown"}.`,
   });
 
   // Validation is the ONE door out of `held` (spec B6). Every order parked on this pharmacy
   // revives the moment somebody with authority confirms the identity — no separate button,
   // no second decision to forget.
-  await reviveHeldDirectOrdersForPharmacy(access, input.pharmacyId);
+  await reviveHeldDirectOrdersForPharmacy(access, input.pharmacyId, input.onRecord ? "Phoenix, from what it holds on file" : null);
 }
 
 /**
@@ -2025,11 +2079,16 @@ async function moveHeldDirectOrdersIntoChain(
 }
 
 /** Door 1: the pharmacy passed validation. Unchanged behaviour — now a thin wrapper. */
-async function reviveHeldDirectOrdersForPharmacy(access: AccessContext, pharmacyId: string): Promise<void> {
+async function reviveHeldDirectOrdersForPharmacy(
+  access: AccessContext,
+  pharmacyId: string,
+  /** Who validated it when no person did; the audit line would otherwise say "by unknown". */
+  validatedBy: string | null,
+): Promise<void> {
   await moveHeldDirectOrdersIntoChain(access, pharmacyId, {
     actionKey: "revive_held",
     eventType: "revived",
-    auditSummary: (actor) => `Direct order revived after pharmacy validation by ${actor} — entering the chain at step 1.`,
+    auditSummary: (actor) => `Direct order revived after pharmacy validation by ${validatedBy ?? actor} — entering the chain at step 1.`,
     eventMessage: "Pharmacy validated — request entered the approval chain at step 1.",
     noticeTitle: "Direct order released — pharmacy validated",
     noticeSuffix: "The pharmacy passed validation; the request is now with its first approver.",
@@ -3661,6 +3720,12 @@ export async function updateDirectOrderPharmacyDetails(
     newValues: patch,
     summary: `Direct-order venue details updated by ${access.hrId ?? "unknown"}.`,
   });
+
+  // Saying which customer a venue is may be all it waited for: he is already validated, so it is too.
+  if (patch.crm_contact_id) {
+    const { validateDirectOrderVenueOnRecordQuietly } = await import("@/lib/direct-orders/venue-record-validation-service");
+    await validateDirectOrderVenueOnRecordQuietly(input.pharmacyId);
+  }
 }
 
 /**
@@ -4456,6 +4521,17 @@ export async function submitDirectOrder(
   if (autoLink.linked) {
     pharmacies = await loadPharmaciesByIds([input.pharmacyId]);
     pharmacy = pharmacies.get(input.pharmacyId) ?? pharmacy;
+  }
+
+  // A venue Phoenix already knows is validated here, so its first order is not parked for a proof that is
+  // on file (owner, 2026-12-15: "to be placed once is enough"). Before the hold decision, for the same
+  // reason the code repair above is. Never throws, and reads only what Phoenix itself holds.
+  if (pharmacy.verificationStatus === "pending_review") {
+    const { validateDirectOrderVenueOnRecordQuietly } = await import("@/lib/direct-orders/venue-record-validation-service");
+    if (await validateDirectOrderVenueOnRecordQuietly(input.pharmacyId)) {
+      pharmacies = await loadPharmaciesByIds([input.pharmacyId]);
+      pharmacy = pharmacies.get(input.pharmacyId) ?? pharmacy;
+    }
   }
 
   // The HELD fork (spec B6, reworked 2026-08-08). A pharmacy nothing vouches for parks the order
