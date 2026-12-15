@@ -75,6 +75,7 @@ import {
 } from "@/lib/phoenix-crm/server/access";
 import { numberOrNull, textOrNull, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { readsPotentialOnCustomerPage } from "@/lib/phoenix-crm/server/customer-potential-board";
+import { loadCodesOnFile } from "@/lib/phoenix-crm/server/pharmacy-details";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { lineProductsByFamily, type LineProductFamily } from "@/lib/phoenix-crm/server/products";
 import {
@@ -174,7 +175,8 @@ async function readPotentials(customerId: string): Promise<Row[]> {
  * Every pharmacy with a known location inside the box: a Phoenix CRM pharmacy's pin, a marketing
  * pharmacy's captured location, and a direct-order pharmacy's validation photo (its captured reading when
  * the photo carries none). A marketing pharmacy linked to a direct-order pharmacy carries that pharmacy's
- * Sato code. A box about 3 km across holds tens of pharmacies, so the reads are not paged.
+ * Sato code. Each one says whether it is VALIDATED: `recommendPharmacies` offers only those, while
+ * `matchDirectOrderPharmacy` still reads them all. A box about 3 km across holds tens of pharmacies, so the reads are not paged.
  *
  * The marketing and direct-order reads are Direct Orders' own (`@/lib/direct-orders/pharmacy-sightings`):
  * outside its tables Phoenix CRM reads only the organogram, people's names and the product list.
@@ -213,7 +215,11 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
   const venueByMarketing = await readMarketingDirectOrderVenues(marketingRows.map((row) => row.id));
 
   const directOrderIds = new Set<string>([...venueByMarketing.values(), ...validationRows.map((row) => row.pharmacyId).filter(Boolean)]);
-  const directOrders = await loadDirectOrderPharmacyRefs([...directOrderIds]);
+  const [directOrders, codesOnFile] = await Promise.all([
+    loadDirectOrderPharmacyRefs([...directOrderIds]),
+    // A CRM pharmacy is validated by its location and a distributor code; its pin alone is not enough.
+    loadCodesOnFile(((crm.data ?? []) as Row[]).map((row) => String(row.id))),
+  ]);
 
   const sightings: PharmacySighting[] = [];
   for (const row of (crm.data ?? []) as Row[]) {
@@ -225,6 +231,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       lon: Number(row.pharmacy_pin_lon),
       directOrderPharmacyId: null,
       satoCode: null,
+      validated: codesOnFile.has(String(row.id)),
     });
   }
   for (const row of marketingRows) {
@@ -237,6 +244,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       lon: row.lon,
       directOrderPharmacyId: linkedPharmacy?.id ?? null,
       satoCode: linkedPharmacy?.code ?? null,
+      validated: row.validated || linkedPharmacy?.verified === true,
     });
   }
   const seenLinks = new Set<string>();
@@ -253,6 +261,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
       directOrderPharmacyId: textOrNull(row.direct_order_pharmacy_id),
       satoCode: textOrNull(row.sato_code),
       linkKey: key,
+      validated: Boolean(textOrNull(row.sato_code) ?? textOrNull(row.pharma_overseas_code) ?? textOrNull(row.ibn_sina_code)),
     });
   }
   const seenDirect = new Set<string>();
@@ -264,7 +273,7 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
     const lon = photo ? Number(row.photoLon) : Number(row.capturedLon);
     if (!isUsableFix(lat, lon)) continue;
     seenDirect.add(pharmacy.id);
-    sightings.push({ kind: "direct_order", id: pharmacy.id, name: pharmacy.name || row.claimedName, lat, lon, directOrderPharmacyId: pharmacy.id, satoCode: pharmacy.code });
+    sightings.push({ kind: "direct_order", id: pharmacy.id, name: pharmacy.name || row.claimedName, lat, lon, directOrderPharmacyId: pharmacy.id, satoCode: pharmacy.code, validated: pharmacy.verified });
   }
   return sightings;
 }
@@ -448,7 +457,7 @@ export async function linkCustomerPharmacies(
     const near = new Map(recommendPharmacies(sightings, clinics, new Set(), 1000).map((candidate) => [candidate.key, candidate]));
     for (const pick of picks) {
       const candidate = near.get(pick);
-      if (!candidate) throw validationError("One of the pharmacies you chose is no longer near this customer. Reload the page.");
+      if (!candidate) throw validationError("One of the pharmacies you chose is no longer offered for this customer. Reload the page.");
       const key = linkKeyOf(candidate);
       if (linkedKeys.has(key) || keys.has(key)) throw conflictError(`${candidate.name} is already linked to this customer.`, "phoenix_crm_pharmacy_linked");
       keys.add(key);

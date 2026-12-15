@@ -385,7 +385,7 @@ function AddPharmacies({ onChanged, props, view }: { onChanged: () => void; prop
       </p>
       {view.recommended.length > 0 ? (
         <div className="grid min-w-0 gap-2">
-          <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Known pharmacies within 1,500 m</p>
+          <p className="text-phx-sm font-black uppercase tracking-[0.12em] text-slate-500">Validated pharmacies within 1,500 m</p>
           {view.recommended.map((entry) => {
             const chosen = picks.includes(entry.key);
             return (
@@ -401,7 +401,7 @@ function AddPharmacies({ onChanged, props, view }: { onChanged: () => void; prop
           })}
         </div>
       ) : (
-        <p className="break-words text-sm font-semibold text-slate-500">{"No known pharmacy is within 1,500 m of this customer's clinics. Add one by hand."}</p>
+        <p className="break-words text-sm font-semibold text-slate-500">{"No validated pharmacy is within 1,500 m of this customer's clinics. Add one by hand."}</p>
       )}
       {byHand ? (
         <div className="grid min-w-0 gap-3 border border-slate-200 bg-slate-50 px-3 py-3">
