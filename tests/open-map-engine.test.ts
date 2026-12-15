@@ -120,6 +120,19 @@ export function runOpenMapEngineTests(): void {
   assert.match(folder, /\.classList\.remove\("maplibregl-compact-show"\)/, "it folds the credit, never removes it");
   assert.match(engine, /this\.native\.once\("load", foldCreditOnPhones\)/, "it folds once the map has loaded");
 
+  // ── 4e. The map box keeps its edge ─────────────────────────────────────────────────────────────────
+  // React owns a map box's className. Territory Management's Full screen rewrites it, which wiped MapLibre's
+  // `maplibregl-map` class (the overflow: hidden that clips the map), and on leaving Full screen the brick pins
+  // spilled out over the legend above the map (production, 15 Dec 2026). The engine puts the class back.
+  const keeper = engine.slice(engine.indexOf("this.keepEdge = "), engine.indexOf("byElement.set(element, this);"));
+  assert.ok(keeper.length > 0, "the engine watches every map box for its edge class");
+  assert.match(engine, /const MAP_EDGE_CLASS = "maplibregl-map";/, "the edge is MapLibre's own clipping class");
+  assert.match(keeper, /new MutationObserver\(/, "a change to the box's class is seen the moment it happens");
+  assert.match(keeper, /element\.classList\.add\(MAP_EDGE_CLASS\)/, "and the clipping class is put straight back");
+  assert.match(keeper, /observe\(element, \{ attributeFilter: \["class"\], attributes: true \}\)/, "it watches only the class, nothing else on the box");
+  const release = engine.slice(engine.indexOf("release(): void {"), engine.indexOf("whenStyled(run: () => void): void {"));
+  assert.match(release, /this\.keepEdge\?\.disconnect\(\);\s*this\.native\.remove\(\);/, "a released map stops watching before MapLibre takes its class off");
+
   // ── 5. The pinned version ──────────────────────────────────────────────────────────────────────────
   const version = (JSON.parse(read("package.json")) as { dependencies: Record<string, string> }).dependencies["maplibre-gl"];
   assert.match(version ?? "", /^5\.\d+\.\d+$/, "maplibre-gl is an exact 5.x (6.x cannot find its worker inside a bundled chunk)");
