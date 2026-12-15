@@ -208,6 +208,29 @@ export function fieldCoachingSkillOwner(skillKey: string): string {
     : competencyTrainingOwners.trainingManager;
 }
 
+/**
+ * THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (Salma Labib, 15 Dec 2026: "I don't only want to
+ * acknowledge, I want to tell him what to do with it at the next visit"). One short text per skill,
+ * read by the Medical Rep and the District Manager on the report, and shown to the District Manager
+ * again beside the same skill when the next report is written.
+ */
+export const fieldCoachingActionLabels = {
+  write: "Action for the next visit",
+  read: "Training Manager: action for the next visit",
+  lastVisit: "The Training Manager asked for this at the last visit",
+  heading: "Training Manager's actions for the next visit",
+  lead: "Write under each skill what to work on at the next visit. The Medical Rep and the District Manager read it as soon as you send it. You can change it until you acknowledge the report.",
+  productManager: "The line's Product Manager follows up product and medical knowledge.",
+} as const;
+
+/** The most one skill's action holds. */
+export const FIELD_COACHING_ACTION_MAX = 600;
+
+/** The skills the Training Manager writes an action for: every one but the Product Manager's. */
+export const fieldCoachingActionSkillKeys: ReadonlySet<string> = new Set(
+  fieldCoachingSections.flatMap((section) => section.skills.map((skill) => skill.key)).filter((key) => !fieldCoachingProductManagerSkills.has(key)),
+);
+
 // ─── 2. MR Competency Survey ──────────────────────────────────────────────────
 
 export const competencySurveyTitle = "MR Competency Survey";

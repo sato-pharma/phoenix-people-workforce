@@ -323,6 +323,26 @@ export async function runRepDevelopmentNotifyTests() {
     assert.equal(notices[0].audience, "hr");
     assert.match(notices[0].actionUrl, /report=report-9/, "the notice opens that very report");
   }
+  // The Training Manager's actions for the next visit (Salma Labib, 15 Dec 2026) reach the two who work on them.
+  {
+    const sentByHer = event("coachingActionsSent", { actorHrId: TRAINING, actorName: "Salma Trainer", report: "report-9" });
+    assert.deepEqual(repDevelopmentEventRecipients(sentByHer, coachingDoor), [MANAGER, REP], "the actions reach the District Manager and the rep");
+    assert.deepEqual(
+      repDevelopmentEventRecipients(sentByHer, { openToReps: false, trainingManagerHrIds: [TRAINING] }),
+      [MANAGER],
+      "the coaching door closed: the District Manager alone",
+    );
+    const notices = repDevelopmentEventNotices(sentByHer, { ...coachingDoor, today: "2026-12-12" });
+    const [toManager, toRep] = notices;
+    assert.deepEqual(notices.map((notice) => [notice.eventType, notice.audience]), [
+      ["coaching_actions_sent", "manager"],
+      ["coaching_actions_sent", "rep"],
+    ]);
+    assert.equal(toManager.title, "What to work on with Rami Rep at the next coaching visit");
+    assert.match(toManager.message, /^Salma Trainer wrote what to work on with Rami Rep at the next coaching visit/);
+    assert.match(toRep.message, /^Salma Trainer wrote what to work on at your next coaching visit/, "the rep is spoken to himself");
+    for (const notice of notices) assert.match(notice.actionUrl, /report=report-9/, "the notice opens that very report");
+  }
   {
     const { deps, sent, reads } = fakeDeps({ coachingOpenToReps: true });
     await notifyRepDevelopmentEvent(event("coachingShared"), deps);

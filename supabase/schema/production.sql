@@ -74569,6 +74569,9 @@ CREATE TABLE public.rep_field_coaching_reports (
     not_held_reason_code text,
     off_plan_reason_code text,
     off_plan_reason text,
+    tm_actions jsonb DEFAULT '{}'::jsonb NOT NULL,
+    tm_actions_at timestamp with time zone,
+    tm_actions_by text,
     CONSTRAINT rep_field_coaching_reports_action_plan_array CHECK ((jsonb_typeof(action_plan) = 'array'::text)),
     CONSTRAINT rep_field_coaching_reports_calls CHECK (((calls_observed IS NULL) OR ((calls_observed >= 0) AND (calls_observed <= 60)))),
     CONSTRAINT rep_field_coaching_reports_not_held_reason_code_check CHECK (((not_held_reason_code IS NULL) OR (not_held_reason_code = ANY (ARRAY['rep_on_leave'::text, 'manager_leave_or_sick'::text, 'meeting_or_training'::text, 'changed_with_approval'::text, 'other'::text])))),
@@ -74635,6 +74638,12 @@ COMMENT ON COLUMN public.rep_field_coaching_reports.off_plan_reason_code IS 'Set
 --
 
 COMMENT ON COLUMN public.rep_field_coaching_reports.off_plan_reason IS 'The words of off_plan_reason_code: its label, or the text typed for Other.';
+
+--
+-- Name: COLUMN rep_field_coaching_reports.tm_actions; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON COLUMN public.rep_field_coaching_reports.tm_actions IS 'The Training Manager''s action for the next visit, one text per skill key; closed by the Training Manager''s acknowledgement.';
 
 --
 -- Name: rep_performance_appraisals; Type: TABLE; Schema: public; Owner: postgres

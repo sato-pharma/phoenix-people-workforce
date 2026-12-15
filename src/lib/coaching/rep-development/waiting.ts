@@ -26,6 +26,8 @@ export const repDevelopmentSaveEventKinds = [
   "appraisalSigned",
   /** The rep acknowledged a Field Coaching Report: the Training Manager acknowledges next. */
   "coachingRepAcknowledged",
+  /** The Training Manager wrote actions for the next visit under the skills: the rep and the District Manager work on them. */
+  "coachingActionsSent",
   /** The Training Manager acknowledged a Field Coaching Report: the second line acknowledges next. */
   "coachingTrainingManagerAcknowledged",
 ] as const;

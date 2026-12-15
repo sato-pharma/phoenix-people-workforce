@@ -344,6 +344,7 @@ function runThePaper() {
     ],
     specialties: "Pediatrics",
     territory: "Nasr City",
+    tmActions: {},
     visitDate: VISIT,
     visitType: "coaching",
   };

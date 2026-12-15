@@ -25,6 +25,11 @@
 //     tracker above every report; Print writes Salma's three pages in the house identity (print.ts);
 //   - every change is kept in this browser until the report is saved, and offered back on reopening.
 //
+// THE TRAINING MANAGER'S ACTION UNDER EACH SKILL (Salma Labib, 15 Dec 2026): from the share until the
+// Training Manager acknowledges, a box under every skill says what to work on at the next visit (never
+// product and medical knowledge, the Product Manager's). The rep and the District Manager read it under
+// the skill and on the Plan step; the District Manager's next report shows it beside the same skill.
+//
 // Every word comes from vocabulary.ts. The shell is the one form design (FormWizard).
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -51,8 +56,11 @@ import {
   buildFollowUp,
   fieldCoachingTrend,
   formatScore,
+  listTrainingManagerActions,
+  normalizeTrainingManagerActions,
   previousFieldCoachingReport,
   priorityAreaLines,
+  sameTrainingManagerActions,
   suggestFieldCoachingPriorities,
   summarizeFieldCoaching,
   unratedSkillsOfSection,
@@ -74,6 +82,9 @@ import type { FieldCoachingPrefill } from "@/lib/coaching/rep-development/prefil
 import { fieldCoachingPrintHtml } from "@/lib/coaching/rep-development/print";
 import type { FieldCoachingReportView, RepDevelopmentRecord } from "@/lib/coaching/rep-development/service";
 import {
+  FIELD_COACHING_ACTION_MAX,
+  fieldCoachingActionLabels,
+  fieldCoachingActionSkillKeys,
   fieldCoachingChainSteps,
   fieldCoachingFollowUpLabels,
   fieldCoachingFollowUpOutcomes,
@@ -201,6 +212,20 @@ function SkillRating({
       </div>
       <p className={cn("mt-1 text-xs font-semibold", level ? "text-slate-700" : "text-slate-400")}>
         {level ? `${level.score} · ${level.label}` : notObserved ? fieldCoachingNotObserved.label : "Not rated yet"}
+      </p>
+    </div>
+  );
+}
+
+// ─── The Training Manager's action under a skill ───────────────────────────────
+
+/** An action somebody reads: whose it is, then the words. */
+function ActionNote({ label, text }: { label: string; text: string }) {
+  return (
+    <div className="min-w-0 border-l-2 border-orange-500 pl-3">
+      <p className="break-words text-phx-2xs font-black uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-6 text-slate-900 [unicode-bidi:plaintext]" dir="auto">
+        {text}
       </p>
     </div>
   );
@@ -452,6 +477,17 @@ function readDraft(raw: string | null): { savedAt: string; state: DraftState } |
   }
 }
 
+/** The Training Manager's unsent actions, kept on this device the same way. */
+function readActionsDraft(raw: string | null): { savedAt: string; actions: TextMap } | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { savedAt?: unknown; actions?: unknown };
+    return typeof parsed.savedAt === "string" ? { actions: normalizeTrainingManagerActions(parsed.actions), savedAt: parsed.savedAt } : null;
+  } catch {
+    return null;
+  }
+}
+
 function savedAtLabel(iso: string): string {
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return "";
@@ -491,6 +527,8 @@ function ReportEditor({
   const [nextVisitDate, setNextVisitDate] = useState(report?.nextVisitDate ?? "");
   const [followUpFocus, setFollowUpFocus] = useState(report?.followUpFocus ?? "");
   const [repComments, setRepComments] = useState(report?.repComments ?? "");
+  const [tmActions, setTmActions] = useState<TextMap>(() => ({ ...(report?.tmActions ?? {}) }));
+  const [tmTouched, setTmTouched] = useState(false);
   const [offPlanCode, setOffPlanCode] = useState("");
   const [offPlanOther, setOffPlanOther] = useState("");
   const [prefill, setPrefill] = useState<FieldCoachingPrefill | null>(null);
@@ -501,6 +539,11 @@ function ReportEditor({
   const canComment = Boolean(report?.canComment);
   const canTmAcknowledge = Boolean(report?.canTmAcknowledge);
   const canSecondLineAcknowledge = Boolean(report?.canSecondLineAcknowledge);
+  // The Training Manager writes an action under each skill; everybody else reads what was sent.
+  const canWriteTmActions = Boolean(report?.canWriteTmActions);
+  const sentTmActions = report?.tmActions ?? {};
+  const shownTmActions = canWriteTmActions ? tmActions : sentTmActions;
+  const tmActionsChanged = canWriteTmActions && !sameTrainingManagerActions(normalizeTrainingManagerActions(tmActions), sentTmActions);
   const readOnly = !canEdit;
   const firstShare = canEdit && !report?.sharedAt;
   const summary = useMemo(() => summarizeFieldCoaching(scores), [scores]);
@@ -614,6 +657,26 @@ function ReportEditor({
     return () => window.clearTimeout(timer);
   }, [draftJson, draftKey, touched]);
 
+  // ─── The Training Manager's unsent actions in this browser ───
+  const actionsDraftKey = canWriteTmActions && report ? `phx:fcr-tm-actions:${report.id}` : null;
+  const storedActions = readActionsDraft(useStoredDraft(actionsDraftKey));
+  const offerActions = Boolean(actionsDraftKey && storedActions && !tmTouched && !sameTrainingManagerActions(storedActions.actions, sentTmActions));
+
+  useEffect(() => {
+    if (!actionsDraftKey || !tmTouched) return;
+    const timer = window.setTimeout(
+      () => writeDraft(actionsDraftKey, JSON.stringify({ actions: tmActions, savedAt: new Date().toISOString() })),
+      500,
+    );
+    return () => window.clearTimeout(timer);
+  }, [actionsDraftKey, tmActions, tmTouched]);
+
+  const restoreActions = () => {
+    if (!storedActions) return;
+    setTmTouched(true);
+    setTmActions(storedActions.actions);
+  };
+
   const restoreDraft = () => {
     if (!storedDraft) return;
     const state = storedDraft.state;
@@ -718,8 +781,30 @@ function ReportEditor({
     if (saved) onClose(acknowledge ? "You acknowledged the report." : "Your comments are saved.");
   };
 
+  /** Sends the actions as they stand; true once they are saved. */
+  const sendTmActions = async (): Promise<boolean> => {
+    if (!report) return false;
+    const saved = await save("coaching", "tm-actions", { actions: tmActions, reportId: report.id });
+    if (!saved) return false;
+    if (actionsDraftKey) writeDraft(actionsDraftKey, null);
+    return true;
+  };
+
+  const saveTmActions = async () => {
+    const none = listTrainingManagerActions(tmActions).length === 0;
+    if (await sendTmActions()) {
+      onClose(
+        none
+          ? "The actions are taken back. Nobody is told."
+          : `Your actions are sent to ${record.rep.name} and ${report?.coachName ?? "the District Manager"}.`,
+      );
+    }
+  };
+
   const acknowledgeInChain = async () => {
     if (!report) return;
+    // Actions written and not sent yet go first: the acknowledgement closes them.
+    if (canTmAcknowledge && tmActionsChanged && !(await sendTmActions())) return;
     const saved = await save("coaching", canTmAcknowledge ? "tm-acknowledge" : "second-line-acknowledge", { reportId: report.id });
     if (saved) onClose("You acknowledged the report.");
   };
@@ -761,6 +846,7 @@ function ReportEditor({
       })),
       specialties,
       territory,
+      tmActions: shownTmActions,
       visitDate,
       visitType,
     });
@@ -803,13 +889,22 @@ function ReportEditor({
         Acknowledge
       </button>
     </>
-  ) : (canTmAcknowledge || canSecondLineAcknowledge) && step === STEPS.length ? (
-    <button className={phxButtonAccentClassName} disabled={busy} onClick={() => void acknowledgeInChain()} type="button">
-      {busy ? "Saving" : "Acknowledge"}
-    </button>
+  ) : canWriteTmActions || canTmAcknowledge || canSecondLineAcknowledge ? (
+    <>
+      {canWriteTmActions ? (
+        <button className={phxButtonPrimaryClassName} disabled={busy || !tmActionsChanged} onClick={() => void saveTmActions()} type="button">
+          {busy ? "Saving" : "Send the actions"}
+        </button>
+      ) : null}
+      {(canTmAcknowledge || canSecondLineAcknowledge) && step === STEPS.length ? (
+        <button className={phxButtonAccentClassName} disabled={busy} onClick={() => void acknowledgeInChain()} type="button">
+          {busy ? "Saving" : "Acknowledge"}
+        </button>
+      ) : null}
+    </>
   ) : null;
 
-  const badge = readOnly ? (
+  const badge = readOnly && !canWriteTmActions ? (
     <span className="inline-flex w-fit items-center gap-1.5 border border-slate-200 bg-slate-50 px-2.5 py-1 text-phx-2xs font-black uppercase tracking-[0.18em] text-slate-500">
       <Lock className="h-3.5 w-3.5 text-orange-500" />
       Read only
@@ -859,6 +954,22 @@ function ReportEditor({
           </span>
         </div>
       ) : null}
+      {offerActions && storedActions ? (
+        <div className="flex flex-col gap-3 border border-l-4 border-slate-200 border-l-orange-500 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 break-words text-sm text-slate-800">
+            <span className="font-black">Actions not sent yet on this device</span>
+            {savedAtLabel(storedActions.savedAt) ? ` from ${savedAtLabel(storedActions.savedAt)}` : ""}. Bring them back?
+          </p>
+          <span className="flex shrink-0 flex-wrap gap-2">
+            <button className={phxButtonPrimaryClassName} onClick={restoreActions} type="button">
+              Bring them back
+            </button>
+            <button className={phxButtonGhostClassName} onClick={() => actionsDraftKey && writeDraft(actionsDraftKey, null)} type="button">
+              Discard
+            </button>
+          </span>
+        </div>
+      ) : null}
       <FigureStrip>
         <Figure
           label={fieldCoachingLabels.overallAverage}
@@ -888,7 +999,13 @@ function ReportEditor({
         description={`${record.rep.name}. ${fieldCoachingSubtitle}.`}
         error={error}
         footer={<WizardFooter actions={actions} onStepChange={changeStep} step={step} total={STEPS.length} />}
-        footnote="The Medical Representative sees this report only after you share it."
+        footnote={
+          canEdit
+            ? "The Medical Representative sees this report only after you share it."
+            : canWriteTmActions
+              ? "The Medical Rep and the District Manager read your actions as soon as you send them."
+              : undefined
+        }
         header="strip"
         onStepChange={changeStep}
         step={step}
@@ -997,6 +1114,7 @@ function ReportEditor({
         {step === 2 && (
           <div className="space-y-4">
             <ScaleKey />
+            {canWriteTmActions ? <RailNote tone="orange">{fieldCoachingActionLabels.lead}</RailNote> : null}
             {fieldCoachingSections.map((section) => {
               const average = summary.sections.find((entry) => entry.key === section.key)?.average ?? null;
               const open = unratedSkillsOfSection(section.key, scores, notObserved);
@@ -1021,17 +1139,45 @@ function ReportEditor({
                   <div className="divide-y divide-slate-100">
                     {section.skills.map((skill) => {
                       const score = typeof scores[skill.key] === "number" ? scores[skill.key] : null;
+                      const lastAction = shownPrevious?.tmActions[skill.key];
+                      const sentAction = sentTmActions[skill.key];
                       return (
-                        <div key={skill.key} className="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-start md:justify-between">
-                          <p className="min-w-0 break-words pt-0 text-sm font-semibold text-slate-800 md:pt-3">{skill.name}</p>
-                          <SkillRating
-                            disabled={readOnly}
-                            name={skill.name}
-                            notObserved={notObservedSet.has(skill.key) || (readOnly && score === null)}
-                            onNotObserved={() => markNotObserved([skill.key])}
-                            onScore={(next) => setScore(skill.key, next)}
-                            score={score}
-                          />
+                        <div key={skill.key} className="space-y-3 px-4 py-3">
+                          <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
+                            <p className="min-w-0 break-words pt-0 text-sm font-semibold text-slate-800 md:pt-3">{skill.name}</p>
+                            <SkillRating
+                              disabled={readOnly}
+                              name={skill.name}
+                              notObserved={notObservedSet.has(skill.key) || (readOnly && score === null)}
+                              onNotObserved={() => markNotObserved([skill.key])}
+                              onScore={(next) => setScore(skill.key, next)}
+                              score={score}
+                            />
+                          </div>
+                          {lastAction ? <ActionNote label={fieldCoachingActionLabels.lastVisit} text={lastAction} /> : null}
+                          {canWriteTmActions ? (
+                            fieldCoachingActionSkillKeys.has(skill.key) ? (
+                              <FormField htmlFor={`fcr-tm-action-${skill.key}`} label={fieldCoachingActionLabels.write}>
+                                <textarea
+                                  aria-label={`${skill.name}: ${fieldCoachingActionLabels.write}`}
+                                  className={phxTextareaClassName}
+                                  dir="auto"
+                                  id={`fcr-tm-action-${skill.key}`}
+                                  maxLength={FIELD_COACHING_ACTION_MAX}
+                                  onChange={(event) => {
+                                    setTmTouched(true);
+                                    setTmActions((current) => ({ ...current, [skill.key]: event.target.value }));
+                                  }}
+                                  rows={2}
+                                  value={tmActions[skill.key] ?? ""}
+                                />
+                              </FormField>
+                            ) : (
+                              <p className="text-xs leading-relaxed text-slate-600">{fieldCoachingActionLabels.productManager}</p>
+                            )
+                          ) : sentAction ? (
+                            <ActionNote label={fieldCoachingActionLabels.read} text={sentAction} />
+                          ) : null}
                         </div>
                       );
                     })}
@@ -1201,6 +1347,32 @@ function ReportEditor({
               rows={actionPlan}
               title={fieldCoachingLabels.actionPlan}
             />
+            {listTrainingManagerActions(shownTmActions).length > 0 ? (
+              <div className="border border-slate-200">
+                <FormBlockHeader
+                  action={
+                    report?.tmActionsAt && !tmActionsChanged ? (
+                      <span className="min-w-0 break-words text-xs text-slate-600">
+                        {[report.tmActionsName, formatSignedDay(report.tmActionsAt)].filter(Boolean).join(" · ")}
+                      </span>
+                    ) : canWriteTmActions ? (
+                      <span className="text-xs font-bold text-slate-800">Not sent yet</span>
+                    ) : undefined
+                  }
+                  label={fieldCoachingActionLabels.heading}
+                />
+                <ul className="divide-y divide-slate-100">
+                  {listTrainingManagerActions(shownTmActions).map((entry) => (
+                    <li key={entry.key} className="px-4 py-3">
+                      <p className="break-words text-sm font-black text-slate-900">{entry.name}</p>
+                      <p className="mt-0.5 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800 [unicode-bidi:plaintext]" dir="auto">
+                        {entry.text}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <div className={phxFieldGridClassName}>
               {readOnly ? (
                 <>
@@ -1238,6 +1410,13 @@ function ReportEditor({
           <div className="space-y-5">
             {firstShare ? <ShareChecklist onGo={changeStep} problems={problems} /> : null}
             {canTmAcknowledge ? <RailNote tone="orange">{repDevelopmentAcknowledge.trainingManager}</RailNote> : null}
+            {canWriteTmActions ? (
+              <RailNote>
+                {canTmAcknowledge
+                  ? "Acknowledging closes your actions for the next visit. Any you have written and not sent go out with it."
+                  : "You can send your actions for the next visit now. You acknowledge the report after the Medical Rep does."}
+              </RailNote>
+            ) : null}
             {canSecondLineAcknowledge ? <RailNote tone="orange">{repDevelopmentAcknowledge.secondLine}</RailNote> : null}
             {canComment ? (
               <>
@@ -1546,6 +1725,11 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
                   {report.offPlanReason && !record.viewer.isRep ? (
                     <p className="mt-0.5 break-words text-xs leading-relaxed text-slate-600">Not in the plan: {report.offPlanReason}</p>
                   ) : null}
+                  {Object.keys(report.tmActions).length > 0 ? (
+                    <p className="mt-0.5 break-words text-xs font-bold leading-relaxed text-slate-800">
+                      {fieldCoachingActionLabels.heading}: {Object.keys(report.tmActions).length}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <StatusText className="text-sm" status={report.status} />
@@ -1554,9 +1738,13 @@ export function FieldCoachingReportForm({ record, variant = "portal" }: { record
                       ? "Open"
                       : report.canComment
                         ? "Read and comment"
-                        : report.canTmAcknowledge || report.canSecondLineAcknowledge
-                          ? "Read and acknowledge"
-                          : "Read"}
+                        : report.canWriteTmActions
+                          ? report.canTmAcknowledge
+                            ? "Write actions and acknowledge"
+                            : "Read and write actions"
+                          : report.canTmAcknowledge || report.canSecondLineAcknowledge
+                            ? "Read and acknowledge"
+                            : "Read"}
                   </button>
                 </div>
               </li>

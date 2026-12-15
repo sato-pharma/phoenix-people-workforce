@@ -4,7 +4,8 @@
 //
 //   1. the District Manager submits it (shares it with the rep)
 //   2. the Medical Rep reads it, comments and acknowledges
-//   3. the Training Manager acknowledges — she follows the agreed actions
+//   3. the Training Manager acknowledges — she follows the agreed actions. From the share until then
+//      the Training Manager may write an action for the next visit under each skill (mayWriteTrainingManagerActions)
 //   4. the second line acknowledges — the District Manager's own manager (his Regional Manager, or the
 //      National Sales Manager where there is none), who follows them with the District Manager
 //
@@ -39,6 +40,17 @@ export function fieldCoachingChainStatus(facts: CoachingChainFacts): CoachingCha
 export function mayTrainingManagerAcknowledge(facts: CoachingChainFacts, viewer: { role: string }): boolean {
   if (viewer.role !== "Training Manager" && viewer.role !== "Super Admin") return false;
   return !facts.notHeld && facts.shared && facts.repAcknowledged && !facts.trainingManagerAcknowledged;
+}
+
+/**
+ * The Training Manager (or the Super Admin in that place) writes an action under each skill from the
+ * moment the report is shared, without waiting for the rep's acknowledgement: a rep who never gives
+ * it would go without the guidance. The Training Manager's own acknowledgement closes the actions,
+ * so nothing changes under that signature or the second line's after it.
+ */
+export function mayWriteTrainingManagerActions(facts: CoachingChainFacts, viewer: { role: string }): boolean {
+  if (viewer.role !== "Training Manager" && viewer.role !== "Super Admin") return false;
+  return !facts.notHeld && facts.shared && !facts.trainingManagerAcknowledged;
 }
 
 /**

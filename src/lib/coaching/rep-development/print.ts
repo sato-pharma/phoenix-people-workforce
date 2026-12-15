@@ -11,10 +11,11 @@
 // window and prints it. Nothing is read or written. Pinned by tests/rep-development-coaching-polish.test.ts.
 
 import { systemLegalEntity } from "@/config/system-settings";
-import { formatScore, summarizeFieldCoaching, type FieldCoachingFollowUpItem, type PlanRow } from "@/lib/coaching/rep-development/calculations";
+import { formatScore, listTrainingManagerActions, summarizeFieldCoaching, type FieldCoachingFollowUpItem, type PlanRow } from "@/lib/coaching/rep-development/calculations";
 import { HOUSE_IDENTITY_CSS, houseLetterhead } from "@/lib/hiring-pack/house-identity";
 import { escapeHtml } from "@/lib/hiring-pack/render-shared";
 import {
+  fieldCoachingActionLabels,
   fieldCoachingFollowUpLabels,
   fieldCoachingFollowUpOutcomes,
   fieldCoachingHeaderLabels,
@@ -43,6 +44,8 @@ export type FieldCoachingPrintInput = {
   scores: Readonly<Record<string, number>>;
   notObserved: readonly string[];
   observations: Readonly<Record<string, string>>;
+  /** The Training Manager's action for the next visit, per skill. */
+  tmActions: Readonly<Record<string, string>>;
   followUp: readonly FieldCoachingFollowUpItem[];
   keyStrengths: string;
   priorityAreas: string;
@@ -154,6 +157,7 @@ export function fieldCoachingPrintHtml(input: FieldCoachingPrintInput): string {
     </table>`;
   const firstHalf = fieldCoachingSections.filter((section) => section.number <= 4);
   const secondHalf = fieldCoachingSections.filter((section) => section.number > 4);
+  const tmActions = listTrainingManagerActions({ ...input.tmActions });
   const actions = input.actionPlan.filter((row) => Object.values(row).some((value) => String(value ?? "").trim()));
 
   return `<!DOCTYPE html>
@@ -215,6 +219,16 @@ export function fieldCoachingPrintHtml(input: FieldCoachingPrintInput): string {
     <tr><td class="k">${fieldCoachingLabels.nextVisit}</td><td class="v">${text(day(input.nextVisitDate))}</td></tr>
     <tr><td class="k">${fieldCoachingLabels.followUpFocus}</td><td class="v">${text(input.followUpFocus)}</td></tr>
   </tbody></table>
+  ${
+    tmActions.length === 0
+      ? ""
+      : `<h3>${escapeHtml(fieldCoachingActionLabels.heading)}</h3>
+  <table>
+    <colgroup><col style="width:34%"><col></colgroup>
+    <thead><tr><th>${fieldCoachingLabels.skill}</th><th>${fieldCoachingActionLabels.write}</th></tr></thead>
+    <tbody>${tmActions.map((entry) => `<tr><td>${text(entry.name)}</td><td>${text(entry.text)}</td></tr>`).join("")}</tbody>
+  </table>`
+  }
   <h3>${fieldCoachingLabels.repComments}</h3>
   <p class="note">${text(input.repComments)}</p>
   <h2>Acknowledgements</h2>
