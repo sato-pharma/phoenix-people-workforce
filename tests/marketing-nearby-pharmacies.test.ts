@@ -319,8 +319,8 @@ export function runMarketingNearbyPharmaciesTests() {
     // One area rule for what is offered and what a save accepts, or the box offers a shop the save refuses.
     const marketing = read("src/lib/marketing-requests/service.ts");
     assert.equal(marketing.match(/canReuseMarketingPharmacy\(access, \w+, employeeRows, areaIds\)/g)?.length, 4);
-    assert.equal(marketing.match(/const areaIds = await offeredPharmacyAreaIds\(access, employeeRows\);/g)?.length, 1, "My Venues, shorter when unread");
-    assert.equal(marketing.match(/const areaIds = await reusablePharmacyAreaIds\(access, employeeRows\);/g)?.length, 3, "the box, which never shows a short list as the whole, and the two doors of the save");
+    assert.equal(marketing.match(/const areaIds = await offeredPharmacyAreaIds\(access, employeeRows, \w+\);/g)?.length, 1, "My Venues, shorter when unread");
+    assert.equal(marketing.match(/const areaIds = await reusablePharmacyAreaIds\(access, employeeRows, \w+\);/g)?.length, 3, "the box, which never shows a short list as the whole, and the two doors of the save");
     assert.ok(route.includes("assertMarketingRequestAccess(access)"));
     assert.ok(read("src/lib/marketing-requests/crm-doctor-pick-service.ts").includes("areaCodes: crmCoveredAreaCodes(reach, access)"));
     const pick = read("src/lib/marketing-requests/crm-doctor-pick-service.ts");

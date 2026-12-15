@@ -219,7 +219,7 @@ import { resolveCanonicalActorHrId } from "@/lib/auth/canonical-actor";
 import { viewerMayReopenMarketingRequests } from "@/lib/marketing-requests/reopen-rule";
 import { canCancelMarketingRequest } from "@/lib/marketing-requests/cancel";
 import { pingMarketingRequestSheet } from "@/lib/marketing-requests/sheet-webhook";
-import { applyMasterTerritoryToVenues } from "@/lib/marketing-requests/venue-territory";
+import { applyMasterTerritoryToVenues, areaCodesByIds } from "@/lib/marketing-requests/venue-territory";
 import { pickMarketingRequestAreaId, sellingAreaIdsAmong } from "@/lib/marketing-requests/request-area";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notifyConversationMessage } from "@/lib/conversations/notify";
@@ -6390,22 +6390,27 @@ function canReuseMarketingPharmacy(
 }
 
 /**
- * The areas whose pharmacies this viewer may reuse: the one on his own record and every area he covers. For a
- * rep they are one and the same; a role that only chooses from every area covers none. A manager's record holds
- * a REGION no pharmacy is filed under, so until 2026-12-15 the area half above never reached him: 97 of 97
- * validated doctors showed one manager no pharmacy. Customers keep `viewerAreaIdFor` alone; only pharmacies are shared this way.
+ * Which of the areas these pharmacies are filed under he may reuse from: the one on his own record and every
+ * area he covers. For a rep they are one and the same; a role that only chooses from every area covers none. A
+ * manager's record holds a REGION no pharmacy is filed under, so until 2026-12-15 the area half above never
+ * reached him: 97 of 97 validated doctors showed one manager no pharmacy. Customers keep `viewerAreaIdFor`
+ * alone; only pharmacies are shared this way.
  */
 async function reusablePharmacyAreaIds(
   access: AccessContext,
   employeeRows: EmployeeDirectoryRow[],
+  pharmacies: ReadonlyArray<Pick<MarketingPharmacyDbRow, "area_id">>,
 ): Promise<ReadonlySet<number>> {
+  const ids = new Set<number>(ownPharmacyAreaIds(access, employeeRows));
+  const filedUnder = [...new Set(pharmacies.flatMap((row) => (row.area_id === null || row.area_id === undefined ? [] : [Number(row.area_id)])))]
+    .filter((areaId) => !ids.has(areaId));
+  if (filedUnder.length === 0) return ids;
   const { crmPharmacyReach } = await import("@/lib/marketing-requests/crm-doctor-pick-service");
   const { areaCodes } = await crmPharmacyReach(access);
-  const ids = new Set<number>(ownPharmacyAreaIds(access, employeeRows));
   if (areaCodes.length === 0) return ids;
-  const { data, error } = await getSupabaseAdmin().from("areas").select("id").in("code", areaCodes);
-  if (error) throw error;
-  for (const row of data ?? []) ids.add(Number(row.id));
+  const codeByAreaId = await areaCodesByIds(getSupabaseAdmin(), filedUnder);
+  if (codeByAreaId === null) throw new Error("The areas these pharmacies are filed under could not be read.");
+  for (const [areaId, code] of codeByAreaId) if (areaCodes.includes(code)) ids.add(areaId);
   return ids;
 }
 
@@ -6415,8 +6420,12 @@ function ownPharmacyAreaIds(access: AccessContext, employeeRows: EmployeeDirecto
 }
 
 /** For My Venues, which only offers: when the areas he covers cannot be read it is shorter, never an error. */
-async function offeredPharmacyAreaIds(access: AccessContext, employeeRows: EmployeeDirectoryRow[]) {
-  return reusablePharmacyAreaIds(access, employeeRows).catch((error: unknown) => {
+async function offeredPharmacyAreaIds(
+  access: AccessContext,
+  employeeRows: EmployeeDirectoryRow[],
+  pharmacies: ReadonlyArray<Pick<MarketingPharmacyDbRow, "area_id">>,
+) {
+  return reusablePharmacyAreaIds(access, employeeRows, pharmacies).catch((error: unknown) => {
     console.error("[marketing-pharmacies] the areas this viewer covers could not be read; only the one on record is offered", error);
     return ownPharmacyAreaIds(access, employeeRows);
   });
@@ -6469,7 +6478,7 @@ async function buildReusableMarketingPharmacies(params: {
 
   const employeesByHrId = employeeRowByHrId(employeeRows);
   const viewerHrId = normalizeHrId(access.hrId);
-  const areaIds = await offeredPharmacyAreaIds(access, employeeRows);
+  const areaIds = await offeredPharmacyAreaIds(access, employeeRows, pharmacyRows);
   const visible = pharmacyRows.filter((row) =>
     canReuseMarketingPharmacy(access, row, employeeRows, areaIds),
   );
@@ -6557,8 +6566,9 @@ export async function loadAttachableMarketingPharmaciesNear(
   ]);
   if (near.error) throw near.error;
   // Thrown, not shortened: the box says it could not load, and a doctor's number is never a short count.
-  const areaIds = await reusablePharmacyAreaIds(access, employeeRows);
-  const rows = ((near.data ?? []) as MarketingPharmacyDbRow[]).filter((row) =>
+  const inBox = (near.data ?? []) as MarketingPharmacyDbRow[];
+  const areaIds = await reusablePharmacyAreaIds(access, employeeRows, inBox);
+  const rows = inBox.filter((row) =>
     canReuseMarketingPharmacy(access, row, employeeRows, areaIds)
     && !isCertainWholesalerVenue(row.display_name)
     && venueRequiresDistributorCode(normalizeVenueType(row.venue_type)));
@@ -7236,7 +7246,7 @@ export async function createMarketingValidationRecord(
       const reusable = new Map(candidates
         .filter((row) => row.active !== false && !(row as { merged_into_pharmacy_id?: string | null }).merged_into_pharmacy_id)
         .map((row) => [row.id, row]));
-      const areaIds = await reusablePharmacyAreaIds(access, employeeRows);
+      const areaIds = await reusablePharmacyAreaIds(access, employeeRows, candidates);
       for (const entry of normalized.customers) {
         entry.pharmacies = entry.pharmacies.map((pharmacy, index) => {
           if (pharmacy.existingPharmacyId || pharmacy.vendorCodes.length === 0) return pharmacy;
@@ -7289,7 +7299,7 @@ export async function createMarketingValidationRecord(
       reusedPharmacyIds,
     );
     const rowsById = new Map(rows.map((row) => [row.id, row]));
-    const areaIds = await reusablePharmacyAreaIds(access, employeeRows);
+    const areaIds = await reusablePharmacyAreaIds(access, employeeRows, rows);
     for (const pharmacyId of reusedPharmacyIds) {
       const row = rowsById.get(pharmacyId);
       if (!row) throw notFoundError("That pharmacy was not found.", "pharmacy_not_found");
