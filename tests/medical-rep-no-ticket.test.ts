@@ -31,7 +31,7 @@ const photo: MedicalRepSimpleExpenseAttachment = {
   size: 4,
 };
 const base = {
-  attachments: [photo, photo],
+  attachments: [photo, { ...photo, bytes: Buffer.from("more"), fileName: "trip-2.jpg" }],
   goTicketAmount: 900,
   notes: "Hospital visits",
   returnTicketAmount: 900,

@@ -5,7 +5,10 @@ import { readFileSync } from "node:fs";
 import {
   MEDICAL_REP_MAX_PHOTOS,
   MEDICAL_REP_MIN_PHOTOS,
+  isSameMedicalRepFile,
   medicalRepPhotoProblem,
+  medicalRepRepeatedFileProblem,
+  validateMedicalRepOtherExpenseInput,
   validateMedicalRepSimpleExpenseInput,
   type MedicalRepSimpleExpenseAttachment,
 } from "../src/lib/outstation/medical-rep-expenses.ts";
@@ -17,6 +20,57 @@ const attachment: MedicalRepSimpleExpenseAttachment = {
   fileName: "ticket.jpg",
   size: 6,
 };
+/** A different photo: same type and length, other content. */
+const secondPhoto: MedicalRepSimpleExpenseAttachment = { ...attachment, bytes: Buffer.from("return"), fileName: "return.jpg" };
+
+/**
+ * ONE CLAIM NEVER CARRIES THE SAME PHOTO TWICE (owner, 2026-12-15: "make the rep expense form refuse the
+ * same photo twice"). One photo added twice passed the two-photo minimum, on three claims waiting that
+ * day. Judged by content, never by name; the form and the server share one comparison.
+ */
+function samePhotoTwiceIsRefused() {
+  const trip = {
+    goTicketAmount: 120,
+    notes: "Doctor visit",
+    returnTicketAmount: 130,
+    toLocation: "Mansoura Hospital",
+    tripEndDate: "2026-05-19",
+    tripStartDate: "2026-05-19",
+  };
+  const renamed = { ...attachment, bytes: Buffer.from("ticket"), fileName: "IMG_0002.jpg" };
+  for (const noTicket of [false, true]) {
+    assert.throws(
+      () => validateMedicalRepSimpleExpenseInput({ ...trip, attachments: [attachment, renamed], noTicket }),
+      /same photo is attached twice — every photo must be a different one/,
+      "a new name does not make it a second photo",
+    );
+    assert.throws(
+      () => validateMedicalRepSimpleExpenseInput({ ...trip, attachments: [attachment, secondPhoto, renamed], noTicket }),
+      /same photo is attached twice/,
+      "refused even when two other photos already meet the minimum",
+    );
+  }
+  assert.equal(
+    validateMedicalRepSimpleExpenseInput({ ...trip, attachments: [attachment, { ...secondPhoto, fileName: "ticket.jpg" }] }).attachments.length,
+    2,
+    "two different photos that share a name and a size both stay",
+  );
+
+  const invoice = { amount: 350, expenseDate: "2026-11-20", notes: "Printing" };
+  assert.throws(
+    () => validateMedicalRepOtherExpenseInput({ ...invoice, attachments: [attachment, renamed] }, "2026-11-23"),
+    /same file is attached twice — every file must be a different one/,
+  );
+  assert.equal(validateMedicalRepOtherExpenseInput({ ...invoice, attachments: [attachment, secondPhoto] }, "2026-11-23").attachments.length, 2);
+
+  assert.equal(isSameMedicalRepFile(new Uint8Array([1, 2]), new Uint8Array([1, 2, 3])), false, "a longer file is another file");
+  assert.equal(medicalRepRepeatedFileProblem([], "photo"), null);
+
+  const form = readFileSync(new URL("../src/components/employee-portal/medical-rep-expenses.tsx", import.meta.url), "utf8");
+  assert.ok(form.includes("isSameMedicalRepFile("), "the form compares with the server's own function");
+  assert.match(form, /readNewFile\(shrunk, file\.name, \[\.\.\.attachments, \.\.\.added\], "photo"\)/, "a photo is compared with those on the form and those in the same pick");
+  assert.match(form, /readNewFile\(ready, file\.name, \[\.\.\.invoices, \.\.\.added\], "file"\)/);
+}
 
 /**
  * A PICKED PHOTO IS NEVER TURNED BACK INTO A FILE THROUGH fetch() (17 Nov 2026). The app's
@@ -52,8 +106,9 @@ async function photoDecodesWithoutFetch() {
 
 export async function runMedicalRepExpensesTests() {
   await photoDecodesWithoutFetch();
+  samePhotoTwiceIsRefused();
   const normalized = validateMedicalRepSimpleExpenseInput({
-    attachments: [attachment, attachment],
+    attachments: [attachment, secondPhoto],
     goTicketAmount: 120,
     notes: "Doctor visit in assigned territory",
     returnTicketAmount: 130,
@@ -111,7 +166,7 @@ export async function runMedicalRepExpensesTests() {
   );
   assert.equal(MEDICAL_REP_MIN_PHOTOS, 2, "the owner's minimum is two photos");
   assert.equal(
-    validateMedicalRepSimpleExpenseInput({ ...base, attachments: [attachment, { ...attachment, contentType: "image/png" }] })
+    validateMedicalRepSimpleExpenseInput({ ...base, attachments: [attachment, { ...secondPhoto, contentType: "image/png" }] })
       .attachments.length,
     2,
   );
@@ -129,7 +184,7 @@ export async function runMedicalRepExpensesTests() {
   assert.throws(
     () =>
       validateMedicalRepSimpleExpenseInput({
-        attachments: [attachment, attachment],
+        attachments: [attachment, secondPhoto],
         goTicketAmount: 0,
         notes: "",
         returnTicketAmount: 0,
@@ -143,7 +198,7 @@ export async function runMedicalRepExpensesTests() {
   assert.throws(
     () =>
       validateMedicalRepSimpleExpenseInput({
-        attachments: [attachment, attachment],
+        attachments: [attachment, secondPhoto],
         goTicketAmount: 120,
         notes: "Doctor visit",
         returnTicketAmount: 130,
@@ -157,7 +212,7 @@ export async function runMedicalRepExpensesTests() {
   assert.throws(
     () =>
       validateMedicalRepSimpleExpenseInput({
-        attachments: [attachment, attachment],
+        attachments: [attachment, secondPhoto],
         goTicketAmount: -1,
         notes: "Doctor visit",
         returnTicketAmount: 130,
