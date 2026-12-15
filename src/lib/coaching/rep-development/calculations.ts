@@ -14,6 +14,8 @@ import {
   competencies,
   competencyDiscussionPoints,
   competencyPriorities,
+  FIELD_COACHING_ACTION_MAX,
+  fieldCoachingActionSkillKeys,
   fieldCoachingFollowUpOutcomes,
   fieldCoachingSections,
   teamTnaPriorities,
@@ -134,6 +136,26 @@ export function normalizeNotObserved(input: unknown, scores: RatingMap): string[
   if (!Array.isArray(input)) return [];
   const asked = new Set(input.filter((value): value is string => typeof value === "string"));
   return [...fieldCoachingSkillKeys].filter((key) => asked.has(key) && typeof scores[key] !== "number");
+}
+
+/** The Training Manager's actions as stored or sent: known skills only, never the Product Manager's, none empty. */
+export function normalizeTrainingManagerActions(input: unknown): TextMap {
+  return normalizeTexts(input, fieldCoachingActionSkillKeys, FIELD_COACHING_ACTION_MAX);
+}
+
+/** The same actions, whatever order their skills were written in. */
+export function sameTrainingManagerActions(left: TextMap, right: TextMap): boolean {
+  return [...fieldCoachingActionSkillKeys].every((key) => (left[key] ?? "") === (right[key] ?? ""));
+}
+
+/** The actions with their skills' names, in the paper's order. */
+export function listTrainingManagerActions(actions: TextMap): Array<{ key: string; name: string; text: string }> {
+  return fieldCoachingSections.flatMap((section) =>
+    section.skills.flatMap((skill) => {
+      const text = (actions[skill.key] ?? "").trim();
+      return text ? [{ key: skill.key, name: skill.name, text }] : [];
+    }),
+  );
 }
 
 /** The skill keys of one section that carry neither a score nor a deliberate N/O. */
