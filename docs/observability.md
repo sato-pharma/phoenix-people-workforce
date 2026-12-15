@@ -54,7 +54,7 @@ Since 17 Nov 2026 the app's own error log is the only place an error is recorded
 - **How to tell them apart:** `railway logs <deployment id> --http --json --since <time> --until <time> -f '@path:"/_next/static/chunks/<file>"'`. A REMOVED deployment answers only with an explicit `--since`/`--until`; without them it returns nothing and no error. The row's `release` is the SERVER that took the report, never the build the tab was on.
 - **The retry** (`src/lib/error-monitor/page-file-retry.ts`, 15 Dec 2026): Next's own loader asks twice inside 0.6 s and gives up, and the app then reloaded the page. An early inline script now holds the failure and fetches the file again after 0.3, 1, 2 and 4 seconds; an offline device waits for its connection. A 404 goes straight to the reload (`recoverFromStaleDeployOnce`), because a replaced file never comes back.
 - **It also rescues a first load:** a file lost before the loader was running used to leave the page waiting for ever, with no row at all.
-- **Not covered:** the release switch itself still costs one reload. Keeping the previous release's files available would end that, and is not built.
+- **The release switch** is covered separately: each release keeps the previous one's files (`docs/deployment.md`, "The previous release's page files"), so a 404 is left only where nothing could be copied.
 - **Pinned by** `tests/page-file-retry.test.ts`.
 
 ## What the production request traces found (October 2026)
