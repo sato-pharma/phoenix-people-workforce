@@ -1,8 +1,9 @@
 /**
  * How much interviewing actually happened — the denominator of the interview-to-offer ratio.
  *
- * WHY THIS EXISTS AND WHY IT IS NOT `loadHiringAnalytics`. The hiring-analytics funnel counts its
- * "Interviews" step from `ats_interviews`, the ATS's own interview object. Measured against
+ * WHY THIS EXISTS AND WHY IT IS NOT `loadHiringAnalytics`. The hiring-analytics funnel counted its
+ * interview step from `ats_interviews`, the ATS's own interview object, until 15 December 2026; it now
+ * reads the calendar too, but for a lifetime, and only the people who are candidates. Measured against
  * production (ozucdzovmcqvepbozvqf) on 13 October 2026: `ats_interviews` holds **2 rows** and
  * `ats_interview_bookings` — the Interview Calendar, which is where interviewing is actually
  * arranged — holds **63**, across **58 distinct people**, every one of them inside the last 90
