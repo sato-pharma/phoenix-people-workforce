@@ -368,7 +368,7 @@ async function acrossFromMarketing() {
     const standIn = world(base(over));
     let result!: Awaited<ReturnType<typeof syncMarketingCustomersToDirectOrders>>;
     await withPostgrestStandIn(standIn, async () => {
-      result = await syncMarketingCustomersToDirectOrders({ customerIds: ["cust-1"], trigger: "test" });
+      result = await syncMarketingCustomersToDirectOrders({ customerIds: ["cust-1"], trigger: "backfill" });
     });
     return { result, tables: standIn.tables };
   };

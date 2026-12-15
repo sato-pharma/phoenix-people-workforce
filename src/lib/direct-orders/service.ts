@@ -1700,14 +1700,14 @@ export async function confirmDirectOrderPharmacyOnRecord(pharmacyId: string): Pr
   const record = recordRead.data as { merged_into_pharmacy_id?: string | null; record_location_source?: string | null } | null;
   const claims = (claimRead.data ?? []) as VenueClaimRow[];
   if (!pharmacy || !venueWaitsForItsRecord({ ...pharmacy, mergedIntoPharmacyId: record?.merged_into_pharmacy_id ?? null }, claims)) {
-    throw new Error("This venue is not waiting to be validated on its record.");
+    throw conflictError("This venue is not waiting to be validated on its record.", "venue_not_waiting");
   }
   const customerProof = claims.find(isCustomerProofClaim) ?? null;
   const codeStands =
     venueRequiresDistributorCode(pharmacy.venueType) &&
     (Boolean(record?.record_location_source) || ownCapturedLocation(claims) !== null) &&
     provenRecordCode(pharmacy.brickId, await attachCodeOwnership(pharmacy)) !== null;
-  if (!customerProof && !codeStands) throw new Error("Nothing on file validates this venue.");
+  if (!customerProof && !codeStands) throw conflictError("Nothing on file validates this venue.", "venue_not_on_record");
   await markDirectOrderPharmacyVerified(systemAccessContext, {
     pharmacyId,
     onRecord: customerProof?.decision_notes ?? VENUE_VALIDATED_ON_CODE_NOTE,

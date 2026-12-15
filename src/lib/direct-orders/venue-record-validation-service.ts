@@ -30,6 +30,7 @@ import {
 import { DIRECT_ORDER_EVIDENCE_BUCKET, resolveAreaProximity } from "@/lib/direct-orders/pharmacy-validation";
 import { confirmDirectOrderPharmacyOnRecord } from "@/lib/direct-orders/service";
 import { hrIdForStorage } from "@/lib/hr-id";
+import { notFoundError } from "@/lib/http/api-errors";
 import { chooseCrmDoctorProof, CRM_PROOF_PLACE_COLUMNS, crmDoctorProofs, type CrmDoctorProof } from "@/lib/marketing-requests/crm-doctor-proof";
 import { MARKETING_EVIDENCE_BUCKET } from "@/lib/marketing-requests/evidence-photo-storage";
 import { hasUsableLocation } from "@/lib/marketing-requests/pharmacy-on-record";
@@ -234,7 +235,7 @@ async function writeCustomerClaim(venue: Row, proof: CustomerProof, insideArea: 
   let path = `${String(venue.id)}/${claimId}.jpg`;
   if (proof.source.kind === "crm") {
     const photo = await downloadPlacePhotoById(proof.source.placeId);
-    if (!photo) throw new Error("The customer's Phoenix CRM photo could not be read.");
+    if (!photo) throw notFoundError("The customer's Phoenix CRM photo could not be read.", "customer_photo_unreadable");
     const upload = await supabase.storage.from(bucket).upload(path, photo, { contentType: "image/jpeg", upsert: false });
     if (upload.error) throw upload.error;
   } else {
