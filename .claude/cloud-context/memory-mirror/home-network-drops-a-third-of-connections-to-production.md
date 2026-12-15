@@ -16,5 +16,7 @@ It is why `~/.claude/logs/spare-follow-production.log` read "production did not 
 
 **Proven provider fault (2026-11-13 ~15:15 Cairo):** over the owner's iPhone hotspot (mobile network, gateway 172.20.10.1) production failed **0/30** connects, against 3-7/30 on the home line (WE, SSID WE05FB65_EXT) the same hour. The hotspot dropped during the same run (Google 30/30 and the health reads 0/10 failed after production's 30 had passed; the laptop was back on home Wi-Fi minutes later), so only the first targets count. The fault is the home internet provider's (WE) route to Railway's 153.52.255.32.
 
+**Still there on 2026-12-15 (15:12–15:15 Cairo), and on a second router** (gateway 192.168.100.1, not the 192.168.1.1 of November): production failed 12/30 and 8/40 connects from the main laptop; staging, railway.com, GitHub and Google 0. Production itself was healthy the same minutes: cron-job.org's jobs all arrived on time and `app_error_events` was empty. `phoenix-spare` (192.168.1.48) does not answer from that router, because it is on the other network.
+
 **Why:** a one-shot read of `/api/healthz` from this house fails about a third of the time, which reads exactly like "production is down".
 **How to apply:** any script here that reads production must retry before concluding anything; before calling production down from this house, try 3 times or read it from another network. Related: [[npm-cache-junction-breaks-deep-mkdir]].
