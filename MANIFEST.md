@@ -5,8 +5,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 12722 | `76a55e9658b22c8a` |
-| `docs/standing-rules-account.md` | 26435 | `1d190ce0ba3a813e` |
+| `CLAUDE.md` | 13125 | `4604a44775d46b53` |
+| `docs/standing-rules-account.md` | 28030 | `1f812047bcf2eb70` |
 | `hooks/cloud-first-router.mjs` | 7651 | `1d21e968b7b785bc` |
 | `hooks/compact-summary-log.mjs` | 4793 | `3a0a55fdeba8da84` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
@@ -34,7 +34,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/risky-allow-guard.mjs` | 9320 | `fac0a156d3459fcf` |
 | `hooks/scratchpad-guard.mjs` | 44614 | `0b44eb7c90c9d361` |
 | `hooks/session-census.mjs` | 13231 | `255cc0191545ab46` |
-| `hooks/session-recall.mjs` | 39253 | `1e26bb865d807ca8` |
+| `hooks/session-recall.mjs` | 45646 | `c9390ea59c1c156c` |
 | `hooks/session-start-dispatch.mjs` | 13235 | `13f1f75576642dde` |
 | `hooks/spare-screen-mirror.mjs` | 5002 | `21eef274298a9e8a` |
 | `hooks/spawn-probe.mjs` | 2523 | `8201ad53322df322` |
@@ -194,4 +194,4 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/xlsx-snapshot-watch.ps1` | 14496 | `5ad89fa2d06b8a4b` |
 | `scripts/xlsx-snapshot.cmd` | 3542 | `e5634c4dda32d8a9` |
 | `scripts/xlsx-tripwire.ps1` | 25606 | `2e060f5e3887bc24` |
-| `settings.json` | 20983 | `f11da2480e9c24b3` |
+| `settings.json` | 21924 | `bd72960901e1525a` |

@@ -57,7 +57,7 @@ const SEEN_DIR = path.join(HOME, '.claude', 'relay', 'state');
 const RULES_INDEX = path.join(STATE_DIR, 'rules-index.json');
 const CAP = 9000;
 const STORY_CAP = 5200;
-const LEDGER_CAP = 2600;
+const LEDGER_CAP = 3200;
 const HANDED = 'YOU ARE MID-SESSION WITH THE OWNER';
 const KEEP_MS = 14 * 864e5;
 const SCAN_MS = 9000;
@@ -94,14 +94,35 @@ export function gist(text) {
   return oneLine([did, rest].filter(Boolean).join(' | '), 190);
 }
 
-/** A sentence that withdraws something the session had said. Not his own words, and not a fix it describes. */
+/**
+ * A sentence that withdraws something the session had said. Not his own words, and not a fix it describes.
+ * Widened 2026-12-16: over 12,986 replies of seven days, the first net missed about one self-correction in three —
+ * "I told you 11, but it is 9", "I had that wrong", "slightly under my earlier figure", "كنت غلطان". It stays a NET:
+ * the wording rule and the summary's WITHDRAWN lines (~/.claude/CLAUDE.md) are what carry one worded vaguely.
+ */
 const TOOK_BACK = new RegExp([
-  /\bi (was|got (it|that|this|them)) wrong\b/,
+  /\bi (was|got (it|that|this|them)|had (it|that|this|them)) wrong\b/,
+  /\b(things?|something|parts?|figures?|numbers?|claims?|one|what) i (got|had) wrong\b|\bgot (one|two|three|some|a few) (things?|figures?|parts?) wrong\b/,
   /\b(that|this|it|they|these|those|both) (was|were) (wrong(?! of me)|not true|incorrect|my mistake|a mistake)\b/,
-  /\bi (told you|said|reported|wrote)\b.{0,160}\b(wrong|not true|incorrect)\b/,
-  /^(a |one |my )?correction\b(?! (is|was|has))/,
-  /^withdrawn\b/,
-  /غلط مني|غلطة مني|(^|[^ء-ي])(و|ف)?(أنا |انا )?غلطت|كانت? غلط|غلطتي|تصحيح ?لكلامي|^تصحيح\b|حسبت .{0,40}غلط|قلت ?لك.{0,160}(غلط|مش صح|مش مظبوط)/,
+  /\b(that|this)( one)? (is|was) my (own )?(mistake|error)\b/,
+  /\bi (told you|said|reported|wrote)\b.{0,160}\b(wrong|not true|incorrect|so i don't know that)\b/,
+  /\bi (told you|said|reported|gave you)\b[^.]{1,140}[,;] ?(but )?(it|that|they|there|he|she)( is|'s|’s| are|'re|’re| was| were)\b/,
+  /\bi (told you|said|reported|gave you)\b.{0,60}\b(that )?i (hadn't|hadn’t|had not|didn't|didn’t|did not|never) (check|verif|read|open)/,
+  /\bmy (earlier|previous|last|own|first (answer|count|figure|number|reading|claim|diagnosis|report|estimate)) [^.]{0,110}\b(wrong|incorrect|missed|overclaim\w*|overstat\w*|too (high|low|broad|strong)|was off)\b/,
+  /\b(under|over|above|below|than|from|not) (my (earlier|previous|last|first) (answer|count|figure|number|estimate|claim|total)|the \S+ i (reported|told you|gave you|quoted))\b/,
+  /\b(not|isn't|isn’t|wasn't|wasn’t) (what|as) i (said|told you|reported|wrote)\b|\bcontrary to what i\b/,
+  /\b(take|taking) (that|it|this) back\b|\b(ignore|disregard) (what i|my (earlier|last|previous))\b|\bscratch that\b/,
+  /\bi (over(claimed|stated|counted)|under(stated|counted)|double.?counted|misread|misjudged|misreported|was too (broad|quick|strong|confident|optimistic|sure))\b|\b(my|the) \w+ overclaims?\b/,
+  /\bcorrect(ing|ed)? (one |a |my |that |this )?(wrong |earlier |own |false )?(claim|statement|myself)\b|\b(one|a|two|three) (wrong|false|incorrect) (claims?|statements?)\b/,
+  /\bcorrections? to (what i|my|an earlier)\b|[…—–:;,.(] ?correction:/,
+  /^(a |one |my )?correction\b(?! (is|was|has|plan|letter|form|notice))/,
+  // "I said D: would keep 5 GB. It leaves 2.6." — a claim brought back up in the past tense is being revised.
+  /(^|: )(earlier,? |before,? )?i (said|told you|reported|guessed|assumed|thought)\b(?! (so|yes|no|above|that above|in)\b)/,
+  /\bi (said|told you|reported) [^.]{1,60}\b(before|earlier|a moment ago)\b/,
+  /\bwhat i (said|told you|reported|flagged|wrote|claimed)( \w+)? (turns? out|turned out|was|were|is|isn't|wasn't)\b/,
+  /^\W*withdrawn\b/,
+  /غلط مني|غلطة مني|(^|[^ء-ي])(و|ف)?(أنا |انا )?غلطت|(^|[^ء-ي])(و|ف)?كانت? غلط|(^|[^ء-ي])(و|ف)?(أنا |انا )?كنت غلطان|غلطتي|تصحيح ?لكلامي|^تصحيح\b|حسبت .{0,40}غلط|قلت ?لك.{0,160}(غلط|مش صح|مش مظبوط|مش دقيق|(بس|لكن|و) ?طلع|والصح|والحقيقة)/,
+  /كلامي.{0,40}(غلط|مش صح|مش دقيق|مش مظبوط)|اللي (قلته|قلتها|قلتهولك|اديته|اديتهولك|ادتهولك).{0,90}(غلط|مش صح|مش مظبوط|مش دقيق)|(برجع|رجعت|راجع|هرجع) في (كلامي|الكلام)|(بسحب|سحبت|اسحب|أسحب) (كلامي|الكلام)|مش زي ما قلت|(أنا |انا )?اتلخبطت/,
 ].map((r) => r.source).join('|'), 'i');
 
 /** Every passage of a reply where it took something back: the sentence, with the ones around it that say what. */
@@ -132,22 +153,33 @@ export function tookBack(text) {
   return out.map((t) => oneLine(t, 460));
 }
 
-const tokens = (t) => new Set(String(t).toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []);
+const tokens = (t) => new Set(String(t).toLowerCase().replace(/withdrawn/g, ' ').match(/[\p{L}\p{N}]{3,}|\p{N}+/gu) || []);
 const alike = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n / Math.max(1, Math.min(a.size, b.size)); };
 
-/** The withdrawn claims as text under `cap`: those told to him in a finished answer first, the newest first. */
+/**
+ * The withdrawn claims as text under `cap`: the summaries' own WITHDRAWN lines first (the model wrote them with the
+ * whole window in view, so they carry the claims the word net cannot see, and each says what is true instead), then
+ * the sentences told to him in a finished answer, the newest first. Every summary of the session counts, not only
+ * the last: a mark one summary made stays, even when the next one drops it.
+ */
 export function ledgerText(rows, cap = LEDGER_CAP) {
   const uniq = [];
   for (const r of [...rows].reverse()) { // the newest wording wins
     const w = tokens(r.text);
-    const twin = uniq.find((u) => alike(u.w, w) >= 0.7);
-    if (twin) { twin.final ||= r.final; continue; }
+    // A mark shares only half its words with the sentence it came from; two marks that close are two claims.
+    const twin = uniq.find((u) => alike(u.w, w) >= (Boolean(u.mark) !== Boolean(r.mark) ? 0.5 : 0.75));
+    if (twin) {
+      // A mark says both halves in one line: it stands for the sentence it was made from, never the other way round.
+      if (r.mark && !twin.mark) Object.assign(twin, r, { w });
+      twin.final ||= r.final;
+      continue;
+    }
     uniq.push({ ...r, w });
   }
   const line = (r) => `- ${r.at ? `${cairo.format(new Date(r.at))} — ` : ''}${r.text}`;
   const picked = [];
   let used = 0;
-  for (const r of [...uniq.filter((x) => x.final), ...uniq.filter((x) => !x.final)]) {
+  for (const r of [...uniq.filter((x) => x.mark), ...uniq.filter((x) => !x.mark && x.final), ...uniq.filter((x) => !x.mark && !x.final)]) {
     const n = line(r).length + 1;
     if (used + n > cap) continue;
     used += n;
@@ -188,7 +220,7 @@ export async function scanStory(file, deadline = Date.now() + SCAN_MS) {
     try { j = JSON.parse(l); } catch { continue; }
     if (j.isCompactSummary && !j.isSidechain) {
       // The compaction rules in ~/.claude/CLAUDE.md have a summary mark a claim it took back "WITHDRAWN — …".
-      for (const w of textOf(j.message?.content).match(/^[-*\s]*WITHDRAWN\b.*$/gm) || []) turns.withdrawn.push({ at: j.timestamp, text: oneLine(w.replace(/^[-*\s]+|[*`]/g, ''), 460), final: true });
+      for (const w of textOf(j.message?.content).match(/^[^\p{L}\n]*WITHDRAWN\b.*$/gmu) || []) turns.withdrawn.push({ at: j.timestamp, text: oneLine(w.replace(/^[^\p{L}]+|[*`]/gu, ''), 460), final: true, mark: true });
       continue;
     }
     if (j.isSidechain || j.isMeta) continue;
@@ -599,6 +631,26 @@ async function selftest() {
     ...Array.from({ length: 60 }, (_, i) => ({ at, text: `Correction: step ${i} item${i} word${i * 7} thing${i * 13} failed ${'y'.repeat(60)}${i}`, final: false })),
   ]);
   check('what he was told outranks passing notes, under the cap', many.includes('ALPHA') && many.length < LEDGER_CAP + 120 && /more in the transcript/.test(many), String(many.length));
+  const worded = ['I told you 11 reviews, but it is 9.', 'I had that wrong: the deadline is Monday.', 'That is slightly under my earlier figure.', 'I overcounted the branches.', 'Scratch that, the lease ends in May.', 'I said D: would keep 5 GB. It leaves 2.6.',
+    'قلت لك إن الرصيد 11 يوم، بس طلع 8.', 'كنت غلطان في معاد الإخطار.', 'برجع في كلامي عن العقد.'].filter((x) => !tookBack(x).length);
+  check('a correction in softer words is caught too', worded.length === 0, worded.join(' / '));
+  const mark = (text) => ({ at, text: `WITHDRAWN — ${text}`, final: true, mark: true });
+  const marks = ['nine reviews in January; it is eleven', 'the lease needs 60 days; page six asks for 90', 'the budget holds EGP 72,000; it is EGP 58,500', 'the draft is ready Thursday; it is Monday'];
+  const crowd = ledgerText([...marks.map(mark), ...Array.from({ length: 60 }, (_, i) => ({ at, text: `I told you item${i} word${i * 7} thing${i * 13} was fine. That was wrong. ${'z'.repeat(60)}${i}`, final: true }))]);
+  check('the summary\'s marks go in before anything the word net found', marks.every((m) => crowd.includes(m)) && /more in the transcript/.test(crowd), crowd.slice(0, 400));
+  const karim = ledgerText([mark('Karim has 11 days of leave left; it is 8'), mark('Karim has 6 days of leave after the trip; it is 3')]);
+  check('two claims about the same person stay two', karim.includes('it is 8') && karim.includes('it is 3'), karim);
+  const lease = [{ at, text: 'I told you the Maadi lease needs 60 days notice. That was wrong: page 6 asks for 90 days.', final: true }, mark('the Maadi lease needs 60 days notice; page 6 asks for 90 days')];
+  const one = [ledgerText(lease), ledgerText([...lease].reverse())];
+  check('a mark stands in for the sentence it was made from, whichever came last', one.every((x) => x.split('\n').length === 1 && x.includes('WITHDRAWN')), one.join(' / '));
+  const t3 = path.join(tmp, 't3.jsonl');
+  fs.writeFileSync(t3, [
+    { type: 'user', timestamp: at, message: { content: 'check the lease' } },
+    { type: 'user', timestamp: at, isCompactSummary: true, message: { content: `## Proven\n- ${mark(marks[1]).text}\n- **WITHDRAWN — ${marks[2]}**` } },
+    { type: 'user', timestamp: at, isCompactSummary: true, message: { content: '## Proven\n- the lease letter went out' } },
+  ].map((x) => JSON.stringify(x)).join('\n'));
+  const kept = ledgerText((await scanStory(t3)).withdrawn);
+  check('a mark one summary made stays when the next one drops it', kept.includes(marks[1]) && kept.includes(marks[2]) && !kept.includes('*'), kept);
   const t2 = path.join(tmp, 't2.jsonl');
   const later = new Date(Date.now() - 1000).toISOString();
   const told = [
