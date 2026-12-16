@@ -46,6 +46,13 @@ export const PHOENIX_RECORD_PAGE_MM = {
   titleBlockTop: 271,
 } as const;
 
+/**
+ * The opening feather, as `engrave-feather.py` draws it (22 x 82 mm, its foot 16 mm in), brought to the 83 x 309
+ * whole pixels it is laid out at. Chromium moves a picture to the nearest pixel, which would part the quill from
+ * the spine, so the feather is laid out whole and then carried into place by a transform.
+ */
+export const PHOENIX_RECORD_FEATHER_MM = { height: 81.756, quill: 15.971, top: 31, clear: 3.5, smallest: 0.7 } as const;
+
 /** Bars between the side margins, 1 mm apart. */
 export const PHOENIX_RECORD_SCALE_BARS = 187;
 
@@ -53,6 +60,8 @@ const C = PHOENIX_RECORD_COLORS;
 const P = PHOENIX_RECORD_PAGE_MM;
 
 const VOICE = `"Phoenix Voice", "Noto Serif", Georgia, serif`;
+/** Figures engraved like a banknote's denomination. Below about 26pt the lines close up, so smaller numerals use the voice. */
+const NUMERAL = `"Phoenix Numeral", ${VOICE}`;
 const RECORD = `"Phoenix Record", "Noto Sans", "Segoe UI", sans-serif`;
 const READING = `"Phoenix Reading", "Phoenix Arabic", "Noto Sans", "Segoe UI", sans-serif`;
 
@@ -88,7 +97,7 @@ export function phoenixRecordChromeSvg(microtext: string): string {
     `<path d="${corner(6, 6, 1, 1)}${corner(right, 6, -1, 1)}${corner(6, foot, 1, -1)}${corner(right, foot, -1, -1)}" fill="none" stroke="${C.ink2}" stroke-width=".2"/>` +
     phoenixRisingScaleSvg() +
     `<path d="M${P.side} ${P.scaleBase}H${P.width - P.side}" stroke="${C.ink}" stroke-width=".22"/>` +
-    `<path d="M${P.spine} ${P.scaleBase}V${end}" stroke="${C.hair}" stroke-width=".22"/>` +
+    `<path data-spine="" d="M${P.spine} ${P.scaleBase}V${end}" stroke="${C.hair}" stroke-width=".22"/>` +
     `<text class="micro" x="${P.side}" y="${end + 18.2}" fill="#8f8b83" font-size="1.15" textLength="${length - 0.6}" lengthAdjust="spacing">${line}</text>` +
     `</svg>`
   );
@@ -123,9 +132,10 @@ b { font-weight: 600; color: ${C.ink}; }
 
 .col { position: absolute; left: ${P.column}mm; right: 12mm; top: ${P.top}mm; }
 .rail { position: absolute; left: 12mm; top: ${P.top}mm; width: 13mm; }
-.rail b { display: block; font-family: ${RECORD}; font-weight: 300; font-size: 22pt; line-height: .8; color: ${C.hair}; }
+.rail b { display: block; font-family: ${VOICE}; font-weight: 400; font-size: 21pt; line-height: .8; color: ${C.hair}; }
 .blk { position: relative; padding-bottom: 5.4mm; }
-.node::before { content: ""; position: absolute; left: -7.1mm; width: 2.2mm; height: 2.2mm; background: ${C.flame}; outline: .75mm solid #fff; }
+/* Nodes and bullets are whole pixels wide, because Chromium rounds each side by itself and a square would print oblong. */
+.node::before { content: ""; position: absolute; left: -7.06mm; width: 8px; height: 8px; background: ${C.flame}; outline: .75mm solid #fff; }
 
 .open { padding-bottom: 5mm; }
 .open.node::before { top: 4.4mm; }
@@ -135,7 +145,7 @@ b { font-weight: 600; color: ${C.ink}; }
 
 .chap { padding: 2.6mm 0 4.2mm; }
 /* Set inside the title's own line, so number and title share one baseline. */
-.chap .no { position: relative; left: -22mm; display: inline-block; width: 0; white-space: nowrap; font-family: ${RECORD}; font-weight: 300; font-size: 29pt; line-height: 0; letter-spacing: -.02em; color: ${C.flame}; }
+.chap .no { position: relative; left: -22mm; display: inline-block; width: 0; white-space: nowrap; font-family: ${NUMERAL}; font-weight: 400; font-size: 30pt; line-height: 0; letter-spacing: -.02em; color: ${C.flame}; }
 .chap.node::before { top: 5.6mm; }
 .chap h2 { max-width: 150mm; font-family: ${VOICE}; font-weight: 400; font-size: 22.5pt; line-height: 1.1; letter-spacing: -.012em; text-wrap: balance; font-variant-numeric: lining-nums; }
 .chap p { max-width: 152mm; margin-top: 1.8mm; color: ${C.ink2}; }
@@ -147,15 +157,17 @@ b { font-weight: 600; color: ${C.ink}; }
 .sh::after { content: ""; flex: 1; border-top: .3pt solid ${C.hair}; }
 /* What follows opens on its own ink rule. Two rules a few millimetres apart would only repeat each other. */
 .sh:has(+ .figs, + .facts, + table, + .reg, + .list)::after { display: none; }
-.sh::before { content: ""; position: absolute; left: -6.75mm; top: 50%; width: 1.5mm; height: 1.5mm; margin-top: -.75mm; background: ${C.ink}; outline: .6mm solid #fff; }
+.sh::before { content: ""; position: absolute; left: -6.79mm; top: 50%; width: 6px; height: 6px; margin-top: -3px; background: ${C.ink}; outline: .6mm solid #fff; }
 .sh i { position: absolute; left: -4.6mm; width: 3.4mm; top: 50%; border-top: .3pt solid ${C.hair}; }
 .cap { margin-top: 2mm; font-size: 7.8pt; line-height: 1.5; color: ${C.soft}; }
 
+/* The strip's own size is the size of its figures: 48pt, or less where a long one needs it (figureSize in document.ts). */
 .figs { display: grid; border-top: .8pt solid ${C.ink}; border-bottom: .3pt solid ${C.hair}; }
 .figs > div { position: relative; padding: 4mm 3.4mm 3.1mm; border-left: .3pt solid ${C.hair}; }
 .figs > div:first-child { padding-left: 0; border-left: 0; }
-.figs b { display: block; font-family: ${RECORD}; font-weight: 300; font-size: 42pt; line-height: .78; letter-spacing: -.02em; font-variant-numeric: lining-nums; white-space: nowrap; }
-.figs b small { margin-left: .6mm; font-size: 19pt; line-height: 0; letter-spacing: 0; color: ${C.soft}; }
+.figs b { display: block; font-family: ${NUMERAL}; font-weight: 400; margin-left: -.02em; font-size: 1em; line-height: .75; letter-spacing: -.025em; white-space: nowrap; }
+.figs.fine b { font-family: ${VOICE}; }
+.figs b small { margin-left: .6mm; font-family: ${VOICE}; font-size: .44em; line-height: 0; letter-spacing: 0; color: ${C.soft}; }
 .figs .key b, .figs .key b small { color: ${C.flame}; }
 .figs .key::before { content: ""; position: absolute; left: 0; right: 0; top: -.8pt; border-top: 2pt solid ${C.flame}; }
 .figs .lab { display: block; margin-top: 2.6mm; color: ${C.ink}; }
@@ -176,7 +188,8 @@ tr > :first-child::after { content: ""; position: absolute; z-index: -1; left: 0
 tbody tr:nth-child(even):not(.total) > :first-child::after { background: ${PHOENIX_RECORD_ZEBRA}; }
 thead tr > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom: .3pt solid ${C.ink}; }
 tbody tr:last-child:not(.total) > :first-child::after { border-bottom: .3pt solid ${C.ink}; }
-tr.total > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom: .8pt solid ${C.ink}; }
+/* A total is closed the accountant's way: one rule above it and two beneath. */
+tr.total > :first-child::after { border-top: .5pt solid ${C.ink}; border-bottom: 2.4pt double ${C.ink}; }
 th { padding: 1.7mm 3mm 1.5mm; text-align: left; vertical-align: bottom; }
 td { padding: 1.45mm 3mm 1.5mm; vertical-align: baseline; color: ${C.ink2}; line-height: 1.42; overflow-wrap: anywhere; }
 /* The words stand clear of the band's ends. */
@@ -196,7 +209,7 @@ td:has(> .bar) { vertical-align: top; }
 .reg { border-top: .8pt solid ${C.ink}; }
 .reg > div { display: grid; grid-template-columns: 12mm 1fr 54mm; column-gap: 4mm; padding: 3.2mm 0 3mm; border-bottom: .3pt solid ${C.hair}; }
 .reg .no, .reg .what { align-self: baseline; }
-.reg .no { font-family: ${RECORD}; font-weight: 300; font-size: 17pt; line-height: 0; color: ${C.flame}; }
+.reg .no { font-family: ${VOICE}; font-weight: 400; font-size: 17pt; line-height: 0; color: ${C.flame}; }
 .reg b { display: block; font-size: 9.2pt; line-height: 1.35; }
 .reg p { margin-top: .6mm; color: ${C.ink2}; }
 .reg p b { display: inline; font-size: inherit; line-height: inherit; }
@@ -210,11 +223,13 @@ td:has(> .bar) { vertical-align: top; }
 .text p { max-width: 146mm; color: ${C.ink2}; }
 .list { list-style: none; border-top: .8pt solid ${C.ink}; }
 .list li { position: relative; padding: 1.8mm 0 1.9mm 5mm; border-bottom: .3pt solid ${C.hair}; color: ${C.ink2}; }
-.list li::before { content: ""; position: absolute; left: 0; top: 3.5mm; width: 1.5mm; height: 1.5mm; background: ${C.flame}; }
+.list li::before { content: ""; position: absolute; left: 0; top: 3.5mm; width: 6px; height: 6px; background: ${C.flame}; }
 
-/* The tailpiece: the same engraving in full ink, set in the white the last page leaves. It takes the watermark's place. */
+/* The feather page 1 opens on. The paginator sets its place, so that its quill runs into the spine. */
+.feather { position: absolute; left: 0; top: 0; width: 83px; height: 309px; max-width: none; transform-origin: 0 0; }
+/* The closing plate: the phoenix in its fan, in full ink, set in the white the last page leaves. It takes the watermark's place. */
 .tail { position: absolute; left: ${P.column}mm; right: 12mm; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.tail img { display: block; width: 74mm; height: 74mm; }
+.tail img { display: block; width: auto; height: calc(100% - 8mm); max-height: 104mm; }
 .end { padding: 2mm 0 0; }
 .end .sh { margin: 0; }
 .end .sh .lab { color: ${C.soft}; }
@@ -231,6 +246,6 @@ td:has(> .bar) { vertical-align: top; }
 .tb .lab { display: block; font-size: 6.4pt; }
 .tb p { margin-top: .5mm; font-family: ${RECORD}; font-weight: 500; font-size: 8pt; line-height: 1.22; color: ${C.ink}; }
 .tb p.tight { font-size: 7pt; line-height: 1.16; }
-.tb .pg { margin-top: 1.1mm; font-family: ${RECORD}; font-weight: 300; font-size: 19pt; line-height: .85; color: ${C.ink}; white-space: nowrap; }
-.tb .pg span { margin-left: .8mm; font-weight: 500; font-size: 8.4pt; color: ${C.soft}; }
+.tb .pg { margin-top: 1.1mm; font-family: ${VOICE}; font-weight: 400; font-size: 18pt; line-height: .85; color: ${C.ink}; white-space: nowrap; }
+.tb .pg span { margin-left: .9mm; font-family: ${RECORD}; font-weight: 500; font-size: 8.4pt; color: ${C.soft}; }
 `;

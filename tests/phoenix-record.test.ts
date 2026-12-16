@@ -5,6 +5,8 @@ import { buildPhoenixRecordDocument, type PhoenixRecord } from "../src/lib/pdf/p
 import {
   PHOENIX_RECORD_COLORS,
   PHOENIX_RECORD_CSS,
+  PHOENIX_RECORD_FEATHER_MM,
+  PHOENIX_RECORD_PAGE_MM,
   PHOENIX_RECORD_SCALE_BARS,
   PHOENIX_RECORD_ZEBRA,
   phoenixRisingScaleSvg,
@@ -12,7 +14,7 @@ import {
 import { loadPhoenixRecordAssets } from "../src/lib/pdf/phoenix-record/pdf.ts";
 import { stripComments } from "./support/comment-strip.ts";
 
-const NO_ASSETS = { fontCss: "", emblemSrc: "emblem", watermarkSrc: "watermark", companyMarkSrc: "company" };
+const NO_ASSETS = { fontCss: "", emblemSrc: "emblem", watermarkSrc: "watermark", featherSrc: "feather", plateSrc: "plate", companyMarkSrc: "company" };
 
 const SAMPLE: PhoenixRecord = {
   title: "A sample report",
@@ -120,6 +122,16 @@ export function runPhoenixRecordTests() {
   // Everything the page needs travels inside it: setContent gives the page no origin to fetch from.
   const assets = loadPhoenixRecordAssets();
   assert.equal((assets.fontCss.match(/@font-face/g) ?? []).length, 8);
+  // The engraved numerals are fine lines: below 26pt they close up into grey, so only large type may ask for them.
+  assert.match(assets.fontCss, /font-family:"Phoenix Numeral"/);
+  const engraved = [...css.matchAll(/([^{}]+)\{[^{}]*font-family: "Phoenix Numeral"[^{}]*?font-size: ([\d.]+(?:pt|em))/g)].map((match) => [match[1].trim().split("\n").pop(), match[2]]);
+  assert.deepEqual(engraved, [[".figs b", "1em"], [".chap .no", "30pt"]].reverse(), "the chapter numbers and the key figures are the engraved ones");
+  const strip = (...values: string[]) => Number(/class="figs(?: fine)?" style="[^"]*font-size:(\d+)pt"/.exec(drawn({ kind: "figures", items: values.map((value) => ({ value, label: "x" })) }))?.[1]);
+  assert.equal(strip("83", "109", "167", "28"), 48);
+  assert.ok(strip("1,240,000", "109", "167", "28") <= 29, "a long figure brings the whole strip down until it fits its column");
+  assert.ok(strip("EGP 1,240,000,000", "1", "2", "3") < 26);
+  assert.match(drawn({ kind: "figures", items: ["EGP 1,240,000,000", "1", "2", "3"].map((value) => ({ value, label: "x" })) }), /class="figs fine"/, "too small for the engraving, so it is set in the plain serif");
+  assert.match(css, /tr\.total > :first-child::after \{ border-top: \.5pt solid [^;]+; border-bottom: 2\.4pt double /, "a total has one rule above it and two beneath");
   assert.equal((assets.fontCss.match(/url\("data:font\/woff2;base64,d09GMg/g) ?? []).length, 8, "every face is inlined and is really a woff2");
   for (const src of [assets.emblemSrc, assets.watermarkSrc, assets.companyMarkSrc]) assert.match(src, /^data:image\/(?:png|svg\+xml);base64,.{400}/);
 
@@ -130,6 +142,22 @@ export function runPhoenixRecordTests() {
   assert.ok(watermark.length < 220_000, "it is drawn on every page, so it stays light");
   const faint = /\.wm \{[^}]*opacity: ([\d.]+)/.exec(css)?.[1];
   assert.ok(faint && Number(faint) <= 0.12, "the watermark stays faint enough to read a table over it");
+
+  // The feather and the closing plate (the owner, 16 December 2026): engraved, flat ink, and never a cover or a seal.
+  for (const [name, src, inks] of [["feather", assets.featherSrc, ["#b4480f", "#fff"]], ["plate", assets.plateSrc, ["#c9a88c", "#b4480f"]]] as const) {
+    const art = Buffer.from(src.split(",")[1], "base64").toString("utf8");
+    assert.deepEqual([...new Set([...art.matchAll(/fill="(#[0-9a-f]+)"/g)].map((match) => match[1]))], inks, `${name}: flat inks only`);
+    assert.doesNotMatch(art, /gradient|filter|<text|<circle|<image|stroke=/i, `${name}: cut lines only, with no rim, lettering or picture that would make it a seal`);
+    assert.ok((art.match(/z/g) ?? []).length > 200 && art.length < 350_000, `${name}: hundreds of separate cuts, and light enough to print`);
+  }
+  assert.ok(Buffer.from(assets.plateSrc.split(",")[1], "base64").toString("utf8").includes(/ d="([^"]+)"/.exec(watermark)?.[1] ?? "missing"), "the bird on the plate is the watermark's own engraving, never a new one");
+  assert.match(html, /<img id="record-feather" src="feather" alt="" hidden><img id="record-plate" src="plate" alt="" hidden>/, "both wait outside the sheets until the paginator has room for them");
+  assert.match(html, /if \(closing && pages\.length > 1\)/, "the phoenix never fills page 1, where it would be the cover picture he asked to be without");
+  const foot = PHOENIX_RECORD_FEATHER_MM;
+  assert.ok(html.includes(`(${PHOENIX_RECORD_PAGE_MM.spine} - ${foot.quill} * size)`), "the feather is carried to where its quill meets the spine");
+  assert.ok(Math.abs(foot.quill - (83 * 16) / 22 / (96 / 25.4)) < 0.01 && Math.abs(foot.height - 309 / (96 / 25.4)) < 0.01, "and its foot is worked out from the size it is laid out at");
+  assert.match(css, /\.feather \{[^}]*width: 83px; height: 309px;/);
+  for (const [, side, other] of css.matchAll(/width: ([\d.]+(?:mm|px)); height: ([\d.]+(?:mm|px));[^}]*background/g)) assert.ok(side === other && /^\d+px$/.test(side), "a node is whole pixels on both sides, or it prints oblong");
 
   // withChromiumPage reports anything thrown inside it as a missing browser.
   const pdf = stripComments(readFileSync("src/lib/pdf/phoenix-record/pdf.ts", "utf8").replace(/\r\n/g, "\n"));
