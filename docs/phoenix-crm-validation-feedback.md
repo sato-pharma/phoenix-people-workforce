@@ -1010,3 +1010,16 @@ Tried and dropped for gaining nothing: ٢٣ read as 23 (a number under three fig
 
 Stored readings follow through `scripts/phoenix-crm-reread-signboards.mjs --rejudge` after the deploy. Pinned by
 `checkNamesWrittenTwoWays` in `tests/phoenix-crm-signboard-check.test.ts`, each fix broken once to see its line fail.
+
+**Run on production 16 Dec 07:24 Cairo:** 232 stored readings changed under the rules of the day, 127 from this work and 105
+from earlier rulings never written back. All were approved places and none was held, so nothing was approved. 228 were
+written and read back; 4 were left out because of the fault below. 35 open sign cases lost their support and were not settled.
+
+### One word answered twice
+
+That run showed "محمد محمد محرز" confirmed by a plate reading محمد مجدي. The quorum asked for each word of his name on its
+own, so one محمد on the plate answered for both, and the family name was the one word of three he may lose. The fault
+is older than this work. `nameWordsAnsweredOnce` now pairs the words off, and a whole name typed twice on the list
+("مصطفي الجدوي مصطفي الجدوي") is read once. Replayed over the 8,810 readings: 15 confirms go, none is gained, and the doctors
+whose names were typed twice keep theirs. Nine of the 15 are places in use that the reader had confirmed and nobody
+reviewed; a re-judge never takes a confirm back, so they wait for the owner's eye.
