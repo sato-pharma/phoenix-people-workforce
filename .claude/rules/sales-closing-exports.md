@@ -6,6 +6,9 @@ paths:
   - "tests/closing-{consolidated-export,engine-export,export-filename,export-matches-screen,export-organogram-region-labels,filtered-export-keeps-direct,matrix-no-office,performance-review,performance-review-export-gate,performance-review-series-reuse,total-sheet-matches-matrix,workbook-lock}*"
   - "tests/closing-rep-ranking*"
   - "tests/monthly-closing-export-*"
+  - "src/lib/sales/closing-film/**"
+  - "scripts/closing-film/**"
+  - "scripts/closing-film.ts"
 ---
 
 # Module memory — Monthly Closing — the exports, the premium workbook and the Performance Review pack
@@ -48,6 +51,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔴 **THE PERFORMANCE REVIEW PLACES EVERY AREA ONCE, UNDER THE SELECTED MONTH'S REGION — `areaHomesByLatestMonth` in `closing-performance-review.ts`** (2026-10-26). Grouping each month by its own region printed an area that changed region twice and double-added it in the bottom row (Pedia Sep: Lacto Advanced 1 6,377 against the closing's 5,561). "Reps · Products by Month" and "Growth by month · area" both take their region from that one map, and the workbook reads the same payload. Pinned by `runClosingPerformanceReviewRehomedAreaTests` in `tests/closing-performance-review.test.ts`.
 - 🔴 **REVIEW GROWTH OFF A MONTH AT ZERO OR BELOW IS `GROWTH_NO_BASE`, PRINTED "—"; AN ABSENT MONTH IS `null`, PRINTED "new"** (2026-10-26). One rule, `reviewGrowthOf` in `closing-performance-review-regions.ts`, for the screen, the workbook and its TOTAL row — Luxor's August −1 unit printed "−4938.9%". The premium workbook's own `growthOf` in `closing-engine-data.ts` is a different surface and was left alone.
 - 🔴 **"NATIONAL TOTAL" vs "FILTERED TOTAL" TURNS ON WHETHER THE BOUND LEAVES ANYTHING OUT, NEVER ON WHETHER A BOUND EXISTS — `reviewScopeIsBounded`** (2026-10-26). A National Sales Manager bound to his whole line (Pedia Sep: 50 areas, 2,786,792) read "Filtered total". The comparison is area codes and product codes after `stripRestrictedColumns` (the three confidential columns are a lock on everyone, not a narrowing); an empty match is still "Filtered". Pinned in `tests/closing-performance-review-manager-scope.test.ts` (4b).
+- 🔒 **THE MONTHLY CLOSING FILM SAYS ONLY WHAT WAS PUBLISHED — value only, no people, and a month is compared only while it still reads its published figure** (owner, 2026-12-16: "build the monthly closing film with HyperFrames"). `scripts/closing-film.ts --period=<yyyy-mm>` reads production, renders on the spare laptop and writes one MP4 per published line; it sends nothing. `buildClosingFilm` (`src/lib/sales/closing-film/film.ts`) owns every refusal: unpublished, moved since it was published, no target, regions or products that do not add up. Each line wears its own identity, never a fourth look. Pinned by `tests/closing-film.test.ts`; account `docs/closing-film.md`.
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.

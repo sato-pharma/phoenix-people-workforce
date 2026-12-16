@@ -12,8 +12,8 @@ repo so a cloud session can read them, giving it the same two-tier recall a loca
 
 **Local sessions ignore this mirror** — they have the live originals under `~/.claude/`.
 
-## What is here (generated 16 Dec 2026, 06:59 Cairo)
-- Memory files: **1708** (6.86 MB)
+## What is here (generated 16 Dec 2026, 08:05 Cairo)
+- Memory files: **1709** (6.86 MB)
 - Global standing rules: 12.9 KB
 - Pinned laptop hooks: **9** in `laptop-hooks/` (272.3 KB) — scratchpad-guard.mjs, next-step-capture.mjs, risky-allow-guard.mjs, memory-guard.mjs, dev-server-reaper.mjs, weekly-review-readonly.mjs, spawn-probe.mjs, session-recall.mjs, lib/recall-glossary.mjs
 
