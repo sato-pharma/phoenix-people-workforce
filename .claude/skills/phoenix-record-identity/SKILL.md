@@ -44,12 +44,14 @@ node --experimental-strip-types --experimental-specifier-resolution=node --impor
 - **Zebra tables** (the owner, 16 December 2026). Every second row stands on a warm grey band at 6%, see-through so the watermark runs on behind it. Rows carry no lines of their own, and a total row is never banded. A total is closed the accountant's way, one rule above it and two beneath.
 - **One rule, never two.** A section heading draws its own hairline only when what follows has no ink rule of its own.
 - **Numbers sit on their title's baseline**, in the chapters and in the register.
-- **It ends on purpose.** A last line, "End of the report", closes the spine, and is left out rather than given a page of its own. Where the last page leaves 84 mm of white or more, the engraving prints there in full ink and that page has no watermark. Never on page 1: he asked for no cover picture.
+- **It opens on one feather and ends on the whole phoenix** (the owner, 16 December 2026, "more fantastic artistic godmode premium polish"). On page 1 the spine is the quill of an engraved flight feather standing beside the headline. It stops above the first thing tied to the spine, shrinks to as little as 70% to do so, and is left out where even that does not fit. Re-cut it with `reference/engrave-feather.py`.
+- **It ends on purpose.** A last line, "End of the report", closes the spine, and is left out rather than given a page of its own. Where the last page leaves 84 mm of white or more, the phoenix prints there in full ink, rising out of a fan of its own plumes, and that page has no watermark. Never on page 1, so a one-page report has none: he asked for no cover picture. Re-cut it with `reference/engrave-plate.py`, which takes the bird from the watermark untouched. It is a fan and never a full circle, with no rim and no lettering, because a rim makes it a seal.
 - **It makes no claim.** No stamp, seal, approval, AEGIS name or `SATO-DIS` reference.
 
 ## Traps already paid for
 
 - A table rule or band hung from `tr::after` counts as one more column and squeezes the real ones. It hangs from the row's first cell.
+- Chromium moves a picture, and each side of a box, to the nearest pixel. Nodes and bullets are whole pixels (8 and 6) or they print oblong, and the feather is laid out at 83 x 309 px and carried into place by a transform, or its quill misses the spine.
 - Chromium prints a variable typeface as Type 3 outlines, so Inter and Cairo are cut to fixed weights (`inter-latin-400.woff2` and the rest).
 - `withChromiumPage` reports anything thrown inside it as a missing browser, so the overflow refusal is thrown outside.
 - A block taller than a page is refused, never cut. Split a long `text` block; tables, registers and lists of ten rows or more already break between pages.

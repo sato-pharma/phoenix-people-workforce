@@ -44,6 +44,8 @@ export function loadPhoenixRecordAssets(): PhoenixRecordAssets {
     ].join(""),
     emblemSrc: uri("image/png", readFileSync(join(process.cwd(), "public", "brand", "phoenix-login-emblem.png"))),
     watermarkSrc: uri("image/svg+xml", readFileSync(join(process.cwd(), "public", "brand", "phoenix-record-watermark.svg"))),
+    featherSrc: uri("image/svg+xml", readFileSync(join(process.cwd(), "public", "brand", "phoenix-record-feather.svg"))),
+    plateSrc: uri("image/svg+xml", readFileSync(join(process.cwd(), "public", "brand", "phoenix-record-plate.svg"))),
     companyMarkSrc: uri("image/svg+xml", readFileSync(join(process.cwd(), "public", "brand", "sato-pharma-logo-on-light.svg"))),
   };
   return cached;
