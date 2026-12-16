@@ -28,13 +28,14 @@
 // (`a-mirror-refresh-must-carry-assignments-json-or-main-goes-red`).
 //
 // WHAT IT REFUSES, writing the reason to its log and opening nothing:
-//   - a second refresh PR while one is still open — it pushes onto that one instead, so the owner is
-//     never handed two of the same PR, and a .claude-only PR is never put to him at all (AGENTS.md §6)
+//   - a second refresh PR while one is still open — it rebuilds that one on today's `main` instead, so the
+//     owner is never handed two of the same PR and the one he has never conflicts (scripts/lib/generated-pr.mjs)
 //   - a refresh that leaves module memory unhealthy — it would open a PR that cannot go green
 //   - a refresh carrying key material. The laptop's push guard (`bash-guard.mjs` C12, gitleaks) reads
 //     BASH commands, and this job pushes from node, so nothing else would stop a credential a memory
 //     note happened to quote from reaching a public branch.
-// A run that moved nothing pushes nothing and leaves no branch behind.
+// A run that moved nothing pushes nothing and leaves no branch behind; a PR whose content has since reached
+// `main` another way is closed, because it has nothing left to bring.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -42,6 +43,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { foreignCommits, supersede } from "../lib/generated-pr.mjs";
 import { refuseUnknownFlags } from "../lib/refuse-arguments.mjs";
 
 refuseUnknownFlags({
@@ -95,6 +97,17 @@ export function openRefreshPr(prs) {
   return prs.find((pr) => pr.headRefName.startsWith(BRANCH_PREFIX)) ?? null;
 }
 
+export const TITLE = "docs(agents): refresh the cloud context mirror";
+
+/**
+ * What really moved, out of `git status --porcelain`. The mirror's README carries a generated-at stamp, so every
+ * sync rewrites it: counted as a change, a quiet night would cost a commit and a CI run.
+ * @param {string} porcelain
+ */
+export function movedFiles(porcelain) {
+  return porcelain.split(/\r?\n/).filter((line) => line.trim() && !line.endsWith(".claude/cloud-context/README.md"));
+}
+
 const say = (line) => console.log(`cloud-mirror: ${line}`);
 const run = (cmd, args, cwd) =>
   execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 }).trim();
@@ -116,15 +129,17 @@ function main() {
   const gh = (...args) => run("gh", args, root);
   const node = (...args) => run(process.execPath, args, root);
 
-  // Where this run will put its commit: onto the refresh PR already open, or onto a new branch.
+  // Where this run will put its commit: the refresh PR already open, rebuilt on today's main, or a new branch.
   const open = JSON.parse(gh("pr", "list", "--state", "open", "--limit", "200", "--json", "number,headRefName,url"));
   const waiting = openRefreshPr(open);
   let branch;
+  let byHand = [];
   if (waiting) {
-    say(`a refresh PR is already open (#${waiting.number}, ${waiting.url}) — this run pushes onto it rather than opening a second`);
     branch = waiting.headRefName;
-    git("fetch", "-q", "origin", branch);
-    git("switch", "-q", "-c", `${branch}-run-${cairoClock()}`, `origin/${branch}`);
+    git("fetch", "-q", "origin", "main", branch);
+    byHand = foreignCommits((args) => git(...args), branch, [TITLE]);
+    say(`a refresh PR is already open (#${waiting.number}, ${waiting.url}) — ${byHand.length ? `it carries work done by hand ("${byHand[0]}"), so this run adds to it` : "this run rebuilds it on today's main"} rather than opening a second`);
+    git("switch", "-q", "-c", `${branch}-run-${cairoClock()}`, byHand.length ? `origin/${branch}` : "origin/main");
   } else {
     branch = `${BRANCH_PREFIX}-${cairoDay()}`;
     if (git("ls-remote", "--heads", "origin", branch)) branch = `${branch}-${cairoClock()}`;
@@ -135,12 +150,15 @@ function main() {
   // what moves; the memory it reads is the laptop's, named by a constant inside that script.
   for (const line of node(path.join(root, "scripts", "sync-cloud-context.mjs")).split(/\r?\n/).filter(Boolean)) say(line);
 
-  const dirty = git("status", "--porcelain", "--", ...STAGE_PATHS);
-  if (!dirty) {
-    say("NOCHANGE — the mirror already matches the laptop's live memory; nothing pushed, no PR touched");
+  const files = movedFiles(git("status", "--porcelain", "--", ...STAGE_PATHS));
+  if (files.length === 0) {
+    say("NOCHANGE — the mirror already matches the laptop's live memory; nothing pushed");
+    if (waiting && !byHand.length && !dryRun) {
+      gh("pr", "close", String(waiting.number), "--comment", "Everything this refresh carried is already on `main`, brought by another PR. Closed by the nightly refresh; nothing is lost.");
+      say(`closed #${waiting.number} — main already holds all of it`);
+    }
     return;
   }
-  const files = dirty.split(/\r?\n/).filter(Boolean);
   say(`${files.length} mirror file(s) moved`);
 
   // A PR that cannot go green is worse than no PR: it sits in the open-PR list and blocks the next
@@ -165,13 +183,13 @@ function main() {
     return;
   }
 
-  const title = "docs(agents): refresh the cloud context mirror";
   if (dryRun) {
-    say(`dry run — ${files.length} file(s) would be committed as "${title}"; nothing pushed, nothing opened`);
+    say(`dry run — ${files.length} file(s) would be committed as "${TITLE}"; nothing pushed, nothing opened`);
     return;
   }
 
-  git("commit", "-q", "-m", `${title}\n\nThe nightly refresh (scripts/cloud-mirror/refresh.mjs).\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>`);
+  git("commit", "-q", "-m", `${TITLE}\n\nThe nightly refresh (scripts/cloud-mirror/refresh.mjs).\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`);
+  if (waiting && !byHand.length) supersede((args) => git(...args), branch);
   git("push", "-q", "origin", `HEAD:refs/heads/${branch}`);
   if (waiting) {
     say(`pushed onto #${waiting.number} — ${files.length} file(s), ${git("rev-parse", "--short", "HEAD")}`);
@@ -197,7 +215,7 @@ function main() {
     ].join("\n");
     const bodyFile = path.join(scratch, "body.md");
     writeFileSync(bodyFile, body, "utf8");
-    const url = gh("pr", "create", "--base", "main", "--head", branch, "--title", title, "--body-file", bodyFile);
+    const url = gh("pr", "create", "--base", "main", "--head", branch, "--title", TITLE, "--body-file", bodyFile);
     say(`opened ${url}`);
   } finally {
     rmSync(scratch, { recursive: true, force: true });

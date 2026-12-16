@@ -35,7 +35,7 @@
 
 - 🔴 [Videos: titles English, explanation Egyptian Arabic](videos-titles-in-english-explanation-in-egyptian-arabic.md) - ornamented black; the Phoenix logo fixed, never animated or redrawn; nothing flies.
 - 🔴 [Four tools are OFF by his word](four-rarely-used-tools-are-off-by-his-word.md) - Workflow, ScheduleWakeup, web page publishing, inline charts (15 Dec, usage); not a fault, never re-enable unasked.
-- 🥇 [Sessions never answer like a newcomer](sessions-must-never-answer-like-a-newcomer.md) - the `session-recall` hook gives a compacted session its story back and matches Arabic; a miss = add the word to its glossary.
+- 🥇 [Sessions never answer like a newcomer](sessions-must-never-answer-like-a-newcomer.md) - the `session-recall` hook gives a compacted session its story and every claim it took back, and matches Arabic; a miss = add the word to its glossary.
 - 🔴 [Egyptian labour law: one folder + the `egyptian-labour-law` skill](egyptian-labour-law-lives-in-one-folder-and-a-skill.md) - Law 14/2025, read and exam-tested (16 Dec); never from memory, the web still quotes the repealed 2003 law.
 - 🔴 [Egyptian social insurance law: its own folder + the `egyptian-social-insurance-law` skill](egyptian-social-insurance-law-has-its-own-folder-and-skill.md) - Law 148/2019 and its regulations (16 Dec); maternity, injury and leavers need BOTH law skills, dates first.
 

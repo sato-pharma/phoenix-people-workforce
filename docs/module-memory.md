@@ -301,10 +301,16 @@ in a committed installer with a test, rather than in a sentence.
 
 - **A run with nothing new opens no PR at all.** It prints `nothing to file — every note on this
   laptop is already filed on main` and exits. Most runs are this.
-- **Only ONE fold PR is ever open.** A run that finds an open one prints
-  `an open fold PR already exists (#N) — merge it first` and files nothing. So the number of fold
-  merges is set by how many notes get written, exactly as it was when it ran weekly; what changed is
-  the WAIT before a note reaches its module — up to seven days, now at most eight hours.
+- **Only ONE fold PR is ever open.** A run that finds an open one leaves it alone while it holds every
+  new note and still merges. Otherwise it **rebuilds that PR on today's `main`**
+  (`scripts/lib/generated-pr.mjs`), with no force push, and never over a commit somebody made by hand.
+  So the number of fold merges is set by how many notes get written, exactly as it was when it ran
+  weekly; what changed is the WAIT before a note reaches its module.
+
+🔴 **Until 16 December 2026 a run that found an open PR simply stopped.** The fold PR of 15 December
+09:00 conflicted an hour later, when another PR carried the same mirror files to `main`. A conflicting
+PR gets no checks, so it could not merge, and every later run printed `merge it first`: no new note
+reached its module for a day, and nothing anywhere turned red.
 
 🔴 **That throttle keys on the BRANCH (`codex/memory-fold-<digits>`), never on the PR title.** The
 title test it shipped with matched any open PR whose name contained "memory fold" — so a PR *about*
