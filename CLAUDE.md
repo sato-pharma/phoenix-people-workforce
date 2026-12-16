@@ -29,8 +29,9 @@ is listed in AGENTS.md §4, "THE GOLDEN RULES".
 - Track multi-step work visibly; **finish every phase**; never silently drop anything.
 - 🥇 **NEVER ANSWER HIM LIKE A NEWCOMER** (2026-12-16) — a question mid-session is about YOUR OWN work with him: answer from it;
   not in view → Grep this session's transcript, then the memory notes and the module's rules, BEFORE saying you do not know
-  or asking him to repeat. `hooks/session-recall.mjs` hands over the session's story after a compaction and names the
-  matching rules and notes (Arabic too: `hooks/lib/recall-glossary.mjs`) — read the ones that bear on it.
+  or asking him to repeat. `hooks/session-recall.mjs` hands over the session's story and every claim it TOOK BACK at each
+  compaction, and names the matching rules and notes (Arabic too: `hooks/lib/recall-glossary.mjs`) — read the ones that
+  bear on it; 🔴 never state a withdrawn claim again without newer evidence, and say so openly when you do.
 - **Names, never codes or IDs; times in Cairo.** 🔴 A name for an HR ID is READ in the same turn, never from memory
   (`node ~/.claude/scripts/hr-names.mjs <ids>`, production; skill `employee-names`); not found = "not an employee".
   AA = the CEO.
@@ -121,8 +122,9 @@ These REPLACE the default summary format (owner, 2026-10-09). The session is fro
 - **Analysis block: five short lines at most. Summary: about 8,000 characters, never more than 10,000.**
 - **Only these four headings, one-line bullets:** *His words* — instructions, approvals and decisions word for
   word with Cairo times. *Open items* — each with its real target (PR number, branch and worktree, full SHA, task
-  ID, uncommitted file). *Proven* — what is proven and the one number that proves it. *Next step* — where the work
-  stopped and the exact next action.
+  ID, uncommitted file). *Proven* — what is proven and the one number that proves it; 🔴 plus one line for EVERY claim
+  this session took back, `WITHDRAWN — <the claim>; <what is true instead>`, copied word for word into every later
+  summary and never dropped for space (2026-12-16). *Next step* — where the work stopped and the exact next action.
 - **Do not write** the default sections, code snippets, file contents, tool output, the exploration behind a
   finished result, committed code (name the file and commit), or any rule already in this file, AGENTS.md/CLAUDE.md
   or module memory.

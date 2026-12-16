@@ -260,4 +260,18 @@ Measured over the four days before, in the Phoenix transcripts:
 - 20 of 1,010 module keywords were Arabic: 8 of 84 Arabic messages reached a module, 355 of 988 English ones.
 - A resumed session holding 238,000 tokens of its own history answered "this session opened with your question and nothing before it".
 
-Fix: `~/.claude/hooks/session-recall.mjs` (SessionStart source compact, through `session-start-hooks.json`; UserPromptSubmit, in `settings.json`) and `hooks/lib/recall-glossary.mjs`. Checks: `--selftest`, `--explain "<message>"`, `--story <transcript>`. Off: `PHX_RECALL_OFF=1`. A message that misses its module gets its word added to the glossary.
+Fix: `~/.claude/hooks/session-recall.mjs` (SessionStart source compact and UserPromptSubmit, both in `settings.json`; the compact one left `session-start-hooks.json` on 16 Dec, see below) and `hooks/lib/recall-glossary.mjs`. Checks: `--selftest`, `--explain "<message>"`, `--story <transcript>`. Off: `PHX_RECALL_OFF=1`. A message that misses its module gets its word added to the glossary.
+
+### A claim taken back must stay taken back (owner, 2026-12-16, 04:13)
+
+His words, three hours later: "بص، في حاجة غلط، الميموري ضايعة، بينسى جدا جدا."
+
+The case, in the session on Sara Samir Yacoub's court claim: at 01:46 and 01:57 it told him that "she signed in on 15 days in September and October" was wrong (the sign-ins came from his own lines) and must never be used against her. Four summaries carried that; the 03:20 one dropped it. At 03:40 it gave him the same claim as new evidence in his favour, with a line for the lawyer. Its 04:15 summary caught it and it corrected him itself at 04:21.
+
+- Each compaction rewrites the summary from the last one, under a size cap, and nothing kept what had been taken back. That session was compacted 16 times in about four hours.
+- The story came only with his next message, so a session compacted mid-work finished without it. Through the shared start runner it was cut away altogether: that runner holds its whole answer under 9,000 characters, and a compaction already fills it.
+- Why compactions come so often: a session starts with 93,000 to 118,000 tokens already used (about 85 sessions measured), restarts at 100,000 to 142,000 after one, and is compacted again near 300,000.
+
+Fix: `session-recall.mjs` collects every sentence where a reply withdrew a claim (English and Egyptian Arabic) and every `WITHDRAWN —` line of a summary, and prints them with the story at the compaction itself, from its own `compact` group in `settings.json`. The next message gets the story only if the transcript shows it did not arrive. The Compact Instructions now keep one `WITHDRAWN —` line per claim in every summary.
+
+Proof: the same Arabic question to two copies of that session, "did her account sign in, and can we use it?" The version before answered "معرفش" (false, it had studied it); the new one answered no, and that it had said 15 days and taken it back. On a rehearsal session whose summary was told to leave the correction out, a real /compact still handed it over and the answer was right. Self-test 19 cases; five deliberate breaks, all caught.
