@@ -18,6 +18,7 @@ import {
   signboardNameIsUsable,
   signboardUnjudged,
   signNamesCustomer,
+  signNamesCustomerOnSign,
   stampBandFraction,
   SIGNBOARD_DOOR_MAX_TRIES,
   SIGNBOARD_PHOTO_PROBLEMS,
@@ -337,17 +338,17 @@ function checkManySigns(): void {
   });
   assert.equal(plate.verdict, "match", "the practice's own plate is routinely the smallest sign in the photograph");
 
-  // 8 · A flag is never filed across two scripts on a name this scheme cannot write down. عبدالعال
-  //     compiles to a pattern demanding the inner article's alif as a literal "a"; English writes
-  //     that syllable "abdel", so the comparison cannot be conclusive either way.
+  // 8 · 🔴 A FLAG IS NEVER FILED ACROSS TWO SCRIPTS ON A NAME THE PLACE COMPILER CANNOT WRITE DOWN, and
+  //     عبدالعال is still one: it may be FOUND on an English plate since 16 Dec 2026
+  //     (`personNamesAcrossScripts`), and its absence still proves nothing.
   assert.equal(nameIsPinnableAcrossScripts("مستشفى المنشاوى العام", "AM"), true);
   assert.equal(nameIsPinnableAcrossScripts("اسلام عبدالعال", "PM"), false, "an عبد compound does not pin in Latin letters");
-  const englishPlate = judgeMany({
-    customerName: "اسلام عبدالعال",
-    signs: [sign({ kind: "medical", personNames: ["Dr Islam Abdelaal"], text: "Dr Islam Abdelaal" })],
-  });
-  assert.equal(englishPlate.verdict, "unjudged", "nothing to compare is never a mismatch");
-  assert.equal(englishPlate.reason, "not_comparable");
+  const englishPlate = (name: string) =>
+    judgeMany({ customerName: "اسلام عبدالعال", signs: [sign({ kind: "medical", personNames: [name], text: name })] });
+  assert.equal(englishPlate("Dr Islam Abdelaal").verdict, "match", "his own plate in English is his plate");
+  const anotherPlate = englishPlate("Dr Islam Abdelhamid");
+  assert.equal(anotherPlate.verdict, "unjudged", "and a plate he is not found on is never a mismatch");
+  assert.equal(anotherPlate.reason, "not_comparable");
 
   // 9 · Which sign the record shows. PM: the plate with a person's name, smallest first. AM: the
   //     largest board that names a place.
@@ -1306,6 +1307,124 @@ function checkOwnersSpellingRulings(): void {
     "AM keeps its own rule: a hospital signs itself",
   );
   checkPlaceShortForms();
+  checkNamesWrittenTwoWays();
+}
+
+/**
+ * 🔴 THE MISSES THAT WERE OURS (16 Dec 2026): one name written two ways — in English on the list and Arabic
+ * on the plate, with the speciality typed after it, with a letter doubled, with a place's space left out.
+ * Beside each, the neighbour that must stay another name.
+ */
+function checkNamesWrittenTwoWays(): void {
+  const sign = (listType: "PM" | "AM", customerName: string, name: string, text: string | null = null) =>
+    signNamesCustomerOnSign(
+      {
+        box: null,
+        kind: "medical",
+        legibility: "clear",
+        personNames: listType === "PM" && name ? [name] : [],
+        placeNames: listType === "AM" && name ? [name] : [],
+        text,
+      },
+      { customerName, listType },
+    ).matches === true;
+  const pm = (customerName: string, name: string, text: string | null = null) => sign("PM", customerName, name, text);
+  const am = (customerName: string, name: string) => sign("AM", customerName, name);
+
+  // 1 · A doctor listed in English, his plate in Arabic — and the other way round.
+  for (const [listed, plate] of [
+    ["Elsayed Abd Elatey", "السيد عبد العاطى"],
+    ["Ehab Elkholy", "إيهاب الخولي"],
+    ["Mostafa Mohamed Elsayed", "مصطفى محمد السيد"],
+    ["Khaled Agameya", "خالد عبدالمنعم عجمية"],
+    ["Osama Abd Elhamed", "اسامه عبدالحميد سالم"],
+    ["Ahmed Ismael Neuro", "أحمد إسماعيل"],
+    ["Samy Danial Danial", "سامي دانيال"],
+    ["Atef Ben Yamen", "عاطف بنيامين"],
+    ["Wael Diab", "وائل دياب"],
+    ["Tharwat Khamis", "ثروت خميس"],
+    ["Mikhael Fouad", "ميخائيل فؤاد توفيق"],
+    ["Walid Awad Awad", "وليد عوض"],
+    ["مؤمن شاكر حلبى", "Moamen Shaker"],
+    ["اسلام عبدالعال", "Dr Islam Abdelaal"],
+    ["محمد عبد الرحمن", "Dr. Mohammed Abdulrahman"],
+  ]) {
+    assert.equal(pm(listed, plate), true, `🔴 ${listed} and ${plate} are one name in two scripts`);
+  }
+  for (const [listed, plate] of [
+    ["Mahmoud Elsayed", "محمد السيد"],
+    ["Mohamed Elsayed", "محمود السيد"],
+    ["Ahmed Hussein", "أحمد حسن"],
+    ["Amr Saad", "عمر سعد"],
+    ["Ahmed Saeed", "أحمد سعد"],
+    ["Karim Adel", "كرم عادل"],
+    ["Ehab Elkholy", "أحمد الخولي"],
+    ["Ehab Elkholy", "أحمد إيهاب الخولي"],
+    ["Ehab Elkholy", "إيهاب"],
+  ]) {
+    assert.equal(pm(listed, plate), false, `🔴 ${listed} is not ${plate}`);
+  }
+
+  // 2 · The speciality typed after the name is not his name, and never stands in for it.
+  assert.equal(pm("احمد سمير انف واذن", "أحمد سمير"), true, "🔴 انف واذن is what he practises, not who he is");
+  assert.equal(pm("كريم ابراهيم surg", "كريم إبراهيم"), true);
+  assert.equal(pm("احمد سمير باطنة", "", "د. أحمد حسن باطنة"), false, "🔴 another doctor's plate saying باطنة is not his");
+  assert.equal(pm("محمد سكر", "محمد سكر"), true, "a family name of the same letters is kept while only two words are left");
+  assert.equal(pm("محمد سكر", "محمد حسن"), false);
+  assert.equal(pm("عبدالله ابراهيم سكر", "عبدالله سكر"), true, "🔴 and Sokkar is his family name unless another speciality stands beside it");
+
+  // 3 · The same letter, and the closed list of given names written two ways.
+  assert.equal(pm("يحي حسن", "يحيى حسن"), true, "a ي written once or twice is one letter");
+  assert.equal(pm("رءوف نبيل", "رؤوف نبيل"), true);
+  assert.equal(pm("علی سعيد", "على سعيد"), true, "a Persian ی is ي");
+  assert.equal(pm("شرين عادل", "شيرين عادل"), true, "🔴 شرين is شيرين");
+  assert.equal(pm("ابرهيم صبري", "إبراهيم صبري"), true);
+  for (const [listed, plate] of [
+    ["محمود حسن", "محمد حسن"],
+    ["عمر حسن", "عمرو حسن"],
+    ["علا حسن", "علاء حسن"],
+    ["امينه حسن", "أمنية حسن"],
+    ["سعد حسن", "سعيد حسن"],
+  ]) {
+    assert.equal(pm(listed, plate), false, `🔴 the list is closed: ${listed} is not ${plate}`);
+  }
+
+  assert.equal(pm("عزت محمد ابو الحمايل", "عزت أبوحمايل"), true, "🔴 ابو الحمايل is ابوحمايل");
+  assert.equal(pm("هشام ابو الدهب", "هشام ابو الوفا"), false);
+  assert.equal(pm("طه الحسيني محمد", "طه الحسيني"), true, "🔴 a two-letter name is a word of the name");
+  assert.equal(pm("ثناء طه عوض", "ثناء طه"), true);
+  assert.equal(pm("ثناء طه عوض", "ثناء محمد"), false, "🔴 and two of the three must be there");
+  assert.equal(pm("طه محمد علي", "أحمد محمد علي"), false, "🔴 another man's given name is another man");
+
+  // 4 · A place: its spaces, its short forms, and the word that says it is private.
+  assert.equal(am("مستشفي 23 يوليو الخاص", "مستشفى ٢٣ يوليو للأمراض الصدرية"), true, "🔴 the board of a private hospital rarely says الخاص");
+  assert.equal(am("مستشفى كفرالدوار العام", "مستشفى كفر الدوار العام"), true, "🔴 كفرالدوار is كفر الدوار");
+  assert.equal(am("مستشفى كفر الدوار العام", "مستشفى كفرالدوار العام"), true, "and the other way round");
+  assert.equal(am("مستشفى الانباتكلا", "مستشفى الأنبا تكلا"), true);
+  assert.equal(am("مستشفى كفرالدوار العام", "مستشفى كفر الشيخ العام"), false, "🔴 half of a joined name is another town");
+  assert.equal(am("مستشفى 23 يوليو", "مستشفى ٦ أكتوبر"), false);
+  assert.equal(am("مستشفى الالمانى الخاص", "المستشفى الألماني"), true, "🔴 الخاص never says which hospital");
+  assert.equal(am("مستشفى الالمانى الخاص", "مستشفى النور الخاص"), false);
+  assert.equal(am("ماري مرقص", "مستشفى مارمرقس بشبرا"), true, "🔴 Saint Mark's, written three ways");
+  assert.equal(am("مستشفي الشفا الخاص", "مستشفى الشفاء"), true);
+  assert.equal(am("مستشفي الشفا الخاص", "المركز يتمنى لكم الشفاء العاجل"), false, "🔴 a get-well notice is not the hospital");
+
+  // 5 · A facility filed on the doctors' list is asked for by its board; a doctor's practice never is.
+  const board = (customerName: string, place: string) =>
+    signNamesCustomerOnSign(
+      { box: null, kind: "medical", legibility: "clear", personNames: [], placeNames: [place], text: null },
+      { customerName, listType: "PM" },
+    ).matches === true;
+  assert.equal(board("مستشفى الرحمة التخصصي", "مستشفى الرحمة التخصصي"), true, "🔴 a hospital on the doctors' list is its own board");
+  assert.equal(board("احمد الرحمة", "مستشفى الرحمة"), false, "🔴 a doctor is never matched on a place's name");
+  assert.equal(board("عيادة مستشفي الهادي اطفال", "عيادة الأطفال وحديثي الولادة"), false, "🔴 عيادة and اطفال never say WHICH one");
+  assert.equal(board("مجمع الايمان عيادة الأنف والأذن", "عيادة الأنف والأذن والحنجرة"), false, "with the article or without it");
+  assert.equal(board("مركز وحضانات النور", "مركز حياه لطب الأطفال والحضانات"), false, "nor do مركز and حضانات");
+  assert.equal(
+    pm("مستشفي الهادي", "أحمد سمير", "د. أحمد سمير الهادي"),
+    false,
+    "🔴 one naming word inside a doctor's plate is not the hospital's board",
+  );
 }
 
 /**
