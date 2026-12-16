@@ -1,0 +1,94 @@
+/* The film's one stage, 1920 x 1080. Square edges, flat colour; the field's radial is the identity's own. */
+@font-face { font-family: "Playfair Display"; font-weight: 400 900; src: url("assets/playfair.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 100 900; src: url("assets/inter.woff2") format("woff2"); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--base); }
+#film { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--base); color: #fff;
+  font-family: "Inter", sans-serif; font-variant-numeric: lining-nums tabular-nums; }
+.abs, .scene { position: absolute; }
+.scene { inset: 0; }
+.serif { font-family: "Playfair Display", serif; font-weight: 500; font-variant-numeric: lining-nums; }
+.nw { white-space: nowrap; }
+#field { inset: 0; background: radial-gradient(1500px 1060px at 50% 38%, var(--f0) 0%, var(--f1) 36%, var(--f2) 70%, var(--f3) 100%); }
+#texture { inset: 0; width: 1920px; height: 1080px; object-fit: cover; opacity: var(--texture); }
+#grain { inset: 0; background: url("assets/grain.png"); opacity: 0.05; }
+#frame { inset: 36px; border: 1px solid rgba(255, 255, 255, 0.16); }
+
+/* The seam: the identity's signature, and the bar the month is read on. */
+#seam-l, #seam-r { left: 0; top: 0; width: 100px; height: 100px; transform-origin: 0 0; }
+#seam-l { background: var(--seam-l); }
+#seam-r { background: var(--seam-r); }
+
+#head { left: 120px; right: 120px; top: 84px; height: 60px; display: flex; align-items: center; justify-content: space-between; }
+#head img { height: 60px; }
+#head .tag { display: flex; align-items: center; gap: 20px; font-size: 32px; font-weight: 600; }
+.mark svg { display: block; width: 100%; height: 100%; }
+#head .mark { width: 46px; height: 40px; color: var(--eyebrow); }
+
+#title { text-align: center; }
+#title .mark { left: 50%; top: 216px; width: 92px; height: 80px; margin-left: -46px; color: #fff; }
+#title .what { left: 0; right: 0; top: 330px; font-size: 40px; font-weight: 600; color: var(--eyebrow); }
+#title .month { left: 0; right: 0; top: 396px; font-size: 210px; line-height: 1.18; }
+#title .line { left: 0; right: 0; top: 742px; font-size: 72px; line-height: 1.2; }
+
+.label { font-size: 36px; font-weight: 600; color: var(--eyebrow); }
+.roll { display: inline-flex; line-height: 1.1; margin: 0 -0.2em; padding: 0 0.2em 0.1em; mask-image: linear-gradient(transparent 0, #000 12%, #000 92%, transparent 100%); }
+.roll b { position: relative; display: inline-block; clip-path: inset(0 -0.2em -0.1em); height: 1.1em; font-weight: inherit; }
+.roll b > i { visibility: hidden; font-style: normal; }
+.roll b > u { position: absolute; left: 50%; top: 0; text-decoration: none; text-align: center; width: 1em; margin-left: -0.5em; }
+.roll b > u > s { display: block; height: 1.1em; text-decoration: none; }
+
+#result .label { left: 120px; top: 236px; }
+#result .sales { left: 112px; top: 284px; font-size: 248px; display: flex; align-items: baseline; gap: 34px; }
+#result .sales em { font: 600 56px "Inter", sans-serif; color: var(--eyebrow); }
+#result .pct { left: 116px; top: 756px; font-size: 132px; line-height: 1.1; }
+#result .pct em { font: 600 44px "Inter", sans-serif; margin-left: 14px; }
+#result .aim { right: 120px; top: 776px; text-align: right; font-size: 40px; line-height: 1.5; }
+#result .aim b { font-weight: 700; }
+#result .aim span { color: var(--eyebrow); }
+
+#months .label { left: 120px; top: 356px; }
+#months .change { left: 112px; top: 400px; font-size: 220px; line-height: 1.12; }
+#months .versus { left: 120px; top: 664px; font-size: 48px; font-weight: 600; }
+.col { background: color-mix(in srgb, var(--eyebrow) 42%, var(--f1)); transform-origin: 50% 100%; }
+.col-value, .col-name { text-align: center; white-space: nowrap; width: 300px; }
+.col-value { font-size: 36px; font-weight: 600; }
+.col-name { font-size: 34px; color: var(--eyebrow); top: 946px; }
+.now { color: #fff; font-weight: 700; }
+
+/* The white sheet. The seam is its top edge, as on the identity's card. */
+#sheet { z-index: 3; left: 0; top: 0; width: 1920px; height: 1092px; background: #fff; color: #0a1322; }
+#sheet .edge { left: 0; top: 0; width: 1920px; height: 12px; background: linear-gradient(90deg, var(--seam-l) 0 50%, var(--seam-r) 50% 100%); }
+#products .pack { transform-origin: 50% 100%; }
+#ledger { left: 120px; width: 1680px; }
+#ledger .row { position: absolute; left: 0; width: 1680px; border-top: 2px solid #e4e9ee; }
+#ledger .row.top { border-top: 0; color: #5b6771; font-size: 30px; font-weight: 600; }
+#ledger .row > * { position: absolute; top: 50%; transform: translateY(-50%); white-space: nowrap; }
+#ledger .name { left: 0; font-size: 40px; font-weight: 650; }
+#ledger .bar { left: 420px; width: 640px; height: 18px; }
+#ledger .bar > i { display: block; height: 18px; background: var(--covered); transform-origin: 0 50%; }
+#ledger .value { right: 260px; font-size: 40px; font-weight: 500; }
+#ledger .share { right: 0; font-size: 40px; font-weight: 700; }
+#ledger .top .value, #ledger .top .share, #ledger .top .name { font-size: 30px; font-weight: 600; }
+
+#places .label { left: 120px; top: 190px; }
+#map { left: 0; top: 0; }
+.region { left: 120px; width: 720px; }
+.region .said { display: flex; align-items: baseline; white-space: nowrap; line-height: 1.2; }
+.region .name { flex: 1; font-size: 40px; font-weight: 600; font-variant-numeric: lining-nums; }
+.region .sold { font-size: 34px; font-weight: 500; color: var(--eyebrow); }
+.region .pct { width: 186px; text-align: right; font-size: 42px; font-weight: 700; }
+.region .pct.none { font-size: 32px; font-weight: 500; color: var(--eyebrow); }
+.region .track { position: absolute; left: 0; width: 720px; height: 8px; background: var(--short); transform-origin: 0 50%; }
+.region .track > i { display: block; height: 8px; background: var(--covered); transform-origin: 0 50%; }
+.region .rule { position: absolute; left: 0; width: 720px; height: 2px; background: rgba(255, 255, 255, 0.22); transform-origin: 0 50%; }
+#credit { left: 120px; top: 1030px; font-size: 18px; color: rgba(255, 255, 255, 0.6); }
+
+#close .what { left: 120px; top: 218px; font-size: 40px; font-weight: 600; color: var(--eyebrow); }
+#close .month { left: 112px; top: 266px; font-size: 170px; line-height: 1.18; }
+#close .mark { right: 120px; top: 268px; width: 184px; height: 160px; color: #fff; }
+#closing .say { left: 120px; top: 92px; font-size: 104px; line-height: 1.15; }
+#closing .say em { font: 600 44px "Inter", sans-serif; }
+#closing .of { left: 120px; top: 222px; font-size: 44px; font-weight: 600; }
+#closing .source { left: 120px; top: 330px; font-size: 30px; color: #5b6771; }
+#closing .arabic { right: 120px; top: 62px; height: 290px; }

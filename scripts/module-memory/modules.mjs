@@ -156,8 +156,11 @@ export const MODULES = [
       "tests/closing-{consolidated-export,engine-export,export-filename,export-matches-screen,export-organogram-region-labels,filtered-export-keeps-direct,matrix-no-office,performance-review,performance-review-export-gate,performance-review-series-reuse,total-sheet-matches-matrix,workbook-lock}*",
       "tests/closing-rep-ranking*",
       "tests/monthly-closing-export-*",
+      "src/lib/sales/closing-film/**",
+      "scripts/closing-film/**",
+      "scripts/closing-film.ts",
     ],
-    keywords: ["closing export", "premium closing", "performance review", "rankings tab", "no office matrix", "consolidated closing", "national total", "filtered total", "workbook"],
+    keywords: ["closing film", "closing export", "premium closing", "performance review", "rankings tab", "no office matrix", "consolidated closing", "national total", "filtered total", "workbook"],
     tables: [],
   },
   // 🔴 SPLIT 2026-11-14, FOR THE SAME REASON AND BY THE SAME TEST AS `sales-closing-exports` ABOVE: the
