@@ -14,7 +14,7 @@
 
 import { escapeHtml } from "@/lib/hiring-pack/render-shared";
 
-import { PHOENIX_RECORD_COLORS as C, PHOENIX_RECORD_CSS, phoenixRecordChromeSvg } from "./identity";
+import { PHOENIX_RECORD_COLORS as C, PHOENIX_RECORD_CSS, PHOENIX_RECORD_FEATHER_MM as F, PHOENIX_RECORD_PAGE_MM as P, phoenixRecordChromeSvg } from "./identity";
 
 /** Text in which `**words**` print bold. Everything else is escaped. */
 export type RecordText = string;
@@ -77,6 +77,10 @@ export type PhoenixRecordAssets = {
   fontCss: string;
   emblemSrc: string;
   watermarkSrc: string;
+  /** The feather page 1 opens on. Its quill is the page's spine. */
+  featherSrc: string;
+  /** The phoenix in its fan of plumes, for the white a last page leaves. */
+  plateSrc: string;
   companyMarkSrc: string;
 };
 
@@ -98,6 +102,17 @@ function figureHtml(item: RecordFigure, index: number): string {
   const unit = item.unit ? `<small>${escapeHtml(item.unit)}</small>` : "";
   const note = item.note ? `<p>${plain(item.note)}</p>` : "";
   return `<div${index === 0 ? ' class="key"' : ""}><b>${plain(item.value)}${unit}</b><span class="lab">${plain(item.label)}</span>${note}</div>`;
+}
+
+/**
+ * The size, in points, at which the widest figure of a strip still fits its column. One size serves the
+ * whole strip. Below 26pt the engraved lines close up, so a strip that needs less is set in the plain serif.
+ */
+function figureSize(items: readonly RecordFigure[]): number {
+  const column = 164 / Math.max(1, items.length) - 7;
+  const ems = (value: string) => [...value].reduce((sum, mark) => sum + (/[.,:\s]/.test(mark) ? 0.28 : /\d/.test(mark) ? 0.54 : 0.68), 0);
+  const widest = Math.max(...items.map((item) => ems(item.value) + (item.unit ? ems(item.unit) * 0.44 + 0.05 : 0)));
+  return Math.min(48, Math.floor(column / (widest * 0.3528)));
 }
 
 const GAUGE_PITCH = 0.9;
@@ -150,8 +165,8 @@ function columnsSvg(block: Extract<RecordBlock, { kind: "columns" }>): string {
   let x = 0;
   block.series.forEach((name, index) => {
     out +=
-      `<rect x="${round(x)}" y="1.1" width="2.4" height="2.4" fill="${fills[index]}"/>` +
-      `<text x="${round(x + 3.8)}" y="3.35" font-size="2.9" font-weight="500" fill="${C.ink}">${escapeHtml(name)}</text>`;
+      `<path d="M${round(x)} 1.45h2.8M${round(x)} 2.3h2.8M${round(x)} 3.15h2.8" stroke="${fills[index]}" stroke-width=".55"/>` +
+      `<text x="${round(x + 4)}" y="3.35" font-size="2.9" font-weight="500" fill="${C.ink}">${escapeHtml(name)}</text>`;
     x += 9 + name.length * 1.55;
   });
   block.points.forEach((point, index) => {
@@ -185,8 +200,10 @@ const across = (count: number) => `style="grid-template-columns:repeat(${count},
 
 function blockBody(block: RecordBlock): string {
   switch (block.kind) {
-    case "figures":
-      return `<div class="figs" ${across(block.items.length)}>${block.items.map(figureHtml).join("")}</div>`;
+    case "figures": {
+      const size = figureSize(block.items);
+      return `<div class="figs${size < 26 ? " fine" : ""}" style="grid-template-columns:repeat(${block.items.length},minmax(0,1fr));font-size:${size}pt">${block.items.map(figureHtml).join("")}</div>`;
+    }
     case "facts":
       return `<dl class="facts" ${across(block.items.length)}>${block.items
         .map((item) => `<div><dt class="lab">${plain(item.label)}</dt><dd>${plain(item.value)}</dd></div>`)
@@ -330,18 +347,39 @@ window.__phoenixRecordPaginate = function () {
   }
   if (!column.children.length && sheets.children.length > 1) sheets.removeChild(page);
   var pages = sheets.querySelectorAll('.page'), running = null;
-  // The last page closes on the engraving in full ink, where there is white enough to hold it.
+  // Page 1 opens on one feather, and the spine is its quill. It ends above the next thing tied to the
+  // spine, and is left out where that comes too soon for it to be drawn at a fair size.
+  var front = pages[0], opening = front.querySelector('.open');
+  if (opening) {
+    var paper = front.getBoundingClientRect(), unit = paper.width / 210, next = front.querySelector('.sh, .chap');
+    var room = ((next ? next.getBoundingClientRect().top : limit) - paper.top) / unit - ${F.clear} - ${F.top};
+    var size = Math.min(1, room / ${F.height});
+    if (size >= ${F.smallest}) {
+      var feather = document.getElementById('record-feather').cloneNode();
+      feather.removeAttribute('id');
+      feather.removeAttribute('hidden');
+      feather.className = 'feather';
+      feather.style.transform = 'translate(' + (${P.spine} - ${F.quill} * size) + 'mm, ${F.top}mm) scale(' + size + ')';
+      front.insertBefore(feather, front.querySelector('.hd'));
+      front.querySelector('[data-spine]').setAttribute('d', 'M${P.spine} ' + (${F.top} + ${F.height} * size - 0.6) + 'V${P.titleBlockTop}');
+      opening.classList.remove('node');
+    }
+  }
+  // The last page closes on the phoenix itself, where there is white enough to hold it. Never page 1, which
+  // would give a one-page report the cover picture the owner asked to be without.
   var last = pages[pages.length - 1], closing = last.querySelector('[data-end]');
-  if (closing) {
+  if (closing && pages.length > 1) {
     var sheet = last.getBoundingClientRect(), mm = sheet.width / 210;
     var from = (closing.getBoundingClientRect().bottom - sheet.top) / mm, to = (limit - sheet.top) / mm;
     if (to - from >= 84) {
-      var tail = document.createElement('div'), mark = last.querySelector('.wm');
+      var tail = document.createElement('div'), mark = document.getElementById('record-plate').cloneNode();
       tail.className = 'tail';
       tail.style.top = from + 'mm';
       tail.style.height = (to - from) + 'mm';
-      mark.className = '';
+      mark.removeAttribute('id');
+      mark.removeAttribute('hidden');
       tail.appendChild(mark);
+      last.removeChild(last.querySelector('.wm'));
       last.appendChild(tail);
     }
   }
@@ -388,6 +426,7 @@ export function buildPhoenixRecordDocument(record: PhoenixRecord, assets: Phoeni
     `<style>${assets.fontCss}${PHOENIX_RECORD_CSS}</style></head><body>` +
     `<template id="record-sheet">${sheetHtml(record, assets)}</template>` +
     `<template id="record-source">${sourceHtml(record)}</template>` +
+    `<img id="record-feather" src="${assets.featherSrc}" alt="" hidden><img id="record-plate" src="${assets.plateSrc}" alt="" hidden>` +
     `<div id="record-sheets"></div><script>${PAGINATE_SCRIPT}</script></body></html>`
   );
 }
