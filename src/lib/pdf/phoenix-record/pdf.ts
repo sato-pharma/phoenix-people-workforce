@@ -43,7 +43,7 @@ export function loadPhoenixRecordAssets(): PhoenixRecordAssets {
       face("Phoenix Arabic", "600", readFileSync(join(process.cwd(), "public", "fonts", "cairo-arabic-600.woff2")), ARABIC_RANGE),
     ].join(""),
     emblemSrc: uri("image/png", readFileSync(join(process.cwd(), "public", "brand", "phoenix-login-emblem.png"))),
-    watermarkSrc: uri("image/png", readFileSync(join(process.cwd(), "public", "brand", "phoenix-record-watermark.png"))),
+    watermarkSrc: uri("image/svg+xml", readFileSync(join(process.cwd(), "public", "brand", "phoenix-record-watermark.svg"))),
     companyMarkSrc: uri("image/svg+xml", readFileSync(join(process.cwd(), "public", "brand", "sato-pharma-logo-on-light.svg"))),
   };
   return cached;

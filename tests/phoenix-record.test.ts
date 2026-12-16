@@ -101,6 +101,13 @@ export function runPhoenixRecordTests() {
   assert.equal((assets.fontCss.match(/url\("data:font\/woff2;base64,d09GMg/g) ?? []).length, 8, "every face is inlined and is really a woff2");
   for (const src of [assets.emblemSrc, assets.watermarkSrc, assets.companyMarkSrc]) assert.match(src, /^data:image\/(?:png|svg\+xml);base64,.{400}/);
 
+  // The watermark is the official emblem cut as a line engraving: vector, one ink, no shading.
+  const watermark = Buffer.from(assets.watermarkSrc.split(",")[1], "base64").toString("utf8");
+  assert.match(watermark, /^<svg [^>]+><path fill="#[0-9a-f]{6}" d="M[^"]+"\/><\/svg>$/, "one path in one ink");
+  assert.ok((watermark.match(/z/g) ?? []).length > 400, "hundreds of separate engraved lines, not a filled silhouette");
+  const strength = /\.wm \{[^}]*opacity: ([\d.]+)/.exec(css)?.[1];
+  assert.ok(strength && Number(strength) <= 0.12, "the watermark stays faint enough to read a table over it");
+
   // withChromiumPage reports anything thrown inside it as a missing browser.
   const pdf = stripComments(readFileSync("src/lib/pdf/phoenix-record/pdf.ts", "utf8").replace(/\r\n/g, "\n"));
   const inside = pdf.slice(pdf.indexOf("await withChromiumPage("), pdf.indexOf("\n  });\n"));

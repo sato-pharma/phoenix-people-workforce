@@ -38,6 +38,8 @@ node --experimental-strip-types --experimental-specifier-resolution=node --impor
 - **Orange means something.** The lit part of the scale, a section's node, the first key number, a row that needs attention. Never decoration.
 - **Three typefaces, all open licence and in the repository:** Source Serif 4 for headlines, Barlow Semi Condensed for labels and figures, Inter for reading, with Cairo for Arabic.
 - **Square edges and flat ink.** No gradient, shadow, glow, tint or rounded corner.
+- **The watermark is an engraving.** The official emblem cut into some hundreds of swelling lines that rise out of the flame, as a banknote carries a portrait, in one warm ink at 10%. It is vector. Re-cut it with `reference/engrave-watermark.py`; never replace it with a faded picture, and never draw a new bird.
+- **It ends on purpose.** A last line, "End of the report", closes the spine, and is left out rather than given a page of its own.
 - **It makes no claim.** No stamp, seal, approval, AEGIS name or `SATO-DIS` reference.
 
 ## Traps already paid for

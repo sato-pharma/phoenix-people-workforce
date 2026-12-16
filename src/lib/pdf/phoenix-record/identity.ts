@@ -43,8 +43,8 @@ export const PHOENIX_RECORD_PAGE_MM = {
   titleBlockTop: 271,
 } as const;
 
-/** Bars between the side margins, a shade under 2 mm apart. */
-export const PHOENIX_RECORD_SCALE_BARS = 94;
+/** Bars between the side margins, 1 mm apart. */
+export const PHOENIX_RECORD_SCALE_BARS = 187;
 
 const C = PHOENIX_RECORD_COLORS;
 const P = PHOENIX_RECORD_PAGE_MM;
@@ -60,9 +60,9 @@ export function phoenixRisingScaleSvg(): string {
   const bars: string[] = [];
   for (let index = 0; index < PHOENIX_RECORD_SCALE_BARS; index += 1) {
     const share = index / (PHOENIX_RECORD_SCALE_BARS - 1);
-    const height = round(0.9 + 4.7 * Math.pow(share, 1.6));
+    const height = round(0.8 + 5.4 * Math.pow(share, 1.7));
     bars.push(
-      `<rect data-bar="" x="${round(P.side + share * (P.width - 2 * P.side - 0.55))}" y="${round(P.scaleBase - height)}" width=".55" height="${height}" fill="${C.unlit}"/>`,
+      `<rect data-bar="" x="${round(P.side + share * (P.width - 2 * P.side - 0.3))}" y="${round(P.scaleBase - height)}" width=".3" height="${height}" fill="${C.unlit}"/>`,
     );
   }
   return bars.join("");
@@ -86,7 +86,7 @@ export function phoenixRecordChromeSvg(microtext: string): string {
     phoenixRisingScaleSvg() +
     `<path d="M${P.side} ${P.scaleBase}H${P.width - P.side}" stroke="${C.ink}" stroke-width=".22"/>` +
     `<path d="M${P.spine} ${P.scaleBase}V${end}" stroke="${C.hair}" stroke-width=".22"/>` +
-    `<text class="micro" x="${P.side}" y="${end + 18.2}" fill="#8f8b83" font-size="1.15" textLength="${length}" lengthAdjust="spacing">${line}</text>` +
+    `<text class="micro" x="${P.side}" y="${end + 18.2}" fill="#8f8b83" font-size="1.15" textLength="${length - 0.6}" lengthAdjust="spacing">${line}</text>` +
     `</svg>`
   );
 }
@@ -105,7 +105,8 @@ b { font-weight: 600; color: ${C.ink}; }
 .page:last-child { break-after: auto; }
 .chrome { position: absolute; inset: 0; width: 210mm; height: 297mm; }
 .micro { font-family: ${RECORD}; font-weight: 500; }
-.wm { position: absolute; right: 14mm; bottom: 34mm; width: 112mm; opacity: .042; }
+/* The emblem cut as a line engraving, centred on the reading column. */
+.wm { position: absolute; left: 46mm; top: 112mm; width: 140mm; height: 140mm; opacity: .1; }
 
 .hd { position: absolute; left: 12mm; right: 12mm; top: 10mm; height: 12mm; display: flex; align-items: center; justify-content: space-between; }
 .hd .brand { display: flex; align-items: center; gap: 2.8mm; }
@@ -130,13 +131,13 @@ b { font-weight: 600; color: ${C.ink}; }
 .open p { max-width: 138mm; margin-top: 4mm; font-size: 10pt; line-height: 1.55; color: ${C.ink2}; }
 
 .chap { padding: 2.6mm 0 4.2mm; }
-.chap .no { position: absolute; left: -22mm; top: 3.3mm; font-family: ${RECORD}; font-weight: 300; font-size: 26pt; line-height: .8; letter-spacing: -.02em; color: ${C.flame}; }
-.chap.node::before { top: 5.2mm; }
-.chap h2 { max-width: 150mm; font-family: ${VOICE}; font-weight: 400; font-size: 19pt; line-height: 1.12; letter-spacing: -.012em; text-wrap: balance; font-variant-numeric: lining-nums; }
+.chap .no { position: absolute; left: -22mm; top: 3.4mm; font-family: ${RECORD}; font-weight: 300; font-size: 29pt; line-height: .8; letter-spacing: -.02em; color: ${C.flame}; }
+.chap.node::before { top: 5.6mm; }
+.chap h2 { max-width: 150mm; font-family: ${VOICE}; font-weight: 400; font-size: 21pt; line-height: 1.1; letter-spacing: -.014em; text-wrap: balance; font-variant-numeric: lining-nums; }
 .chap p { max-width: 152mm; margin-top: 1.8mm; color: ${C.ink2}; }
 .chap.first { padding-top: 0; }
-.chap.first .no { top: .7mm; }
-.chap.first.node::before { top: 2.6mm; }
+.chap.first .no { top: .8mm; }
+.chap.first.node::before { top: 3mm; }
 
 .sh { position: relative; display: flex; align-items: center; gap: 3mm; margin-bottom: 1.9mm; }
 .sh .lab { color: ${C.ink}; font-size: 7.4pt; }
@@ -146,11 +147,12 @@ b { font-weight: 600; color: ${C.ink}; }
 .cap { margin-top: 2mm; font-size: 7.8pt; line-height: 1.5; color: ${C.soft}; }
 
 .figs { display: grid; border-top: .8pt solid ${C.ink}; border-bottom: .4pt solid ${C.hair}; }
-.figs > div { padding: 3.2mm 3.4mm 3mm; border-left: .4pt solid ${C.hair}; }
+.figs > div { position: relative; padding: 3.6mm 3.4mm 3.2mm; border-left: .4pt solid ${C.hair}; }
 .figs > div:first-child { padding-left: 0; border-left: 0; }
 .figs b { display: block; font-family: ${RECORD}; font-weight: 300; font-size: 34pt; line-height: .82; letter-spacing: -.02em; font-variant-numeric: lining-nums; white-space: nowrap; }
 .figs b small { margin-left: .8mm; font-size: 13pt; letter-spacing: 0; color: ${C.soft}; }
 .figs .key b { color: ${C.flame}; }
+.figs .key::before { content: ""; position: absolute; left: 0; right: 0; top: -.8pt; border-top: 2pt solid ${C.flame}; }
 .figs .lab { display: block; margin-top: 2.6mm; color: ${C.ink}; }
 .figs p { margin-top: .6mm; font-size: 7.8pt; line-height: 1.42; color: ${C.soft}; }
 
@@ -168,7 +170,7 @@ thead tr > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom-
 tr:has(+ tr.total) > :first-child::after { border-bottom: 0; }
 tr.total > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom: .8pt solid ${C.ink}; top: 0; }
 th { padding: 1.7mm 3mm 1.5mm; text-align: left; vertical-align: bottom; }
-td { padding: 1.45mm 3mm 1.5mm; vertical-align: top; color: ${C.ink2}; line-height: 1.42; overflow-wrap: anywhere; }
+td { padding: 1.45mm 3mm 1.5mm; vertical-align: baseline; color: ${C.ink2}; line-height: 1.42; overflow-wrap: anywhere; }
 th:first-child, td:first-child { padding-left: 0; }
 th:last-child, td:last-child { padding-right: 0; }
 td.strong { font-weight: 600; color: ${C.ink}; }
@@ -177,8 +179,11 @@ td small { display: block; margin-top: .2mm; font-size: 7.6pt; font-weight: 400;
 td.num { font-family: ${RECORD}; font-weight: 500; font-size: 10pt; line-height: 1.28; color: ${C.ink}; font-variant-numeric: lining-nums tabular-nums; }
 td.key { color: ${C.ember}; }
 tr.total td { font-weight: 600; color: ${C.ink}; }
-.bar { display: block; height: 2.1mm; margin-top: 1.1mm; }
-.bar i { display: block; height: 100%; min-width: .35mm; background: ${C.ink}; }
+td:has(> .bar) { vertical-align: top; }
+.bar { position: relative; display: block; height: 2.1mm; margin-top: 1.1mm; }
+/* The full length, so a short bar is read against something. */
+.bar::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: .4pt solid ${C.hair}; }
+.bar i { position: relative; display: block; height: 100%; min-width: .35mm; background: ${C.ink}; }
 .bar.lit i { background: ${C.flame}; }
 
 .reg { border-top: .8pt solid ${C.ink}; }
@@ -198,6 +203,11 @@ tr.total td { font-weight: 600; color: ${C.ink}; }
 .list { list-style: none; border-top: .8pt solid ${C.ink}; }
 .list li { position: relative; padding: 1.8mm 0 1.9mm 5mm; border-bottom: .4pt solid ${C.hair}; color: ${C.ink2}; }
 .list li::before { content: ""; position: absolute; left: 0; top: 3.5mm; width: 1.5mm; height: 1.5mm; background: ${C.flame}; }
+
+.end { padding: 2mm 0 0; }
+.end .sh { margin: 0; }
+.end .sh .lab { color: ${C.soft}; }
+.end .sh::before { background: ${C.flame}; }
 
 .chart { display: block; width: 100%; height: auto; }
 .chart text { font-family: ${RECORD}; }

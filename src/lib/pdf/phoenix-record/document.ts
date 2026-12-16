@@ -120,7 +120,7 @@ function columnsSvg(block: Extract<RecordBlock, { kind: "columns" }>): string {
   const base = top + plot;
   const most = Math.max(1, ...block.points.flatMap((point) => point.values.map((value) => value ?? 0)));
   const step = width / Math.max(1, block.points.length);
-  const bar = round(Math.min(4.6, step * 0.3));
+  const bar = round(Math.min(4.2, step * 0.3));
   const fills = [C.flame, C.ink] as const;
   let out = "";
   let x = 0;
@@ -210,7 +210,8 @@ function sourceHtml(record: PhoenixRecord): string {
       `<span class="no">${pad(index + 1)}</span><h2>${plain(chapter.title)}</h2>` +
       `${chapter.lead ? `<p>${rich(chapter.lead)}</p>` : ""}</header>${chapter.blocks.map(blockHtml).join("")}`,
   );
-  return opening + chapters.join("");
+  const end = `<section class="blk end" data-end=""><div class="sh"><i></i><span class="lab">End of the report</span></div></section>`;
+  return opening + chapters.join("") + end;
 }
 
 function sheetHtml(record: PhoenixRecord, assets: PhoenixRecordAssets): string {
@@ -285,6 +286,8 @@ window.__phoenixRecordPaginate = function () {
     column.appendChild(block);
     block.classList.toggle('first', column.children.length === 1);
     if (fits(block)) continue;
+    // The closing line is never worth a page of its own.
+    if (block.hasAttribute('data-end')) { column.removeChild(block); continue; }
     var rest = carry(block);
     if (rest) { newPage(); queue.unshift(rest); continue; }
     // A heading goes with what it introduces.
