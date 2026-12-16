@@ -1,3 +1,5 @@
+import { normalizeContactName } from "@/lib/crm/campaign-contact-match";
+
 /**
  * How a customer's name is SPELLED on the list and on his own plate — the pieces the signboard check
  * (`signboard-rules.ts`) compares with, and nothing that decides a verdict.
@@ -332,7 +334,7 @@ const FACILITY_KIND = /^و?(?:ال)?(?:مستشف[يى]|مستشفيات|مست�
 export function pmFacilityName(name: string | null): string | null {
   if (name === null || !FACILITY_OPENING.test(name) || CARRIES_A_TITLE.test(name)) return null;
   const isSpeciality = (word: string) =>
-    SPECIALITY_WORDS.has(word.replace(/[أإآ]/g, "ا").replace(/ة$/u, "ه").replace(/^و?ال/u, ""));
+    SPECIALITY_WORDS.has(normalizeContactName(word).replace(/^و?ال/u, ""));
   const words = name.split(/\s+/).filter((word) => word.length > 1 && !FACILITY_KIND.test(word) && !isSpeciality(word));
   return words.length > 0 ? words.join(" ") : null;
 }
