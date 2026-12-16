@@ -484,6 +484,80 @@ export function nameWordsAnsweredOnce(wanted: readonly NameWord[], read: readonl
   return wanted.filter((_, wantedAt) => place(wantedAt, new Set()));
 }
 
+/**
+ * His words as one name carries them, IN HIS ORDER, each read word answering once: where each sits in
+ * `wanted` and in `read`.
+ *
+ * 🔴 "احمد محمد عنتر" IS NOT "محمد أحمد قطب" (16 Dec 2026). A name the reader split out was asked only whether
+ * his words were among its own, so every doctor whose given name is another's father's passed. With the
+ * two-letter name below it was 126 of the 413 wrong names the replay still accepted. The sign's whole text has
+ * asked for his order since 18 Oct.
+ */
+export function nameWordsInOrder(
+  wanted: readonly NameWord[],
+  read: readonly NameWord[],
+): Array<{ wantedAt: number; readAt: number }> {
+  const there = wanted.map((name) => read.map((word) => nameWordIsThere(name, [word])));
+  // The most words that can be paired from here on, filled from the end.
+  const most = Array.from({ length: wanted.length + 1 }, () => new Array<number>(read.length + 1).fill(0));
+  for (let w = wanted.length - 1; w >= 0; w -= 1) {
+    for (let r = read.length - 1; r >= 0; r -= 1) {
+      most[w][r] = Math.max(most[w + 1][r], most[w][r + 1], there[w][r] ? most[w + 1][r + 1] + 1 : 0);
+    }
+  }
+  const pairs: Array<{ wantedAt: number; readAt: number }> = [];
+  for (let w = 0, r = 0; w < wanted.length && r < read.length; ) {
+    if (there[w][r] && most[w][r] === most[w + 1][r + 1] + 1) pairs.push({ readAt: r++, wantedAt: w++ });
+    else if (most[w + 1][r] >= most[w][r + 1]) w += 1;
+    else r += 1;
+  }
+  return pairs;
+}
+
+// 🔴 A DIFFERENT NAME IN THE MISSING WORD'S PLACE IS ANOTHER MAN, WHEN NOTHING ELSE SAYS WHO HE IS (16 Dec 2026).
+// A three-word name may lose one word, and a plate reading "أحمد محمد عليوه" was read as احمد حسين محمد with
+// حسين left off. But a plate with another name in the gap is usually still his: the list carries a wrong
+// middle name ("احمد محمد الشيشيني" for أحمد حسن الشيشيني), and refusing every one of them would have taken
+// 388 confirms, 38 of the 50 a person had reviewed being approved. What tells them apart is how much the two
+// words that DO agree say. So the allowance is refused only when both are among the four commonest names, or
+// when the word lost is his own given name and the plate opens on his father's.
+//
+// The four were chosen by replay, not by taste: of 413 wrong names, order and the two-letter name leave 287;
+// two common names 208, four 186, eight 168, twelve 163, while the confirms lost go 5, 11, 16, 32, 40. The
+// given name and the two letters forgiven on a long word bring four to 176 wrong names and 20 confirms.
+
+/** The four commonest names of the 15,895 on the doctors' list: 3,985, 2,473, 782 and 568 doctors carry one. */
+const VERY_COMMON_NAMES: ReadonlySet<string> = new Set(["محمد", "احمد", "محمود", "سيد"]);
+
+function isVeryCommonName(name: NameWord): boolean {
+  return VERY_COMMON_NAMES.has(withoutArticle(spelledOneWay(name.word)));
+}
+
+/** Is the word on the plate his own, misread or cut short? One letter off, two on a word of five or more. */
+function isWordMisread(listed: NameWord, read: NameWord): boolean {
+  // Another common name is never a misreading: محمود is one letter from محمد.
+  if (isVeryCommonName(read)) return false;
+  const [wanted, seen] = [listed, read].map((name) => withoutArticle(spelledOneWay(name.word)));
+  if (wanted.startsWith(seen) || editDistanceAtMostOne(wanted, seen)) return true;
+  if (wanted.length < 5 || seen.length < 4) return false;
+  // Two letters off: one letter off once any single letter of the longer word is taken out.
+  const [long, short] = wanted.length >= seen.length ? [wanted, seen] : [seen, wanted];
+  return [...long].some((_, at) => editDistanceAtMostOne(long.slice(0, at) + long.slice(at + 1), short));
+}
+
+/** Does this name, split out of the sign, belong to another man who shares all but one of his words? */
+function namesAnotherMan(wanted: readonly NameWord[], read: readonly NameWord[]): boolean {
+  if (wanted.length < 3) return false;
+  const pairs = nameWordsInOrder(wanted, read);
+  if (pairs.length !== wanted.length - 1) return false;
+  const lostAt = wanted.findIndex((_, at) => !pairs.some((pair) => pair.wantedAt === at));
+  if (lostAt !== 0 && !pairs.every((pair) => isVeryCommonName(wanted[pair.wantedAt]))) return false;
+  const others = withoutSpecialityWords(read, (name) => name.word).filter(
+    (name, at) => !pairs.some((pair) => pair.readAt === at) && nameWordCountsInQuorum(name) && !PLATE_LEAD_WORDS.has(name.word),
+  );
+  return others.length > 0 && !others.some((name) => isWordMisread(wanted[lostAt], name));
+}
+
 /** The list typed the whole name twice ("مصطفي الجدوي مصطفي الجدوي"): once. "محمد محمد" is a real name and stays. */
 function nameTypedOnce(words: NameWord[]): NameWord[] {
   const half = words.length / 2;
@@ -715,7 +789,9 @@ export function signNamesCustomer(input: {
   // 🔴 A TWO-LETTER NAME IS STILL A NAME WHEN IT MAKES THE THIRD WORD (16 Dec 2026). The floor left طه out of
   // "طه الحسيني محمد", so the two words left could lose neither and his plate "طه الحسيني" was refused. All
   // three are counted, and two of them must be there.
-  const wantedWords = !placeAxis && longWords.length === 2 && customerWords.length === 3 ? customerWords : longWords;
+  // 🔴 AND WHEN IT MAKES THE SECOND: the floor left one word of "احمد طه", so every plate with an أحمد on it
+  // confirmed him (16 Dec 2026). Both are counted, and both must be there.
+  const wantedWords = !placeAxis && customerWords.length <= 3 && customerWords.length === longWords.length + 1 ? customerWords : longWords;
   // A name of three tokens or more survives losing one; two tokens must both be there. 🔴 NOT a contract
   // row whose list word was dropped: the words left are the company and its TOWN, and losing the company
   // matched "تعاقد الكهرباء كفر الشيخ" on the Kafr El Sheikh fever hospital's board (replayed 2026-10-19).
@@ -728,15 +804,21 @@ export function signNamesCustomer(input: {
   // building in it.
   const brickWords = placeAxis && input.photoBrick ? wordsOf(input.photoBrick) : [];
 
+  // A name on the sign that is another man's takes the one-word allowance off the sign's whole text too.
+  const anotherMan = !placeAxis && preferred.some((name) => namesAnotherMan(wantedWords, wordsOf(name)));
+
   let best: number | null = null;
   let matched = false;
   for (const [index, candidate] of haystacks.entries()) {
     const read = wordsOf(candidate);
     if (read.length === 0) continue;
     if (placeAxis) read.push(...placeWordsJoined(input.customerName ?? "", candidate).map((word) => ({ core: null, word })));
+    const isSignText = index >= preferred.length;
     const onSign = placeAxis
       ? wantedWords.filter((name) => nameWordIsThere(name, read))
-      : nameWordsAnsweredOnce(wantedWords, read);
+      : isSignText
+        ? nameWordsAnsweredOnce(wantedWords, read)
+        : nameWordsInOrder(wantedWords, read).map((pair) => wantedWords[pair.wantedAt]);
     const fromBrick = wantedWords.filter((name) => !nameWordIsThere(name, read) && nameWordIsThere(name, brickWords));
     const missing = wantedWords.length - onSign.length - fromBrick.length;
     // With the brick's help, the sign's own word must say WHICH place (never صحة or جامعة), and the
@@ -750,8 +832,9 @@ export function signNamesCustomer(input: {
     // On the person axis the allowance is never spent on his given name standing behind another
     // man's: a name read off the sign opens on one of HIS words, and the sign's whole text carries
     // his words as one run that opens on his given name (`readsTheCustomersName`).
-    const isTheName = placeAxis || readsTheCustomersName(customerWords, read, allowedMisses, index >= preferred.length);
-    if (missing <= (fromBrick.length > 0 ? 0 : allowedMisses) && signSaysWhich && isTheName) matched = true;
+    const isTheName = placeAxis || readsTheCustomersName(customerWords, read, isSignText && anotherMan ? 0 : allowedMisses, isSignText);
+    const isAnotherMan = !placeAxis && !isSignText && namesAnotherMan(wantedWords, read);
+    if (missing <= (fromBrick.length > 0 ? 0 : allowedMisses) && signSaysWhich && isTheName && !isAnotherMan) matched = true;
     const score = jaccardSimilarity(nameTokens(candidate), nameTokens(input.customerName));
     best = best === null ? score : Math.max(best, score);
   }

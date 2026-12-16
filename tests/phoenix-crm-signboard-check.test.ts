@@ -1438,12 +1438,45 @@ function checkNamesWrittenTwoWays(): void {
     assert.equal(pm(listed, "", `دكتور ${plate}`), false, "nor on the sign's whole text");
   }
   assert.equal(pm("محمد محمد عيد", "محمد عيد"), true, "🔴 he may still lose one word of three");
-  assert.equal(pm("محمد محمد عيد", "محمد محمد السيد"), true, "and a plate that repeats it has both");
+  assert.equal(pm("محمد محمد عيد", "محمد محمد"), true, "and a plate that repeats it has both");
   assert.equal(pm("احمد جاد جاد الله", "أحمد جادالله"), true, "🔴 the compound on the plate goes to the compound in his name");
-  assert.equal(pm("جاد الله جاد احمد", "جاد جادالله"), true, "🔴 whichever order the plate writes them in, both are found");
+  assert.equal(pm("جاد الله جاد احمد", "جادالله جاد"), true, "🔴 and the one word to the one word");
   assert.equal(pm("مصطفي الجدوي مصطفي الجدوي", "مصطفى الجدوى"), true, "🔴 a whole name typed twice on the list is one name");
   assert.equal(pm("مصطفي الجدوي مصطفي الجدوي", "مصطفى حسن"), false);
   assert.equal(pm("محمد محمد", "محمد علي"), false, "🔴 but محمد محمد is a real name, never shortened to any محمد");
+
+  // 7 · His words in HIS order: one man's given name is another's father's.
+  for (const [listed, plate] of [
+    ["محمد احمد مصطفى", "أحمد محمد مصطفى"],
+    ["حماده حشمت عبد العزيز", "عبد العزيز حشمت حمادة"],
+    ["احمد سعيد", "سعيد أحمد"],
+    ["جاد الله جاد احمد", "جاد جادالله"],
+  ]) {
+    assert.equal(pm(listed, plate), false, `🔴 ${plate} is another man than ${listed}`);
+  }
+
+  // 8 · A two-letter second name is asked for, or every أحمد's plate is "احمد طه".
+  assert.equal(pm("احمد طه", "أحمد سمير"), false, "🔴 طه is not on this plate");
+  assert.equal(pm("احمد طه", "أحمد طه"), true);
+  assert.equal(pm("احمد طه", "أحمد محمد طه"), true, "and his father's name may stand between them");
+
+  // 9 · Another name where his is missing: another man when the two words left are among the commonest, or when
+  //     the one missing is his given name. Otherwise the list's middle name is usually the wrong one.
+  for (const [listed, plate] of [
+    ["احمد حسين محمد", "أحمد محمد عليوه"],
+    ["محمد محمد عيد", "محمد محمد السيد"],
+    ["محمد محمود دغا", "محمد محمود رضا"],
+  ]) {
+    assert.equal(pm(listed, plate), false, `🔴 ${plate} shares only common names with ${listed}`);
+    assert.equal(pm(listed, plate, `دكتور ${plate} استشاري الباطنة`), false, "🔴 nor does the sign's whole text bring him back");
+  }
+  assert.equal(pm("محمد مأمون البرعي", "مأمون عمر البرعي"), false, "🔴 a plate that opens on his father's name and adds another is not his");
+  assert.equal(pm("محمد مأمون البرعي", "مأمون البرعي"), true, "a given name the plate's damage took still matches");
+  assert.equal(pm("أحمد حسن الشيشيني", "احمد محمد الشيشيني"), true, "🔴 a family name that says who he is outweighs a wrong middle name");
+  assert.equal(pm("محمد احمد الشبراوي", "محمد أحمد شبراوي"), true);
+  assert.equal(pm("محمد السيد العزايزي", "محمد السيد العزيز"), true, "🔴 his own family name misread by two letters is still his");
+  assert.equal(pm("محمد احمد عبد الحليم", "محمد أحمد"), true, "and nothing in the gap is no other name");
+  assert.equal(pm("محمد احمد سالم", "محمد أحمد محمود"), false, "🔴 a common name is never his own misread");
 }
 
 /**
