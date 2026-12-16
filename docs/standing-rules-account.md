@@ -15,7 +15,13 @@ Nothing here overrides `CLAUDE.md` — where the two differ, `CLAUDE.md` is curr
   placeholder like `<name>` inside those words: the suggestion echoes it verbatim and he sent one
   unfilled (2026-09-17). When only he knows the target, ask in the line and quote your recommended
   answer, never a placeholder.
-- **THE BOX STAYS EMPTY UNLESS SOMETHING REALLY NEEDS HIM** (owner rule, 2026-12-15 — his words: *"keep the
+- **THE BOX ALWAYS HELPS HIM** (owner rule, 2026-12-16 — his words: *"MAKE THE SUGGESTION MORE SUPPORTING TO ME"*).
+  Offered his real open work, always one idea, or an empty box with a guide line, he answered *"A AND B BOTH"*. After
+  an empty box he had typed "so what do u want or what shall i do", "live?", "OPEN PRS", and asked twice why the
+  suggestions had stopped. Order: something that needs him · his own open work, marked "still open" · ONE idea, marked
+  "Idea:", with what he gains. The label is what the 15 Dec measurement below paid for: an idea never again looks like
+  his own next step, and never extends the feature that just shipped. `next-step-capture.mjs` clauses 1b and 9 warn.
+- **REPLACED on 2026-12-16 — THE BOX STAYS EMPTY UNLESS SOMETHING REALLY NEEDS HIM** (owner rule, 2026-12-15 — his words: *"keep the
   Next step box empty unless something really needs me"*). It REVERSES 2026-09-18 ("always put something in the
   box"), which had retired the empty ending because the box read `<no suggestion>`. What changed his mind is a
   measurement: on 14–15 Dec 2026, 542 of his 968 prompts (56%) were Claude's own quoted words sent back, median 26

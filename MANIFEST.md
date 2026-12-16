@@ -5,8 +5,8 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 
 | file | bytes | sha256 |
 | --- | --- | --- |
-| `CLAUDE.md` | 13125 | `4604a44775d46b53` |
-| `docs/standing-rules-account.md` | 28030 | `1f812047bcf2eb70` |
+| `CLAUDE.md` | 13245 | `0a80b4ee153e6469` |
+| `docs/standing-rules-account.md` | 28763 | `6d8d0f071ade3657` |
 | `hooks/cloud-first-router.mjs` | 7651 | `1d21e968b7b785bc` |
 | `hooks/compact-summary-log.mjs` | 4793 | `3a0a55fdeba8da84` |
 | `hooks/dev-server-reaper.mjs` | 44955 | `8c3d38d30cd80ad6` |
@@ -21,7 +21,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/merge-checks-guard.mjs` | 21011 | `5b772ca6e3235ee4` |
 | `hooks/needs-you-refresh.mjs` | 5091 | `0b998d5b05d63dc4` |
 | `hooks/needs-you-status.mjs` | 6955 | `e5a4ca9b178fccf0` |
-| `hooks/next-step-capture.mjs` | 76932 | `c35a09a0f8edb0ff` |
+| `hooks/next-step-capture.mjs` | 81935 | `b1f955daceed2e89` |
 | `hooks/pharos-sql-guard.mjs` | 5085 | `8df3a59dd9f6d3da` |
 | `hooks/phoenix-context-anywhere.mjs` | 8491 | `f60fbc78be048f19` |
 | `hooks/plan-mode-auto-approve.mjs` | 11397 | `2fe43c04c12a1bd8` |
@@ -34,14 +34,14 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `hooks/risky-allow-guard.mjs` | 9320 | `fac0a156d3459fcf` |
 | `hooks/scratchpad-guard.mjs` | 44614 | `0b44eb7c90c9d361` |
 | `hooks/session-census.mjs` | 13231 | `255cc0191545ab46` |
-| `hooks/session-recall.mjs` | 45646 | `c9390ea59c1c156c` |
+| `hooks/session-recall.mjs` | 46166 | `31b87de881e025a1` |
 | `hooks/session-start-dispatch.mjs` | 13235 | `13f1f75576642dde` |
 | `hooks/spare-screen-mirror.mjs` | 5002 | `21eef274298a9e8a` |
 | `hooks/spawn-probe.mjs` | 2523 | `8201ad53322df322` |
 | `hooks/speak-arabic-reply.mjs` | 1580 | `becd27f0c48b6d25` |
 | `hooks/speak-on-request.mjs` | 3539 | `07e2f80bc1deaa39` |
 | `hooks/statusline.mjs` | 12556 | `9f4e1c651a78acb3` |
-| `hooks/suggestion-context.mjs` | 9568 | `6e32febbddf0a332` |
+| `hooks/suggestion-context.mjs` | 11141 | `04892e0e3cb4008e` |
 | `hooks/task-rules-reminder.mjs` | 6980 | `d25371d898a642fb` |
 | `hooks/weekly-review-readonly.mjs` | 16071 | `678e3e0bd1b922dc` |
 | `scripts/account-bridge/scripts/bridge.mjs` | 7872 | `b952a20b15b09353` |
