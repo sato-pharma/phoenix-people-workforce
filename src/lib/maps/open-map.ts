@@ -289,8 +289,9 @@ function buildApi(maplibre: MapLibreModule): GoogleMapsApi {
         this.native.addControl(new maplibre.NavigationControl({ showCompass: false }), "bottom-right");
       }
       // A map that turns needs the way back to north: the compass stands the map up again in one press.
+      // Bottom-left, not bottom-right: on a phone the portal's floating "+" stands over this map's lower corner (16 Dec 2026).
       if (interactive && threeD) {
-        this.native.addControl(new maplibre.NavigationControl({ showCompass: true, visualizePitch: true }), "bottom-right");
+        this.native.addControl(new maplibre.NavigationControl({ showCompass: true, visualizePitch: true }), "bottom-left");
       }
       if (options.fullscreenControl === true) this.native.addControl(new maplibre.FullscreenControl(), "top-right");
       // On a phone-width map the © OpenStreetMap credit starts folded behind its "i" button. MapLibre opens

@@ -474,7 +474,7 @@ export function EgyptLiveWorkspace() {
               </button>
             </div>
           ) : loading ? (
-            <p className="absolute bottom-4 left-4 z-10 border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600" role="status">
+            <p className="absolute bottom-4 left-14 z-10 border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600" role="status">
               {view === "sales" ? "Reading the published closings…" : view === "visits" ? "Reading the day's visits…" : "Reading the population…"}
             </p>
           ) : null}

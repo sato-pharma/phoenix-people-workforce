@@ -212,6 +212,7 @@ export function runEgyptLiveTests(): void {
   const engine = stripComments(read("src/lib/maps/open-map.ts"));
   assert.match(engine, /const threeD = options\.threeD === true;/, "a map tilts only when its screen asks");
   assert.match(engine, /dragRotate: threeD,/);
+  assert.match(engine, /visualizePitch: true \}\), "bottom-left"\);/, "the portal's floating + never covers the zoom buttons");
   assert.match(engine, /style: threeD \? OPEN_MAP_QUIET_STYLE_URL : OPEN_MAP_STYLE_URL,/);
   const tilted = [...sourceFiles("src"), ...sourceFiles("app")].filter((file) => /\bthreeD: true\b/.test(stripComments(read(file))));
   assert.deepEqual(tilted, ["src/components/egypt-live/egypt-live-map.tsx"]);
