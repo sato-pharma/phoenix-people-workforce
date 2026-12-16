@@ -44,7 +44,7 @@ here, and the one the application actually calls is the only one that does not w
 | Function | Writes `employee_history` | Called by the app |
 | --- | --- | --- |
 | `resign_employee_and_open_vacancy` | **yes** | **no — 0 call sites** |
-| `accept_offer_and_create_employee` | **yes** | **no — 0 call sites** |
+| `accept_offer_and_create_employee` (removed 16 Dec 2026, `20261216082510`) | **yes** | **no — 0 call sites** |
 | `finalize_manual_employee_lifecycle` | **yes** | **no — 0 call sites** |
 | `phx_resign_employee_and_open_vacancy` | **no** | **yes** — `src/lib/resignations/service.ts:1489` |
 
