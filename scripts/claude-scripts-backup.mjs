@@ -131,6 +131,9 @@ const HOOK_SELFTESTS = [
   // it. Note the flag: `--selftest`, not the bare `selftest` the other two take. A sweep for the bare
   // word is exactly how its existing suite stayed invisible.
   { file: path.join(HOME, "hooks", "risky-allow-guard.mjs"), args: ["--selftest"], label: "risky-allow guard" },
+  // Added 2026-12-16. It fails open and silent, so a break looks like a session that forgot. Cloud
+  // sessions run the mirrored copy; `tests/session-recall-cloud.test.ts` pins that one.
+  { file: path.join(HOME, "hooks", "session-recall.mjs"), args: ["--selftest"], label: "session recall" },
   // Added 2026-10-06 at the owner's instruction — the fourth global hook with no cover. (It read
   // "and last" until the sweep below found a fifth; it was never last.)
   // This one had NO selftest at all, so it was built rather than wired: a SessionStart hook that

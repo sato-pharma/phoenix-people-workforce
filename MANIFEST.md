@@ -58,7 +58,7 @@ the tree stays a function of the source and an unchanged hour pushes nothing.
 | `scripts/claude-idle-shell-reaper.ps1` | 6404 | `bbc79ef6e03bc360` |
 | `scripts/claude-leftover-reaper.ps1` | 3261 | `8991f3078e0a5b54` |
 | `scripts/claude-scripts-backup-watch.ps1` | 2823 | `442646c56d7c04e9` |
-| `scripts/claude-scripts-backup.mjs` | 28555 | `9bd7873eb653afe5` |
+| `scripts/claude-scripts-backup.mjs` | 28851 | `aff7e92124caec58` |
 | `scripts/cloud-mirror-run.mjs` | 6337 | `a89f3cb0fded2524` |
 | `scripts/config-review-watch.ps1` | 8974 | `16ab81c04bda987c` |
 | `scripts/deps-refresh-run.mjs` | 5016 | `efc551f19f72b885` |
