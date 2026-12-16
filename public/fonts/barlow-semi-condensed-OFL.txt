@@ -1,4 +1,4 @@
-barlow-semi-condensed-300.woff2, -500.woff2, -600.woff2 — Barlow Semi Condensed, Latin, three weights.
+barlow-semi-condensed-500.woff2, -600.woff2 — Barlow Semi Condensed, Latin, two weights.
 Used by the Phoenix record paper (src/lib/pdf/phoenix-record/).
 
 Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)

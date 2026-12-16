@@ -100,6 +100,17 @@ function figureHtml(item: RecordFigure, index: number): string {
   return `<div${index === 0 ? ' class="key"' : ""}><b>${plain(item.value)}${unit}</b><span class="lab">${plain(item.label)}</span>${note}</div>`;
 }
 
+/**
+ * The size, in points, at which the widest figure of a strip still fits its column. One size serves the
+ * whole strip. Below 26pt the engraved lines close up, so a strip that needs less is set in the plain serif.
+ */
+function figureSize(items: readonly RecordFigure[]): number {
+  const column = 164 / Math.max(1, items.length) - 7;
+  const ems = (value: string) => [...value].reduce((sum, mark) => sum + (/[.,:\s]/.test(mark) ? 0.28 : /\d/.test(mark) ? 0.54 : 0.68), 0);
+  const widest = Math.max(...items.map((item) => ems(item.value) + (item.unit ? ems(item.unit) * 0.44 + 0.05 : 0)));
+  return Math.min(48, Math.floor(column / (widest * 0.3528)));
+}
+
 const GAUGE_PITCH = 0.9;
 
 /** A gauge of upright lines. A value above nothing always inks at least one; an empty gauge is a true zero. */
@@ -185,8 +196,10 @@ const across = (count: number) => `style="grid-template-columns:repeat(${count},
 
 function blockBody(block: RecordBlock): string {
   switch (block.kind) {
-    case "figures":
-      return `<div class="figs" ${across(block.items.length)}>${block.items.map(figureHtml).join("")}</div>`;
+    case "figures": {
+      const size = figureSize(block.items);
+      return `<div class="figs${size < 26 ? " fine" : ""}" style="grid-template-columns:repeat(${block.items.length},minmax(0,1fr));font-size:${size}pt">${block.items.map(figureHtml).join("")}</div>`;
+    }
     case "facts":
       return `<dl class="facts" ${across(block.items.length)}>${block.items
         .map((item) => `<div><dt class="lab">${plain(item.label)}</dt><dd>${plain(item.value)}</dd></div>`)

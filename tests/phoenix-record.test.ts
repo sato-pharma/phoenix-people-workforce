@@ -120,6 +120,16 @@ export function runPhoenixRecordTests() {
   // Everything the page needs travels inside it: setContent gives the page no origin to fetch from.
   const assets = loadPhoenixRecordAssets();
   assert.equal((assets.fontCss.match(/@font-face/g) ?? []).length, 8);
+  // The engraved numerals are fine lines: below 26pt they close up into grey, so only large type may ask for them.
+  assert.match(assets.fontCss, /font-family:"Phoenix Numeral"/);
+  const engraved = [...css.matchAll(/([^{}]+)\{[^{}]*font-family: "Phoenix Numeral"[^{}]*?font-size: ([\d.]+(?:pt|em))/g)].map((match) => [match[1].trim().split("\n").pop(), match[2]]);
+  assert.deepEqual(engraved, [[".figs b", "1em"], [".chap .no", "30pt"]].reverse(), "the chapter numbers and the key figures are the engraved ones");
+  const strip = (...values: string[]) => Number(/class="figs(?: fine)?" style="[^"]*font-size:(\d+)pt"/.exec(drawn({ kind: "figures", items: values.map((value) => ({ value, label: "x" })) }))?.[1]);
+  assert.equal(strip("83", "109", "167", "28"), 48);
+  assert.ok(strip("1,240,000", "109", "167", "28") <= 29, "a long figure brings the whole strip down until it fits its column");
+  assert.ok(strip("EGP 1,240,000,000", "1", "2", "3") < 26);
+  assert.match(drawn({ kind: "figures", items: ["EGP 1,240,000,000", "1", "2", "3"].map((value) => ({ value, label: "x" })) }), /class="figs fine"/, "too small for the engraving, so it is set in the plain serif");
+  assert.match(css, /tr\.total > :first-child::after \{ border-top: \.5pt solid [^;]+; border-bottom: 2\.4pt double /, "a total has one rule above it and two beneath");
   assert.equal((assets.fontCss.match(/url\("data:font\/woff2;base64,d09GMg/g) ?? []).length, 8, "every face is inlined and is really a woff2");
   for (const src of [assets.emblemSrc, assets.watermarkSrc, assets.companyMarkSrc]) assert.match(src, /^data:image\/(?:png|svg\+xml);base64,.{400}/);
 
