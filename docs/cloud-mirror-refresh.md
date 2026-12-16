@@ -75,8 +75,8 @@ push: an unmerged refresh PR leaves `main`'s mirror exactly as stale as it was.
 
 ## The four things it refuses
 
-- **A second refresh PR while one is open.** It pushes onto the open one instead. The owner is never
-  handed two of the same PR, and a `.claude`-only PR is never put to him at all (AGENTS.md §6) — the
+- **A second refresh PR while one is open.** It rebuilds the open one on today's `main` instead (next
+  section). The owner is never handed two of the same PR, and a `.claude`-only PR is never put to him at all (AGENTS.md §6) — the
   refresh PR lands by being rolled up with real work, or on his own word.
 - **An unhealthy module-memory tree.** `node scripts/module-memory/build.mjs --check` must print
   `module memory: healthy` before anything is pushed. A PR that cannot go green would also block every
@@ -86,7 +86,21 @@ push: an unmerged refresh PR leaves `main`'s mirror exactly as stale as it was.
   a public branch. The staged text is scanned for six shapes — an OpenAI-style key, a JWT, a GitHub
   token, a Supabase access token, a private-key block, an AWS key id — and deliberately not for prose
   like "service-role", which eleven mirrored notes legitimately discuss.
-- **A night that moved nothing.** Nothing is committed, nothing is pushed, no PR is touched.
+- **A night that moved nothing.** Nothing is committed and nothing is pushed. A refresh PR still open then
+  has nothing left to bring, because `main` got it from another PR, and the run closes it.
+
+## 🔴 Why an open PR is rebuilt, never added to (16 December 2026)
+
+The owner: "the memory is lost, it forgets a lot". Of the twenty or so refresh PRs opened since 4 November,
+five merged. The rest were closed by hand, because the job stacked each night's commit on its old branch and
+never took `main` in. C20 above makes every push that touches `.claude/` carry the mirror too, so some other
+PR nearly always reached `main` first with the same files: the refresh PR conflicted, a conflicting PR gets
+no checks at all, and it could never merge. The memory fold had the same jam (`docs/module-memory.md`).
+
+What both jobs commit is generated, so two copies are never merged. `scripts/lib/generated-pr.mjs` builds the
+commit again on today's `main` and records the old branch head as its second parent: the files are tonight's,
+the push is a plain fast-forward, and the PR merges. A branch that carries a commit somebody made by hand is
+never rebuilt over. `tests/cloud-mirror-refresh.test.ts` replays the jam in a real repository.
 
 ## 🔴 The commit carries three paths, always
 
@@ -110,7 +124,8 @@ were **withheld** from production. The cure was one commit filing the four slugs
 | What you see | What it means |
 | --- | --- |
 | `NOCHANGE` in the log | the mirror already matched the laptop — the normal quiet night |
-| `pushed onto #N` | a refresh PR was already open; this night's drift went onto it |
+| `pushed onto #N` | a refresh PR was already open; it was rebuilt on today's `main` with this night's drift |
+| `closed #N — main already holds all of it` | another PR carried the mirror first, so the open one had nothing left |
 | `REFUSED — module memory is not healthy` | fix the orphan or stale block by hand, then rerun the job |
 | `REFUSED — the refresh carries …` | a memory note quotes key material: redact it on the laptop, then rerun |
 | `WAITING — origin/main has no …` | the PR carrying the job has not merged yet (the task is installed the day the job is written, because a cadence in a doc is not an installed job). After the merge, the same line means the script was renamed or removed |

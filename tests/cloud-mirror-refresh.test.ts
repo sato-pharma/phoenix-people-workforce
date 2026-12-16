@@ -18,17 +18,87 @@
 //   - the launcher growing a dependency, parsing flags, or failing without writing its log
 //   - the task losing wake/catch-up/no-overlap, or wrapping node in `cmd /c`, which writes no log at all
 import { strict as assert } from "node:assert";
-import { readFileSync, readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { BRANCH_PREFIX, STAGE_PATHS, secretFindings } from "../scripts/cloud-mirror/refresh.mjs";
+import { BRANCH_PREFIX, STAGE_PATHS, TITLE, movedFiles, secretFindings } from "../scripts/cloud-mirror/refresh.mjs";
+import { conflictsWithMain, foreignCommits, supersede } from "../scripts/lib/generated-pr.mjs";
+import { OWN_SUBJECTS } from "../scripts/module-memory/fold.mjs";
 import { stripComments, stripHashComments } from "./support/comment-strip.ts";
 import { assertFetchRetriesALostLock } from "./support/launcher-fetch-retry.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8").replace(/\r\n/g, "\n");
 
+/**
+ * 🔴 THE JAM OF 15 DECEMBER 2026, REBUILT IN A REAL REPOSITORY. A refresh PR was open; another PR carried the same
+ * mirror file to main; the next run stacked on the old branch, so the PR conflicted, got no checks and sat until it
+ * was closed. The refresh and the fold now both build again on today's main, and the push must need no force.
+ */
+function assertAnOpenGeneratedPrIsRebuiltOnMain() {
+  const home = mkdtempSync(path.join(tmpdir(), "generated-pr-"));
+  try {
+    const at = (cwd: string) => (args: string[]) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false", ...args],
+        { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      ).trim();
+    const repo = path.join(home, "work");
+    mkdirSync(repo);
+    const git = at(repo);
+    const write = (text: string) => writeFileSync(path.join(repo, "mirror.md"), text);
+    const commit = (subject: string) => { git(["add", "-A"]); git(["commit", "-q", "-m", subject]); };
+    at(home)(["init", "-q", "--bare", "origin.git"]);
+    git(["init", "-q", "-b", "main"]);
+    git(["remote", "add", "origin", path.join(home, "origin.git")]);
+    write("one\n");
+    commit("first");
+    git(["push", "-q", "origin", "main"]);
+
+    // Night one: a refresh PR is opened and stays open.
+    git(["switch", "-q", "-c", "refresh"]);
+    write("two, from the refresh\n");
+    writeFileSync(path.join(repo, "deleted-since.md"), "a note the laptop no longer has\n");
+    commit(TITLE);
+    git(["push", "-q", "origin", "refresh"]);
+    assert.equal(conflictsWithMain(git, "refresh"), false, "a refresh nobody raced still merges");
+
+    // Another PR brings the same file to main first.
+    git(["switch", "-q", "main"]);
+    write("two, from another PR\n");
+    commit("feat: something else that carried the mirror");
+    git(["push", "-q", "origin", "main"]);
+    assert.equal(conflictsWithMain(git, "refresh"), true, "the jam itself: the open PR now conflicts, so GitHub gives it no checks");
+    assert.deepEqual(foreignCommits(git, "refresh", [TITLE]), [], "the job's own commits are not somebody's work");
+    assert.throws(() => conflictsWithMain(git, "no-such-branch"), "a failure to compare is never read as a conflict");
+
+    // Night two: built on main, then the old head joins as a parent.
+    git(["switch", "-q", "-c", "refresh-run", "origin/main"]);
+    write("three, tonight\n");
+    commit(TITLE);
+    supersede(git, "refresh");
+    git(["push", "-q", "origin", "HEAD:refs/heads/refresh"]); // no force: it throws if the branch could not fast-forward
+    git(["fetch", "-q", "origin"]);
+    assert.equal(conflictsWithMain(git, "refresh"), false, "after the rebuild the PR merges again");
+    assert.equal(git(["show", "origin/refresh:mirror.md"]), "three, tonight", "tonight's files are what the PR holds");
+    assert.equal(git(["ls-tree", "--name-only", "origin/refresh"]), "mirror.md", "never a mix with the old run: a note deleted since must not come back");
+
+    // Somebody finishes the PR by hand: from then on it is theirs, and the job says so.
+    write("three, corrected by a person\n");
+    commit("fix: file this note under payroll");
+    git(["push", "-q", "origin", "HEAD:refs/heads/refresh"]);
+    git(["fetch", "-q", "origin"]);
+    assert.deepEqual(foreignCommits(git, "refresh", [TITLE]), ["fix: file this note under payroll"], "work done by hand is seen, so it is never rebuilt over");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
 export function runCloudMirrorRefreshTests() {
+  assertAnOpenGeneratedPrIsRebuiltOnMain();
   // ---- what a refresh commit must carry ------------------------------------------------------------
   assert.deepEqual(
     STAGE_PATHS,
@@ -78,17 +148,34 @@ export function runCloudMirrorRefreshTests() {
   const refresh = stripComments(read("scripts/cloud-mirror/refresh.mjs"));
   const firstPush = refresh.indexOf('git("push"');
   assert.ok(firstPush > 0, "the job must push somewhere — the ordering checks below prove nothing otherwise");
-  assert.match(refresh, /openRefreshPr\(open\)/, "one refresh PR at a time: an open one is pushed onto, never duplicated");
+  assert.match(refresh, /openRefreshPr\(open\)/, "one refresh PR at a time: an open one is rebuilt, never duplicated");
+  assert.match(refresh, /byHand\.length \? [^:]+ : "origin\/main"\)/, "an open refresh PR is rebuilt on today's main — stacked on its old branch it conflicts and gets no checks");
+  const joins = refresh.indexOf("supersede((args)");
+  assert.ok(joins > refresh.indexOf('git("commit"') && joins < firstPush, "the old head joins AFTER the fresh commit and BEFORE the push, so no force push is ever needed");
   assert.ok(refresh.indexOf("openRefreshPr(open)") < firstPush, "the open-PR check comes BEFORE anything is pushed");
   assert.match(refresh, /module memory: healthy[\s\S]{0,400}process\.exitCode = 1/, "an unhealthy module-memory tree refuses, rather than opening a PR that cannot go green");
   assert.ok(refresh.indexOf("module memory: healthy") < firstPush, "the health gate runs BEFORE the push");
   assert.match(refresh, /secretFindings\(staged\)/, "the staged text is scanned, not the working tree — what is pushed is what is scanned");
   assert.ok(refresh.indexOf("secretFindings(staged)") < firstPush, "the secret scan runs BEFORE the push");
-  assert.match(refresh, /NOCHANGE[\s\S]{0,200}return;/, "a night that moved nothing pushes nothing and touches no PR");
+  assert.match(refresh, /NOCHANGE[\s\S]{0,600}return;/, "a night that moved nothing pushes nothing");
+  assert.deepEqual(
+    movedFiles(["M .claude/cloud-context/README.md", " M .claude/cloud-context/memory-mirror/README.md", "?? .claude/rules/new.md", ""].join("\n")),
+    [" M .claude/cloud-context/memory-mirror/README.md", "?? .claude/rules/new.md"],
+    "the mirror README's own stamp moves on every sync, so alone it is a quiet night",
+  );
   assert.ok(refresh.indexOf("NOCHANGE") < firstPush, "the no-change exit comes before the push, or every quiet night costs a commit");
   assert.match(refresh, /if \(dryRun\)[\s\S]{0,300}return;[\s\S]*git\("commit"/, "a dry run returns before the commit and the push");
   assert.match(refresh, /"pr", "create", "--base", "main"/, "the PR targets main");
-  assert.doesNotMatch(refresh, /"pr", "merge"|--auto\b/, "the refresh never merges anything — every merge is the owner's own word");
+  assert.doesNotMatch(refresh, /"pr", "merge"|--auto\b|--force/, "the refresh never merges and never force-pushes — every merge is the owner's own word");
+
+  // ---- the memory fold keeps its one PR the same way ------------------------------------------------
+  const fold = stripComments(read("scripts/module-memory/fold.mjs"));
+  assert.ok(
+    OWN_SUBJECTS.every((own) => fold.split("`" + own).length === 2),
+    "the fold must recognise its own commits: each subject it can write begins as OWN_SUBJECTS says",
+  );
+  assert.match(fold, /!missing\.length && !conflictsWithMain\(git, head\)/, "an open fold PR stops a run only when it already holds every note AND still merges");
+  assert.ok(fold.indexOf("supersede((args)") > fold.indexOf('"commit", "-q"') && fold.indexOf("supersede((args)") < fold.indexOf("HEAD:refs/heads/"), "the fold's old head joins after the commit and before the push");
   assert.match(refresh, /git\("add", "--", \.\.\.STAGE_PATHS\)/, "it stages through STAGE_PATHS, so the three paths cannot drift apart");
   assert.match(refresh, /sync-cloud-context\.mjs/, "the refresh itself is the repo's own mirror script, never a reimplementation of it");
 

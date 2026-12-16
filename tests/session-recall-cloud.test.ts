@@ -19,7 +19,7 @@ const STARTER = join(REPO_ROOT, ".claude", "hooks", "session-recall-cloud.mjs");
 const ENGINE = join(REPO_ROOT, ".claude", "cloud-context", "laptop-hooks", "session-recall.mjs");
 
 // A ratchet, not an equality: cases may RISE and must never FALL.
-const MIN_CASES = 12;
+const MIN_CASES = 24;
 
 type HookEntry = { command?: string; args?: string[] };
 type HookGroup = { matcher?: string; hooks: HookEntry[] };

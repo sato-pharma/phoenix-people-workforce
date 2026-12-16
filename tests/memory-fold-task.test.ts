@@ -293,7 +293,14 @@ export async function runMemoryFoldRetryTests() {
   const fold = stripComments(read("scripts/module-memory/fold.mjs"));
   assert.ok(/withRetry\("git fetch", \(\) => git\(\["fetch", "-q", "origin", "main"\]\), \{ retryOn: FETCH_RETRYABLE \}\)/.test(fold),
     "the fold's fetch must go through the retry, with the lock-aware pattern");
-  assert.equal([...fold.matchAll(/git\(\["fetch"/g)].length, 1, "and there is no second, unguarded fetch");
+  // Two since 2026-12-16: main, and the branch of an open fold PR it is about to rebuild. Counted against each
+  // other, so a third fetch is fine and an unguarded one is not.
+  const fetches = [...fold.matchAll(/git\(\["fetch"/g)].length;
+  const guarded = [...fold.matchAll(/withRetry\("git fetch", \(\) => git\(\["fetch"[^\n]*\{ retryOn: FETCH_RETRYABLE \}\)/g)].length;
+  assert.ok(fetches >= 2, "the fold reads main and the open fold PR's branch");
+  assert.equal(guarded, fetches, "and there is no unguarded fetch");
+  const pushes = [...fold.matchAll(/git\(\["push"/g)].length;
+  assert.equal([...fold.matchAll(/withRetry\("[^"]+", \(\) => git\(\["push"/g)].length, pushes, "and no unguarded push, the rebuild of an open PR included");
   assert.ok(/withRetry\("git push"/.test(fold) && /withRetry\("gh pr create"/.test(fold),
     "both the push and the PR create must go through the retry");
   assert.ok(/"pr", "list", "--head", branch/.test(fold),

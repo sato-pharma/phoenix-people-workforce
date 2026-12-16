@@ -6,7 +6,9 @@
 //
 // 🔴 IT RUNS THREE TIMES A DAY — 09:00, 15:00 and 21:00 Cairo (owner, 2026-10-03: "this report
 // needs to run twice or 3 times a day"), not weekly. A run with nothing new to file opens NO PR and
-// costs nothing, and only ONE fold PR is ever open at a time: a run that finds an open one stops.
+// costs nothing, and only ONE fold PR is ever open at a time: a run that finds an open one rebuilds it on
+// today's `main` when there is a new note to add or it no longer merges, and leaves it alone otherwise.
+// 🔴 It used to STOP there: from 15 December 2026 09:00 one conflicting PR kept every later note unfiled.
 // So the cadence shortens the wait before a note reaches its module; it does not multiply merges.
 //
 // HOW MEMORY FLOWS (docs/module-memory.md):
@@ -27,6 +29,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+import { conflictsWithMain, foreignCommits, supersede } from "../lib/generated-pr.mjs";
 import { refuseUnknownFlags } from "../lib/refuse-arguments.mjs";
 
 // A flag this script does not know is refused, never ignored (scripts/lib/refuse-arguments.mjs).
@@ -88,6 +91,9 @@ export async function withRetry(label, fn, { tries = 3, delaysMs = RETRY_DELAYS_
 }
 
 const say = (s) => console.log(`fold: ${s}`);
+
+/** How this job's own commit subjects begin: anything else on its branch was done by hand. */
+export const OWN_SUBJECTS = ["chore(memory): memory fold — ", "chore(memory): cloud mirror refresh — "];
 
 /** Notes on the laptop, by slug -> raw text. */
 function laptopNotes() {
@@ -228,13 +234,25 @@ async function main() {
   // the one signal a human cannot collide with.
   const open = execFileSync("gh", ["pr", "list", "--state", "open", "--limit", "100", "--json", "number,title,headRefName"], { cwd: REPO, encoding: "utf8" });
   const openFold = JSON.parse(open).find((p) => /^codex\/memory-fold-\d/.test(p.headRefName));
+  const notes = laptopNotes();
   if (openFold) {
-    say(`an open fold PR already exists (#${openFold.number}) — merge it first; nothing new is filed until then`);
-    return;
+    const head = openFold.headRefName;
+    await withRetry("git fetch", () => git(["fetch", "-q", "origin", head]), { retryOn: FETCH_RETRYABLE });
+    const byHand = foreignCommits(git, head, OWN_SUBJECTS);
+    if (byHand.length) {
+      say(`the open fold PR (#${openFold.number}) carries work done by hand ("${byHand[0]}") — it is left as it is; nothing new is filed until it merges`);
+      return;
+    }
+    const held = JSON.parse(git(["show", `origin/${head}:scripts/module-memory/assignments.json`]));
+    const missing = [...notes.keys()].filter((s) => !filedOnMain.has(s) && !(s in held));
+    if (!missing.length && !conflictsWithMain(git, head)) {
+      say(`the open fold PR (#${openFold.number}) already files every new note and still merges cleanly — nothing to add`);
+      return;
+    }
+    say(`rebuilding the open fold PR (#${openFold.number}) on today's main — ${missing.length ? `${missing.length} note(s) it does not hold` : "it no longer merges"}`);
   }
 
   const lib = await import(pathToFileURL(path.join(REPO, "scripts", "module-memory", "modules.mjs")).href);
-  const notes = laptopNotes();
   const fresh = [...notes.keys()].filter((s) => !filedOnMain.has(s)).sort();
   const gone = [...filedOnMain].filter((s) => !notes.has(s));
 
@@ -283,6 +301,10 @@ async function main() {
     const changed = staged.filter((f) => f !== MIRROR_STAMP_FILE);
     if (!changed.length) {
       say("the mirror already matches the laptop's notes — nothing to refresh, no PR opened");
+      if (openFold && APPLY) {
+        execFileSync("gh", ["pr", "close", String(openFold.number), "--comment", "Every note this fold filed is already on `main`, brought by another PR. Closed by the memory fold; nothing is lost."], { cwd: wt, encoding: "utf8" });
+        say(`closed #${openFold.number} — main already holds all of it`);
+      }
       return;
     }
     if (!APPLY) {
@@ -317,10 +339,17 @@ async function main() {
       ? `chore(memory): cloud mirror refresh — ${changed.length} file(s)`
       : `chore(memory): memory fold — ${filed.length} note(s) filed`;
     git(["commit", "-q", "-m", `${subject}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`], wt);
+    const title = `${mirrorOnly ? "chore(memory): cloud mirror refresh" : "chore(memory): memory fold"} — ${day} ${clock} Cairo`;
+    if (openFold) {
+      supersede((args) => git(args, wt), openFold.headRefName);
+      await withRetry("git push", () => git(["push", "-q", "origin", `HEAD:refs/heads/${openFold.headRefName}`], wt));
+      await withRetry("gh pr edit", () => execFileSync("gh", ["pr", "edit", String(openFold.number), "--title", title, "--body", body], { cwd: wt, encoding: "utf8" }));
+      say(`rebuilt #${openFold.number} on today's main`);
+      return;
+    }
     await withRetry("git push", () => git(["push", "-q", "-u", "origin", branch], wt));
     let url;
     try {
-      const title = `${mirrorOnly ? "chore(memory): cloud mirror refresh" : "chore(memory): memory fold"} — ${day} ${clock} Cairo`;
       url = await withRetry("gh pr create", () => execFileSync("gh", ["pr", "create", "--title", title, "--body", body, "--head", branch, "--base", "main"], { cwd: wt, encoding: "utf8" }).trim());
     } catch (e) {
       // A timed-out create can still have made the PR on GitHub's side, and the retry then fails
