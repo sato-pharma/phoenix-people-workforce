@@ -3522,6 +3522,7 @@ import { runFewerEmployeesReadsTests } from "./fewer-employees-reads.test.ts";
 import { runTabRowsFitThePhoneTests } from "./tab-rows-fit-the-phone.test.ts";
 import { runCrmRosterAgeLimitTests } from "./crm-roster-age-limit.test.ts";
 import { runPhoenixRecordTests } from "./phoenix-record.test.ts";
+import { runClosingFilmTests } from "./closing-film.test.ts";
 const testDurationsMs: { name: string; durationMs: number }[] = [];
 
 /**
@@ -13767,6 +13768,7 @@ await runTest("index advice + pgaudit (audit logs DDL and roles only, the captur
 await runTest("PostgREST keeps no prepared statements: saved plans on 29 pooled connections ran production out of memory on 15 Dec 2026", runApiConnectionsKeepNoSavedQueriesTests);
 await runTest("every tab stays on a 375px screen (15 Dec 2026): the Source Normalizer's three tabs stack, and the My Profile, personal workspace and Resignations strips wrap — never a sideways scroll, a cut name or smaller type", runTabRowsFitThePhoneTests);
 await runTest("the Phoenix record look for reports (16 Dec 2026): no cover page, square flat edges, readable small type, no borrowed name or claim, a missing month prints a dash and never 0, names escaped, and an over-tall block is refused by name", runPhoenixRecordTests);
+await runTest("the monthly closing film (16 Dec 2026): only a published month at its published figure, months compared only while they still read what was published, a region with no target says so, names escaped, nothing loaded from outside", runClosingFilmTests);
 const totalMs =testDurationsMs.reduce((sum, t) => sum + t.durationMs, 0);
 const slowest = [...testDurationsMs].sort((a, b) => b.durationMs - a.durationMs).slice(0, 10);
 console.log(`\n${testDurationsMs.length} test files passed in ${totalMs.toFixed(0)}ms. Slowest:`);

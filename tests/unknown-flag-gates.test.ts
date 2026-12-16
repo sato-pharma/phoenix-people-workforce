@@ -105,6 +105,7 @@ const PINNED = [
   "scripts/ci-duplicates-report.mjs",
   "scripts/ci-tree-reuse.mjs",
   "scripts/ci-unit-coverage.mjs",
+  "scripts/closing-film.ts",
   "scripts/cloud-mirror-drift-refresh.mjs",
   "scripts/cloudflare-standby-deploy.mjs",
   "scripts/codemod-badge-tones.mjs",

@@ -1510,3 +1510,18 @@ node scripts/outage-standby.mjs ship <pr>       # only on his own words; add --w
 - 🔴 The moment GitHub is back, merge that PR the normal way, before any other merge: until then the next
   normal deploy of `main` removes the change. If its checks never started (`startup_failure`), push an
   empty commit to start them.
+
+## Monthly closing
+
+### Make the closing film of a month ("make the December film", "build the monthly closing film")
+
+Not a job of the runner above: it is its own script. It reads production and writes one MP4 per line that published the
+month, in `Videos\Closing films`. It sends nothing. What it may say, and the spare laptop's set-up: `docs/closing-film.md`.
+
+```bash
+node --env-file=.env.local --experimental-strip-types --experimental-specifier-resolution=node \
+  --import ./tests/register-alias-loader.mjs scripts/closing-film.ts --period=2026-12
+```
+
+- Look at every film before he sees it, and send the MP4s to him with `SendUserFile`. Sending one to anyone else is his.
+- "not made" names its reason: the month is not published, or the closing no longer reads its published figure.
