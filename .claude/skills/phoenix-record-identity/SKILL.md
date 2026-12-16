@@ -36,9 +36,11 @@ node --experimental-strip-types --experimental-specifier-resolution=node --impor
 - **No cover.** Page 1 opens on the headline and the first figures.
 - **One signal colour, in two strengths.** Flame `#EA580C` for marks and numerals of 17 pt and up; ember `#C2410C` for small type, because flame on white is only 3.6 to 1. Everything else is ink on white.
 - **Orange means something.** The lit part of the scale, a section's node, the first key number, a row that needs attention. Never decoration.
-- **Three typefaces, all open licence and in the repository:** Source Serif 4 for headlines, Barlow Semi Condensed for labels and figures, Inter for reading, with Cairo for Arabic.
+- **Three typefaces, all open licence and in the repository:** Source Serif 4 in its display cut (optical size 48) for headlines, Barlow Semi Condensed for labels and figures, Inter for reading, with Cairo for Arabic.
 - **Square edges and flat ink.** No gradient, shadow, glow, tint or rounded corner.
-- **The watermark is an engraving.** The official emblem cut into some hundreds of swelling lines that rise out of the flame, as a banknote carries a portrait, in one warm ink at 10%. It is vector. Re-cut it with `reference/engrave-watermark.py`; never replace it with a faded picture, and never draw a new bird.
+- **The watermark is an engraving.** The official emblem cut as a banknote carries a portrait: its own black keylines, and between them fine lines that follow each feather, the ring and the bars, swelling in the shade and clearing in the light. One warm ink at 10%, and vector. Re-cut it with `reference/engrave-watermark.py` from the 1024 px original (`public/assets/branding/phoenix-hr-email-signature.png`), never from the 384 px one; never replace it with a faded picture, and never draw a new bird.
+- **One rule, never two.** A section heading draws its own hairline only when what follows has no ink rule of its own.
+- **Numbers sit on their title's baseline**, in the chapters and in the register.
 - **It ends on purpose.** A last line, "End of the report", closes the spine, and is left out rather than given a page of its own.
 - **It makes no claim.** No stamp, seal, approval, AEGIS name or `SATO-DIS` reference.
 

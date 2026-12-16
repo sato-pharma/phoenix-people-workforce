@@ -66,6 +66,9 @@ export function runPhoenixRecordTests() {
   assert.doesNotMatch(css, /gradient|box-shadow|text-shadow|filter:|blur/, "flat ink only: no gradient, shadow or glow");
   assert.doesNotMatch(css, /tr(?:\.total)?::(?:after|before)/, "a rule hung from the row itself counts as one more column and squeezes every real one");
 
+  assert.match(css, /\.sh:has\(\+ \.figs, \+ \.facts, \+ table, \+ \.reg, \+ \.list\)::after \{ display: none/, "a heading adds no second rule above a block that opens on its own");
+  assert.match(source, /<h2><span class="no">01<\/span>/, "the chapter number sits in the title's own line, so they share a baseline");
+
   // Phoenix's own, and no claim it has not earned.
   assert.match(html, /<b>PHOENIX<\/b><span>Workforce<\/span>/);
   assert.doesNotMatch(html, /AEGIS|SATO-DIS|inspection|certified|approved/i, "it borrows AEGIS's anatomy, never its name, the company paper's reference, or a claim about itself");
@@ -105,6 +108,7 @@ export function runPhoenixRecordTests() {
   const watermark = Buffer.from(assets.watermarkSrc.split(",")[1], "base64").toString("utf8");
   assert.match(watermark, /^<svg [^>]+><path fill="#[0-9a-f]{6}" d="M[^"]+"\/><\/svg>$/, "one path in one ink");
   assert.ok((watermark.match(/z/g) ?? []).length > 400, "hundreds of separate engraved lines, not a filled silhouette");
+  assert.ok(watermark.length < 220_000, "it is drawn on every page, so it stays light");
   const strength = /\.wm \{[^}]*opacity: ([\d.]+)/.exec(css)?.[1];
   assert.ok(strength && Number(strength) <= 0.12, "the watermark stays faint enough to read a table over it");
 

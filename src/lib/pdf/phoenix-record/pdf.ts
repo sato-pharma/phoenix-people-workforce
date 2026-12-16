@@ -32,7 +32,7 @@ let cached: PhoenixRecordAssets | null = null;
 export function loadPhoenixRecordAssets(): PhoenixRecordAssets {
   cached ??= {
     fontCss: [
-      face("Phoenix Voice", "400", readFileSync(join(process.cwd(), "public", "fonts", "source-serif-4-400.woff2"))),
+      face("Phoenix Voice", "400", readFileSync(join(process.cwd(), "public", "fonts", "source-serif-4-display-400.woff2"))),
       face("Phoenix Record", "300", readFileSync(join(process.cwd(), "public", "fonts", "barlow-semi-condensed-300.woff2"))),
       face("Phoenix Record", "500", readFileSync(join(process.cwd(), "public", "fonts", "barlow-semi-condensed-500.woff2"))),
       face("Phoenix Record", "600", readFileSync(join(process.cwd(), "public", "fonts", "barlow-semi-condensed-600.woff2"))),

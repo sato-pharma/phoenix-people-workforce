@@ -120,7 +120,7 @@ function columnsSvg(block: Extract<RecordBlock, { kind: "columns" }>): string {
   const base = top + plot;
   const most = Math.max(1, ...block.points.flatMap((point) => point.values.map((value) => value ?? 0)));
   const step = width / Math.max(1, block.points.length);
-  const bar = round(Math.min(4.2, step * 0.3));
+  const bar = round(Math.min(3.6, step * 0.26));
   const fills = [C.flame, C.ink] as const;
   let out = "";
   let x = 0;
@@ -177,7 +177,7 @@ function blockBody(block: RecordBlock): string {
       return `<div class="reg" data-rows="">${block.items
         .map(
           (item, index) =>
-            `<div><span class="no">${pad(index + 1)}</span><div><b>${plain(item.title)}</b><p>${rich(item.text)}</p></div>` +
+            `<div><span class="no">${pad(index + 1)}</span><div class="what"><b>${plain(item.title)}</b><p>${rich(item.text)}</p></div>` +
             `<div class="act"><span class="lab">${plain(block.actionLabel)}</span><p>${rich(item.action)}</p></div></div>`,
         )
         .join("")}</div>`;
@@ -207,7 +207,7 @@ function sourceHtml(record: PhoenixRecord): string {
   const chapters = record.chapters.map(
     (chapter, index) =>
       `<header class="blk chap node" data-keep="" data-chapter="${pad(index + 1)}" data-name="${plain(chapter.title)}">` +
-      `<span class="no">${pad(index + 1)}</span><h2>${plain(chapter.title)}</h2>` +
+      `<h2><span class="no">${pad(index + 1)}</span>${plain(chapter.title)}</h2>` +
       `${chapter.lead ? `<p>${rich(chapter.lead)}</p>` : ""}</header>${chapter.blocks.map(blockHtml).join("")}`,
   );
   const end = `<section class="blk end" data-end=""><div class="sh"><i></i><span class="lab">End of the report</span></div></section>`;

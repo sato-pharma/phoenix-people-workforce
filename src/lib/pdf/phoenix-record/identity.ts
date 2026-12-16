@@ -25,7 +25,7 @@ export const PHOENIX_RECORD_COLORS = {
   ink: "#0d1015",
   ink2: "#383d45",
   soft: "#5f656d",
-  hair: "#cfcbc3",
+  hair: "#c4bfb6",
   unlit: "#d8d4cc",
   flame: "#ea580c",
   ember: "#c2410c",
@@ -106,7 +106,7 @@ b { font-weight: 600; color: ${C.ink}; }
 .chrome { position: absolute; inset: 0; width: 210mm; height: 297mm; }
 .micro { font-family: ${RECORD}; font-weight: 500; }
 /* The emblem cut as a line engraving, centred on the reading column. */
-.wm { position: absolute; left: 46mm; top: 112mm; width: 140mm; height: 140mm; opacity: .1; }
+.wm { position: absolute; left: 47mm; top: 121mm; width: 138mm; height: 138mm; opacity: .1; }
 
 .hd { position: absolute; left: 12mm; right: 12mm; top: 10mm; height: 12mm; display: flex; align-items: center; justify-content: space-between; }
 .hd .brand { display: flex; align-items: center; gap: 2.8mm; }
@@ -126,38 +126,40 @@ b { font-weight: 600; color: ${C.ink}; }
 
 .open { padding-bottom: 5.4mm; }
 .open.node::before { top: 4.4mm; }
-.open h1 { font-family: ${VOICE}; font-weight: 400; font-size: 33pt; line-height: 1.04; letter-spacing: -.018em; text-wrap: balance; font-variant-numeric: lining-nums; }
+.open h1 { font-family: ${VOICE}; font-weight: 400; font-size: 35pt; line-height: 1.03; letter-spacing: -.016em; text-wrap: balance; font-variant-numeric: lining-nums; }
 .open h1 em { display: block; font-style: normal; color: ${C.flame}; }
 .open p { max-width: 138mm; margin-top: 4mm; font-size: 10pt; line-height: 1.55; color: ${C.ink2}; }
 
 .chap { padding: 2.6mm 0 4.2mm; }
-.chap .no { position: absolute; left: -22mm; top: 3.4mm; font-family: ${RECORD}; font-weight: 300; font-size: 29pt; line-height: .8; letter-spacing: -.02em; color: ${C.flame}; }
+/* Set inside the title's own line, so number and title share one baseline. */
+.chap .no { position: relative; left: -22mm; display: inline-block; width: 0; white-space: nowrap; font-family: ${RECORD}; font-weight: 300; font-size: 29pt; line-height: 0; letter-spacing: -.02em; color: ${C.flame}; }
 .chap.node::before { top: 5.6mm; }
-.chap h2 { max-width: 150mm; font-family: ${VOICE}; font-weight: 400; font-size: 21pt; line-height: 1.1; letter-spacing: -.014em; text-wrap: balance; font-variant-numeric: lining-nums; }
+.chap h2 { max-width: 150mm; font-family: ${VOICE}; font-weight: 400; font-size: 22.5pt; line-height: 1.1; letter-spacing: -.012em; text-wrap: balance; font-variant-numeric: lining-nums; }
 .chap p { max-width: 152mm; margin-top: 1.8mm; color: ${C.ink2}; }
 .chap.first { padding-top: 0; }
-.chap.first .no { top: .8mm; }
 .chap.first.node::before { top: 3mm; }
 
 .sh { position: relative; display: flex; align-items: center; gap: 3mm; margin-bottom: 1.9mm; }
 .sh .lab { color: ${C.ink}; font-size: 7.4pt; }
-.sh::after { content: ""; flex: 1; border-top: .4pt solid ${C.hair}; }
+.sh::after { content: ""; flex: 1; border-top: .3pt solid ${C.hair}; }
+/* What follows opens on its own ink rule. Two rules a few millimetres apart would only repeat each other. */
+.sh:has(+ .figs, + .facts, + table, + .reg, + .list)::after { display: none; }
 .sh::before { content: ""; position: absolute; left: -6.75mm; top: 50%; width: 1.5mm; height: 1.5mm; margin-top: -.75mm; background: ${C.ink}; outline: .6mm solid #fff; }
-.sh i { position: absolute; left: -4.6mm; width: 3.4mm; top: 50%; border-top: .4pt solid ${C.hair}; }
+.sh i { position: absolute; left: -4.6mm; width: 3.4mm; top: 50%; border-top: .3pt solid ${C.hair}; }
 .cap { margin-top: 2mm; font-size: 7.8pt; line-height: 1.5; color: ${C.soft}; }
 
-.figs { display: grid; border-top: .8pt solid ${C.ink}; border-bottom: .4pt solid ${C.hair}; }
-.figs > div { position: relative; padding: 3.6mm 3.4mm 3.2mm; border-left: .4pt solid ${C.hair}; }
+.figs { display: grid; border-top: .8pt solid ${C.ink}; border-bottom: .3pt solid ${C.hair}; }
+.figs > div { position: relative; padding: 3.6mm 3.4mm 3.2mm; border-left: .3pt solid ${C.hair}; }
 .figs > div:first-child { padding-left: 0; border-left: 0; }
 .figs b { display: block; font-family: ${RECORD}; font-weight: 300; font-size: 34pt; line-height: .82; letter-spacing: -.02em; font-variant-numeric: lining-nums; white-space: nowrap; }
-.figs b small { margin-left: .8mm; font-size: 13pt; letter-spacing: 0; color: ${C.soft}; }
-.figs .key b { color: ${C.flame}; }
+.figs b small { margin-left: .5mm; font-size: 17pt; letter-spacing: 0; color: ${C.soft}; }
+.figs .key b, .figs .key b small { color: ${C.flame}; }
 .figs .key::before { content: ""; position: absolute; left: 0; right: 0; top: -.8pt; border-top: 2pt solid ${C.flame}; }
 .figs .lab { display: block; margin-top: 2.6mm; color: ${C.ink}; }
 .figs p { margin-top: .6mm; font-size: 7.8pt; line-height: 1.42; color: ${C.soft}; }
 
-.facts { display: grid; border-top: .8pt solid ${C.ink}; border-bottom: .4pt solid ${C.hair}; }
-.facts > div { padding: 2mm 3.4mm 2.2mm; border-left: .4pt solid ${C.hair}; }
+.facts { display: grid; border-top: .8pt solid ${C.ink}; border-bottom: .3pt solid ${C.hair}; }
+.facts > div { padding: 2mm 3.4mm 2.2mm; border-left: .3pt solid ${C.hair}; }
 .facts > div:first-child { padding-left: 0; border-left: 0; }
 .facts dd { margin-top: .5mm; font-size: 8.8pt; line-height: 1.4; }
 
@@ -165,7 +167,7 @@ table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 /* Each rule is one line across the row: cell borders print a break at every column edge. It hangs from the
    first cell and measures itself by the row. Hung from the row itself it would count as one more column. */
 tr { position: relative; }
-tr > :first-child::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; border-bottom: .4pt solid ${C.hair}; }
+tr > :first-child::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; border-bottom: .3pt solid ${C.hair}; }
 thead tr > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom-color: ${C.ink}; top: 0; }
 tr:has(+ tr.total) > :first-child::after { border-bottom: 0; }
 tr.total > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom: .8pt solid ${C.ink}; top: 0; }
@@ -180,19 +182,20 @@ td.num { font-family: ${RECORD}; font-weight: 500; font-size: 10pt; line-height:
 td.key { color: ${C.ember}; }
 tr.total td { font-weight: 600; color: ${C.ink}; }
 td:has(> .bar) { vertical-align: top; }
-.bar { position: relative; display: block; height: 2.1mm; margin-top: 1.1mm; }
+.bar { position: relative; display: block; height: 1.7mm; margin-top: 1.3mm; }
 /* The full length, so a short bar is read against something. */
-.bar::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: .4pt solid ${C.hair}; }
+.bar::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: .3pt solid ${C.hair}; }
 .bar i { position: relative; display: block; height: 100%; min-width: .35mm; background: ${C.ink}; }
 .bar.lit i { background: ${C.flame}; }
 
 .reg { border-top: .8pt solid ${C.ink}; }
-.reg > div { display: grid; grid-template-columns: 12mm 1fr 54mm; column-gap: 4mm; padding: 2.7mm 0 2.8mm; border-bottom: .4pt solid ${C.hair}; }
-.reg .no { font-family: ${RECORD}; font-weight: 300; font-size: 17pt; line-height: .86; color: ${C.flame}; }
+.reg > div { display: grid; grid-template-columns: 12mm 1fr 54mm; column-gap: 4mm; padding: 3.2mm 0 3mm; border-bottom: .3pt solid ${C.hair}; }
+.reg .no, .reg .what { align-self: baseline; }
+.reg .no { font-family: ${RECORD}; font-weight: 300; font-size: 17pt; line-height: 0; color: ${C.flame}; }
 .reg b { display: block; font-size: 9.2pt; line-height: 1.35; }
 .reg p { margin-top: .6mm; color: ${C.ink2}; }
 .reg p b { display: inline; font-size: inherit; line-height: inherit; }
-.reg .act { padding-left: 3.6mm; border-left: .8pt solid ${C.flame}; }
+.reg .act { padding-left: 3.6mm; border-left: 1pt solid ${C.flame}; }
 .reg .act p { margin-top: .3mm; color: ${C.ink}; }
 
 .note { padding-left: 4.2mm; border-left: 1.4pt solid ${C.flame}; }
@@ -201,7 +204,7 @@ td:has(> .bar) { vertical-align: top; }
 .text p + p { margin-top: 2.2mm; }
 .text p { max-width: 146mm; color: ${C.ink2}; }
 .list { list-style: none; border-top: .8pt solid ${C.ink}; }
-.list li { position: relative; padding: 1.8mm 0 1.9mm 5mm; border-bottom: .4pt solid ${C.hair}; color: ${C.ink2}; }
+.list li { position: relative; padding: 1.8mm 0 1.9mm 5mm; border-bottom: .3pt solid ${C.hair}; color: ${C.ink2}; }
 .list li::before { content: ""; position: absolute; left: 0; top: 3.5mm; width: 1.5mm; height: 1.5mm; background: ${C.flame}; }
 
 .end { padding: 2mm 0 0; }
@@ -212,8 +215,8 @@ td:has(> .bar) { vertical-align: top; }
 .chart { display: block; width: 100%; height: auto; }
 .chart text { font-family: ${RECORD}; }
 
-.tb { position: absolute; left: 12mm; right: 12mm; top: ${P.titleBlockTop}mm; height: 15.6mm; display: grid; grid-template-columns: 33mm 1fr 40mm 38mm 21mm; border-top: .8pt solid ${C.ink}; border-bottom: .4pt solid ${C.hair}; }
-.tb > div { padding: 2mm 3mm 0; border-left: .4pt solid ${C.hair}; min-width: 0; }
+.tb { position: absolute; left: 12mm; right: 12mm; top: ${P.titleBlockTop}mm; height: 15.6mm; display: grid; grid-template-columns: 33mm 1fr 40mm 38mm 21mm; border-top: .8pt solid ${C.ink}; border-bottom: .3pt solid ${C.hair}; }
+.tb > div { padding: 2mm 3mm 0; border-left: .3pt solid ${C.hair}; min-width: 0; }
 .tb > div:first-child { display: flex; align-items: center; padding: 0; border-left: 0; }
 .tb > div:last-child { padding-right: 0; }
 .tb img { display: block; width: 24mm; height: auto; }
