@@ -11,13 +11,21 @@
 //      those rules never came back for the rest of the session.
 //   3. He writes in Egyptian Arabic. Of 1,010 module keywords 20 were Arabic: 8 of 84 Arabic messages
 //      reached a module, against 355 of 988 English ones. And nothing searched the memory notes at all.
+//   4. (found the same night) WHAT A SESSION TAKES BACK IS LOST. Every compaction writes a new summary from
+//      the last one, under a size cap. In a court case a session told him at 01:57 that a claim was wrong and
+//      must never be used; four summaries carried that, the fifth dropped it, and at 03:40 it gave him the same
+//      claim as "new, in your favour", with a line for the lawyer. And the story came only with his NEXT
+//      message, so a session compacted in the middle of its work finished that work without it.
 //
 // WHAT
 //   compact (SessionStart, source compact): clears the "seen" marks (keeps "touched", which the memory
-//     fold files notes by), scans the transcript once and saves THE STORY: every message he typed with
-//     the line each answer opened with. Prints nothing.
-//   prompt (UserPromptSubmit): with his first message after a compaction, hands over that story and the
-//     transcript's path; with any message, names the modules and memory notes it is about, Arabic
+//     fold files notes by), scans the transcript once and hands over, AT ONCE, so work it was in the middle
+//     of goes on with it: WHAT IT TOOK BACK (the sentences where a reply withdrew a claim, word for word,
+//     English and Egyptian Arabic) and THE STORY (every message he typed with the line each answer opened
+//     with). It has its own entry in settings.json, not a seat in session-start-hooks.json: that runner holds
+//     all its hooks under one 9,000-character cap, and after a compaction it is already full.
+//   prompt (UserPromptSubmit): hands the same over with his next message if the transcript does not show it
+//     arrived at the compaction; with any message, names the modules and memory notes it is about, Arabic
 //     included (lib/recall-glossary.mjs). Each note or module is named once until the next compaction.
 //
 // Only ever adds context, under CAP characters (Claude Code swaps anything over ~10,000 for a 2 KB
@@ -49,6 +57,8 @@ const SEEN_DIR = path.join(HOME, '.claude', 'relay', 'state');
 const RULES_INDEX = path.join(STATE_DIR, 'rules-index.json');
 const CAP = 9000;
 const STORY_CAP = 5200;
+const LEDGER_CAP = 3200;
+const HANDED = 'YOU ARE MID-SESSION WITH THE OWNER';
 const KEEP_MS = 14 * 864e5;
 const SCAN_MS = 9000;
 
@@ -84,10 +94,107 @@ export function gist(text) {
   return oneLine([did, rest].filter(Boolean).join(' | '), 190);
 }
 
+/**
+ * A sentence that withdraws something the session had said. Not his own words, and not a fix it describes.
+ * Widened 2026-12-16: over 12,986 replies of seven days, the first net missed about one self-correction in three —
+ * "I told you 11, but it is 9", "I had that wrong", "slightly under my earlier figure", "كنت غلطان". It stays a NET:
+ * the wording rule and the summary's WITHDRAWN lines (~/.claude/CLAUDE.md) are what carry one worded vaguely.
+ */
+const TOOK_BACK = new RegExp([
+  /\bi (was|got (it|that|this|them)|had (it|that|this|them)) wrong\b/,
+  /\b(things?|something|parts?|figures?|numbers?|claims?|one|what) i (got|had) wrong\b|\bgot (one|two|three|some|a few) (things?|figures?|parts?) wrong\b/,
+  /\b(that|this|it|they|these|those|both) (was|were) (wrong(?! of me)|not true|incorrect|my mistake|a mistake)\b/,
+  /\b(that|this)( one)? (is|was) my (own )?(mistake|error)\b/,
+  /\bi (told you|said|reported|wrote)\b.{0,160}\b(wrong|not true|incorrect|so i don't know that)\b/,
+  /\bi (told you|said|reported|gave you)\b[^.]{1,140}[,;] ?(but )?(it|that|they|there|he|she)( is|'s|’s| are|'re|’re| was| were)\b/,
+  /\bi (told you|said|reported|gave you)\b.{0,60}\b(that )?i (hadn't|hadn’t|had not|didn't|didn’t|did not|never) (check|verif|read|open)/,
+  /\bmy (earlier|previous|last|own|first (answer|count|figure|number|reading|claim|diagnosis|report|estimate)) [^.]{0,110}\b(wrong|incorrect|missed|overclaim\w*|overstat\w*|too (high|low|broad|strong)|was off)\b/,
+  /\b(under|over|above|below|than|from|not) (my (earlier|previous|last|first) (answer|count|figure|number|estimate|claim|total)|the \S+ i (reported|told you|gave you|quoted))\b/,
+  /\b(not|isn't|isn’t|wasn't|wasn’t) (what|as) i (said|told you|reported|wrote)\b|\bcontrary to what i\b/,
+  /\b(take|taking) (that|it|this) back\b|\b(ignore|disregard) (what i|my (earlier|last|previous))\b|\bscratch that\b/,
+  /\bi (over(claimed|stated|counted)|under(stated|counted)|double.?counted|misread|misjudged|misreported|was too (broad|quick|strong|confident|optimistic|sure))\b|\b(my|the) \w+ overclaims?\b/,
+  /\bcorrect(ing|ed)? (one |a |my |that |this )?(wrong |earlier |own |false )?(claim|statement|myself)\b|\b(one|a|two|three) (wrong|false|incorrect) (claims?|statements?)\b/,
+  /\bcorrections? to (what i|my|an earlier)\b|[…—–:;,.(] ?correction:/,
+  /^(a |one |my )?correction\b(?! (is|was|has|plan|letter|form|notice))/,
+  // "I said D: would keep 5 GB. It leaves 2.6." — a claim brought back up in the past tense is being revised.
+  /(^|: )(earlier,? |before,? )?i (said|told you|reported|guessed|assumed|thought)\b(?! (so|yes|no|above|that above|in)\b)/,
+  /\bi (said|told you|reported) [^.]{1,60}\b(before|earlier|a moment ago)\b/,
+  /\bwhat i (said|told you|reported|flagged|wrote|claimed)( \w+)? (turns? out|turned out|was|were|is|isn't|wasn't)\b/,
+  /^\W*withdrawn\b/,
+  /غلط مني|غلطة مني|(^|[^ء-ي])(و|ف)?(أنا |انا )?غلطت|(^|[^ء-ي])(و|ف)?كانت? غلط|(^|[^ء-ي])(و|ف)?(أنا |انا )?كنت غلطان|غلطتي|تصحيح ?لكلامي|^تصحيح\b|حسبت .{0,40}غلط|قلت ?لك.{0,160}(غلط|مش صح|مش مظبوط|مش دقيق|(بس|لكن|و) ?طلع|والصح|والحقيقة)/,
+  /كلامي.{0,40}(غلط|مش صح|مش دقيق|مش مظبوط)|اللي (قلته|قلتها|قلتهولك|اديته|اديتهولك|ادتهولك).{0,90}(غلط|مش صح|مش مظبوط|مش دقيق)|(برجع|رجعت|راجع|هرجع) في (كلامي|الكلام)|(بسحب|سحبت|اسحب|أسحب) (كلامي|الكلام)|مش زي ما قلت|(أنا |انا )?اتلخبطت/,
+].map((r) => r.source).join('|'), 'i');
+
+/** Every passage of a reply where it took something back: the sentence, with the ones around it that say what. */
+export function tookBack(text) {
+  const parts = [];
+  for (const raw of String(text).replace(/```[\s\S]*?```/g, ' ').split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^\|/.test(line)) { parts.push({ t: '', gap: true }); continue; } // a table row reads as noise on its own
+    const head = /^#{1,6}\s/.test(line);
+    const plain = line.replace(/^#{1,6}\s+|^[-*]\s+|^\d+[.)]\s+/g, '').replace(/[*`]/g, '');
+    for (const t of plain.split(/(?<=[.!?؟])\s+/)) if (t.trim()) parts.push({ t: t.trim(), head });
+  }
+  const keep = new Set();
+  parts.forEach((p, i) => {
+    if (p.gap || !TOOK_BACK.test(p.t)) return;
+    const opens = p.head || /:$/.test(p.t); // "## Correction to my report": what follows says what
+    keep.add(i);
+    if (!opens && i && !parts[i - 1].gap && !parts[i - 1].head) keep.add(i - 1);
+    for (let k = i + 1; k <= i + (opens ? 5 : 1) && k < parts.length && !parts[k].gap && !parts[k].head; k++) keep.add(k);
+  });
+  const out = [];
+  let last = -2;
+  for (const i of [...keep].sort((a, b) => a - b)) {
+    if (i === last + 1) out[out.length - 1] += ` ${parts[i].t}`; else out.push(parts[i].t);
+    last = i;
+  }
+  return out.map((t) => oneLine(t, 460));
+}
+
+const tokens = (t) => new Set(String(t).toLowerCase().replace(/withdrawn/g, ' ').match(/[\p{L}\p{N}]{3,}|\p{N}+/gu) || []);
+const alike = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n / Math.max(1, Math.min(a.size, b.size)); };
+
+/**
+ * The withdrawn claims as text under `cap`: the summaries' own WITHDRAWN lines first (the model wrote them with the
+ * whole window in view, so they carry the claims the word net cannot see, and each says what is true instead), then
+ * the sentences told to him in a finished answer, the newest first. Every summary of the session counts, not only
+ * the last: a mark one summary made stays, even when the next one drops it.
+ */
+export function ledgerText(rows, cap = LEDGER_CAP) {
+  const uniq = [];
+  for (const r of [...rows].reverse()) { // the newest wording wins
+    const w = tokens(r.text);
+    // A mark shares only half its words with the sentence it came from; two marks that close are two claims.
+    const twin = uniq.find((u) => alike(u.w, w) >= (Boolean(u.mark) !== Boolean(r.mark) ? 0.5 : 0.75));
+    if (twin) {
+      // A mark says both halves in one line: it stands for the sentence it was made from, never the other way round.
+      if (r.mark && !twin.mark) Object.assign(twin, r, { w });
+      twin.final ||= r.final;
+      continue;
+    }
+    uniq.push({ ...r, w });
+  }
+  const line = (r) => `- ${r.at ? `${cairo.format(new Date(r.at))} — ` : ''}${r.text}`;
+  const picked = [];
+  let used = 0;
+  for (const r of [...uniq.filter((x) => x.mark), ...uniq.filter((x) => !x.mark && x.final), ...uniq.filter((x) => !x.mark && !x.final)]) {
+    const n = line(r).length + 1;
+    if (used + n > cap) continue;
+    used += n;
+    picked.push(r);
+  }
+  const left = uniq.length - picked.length;
+  picked.sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  return [...picked.map(line), ...(left ? [`- (${left} more in the transcript: Grep it for "was wrong", "correction", "غلط مني")`] : [])].join('\n');
+}
+
 /** Every message he typed, in order, with what the session answered. Reads a transcript once. */
 export async function scanStory(file, deadline = Date.now() + SCAN_MS) {
   const turns = [];
   turns.compactions = 0;
+  turns.withdrawn = [];
   const seen = new Set();
   let reply = '';
   const close = () => { if (turns.length && reply) turns[turns.length - 1].did = gist(reply); reply = ''; };
@@ -111,12 +218,22 @@ export async function scanStory(file, deadline = Date.now() + SCAN_MS) {
     if (user && l.includes('"tool_use_id"') && !queued) continue;
     let j;
     try { j = JSON.parse(l); } catch { continue; }
-    if (j.isSidechain || j.isMeta || j.isCompactSummary) continue;
+    if (j.isCompactSummary && !j.isSidechain) {
+      // The compaction rules in ~/.claude/CLAUDE.md have a summary mark a claim it took back "WITHDRAWN — …".
+      for (const w of textOf(j.message?.content).match(/^[^\p{L}\n]*WITHDRAWN\b.*$/gmu) || []) turns.withdrawn.push({ at: j.timestamp, text: oneLine(w.replace(/^[^\p{L}]+|[*`]/gu, ''), 460), final: true, mark: true });
+      continue;
+    }
+    if (j.isSidechain || j.isMeta) continue;
     if (j.type === 'attachment') {
       const a = j.attachment;
       if (a?.type === 'queued_command' && a.origin?.kind === 'human') add(textOf(a.prompt), a.timestamp || j.timestamp);
     } else if (j.type === 'user' && !j.toolUseResult) add(textOf(j.message?.content), j.timestamp);
-    else if (j.type === 'assistant') { const t = textOf(j.message?.content); if (t.trim()) reply = t; }
+    else if (j.type === 'assistant') {
+      const t = textOf(j.message?.content);
+      if (!t.trim()) continue;
+      reply = t;
+      for (const w of tookBack(t)) turns.withdrawn.push({ at: j.timestamp, text: w, final: /next step:/i.test(t) });
+    }
   }
   close();
   return turns;
@@ -370,17 +487,62 @@ export function clearSeen(sid, dir = SEEN_DIR) {
   return cleared;
 }
 
+/** What a compacted session is handed: that it is mid-work, what it took back, and its story. */
+export function handover(turns, transcript, cap = CAP) {
+  if (!turns.length) return '';
+  const ledger = ledgerText(turns.withdrawn || []);
+  const head = [
+    `${HANDED} — this session was compacted, so what follows is what you and he already did here (${turns.length} messages of his, Cairo time). It is YOUR work, not someone else's.`,
+    'Go on as the one who did it. If something touches earlier work that your summary does not settle, search the full transcript FIRST and answer from it:',
+    `  ${transcript}  (Grep it for his words or the file, PR or person he names)`,
+    'Never answer as if new to the project, never ask him to explain again what he already told you, never say you do not remember before you have searched.',
+  ];
+  if (ledger) {
+    head.push(
+      '',
+      'WHAT YOU TOOK BACK HERE — each claim below was said in this session, checked, and found WRONG. Your summary may have dropped that. Never state one again, in a reply or a document, even if reading the same data again seems to show it: that reading is how the mistake was made. Only evidence newer than the check can overturn it, and then you tell him so openly.',
+      ledger,
+    );
+  }
+  head.push('', 'THE STORY SO FAR:');
+  const top = head.join('\n');
+  return `${top}\n${storyText(turns, Math.max(1200, Math.min(STORY_CAP, cap - top.length - 120)))}`;
+}
+
+/** Did the handover printed at the compaction reach the session? The transcript records what did. */
+export function arrived(file, since) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const { size } = fs.fstatSync(fd);
+    const from = Math.max(0, (since.size || 0) - (1 << 20));
+    const b = Buffer.alloc(Math.min(size - from, 6 << 20));
+    fs.readSync(fd, b, 0, b.length, from);
+    for (const l of b.toString('utf8').split('\n')) {
+      if (!l.includes('"hook_additional_context"') || !l.includes(HANDED)) continue;
+      let j;
+      try { j = JSON.parse(l); } catch { continue; }
+      if (j.attachment?.type === 'hook_additional_context' && Date.parse(j.timestamp) >= (since.at || 0) - 30000) return true;
+    }
+  } catch {} finally { if (fd !== undefined) try { fs.closeSync(fd); } catch {} }
+  return false;
+}
+
 async function onCompact(input) {
   const sid = cleanId(input.session_id);
-  if (!sid) return;
+  if (!sid) return '';
   clearSeen(sid);
   let turns = [];
-  try { turns = await scanStory(input.transcript_path); } catch {}
-  writeJson(stateFile(sid), { pending: true, story: storyText(turns), count: turns.length, n: turns.length, shown: [], at: Date.now() });
+  let size = 0;
+  try { size = fs.statSync(input.transcript_path).size; turns = await scanStory(input.transcript_path); } catch {}
+  const text = handover(turns, input.transcript_path);
+  // Kept for the next message, which hands over a shorter copy only if this one is not in the transcript.
+  writeJson(stateFile(sid), { pending: true, story: handover(turns, input.transcript_path, 6500), size, count: turns.length, n: turns.length, shown: [], at: Date.now() });
   for (const f of fs.readdirSync(STATE_DIR)) {
     const p = path.join(STATE_DIR, f);
     try { if (!/-index/.test(f) && Date.now() - fs.statSync(p).mtimeMs > KEEP_MS) fs.unlinkSync(p); } catch {}
   }
+  return text;
 }
 
 async function onPrompt(input) {
@@ -397,21 +559,12 @@ async function onPrompt(input) {
     try {
       const turns = await scanStory(input.transcript_path, Date.now() + 5000);
       if (turns.length) { unread = false; state.n = turns.length; }
-      if (turns.compactions) { clearSeen(sid); state = { pending: true, story: storyText(turns), count: turns.length, n: turns.length, shown: [] }; }
+      if (turns.compactions) { clearSeen(sid); state = { pending: true, story: handover(turns, input.transcript_path, 6500), count: turns.length, n: turns.length, shown: [] }; }
     } catch {}
   }
   const shown = new Set(state.shown || []);
   const parts = [];
-  if (state.pending && state.story) {
-    parts.push([
-      `YOU ARE MID-SESSION WITH THE OWNER — this session was compacted, so what follows is what you and he already did here (${state.count} messages of his, Cairo time). It is YOUR work, not someone else's.`,
-      'Answer his new message as the one who did it. If it touches anything earlier that your summary does not settle, search the full transcript FIRST and answer from it:',
-      `  ${input.transcript_path}  (Grep it for his words or the file, PR or person he names)`,
-      'Never answer as if new to the project, never ask him to explain again what he already told you, never say you do not remember before you have searched.',
-      '',
-      state.story,
-    ].join('\n'));
-  }
+  if (state.pending && state.story && !(state.size && arrived(input.transcript_path, state))) parts.push(state.story);
   const n = (state.n || 0) + 1;
   if (!parts.length && n > 1) {
     // Measured 2026-12-16: asked about its own earlier work, a resumed session holding 238,000 tokens of it
@@ -466,6 +619,53 @@ async function selftest() {
   const s = await scanStory(t);
   check('the story holds his messages, one typed mid-work included, and nobody else\'s', s.length === 2 && s[1].said === 'and the mobile one', JSON.stringify(s));
   check('the story says what was answered', s[0].did === 'the closing page is fixed', s[0].did);
+  // What a session takes back: his real case of 16 Dec 2026, with the name changed.
+  const en = tookBack('Her pay claim is strong.\n## Correction to my earlier report\nI told you Mona signed in on 15 days. **That was wrong.** The sign-ins came from your own line. Never use them against her.\n\n| a | that was wrong |');
+  check('a correction under its heading is kept whole, and a table row is not', en.length === 1 && en[0].includes('signed in on 15 days') && en[0].includes('That was wrong') && en[0].includes('your own line') && !en[0].includes('| a'), JSON.stringify(en));
+  const ar = tookBack('قلت لك إنها دخلت على السيستم 15 يوم، **وده كان غلط مني.** الدخول كان من خط النت بتاعك.');
+  check('a correction in Egyptian Arabic is kept', ar.length === 1 && ar[0].includes('15 يوم') && ar[0].includes('خط النت'), JSON.stringify(ar));
+  const quiet = ['Committing the correction.', 'Your correction: one place.', 'I had switched off the reminder, which was wrong of me.', 'That correction is confirmed.', 'The total is wrong on the page, so I fixed it.', 'الرقم الغلط اتصلح في الصفحة.'].filter((x) => tookBack(x).length);
+  check('work on somebody else\'s mistake is not a claim taken back', quiet.length === 0, quiet.join(' / '));
+  const many = ledgerText([
+    { at, text: 'I told you the claim about ALPHA sign-ins was true. That was wrong.', final: true },
+    ...Array.from({ length: 60 }, (_, i) => ({ at, text: `Correction: step ${i} item${i} word${i * 7} thing${i * 13} failed ${'y'.repeat(60)}${i}`, final: false })),
+  ]);
+  check('what he was told outranks passing notes, under the cap', many.includes('ALPHA') && many.length < LEDGER_CAP + 120 && /more in the transcript/.test(many), String(many.length));
+  const worded = ['I told you 11 reviews, but it is 9.', 'I had that wrong: the deadline is Monday.', 'That is slightly under my earlier figure.', 'I overcounted the branches.', 'Scratch that, the lease ends in May.', 'I said D: would keep 5 GB. It leaves 2.6.',
+    'قلت لك إن الرصيد 11 يوم، بس طلع 8.', 'كنت غلطان في معاد الإخطار.', 'برجع في كلامي عن العقد.'].filter((x) => !tookBack(x).length);
+  check('a correction in softer words is caught too', worded.length === 0, worded.join(' / '));
+  const mark = (text) => ({ at, text: `WITHDRAWN — ${text}`, final: true, mark: true });
+  const marks = ['nine reviews in January; it is eleven', 'the lease needs 60 days; page six asks for 90', 'the budget holds EGP 72,000; it is EGP 58,500', 'the draft is ready Thursday; it is Monday'];
+  const crowd = ledgerText([...marks.map(mark), ...Array.from({ length: 60 }, (_, i) => ({ at, text: `I told you item${i} word${i * 7} thing${i * 13} was fine. That was wrong. ${'z'.repeat(60)}${i}`, final: true }))]);
+  check('the summary\'s marks go in before anything the word net found', marks.every((m) => crowd.includes(m)) && /more in the transcript/.test(crowd), crowd.slice(0, 400));
+  const karim = ledgerText([mark('Karim has 11 days of leave left; it is 8'), mark('Karim has 6 days of leave after the trip; it is 3')]);
+  check('two claims about the same person stay two', karim.includes('it is 8') && karim.includes('it is 3'), karim);
+  const lease = [{ at, text: 'I told you the Maadi lease needs 60 days notice. That was wrong: page 6 asks for 90 days.', final: true }, mark('the Maadi lease needs 60 days notice; page 6 asks for 90 days')];
+  const one = [ledgerText(lease), ledgerText([...lease].reverse())];
+  check('a mark stands in for the sentence it was made from, whichever came last', one.every((x) => x.split('\n').length === 1 && x.includes('WITHDRAWN')), one.join(' / '));
+  const t3 = path.join(tmp, 't3.jsonl');
+  fs.writeFileSync(t3, [
+    { type: 'user', timestamp: at, message: { content: 'check the lease' } },
+    { type: 'user', timestamp: at, isCompactSummary: true, message: { content: `## Proven\n- ${mark(marks[1]).text}\n- **WITHDRAWN — ${marks[2]}**` } },
+    { type: 'user', timestamp: at, isCompactSummary: true, message: { content: '## Proven\n- the lease letter went out' } },
+  ].map((x) => JSON.stringify(x)).join('\n'));
+  const kept = ledgerText((await scanStory(t3)).withdrawn);
+  check('a mark one summary made stays when the next one drops it', kept.includes(marks[1]) && kept.includes(marks[2]) && !kept.includes('*'), kept);
+  const t2 = path.join(tmp, 't2.jsonl');
+  const later = new Date(Date.now() - 1000).toISOString();
+  const told = [
+    { type: 'user', timestamp: at, message: { content: 'audit the sign-ins' } },
+    { type: 'assistant', timestamp: at, message: { content: [{ type: 'text', text: '**Next step:** nothing needs you — checked\n\nI told you she signed in 15 times. That was wrong.' }] } },
+    { type: 'user', timestamp: at, isCompactSummary: true, message: { content: '## Proven\n- WITHDRAWN — the bridge is open; it closed in May' } },
+  ].map((x) => JSON.stringify(x)).join('\n');
+  fs.writeFileSync(t2, told);
+  const s2 = await scanStory(t2);
+  const gave = handover(s2, t2);
+  check('a compacted session is handed what it took back, its summary\'s marks included, and its story', gave.startsWith(HANDED) && gave.includes('signed in 15 times') && gave.includes('closed in May') && gave.includes('audit the sign-ins') && gave.length < CAP, gave);
+  const since = { at: Date.now(), size: fs.statSync(t2).size };
+  check('nothing in the transcript = not handed over yet', !arrived(t2, since));
+  fs.appendFileSync(t2, `\n${JSON.stringify({ type: 'attachment', timestamp: later, attachment: { type: 'hook_additional_context', content: [gave] } })}`);
+  check('handed over once: the transcript shows it arrived', arrived(t2, since) && !arrived(t2, { at: Date.now() + 864e5, size: since.size }));
   const long = storyText(Array.from({ length: 200 }, (_, i) => ({ at, said: `message ${i} ${'x'.repeat(150)}`, did: 'done' })));
   check('a long story keeps the first and the latest and stays under its cap', long.length < STORY_CAP + 200 && long.includes('message 0 ') && long.includes('message 199 ') && /more messages between/.test(long), String(long.length));
   fs.rmSync(tmp, { recursive: true, force: true });
@@ -476,13 +676,13 @@ async function selftest() {
 async function main() {
   const mode = process.argv[2];
   if (mode === '--selftest') return selftest();
-  if (mode === '--story') { const t = await scanStory(process.argv[3], Infinity); console.log(`${t.length} messages\n${storyText(t)}`); return; }
+  if (mode === '--story') { const t = await scanStory(process.argv[3], Infinity); console.log(`${t.length} messages\n${handover(t, process.argv[3])}`); return; }
   if (mode === '--explain') { const r = await recall(process.argv[3] || '', new Set()); console.log(`english: ${r.english}\n${r.lines.join('\n') || '(nothing)'}`); return; }
   if (process.env.PHX_RECALL_OFF === '1') return;
   const input = JSON.parse(fs.readFileSync(0, 'utf8').replace(/^﻿/, '') || '{}');
-  if (mode === 'compact') { await onCompact(input); return; }
-  const ctx = await onPrompt(input);
-  if (ctx) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: ctx } }));
+  const compact = mode === 'compact';
+  const ctx = compact ? await onCompact(input) : await onPrompt(input);
+  if (ctx) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: compact ? 'SessionStart' : 'UserPromptSubmit', additionalContext: ctx } }));
 }
 
 // Awaited at top level: hook-dispatch.mjs needs the work finished when this module finishes loading.
