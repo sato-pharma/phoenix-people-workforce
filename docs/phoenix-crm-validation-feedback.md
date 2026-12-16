@@ -1038,7 +1038,9 @@ doctors and 69 hospitals or companies. Three faults in the doctors', each fixed 
   `namesAnotherMan` refuses it when the two words that agree are both among the four commonest names (محمد, احمد, محمود,
   سيد), or when the word lost is his given name. His own word misread (one letter, two on a long word) is still his.
 
-Wrong names fall from 413 to 176; 20 of 7,569 confirms go, one of them approved by a person. **Refusing every plate with
+Wrong names fall from 413 to 176 on the names the rule was chosen on, and from 406 to 208 on a fresh set it had never
+seen, which is the fairer figure: about half. Neither run accepts a wrong name the old rule refused. 20 of 7,569 confirms
+go, one of them approved by a person. **Refusing every plate with
 another name on it was measured and dropped:** it would lose 388 confirms, and a person had approved 38 of the 50 reviewed,
 because the list often carries the wrong middle name. Of what is left, most cannot be told apart by the plate: one doctor
 listed twice, two-word names shared by two people, and hospitals with a general name such as المركز الطبي.
