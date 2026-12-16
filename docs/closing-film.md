@@ -22,6 +22,10 @@ node --env-file=.env.local --experimental-strip-types --experimental-specifier-r
 
 - **Only a published month, at its published figure.** When the closing now reads something else (a later price or
   mapping correction), the film is refused: it is forwarded and kept, so it must not disagree with the announcement.
+- **The month's own regions.** They are checked against the organogram as it stood at that month's end. When it
+  cannot be read the closing falls back to plain geography, and the film is refused rather than made with those.
+- **The target is the closing's, read now.** Publishing a month stores its sales and not its target, so a target
+  edited after the announcement would show here. The command prints both figures: compare them with the closing screen.
 - **Months are compared only while they still read what was published.** The run stops at the first that does not,
   so one line can show four months and another two. With no comparable month that scene is left out.
 - **Value only.** Units of different products are never added, so no unit count is on screen.

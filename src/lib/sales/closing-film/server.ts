@@ -1,6 +1,7 @@
 /** The monthly closing film — its reads. Every figure is the closing's own; the rules are in `film.ts`. */
 
 import { expandAreaCodeForLine } from "@/lib/sales/closing-area-merges";
+import { buildOperationalRegionMap, closingRegionsAsOfDate } from "@/lib/sales/closing-organogram-regions";
 import { loadClosingPerformanceReview } from "@/lib/sales/closing-performance-review";
 import { normalizeClosingLine } from "@/lib/sales/monthly-closing-publication";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -25,13 +26,26 @@ export async function loadPublishedMonths(line: string): Promise<PublishedMonth[
   }));
 }
 
+/** The organogram's area to region map for that month, read here so that a failed read stops the film. */
+async function loadMonthRegions(lineCode: string, period: string): Promise<(areaCode: string) => string | null> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("au_v_line_area_map_all")
+    .select("area_code,operational_region_code,effective_from,effective_to")
+    .eq("line_code", lineCode);
+  if (error) throw error;
+  const map = buildOperationalRegionMap(data as Array<Record<string, unknown>>, closingRegionsAsOfDate(period), new Map());
+  if (!map || map.regionByArea.size === 0) throw new Error(`The organogram has no regions for ${lineCode} in ${period}.`);
+  return (areaCode) => map.regionByArea.get(areaCode.trim().toUpperCase())?.regionCode ?? null;
+}
+
 export async function loadClosingFilm(line: string, period: string): Promise<ClosingFilm> {
   const known = FILM_LINES.find((candidate) => candidate.label === line);
   if (!known) throw new Error(`There is no monthly closing for "${line}". The lines are ${FILM_LINES.map((candidate) => candidate.label).join(", ")}.`);
   const published = await loadPublishedMonths(line);
-  const [review, pins] = await Promise.all([
+  const [review, pins, regionOf] = await Promise.all([
     loadClosingPerformanceReview({ availablePeriods: published.map((month) => month.period).sort().reverse(), line, period }),
     loadAreaBrickPins(),
+    loadMonthRegions(known.code, period),
   ]);
   return buildClosingFilm({
     line,
@@ -41,6 +55,7 @@ export async function loadClosingFilm(line: string, period: string): Promise<Clo
       return centre ? [centre.lng, centre.lat] : null;
     },
     published,
+    regionOf,
     review,
   });
 }

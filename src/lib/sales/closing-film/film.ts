@@ -95,6 +95,8 @@ export function buildClosingFilm(input: {
   published: readonly PublishedMonth[];
   /** Where each area of the closing stands, by area code. */
   placeOf: (areaCode: string) => [number, number] | null;
+  /** The region the organogram gave each area in THIS month, by area code. Null for an area it never placed. */
+  regionOf: (areaCode: string) => string | null;
 }): ClosingFilm {
   const { line, period, review } = input;
   const name = `${line} ${monthName(period)} ${period.slice(0, 4)}`;
@@ -119,6 +121,15 @@ export function buildClosingFilm(input: {
     const total = sum(parts.map((part) => part.salesValue));
     if (Math.abs(total - sales) > SAME_FIGURE) {
       throw new ClosingFilmRefused(`The ${what} of ${name} add up to ${Math.round(total)} EGP, and the closing is ${Math.round(sales)} EGP.`);
+    }
+  }
+
+  // The closing keeps going on plain geography when the organogram cannot be read: same total, other regions.
+  const named = new Set(review.regions.filter((region) => region.label !== region.regionCode).map((region) => region.regionCode));
+  for (const area of review.areas) {
+    const expected = input.regionOf(area.areaCode);
+    if (!named.has(area.regionCode) || (expected !== null && expected !== area.regionCode)) {
+      throw new ClosingFilmRefused(`${name} came back without the month's own regions, so its regions are not filmed. Run it again.`);
     }
   }
 

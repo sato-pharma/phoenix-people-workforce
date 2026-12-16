@@ -13,7 +13,7 @@ type Input = Parameters<typeof buildClosingFilm>[0];
 const region = (regionCode: string, label: string, salesValue: number, targetValue: number | null) => ({ label, regionCode, salesValue, targetValue });
 const area = (areaCode: string, regionCode: string, salesValue: number) => ({ areaCode, regionCode, salesValue });
 
-function input(change: { review?: Record<string, unknown>; published?: Input["published"]; line?: string } = {}): Input {
+function input(change: { review?: Record<string, unknown>; published?: Input["published"]; line?: string; regionOf?: Input["regionOf"] } = {}): Input {
   return {
     line: change.line ?? "CNS",
     period: "2026-11",
@@ -24,6 +24,7 @@ function input(change: { review?: Record<string, unknown>; published?: Input["pu
       { period: "2026-09", publishedAt: "2026-10-10T10:00:00Z", sales: 900 },
       { period: "2026-08", publishedAt: "2026-09-10T10:00:00Z", sales: 700 },
     ],
+    regionOf: change.regionOf ?? ((code) => ({ A1: "R1", A2: "R2", A3: "R2" })[code] ?? null),
     review: {
       areas: [area("A1", "R1", 500), area("A9", "R1", 100), area("A2", "R2", 400), area("A3", "R2", 0)],
       families: [{ family: "Tebofortin", salesValue: 250 }, { family: "Dopaminict", salesValue: 750 }, { family: "Quiet", salesValue: 0 }],
@@ -69,6 +70,10 @@ export function runClosingFilmTests() {
   refuses({ published: [{ period: "2026-11", publishedAt: "2026-12-10T10:00:00Z", sales: 1002 }] }, /published at 1002 EGP/);
   refuses({ review: { regions: [region("R1", "Giza", 600, 1200)] } }, /regions of CNS November 2026 add up to 600/);
   refuses({ review: { families: [{ family: "Tebofortin", salesValue: 990 }] } }, /products of CNS November 2026 add up to 990/);
+
+  // The closing falls back to plain geography when the organogram cannot be read, and the total still adds up.
+  refuses({ regionOf: (code) => (code === "A2" ? "R9" : null) }, /without the month's own regions/);
+  refuses({ review: { regions: [region("R2", "R2", 400, null), region("R1", "Giza", 600, 1200)] } }, /without the month's own regions/);
 
   // 5. On screen: every figure, names escaped, nothing read from outside the film's own folder, nothing cut short.
   for (const { label } of FILM_LINES) {
