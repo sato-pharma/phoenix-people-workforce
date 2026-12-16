@@ -927,7 +927,7 @@ export const MODULES = [
     title: "Phoenix CRM — the signboard reader: reading a photo and judging it against the list",
     scope: "How the signboard reader reads a place's photo and judges it against the customer list — the nightly pass and its budget, one read per photo, every sign in the frame, the facility quorum and the list's short forms, a person's name, the advice on a sign, the re-read script and the two-reading flag.",
     globs: [
-      "src/lib/phoenix-crm/{signboard-rules,place-check-advice,place-check-advice-kinds}.ts",
+      "src/lib/phoenix-crm/{signboard-rules,signboard-name-spelling,place-check-advice,place-check-advice-kinds}.ts",
       "src/lib/phoenix-crm/server/{signboard-check,signboard-sweep,signboard-holds}.ts",
       "src/components/phoenix-crm/signboard-retake-screen.tsx",
       "app/api/phoenix-crm/list/places/signboard/**",

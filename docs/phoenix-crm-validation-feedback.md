@@ -976,3 +976,37 @@ confirm it" — never Google.
 
 Pinned by `tests/phoenix-crm-google-place-check.test.ts` ("The hold names what held the place"): every record
 production has written beside the cause it must read as, and Google named only where Google held the place.
+
+## The misses that were ours (2026-12-16)
+
+The reader confirmed 2,378 of the 2,729 AM and PM signs photographed since 16 Nov (87.1%). The owner asked for the
+rest to be studied on the same model ("Improve the other 13%"): fix what Phoenix gets wrong, leave a genuinely wrong
+place unconfirmed. The 349 photos that did not confirm were sorted by cause, each stored reading beside the list's name.
+
+**Not ours, left alone.** A sign nobody can read, a name on paper, another person's plate, a misread letter (محمود for
+محمد), a list name with a typing mistake, a board that names only the company or the ministry.
+
+**Ours, fixed** — all in `signboard-name-spelling.ts` and `signboard-rules.ts`, no new read and no new model:
+
+- **Listed in English, plate in Arabic** (about 810 PM names). The place compiler counted "Elsayed" as two words and could
+  not write عبد, "Ehab" or a doubled letter. `personNamesAcrossScripts` compares people, both ways round. Names one
+  vowel apart in English (محمد/محمود, حسن/حسين, سيد/سعيد, عمر/عمرو) are written out one by one.
+- **A speciality typed after the name** (انف واذن, surg) is no longer a word of the name. سكر, صدر and قلب are family names
+  too, so they go only beside another speciality: the first version lost "عبدالله ابراهيم سكر".
+- **One name, two spellings.** Letters that are the same letter (Persian ی, چ; رءوف/رؤوف; يحي/يحيى), and a closed list of
+  given names (شرين/شيرين, رنيا/رانيا). His ruling of 18 Oct stands: no rule forgives a long vowel.
+- **A two-letter name** (طه) counts when it makes the third word, and **ابوعنين** is ابو العنين.
+- **Places.** كفرالدوار is كفر الدوار, by joining two neighbouring words and nothing looser; الخاص is dropped; ماري مرقص is
+  مارمرقس; الشفا is الشفاء, but "الشفاء العاجل" on a notice is not.
+- **A facility filed as PM** is also asked on the place axis, by the word that names it. Counting عيادة and اطفال matched
+  children's clinics across the country, so they are left out.
+
+**Replayed** over all 8,810 stored readings with a sign, each also tried with twenty other customers' names (176,182
+tries): 141 places confirm that did not, and wrong names accepted fall from 827 to 814. Four places no longer match:
+three plates carry another name (مكاوي/مهادي, سيد/سعيد, محمد/محمود) and one is a nursery filed under a person's name
+("محمد دار الطفل", sign "DAR ALTEFL"). Of the 349, 54 confirm, so the month reads 89.1%.
+
+Tried and dropped for gaining nothing: ٢٣ read as 23 (a number under three figures was never counted).
+
+Stored readings follow through `scripts/phoenix-crm-reread-signboards.mjs --rejudge` after the deploy. Pinned by
+`checkNamesWrittenTwoWays` in `tests/phoenix-crm-signboard-check.test.ts`, each fix broken once to see its line fail.
