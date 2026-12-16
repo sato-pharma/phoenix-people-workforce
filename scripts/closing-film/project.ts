@@ -30,7 +30,7 @@ async function packPicture(pack: FilmPack): Promise<Buffer> {
   const { height, width } = await sharp(pack.file).metadata();
   const shape = (outline: NonNullable<FilmPack["trim"]>, ink: string) =>
     Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><polygon fill="${ink}" points="${outline.map((point) => point.join(",")).join(" ")}"/></svg>`);
-  const layers: sharp.OverlayOptions[] = [{ blend: "dest-in", input: shape(pack.trim, "#000") }];
+  const layers: Parameters<ReturnType<typeof sharp>["composite"]>[0] = [{ blend: "dest-in", input: shape(pack.trim, "#000") }];
   if (pack.face) layers.push({ blend: "dest-over", input: shape(pack.face, "#f3f5f7") });
   const cut = await sharp(pack.file).ensureAlpha().composite(layers).png().toBuffer();
   const xs = pack.trim.map((point) => point[0]);
