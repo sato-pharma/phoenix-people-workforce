@@ -31,6 +31,9 @@ export const PHOENIX_RECORD_COLORS = {
   ember: "#c2410c",
 } as const;
 
+/** The zebra band: a warm grey at 6%, the one fill on the page. */
+export const PHOENIX_RECORD_ZEBRA = "rgba(74, 58, 36, .06)";
+
 /** A4 portrait, in millimetres. */
 export const PHOENIX_RECORD_PAGE_MM = {
   width: 210,
@@ -164,17 +167,21 @@ b { font-weight: 600; color: ${C.ink}; }
 .facts dd { margin-top: .5mm; font-size: 8.8pt; line-height: 1.4; }
 
 table { width: 100%; table-layout: fixed; border-collapse: collapse; }
-/* Each rule is one line across the row: cell borders print a break at every column edge. It hangs from the
-   first cell and measures itself by the row. Hung from the row itself it would count as one more column. */
-tr { position: relative; }
-tr > :first-child::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; border-bottom: .3pt solid ${C.hair}; }
-thead tr > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom-color: ${C.ink}; top: 0; }
-tr:has(+ tr.total) > :first-child::after { border-bottom: 0; }
-tr.total > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom: .8pt solid ${C.ink}; top: 0; }
+/* Zebra: every second row stands on a band, and no row carries a line of its own. The band is see-through,
+   so the watermark runs on behind it. It is drawn once across the row, because cell backgrounds print a seam
+   at every column edge. It hangs from the first cell and measures itself by the row. Hung from the row itself
+   it would count as one more column. */
+tr { position: relative; z-index: 0; }
+tr > :first-child::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0; bottom: 0; }
+tbody tr:nth-child(even):not(.total) > :first-child::after { background: ${PHOENIX_RECORD_ZEBRA}; }
+thead tr > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom: .3pt solid ${C.ink}; }
+tbody tr:last-child:not(.total) > :first-child::after { border-bottom: .3pt solid ${C.ink}; }
+tr.total > :first-child::after { border-top: .8pt solid ${C.ink}; border-bottom: .8pt solid ${C.ink}; }
 th { padding: 1.7mm 3mm 1.5mm; text-align: left; vertical-align: bottom; }
 td { padding: 1.45mm 3mm 1.5mm; vertical-align: baseline; color: ${C.ink2}; line-height: 1.42; overflow-wrap: anywhere; }
-th:first-child, td:first-child { padding-left: 0; }
-th:last-child, td:last-child { padding-right: 0; }
+/* The words stand clear of the band's ends. */
+th:first-child, td:first-child { padding-left: 2.4mm; }
+th:last-child, td:last-child { padding-right: 2.4mm; }
 td.strong { font-weight: 600; color: ${C.ink}; }
 td small { display: block; margin-top: .2mm; font-size: 7.6pt; font-weight: 400; color: ${C.soft}; }
 .num { text-align: right; }

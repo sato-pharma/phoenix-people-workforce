@@ -6,6 +6,7 @@ import {
   PHOENIX_RECORD_COLORS,
   PHOENIX_RECORD_CSS,
   PHOENIX_RECORD_SCALE_BARS,
+  PHOENIX_RECORD_ZEBRA,
   phoenixRisingScaleSvg,
 } from "../src/lib/pdf/phoenix-record/identity.ts";
 import { loadPhoenixRecordAssets } from "../src/lib/pdf/phoenix-record/pdf.ts";
@@ -73,9 +74,17 @@ export function runPhoenixRecordTests() {
   assert.match(html, /<b>PHOENIX<\/b><span>Workforce<\/span>/);
   assert.doesNotMatch(html, /AEGIS|SATO-DIS|inspection|certified|approved/i, "it borrows AEGIS's anatomy, never its name, the company paper's reference, or a claim about itself");
 
+  // Zebra tables (the owner, 16 December 2026): the band lets the watermark through and replaces the row lines.
+  const [red, green, blue, strength] = (/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(PHOENIX_RECORD_ZEBRA) ?? []).slice(1).map(Number);
+  assert.ok(strength > 0.03 && strength <= 0.06, "the band is seen, see-through, and no stronger than the house's 6%");
+  assert.match(css, /tbody tr:nth-child\(even\):not\(\.total\) > :first-child::after \{ background: rgba/, "every second row stands on a band, and a total never does");
+  assert.match(css, /tr > :first-child::after \{[^}]*z-index: -1;[^}]*bottom: 0; \}/, "the band lies behind the words, and an ordinary row carries no line as well");
+  const band = `#${[red, green, blue].map((part) => Math.round(255 + (part - 255) * strength).toString(16).padStart(2, "0")).join("")}`;
+
   // Small type stays readable. Flame is for marks and large numerals only.
   for (const name of ["ink", "ink2", "soft", "ember"] as const) {
     assert.ok(onWhite(PHOENIX_RECORD_COLORS[name]) >= 4.5, `${name} is set in small type and must reach 4.5 to 1 on white`);
+    assert.ok(onWhite(PHOENIX_RECORD_COLORS[name]) / onWhite(band) >= 4.5, `${name} must reach 4.5 to 1 on a zebra band too`);
   }
   for (const rule of css.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
     const size = /font-size: ([\d.]+)pt/.exec(rule[2])?.[1];
@@ -109,8 +118,8 @@ export function runPhoenixRecordTests() {
   assert.match(watermark, /^<svg [^>]+><path fill="#[0-9a-f]{6}" d="M[^"]+"\/><\/svg>$/, "one path in one ink");
   assert.ok((watermark.match(/z/g) ?? []).length > 400, "hundreds of separate engraved lines, not a filled silhouette");
   assert.ok(watermark.length < 220_000, "it is drawn on every page, so it stays light");
-  const strength = /\.wm \{[^}]*opacity: ([\d.]+)/.exec(css)?.[1];
-  assert.ok(strength && Number(strength) <= 0.12, "the watermark stays faint enough to read a table over it");
+  const faint = /\.wm \{[^}]*opacity: ([\d.]+)/.exec(css)?.[1];
+  assert.ok(faint && Number(faint) <= 0.12, "the watermark stays faint enough to read a table over it");
 
   // withChromiumPage reports anything thrown inside it as a missing browser.
   const pdf = stripComments(readFileSync("src/lib/pdf/phoenix-record/pdf.ts", "utf8").replace(/\r\n/g, "\n"));

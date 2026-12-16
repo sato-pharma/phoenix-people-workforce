@@ -37,8 +37,9 @@ node --experimental-strip-types --experimental-specifier-resolution=node --impor
 - **One signal colour, in two strengths.** Flame `#EA580C` for marks and numerals of 17 pt and up; ember `#C2410C` for small type, because flame on white is only 3.6 to 1. Everything else is ink on white.
 - **Orange means something.** The lit part of the scale, a section's node, the first key number, a row that needs attention. Never decoration.
 - **Three typefaces, all open licence and in the repository:** Source Serif 4 in its display cut (optical size 48) for headlines, Barlow Semi Condensed for labels and figures, Inter for reading, with Cairo for Arabic.
-- **Square edges and flat ink.** No gradient, shadow, glow, tint or rounded corner.
+- **Square edges and flat ink.** No gradient, shadow, glow or rounded corner. The one fill is the zebra band.
 - **The watermark is an engraving.** The official emblem cut as a banknote carries a portrait: its own black keylines, and between them fine lines that follow each feather, the ring and the bars, swelling in the shade and clearing in the light. One warm ink at 10%, and vector. Re-cut it with `reference/engrave-watermark.py` from the 1024 px original (`public/assets/branding/phoenix-hr-email-signature.png`), never from the 384 px one; never replace it with a faded picture, and never draw a new bird.
+- **Zebra tables** (the owner, 16 December 2026). Every second row stands on a warm grey band at 6%, see-through so the watermark runs on behind it. Rows carry no lines of their own, and a total row is never banded.
 - **One rule, never two.** A section heading draws its own hairline only when what follows has no ink rule of its own.
 - **Numbers sit on their title's baseline**, in the chapters and in the register.
 - **It ends on purpose.** A last line, "End of the report", closes the spine, and is left out rather than given a page of its own.
@@ -46,7 +47,7 @@ node --experimental-strip-types --experimental-specifier-resolution=node --impor
 
 ## Traps already paid for
 
-- A table rule hung from `tr::after` counts as one more column and squeezes the real ones. It hangs from the row's first cell.
+- A table rule or band hung from `tr::after` counts as one more column and squeezes the real ones. It hangs from the row's first cell.
 - Chromium prints a variable typeface as Type 3 outlines, so Inter and Cairo are cut to fixed weights (`inter-latin-400.woff2` and the rest).
 - `withChromiumPage` reports anything thrown inside it as a missing browser, so the overflow refusal is thrown outside.
 - A block taller than a page is refused, never cut. Split a long `text` block; tables, registers and lists of ten rows or more already break between pages.
