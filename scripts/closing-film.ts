@@ -52,10 +52,30 @@ const out = path.resolve(given.get("out") || path.join(os.homedir(), "Videos", "
 // The figures are recomputed by the code in this folder, so an old folder would film an old rule.
 assertTreeIsCurrent("closing-film");
 
-function onSpare(command: string, input?: Buffer): string {
-  const ran = spawnSync("ssh", ["-o", "BatchMode=yes", SPARE, `export HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1; ${command}`], { input, maxBuffer: 1 << 28 });
-  if (ran.status !== 0) throw new Error(`The spare laptop answered ${ran.status ?? ran.error?.message}: ${`${ran.stderr ?? ""}`.trim().slice(-800)}`);
-  return `${ran.stdout}`.trim();
+const wait = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
+/** Every command sent here can be sent twice: 255 is ssh's own word for a connection that dropped, and it is tried again. */
+async function onSpare(command: string, input?: Buffer): Promise<string> {
+  for (let attempt = 1; ; attempt += 1) {
+    const ran = spawnSync("ssh", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=10", SPARE, command], { input, maxBuffer: 1 << 28 });
+    if (ran.status === 0) return `${ran.stdout}`.trim();
+    if (ran.status !== 255 || attempt === 6) throw new Error(`The spare laptop answered ${ran.status ?? ran.error?.message}: ${`${ran.stderr ?? ""}`.trim().slice(-800)}`);
+    await wait(10);
+  }
+}
+
+/** Runs on its own over there, so the minutes a render takes never hang on one connection. */
+async function renderOnSpare(there: string): Promise<void> {
+  const tool = `node ~/${ON_SPARE}/node_modules/.bin/hyperframes`;
+  const job = `export HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1; ${tool} check && ${tool} render --quality delivery --workers 1 -o film.mp4; echo $? > ended`;
+  await onSpare(`cd ${there} && { [ -e started ] || { touch started; nohup setsid bash -c '${job}' >job.log 2>&1 </dev/null & }; }`);
+  for (let minutes = 0; minutes < 30; minutes += 0.25) {
+    const ended = await onSpare(`cat ${there}/ended 2>/dev/null || true`);
+    if (ended === "0") return;
+    if (ended !== "") throw new Error(`The render stopped: ${await onSpare(`tail -c 1500 ${there}/job.log`)}`);
+    await wait(15);
+  }
+  throw new Error(`The render is still going after 30 minutes. It is in ${there} on the spare laptop.`);
 }
 
 async function film(line: string): Promise<string> {
@@ -66,11 +86,11 @@ async function film(line: string): Promise<string> {
   try {
     await writeFilmProject(closing, project);
     const there = `~/${ON_SPARE}/film/${name}`;
-    onSpare(`rm -rf ${there} && mkdir -p ${there} && tar -xf - -C ${there} && cp ~/${ON_SPARE}/node_modules/gsap/dist/gsap.min.js ${there}/assets/`, execFileSync("tar", ["-C", project, "-cf", "-", "."], { maxBuffer: 1 << 28 }));
+    await onSpare(`rm -rf ${there} && mkdir -p ${there} && tar -xf - -C ${there} && cp ~/${ON_SPARE}/node_modules/gsap/dist/gsap.min.js ${there}/assets/`, execFileSync("tar", ["-C", project, "-cf", "-", "."], { maxBuffer: 1 << 28 }));
     console.log(`${line}: rendering on the spare laptop`);
-    onSpare(`cd ${there} && node ~/${ON_SPARE}/node_modules/.bin/hyperframes check >check.log 2>&1 || { tail -c 1500 check.log >&2; exit 1; }; node ~/${ON_SPARE}/node_modules/.bin/hyperframes render --quality delivery --workers 1 -o film.mp4 >render.log 2>&1 || { tail -c 1500 render.log >&2; exit 1; }`);
+    await renderOnSpare(there);
 
-    const seen = JSON.parse(onSpare(`ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration -of json ${there}/film.mp4`)) as {
+    const seen = JSON.parse(await onSpare(`ffprobe -v error -show_entries stream=codec_name,width,height -show_entries format=duration -of json ${there}/film.mp4`)) as {
       format: { duration: string };
       streams: Array<{ codec_name: string; height: number; width: number }>;
     };
@@ -80,10 +100,15 @@ async function film(line: string): Promise<string> {
       throw new Error(`${line} came back as ${picture.codec_name} ${picture.width}x${picture.height}, ${seconds} s, and that is not the film that was asked for.`);
     }
     mkdirSync(out, { recursive: true });
-    execFileSync("scp", ["-q", "-o", "BatchMode=yes", `${SPARE}:${ON_SPARE}/film/${name}/film.mp4`, mp4], { stdio: ["ignore", "ignore", "pipe"] });
-    const sum = onSpare(`sha256sum ${there}/film.mp4`).split(" ")[0];
+    for (let attempt = 1; ; attempt += 1) {
+      const copied = spawnSync("scp", ["-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", `${SPARE}:${ON_SPARE}/film/${name}/film.mp4`, mp4]);
+      if (copied.status === 0) break;
+      if (attempt === 6) throw new Error(`The film is made, and it could not be copied from the spare laptop: ${`${copied.stderr ?? ""}`.trim().slice(-300)}`);
+      await wait(10);
+    }
+    const sum = (await onSpare(`sha256sum ${there}/film.mp4`)).split(" ")[0];
     if (createHash("sha256").update(readFileSync(mp4)).digest("hex") !== sum) throw new Error(`${mp4} is not the file the spare laptop made. Run it again.`);
-    onSpare(`rm -rf ${there}`);
+    await onSpare(`rm -rf ${there}`);
     return `${line}: ${Math.round(closing.sales).toLocaleString("en-US")} of ${Math.round(closing.target).toLocaleString("en-US")} EGP, ${seconds.toFixed(0)} s\n  ${mp4}`;
   } finally {
     rmSync(project, { force: true, recursive: true });
