@@ -50,7 +50,7 @@ AEGIS, 14 Dec 2026. The owner named the QMS "AEGIS - Sato QMS": a separate syste
   - Marks: a square double-border inspection stamp (SATO PHARMA · AEGIS · QUALITY MANAGEMENT SYSTEM · INSPECTION-READY) and a small framed serif "A" monogram.
   - Kept from HR premium: microtext (on the spine), the Arabic watermark, corner ticks, square corners.
   - Chrome embeds Sitka and Bahnschrift as Type 3 fonts: they look right, but a copied "·" comes out as "�".
-- **Fast plan:**
+- **Fast plan: ALL ITS DATES WERE CANCELLED BY THE OWNER ON 16 DEC 2026 ("we will not follow it"). History only; never quote one. Modules are built in the order he picks.**
   - stage 0, fix the paper: to 15 Jan 2027;
   - requirements, in parallel with stage 0: to 15 Jan;
   - build release 1 (document control + training + the Phoenix staff link): January, in daily use from Feb with paper still official;
@@ -91,4 +91,4 @@ AEGIS, 14 Dec 2026. The owner named the QMS "AEGIS - Sato QMS": a separate syste
 - WHS004 Warehouse Cleaning, Issue 01 DRAFT (his words ~17:30; builder `_build\w04-cleaning.mjs`): PDF 10 pages + Word 9 pages, same three signers; the four store SOPs (WHS001-004) are now all drafted. Written sanitation programme (GSDP 1.3 item 7) with a schedule appendix (daily/weekly/monthly per area), approved-agents appendix (names left for the store responsible, QA Manager approves), colour-coded equipment, toilet kit never elsewhere (1.1 item 6); pest control by a licensed contractor, poison bait outside only, no spraying where products are, monthly visits, call-out in 2 working days (1.1 item 5); spill kit and steps, affected packs -> quarantine + NCR (1.3 item 8, 13.3 item 2, 13.5 item 11); vehicles weekly (13.5 item 7); full clean after works (1.1 item 9). Forms F01 Cleaning Log, F02 Pest Control Log (both on QAS001-F05).
 - WHS004 corrected after his "whats missing here" (~17:40): added wiping dusty incoming cartons before storage (GSDP 1.1 item 10a) and packs with pest traces -> quarantine + NCR; first copies in `superseded\` as "- first send".
 - WHS005 Warehouse Fire Control, Issue 01 DRAFT (his pick ~17:45, "Draft WHS005 (Recommended)"; builder `_build\w05-fire.mjs`): PDF 9 pages + Word 8 pages, same signers. GSDP 1.4 item 6 requires a written fire procedure and NO Phase 0 paper had it (QAM001 says four store SOPs; QAR001, QAR003, QAS001-F03 have no fire line) - review point asks them to add WHS005. Civil protection 180, ambulance 123; monthly inspections, quarterly alarm test, yearly service, two drills a year, hot work permits; after a fire every product on hold, serious event -> Authority (1.4 item 1). Forms F01 Fire Equipment Inspection Log, F02 Fire Drill Record (new).
-- Next in line: Product Development and Lifecycle Status Control (Regulatory Affairs, high, 30 Apr 2027).
+- Next in line: Product Development and Lifecycle Status Control (Regulatory Affairs, high; its date is cancelled).

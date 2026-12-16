@@ -99,6 +99,7 @@ export const EMPLOYEE_PORTAL_SIDEBAR_ROWS: readonly EmployeePortalSidebarRow[] =
   { href: "/employee-portals/double-visit-report", label: "Double Visit Report", section: "Field Work" },
   { href: "/employee-portals/field-activity", label: "Field Activity", section: "Field Work" },
   { href: "/employee-portals/visits-list", label: "Visits Report", section: "Field Work" },
+  { href: "/employee-portals/egypt-live", label: "Egypt Live", section: "Field Work" },
   { href: "/employee-portals/team-calendar", label: "Team Calendar", section: "Field Work" },
   { href: "/employee-portals/field-absence", label: "Field Absence Calendar", section: "Field Work" },
 

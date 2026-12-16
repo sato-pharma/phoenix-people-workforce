@@ -172,3 +172,19 @@ session, HIS click, and it goes in the prose, never in the box:
 [[never-put-his-physical-actions-in-the-next-step-box]]). On 2026-10-15 it was rungs 1 and 2. Never tell
 him to reinstall, never restart the app, and never remove either copy of the variable to "reset" it —
 an audit removed one on 2026-09-15 and he ordered it back.
+
+**2026-12-16, 06:20 Cairo, app build 19.28495.1 (installed 15 Dec 23:20).** He asked why suggestions were not running. All
+switches ON. This build mounts `mcp__ccd_turn__update_plan` but no `wrap_up`, and still contains a line that drops
+`promptSuggestions` on a condition not traced. Yet two sessions with the same tools took a reply's quoted words back verbatim
+on this build (02:04 "retire _wt-cloud-session-recall…", 05:29 "retire _wt-recall-marks…"), so the words do reach him. The box
+was empty here because both replies said `nothing needs you`, his own 15 Dec rule
+([[the-next-step-box-must-not-manufacture-the-next-task]]). Check the last reply's `Next step:` line FIRST. Since later that
+morning an empty box is a rule miss, not his wish: every finished reply offers his open work or one labelled idea.
+
+**2026-12-16, 06:30 Cairo, same build — A SECOND CAUSE: A RESTART WIPES A WAITING SUGGESTION.** He asked again in session
+8deb28cc, whose last reply (00:30) DID carry quoted words. Windows restarted 02:51, the app came back 02:53 and that session's
+process started 06:24, so nothing was in the box. `app.asar` clears it when a session's process stops
+(`e.promptSuggestion=void 0` then `emit prompt_suggestion data:""`), and a resumed session does not make a new one.
+Counted over every folder since the build was installed (15 Dec 23:20): words offered with no restart between came back
+verbatim 15 of 21 times, also without `wrap_up` in the tool list; across the restart 0 of 2. 29 replies offered none, by his
+15 Dec rule. **Check in this order:** quoted words in the last reply? then did the app or Windows restart after it?

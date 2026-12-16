@@ -916,6 +916,69 @@ async function loadBrickHistory(today: string): Promise<BrickHistory[]> {
     .filter((row) => row.brickId);
 }
 
+/** Every stored brick centroid, by brick. A row with no coordinate is left out. */
+async function loadBrickCentroids(): Promise<Map<string, BrickPin>> {
+  const rows = await pageAll<Row>(async (from, to) => {
+    const { data, error } = await getSupabaseAdmin()
+      .from("geo_locations")
+      .select("source_key, latitude, longitude, geocode_status, geocode_provider")
+      .eq("source_type", "brick_centroid")
+      .range(from, to);
+    return error ? null : (data as Row[] | null);
+  });
+  const centroids = new Map<string, BrickPin>();
+  for (const row of rows) {
+    const key = str(row.source_key);
+    if (!key || row.latitude == null || row.longitude == null) continue;
+    centroids.set(key, {
+      lat: Number(row.latitude),
+      lng: Number(row.longitude),
+      provider: str(row.geocode_provider),
+      status: str(row.geocode_status),
+    });
+  }
+  return centroids;
+}
+
+/**
+ * The trusted pins of every area's bricks in force, whatever the line — "Others" areas included, which
+ * {@link loadTerritoryMap} leaves out because nobody is hired to cover them. Egypt Live draws an area's
+ * sales at the median of these, so a pin is judged exactly as the territory map judges it: the bricks in
+ * force today, a moved brick's pin inherited, and no pin two bricks share.
+ */
+export async function loadAreaBrickPins(): Promise<Map<string, LatLng[]>> {
+  const today = todayInCairo();
+  const [brickRows, centroids, history] = await Promise.all([
+    pageAll<Row>(async (from, to) => {
+      const { data, error } = await getSupabaseAdmin()
+        .from("source_of_sales_bricks")
+        .select("brick_id, area_code")
+        .eq("active", true)
+        .is("superseded_by_brick_id", null)
+        .or(brickInForceFilter(today))
+        .order("brick_id")
+        .range(from, to);
+      // Thrown, never an empty answer: a caller would otherwise draw Egypt with no area on it.
+      if (error) throw error;
+      return data as Row[] | null;
+    }),
+    loadBrickCentroids(),
+    loadBrickHistory(today),
+  ]);
+  const pins = currentBrickPins(centroids, history);
+  const shared = sharedCoordinateKeys(pins.values());
+  const byArea = new Map<string, LatLng[]>();
+  for (const row of brickRows) {
+    const areaCode = str(row.area_code).trim().toUpperCase();
+    const pin = pins.get(str(row.brick_id));
+    if (!areaCode || !pin || pin.status !== "success" || shared.has(coordinateKey(pin.lat, pin.lng))) continue;
+    const list = byArea.get(areaCode);
+    if (list) list.push({ lat: pin.lat, lng: pin.lng });
+    else byArea.set(areaCode, [{ lat: pin.lat, lng: pin.lng }]);
+  }
+  return byArea;
+}
+
 // ── map data ────────────────────────────────────────────────────────────────
 export async function loadTerritoryMap(params: {
   access?: AccessContext;
@@ -983,25 +1046,7 @@ export async function loadTerritoryMap(params: {
   const requestedRows = brickRows.filter((row) => wanted.has(str(row.area_code)));
   if (requestedRows.length === 0) return empty;
 
-  const centroidRows = await pageAll<Row>(async (from, to) => {
-    const { data, error } = await getSupabaseAdmin()
-      .from("geo_locations")
-      .select("source_key, latitude, longitude, geocode_status, geocode_provider")
-      .eq("source_type", "brick_centroid")
-      .range(from, to);
-    return error ? null : (data as Row[] | null);
-  });
-  const centroids = new Map<string, { lat: number; lng: number; provider: string; status: string }>();
-  for (const row of centroidRows) {
-    const key = str(row.source_key);
-    if (!key || row.latitude == null || row.longitude == null) continue;
-    centroids.set(key, {
-      lat: Number(row.latitude),
-      lng: Number(row.longitude),
-      provider: str(row.geocode_provider),
-      status: str(row.geocode_status),
-    });
-  }
+  const centroids = await loadBrickCentroids();
 
   const pins = currentBrickPins(centroids, await loadBrickHistory(today));
 

@@ -72,6 +72,7 @@ import {
   MapPinCheck,
   MapPinned,
   Waypoints,
+  Globe2,
   BookUser,
   TrendingUp,
   Repeat2,
@@ -412,6 +413,7 @@ function buildEmployeePortalSections({
   showMakeItHappenTab = false,
   showTerritoryDrilldownTab = false,
   showTerritoryManagementTab = false,
+  showEgyptLiveTab = false,
   showCrmMasterTab = false,
   showTargetsTab = false,
   showMarketingRoiTrackingTab = false,
@@ -670,6 +672,8 @@ function buildEmployeePortalSections({
         ...(showFieldActivityTab ? [{ href: "/employee-portals/field-activity", label: "Field Activity", icon: MapPinned }] : []),
         // Visits Report (owner, 6 Dec 2026) — the same audience as Field Activity, so the same flag.
         ...(showFieldActivityTab ? [{ href: "/employee-portals/visits-list", label: "Visits Report", icon: ListChecks }] : []),
+        // The field and its sales on one 3D map of Egypt (owner, 16 Dec 2026) — the Territory Management audience.
+        ...(showEgyptLiveTab ? [{ href: "/employee-portals/egypt-live", label: "Egypt Live", icon: Globe2 }] : []),
         // Coaching Analytics is NOT restored here: this branch took it off the sidebar on the
         // owner's own sheet, and main's ruling the same day set its flag to false anyway.
         ...(showTeamCalendarTab ? [{ href: "/employee-portals/team-calendar", label: "Team Calendar", icon: CalendarRange }] : []),

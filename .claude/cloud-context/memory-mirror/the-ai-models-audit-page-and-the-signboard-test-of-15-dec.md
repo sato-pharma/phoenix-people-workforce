@@ -15,5 +15,7 @@ Measured 15 Dec 2026:
 - **OpenAI is NOT a live text backup in production**: `AI_PROVIDER=anthropic` pins text to Claude, and the second Claude account is the only backup. OpenAI does CV meaning vectors and moderation only. The page said otherwise until 19:05 that day.
 - OpenAI answers the out-of-credit refusal before it reads a request, so a probe cannot show whether a setting is accepted until the account has credit.
 
+- **Measured on production 16 Dec 2026, 30 days:** voice notes are almost unused (83 visits in the week of 14 Nov, 1 of 3,026 since 12 Dec; no recorder error logged), so paying Google for them is NOT worth recommending: WITHDRAWN the same day. Signboards: 87% of judged photos matched. Visit comments: 16,347; 1,087 are 1 to 5 characters (22 reps), 2,452 are one rep repeating the same words 20+ times (30 reps), and only 17% of visits carry a tapped objection or next step. Put to the owner: let a tapped answer stand in for the required comment (his 30 Sep rule, so his decision).
+
 **Why:** he asked for this audit twice in one day; a third session must not start from zero.
 **How to apply:** update that page, do not make a new one. See [[production-gemini-key-is-the-free-plan-key]].

@@ -1849,13 +1849,13 @@ export const MODULES = [
     title: "Organogram, territory and geography",
     scope: "The organogram and AU seat model, lines, regions and areas, territory management, field workforce compliance, Egypt place vocabulary and geocoding.",
     globs: [
-      "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps}/**",
-      "src/components/{organogram,field-workforce-compliance,territory-management}/**",
-      "app/**/{organogram,territory-management,field-workforce-compliance,scope-visibility}/**",
-      "tests/*{organogram,org-,seat,territory,geo,region,area-}*",
+      "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**",
+      "src/components/{organogram,field-workforce-compliance,territory-management,egypt-live}/**",
+      "app/**/{organogram,territory-management,field-workforce-compliance,scope-visibility,egypt-live}/**",
+      "tests/*{organogram,org-,seat,territory,geo,region,area-,egypt-live}*",
       "supabase/migrations/*{org,seat,territory,area,region}*",
     ],
-    keywords: ["organogram", "org chart", "seat", "seats", "vacant seat", "territory", "region", "governorate", "geocoding", "line manager"],
+    keywords: ["organogram", "org chart", "seat", "seats", "vacant seat", "territory", "region", "governorate", "geocoding", "line manager", "egypt live"],
     tables: ["au.", "seat", "areas", "regions", "lines", "teams", "territor"],
   },
   {

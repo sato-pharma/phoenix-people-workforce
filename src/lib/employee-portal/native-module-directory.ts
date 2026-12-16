@@ -143,6 +143,7 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/territory-management": { icon: "map-outline", section: "Recruitment" },
   // ── Field Work ──────────────────────────────────────────────────────────────────────────────
   "/employee-portals/visits": { icon: "navigate-outline", section: "Field Work" },
+  "/employee-portals/egypt-live": { icon: "earth-outline", section: "Field Work" },
   "/employee-portals/early-birds": { icon: "partly-sunny-outline", section: "Field Work" },
   "/employee-portals/ranks": { icon: "star-outline", section: "Field Work" },
   "/employee-portals/crm": { icon: "server-outline", section: "Field Work" },
