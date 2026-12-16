@@ -530,7 +530,9 @@ photos again ("a total wasting of money").
   read again as four overlapping quarters side by side (`signboardQuarters`, overlap 0.2, wider than
   one of those plates), within the time the first read left, and each plate's box is put back into the
   whole photo (`mergeSignboardParts`). A quarter that fails fails the read; a timeout is never split.
-  Both places then answered in about 26 s.
+  Both places then answered in about 26 s. 🔴 **The close look is not split, and needs no split** (checked 16 Dec 2026):
+  in 31 days six reads ran out of room. Five were the whole-photo read, rescued by the quarters and confirmed; the sixth,
+  on 19 Nov, left no place without an answer.
 
 **What the one read found, on the 842 places of the pre-image** (taken 18 Oct 21:43 Cairo, before the
 run; every place read once, the 35 sideways ones once more upright, the two walls once more in
@@ -1023,3 +1025,20 @@ is older than this work. `nameWordsAnsweredOnce` now pairs the words off, and a 
 ("مصطفي الجدوي مصطفي الجدوي") is read once. Replayed over the 8,810 readings: 15 confirms go, none is gained, and the doctors
 whose names were typed twice keep theirs. Nine of the 15 are places in use that the reader had confirmed and nobody
 reviewed; a re-judge never takes a confirm back, so they wait for the owner's eye.
+
+### The wrong names still accepted
+
+After that fix the replay (8,810 readings, 176,182 tries with other customers' names) still accepted 413 wrong names: 344
+doctors and 69 hospitals or companies. Three faults in the doctors', each fixed in `signboard-rules.ts`:
+
+- **Order.** A name the reader split out was asked only whether his words were in it, so "أحمد محمد مصطفى" confirmed محمد
+  احمد مصطفى. `nameWordsInOrder` asks for them in his order, as the sign's whole text already did.
+- **A two-letter second name.** "احمد طه" was asked for one word, and any أحمد's plate has it. Both are now asked for.
+- **Another name where his is missing.** A name of three words may lose one, and "أحمد محمد عليوه" passed as احمد حسين محمد.
+  `namesAnotherMan` refuses it when the two words that agree are both among the four commonest names (محمد, احمد, محمود,
+  سيد), or when the word lost is his given name. His own word misread (one letter, two on a long word) is still his.
+
+Wrong names fall from 413 to 176; 20 of 7,569 confirms go, one of them approved by a person. **Refusing every plate with
+another name on it was measured and dropped:** it would lose 388 confirms, and a person had approved 38 of the 50 reviewed,
+because the list often carries the wrong middle name. Of what is left, most cannot be told apart by the plate: one doctor
+listed twice, two-word names shared by two people, and hospitals with a general name such as المركز الطبي.
