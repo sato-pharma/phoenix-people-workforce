@@ -1425,6 +1425,25 @@ function checkNamesWrittenTwoWays(): void {
     false,
     "🔴 one naming word inside a doctor's plate is not the hospital's board",
   );
+
+  // 6 · One word on a plate answers for ONE word of his name. Every refusal here is a stored plate that had confirmed.
+  for (const [listed, plate] of [
+    ["محمد محمد عيد", "محمد حميدة"],
+    ["محمد محمد محرز", "محمد مجدي"],
+    ["محمد الشيخ محمد", "محمد علي"],
+    ["محمد محمد سلطان", "محمد محمود عوض"],
+    ["خليل مجدي خليل", "خليل"],
+  ]) {
+    assert.equal(pm(listed, plate), false, `🔴 one ${plate.split(" ")[0]} on the plate is not both of them in ${listed}`);
+    assert.equal(pm(listed, "", `دكتور ${plate}`), false, "nor on the sign's whole text");
+  }
+  assert.equal(pm("محمد محمد عيد", "محمد عيد"), true, "🔴 he may still lose one word of three");
+  assert.equal(pm("محمد محمد عيد", "محمد محمد السيد"), true, "and a plate that repeats it has both");
+  assert.equal(pm("احمد جاد جاد الله", "أحمد جادالله"), true, "🔴 the compound on the plate goes to the compound in his name");
+  assert.equal(pm("جاد الله جاد احمد", "جاد جادالله"), true, "🔴 whichever order the plate writes them in, both are found");
+  assert.equal(pm("مصطفي الجدوي مصطفي الجدوي", "مصطفى الجدوى"), true, "🔴 a whole name typed twice on the list is one name");
+  assert.equal(pm("مصطفي الجدوي مصطفي الجدوي", "مصطفى حسن"), false);
+  assert.equal(pm("محمد محمد", "محمد علي"), false, "🔴 but محمد محمد is a real name, never shortened to any محمد");
 }
 
 /**

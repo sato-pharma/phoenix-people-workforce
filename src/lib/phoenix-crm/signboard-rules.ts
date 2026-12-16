@@ -461,6 +461,37 @@ export function nameWordIsThere(given: NameWord, read: readonly NameWord[]): boo
   );
 }
 
+/**
+ * Which words of his name these read words carry, each read word answering ONCE.
+ *
+ * 🔴 ONE محمد ON A PLATE IS ONE WORD OF "محمد محمد عيد", NEVER TWO (16 Dec 2026). Asked word by word, the
+ * plate's single محمد answered for both, the third word was the one he may lose, and "مركز الدكتور محمد
+ * حميدة" confirmed him: any doctor called محمد did. So the two sides are paired off, as many as can be.
+ */
+export function nameWordsAnsweredOnce(wanted: readonly NameWord[], read: readonly NameWord[]): NameWord[] {
+  const takenBy = new Map<number, number>();
+  const place = (wantedAt: number, tried: Set<number>): boolean => {
+    for (const [readAt, word] of read.entries()) {
+      if (tried.has(readAt) || !nameWordIsThere(wanted[wantedAt], [word])) continue;
+      tried.add(readAt);
+      const holder = takenBy.get(readAt);
+      if (holder !== undefined && !place(holder, tried)) continue;
+      takenBy.set(readAt, wantedAt);
+      return true;
+    }
+    return false;
+  };
+  return wanted.filter((_, wantedAt) => place(wantedAt, new Set()));
+}
+
+/** The list typed the whole name twice ("مصطفي الجدوي مصطفي الجدوي"): once. "محمد محمد" is a real name and stays. */
+function nameTypedOnce(words: NameWord[]): NameWord[] {
+  const half = words.length / 2;
+  if (!Number.isInteger(half) || half < 2) return words;
+  const same = words.slice(0, half).every((word, at) => spelledOneWay(word.word) === spelledOneWay(words[half + at].word));
+  return same ? words.slice(0, half) : words;
+}
+
 // 🔴 A THREE-WORD NAME MAY LOSE ONE WORD, AND IT MUST NEVER BE HIS GIVEN NAME LOST BEHIND ANOTHER.
 // Judging the 341 places the strong reader confirmed on 18 Oct 2026 again, from their own readings,
 // against names that are NOT the customer's — 20 strangers, and his surname under other given names —
@@ -678,7 +709,7 @@ export function signNamesCustomer(input: {
   const wordsOf = (text: string): NameWord[] =>
     placeAxis ? placeWordsOnSign(text).map((word) => ({ core: null, word })) : personNameWords(text);
   const namedWords = wordsOf(input.customerName ?? "").filter((name) => name.word.length > 1);
-  const customerWords = placeAxis ? namedWords : withoutSpecialityWords(namedWords, (name) => name.word);
+  const customerWords = placeAxis ? namedWords : nameTypedOnce(withoutSpecialityWords(namedWords, (name) => name.word));
   const longWords = customerWords.filter(nameWordCountsInQuorum);
   if (longWords.length === 0) return { matches: null, score: null };
   // 🔴 A TWO-LETTER NAME IS STILL A NAME WHEN IT MAKES THE THIRD WORD (16 Dec 2026). The floor left طه out of
@@ -703,7 +734,9 @@ export function signNamesCustomer(input: {
     const read = wordsOf(candidate);
     if (read.length === 0) continue;
     if (placeAxis) read.push(...placeWordsJoined(input.customerName ?? "", candidate).map((word) => ({ core: null, word })));
-    const onSign = wantedWords.filter((name) => nameWordIsThere(name, read));
+    const onSign = placeAxis
+      ? wantedWords.filter((name) => nameWordIsThere(name, read))
+      : nameWordsAnsweredOnce(wantedWords, read);
     const fromBrick = wantedWords.filter((name) => !nameWordIsThere(name, read) && nameWordIsThere(name, brickWords));
     const missing = wantedWords.length - onSign.length - fromBrick.length;
     // With the brick's help, the sign's own word must say WHICH place (never صحة or جامعة), and the
