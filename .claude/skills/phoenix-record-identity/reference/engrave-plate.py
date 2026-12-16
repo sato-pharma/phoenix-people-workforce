@@ -1,6 +1,6 @@
 """Cut the closing plate: the engraved phoenix rising out of an open fan of its own plumes.
 
-The bird is the watermark's engraving, untouched. The plumes are cut the way the opening feather is: a quill,
+The bird is the watermark's engraving, untouched. Each plume is a quill,
 and barbs that swell and leave to a point. They stand in two rows, the back one showing only between the tips
 of the front one, and are cut away round the bird with a margin of clear paper. It is a fan and never a
 circle, with no rim and no lettering, because a rim would make it read as a seal and this paper carries none.
