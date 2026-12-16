@@ -1580,6 +1580,20 @@ export const MODULES = [
     keywords: ["hiring pack", "hiring documents", "contract", "contracts", "hr forms", "business card", "business cards", "spotlight", "seal", "stamp", "document identity", "premium identity", "عقد"],
     tables: ["hiring_", "contract", "business_card", "spotlight"],
   },
+  // SPLIT 2026-12-16: its rule took `hiring-documents` to 4,128 bytes of pointer, over the 4,000 margin.
+  // That module keeps its `src/lib/pdf` glob, so these files load the pair.
+  {
+    id: "phoenix-record",
+    title: "The Phoenix record — the look of a PDF report Phoenix issues",
+    scope: "The design of a PDF report that Phoenix itself issues: its colours, page furniture, blocks and paginator, and which documents may wear it.",
+    globs: [
+      "src/lib/pdf/phoenix-record/**",
+      "tests/phoenix-record*",
+      ".claude/skills/phoenix-record-identity/**",
+    ],
+    keywords: ["phoenix record", "phoenix identity pdf", "pdf report look"],
+    tables: [],
+  },
   // 🔴 SPLIT 2026-11-03, FOR THE REASON `phoenix-crm-approvals` ABOVE RECORDS: the Record Gaps rule took
   // `employees` to 4,094 bytes of pointer, over the 4,000-byte margin. Employee 360 is the clean cut: its
   // report rules are not read while working the master, a resignation or a hire. `employees` KEEPS EVERY
