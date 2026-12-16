@@ -13,7 +13,16 @@ export type GoogleMapHandle = {
   fitBounds(bounds: GoogleLatLngBoundsHandle, padding?: number): void;
   setCenter?(latLng: GoogleLatLngLiteral): void;
   setZoom?(zoom: number): void;
+  /** Moves the camera smoothly, tilt and turn included. Zoom is in Google's numbers, like everywhere here. */
+  flyTo?(view: MapCameraView): void;
+  /** Puts a drawing of the screen's own (Egypt Live's deck.gl columns) over the map; `remove` takes it off. */
+  addOverlay?(overlay: unknown): { remove(): void };
+  /** Lets go of the map when its screen closes: a browser keeps only so many drawings at once. */
+  release?(): void;
 };
+
+/** Where a tilted map looks from. */
+export type MapCameraView = { center: GoogleLatLngLiteral; zoom: number; pitch?: number; bearing?: number };
 
 export type GoogleLatLngBoundsHandle = {
   extend(position: GoogleLatLngLiteral | unknown): void;

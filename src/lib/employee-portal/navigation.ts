@@ -251,6 +251,8 @@ export type EmployeePortalNavVisibility = {
   // above: this one compares multiple areas' bricks against each other, which is why Medical Rep
   // is excluded. Must stay in sync with PORTAL_ROLES in that page (the server-side gate).
   showTerritoryManagementTab?: boolean;
+  // Egypt Live — the 3D map at /employee-portals/egypt-live, for exactly the same three managers.
+  showEgyptLiveTab?: boolean;
   // Targets — READ-ONLY scoped view at /employee-portals/targets (owner decision 2026-07-30:
   // DM/RM/NSM view; editing and upload stay with SFE Manager / Super Admin on /sales/targets).
   // Medical Rep reaches the same URL since 2026-09-16 (owner) and is served their OWN targets.
@@ -1198,6 +1200,11 @@ export function resolveEmployeePortalNavVisibility(
     // also matches the Head-Office "Manager" rung, which the page does not admit. Medical Rep is
     // excluded by design (multi-area comparison is a District-Manager-and-up decision).
     showTerritoryManagementTab:
+      resolvedRole === "District Manager" ||
+      resolvedRole === "Regional Manager" ||
+      isNationalSalesManager,
+    // The same gate, word for word: the page admits isPortalTerritoryManagementRole and nobody else.
+    showEgyptLiveTab:
       resolvedRole === "District Manager" ||
       resolvedRole === "Regional Manager" ||
       isNationalSalesManager,

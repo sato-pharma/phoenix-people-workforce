@@ -183,6 +183,9 @@ export function runPhoenixCrmImportedHistoryTests() {
     // counts toward the week as it does on the team calendar. The second read fetches those visits' detail comments by id.
     "src/lib/crm/weekly-sheet.ts": 2,
     "src/lib/customer-identity/server/reads.ts": 2,
+    // Egypt Live (owner, 2026-12-16) draws the visits of one chosen day as marks, for the managers only: a copied visit is
+    // work the rep did that day, so it is drawn on purpose. The first read finds the newest day, the second reads the day.
+    "src/lib/egypt-live/server.ts": 2,
     // Customer Validation's nearby pharmacies (owner, 2026-12-15) reads where a pharmacy was called on, to place one with
     // no saved location: an old-app check-in stands at the same door (half within 25 m of the saved pin), and the
     // suggestion judges nobody, so the copied visits are read on purpose. The first finds them, the second weighs them.
