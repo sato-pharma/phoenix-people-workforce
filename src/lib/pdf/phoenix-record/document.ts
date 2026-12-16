@@ -100,27 +100,51 @@ function figureHtml(item: RecordFigure, index: number): string {
   return `<div${index === 0 ? ' class="key"' : ""}><b>${plain(item.value)}${unit}</b><span class="lab">${plain(item.label)}</span>${note}</div>`;
 }
 
+const GAUGE_PITCH = 0.9;
+
+/** A gauge of upright lines. A value above nothing always inks at least one; an empty gauge is a true zero. */
+function gaugeSvg(value: number, columnWidth: number | undefined, ink: string): string {
+  const length = (columnWidth ?? 60) - 6;
+  const count = Math.max(10, Math.floor(length / GAUGE_PITCH));
+  const share = Math.max(0, Math.min(1, value));
+  const inked = share > 0 ? Math.max(1, Math.round(share * count)) : 0;
+  const upright = (from: number, to: number, top: number) => {
+    let path = "";
+    for (let index = from; index < to; index += 1) path += `M${round(index * GAUGE_PITCH + 0.2)} ${top}V3`;
+    return path;
+  };
+  return (
+    `<svg viewBox="0 0 ${round(count * GAUGE_PITCH)} 3" preserveAspectRatio="none" data-inked="${inked}" data-of="${count}" aria-hidden="true">` +
+    `<path d="${upright(inked, count, 1.7)}" stroke="${C.hair}" stroke-width=".2"/><path d="${upright(0, inked, 0)}" stroke="${ink}" stroke-width=".42"/></svg>`
+  );
+}
+
 function cellHtml(cell: RecordCell, column: RecordColumn | undefined): string {
   const kind = column?.kind === "number" ? "num" : column?.kind === "strong" ? "strong" : "";
   if (typeof cell === "string") return `<td${kind ? ` class="${kind}"` : ""}>${rich(cell)}</td>`;
   if ("bar" in cell) {
-    const width = round(Math.max(0, Math.min(1, cell.bar)) * 100);
-    return `<td><span class="bar${cell.lit ? " lit" : ""}"><i style="width:${width}%"></i></span></td>`;
+    return `<td><span class="bar">${gaugeSvg(cell.bar, column?.width, cell.lit ? C.flame : C.ink)}</span></td>`;
   }
   const classes = `${kind}${cell.key ? " key" : ""}`.trim();
   const detail = cell.detail ? `<small>${plain(cell.detail)}</small>` : "";
   return `<td${classes ? ` class="${classes}"` : ""}>${rich(cell.text)}${detail}</td>`;
 }
 
-/** Two counts side by side for each step of time, every column carrying its own figure. */
+/**
+ * Two counts side by side for each step of time, every column carrying its own figure. A column is a stack
+ * of marks, one for each thing counted, so it can be counted by eye. Past 60 there is no room for a
+ * mark each, and the column is drawn solid.
+ */
 function columnsSvg(block: Extract<RecordBlock, { kind: "columns" }>): string {
   const width = 164;
-  const plot = 38;
+  const plot = 44;
   const top = 12;
   const base = top + plot;
   const most = Math.max(1, ...block.points.flatMap((point) => point.values.map((value) => value ?? 0)));
   const step = width / Math.max(1, block.points.length);
-  const bar = round(Math.min(3.6, step * 0.26));
+  const bar = round(Math.min(4.8, step * 0.34));
+  const eachCounts = most <= 60 && block.points.every((point) => point.values.every((value) => Number.isInteger(value ?? 0)));
+  const pitch = plot / most;
   const fills = [C.flame, C.ink] as const;
   let out = "";
   let x = 0;
@@ -136,7 +160,13 @@ function columnsSvg(block: Extract<RecordBlock, { kind: "columns" }>): string {
       const height = round(((value ?? 0) / most) * plot);
       const left = round(series === 0 ? middle - bar - 0.3 : middle + 0.3);
       if (height > 0) {
-        out += `<rect x="${left}" y="${round(base - height)}" width="${bar}" height="${height}" fill="${fills[series]}"/>`;
+        if (eachCounts) {
+          let lines = "";
+          for (let each = 0; each < (value ?? 0); each += 1) lines += `M${left} ${round(base - pitch * (each + 0.5))}h${bar}`;
+          out += `<path data-column="${value}" d="${lines}" stroke="${fills[series]}" stroke-width="${round(pitch - Math.min(0.6, pitch * 0.34))}"/>`;
+        } else {
+          out += `<rect x="${left}" y="${round(base - height)}" width="${bar}" height="${height}" fill="${fills[series]}"/>`;
+        }
       }
       out +=
         `<text x="${round(left + bar / 2)}" y="${round(base - height - 1.1)}" text-anchor="middle" font-size="2.9" ` +
@@ -300,6 +330,21 @@ window.__phoenixRecordPaginate = function () {
   }
   if (!column.children.length && sheets.children.length > 1) sheets.removeChild(page);
   var pages = sheets.querySelectorAll('.page'), running = null;
+  // The last page closes on the engraving in full ink, where there is white enough to hold it.
+  var last = pages[pages.length - 1], closing = last.querySelector('[data-end]');
+  if (closing) {
+    var sheet = last.getBoundingClientRect(), mm = sheet.width / 210;
+    var from = (closing.getBoundingClientRect().bottom - sheet.top) / mm, to = (limit - sheet.top) / mm;
+    if (to - from >= 84) {
+      var tail = document.createElement('div'), mark = last.querySelector('.wm');
+      tail.className = 'tail';
+      tail.style.top = from + 'mm';
+      tail.style.height = (to - from) + 'mm';
+      mark.className = '';
+      tail.appendChild(mark);
+      last.appendChild(tail);
+    }
+  }
   for (var index = 0; index < pages.length; index += 1) {
     var each = pages[index], names = [], heads = each.querySelectorAll('[data-chapter]');
     var opens = each.querySelector('.col').firstElementChild;

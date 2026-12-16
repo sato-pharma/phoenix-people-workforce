@@ -39,10 +39,11 @@ node --experimental-strip-types --experimental-specifier-resolution=node --impor
 - **Three typefaces, all open licence and in the repository:** Source Serif 4 in its display cut (optical size 48) for headlines, Barlow Semi Condensed for labels and figures, Inter for reading, with Cairo for Arabic.
 - **Square edges and flat ink.** No gradient, shadow, glow or rounded corner. The one fill is the zebra band.
 - **The watermark is an engraving.** The official emblem cut as a banknote carries a portrait: its own black keylines, and between them fine lines that follow each feather, the ring and the bars, swelling in the shade and clearing in the light. One warm ink at 10%, and vector. Re-cut it with `reference/engrave-watermark.py` from the 1024 px original (`public/assets/branding/phoenix-hr-email-signature.png`), never from the 384 px one; never replace it with a faded picture, and never draw a new bird.
+- **Bars are engraved too.** A table bar is a gauge of fine upright lines, like the scale at the head. A chart column is a stack of marks, one for each thing counted with a hairline of white between, so say in the caption what a mark is ("Each mark is one person"). Past 60 the columns print solid.
 - **Zebra tables** (the owner, 16 December 2026). Every second row stands on a warm grey band at 6%, see-through so the watermark runs on behind it. Rows carry no lines of their own, and a total row is never banded.
 - **One rule, never two.** A section heading draws its own hairline only when what follows has no ink rule of its own.
 - **Numbers sit on their title's baseline**, in the chapters and in the register.
-- **It ends on purpose.** A last line, "End of the report", closes the spine, and is left out rather than given a page of its own.
+- **It ends on purpose.** A last line, "End of the report", closes the spine, and is left out rather than given a page of its own. Where the last page leaves 84 mm of white or more, the engraving prints there in full ink and that page has no watermark. Never on page 1: he asked for no cover picture.
 - **It makes no claim.** No stamp, seal, approval, AEGIS name or `SATO-DIS` reference.
 
 ## Traps already paid for

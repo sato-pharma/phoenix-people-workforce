@@ -32,7 +32,7 @@ export const PHOENIX_RECORD_COLORS = {
 } as const;
 
 /** The zebra band: a warm grey at 6%, the one fill on the page. */
-export const PHOENIX_RECORD_ZEBRA = "rgba(74, 58, 36, .06)";
+export const PHOENIX_RECORD_ZEBRA = "rgba(110, 60, 8, .06)";
 
 /** A4 portrait, in millimetres. */
 export const PHOENIX_RECORD_PAGE_MM = {
@@ -124,14 +124,14 @@ b { font-weight: 600; color: ${C.ink}; }
 .col { position: absolute; left: ${P.column}mm; right: 12mm; top: ${P.top}mm; }
 .rail { position: absolute; left: 12mm; top: ${P.top}mm; width: 13mm; }
 .rail b { display: block; font-family: ${RECORD}; font-weight: 300; font-size: 22pt; line-height: .8; color: ${C.hair}; }
-.blk { position: relative; padding-bottom: 5.8mm; }
+.blk { position: relative; padding-bottom: 5.4mm; }
 .node::before { content: ""; position: absolute; left: -7.1mm; width: 2.2mm; height: 2.2mm; background: ${C.flame}; outline: .75mm solid #fff; }
 
-.open { padding-bottom: 5.4mm; }
+.open { padding-bottom: 5mm; }
 .open.node::before { top: 4.4mm; }
-.open h1 { font-family: ${VOICE}; font-weight: 400; font-size: 35pt; line-height: 1.03; letter-spacing: -.016em; text-wrap: balance; font-variant-numeric: lining-nums; }
+.open h1 { font-family: ${VOICE}; font-weight: 400; font-size: 37.5pt; line-height: 1.01; letter-spacing: -.018em; text-wrap: balance; font-variant-numeric: lining-nums; }
 .open h1 em { display: block; font-style: normal; color: ${C.flame}; }
-.open p { max-width: 138mm; margin-top: 4mm; font-size: 10pt; line-height: 1.55; color: ${C.ink2}; }
+.open p { max-width: 138mm; margin-top: 3.4mm; font-size: 10pt; line-height: 1.55; color: ${C.ink2}; }
 
 .chap { padding: 2.6mm 0 4.2mm; }
 /* Set inside the title's own line, so number and title share one baseline. */
@@ -152,10 +152,10 @@ b { font-weight: 600; color: ${C.ink}; }
 .cap { margin-top: 2mm; font-size: 7.8pt; line-height: 1.5; color: ${C.soft}; }
 
 .figs { display: grid; border-top: .8pt solid ${C.ink}; border-bottom: .3pt solid ${C.hair}; }
-.figs > div { position: relative; padding: 3.6mm 3.4mm 3.2mm; border-left: .3pt solid ${C.hair}; }
+.figs > div { position: relative; padding: 4mm 3.4mm 3.1mm; border-left: .3pt solid ${C.hair}; }
 .figs > div:first-child { padding-left: 0; border-left: 0; }
-.figs b { display: block; font-family: ${RECORD}; font-weight: 300; font-size: 34pt; line-height: .82; letter-spacing: -.02em; font-variant-numeric: lining-nums; white-space: nowrap; }
-.figs b small { margin-left: .5mm; font-size: 17pt; letter-spacing: 0; color: ${C.soft}; }
+.figs b { display: block; font-family: ${RECORD}; font-weight: 300; font-size: 42pt; line-height: .78; letter-spacing: -.02em; font-variant-numeric: lining-nums; white-space: nowrap; }
+.figs b small { margin-left: .6mm; font-size: 19pt; line-height: 0; letter-spacing: 0; color: ${C.soft}; }
 .figs .key b, .figs .key b small { color: ${C.flame}; }
 .figs .key::before { content: ""; position: absolute; left: 0; right: 0; top: -.8pt; border-top: 2pt solid ${C.flame}; }
 .figs .lab { display: block; margin-top: 2.6mm; color: ${C.ink}; }
@@ -189,11 +189,9 @@ td.num { font-family: ${RECORD}; font-weight: 500; font-size: 10pt; line-height:
 td.key { color: ${C.ember}; }
 tr.total td { font-weight: 600; color: ${C.ink}; }
 td:has(> .bar) { vertical-align: top; }
-.bar { position: relative; display: block; height: 1.7mm; margin-top: 1.3mm; }
-/* The full length, so a short bar is read against something. */
-.bar::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: .3pt solid ${C.hair}; }
-.bar i { position: relative; display: block; height: 100%; min-width: .35mm; background: ${C.ink}; }
-.bar.lit i { background: ${C.flame}; }
+/* A gauge, drawn as the scale at the head of the page is: fine upright lines, inked as far as the value reaches. */
+.bar { display: block; height: 3mm; margin-top: .75mm; overflow: hidden; }
+.bar svg { display: block; width: 100%; height: 3mm; }
 
 .reg { border-top: .8pt solid ${C.ink}; }
 .reg > div { display: grid; grid-template-columns: 12mm 1fr 54mm; column-gap: 4mm; padding: 3.2mm 0 3mm; border-bottom: .3pt solid ${C.hair}; }
@@ -214,6 +212,9 @@ td:has(> .bar) { vertical-align: top; }
 .list li { position: relative; padding: 1.8mm 0 1.9mm 5mm; border-bottom: .3pt solid ${C.hair}; color: ${C.ink2}; }
 .list li::before { content: ""; position: absolute; left: 0; top: 3.5mm; width: 1.5mm; height: 1.5mm; background: ${C.flame}; }
 
+/* The tailpiece: the same engraving in full ink, set in the white the last page leaves. It takes the watermark's place. */
+.tail { position: absolute; left: ${P.column}mm; right: 12mm; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tail img { display: block; width: 74mm; height: 74mm; }
 .end { padding: 2mm 0 0; }
 .end .sh { margin: 0; }
 .end .sh .lab { color: ${C.soft}; }

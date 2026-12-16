@@ -73,7 +73,7 @@ const record: PhoenixRecord = {
             label,
             values: [joined[index], left[index]] as const,
           })),
-          caption: `**${total(joined)}** joined and **${total(left)}** left.`,
+          caption: `**${total(joined)}** joined and **${total(left)}** left. Each mark is one person.`,
         },
         { kind: "note", label: "Read with care", text: "Leavers were not recorded before March. A dash means no record, not nobody." },
       ],

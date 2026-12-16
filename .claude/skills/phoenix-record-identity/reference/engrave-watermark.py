@@ -14,7 +14,7 @@ import sys
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, map_coordinates
 from skimage.measure import approximate_polygon, find_contours
 
 SIZE = 1200.0  # the drawing's own units
@@ -26,6 +26,7 @@ CLEAR = 0.35  # a line thinner than this is a highlight, and is not cut at all
 SHORTEST = 16.0
 KEYLINE = 0.135  # anything darker than this is one of the emblem's own black lines
 FADE = 0.26  # the brown of the bars and the ring
+SPECK = 45.0  # a traced shape smaller than this is dust from the original picture
 RIM = 4.2  # how much of a broad black mass stays solid round its edge
 
 
@@ -93,7 +94,7 @@ class Engraver:
         return field[i, j] if 0 <= i < WORK and 0 <= j < WORK else 0.0
 
     def open(self, x, y):
-        return self.read(self.alpha, x, y) > 0.6 and self.read(self.key, x, y) > KEYLINE and self.read(self.width, x, y) > CLEAR
+        return self.read(self.alpha, x, y) > 0.98 and self.read(self.key, x, y) > KEYLINE and self.read(self.width, x, y) > CLEAR
 
     def crowded(self, x, y, nearest):
         cx, cy = int(x // self.cell), int(y // self.cell)
@@ -163,8 +164,12 @@ class Engraver:
     def keylines(self):
         for contour in find_contours(np.pad(self.key, 1, constant_values=1.0), KEYLINE):
             shape = (contour[:, ::-1] - 0.5) / self.scale
-            if abs(area(shape)) > 9:
-                yield approximate_polygon(shape, 0.16)[:-1], area(shape)
+            # Smoothed along its own length: a traced edge still carries the faint steps of the pixels.
+            if len(shape) > 60:
+                shape = gaussian_filter1d(shape[:-1], 3.5, axis=0, mode="wrap")
+                shape = np.vstack([shape, shape[:1]])
+            if abs(area(shape)) > SPECK:
+                yield approximate_polygon(shape, 0.06)[:-1], area(shape)
 
 
 def area(shape):

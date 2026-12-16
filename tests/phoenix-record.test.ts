@@ -107,6 +107,16 @@ export function runPhoenixRecordTests() {
   assert.match(source, /Joiners &amp; &lt;leavers&gt;/);
   assert.match(source, /Counted on 16 December 2026 from O’Neil/, "a day is never parted from its month, and an apostrophe is a real one");
 
+  // Bars and columns are engraved: upright lines in a gauge, one mark for each thing counted in a column.
+  const drawn = (block: PhoenixRecord["opening"][number]) => buildPhoenixRecordDocument({ ...SAMPLE, opening: [block], chapters: [] }, NO_ASSETS);
+  const gauges = drawn({ kind: "table", columns: [{ head: "Size", width: 60 }], rows: [[{ bar: 0 }], [{ bar: 0.001 }], [{ bar: 0.5 }], [{ bar: 1 }]] });
+  assert.deepEqual([...gauges.matchAll(/data-inked="(\d+)" data-of="(\d+)"/g)].map((match) => [Number(match[1]), Number(match[2])]), [[0, 60], [1, 60], [30, 60], [60, 60]], "a gauge is empty only for a true zero, and full only for the whole");
+  const counted = [...source.matchAll(/<path data-column="(\d+)" d="([^"]+)"/g)].map((match) => [Number(match[1]), match[2].split("M").length - 1]);
+  assert.deepEqual(counted, [[4, 4], [2, 2]], "a column holds exactly one mark for each thing counted");
+  const large = drawn({ kind: "columns", series: ["In", "Out"], points: [{ label: "Jan", values: [61, 5] }] });
+  assert.ok(!large.includes("data-column") && /<rect x="[\d.]+" y="12" /.test(large), "past 60 there is no room for a mark each, so every column of the chart is solid");
+  assert.match(html, /if \(to - from >= 84\)/, "the closing engraving is drawn only where the last page has the white to hold it");
+
   // Everything the page needs travels inside it: setContent gives the page no origin to fetch from.
   const assets = loadPhoenixRecordAssets();
   assert.equal((assets.fontCss.match(/@font-face/g) ?? []).length, 8);
