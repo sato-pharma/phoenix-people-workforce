@@ -14,7 +14,7 @@
 
 import { escapeHtml } from "@/lib/hiring-pack/render-shared";
 
-import { PHOENIX_RECORD_COLORS as C, PHOENIX_RECORD_CSS, PHOENIX_RECORD_FEATHER_MM as F, PHOENIX_RECORD_PAGE_MM as P, phoenixRecordChromeSvg } from "./identity";
+import { PHOENIX_RECORD_COLORS as C, PHOENIX_RECORD_CSS, phoenixRecordChromeSvg } from "./identity";
 
 /** Text in which `**words**` print bold. Everything else is escaped. */
 export type RecordText = string;
@@ -77,8 +77,6 @@ export type PhoenixRecordAssets = {
   fontCss: string;
   emblemSrc: string;
   watermarkSrc: string;
-  /** The feather page 1 opens on. Its quill is the page's spine. */
-  featherSrc: string;
   /** The phoenix in its fan of plumes, for the white a last page leaves. */
   plateSrc: string;
   companyMarkSrc: string;
@@ -347,24 +345,6 @@ window.__phoenixRecordPaginate = function () {
   }
   if (!column.children.length && sheets.children.length > 1) sheets.removeChild(page);
   var pages = sheets.querySelectorAll('.page'), running = null;
-  // Page 1 opens on one feather, and the spine is its quill. It ends above the next thing tied to the
-  // spine, and is left out where that comes too soon for it to be drawn at a fair size.
-  var front = pages[0], opening = front.querySelector('.open');
-  if (opening) {
-    var paper = front.getBoundingClientRect(), unit = paper.width / 210, next = front.querySelector('.sh, .chap');
-    var room = ((next ? next.getBoundingClientRect().top : limit) - paper.top) / unit - ${F.clear} - ${F.top};
-    var size = Math.min(1, room / ${F.height});
-    if (size >= ${F.smallest}) {
-      var feather = document.getElementById('record-feather').cloneNode();
-      feather.removeAttribute('id');
-      feather.removeAttribute('hidden');
-      feather.className = 'feather';
-      feather.style.transform = 'translate(' + (${P.spine} - ${F.quill} * size) + 'mm, ${F.top}mm) scale(' + size + ')';
-      front.insertBefore(feather, front.querySelector('.hd'));
-      front.querySelector('[data-spine]').setAttribute('d', 'M${P.spine} ' + (${F.top} + ${F.height} * size - 0.6) + 'V${P.titleBlockTop}');
-      opening.classList.remove('node');
-    }
-  }
   // The last page closes on the phoenix itself, where there is white enough to hold it. Never page 1, which
   // would give a one-page report the cover picture the owner asked to be without.
   var last = pages[pages.length - 1], closing = last.querySelector('[data-end]');
@@ -426,7 +406,7 @@ export function buildPhoenixRecordDocument(record: PhoenixRecord, assets: Phoeni
     `<style>${assets.fontCss}${PHOENIX_RECORD_CSS}</style></head><body>` +
     `<template id="record-sheet">${sheetHtml(record, assets)}</template>` +
     `<template id="record-source">${sourceHtml(record)}</template>` +
-    `<img id="record-feather" src="${assets.featherSrc}" alt="" hidden><img id="record-plate" src="${assets.plateSrc}" alt="" hidden>` +
+    `<img id="record-plate" src="${assets.plateSrc}" alt="" hidden>` +
     `<div id="record-sheets"></div><script>${PAGINATE_SCRIPT}</script></body></html>`
   );
 }
