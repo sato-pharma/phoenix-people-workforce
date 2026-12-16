@@ -1,9 +1,9 @@
 ---
 paths:
-  - "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps}/**"
-  - "src/components/{organogram,field-workforce-compliance,territory-management}/**"
-  - "app/**/{organogram,territory-management,field-workforce-compliance,scope-visibility}/**"
-  - "tests/*{organogram,org-,seat,territory,geo,region,area-}*"
+  - "src/lib/{org,workforce,field-workforce-compliance,territory-management,geo,geocoding,google-maps,maps,egypt-live}/**"
+  - "src/components/{organogram,field-workforce-compliance,territory-management,egypt-live}/**"
+  - "app/**/{organogram,territory-management,field-workforce-compliance,scope-visibility,egypt-live}/**"
+  - "tests/*{organogram,org-,seat,territory,geo,region,area-,egypt-live}*"
   - "supabase/migrations/*{org,seat,territory,area,region}*"
 ---
 
@@ -45,6 +45,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **TERRITORY MANAGEMENT'S HEXAGONS ARE ADMIN-ONLY, COUNT AM · PM · PHARMACIES APART AND KEEP THE EMPTY CELLS** (owner, 15 Dec 2026: "H3 hexagons", "Admin only"). `/api/territory-management/hexagons` asserts `territory:read` AND refuses a portal-shell caller; the switch is drawn only where the admin page passes `canSeeHexagons`, and starts OFF. `loadTerritoryHexagons` (`src/lib/territory-management/hexagons.ts`) reads the areas through `loadTerritoryMap` (same scope), the territories by their OWN `line_code` + `area_code` (every REP seat carried both on 15 Dec 2026, so no point-in-polygon guess), and the real world's pins through My map's `readWorldFacts` + `buildMyMapPins`. Resolution 7; every cell inside an area's hull is returned, empty ones included. A hexagon is `cell, boundary, am, pm, pharmacy, bricks, population, openPharmacies` — never a total; colour is ONE chosen figure's hue. `h3-js` loads only through `loadH3Cells()` (`src/lib/maps/h3-cells.ts`). Pinned by `tests/h3-hexagons.test.ts`.
 - 🔒 **THE HEXAGONS' POPULATION AND OPEN-MAP PHARMACIES ARE MARKET FACTS BESIDE THE THREE LISTS, NEVER ADDED TO THEM** (owner, 15 Dec 2026: "Kontur Population (H3) · Overture Maps Places"). `geo_open_hexagon_facts` (one row per resolution-7 cell, RLS on, no browser role) holds Kontur 2026-12-01 people (CC BY 4.0 — the credit is printed) and the Overture 2026-11-18.0 places filed as a pharmacy with confidence ≥ 0.5 (4,511 in Egypt — a small share of the real ones, so the screen says "on the open map", never a market count, and never feeds it into Pharmacies). Read in ONE call, `geo_open_hexagon_facts_for(cells)` (a `.in()` over 20,000 cells passes the header limit); a failed read leaves `openData: false` and the customers still draw. A new release is reloaded by an upsert on `cell`. Pinned by `tests/h3-hexagons.test.ts`.
 - 🔒 **PHOTON (FREE OPENSTREETMAP GEOCODER) PLACES ONLY THE OUTSTATION DESTINATION MAP, AFTER GOOGLE** (15 Dec 2026) — `src/lib/geocoding/photon.ts`, one request at a time, Egypt's box, place-level answers only, never throws; `geocode_provider` records `photon`. Never a residence, pharmacy or brick pin: those move money or territory. Pinned by `tests/photon-geocoder.test.ts` (its only caller is checked).
+- 🔒 **EGYPT LIVE (`/sales/egypt-live`, portal `/employee-portals/egypt-live`) DRAWS PEOPLE'S DAYS, SO IT IS FOR TERRITORY MANAGEMENT'S AUDIENCE ONLY — NEVER A MEDICAL REP, AND NO PHONE POSITION, ACCURACY, DISTANCE OR FLAG EVER LEAVES ITS SERVER** (owner, 16 Dec 2026: "build Egypt Live in 3D with deck.gl"). Every figure is borrowed, none recomputed: an area's value is the PUBLISHED closing through Sales vs Target's own order (merge, then the viewer's bound, then publication); a day's visits are cut by Field Activity's `canOpenSubject` BEFORE anything else is read, stand at the customer's confirmed place, and count AM · PM · Pharmacies apart; a place nobody has pinned is said in words, never drawn at a guess. deck.gl has ONE door, `src/components/egypt-live/egypt-live-scene.ts`, loaded by `import()` so no other page carries its weight. Pinned by `tests/egypt-live.test.ts`.
 <!-- module-memory:rules:end -->
 
 **Memory notes (68):** `.claude/module-notes/org.md` — open it before acting on anything this module's notes may cover.

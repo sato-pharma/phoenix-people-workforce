@@ -114,6 +114,7 @@ import {
   Users,
   UsersRound,
   Waypoints,
+  Globe2,
   Wrench,
   ShoppingBag,
 } from "lucide-react";
@@ -1940,6 +1941,8 @@ const employeePortalNavigationSectionSeeds = [
       // Medical Rep is deliberately excluded: this compares MULTIPLE areas' bricks against each
       // other, which is a District-Manager-and-up decision, not a single rep's own area view.
       { href: "/employee-portals/territory-management", icon: Waypoints, label: "Territory Management", permissions: [{ resource: "territory" }], roles: ["District Manager", "Regional Manager", "National Sales Manager"] },
+      // Portal-shell counterpart of /sales/egypt-live — the same three managers, each on their own patch.
+      { href: "/employee-portals/egypt-live", icon: Globe2, label: "Egypt Live", permissions: [{ resource: "territory" }], roles: ["District Manager", "Regional Manager", "National Sales Manager"] },
       // Read-only Targets (owner decision 2026-07-30). Mirrors PORTAL_TARGETS_ROLES plus
       // PORTAL_REP_TARGETS_ROLES — a Medical Rep is served their OWN targets only (owner, 2026-09-16).
       // Editing and upload stay on the admin surface with SFE Manager / Super Admin.
@@ -3166,6 +3169,16 @@ export const sourceOfSalesPageItems: readonly AdminToolsPageItem[] = [
     description: "Bricks, areas and territory coverage.",
     // HR Advisory (the HR Business Partner) was on this list from 2026-09-07 until the owner retired
     // the seat on 2026-10-08.
+    permissions: [{ resource: "territory" }],
+    roles: ["CEO", "SFE Manager", "Super Admin"],
+  },
+  {
+    // Sales, a day's visits and Egypt's people on one 3D map (owner, 2026-12-16). Same gate and same roles as
+    // the territory map above; the portal managers reach their own twin.
+    href: "/sales/egypt-live",
+    icon: Globe2,
+    label: "Egypt Live",
+    description: "Sales, a day's visits and where people live, in 3D.",
     permissions: [{ resource: "territory" }],
     roles: ["CEO", "SFE Manager", "Super Admin"],
   },
@@ -5719,6 +5732,7 @@ export const adminHubPromotions: readonly AdminHubPromotion[] = [
           "/sales/mapping-database",
           "/sales/database-mapping",
           "/sales/territory-management",
+          "/sales/egypt-live",
           "/sales/distributor-profiles",
         ],
       },

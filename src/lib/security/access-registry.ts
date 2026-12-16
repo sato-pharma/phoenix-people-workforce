@@ -2871,6 +2871,12 @@ export const accessRegistry = [
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/map", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/hexagons", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/territory-management/search", permission: { resource: "territory", action: "read" } }),
+  // Egypt Live — the same audience as the map above (assertEgyptLiveAccess adds the role on top: a Medical
+  // Rep's shell is refused). Sales through the viewer's own closing scope, visits through Field Activity's,
+  // population from open data.
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/egypt-live/sales", permission: { resource: "territory", action: "read" } }),
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/egypt-live/visits", permission: { resource: "territory", action: "read" } }),
+  sessionApi({ audit: { classification: "access-read", required: true }, methods: readOnly, pattern: "/api/egypt-live/people", permission: { resource: "territory", action: "read" } }),
   sessionApi({ audit: { classification: "mutation", required: true }, methods: ["POST"], pattern: "/api/territory-management/pin", permission: { resource: "sales", action: "import" }, csrfExemptReason: "Authenticated Super-Admin-only JSON write: stores one hand-placed brick coordinate after a server-side role check and an Egypt bounding-box validation." }),
   // Area Consolidation — the Super Admin folds a legacy area's live rows onto a current one, and
   // can put them back. The gate is assertAreaConsolidationAccess INSIDE

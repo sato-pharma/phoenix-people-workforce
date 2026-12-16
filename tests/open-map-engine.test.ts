@@ -24,6 +24,7 @@ import { stripComments } from "./support/comment-strip.ts";
 
 const MAP_SCREENS = [
   "src/components/devices/tablet-fleet-map.tsx",
+  "src/components/egypt-live/egypt-live-map.tsx",
   "src/components/field-workforce-compliance/field-workforce-route-map.tsx",
   "src/components/outstation/outstation-review-map.tsx",
   "src/components/outstation/expense-heatmap-layer.tsx",

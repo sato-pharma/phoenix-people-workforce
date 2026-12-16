@@ -228,6 +228,8 @@ const MODULE_RULES: ModuleRule[] = [
   { prefix: "/vs-target", key: "sales_vs_target", label: "Sales vs Target" },
   { prefix: "/sales/territory-management", key: "territory_management", label: "Territory Management" },
   { prefix: "/territory-management", key: "territory_management", label: "Territory Management" },
+  { prefix: "/sales/egypt-live", key: "egypt_live", label: "Egypt Live" },
+  { prefix: "/egypt-live", key: "egypt_live", label: "Egypt Live" },
   { prefix: "/territory-drilldown", key: "sales_drilldown", label: "Sales Drilldown" },
   { prefix: "/sales/make-it-happen", key: "make_it_happen", label: "Make It Happen" },
   { prefix: "/make-it-happen", key: "make_it_happen", label: "Make It Happen" },

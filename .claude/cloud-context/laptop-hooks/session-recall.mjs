@@ -89,7 +89,9 @@ const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter((
 export function gist(text) {
   const lines = String(text).split('\n').map((l) => l.replace(/[*#>`]/g, '').trim()).filter((l) => l && !l.startsWith('⚠'));
   const step = lines.find((l) => /^next step:/i.test(l));
-  const did = step?.replace(/^next step:\s*(nothing needs you\s*[—-]\s*)?/i, '') || '';
+  // An offer ("still open", "Idea:") is not something that was done: the story takes the reply's next line.
+  const offer = /^next step:\s*(still open|nothing is waiting on you)/i.test(step || '');
+  const did = offer ? '' : step?.replace(/^next step:\s*(nothing needs you\s*[—-]\s*)?/i, '') || '';
   const rest = lines.find((l) => !/^next step:/i.test(l)) || '';
   return oneLine([did, rest].filter(Boolean).join(' | '), 190);
 }
@@ -619,6 +621,7 @@ async function selftest() {
   const s = await scanStory(t);
   check('the story holds his messages, one typed mid-work included, and nobody else\'s', s.length === 2 && s[1].said === 'and the mobile one', JSON.stringify(s));
   check('the story says what was answered', s[0].did === 'the closing page is fixed', s[0].did);
+  check('an idea offered is never recorded as work done', gist('**Next step:** nothing is waiting on you. Idea: faster — “add a board row”\n\nThe page is fixed.') === 'The page is fixed.', gist('**Next step:** nothing is waiting on you. Idea: faster — “add a board row”\n\nThe page is fixed.'));
   // What a session takes back: his real case of 16 Dec 2026, with the name changed.
   const en = tookBack('Her pay claim is strong.\n## Correction to my earlier report\nI told you Mona signed in on 15 days. **That was wrong.** The sign-ins came from your own line. Never use them against her.\n\n| a | that was wrong |');
   check('a correction under its heading is kept whole, and a table row is not', en.length === 1 && en[0].includes('signed in on 15 days') && en[0].includes('That was wrong') && en[0].includes('your own line') && !en[0].includes('| a'), JSON.stringify(en));
