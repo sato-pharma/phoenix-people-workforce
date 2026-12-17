@@ -14,6 +14,7 @@
 import { PDFDocument } from "pdf-lib";
 
 import { attachHiringDocumentFiles } from "@/lib/hiring-documents/service";
+import { hrIdLookupKeys } from "@/lib/hr-id";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 import type { AccessContext } from "@/lib/auth/permissions";
 import type { PrintableDocument } from "@/lib/hiring-pack/document-registry";
@@ -62,6 +63,61 @@ async function loadFilingSlots(): Promise<FilingSlotRow[] | null> {
     throw new Error(error.message);
   }
   return (data ?? []) as FilingSlotRow[];
+}
+
+/**
+ * Every signed copy filed in Hiring Documents for one person, against the paper its slot is
+ * pinned to — what HR Forms reads so an uploaded signed contract ticks the contract.
+ *
+ * ONLY A PINNED SLOT COUNTS. The link is `hiring_pack_document`, never the slot's free-text name
+ * (see `FilingSlotRow`): a photo or an ID copy is not a paper HR Forms prints, and guessing from a
+ * label would tick a paper on the strength of the wrong file. A retired slot still counts — the
+ * file in it is still the signed paper.
+ *
+ * Null when either read fails or the columns are not there yet: the screen then ticks only what it
+ * otherwise knows, and never un-ticks anything. Never throws.
+ */
+export async function listFiledPapersForEmployee(
+  hrId: string,
+): Promise<{ document: string; uploadedAt: string; fileName: string }[] | null> {
+  const keys = hrIdLookupKeys(hrId);
+  if (keys.length === 0) return [];
+  try {
+    const supabase = getSupabaseAdmin();
+    const { data: slots, error: slotError } = await supabase
+      .from("hiring_document_definitions")
+      .select("id,hiring_pack_document")
+      .not("hiring_pack_document", "is", null);
+    if (slotError) {
+      if (!isFilingSchemaMissing(slotError)) console.error("[hiring-pack] filed papers read failed", slotError.message);
+      return null;
+    }
+    const paperBySlot = new Map<string, string>();
+    for (const slot of (slots ?? []) as { id: string; hiring_pack_document: string | null }[]) {
+      if (slot.hiring_pack_document) paperBySlot.set(slot.id, slot.hiring_pack_document);
+    }
+    if (paperBySlot.size === 0) return [];
+
+    const { data: files, error: fileError } = await supabase
+      .from("hiring_document_files")
+      .select("document_id,file_name,uploaded_at")
+      .in("employee_hr_id", keys)
+      .in("document_id", [...paperBySlot.keys()]);
+    if (fileError) {
+      if (!isFilingSchemaMissing(fileError)) console.error("[hiring-pack] filed papers read failed", fileError.message);
+      return null;
+    }
+    return ((files ?? []) as { document_id: string; file_name: string | null; uploaded_at: string | null }[])
+      .filter((file) => paperBySlot.has(file.document_id) && typeof file.uploaded_at === "string")
+      .map((file) => ({
+        document: paperBySlot.get(file.document_id) as string,
+        fileName: file.file_name ?? "",
+        uploadedAt: file.uploaded_at as string,
+      }));
+  } catch (cause) {
+    console.error("[hiring-pack] filed papers read failed", cause);
+    return null;
+  }
 }
 
 /**

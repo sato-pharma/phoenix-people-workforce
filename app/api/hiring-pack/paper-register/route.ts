@@ -7,6 +7,7 @@ import {
   paperIssuesForViewer,
 } from "@/lib/hiring-pack/paper-access";
 import { asPrintableDocument, documentLabel } from "@/lib/hiring-pack/document-registry";
+import { listFiledPapersForEmployee } from "@/lib/hiring-pack/paper-filing-store";
 import {
   issuePaperNumber,
   listPaperIssuesForEmployee,
@@ -61,17 +62,23 @@ export async function GET(request: Request) {
     // HR Forms wizard. Without it, the 25 most recent prints across everyone, as before. Either way
     // the rows pass through `paperIssuesForViewer`, so a seat still reads only its own papers.
     const hrId = new URL(request.url).searchParams.get("hrId")?.trim() ?? "";
-    const listed = hrId ? await listPaperIssuesForEmployee(hrId) : await listRecentPaperIssues(25);
+    const [listed, filedRows] = hrId
+      ? await Promise.all([listPaperIssuesForEmployee(hrId), listFiledPapersForEmployee(hrId)])
+      : [await listRecentPaperIssues(25), null];
     const issues = listed ? paperIssuesForViewer(access, listed) : null;
+    // The signed copies uploaded in Hiring Documents for this person, so a scanned signed contract
+    // ticks the contract here too. Filtered exactly like the register: a seat reads only its papers.
+    const filed = filedRows ? paperIssuesForViewer(access, filedRows) : [];
     if (!issues) {
       return NextResponse.json(
-        { issues: [], ready: false },
+        { filed, issues: [], ready: false },
         { headers: { "Cache-Control": "no-store, max-age=0" } },
       );
     }
     const names = await namesFor(issues.map((issue) => issue.issuedByHrId ?? ""));
     return NextResponse.json(
       {
+        filed,
         issues: issues.map((issue) => ({
           ...issue,
           issuedByName: issue.issuedByHrId ? (names[issue.issuedByHrId.toUpperCase()] ?? null) : null,

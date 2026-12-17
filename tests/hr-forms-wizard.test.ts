@@ -12,6 +12,7 @@ import {
   NEW_HIRE_PAPERS,
   hrFormsPaperSteps,
   isPaperDone,
+  latestFiledByDocument,
   latestPrintByDocument,
   paperStatus,
   papersInPackages,
@@ -91,6 +92,55 @@ function testATickIsAPrintOrASignature() {
   assert.deepEqual(paperStatus("", null), { state: "open" }, "an empty date is not a signature");
   assert.equal(isPaperDone({ state: "open" }), false);
   assert.equal(isPaperDone({ on: "2026-11-27T09:30:00Z", state: "printed" }), true);
+}
+
+/**
+ * A SIGNED COPY UPLOADED IN HIRING DOCUMENTS TICKS ITS PAPER IN HR FORMS (owner, 2026-12-17: "sync
+ * the uploaded hiring docs to the hr forms"). Two joiners had their signed contract and Form 1
+ * scanned into the pinned slots on 30 Sep 2026 and HR Forms still called both papers unprinted.
+ */
+function testAnUploadedSignedCopyTicksThePaper() {
+  const filed = latestFiledByDocument([
+    { document: "contract", fileName: "older.pdf", uploadedAt: "2026-09-30T12:54:20Z" },
+    { document: "contract", fileName: "newer.pdf", uploadedAt: "2026-10-02T08:00:00Z" },
+    { document: "form1", fileName: "form1.pdf", uploadedAt: "2026-09-30T12:56:19Z" },
+    { document: "nda", fileName: "no-date.pdf", uploadedAt: "not a date" },
+  ]);
+  assert.equal(filed.contract?.fileName, "newer.pdf", "the newest upload by its time");
+  assert.equal(filed.form1?.fileName, "form1.pdf");
+  assert.equal(filed.nda, undefined, "an upload with no readable time ticks nothing");
+
+  assert.deepEqual(
+    paperStatus(null, null, "2026-09-30T12:54:20Z"),
+    { on: "2026-09-30T12:54:20Z", state: "filed" },
+    "a filed signed copy alone ticks the paper",
+  );
+  assert.equal(isPaperDone(paperStatus(null, null, "2026-09-30T12:54:20Z")), true);
+  assert.deepEqual(
+    paperStatus(null, "2026-11-27T09:30:00Z", "2026-09-30T12:54:20Z").state,
+    "filed",
+    "the paper back with its signatures outranks a print",
+  );
+  assert.deepEqual(
+    paperStatus("2026-09-29", "2026-11-27T09:30:00Z", "2026-09-30T12:54:20Z"),
+    { on: "2026-09-29", state: "signed" },
+    "a recorded signed date still wins — the upload day is not the signing day",
+  );
+
+  // The route hands the uploads to the screen, filtered like the register, and the screen feeds them in.
+  const route = readFileSync("app/api/hiring-pack/paper-register/route.ts", "utf8");
+  assert.ok(route.includes("listFiledPapersForEmployee(hrId)"), "the register read also reads the filed copies");
+  assert.ok(route.includes("paperIssuesForViewer(access, filedRows)"), "a seat reads only its own papers' files");
+  const screen = readFileSync("src/components/hiring-pack/hiring-pack-manager.tsx", "utf8");
+  assert.ok(
+    screen.includes("paperStatus(savedSigned[document] || null, lastPrintedOf(document), lastFiledOf(document))"),
+    "the rail's status takes the filed copy",
+  );
+  const store = readFileSync("src/lib/hiring-pack/paper-filing-store.ts", "utf8");
+  assert.ok(
+    store.includes('.not("hiring_pack_document", "is", null)'),
+    "only a slot pinned to a paper counts — never a guess from the slot's name",
+  );
 }
 
 /**
@@ -248,6 +298,7 @@ function testTheControlTabArrangesThePackages() {
 }
 
 export function runHrFormsWizardTests() {
+  testAnUploadedSignedCopyTicksThePaper();
   testThePathsAndTheirPapers();
   testTheClearancesNeverHangOnTheExitRoute();
   testATickIsAPrintOrASignature();

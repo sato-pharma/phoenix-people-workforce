@@ -63,8 +63,10 @@ import {
   HR_FORMS_PATHS,
   hrFormsPaperSteps,
   isPaperDone,
+  latestFiledByDocument,
   latestPrintByDocument,
   paperStatus,
+  type FiledPaperRow,
   type HrFormsPath,
   type LeaverStep,
   type PaperStatus,
@@ -834,9 +836,10 @@ function formatPrintedDay(iso: string): string {
   return formatStableEnGb(parsed, { day: "2-digit", month: "short", timeZone: "Africa/Cairo", year: "numeric" });
 }
 
-/** The rail's line under a paper: signed, printed, or not yet. */
+/** The rail's line under a paper: signed, a signed copy filed in Hiring Documents, printed, or not yet. */
 function statusLine(status: PaperStatus): string {
   if (status.state === "signed") return `Signed ${formatDate(status.on)}`;
+  if (status.state === "filed") return `Signed copy filed ${formatPrintedDay(status.on)}`;
   if (status.state === "printed") return `Printed ${formatPrintedDay(status.on)}`;
   return "Not printed yet";
 }
@@ -1168,7 +1171,12 @@ export function HiringPackManager({
   const [furthest, setFurthest] = useState(initialPack ? 3 : 1);
   const [editAny, setEditAny] = useState(false);
   /** The newest print of each paper for the person on screen, from the paper register. */
-  const [register, setRegister] = useState<{ hrId: string; printed: Record<string, PrintedPaper> } | null>(null);
+  const [register, setRegister] = useState<{
+    hrId: string;
+    printed: Record<string, PrintedPaper>;
+    /** The newest signed copy of each paper uploaded in Hiring Documents (`listFiledPapersForEmployee`). */
+    filed: Record<string, FiledPaperRow>;
+  } | null>(null);
   /** Prints sent from this screen this session, so a paper ticks the moment its tab opens. */
   const [printedNow, setPrintedNow] = useState<Record<string, string>>({});
   /** The paper chosen on the "Another paper" path. */
@@ -1648,9 +1656,13 @@ export function HiringPackManager({
     let live = true;
     void fetch(`/api/hiring-pack/paper-register?hrId=${encodeURIComponent(packHrId)}`, { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { issues?: PrintedPaperRow[] } | null) => {
+      .then((body: { filed?: FiledPaperRow[]; issues?: PrintedPaperRow[] } | null) => {
         if (!live || !body || !Array.isArray(body.issues)) return;
-        setRegister({ hrId: packHrId, printed: latestPrintByDocument(body.issues) });
+        setRegister({
+          filed: latestFiledByDocument(Array.isArray(body.filed) ? body.filed : []),
+          hrId: packHrId,
+          printed: latestPrintByDocument(body.issues),
+        });
       })
       .catch(() => {
         // Tick only what is otherwise known. See the note above.
@@ -1677,10 +1689,17 @@ export function HiringPackManager({
     [pack, printedNow, register],
   );
 
+  /** The newest signed copy of one paper filed in Hiring Documents for the person on screen. */
+  const lastFiledOf = useCallback(
+    (document: HiringPackDocument): string | null =>
+      pack && register?.hrId === pack.employee.hrId ? (register.filed[document]?.uploadedAt ?? null) : null,
+    [pack, register],
+  );
+
   const statusOf = useCallback(
     (document: HiringPackDocument): PaperStatus =>
-      paperStatus(savedSigned[document] || null, lastPrintedOf(document)),
-    [lastPrintedOf, savedSigned],
+      paperStatus(savedSigned[document] || null, lastPrintedOf(document), lastFiledOf(document)),
+    [lastFiledOf, lastPrintedOf, savedSigned],
   );
 
   /** The exit-form step: the chosen route's paper, or whichever of the two was printed. */
@@ -2396,7 +2415,7 @@ export function HiringPackManager({
           HR FORMS IS THE ADVERSE DRUG REACTION REPORT'S WIZARD (owner, 2026-11-27): "make it the same
           form as the report. I choose: is this a new hire or a leaver? Then I choose the name. Then the
           form begins." The rail on the left lists every paper to fill; a paper is ticked once it is
-          printed or signed (`isPaperDone`), never merely for having been walked past.
+          printed, signed or filed (`isPaperDone`), never merely for having been walked past.
         */}
         <FormWizard
           badge={
@@ -2433,7 +2452,7 @@ export function HiringPackManager({
               : `Choose the package, then the person; the papers follow one after another. ${currentCount} on staff, ${departedCount} left.`
           }
           eyebrow="Employee documents"
-          footnote="A paper is ticked once it is printed or signed. Every print is numbered."
+          footnote="A paper is ticked once it is printed, signed, or its signed copy is filed in Hiring Documents. Every print is numbered."
           footnoteIcon={false}
           header="panel"
           isStepDone={isStepDone}
@@ -2703,7 +2722,7 @@ export function HiringPackManager({
                     ? otherChoice
                       ? `${otherChoice.label} for ${employee.fullName}.`
                       : `No paper was chosen for ${employee.fullName}.`
-                    : `${printedCount} of ${finishRows.length} papers printed or signed for ${employee.fullName}.`}
+                    : `${printedCount} of ${finishRows.length} papers printed, signed or filed for ${employee.fullName}.`}
                 </p>
                 {finishRows.length > 0 ? (
                   <ul className="flex flex-col border border-phx-line bg-white">

@@ -14,9 +14,10 @@
 //      in the order the Control tab arranged (`forms-layout.ts`)
 //   last: what was printed, and the next person
 //
-// A PAPER IS DONE WHEN IT WAS PRINTED OR SIGNED for this person — read from the paper register
-// (every real print writes a numbered row there, `issuePaperNumber`) and the signed dates on the
-// pack. Never from a step having been passed: walking past a paper is not printing it.
+// A PAPER IS DONE WHEN IT WAS PRINTED, SIGNED OR FILED for this person — read from the paper register
+// (every real print writes a numbered row there, `issuePaperNumber`), the signed dates on the pack,
+// and the signed copies uploaded into the paper's own slot in Hiring Documents. Never from a step
+// having been passed: walking past a paper is not printing it.
 //
 // Pure and browser-safe — the screen reads it, and `tests/hr-forms-wizard.test.ts` pins it.
 // ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -165,19 +166,55 @@ export function latestPrintByDocument(rows: readonly PrintedPaperRow[]): Record<
   return latest;
 }
 
+/**
+ * One signed copy filed in Hiring Documents, as the screen receives it: the paper its checklist slot
+ * is pinned to (`hiring_document_definitions.hiring_pack_document`), and when the file went in.
+ */
+export type FiledPaperRow = { document: string; uploadedAt: string; fileName: string };
+
+/**
+ * The newest filed copy of each paper, from the Hiring Documents files for one person.
+ *
+ * THE UPLOADS IN HIRING DOCUMENTS ARE THE SIGNED PAPERS COMING BACK (owner, 2026-12-17: "sync the
+ * uploaded hiring docs to the hr forms"). A contract scanned into the "Signed employment contract"
+ * slot IS the signed contract; HR Forms showing that paper as never printed was the gap. Newest by
+ * the timestamp, never by arrival order, like the register.
+ */
+export function latestFiledByDocument(rows: readonly FiledPaperRow[]): Record<string, FiledPaperRow> {
+  const latest: Record<string, FiledPaperRow> = {};
+  for (const row of rows) {
+    if (!row || typeof row.document !== "string" || typeof row.uploadedAt !== "string") continue;
+    if (Number.isNaN(Date.parse(row.uploadedAt))) continue;
+    const current = latest[row.document];
+    if (!current || Date.parse(row.uploadedAt) > Date.parse(current.uploadedAt)) latest[row.document] = row;
+  }
+  return latest;
+}
+
 export type PaperStatus =
   | { state: "signed"; on: string }
+  | { state: "filed"; on: string }
   | { state: "printed"; on: string }
   | { state: "open" };
 
 /**
- * Where one paper stands for this person: signed beats printed, printed beats nothing.
+ * Where one paper stands for this person: signed beats filed, filed beats printed, printed beats
+ * nothing.
  *
  * `signedOn` is the signed date saved on the pack (never the date typed in a box and not yet
- * recorded); `printedOn` is the newest register row, or a print sent from this screen this session.
+ * recorded); `printedOn` is the newest register row, or a print sent from this screen this session;
+ * `filedOn` is the newest signed copy uploaded into the paper's slot in Hiring Documents. A filed
+ * copy is the paper back with its signatures, so it outranks a print — but it carries no signed
+ * DATE (the upload day is not the day it was signed), so a recorded signature still outranks it
+ * and nothing here ever writes a signed date from it.
  */
-export function paperStatus(signedOn: string | null | undefined, printedOn: string | null | undefined): PaperStatus {
+export function paperStatus(
+  signedOn: string | null | undefined,
+  printedOn: string | null | undefined,
+  filedOn?: string | null,
+): PaperStatus {
   if (signedOn) return { state: "signed", on: signedOn };
+  if (filedOn) return { state: "filed", on: filedOn };
   if (printedOn) return { state: "printed", on: printedOn };
   return { state: "open" };
 }
