@@ -664,7 +664,7 @@ function BrickDetail({ brick, month }: { brick: BrickGroup; month: string }) {
             <Stat label="Customers bringing sales" value={`${countText(helping.length)} of ${countText(brick.customers.length)}`} />
             <Stat label="Pharmacies that bought" sub={noCode.length > 0 ? `${countText(noCode.length)} with no code` : undefined} value={`${countText(bought.length)} of ${countText(withCode)}`} />
           </div>
-          <div className="grid min-w-0 gap-px bg-slate-200 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid min-w-0 grid-cols-2 gap-px bg-slate-200 sm:auto-cols-fr sm:grid-flow-col sm:grid-cols-none [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1">
             {brick.products.map((product) => (
               <ProductTile key={product.family} product={product} />
             ))}
