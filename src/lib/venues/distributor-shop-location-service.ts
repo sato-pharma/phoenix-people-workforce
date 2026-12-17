@@ -3,12 +3,16 @@
  * owner's words are in `distributor-shop-location.ts`.
  *
  * One shop is asked of Google ONCE and the answer is kept in `distributor_shop_locations`, a "no" included; it
- * is asked again only when the sheet's name, address or brick changes. A lookup that FAILED is kept nowhere. The
- * month's lookups are counted from the table itself, so the first run, the hourly job and a run by hand share
- * one free allowance (`SHOP_LOOKUPS_A_MONTH`).
+ * is asked again only when the sheet's name, address or brick changes. The shops answered "no" before the
+ * question named the governorate (17 Dec 2026) are asked once more, in a later month and after every shop never
+ * asked (`phx_distributor_shops_to_locate`). A lookup that FAILED is kept nowhere. The month's lookups are
+ * counted from the table itself, so the first run, the hourly job and a run by hand share one free allowance
+ * (`SHOP_LOOKUPS_A_MONTH`).
  */
 
+import { districtAt } from "@/lib/geo/egypt-districts";
 import { googleLocateEgyptianPlace, googlePlaceListing, googlePlaceLocation, type GooglePointAnswer } from "@/lib/google-maps/server";
+import { governorateArForPlace } from "@/lib/hiring-pack/national-id";
 import { logError } from "@/lib/observability/log";
 import { pharmacyCodeKey, type PharmacyCodeDistributor } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { todayInCairo } from "@/lib/date-only";
@@ -90,11 +94,16 @@ async function listShopsToAsk(limit: number, now: Date): Promise<ShopToAsk[]> {
   }));
 }
 
+/** The governorate the shop's brick stands in, in Arabic: read off the official map at the brick's own centre. */
+function governorateOfBrick(sheet: SheetPharmacy): string | null {
+  return governorateArForPlace(districtAt(sheet.brickCentre.latitude, sheet.brickCentre.longitude)?.governorate);
+}
+
 /** The verdict on one shop; null when Google could not be asked, and then nothing is kept. */
 async function decide(sheet: SheetPharmacy, lookups: ShopLookups): Promise<ShopLocationDecision | null> {
   const unasked = verdictFromTheSheet(sheet);
   if (unasked) return { verdict: unasked };
-  const address = await lookups.address(shopAddressQuery(sheet));
+  const address = await lookups.address(shopAddressQuery(sheet, governorateOfBrick(sheet)));
   if (address.status === "failed") return null;
   const early = verdictFromTheAddress(sheet, address);
   if (early || address.status !== "found") return { verdict: early ?? "address_not_found" };

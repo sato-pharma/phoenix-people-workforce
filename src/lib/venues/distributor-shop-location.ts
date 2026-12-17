@@ -7,11 +7,12 @@
  *
  * A sheet address alone is not enough: the sheets cut it at about 30 characters, and on the 249 shops whose
  * real spot a person recorded, the address by itself lands 824 m away at the median. So Google is asked for
- * the shop AND its address together, and the answer is taken only when it is a place of business whose own
- * name is this pharmacy's. Measured the same day on those 249: 68 placed (27%), 45 m away at the median,
- * 81% within 300 m, 87% within 500 m, 91% within 1,500 m. Those 249 are shops somebody had already visited;
- * of the first 4,403 the sheets hold, village shops included, 592 were placed (13%). The rest are simply not
- * offered; a shop is never given the middle of its street or its district.
+ * the shop AND its address together, with its brick and its governorate (`shopAddressQuery`), and the answer is
+ * taken only when it is a place of business whose own name is this pharmacy's. Measured the same day on those
+ * 249: 79 placed (32%), 45 m away at the median, 80% within 300 m, 84% within 500 m, 90% within 1,500 m. Those
+ * 249 are shops somebody had already visited; of the first 4,403 the sheets hold, village shops included and
+ * asked without the governorate, 592 were placed (13%). The rest are simply not offered; a shop is never given
+ * the middle of its street or its district.
  *
  * 🔴 THIS IS NOT THE POINT DIRECT ORDERS AND MARKETING VALIDATE ON. That one is `distributor-address-pin.ts`,
  * whose rule is stricter (two separate answers must agree), and whose table is another. A point here only puts
@@ -26,7 +27,7 @@ import { haversineKm } from "@/lib/pharmacy-search/geo";
 import { PHARMACY_CODE_LINK_FAMILY, pharmacyCodeKey, type PharmacyCodeDistributor } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { listingNamesPharmacy, MAX_MATCH_FROM_BRICK_KM, placeKind } from "@/lib/sales/territory/pharmacy-place-match";
 import { SHEET_NAME_MARKS } from "@/lib/sales/territory/pharmacy-directions";
-import { sheetAddressQuery, sheetRowCanBePinned, type SheetPharmacy } from "@/lib/venues/distributor-address-pin";
+import { sheetRowCanBePinned, type SheetPharmacy } from "@/lib/venues/distributor-address-pin";
 
 /** A stored point is read again before Google's 30 days are up, and one older than that is never offered. */
 export const SHOP_POINT_REFRESH_DAYS = 28;
@@ -80,8 +81,31 @@ export function verdictFromTheSheet(sheet: SheetPharmacy): "not_one_shop" | "clo
   return CLOSED_ON_THE_SHEET.test(sheet.name) ? "closed" : null;
 }
 
-export function shopAddressQuery(sheet: SheetPharmacy): string {
-  return sheetAddressQuery(sheet);
+/** "بملك فلان", "بم فلان": the landlord. The words after it are a person, never a place, up to the next thing that is. */
+const LANDLORD = /(^|\s)(?:بملك|ملك|بم)(?:\s+(?!ش[\s.]|شارع|بجوار|امام|أمام|خلف|[-–])\S+){1,3}/g;
+/** "ش" standing for "شارع" (street), alone or after a house number. */
+const STREET_LETTER = /(^|[\s\-–.,،\d])ش\s*\.?(?=[\s\d])/g;
+
+/** The sheet's address as a person would say it: its symbols and the landlord's name out, "ش" written "شارع". */
+export function shopAddressWords(sheetAddress: string): string {
+  return withoutSheetSymbols(sheetAddress).replace(LANDLORD, " ").replace(STREET_LETTER, "$1شارع ").replace(/\s+/g, " ").trim();
+}
+
+/**
+ * What Google is asked for one shop (owner, 17 Dec 2026: "use the address + pharmacy name + sos normalizer to
+ * know the brick and area then region"). The brick is the one the Source of Sales normalizer settled; the region
+ * is the governorate (in Arabic) that brick's centre stands in. Naming it and writing the sheet's shorthand out
+ * placed 79 of the 249 known shops where name, address and brick alone placed 68, as accurately.
+ *
+ * Measured the same day and left out: naming the area's town as well (3 more of 157, one of them right), and
+ * the normalizer's own reading of the address in place of the filed brick (it differs on 3 of 249, and one of
+ * those 3 is nearer the shop).
+ */
+export function shopAddressQuery(sheet: SheetPharmacy, governorate: string | null): string {
+  const name = shopDisplayName(sheet.name).replace(/^صيدلي[ةه]\s*/, "");
+  const brick = sheet.brickName.split(/\s+-\s*/)[0];
+  const parts = [`صيدلية ${name}`, shopAddressWords(sheet.address), brick, governorate ? `محافظة ${governorate}` : "", "مصر"];
+  return parts.filter(Boolean).join("، ").replace(/\s+/g, " ").trim();
 }
 
 /** Whether the address led to a place of business near the shop's brick, so its listing is worth reading. */
@@ -105,8 +129,12 @@ function isNearItsBrick(sheet: SheetPharmacy, point: { lat: number; lng: number 
   return haversineKm({ latitude: point.lat, longitude: point.lng }, sheet.brickCentre) <= MAX_MATCH_FROM_BRICK_KM;
 }
 
+function withoutSheetSymbols(text: string): string {
+  return text.replace(/[$*#@+=~^|\\]+/g, " ");
+}
+
 /** The shop's name as the rep reads it: without the sheet's payment and channel marks or its symbols. */
 export function shopDisplayName(sheetName: string): string {
-  const words = sheetName.replace(/[$*#@+=~^|\\]+/g, " ").split(/\s+/).filter((word) => word && !SHEET_NAME_MARKS.has(word));
+  const words = withoutSheetSymbols(sheetName).split(/\s+/).filter((word) => word && !SHEET_NAME_MARKS.has(word));
   return words.join(" ").replace(/^[\s\-–—_]+|[\s\-–—_]+$/g, "") || sheetName.trim();
 }

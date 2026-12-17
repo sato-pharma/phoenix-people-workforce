@@ -31290,11 +31290,21 @@ CREATE FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit
     order by s.book, s.code_key, char_length(s.distributor_code), s.distributor_code
   ),
   ranked as (
-    select s.*, row_number() over (partition by s.brick_id order by s.times desc, s.book, s.code_key) as place_in_brick
+    select s.*, row_number() over (partition by w.asked_before, s.brick_id order by s.times desc, s.book, s.code_key) as place_in_brick,
+      w.asked_before
     from shops s
     left join public.distributor_shop_locations l on l.book = s.book and l.code_key = s.code_key
-    where l.book is null
-      or l.sheet_name <> s.customer_name or l.sheet_address <> s.address or l.brick_id <> s.brick_id
+    cross join lateral (
+      select l.book is not null and l.sheet_name = s.customer_name and l.sheet_address = s.address and l.brick_id = s.brick_id as asked_before
+    ) w
+    where not w.asked_before
+      -- Answered "no" before the question named the governorate: asked once more. Only in a later month than
+      -- the first time, because the month's allowance is counted from the one row a shop has.
+      or (
+        l.verdict in ('address_not_found', 'not_a_shop', 'another_name', 'far_from_brick')
+        and l.looked_up_at < timestamptz '2026-12-17 03:00:00+00'
+        and now() >= timestamptz '2027-01-01 00:00:00+02'
+      )
   )
   select k.book, k.code_key, k.distributor_code, k.customer_code, k.customer_name, k.address,
     k.brick_id, bk.brick_name, g.latitude, g.longitude
@@ -31308,7 +31318,8 @@ CREATE FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit
     limit 1
   ) g on true
   -- Every brick gets its best customers first; a brick with more PM customers goes deeper, sooner.
-  order by k.place_in_brick / sqrt(k.customers::numeric), k.brick_id, k.book, k.code_key
+  -- A shop never asked about always comes before one asked again.
+  order by k.asked_before, k.place_in_brick / sqrt(k.customers::numeric), k.brick_id, k.book, k.code_key
   limit greatest(0, least(p_limit, 10000));
 $$;
 
@@ -31318,7 +31329,7 @@ ALTER FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit 
 -- Name: FUNCTION phx_distributor_shops_to_locate(p_periods text[], p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) IS 'The Ibn Sina and Pharma Overseas pharmacies that bought in these months and whose sheet address nobody has looked up yet, in the bricks with PM customers, the most useful first.';
+COMMENT ON FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) IS 'The Ibn Sina and Pharma Overseas pharmacies that bought in these months and whose sheet address nobody has looked up yet, in the bricks with PM customers, the most useful first; then, from January 2027, those answered no before the question named the governorate.';
 
 --
 -- Name: phx_drop_monthly_targets(text, text, text); Type: FUNCTION; Schema: public; Owner: postgres

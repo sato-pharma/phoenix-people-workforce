@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { PHARMACY_LINK_RADIUS_METERS, recommendPharmacies, type PharmacySighting } from "../src/lib/phoenix-crm/customer-potential-rules.ts";
+import { governorateArForPlace } from "../src/lib/hiring-pack/national-id.ts";
 import type { OrgSeat } from "../src/lib/phoenix-crm/scope.ts";
 import type { PhoenixCrmViewer } from "../src/lib/phoenix-crm/server/access.ts";
 import { linkCustomerPharmacies, loadPharmacySightings, sheetShopSightings } from "../src/lib/phoenix-crm/server/customer-potential.ts";
@@ -8,6 +10,8 @@ import type { SheetPharmacy } from "../src/lib/venues/distributor-address-pin.ts
 import {
   bookOf,
   SHOP_LOOKUPS_A_MONTH,
+  shopAddressQuery,
+  shopAddressWords,
   shopDisplayName,
   shopLinkKey,
   verdictFromTheAddress,
@@ -113,6 +117,24 @@ function theRule() {
   assert.deepEqual(buyingMonths(new Date("2026-12-31T22:30:00Z")), ["2026-12", "2026-11", "2026-10"], "it is already January in Cairo");
 }
 
+/** "use the address + pharmacy name + sos normalizer to know the brick and area then region" (owner, 17 Dec 2026). */
+function theQuestionNamesTheBrickAndTheRegion() {
+  assert.equal(
+    shopAddressQuery(sheet({ address: "2ش النصر $ بملك حسن على", brickName: "مدينة قنا - Qena 1", name: "صيدلية الامل - دشنا ن" }), "قنا"),
+    "صيدلية الامل - دشنا، 2شارع النصر، مدينة قنا، محافظة قنا، مصر",
+    "🔴 the shop, its address, its brick and its region, without the sheet's marks, the landlord or the area's code name",
+  );
+  assert.equal(shopAddressQuery(sheet(), null), "صيدلية ص يوسف سمير، 12 شارع النصر، مدينة نصر، مصر", "a brick on no district names no region, and never an empty one");
+  assert.equal(shopAddressWords("عمارة 4 بملك حسن شارع الجيش"), "عمارة 4 شارع الجيش", "🔴 a landlord's name never takes the street after it along");
+  assert.equal(shopAddressWords("المشير - شبرا"), "المشير - شبرا", "a ش inside a word is a letter, not a street");
+
+  const districts = (JSON.parse(readFileSync(new URL("../src/lib/geo/egypt-districts.generated.json", import.meta.url), "utf8")) as { districts: { governorate: string }[] }).districts;
+  const governorates = [...new Set(districts.map((district) => district.governorate))];
+  assert.equal(governorates.length, 27);
+  assert.deepEqual(governorates.filter((name) => !governorateArForPlace(name)), [], "🔴 every governorate of the official map has its Arabic name, Menoufia (\"Monufia\" there) included");
+  assert.equal(new Set(governorates.map((name) => governorateArForPlace(name))).size, 27, "and no two share one");
+}
+
 const asking = (rows: Row[]) => ({ phx_distributor_shops_to_locate: (args: Record<string, unknown>) => rows.slice(0, Number(args.p_limit)) });
 
 async function oneShopIsAskedOnceAndTheAnswerIsKept() {
@@ -127,7 +149,7 @@ async function oneShopIsAskedOnceAndTheAnswerIsKept() {
     assert.deepEqual([result.asked, result.leftThisMonth], [2, SHOP_LOOKUPS_A_MONTH - 2], "the hospital is settled by the sheet and costs nothing");
     assert.equal(writesTo(seen, TABLE).length, 3, "a no is kept as well, so it is never asked again");
   });
-  assert.match(asked.address[0], /يوسف سمير 12 ش النصر مدينة نصر/, "the shop and its address are asked together");
+  assert.equal(asked.address[0], "صيدلية ص يوسف سمير، 12 شارع النصر، مدينة نصر، محافظة القاهرة، مصر", "🔴 the shop and its address are asked together, with the region its brick's centre stands in");
   assert.deepEqual(asked.listing, ["g1"], "a street costs no second question");
   const rows = new Map(world.tables[TABLE].map((row) => [row.code_key, row]));
   assert.equal(rows.get("12345")!.google_place_id, "g1");
@@ -316,6 +338,7 @@ async function theRepLinksAShopOfTheSheet() {
 
 export async function runDistributorShopLocationTests(): Promise<void> {
   theRule();
+  theQuestionNamesTheBrickAndTheRegion();
   await oneShopIsAskedOnceAndTheAnswerIsKept();
   await theMonthsFreeAllowanceIsNeverPassed();
   await aFailedLookupIsKeptNowhere();
