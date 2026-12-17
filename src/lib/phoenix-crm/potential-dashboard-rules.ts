@@ -14,8 +14,8 @@
  * Pure — no read and no server import — because the screen's own component reads it.
  */
 
-import { PHARMACY_LINKS_MIN, type PotentialBoardAudience, type PotentialBoardPharmacy, type PotentialBoardPharmacyRow, type PotentialEntry } from "@/lib/phoenix-crm/customer-potential-rules";
-import { addDays, readPeriodChoice, type PotentialDays, type PotentialPeriod, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
+import { PHARMACY_LINKS_MIN, PHARMACY_SOURCES, type PharmacySource, type PotentialBoardAudience, type PotentialBoardPharmacy, type PotentialBoardPharmacyRow, type PotentialEntry } from "@/lib/phoenix-crm/customer-potential-rules";
+import { addDays, everyDay, readPeriodChoice, type PotentialDays, type PotentialPeriod, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
 
 /** How far a customer has come. One stage each, so the four counts always add up to the customers. */
 export type PotentialStage = "filled" | "ready" | "started" | "untouched";
@@ -130,12 +130,13 @@ export function teamsOf(territories: ReadonlyArray<PotentialTeam>): PotentialTea
   return [...teams.values()].sort((left, right) => left.lineName.localeCompare(right.lineName) || left.teamName.localeCompare(right.teamName));
 }
 
-export type PotentialOrder = "filled" | "behind" | "ready" | "rx";
+export type PotentialOrder = "filled" | "behind" | "ready" | "hand" | "rx";
 
 export const POTENTIAL_ORDERS: ReadonlyArray<{ value: PotentialOrder; label: string }> = [
   { value: "filled", label: "Most filled first" },
   { value: "behind", label: "Least filled first" },
   { value: "ready", label: "Most ready to fill first" },
+  { value: "hand", label: "Most added by hand first" },
   { value: "rx", label: "Most prescriptions first" },
 ];
 
@@ -147,6 +148,7 @@ export function orderPotential<T extends PotentialCounts>(rows: ReadonlyArray<T>
     filled: (left, right) => share(right) - share(left) || pharmacyShare(right) - pharmacyShare(left),
     behind: (left, right) => share(left) - share(right) || pharmacyShare(left) - pharmacyShare(right),
     ready: (left, right) => right.ready - left.ready || share(left) - share(right),
+    hand: (left, right) => everyDay(right.days).byHand - everyDay(left.days).byHand || pharmacyShare(right) - pharmacyShare(left),
     rx: (left, right) => right.totalRx - left.totalRx || share(right) - share(left),
   };
   return [...rows].sort((left, right) => by[order](left, right) || nameOf(left).localeCompare(nameOf(right)));
@@ -164,6 +166,8 @@ export type PotentialQuery = PotentialChoice &
     view: PotentialView;
     by: PotentialListBy;
     stage: PotentialStage | null;
+    /** Only what was chosen from the system's list, or only what was added by hand. */
+    source: PharmacySource | null;
     find: string;
     page: number;
   };
@@ -189,6 +193,7 @@ export function readPotentialQuery(params: RawParams): PotentialQuery {
     rep: one("rep"),
     ...readPeriodChoice({ period: one("period"), from: one("from"), to: one("to"), days: raw("days") }),
     stage: POTENTIAL_STAGES.some((entry) => entry.value === stage) ? (stage as PotentialStage) : null,
+    source: PHARMACY_SOURCES.find((entry) => entry.value === one("source"))?.value ?? null,
     find: (one("find") ?? "").slice(0, FIND_MAX),
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
@@ -205,6 +210,7 @@ export function potentialQueryString(query: Partial<PotentialQuery>): string {
   if (query.view === "detailed") {
     if (query.by === "pharmacy") params.set("by", "pharmacy");
     if (query.stage && query.by !== "pharmacy") params.set("stage", query.stage);
+    if (query.source) params.set("source", query.source);
     if (query.find) params.set("find", query.find);
     if (query.page && query.page > 1) params.set("page", String(query.page));
   }

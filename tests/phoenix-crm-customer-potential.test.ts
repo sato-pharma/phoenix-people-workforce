@@ -52,9 +52,11 @@ import {
 import {
   dayRows,
   daysWorked,
+  everyDay,
   orderProgress,
   periodOf,
   periodText,
+  pharmaciesFrom,
   pressDay,
   progressIn,
   readPeriodChoice,
@@ -148,8 +150,8 @@ function theRules() {
   potentials.set("c4", [{ family: "Saginkgo", rxPerMonth: 5 }, { family: "Royafloxacin", rxPerMonth: 2 }]);
   const rows = potentialByPharmacy(
     [
-      ...["c1", "c2", "c3", "c4"].map((id) => ({ pharmacyKey: "p1", pharmacyName: "Downstairs", satoCode: null, customerId: id, customerName: id, repName: null })),
-      { pharmacyKey: "p1", pharmacyName: "Downstairs", satoCode: "DOP-000009", customerId: "c1", customerName: "c1", repName: null },
+      ...["c1", "c2", "c3", "c4"].map((id) => ({ pharmacyKey: "p1", pharmacyName: "Downstairs", satoCode: null, customerId: id, customerName: id, repName: null, byHand: false })),
+      { pharmacyKey: "p1", pharmacyName: "Downstairs", satoCode: "DOP-000009", customerId: "c1", customerName: "c1", repName: null, byHand: false },
     ],
     potentials,
   );
@@ -359,11 +361,11 @@ function theField() {
       { customer_id: "c7", seat_id: "r4", product_family: "Lacto", rx_per_month: 0, entered_at: "2026-12-17T10:00:00Z" },
     ],
     links: [
-      { customer_id: "c1", seat_id: "r1", pharmacy_key: "p1", pharmacy_name: "Downstairs", direct_order: false, sato_code: null, linked_at: "2026-12-13T10:00:00Z" },
-      { customer_id: "c1", seat_id: "r1", pharmacy_key: "p2", pharmacy_name: "Corner", direct_order: false, sato_code: null, linked_at: "2026-12-13T10:00:00Z" },
-      { customer_id: "c2", seat_id: "r1", pharmacy_key: "p1", pharmacy_name: "Downstairs", direct_order: false, sato_code: null, linked_at: "2026-12-13T10:00:00Z" },
-      { customer_id: "c2", seat_id: "r1", pharmacy_key: "p2", pharmacy_name: "Corner", direct_order: true, sato_code: "DOP-000009", linked_at: "2026-12-13T10:00:00Z" },
-      { customer_id: "c3", seat_id: "r1", pharmacy_key: "p3", pharmacy_name: "Waiting", direct_order: true, sato_code: null, linked_at: "2026-12-13T10:00:00Z" },
+      { customer_id: "c1", seat_id: "r1", pharmacy_key: "p1", pharmacy_name: "Downstairs", direct_order: false, sato_code: null, origin: "recommended", linked_at: "2026-12-13T10:00:00Z" },
+      { customer_id: "c1", seat_id: "r1", pharmacy_key: "p2", pharmacy_name: "Corner", direct_order: false, sato_code: null, origin: "manual", linked_at: "2026-12-13T10:00:00Z" },
+      { customer_id: "c2", seat_id: "r1", pharmacy_key: "p1", pharmacy_name: "Downstairs", direct_order: false, sato_code: null, origin: "recommended", linked_at: "2026-12-13T10:00:00Z" },
+      { customer_id: "c2", seat_id: "r1", pharmacy_key: "p2", pharmacy_name: "Corner", direct_order: true, sato_code: "DOP-000009", origin: "recommended", linked_at: "2026-12-13T10:00:00Z" },
+      { customer_id: "c3", seat_id: "r1", pharmacy_key: "p3", pharmacy_name: "Waiting", direct_order: true, sato_code: null, origin: "manual", linked_at: "2026-12-13T10:00:00Z" },
     ],
   };
   const nameIt = (hrId: string) => names[hrId] ?? hrId;
@@ -486,9 +488,39 @@ function theDashboardDetail() {
   assert.equal(ask({ by: "pharmacy", period: "days", days: "2026-12-17" }).total, 0);
 
   assert.deepEqual(pageOf([1, 2, 3, 4, 5], 9, 2), { rows: [5], page: 3, pages: 3, total: 5 }, "a page past the end answers the last one");
-  const address = potentialQueryString(readPotentialQuery({ view: "detailed", line: "CNS", team: "dm1", stage: "ready", find: "منى", page: "3" }));
-  assert.deepEqual(readPotentialQuery(Object.fromEntries(new URLSearchParams(address))), { view: "detailed", by: "customer", line: "CNS", team: "dm1", rep: null, period: "all", from: null, to: null, days: [], stage: "ready", find: "منى", page: 3 }, "an address opens the list it was copied from");
+  const address = potentialQueryString(readPotentialQuery({ view: "detailed", line: "CNS", team: "dm1", stage: "ready", source: "hand", find: "منى", page: "3" }));
+  assert.deepEqual(readPotentialQuery(Object.fromEntries(new URLSearchParams(address))), { view: "detailed", by: "customer", line: "CNS", team: "dm1", rep: null, period: "all", from: null, to: null, days: [], stage: "ready", source: "hand", find: "منى", page: 3 }, "an address opens the list it was copied from");
   assert.equal(potentialQueryString(readPotentialQuery({ view: "x", stage: "x", page: "-2" })), "", "nonsense is the plain summary");
+}
+
+/** "must be able to know the pharmacies chosen from the system reccomeend and the pharmacies aadded by hand" (owner, 17 Dec 2026). */
+function theSystemsPharmaciesAndTheOnesAddedByHand() {
+  const { places, reps, rows, nameIt, states, territories } = theField();
+  const one = territories.find((row) => row.seatId === "r1")!;
+  const from = pharmaciesFrom(everyDay(one.days));
+  assert.deepEqual(from, { system: 3, hand: 2 }, "🔴 the rep's pharmacies are split by how each was added, the one waiting for its Sato code included");
+  assert.equal(from.system + from.hand, 4 + 1, "the two parts are the linked and the waiting together");
+  assert.deepEqual(pharmaciesFrom(progressIn(one.days, ["2026-12-13"])), from);
+  assert.deepEqual(pharmaciesFrom(progressIn(one.days, ["2026-12-17"])), { system: 0, hand: 0 }, "a day with no pharmacy added has none of either");
+  assert.equal(orderPotential(workingTerritories(territories), "hand", (row) => row.repName ?? "")[0].seatId, "r1");
+
+  const board = buildPotentialBoard({ audience: "company", seats: reps, ...rows, repNameOf: (hrId) => (hrId ? nameIt(hrId) : null) });
+  const ahmed = board.customers.find((row) => row.customerId === "c1")!;
+  assert.deepEqual(ahmed.pharmacies.map((pharmacy) => [pharmacy.name, pharmacy.byHand]), [["Downstairs", false], ["Corner", true]], "each pharmacy says how it was added");
+  const corner = board.pharmacies.find((row) => row.pharmacyKey === "p2")!;
+  assert.deepEqual(corner.customers.map((customer) => [customer.customerName, customer.byHand]), [["Ahmed", true], ["Mona", false]], "added by hand for one customer, then chosen from the list for another");
+
+  const ask = (params: Record<string, string>) => {
+    const query = readPotentialQuery({ view: "detailed", ...params });
+    return buildDetailed({ query, period: periodOf(query, "2026-12-18"), places, customers: rows.customers, links: rows.links, states, board });
+  };
+  assert.deepEqual(ask({ source: "hand" }).customers.map((row) => row.customerName), ["Ahmed", "Sara"], "🔴 only the customers given a pharmacy by hand");
+  assert.deepEqual(ask({ source: "hand" }).stages, { filled: 1, ready: 0, started: 1, untouched: 0 }, "the stages count the same customers as the list");
+  assert.deepEqual(ask({ source: "system" }).customers.map((row) => row.customerName), ["Ahmed", "Mona"]);
+  assert.equal(ask({ source: "hand", period: "days", days: "2026-12-17" }).total, 0, "a potential filled that day is not a pharmacy added that day");
+  assert.deepEqual(ask({ by: "pharmacy", source: "hand" }).pharmacies.map((row) => row.pharmacyName), ["Corner"], "one still waiting for its Sato code is on no pharmacy row");
+  assert.deepEqual(ask({ by: "pharmacy", source: "system" }).pharmacies.map((row) => row.pharmacyName).sort(), ["Corner", "Downstairs"]);
+  assert.equal(readPotentialQuery({ view: "detailed", source: "guess" }).source, null);
 }
 
 /** The Excel file opens each line with the screen's own summary. */
@@ -503,6 +535,21 @@ async function theWorkbookCarriesTheSummary() {
   assert.ok(!text.includes(40), "🔴 the vacant territory's prescriptions are in no total");
   const daily = (workbook.getWorksheet("CNS daily")!.getSheetValues() as unknown[][]).flat().filter((value) => value !== undefined && value !== null);
   for (const expected of ["CNS · day by day · Thu 17 Dec, Fri 18 Dec 2026", "Thu 17 Dec 2026", "1 of 2", "2 of 2", "Rep Two"]) assert.ok(daily.includes(expected), `the daily sheet says "${expected}"`);
+  const headed = (name: string, header: string, value: (row: ExcelJS.Row, at: number) => void) => {
+    const sheet = workbook.getWorksheet(name)!;
+    let at = 0;
+    sheet.eachRow((row) => {
+      if (at > 0) value(row, at);
+      else row.eachCell((cell, column) => { if (cell.value === header) at = column; });
+    });
+    assert.ok(at > 0, `${name} has a "${header}" column`);
+  };
+  const byHand: unknown[] = [];
+  headed("CNS summary", "Pharmacies added by hand", (row, at) => { if (row.values && (row.values as unknown[]).includes("Rep One")) byHand.push(row.getCell(at).value); });
+  assert.deepEqual(byHand, [2], "🔴 the rep's row says how many pharmacies were added by hand");
+  headed("CNS daily", "Pharmacies from the system", () => undefined);
+  const customers = (workbook.getWorksheet("CNS customers")!.getSheetValues() as unknown[][]).flat();
+  assert.ok(customers.includes("Downstairs (from the system) · Corner (added by hand)"), "each pharmacy says how it was added");
 }
 
 function theScreensHoldTheirGates() {
@@ -657,6 +704,7 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theDashboardSummary();
   theDailyProgress();
   theDashboardDetail();
+  theSystemsPharmaciesAndTheOnesAddedByHand();
   await theWorkbookCarriesTheSummary();
   theScreensHoldTheirGates();
   atLeastTwoPharmaciesBeforeThePotential();

@@ -86,7 +86,7 @@ export function CustomerPotentialBoardView({ dashboard, exportHref }: { dashboar
             <CrmChoice
               columns={2}
               label="View"
-              onChange={(view) => open({ view, by: "customer", stage: null, find: "", page: 1 })}
+              onChange={(view) => open({ view, by: "customer", stage: null, source: null, find: "", page: 1 })}
               options={[
                 { value: "summary", label: "Summary" },
                 { value: "detailed", label: "Detailed" },
@@ -141,7 +141,8 @@ export function CustomerPotentialBoardView({ dashboard, exportHref }: { dashboar
             choice={choice}
             onChoose={choose}
             onDays={choose}
-            onOpenRep={(rep) => open({ view: "detailed", rep, by: "customer", stage: null, find: "", page: 1 })}
+            onOpenRep={(rep) => open({ view: "detailed", rep, by: "customer", stage: null, source: null, find: "", page: 1 })}
+            onOpenSource={(source) => open({ view: "detailed", by: "customer", stage: null, source, find: "", page: 1 })}
             period={periodOf(days, today)}
             territories={chosen}
             today={today}

@@ -8,7 +8,7 @@
  */
 
 import { forbiddenError } from "@/lib/http/api-errors";
-import type { PotentialBoardView } from "@/lib/phoenix-crm/customer-potential-rules";
+import { isAddedByHand, isPharmacyLinked, type PotentialBoardView } from "@/lib/phoenix-crm/customer-potential-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import {
   choiceInReach,
@@ -22,9 +22,10 @@ import {
   type PotentialQuery,
   type PotentialStage,
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
-import { addDays, hasProgress, periodOf, progressIn, type PotentialDays, type PotentialPeriod } from "@/lib/phoenix-crm/potential-progress-rules";
+import { addDays, everyDay, hasProgress, periodOf, pharmaciesFrom, progressIn, type PotentialDays, type PotentialPeriod } from "@/lib/phoenix-crm/potential-progress-rules";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { boardSeats, buildPotentialBoard, POTENTIAL_BOARD_AUDIENCE, potentialBoardAudience, readPotentialRows } from "@/lib/phoenix-crm/server/customer-potential-board";
+import { textOrNull } from "@/lib/phoenix-crm/server/db";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
 import { cairoDay, countTerritories, customerStates, peopleToName, placesOf, type CustomerState } from "@/lib/phoenix-crm/server/potential-territories";
 
@@ -42,6 +43,7 @@ function found(typed: string): (...texts: Array<string | null | undefined>) => b
  * The detailed list: EVERY customer of the choice, the untouched ones included, or the pharmacies linked to them. The
  * filled rows come from `buildPotentialBoard`, the workbook's own builder, so the screen and the file name one figure.
  * With a period, only the customers with progress in it (or the pharmacies linked in it), each shown as it stands now.
+ * With a source, only the ones given a pharmacy that way, in those days when days are picked.
  */
 export function buildDetailed(input: {
   query: PotentialQuery;
@@ -53,7 +55,10 @@ export function buildDetailed(input: {
   board: Pick<PotentialBoardView, "customers" | "pharmacies">;
 }): PotentialDetailed {
   const { period, query } = input;
-  const inside = (state: CustomerState) => period === null || hasProgress(progressIn(state.days, period));
+  const inside = (state: CustomerState) => {
+    const added = period === null ? everyDay(state.days) : progressIn(state.days, period);
+    return (period === null || hasProgress(added)) && (query.source === null || pharmaciesFrom(added)[query.source] > 0);
+  };
   const match = found(query.find);
   const placeOf = new Map(input.places.map((place) => [place.seatId, place]));
   const stages: Record<PotentialStage, number> = { filled: 0, ready: 0, started: 0, untouched: 0 };
@@ -64,7 +69,11 @@ export function buildDetailed(input: {
   }
 
   if (query.by === "pharmacy") {
-    const linkedIn = period === null ? null : new Set(input.links.filter((link) => period.includes(cairoDay(link.linked_at) ?? "")).map((link) => String(link.pharmacy_key)));
+    const wanted = (link: Row) =>
+      isPharmacyLinked({ directOrder: link.direct_order === true, satoCode: textOrNull(link.sato_code) }) &&
+      (period === null || period.includes(cairoDay(link.linked_at) ?? "")) &&
+      (query.source === null || isAddedByHand(link.origin) === (query.source === "hand"));
+    const linkedIn = period === null && query.source === null ? null : new Set(input.links.filter(wanted).map((link) => String(link.pharmacy_key)));
     const rows = input.board.pharmacies.filter((row) => (linkedIn === null || linkedIn.has(row.pharmacyKey)) && match(row.pharmacyName, row.satoCode, ...row.customers.flatMap((customer) => [customer.customerName, customer.repName])));
     const { rows: pharmacies, ...rest } = pageOf(rows, query.page);
     return { period, days, stages, customers: [], pharmacies, ...rest };

@@ -11,8 +11,9 @@
 import { useMemo, useState } from "react";
 
 import { countText, dayLabel, percentText, plural } from "@/components/phoenix-crm/format";
-import { Asides, Bars, Figure, Headline, PotentialPanel, potentialTableClassName, ProductBars, ProductFigures, RepSquares, RowCard, RowName, Rung, type RepState } from "@/components/phoenix-crm/potential-parts";
+import { Asides, Bars, Figure, Headline, PharmaciesAdded, pharmaciesAddedText, PharmacySourceSplit, PotentialPanel, potentialTableClassName, ProductBars, ProductFigures, RepSquares, RowCard, RowName, Rung, waitingText, type RepState } from "@/components/phoenix-crm/potential-parts";
 import { CrmCardsOnPhone, CrmSelect, CrmShowMore, CrmTable, crmTdClassName, crmThClassName } from "@/components/phoenix-crm/ui";
+import type { PharmacySource } from "@/lib/phoenix-crm/customer-potential-rules";
 import { filledShare, sumPotential, teamsOf, type PotentialChoice, type PotentialTerritory } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import {
   dayRows,
@@ -30,10 +31,6 @@ import {
 } from "@/lib/phoenix-crm/potential-progress-rules";
 
 type ProgressRow = { key: string; name: string; notes: string[]; progress: PotentialProgress; onOpen: () => void };
-
-function waitingText(waiting: number): string | null {
-  return waiting > 0 ? `${countText(waiting)} more waiting for a Sato code` : null;
-}
 
 const NO_PRODUCT = "None";
 
@@ -84,16 +81,17 @@ function ProgressTable({ first, open, rows }: { first: string; open: string; row
             open={open}
             state={stateOf(row.progress)}
           >
-            {row.progress.totalRx > 0 || row.progress.waiting > 0 ? (
+            {row.progress.totalRx > 0 || pharmaciesAddedText(row.progress) ? (
               <>
                 {row.progress.totalRx > 0 ? <ProductFigures none={NO_PRODUCT} potential={row.progress.potential} /> : null}
                 {row.progress.waiting > 0 ? <p className="mt-1 break-words font-semibold text-slate-500">{waitingText(row.progress.waiting)}</p> : null}
+                {pharmaciesAddedText(row.progress) ? <p className="mt-1 break-words font-semibold text-slate-500">{pharmaciesAddedText(row.progress)}</p> : null}
               </>
             ) : null}
           </RowCard>
         ))}
       </CrmCardsOnPhone>
-      <CrmTable className={potentialTableClassName} columns={["23%", "13%", "12%", "14%", "27%", "11%"]}>
+      <CrmTable className={potentialTableClassName} columns={["23%", "12%", "13%", "13%", "28%", "11%"]}>
         <thead>
           <tr>
             <th className={crmThClassName}>{first}</th>
@@ -120,8 +118,7 @@ function ProgressTable({ first, open, rows }: { first: string; open: string; row
                 <Figure value={row.progress.withPharmacies} />
               </td>
               <td className={`${crmTdClassName} text-right`}>
-                <Figure value={row.progress.links} />
-                {row.progress.waiting > 0 ? <span className="block text-xs font-semibold text-slate-500">{waitingText(row.progress.waiting)}</span> : null}
+                <PharmaciesAdded progress={row.progress} />
               </td>
               <td className={crmTdClassName}>
                 <ProductFigures none={NO_PRODUCT} potential={row.progress.potential} />
@@ -179,6 +176,7 @@ export function PeriodSummary({
   onChoose,
   onDays,
   onOpenRep,
+  onOpenSource,
   period,
   territories,
   today,
@@ -188,6 +186,7 @@ export function PeriodSummary({
   onChoose: (next: Partial<PotentialChoice>) => void;
   onDays: (next: PotentialPeriodChoice) => void;
   onOpenRep: (seatId: string) => void;
+  onOpenSource: (source: PharmacySource) => void;
   period: PotentialPeriod;
   territories: ReadonlyArray<PotentialTerritory>;
   today: string;
@@ -267,6 +266,7 @@ export function PeriodSummary({
               />
             ) : null
           }
+          sources={<PharmacySourceSplit onOpen={onOpenSource} progress={added} title="Pharmacies added" />}
         />
       </PotentialPanel>
       {several ? <DailyProgress key={period.join()} onDay={(day) => onDays(oneDay(day, today))} period={period} territories={territories} today={today} /> : null}
