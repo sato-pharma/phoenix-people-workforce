@@ -118,8 +118,6 @@ type EmployeePortalPageShellProps = {
 export function EmployeePortalPageShell({
   badge,
   children,
-  description,
-  descriptionClassName,
   disableErrorBoundary = false,
   errorBoundaryTitle,
   hero,
@@ -152,11 +150,6 @@ export function EmployeePortalPageShell({
               <h1 className="mt-3 max-w-4xl text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">
                 {title}
               </h1>
-              {description ? (
-                <p className={`mt-2 max-w-3xl text-sm font-semibold leading-6 text-slate-300 ${descriptionClassName ?? ""}`}>
-                  {description}
-                </p>
-              ) : null}
             </div>
           </div>
         </section>

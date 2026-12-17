@@ -141,6 +141,7 @@ export default async function EmployeePortalProfilePage() {
     phoenixCrm.myMap,
     phoenixCrm.farVisitWeek,
     phoenixCrm.customerPotential,
+    phoenixCrm.potentialSales,
   );
 
   const employmentRows: Array<{

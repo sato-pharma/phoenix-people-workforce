@@ -25,6 +25,7 @@ import {
 } from "@/lib/phoenix-crm/server/access";
 import { canReadFarVisitWeekReport } from "@/lib/phoenix-crm/server/far-visit-week-report";
 import { canReadPotentialBoard } from "@/lib/phoenix-crm/server/customer-potential-board";
+import { canReadPotentialSales } from "@/lib/phoenix-crm/server/potential-sales";
 
 /**
  * Has the module anything to say to this person — a territory to work, or a date to wait for?
@@ -69,6 +70,7 @@ export type PhoenixCrmSidebarEntries = {
   myMap: boolean;
   farVisitWeek: boolean;
   customerPotential: boolean;
+  potentialSales: boolean;
 };
 
 /** No row at all — what a failed, refused or seatless lookup answers. */
@@ -80,6 +82,7 @@ export const NO_PHOENIX_CRM_ENTRIES: PhoenixCrmSidebarEntries = {
   myMap: false,
   farVisitWeek: false,
   customerPotential: false,
+  potentialSales: false,
 };
 
 /**
@@ -115,6 +118,8 @@ export async function phoenixCrmSidebarEntries(access: AccessContext): Promise<P
       farVisitWeek: canReadFarVisitWeekReport(viewer),
       // The Customer potential board (owner, 13 Dec 2026) — the people he named, each in his own reach. The page's own predicate.
       customerPotential: canReadPotentialBoard(viewer),
+      // Potential vs sales (owner, 17 Dec 2026) — the board's readers and every rep for his own customers. The page's own predicate.
+      potentialSales: canReadPotentialSales(viewer),
       // No plan-switch answer here any more (2026-10-23): the Plans tab stopped reading it on 2026-10-17,
       // and asking it cost every district manager a third sequential wave on every portal page.
     };

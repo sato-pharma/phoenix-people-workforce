@@ -27746,6 +27746,86 @@ $$;
 ALTER FUNCTION public.phx_closing_corrections(p_period text) OWNER TO postgres;
 
 --
+-- Name: phx_closing_customer_products_for_pairs(text, text[], jsonb); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_closing_customer_products_for_pairs(p_line text, p_periods text[], p_pairs jsonb) RETURNS TABLE(period text, distributor_code text, code_key text, area_code text, brick_id text, product_code text, units numeric, value numeric)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '60s'
+    AS $_$
+  with wanted as materialized (
+    select distinct
+      upper(btrim(x.distributor_code)) as distributor_code,
+      regexp_replace(lower(regexp_replace(x.client_code, '\s+', '', 'g')), '^0+(?=.)', '') as code_key,
+      nullif(btrim(coalesce(x.brick_id, '')), '') as brick_id
+    from jsonb_to_recordset(coalesce(p_pairs, '[]'::jsonb)) as x(distributor_code text, client_code text, brick_id text)
+    where coalesce(btrim(x.distributor_code), '') <> ''
+      and coalesce(btrim(x.client_code), '') <> ''
+  ),
+  months as (
+    select distinct btrim(m) as period
+    from unnest(coalesce(p_periods, array[]::text[])) as m
+    where btrim(m) ~ '^[0-9]{4}-[0-9]{2}$'
+  ),
+  price as materialized (
+    select c.code, mo.period,
+           coalesce(
+             (select h.factory_price from public.source_of_sales_product_price_history h
+               where upper(btrim(h.product_code)) = c.code and h.effective_period <= mo.period
+               order by h.effective_period desc limit 1),
+             (select pr.factory_price from public.source_of_sales_products pr
+               where upper(btrim(pr.product_code)) = c.code limit 1)
+           ) as factory_price
+    from (
+      select upper(btrim(pm.product_code)) as code from public.source_of_sales_products pm
+      union
+      select upper(btrim(ph.product_code)) as code from public.source_of_sales_product_price_history ph
+    ) c
+    cross join months mo
+  ),
+  rows_in as (
+    select f.period,
+           upper(btrim(f.distributor_code)) as distributor_code,
+           regexp_replace(lower(regexp_replace(f.client_code, '\s+', '', 'g')), '^0+(?=.)', '') as code_key,
+           coalesce(nullif(f.area_code, ''), cm.area_code) as area_code,
+           coalesce(nullif(f.brick_id, ''), cm.brick_id) as brick_id,
+           upper(btrim(f.product_code)) as product_code,
+           f.total_qty as units,
+           case when coalesce(f.is_direct, false) then coalesce(f.direct_value, 0)
+                else f.effective_units * coalesce(pp.factory_price, 0) end as value
+    from public.source_of_sales_fact_rollup f
+    join months mo on mo.period = f.period
+    join public.source_of_sales_import_batches b on b.id = f.batch_id and b.status = 'validated'
+    left join price pp on pp.code = upper(btrim(f.product_code)) and pp.period = f.period
+    left join public.source_of_sales_customer_map cm
+      on cm.distributor_code = f.distributor_code and cm.customer_code = f.client_code and cm.active
+    where lower(btrim(f.official_line)) = lower(btrim(p_line))
+      and f.client_code is not null
+      and upper(btrim(coalesce(f.product_code, ''))) not in ('LA003', 'LA004', 'SS001')
+      and upper(btrim(f.distributor_code)) in (select w.distributor_code from wanted w)
+      and regexp_replace(lower(regexp_replace(f.client_code, '\s+', '', 'g')), '^0+(?=.)', '') in (select w.code_key from wanted w)
+  )
+  select r.period, r.distributor_code, r.code_key, r.area_code, r.brick_id, r.product_code, sum(r.units), sum(r.value)
+  from rows_in r
+  where exists (
+    select 1 from wanted w
+    where w.distributor_code = r.distributor_code
+      and w.code_key = r.code_key
+      and (w.brick_id is null or w.brick_id = r.brick_id)
+  )
+  group by r.period, r.distributor_code, r.code_key, r.area_code, r.brick_id, r.product_code;
+$_$;
+
+ALTER FUNCTION public.phx_closing_customer_products_for_pairs(p_line text, p_periods text[], p_pairs jsonb) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_closing_customer_products_for_pairs(p_line text, p_periods text[], p_pairs jsonb); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_closing_customer_products_for_pairs(p_line text, p_periods text[], p_pairs jsonb) IS 'Potential against sales: the Monthly Closing''s own customer rows (phx_closing_customers'' rules) with the product kept, for each month in p_periods, narrowed to the distributor code pairs in p_pairs ([{distributor_code, client_code, brick_id?}]). A code matches without its leading zeros. Pass the line as the closing names it (''anti infective'', never ''anti_infective''). See supabase/migrations/20261217063635_closing_customer_products_for_pairs.sql.';
+
+--
 -- Name: phx_closing_customers(text, text); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
@@ -109329,6 +109409,13 @@ GRANT ALL ON FUNCTION public.phx_closing_channel_totals(p_line text, p_periods t
 
 REVOKE ALL ON FUNCTION public.phx_closing_corrections(p_period text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_closing_corrections(p_period text) TO service_role;
+
+--
+-- Name: FUNCTION phx_closing_customer_products_for_pairs(p_line text, p_periods text[], p_pairs jsonb); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_closing_customer_products_for_pairs(p_line text, p_periods text[], p_pairs jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_closing_customer_products_for_pairs(p_line text, p_periods text[], p_pairs jsonb) TO service_role;
 
 --
 -- Name: FUNCTION phx_closing_customers(p_line text, p_period text); Type: ACL; Schema: public; Owner: postgres

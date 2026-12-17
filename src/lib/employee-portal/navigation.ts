@@ -196,6 +196,8 @@ export type EmployeePortalNavVisibility = {
    * 13 Dec 2026). Not a role test: `phoenixCrmSidebarEntries` answers it with `canReadPotentialBoard`, the page's own gate.
    */
   showCustomerPotentialTab?: boolean;
+  /** Potential vs sales (owner, 17 Dec 2026), answered by the page's own `canReadPotentialSales`. */
+  showPotentialSalesTab?: boolean;
   // Sales Intelligence (Product / Group Product Managers): line- or product-scoped
   // analytics surfaces that mirror the admin dashboards inside the employee portal.
   showRoiIntelligenceTab?: boolean;
@@ -650,6 +652,7 @@ export function resolveEmployeePortalNavVisibility(
   hasMyMap?: boolean,
   hasFarVisitWeek?: boolean,
   hasCustomerPotential?: boolean,
+  hasPotentialSales?: boolean,
 ): EmployeePortalNavVisibility {
   const resolvedRole = resolvePortalRole(roleLabel, accessRole);
   const normalizedLine = String(employeeLineName ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1090,6 +1093,8 @@ export function resolveEmployeePortalNavVisibility(
     showFarVisitWeekTab: hasFarVisitWeek === true,
     // And the Customer potential board (owner, 13 Dec 2026), answered by the page's own `canReadPotentialBoard`.
     showCustomerPotentialTab: hasCustomerPotential === true,
+    // And Potential vs sales (owner, 17 Dec 2026), answered by the page's own `canReadPotentialSales`.
+    showPotentialSalesTab: hasPotentialSales === true,
     showRoiIntelligenceTab,
     // Mirrors PORTAL_SOS_ACTION_ROLES (portal-sos-dashboard.ts). Medical Rep added 2026-09-14 (owner):
     // he sees his own area's pharmacy action lists only, never the distributor dashboard.

@@ -90,6 +90,8 @@ const MODULE_PLACEMENT: Readonly<Record<string, { icon: string; section: NativeM
   "/employee-portals/far-visit-week": { icon: "calendar-outline", section: "Phoenix CRM" },
   // Customer potential rides the same band, with its own flag (owner, 13 Dec 2026).
   "/employee-portals/customer-potential": { icon: "medkit-outline", section: "Phoenix CRM" },
+  // Potential vs sales rides the same band, with its own flag (owner, 17 Dec 2026).
+  "/employee-portals/potential-sales": { icon: "trending-up-outline", section: "Phoenix CRM" },
   // ── My Workspace ──────────────────────────────────────────────────────────────────────────────
   "/employee-portals/interview-calendar": { icon: "videocam-outline", section: "My Workspace" },
   "/employee-portals/organogram": { icon: "business-outline", section: "My Workspace" },

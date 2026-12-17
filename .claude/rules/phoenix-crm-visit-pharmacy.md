@@ -15,6 +15,14 @@ paths:
   - "src/lib/phoenix-crm/server/{customer-potential-board,customer-potential-workbook,potential-dashboard,potential-territories}.ts"
   - "src/components/phoenix-crm/{customer-potential-board-view,potential-summary,potential-detailed,potential-period,potential-progress}.tsx"
   - "tests/phoenix-crm-customer-potential.test.ts"
+  - "src/lib/phoenix-crm/potential-sales-rules.ts"
+  - "src/lib/phoenix-crm/server/potential-sales.ts"
+  - "src/lib/sales/closing-customer-products.ts"
+  - "src/components/phoenix-crm/potential-sales-view.tsx"
+  - "app/employee-portals/potential-sales/**"
+  - "app/(admin)/admin/phoenix-crm/potential-sales/**"
+  - "supabase/migrations/*closing_customer_products_for_pairs*"
+  - "tests/phoenix-crm-potential-sales.test.ts"
   - "src/lib/venues/distributor-shop-location*"
   - "scripts/locate-distributor-shops.ts"
   - "supabase/migrations/*distributor_shop_*"
@@ -42,6 +50,7 @@ Loaded because this session opened a file of this module (or the module-memory h
 - 🔒 **EVERY PHARMACY ON THE CUSTOMER POTENTIAL DASHBOARD SAYS HOW IT WAS ADDED: FROM THE SYSTEM'S LIST OR BY HAND** (owner, 17 Dec 2026: *"must be able to know the pharmacies chosen from the system … and the pharmacies … added by hand"*). Read the link's own `origin` (`isAddedByHand`), never `source_kind`, so a shop added by hand for one customer and chosen from the list for another is both. The two parts add up to linked plus waiting. On the summary, the day by day, the detailed list and its filter, the Excel file and the daily sheets; never on the rep's own page (Golden Rule 1). Pinned by `tests/phoenix-crm-customer-potential.test.ts`.
 - 🔒 **THE CUSTOMER POTENTIAL DASHBOARD COUNTS EXACTLY WHAT THE DAILY SHEETS COUNT, AND THE CEO READS IT** (owner, 17 Dec 2026: *"a dashboard for everydm and above … summarizef view and detailed one also sfe marketing and training"*). One page, two views, at `/employee-portals/customer-potential` and `/admin/phoenix-crm/customer-potential`: a Summary by line, district and rep, and a Detailed list of EVERY customer, the untouched ones included, 50 a page. `potentialBoardAudience` is the one gate: a sales manager his own team; the CEO, SFE, Marketing, Training and the Super Admin every line; the product people their line; a rep never. A territory with nobody on it is counted APART and is in no headline; "with pharmacies" is at least one LINKED pharmacy; a saved zero is filled; a customer counts once, on the Cairo day of the first figure. `countTerritories` is the one calculation behind the screen and the Excel summary. Pinned by `tests/phoenix-crm-customer-potential.test.ts`.
 - 🔒 **THE DASHBOARD'S DAILY PROGRESS: EACH PIECE OF WORK COUNTS ON ONE CAIRO CALENDAR DAY, SO THE DAYS ADD UP TO THE TOTALS** (owner, 17 Dec 2026: *"filter by day ot period no get daily progress"*, *"day or multiplr day"*). One day, several days with or without a gap, or a period, over both views and the Excel daily sheets. A pharmacy counts on `linked_at`, a figure on `entered_at`, a customer once ("filled" on the first figure's day, "given pharmacies" on the first linked one's). 🔴 A direct-order pharmacy waiting for its Sato code is said APART (`waiting`), in no linked count; it still shows the rep worked that day. A rep with nothing stays listed, with zeros. The address keeps the WORD ("today"), so a saved link never goes stale. One calculation, `potential-progress-rules.ts`. Pinned by `tests/phoenix-crm-customer-potential.test.ts`.
+- 🔒 **POTENTIAL VS SALES: ONE RX A MONTH IS A TARGET OF ONE BOX OF THAT PRODUCT, AGAINST THE LINKED PHARMACIES' PUBLISHED CLOSING, FROM JULY 2026** (owner, 17 Dec 2026). The board's readers in their scope, every rep for their own customers, a test persona nothing (`potentialSalesAudience`). A shop shared by customers is split **by prescriptions**; an unpublished month is never 0; no code is never "did not buy". 🔴 **CNS HAS A SWITCH, DEFAULT OFF = the pharmacy's own invoiced closing rows; ON = invoiced boxes PLUS its Office share** (`?office=1`, his word 17 Dec 07:46) — the area's Office of that product, divided by the pharmacy's own sales of it, on this page only (`withOfficeShare`); `office-allocation.ts` is never imported. Pinned by `tests/phoenix-crm-potential-sales.test.ts`. Account: `docs/agents-owner-rules.md`, "Potential vs sales".
 <!-- module-memory:rules:end -->
 
 **Memory notes (0):** none filed under this module yet.

@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 
 import {
-  pageHeaderDescriptionClassName,
   pageHeaderRailClassName,
   pageHeaderRuleClassName,
   pageHeaderTitleClassName,
@@ -373,9 +372,6 @@ function ReviewHeroHeader({
             {reportNumber}
           </p>
           <h2 className={pageHeaderTitleClassName}>Field Coaching Review</h2>
-          <p className={pageHeaderDescriptionClassName}>
-            Review the structured assessment and feedback submitted by your coach.
-          </p>
         </div>
         <div className={cn("rounded border px-4 py-2.5 text-sm font-bold", zoneClassName(displayZone))}>
           {zoneLabel(displayZone)}

@@ -26,7 +26,6 @@ export {
   adminSoftPanelClassName,
 } from "@/components/admin/admin-design-tokens";
 import {
-  pageHeaderDescriptionClassName,
   pageHeaderKickerClassName,
   pageHeaderRailClassName,
   pageHeaderRuleClassName,
@@ -92,7 +91,8 @@ export function AdminPageHero({
   aside?: ReactNode;
   badges?: ReactNode;
   compact?: boolean;
-  description: string;
+  /** NO LONGER DRAWN (owner, 17 Dec 2026: "remove all header texts"). Kept so the pages that pass it still compile. */
+  description?: string;
   eyebrow: string;
   icon?: ReactNode;
   title: string;
@@ -140,7 +140,6 @@ export function AdminPageHero({
             {eyebrow}
           </div>
           <h1 className={pageHeaderTitleClassName}>{title}</h1>
-          <p className={pageHeaderDescriptionClassName}>{description}</p>
           {badges ? (
             <div className="flex flex-wrap gap-2 pt-1 text-[12px] text-slate-600">{badges}</div>
           ) : null}
