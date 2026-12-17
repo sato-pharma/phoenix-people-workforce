@@ -12,7 +12,7 @@
 // refused rather than "last one wins".
 // ---------------------------------------------------------------------------
 
-export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
+export const OWNER_OPS_JOBS = ["link-doctor", "merge-venues", "merge-customers", "remove-customer-pharmacy", "pin-pharmacy", "load-crm-list", "seat-in-building", "tablet-agents", "start-tablet-agent", "bind-tablet-agent", "revoke-tablet-agent", "match-app-version", "lock-rep-tablets", "sync-insurance-master", "end-insurance-cover", "reinstate-insurance-cover", "reject-expense", "file-hiring-documents", "hiring-facts", "enter-missed-visits", "restore-crm-validation", "approve-crm-validation", "approve-crm-building", "crm-building-no-timetable", "support-reply", "enter-request-visits", "crm-same-customer", "approve-crm-full-name", "refuse-crm-full-name", "rename-crm-customer", "move-crm-place", "crm-photo-watch", "crm-photo-apply", "replace-venue-codes", "remove-pushed-day", "payroll-deduction", "change-manager", "record-resignation", "part-time", "make-film", "film-file", "finish-crm-proof"] as const;
 export type OwnerOpsJob = (typeof OWNER_OPS_JOBS)[number];
 
 /** Every flag the runner knows, for refuseUnknownFlags. */
@@ -94,6 +94,7 @@ const VALUE_FLAGS_BY_JOB: Record<OwnerOpsJob, readonly string[]> = {
   "crm-photo-apply": ["--customer"],
   "replace-venue-codes": ["--pharmacy", "--codes"],
   "change-manager": ["--hr-id", "--manager"],
+  "record-resignation": ["--hr-id", "--date"],
   "part-time": ["--hr-id", "--half"],
   "make-film": ["--body"],
   "film-file": ["--out"],
@@ -151,6 +152,7 @@ export type OwnerOpsPlan =
   | { job: "file-hiring-documents"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "hiring-facts"; apply: boolean; hrId: string; bodyPath: string }
   | { job: "change-manager"; apply: boolean; hrId: string; managerHrId: string }
+  | { job: "record-resignation"; apply: boolean; hrId: string; lastWorkingDate: string }
   | { job: "part-time"; apply: boolean; hrId: string; workHalf: "full_day" | "am_only" | "pm_only" }
   | { job: "make-film"; apply: boolean; bodyPath: string }
   | { job: "film-file"; apply: boolean; outPath: string | null }
@@ -473,6 +475,12 @@ listed and none is sent. Only --apply writes. Every run ends with a proof read.
       is not the employee. The write is logged in employee_change_log under the owner. Leave and excuse
       requests still waiting on the OLD manager are listed and left where they are. One employee a run.
 
+  record-resignation --hr-id <employee's HR id> --date <last working day, YYYY-MM-DD>
+      Record one resignation as Employee Master's Resign does (resignEmployeeAndOpenVacancy): the person is
+      resigned and off payroll, the seat falls vacant the day after, its vacancy opens, and the login closes
+      once the day has passed. It stays SUBMITTED: review, approve and complete are the owner's own presses on
+      the Resignations screen. The "Resignation Submitted" notice is not sent. One employee a run.
+
   part-time --hr-id <employee's HR id> --half pm | am | full
       "X is part time, PM only". Writes contract_type and work_half together, and nothing else, through the
       app's own setEmployeeWorkHalf: pm or am = part time, that half of the day; full = back to full time, the
@@ -764,6 +772,19 @@ export function parseOwnerOpsArgs(argv: readonly string[]): OwnerOpsParse {
     if (!HR_ID.test(manager)) return { ok: false, error: `--manager takes the new manager's HR id like AA or PD-0043, got "${manager}"` };
     if (employee.toUpperCase() === manager.toUpperCase()) return { ok: false, error: "--hr-id and --manager name the same person: nobody reports to themselves" };
     return { ok: true, plan: { job, apply, hrId: employee.toUpperCase(), managerHrId: manager.toUpperCase() } };
+  }
+
+  if (job === "record-resignation") {
+    const employee = need("--hr-id");
+    if (typeof employee !== "string") return { ok: false, ...employee };
+    if (!HR_ID.test(employee)) return { ok: false, error: `--hr-id takes one employee's HR id like PD-0043, got "${employee}"` };
+    const date = need("--date");
+    if (typeof date !== "string") return { ok: false, ...date };
+    const parsedDate = new Date(`${date}T00:00:00Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+      return { ok: false, error: `--date is the last working day, as YYYY-MM-DD, got "${date}"` };
+    }
+    return { ok: true, plan: { job, apply, hrId: employee.toUpperCase(), lastWorkingDate: date } };
   }
 
   if (job === "part-time") {

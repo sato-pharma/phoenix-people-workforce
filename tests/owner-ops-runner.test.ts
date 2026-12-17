@@ -810,6 +810,30 @@ async function theChangeManagerJobIsTheAppsOwnManagerMove() {
   assert.match(source, /plan\.job === "change-manager"\) outcome = await runChangeManager\(plan, owner\.access\)/, "dispatched");
 }
 
+function theRecordResignationJobIsEmployeeMastersResign() {
+  const flags = ["record-resignation", "--hr-id", "pd-0013", "--date", "2026-12-08"];
+  assert.deepEqual(plan(flags), { apply: false, hrId: "PD-0013", job: "record-resignation", lastWorkingDate: "2026-12-08" }, "one person and the last working day; a dry run until --apply");
+  assert.equal(plan([...flags, "--apply"]).apply, true);
+  refused(["record-resignation", "--hr-id", "PD-0013"], "the last day is the owner's, never defaulted to today");
+  refused(["record-resignation", "--date", "2026-12-08"], "and the person is named");
+  refused(["record-resignation", "--hr-id", "Ebtissam", "--date", "2026-12-08"], "an HR id, never a name");
+  refused(["record-resignation", "--hr-id", "PD-0013", "--date", "2026-11-31"], "a day the calendar does not hold");
+  refused(["record-resignation", "--hr-id", "PD-0013", "--date", "8 Dec 2026"], "a date in words");
+
+  const source = stripComments(readFileSync(RUNNER, "utf8").replace(/\r\n/g, "\n"));
+  const jobAt = source.indexOf("async function runRecordResignation(");
+  assert.ok(jobAt > 0, "the job is found");
+  const job = source.slice(jobAt, source.indexOf("\n}\n", jobAt));
+  const written = job.indexOf("await resignEmployeeAndOpenVacancy(");
+  for (const gate of ['"employees", "update"', '"resignations", "create"', '"vacancies", "create"']) {
+    const at = job.indexOf(`await assertPermission(owner, ${gate})`);
+    assert.ok(at > 0 && at < written, `the resign route's own gate (${gate}) runs before the write`);
+  }
+  assert.match(job, /suppressWorkflowNotification: true/, "it sends no notice");
+  assert.doesNotMatch(job, /runResignationWorkflow|\.(?:insert|update|upsert|delete|rpc)\(/, "it never approves or completes, and writes no row itself");
+  assert.match(source, /plan\.job === "record-resignation"\) outcome = await runRecordResignation\(plan, owner\.access\)/, "dispatched");
+}
+
 // "X is part time, PM only" (owner, 17 Dec 2026: "save the part-time change as an owner job") — the contract
 // type and the half it covers, written together and alone, named to employee_change_log as the owner.
 // Deductions already raised for the half left out are listed and never decided.
@@ -862,6 +886,7 @@ async function thePartTimeJobWritesTheTwoContractColumns() {
 
 export async function runOwnerOpsRunnerTests() {
   dryRunIsTheDefault();
+  theRecordResignationJobIsEmployeeMastersResign();
   await thePartTimeJobWritesTheTwoContractColumns();
   await theChangeManagerJobIsTheAppsOwnManagerMove();
   thePayrollDeductionJobIsTheGridsOwnSave();

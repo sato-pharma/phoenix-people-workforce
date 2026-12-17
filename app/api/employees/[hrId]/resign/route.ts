@@ -12,7 +12,7 @@ import {
   resignEmployeeAndOpenVacancy,
 } from "@/lib/resignations/service";
 import type { EmployeeResignationInput } from "@/lib/resignations/types";
-import { clientSafeErrorMessage } from "@/lib/http/api-errors";
+import { ApiError, clientSafeErrorMessage } from "@/lib/http/api-errors";
 import { afterResponse } from "@/lib/http/after-response";
 import { stampRecord } from "@/lib/documents/trusted-timestamp";
 
@@ -23,6 +23,9 @@ function apiError(error: unknown) {
   const message = clientSafeErrorMessage(error, "The resignation could not be recorded.");
   if (isForbiddenError(error)) {
     return { message: resignationErrorMessage(error), status: 403 };
+  }
+  if (error instanceof ApiError) {
+    return { message: error.message, status: error.status };
   }
   if (isResignationsSchemaMissing(error) || isEmployeeDirectorySchemaMissing(error)) {
     return {

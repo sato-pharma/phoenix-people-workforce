@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { restoreEmployeeAfterCancelledResignation } from "../src/lib/resignations/service.ts";
+import { getSupabaseAdmin } from "../src/lib/supabase/server.ts";
+import { restoreEmployeeAfterCancelledResignation, vacancyCodeFromEmployee } from "../src/lib/resignations/service.ts";
+import { withPostgrestStandIn, type Row } from "./support/postgrest-stand-in.ts";
 
 // Cancelling a resignation used to stamp only the resignation row. One filed from the Employees
 // page ends the person on the spot (resigned, off payroll, out of the seat, replacement vacancy
@@ -29,7 +31,54 @@ function workflowBody(source: string): string {
   return source.slice(start, end);
 }
 
+// A cancelled resignation keeps its cancelled vacancy, and the vacancy code is unique and built from the
+// person and the last day. So resigning the same person again for the same day met the old code and was
+// refused with a hidden "duplicate key": the person stayed active, on the chart and on payroll (17 Dec 2026).
+async function theSameExitCanBeEnteredAgainAfterACancel() {
+  const DAY = "2026-11-24";
+  const FIRST = "VAC-PD0013-VR9"; // the code production holds for this person and day
+  const codeWith = async (vacancies: Row[], day = DAY) => {
+    let code = "";
+    await withPostgrestStandIn({ tables: { position_vacancies: vacancies } }, async () => {
+      code = await vacancyCodeFromEmployee(getSupabaseAdmin(), "PD-0013", day);
+    });
+    return code;
+  };
+
+  assert.equal(await codeWith([]), FIRST, "a first exit keeps the code it always had");
+  const second = await codeWith([{ status: "cancelled", vacancy_code: FIRST }]);
+  assert.match(second, /^VAC-PD0013-[0-9A-Z]{3}$/, "the second entry wears the same short form");
+  assert.notEqual(second, FIRST, "HEADLINE: a cancelled resignation's code is never asked for again");
+  const third = await codeWith([
+    { status: "cancelled", vacancy_code: FIRST },
+    { status: "cancelled", vacancy_code: second },
+  ]);
+  assert.ok(third !== FIRST && third !== second, "and cancelling twice still leaves a free one");
+  assert.equal(await codeWith([{ status: "cancelled", vacancy_code: FIRST }], "2026-12-08"), "VAC-PD0013-IP6", "another day never needed it");
+
+  for (const status of ["open", "filled", null]) {
+    await assert.rejects(
+      codeWith([{ status, vacancy_code: FIRST }]),
+      /already recorded for this employee/,
+      `HEADLINE: a second press on a live exit (${status ?? "no status"}) is refused in words, never given a second vacancy`,
+    );
+  }
+  await assert.rejects(
+    codeWith([{ status: "cancelled", vacancy_code: FIRST }, { status: "open", vacancy_code: second }]),
+    /already recorded for this employee/,
+    "and so is a second press on the re-entered one",
+  );
+  await withPostgrestStandIn(
+    { failReads: { position_vacancies: { body: { message: "down" }, status: 500 } }, tables: { position_vacancies: [] } },
+    async () => {
+      await assert.rejects(vacancyCodeFromEmployee(getSupabaseAdmin(), "PD-0013", DAY), "a failed read never passes as a free code");
+    },
+  );
+}
+
 export async function runResignationCancelRestoreTests() {
+  await theSameExitCanBeEnteredAgainAfterACancel();
+
   const restored = rpcClient({ data: { restored: true, employeeHrId: "AI-0009", seatsRestored: ["SEAT-AIF-REP-GZ2"] } });
   assert.equal(
     await restoreEmployeeAfterCancelledResignation(restored.client, "507c18b9-9f9d-457d-950c-7ce8e9abeeaa", "B-10"),
