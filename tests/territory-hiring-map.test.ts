@@ -124,4 +124,12 @@ export function runTerritoryHiringMapTests(): void {
   assert.match(page, /canAccess\(access, "territory", "read"\)/, "her page asks the territory key before drawing the panel");
   assert.match(page, /canAccess\(access, "vacancies", "read"\)/, "and the vacancies key");
   assert.match(page, /hiringMap=\{territoryOpen && vacanciesOpen \? \{ browserKey: getBrowserKey\(\) \|\| null \} : undefined\}/, "the panel is drawn only for a seat holding both");
+
+  // ── 5. The map is tall enough to open on the Delta ────────────────────────────────────────────────
+  // fitBounds picks a whole zoom step. Alexandria to Luxor is about 252px at zoom 6 and 503px at zoom 7,
+  // plus the 48px padding top and bottom, so a 440px strip opened on the whole region (owner, 2026-12-17:
+  // "make the Talent Acquisition hiring map taller").
+  const panel = read("src/components/hr/talent-acquisition/hiring-map.tsx");
+  assert.match(panel, /lg:h-\[min\(640px,72vh\)\]/, "on a wide screen the map strip is up to 640px tall, enough for zoom 7");
+  assert.match(panel, /map\.fitBounds\(bounds, 48\)/, "the fit padding the height above was measured with");
 }
