@@ -1,0 +1,611 @@
+/**
+ * Phoenix CRM — Potential vs sales (owner, 17 Dec 2026).
+ *
+ * His words: *"A REP PUT DR SAMPLE 5RX SAGINKGO AND 10 ROYAFLOXACIN AND CHOSE THE PHARMACIES ... I WANT THIS PAGE TO
+ * CONSIDER THE 5RX SAGINKGO AS A TARGET OF 5 BOXES SAGINKGO .. SO SHOW EACH DR % PER PRODUCT PER MONTH STARTING JULY
+ * 2026 AND WILL HIGHLIGHT THE PHARMACIES ACTUALLY PAID FROM THE PHS DIDNOT ... ALSO U WILL ADD ACTUAL CONTRIBUTION OF
+ * THIS DR TO RESPONSIBLE REP TOTAL SALES IN THIS MONTH"*. A pharmacy linked to several customers: *"Split by
+ * prescriptions"*. Who opens it: the Customer potential board's readers, each in his own scope, and every rep for
+ * his own customers.
+ *
+ * THE RULES, each decided here and nowhere else:
+ *   - A customer's prescriptions a month for a product are that product's TARGET in boxes, every month: 1 Rx = 1 box.
+ *     The potential saved today stands for every month shown, July 2026 included.
+ *   - A product is its FAMILY (`source_of_sales_products.family`, the name the potential is saved under); the boxes of
+ *     a family's strengths are added, because the target is said in boxes of the product. Nothing is ever added
+ *     ACROSS products.
+ *   - The sales are the PUBLISHED Monthly Closing's own (`phx_closing_customer_products_for_pairs`), read through the
+ *     distributor codes of the pharmacies the rep linked. A month that is not published for the customer's line is
+ *     "not closed yet", never a zero.
+ *   - ONE SHOP: links that share a code, or the same pharmacy, are one shop. Its boxes and value of a product are split
+ *     between every customer linked to it, company-wide, by their prescriptions of that product. A customer with no
+ *     prescription of a product takes none of it.
+ *   - A code that is not proof of a shop on its own (EP-PHS) counts only with its brick; El Qema (QM) never counts.
+ *   - The CONTRIBUTION is the customer's share of the value sold in the areas his rep's seat held that month, over that
+ *     seat's whole sales in the month (`phx_monthly_achievement`). No sales on the seat → no share, never 0%.
+ *   - A pharmacy with no code on file is "No code on file", never "did not buy".
+ *   - CNS ONLY: a pharmacy's boxes of a product are its invoiced boxes PLUS its Office share — the area's Office boxes of
+ *     that product, divided by the pharmacy's own share of the area's own sales of it (`withOfficeShare`). The closing's
+ *     Office rule is only read; this step down to the pharmacy is this page's own.
+ *
+ * Pure — no read and no server, React or Next import — so the rules are tested without a database.
+ */
+
+/**
+ * The three lines the closing tracks, as this page names them. Its own copy on purpose: Customer 360's code may not be
+ * imported outside it (its verdict is advisory and never reaches another path — tests/customer-360-wiring.test.ts).
+ */
+export const POTENTIAL_SALES_LINES = [
+  { code: "cns", label: "CNS", officialLine: "CNS" },
+  { code: "pedia", label: "Pedia", officialLine: "Pedia" },
+  { code: "anti_infective", label: "Anti Infective", officialLine: "Anti Infective" },
+] as const;
+
+export type PotentialSalesLineCode = (typeof POTENTIAL_SALES_LINES)[number]["code"];
+
+/** A seat's or place's line name as the page's line code; null for a line the closing does not track. */
+export function potentialSalesLineCode(raw: string | null | undefined): PotentialSalesLineCode | null {
+  const key = String(raw ?? "").trim().toLowerCase().replace(/[-\s]+/g, "_");
+  if (key === "cns") return "cns";
+  if (key === "pedia") return "pedia";
+  if (key === "anti_infective" || key === "anti_inf" || key === "antiinfective") return "anti_infective";
+  return null;
+}
+
+export const POTENTIAL_SALES_FROM = "2026-07";
+export const POTENTIAL_SALES_PAGE_ROWS = 25;
+export const POTENTIAL_SALES_PATHS = {
+  admin: "/admin/phoenix-crm/potential-sales",
+  portal: "/employee-portals/potential-sales",
+} as const;
+
+export const POTENTIAL_SALES_AUDIENCE =
+  "Potential vs sales is for the reps, for their own customers, and for district managers and above, SFE, the Training Manager, the Marketing Manager, product managers and the System Administrator.";
+
+/** The one sentence that says what a target is. */
+export const TARGET_RULE_TEXT =
+  "Each prescription a month is a target of one box of that product, every month. The potential saved today stands for every month shown. A pharmacy shared by several customers is split between them by their prescriptions. In CNS the boxes are the pharmacy's own invoiced rows in the monthly closing; with the Office switch on, they also include its share of its area's Office boxes of that product, by its own sales of it.";
+
+// ── Codes ──────────────────────────────────────────────────────────────────────────────────────
+
+/** One distributor code of a shop, as the closing files it. `codeKey` is `pharmacyCodeKey`'s form. */
+export type SalesPair = { distributorCode: string; codeKey: string; brickId: string | null };
+
+/** A distributor whose code alone is not one shop: it counts only with its brick (customer-identity/suggestions). */
+export const CODE_NEEDS_BRICK: ReadonlySet<string> = new Set(["EP-PHS"]);
+
+/** El Qema: masked from every sales read (closing-source-mask). */
+export const NEVER_COUNTED: ReadonlySet<string> = new Set(["QM"]);
+
+/** The distributor channels a typed code reaches: Pharma Overseas files under PS and PS-T, Ibn Sina under three. */
+export const TYPED_CODE_CHANNELS = {
+  pharma_overseas: ["PS", "PS-T"],
+  ibn_sina: ["IS", "IS-S", "IS-L"],
+} as const;
+
+/** `pharmacyCodeKey`: spaces, case and leading zeros dropped. */
+export function salesCodeKey(code: string): string {
+  return code.replace(/\s+/g, "").toLowerCase().replace(/^0+(?=.)/, "");
+}
+
+/** A pair that may be read: a distributor and a code, a brick where the distributor needs one, never El Qema. */
+export function salesPair(distributorCode: unknown, code: unknown, brickId: unknown = null): SalesPair | null {
+  const distributor = String(distributorCode ?? "").trim().toUpperCase();
+  const key = salesCodeKey(String(code ?? ""));
+  const brick = String(brickId ?? "").trim() || null;
+  if (!distributor || !key || !/[0-9]/.test(key) || NEVER_COUNTED.has(distributor)) return null;
+  if (CODE_NEEDS_BRICK.has(distributor) && !brick) return null;
+  return { distributorCode: distributor, codeKey: key, brickId: CODE_NEEDS_BRICK.has(distributor) ? brick : null };
+}
+
+/** A box the rep typed: one cell can hold two codes ("805681/1520695", "829575 \ 1533576"). */
+export function typedCodePairs(kind: keyof typeof TYPED_CODE_CHANNELS, raw: unknown): SalesPair[] {
+  const codes = String(raw ?? "")
+    .split(/[/\\,;|]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return codes.flatMap((code) => TYPED_CODE_CHANNELS[kind].flatMap((distributor) => salesPair(distributor, code) ?? []));
+}
+
+/** The key one closing row and one pair share. */
+export function pairKey(pair: Pick<SalesPair, "distributorCode" | "codeKey" | "brickId">): string {
+  return `${pair.distributorCode}|${pair.codeKey}|${CODE_NEEDS_BRICK.has(pair.distributorCode) ? (pair.brickId ?? "") : ""}`;
+}
+
+// ── Shops ──────────────────────────────────────────────────────────────────────────────────────
+
+/** One pharmacy link of a customer, with every code it reaches the closing by. */
+export type SalesLink = {
+  customerId: string;
+  pharmacyKey: string;
+  pharmacyName: string;
+  pairs: SalesPair[];
+  /** A direct-order pharmacy whose Sato code is not on it yet. */
+  waiting: boolean;
+};
+
+export type SalesShop = { shopId: string; name: string; pairs: SalesPair[]; customers: Set<string> };
+
+/** Links that share a pharmacy or any code are ONE shop. Union-find, so a chain of shared codes is one shop too. */
+export function groupShops(links: ReadonlyArray<SalesLink>): { shopOf: (link: SalesLink) => string; shops: Map<string, SalesShop> } {
+  const parent = new Map<string, string>();
+  const find = (node: string): string => {
+    let root = node;
+    while (parent.get(root) !== root) root = parent.get(root) as string;
+    for (let at = node; at !== root; ) {
+      const next = parent.get(at) as string;
+      parent.set(at, root);
+      at = next;
+    }
+    return root;
+  };
+  const add = (node: string) => {
+    if (!parent.has(node)) parent.set(node, node);
+  };
+  const join = (left: string, right: string) => {
+    add(left);
+    add(right);
+    const a = find(left);
+    const b = find(right);
+    if (a !== b) parent.set(a < b ? b : a, a < b ? a : b);
+  };
+  const nodeOf = (link: SalesLink) => `p:${link.pharmacyKey}`;
+  for (const link of links) {
+    add(nodeOf(link));
+    for (const pair of link.pairs) join(nodeOf(link), `c:${pairKey(pair)}`);
+  }
+  const shops = new Map<string, SalesShop>();
+  for (const link of links) {
+    const shopId = find(nodeOf(link));
+    const shop = shops.get(shopId) ?? { shopId, name: link.pharmacyName, pairs: [], customers: new Set<string>() };
+    shop.customers.add(link.customerId);
+    for (const pair of link.pairs) if (!shop.pairs.some((held) => pairKey(held) === pairKey(pair))) shop.pairs.push(pair);
+    shops.set(shopId, shop);
+  }
+  return { shopOf: (link) => find(nodeOf(link)), shops };
+}
+
+// ── Sales ──────────────────────────────────────────────────────────────────────────────────────
+
+/** One row of `phx_closing_customer_products_for_pairs`. */
+export type ClosingProductRow = {
+  period: string;
+  distributorCode: string;
+  codeKey: string;
+  brickId: string | null;
+  areaCode: string | null;
+  productCode: string;
+  units: number;
+  value: number;
+};
+
+type FamilySale = { units: number; value: number; byArea: Map<string, number> };
+
+/** What each shop bought, per month and family. A row no shop holds is dropped. */
+export function shopSales(rows: ReadonlyArray<ClosingProductRow>, shopOfPair: ReadonlyMap<string, string>, familyOf: (productCode: string) => string | null): Map<string, Map<string, Map<string, FamilySale>>> {
+  const out = new Map<string, Map<string, Map<string, FamilySale>>>();
+  for (const row of rows) {
+    const shopId = shopOfPair.get(pairKey(row));
+    const family = familyOf(row.productCode);
+    if (!shopId || !family) continue;
+    const months = out.get(shopId) ?? new Map<string, Map<string, FamilySale>>();
+    const families = months.get(row.period) ?? new Map<string, FamilySale>();
+    const sale = families.get(family) ?? { units: 0, value: 0, byArea: new Map<string, number>() };
+    sale.units += row.units;
+    sale.value += row.value;
+    const area = row.areaCode ?? "";
+    sale.byArea.set(area, (sale.byArea.get(area) ?? 0) + row.value);
+    families.set(family, sale);
+    months.set(row.period, families);
+    out.set(shopId, months);
+  }
+  return out;
+}
+
+// ── The Office share (CNS) ─────────────────────────────────────────────────────────────────────
+
+/**
+ * The lines whose closing carries an Office channel spread over the areas — CNS only.
+ *
+ * His words (17 Dec 2026): *"IN CNS WHEN COUNTING THE ACTUAL PER DR PER PH INCLUDE THE OFFICE SHARE FOR THIS PH FOR THIS
+ * PRODUCT SO TO BE CUSTOMER INVOICED ROWS OF THE TAGGED PRODUCT + OFFICE SHARE FOR THIS CUSTOMER THIS PRODUCT"*; how
+ * the area's Office is divided: *"BY ITS OWN PRODUCT SALES BUT DO NOT TOUCH THE CLOSING RULE, WORK WITH THIS RULE HERE
+ * ONLY"*. So the locked Office golden rule (`office-allocation.ts`) is only READ — the area's Office boxes of each
+ * product come from the published closing's own Office grid — and the step from the area down to one pharmacy is this
+ * page's rule and nobody else's.
+ */
+export const OFFICE_SHARE_LINES: ReadonlySet<string> = new Set(["cns"]);
+
+/** A direct order is outside the closing's retail grid, so it neither takes nor weighs in an Office share. */
+export const DIRECT_ORDER_DISTRIBUTOR = "DIRECTREQ";
+
+/** One area's Office of one product in one month, and the area's own (non-Office) boxes of it — the share's base. */
+export type OfficeAreaProduct = { officeUnits: number; officeValue: number; baseUnits: number };
+
+export function officeCellKey(period: string, areaCode: string, productCode: string): string {
+  return `${period}|${areaCode.trim().toUpperCase()}|${productCode.trim().toUpperCase()}`;
+}
+
+/**
+ * Each invoiced row with its Office share added: the area's Office boxes (and value) of that product that month, times
+ * the row's own boxes over the area's own boxes of it. A row that bought none, or returned more than it bought, takes
+ * no Office; an area with no own sales of the product gives none. `foldArea` re-keys the row's area onto the row the
+ * closing matrix renders (CNS's single Qena).
+ */
+export function withOfficeShare(
+  rows: ReadonlyArray<ClosingProductRow>,
+  office: ReadonlyMap<string, OfficeAreaProduct>,
+  foldArea: (areaCode: string, period: string) => string,
+): ClosingProductRow[] {
+  return rows.map((row) => {
+    if (row.distributorCode === DIRECT_ORDER_DISTRIBUTOR || !(row.units > 0) || !row.areaCode) return row;
+    const cell = office.get(officeCellKey(row.period, foldArea(row.areaCode, row.period), row.productCode));
+    if (!cell || !(cell.baseUnits > 0) || !(cell.officeUnits > 0)) return row;
+    const share = Math.min(1, row.units / cell.baseUnits);
+    return { ...row, units: row.units + cell.officeUnits * share, value: row.value + Math.max(0, cell.officeValue) * share };
+  });
+}
+
+// ── Months ─────────────────────────────────────────────────────────────────────────────────────
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+export function monthName(period: string): string {
+  const month = Number(period.slice(5, 7));
+  return `${MONTH_NAMES[month - 1] ?? period} ${period.slice(0, 4)}`;
+}
+
+export function shortMonthName(period: string): string {
+  const month = Number(period.slice(5, 7));
+  return (MONTH_NAMES[month - 1] ?? period).slice(0, 3);
+}
+
+/** A half year, "2026-H2": January to June or July to December. */
+export type SalesHalf = string;
+
+export function halfOf(period: string): SalesHalf {
+  return `${period.slice(0, 4)}-H${Number(period.slice(5, 7)) <= 6 ? 1 : 2}`;
+}
+
+export function monthsOfHalf(half: SalesHalf): string[] {
+  const year = half.slice(0, 4);
+  const first = half.endsWith("H1") ? 1 : 7;
+  return Array.from({ length: 6 }, (_, index) => `${year}-${String(first + index).padStart(2, "0")}`);
+}
+
+export function halfName(half: SalesHalf): string {
+  const months = monthsOfHalf(half);
+  return `${shortMonthName(months[0])} – ${shortMonthName(months[5])} ${half.slice(0, 4)}`;
+}
+
+/** Every half from July 2026 to the one holding `today`, the newest first. */
+export function halvesUpTo(today: string): SalesHalf[] {
+  const halves: SalesHalf[] = [];
+  for (let at = halfOf(POTENTIAL_SALES_FROM); at <= halfOf(today); ) {
+    halves.unshift(at);
+    at = at.endsWith("H1") ? `${at.slice(0, 4)}-H2` : `${Number(at.slice(0, 4)) + 1}-H1`;
+  }
+  return halves;
+}
+
+// ── The customers ──────────────────────────────────────────────────────────────────────────────
+
+export type SalesCustomerInput = {
+  customerId: string;
+  customerName: string;
+  seatId: string;
+  /** The closing's line code (`potentialSalesLineCode`); null for a line the closing does not track. */
+  lineCode: string | null;
+  lineName: string;
+  areaName: string;
+  repName: string | null;
+  teamId: string;
+  /** Prescriptions a month per family; zero and missing families carry no target. */
+  potential: Record<string, number>;
+};
+
+export type ProductMonth = { boxes: number; percent: number | null };
+export type PharmacyMonthState = "bought" | "other" | "none" | "no-code" | "waiting";
+export type PharmacyMonth = { state: PharmacyMonthState; boxes: Record<string, number> };
+export type ContributionMonth = { value: number; seatValue: number | null; share: number | null };
+
+export type PotentialSalesCustomer = {
+  customerId: string;
+  customerName: string;
+  seatId: string;
+  lineName: string;
+  areaName: string;
+  repName: string | null;
+  teamId: string;
+  /** The months of the window and whether each is published for this customer's line. */
+  months: Array<{ period: string; closed: boolean }>;
+  products: Array<{ family: string; rx: number; months: Record<string, ProductMonth> }>;
+  contribution: Record<string, ContributionMonth>;
+  pharmacies: Array<{ key: string; name: string; hasCode: boolean; waiting: boolean; sharedWith: number; months: Record<string, PharmacyMonth> }>;
+  /** The split value in the newest published month of the window, for the order. */
+  newestValue: number;
+};
+
+/** The seat's sales in a month, and the areas it held, from `phx_monthly_achievement`. Keyed `seatId|period`. */
+export type SeatMonthSales = ReadonlyMap<string, { value: number; areas: ReadonlySet<string> }>;
+
+export function percentOf(boxes: number, rx: number): number | null {
+  return rx > 0 ? (boxes / rx) * 100 : null;
+}
+
+/**
+ * Every customer's month by month against his potential. `customers` and `links` are COMPANY-WIDE — the split of a
+ * shared pharmacy needs everyone linked to it — and `wanted` names the customers to answer for.
+ */
+export function buildPotentialSales(input: {
+  customers: ReadonlyArray<SalesCustomerInput>;
+  links: ReadonlyArray<SalesLink>;
+  rows: ReadonlyArray<ClosingProductRow>;
+  familyOf: (productCode: string) => string | null;
+  months: ReadonlyArray<string>;
+  /** `lineCode|period` of every published month. */
+  published: ReadonlySet<string>;
+  seatSales: SeatMonthSales;
+  wanted: ReadonlySet<string>;
+}): PotentialSalesCustomer[] {
+  const { shopOf, shops } = groupShops(input.links);
+  const shopOfPair = new Map<string, string>();
+  for (const shop of shops.values()) for (const pair of shop.pairs) shopOfPair.set(pairKey(pair), shop.shopId);
+  const sales = shopSales(input.rows, shopOfPair, input.familyOf);
+  const byId = new Map(input.customers.map((customer) => [customer.customerId, customer]));
+  const rxOf = (customerId: string, family: string) => Math.max(0, byId.get(customerId)?.potential[family] ?? 0);
+
+  // Each shop's prescriptions per family, over every customer linked to it.
+  const shopRx = new Map<string, Map<string, number>>();
+  for (const shop of shops.values()) {
+    const totals = new Map<string, number>();
+    for (const customerId of shop.customers) {
+      for (const [family, rx] of Object.entries(byId.get(customerId)?.potential ?? {})) if (rx > 0) totals.set(family, (totals.get(family) ?? 0) + rx);
+    }
+    shopRx.set(shop.shopId, totals);
+  }
+
+  const linksOf = new Map<string, SalesLink[]>();
+  for (const link of input.links) {
+    if (!input.wanted.has(link.customerId)) continue;
+    const list = linksOf.get(link.customerId) ?? [];
+    list.push(link);
+    linksOf.set(link.customerId, list);
+  }
+
+  const out: PotentialSalesCustomer[] = [];
+  for (const customerId of input.wanted) {
+    const customer = byId.get(customerId);
+    if (!customer) continue;
+    const families = Object.entries(customer.potential)
+      .filter(([, rx]) => rx > 0)
+      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]));
+    if (families.length === 0) continue;
+    const months = input.months.map((period) => ({ period, closed: customer.lineCode !== null && input.published.has(`${customer.lineCode}|${period}`) }));
+    const closed = months.filter((month) => month.closed).map((month) => month.period);
+
+    // The customer's shops, each once.
+    const held = new Map<string, { link: SalesLink; waiting: boolean }>();
+    for (const link of linksOf.get(customerId) ?? []) {
+      const shopId = shopOf(link);
+      const before = held.get(shopId);
+      held.set(shopId, { link: before?.link ?? link, waiting: (before?.waiting ?? true) && link.waiting });
+    }
+
+    const boxes = new Map<string, Map<string, number>>();
+    const value = new Map<string, number>();
+    const valueInSeat = new Map<string, number>();
+    const pharmacies: PotentialSalesCustomer["pharmacies"] = [];
+    for (const [shopId, { link, waiting }] of held) {
+      const shop = shops.get(shopId) as SalesShop;
+      const hasCode = shop.pairs.length > 0;
+      const totals = shopRx.get(shopId) ?? new Map<string, number>();
+      const others = [...shop.customers].filter((other) => other !== customerId && families.some(([family]) => rxOf(other, family) > 0)).length;
+      const pharmacyMonths: Record<string, PharmacyMonth> = {};
+      for (const period of closed) {
+        const bought = sales.get(shopId)?.get(period);
+        const mine: Record<string, number> = {};
+        for (const [family, rx] of families) {
+          const sale = bought?.get(family);
+          if (!sale || sale.units === 0) continue;
+          mine[family] = sale.units;
+          const share = rx / (totals.get(family) || rx);
+          const perPeriod = boxes.get(family) ?? new Map<string, number>();
+          perPeriod.set(period, (perPeriod.get(period) ?? 0) + sale.units * share);
+          boxes.set(family, perPeriod);
+          value.set(period, (value.get(period) ?? 0) + sale.value * share);
+          const areas = input.seatSales.get(`${customer.seatId}|${period}`)?.areas;
+          let inSeat = 0;
+          for (const [area, areaValue] of sale.byArea) if (areas?.has(area)) inSeat += areaValue;
+          valueInSeat.set(period, (valueInSeat.get(period) ?? 0) + inSeat * share);
+        }
+        const state: PharmacyMonthState = !hasCode
+          ? waiting
+            ? "waiting"
+            : "no-code"
+          : Object.values(mine).some((units) => units > 0)
+            ? "bought"
+            : bought && [...bought.values()].some((sale) => sale.units !== 0)
+              ? "other"
+              : "none";
+        pharmacyMonths[period] = { state, boxes: mine };
+      }
+      pharmacies.push({ key: shopId, name: link.pharmacyName, hasCode, waiting: !hasCode && waiting, sharedWith: others, months: pharmacyMonths });
+    }
+    pharmacies.sort((left, right) => Number(right.hasCode) - Number(left.hasCode) || left.name.localeCompare(right.name));
+
+    const contribution: Record<string, ContributionMonth> = {};
+    for (const period of closed) {
+      const seat = input.seatSales.get(`${customer.seatId}|${period}`);
+      const seatValue = seat && seat.value > 0 ? seat.value : null;
+      const mine = valueInSeat.get(period) ?? 0;
+      contribution[period] = { value: mine, seatValue, share: seatValue === null ? null : (mine / seatValue) * 100 };
+    }
+
+    out.push({
+      customerId,
+      customerName: customer.customerName,
+      seatId: customer.seatId,
+      lineName: customer.lineName,
+      areaName: customer.areaName,
+      repName: customer.repName,
+      teamId: customer.teamId,
+      months,
+      products: families.map(([family, rx]) => ({
+        family,
+        rx,
+        months: Object.fromEntries(
+          closed.map((period) => {
+            const sold = boxes.get(family)?.get(period) ?? 0;
+            return [period, { boxes: sold, percent: percentOf(sold, rx) }];
+          }),
+        ),
+      })),
+      contribution,
+      pharmacies,
+      newestValue: closed.length > 0 ? (value.get(closed[closed.length - 1]) ?? 0) : 0,
+    });
+  }
+  return out;
+}
+
+// ── The summary ────────────────────────────────────────────────────────────────────────────────
+
+export type PotentialSalesSummary = {
+  customers: number;
+  products: Array<{ family: string; customers: number; target: number; months: Record<string, ProductMonth> }>;
+  pharmacies: Record<string, { bought: number; notBought: number; noCode: number }>;
+  contribution: Record<string, ContributionMonth>;
+};
+
+/** What the choice adds up to. Boxes are added within ONE product only; the contribution by value. */
+export function summarisePotentialSales(customers: ReadonlyArray<PotentialSalesCustomer>, seatSales: SeatMonthSales): PotentialSalesSummary {
+  const products = new Map<string, { family: string; customers: number; target: number; months: Record<string, ProductMonth> }>();
+  const shopsByMonth = new Map<string, Map<string, PharmacyMonthState>>();
+  const value = new Map<string, number>();
+  const seatsByMonth = new Map<string, Set<string>>();
+  for (const customer of customers) {
+    for (const product of customer.products) {
+      const row = products.get(product.family) ?? { family: product.family, customers: 0, target: 0, months: {} };
+      row.customers += 1;
+      row.target += product.rx;
+      for (const [period, month] of Object.entries(product.months)) {
+        const at = (row.months[period] ??= { boxes: 0, percent: null });
+        at.boxes += month.boxes;
+      }
+      products.set(product.family, row);
+    }
+    for (const pharmacy of customer.pharmacies) {
+      for (const [period, month] of Object.entries(pharmacy.months)) {
+        const states = shopsByMonth.get(period) ?? new Map<string, PharmacyMonthState>();
+        // A shop counts as bought in a month if it bought for ANY customer of the choice.
+        const before = states.get(pharmacy.key);
+        if (before !== "bought") states.set(pharmacy.key, month.state);
+        shopsByMonth.set(period, states);
+      }
+    }
+    for (const [period, month] of Object.entries(customer.contribution)) {
+      value.set(period, (value.get(period) ?? 0) + month.value);
+      const seats = seatsByMonth.get(period) ?? new Set<string>();
+      seats.add(customer.seatId);
+      seatsByMonth.set(period, seats);
+    }
+  }
+  // A month a product's customers have closed gets its percent against the whole target of those customers.
+  for (const row of products.values()) {
+    for (const [period, month] of Object.entries(row.months)) {
+      const target = customers.reduce((sum, customer) => sum + (customer.months.some((entry) => entry.period === period && entry.closed) ? (customer.products.find((product) => product.family === row.family)?.rx ?? 0) : 0), 0);
+      month.percent = percentOf(month.boxes, target);
+    }
+  }
+  const pharmacies: PotentialSalesSummary["pharmacies"] = {};
+  for (const [period, states] of shopsByMonth) {
+    const counts = { bought: 0, notBought: 0, noCode: 0 };
+    for (const state of states.values()) {
+      if (state === "bought") counts.bought += 1;
+      else if (state === "no-code" || state === "waiting") counts.noCode += 1;
+      else counts.notBought += 1;
+    }
+    pharmacies[period] = counts;
+  }
+  const contribution: Record<string, ContributionMonth> = {};
+  for (const [period, mine] of value) {
+    const seatValue = [...(seatsByMonth.get(period) ?? [])].reduce((sum, seatId) => sum + (seatSales.get(`${seatId}|${period}`)?.value ?? 0), 0);
+    contribution[period] = { value: mine, seatValue: seatValue > 0 ? seatValue : null, share: seatValue > 0 ? (mine / seatValue) * 100 : null };
+  }
+  return {
+    customers: customers.length,
+    products: [...products.values()].sort((left, right) => right.target - left.target || left.family.localeCompare(right.family)),
+    pharmacies,
+    contribution,
+  };
+}
+
+// ── The page's address ─────────────────────────────────────────────────────────────────────────
+
+/** `office`: CNS only — on adds each pharmacy's Office share; off (the default) shows its own invoiced closing rows. */
+export type PotentialSalesQuery = { line: string | null; team: string | null; rep: string | null; half: SalesHalf | null; find: string; page: number; office: boolean };
+
+type RawParams = Record<string, string | string[] | undefined>;
+
+export function readPotentialSalesQuery(params: RawParams): PotentialSalesQuery {
+  const one = (key: string): string | null => {
+    const value = params[key];
+    return (Array.isArray(value) ? value[0] : value)?.trim().slice(0, 120) || null;
+  };
+  const half = one("half");
+  const page = Number(one("page") ?? "1");
+  return {
+    line: one("line"),
+    team: one("team"),
+    rep: one("rep"),
+    half: half && /^\d{4}-H[12]$/.test(half) ? half : null,
+    find: (one("find") ?? "").slice(0, 80),
+    page: Number.isInteger(page) && page > 0 ? page : 1,
+    office: one("office") === "1",
+  };
+}
+
+export function potentialSalesQueryString(query: Partial<PotentialSalesQuery>): string {
+  const params = new URLSearchParams();
+  for (const key of ["line", "team", "rep", "half", "find"] as const) if (query[key]) params.set(key, String(query[key]));
+  if (query.office) params.set("office", "1");
+  if (query.page && query.page > 1) params.set("page", String(query.page));
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
+/** One place the pickers name: a territory with its line, district and rep. */
+export type SalesPlace = { seatId: string; areaName: string; lineName: string; teamId: string; teamName: string; teamManager: string | null; repName: string | null };
+
+export type PotentialSalesPage = {
+  /** "own" for a rep reading his own customers. */
+  audience: "own" | "team" | "line" | "company";
+  scopeText: string;
+  query: PotentialSalesQuery & { half: SalesHalf };
+  halves: SalesHalf[];
+  places: SalesPlace[];
+  months: Array<{ period: string; closedLines: string[] }>;
+  summary: PotentialSalesSummary;
+  customers: PotentialSalesCustomer[];
+  page: number;
+  pages: number;
+  total: number;
+  /** The customers of the choice with a potential but no pharmacy holding a code. */
+  withoutCodes: number;
+  /** The choice holds a line whose pharmacies can carry an Office share (CNS), so the switch is offered. */
+  officeApplies: boolean;
+};
+
+/** One page of the customers, the highest sales of the newest published month first. */
+export function orderAndPage(customers: ReadonlyArray<PotentialSalesCustomer>, page: number, size = POTENTIAL_SALES_PAGE_ROWS): { rows: PotentialSalesCustomer[]; page: number; pages: number; total: number } {
+  const sorted = [...customers].sort(
+    (left, right) =>
+      right.newestValue - left.newestValue ||
+      right.products.reduce((sum, product) => sum + product.rx, 0) - left.products.reduce((sum, product) => sum + product.rx, 0) ||
+      left.customerName.localeCompare(right.customerName),
+  );
+  const pages = Math.max(1, Math.ceil(sorted.length / size));
+  const at = Math.min(Math.max(1, page), pages);
+  return { rows: sorted.slice((at - 1) * size, at * size), page: at, pages, total: sorted.length };
+}

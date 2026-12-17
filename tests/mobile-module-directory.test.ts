@@ -196,7 +196,7 @@ export function runMobileModuleDirectoryTests() {
     // was — the ORDER is, because every input is a boolean or a string and a swapped pair type-checks
     // perfectly while answering about somebody else. So each argument is named, and an input added to
     // the shell without being added here leaves this list short and fails.
-    /resolveEmployeePortalNavVisibility\(\s*data\.employee\.roleLabel,\s*access\.role,\s*data\.employee\.line,\s*data\.employee\.department,\s*data\.employee\.hrId,\s*hasDeviceMapping,\s*sharedInterviewCalendar,\s*phoenixCrm\.crm,\s*phoenixCrm\.forecast,\s*phoenixCrm\.placeChecks,\s*phoenixCrm\.doubleVisitRequests,\s*phoenixCrm\.myMap,\s*phoenixCrm\.farVisitWeek,\s*phoenixCrm\.customerPotential,\s*\)/,
+    /resolveEmployeePortalNavVisibility\(\s*data\.employee\.roleLabel,\s*access\.role,\s*data\.employee\.line,\s*data\.employee\.department,\s*data\.employee\.hrId,\s*hasDeviceMapping,\s*sharedInterviewCalendar,\s*phoenixCrm\.crm,\s*phoenixCrm\.forecast,\s*phoenixCrm\.placeChecks,\s*phoenixCrm\.doubleVisitRequests,\s*phoenixCrm\.myMap,\s*phoenixCrm\.farVisitWeek,\s*phoenixCrm\.customerPotential,\s*phoenixCrm\.potentialSales,\s*\)/,
     "visibility is resolved with the shell's own fourteen inputs in the shell's own order — a reordered argument list silently hands the phone a different role's list",
   );
 

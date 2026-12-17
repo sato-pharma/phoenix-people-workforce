@@ -63,6 +63,7 @@ export async function GET(request: Request) {
       phoenixCrm.myMap,
       phoenixCrm.farVisitWeek,
       phoenixCrm.customerPotential,
+      phoenixCrm.potentialSales,
     );
 
     const activeLocks = await locksPromise;
