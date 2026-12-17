@@ -962,6 +962,7 @@
   "no-file-at-that-path-does-not-prove-a-404": "portal",
   "no-frame-of-a-video-may-show-claude": "sessions",
   "no-hardware-purchase-for-the-ci-box": "sessions",
+  "no-header-text-under-page-titles": "portal",
   "no-text-truncation-or-wrapping": "platform",
   "no-validation-without-a-photo-unless-he-says": "phoenix-crm",
   "normalizer-ai-suggest-ratelimit-fix": "sales-imports",

@@ -1,5 +1,6 @@
 import type { AccessContext } from "@/lib/auth/permissions";
 import { assertPermission } from "@/lib/auth/permissions";
+import { getAttendanceExceptionMap } from "@/lib/attendance/exceptions";
 import { getFingerprintAttendanceReport } from "@/lib/attendance/fingerprint-report";
 import { resolveActiveAttendancePolicy } from "@/lib/attendance/metrics";
 import { loadAttendancePolicyGroups } from "@/lib/attendance/policy-groups";
@@ -40,6 +41,7 @@ import {
   derivePrivateCalendarExceptions,
   isPrivateCalendarGlobalViewer,
   isWithinEmploymentWindow,
+  approvedAttendanceExceptionItems,
   mapAttendanceRowToPrivateCalendarItem,
   mapExcuseRowToPrivateCalendarItem,
   mapHolidayToPrivateCalendarItem,
@@ -291,15 +293,23 @@ async function loadAttendanceItems(employeeHrIds: string[], start: string, end: 
     // self-service attendance page already is (employee-attendance.ts), it reads only his punches and
     // builds only his rows, which are the rows the filter below kept from the company-wide report. The
     // filter stays the authority on what is shown.
-    const report = await getFingerprintAttendanceReport(
-      employeeHrIds.length === 1
-        ? { dateFrom: start, dateTo: end, exactEmployeeHrId: employeeHrIds[0] }
-        : { dateFrom: start, dateTo: end },
-    );
+    // The approved exceptions start with the report: a day with no punch has no report row, so its
+    // exception becomes its own entry (approvedAttendanceExceptionItems, owner 2026-12-17). A failed
+    // read throws like the report's — never an empty list that reads as "no exception".
+    const [report, exceptions] = await Promise.all([
+      getFingerprintAttendanceReport(
+        employeeHrIds.length === 1
+          ? { dateFrom: start, dateTo: end, exactEmployeeHrId: employeeHrIds[0] }
+          : { dateFrom: start, dateTo: end },
+      ),
+      getAttendanceExceptionMap(employeeHrIds, start, end),
+    ]);
+    const rows = report.rows.filter((row) => selectedKeys.has(privateCalendarHrIdKey(row.employeeHrId)));
     return {
-      items: report.rows
-        .filter((row) => selectedKeys.has(privateCalendarHrIdKey(row.employeeHrId)))
-        .map(mapAttendanceRowToPrivateCalendarItem),
+      items: [
+        ...rows.map(mapAttendanceRowToPrivateCalendarItem),
+        ...approvedAttendanceExceptionItems({ employeeHrIds, exceptions: exceptions.values(), reportRows: rows }),
+      ],
       ready: true,
     };
   } catch (error) {

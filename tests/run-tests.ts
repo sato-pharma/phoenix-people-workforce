@@ -3184,6 +3184,7 @@ import { runPrivateCalendarDoubleVisitDaysTests } from "./private-calendar-doubl
 import { runDoubleVisitReseatedAccountOverrideTests } from "./double-visit-reseated-account-override.test.ts";
 import { runPrivateCalendarPlanSourceTests } from "./private-calendar-plan-source.test.ts";
 import { runPrivateCalendarOutstationTripsTests } from "./private-calendar-outstation-trips.test.ts";
+import { runPrivateCalendarAttendanceExceptionsTests } from "./private-calendar-attendance-exceptions.test.ts";
 import { runPrivateCalendarInterviewsTests } from "./private-calendar-interviews.test.ts";
 import { runPrivateCalendarDayRecordsTests } from "./private-calendar-day-records.test.ts";
 import { runPrivateCalendarsAdminAnyEmployeeTests } from "./private-calendars-admin-any-employee.test.ts";
@@ -12877,6 +12878,10 @@ await runTest(
 await runTest(
   "every outstation trip claimed in Phoenix Expenses that is not rejected, cancelled or withdrawn puts each of its days on the private calendar and clears No Activity Recorded, a submitted claim included, only the asked people's trips are read whatever case their HR id is stored in, and the workspace, the company no-activity engine Deductions reads and the day evidence a reviewer reads all load the same trips",
   runPrivateCalendarOutstationTripsTests,
+);
+await runTest(
+  "an approved attendance exception on a day with no fingerprint punch is an attendance entry on the private calendar and clears No Activity Recorded, a pending or rejected one adds nothing, a day the fingerprint report already has a row for gets no second entry, only the asked people's exceptions are read whatever case their HR id is stored in, and the one attendance loader every calendar pass calls reads them",
+  runPrivateCalendarAttendanceExceptionsTests,
 );
 await runTest(
   "every interview on the recruitment calendar shows on the private calendar of the lead (unless he declined) and each panel member, never a manager it was only shared with, in Cairo time; one interview is display only and the Excel export still prints No Activity Recorded beside it, while two or more in one half (the morning ends at 1 PM; any hour on a Thursday) are that half day worked on the calendar, in the company deductions pass (read strictly) and in the proven-worked days, where a one-half day leaves the other half to the Half Day tab",

@@ -544,6 +544,79 @@ export function mapAttendanceRowToPrivateCalendarItem(row: PrivateCalendarAttend
   };
 }
 
+/** An attendance exception as the calendar needs it — `getAttendanceExceptionMap`'s rows fit as they are. */
+export type PrivateCalendarAttendanceExceptionRow = {
+  employeeHrId: string;
+  employeeName?: string | null;
+  exceptionDate: string;
+  reason: string;
+  status: string;
+};
+
+/**
+ * AN APPROVED ATTENDANCE EXCEPTION ON A DAY WITH NO PUNCH IS AN ATTENDANCE ENTRY ON THAT DAY (owner,
+ * 2026-12-17: "make approved attendance exceptions appear on the private calendar"). A Senior Product
+ * Manager in the office 6–15 Dec before her fingerprint ID was linked had all eight days approved as
+ * exceptions, and her calendar still read "No activity recorded" on every one of them: the calendar's
+ * attendance comes from the fingerprint report, whose rows are built from punches, so a day with no
+ * punch had no row for the exception to sit on. A day WITH punches already carries it (`hasException`).
+ *
+ * Approved only — a pending or rejected exception adds nothing. The entry is `attendance`, so it covers
+ * the day in the calendar AND in `getCompanyNoActivityDays` (the No Records deduction), which read the
+ * same loader: the two can never disagree. It never names who approved it (an HR id is never printed).
+ */
+export function approvedAttendanceExceptionItems(input: {
+  employeeHrIds: readonly string[];
+  exceptions: Iterable<PrivateCalendarAttendanceExceptionRow>;
+  reportRows: ReadonlyArray<Pick<PrivateCalendarAttendanceRow, "dateIso" | "employeeHrId">>;
+}): PrivateCalendarItem[] {
+  const selected = new Set(input.employeeHrIds.map(privateCalendarHrIdKey).filter(Boolean));
+  const daysWithARow = new Set(input.reportRows.map((row) => `${privateCalendarHrIdKey(row.employeeHrId)}|${row.dateIso}`));
+  const items = new Map<string, PrivateCalendarItem>();
+  for (const exception of input.exceptions) {
+    if (exception.status !== "approved") continue;
+    const key = privateCalendarHrIdKey(exception.employeeHrId);
+    if (!key || !selected.has(key)) continue;
+    const dayKey = `${key}|${exception.exceptionDate}`;
+    if (daysWithARow.has(dayKey) || items.has(dayKey)) continue;
+    items.set(dayKey, mapApprovedAttendanceExceptionToPrivateCalendarItem(exception));
+  }
+  return [...items.values()];
+}
+
+export function mapApprovedAttendanceExceptionToPrivateCalendarItem(exception: PrivateCalendarAttendanceExceptionRow): PrivateCalendarItem {
+  const reason = cleanText(exception.reason);
+  return {
+    approvalImpact: "An approved attendance exception covers this day: it is not a No records deduction.",
+    chipLines: ["Office · Approved exception"],
+    description: reason || null,
+    detailLines: [
+      "No fingerprint punch this day — HR approved it as an attendance exception.",
+      reason ? `Reason: ${reason}` : null,
+    ].filter((value): value is string => Boolean(value)),
+    employeeDepartmentName: null,
+    employeeHrId: exception.employeeHrId,
+    employeeJobTitle: null,
+    employeeLineName: null,
+    employeeName: nullableText(exception.employeeName),
+    endDate: exception.exceptionDate,
+    exceptionFlags: ["Approved attendance exception"],
+    // The same id an attendance row of that day would carry — there is none, so the two never meet.
+    id: `attendance-${privateCalendarHrIdKey(exception.employeeHrId)}-${exception.exceptionDate}`,
+    managerName: null,
+    severity: "success",
+    source: "attendance",
+    sourceLabel: "Approved attendance exception",
+    sourceRecordId: `${privateCalendarHrIdKey(exception.employeeHrId)}-${exception.exceptionDate}`,
+    sourceSystem: "Fingerprint attendance",
+    sourceTable: "attendance_exceptions",
+    startDate: exception.exceptionDate,
+    status: "Exception",
+    time: "Full day",
+    title: "Office - Approved attendance exception",
+  };
+}
+
 // The vacation module's own wording ("AM only", "PM only"), never the title-cased enum
 // ("Am Only") the generic displayEnum produced.
 function vacationDayPartLabel(value: string | null | undefined) {
