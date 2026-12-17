@@ -715,4 +715,43 @@ async function run() {
   for (const lang of ["en", "ar"] as const) {
     assert.ok(!/postponed to|تأجيل التعيين إلى/.test(copy.JOINING_COPY[lang].hiring.awaitingBody("27 December 2026")), `${lang}: the documents page never says the hiring moved to the postponed date`);
   }
+
+  // 21. 🔴 THE WORK RECORD ALONE MAY BE GIVEN A DAY (owner, 2026-12-17: "this is only for Kaab El Amal"): up to
+  // 15 days after the hiring date, it lets him finish without the paper. No other document ever gets one.
+  assert.equal(form.JOINING_WORK_RECORD_FIELD, "workRecord");
+  assert.equal(form.WORK_RECORD_DATE_MAX_DAYS, 15);
+  const days = form.workRecordDateWindow("2026-12-20", "2026-12-17");
+  assert.deepEqual(days, { max: "2027-01-04", min: "2026-12-17" }, "from today to 15 days after the hiring date");
+  assert.equal(form.workRecordDateWindow("2026-11-20", "2026-12-17"), null, "15 days already gone: no day to choose");
+  assert.equal(form.workRecordDateWindow(null, "2026-12-17"), null);
+  assert.deepEqual(form.validateWorkRecordDate("2027-01-04", days), { date: "2027-01-04" }, "the 15th day is allowed");
+  assert.deepEqual(form.validateWorkRecordDate("", days), { date: null }, "no day chosen is not an error");
+  for (const bad of ["2027-01-05", "2026-12-16", "2026-12-45", "2026-12-32", "soon"]) {
+    assert.deepEqual(form.validateWorkRecordDate(bad, days), { date: null, error: form.WORK_RECORD_DATE_MESSAGE }, `${bad} is refused`);
+  }
+  assert.ok(form.validateWorkRecordDate("2026-12-18", null).error, "and any day is refused when none is open");
+  assert.ok(copy.AR_MESSAGES[form.WORK_RECORD_DATE_MESSAGE], "the refusal has its Arabic");
+  const everyRequired = form.requiredJoiningDocuments("male");
+  assert.deepEqual(form.documentsHoldingHire(everyRequired, "2027-01-04"), everyRequired.filter((field) => field !== "workRecord"), "a day releases the work record and nothing else");
+  assert.deepEqual(form.documentsHoldingHire(everyRequired, null), everyRequired, "without a day everything still holds the hire");
+  assert.deepEqual(form.documentsHoldingHire(["workRecord"], "2027-01-04"), [], "with the rest uploaded he can finish");
+  //     Both doors judge the day on the server, against the hiring date each of them will write.
+  assert.match(submitBody, /validateWorkRecordDate\(answers\.workRecordDate, workRecordDateWindow\(draft\.hireDate, todayInCairo\(\)\)\)/, "Submit counts from the letter's start date");
+  assert.match(submitBody, /const missing = documentsHoldingHire\(absent, workRecord\.date\);/);
+  assert.match(complete, /validateWorkRecordDate\(choice\.workRecordDate, workRecordDateWindow\(draft\.hireDate \? joiningHireDateAfterDocuments\(draft\.hireDate, today\) : null, today\)\)/, "Finish counts from the day the hire will carry");
+  assert.match(complete, /const missing = documentsHoldingHire\(absent, workRecord\.date\); if \(missing\.length > 0\) \{/, "and any other missing document still refuses");
+  assert.match(docsRoute, /\{ workRecordDate: form\.get\("workRecordDate"\) \}/, "the route passes the day on");
+  //     The day is the deadline on Hiring Documents, and the same link takes that one document after the hire.
+  assert.match(flatService, /\{ documentId, dueDate, employeeHrId: hrId, status: "missing" \}/, "the day becomes the deadline HR sees");
+  assert.match(flatService, /if \(state === "submitted" && field === JOINING_WORK_RECORD_FIELD && offer\.employeeHrId\) \{ const owed = await readOwedWorkRecord\(offer\.employeeHrId\); if \(owed\) return await fileOwedWorkRecord\(/, "after the hire only the work record is taken, and only while it is owed");
+  assert.match(flat("app/join/[token]/page.tsx"), /if \(view\.kind === "work_record"\) return <JoiningWorkRecordPage/, "and the link opens its upload");
+  assert.match(pageSource, /due=\{doc\.field === JOINING_WORK_RECORD_FIELD \? workRecordDue : null\}/, "only its row can read as promised");
+  assert.match(pageSource, /\{doc\.field === JOINING_WORK_RECORD_FIELD \? workRecordChoice : null\}/, "and only its row shows the date");
+  //     HR is told the day, and told to set it by hand when it could not be saved.
+  const joined = { candidateName: "Mona Adel", startDate: "20 December 2026", title: "Medical Representative" };
+  assert.match(alert.joinedOfferMessage(joined, { hrId: "X-1", workEmail: null, workRecordDue: "2027-01-04", workRecordDueRecorded: true }), /Work record \(Kaab El Amal\) still to come — they chose to upload it by 04 January 2027\./);
+  assert.match(alert.joinedOfferMessage(joined, { hrId: "X-1", workEmail: null, workRecordDue: "2027-01-04", workRecordDueRecorded: false }), /could not be saved — set it on Hiring Documents/);
+  assert.ok(!/Work record/.test(alert.joinedOfferMessage(joined, { hrId: "X-1", workEmail: null })), "and nothing when he uploaded it");
+  const keptDay = sanitizeHandoffContext({ workRecordDue: "2027-01-04", workRecordDueRecorded: true });
+  assert.deepEqual([keptDay.workRecordDue, keptDay.workRecordDueRecorded], ["2027-01-04", true], "a retried alert keeps the day");
 }
