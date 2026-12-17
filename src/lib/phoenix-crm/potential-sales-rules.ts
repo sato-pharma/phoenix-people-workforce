@@ -31,6 +31,27 @@
  * Pure — no read and no server, React or Next import — so the rules are tested without a database.
  */
 
+/**
+ * The three lines the closing tracks, as this page names them. Its own copy on purpose: Customer 360's code may not be
+ * imported outside it (its verdict is advisory and never reaches another path — tests/customer-360-wiring.test.ts).
+ */
+export const POTENTIAL_SALES_LINES = [
+  { code: "cns", label: "CNS", officialLine: "CNS" },
+  { code: "pedia", label: "Pedia", officialLine: "Pedia" },
+  { code: "anti_infective", label: "Anti Infective", officialLine: "Anti Infective" },
+] as const;
+
+export type PotentialSalesLineCode = (typeof POTENTIAL_SALES_LINES)[number]["code"];
+
+/** A seat's or place's line name as the page's line code; null for a line the closing does not track. */
+export function potentialSalesLineCode(raw: string | null | undefined): PotentialSalesLineCode | null {
+  const key = String(raw ?? "").trim().toLowerCase().replace(/[-\s]+/g, "_");
+  if (key === "cns") return "cns";
+  if (key === "pedia") return "pedia";
+  if (key === "anti_infective" || key === "anti_inf" || key === "antiinfective") return "anti_infective";
+  return null;
+}
+
 export const POTENTIAL_SALES_FROM = "2026-07";
 export const POTENTIAL_SALES_PAGE_ROWS = 25;
 export const POTENTIAL_SALES_PATHS = {
@@ -273,7 +294,7 @@ export type SalesCustomerInput = {
   customerId: string;
   customerName: string;
   seatId: string;
-  /** The closing's line code (`hubLineCode`); null for a line the closing does not track. */
+  /** The closing's line code (`potentialSalesLineCode`); null for a line the closing does not track. */
   lineCode: string | null;
   lineName: string;
   areaName: string;

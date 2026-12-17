@@ -15,7 +15,6 @@ import { unstable_cache } from "next/cache";
 
 import { CLOSING_STORE_SPLIT_CACHE_TAG, SALES_ACHIEVEMENT_STAMPED_CACHE_TAG } from "@/lib/dashboard/invalidation";
 import { forbiddenError } from "@/lib/http/api-errors";
-import { HUB_LINES, hubLineCode } from "@/lib/customer-360/hub";
 import { pharmacyCodeKey } from "@/lib/phoenix-crm/pharmacy-details-rules";
 import { chosenTerritories } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import {
@@ -29,6 +28,8 @@ import {
   orderAndPage,
   POTENTIAL_SALES_AUDIENCE,
   POTENTIAL_SALES_FROM,
+  POTENTIAL_SALES_LINES,
+  potentialSalesLineCode,
   salesPair,
   summarisePotentialSales,
   typedCodePairs,
@@ -162,7 +163,7 @@ async function linksWithCodes(rows: ReadonlyArray<Row>): Promise<SalesLink[]> {
 /** The closing's product rows for `pairs`, per line over that line's published months. */
 async function readClosing(pairs: ReadonlyArray<SalesPair>, periodsByLine: ReadonlyMap<string, string[]>): Promise<ClosingProductRow[]> {
   const asked = pairs.map((pair) => ({ brickId: pair.brickId, clientCode: pair.codeKey, distributorCode: pair.distributorCode }));
-  const reads = HUB_LINES.map((line) => loadClosingCustomerProducts(line.officialLine, periodsByLine.get(line.code) ?? [], asked));
+  const reads = POTENTIAL_SALES_LINES.map((line) => loadClosingCustomerProducts(line.officialLine, periodsByLine.get(line.code) ?? [], asked));
   return (await Promise.all(reads)).flat().map((row) => ({ ...row, codeKey: pharmacyCodeKey(row.codeKey) }));
 }
 
@@ -212,7 +213,7 @@ const loadOfficeMonth = unstable_cache(
 /** Every published month in `periodsByLine` on a line with an Office channel (CNS), as one map. */
 async function readOffice(periodsByLine: ReadonlyMap<string, string[]>): Promise<Map<string, OfficeAreaProduct>> {
   const reads: Array<Promise<Array<[string, OfficeAreaProduct]>>> = [];
-  for (const line of HUB_LINES) {
+  for (const line of POTENTIAL_SALES_LINES) {
     if (!OFFICE_SHARE_LINES.has(line.code)) continue;
     for (const period of periodsByLine.get(line.code) ?? []) reads.push(loadOfficeMonth(line.officialLine, period));
   }
@@ -252,7 +253,7 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
   const published = new Set<string>();
   for (const key of publishedKeys) {
     const [line, period] = key.split("|");
-    const code = hubLineCode(line);
+    const code = potentialSalesLineCode(line);
     if (code && period) published.add(`${code}|${period}`);
   }
   const newestClosed = [...published].map((key) => key.split("|")[1]).sort().pop() ?? null;
@@ -298,7 +299,7 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     const seat = seatById.get(place.seatId);
     Object.assign(customer, {
       customerName: String(row.name ?? ""),
-      lineCode: hubLineCode(seat?.lineCode ?? seat?.lineName ?? place.lineName),
+      lineCode: potentialSalesLineCode(seat?.lineCode ?? seat?.lineName ?? place.lineName),
       lineName: place.lineName,
       areaName: place.areaName,
       repName: place.repName,
@@ -313,7 +314,7 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
   const wantedShops = new Set(links.filter((link) => wanted.has(link.customerId)).map(shopOf));
   const pairs = [...wantedShops].flatMap((shopId) => shops.get(shopId)?.pairs ?? []);
   const periodsByLine = new Map<string, string[]>();
-  for (const line of HUB_LINES) {
+  for (const line of POTENTIAL_SALES_LINES) {
     if (![...wanted].some((id) => byId.get(id)?.lineCode === line.code)) continue;
     periodsByLine.set(line.code, months.filter((period) => published.has(`${line.code}|${period}`)));
   }
@@ -345,7 +346,7 @@ export async function loadPotentialSales(viewer: PhoenixCrmViewer, asked: Potent
     query: { ...query, page: rest.page },
     halves,
     places,
-    months: months.map((period) => ({ period, closedLines: HUB_LINES.filter((line) => published.has(`${line.code}|${period}`)).map((line) => line.label) })),
+    months: months.map((period) => ({ period, closedLines: POTENTIAL_SALES_LINES.filter((line) => published.has(`${line.code}|${period}`)).map((line) => line.label) })),
     summary: summarisePotentialSales(listed, seatSales),
     customers: page,
     ...rest,
