@@ -22,6 +22,8 @@ import {
   JOINING_FORM_PHOTO_TYPES,
   JOINING_FORM_PHOTO_UNREADABLE,
   JOINING_POSTPONE_CHOICES,
+  JOINING_WORK_RECORD_FIELD,
+  documentsHoldingHire,
   missingRequiredDocuments,
   readEgyptianNationalId,
   validateJoiningDocument,
@@ -29,10 +31,12 @@ import {
   validateJoiningForm,
   validateJoiningIdPhotos,
   validateJoiningPostponement,
+  validateWorkRecordDate,
   type JoiningDocumentField,
   type JoiningFormAnswers,
   type JoiningFormField,
   type JoiningFormUploadField,
+  type WorkRecordDateWindow,
 } from "@/lib/offers/joining-form";
 import type { JoiningFormView } from "@/lib/offers/joining-form-service";
 
@@ -73,7 +77,8 @@ import type { JoiningFormView } from "@/lib/offers/joining-form-service";
 
 type OpenView = Extract<JoiningFormView, { kind: "open" }>;
 type DocumentsView = Extract<JoiningFormView, { kind: "documents" }>;
-type Done = { hrId: string; satoEmail: string | null; satoEmailReason: string | null };
+type WorkRecordView = Extract<JoiningFormView, { kind: "work_record" }>;
+type Done = { hrId: string; satoEmail: string | null; satoEmailReason: string | null; workRecordDue: string | null };
 type FieldKey = JoiningFormField | JoiningFormUploadField;
 type Photo = { file: File; url: string };
 
@@ -846,12 +851,14 @@ function selectStyle(lang: JoiningLang): React.CSSProperties {
 }
 
 /** The fields Submit needs, in page order — what the progress rail counts and Submit focuses. */
-function requiredFields(answers: JoiningFormAnswers, hasAreaList: boolean, missingDocuments: number): FieldKey[] {
+function requiredFields(answers: JoiningFormAnswers, hasAreaList: boolean, missingDocuments: number, workRecordMissing: boolean): FieldKey[] {
   const fields: FieldKey[] = ["fullName", "fullNameAr", "nationalId", "birthDate", ...JOINING_FORM_PHOTO_FIELDS, "mobileNumber", "personalEmail", "education"];
   if (answers.education === "Other") fields.push("educationOther");
   fields.push("residenceArea");
   if (hasAreaList && answers.residenceArea === JOINING_FORM_OTHER_AREA) fields.push("residenceAreaOther");
   fields.push("residenceCity", "residenceAddress");
+  // A day given for the work record is optional, but a day that was given has to be a right one.
+  if (workRecordMissing && answers.workRecordDate) fields.push("workRecordDate");
   // A required hiring document missing asks how long to postpone the hire; the insurance answer is last.
   if (missingDocuments > 0) {
     fields.push("postponeChoice");
@@ -925,6 +932,8 @@ function documentNeed(required: "all" | "male" | "optional", gender: "female" | 
  * smaller control opens the camera straight away. Wraps on a phone; never scrolls sideways.
  */
 function DocumentRow({
+  children,
+  due,
   field,
   highlight,
   label,
@@ -932,6 +941,10 @@ function DocumentRow({
   onPick,
   state,
 }: {
+  /** The work record's own date choice, under its buttons. No other document has one. */
+  children?: React.ReactNode;
+  /** The day he gave for it: the row then reads as settled, not as missing. */
+  due?: string | null;
   field: JoiningDocumentField;
   highlight: boolean;
   label: string;
@@ -946,20 +959,20 @@ function DocumentRow({
     event.target.value = "";
     if (file) onPick(file);
   };
-  const missing = need === "required" && !state?.fileName;
+  const missing = need === "required" && !state?.fileName && !due;
   const tag = need === "required" ? t.hiring.required : need === "requiredMen" ? t.hiring.requiredMen : t.hiring.optional;
   const action =
     "relative inline-flex min-h-[44px] cursor-pointer items-center border px-4 text-[13px] font-bold leading-snug transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#111820]";
   return (
-    <li className={`border-b border-s-[3px] border-b-[#e9eef1] py-4 pe-5 ps-4 sm:pe-7 sm:ps-6 ${state?.error || (highlight && missing) ? "border-s-[#b91c1c]" : state?.fileName ? "border-s-[#0879b8]" : "border-s-transparent"}`}>
+    <li className={`border-b border-s-[3px] border-b-[#e9eef1] py-4 pe-5 ps-4 sm:pe-7 sm:ps-6 ${state?.error || (highlight && missing) ? "border-s-[#b91c1c]" : state?.fileName || due ? "border-s-[#0879b8]" : "border-s-transparent"}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0 flex-1 basis-[220px]">
           <p className="flex flex-wrap items-center gap-2">
             <span className="text-[15px] font-bold leading-snug text-[#111820]">{label}</span>
             <Tag>{tag}</Tag>
           </p>
-          <p className={`mt-1 text-[13px] leading-snug [overflow-wrap:anywhere] ${state?.fileName ? "text-[#06628f]" : "text-[#69757e]"}`}>
-            {state?.uploading ? t.hiring.uploading : state?.fileName ? `${t.hiring.uploaded} · ${state.fileName}` : "—"}
+          <p className={`mt-1 text-[13px] leading-snug [overflow-wrap:anywhere] ${state?.fileName || due ? "text-[#06628f]" : "text-[#69757e]"}`}>
+            {state?.uploading ? t.hiring.uploading : state?.fileName ? `${t.hiring.uploaded} · ${state.fileName}` : due ? t.workRecord.due(letterDate(due, lang)) : "—"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -984,7 +997,48 @@ function DocumentRow({
         </div>
       </div>
       <Message error={state?.error ? translateMessage(lang, state.error) : undefined} id={id} />
+      {state?.fileName ? null : children}
     </li>
+  );
+}
+
+/**
+ * The day he will upload his work record (owner, 2026-12-17: "only for Kaab El Amal"): from today to 15
+ * days after his hiring date. The days come from the server, which checks the answer again.
+ */
+function WorkRecordDateChoice({
+  error,
+  onBlur,
+  onChange,
+  value,
+  window: days,
+}: {
+  error?: string;
+  onBlur?: () => void;
+  onChange: (value: string) => void;
+  value: string;
+  window: WorkRecordDateWindow;
+}) {
+  const { lang, t } = useCopy();
+  const id = "jf-workRecordDate";
+  return (
+    <div className="mt-4 max-w-md">
+      <Field error={error} hint={t.workRecord.dateHint(letterDate(days.max, lang))} htmlFor={id} label={t.workRecord.dateLabel}>
+        <input
+          aria-describedby={`${id}-message`}
+          aria-invalid={error ? true : undefined}
+          className={controlClass(Boolean(error), LTR_INPUT)}
+          dir="ltr"
+          id={id}
+          max={days.max}
+          min={days.min}
+          onBlur={onBlur}
+          onChange={(event) => onChange(event.target.value)}
+          type="date"
+          value={value}
+        />
+      </Field>
+    </div>
   );
 }
 
@@ -994,11 +1048,15 @@ function DocumentList({
   gender,
   highlight,
   onPick,
+  workRecordChoice,
+  workRecordDue,
 }: {
   docs: Partial<Record<JoiningDocumentField, DocumentState>>;
   gender: "female" | "male" | null;
   highlight: boolean;
   onPick: (field: JoiningDocumentField, file: File) => void;
+  workRecordChoice: React.ReactNode;
+  workRecordDue: string | null;
 }) {
   const { t } = useCopy();
   const shown = JOINING_FORM_DOCUMENTS.filter((doc) => !(doc.required === "male" && gender === "female"));
@@ -1006,6 +1064,7 @@ function DocumentList({
     <ul className="-mx-5 border-t border-[#e9eef1] sm:-mx-7">
       {shown.map((doc) => (
         <DocumentRow
+          due={doc.field === JOINING_WORK_RECORD_FIELD ? workRecordDue : null}
           field={doc.field}
           highlight={highlight}
           key={doc.field}
@@ -1013,7 +1072,9 @@ function DocumentList({
           need={documentNeed(doc.required, gender)}
           onPick={(file) => onPick(doc.field, file)}
           state={docs[doc.field]}
-        />
+        >
+          {doc.field === JOINING_WORK_RECORD_FIELD ? workRecordChoice : null}
+        </DocumentRow>
       ))}
     </ul>
   );
@@ -1117,6 +1178,7 @@ function JoiningFormDone({ done, view }: { done: Done; view: OpenView }) {
   const steps = [
     t.done.nextContact(letterDate(job.hireDate, lang)),
     done.satoEmail ? t.done.nextEmail(done.satoEmail) : t.done.nextEmailPending(reason),
+    ...(done.workRecordDue ? [t.done.nextWorkRecord(letterDate(done.workRecordDue, lang))] : []),
     t.done.nextEdit,
   ];
   return (
@@ -1211,10 +1273,14 @@ export function JoiningDocumentsPage({ token, view }: { token: string; view: Doc
 function JoiningDocuments({ token, view }: { token: string; view: DocumentsView }) {
   const { lang, t } = useCopy();
   const documents = useJoiningDocuments(token, view.uploaded);
-  const missing = missingRequiredDocuments(view.gender, documents.uploaded);
+  // A day given for the work record, and only for it, lets him finish without it (owner, 2026-12-17).
+  const [workRecordDate, setWorkRecordDate] = useState(view.workRecordDate ?? "");
+  const absent = missingRequiredDocuments(view.gender, documents.uploaded);
+  const workRecord = absent.includes(JOINING_WORK_RECORD_FIELD) ? validateWorkRecordDate(workRecordDate, view.workRecordWindow) : { date: null };
+  const missing = documentsHoldingHire(absent, workRecord.date);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [done, setDone] = useState<{ hrId: string; satoEmail: string | null } | null>(null);
+  const [done, setDone] = useState<{ hrId: string; satoEmail: string | null; workRecordDue: string | null } | null>(null);
 
   async function complete() {
     setBusy(true);
@@ -1222,10 +1288,11 @@ function JoiningDocuments({ token, view }: { token: string; view: DocumentsView 
     try {
       const body = new FormData();
       body.append("action", "complete");
+      if (workRecord.date) body.append("workRecordDate", workRecord.date);
       const response = await fetch(`/api/public/offer-acceptance/${encodeURIComponent(token)}/documents`, { body, method: "POST" });
-      const payload = (await response.json().catch(() => ({}))) as { hrId?: string; message?: string; ok?: boolean; satoEmail?: string | null };
+      const payload = (await response.json().catch(() => ({}))) as { hrId?: string; message?: string; ok?: boolean; satoEmail?: string | null; workRecordDue?: string | null };
       if (response.ok && payload.ok && payload.hrId) {
-        setDone({ hrId: payload.hrId, satoEmail: payload.satoEmail ?? null });
+        setDone({ hrId: payload.hrId, satoEmail: payload.satoEmail ?? null, workRecordDue: payload.workRecordDue ?? null });
         window.scrollTo({ behavior: "smooth", top: 0 });
         return;
       }
@@ -1248,8 +1315,8 @@ function JoiningDocuments({ token, view }: { token: string; view: DocumentsView 
     rows: [
       { label: t.card.position, value: view.jobTitle || t.pending },
       // The postponed date is when the documents fall due, never his first day (owner, 2026-12-09): the
-      // hire is dated the day the last one arrives.
-      { label: t.card.documentsDue, value: letterDate(view.postponedUntil, lang, "short") },
+      // hire is dated the day the last one arrives. Hired on a day given for the work record, that day is what is left.
+      { label: t.card.documentsDue, value: letterDate(done?.workRecordDue ?? view.postponedUntil, lang, "short") },
     ],
     title: t.card.yourOffer,
   };
@@ -1257,7 +1324,7 @@ function JoiningDocuments({ token, view }: { token: string; view: DocumentsView 
   if (done) {
     return (
       <>
-        <SatoBand card={card} eyebrow={t.done.eyebrow} subtitle={t.hiring.doneSubtitle} tag={t.band.received} title={t.band.welcome(view.salutationName)} />
+        <SatoBand card={card} eyebrow={t.done.eyebrow} subtitle={done.workRecordDue ? t.done.nextWorkRecord(letterDate(done.workRecordDue, lang)) : t.hiring.doneSubtitle} tag={t.band.received} title={t.band.welcome(view.salutationName)} />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-8 lg:py-14">
           <section className="jf-rise relative mx-auto max-w-3xl border border-[#111820] bg-white" style={delay(200)}>
             <FrameTicks />
@@ -1277,6 +1344,7 @@ function JoiningDocuments({ token, view }: { token: string; view: DocumentsView 
                       { label: t.done.yourHrId, value: <span className="text-[24px] font-bold tabular-nums">{done.hrId}</span> },
                       { label: t.done.yourSatoEmail, ltr: Boolean(done.satoEmail), value: done.satoEmail ?? t.position.satoEmailPending(null) },
                       { label: t.position.jobPosition, value: view.jobTitle },
+                      ...(done.workRecordDue ? [{ label: t.hiring.labels.workRecord, value: t.workRecord.due(letterDate(done.workRecordDue, lang)) }] : []),
                     ],
                     title: t.done.yourRecord,
                   },
@@ -1307,13 +1375,31 @@ function JoiningDocuments({ token, view }: { token: string; view: DocumentsView 
               <span className="min-w-0">
                 {missing.length
                   ? `${t.hiring.awaitingStill(missing.length)} ${t.hiring.missingList}: ${missing.map((field) => t.hiring.labels[field]).join(lang === "ar" ? "، " : ", ")}.`
-                  : t.hiring.awaitingDone}
+                  : workRecord.date
+                    ? t.workRecord.awaitingPromised(letterDate(workRecord.date, lang))
+                    : t.hiring.awaitingDone}
               </span>
             </p>
             <p className="mt-3 text-[13px] leading-relaxed text-[#69757e]">{t.hiring.hint}</p>
           </div>
           <div className="mt-5 px-5 sm:px-7">
-            <DocumentList docs={documents.docs} gender={view.gender} highlight onPick={(field, file) => void pick(field, file)} />
+            <DocumentList
+              docs={documents.docs}
+              gender={view.gender}
+              highlight
+              onPick={(field, file) => void pick(field, file)}
+              workRecordChoice={
+                view.workRecordWindow ? (
+                  <WorkRecordDateChoice
+                    error={workRecord.error ? translateMessage(lang, workRecord.error) : undefined}
+                    onChange={setWorkRecordDate}
+                    value={workRecordDate}
+                    window={view.workRecordWindow}
+                  />
+                ) : null
+              }
+              workRecordDue={workRecord.date}
+            />
           </div>
           <div className="px-5 pb-7 pt-6 sm:px-7">
             {failure ? (
@@ -1334,6 +1420,63 @@ function JoiningDocuments({ token, view }: { token: string; view: DocumentsView 
               </span>
             </button>
           </div>
+        </section>
+      </main>
+      <SatoFooter />
+    </>
+  );
+}
+
+/**
+ * Hired on a day he gave for his work record (owner, 2026-12-17): the same link takes that one document
+ * until it arrives, then reads as completed like any other.
+ */
+export function JoiningWorkRecordPage({ token, view }: { token: string; view: WorkRecordView }) {
+  return (
+    <SatoShell>
+      <JoiningWorkRecord token={token} view={view} />
+    </SatoShell>
+  );
+}
+
+function JoiningWorkRecord({ token, view }: { token: string; view: WorkRecordView }) {
+  const { lang, t } = useCopy();
+  const documents = useJoiningDocuments(token, []);
+  const received = Boolean(documents.docs[JOINING_WORK_RECORD_FIELD]?.fileName);
+  const due = letterDate(view.dueDate, lang);
+  const card: BandCard = {
+    meta: view.reference,
+    rows: [
+      { label: t.card.position, value: view.jobTitle || t.pending },
+      { label: t.card.documentsDue, value: letterDate(view.dueDate, lang, "short") },
+    ],
+    title: t.card.yourOffer,
+  };
+  return (
+    <>
+      <SatoBand card={card} eyebrow={t.hiring.awaitingEyebrow} subtitle={received ? t.workRecord.lateDone : t.workRecord.lateSubtitle} title={t.band.welcome(view.salutationName)} />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-8 lg:py-14">
+        <section className="jf-rise relative mx-auto max-w-3xl border border-[#111820] bg-white" style={delay(200)}>
+          <FrameTicks />
+          <header className="px-5 pb-5 pt-6 sm:px-7 sm:pt-7" role="status">
+            <Eyebrow>{t.hiring.labels.workRecord}</Eyebrow>
+            <h2 className="mt-3 text-[24px] font-bold leading-[1.15] tracking-[-0.015em] text-[#111820] sm:text-[30px] rtl:leading-[1.35] rtl:tracking-normal">{received ? t.workRecord.lateDone : t.workRecord.lateHeading}</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-[#45515a]">{received ? t.workRecord.lateDoneBody : t.workRecord.lateBody(due)}</p>
+            {received ? null : <p className="mt-3 text-[13px] leading-relaxed text-[#69757e]">{t.hiring.hint}</p>}
+          </header>
+          {received ? null : (
+            <ul className="border-t border-[#e9eef1]">
+              <DocumentRow
+                due={view.dueDate}
+                field={JOINING_WORK_RECORD_FIELD}
+                highlight={false}
+                label={t.hiring.labels.workRecord}
+                need="required"
+                onPick={(file) => void documents.upload(JOINING_WORK_RECORD_FIELD, file)}
+                state={documents.docs[JOINING_WORK_RECORD_FIELD]}
+              />
+            </ul>
+          )}
         </section>
       </main>
       <SatoFooter />
@@ -1371,6 +1514,7 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
     residenceArea: "",
     residenceAreaOther: "",
     residenceCity: residence.defaultCity ?? "",
+    workRecordDate: "",
   });
   const [photos, setPhotos] = useState<Record<JoiningFormUploadField, Photo | null>>({ idBack: null, idFront: null, photo: null });
   const [preparing, setPreparing] = useState<Partial<Record<JoiningFormUploadField, boolean>>>({});
@@ -1392,7 +1536,11 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
   const recognised = readEgyptianNationalId(answers.nationalId);
   // Which required hiring documents are still missing follows the gender the ID gives — a man also owes
   // his military certificate (until the ID is read it is counted, as the server would).
-  const missingDocuments = missingRequiredDocuments(recognised?.gender ?? null, documents.uploaded);
+  const absentDocuments = missingRequiredDocuments(recognised?.gender ?? null, documents.uploaded);
+  // The work record alone may be given a day instead, and then no longer holds the hire (owner, 2026-12-17).
+  const workRecordMissing = absentDocuments.includes(JOINING_WORK_RECORD_FIELD);
+  const workRecord = workRecordMissing ? validateWorkRecordDate(answers.workRecordDate, view.workRecordWindow) : { date: null };
+  const missingDocuments = documentsHoldingHire(absentDocuments, workRecord.date);
   const missingCount = missingDocuments.length;
   const formErrors = useMemo(() => {
     const answerErrors = validateJoiningForm(answers, { residenceAreaOptions: residence.areaOptions, todayIso: today }).errors;
@@ -1405,8 +1553,12 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
   }, [answers, photos, residence.areaOptions, today]);
   // How long to postpone is asked only while a required document is missing — outside the memo, since
   // it follows the uploads as well as the answers.
-  const live: Partial<Record<FieldKey, string>> = { ...formErrors, ...validateJoiningPostponement(answers, missingCount).errors };
-  const required = requiredFields(answers, hasAreaList, missingCount);
+  const live: Partial<Record<FieldKey, string>> = {
+    ...formErrors,
+    ...(workRecord.error ? { workRecordDate: workRecord.error } : {}),
+    ...validateJoiningPostponement(answers, missingCount).errors,
+  };
+  const required = requiredFields(answers, hasAreaList, missingCount, workRecordMissing);
   const filled = (field: FieldKey) =>
     field === "idFront" || field === "idBack" || field === JOINING_FORM_FACE_PHOTO_FIELD
       ? Boolean(photos[field])
@@ -1500,6 +1652,7 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
         pending?: boolean;
         satoEmail?: string | null;
         satoEmailReason?: string | null;
+        workRecordDue?: string | null;
       };
       if (response.ok && payload.ok && payload.pending) {
         // Accepted with a document missing: the server now serves the documents page for this link.
@@ -1507,7 +1660,7 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
         return;
       }
       if (response.ok && payload.ok && payload.hrId) {
-        setDone({ hrId: payload.hrId, satoEmail: payload.satoEmail ?? null, satoEmailReason: payload.satoEmailReason ?? null });
+        setDone({ hrId: payload.hrId, satoEmail: payload.satoEmail ?? null, satoEmailReason: payload.satoEmailReason ?? null, workRecordDue: payload.workRecordDue ?? null });
         window.scrollTo({ behavior: "smooth", top: 0 });
         return;
       }
@@ -1879,6 +2032,18 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
                       gender={recognised?.gender ?? null}
                       highlight={submitAttempted}
                       onPick={(field, file) => void documents.upload(field, file)}
+                      workRecordChoice={
+                        view.workRecordWindow ? (
+                          <WorkRecordDateChoice
+                            error={errorFor("workRecordDate")}
+                            onBlur={() => leave("workRecordDate")}
+                            onChange={(value) => set("workRecordDate", value)}
+                            value={answers.workRecordDate}
+                            window={view.workRecordWindow}
+                          />
+                        ) : null
+                      }
+                      workRecordDue={workRecord.date}
                     />
                   </div>
                   {missingDocuments.length > 0 ? (
@@ -1886,6 +2051,7 @@ function JoiningForm({ token, view }: { token: string; view: OpenView }) {
                       <GroupLabel>{t.hiring.postponeTitle}</GroupLabel>
                       <p className="text-[14px] leading-relaxed text-[#45515a]">
                         {t.hiring.postponeHint}{" "}
+                        {workRecordMissing && view.workRecordWindow && !workRecord.date ? `${t.workRecord.postponeHint} ` : null}
                         <span className="font-semibold text-[#b91c1c]">
                           {t.hiring.missingList}: {missingDocuments.map((field) => t.hiring.labels[field]).join(lang === "ar" ? "، " : ", ")}.
                         </span>

@@ -115,6 +115,8 @@ export type HireHandoffRetryDeps = {
       idPhotosFiled?: boolean;
       medicalInsurance?: boolean;
       medicalInsuranceRecorded?: boolean;
+      workRecordDue?: string;
+      workRecordDueRecorded?: boolean;
       seated?: boolean;
       workEmail: string | null;
     },
@@ -280,6 +282,8 @@ export async function retryHireHandoffStep(
           medicalInsuranceRecorded: context.medicalInsuranceRecorded ?? undefined,
           seated: context.seated ?? undefined,
           workEmail: context.workEmail ?? null,
+          workRecordDue: context.workRecordDue ?? undefined,
+          workRecordDueRecorded: context.workRecordDueRecorded ?? undefined,
         });
       }
       // The door links the letter right after the stamp; a stamp that failed left that link with nothing

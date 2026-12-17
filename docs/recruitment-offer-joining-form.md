@@ -150,6 +150,15 @@ whether he wants the GlobeMed medical insurance.
   hire date — and the day the salary counts from — is the day the last required document arrived**
   (owner, 2026-12-09), never before the letter's start date (`joiningHireDateAfterDocuments`). The
   postponed date he chose is only when the hire falls due, never his first day.
+- **The work record alone may come later** (owner, 2026-12-17: "only for Kaab El Amal it is required,
+  but only in it I can choose a day, maximum 15 days from the hiring date"). On Submit and on the
+  documents page its row offers a day, from today to 15 days after the hiring date
+  (`workRecordDateWindow`). With a day chosen it no longer holds the hire (`documentsHoldingHire`);
+  every other required document still does. The record is made without the paper, the day becomes the
+  slot's deadline on Hiring Documents (status missing + `due_date`, the one place it is kept), HR's
+  alert names it, and the same link then takes that one upload (`readOwedWorkRecord`,
+  `fileOwedWorkRecord`) until it arrives, also after the day has passed. HR moving the deadline
+  moves it for him; HR marking the paper received closes the link.
 - **The overdue-accepted-offer check** waits for the postponed date before it reports such an offer.
 - **The insurance answer is required, last before Accept.** Yes or no goes through
   `recordJoiningFormInsuranceChoice` (`src/lib/medical-insurance/service.ts`): yes puts him on the

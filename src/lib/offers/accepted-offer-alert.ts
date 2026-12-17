@@ -15,6 +15,7 @@
  * marked accepted at all.
  */
 
+import { toLetterDate } from "@/lib/offers/dates";
 import type { OfferRecord } from "@/lib/offers/types";
 import { hrIdLookupKeys } from "@/lib/hr-id";
 import { logError } from "@/lib/observability/log";
@@ -100,6 +101,10 @@ export type JoinedHireFacts = {
   medicalInsuranceRecorded?: boolean;
   seated?: boolean;
   workEmail: string | null;
+  /** ISO day he will upload his work record, when he was hired without it (owner, 2026-12-17). */
+  workRecordDue?: string;
+  /** Whether that day reached Hiring Documents as the deadline. */
+  workRecordDueRecorded?: boolean;
 };
 
 export function joinedOfferMessage(
@@ -137,7 +142,12 @@ export function joinedOfferMessage(
         ? " Medical insurance: does NOT want it, but the exclusion could not be recorded — exclude them on Medical Insurance."
         : " Medical insurance: does not want it — excluded on Medical Insurance."
       : "";
-  return `${stated(offer.candidateName)} accepted the offer for ${stated(offer.title)}${starts} and completed the joining form. Their employee record ${hire.hrId}${seat}${email}${idPhotos}${documents}${insurance} Bank details are still HR's to add.`;
+  const workRecord = hire.workRecordDue
+    ? ` Work record (Kaab El Amal) still to come — they chose to upload it by ${toLetterDate(hire.workRecordDue)}${
+        hire.workRecordDueRecorded === false ? ", but the deadline could not be saved — set it on Hiring Documents so their link accepts it" : ""
+      }.`
+    : "";
+  return `${stated(offer.candidateName)} accepted the offer for ${stated(offer.title)}${starts} and completed the joining form. Their employee record ${hire.hrId}${seat}${email}${idPhotos}${documents}${workRecord}${insurance} Bank details are still HR's to add.`;
 }
 
 /**

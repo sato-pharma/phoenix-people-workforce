@@ -200,6 +200,8 @@ export type JoiningFormAnswers = {
   residenceArea: string;
   residenceAreaOther: string;
   residenceCity: string;
+  /** The day he will upload his work record, when it is the one he does not have yet. Optional. */
+  workRecordDate: string;
 };
 
 export type JoiningFormField = keyof JoiningFormAnswers;
@@ -530,6 +532,41 @@ export function requiredJoiningDocuments(gender: "female" | "male" | null): Join
 export function missingRequiredDocuments(gender: "female" | "male" | null, uploaded: Iterable<string>): JoiningDocumentField[] {
   const have = new Set(uploaded);
   return requiredJoiningDocuments(gender).filter((field) => !have.has(field));
+}
+
+// ── The work record's own date (owner, 2026-12-17) ───────────────────────────────────────────────
+// "For Kaab El Amal only: it is required, but only in it I can choose a day, maximum 15 days from the
+// hiring date; that is the date I will upload it, and choosing the day lets him submit." ONE document,
+// by name: every other required document still holds the hire until it is uploaded. He is hired without
+// the paper, the day becomes the deadline on his Hiring Documents, and the same link takes the upload.
+
+export const JOINING_WORK_RECORD_FIELD = "workRecord" as const satisfies JoiningDocumentField;
+
+export const WORK_RECORD_DATE_MAX_DAYS = 15;
+
+export const WORK_RECORD_DATE_MESSAGE = "Please choose a day for your work record, no later than 15 days after your hiring date.";
+
+export type WorkRecordDateWindow = { max: string; min: string };
+
+/** The days he may choose: from today to 15 days after the hiring date. Null when that has passed. */
+export function workRecordDateWindow(hireDate: string | null | undefined, today: string): WorkRecordDateWindow | null {
+  if (!hireDate || !/^\d{4}-\d{2}-\d{2}$/.test(hireDate)) return null;
+  const max = addCalendarDays(hireDate, WORK_RECORD_DATE_MAX_DAYS);
+  return max >= today ? { max, min: today } : null;
+}
+
+/** The day he chose, or what is wrong with it. Nothing chosen is not an error: the document is then simply missing. */
+export function validateWorkRecordDate(raw: unknown, window: WorkRecordDateWindow | null): { date: string | null; error?: string } {
+  const value = text(raw, 10);
+  if (!value) return { date: null };
+  const real = /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && addCalendarDays(value, 0) === value;
+  if (!real || !window || value < window.min || value > window.max) return { date: null, error: WORK_RECORD_DATE_MESSAGE };
+  return { date: value };
+}
+
+/** The missing documents that still hold the hire: all of them, except a work record he gave a day for. */
+export function documentsHoldingHire(missing: readonly JoiningDocumentField[], workRecordDate: string | null): JoiningDocumentField[] {
+  return missing.filter((field) => !(field === JOINING_WORK_RECORD_FIELD && workRecordDate));
 }
 
 /** Under the proxy's 10 MB body with room to spare, and under the store's own 15 MB. */
