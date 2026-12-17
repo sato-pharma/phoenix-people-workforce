@@ -433,7 +433,7 @@ function DoctorRows({ closed, doctors }: { closed: boolean; doctors: ReadonlyArr
       <CrmTable columns={["34%", null, "18%"]}>
         <thead>
           <tr>
-            <th className={crmThClassName} scope="col">Doctor</th>
+            <th className={crmThClassName} scope="col">Customer</th>
             <th className={crmThClassName} scope="col">Target and bought, this month</th>
             <th className={cn(crmThClassName, "text-right")} scope="col">Value</th>
           </tr>
@@ -469,7 +469,7 @@ function PharmacyRows({ pharmacies }: { pharmacies: ReadonlyArray<BrickPharmacy>
       .filter(([, boxes]) => boxes > 0)
       .map(([family, boxes]) => `${boxesText(boxes)} ${family}`)
       .join(" · ");
-  const note = (pharmacy: BrickPharmacy) => `Linked to ${plural(pharmacy.doctors, "doctor", "doctors")} of this brick`;
+  const note = (pharmacy: BrickPharmacy) => `Linked to ${plural(pharmacy.doctors, "customer", "customers")} of this brick`;
   return (
     <>
       <CrmCardsOnPhone>
@@ -484,7 +484,7 @@ function PharmacyRows({ pharmacies }: { pharmacies: ReadonlyArray<BrickPharmacy>
         <thead>
           <tr>
             <th className={crmThClassName} scope="col">Pharmacy</th>
-            <th className={crmThClassName} scope="col">Boxes for these doctors, this month</th>
+            <th className={crmThClassName} scope="col">Boxes for these customers, this month</th>
           </tr>
         </thead>
         <tbody>
@@ -541,13 +541,13 @@ function BrickDetail({ brick, month }: { brick: BrickGroup; month: string }) {
       ) : null}
       {helping.length > 0 ? (
         <>
-          <SectionHead count={helping.length} title="Doctors bringing sales" tone="good" />
+          <SectionHead count={helping.length} title="Customers bringing sales" tone="good" />
           <DoctorRows closed={brick.closed} doctors={helping} />
         </>
       ) : null}
       {toWork.length > 0 ? (
         <>
-          <SectionHead count={toWork.length} title={brick.closed ? "Doctors to work on" : "Doctors"} tone={brick.closed ? "work" : "plain"} />
+          <SectionHead count={toWork.length} title={brick.closed ? "Customers to work on" : "Customers"} tone={brick.closed ? "work" : "plain"} />
           <DoctorRows closed={brick.closed} doctors={toWork} />
         </>
       ) : null}
