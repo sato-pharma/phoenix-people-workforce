@@ -1089,11 +1089,11 @@ export const MODULES = [
       "tests/phoenix-crm-customer-potential.test.ts",
       "src/lib/venues/distributor-shop-location*",
       "scripts/locate-distributor-shops.ts",
-      "supabase/migrations/*distributor_shop_locations*",
+      "supabase/migrations/*distributor_shop_*",
       "tests/distributor-shop-location.test.ts",
     ],
     keywords: ["pharmacy visit", "add a pharmacy", "pharmacy code", "pharma overseas code", "ibn sina code", "pharmacy details", "pharmacy location", "pharmacy you took feedback from", "customer potential"],
-    tables: ["phoenix_crm_pharmacies", "phoenix_crm_pharmacy_codes", "distributor_shop_locations"],
+    tables: ["phoenix_crm_pharmacies", "phoenix_crm_pharmacy_codes", "distributor_shop_locations", "distributor_shop_candidates", "google_free_lookups"],
   },
   {
     id: "crm",

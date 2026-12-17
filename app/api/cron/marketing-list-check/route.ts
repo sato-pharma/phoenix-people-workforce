@@ -9,7 +9,7 @@ import { withDeadMansSwitch } from "@/lib/observability/dead-mans-switch";
 import { logError } from "@/lib/observability/log";
 import { assertCronAuthorized } from "@/lib/security/cron-auth";
 import { refreshDistributorAddressPins } from "@/lib/venues/distributor-address-pin-service";
-import { locateDistributorShops, refreshDistributorShopLocations } from "@/lib/venues/distributor-shop-location-service";
+import { checkSearchedPlaces, refreshDistributorShopLocations, searchDistributorShops } from "@/lib/venues/distributor-shop-location-service";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,12 +29,15 @@ const VENUE_PIN_LOOKUPS = 10;
 /** And how many points near their 30th day are read again. */
 const PIN_REFRESHES = 10;
 /**
- * The distributor shops a rep can be offered: how many new ones are asked about each hour, inside the month's
- * own allowance (`SHOP_LOOKUPS_A_MONTH`), and how many points are read again before their 30 days are up.
+ * The distributor shops a rep can be offered, each hour: points read again before their 30 days are up, new and
+ * changed sheet rows searched (free without a limit), and the searched places whose name is checked, inside the
+ * month's own free allowance (`FREE_LOOKUPS_A_MONTH`).
  */
-const SHOP_LOOKUPS = 10;
-const SHOP_REFRESHES = 15;
-const SHOP_BUDGET_MS = 20_000;
+const SHOP_REFRESHES = 20;
+const SHOP_SEARCHES = 60;
+const SHOP_SUGGESTIONS = 20;
+const SHOP_LISTINGS = 10;
+const SHOP_BUDGET_MS = 8_000;
 
 /**
  * Then the customers whose doctor is validated in Phoenix CRM take his location and photo by themselves
@@ -114,13 +117,17 @@ async function refreshPins() {
 }
 
 /**
- * The Ibn Sina and Pharma Overseas pharmacies placed from their sheet address, for the list a rep chooses from on
+ * The Ibn Sina and Pharma Overseas pharmacies placed from their sheet row, for the list a rep chooses from on
  * Customer potential (owner, 17 Dec 2026). The old points first: one past its 30 days is no longer offered.
  */
 async function placeDistributorShops() {
   try {
+    const run = { parallel: 4, timeBudgetMs: SHOP_BUDGET_MS };
     const refreshed = await refreshDistributorShopLocations({ limit: SHOP_REFRESHES });
-    return { ...refreshed, ...(await locateDistributorShops({ limit: SHOP_LOOKUPS, timeBudgetMs: SHOP_BUDGET_MS })) };
+    const searched = await searchDistributorShops({ ...run, limit: SHOP_SEARCHES });
+    const suggested = await checkSearchedPlaces("suggestions", { ...run, limit: SHOP_SUGGESTIONS });
+    const listed = await checkSearchedPlaces("listing", { ...run, limit: SHOP_LISTINGS });
+    return { listed, refreshed, searched, suggested };
   } catch (error) {
     logError("The distributor shops could not be placed", {
       error,

@@ -31242,10 +31242,52 @@ $$;
 ALTER FUNCTION public.phx_dispute_center_append_only() OWNER TO postgres;
 
 --
--- Name: phx_distributor_shops_to_locate(text[], integer); Type: FUNCTION; Schema: public; Owner: postgres
+-- Name: phx_distributor_places_to_name(text, integer); Type: FUNCTION; Schema: public; Owner: postgres
 --
 
-CREATE FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) RETURNS TABLE(book text, code_key text, distributor_code text, customer_code text, customer_name text, address text, brick_id text, brick_name text, brick_latitude double precision, brick_longitude double precision)
+CREATE FUNCTION public.phx_distributor_places_to_name(p_step text, p_limit integer) RETURNS TABLE(google_place_id text, book text, code_key text, distributor_code text, customer_code text, customer_name text, address text, brick_id text, brick_name text, brick_latitude double precision, brick_longitude double precision, turn double precision)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET statement_timeout TO '60s'
+    AS $$
+  with next_places as (
+    -- One check settles every pharmacy whose search answered this place, so places are queued, not pharmacies.
+    select c.google_place_id, min(c.turn) as turn
+    from public.distributor_shop_candidates c
+    where c.google_place_id is not null and c.settled_at is null
+      and case p_step when 'suggestions' then c.suggested_at is null when 'listing' then c.suggested_at is not null else false end
+    group by c.google_place_id
+    order by 2, 1
+    limit greatest(0, least(p_limit, 10000))
+  )
+  select c.google_place_id, c.book, c.code_key, c.distributor_code, c.customer_code, c.sheet_name, c.sheet_address,
+    c.brick_id, bk.brick_name, g.latitude, g.longitude, c.turn
+  from next_places n
+  join public.distributor_shop_candidates c on c.google_place_id = n.google_place_id and c.settled_at is null
+  join public.source_of_sales_bricks bk on bk.brick_id = c.brick_id
+  join lateral (
+    select gl.latitude::double precision as latitude, gl.longitude::double precision as longitude
+    from public.geo_locations gl
+    where gl.source_type = 'brick_centroid' and gl.source_key = c.brick_id
+      and gl.geocode_status = 'success' and gl.latitude is not null and gl.longitude is not null
+    limit 1
+  ) g on true
+  order by n.turn, c.google_place_id, c.turn, c.book, c.code_key;
+$$;
+
+ALTER FUNCTION public.phx_distributor_places_to_name(p_step text, p_limit integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_distributor_places_to_name(p_step text, p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_distributor_places_to_name(p_step text, p_limit integer) IS 'The places Google''s free search answered whose name is still to be checked, with every pharmacy waiting on each: by autocomplete (suggestions) or, where that was silent, by the listing itself (listing).';
+
+--
+-- Name: phx_distributor_shops_to_search(text[], integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) RETURNS TABLE(book text, code_key text, distributor_code text, customer_code text, customer_name text, address text, brick_id text, brick_name text, brick_latitude double precision, brick_longitude double precision, turn double precision)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     SET statement_timeout TO '60s'
@@ -31276,10 +31318,11 @@ CREATE FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit
       select case when m.distributor_code in ('PS', 'PS-T') then 'pharma_overseas' else 'ibn_sina' end as book,
         lower(ltrim(btrim(m.customer_code), '0')) as code_key,
         m.distributor_code, btrim(m.customer_code) as customer_code,
-        btrim(m.customer_name) as customer_name, btrim(m.address) as address, m.brick_id, u.times, k.customers
+        btrim(m.customer_name) as customer_name, btrim(m.address) as address, m.brick_id,
+        coalesce(u.times, 0) as times, coalesce(k.customers, 0) as customers
       from public.source_of_sales_customer_map m
-      join bricks k on k.brick_id = m.brick_id
-      join buyers u on u.dist = m.distributor_code and u.key = lower(ltrim(btrim(m.customer_code), '0'))
+      left join bricks k on k.brick_id = m.brick_id
+      left join buyers u on u.dist = m.distributor_code and u.key = lower(ltrim(btrim(m.customer_code), '0'))
       where m.active
         and m.distributor_code in ('PS', 'PS-T', 'IS', 'IS-S', 'IS-L')
         and char_length(btrim(coalesce(m.address, ''))) >= 8
@@ -31290,24 +31333,19 @@ CREATE FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit
     order by s.book, s.code_key, char_length(s.distributor_code), s.distributor_code
   ),
   ranked as (
-    select s.*, row_number() over (partition by w.asked_before, s.brick_id order by s.times desc, s.book, s.code_key) as place_in_brick,
-      w.asked_before
+    -- A shop that bought lately in a brick with PM customers, then any shop of such a brick, then the rest.
+    select s.*,
+      case when s.customers > 0 and s.times > 0 then 0 when s.customers > 0 then 1 else 2 end as tier,
+      row_number() over (partition by s.brick_id order by s.times desc, s.book, s.code_key) as place_in_brick
     from shops s
-    left join public.distributor_shop_locations l on l.book = s.book and l.code_key = s.code_key
-    cross join lateral (
-      select l.book is not null and l.sheet_name = s.customer_name and l.sheet_address = s.address and l.brick_id = s.brick_id as asked_before
-    ) w
-    where not w.asked_before
-      -- Answered "no" before the question named the governorate: asked once more. Only in a later month than
-      -- the first time, because the month's allowance is counted from the one row a shop has.
-      or (
-        l.verdict in ('address_not_found', 'not_a_shop', 'another_name', 'far_from_brick')
-        and l.looked_up_at < timestamptz '2026-12-17 03:00:00+00'
-        and now() >= timestamptz '2027-01-01 00:00:00+02'
-      )
   )
   select k.book, k.code_key, k.distributor_code, k.customer_code, k.customer_name, k.address,
-    k.brick_id, bk.brick_name, g.latitude, g.longitude
+    k.brick_id, bk.brick_name, g.latitude, g.longitude,
+    -- A shop the older address lookup already refused comes after the others of its tier: 5% of those were placed
+    -- by the name check on 17 Dec 2026.
+    k.tier * 1000000
+      + case when exists (select 1 from public.distributor_shop_locations o where o.book = k.book and o.code_key = k.code_key) then 500000 else 0 end
+      + k.place_in_brick / sqrt(greatest(k.customers, 1)::double precision) as turn
   from ranked k
   join public.source_of_sales_bricks bk on bk.brick_id = k.brick_id
   join lateral (
@@ -31317,19 +31355,29 @@ CREATE FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit
       and gl.geocode_status = 'success' and gl.latitude is not null and gl.longitude is not null
     limit 1
   ) g on true
-  -- Every brick gets its best customers first; a brick with more PM customers goes deeper, sooner.
-  -- A shop never asked about always comes before one asked again.
-  order by k.asked_before, k.place_in_brick / sqrt(k.customers::numeric), k.brick_id, k.book, k.code_key
+  where not exists (
+    -- Searched already as the sheet says it today.
+    select 1 from public.distributor_shop_candidates c
+    where c.book = k.book and c.code_key = k.code_key
+      and c.sheet_name = k.customer_name and c.sheet_address = k.address and c.brick_id = k.brick_id
+  )
+  and not exists (
+    -- Placed already, or settled by the sheet alone.
+    select 1 from public.distributor_shop_locations l
+    where l.book = k.book and l.code_key = k.code_key and l.verdict in ('located', 'not_one_shop', 'closed')
+      and l.sheet_name = k.customer_name and l.sheet_address = k.address and l.brick_id = k.brick_id
+  )
+  order by turn, k.brick_id, k.book, k.code_key
   limit greatest(0, least(p_limit, 10000));
 $$;
 
-ALTER FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) OWNER TO postgres;
+ALTER FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) OWNER TO postgres;
 
 --
--- Name: FUNCTION phx_distributor_shops_to_locate(p_periods text[], p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
+-- Name: FUNCTION phx_distributor_shops_to_search(p_periods text[], p_limit integer); Type: COMMENT; Schema: public; Owner: postgres
 --
 
-COMMENT ON FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) IS 'The Ibn Sina and Pharma Overseas pharmacies that bought in these months and whose sheet address nobody has looked up yet, in the bricks with PM customers, the most useful first; then, from January 2027, those answered no before the question named the governorate.';
+COMMENT ON FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) IS 'The Ibn Sina and Pharma Overseas pharmacies with a sheet address that Google''s free id-only search has not been asked about, the most useful first.';
 
 --
 -- Name: phx_drop_monthly_targets(text, text, text); Type: FUNCTION; Schema: public; Owner: postgres
@@ -45783,6 +45831,31 @@ end;
 $$;
 
 ALTER FUNCTION public.phx_sync_vacancy_managers_after_org_change() OWNER TO postgres;
+
+--
+-- Name: phx_take_free_google_lookup(text, text, integer); Type: FUNCTION; Schema: public; Owner: postgres
+--
+
+CREATE FUNCTION public.phx_take_free_google_lookup(p_month text, p_kind text, p_cap integer) RETURNS boolean
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with taken as (
+    insert into public.google_free_lookups as g (month, kind, used)
+    select p_month, p_kind, 1 where p_cap >= 1
+    on conflict (month, kind) do update set used = g.used + 1 where g.used < p_cap
+    returning 1
+  )
+  select exists (select 1 from taken);
+$$;
+
+ALTER FUNCTION public.phx_take_free_google_lookup(p_month text, p_kind text, p_cap integer) OWNER TO postgres;
+
+--
+-- Name: FUNCTION phx_take_free_google_lookup(p_month text, p_kind text, p_cap integer); Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON FUNCTION public.phx_take_free_google_lookup(p_month text, p_kind text, p_cap integer) IS 'Takes one of a month''s free questions to Google, or answers false when the allowance is spent.';
 
 --
 -- Name: phx_terminal_employee_vacancy_guard_trigger(); Type: FUNCTION; Schema: public; Owner: postgres
@@ -61918,6 +61991,37 @@ ALTER TABLE public.distributor_address_pins OWNER TO postgres;
 COMMENT ON TABLE public.distributor_address_pins IS 'The point a distributor customer''s sheet address leads to, or why none could be trusted. One row per customer, asked of Google once; asked again only when the sheet''s name or address changes. Written and read by src/lib/venues/distributor-address-pin-service.ts.';
 
 --
+-- Name: distributor_shop_candidates; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.distributor_shop_candidates (
+    book text NOT NULL,
+    code_key text NOT NULL,
+    distributor_code text NOT NULL,
+    customer_code text NOT NULL,
+    sheet_name text NOT NULL,
+    sheet_address text NOT NULL,
+    brick_id text NOT NULL,
+    google_place_id text,
+    turn double precision NOT NULL,
+    searched_at timestamp with time zone DEFAULT now() NOT NULL,
+    suggested_at timestamp with time zone,
+    settled_at timestamp with time zone,
+    answers smallint DEFAULT 0 NOT NULL,
+    CONSTRAINT distributor_shop_candidates_answers_check CHECK (((answers >= 0) AND (answers <= 5))),
+    CONSTRAINT distributor_shop_candidates_book_check CHECK ((book = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text]))),
+    CONSTRAINT distributor_shop_candidates_code_key_check CHECK (((char_length(code_key) >= 1) AND (char_length(code_key) <= 60)))
+);
+
+ALTER TABLE public.distributor_shop_candidates OWNER TO postgres;
+
+--
+-- Name: TABLE distributor_shop_candidates; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.distributor_shop_candidates IS 'The place id Google''s free id-only search answered for a pharmacy of the Ibn Sina or Pharma Overseas sheets, before its name is checked (owner, 17 Dec 2026). Written and read by src/lib/venues/distributor-shop-location-service.ts.';
+
+--
 -- Name: distributor_shop_locations; Type: TABLE; Schema: public; Owner: postgres
 --
 
@@ -61938,7 +62042,7 @@ CREATE TABLE public.distributor_shop_locations (
     CONSTRAINT distributor_shop_locations_book_check CHECK ((book = ANY (ARRAY['pharma_overseas'::text, 'ibn_sina'::text]))),
     CONSTRAINT distributor_shop_locations_code_key_check CHECK (((char_length(code_key) >= 1) AND (char_length(code_key) <= 60))),
     CONSTRAINT distributor_shop_locations_point_check CHECK ((((verdict = 'located'::text) AND (google_place_id IS NOT NULL) AND (latitude IS NOT NULL) AND ((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)) AND (longitude IS NOT NULL) AND ((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision)) AND (located_at IS NOT NULL)) OR ((verdict <> 'located'::text) AND (google_place_id IS NULL) AND (latitude IS NULL) AND (longitude IS NULL) AND (located_at IS NULL)))),
-    CONSTRAINT distributor_shop_locations_verdict_check CHECK ((verdict = ANY (ARRAY['located'::text, 'not_one_shop'::text, 'closed'::text, 'address_not_found'::text, 'not_a_shop'::text, 'another_name'::text, 'far_from_brick'::text])))
+    CONSTRAINT distributor_shop_locations_verdict_check CHECK ((verdict = ANY (ARRAY['located'::text, 'not_one_shop'::text, 'closed'::text, 'address_not_found'::text, 'not_a_shop'::text, 'another_name'::text, 'two_of_that_name'::text, 'far_from_brick'::text])))
 );
 
 ALTER TABLE public.distributor_shop_locations OWNER TO postgres;
@@ -63805,6 +63909,27 @@ ALTER TABLE public.geo_open_hexagon_facts OWNER TO postgres;
 --
 
 COMMENT ON TABLE public.geo_open_hexagon_facts IS 'Open-data facts per H3 resolution-7 cell in Egypt: Kontur population (CC BY 4.0) and Overture Maps pharmacy places. Market facts only — never added to the AM, PM or Pharmacies customer counts.';
+
+--
+-- Name: google_free_lookups; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.google_free_lookups (
+    month text NOT NULL,
+    kind text NOT NULL,
+    used integer DEFAULT 0 NOT NULL,
+    CONSTRAINT google_free_lookups_kind_check CHECK ((kind = ANY (ARRAY['suggestion'::text, 'listing'::text, 'point'::text]))),
+    CONSTRAINT google_free_lookups_month_check CHECK ((month ~ '^[0-9]{4}-[0-9]{2}$'::text)),
+    CONSTRAINT google_free_lookups_used_check CHECK ((used >= 0))
+);
+
+ALTER TABLE public.google_free_lookups OWNER TO postgres;
+
+--
+-- Name: TABLE google_free_lookups; Type: COMMENT; Schema: public; Owner: postgres
+--
+
+COMMENT ON TABLE public.google_free_lookups IS 'How many questions with a monthly free allowance the distributor pharmacies asked Google in one Cairo month. Taken through phx_take_free_google_lookup before the question is asked; the allowances are FREE_LOOKUPS_A_MONTH in src/lib/venues/distributor-shop-location.ts.';
 
 --
 -- Name: headwind_enrollment_template; Type: TABLE; Schema: public; Owner: postgres
@@ -80500,6 +80625,13 @@ ALTER TABLE ONLY public.distributor_address_pins
     ADD CONSTRAINT distributor_address_pins_pkey PRIMARY KEY (distributor_code, customer_code);
 
 --
+-- Name: distributor_shop_candidates distributor_shop_candidates_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.distributor_shop_candidates
+    ADD CONSTRAINT distributor_shop_candidates_pkey PRIMARY KEY (book, code_key);
+
+--
 -- Name: distributor_shop_locations distributor_shop_locations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -80960,6 +81092,13 @@ ALTER TABLE ONLY public.geo_locations
 
 ALTER TABLE ONLY public.geo_open_hexagon_facts
     ADD CONSTRAINT geo_open_hexagon_facts_pkey PRIMARY KEY (cell);
+
+--
+-- Name: google_free_lookups google_free_lookups_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.google_free_lookups
+    ADD CONSTRAINT google_free_lookups_pkey PRIMARY KEY (month, kind);
 
 --
 -- Name: headwind_enrollment_template headwind_enrollment_template_configuration_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
@@ -87265,6 +87404,18 @@ CREATE INDEX dispute_refunds_target_idx ON public.dispute_refunds USING btree (t
 --
 
 CREATE INDEX distributor_address_pins_located_at_idx ON public.distributor_address_pins USING btree (located_at) WHERE (verdict = 'pinned'::text);
+
+--
+-- Name: distributor_shop_candidates_open_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX distributor_shop_candidates_open_idx ON public.distributor_shop_candidates USING btree (turn) WHERE ((settled_at IS NULL) AND (google_place_id IS NOT NULL));
+
+--
+-- Name: distributor_shop_candidates_place_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX distributor_shop_candidates_place_idx ON public.distributor_shop_candidates USING btree (google_place_id) WHERE (google_place_id IS NOT NULL);
 
 --
 -- Name: distributor_shop_locations_located_at_idx; Type: INDEX; Schema: public; Owner: postgres
@@ -101049,6 +101200,12 @@ ALTER TABLE public.distribution_lists ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.distributor_address_pins ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: distributor_shop_candidates; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.distributor_shop_candidates ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: distributor_shop_locations; Type: ROW SECURITY; Schema: public; Owner: postgres
 --
 
@@ -101671,6 +101828,12 @@ CREATE POLICY geo_locations_write_update ON public.geo_locations FOR UPDATE TO a
 --
 
 ALTER TABLE public.geo_open_hexagon_facts ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: google_free_lookups; Type: ROW SECURITY; Schema: public; Owner: postgres
+--
+
+ALTER TABLE public.google_free_lookups ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: headwind_enrollment_template; Type: ROW SECURITY; Schema: public; Owner: postgres
@@ -109579,11 +109742,18 @@ GRANT ALL ON FUNCTION public.phx_dispute_center_append_only() TO service_role;
 GRANT ALL ON FUNCTION public.phx_dispute_center_append_only() TO authenticated;
 
 --
--- Name: FUNCTION phx_distributor_shops_to_locate(p_periods text[], p_limit integer); Type: ACL; Schema: public; Owner: postgres
+-- Name: FUNCTION phx_distributor_places_to_name(p_step text, p_limit integer); Type: ACL; Schema: public; Owner: postgres
 --
 
-REVOKE ALL ON FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.phx_distributor_shops_to_locate(p_periods text[], p_limit integer) TO service_role;
+REVOKE ALL ON FUNCTION public.phx_distributor_places_to_name(p_step text, p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_distributor_places_to_name(p_step text, p_limit integer) TO service_role;
+
+--
+-- Name: FUNCTION phx_distributor_shops_to_search(p_periods text[], p_limit integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_distributor_shops_to_search(p_periods text[], p_limit integer) TO service_role;
 
 --
 -- Name: FUNCTION phx_drop_monthly_targets(p_period text, p_line_code text, p_actor text); Type: ACL; Schema: public; Owner: postgres
@@ -110858,6 +111028,13 @@ GRANT ALL ON FUNCTION public.phx_sync_sos_run(p_periods text[]) TO service_role;
 
 REVOKE ALL ON FUNCTION public.phx_sync_vacancy_managers_after_org_change() FROM PUBLIC;
 GRANT ALL ON FUNCTION public.phx_sync_vacancy_managers_after_org_change() TO service_role;
+
+--
+-- Name: FUNCTION phx_take_free_google_lookup(p_month text, p_kind text, p_cap integer); Type: ACL; Schema: public; Owner: postgres
+--
+
+REVOKE ALL ON FUNCTION public.phx_take_free_google_lookup(p_month text, p_kind text, p_cap integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.phx_take_free_google_lookup(p_month text, p_kind text, p_cap integer) TO service_role;
 
 --
 -- Name: FUNCTION phx_terminal_employee_vacancy_guard_trigger(); Type: ACL; Schema: public; Owner: postgres
@@ -113328,6 +113505,12 @@ GRANT ALL ON TABLE public.distribution_lists TO service_role;
 GRANT ALL ON TABLE public.distributor_address_pins TO service_role;
 
 --
+-- Name: TABLE distributor_shop_candidates; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.distributor_shop_candidates TO service_role;
+
+--
 -- Name: TABLE distributor_shop_locations; Type: ACL; Schema: public; Owner: postgres
 --
 
@@ -113702,6 +113885,12 @@ GRANT ALL ON SEQUENCE public.geo_locations_id_seq TO service_role;
 --
 
 GRANT ALL ON TABLE public.geo_open_hexagon_facts TO service_role;
+
+--
+-- Name: TABLE google_free_lookups; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT ALL ON TABLE public.google_free_lookups TO service_role;
 
 --
 -- Name: TABLE headwind_enrollment_template; Type: ACL; Schema: public; Owner: postgres

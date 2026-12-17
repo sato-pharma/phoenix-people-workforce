@@ -430,35 +430,61 @@ export async function googlePlaceLocation(placeId: string): Promise<GooglePointA
   }
 }
 
-/** The place an address leads to, with its id and what kind of place Google says it is. */
-export type GoogleAddressPlace = { status: "found"; lat: number; lng: number; placeId: string; types: readonly string[] } | { status: "none" } | { status: "failed" };
+/** The box `km` around a point, as Google's `locationRestriction` wants it. */
+function boxAround(centre: LatLng, km: number) {
+  const north = km / 111.32;
+  const east = km / (111.32 * Math.cos((centre.lat * Math.PI) / 180));
+  return {
+    high: { latitude: centre.lat + north, longitude: centre.lng + east },
+    low: { latitude: centre.lat - north, longitude: centre.lng - east },
+  };
+}
+
+async function postToPlaces(call: string, body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<unknown | null> {
+  const key = getServerKey();
+  if (!key) return null;
+  try {
+    const response = await fetch(`https://places.googleapis.com/v1/places:${call}`, {
+      body: JSON.stringify({ languageCode: "ar", regionCode: "EG", ...body }),
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, ...headers },
+      method: "POST",
+      signal: AbortSignal.timeout(GOOGLE_MAPS_TIMEOUT_MS),
+    });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
- * {@link googleLocateEgyptianAddress} for a caller that has to know WHICH place answered: the same one call,
- * the same three outcomes, with the place id and its types beside the point. Never throws.
+ * The place id of the pharmacy Google's search puts first for these words, no farther than `km` from a point.
+ * 🔴 IT ASKS FOR THE ID AND NOTHING ELSE: that is the one search Google gives free without a monthly limit
+ * ("Text Search Essentials (IDs Only)"), and one more field in the mask makes every call of it paid. So the
+ * answer says nothing about WHOSE place it is; the caller checks that. `answers` is how many Google gave, five at
+ * most. `null` means "could not ask", and an empty `placeId` that Google has no pharmacy to answer with. Never throws.
  */
-export async function googleLocateEgyptianPlace(address: string): Promise<GoogleAddressPlace> {
-  const key = getServerKey();
-  if (!key || !address.trim()) return { status: "failed" };
-  const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-  for (const [name, value] of Object.entries({ address, components: "country:EG", key, language: "ar", region: "eg" })) url.searchParams.set(name, value);
-  try {
-    const response = await fetch(url.toString(), { cache: "no-store", signal: AbortSignal.timeout(GOOGLE_MAPS_TIMEOUT_MS) });
-    if (!response.ok) return { status: "failed" };
-    const payload = (await response.json()) as {
-      results?: Array<{ geometry?: { location?: { lat?: number; lng?: number } }; place_id?: string; types?: string[] }>;
-      status?: string;
-    };
-    if (payload.status === "ZERO_RESULTS") return { status: "none" };
-    if (payload.status !== "OK") return { status: "failed" };
-    const top = payload.results?.[0];
-    const lat = Number(top?.geometry?.location?.lat ?? Number.NaN);
-    const lng = Number(top?.geometry?.location?.lng ?? Number.NaN);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || isCountryLevelGeocode({ lat, lng, types: top?.types })) return { status: "none" };
-    return { lat, lng, placeId: top?.place_id ?? "", status: "found", types: top?.types ?? [] };
-  } catch {
-    return { status: "failed" };
-  }
+export async function googlePharmacyIdSearch(words: string, centre: LatLng, km: number): Promise<{ answers: number; placeId: string } | null> {
+  const payload = (await postToPlaces(
+    "searchText",
+    { includedType: "pharmacy", locationRestriction: { rectangle: boxAround(centre, km) }, pageSize: 5, strictTypeFiltering: true, textQuery: words },
+    { "X-Goog-FieldMask": "places.id" },
+  )) as { places?: Array<{ id?: string }> } | null;
+  return payload && { answers: payload.places?.length ?? 0, placeId: payload.places?.[0]?.id ?? "" };
+}
+
+/**
+ * The pharmacies within `km` of a point that Google's search box offers for a name, each with its id and its own
+ * name: the free way to learn a listing's name (10,000 a month). `null` means "could not ask". Never throws.
+ */
+export async function googlePharmacySuggestions(name: string, centre: LatLng, km: number): Promise<Array<{ name: string; placeId: string }> | null> {
+  const payload = (await postToPlaces("autocomplete", {
+    includedPrimaryTypes: ["pharmacy"],
+    input: name,
+    locationRestriction: { circle: { center: { latitude: centre.lat, longitude: centre.lng }, radius: km * 1000 } },
+  })) as { suggestions?: Array<{ placePrediction?: { placeId?: string; structuredFormat?: { mainText?: { text?: string } }; text?: { text?: string } } }> } | null;
+  return payload && (payload.suggestions ?? []).flatMap(({ placePrediction: place }) =>
+    place?.placeId ? [{ name: place.structuredFormat?.mainText?.text ?? place.text?.text ?? "", placeId: place.placeId }] : []);
 }
 
 /** One listing by its place id: its own name in Arabic, its point, and whether it closed for good. */
