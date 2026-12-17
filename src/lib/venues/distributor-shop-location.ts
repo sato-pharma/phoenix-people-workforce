@@ -95,7 +95,8 @@ export function verdictFromTheAddress(sheet: SheetPharmacy, answer: Exclude<Shop
 export function verdictFromTheListing(sheet: SheetPharmacy, placeId: string, listing: Exclude<ShopListingAnswer, { status: "failed" }>): ShopLocationDecision {
   if (listing.status === "none") return { verdict: "not_a_shop" };
   if (!listingNamesPharmacy(sheet.name, listing.name, sheet.brickName)) return { verdict: "another_name" };
-  if (listing.closed) return { verdict: "closed" };
+  // Google was asked, so it counts against the month's allowance: "closed" is kept for the sheet's own word.
+  if (listing.closed) return { verdict: "not_a_shop" };
   if (!isNearItsBrick(sheet, listing)) return { verdict: "far_from_brick" };
   return { latitude: listing.lat, longitude: listing.lng, placeId, verdict: "located" };
 }

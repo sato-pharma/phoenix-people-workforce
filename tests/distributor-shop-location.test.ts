@@ -105,7 +105,7 @@ function theRule() {
   const listing = { ...at, closed: false, name: "صيدلية يوسف سمير", status: "found" as const };
   assert.deepEqual(verdictFromTheListing(sheet(), "g1", listing), { latitude: at.lat, longitude: at.lng, placeId: "g1", verdict: "located" });
   assert.deepEqual(verdictFromTheListing(sheet(), "g1", { ...listing, name: "صيدلية محمود عزت" }), { verdict: "another_name" }, "🔴 another shop at the address is not this one");
-  assert.deepEqual(verdictFromTheListing(sheet(), "g1", { ...listing, closed: true }), { verdict: "closed" });
+  assert.deepEqual(verdictFromTheListing(sheet(), "g1", { ...listing, closed: true }), { verdict: "not_a_shop" }, "🔴 Google was asked to learn it shut, so the verdict is one the month counts");
   assert.deepEqual(verdictFromTheListing(sheet(), "g1", { ...listing, lat: north(6_000) }), { verdict: "far_from_brick" });
   assert.deepEqual(verdictFromTheListing(sheet(), "g1", { status: "none" }), { verdict: "not_a_shop" });
 
@@ -297,6 +297,10 @@ async function theRepLinksAShopOfTheSheet() {
     await assert.rejects(link(CUSTOMER, offered.key), /already linked to this customer/, "🔴 the same shop twice on one customer is refused");
     await link(OTHER_CUSTOMER, offered.key);
     assert.equal(writtenRow(writesTo(seen, LINKS)[1]).pharmacy_key, "manual:ibn_sina:12345", "two customers of one shop hold one pharmacy");
+  });
+
+  await withPostgrestStandIn({ ...world, failReads: { [TABLE]: { body: { code: "PGRST205", message: "no such table" }, status: 404 } } }, async () => {
+    assert.deepEqual(await loadPharmacySightings(CLINICS), [], "🔴 the sheets' shops cannot be read: the rep's list still opens");
   });
 
   // The customer already holds it under its Pharma Overseas code, typed by hand.

@@ -27,6 +27,7 @@
  * pharmacy holds.
  */
 
+import { logError } from "@/lib/observability/log";
 import { conflictError, forbiddenError, notFoundError, validationError } from "@/lib/http/api-errors";
 import { parsePharmacyPin } from "@/lib/phoenix-crm/entry-rules";
 import { isUsableFix } from "@/lib/phoenix-crm/geo";
@@ -200,7 +201,11 @@ export async function loadPharmacySightings(clinics: ReadonlyArray<GeoPointLike>
   if (!box) return [];
   const supabase = getSupabaseAdmin();
   const [sheetShops, crm, marketingRows, validationRows, linked] = await Promise.all([
-    readDistributorShopsInBox(box).then(sheetShopSightings),
+    // These only add to the list: where they cannot be read, the pharmacies people recorded are still offered.
+    readDistributorShopsInBox(box).then(sheetShopSightings).catch((error: unknown) => {
+      logError("The distributors' pharmacies could not be read for a customer's list", { error, labels: { event: "distributor_shop_sightings_unread" } });
+      return [];
+    }),
     supabase
       .from("phoenix_crm_customers")
       .select("id, name, pharmacy_pin_lat, pharmacy_pin_lon")
