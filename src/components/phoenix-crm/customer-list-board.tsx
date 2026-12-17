@@ -61,6 +61,14 @@ import { clusterRows, describeSharing, findNeighbours, type NearbyContact } from
 import { factInk, gradeInk, listRowFacts, rowPoint } from "@/lib/phoenix-crm/list-row-facts";
 import { FULL_NAME_NEEDED_TAG } from "@/lib/phoenix-crm/pm-name-rules";
 import { validateFirstIn } from "@/lib/phoenix-crm/validate-next";
+import {
+  LIST_POTENTIAL_FILTERS,
+  listPotentialCounts,
+  listPotentialLine,
+  matchesListPotential,
+  readListPotentialFilter,
+  type ListPotentialFilter,
+} from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { planPatternRows } from "@/lib/phoenix-crm/plan-pattern";
 import { LOCATION_CHECKING_PILL, LOCATION_NOT_CONFIRMED_PILL } from "@/lib/phoenix-crm/google-place-rules";
 import { listRowAction, requestKindLabel, type ListRowAction } from "@/lib/phoenix-crm/list-request-rules";
@@ -275,6 +283,14 @@ function rowPills(customer: ListCustomer, variant: CustomerListVariant, marked =
  * read the vendor's address ONLY and a validated row read its places ONLY — so neither ever fell
  * back to the other, and a validated customer whose place had no street printed nothing.
  */
+/** The export's Potential cell: the dashboard's stage in his words; empty where no potential applies (AM, a pharmacy). */
+function potentialCellText(customer: ListCustomer): string {
+  const stage = customer.potentialStage;
+  if (!stage) return "";
+  if (stage === "filled") return "Filled";
+  return stage === "ready" ? "Ready to fill" : "Needs pharmacies";
+}
+
 function detailText(customer: ListCustomer, variant: CustomerListVariant): string {
   if (variant === "dropped") return customer.droppedReason ?? "Reason not recorded";
   return placesDaysText(customer);
@@ -552,6 +568,9 @@ export function CustomerListBoard({
   const [grade, setGrade] = useState("");
   const [speciality, setSpeciality] = useState("");
   const [activity, setActivity] = useState("");
+  // 🔴 WHICH DOCTORS STILL NEED A POTENTIAL (owner, 17 Dec 2026, "Potential not filled"). His own List only — the
+  // validated doctors — and only when the stage was read; it shows his own work and nothing about being checked.
+  const [potential, setPotential] = useState<ListPotentialFilter>("");
   const [query, setQuery] = useState("");
   // Phones only: whether the filter row is unfolded. Shut by default, as on the board — the toggle
   // names how many filters are on, so a narrowed list never passes for the whole one.
@@ -573,6 +592,12 @@ export function CustomerListBoard({
   const tints = useMemo(() => tintsFor(allGroups), [allGroups]);
   const gradeOptions = useMemo(() => distinct(customers.map(gradeOf)), [customers]);
   const specialityOptions = useMemo(() => distinct(customers.map(specialityOf)), [customers]);
+  const potentialCounts = useMemo(
+    () => (variant === "active" ? listPotentialCounts(customers.map((customer) => customer.potentialStage)) : null),
+    [customers, variant],
+  );
+  const potentialLine = potentialCounts ? listPotentialLine(potentialCounts) : null;
+  const offersPotential = potentialLine !== null;
 
   const needle = query.trim().toLowerCase();
   const visible = useMemo(
@@ -587,11 +612,12 @@ export function CustomerListBoard({
               (!grade || gradeOf(customer) === grade) &&
               (!speciality || specialityOf(customer) === speciality) &&
               matchesActivity(customer, activity) &&
+              (!offersPotential || matchesListPotential(customer.potentialStage, potential)) &&
               matchesQuery(customer, needle),
           ),
         }))
         .filter((entry) => entry.rows.length > 0),
-    [activity, allGroups, brick, grade, listType, needle, speciality],
+    [activity, allGroups, brick, grade, listType, needle, offersPotential, potential, speciality],
   );
 
   // Each shown group's order and marks, worked out ONCE per list and filter (2026-10-16 Phoenix CRM
@@ -641,17 +667,19 @@ export function CustomerListBoard({
       visits: customer.visitsThisMonth,
       target: customer.target ?? "",
       standing: variant === "active" ? monthStanding(customer.visitsThisMonth, customer.target).label : "",
+      potential: offersPotential ? potentialCellText(customer) : "",
       archived_on: variant === "dropped" ? cairoStamp(customer.statusChangedAt) : "",
     })),
   );
 
   // The toggle counts only what it hides. The search stays in sight on a phone, so what it holds is
   // already on screen and is not counted twice.
-  const filtersOn = [brick, listType, activity, grade, speciality].filter(Boolean).length;
+  const filtersOn = [brick, listType, activity, offersPotential ? potential : "", grade, speciality].filter(Boolean).length;
   const clearAll = () => {
     setBrick("");
     setListType("");
     setActivity("");
+    setPotential("");
     setGrade("");
     setSpeciality("");
     setQuery("");
@@ -707,6 +735,7 @@ export function CustomerListBoard({
             { key: "visits", label: "Visits this month", numeric: true },
             { key: "target", label: "Target", numeric: true },
             ...(variant === "active" ? [{ key: "standing", label: "Standing" }] : []),
+            ...(offersPotential ? [{ key: "potential", label: "Potential" }] : []),
             ...(variant === "dropped" ? [{ key: "archived_on", label: "In the Archive since" }] : []),
           ]}
           rows={exportRows}
@@ -744,6 +773,18 @@ export function CustomerListBoard({
               <option value="visited">Visited this month</option>
             </CrmBareSelect>
           </label>
+          {offersPotential ? (
+            <label className="block w-full sm:w-56 md:order-first">
+              <span className={LABEL_CLASS}>Potential</span>
+              <CrmBareSelect className={`mt-1 ${SELECT_CLASS}`} onChange={(event) => setPotential(readListPotentialFilter(event.target.value))} value={potential}>
+                {LIST_POTENTIAL_FILTERS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </CrmBareSelect>
+            </label>
+          ) : null}
           <label className="block w-full sm:w-40 md:order-first">
             <span className={LABEL_CLASS}>Grade</span>
             <CrmBareSelect className={`mt-1 ${SELECT_CLASS}`} onChange={(event) => setGrade(event.target.value)} value={grade}>
@@ -769,6 +810,7 @@ export function CustomerListBoard({
         </div>
       </div>
 
+      {potentialLine ? <p className="text-phx-sm font-semibold text-slate-600">{potentialLine}</p> : null}
       <p className="text-phx-sm font-semibold text-slate-400">
         {`${shownCount} shown across ${brickCount} ${brickCount === 1 ? "brick" : "bricks"}`}
         {localityCount > 0 ? ` and ${localityCount} ${localityCount === 1 ? "locality" : "localities"} awaiting one` : ""}
