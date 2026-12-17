@@ -168,3 +168,28 @@ belongs to one module ("receipt") or is everywhere ("card"). A merge or a worktr
 Change the engine on the laptop, never the copy here: the next mirror refresh carries it over. Off:
 `PHX_RECALL_OFF=1`. What a message would bring up: `node ~/.claude/hooks/session-recall.mjs --explain
 "<message>"`. Pinned by `tests/session-recall-cloud.test.ts`.
+
+### Observed in a real cloud session (16 December 2026)
+
+Until then it had passed only on the laptop and in its test. A cloud session on `main` at `0a8d4064`
+(#1222) measured it end to end, with `CLAUDE_CODE_REMOTE=true` and Claude Code 2.1.348:
+
+- **First message:** the context held `WHAT YOUR MEMORY ALREADY HOLDS ABOUT THIS MESSAGE`, and
+  `~/.claude/state/recall/<session id>.json` was written (`"n":1`, empty story: nothing compacted yet).
+  `CLAUDE_PROJECT_DIR` is empty in the session's own shell; the hook still resolves, because the
+  harness sets it for the hook.
+- **Engine self-check:** `--selftest` ended `0 failed`.
+- **A real compaction**, in a second `claude -p` session in the same container: two messages (a code word,
+  then a file read), then `/compact`. The transcript got a `compact_boundary` (`"trigger":"manual"`), and
+  the state turned `"pending":true` with a story naming both messages. Asked afterwards for the code word
+  and the next request, it answered both correctly.
+- **Where the story travels:** it is in the transcript as the SessionStart `compact` hook's
+  `additionalContext`, right after the boundary and before the next question. The next message's own
+  hook adds only `MID-SESSION: this is message 3 … Grep <transcript> before you say you do not know` and
+  marks the story delivered, because the engine hands it over once ("handed over once: the transcript
+  shows it arrived"). That is by design: do not move the story onto the next message.
+- **Egyptian Arabic** ("المرتبات بتاعت نوفمبر اتقفلت ولا لسه، وخصم الاجازات اتحسب؟") brought up the
+  `payroll` and `time-off` modules, `leave-balance`, `payroll-disputes` and `payroll` rules, and four payroll
+  notes; every path it named exists in the clone.
+- **Harmless warning:** a nested `claude -p` says `Ignoring 152 permissions.allow entries … workspace has not
+  been trusted`. That drops permissions only; the hooks still run.
