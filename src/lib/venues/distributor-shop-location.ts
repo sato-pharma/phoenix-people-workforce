@@ -53,7 +53,8 @@ export type FreeLookupKind = keyof typeof FREE_LOOKUPS_A_MONTH;
 /** How far from its brick's centre a shop is looked for: the same 5 km a match is refused beyond. */
 export const SHOP_SEARCH_KM = MAX_MATCH_FROM_BRICK_KM;
 
-export type ShopLocationVerdict = "located" | "not_one_shop" | "closed" | "not_a_shop" | "another_name" | "two_of_that_name" | "far_from_brick";
+/** `placed_by_a_person`: a person stood at the shop, so his pin speaks and Google's point was deleted (refresh only). */
+export type ShopLocationVerdict = "located" | "not_one_shop" | "closed" | "not_a_shop" | "another_name" | "two_of_that_name" | "far_from_brick" | "placed_by_a_person";
 
 export type ShopLocationDecision =
   | { verdict: "located"; latitude: number; longitude: number; placeId: string }
