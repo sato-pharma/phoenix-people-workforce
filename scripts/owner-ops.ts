@@ -2275,6 +2275,7 @@ async function runRecordResignation(plan: Extract<OwnerOpsPlan, { job: "record-r
   const actor = hrIdForStorage(owner.hrId) ?? OWNER_LOGIN_ID;
   const resignation = {
     employeeHrId: before.employee.hr_id,
+    effectiveDate: plan.lastWorkingDate,
     employeeStatus: "resigned",
     lastWorkingDate: plan.lastWorkingDate,
     submittedDate: plan.lastWorkingDate,
