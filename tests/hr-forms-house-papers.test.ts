@@ -619,7 +619,7 @@ function testTheChecklistBoxesAreAlwaysEmpty(): void {
     HR_PAPER_DOCUMENTS_RECEIPT_V1,
   );
   const rowsOf = (text: string) =>
-    [...text.matchAll(/<tr><td class="doc-list__no">(\d+)<\/td>.*?<\/tr>/gs)].map((match) => ({
+    [...text.matchAll(/<tr><td class="doc-list__no">(\d+)<\/td>[\s\S]*?<\/tr>/g)].map((match) => ({
       boxes: [...match[0].matchAll(/<td class="doc-list__box[^"]*">([^<]*)<\/td>/g)].map((box) => box[1]),
       number: match[1],
     }));
