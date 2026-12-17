@@ -96,7 +96,7 @@ on 17 December 2026: *"MOHAMED GAMAL GIZA CNS REP IS PART TIMER LIKE AHMED FARAG
 Mohamed Gamal (CN-0017, hired 1 December 2026) was set to `part time` and `pm_only` the same day; no
 deduction had been raised against him. `work_half` reads `full_day` for everyone else. How it is run:
 `docs/owner-operations-recipes.md`, "Make an employee part time, one half of the day". There is no edit screen for `work_half`: `contract_type` arrives through the employee
-import and this column is set from his word.
+import, and on his word the owner job `part-time` (`scripts/owner-ops.ts`, 17 December 2026) writes the two together.
 
 ## The morning visit KPI reads it too (owner, 17 December 2026)
 

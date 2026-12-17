@@ -97,6 +97,11 @@
 //                 employee), then a PATCH of manager_hr_id alone, carrying x-phoenix-actor-* so
 //                 employee_change_log names B-10 — the one job here whose history row is NOT unattributed.
 //                 Leave and excuse requests still waiting on the OLD manager are listed, never moved.
+//   part-time     setEmployeeWorkHalf({ hrId, workHalf }, owner as actor)   (owner, 17 Dec 2026: "MOHAMED GAMAL
+//                 GIZA CNS REP IS PART TIMER LIKE AHMED FARAG PART TIME PM ONLY", then "save the part-time change
+//                 as an owner job"). No screen edits work_half. A PATCH of contract_type and work_half together,
+//                 named to employee_change_log like change-manager. Half-day deductions already raised for the
+//                 half the contract leaves out are listed, never decided.
 //
 // WHO IT ACTS AS. B-10, the owner, built the way a real signed-in request is: his live
 // app_auth_users row (active, not a test account, role read strictly), his employee lifecycle gate,
@@ -2225,6 +2230,112 @@ async function runChangeManager(plan: Extract<OwnerOpsPlan, { job: "change-manag
   return { employees: [], focus: {}, proofDone: true };
 }
 
+type WorkHalfEmployee = { hr_id: string; contract_type: string | null; work_half: string | null; employment_status: string | null };
+
+async function workHalfEmployee(hrId: string): Promise<WorkHalfEmployee> {
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { hrIdLookupKeys } = await import("@/lib/hr-id");
+  const { data, error } = await getSupabaseAdmin()
+    .from("employees")
+    .select("hr_id, contract_type, work_half, employment_status")
+    .in("hr_id", hrIdLookupKeys(hrId));
+  if (error) throw new Error(`the employee could not be read: ${error.message}`);
+  const rows = (data ?? []) as WorkHalfEmployee[];
+  if (rows.length !== 1) throw new Error(rows.length === 0 ? `${hrId}: no such employee` : `${hrId}: ${rows.length} employee rows answer to this HR id`);
+  return rows[0]!;
+}
+
+/** Live half-day deductions raised for a missing half the new contract does not cover. Deciding them is the owner's. */
+async function deductionsForHalfNotOwed(employeeHrId: string, workHalf: WorkHalfPlan["workHalf"]): Promise<string[]> {
+  const { halfOutsideContract } = await import("@/lib/deductions/half-day-rule");
+  const notOwed = halfOutsideContract(workHalf);
+  if (!notOwed) return [];
+  const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+  const { hrIdLookupKeys } = await import("@/lib/hr-id");
+  const { data, error } = await getSupabaseAdmin()
+    .from("deductions_candidates")
+    .select("month_key, dates, evidence, locked_at")
+    .in("employee_hr_id", hrIdLookupKeys(employeeHrId))
+    .eq("source_system", "crm_half_day")
+    .is("superseded_at", null)
+    .order("month_key", { ascending: true });
+  if (error) throw new Error(`the deductions could not be read: ${error.message}`);
+  return ((data ?? []) as Array<{ month_key: string; dates: unknown; evidence: unknown; locked_at: string | null }>)
+    .filter((row) => (row.evidence as { missingHalf?: unknown } | null)?.missingHalf === notOwed)
+    .map((row) => `${Array.isArray(row.dates) ? row.dates.map(String).join(", ") : "no day"} · missing ${notOwed} · payroll month ${row.month_key}${row.locked_at ? " · locked" : ""}`)
+    .sort();
+}
+
+type WorkHalfPlan = Extract<OwnerOpsPlan, { job: "part-time" }>;
+
+async function runPartTime(plan: WorkHalfPlan, owner: AccessContext) {
+  // The gates of the Employee Master's own save (POST /api/employees): the permission, then the edit scope.
+  const { assertPermission } = await import("@/lib/auth/permissions");
+  await assertPermission(owner, "employees", "update");
+  const { assertCanEditEmployeeRecord } = await import("@/lib/employees/edit-scope");
+  await assertCanEditEmployeeRecord(owner, plan.hrId);
+  const { employeeWorkHalfColumns, setEmployeeWorkHalf } = await import("@/lib/employees/employee-directory");
+  const { canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } = await import("@/lib/hr-id");
+  const { namesByHrId } = await import("@/lib/employees/names-by-hr-id");
+
+  const before = await workHalfEmployee(plan.hrId);
+  const wanted = employeeWorkHalfColumns(plan.workHalf);
+  const pattern = (row: { contract_type: string | null; work_half: string | null }) => `${row.contract_type ?? "no contract type"} · ${row.work_half ?? "no half"}`;
+  const name = (await namesByHrId([before.hr_id])).get(before.hr_id) ?? "no name on file";
+  console.log(`Employee: ${name} (${hrIdForStorage(before.hr_id)}) — ${before.employment_status ?? "no status"}`);
+  console.log(`  works now: ${pattern(before)}`);
+  console.log(`  ${plan.apply ? "changing to" : "would change to"}: ${pattern(wanted)}`);
+  if (before.contract_type === wanted.contract_type && before.work_half === wanted.work_half) {
+    throw new Error(`${name} is already ${pattern(wanted)} — nothing to change`);
+  }
+
+  const raised = await deductionsForHalfNotOwed(before.hr_id, plan.workHalf);
+  const actor = { actorLoginId: owner.loginId ?? null, actorHrId: hrIdForStorage(owner.hrId) };
+  await setEmployeeWorkHalf({ hrId: before.hr_id, workHalf: plan.workHalf }, actor);
+  console.log(`\nThe app ${plan.apply ? "wrote" : "would write"} ${pattern(wanted)}, as ${actor.actorHrId ?? actor.actorLoginId ?? "nobody"}`);
+  console.log(`\nDeductions already raised for the half this contract leaves out — left for the owner to decide: ${raised.length}`);
+  for (const line of raised) console.log(`  ${line}`);
+
+  try {
+    const after = await workHalfEmployee(plan.hrId);
+    const { getSupabaseAdmin } = await import("@/lib/supabase/server");
+    const log = await getSupabaseAdmin()
+      .from("employee_change_log")
+      .select("changed_at, actor_hr_id, actor_login_id, changed_fields, old_values, new_values")
+      .in("employee_hr_id", hrIdLookupKeys(before.hr_id))
+      .order("changed_at", { ascending: false })
+      .limit(1);
+    if (log.error) throw new Error(`employee_change_log could not be read: ${log.error.message}`);
+    const newest = ((log.data ?? []) as Array<{ changed_at: string; actor_hr_id: string | null; actor_login_id: string | null; changed_fields: unknown; old_values: Record<string, unknown> | null; new_values: Record<string, unknown> | null }>)[0];
+    const fields = Array.isArray(newest?.changed_fields) ? newest.changed_fields.map(String) : [];
+    console.log(`\nPROOF — the employee as the database holds them now${plan.apply ? "" : " (the dry run changed nothing)"}`);
+    console.log(`  ${pattern(after)}`);
+    if (!newest) {
+      console.log("  employee_change_log: no row for this employee");
+    } else {
+      console.log(`  newest employee_change_log row: ${newest.changed_at} · actor ${newest.actor_hr_id ?? newest.actor_login_id ?? "unattributed"} · changed_fields: ${fields.join(", ") || "none"}`);
+      console.log(`    work_half ${String(newest.old_values?.work_half ?? "—")} -> ${String(newest.new_values?.work_half ?? "—")} · contract_type ${String(newest.old_values?.contract_type ?? "—")} -> ${String(newest.new_values?.contract_type ?? "—")}`);
+    }
+    if (plan.apply) {
+      const landed = after.contract_type === wanted.contract_type && after.work_half === wanted.work_half;
+      // Only a column that really moved is in the history row: a half can change under the same contract type.
+      const moved = (["contract_type", "work_half"] as const).filter((column) => before[column] !== wanted[column]);
+      const logged = Boolean(newest)
+        && canonicalHrIdKey(newest!.actor_hr_id ?? "") === canonicalHrIdKey(actor.actorHrId)
+        && moved.every((column) => fields.includes(column) && newest!.new_values?.[column] === wanted[column]);
+      if (!landed || !logged) {
+        // Written already, so never exit 1 ("refused"): 3 says look, do not re-run.
+        console.error(`\nPROOF DOES NOT MATCH — ${landed ? "" : "the row does not hold the new working pattern; "}${logged ? "" : "the newest history row is not this change under the owner"}`);
+        process.exitCode = 3;
+      }
+    }
+  } catch (error) {
+    console.error(`\nPROOF NOT READ — ${errorText(error)}`);
+    process.exitCode = 3;
+  }
+  return { employees: [], focus: {}, proofDone: true };
+}
+
 /** The live hand-pushed rows of these people on that day, as the proof read lists them. */
 async function livePushedDays(hrIds: string[], date: string): Promise<string[]> {
   const { getSupabaseAdmin } = await import("@/lib/supabase/server");
@@ -2620,6 +2731,7 @@ async function main() {
     else if (plan.job === "make-film") outcome = await runMakeFilm(plan, owner.access);
     else if (plan.job === "film-file") outcome = await runFilmFile(plan, owner.access);
     else if (plan.job === "change-manager") outcome = await runChangeManager(plan, owner.access);
+    else if (plan.job === "part-time") outcome = await runPartTime(plan, owner.access);
     else if (plan.job === "file-hiring-documents") outcome = await runFileHiringDocuments(plan, owner.access);
     else if (plan.job === "hiring-facts") outcome = await runHiringFacts(plan, owner.access);
     else if (plan.job === "restore-crm-validation") outcome = await runRestoreCrmValidation(plan, owner.access);

@@ -9,6 +9,7 @@ import { googleGeocodeAddress } from "@/lib/google-maps/server";
 import { invalidateExecutiveDashboardCache } from "@/lib/dashboard/invalidation";
 import { sharedIdentityGroups } from "@/lib/auth/identity-aliases";
 import { canonicalHrIdForDisplay, canonicalHrIdKey, hrIdForStorage, hrIdLookupKeys } from "@/lib/hr-id";
+import type { HalfDayContract } from "@/lib/deductions/half-day-rule";
 import { getEmployeeCvHrIdSet } from "@/lib/employees/employee-cv";
 import { getEmployeePhotoMap } from "@/lib/employees/employee-photo";
 import {
@@ -3526,6 +3527,20 @@ async function patchEmployeeColumns(hrIdInput: string, columns: Record<string, s
  */
 export async function setEmployeeMobileNumber(input: { hrId: string; mobileNumber: string | null }, actor?: EmployeeMutationActor): Promise<void> {
   await patchEmployeeColumns(input.hrId, { mobile_number: compact(input.mobileNumber) }, actor);
+}
+
+/**
+ * Write ONLY an employee's contracted working pattern: the contract type and the half of the day it covers,
+ * which always change together ("part time" alone names no half and is judged as a whole day). No pay, payment
+ * mode or leave balance moves. Who reads it: docs/half-day-contract-half.md.
+ */
+export async function setEmployeeWorkHalf(input: { hrId: string; workHalf: HalfDayContract }, actor?: EmployeeMutationActor): Promise<void> {
+  await patchEmployeeColumns(input.hrId, employeeWorkHalfColumns(input.workHalf), actor);
+}
+
+/** The two columns a working pattern is stored as. */
+export function employeeWorkHalfColumns(workHalf: HalfDayContract): { contract_type: string; work_half: HalfDayContract } {
+  return { contract_type: workHalf === "full_day" ? "full time" : "part time", work_half: workHalf };
 }
 
 /**
