@@ -29,6 +29,7 @@ import { forbiddenError } from "@/lib/http/api-errors";
 import { normalizeLineKey } from "@/lib/sales/confidential-products";
 import { resolveSalesAccessScope } from "@/lib/sales/access-scope";
 import {
+  isAddedByHand,
   isPharmacyLinked,
   potentialByPharmacy,
   type PharmacyPotentialLink,
@@ -131,7 +132,7 @@ export async function readPotentialRows(seatIds: ReadonlyArray<string>): Promise
       selectByIds<Row>("phoenix_crm_customer_potentials", "id, customer_id, seat_id, product_family, rx_per_month, entered_at", "seat_id", part, (query) => query.eq("is_test", false)),
     ),
     wide((part) =>
-      selectByIds<Row>("phoenix_crm_customer_pharmacy_links", "id, customer_id, seat_id, pharmacy_key, pharmacy_name, direct_order, sato_code, linked_at", "seat_id", part, (query) =>
+      selectByIds<Row>("phoenix_crm_customer_pharmacy_links", "id, customer_id, seat_id, pharmacy_key, pharmacy_name, direct_order, sato_code, origin, linked_at", "seat_id", part, (query) =>
         query.eq("is_test", false).is("removed_at", null),
       ),
     ),
@@ -222,6 +223,7 @@ export function buildPotentialBoard(input: {
           name: String(link.pharmacy_name ?? ""),
           satoCode: textOrNull(link.sato_code),
           waitingForSatoCode: !isPharmacyLinked({ directOrder: link.direct_order === true, satoCode: textOrNull(link.sato_code) }),
+          byHand: isAddedByHand(link.origin),
         })),
     });
   }
@@ -248,6 +250,7 @@ export function buildPotentialBoard(input: {
         customerId: customer.customerId,
         customerName: customer.customerName,
         repName: customer.repName,
+        byHand: isAddedByHand(link.origin),
       });
       const lines = lineByKey.get(key) ?? new Set<string>();
       lines.add(customer.lineName);

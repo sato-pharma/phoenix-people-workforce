@@ -418,12 +418,29 @@ export function slotsLeft(activeLinks: number): number {
 
 // ── One pharmacy, several customers ────────────────────────────────────────────────────────────
 
-export type PharmacyPotentialLink = { pharmacyKey: string; pharmacyName: string; satoCode: string | null; customerId: string; customerName: string; repName: string | null };
+/**
+ * How a pharmacy came to a customer (owner, 17 Dec 2026: "must be able to know the pharmacies chosen from the system
+ * reccomeend and the pharmacies aadded by hand"): chosen from the list the system offered, or added by hand. It is said of
+ * the pharmacy ON THAT CUSTOMER, so a shop one rep added by hand and others then chose from the list is both.
+ */
+export type PharmacySource = "system" | "hand";
+
+export const PHARMACY_SOURCES: ReadonlyArray<{ value: PharmacySource; label: string }> = [
+  { value: "system", label: "From the system" },
+  { value: "hand", label: "Added by hand" },
+];
+
+/** The link's own `origin`, written once when the rep adds it. */
+export function isAddedByHand(origin: unknown): boolean {
+  return origin === "manual";
+}
+
+export type PharmacyPotentialLink = { pharmacyKey: string; pharmacyName: string; satoCode: string | null; customerId: string; customerName: string; repName: string | null; byHand: boolean };
 export type PharmacyPotentialRow = {
   pharmacyKey: string;
   pharmacyName: string;
   satoCode: string | null;
-  customers: Array<{ customerId: string; customerName: string; repName: string | null }>;
+  customers: Array<{ customerId: string; customerName: string; repName: string | null; byHand: boolean }>;
   /** Prescriptions a month per product family, summed over every customer linked to the pharmacy. */
   potential: Record<string, number>;
 };
@@ -442,7 +459,7 @@ export function potentialByPharmacy(
     const row = rows.get(link.pharmacyKey) ?? { pharmacyKey: link.pharmacyKey, pharmacyName: link.pharmacyName, satoCode: link.satoCode, customers: [], potential: {} };
     if (!row.satoCode && link.satoCode) row.satoCode = link.satoCode;
     if (!row.customers.some((customer) => customer.customerId === link.customerId)) {
-      row.customers.push({ customerId: link.customerId, customerName: link.customerName, repName: link.repName });
+      row.customers.push({ customerId: link.customerId, customerName: link.customerName, repName: link.repName, byHand: link.byHand });
       for (const entry of potentials.get(link.customerId) ?? []) row.potential[entry.family] = (row.potential[entry.family] ?? 0) + entry.rxPerMonth;
     }
     rows.set(link.pharmacyKey, row);
@@ -466,7 +483,7 @@ export function potentialText(potential: ReadonlyArray<PotentialEntry> | Record<
 
 export type PotentialBoardAudience = "company" | "line" | "team";
 
-export type PotentialBoardPharmacy = { name: string; satoCode: string | null; waitingForSatoCode: boolean };
+export type PotentialBoardPharmacy = { name: string; satoCode: string | null; waitingForSatoCode: boolean; byHand: boolean };
 
 export type PotentialBoardCustomer = {
   customerId: string;

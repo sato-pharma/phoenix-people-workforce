@@ -24,7 +24,7 @@ import {
   crmTdClassName,
   crmThClassName,
 } from "@/components/phoenix-crm/ui";
-import { type PotentialBoardPharmacy, type PotentialBoardPharmacyRow } from "@/lib/phoenix-crm/customer-potential-rules";
+import { PHARMACY_SOURCES, type PharmacySource, type PotentialBoardPharmacy, type PotentialBoardPharmacyRow } from "@/lib/phoenix-crm/customer-potential-rules";
 import {
   POTENTIAL_PAGE_ROWS,
   POTENTIAL_STAGES,
@@ -40,6 +40,7 @@ const STAGE_LABEL = Object.fromEntries(POTENTIAL_STAGES.map((entry) => [entry.va
 const STAGE_MARK: Record<PotentialStage, string> = { filled: "bg-orange-500", ready: "bg-orange-300", started: "bg-orange-100", untouched: "bg-white" };
 const STAGE_EDGE: Record<PotentialStage, string> = { filled: "border-l-orange-500", ready: "border-l-orange-300", started: "border-l-orange-100", untouched: "border-l-slate-200" };
 const EVERY_STAGE = "all";
+const EITHER_WAY = "all";
 const NOT_FILLED = "Not filled yet";
 
 function StageMark({ stage }: { stage: PotentialStage }) {
@@ -103,9 +104,16 @@ function Pharmacies({ pharmacies }: { pharmacies: PotentialBoardPharmacy[] }) {
       {pharmacies.map((pharmacy, index) => (
         <span className={index > 0 ? "mt-1 block" : "block"} key={index}>
           <bdi>{pharmacy.name}</bdi>
-          {pharmacy.satoCode || pharmacy.waitingForSatoCode ? (
-            <span className="block text-xs font-semibold text-slate-500">{pharmacy.satoCode ?? "Not linked yet, waiting for its Sato code"}</span>
-          ) : null}
+          <span className="block text-xs font-semibold text-slate-500">
+            {pharmacy.byHand ? <span className="font-black text-orange-700">Added by hand</span> : "From the system"}
+            {pharmacy.satoCode ? (
+              <>
+                {" · "}
+                <span className="inline-block">{pharmacy.satoCode}</span>
+              </>
+            ) : null}
+          </span>
+          {pharmacy.waitingForSatoCode ? <span className="block text-xs font-semibold text-slate-500">Not linked yet, waiting for its Sato code</span> : null}
         </span>
       ))}
     </>
@@ -123,15 +131,23 @@ function LinkedCustomers({ customers }: { customers: PotentialBoardPharmacyRow["
           <span className="block text-xs font-black text-slate-950">{`${rep} · ${plural(linked.length, "customer", "customers")}`}</span>
           <span className="mt-1.5 flex flex-wrap gap-1">
             {linked.map((customer) => (
-              <bdi className="border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[0.8125rem] leading-5 text-slate-700" key={customer.customerId}>
-                {customer.customerName}
-              </bdi>
+              <span className={`border px-1.5 py-0.5 text-[0.8125rem] leading-5 text-slate-700 ${customer.byHand ? "border-orange-300 bg-orange-50" : "border-slate-200 bg-slate-50"}`} key={customer.customerId}>
+                <bdi>{customer.customerName}</bdi>
+                {customer.byHand ? <span className="font-black text-orange-700"> · by hand</span> : null}
+              </span>
             ))}
           </span>
         </span>
       ))}
     </>
   );
+}
+
+/** How a pharmacy reached its customers: often one rep added it by hand and others then chose it from the list. */
+function sourceText(customers: PotentialBoardPharmacyRow["customers"]): string {
+  const hand = customers.filter((customer) => customer.byHand).length;
+  if (hand === 0) return "From the system";
+  return hand === customers.length ? "Added by hand" : `Added by hand for ${countText(hand)}, from the system for ${countText(customers.length - hand)}`;
 }
 
 /** The small line under a fact that says the day it was done. */
@@ -220,7 +236,7 @@ function PharmacyRows({ pharmacies }: { pharmacies: PotentialBoardPharmacyRow[] 
         {pharmacies.map((pharmacy) => (
           <CrmCard
             key={pharmacy.pharmacyKey}
-            meta={pharmacy.satoCode ? `Sato code ${pharmacy.satoCode}` : undefined}
+            meta={`${sourceText(pharmacy.customers)}${pharmacy.satoCode ? ` · Sato code ${pharmacy.satoCode}` : ""}`}
             status={<CrmPill>{plural(pharmacy.customers.length, "customer", "customers")}</CrmPill>}
             title={<bdi className="text-base font-bold">{pharmacy.pharmacyName}</bdi>}
           >
@@ -246,6 +262,7 @@ function PharmacyRows({ pharmacies }: { pharmacies: PotentialBoardPharmacyRow[] 
             <tr className="transition-colors hover:bg-orange-50/40" key={pharmacy.pharmacyKey}>
               <td className={crmTdClassName}>
                 <bdi className="text-[0.9375rem] font-bold text-slate-950">{pharmacy.pharmacyName}</bdi>
+                <On>{sourceText(pharmacy.customers)}</On>
               </td>
               <td className={crmTdClassName}>
                 <LinkedCustomers customers={pharmacy.customers} />
@@ -306,6 +323,16 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
               value={query.stage ?? EVERY_STAGE}
             />
           )}
+          <CrmChoice
+            className="sm:grid-cols-3 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1"
+            label="How the pharmacy was added"
+            onChange={(source) => onQuery({ source: source === EITHER_WAY ? null : (source as PharmacySource), page: 1 })}
+            options={[
+              { value: EITHER_WAY, label: "Either way", note: byPharmacy ? "every linked pharmacy" : "with or without a pharmacy" },
+              ...PHARMACY_SOURCES.map((entry) => ({ value: entry.value as string, label: entry.label, note: entry.value === "system" ? "chosen from the list it offered" : byPharmacy ? "typed in by the rep, linked ones only" : "typed in by the rep" })),
+            ]}
+            value={query.source ?? EITHER_WAY}
+          />
           <form className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end" onSubmit={search}>
             <div className="min-w-0 flex-1">
               <CrmSearchField id="customer-potential-find" label="Find" onChange={setTyped} placeholder="A customer, a rep or a pharmacy" value={typed} />

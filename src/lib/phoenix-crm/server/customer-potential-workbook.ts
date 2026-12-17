@@ -23,8 +23,10 @@ import {
 import {
   dayRows,
   daysWorked,
+  everyDay,
   orderProgress,
   periodText,
+  pharmaciesFrom,
   progressIn,
   type PotentialPeriod,
   type PotentialProgress,
@@ -49,7 +51,10 @@ function sheetName(base: string, taken: Set<string>): string {
 
 function pharmaciesCell(pharmacies: PotentialBoardView["customers"][number]["pharmacies"]): string {
   return pharmacies
-    .map((pharmacy) => (pharmacy.satoCode ? `${pharmacy.name} (${pharmacy.satoCode})` : pharmacy.waitingForSatoCode ? `${pharmacy.name} (not linked yet, waiting for its Sato code)` : pharmacy.name))
+    .map((pharmacy) => {
+      const notes = [pharmacy.byHand ? "added by hand" : "from the system", pharmacy.satoCode ?? (pharmacy.waitingForSatoCode ? "not linked yet, waiting for its Sato code" : "")].filter(Boolean);
+      return `${pharmacy.name} (${notes.join(", ")})`;
+    })
     .join(" · ");
 }
 
@@ -62,9 +67,12 @@ function writeLineSummary(sheet: ExcelJS.Worksheet, line: string, territories: R
   const families = Object.keys(total.potential).sort((left, right) => left.localeCompare(right));
   const figures = (counts: PotentialCounts): CellValue[] => {
     const share = filledShare(counts);
+    const from = pharmaciesFrom(everyDay(counts.days));
     return [
       counts.customers,
       counts.withPharmacies,
+      from.system,
+      from.hand,
       counts.ready,
       counts.filled,
       share === null ? "" : `${share.toFixed(1)}%`,
@@ -75,6 +83,8 @@ function writeLineSummary(sheet: ExcelJS.Worksheet, line: string, territories: R
   const figureColumns = [
     column("Customers", 11, true),
     column("With pharmacies", 12, true),
+    column("Pharmacies from the system", 14, true),
+    column("Pharmacies added by hand", 14, true),
     column("Ready to fill", 11, true),
     column("Potential filled", 11, true),
     column("Filled %", 10, true),
@@ -116,6 +126,8 @@ function writeLineDaily(sheet: ExcelJS.Worksheet, line: string, territories: Rea
     progress.withPharmacies,
     progress.links,
     progress.waiting,
+    pharmaciesFrom(progress).system,
+    pharmaciesFrom(progress).hand,
     ...families.map((family) => progress.potential[family] ?? 0),
     progress.totalRx,
   ];
@@ -124,6 +136,8 @@ function writeLineDaily(sheet: ExcelJS.Worksheet, line: string, territories: Rea
     column("Given pharmacies", 12, true),
     column("Pharmacies linked", 12, true),
     column("Waiting for a Sato code", 14, true),
+    column("Pharmacies from the system", 14, true),
+    column("Pharmacies added by hand", 14, true),
     ...families.map((family) => column(family, Math.max(10, family.length + 2), true)),
     column("Total Rx a month", 12, true),
   ];
@@ -173,6 +187,7 @@ export async function buildPotentialBoardWorkbook(view: PotentialWorkbookView, p
       ["With a potential or a pharmacy", String(view.customers.length)],
       ["Nothing filled yet", String(empty)],
       ["Pharmacies linked", String(view.pharmacies.length)],
+      ["From the system, by hand", "Whether the rep chose the pharmacy from the list the system offered, or added it by hand. A pharmacy still waiting for its Sato code is in these two."],
       ["Potential", "Prescriptions a month for each product, as the rep set it on the customer's page."],
       ["Daily sheets", `${daily.period ? periodText(daily.period) : "Every day since the start"}. The other sheets show where each customer stands today.`],
       ["Prepared for", preparedFor],
@@ -239,6 +254,8 @@ export async function buildPotentialBoardWorkbook(view: PotentialWorkbookView, p
       column("Sato code", 12),
       column("Line", 14),
       column("Customers linked", 10, true),
+      column("From the system", 10, true),
+      column("Added by hand", 10, true),
       column("Customers", 48),
       column("Prescriptions a month by product", 48),
       column("Total Rx a month", 12, true),
@@ -248,6 +265,8 @@ export async function buildPotentialBoardWorkbook(view: PotentialWorkbookView, p
       pharmacy.satoCode ?? "",
       pharmacy.lineNames.join(", "),
       pharmacy.customers.length,
+      pharmacy.customers.filter((customer) => !customer.byHand).length,
+      pharmacy.customers.filter((customer) => customer.byHand).length,
       pharmacy.customers.map((customer) => (customer.repName ? `${customer.customerName} (${customer.repName})` : customer.customerName)).join(" · "),
       potentialText(pharmacy.potential),
       pharmacy.totalRx,

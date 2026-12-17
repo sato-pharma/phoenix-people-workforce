@@ -5,7 +5,7 @@
  */
 
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
-import { isPharmacyLinked } from "@/lib/phoenix-crm/customer-potential-rules";
+import { isAddedByHand, isPharmacyLinked } from "@/lib/phoenix-crm/customer-potential-rules";
 import { emptyCounts, potentialStage, type PotentialPlace, type PotentialTerritory } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { addDays, emptyProgress, type PotentialDays, type PotentialProgress } from "@/lib/phoenix-crm/potential-progress-rules";
 import { isManagerTier, seatOccupants, type OrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
@@ -88,6 +88,7 @@ export function customerStates(rows: { customers: ReadonlyArray<Row>; potentials
       state.linked += 1;
       if (day) on(state, day).links += 1;
     } else if (day) on(state, day).waiting += 1;
+    if (day && isAddedByHand(row.origin)) on(state, day).byHand += 1;
   }
   // Each customer once: filled on the day of the first figure, given pharmacies on the day of the first linked one.
   for (const state of states.values()) {
