@@ -5384,6 +5384,26 @@ the filing run before the visit is saved or inside its function. Never refuse a 
 Pinned by `tests/phoenix-crm-pharmacy-details.test.ts`; the module rule is in
 `.claude/rules/phoenix-crm-visit-pharmacy.md`.
 
+## The visit type is chosen and confirmed — owner ruling, 17 December 2026
+
+**What he asked.** *"When reps are logging a visit don't make it by default standing on single visit. No, make him
+must choose single double or chain and then confirm that he is sure it is the type he chose."*
+
+**What was wrong.** A rep's form opened with Single visit already ticked and its step marked Done, so a rep who went
+with his manager and never looked at the step filed a single. The save had the same default: a body with no `kind`
+was read as a single.
+
+**How it is built.**
+- The rep's form opens on no type. The bar reads "Choose the visit type: Single, Double or Chain."
+- Once the type is chosen, and the people it needs are ticked, the same step asks "Are you sure this was a Double
+  visit?" with who was on it, and two buttons: "Yes, I am sure" and "No, change it".
+- Changing the type or the people takes the yes back and asks again. "No, change it" clears both.
+- `parseVisitDraft` refuses a visit with no type.
+
+**What is unchanged.** A manager entering a visit keeps his own pre-picked choice: the ruling names the reps. The
+server does not ask for the confirmation itself, because a visit kept on a phone by a screen loaded before the change
+carries none, and refusing it would lose the visit.
+
 ## Add visit keeps every point, and its optional steps start folded — owner ruling, 2026-10-02 (night)
 
 **What he asked.** At night he sent Report It's form again: *"I WANT VISIT SUBMISSION TO FOLLOW THIS I
