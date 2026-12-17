@@ -61,8 +61,9 @@ const BASE = "/api/phoenix-crm/list/potential";
 
 type Props = { customerId: string; seatId: string; test: boolean };
 
-function metersText(meters: number): string {
-  return `${Math.round(meters).toLocaleString("en-US")} m away`;
+/** A shop placed from its address is said to the nearest 50 m, with "about": nobody measured it at the door. */
+function metersText(meters: number, about: boolean): string {
+  return about ? `About ${Math.max(50, Math.round(meters / 50) * 50).toLocaleString("en-US")} m away` : `${Math.round(meters).toLocaleString("en-US")} m away`;
 }
 
 /** Digits only, at most four: the box never holds what the server would refuse. */
@@ -268,7 +269,7 @@ function LinkedPharmacyCard({ onChanged, pharmacy, props, view }: { onChanged: (
         </span>
       </div>
       <p className="break-words text-xs font-semibold text-slate-500">
-        {[pharmacy.sourceText, metersText(pharmacy.distanceMeters), ...codes, `${pharmacy.waitingForSatoCode ? "Added" : "Linked"} by ${pharmacy.linkedByName} ${cairoStamp(pharmacy.linkedAt)}`].join(" · ")}
+        {[pharmacy.sourceText, metersText(pharmacy.distanceMeters, pharmacy.aboutDistance), ...codes, `${pharmacy.waitingForSatoCode ? "Added" : "Linked"} by ${pharmacy.linkedByName} ${cairoStamp(pharmacy.linkedAt)}`].join(" · ")}
       </p>
       {writesCode ? (
         <div className="grid min-w-0 gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
@@ -390,12 +391,17 @@ function AddPharmacies({ onChanged, props, view }: { onChanged: () => void; prop
             const chosen = picks.includes(entry.key);
             return (
               <CrmCheck checked={chosen} disabled={!chosen && picks.length >= room} key={entry.key} onChange={(next) => toggle(entry.key, next)}>
-                <span className="block break-words font-black text-slate-900" dir="auto">
+                <span className="block break-words text-left font-black text-slate-900" dir="auto">
                   {entry.name}
                 </span>
                 <span className="block break-words text-xs font-semibold text-slate-500">
-                  {[metersText(entry.distanceMeters), entry.sourceText, entry.satoCode ? `Sato code ${entry.satoCode}` : null].filter(Boolean).join(" · ")}
+                  {[metersText(entry.distanceMeters, entry.aboutDistance), entry.sourceText, entry.satoCode ? `Sato code ${entry.satoCode}` : null].filter(Boolean).join(" · ")}
                 </span>
+                {entry.address ? (
+                  <span className="block break-words text-left text-xs font-semibold text-slate-500" dir="auto">
+                    {entry.address}
+                  </span>
+                ) : null}
               </CrmCheck>
             );
           })}

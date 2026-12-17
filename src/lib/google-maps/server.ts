@@ -430,6 +430,92 @@ export async function googlePlaceLocation(placeId: string): Promise<GooglePointA
   }
 }
 
+/** The box `km` around a point, as Google's `locationRestriction` wants it. */
+function boxAround(centre: LatLng, km: number) {
+  const north = km / 111.32;
+  const east = km / (111.32 * Math.cos((centre.lat * Math.PI) / 180));
+  return {
+    high: { latitude: centre.lat + north, longitude: centre.lng + east },
+    low: { latitude: centre.lat - north, longitude: centre.lng - east },
+  };
+}
+
+async function postToPlaces(call: string, body: Record<string, unknown>, headers: Record<string, string> = {}): Promise<unknown | null> {
+  const key = getServerKey();
+  if (!key) return null;
+  try {
+    const response = await fetch(`https://places.googleapis.com/v1/places:${call}`, {
+      body: JSON.stringify({ languageCode: "ar", regionCode: "EG", ...body }),
+      cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, ...headers },
+      method: "POST",
+      signal: AbortSignal.timeout(GOOGLE_MAPS_TIMEOUT_MS),
+    });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The place id of the pharmacy Google's search puts first for these words, no farther than `km` from a point.
+ * 🔴 IT ASKS FOR THE ID AND NOTHING ELSE: that is the one search Google gives free without a monthly limit
+ * ("Text Search Essentials (IDs Only)"), and one more field in the mask makes every call of it paid. So the
+ * answer says nothing about WHOSE place it is; the caller checks that. `answers` is how many Google gave, five at
+ * most. `null` means "could not ask", and an empty `placeId` that Google has no pharmacy to answer with. Never throws.
+ */
+export async function googlePharmacyIdSearch(words: string, centre: LatLng, km: number): Promise<{ answers: number; placeId: string } | null> {
+  const payload = (await postToPlaces(
+    "searchText",
+    { includedType: "pharmacy", locationRestriction: { rectangle: boxAround(centre, km) }, pageSize: 5, strictTypeFiltering: true, textQuery: words },
+    { "X-Goog-FieldMask": "places.id" },
+  )) as { places?: Array<{ id?: string }> } | null;
+  return payload && { answers: payload.places?.length ?? 0, placeId: payload.places?.[0]?.id ?? "" };
+}
+
+/**
+ * The pharmacies within `km` of a point that Google's search box offers for a name, each with its id and its own
+ * name: the free way to learn a listing's name (10,000 a month). `null` means "could not ask". Never throws.
+ */
+export async function googlePharmacySuggestions(name: string, centre: LatLng, km: number): Promise<Array<{ name: string; placeId: string }> | null> {
+  const payload = (await postToPlaces("autocomplete", {
+    includedPrimaryTypes: ["pharmacy"],
+    input: name,
+    locationRestriction: { circle: { center: { latitude: centre.lat, longitude: centre.lng }, radius: km * 1000 } },
+  })) as { suggestions?: Array<{ placePrediction?: { placeId?: string; structuredFormat?: { mainText?: { text?: string } }; text?: { text?: string } } }> } | null;
+  return payload && (payload.suggestions ?? []).flatMap(({ placePrediction: place }) =>
+    place?.placeId ? [{ name: place.structuredFormat?.mainText?.text ?? place.text?.text ?? "", placeId: place.placeId }] : []);
+}
+
+/** One listing by its place id: its own name in Arabic, its point, and whether it closed for good. */
+export type GoogleListing = { status: "found"; closed: boolean; lat: number; lng: number; name: string } | { status: "none" } | { status: "failed" };
+
+/**
+ * Reads one listing to see WHOSE it is. 🔴 The name makes this the dearer kind of place read (5,000 a month
+ * free, against 10,000 for the location alone), so a point that only needs reading again goes through
+ * {@link googlePlaceLocation}. Never throws.
+ */
+export async function googlePlaceListing(placeId: string): Promise<GoogleListing> {
+  const key = getServerKey();
+  if (!key || !placeId.trim()) return { status: "failed" };
+  try {
+    const response = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=ar`, {
+      cache: "no-store",
+      headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": "displayName,location,businessStatus" },
+      signal: AbortSignal.timeout(GOOGLE_MAPS_TIMEOUT_MS),
+    });
+    if (response.status === 404) return { status: "none" };
+    if (!response.ok) return { status: "failed" };
+    const payload = (await response.json()) as { businessStatus?: string; displayName?: { text?: string }; location?: { latitude?: number; longitude?: number } };
+    const lat = Number(payload.location?.latitude ?? Number.NaN);
+    const lng = Number(payload.location?.longitude ?? Number.NaN);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { status: "failed" };
+    return { closed: payload.businessStatus === "CLOSED_PERMANENTLY", lat, lng, name: payload.displayName?.text ?? "", status: "found" };
+  } catch {
+    return { status: "failed" };
+  }
+}
+
 function extractAddressComponent(
   components: Array<{ long_name?: string; short_name?: string; types?: string[] }> | undefined,
   targetTypes: string[],

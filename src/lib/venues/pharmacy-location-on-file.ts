@@ -184,6 +184,32 @@ async function locatedInPhoenixCrm(codes: readonly PharmacyCodeOnFile[]): Promis
   });
 }
 
+/** The places a person gave, without those that stand on a sheet-address pin: those are the sheet speaking again. */
+function withoutPins(located: readonly Located[], pins: Iterable<AddressPin>): Located[] {
+  const pinned = [...pins];
+  return located.filter(({ point }) => !pinned.some((pin) => pin.latitude === point.latitude && pin.longitude === point.longitude));
+}
+
+/**
+ * Which of these codes a PERSON already placed: on a Direct Orders venue, a validated Marketing pharmacy or a
+ * rep's Phoenix CRM pharmacy. Asks Google nothing. A list that holds Google's point for a shop drops it for
+ * these, because the place somebody stood at is already known and may be another one.
+ */
+export async function codesPlacedByAPerson(codes: readonly PharmacyCodeOnFile[]): Promise<{ has(code: PharmacyCodeOnFile): boolean }> {
+  const asked = codes.filter((code) => code.key);
+  const placed = new Set<string>();
+  if (asked.length > 0) {
+    const [directOrders, marketing, crm, stored] = await Promise.all([
+      locatedInDirectOrders(asked),
+      locatedInMarketing(asked),
+      locatedInPhoenixCrm(asked),
+      loadDistributorAddressPins(customersOf(asked), { maxLookups: 0 }),
+    ]);
+    for (const row of withoutPins([...directOrders, ...marketing, ...crm], stored.pins.values())) placed.add(codeId(row.code));
+  }
+  return { has: (code) => placed.has(codeId(code)) };
+}
+
 /** A code as every book of its company may hold it: the sheet says which of them really has it. */
 function customersOf(codes: readonly PharmacyCodeOnFile[]): DistributorCustomer[] {
   return codes.flatMap((code) => PHARMACY_CODE_LINK_FAMILY[code.distributor].map((distributorCode) => ({ customerCode: code.key, distributorCode })));
@@ -218,9 +244,7 @@ export async function findPharmacyLocations(
   ]);
   // A Marketing pharmacy may itself stand on a pin. It is then the sheet's address speaking, not somebody
   // who stood there, and it must not outrank a real visit or be reported as one.
-  const pinned = [...stored.pins.values()];
-  const visited = [...elsewhere, ...inCrm].filter(({ point }) =>
-    !pinned.some((pin) => pin.latitude === point.latitude && pin.longitude === point.longitude));
+  const visited = withoutPins([...elsewhere, ...inCrm], stored.pins.values());
 
   const unplaced: Array<{ codes: readonly PharmacyCodeOnFile[]; id: string }> = [];
   for (const pharmacy of pharmacies) {

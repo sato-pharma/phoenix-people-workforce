@@ -14,6 +14,8 @@
  *   - each box locks the moment it is saved — an empty box can still be filled later;
  *   - recommended pharmacies are the VALIDATED ones with a known location, nearest first (owner, 15 Dec 2026:
  *     "do not show all pharmacies, show only validated recommendations"); before that day it was every located one;
+ *   - and since 17 Dec 2026 the Ibn Sina and Pharma Overseas pharmacies placed from their own sheet address
+ *     (`distributor-shop-location.ts`), where nobody has recorded the shop itself;
  *   - a pharmacy added by hand needs its name, its location, and a Pharma Overseas code, an Ibn Sina code or
  *     the direct-order mark — and is refused past 1,500 m too;
  *   - a direct-order pharmacy already holds a Sato code (`SATO_CODE_SHAPE`): the system finds it, or the rep's
@@ -59,6 +61,9 @@ export const RECOMMENDED_PHARMACIES_MAX = 30;
 
 /** Two readings of one pharmacy from two sources are the same shop inside this distance, when the names agree. */
 const SAME_SHOP_METERS = 80;
+
+/** A shop placed from its sheet address is one a person already recorded inside this distance, when the names agree. */
+const SHEET_POINT_DOUBT_METERS = 300;
 
 // ── Screen words ────────────────────────────────────────────────────────────────────────────────
 
@@ -240,7 +245,7 @@ export function searchBox(clinics: ReadonlyArray<GeoPointLike>, radiusMeters = P
 
 // ── Recommended pharmacies ─────────────────────────────────────────────────────────────────────
 
-export type PharmacySourceKind = "crm_pharmacy" | "marketing_pharmacy" | "direct_order" | "linked";
+export type PharmacySourceKind = "crm_pharmacy" | "marketing_pharmacy" | "direct_order" | "linked" | "distributor_address";
 
 /** One pharmacy with a known location, from any of the three places Phoenix keeps them. */
 export type PharmacySighting = {
@@ -265,6 +270,14 @@ export type PharmacySighting = {
    * is validated").
    */
   validated: boolean;
+  /** The other keys the same shop may be linked under: a customer of both distributors has a code in each. */
+  otherKeys?: readonly string[];
+  /** A shop of a distributor's sheet that another customer is already linked to under its `linkKey`. */
+  linkedElsewhere?: boolean;
+  /** Its codes, when it comes from a distributor's sheet: they go on the link with it, and are never said before. */
+  codes?: { pharmaOverseas: string | null; ibnSina: string | null };
+  /** Its address as the sheet writes it, so the rep can tell which shop is meant. */
+  address?: string;
   /** A nursery, which Direct Orders and Marketing keep beside the pharmacies: never recommended (owner, 15 Dec 2026: "Pharmacies only"). */
   nursery: boolean;
 };
@@ -288,7 +301,7 @@ export function linkKeyOf(candidate: Pick<PharmacySighting, "kind" | "id" | "dir
 }
 
 /** The order sources are preferred in when two of them saw one shop: the one that carries a Sato code first. */
-const SOURCE_RANK: Record<PharmacySourceKind, number> = { linked: 0, direct_order: 1, marketing_pharmacy: 2, crm_pharmacy: 3 };
+const SOURCE_RANK: Record<PharmacySourceKind, number> = { linked: 0, direct_order: 1, marketing_pharmacy: 2, crm_pharmacy: 3, distributor_address: 4 };
 
 /** Which sighting a shop is shown by: one already linked (it carries the key), then a validated one, then the rest. */
 function offerRank(sighting: PharmacySighting): number {
@@ -318,6 +331,16 @@ export function pharmacyNamesAgree(left: string, right: string): boolean {
 
 const namesAgree = pharmacyNamesAgree;
 
+/** Every key this shop may already be linked under. */
+export function linkKeysOf(candidate: Pick<PharmacySighting, "kind" | "id" | "directOrderPharmacyId" | "linkKey" | "otherKeys">): string[] {
+  return [
+    linkKeyOf(candidate),
+    candidateKey(candidate.kind, candidate.id),
+    ...(candidate.directOrderPharmacyId ? [`direct_order:${candidate.directOrderPharmacyId}`] : []),
+    ...(candidate.otherKeys ?? []),
+  ];
+}
+
 /**
  * A name that says it is a nursery ("حضان" is the root of every spelling), and not a pharmacy as well. The record's
  * type is not enough: "حضانه دكتور كريم" (PHX-MP-156C6FA187) is filed as a pharmacy on production (15 Dec 2026).
@@ -336,6 +359,9 @@ function namesANursery(name: string): boolean {
  * 🔴 ONLY A VALIDATED SHOP IS OFFERED (owner, 15 Dec 2026). The SHOP is judged, not the sighting: one validated
  * sighting validates it, so a pharmacy linked to another customer keeps the key it is held under there. The same
  * list answers the save, so one left out here cannot be linked from an older screen either.
+ *
+ * A shop placed from its sheet address comes last of the sources. Where a person recorded a validated shop of an
+ * agreeing name within 300 m, that is the shop and the sheet's point is dropped: it is that much less exact.
  */
 export function recommendPharmacies(
   sightings: ReadonlyArray<PharmacySighting>,
@@ -353,6 +379,16 @@ export function recommendPharmacies(
   near.sort((left, right) => offerRank(left) - offerRank(right) || SOURCE_RANK[left.kind] - SOURCE_RANK[right.kind] || left.distanceMeters - right.distanceMeters);
   const shops: PharmacyCandidate[] = [];
   for (const candidate of near) {
+    const recorded =
+      candidate.kind === "distributor_address"
+        ? shops.find((shop) => shop.kind !== "distributor_address" && shop.validated && distanceMeters(shop, candidate) <= SHEET_POINT_DOUBT_METERS && namesAgree(shop.name, candidate.name))
+        : undefined;
+    if (recorded) {
+      recorded.otherKeys = [...(recorded.otherKeys ?? []), ...linkKeysOf(candidate)];
+      // Chosen from the sheet for another customer before anybody recorded it: it stays one pharmacy, under that key.
+      if (candidate.linkedElsewhere && !recorded.linkKey) recorded.linkKey = candidate.linkKey;
+      continue;
+    }
     const same = shops.find(
       (shop) =>
         (candidate.directOrderPharmacyId !== null && shop.directOrderPharmacyId === candidate.directOrderPharmacyId) ||
@@ -365,13 +401,14 @@ export function recommendPharmacies(
         same.directOrderPharmacyId = candidate.directOrderPharmacyId;
       }
       same.validated ||= candidate.validated;
+      same.otherKeys = [...(same.otherKeys ?? []), ...linkKeysOf(candidate)];
       continue;
     }
     shops.push({ ...candidate });
   }
   return shops
     .filter((shop) => shop.validated)
-    .filter((shop) => !linkedKeys.has(linkKeyOf(shop)) && !linkedKeys.has(candidateKey(shop.kind, shop.id)) && !(shop.directOrderPharmacyId && linkedKeys.has(`direct_order:${shop.directOrderPharmacyId}`)))
+    .filter((shop) => !linkKeysOf(shop).some((key) => linkedKeys.has(key)))
     .sort((left, right) => left.distanceMeters - right.distanceMeters || left.name.localeCompare(right.name))
     .slice(0, limit);
 }
@@ -541,11 +578,21 @@ export type LinkedPharmacy = {
   pharmaOverseasCode: string | null;
   ibnSinaCode: string | null;
   distanceMeters: number;
+  aboutDistance: boolean;
   linkedAt: string;
   linkedByName: string;
 };
 
-export type RecommendedPharmacy = { key: string; name: string; distanceMeters: number; satoCode: string | null; sourceText: string };
+export type RecommendedPharmacy = {
+  key: string;
+  name: string;
+  distanceMeters: number;
+  /** The distance is worked out from the shop's address, not from somebody standing at it. */
+  aboutDistance: boolean;
+  satoCode: string | null;
+  sourceText: string;
+  address: string | null;
+};
 
 export type CustomerPotentialView = {
   /** False when this viewer is not one the owner named: the section is not drawn at all. */

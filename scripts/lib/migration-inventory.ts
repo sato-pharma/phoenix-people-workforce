@@ -2860,6 +2860,15 @@ export const ACKNOWLEDGED_EXCEPTIONS = new Set<string>([
   // (633f62f64b47a24fa6de1f557bd425e4) is 20261010140000's own with the comment lines out, so that file is the rollback.
   // Re-applying is a no-op (create or replace, and the same grants stated again).
   "20261215174808_auth_bundle_reads_mirrored_employee.sql",
+  // The sheet pharmacies Google's free search answered (17 Dec 2026). It drops a function, which the production MCP
+  // declines, so it went to production, and to staging, through scripts/apply-sql-file.mjs, which writes no ledger row
+  // (file md5 2aa1a3b5724de68f0215e8980129221c, LF). Read back on ozucdzovmcqvepbozvqf (project name Phoenix HR) the same
+  // day: md5(prosrc) of phx_distributor_shops_to_search cc7add3164d83d3211915cf5fad394c9, phx_distributor_places_to_name
+  // e35feae5f08dc1830778c9925ee0b67c and phx_take_free_google_lookup 20a3b13cd4de0ac317bb078702612c1a, all the file's own
+  // bodies, ACL {postgres=X/postgres,service_role=X/postgres}; distributor_shop_candidates and google_free_lookups exist
+  // with RLS on; phx_distributor_shops_to_locate is gone. Re-applying is a no-op (if not exists, create or replace, and
+  // the three counter rows do nothing on conflict).
+  "20261217061500_distributor_shop_candidates.sql",
 ]);
 
 export type LocalMigration = { fileName: string; version: string; name: string; commitTimeMs: number | null };
