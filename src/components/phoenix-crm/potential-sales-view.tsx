@@ -162,6 +162,22 @@ type Row = { key: string; head: ReactNode; cell: (period: string) => ReactNode; 
 function MonthTable({ months, rows }: { months: ReadonlyArray<{ period: string; closed: boolean }>; rows: ReadonlyArray<Row> }) {
   return (
     <>
+      <CrmCardsOnPhone>
+        <div className="px-4 py-3">
+        {rows.some((row) => row.tone === "section") ? (
+          <div className="grid gap-4">
+            {sectionsOf(rows).map((section) => (
+              <div className="min-w-0" key={section.key}>
+                <SmallLabel className="mb-2">{section.head}</SmallLabel>
+                <PhoneRows months={months} rows={section.rows} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <PhoneRows months={months} rows={rows} />
+        )}
+        </div>
+      </CrmCardsOnPhone>
       <CrmTable className="[&_:is(td,th):first-child]:pl-4 [&_:is(td,th):last-child]:pr-4 max-lg:[&_:is(td,th)]:px-2" columns={["22%", ...months.map(() => null)]}>
         <thead>
           <tr>
@@ -198,22 +214,6 @@ function MonthTable({ months, rows }: { months: ReadonlyArray<{ period: string; 
           )}
         </tbody>
       </CrmTable>
-      <CrmCardsOnPhone>
-        <div className="px-4 py-3">
-        {rows.some((row) => row.tone === "section") ? (
-          <div className="grid gap-4">
-            {sectionsOf(rows).map((section) => (
-              <div className="min-w-0" key={section.key}>
-                <SmallLabel className="mb-2">{section.head}</SmallLabel>
-                <PhoneRows months={months} rows={section.rows} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <PhoneRows months={months} rows={rows} />
-        )}
-        </div>
-      </CrmCardsOnPhone>
     </>
   );
 }
