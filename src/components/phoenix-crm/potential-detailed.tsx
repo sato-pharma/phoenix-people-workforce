@@ -10,7 +10,7 @@
 
 import { useState, type FormEvent } from "react";
 
-import { countText, plural } from "@/components/phoenix-crm/format";
+import { countText, dayLabel, plural } from "@/components/phoenix-crm/format";
 import {
   CrmBlock,
   CrmButton,
@@ -34,6 +34,7 @@ import {
   type PotentialQuery,
   type PotentialStage,
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
+import { periodText } from "@/lib/phoenix-crm/potential-progress-rules";
 
 const STAGE_TONE: Record<PotentialStage, PillTone> = { filled: "good", ready: "orange", started: "warn", untouched: "neutral" };
 const STAGE_LABEL = Object.fromEntries(POTENTIAL_STAGES.map((entry) => [entry.value, entry.label])) as Record<PotentialStage, string>;
@@ -76,6 +77,23 @@ function LinkedCustomers({ customers }: { customers: PotentialBoardPharmacyRow["
   );
 }
 
+/** When it was done: "Filled Wed 16 Dec", and the days the pharmacies were added. */
+function When({ customer }: { customer: PotentialCustomerRow }) {
+  const lines = [
+    ...(customer.filledOn ? [`Filled ${dayLabel(customer.filledOn)}`] : []),
+    ...customer.pharmacyDays.map((entry) => `${plural(entry.count, "pharmacy", "pharmacies")} added ${dayLabel(entry.day)}`),
+  ];
+  return (
+    <>
+      {lines.map((line) => (
+        <span className="mt-1 block text-xs font-semibold text-slate-500" key={line}>
+          {line}
+        </span>
+      ))}
+    </>
+  );
+}
+
 function CustomerRows({ customers }: { customers: PotentialCustomerRow[] }) {
   return (
     <>
@@ -93,6 +111,7 @@ function CustomerRows({ customers }: { customers: PotentialCustomerRow[] }) {
             <div className="mt-1 break-words text-xs font-semibold leading-5 text-slate-500">
               {customer.pharmacies.length > 0 ? <Pharmacies pharmacies={customer.pharmacies} /> : "No pharmacy linked yet"}
             </div>
+            <When customer={customer} />
           </CrmCard>
         ))}
       </CrmCardsOnPhone>
@@ -119,6 +138,7 @@ function CustomerRows({ customers }: { customers: PotentialCustomerRow[] }) {
               </td>
               <td className={crmTdClassName}>
                 <CrmPill tone={STAGE_TONE[customer.stage]}>{STAGE_LABEL[customer.stage]}</CrmPill>
+                <When customer={customer} />
               </td>
               <td className={crmTdClassName}>{customer.potential.length > 0 ? potentialText(customer.potential) : "Not filled yet"}</td>
               <td className={`${crmTdClassName} text-right`}>{countText(customer.totalRx)}</td>
@@ -186,6 +206,7 @@ function PharmacyRows({ pharmacies }: { pharmacies: PotentialBoardPharmacyRow[] 
 export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: Detailed; onQuery: (next: Partial<PotentialQuery>) => void; query: PotentialQuery }) {
   const [typed, setTyped] = useState(query.find);
   const every = Object.values(detailed.stages).reduce((sum, count) => sum + count, 0);
+  const when = detailed.period ? periodText(detailed.period) : null;
   const byPharmacy = query.by === "pharmacy";
   const first = (detailed.page - 1) * POTENTIAL_PAGE_ROWS + 1;
   const last = Math.min(detailed.total, detailed.page * POTENTIAL_PAGE_ROWS);
@@ -199,6 +220,7 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
     <>
       <CrmBlock className="border-t border-slate-100">
         <div className="grid min-w-0 gap-3">
+          {when ? <p className="break-words text-sm font-black text-slate-950">{`${byPharmacy ? "Pharmacies linked" : "Customers with progress"} · ${when}`}</p> : null}
           <CrmChoice
             columns={2}
             label="List"
@@ -215,7 +237,7 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
               label="Stage"
               onChange={(stage) => onQuery({ stage: stage === EVERY_STAGE ? null : (stage as PotentialStage), page: 1 })}
               options={[
-                { value: EVERY_STAGE, label: "Everyone", note: plural(every, "customer", "customers") },
+                { value: EVERY_STAGE, label: when ? "Everyone with progress" : "Everyone", note: plural(every, "customer", "customers") },
                 ...POTENTIAL_STAGES.map((entry) => ({ value: entry.value as string, label: `${entry.label} · ${countText(detailed.stages[entry.value])}`, note: entry.note })),
               ]}
               value={query.stage ?? EVERY_STAGE}
@@ -244,7 +266,7 @@ export function PotentialDetailedList({ detailed, onQuery, query }: { detailed: 
       </CrmBlock>
       <div className="border-t border-slate-100">
         {detailed.total === 0 ? (
-          <CrmEmpty message={query.find ? `Nothing matches "${query.find}" here.` : undefined} title={byPharmacy ? "No pharmacy here" : "No customer here"} />
+          <CrmEmpty message={query.find ? `Nothing matches "${query.find}" here.` : undefined} title={when ? `${byPharmacy ? "No pharmacy linked" : "No progress"} · ${when}` : byPharmacy ? "No pharmacy here" : "No customer here"} />
         ) : byPharmacy ? (
           <PharmacyRows pharmacies={detailed.pharmacies} />
         ) : (

@@ -6,6 +6,8 @@
  * (`potential-detailed.tsx`). Read only, for the people the owner named (`potentialBoardAudience`); the rep fills
  * each customer's potential on the customer's own page.
  *
+ * Over both sits the day, the days or the period whose progress is shown (`potential-period.tsx`).
+ *
  * The choice lives in the page's address. On the summary it narrows figures already here, so it answers at once; on
  * the detailed list it asks the server for the page.
  */
@@ -15,6 +17,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Download } from "lucide-react";
 
 import { PotentialDetailedList } from "@/components/phoenix-crm/potential-detailed";
+import { PotentialPeriodPicker } from "@/components/phoenix-crm/potential-period";
 import { PotentialSummary } from "@/components/phoenix-crm/potential-summary";
 import { CrmBlock, CrmChoice, CrmField, CrmPanel, CrmSelect } from "@/components/phoenix-crm/ui";
 import {
@@ -27,6 +30,7 @@ import {
   type PotentialDashboard,
   type PotentialQuery,
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
+import { periodOf, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
 
 const EVERY = "";
 
@@ -38,12 +42,13 @@ export function CustomerPotentialBoardView({ dashboard, exportHref }: { dashboar
   // Read from the address and never kept twice, so Back, a reload and a shared link all show the choice they name.
   const asked = choiceInReach(places, readPotentialQuery(Object.fromEntries(useSearchParams())));
   const choice: PotentialChoice = { line: asked.line, team: asked.team, rep: asked.rep };
+  const days: PotentialPeriodChoice = { period: asked.period, from: asked.from, to: asked.to, days: asked.days };
 
-  const open = (next: Partial<PotentialQuery>) => startLoading(() => router.push(`${pathname}${potentialQueryString({ ...query, ...choice, ...next })}`, { scroll: false }));
-  const choose = (next: Partial<PotentialChoice>) => {
+  const open = (next: Partial<PotentialQuery>) => startLoading(() => router.push(`${pathname}${potentialQueryString({ ...query, ...choice, ...days, ...next })}`, { scroll: false }));
+  const choose = (next: Partial<PotentialChoice & PotentialPeriodChoice>) => {
     if (detailed) return open({ ...next, page: 1 });
     // The figures are already here, so only the address moves and nothing is read again.
-    window.history.replaceState(null, "", `${pathname}${potentialQueryString({ ...choice, ...next, view: "summary" })}`);
+    window.history.replaceState(null, "", `${pathname}${potentialQueryString({ ...choice, ...days, ...next, view: "summary" })}`);
   };
 
   const lines = [...new Set(places.map((place) => place.lineName))].sort((left, right) => left.localeCompare(right));
@@ -59,7 +64,7 @@ export function CustomerPotentialBoardView({ dashboard, exportHref }: { dashboar
           <a
             className="inline-flex min-h-11 items-center gap-2 rounded-none border border-slate-300 bg-white px-3 py-1.5 text-xs font-black text-slate-800 hover:bg-slate-50 md:min-h-9"
             download
-            href={exportHref}
+            href={`${exportHref}${potentialQueryString(days)}`}
           >
             <Download aria-hidden className="h-4 w-4" />
             Download Excel
@@ -73,7 +78,7 @@ export function CustomerPotentialBoardView({ dashboard, exportHref }: { dashboar
             label="View"
             onChange={(view) => open({ view, by: "customer", stage: null, find: "", page: 1 })}
             options={[
-              { value: "summary", label: "Summary", note: "totals by district and by rep" },
+              { value: "summary", label: "Summary", note: "totals by day, district and rep" },
               { value: "detailed", label: "Detailed", note: "every customer and pharmacy" },
             ]}
             value={query.view}
@@ -111,6 +116,7 @@ export function CustomerPotentialBoardView({ dashboard, exportHref }: { dashboar
               </CrmSelect>
             </CrmField>
           </div>
+          <PotentialPeriodPicker choice={days} onPick={choose} today={today} />
         </div>
       </CrmBlock>
       <div aria-busy={loading} className={loading ? "opacity-50 transition-opacity" : "transition-opacity"}>
@@ -120,7 +126,9 @@ export function CustomerPotentialBoardView({ dashboard, exportHref }: { dashboar
           <PotentialSummary
             choice={choice}
             onChoose={choose}
+            onDays={choose}
             onOpenRep={(rep) => open({ view: "detailed", rep, by: "customer", stage: null, find: "", page: 1 })}
+            period={periodOf(days, today)}
             territories={chosenTerritories(territories, choice)}
             today={today}
           />

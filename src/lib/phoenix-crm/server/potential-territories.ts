@@ -7,6 +7,7 @@
 import { currentCairoDateOnlyIso } from "@/lib/i18n/format";
 import { isPharmacyLinked } from "@/lib/phoenix-crm/customer-potential-rules";
 import { emptyCounts, potentialStage, type PotentialPlace, type PotentialTerritory } from "@/lib/phoenix-crm/potential-dashboard-rules";
+import { addDays, emptyProgress, type PotentialDays, type PotentialProgress } from "@/lib/phoenix-crm/potential-progress-rules";
 import { isManagerTier, seatOccupants, type OrgIndex, type OrgSeat } from "@/lib/phoenix-crm/scope";
 import { numberOrNull, textOrNull } from "@/lib/phoenix-crm/server/db";
 
@@ -37,11 +38,13 @@ export function peopleToName(org: Pick<OrgIndex, "seats">, seats: ReadonlyArray<
 export function placesOf(org: Pick<OrgIndex, "seats">, seats: ReadonlyArray<OrgSeat>, name: (hrId: string) => string): PotentialPlace[] {
   return seats.map((seat) => {
     const district = districtSeatOf(org, seat);
+    const lineName = seat.lineName?.trim() || "No line";
     return {
       seatId: seat.seatId,
       areaName: seat.areaName ?? seat.regionName ?? seat.seatLabel ?? "Territory",
-      lineName: seat.lineName?.trim() || "No line",
-      teamId: district?.seatId ?? "none",
+      lineName,
+      // With no district above it a territory is grouped with its own line, never with another line's.
+      teamId: district?.seatId ?? `none:${lineName}`,
       teamName: district?.regionName ?? district?.seatLabel ?? "No district",
       teamManager: peopleOn(district, name),
       repName: peopleOn(seat, name),
@@ -49,27 +52,48 @@ export function placesOf(org: Pick<OrgIndex, "seats">, seats: ReadonlyArray<OrgS
   });
 }
 
-export type CustomerState = { seatId: string; filled: boolean; linked: number; pharmacies: number; firstDay: string | null; potential: Record<string, number> };
+export type CustomerState = { seatId: string; filled: boolean; linked: number; pharmacies: number; filledOn: string | null; potential: Record<string, number>; days: PotentialDays };
+
+/** The Cairo day a row was saved. */
+export function cairoDay(value: unknown): string | null {
+  const savedAt = textOrNull(value);
+  return savedAt ? currentCairoDateOnlyIso(new Date(savedAt)) : null;
+}
 
 /** Every customer's state from the three reads: the one place the stages are decided. Pure. */
 export function customerStates(rows: { customers: ReadonlyArray<Row>; potentials: ReadonlyArray<Row>; links: ReadonlyArray<Row> }): Map<string, CustomerState> {
   const states = new Map<string, CustomerState>();
-  for (const row of rows.customers) states.set(String(row.id), { seatId: String(row.seat_id), filled: false, linked: 0, pharmacies: 0, firstDay: null, potential: {} });
+  const on = (state: CustomerState, day: string): PotentialProgress => (state.days[day] ??= emptyProgress());
+  for (const row of rows.customers) states.set(String(row.id), { seatId: String(row.seat_id), filled: false, linked: 0, pharmacies: 0, filledOn: null, potential: {}, days: {} });
   for (const row of rows.potentials) {
     const state = states.get(String(row.customer_id));
     if (!state) continue;
     state.filled = true;
     const family = String(row.product_family);
-    state.potential[family] = (state.potential[family] ?? 0) + (numberOrNull(row.rx_per_month) ?? 0);
-    const savedAt = textOrNull(row.entered_at);
-    const day = savedAt ? currentCairoDateOnlyIso(new Date(savedAt)) : null;
-    if (day && (state.firstDay === null || day < state.firstDay)) state.firstDay = day;
+    const rx = numberOrNull(row.rx_per_month) ?? 0;
+    state.potential[family] = (state.potential[family] ?? 0) + rx;
+    const day = cairoDay(row.entered_at);
+    if (!day) continue;
+    const progress = on(state, day);
+    progress.potential[family] = (progress.potential[family] ?? 0) + rx;
+    progress.totalRx += rx;
+    if (state.filledOn === null || day < state.filledOn) state.filledOn = day;
   }
   for (const row of rows.links) {
     const state = states.get(String(row.customer_id));
     if (!state) continue;
     state.pharmacies += 1;
-    if (isPharmacyLinked({ directOrder: row.direct_order === true, satoCode: textOrNull(row.sato_code) })) state.linked += 1;
+    const day = cairoDay(row.linked_at);
+    if (isPharmacyLinked({ directOrder: row.direct_order === true, satoCode: textOrNull(row.sato_code) })) {
+      state.linked += 1;
+      if (day) on(state, day).links += 1;
+    } else if (day) on(state, day).waiting += 1;
+  }
+  // Each customer once: filled on the day of the first figure, given pharmacies on the day of the first linked one.
+  for (const state of states.values()) {
+    if (state.filledOn) on(state, state.filledOn).filled = 1;
+    const firstLinked = Object.keys(state.days).filter((day) => state.days[day].links > 0).sort()[0];
+    if (firstLinked) state.days[firstLinked].withPharmacies = 1;
   }
   return states;
 }
@@ -87,7 +111,7 @@ export function countTerritories(places: ReadonlyArray<PotentialPlace>, states: 
       row.potential[family] = (row.potential[family] ?? 0) + rx;
       row.totalRx += rx;
     }
-    if (state.firstDay) row.filledByDay[state.firstDay] = (row.filledByDay[state.firstDay] ?? 0) + 1;
+    addDays(row.days, state.days);
   }
   return [...bySeat.values()];
 }

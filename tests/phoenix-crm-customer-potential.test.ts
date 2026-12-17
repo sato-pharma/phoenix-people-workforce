@@ -37,9 +37,7 @@ import { countTerritories, customerStates, placesOf } from "../src/lib/phoenix-c
 import {
   choiceInReach,
   chosenTerritories,
-  dailyFilled,
   filledShare,
-  filledSince,
   orderPotential,
   pageOf,
   placesToList,
@@ -51,6 +49,17 @@ import {
   vacantTerritories,
   workingTerritories,
 } from "../src/lib/phoenix-crm/potential-dashboard-rules.ts";
+import {
+  dayRows,
+  daysWorked,
+  orderProgress,
+  periodOf,
+  periodText,
+  pressDay,
+  progressIn,
+  readPeriodChoice,
+  type PotentialPeriodChoice,
+} from "../src/lib/phoenix-crm/potential-progress-rules.ts";
 import { manualLinkRow } from "../src/lib/phoenix-crm/server/customer-potential.ts";
 import { buildMarketingVenuePhoenixCode } from "../src/lib/marketing-requests/direct-order-venue-sync.ts";
 import { stripComments } from "./support/comment-strip.ts";
@@ -376,7 +385,8 @@ function theDashboardSummary() {
     [4, 1, 1, 1, 1, 2, 12],
     "one stage each, and only a LINKED pharmacy counts",
   );
-  assert.deepEqual(one.filledByDay, { "2026-12-17": 1 }, "🔴 a customer is counted once, on the CAIRO day of his first figure");
+  assert.equal(one.days["2026-12-17"].filled, 1, "🔴 a customer is counted once, on the CAIRO day of the first figure");
+  assert.equal(one.days["2026-12-18"].filled, 0);
   assert.equal(one.teamManager, "The District");
   assert.equal(one.teamName, "Giza");
   const four = territories.find((row) => row.seatId === "r4")!;
@@ -392,8 +402,52 @@ function theDashboardSummary() {
   assert.deepEqual(teamsOf(territories).map((team) => team.teamName), ["Delta", "Giza", "No district"]);
   assert.deepEqual(chosenTerritories(territories, { line: "CNS", team: "dm2", rep: null }).map((row) => row.seatId), ["r2", "r3"]);
   assert.deepEqual(orderPotential(workingTerritories(territories), "behind", (row) => row.repName ?? "").map((row) => row.seatId), ["r2", "r1", "r4"], "by the share filled, not the count");
-  assert.equal(filledSince({ "2026-12-16": 2, "2026-12-10": 5 }, "2026-12-17", 7), 2, "seven days with today");
-  assert.deepEqual(dailyFilled({ "2026-12-31": 3 }, "2027-01-01", 2), [{ day: "2026-12-31", filled: 3 }, { day: "2027-01-01", filled: 0 }]);
+}
+
+/** "and filter by day ot period no get daily progress" · "day or multiplr day" (owner, 17 Dec 2026). */
+function theDailyProgress() {
+  const { territories } = theField();
+  const today = "2026-12-18";
+  const working = workingTerritories(territories);
+  const total = sumPotential(working);
+  const on = (day: string) => progressIn(total.days, [day]);
+
+  // 🔴 THE DAYS ADD UP TO THE TOTALS: with every day picked the progress is the dashboard's own figures.
+  const every = progressIn(total.days, periodOf(readPeriodChoice({ period: "range", from: "2026-12-01", to: today, days: null }), today)!);
+  assert.deepEqual([every.filled, every.withPharmacies, every.totalRx, every.potential], [total.filled, total.withPharmacies, total.totalRx, total.potential]);
+  assert.deepEqual([on("2026-12-13").links, on("2026-12-13").withPharmacies, on("2026-12-13").waiting], [4, 2, 1], "a pharmacy waiting for its Sato code is said apart, and two pharmacies are one customer");
+  assert.deepEqual([on("2026-12-17").filled, on("2026-12-17").totalRx, on("2026-12-18").filled, on("2026-12-18").totalRx], [2, 5, 0, 7], "a second product is that day's prescriptions, never a second customer");
+  const one = territories.find((row) => row.seatId === "r1")!;
+  assert.equal(daysWorked(one.days, ["2026-12-13", "2026-12-14", "2026-12-17"]), 2);
+
+  // Several days need not follow one another: the day between them is not counted.
+  const two = progressIn(total.days, periodOf({ period: "days", from: null, to: null, days: ["2026-12-13", "2026-12-18"] }, today)!);
+  assert.deepEqual([two.links, two.filled, two.totalRx], [4, 0, 7], "🔴 two days picked are those two days and not the ones between");
+
+  assert.deepEqual(dayRows(total.days, null, today).map((row) => row.day), ["2026-12-18", "2026-12-17", "2026-12-16", "2026-12-15", "2026-12-14", "2026-12-13"], "every day since the start, quiet ones too, the latest first");
+  assert.deepEqual(orderProgress(working.map((row) => ({ ...row, progress: progressIn(row.days, ["2026-12-17"]) })), "filled", (row) => row.repName ?? "").map((row) => row.seatId), ["r4", "r1", "r2"]);
+
+  // Pressing days: one, then more, then off again.
+  let choice: PotentialPeriodChoice = readPeriodChoice({ period: "week", from: null, to: null, days: null });
+  assert.equal(periodOf(choice, today)!.length, 7);
+  choice = pressDay(choice, "2026-12-15", today);
+  assert.deepEqual(periodOf(choice, today), ["2026-12-15"], "a day pressed out of a week is that one day");
+  choice = pressDay(choice, "2026-12-18", today);
+  choice = pressDay(choice, "2026-12-13", today);
+  assert.deepEqual(periodOf(choice, today), ["2026-12-13", "2026-12-15", "2026-12-18"]);
+  assert.equal(periodText(periodOf(choice, today)!), "Sun 13 Dec, Tue 15 Dec, Fri 18 Dec 2026");
+  assert.deepEqual(readPotentialQuery(Object.fromEntries(new URLSearchParams(potentialQueryString(choice)))).days, choice.days, "the address holds every day pressed");
+  choice = pressDay(pressDay(choice, "2026-12-13", today), "2026-12-15", today);
+  assert.equal(choice.period, "today", "the one day left is said by its own word, so the link is always today");
+  assert.equal(pressDay(choice, today, today).period, "all", "the last day taken off shows where everything stands");
+  assert.deepEqual(periodOf(pressDay(readPeriodChoice({ period: "today", from: null, to: null, days: null }), "2026-12-17", today), today), ["2026-12-17", "2026-12-18"]);
+
+  const range = (from: string | null, to: string | null) => periodOf(readPeriodChoice({ period: "range", from, to, days: null }), today);
+  assert.deepEqual(range("2026-12-17", "2026-12-15"), ["2026-12-15", "2026-12-16", "2026-12-17"], "typed the wrong way round");
+  assert.deepEqual(range("2026-12-17", "2027-03-01"), ["2026-12-17", "2026-12-18"], "a day still to come is left out");
+  assert.equal(range("2026-02-31", null), null, "no real day is the plain view, never an error");
+  assert.deepEqual(periodOf(readPeriodChoice({ period: "month", from: null, to: null, days: null }), "2026-12-02"), ["2026-12-01", "2026-12-02"]);
+  assert.equal(periodText(["2026-12-31", "2027-01-01", "2027-01-02"]), "Thu 31 Dec 2026 to Sat 2 Jan 2027");
 }
 
 function theDashboardDetail() {
@@ -404,7 +458,7 @@ function theDashboardDetail() {
     const inside = <T extends { seat_id: string }>(list: T[]) => list.filter((row) => listed.has(row.seat_id));
     const part = { customers: inside(rows.customers), potentials: inside(rows.potentials), links: inside(rows.links) };
     const board = buildPotentialBoard({ audience: "company", seats: reps, ...part, repNameOf: (hrId) => (hrId ? nameIt(hrId) : null) });
-    return buildDetailed({ query, places, customers: part.customers, states: customerStates(part), board });
+    return buildDetailed({ query, period: periodOf(query, "2026-12-18"), places, customers: part.customers, links: part.links, states: customerStates(part), board });
   };
   const every = ask({});
   assert.equal(every.total, 6, "🔴 a customer with nothing yet IS on the detailed list; the vacant territory is not");
@@ -419,9 +473,16 @@ function theDashboardDetail() {
   assert.deepEqual(ask({ by: "pharmacy" }).pharmacies.map((row) => [row.pharmacyName, row.customers.length]).sort(), [["Corner", 2], ["Downstairs", 2]]);
   assert.equal(ask({ rep: "somebody-else" }).total, 6, "🔴 a choice outside the reader's reach opens his own view, never more");
 
+  const thursday = ask({ period: "days", days: "2026-12-17" });
+  assert.deepEqual(thursday.customers.map((row) => [row.customerName, row.filledOn]), [["Ahmed", "2026-12-17"], ["Omar", "2026-12-17"]], "🔴 with a day picked only the customers with progress on it are listed");
+  assert.deepEqual(thursday.stages, { filled: 2, ready: 0, started: 0, untouched: 0 });
+  assert.deepEqual(ask({ period: "days", days: "2026-12-13" }).customers.map((row) => row.customerName), ["Ahmed", "Mona", "Sara"], "a pharmacy still waiting for its code is that day's work too");
+  assert.equal(ask({ by: "pharmacy", period: "days", days: "2026-12-13" }).total, 2);
+  assert.equal(ask({ by: "pharmacy", period: "days", days: "2026-12-17" }).total, 0);
+
   assert.deepEqual(pageOf([1, 2, 3, 4, 5], 9, 2), { rows: [5], page: 3, pages: 3, total: 5 }, "a page past the end answers the last one");
   const address = potentialQueryString(readPotentialQuery({ view: "detailed", line: "CNS", team: "dm1", stage: "ready", find: "منى", page: "3" }));
-  assert.deepEqual(readPotentialQuery(Object.fromEntries(new URLSearchParams(address))), { view: "detailed", by: "customer", line: "CNS", team: "dm1", rep: null, stage: "ready", find: "منى", page: 3 }, "an address opens the list it was copied from");
+  assert.deepEqual(readPotentialQuery(Object.fromEntries(new URLSearchParams(address))), { view: "detailed", by: "customer", line: "CNS", team: "dm1", rep: null, period: "all", from: null, to: null, days: [], stage: "ready", find: "منى", page: 3 }, "an address opens the list it was copied from");
   assert.equal(potentialQueryString(readPotentialQuery({ view: "x", stage: "x", page: "-2" })), "", "nonsense is the plain summary");
 }
 
@@ -430,11 +491,13 @@ async function theWorkbookCarriesTheSummary() {
   const { nameIt, reps, rows, territories } = theField();
   const board = buildPotentialBoard({ audience: "company", seats: reps, ...rows, repNameOf: (hrId) => (hrId ? nameIt(hrId) : null) });
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load((await buildPotentialBoardWorkbook({ ...board, territories }, "Somebody", "2026-12-17T08:00:00Z")) as unknown as ArrayBuffer);
-  assert.deepEqual(workbook.worksheets.map((sheet) => sheet.name).slice(1), ["CNS summary", "CNS customers", "Pedia summary", "Pedia customers", "Pharmacies"]);
+  await workbook.xlsx.load((await buildPotentialBoardWorkbook({ ...board, territories }, "Somebody", "2026-12-17T08:00:00Z", { period: ["2026-12-17", "2026-12-18"], today: "2026-12-18" })) as unknown as ArrayBuffer);
+  assert.deepEqual(workbook.worksheets.map((sheet) => sheet.name).slice(1), ["CNS summary", "CNS daily", "CNS customers", "Pedia summary", "Pedia daily", "Pedia customers", "Pharmacies"]);
   const text = (workbook.getWorksheet("CNS summary")!.getSheetValues() as unknown[][]).flat().filter((value) => value !== undefined && value !== null);
   for (const expected of ["The District", "Seat vacant", "Rep One", "Rep Two", "1 of 2", "1 vacant territory with 1 customer not counted here."]) assert.ok(text.includes(expected), `the summary sheet says "${expected}"`);
   assert.ok(!text.includes(40), "🔴 the vacant territory's prescriptions are in no total");
+  const daily = (workbook.getWorksheet("CNS daily")!.getSheetValues() as unknown[][]).flat().filter((value) => value !== undefined && value !== null);
+  for (const expected of ["CNS · day by day · Thu 17 Dec, Fri 18 Dec 2026", "Thu 17 Dec 2026", "1 of 2", "2 of 2", "Rep Two"]) assert.ok(daily.includes(expected), `the daily sheet says "${expected}"`);
 }
 
 function theScreensHoldTheirGates() {
@@ -468,6 +531,9 @@ function theScreensHoldTheirGates() {
     "src/components/phoenix-crm/customer-potential-board-view.tsx",
     "src/components/phoenix-crm/potential-summary.tsx",
     "src/components/phoenix-crm/potential-detailed.tsx",
+    "src/components/phoenix-crm/potential-period.tsx",
+    "src/components/phoenix-crm/potential-progress.tsx",
+    "src/lib/phoenix-crm/potential-progress-rules.ts",
     "src/lib/phoenix-crm/potential-dashboard-rules.ts",
   ]) {
     const text = stripComments(read(file));
@@ -583,6 +649,7 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   whoReadsTheBoard();
   theBoard();
   theDashboardSummary();
+  theDailyProgress();
   theDashboardDetail();
   await theWorkbookCarriesTheSummary();
   theScreensHoldTheirGates();

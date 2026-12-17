@@ -32,7 +32,7 @@ export default async function CustomerPotentialPortalPage({ searchParams }: { se
   return (
     <EmployeePortalPageShell
       badge="CRM"
-      description="How far each rep has come with the PM customers: the pharmacies linked, the potential filled and the prescriptions a month. Summary adds up the districts and the reps; Detailed lists every customer."
+      description="How far each rep has come with the PM customers: the pharmacies linked, the potential filled and the prescriptions a month. Summary adds up the districts and the reps; Detailed lists every customer. Press a day, several days or a period to see what was added in it."
       title="Customer potential"
     >
       <CustomerPotentialBoardView dashboard={dashboard} exportHref={POTENTIAL_BOARD_PATHS.export} />

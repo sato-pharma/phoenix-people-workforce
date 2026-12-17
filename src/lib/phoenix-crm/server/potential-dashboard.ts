@@ -22,10 +22,11 @@ import {
   type PotentialQuery,
   type PotentialStage,
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
+import { hasProgress, periodOf, progressIn, type PotentialPeriod } from "@/lib/phoenix-crm/potential-progress-rules";
 import type { PhoenixCrmViewer } from "@/lib/phoenix-crm/server/access";
 import { boardSeats, buildPotentialBoard, POTENTIAL_BOARD_AUDIENCE, potentialBoardAudience, readPotentialRows } from "@/lib/phoenix-crm/server/customer-potential-board";
 import { loadPeopleNames, nameOf } from "@/lib/phoenix-crm/server/people";
-import { countTerritories, customerStates, peopleToName, placesOf, type CustomerState } from "@/lib/phoenix-crm/server/potential-territories";
+import { cairoDay, countTerritories, customerStates, peopleToName, placesOf, type CustomerState } from "@/lib/phoenix-crm/server/potential-territories";
 
 type Row = Record<string, unknown>;
 
@@ -40,24 +41,29 @@ function found(typed: string): (...texts: Array<string | null | undefined>) => b
 /**
  * The detailed list: EVERY customer of the choice, the untouched ones included, or the pharmacies linked to them. The
  * filled rows come from `buildPotentialBoard`, the workbook's own builder, so the screen and the file name one figure.
+ * With a period, only the customers with progress in it (or the pharmacies linked in it), each shown as it stands now.
  */
 export function buildDetailed(input: {
   query: PotentialQuery;
+  period: PotentialPeriod | null;
   places: ReadonlyArray<PotentialPlace>;
   customers: ReadonlyArray<Row>;
   states: ReadonlyMap<string, CustomerState>;
+  links: ReadonlyArray<Row>;
   board: Pick<PotentialBoardView, "customers" | "pharmacies">;
 }): PotentialDetailed {
-  const { query } = input;
+  const { period, query } = input;
+  const inside = (state: CustomerState) => period === null || hasProgress(progressIn(state.days, period));
   const match = found(query.find);
   const placeOf = new Map(input.places.map((place) => [place.seatId, place]));
   const stages: Record<PotentialStage, number> = { filled: 0, ready: 0, started: 0, untouched: 0 };
-  for (const state of input.states.values()) stages[potentialStage(state)] += 1;
+  for (const state of input.states.values()) if (inside(state)) stages[potentialStage(state)] += 1;
 
   if (query.by === "pharmacy") {
-    const rows = input.board.pharmacies.filter((row) => match(row.pharmacyName, row.satoCode, ...row.customers.flatMap((customer) => [customer.customerName, customer.repName])));
+    const linkedIn = period === null ? null : new Set(input.links.filter((link) => period.includes(cairoDay(link.linked_at) ?? "")).map((link) => String(link.pharmacy_key)));
+    const rows = input.board.pharmacies.filter((row) => (linkedIn === null || linkedIn.has(row.pharmacyKey)) && match(row.pharmacyName, row.satoCode, ...row.customers.flatMap((customer) => [customer.customerName, customer.repName])));
     const { rows: pharmacies, ...rest } = pageOf(rows, query.page);
-    return { stages, customers: [], pharmacies, ...rest };
+    return { period, stages, customers: [], pharmacies, ...rest };
   }
 
   const written = new Map(input.board.customers.map((row) => [row.customerId, row]));
@@ -65,7 +71,7 @@ export function buildDetailed(input: {
     const customerId = String(row.id);
     const state = input.states.get(customerId);
     const place = placeOf.get(String(row.seat_id));
-    if (!state || !place) return [];
+    if (!state || !place || !inside(state)) return [];
     const stage = potentialStage(state);
     if (query.stage !== null && stage !== query.stage) return [];
     const entry = written.get(customerId);
@@ -83,6 +89,11 @@ export function buildDetailed(input: {
         potential: entry?.potential ?? [],
         totalRx: entry?.totalRx ?? 0,
         pharmacies,
+        filledOn: state.filledOn,
+        pharmacyDays: Object.entries(state.days)
+          .map(([day, progress]) => ({ day, count: progress.links + progress.waiting }))
+          .filter((entry) => entry.count > 0)
+          .sort((left, right) => right.day.localeCompare(left.day)),
       },
     ];
   });
@@ -98,7 +109,7 @@ export function buildDetailed(input: {
       left.customerName.localeCompare(right.customerName),
   );
   const { rows: customers, ...rest } = pageOf(rows, query.page);
-  return { stages, customers, pharmacies: [], ...rest };
+  return { period, stages, customers, pharmacies: [], ...rest };
 }
 
 /** Read the dashboard. Real entries only — a test persona never reaches it. */
@@ -132,5 +143,5 @@ export async function loadPotentialDashboard(viewer: PhoenixCrmViewer, asked: Po
     ...rows,
     repNameOf: (hrId) => (hrId ? nameOf(names, hrId) : null),
   });
-  return { ...base, territories: null, detailed: buildDetailed({ query, places, customers: rows.customers, states, board }) };
+  return { ...base, territories: null, detailed: buildDetailed({ query, period: periodOf(query, viewer.cairoToday), places, customers: rows.customers, links: rows.links, states, board }) };
 }

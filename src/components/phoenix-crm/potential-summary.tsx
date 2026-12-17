@@ -2,15 +2,18 @@
 
 /**
  * Phoenix CRM — the Customer potential dashboard's SUMMARY (owner, 17 Dec 2026): the headline figures of the choice,
- * the last two weeks day by day, then the lines, the districts and the reps, each row opening the one below it and a
+ * the progress day by day, then the lines, the districts and the reps, each row opening the one below it and a
  * rep opening his customers. Every figure is a sum of the same territory rows, so no two tables can disagree.
+ *
+ * With a day, several days or a period picked it shows what was ADDED in them instead (`potential-progress.tsx`).
  *
  * Cards on a phone, tables from `md` up, never a sideways scroll: the products of a row share one column.
  */
 
 import { useMemo, useState } from "react";
 
-import { countText, dayLabel, percentText, plural } from "@/components/phoenix-crm/format";
+import { countText, percentText, plural } from "@/components/phoenix-crm/format";
+import { DailyProgress, PeriodSummary } from "@/components/phoenix-crm/potential-progress";
 import {
   CrmBlock,
   CrmButton,
@@ -29,9 +32,7 @@ import {
 } from "@/components/phoenix-crm/ui";
 import { PHARMACY_LINKS_MIN, potentialText } from "@/lib/phoenix-crm/customer-potential-rules";
 import {
-  dailyFilled,
   filledShare,
-  filledSince,
   hasStarted,
   orderPotential,
   POTENTIAL_ORDERS,
@@ -44,8 +45,7 @@ import {
   type PotentialOrder,
   type PotentialTerritory,
 } from "@/lib/phoenix-crm/potential-dashboard-rules";
-
-const DAYS_SHOWN = 14;
+import { daysBetween, oneDay, progressIn, shiftDay, type PotentialPeriod, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
 
 type SummaryRow = PotentialCounts & { key: string; name: string; note: string; reps: string | null; onOpen: () => void };
 
@@ -137,41 +137,22 @@ function RowsTable({ first, open, rows }: { first: string; open: string; rows: S
   );
 }
 
-function DayBars({ filledByDay, today }: { filledByDay: Record<string, number>; today: string }) {
-  const days = dailyFilled(filledByDay, today, DAYS_SHOWN);
-  const most = Math.max(1, ...days.map((entry) => entry.filled));
-  return (
-    <ol className="grid grid-cols-7 gap-x-1.5 gap-y-4 md:grid-cols-[repeat(14,minmax(0,1fr))]">
-      {days.map((entry) => {
-        const [weekday, ...date] = dayLabel(entry.day).split(" ");
-        return (
-          <li className="flex min-w-0 flex-col items-center" key={entry.day}>
-            <div className="flex h-20 w-full flex-col items-center justify-end">
-              <span className={entry.filled > 0 ? "text-xs font-black text-slate-950" : "text-xs font-semibold text-slate-400"}>{countText(entry.filled)}</span>
-              <div className={entry.filled > 0 ? "mt-1 w-full bg-emerald-600" : "mt-1 w-full bg-slate-200"} style={{ height: entry.filled > 0 ? `${Math.max(4, Math.round((entry.filled / most) * 56))}px` : "2px" }} />
-            </div>
-            <span className="mt-1.5 text-center text-xs font-semibold leading-4 text-slate-500">
-              {weekday}
-              <span className="block">{date.join(" ")}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
 export function PotentialSummary({
   choice,
   onChoose,
+  onDays,
   onOpenRep,
+  period,
   territories,
   today,
 }: {
   /** The territories are already the choice's; this only says which tables still add something. */
   choice: PotentialChoice;
   onChoose: (next: Partial<PotentialChoice>) => void;
+  onDays: (next: PotentialPeriodChoice) => void;
   onOpenRep: (seatId: string) => void;
+  /** The days picked; null shows where everything stands. */
+  period: PotentialPeriod | null;
   territories: ReadonlyArray<PotentialTerritory>;
   today: string;
 }) {
@@ -217,6 +198,9 @@ export function PotentialSummary({
       : null;
 
   if (working.length === 0) return <CrmEmpty message={apart ?? undefined} title="No rep here" />;
+  if (period) {
+    return <PeriodSummary apart={apart} choice={choice} onChoose={onChoose} onDays={onDays} onOpenRep={onOpenRep} period={period} territories={working} today={today} />;
+  }
   return (
     <>
       <CrmBlock className="border-t border-slate-100">
@@ -227,14 +211,12 @@ export function PotentialSummary({
           <CrmStat label="Total Rx a month" note={products(total)} value={countText(total.totalRx)} />
           <CrmStat label="Reps started" note={total.repsStarted < total.reps ? `${countText(total.reps - total.repsStarted)} not yet` : "every rep"} tone={total.repsStarted < total.reps ? "warn" : "good"} value={`${countText(total.repsStarted)} of ${countText(total.reps)}`} />
           <CrmStat label="Ready to fill" note={`${PHARMACY_LINKS_MIN} or more pharmacies, no potential yet`} tone={total.ready > 0 ? "warn" : "neutral"} value={countText(total.ready)} />
-          <CrmStat label="Filled today" value={countText(filledSince(total.filledByDay, today, 1))} />
-          <CrmStat label="Filled in 7 days" value={countText(filledSince(total.filledByDay, today, 7))} />
+          <CrmStat label="Filled today" value={countText(progressIn(total.days, [today]).filled)} />
+          <CrmStat label="Filled in 7 days" value={countText(progressIn(total.days, daysBetween(shiftDay(today, -6), today)).filled)} />
         </CrmStatGrid>
         {apart ? <p className="mt-3 break-words text-xs font-semibold text-slate-500">{apart}</p> : null}
       </CrmBlock>
-      <CrmBlock className="border-t border-slate-100" title="Customers filled a day">
-        <DayBars filledByDay={total.filledByDay} today={today} />
-      </CrmBlock>
+      <DailyProgress onDay={(day) => onDays(oneDay(day, today))} period={null} territories={working} today={today} />
       {lines.length > 1 ? (
         <div className="border-t border-slate-100">
           <CrmBlock title="By line">{null}</CrmBlock>

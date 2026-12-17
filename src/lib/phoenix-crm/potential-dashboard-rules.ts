@@ -15,6 +15,7 @@
  */
 
 import { PHARMACY_LINKS_MIN, type PotentialBoardAudience, type PotentialBoardPharmacy, type PotentialBoardPharmacyRow, type PotentialEntry } from "@/lib/phoenix-crm/customer-potential-rules";
+import { addDays, readPeriodChoice, type PotentialDays, type PotentialPeriod, type PotentialPeriodChoice } from "@/lib/phoenix-crm/potential-progress-rules";
 
 /** How far a customer has come. One stage each, so the four counts always add up to the customers. */
 export type PotentialStage = "filled" | "ready" | "started" | "untouched";
@@ -44,8 +45,8 @@ export type PotentialCounts = {
   /** Prescriptions a month, added up per product family. */
   potential: Record<string, number>;
   totalRx: number;
-  /** Customers by the Cairo day their FIRST figure was saved. */
-  filledByDay: Record<string, number>;
+  /** What was added on each Cairo day (`potential-progress-rules.ts`); the days add up to the figures above. */
+  days: PotentialDays;
 };
 
 /** One territory: a rep's row on the summary. */
@@ -66,7 +67,7 @@ export type PotentialTeam = { teamId: string; teamName: string; lineName: string
 export type PotentialGroup = PotentialCounts & { reps: number; repsStarted: number };
 
 export function emptyCounts(): PotentialCounts {
-  return { customers: 0, withPharmacies: 0, filled: 0, ready: 0, started: 0, untouched: 0, potential: {}, totalRx: 0, filledByDay: {} };
+  return { customers: 0, withPharmacies: 0, filled: 0, ready: 0, started: 0, untouched: 0, potential: {}, totalRx: 0, days: {} };
 }
 
 function addInto(into: Record<string, number>, source: Readonly<Record<string, number>>): void {
@@ -91,7 +92,7 @@ export function sumPotential(territories: ReadonlyArray<PotentialTerritory>): Po
     group.untouched += row.untouched;
     group.totalRx += row.totalRx;
     addInto(group.potential, row.potential);
-    addInto(group.filledByDay, row.filledByDay);
+    addDays(group.days, row.days);
   }
   return group;
 }
@@ -151,23 +152,6 @@ export function orderPotential<T extends PotentialCounts>(rows: ReadonlyArray<T>
   return [...rows].sort((left, right) => by[order](left, right) || nameOf(left).localeCompare(nameOf(right)));
 }
 
-/** "2026-12-17" back or forward by whole days. */
-export function shiftDay(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
-/** The last `days` days up to today, oldest first, a quiet day as 0. */
-export function dailyFilled(filledByDay: Readonly<Record<string, number>>, today: string, days: number): Array<{ day: string; filled: number }> {
-  return Array.from({ length: days }, (_, index) => {
-    const day = shiftDay(today, index - days + 1);
-    return { day, filled: filledByDay[day] ?? 0 };
-  });
-}
-
-export function filledSince(filledByDay: Readonly<Record<string, number>>, today: string, days: number): number {
-  return dailyFilled(filledByDay, today, days).reduce((sum, entry) => sum + entry.filled, 0);
-}
-
 // ── The page's address ─────────────────────────────────────────────────────────────────────────
 // The detailed list is read a page at a time on the server (the company holds about 8,000 customers), so its choice
 // lives in the address: Back works, and a manager can send the exact list to a colleague.
@@ -175,13 +159,14 @@ export function filledSince(filledByDay: Readonly<Record<string, number>>, today
 export type PotentialView = "summary" | "detailed";
 export type PotentialListBy = "customer" | "pharmacy";
 
-export type PotentialQuery = PotentialChoice & {
-  view: PotentialView;
-  by: PotentialListBy;
-  stage: PotentialStage | null;
-  find: string;
-  page: number;
-};
+export type PotentialQuery = PotentialChoice &
+  PotentialPeriodChoice & {
+    view: PotentialView;
+    by: PotentialListBy;
+    stage: PotentialStage | null;
+    find: string;
+    page: number;
+  };
 
 export const POTENTIAL_PAGE_ROWS = 50;
 const FIND_MAX = 80;
@@ -189,11 +174,11 @@ const FIND_MAX = 80;
 type RawParams = Record<string, string | string[] | undefined>;
 
 export function readPotentialQuery(params: RawParams): PotentialQuery {
-  const one = (key: string): string | null => {
+  const raw = (key: string): string | null => {
     const value = params[key];
-    const text = (Array.isArray(value) ? value[0] : value)?.trim();
-    return text ? text.slice(0, 120) : null;
+    return (Array.isArray(value) ? value[0] : value)?.trim() || null;
   };
+  const one = (key: string): string | null => raw(key)?.slice(0, 120) ?? null;
   const stage = one("stage");
   const page = Number(one("page") ?? "1");
   return {
@@ -202,6 +187,7 @@ export function readPotentialQuery(params: RawParams): PotentialQuery {
     line: one("line"),
     team: one("team"),
     rep: one("rep"),
+    ...readPeriodChoice({ period: one("period"), from: one("from"), to: one("to"), days: raw("days") }),
     stage: POTENTIAL_STAGES.some((entry) => entry.value === stage) ? (stage as PotentialStage) : null,
     find: (one("find") ?? "").slice(0, FIND_MAX),
     page: Number.isInteger(page) && page > 0 ? page : 1,
@@ -213,6 +199,9 @@ export function potentialQueryString(query: Partial<PotentialQuery>): string {
   const params = new URLSearchParams();
   if (query.view === "detailed") params.set("view", "detailed");
   for (const key of ["line", "team", "rep"] as const) if (query[key]) params.set(key, query[key] as string);
+  if (query.period && query.period !== "all") params.set("period", query.period);
+  if (query.period === "range") for (const key of ["from", "to"] as const) if (query[key]) params.set(key, query[key] as string);
+  if (query.period === "days" && query.days) params.set("days", query.days.join(","));
   if (query.view === "detailed") {
     if (query.by === "pharmacy") params.set("by", "pharmacy");
     if (query.stage && query.by !== "pharmacy") params.set("stage", query.stage);
@@ -241,9 +230,14 @@ export type PotentialCustomerRow = {
   potential: PotentialEntry[];
   totalRx: number;
   pharmacies: PotentialBoardPharmacy[];
+  /** The Cairo day of the first figure, and the days pharmacies were put on, the latest first. */
+  filledOn: string | null;
+  pharmacyDays: Array<{ day: string; count: number }>;
 };
 
 export type PotentialDetailed = {
+  /** The days listed; null since the start. With days, only the customers (or pharmacies) with progress in them. */
+  period: PotentialPeriod | null;
   /** How many customers of the choice stand at each stage, before the stage and the name typed narrow the list. */
   stages: Record<PotentialStage, number>;
   customers: PotentialCustomerRow[];

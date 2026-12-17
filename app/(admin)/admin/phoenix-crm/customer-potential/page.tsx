@@ -32,7 +32,7 @@ export default async function PhoenixCrmCustomerPotentialPage({ searchParams }: 
   return (
     <div className="space-y-5">
       <AdminPageHero
-        description="How far each rep has come with the PM customers: the pharmacies linked, the potential filled and the prescriptions a month. Summary adds up the districts and the reps; Detailed lists every customer."
+        description="How far each rep has come with the PM customers: the pharmacies linked, the potential filled and the prescriptions a month. Summary adds up the districts and the reps; Detailed lists every customer. Press a day, several days or a period to see what was added in it."
         eyebrow="CRM"
         icon={<Pill className="h-3.5 w-3.5" />}
         title="Customer potential"
