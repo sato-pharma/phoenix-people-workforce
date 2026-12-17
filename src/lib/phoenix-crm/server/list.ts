@@ -411,6 +411,14 @@ export type ListCustomer = {
   origin: "reference" | "new";
   referenceContactCrmId: number | null;
   /**
+   * 🔴 THE ID THE REPS LIST CARRIES FOR HIM — `coalesce(reference_contact_crm_id, own_contact_crm_id)`
+   * (17 Dec 2026). A doctor the rep added himself has no reference id, only his own, and the brick view
+   * matched on the reference id alone, so every one of them (5,183 on 97 seats) read "Not on the CRM
+   * list yet" while sitting validated on the list. `referenceContactCrmId` keeps its meaning (carried
+   * over from iReports360); this one is only for finding the customer behind a Reps List row.
+   */
+  contactCrmId?: number | null;
+  /**
    * 🔴 A CLINIC DOCTOR HE ADDED WITH ONE OR TWO NAMES (owner, 2026-11-07, pm-name-rules.ts): never
    * planned and never visited until he writes the first, middle and last name in Change the details.
    */
@@ -864,7 +872,7 @@ const PLACE_COLUMNS =
   "id, customer_id, label, address, brick_id, brick_name, brick_distance_km, brick_lookup, area_code, area_name, region_code, region_name, zone, lat, lon, accuracy_meters, timings, photo_path, captured_at, device_skew_minutes, " +
   "pin_lat, pin_lon, pin_accuracy_meters, photo_lat, photo_lon, photo_accuracy_meters, point_source, moved_at, move_reason, shared_place_id, session, signboard_retake:signboard_check->retake";
 const CUSTOMER_COLUMNS =
-  "id, list_type, name, customer_type, speciality, grade, potential_grade, origin, reference_contact_crm_id, status, validated_at, validated_by_hr_id, dropped_reason, dropped_note, status_changed_at, reopened_at, primary_pharmacy_name, phone, intake_where, intake_note, intake_timings, full_name_held, " +
+  "id, list_type, name, customer_type, speciality, grade, potential_grade, origin, reference_contact_crm_id, own_contact_crm_id, status, validated_at, validated_by_hr_id, dropped_reason, dropped_note, status_changed_at, reopened_at, primary_pharmacy_name, phone, intake_where, intake_note, intake_timings, full_name_held, " +
   // A pinned pharmacy's own location (2026-10-09). Every one is nullable and null on every doctor.
   "pharmacy_pin_lat, pharmacy_pin_lon, pharmacy_pin_accuracy_meters, pharmacy_pin_captured_at, pharmacy_pin_captured_by_hr_id, pharmacy_pin_address, " +
   "pharmacy_pin_governorate, pharmacy_pin_area_code, pharmacy_pin_area_name, pharmacy_pin_brick_id, pharmacy_pin_brick_name, pharmacy_pin_brick_distance_km, pharmacy_pin_brick_lookup";
@@ -1931,6 +1939,7 @@ export async function loadTerritoryList(viewer: PhoenixCrmViewer, seatId: unknow
       grade,
       origin,
       referenceContactCrmId: contactCrmId,
+      contactCrmId: contactCrmId ?? numberOrNull(row.own_contact_crm_id),
       needsFullName: doctorNeedsFullName({
         listType: row.list_type,
         origin: row.origin,
