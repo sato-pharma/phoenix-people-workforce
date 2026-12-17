@@ -33,18 +33,27 @@ const dayOf = (at) => (at ? cairoDay(new Date(at)) : null);
 const nothingAdded = () => ({ links: 0, waiting: 0, linked: 0, filled: 0, entries: 0, rx: {} });
 
 export async function load() {
-  const [seats, rollout, customers, potentials, people, products, links] = await Promise.all([
-    all("au_v_org_tree?select=seat_id,seat_tier,line_code,line_name,area_name,region_name,occupant_hr_id,is_other_pseudo_dm&seat_tier=eq.REP&order=seat_id,occupant_hr_id"),
+  const [seats, rollout, customers, potentials, people, products, links, dms] = await Promise.all([
+    all("au_v_org_tree?select=seat_id,parent_seat_id,seat_tier,line_code,line_name,area_name,region_name,occupant_hr_id,is_other_pseudo_dm&seat_tier=eq.REP&order=seat_id,occupant_hr_id"),
     all("phoenix_crm_line_rollout?select=line_code,opens_on&order=line_code"),
     all("phoenix_crm_customers?select=id,seat_id&list_type=eq.PM&status=eq.active&is_test=eq.false&order=id"),
     all("phoenix_crm_customer_potentials?select=id,customer_id,seat_id,product_family,rx_per_month,entered_at&is_test=eq.false&order=id"),
     all("employees?select=hr_id,full_name,nickname&order=hr_id"),
     all("source_of_sales_products?select=product_code,family,line&active=eq.true&order=product_code"),
     all("phoenix_crm_customer_pharmacy_links?select=id,customer_id,seat_id,direct_order,sato_code,origin,linked_at&is_test=eq.false&removed_at=is.null&order=id"),
+    // The DM seat above each rep seat: the sheet groups its reps under it (owner, 17 Dec 2026). An acting DM counts as the DM.
+    all("au_v_org_tree?select=seat_id,seat_tier,region_name,occupant_hr_id&seat_tier=in.(DM,ACTING_DM)&order=seat_id,occupant_hr_id"),
   ]);
-  const today = cairoDay(), yesterday = dayBefore(today);
+  // --today counts what was added TODAY so far, for an evening update; the 09:00 run counts yesterday.
+  const today = cairoDay(), yesterday = process.argv.includes("--today") ? today : dayBefore(today);
   const open = new Set(rollout.filter((r) => r.opens_on && r.opens_on <= today).map((r) => r.line_code));
   const nameOf = new Map(people.map((p) => [key(p.hr_id), { full: p.full_name?.trim(), nick: p.nickname?.trim() }]));
+  const dmMap = new Map();
+  for (const m of dms) {
+    const held = dmMap.get(m.seat_id) ?? { seat: m.seat_id, region: m.region_name ?? "", acting: m.seat_tier === "ACTING_DM", people: [] };
+    if (m.occupant_hr_id) held.people.push({ hr: key(m.occupant_hr_id), ...nameOf.get(key(m.occupant_hr_id)) });
+    dmMap.set(m.seat_id, held);
+  }
   const seatMap = new Map();
   for (const s of seats) {
     if (s.is_other_pseudo_dm || !open.has(s.line_code)) continue;
@@ -84,7 +93,7 @@ export async function load() {
   const lines = {};
   for (const s of seatMap.values()) {
     const line = (lines[s.line_code] ??= { code: s.line_code, name: s.line_name, seats: [], products: [...new Set(products.filter((p) => p.line === s.line_name).map((p) => p.family))].sort() });
-    line.seats.push({ seat: s.seat_id, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, linked: s.linked.size, links: s.links, waiting: s.waiting, bySystem: s.bySystem, byHand: s.byHand, rx: s.rx, added: s.added });
+    line.seats.push({ seat: s.seat_id, dm: dmMap.get(s.parent_seat_id) ?? { seat: s.parent_seat_id ?? "none", region: s.region_name ?? "", acting: false, people: [] }, region: s.region_name, area: s.area_name, people: s.people.map((h) => ({ hr: h, ...nameOf.get(h) })), customers: s.customers.size, filled: s.filled.size, linked: s.linked.size, links: s.links, waiting: s.waiting, bySystem: s.bySystem, byHand: s.byHand, rx: s.rx, added: s.added });
   }
   return { today, yesterday, lines };
 }
