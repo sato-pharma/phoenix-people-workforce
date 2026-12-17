@@ -9,13 +9,16 @@ import {
   CHOOSE_MANAGER_ABOVE,
   CHOOSE_ONE_FOR_DOUBLE,
   CHOOSE_TWO_FOR_CHAIN,
+  CHOOSE_VISIT_TYPE,
   COMPANY_NOT_OFFERED,
   COMPANY_PICKS,
+  CONFIRM_VISIT_TYPE,
   canPick,
   companyFromStorage,
   companyHint,
   companyToStorage,
   managerChainToStorage,
+  repVisitTypeProblem,
   togglePick,
   type CompanyOffer,
 } from "../src/lib/phoenix-crm/visit-company.ts";
@@ -276,6 +279,22 @@ export function runPhoenixCrmVisitCompanyTests(): void {
     const form = source("src/components/phoenix-crm/visit-log-form.tsx");
     assert.match(form, /companyToStorage\(\{ choice: choiceOf\(kind\), offers: who\.offers, picked \}\)/);
     assert.match(form, /<CompanyPicker/);
+
+    // 🔒 NO TYPE IS PRE-PICKED FOR A REP, AND HE CONFIRMS THE ONE HE CHOSE (owner, 17 Dec 2026).
+    const single = companyToStorage({ choice: "single", offers: [], picked: [] });
+    const nobody = companyToStorage({ choice: "double", offers: [], picked: [] });
+    assert.equal(repVisitTypeProblem({ choice: null, company: null, confirmed: false }), CHOOSE_VISIT_TYPE, "he opens the form on nothing, and it says what to choose");
+    assert.equal(repVisitTypeProblem({ choice: null, company: null, confirmed: true }), CHOOSE_VISIT_TYPE, "a yes to nothing is not a type");
+    assert.equal(repVisitTypeProblem({ choice: "single", company: single, confirmed: false }), CONFIRM_VISIT_TYPE, "a single is confirmed like the others");
+    assert.equal(repVisitTypeProblem({ choice: "double", company: nobody, confirmed: true }), CHOOSE_ONE_FOR_DOUBLE, "the person comes before the confirmation");
+    assert.equal(repVisitTypeProblem({ choice: "single", company: single, confirmed: true }), null);
+    assert.match(form, /useState<PhoenixCrmVisitKind \| null>\(\s*form\.enteredAs === "rep" \? null :/, "a rep's form opens with no type picked");
+    assert.match(form, /const \[typeConfirmed, setTypeConfirmed\] = useState\(false\);/, "and with nothing confirmed");
+    assert.match(form, /if \(kind === null \|\| typeProblem\) return \{ ok: false, problem: typeProblem \?\? CHOOSE_VISIT_TYPE \};/, "the save's own check refuses until he has done both");
+    assert.match(form, /form\.enteredAs === "rep" \? typeProblem === null :/, "and the step reads Done only then");
+    assert.match(form, /if \(next !== kind\) setTypeConfirmed\(false\);\s*setKind\(next\);/, "another type asks him again");
+    assert.match(form, /setTypeConfirmed\(false\);\s*setPicked\(next\);/, "and so do other people");
+    assert.equal(form.match(/setTypeConfirmed\(true\)/g)?.length, 1, "only his own yes confirms it");
     assert.doesNotMatch(form, /label: "A product manager"/, "a product manager is a person on the list, not a fourth kind the rep has to know");
     assert.doesNotMatch(form, /value: "product_manager"/, "a rep is never offered the product-manager kind");
 

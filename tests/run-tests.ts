@@ -2353,6 +2353,7 @@ import { runPhoenixCrmCameraItemsTests } from "./phoenix-crm-camera-items.test.t
 import { runPhoenixCrmLineLookalikesTests } from "./phoenix-crm-line-lookalikes.test.ts";
 import { runPhoenixCrmApprovedPlaceWordsTests } from "./phoenix-crm-approved-place-words.test.ts";
 import { runPhoenixCrmLineTwinsTests } from "./phoenix-crm-line-twins.test.ts";
+import { runPhoenixCrmLineTwinArrivalTests } from "./phoenix-crm-line-twins-arrivals.test.ts";
 import { runPhoenixCrmPlanDeadlineTests } from "./phoenix-crm-plan-deadline.test.ts";
 import { runPhoenixCrmPlanWeeklyOnlyTests } from "./phoenix-crm-plan-weekly-only.test.ts";
 import { runPhoenixCrmPlanCapOnSendTests } from "./phoenix-crm-plan-cap-on-send.test.ts";
@@ -2425,6 +2426,7 @@ import { runPhoenixCrmBlindPayloadTests } from "./phoenix-crm-blind-payloads.tes
 import { runPhoenixCrmVisitReportTests } from "./phoenix-crm-visit-report.test.ts";
 import { runPhoenixCrmFarVisitWeekTests } from "./phoenix-crm-far-visit-week.test.ts";
 import { runPhoenixCrmCustomerPotentialTests } from "./phoenix-crm-customer-potential.test.ts";
+import { runDistributorShopLocationTests } from "./distributor-shop-location.test.ts";
 import { runPhoenixCrmVisitDetailEditTests } from "./phoenix-crm-visit-detail-edit.test.ts";
 import { runPhoenixCrmVisitRecordingTests } from "./phoenix-crm-visit-recording.test.ts";
 import { runPhoenixCrmVenueCapsTests } from "./phoenix-crm-venue-caps.test.ts";
@@ -8833,6 +8835,11 @@ await runTest(
 );
 
 await runTest(
+  "PHOENIX CRM: a pharmacy of the Ibn Sina or Pharma Overseas sheets is placed from its own sheet address and offered on Customer potential (owner, 17 Dec 2026) — asked of Google once and inside the month's free allowance, taken only when the place bears its name, read again before 30 days, never where a person already recorded it, and linked with its codes and never with Google's point",
+  runDistributorShopLocationTests,
+);
+
+await runTest(
   "PHOENIX CRM: the rep writes up his OWN saved visit afterwards (owner, 2026-10-15 — a rep walks from door to door with no time between two of them for the company's full report, so logging stays one tap, the location and the time, and the soft detail is written later; his three answers that day: ANY TIME with no deadline, the pharmacy name ADD-ONLY, and only the rep). Six things move — the detailed comment, the objection and its note, the next step and the day he means to do it, what he left, the pharmacy stock — and an unknown chip value is DROPPED with its dependants rather than costing him the paragraph he just typed; the door comment is read back above the box and never edited, because that is his own wording; the SQL update is read column by column so the customer, the day, the time, the location, the photo, the voice note, AM/PM, who was on the visit and the products cannot move, those three staying the Super Admin's separate door; the gate is the territory's own rep in TypeScript and `rep_hr_id = actor` again in SQL, under the same per-seat lock the save takes, with the linked pharmacy visit sent back to the visit that filed it; the before-image is written BEFORE the update and a no-op writes no row at all; the read names no measurement, the card and the table print the same write-up and the same \"Edited · <Cairo date and time>\" marker, the door carries no day condition, and nothing notifies anybody in either direction",
   runPhoenixCrmVisitDetailEditTests,
 );
@@ -9279,6 +9286,11 @@ await runTest(
 await runTest(
   "Phoenix CRM shares one doctor's validation across the three lines (owner, 2026-11-12: \"if it is one place in the three or one customer, then and it is validated, make in the three lines validation\", only from a Phoenix validation, and \"Both\"): one doctor is the same list, the same area, another line and the same name of three words or more with no speciality against it — never two words, another area, the same line or a pharmacy; a waiting row takes the validated line's places (best point first, never two within 150 m, at most five) unless his own validation or a drop waits, a clinic doctor lacks his three names, two validated doctors of the name sit on one line, two different doctors match or he is on his list twice, and a copy never breeds a copy; validated twins whose photo or pin points agree move onto the best one, a chosen point is never moved and 400 m apart is two clinics; the migration copies under the seat's lock with no photo and the system as actor, a copy follows its source, and no copy ever reaches Place checks or the two match boards",
   runPhoenixCrmLineTwinsTests,
+);
+
+await runTest(
+  "Phoenix CRM shares a validation across the three lines whichever side comes second (owner, 2026-12-17: \"FIX THE FAULT\" — 21 doctors were missed): a customer loaded from a sheet, brought back, moved, renamed or freed by a withdrawn drop takes the validation his twin already had, he alone and with no place moved; an approved add shares the customer it validates; a sheet is one read of its area; a removed source's copies are offered to the third line; and a customer sent back with a rejected building still waits for the Super Admin",
+  runPhoenixCrmLineTwinArrivalTests,
 );
 
 await runTest(
