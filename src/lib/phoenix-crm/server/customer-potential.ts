@@ -89,6 +89,9 @@ import {
   readMarketingPharmaciesInBox,
 } from "@/lib/direct-orders/pharmacy-sightings";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
+import { fetchAllRowsKeyset } from "@/lib/supabase/paginated";
+import { potentialStage, type PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
+import { customerStates } from "@/lib/phoenix-crm/server/potential-territories";
 import { shopDisplayName, shopLinkKey } from "@/lib/venues/distributor-shop-location";
 import { readDistributorShopsInBox, type LocatedShop } from "@/lib/venues/distributor-shop-location-service";
 import { codesPlacedByAPerson } from "@/lib/venues/pharmacy-location-on-file";
@@ -821,4 +824,31 @@ export async function administerCustomerPotential(
     return { done: "saved" };
   }
   throw validationError("Choose what to change.");
+}
+
+// ── The rep's own List ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * Where each validated PM customer of a territory stands on his potential, for the rep's own List (owner, 17 Dec
+ * 2026, "Potential not filled"). The SAME rows and the SAME calculation as the Customer potential dashboard
+ * (`readPotentialRows`, `customerStates`, `potentialStage`), so the count the rep sees is the count his manager reads.
+ * Paged: a territory of 200 doctors carries several figures and up to four pharmacies each, past PostgREST's 1,000.
+ * A customer the potential does not apply to is not asked for (`customerIds`, the caller's PM and active only).
+ */
+export async function loadListPotentialStages(seatId: string, isTest: boolean, customerIds: ReadonlyArray<string>): Promise<Map<string, PotentialStage>> {
+  if (customerIds.length === 0) return new Map();
+  const supabase = getSupabaseAdmin();
+  const byId = { cursorColumn: "id", cursorOf: (row: Row) => String(row.id) };
+  const [potentials, links] = await Promise.all([
+    fetchAllRowsKeyset<Row>(
+      () => supabase.from(POTENTIALS).select("id, customer_id, product_family, rx_per_month, entered_at").eq("seat_id", seatId).eq("is_test", isTest),
+      byId,
+    ),
+    fetchAllRowsKeyset<Row>(
+      () => supabase.from(LINKS).select("id, customer_id, direct_order, sato_code, origin, linked_at").eq("seat_id", seatId).eq("is_test", isTest).is("removed_at", null),
+      byId,
+    ),
+  ]);
+  const states = customerStates({ customers: customerIds.map((id) => ({ id, seat_id: seatId })), potentials, links });
+  return new Map([...states].map(([customerId, state]) => [customerId, potentialStage(state)]));
 }

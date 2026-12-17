@@ -279,3 +279,62 @@ export type PotentialDashboard = {
   territories: PotentialTerritory[] | null;
   detailed: PotentialDetailed | null;
 };
+
+// ── The rep's own List ─────────────────────────────────────────────────────────────────────────
+
+/**
+ * The rep's own List shows him which of his doctors still need a potential (owner, 17 Dec 2026: *"how can a rep know
+ * whose remaining cutomers to add potential ?"*, then *"Potential not filled ok go ahead"*). The stage is THIS file's
+ * `potentialStage`, read from the same rows, so the count he sees is the count his manager's dashboard shows.
+ *
+ * 🔴 GOLDEN RULE #1: it shows him his own work and nothing about being checked — no share, no rank, no comparison,
+ * no date, no manager's word. "Needs pharmacies" joins the dashboard's "started" and "untouched": to him both mean
+ * the same next step, linking pharmacies.
+ */
+export type ListPotentialFilter = "" | "to_fill" | "ready" | "needs_pharmacies" | "filled";
+
+export const LIST_POTENTIAL_FILTERS: ReadonlyArray<{ value: ListPotentialFilter; label: string }> = [
+  { value: "", label: "All customers" },
+  { value: "to_fill", label: "Potential not filled" },
+  { value: "ready", label: "Ready to fill" },
+  { value: "needs_pharmacies", label: `Needs ${PHARMACY_LINKS_MIN} pharmacies first` },
+  { value: "filled", label: "Potential filled" },
+];
+
+export function readListPotentialFilter(raw: string): ListPotentialFilter {
+  return LIST_POTENTIAL_FILTERS.some((option) => option.value === raw) ? (raw as ListPotentialFilter) : "";
+}
+
+/** Whether a customer of the List passes the filter. One the potential does not apply to (no stage) passes "All" only. */
+export function matchesListPotential(stage: PotentialStage | null | undefined, filter: ListPotentialFilter): boolean {
+  if (filter === "") return true;
+  if (!stage) return false;
+  if (filter === "to_fill") return stage !== "filled";
+  if (filter === "needs_pharmacies") return stage === "started" || stage === "untouched";
+  return stage === filter;
+}
+
+export type ListPotentialCounts = { customers: number; filled: number; ready: number; needsPharmacies: number };
+
+/** The whole List's counts, never the filtered rows: it is how far he has come, whatever he is looking at. */
+export function listPotentialCounts(stages: ReadonlyArray<PotentialStage | null | undefined>): ListPotentialCounts {
+  const counts: ListPotentialCounts = { customers: 0, filled: 0, ready: 0, needsPharmacies: 0 };
+  for (const stage of stages) {
+    if (!stage) continue;
+    counts.customers += 1;
+    if (stage === "filled") counts.filled += 1;
+    else if (stage === "ready") counts.ready += 1;
+    else counts.needsPharmacies += 1;
+  }
+  return counts;
+}
+
+/** The one line over his List. Null when no doctor of his takes a potential. */
+export function listPotentialLine(counts: ListPotentialCounts): string | null {
+  if (counts.customers === 0) return null;
+  const toFill = counts.customers - counts.filled;
+  const customers = (count: number) => `${count} PM ${count === 1 ? "customer" : "customers"}`;
+  if (toFill === 0) return `Potential filled for all ${customers(counts.customers)}.`;
+  const ready = counts.ready > 0 ? ` ${counts.ready} of them ${counts.ready === 1 ? "is" : "are"} ready to fill now.` : "";
+  return `Potential still to fill: ${toFill} of ${customers(counts.customers)}.${ready}`;
+}

@@ -270,22 +270,24 @@ function checkScreens(): void {
   const folded = board.slice(fold, foldEnd);
   // 🔴 `CrmBareSelect` since 2026-10-03, not a raw `<select`: it keeps the caller's own look and
   // renders a searchable combo box on an ADMIN account, a native dropdown in the portal (Brick is the
-  // filter that needed it). What this line pins is unchanged — that five of them, and only five, sit
-  // behind the Filters toggle while the search stays outside it.
+  // filter that needed it). What this line pins is unchanged — that the dropdowns, and only they, sit
+  // behind the Filters toggle while the search stays outside it. SIX since 17 Dec 2026: Potential
+  // joined them on Your list (owner, "Potential not filled ok go ahead"); it is drawn only there.
   assert.equal(
     (folded.match(/<CrmBareSelect\b/g) ?? []).length,
-    5,
-    "the five dropdowns — brick, list, this month, grade, specialty — are what fold",
+    6,
+    "the six dropdowns — brick, list, this month, potential, grade, specialty — are what fold",
   );
   assert.equal(
     (folded.match(/<select\b/g) ?? []).length,
     0,
     "and not one of them is a raw select any more, or an admin would never get a combo box there",
   );
-  assert.equal((folded.match(/md:order-first/g) ?? []).length, 5, "and each comes first again from md, ahead of the search, as the row always read");
+  assert.equal((folded.match(/md:order-first/g) ?? []).length, 6, "and each comes first again from md, ahead of the search, as the row always read");
   assert.match(board, /aria-controls=\{filtersId\}\s+aria-expanded=\{filtersOpen\}/, "the toggle says what it opens and whether it is open");
   assert.match(board, /className="[^"]*\bmd:hidden"\s+onClick=\{\(\) => setFiltersOpen/, "the toggle is a phone's alone");
-  assert.match(board, /const filtersOn = \[brick, listType, activity, grade, speciality\]\.filter\(Boolean\)\.length;/, "it counts only what it hides");
+  assert.match(board, /const filtersOn = \[brick, listType, activity, potentialOn, grade, speciality\]\.filter\(Boolean\)\.length;/, "it counts only what it hides");
+  assert.match(board, /const potentialOn = offersPotential \? potential : "";/, "and Potential counts only where it is drawn");
 
   // ── Nothing on the List is rounded or scrolls sideways ────────────────────────────────────────
   for (const path of ["src/components/phoenix-crm/list-tab.tsx", "src/components/phoenix-crm/customer-list-board.tsx", "src/components/phoenix-crm/list-customer.tsx"]) {
