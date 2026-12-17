@@ -38,6 +38,11 @@ import {
   choiceInReach,
   chosenTerritories,
   filledShare,
+  LIST_POTENTIAL_FILTERS,
+  listPotentialCounts,
+  listPotentialLine,
+  matchesListPotential,
+  readListPotentialFilter,
   orderPotential,
   pageOf,
   placesToList,
@@ -695,6 +700,64 @@ function onlyValidatedPharmaciesAreRecommended() {
   assert.match(server, /new Map\(recommendPharmacies\(sightings, clinics/, "the save finds a pick in the same validated list");
 }
 
+/**
+ * 🔴 THE REP'S OWN LIST SAYS WHICH DOCTORS STILL NEED A POTENTIAL (owner, 17 Dec 2026, "Potential not filled"), from
+ * the dashboard's own stage, so his count is his manager's count; and it says nothing about being checked.
+ */
+function theRepsListSaysWhoIsLeft() {
+  // The same rows, read the dashboard's way, give the List its stages.
+  const { rows, states } = theField();
+  const listed = rows.customers.filter((row) => row.seat_id === "r1").map((row) => String(row.id));
+  const stages = listed.map((id) => potentialStage(states.get(id)!));
+  const counts = listPotentialCounts(stages);
+  const { territories } = theField();
+  const one = territories.find((row) => row.seatId === "r1")!;
+  assert.equal(counts.customers, one.customers, "the List counts the doctors the dashboard counts");
+  assert.equal(counts.filled, one.filled, "🔴 and the same filled count as his manager's dashboard");
+  assert.equal(counts.ready, one.ready);
+  assert.equal(counts.needsPharmacies, one.started + one.untouched, "needs pharmacies = started + untouched");
+
+  // The filter.
+  assert.equal(matchesListPotential("filled", ""), true);
+  assert.equal(matchesListPotential(null, ""), true, "an AM doctor or a pharmacy stays on the whole list");
+  for (const filter of ["to_fill", "ready", "needs_pharmacies", "filled"] as const) {
+    assert.equal(matchesListPotential(null, filter), false, `🔴 ${filter}: no stage, no potential — an AM doctor never reads as "not filled"`);
+  }
+  assert.equal(matchesListPotential("ready", "to_fill"), true);
+  assert.equal(matchesListPotential("started", "to_fill"), true);
+  assert.equal(matchesListPotential("untouched", "to_fill"), true);
+  assert.equal(matchesListPotential("filled", "to_fill"), false, "🔴 a saved figure, zero included, is filled");
+  assert.equal(matchesListPotential("untouched", "needs_pharmacies"), true);
+  assert.equal(matchesListPotential("started", "needs_pharmacies"), true);
+  assert.equal(matchesListPotential("ready", "needs_pharmacies"), false);
+  assert.equal(readListPotentialFilter("to_fill"), "to_fill");
+  assert.equal(readListPotentialFilter("anything"), "", "an unknown value is the whole list");
+  assert.deepEqual(
+    LIST_POTENTIAL_FILTERS.map((option) => option.label),
+    ["All customers", "Potential not filled", "Ready to fill", `Needs ${PHARMACY_LINKS_MIN} pharmacies first`, "Potential filled"],
+  );
+
+  // The line: his own progress, never a share, a rank or a comparison (Golden Rule 1).
+  assert.equal(listPotentialLine(listPotentialCounts([null, null])), null, "no PM doctor, no line and no filter");
+  assert.equal(listPotentialLine({ customers: 101, filled: 99, ready: 1, needsPharmacies: 1 }), "Potential still to fill: 2 of 101 PM customers. 1 of them is ready to fill now.");
+  assert.equal(listPotentialLine({ customers: 12, filled: 0, ready: 0, needsPharmacies: 12 }), "Potential still to fill: 12 of 12 PM customers.");
+  assert.equal(listPotentialLine({ customers: 1, filled: 1, ready: 0, needsPharmacies: 0 }), "Potential filled for all 1 PM customer.");
+  for (const line of [listPotentialLine({ customers: 40, filled: 10, ready: 5, needsPharmacies: 25 })!]) {
+    assert.doesNotMatch(line, /%|rank|behind|manager|team|check/i, "🔴 Golden Rule 1: nothing about being checked");
+  }
+
+  // The List reads it for the validated PM doctors only, and a failed read takes the filter away, not the List.
+  const list = readFileSync("src/lib/phoenix-crm/server/list.ts", "utf8");
+  assert.match(list, /row\.list_type === "PM" && row\.status === "active"/, "only a validated PM doctor is asked for");
+  assert.match(list, /potentialStage: potentialStages\.get\(customerId\) \?\? null/);
+  assert.match(list, /phoenix_crm_list_potential_failed[\s\S]{0,120}return new Map<string, PotentialStage>\(\)/, "a failed read leaves the List whole");
+  const read = readFileSync("src/lib/phoenix-crm/server/customer-potential.ts", "utf8");
+  assert.match(read, /export async function loadListPotentialStages[\s\S]{0,1200}fetchAllRowsKeyset[\s\S]{0,400}fetchAllRowsKeyset[\s\S]{0,400}customerStates\(/, "🔴 paged, and the dashboard's own calculation");
+  const board = readFileSync("src/components/phoenix-crm/customer-list-board.tsx", "utf8");
+  assert.match(board, /variant === "active" \? listPotentialCounts/, "the filter is on his own List only");
+  assert.match(board, /!offersPotential \|\| matchesListPotential\(customer\.potentialStage, potential\)/);
+}
+
 export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theRules();
   aDirectOrderPharmacyIsLinkedOnlyWithItsSatoCode();
@@ -709,5 +772,6 @@ export async function runPhoenixCrmCustomerPotentialTests(): Promise<void> {
   theScreensHoldTheirGates();
   atLeastTwoPharmaciesBeforeThePotential();
   onlyValidatedPharmaciesAreRecommended();
+  theRepsListSaysWhoIsLeft();
   console.log("phoenix-crm-customer-potential: PASS");
 }

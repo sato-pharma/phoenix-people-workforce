@@ -112,6 +112,8 @@ import {
   type PhoenixCrmViewer,
 } from "@/lib/phoenix-crm/server/access";
 import { blindTerritoryList } from "@/lib/phoenix-crm/server/blind-payloads";
+import { loadListPotentialStages } from "@/lib/phoenix-crm/server/customer-potential";
+import type { PotentialStage } from "@/lib/phoenix-crm/potential-dashboard-rules";
 import { customerNameKey } from "@/lib/phoenix-crm/name-fold";
 import { callPhoenixCrm, chunk, numberOrNull, phoenixCrmRefusal, throwIfError } from "@/lib/phoenix-crm/server/db";
 import { filePharmacyDetails, loadPharmaciesOnFile, pharmacyDetailsSent } from "@/lib/phoenix-crm/server/pharmacy-details";
@@ -426,6 +428,12 @@ export type ListCustomer = {
    * frequency, target and KPI reads the A/B/C grade.
    */
   potentialGrade: PotentialGrade | null;
+  /**
+   * How far the rep has come with this doctor's Customer potential (owner, 17 Dec 2026, "Potential not filled"):
+   * the dashboard's own stage, read by `loadListPotentialStages`. Null or absent when the potential does not apply
+   * (not a validated PM doctor), or when it could not be read — the List then offers no potential filter at all.
+   */
+  potentialStage?: PotentialStage | null;
   /** Set once validated AND on the list; an outside customer keeps it empty until he is admitted. */
   validatedAt: string | null;
   validatedByName: string | null;
@@ -1831,6 +1839,19 @@ export async function loadTerritoryList(viewer: PhoenixCrmViewer, seatId: unknow
     // customer groups under his known brick rather than an amber "not yet mapped" heading. It needs the
     // reference alone, so it starts the moment the reference lands.
     referenceRead.then((reference) => loadBrickNames(reference.map((row) => row.brick_id).filter((brickId): brickId is string => Boolean(brickId)))),
+    // 🔴 WHICH DOCTORS STILL NEED A POTENTIAL (owner, 17 Dec 2026, "Potential not filled"): the dashboard's own stage,
+    // for the validated PM doctors only. A failure leaves the List whole and the potential filter away — never a
+    // list in which every doctor reads "not filled".
+    customersRead.then(({ customers }) =>
+      loadListPotentialStages(
+        seat.seatId,
+        isTest,
+        customers.filter((row) => row.list_type === "PM" && row.status === "active").map((row) => String(row.id)),
+      ).catch((error: unknown) => {
+        logError("Phoenix CRM list: the customer potential stages could not be read", { error, labels: { event: "phoenix_crm_list_potential_failed" }, context: { seatId: seat.seatId } });
+        return new Map<string, PotentialStage>();
+      }),
+    ),
   ]);
   // Handled at once: if the mint fails, `await ensured` below throws its error and the wave is dropped.
   wave.catch(() => undefined);
@@ -1847,6 +1868,7 @@ export async function loadTerritoryList(viewer: PhoenixCrmViewer, seatId: unknow
     buildingNotes,
     names,
     referenceBrickMeta,
+    potentialStages,
   ] = await wave;
   // A comment on a building sits on the card of every customer seated there, beside his own.
   for (const [customerId, notes] of buildingNotes.byCustomer) repNotes.set(customerId, [...(repNotes.get(customerId) ?? []), ...notes]);
@@ -1919,6 +1941,7 @@ export async function loadTerritoryList(viewer: PhoenixCrmViewer, seatId: unknow
       status,
       section: listSectionOf({ status, origin, validatedAt, listType: row.list_type }),
       potentialGrade: parsePotentialGrade(row.potential_grade),
+      potentialStage: potentialStages.get(customerId) ?? null,
       validatedAt,
       validatedByName: validatedBy ? nameOf(names, validatedBy) : null,
       reference: referenceRow
