@@ -898,6 +898,20 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - First done 15 Dec 2026 for Ahmed Farag (`SEAT-AIF-REP-D14`): إسماعيل الوكيل,
   customer `a8268db6-3975-4a31-b682-c2bc40d9aa57`, place `62ac6097-905b-45bc-950e-fadfa2b69169`, brick باسيون.
 
+### Move a doctor's saved place to a new map link ("this is his location", a rep's corrected pin)
+
+- **Run:** `owner-ops.ts move-crm-place --customer <customer id> --lat <latitude> --lng <longitude> --reason "<why>"`.
+  Dry run first, then the same line with `--apply`.
+- **What it calls:** `movePlace` in `src/lib/phoenix-crm/server/place-move.ts`, the place-move screen's own. The address,
+  brick and area are read again from the point, every visit is measured again, and a `place_moved` event keeps the point
+  before and after. So a wrong move is undone by moving him back.
+- **The point:** open the link and take the marker (`!3d<lat>!4d<lon>`), never the map's centre (`@lat,lon`).
+- **Check first:** the dry run's brick and area against where the rep says the clinic is, and the rep's other doctors
+  near it. A far brick is a question for the rep, not a move.
+- **Refused:** a customer with no active place or more than one, and one seated in a building.
+- **No note is sent.** The rep must be told, because his visits are now held to 300 m of the new point.
+- First done 17 Dec 2026 for Ahmed Farag: إسماعيل الوكيل, from باسيون to الدلجمون, 14.9 km.
+
 ### Approve a rejected validation after all ("Approve it after all", "accept its validation")
 
 - **Run:** `owner-ops.ts restore-crm-validation --review <validation review id> [--name "<corrected name>"]`.
@@ -1194,6 +1208,24 @@ login row instead of fabricating one. A new desk job becomes a new subcommand th
 - **First run:** 14 Dec 2026, the QPPV (A-3) moved from the Toll Manufacturing Manager (AB) to the CEO (AA). That
   move was a one-off script calling the same `bulkUpdateEmployees` with the actor header. This job is that script,
   saved.
+
+### Make an employee part time, one half of the day ("X is part time, PM only")
+
+- **Not a runner job yet, and no screen edits `work_half`.** Two columns of `employees` change together:
+  `contract_type` → `part time` and `work_half` → `pm_only` or `am_only`. `part time` alone names no half
+  and is judged as a whole day.
+- **Run:** one PATCH of those two columns and `updated_at` on `/rest/v1/employees`, filtered on the HR ID AND on
+  both old values, with `x-phoenix-actor-login-id` and `x-phoenix-actor-hr-id` set to B-10. Never
+  `upsertEmployee`, which rewrites the whole row.
+- **What it changes:** the deductions engine (half days and the Field Day Review) stops asking for the half the
+  contract excludes. With `pm_only`, every board that holds a rep to 2 morning visits a day stops asking too, and
+  reads "Not asked" (17 Dec 2026, `.claude/rules/crm-kpis.md`). Phoenix Ranks leaves the AM call rate out of that
+  rep's average from the next nightly rebuild. It changes no pay, payment mode or leave balance.
+- **Look first:** `deductions_candidates` and `daily_deductions_lines` for that person, because a deduction already
+  raised for the excluded half is the owner's to decide.
+- **Proof:** the row re-read, and the newest `employee_change_log` row: B-10, `contract_type` and `work_half`.
+- **Done for:** Ahmed Farag (12 Oct 2026), Mohamed Gamal of CNS Giza (17 Dec 2026). Rule:
+  `docs/half-day-contract-half.md`.
 
 ### Correct employees' mobile numbers ("fix the stored numbers", "put back the 0")
 

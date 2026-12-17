@@ -689,6 +689,10 @@ function runEntryRuleTests() {
   const visit = { customerId: DOCTOR.toUpperCase(), kind: "single", products: ["Lacto Advanced"], pharmacyName: "El Ezaby", comment: "Discussed the new dose.", photoPath: "seat/visit.jpg", lat: 30.05, lon: 31.23, accuracyMeters: 12 };
   assert.equal(refusalOf(parseVisitDraft({ ...visit, customerId: "dr-mona" })), "Choose the customer you visited.");
   assert.equal(refusalOf(parseVisitDraft({ ...visit, kind: "triple" })), "Choose who was on the visit.");
+  // Never assumed (owner, 17 Dec 2026): a visit with no type is refused, where it used to be filed as a single.
+  for (const kind of [undefined, null, "", "  "]) {
+    assert.equal(refusalOf(parseVisitDraft({ ...visit, kind })), "Choose who was on the visit.", `a visit with type ${JSON.stringify(kind)} is refused`);
+  }
   assert.equal(refusalOf(parseVisitDraft({ ...visit, kind: "double" })), "Choose the district manager who was on the visit.");
   assert.equal(refusalOf(parseVisitDraft({ ...visit, kind: "chain", managerHrId: "T-3" })), "Choose who else was on the chain visit.");
   assert.equal(refusalOf(parseVisitDraft({ ...visit, products: [] })), "Choose the products you discussed.");
@@ -712,7 +716,7 @@ function runEntryRuleTests() {
   );
   assert.notEqual(PHOTO, LOCATION, "the validation screen keeps its own two sentences");
 
-  const single = valueOf(parseVisitDraft({ ...visit, kind: undefined, managerHrId: "T-3", seniorHrId: "T-2", products: ["Lacto Advanced", " Lacto   Advanced ", "Royanoxicam"], pharmacyName: "  Seif  Pharmacy ", comment: "  good  " }));
+  const single = valueOf(parseVisitDraft({ ...visit, managerHrId: "T-3", seniorHrId: "T-2", products: ["Lacto Advanced", " Lacto   Advanced ", "Royanoxicam"], pharmacyName: "  Seif  Pharmacy ", comment: "  good  " }));
   assert.equal(single.kind, "single");
   assert.equal(single.customerId, DOCTOR, "ids are stored lower case");
   assert.equal(single.managerHrId, null, "a single visit names no manager, whatever the phone sent");

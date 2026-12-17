@@ -639,6 +639,7 @@ import {
 import { runKpiOverallIndexTests } from "./kpi-index.test.ts";
 import { runCrmRepsPlansTests } from "./crm-reps-plans.test.ts";
 import { runRepsPlansNoGpsFeedTests } from "./reps-plans-no-gps-feed.test.ts";
+import { runKpisAmNotAskedTests } from "./kpis-am-not-asked.test.ts";
 import { runKpisNoGpsFeedTests } from "./kpis-no-gps-feed.test.ts";
 import { runKpisNewHireTests } from "./kpis-new-hire.test.ts";
 import { runKpisFullRosterTests } from "./kpis-full-roster.test.ts";
@@ -4958,6 +4959,11 @@ await runTest(
   "kpis no GPS feed (ruling A1 on the KPIs board: the row reads No GPS feed with blank proved rates, "
   + "leaves the podiums and the team call-rate sums with its days, keeps coverage, and the cutover marks nobody)",
   runKpisNoGpsFeedTests,
+);
+await runTest(
+  "kpis AM not asked (a rep contracted for afternoons only reads Not asked for the morning, never 0%: his days and "
+  + "his AM visits leave the team's AM figure together, every other measure scores him, and so on every board)",
+  runKpisAmNotAskedTests,
 );
 await runTest(
   "kpis new hire (a rep hired inside the window is measured over her own employed days; under a third of "
